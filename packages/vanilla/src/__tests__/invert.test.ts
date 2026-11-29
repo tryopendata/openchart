@@ -1,3 +1,5 @@
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { compileChart } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { invertScale } from '../interactions/invert';
 
@@ -183,5 +185,64 @@ describe('invertScale', () => {
       );
       expect(bottom).toBeCloseTo(1000, 5);
     });
+  });
+
+  describe('temporal scales (spec values are ISO date strings)', () => {
+    // Jan 1 and Apr 1 2024, UTC. The engine places a temporal annotation
+    // anchor from a date string, so an edit must emit one, not epoch ms.
+    const jan = Date.UTC(2024, 0, 1);
+    const apr = Date.UTC(2024, 3, 1);
+
+    it.each(['utc', 'time'] as const)('%s scale returns an ISO string for the instant', (type) => {
+      const result = invertScale(
+        { topPixel: 0, bottomPixel: 400, topData: jan, bottomData: apr, scaleType: type },
+        200,
+      );
+      expect(typeof result).toBe('string');
+      expect(Date.parse(result as string)).toBe(jan + (apr - jan) / 2);
+    });
+
+    it('returns the endpoint date exactly', () => {
+      const result = invertScale(
+        { topPixel: 0, bottomPixel: 400, topData: jan, bottomData: apr, scaleType: 'utc' },
+        0,
+      );
+      expect(result).toBe('2024-01-01T00:00:00.000Z');
+    });
+
+    it('returns an ISO string when the pixel span is zero', () => {
+      const result = invertScale(
+        { topPixel: 100, bottomPixel: 100, topData: jan, bottomData: apr, scaleType: 'utc' },
+        100,
+      );
+      expect(result).toBe('2024-01-01T00:00:00.000Z');
+    });
+  });
+});
+
+describe('edit round trip on a temporal axis', () => {
+  const withNote = (x: string | number): ChartSpec => ({
+    mark: 'line',
+    data: [
+      { date: '2024-01-01', value: 10 },
+      { date: '2024-02-01', value: 20 },
+      { date: '2024-03-01', value: 15 },
+      { date: '2024-04-01', value: 30 },
+    ],
+    encoding: {
+      x: { field: 'date', type: 'temporal' },
+      y: { field: 'value', type: 'quantitative' },
+    },
+    annotations: [{ type: 'text', x, y: 15, text: 'Note' }],
+  });
+  const size = { width: 600, height: 400 };
+
+  it('a note added at a pixel compiles back to that pixel', () => {
+    const layout = compileChart(withNote('2024-03-01'), size);
+    const pixel = layout.area.x + layout.area.width / 2;
+    const x = invertScale(layout.xInvert!, pixel);
+
+    const placed = compileChart(withNote(x), size).annotations[0];
+    expect(placed?.dot?.x).toBeCloseTo(pixel, 6);
   });
 });
