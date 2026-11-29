@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { describe, expect, it } from 'vitest';
+import { tableExportFixture } from '../../../../examples/src/testing/table-export-fixture';
 import { barSpec } from '../__test-fixtures__/specs';
 import { renderStaticSVG } from '../static';
 
@@ -32,4 +33,13 @@ describe('built static entry', () => {
     for (const batch of batches) expect(batch).toEqual(expected);
     expect(new Set(batches.flat()).size).toBe(40);
   }, 30000);
+
+  it('renders the table-export fixture from dist/static.js as the source does', async () => {
+    const entry = new URL('../../dist/static.js', import.meta.url).href;
+    const built = (await import(entry)) as { renderStaticSVG: typeof renderStaticSVG };
+    const options = { width: 1000, idPrefix: 'dist' };
+    const svg = built.renderStaticSVG(tableExportFixture, options);
+    expect(svg.match(/class="oc-table-row"/g)).toHaveLength(10);
+    expect(svg).toBe(renderStaticSVG(tableExportFixture, options));
+  });
 });

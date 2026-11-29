@@ -8,6 +8,7 @@ import type {
   RaceSpec,
   ResolvedTheme,
   SortState,
+  TableLayout,
   TableSpec,
   ThemeConfig,
   TileMapSpec,
@@ -36,7 +37,8 @@ import { createIdScope, createRenderContext } from './render-context';
 import { applyRoleStyle, type ElementFactory, SVG_NS, XLINK_NS } from './renderers/svg-dom';
 import { StaticElement, serialize, staticFactory } from './static-dom';
 import { renderChartSVG } from './svg-renderer';
-import { renderTableSVG } from './table-svg-renderer';
+import { resolveTablePresentation } from './table-presentation';
+import { fitColumnsToWidth, renderTableSVG } from './table-svg-renderer';
 import { buildThemeStyleBlock } from './theme-style-block';
 import { renderTileMapSVG } from './tilemap-renderer';
 export interface StaticRenderOptions {
@@ -139,7 +141,7 @@ export function renderStaticParts(
       search: options.table?.search || undefined,
       page: options.table?.page ?? 0,
     });
-    svg = renderTableSVG(layout, { context: ctx });
+    svg = renderTableSVG(presentStaticTable(spec, layout, compileOpts.width), { context: ctx });
     theme = layout.theme;
   } else if (isBarListSpec(spec)) {
     const layout = compileBarList(
@@ -192,6 +194,30 @@ function defaultIdPrefix(spec: StaticSpec, options: StaticRenderOptions): string
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) hash = Math.imul(hash ^ input.charCodeAt(i), 0x01000193);
   return `ocs-${(hash >>> 0).toString(36)}`;
+}
+/**
+ * The live table's density and phone mode at `width`, applied to a compiled
+ * table. Priority and cards tables keep only the priority 1 columns, rescaled
+ * to fill the width; a static image has nothing to expand, so it has no
+ * Details column.
+ */
+function presentStaticTable(spec: TableSpec, layout: TableLayout, width: number): TableLayout {
+  const { mode, density } = resolveTablePresentation(spec, layout.columns.length, width);
+  if (mode === 'table') return { ...layout, density };
+  const leading = layout.columns.flatMap((column, i) => (column.priority === 1 ? [i] : []));
+  const keep = leading.length ? leading : [0];
+  const columns = fitColumnsToWidth(
+    keep.map((i) => layout.columns[i]),
+    width,
+  );
+  const pick = <T>(cells: T[]) => keep.map((i) => cells[i]);
+  return {
+    ...layout,
+    density,
+    columns,
+    rows: layout.rows.map((row) => ({ ...row, cells: pick(row.cells) })),
+    totalRow: layout.totalRow && { ...layout.totalRow, cells: pick(layout.totalRow.cells) },
+  };
 }
 function inlineStaticStyles(svg: SVGElement, theme: ResolvedTheme): void {
   const roleContext = { theme };

@@ -5,6 +5,11 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { embedFonts, exportPNG, exportSVG } from './export';
+import { inlineImages } from './image-inline';
+import { defaultElementFactory } from './renderers/svg-dom';
+import { resolveDarkMode } from './resolve-dark-mode';
+import { renderStaticParts, type StaticRenderOptions } from './static-render';
 import type { TableExportOptions, TableMountOptions, TableState } from './table-mount';
 
 /** What `exportTable` needs from a mounted table. */
@@ -26,16 +31,52 @@ export interface TableExportInput {
  * initial one: the spec's sort, no search, the first page. Images that fail to
  * load are drawn as placeholders and never reject the export.
  *
- * @param _input - The table's spec, width, state and mount options.
- * @param _format - `svg` resolves to SVG text; `png` resolves to a PNG blob.
- * @param _exportOptions - Raster `dpi`, font embedding and which state to draw.
+ * @param input - The table's spec, width, state and mount options.
+ * @param format - `svg` resolves to SVG text; `png` resolves to a PNG blob.
+ * @param exportOptions - Raster `dpi`, font embedding and which state to draw.
  * @returns SVG text for `svg`, a PNG blob for `png`.
- * @throws Rejects when the table has not drawn or rasterizing fails. Not implemented yet.
+ * @throws Rejects with an `Error` when the table has not drawn, or when rasterizing the PNG fails.
  */
-export function exportTable(
-  _input: TableExportInput,
-  _format: 'svg' | 'png',
-  _exportOptions?: TableExportOptions,
+export async function exportTable(
+  input: TableExportInput,
+  format: 'svg' | 'png',
+  exportOptions: TableExportOptions = {},
 ): Promise<string | Blob> {
-  throw new Error('not implemented');
+  if (!input.state)
+    throw new Error(
+      `Table export to ${format} failed: the table has not drawn. Export after the table mounts and before destroy().`,
+    );
+  const options = staticOptions(input, input.state, exportOptions.state ?? 'current');
+  const { svg } = renderStaticParts(input.spec, options, defaultElementFactory);
+  await inlineImages(svg);
+  if (exportOptions.embedFonts ?? true) await embedFonts(svg);
+  if (format === 'svg') return exportSVG(svg);
+  try {
+    return await exportPNG(svg, { dpi: exportOptions.dpi, embedFonts: false });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Table PNG export failed while rasterizing the SVG: ${reason}`, {
+      cause: error,
+    });
+  }
+}
+
+/** The static render options that draw `state` (or the spec's initial view) as the mount would. */
+function staticOptions(
+  input: TableExportInput,
+  state: TableState,
+  which: 'current' | 'initial',
+): StaticRenderOptions {
+  const { theme, darkMode, watermark } = input.options;
+  return {
+    width: input.width,
+    theme,
+    // The static renderer cannot read the reader's color scheme, so `auto` is resolved here.
+    darkMode: resolveDarkMode(darkMode) ? 'force' : 'off',
+    watermark,
+    table:
+      which === 'initial'
+        ? { page: 0 }
+        : { sort: state.sort, search: state.search, page: state.page },
+  };
 }
