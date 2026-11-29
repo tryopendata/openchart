@@ -127,7 +127,7 @@ describe('DOM-free static rendering', () => {
     const sourceRoot = path.resolve(import.meta.dirname, '..');
     const paths = [
       'static.ts',
-      'static-render.ts',
+      'static-common.ts',
       'svg-renderer.ts',
       'barlist-renderer.ts',
       'theme-tokens.ts',
@@ -158,7 +158,7 @@ describe('DOM-free static rendering', () => {
       'renderers/legend.ts',
       'renderers/marks.ts',
       'renderers/svg-dom.ts',
-      'static-render.ts',
+      'static-common.ts',
       'svg-renderer.ts',
       'theme-tokens.ts',
       'tilemap-renderer.ts',

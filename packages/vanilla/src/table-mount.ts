@@ -27,7 +27,6 @@ import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
-import { exportTable } from './table-export';
 import { attachKeyboardNav } from './table-keyboard';
 import { resolveTablePresentation } from './table-presentation';
 import { markSelectedColumn, renderTable } from './table-renderer';
@@ -706,15 +705,15 @@ export function createTable(
   ): string | Promise<string | Blob> {
     if (format === 'csv') return exportCSVText();
     if (format === 'svg' || format === 'png') {
-      return exportTable(
-        {
-          spec: currentSpec,
-          width: getContainerDimensions().width,
-          state: drawnState(),
-          options: options ?? {},
-        },
-        format,
-        exportOptions,
+      const input = {
+        spec: currentSpec,
+        width: getContainerDimensions().width,
+        state: drawnState(),
+        options: options ?? {},
+      };
+      // Loaded on first use, so tables that never export an image skip the static renderer.
+      return import('./table-export').then(({ exportTable }) =>
+        exportTable(input, format, exportOptions),
       );
     }
     throw new Error(`Unsupported export format: ${format}. Use 'csv', 'svg' or 'png'.`);

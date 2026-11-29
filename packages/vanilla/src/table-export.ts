@@ -9,7 +9,8 @@ import { embedFonts, exportPNG, exportSVG } from './export';
 import { inlineImages } from './image-inline';
 import { defaultElementFactory } from './renderers/svg-dom';
 import { resolveDarkMode } from './resolve-dark-mode';
-import { renderStaticParts, type StaticRenderOptions } from './static-render';
+import type { StaticRenderOptions } from './static-common';
+import { renderStaticTableParts } from './static-table';
 import type { TableExportOptions, TableMountOptions, TableState } from './table-mount';
 
 /** What `exportTable` needs from a mounted table. */
@@ -47,7 +48,7 @@ export async function exportTable(
       `Table export to ${format} failed: the table has not drawn. Export after the table mounts and before destroy().`,
     );
   const options = staticOptions(input, input.state, exportOptions.state ?? 'current');
-  const { svg } = renderStaticParts(input.spec, options, defaultElementFactory);
+  const { svg } = renderStaticTableParts(input.spec, options, defaultElementFactory);
   await inlineImages(svg);
   if (exportOptions.embedFonts ?? true) await embedFonts(svg);
   if (format === 'svg') return exportSVG(svg);
