@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.2.3](https://github.com/tryopendata/openchart/compare/core-v9.2.2...core-v9.2.3) (2026-11-29)
+
+### Fixed
+
+- `compileChart`, `compileLayer` and every render no longer write into the spec they are given. Line, point, beeswarm, range and text marks, an area over a quantitative x, and a binned bar's x used to gain `scale: { zero: false }` on the caller's encoding, so a spec rendered and then saved came back with config the author never wrote. The default still applies to the compiled chart. ([#140](https://github.com/tryopendata/openchart/issues/140))
+- Text annotations added by double-click or moved by dragging their anchor on a temporal axis no longer disappear on the next compile. The edit API now writes the anchor as an ISO date string, the form a spec uses, instead of epoch ms. Annotations whose anchor is already an epoch-ms number (saved from those edits) are placed again; a four-digit number such as `2024` still means that year. ([#141](https://github.com/tryopendata/openchart/issues/141))
+- Small maps draw their geography instead of an empty frame. A world choropleth at 128 × 80 used to render nothing, labelled "Empty map", because its color legend took the whole frame. The map now gives way the way charts do: the legend band drops when it would leave the map under 40px, then chrome steps down (full, compact, hidden), and under 200px tall the default watermark hides and the default title shrinks. A map that still cannot be drawn describes its data in the alt text. Hosts receive `MAP_LEGEND_DROPPED` and `MAP_CHROME_REDUCED` diagnostics through `onDiagnostic`. ([#142](https://github.com/tryopendata/openchart/issues/142))
+
 ## [9.2.2](https://github.com/tryopendata/openchart/compare/core-v9.2.1...core-v9.2.2) (2026-11-27)
 
 Importing one visualization type now ships only that type. A React app that imports `Sankey` gets 178 kB minified (60 kB gzip) of OpenChart, down from 1,237 kB (413 kB gzip); the same holds for tables, bar lists, races, graphs and maps, in every package. See the [bundle size guide](https://openchart.steamfield.io/docs/get-started/bundle-size/) for what each import costs.
