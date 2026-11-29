@@ -70,6 +70,16 @@ export type ElementRef =
       index: number;
       /** Root-relative RFC 6901 JSON Pointer to the authored object this ref identifies (e.g. `/layer/0/annotations/2`, `/chrome/title`). Always set on refs the chart emits or returns; legend refs point at `/legend`. Edited properties are addressed by `EditOp.path`. */
       path?: string;
+    }
+  | {
+      /** A table column, as a table in `select` mode emits it. */
+      type: 'column';
+      /** The column's data key. */
+      key: string;
+      /** Position in the spec's `columns` array; tells two columns with one key apart. */
+      index: number;
+      /** `/columns/<index>` */
+      path?: string;
     };
 
 /** Helper constructors for ergonomic ElementRef creation. */
@@ -96,6 +106,12 @@ export const elementRef = {
   legendEntry: (series: string, index: number, path?: string): ElementRef => ({
     type: 'legend-entry',
     series,
+    index,
+    ...(path !== undefined ? { path } : {}),
+  }),
+  column: (key: string, index: number, path?: string): ElementRef => ({
+    type: 'column',
+    key,
     index,
     ...(path !== undefined ? { path } : {}),
   }),

@@ -7,6 +7,8 @@ import type {
   LayerSpec,
   RaceSpec,
   ResolvedTheme,
+  SortState,
+  TableSpec,
   ThemeConfig,
   TileMapSpec,
 } from '@opendata-ai/openchart-core';
@@ -15,6 +17,7 @@ import {
   isGeoMapSpec,
   isLayerSpec,
   isRaceSpec,
+  isTableSpec,
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
 import {
@@ -22,6 +25,7 @@ import {
   compileChart,
   compileGeoMap,
   compileLayer,
+  compileTable,
   compileTileMap,
 } from '@opendata-ai/openchart-engine';
 import { renderBarListSVG } from './barlist-renderer';
@@ -32,12 +36,14 @@ import { createIdScope, createRenderContext } from './render-context';
 import { applyRoleStyle, type ElementFactory, SVG_NS, XLINK_NS } from './renderers/svg-dom';
 import { StaticElement, serialize, staticFactory } from './static-dom';
 import { renderChartSVG } from './svg-renderer';
+import { renderTableSVG } from './table-svg-renderer';
 import { buildThemeStyleBlock } from './theme-style-block';
 import { renderTileMapSVG } from './tilemap-renderer';
 export interface StaticRenderOptions {
   /** Stable XML-safe prefix, unique for figures sharing one document. Defaults to `ocs-<hash of spec and options>`. */
   idPrefix?: string;
   width?: number;
+  /** Ignored for tables, whose height follows their rows. */
   height?: number;
   theme?: ThemeConfig;
   /** `auto` resolves to light without a browser. */
@@ -55,9 +61,19 @@ export interface StaticRenderOptions {
    * period). Defaults to the final period. Ignored for other specs.
    */
   t?: number;
+  /** Tables: the state to draw. Defaults to the spec's sort, no search, page 0. */
+  table?: { sort?: SortState | null; search?: string; page?: number };
 }
 const XMLNS_NS = 'http://www.w3.org/2000/xmlns/';
-export type StaticSpec = ChartSpec | LayerSpec | TileMapSpec | GeoMapSpec | BarListSpec | RaceSpec;
+/** Every spec `renderStaticSVG` draws. */
+export type StaticSpec =
+  | ChartSpec
+  | LayerSpec
+  | TileMapSpec
+  | GeoMapSpec
+  | BarListSpec
+  | RaceSpec
+  | TableSpec;
 /**
  * Internal to the package: split rendering from serialization for parity and
  * interleaving tests. The public `./static` entry exposes only `renderStaticSVG`.
@@ -75,9 +91,12 @@ export function renderStaticParts(
   if (precision !== null && (!Number.isInteger(precision) || precision < 0 || precision > 15))
     throw new Error('precision must be an integer between 0 and 15, or null.');
   const type = (spec as { type?: string }).type;
-  if (type && !['chart', 'layer', 'barlist', 'tilemap', 'map', 'geomap', 'race'].includes(type))
+  if (
+    type &&
+    !['chart', 'layer', 'barlist', 'tilemap', 'map', 'geomap', 'race', 'table'].includes(type)
+  )
     throw new Error(
-      `renderStaticSVG does not render "${type}"; supported: chart, layer, barlist, tilemap, geomap, race`,
+      `renderStaticSVG does not render "${type}"; supported: chart, layer, barlist, tilemap, geomap, race, table`,
     );
   const ctx = createRenderContext({
     factory,
@@ -112,6 +131,15 @@ export function renderStaticParts(
   } else if (tilemap) {
     const layout = compileTileMap(spec, compileOpts);
     svg = renderTileMapSVG(layout, { animate: false, context: ctx });
+    theme = layout.theme;
+  } else if (isTableSpec(spec)) {
+    const layout = compileTable(spec, {
+      ...compileOpts,
+      sort: options.table?.sort,
+      search: options.table?.search || undefined,
+      page: options.table?.page ?? 0,
+    });
+    svg = renderTableSVG(layout, { context: ctx });
     theme = layout.theme;
   } else if (isBarListSpec(spec)) {
     const layout = compileBarList(

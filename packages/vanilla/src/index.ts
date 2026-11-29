@@ -124,11 +124,23 @@ export { registerMarkRenderer, renderChartSVG } from './svg-renderer';
 export type { KeyboardNavOptions } from './table-keyboard';
 // Table keyboard navigation
 export { attachKeyboardNav } from './table-keyboard';
-export type { TableInstance, TableMountOptions, TableState } from './table-mount';
+export type {
+  TableExportOptions,
+  TableInstance,
+  TableInteractionMode,
+  TableMountOptions,
+  TableState,
+  TableUpdateOptions,
+} from './table-mount';
 // Table mount API
 export { createTable } from './table-mount';
+export type { TablePresentation } from './table-presentation';
+// Table layout mode and density at a width (shared by the live and static renderers)
+export { resolveTablePresentation } from './table-presentation';
 // Table renderer (for advanced usage / custom rendering)
 export { renderTable } from './table-renderer';
+// Static table SVG renderer (for advanced usage / custom rendering)
+export { renderTableSVG } from './table-svg-renderer';
 export type { TextEditOverlayConfig } from './text-edit-overlay';
 export { createTextEditOverlay } from './text-edit-overlay';
 export type { TileMapInstance, TileMapMountOptions } from './tilemap-mount';

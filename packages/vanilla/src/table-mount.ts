@@ -14,29 +14,22 @@ import { applyPriorityTable } from './table-responsive';
 import type {
   CompileTableOptions,
   DarkMode,
+  ElementRef,
   SortState,
   TableLayout,
   TableSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { BREAKPOINT_COMPACT_MAX } from '@opendata-ai/openchart-core';
 import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
+import type { PNGExportOptions } from './export';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
+import { exportTable } from './table-export';
 import { attachKeyboardNav } from './table-keyboard';
+import { resolveTablePresentation } from './table-presentation';
 import { renderTable } from './table-renderer';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/** Width a text column needs before its values start wrapping. */
-const MIN_READABLE_COLUMN_WIDTH = 96;
-
-/** Below this width even a two-column table reads better condensed. */
-const AUTO_CONDENSE_MAX_WIDTH = 560;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -48,6 +41,15 @@ export interface TableState {
   page: number;
 }
 
+/**
+ * What a table lets the reader do with its columns.
+ *
+ * - `'read'`: reader sorting, search and paging only.
+ * - `'select'`: a header's label is a button that selects its column through
+ *   `onSelect`; the sort button beside it still sorts.
+ */
+export type TableInteractionMode = 'read' | 'select';
+
 export interface TableMountOptions {
   theme?: ThemeConfig;
   darkMode?: DarkMode;
@@ -58,12 +60,46 @@ export interface TableMountOptions {
   onRowClick?: (row: Record<string, unknown>) => void;
   onStateChange?: (state: TableState) => void;
   externalState?: { sort?: SortState | null; search?: string; page?: number };
+  /** `select`: a header's label is a button that selects its column; the sort button still sorts. Defaults to `read`. */
+  interaction?: TableInteractionMode;
+  /** Fired with a `column` ref when the reader selects a column in `select` mode. */
+  onSelect?: (element: ElementRef) => void;
+  /** Fired when the reader clears the column selection in `select` mode. */
+  onDeselect?: () => void;
+  /** The column drawn as selected at mount. `null` or omitted selects nothing. */
+  selectedElement?: ElementRef | null;
+}
+
+/** Options for `TableInstance.update`. */
+export interface TableUpdateOptions {
+  /** The column drawn as selected after the update. `null` clears it; omitted keeps the current selection. */
+  selectedElement?: ElementRef | null;
+}
+
+/** Options for a table's SVG or PNG export. */
+export interface TableExportOptions extends PNGExportOptions {
+  /** `current` (default): what the reader sees now. `initial`: spec sort, no search, first page. */
+  state?: 'current' | 'initial';
 }
 
 export interface TableInstance {
-  update(spec: TableSpec): void;
+  /** Re-compile and re-render with a new spec. */
+  update(spec: TableSpec, options?: TableUpdateOptions): void;
   resize(): void;
+  /** All filtered and sorted rows as CSV text, not just the current page. */
   export(format: 'csv'): string;
+  /**
+   * The table as standalone SVG text, drawn at the container's width.
+   *
+   * @throws Rejects when the table has not drawn or its SVG cannot be rendered.
+   */
+  export(format: 'svg', options?: TableExportOptions): Promise<string>;
+  /**
+   * The table as a PNG, drawn at the container's width times `dpi`.
+   *
+   * @throws Rejects when the table has not drawn or rasterizing fails.
+   */
+  export(format: 'png', options?: TableExportOptions): Promise<Blob>;
   getState(): TableState;
   setState(partial: Partial<TableState>): void;
   destroy(): void;
@@ -231,36 +267,27 @@ export function createTable(
   }
 
   /**
-   * Apply responsive classes based on container width.
-   *
-   * Cards mode below 400px; auto-condense only under real content pressure
-   * (more columns than the width can give 96px each, or a narrow embed).
-   * `getBreakpoint` calls everything up to 700px "medium", so keying on it
-   * condensed every 600-720px editorial column that had room to breathe.
-   * An explicit `density` (or the deprecated `compact`) always wins.
+   * Apply the responsive classes `resolveTablePresentation` picks for the
+   * container width. An explicit `density` (or the deprecated `compact`) is
+   * already on the wrapper from the renderer, so only automatic density
+   * toggles classes here.
    */
   function applyBreakpointClass(): void {
     if (!wrapperElement) return;
     const { width } = getContainerDimensions();
-
-    const compact = width < BREAKPOINT_COMPACT_MAX;
-    wrapperElement.classList.toggle(
-      'oc-table--cards',
-      compact && (currentSpec.mobileLayout ?? 'cards') === 'cards',
+    const presentation = resolveTablePresentation(
+      currentSpec,
+      currentLayout?.columns.length ?? 0,
+      width,
     );
+
+    wrapperElement.classList.toggle('oc-table--cards', presentation.mode === 'cards');
     if (currentLayout)
-      applyPriorityTable(
-        wrapperElement,
-        currentLayout,
-        compact && currentSpec.mobileLayout === 'priority',
-      );
+      applyPriorityTable(wrapperElement, currentLayout, presentation.mode === 'priority');
 
     if (currentSpec.density !== undefined) return;
 
-    const columns = currentLayout?.columns.length ?? 0;
-    const condensed =
-      columns * MIN_READABLE_COLUMN_WIDTH > width || width < AUTO_CONDENSE_MAX_WIDTH;
-
+    const condensed = presentation.density === 'condensed';
     wrapperElement.classList.toggle('oc-table--condensed', condensed);
     wrapperElement.classList.toggle('oc-table--compact', condensed);
     wrapperElement.classList.toggle('oc-table--regular', !condensed);
@@ -535,7 +562,7 @@ export function createTable(
     }
   }
 
-  function update(newSpec: TableSpec): void {
+  function update(newSpec: TableSpec, _updateOptions?: TableUpdateOptions): void {
     if (destroyed) return;
     rerender(newSpec);
   }
@@ -546,11 +573,36 @@ export function createTable(
     rerender();
   }
 
-  function doExport(format: 'csv'): string {
-    if (format !== 'csv') {
-      throw new Error(`Unsupported export format: ${format}`);
+  function doExport(format: 'csv'): string;
+  function doExport(format: 'svg', exportOptions?: TableExportOptions): Promise<string>;
+  function doExport(format: 'png', exportOptions?: TableExportOptions): Promise<Blob>;
+  function doExport(
+    format: 'csv' | 'svg' | 'png',
+    exportOptions?: TableExportOptions,
+  ): string | Promise<string | Blob> {
+    if (format === 'csv') return exportCSVText();
+    if (format === 'svg' || format === 'png') {
+      return exportTable(
+        {
+          spec: currentSpec,
+          width: getContainerDimensions().width,
+          state: drawnState(),
+          options: options ?? {},
+        },
+        format,
+        exportOptions,
+      );
     }
+    throw new Error(`Unsupported export format: ${format}. Use 'csv', 'svg' or 'png'.`);
+  }
 
+  /** The state the reader sees now, with the sort the layout resolved; null before a draw. */
+  function drawnState(): TableState | null {
+    if (!wrapperElement || !currentLayout) return null;
+    return { ...getState(), sort: currentLayout.sort ?? null };
+  }
+
+  function exportCSVText(): string {
     // Export all filtered/sorted data (not just current page)
     // Re-compile without pagination
     const state = getState();

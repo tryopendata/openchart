@@ -62,7 +62,7 @@ describe('DOM-free static rendering', () => {
     expect(b.next('oc-clip')).toBe('b-oc-clip-0');
     expect(a.next('oc-grad')).toBe('a-oc-grad-1');
   });
-  it.each(['table', 'graph', 'sankey'])('names unsupported %s specs', (type) => {
+  it.each(['graph', 'sankey'])('names unsupported %s specs', (type) => {
     expect(() => renderStaticSVG({ type } as never)).toThrow(
       `renderStaticSVG does not render "${type}"; supported: chart, layer, barlist, tilemap, geomap`,
     );
