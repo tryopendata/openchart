@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Fixed
 
 - `compileChart`, `compileLayer` and every render no longer write into the spec they are given. Line, point, beeswarm, range and text marks, an area over a quantitative x, and a binned bar's x used to gain `scale: { zero: false }` on the caller's encoding, so a spec rendered and then saved came back with config the author never wrote. The default still applies to the compiled chart. ([#140](https://github.com/tryopendata/openchart/issues/140))
+- Text annotations added by double-click or moved by dragging their anchor on a temporal axis no longer disappear on the next compile. The edit API now writes the anchor as an ISO date string, the form a spec uses, instead of epoch ms. Annotations whose anchor is already an epoch-ms number (saved from those edits) are placed again; a four-digit number such as `2024` still means that year. ([#141](https://github.com/tryopendata/openchart/issues/141))
 
 ## [9.2.2] - 2026-11-27
 
