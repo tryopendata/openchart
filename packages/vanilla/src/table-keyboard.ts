@@ -1,6 +1,7 @@
 /**
  * Table keyboard navigation: arrow-key cell navigation, Enter to sort,
- * Escape to clear search, and aria-activedescendant management.
+ * Escape to clear search, and aria-activedescendant management. In select
+ * mode, Enter or Space on a header label selects its column.
  *
  * Designed to be wired up by table-mount.ts after render. Returns a
  * cleanup function to remove listeners on re-render or destroy.
@@ -23,6 +24,10 @@ export interface KeyboardNavOptions {
   onClearSearch: () => void;
   /** Callback to announce text to screen readers via the live region. */
   onAnnounce: (message: string) => void;
+  /** Select mode: Enter or Space on a header label selects the column at this spec position. */
+  onSelectColumn?: (index: number) => void;
+  /** Leave Escape in an empty search box unhandled, so it reaches the table's deselect. */
+  releaseEmptySearchEscape?: boolean;
 }
 
 interface CellPosition {
@@ -232,6 +237,11 @@ export function attachKeyboardNav(options: KeyboardNavOptions): () => void {
       case 'Enter':
       case ' ': {
         e.preventDefault();
+        const selectButton = (e.target as Element).closest<HTMLElement>('.oc-table-col-select');
+        if (selectButton && options.onSelectColumn) {
+          options.onSelectColumn(Number(selectButton.dataset.columnIndex));
+          break;
+        }
         const sortColumn = th.getAttribute('data-column');
         const sortBtn = th.querySelector('[data-sort-column]');
         if (sortColumn && sortBtn) {
@@ -246,14 +256,14 @@ export function attachKeyboardNav(options: KeyboardNavOptions): () => void {
   const searchInput = wrapper.querySelector('.oc-table-search input') as HTMLInputElement | null;
 
   function handleSearchKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      onClearSearch();
-      // The host may replace the body; focus the old one only if it survived.
-      if (tbody?.isConnected) {
-        tbody.focus();
-        onAnnounce('Search cleared');
-      }
+    if (e.key !== 'Escape') return;
+    if (options.releaseEmptySearchEscape && !searchInput?.value) return;
+    e.preventDefault();
+    onClearSearch();
+    // The host may replace the body; focus the old one only if it survived.
+    if (tbody?.isConnected) {
+      tbody.focus();
+      onAnnounce('Search cleared');
     }
   }
 

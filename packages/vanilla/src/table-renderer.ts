@@ -18,7 +18,14 @@ import { stampThemeProperties } from './theme-tokens';
 export interface TableRenderOptions {
   /** Whether to apply entrance animation on this render. */
   animate?: boolean;
+  /** Draw each header label as a button that selects its column (`interaction: 'select'`). */
+  selectColumns?: boolean;
+  /** The color `table-select.css` draws the selected column in; the theme's text color when omitted. */
+  selectionColor?: string;
 }
+
+/** Custom property `table-select.css` reads the selection color from. */
+const SELECTION_COLOR_PROPERTY = '--oc-table-selection-color';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -83,16 +90,28 @@ function renderChromeBlock(
 // Table head
 // ---------------------------------------------------------------------------
 
+/** A header label that selects its column; `data-column-index` is the column's spec position. */
+function renderColumnSelectButton(label: string, index: number): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'oc-table-col-select';
+  button.setAttribute('aria-pressed', 'false');
+  button.setAttribute('data-column-index', String(index));
+  button.textContent = label;
+  return button;
+}
+
 function renderThead(
   columns: ResolvedColumn[],
   sort: TableLayout['sort'],
+  selectColumns: boolean,
 ): HTMLTableSectionElement {
   const thead = document.createElement('thead');
   thead.setAttribute('role', 'rowgroup');
   const tr = document.createElement('tr');
   tr.setAttribute('role', 'row');
 
-  for (const col of columns) {
+  for (const [index, col] of columns.entries()) {
     const th = document.createElement('th');
     th.setAttribute('scope', 'col');
     th.setAttribute('role', 'columnheader');
@@ -107,9 +126,11 @@ function renderThead(
     th.setAttribute('aria-sort', ariaSortValue);
     th.setAttribute('data-column', col.key);
 
-    // Label
-    const labelSpan = document.createTextNode(col.label);
-    th.appendChild(labelSpan);
+    th.appendChild(
+      selectColumns
+        ? renderColumnSelectButton(col.label, index)
+        : document.createTextNode(col.label),
+    );
 
     // Sort button
     if (col.sortable) {
@@ -329,6 +350,10 @@ export function renderTable(
     }
   }
 
+  if (opts?.selectColumns && opts.selectionColor) {
+    wrapper.style.setProperty(SELECTION_COLOR_PROPERTY, opts.selectionColor);
+  }
+
   // Apply class modifiers
   wrapper.classList.add(`oc-table--${layout.density}`);
   if (layout.striped) {
@@ -374,7 +399,7 @@ export function renderTable(
     table.appendChild(caption);
 
     // Thead
-    table.appendChild(renderThead(layout.columns, layout.sort));
+    table.appendChild(renderThead(layout.columns, layout.sort, opts?.selectColumns ?? false));
 
     // Tbody
     table.appendChild(renderTbody(layout.rows, layout.columns));
@@ -424,4 +449,26 @@ export function renderTable(
 
   container.appendChild(wrapper);
   return wrapper;
+}
+
+/**
+ * Mark one column of a rendered table as selected, or none.
+ *
+ * The header cell and every body and totals cell at `index` get
+ * `data-selected`, and each column select button's `aria-pressed` follows.
+ * `table-select.css` draws the mark; no inline style is written.
+ *
+ * @param wrapper - The element `renderTable` returned.
+ * @param index - The selected column's position in the layout's columns, or `null` for none.
+ */
+export function markSelectedColumn(wrapper: HTMLElement, index: number | null): void {
+  for (const row of wrapper.querySelectorAll('thead tr, tbody tr, tfoot tr')) {
+    for (const [position, cell] of [...row.children].entries()) {
+      cell.toggleAttribute('data-selected', position === index);
+    }
+  }
+  for (const button of wrapper.querySelectorAll<HTMLElement>('.oc-table-col-select')) {
+    const pressed = Number(button.dataset.columnIndex) === index;
+    button.setAttribute('aria-pressed', String(pressed));
+  }
 }

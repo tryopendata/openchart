@@ -20,6 +20,7 @@ import type {
   TableSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
+import { elementRef } from '@opendata-ai/openchart-core';
 import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
@@ -29,7 +30,7 @@ import { resolveDarkMode } from './resolve-dark-mode';
 import { exportTable } from './table-export';
 import { attachKeyboardNav } from './table-keyboard';
 import { resolveTablePresentation } from './table-presentation';
-import { renderTable } from './table-renderer';
+import { markSelectedColumn, renderTable } from './table-renderer';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -68,6 +69,12 @@ export interface TableMountOptions {
   onDeselect?: () => void;
   /** The column drawn as selected at mount. `null` or omitted selects nothing. */
   selectedElement?: ElementRef | null;
+  /**
+   * CSS color for the selected column's header outline and cell fill in
+   * `select` mode, so a host can match its own selection color. Defaults to
+   * the theme's text color.
+   */
+  selectionColor?: string;
 }
 
 /** Options for `TableInstance.update`. */
@@ -136,6 +143,44 @@ function cycleSort(current: SortState | null, column: string): SortState | null 
 }
 
 // ---------------------------------------------------------------------------
+// Column selection
+// ---------------------------------------------------------------------------
+
+/** A selected column: its key and its position in the spec's `columns`. */
+interface ColumnSelection {
+  key: string;
+  index: number;
+}
+
+/** The column a host ref names; null for no ref or a ref to anything but a column. */
+function toColumnSelection(ref: ElementRef | null | undefined): ColumnSelection | null {
+  if (!ref || ref.type !== 'column') return null;
+  return { key: ref.key, index: ref.index };
+}
+
+/** The selection while the layout still has its key at its position, else null. */
+function selectionInLayout(
+  selection: ColumnSelection | null,
+  layout: TableLayout,
+): ColumnSelection | null {
+  if (!selection) return null;
+  return layout.columns[selection.index]?.key === selection.key ? selection : null;
+}
+
+/** The `column` ref `onSelect` reports, with its spec path. */
+function toColumnRef(selection: ColumnSelection): ElementRef {
+  return elementRef.column(selection.key, selection.index, `/columns/${selection.index}`);
+}
+
+/** What `update()` changes only once the new spec compiles. */
+interface PendingUpdate {
+  /** The sort to compile the new spec with, in place of the current state's. */
+  sort: SortState | null | undefined;
+  /** Store the update's sort and selection; runs after a successful compile, before drawing. */
+  commit(): void;
+}
+
+// ---------------------------------------------------------------------------
 // Main API
 // ---------------------------------------------------------------------------
 
@@ -179,6 +224,8 @@ export function createTable(
   let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const isControlled = options?.externalState !== undefined;
+  const selectMode = options?.interaction === 'select';
+  let selectedColumn = selectMode ? toColumnSelection(options?.selectedElement) : null;
 
   function getState(): TableState {
     if (isControlled && options?.externalState) {
@@ -214,7 +261,7 @@ export function createTable(
     }
   }
 
-  function compile(candidate = currentSpec): TableLayout {
+  function compile(candidate: TableSpec, pending?: PendingUpdate): TableLayout {
     const state = getState();
     const darkMode = resolveDarkMode(options?.darkMode);
     const { width } = getContainerDimensions();
@@ -229,7 +276,7 @@ export function createTable(
       // cycled sorting off and expects the original row order back. A
       // controlled caller's natural initial `sort: null` means "no opinion"
       // until the user has actually touched sorting.
-      sort: resolveEffectiveSort(state),
+      sort: pending ? pending.sort : resolveEffectiveSort(state),
       search: state.search || undefined,
       page: state.page,
     };
@@ -293,11 +340,12 @@ export function createTable(
     wrapperElement.classList.toggle('oc-table--regular', !condensed);
   }
 
-  function render(candidate = currentSpec): void {
+  function render(candidate = currentSpec, pending?: PendingUpdate): void {
     if (destroyed) return;
 
-    // Keep the previous view usable if validation or compilation rejects an edit.
-    const nextLayout = compile(candidate);
+    // Keep the previous view and state if validation or compilation rejects an edit.
+    const nextLayout = compile(candidate, pending);
+    pending?.commit();
     const active = document.activeElement as HTMLElement | null;
     const bodyFocused = active === wrapperElement?.querySelector('tbody');
     const focusedCell = wrapperElement?.querySelector('.oc-table-cell-focus');
@@ -336,7 +384,11 @@ export function createTable(
       currentLayout.rows.length > 0,
       !!currentLayout.animation?.enter,
     );
-    wrapperElement = renderTable(currentLayout, container, { animate: shouldAnimate });
+    wrapperElement = renderTable(currentLayout, container, {
+      animate: shouldAnimate,
+      selectColumns: selectMode,
+      selectionColor: options?.selectionColor,
+    });
 
     // Set up the entrance on first animated render. It holds paused until the
     // table scrolls into view; the cleanup only starts once it plays.
@@ -360,6 +412,11 @@ export function createTable(
 
     // Apply responsive breakpoint
     applyBreakpointClass();
+
+    if (selectMode) {
+      selectedColumn = selectionInLayout(selectedColumn, currentLayout);
+      markSelectedColumn(wrapperElement, selectedColumn?.index ?? null);
+    }
 
     // Add clickable class if onRowClick is provided
     if (options?.onRowClick) {
@@ -408,6 +465,8 @@ export function createTable(
           announce('Search cleared');
         },
         onAnnounce: announce,
+        onSelectColumn: selectMode ? selectColumn : undefined,
+        releaseEmptySearchEscape: selectMode,
       });
     }
     if (bodyFocused) wrapperElement?.querySelector<HTMLElement>('tbody')?.focus();
@@ -442,6 +501,14 @@ export function createTable(
     ) as HTMLInputElement | null;
     if (searchInput) {
       searchInput.addEventListener('input', handleSearchInput);
+    }
+
+    if (selectMode) {
+      for (const btn of wrapperElement.querySelectorAll('.oc-table-col-select')) {
+        btn.addEventListener('click', handleColumnSelectClick);
+      }
+      // On the wrapper, so Escape deselects whatever is drawn, the empty state included.
+      wrapperElement.addEventListener('keydown', handleDeselectKeydown);
     }
 
     // Pagination buttons
@@ -480,6 +547,34 @@ export function createTable(
     if (!isControlled) {
       rerender();
     }
+  }
+
+  function handleColumnSelectClick(e: Event): void {
+    const button = e.currentTarget as HTMLElement;
+    selectColumn(Number(button.dataset.columnIndex));
+  }
+
+  /** Select the column at `index` for the host and mark it. */
+  function selectColumn(index: number): void {
+    const column = currentLayout.columns[index];
+    if (!column || !wrapperElement) return;
+    selectedColumn = { key: column.key, index };
+    markSelectedColumn(wrapperElement, index);
+    options?.onSelect?.(toColumnRef(selectedColumn));
+  }
+
+  /** Escape that no control inside the table already handled, such as clearing a search. */
+  function handleDeselectKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    deselectColumn();
+  }
+
+  /** Clear the reader's column selection and tell the host. */
+  function deselectColumn(): void {
+    if (!selectedColumn) return;
+    selectedColumn = null;
+    if (wrapperElement) markSelectedColumn(wrapperElement, null);
+    options?.onDeselect?.();
   }
 
   function handleSearchInput(e: Event): void {
@@ -535,7 +630,7 @@ export function createTable(
   /**
    * Re-render the table, preserving search input focus across the DOM rebuild.
    */
-  function rerender(candidate = currentSpec): void {
+  function rerender(candidate = currentSpec, pending?: PendingUpdate): void {
     if (destroyed) return;
 
     // Capture current search input state before re-render
@@ -547,7 +642,7 @@ export function createTable(
     const selectionStart = searchInput?.selectionStart ?? 0;
     const selectionEnd = searchInput?.selectionEnd ?? 0;
 
-    render(candidate);
+    render(candidate, pending);
 
     // Restore search focus after re-render
     if (hadFocus) {
@@ -562,9 +657,38 @@ export function createTable(
     }
   }
 
-  function update(newSpec: TableSpec, _updateOptions?: TableUpdateOptions): void {
+  function update(newSpec: TableSpec, updateOptions?: TableUpdateOptions): void {
     if (destroyed) return;
-    rerender(newSpec);
+    const specSort = newSpec.sort ?? null;
+    const specSortChanged = !sameSort(specSort, currentSpec.sort ?? null);
+    const selection =
+      selectMode && updateOptions?.selectedElement !== undefined
+        ? toColumnSelection(updateOptions.selectedElement)
+        : selectedColumn;
+
+    // A spec without a sort compiles to its default order, as an untouched table does.
+    rerender(newSpec, {
+      sort: specSortChanged ? (specSort ?? undefined) : resolveEffectiveSort(getState()),
+      commit() {
+        if (specSortChanged) dropReaderSort(specSort);
+        selectedColumn = selection;
+      },
+    });
+    if (specSortChanged && isControlled) options?.onStateChange?.(getState());
+  }
+
+  /**
+   * Hand sorting back to the spec after the spec's own sort changed, so a
+   * new default is drawn even when the reader sorted by a header earlier.
+   * A controlled host's state takes the spec sort; it is told after the draw.
+   */
+  function dropReaderSort(specSort: SortState | null): void {
+    sortTouched = false;
+    if (isControlled && options?.externalState) {
+      options.externalState.sort = specSort;
+      return;
+    }
+    internalState.sort = null;
   }
 
   function resize(): void {
