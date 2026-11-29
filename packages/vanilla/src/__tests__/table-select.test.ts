@@ -199,6 +199,18 @@ describe('table select mode', () => {
     expectColumnMarked(container, 1, 'Age');
   });
 
+  it("treats the shared 'edit' mode as select, since a table has no edit gestures", () => {
+    const onSelect = vi.fn();
+    const { container } = mountTable(makeSpec(), { interaction: 'edit', onSelect });
+
+    selectButton(container, 'Age').click();
+
+    expect(onSelect.mock.calls).toEqual([
+      [{ type: 'column', key: 'age', index: 1, path: '/columns/1' }],
+    ]);
+    expectColumnMarked(container, 1, 'Age');
+  });
+
   it('moves the selection when another header label is clicked', () => {
     const onSelect = vi.fn();
     const { container } = mountTable(makeSpec(), { interaction: 'select', onSelect });

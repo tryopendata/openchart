@@ -25,6 +25,7 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
+import type { InteractionMode } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import { attachKeyboardNav } from './table-keyboard';
@@ -47,8 +48,10 @@ export interface TableState {
  * - `'read'`: reader sorting, search and paging only.
  * - `'select'`: a header's label is a button that selects its column through
  *   `onSelect`; the sort button beside it still sorts.
+ * - `'edit'`: the same as `'select'`. Tables have no edit gestures; the mode is
+ *   accepted so hosts can pass every mount the same `InteractionMode`.
  */
-export type TableInteractionMode = 'read' | 'select';
+export type TableInteractionMode = InteractionMode;
 
 export interface TableMountOptions {
   theme?: ThemeConfig;
@@ -60,7 +63,7 @@ export interface TableMountOptions {
   onRowClick?: (row: Record<string, unknown>) => void;
   onStateChange?: (state: TableState) => void;
   externalState?: { sort?: SortState | null; search?: string; page?: number };
-  /** `select`: a header's label is a button that selects its column; the sort button still sorts. Defaults to `read`. */
+  /** `select` (or `edit`): a header's label is a button that selects its column; the sort button still sorts. Defaults to `read`. */
   interaction?: TableInteractionMode;
   /** Fired with a `column` ref when the reader selects a column in `select` mode. */
   onSelect?: (element: ElementRef) => void;
@@ -223,7 +226,7 @@ export function createTable(
   let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const isControlled = options?.externalState !== undefined;
-  const selectMode = options?.interaction === 'select';
+  const selectMode = options?.interaction === 'select' || options?.interaction === 'edit';
   let selectedColumn = selectMode ? toColumnSelection(options?.selectedElement) : null;
 
   function getState(): TableState {
