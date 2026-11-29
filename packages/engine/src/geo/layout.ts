@@ -1,4 +1,11 @@
-import type { Rect } from '@opendata-ai/openchart-core';
+import type { ChromeMode, Rect } from '@opendata-ai/openchart-core';
+
+/**
+ * Least map height a reservation may leave: the same 40px floor a chart keeps
+ * for its plot (`MIN_CHART_HEIGHT`, layout/stack.ts). Kept here so the geo
+ * frame does not import the Cartesian layout stack.
+ */
+export const MIN_GEO_MAP_HEIGHT = 40;
 
 /** Chrome and padding define the map frame independently of projection aspect ratio. */
 export function geoMapFullArea(
@@ -18,6 +25,36 @@ export function geoMapFullArea(
         ? height - padding * 2
         : height - topHeight - bottomHeight - padding * 2,
   };
+}
+
+/**
+ * Step authored chrome down (full -> compact -> hidden) while it leaves the map
+ * frame under `MIN_GEO_MAP_HEIGHT`, the ladder charts use (layout/budget.ts).
+ * The frame measured here holds no legend: the band yields before chrome does
+ * (`planGeoMapFrame`), since authored chrome outranks a generated key. A step
+ * that frees no height is skipped, and `onReduced` fires once with the mode kept.
+ */
+export function fitGeoMapChrome<C>(
+  chromeAt: (mode: ChromeMode) => C,
+  areaFor: (chrome: C) => Rect,
+  canReduce: boolean,
+  onReduced: (mode: 'compact' | 'hidden') => void,
+): { chrome: C; area: Rect } {
+  let chrome = chromeAt('full');
+  let area = areaFor(chrome);
+  if (!canReduce) return { chrome, area };
+  let reducedTo: 'compact' | 'hidden' | undefined;
+  for (const mode of ['compact', 'hidden'] as const) {
+    if (area.height >= MIN_GEO_MAP_HEIGHT) break;
+    const next = chromeAt(mode);
+    const nextArea = areaFor(next);
+    if (nextArea.height <= area.height) continue;
+    chrome = next;
+    area = nextArea;
+    reducedTo = mode;
+  }
+  if (reducedTo) onReduced(reducedTo);
+  return { chrome, area };
 }
 
 /** Measured map reservations, resolved before the single projection fit. */
@@ -161,6 +198,8 @@ export function planGeoMapFrame(
   viewport: { width: number; height: number },
 ): GeoMapFrame & {
   sideLegend?: Rect;
+  /** The band legend yielded its reservation to the map; draw no band keys. */
+  legendDropped?: boolean;
   diagnostics: import('@opendata-ai/openchart-core').DesignDiagnostic[];
 } {
   const diagnostics: import('@opendata-ai/openchart-core').DesignDiagnostic[] = [];
@@ -189,7 +228,22 @@ export function planGeoMapFrame(
       message: 'Inline legends do not apply to maps; using the top band.',
     });
   }
-  return { ...reserveGeoMapArea(fullArea, legendBlockHeight, bandPosition), diagnostics };
+  const band = reserveGeoMapArea(fullArea, legendBlockHeight, bandPosition);
+  // The geography outranks its key, as a chart's marks outrank its legend:
+  // a band that would squeeze the map under the plot minimum yields the frame.
+  if (legendBlockHeight > 0 && band.area.height < MIN_GEO_MAP_HEIGHT) {
+    diagnostics.push({
+      code: 'MAP_LEGEND_DROPPED',
+      severity: 'info',
+      status: 'failed',
+      path: '/legend',
+      viewport,
+      origin: 'default',
+      message: `The legend would leave the map under ${MIN_GEO_MAP_HEIGHT}px of height; drawing the map without it.`,
+    });
+    return { ...reserveGeoMapArea(fullArea, 0, bandPosition), legendDropped: true, diagnostics };
+  }
+  return { ...band, diagnostics };
 }
 
 /** Complete continuous-key ink extent, measured before choosing a side gutter. */

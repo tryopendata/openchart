@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Small maps draw their geography instead of an empty frame. A world choropleth at 128 × 80 used to render nothing, labelled "Empty map", because its color legend took the whole frame. The map now gives way the way charts do: the legend band drops when it would leave the map under 40px, then chrome steps down (full, compact, hidden), and under 200px tall the default watermark hides and the default title shrinks. A map that still cannot be drawn describes its data in the alt text. Hosts receive `MAP_LEGEND_DROPPED` and `MAP_CHROME_REDUCED` diagnostics through `onDiagnostic`. ([#142](https://github.com/tryopendata/openchart/issues/142))
+
 ## [9.2.2] - 2026-11-27
 
 Importing one visualization type now ships only that type. A React app that imports `Sankey` gets 178 kB minified (60 kB gzip) of OpenChart, down from 1,237 kB (413 kB gzip); the same holds for tables, bar lists, races, graphs and maps, in every package. See the [bundle size guide](https://openchart.steamfield.io/docs/get-started/bundle-size/) for what each import costs.

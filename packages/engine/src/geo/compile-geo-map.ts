@@ -26,6 +26,7 @@ import {
   estimateTextWidth,
   formatNumber,
   getBreakpoint,
+  getHeightClass,
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   mergeThemeConfig,
@@ -59,8 +60,10 @@ import { buildGeoColorKey, geoColorKeyReserve } from './color-key';
 import { joinDataToFeatures } from './join';
 import { compilePreparedGeoLabels, hasGeoLabels, prepareGeoLabels } from './labels';
 import {
+  fitGeoMapChrome,
   geoMapFullArea,
   geoMapZoomControlsBounds,
+  MIN_GEO_MAP_HEIGHT,
   measureGeoContinuousKey,
   measureGeoKeyText,
   measureGeoSizeKey,
@@ -325,9 +328,15 @@ function compileGeoMapImpl(
   // 2. Validate geo features
   const topology = validateGeoFeatures(mapSpec.geo);
 
-  // Resolve watermark
+  // Resolve watermark. Like a chart's, the default brand band auto-hides on
+  // containers under 200px tall (compile/display-defaults.ts watermarkResolver):
+  // on a dashboard tile it would take the room the geography needs.
+  // An explicit spec or host watermark wins at any height.
   const rawWatermark = spec.watermark;
-  const watermark = rawWatermark !== undefined ? mapSpec.watermark : (options.watermark ?? true);
+  const heightClass = getHeightClass(options.height);
+  const defaultWatermark = heightClass !== 'minimal' && heightClass !== 'cramped';
+  const watermark =
+    rawWatermark !== undefined ? mapSpec.watermark : (options.watermark ?? defaultWatermark);
 
   // 3. Resolve theme
   const mergedThemeConfig = mergeThemeConfig(mapSpec.theme, options.theme);
@@ -344,18 +353,7 @@ function compileGeoMapImpl(
       ? Math.max(HPAD_COMPACT_MIN, Math.round(theme.spacing.padding * HPAD_COMPACT_FRACTION))
       : theme.spacing.padding;
 
-  // 4. Chrome
-  const chrome = computeChrome(
-    mapSpec.chrome,
-    theme,
-    options.width,
-    options.measureText,
-    'full',
-    padding,
-    watermark,
-  );
-
-  // 5. Drawing area
+  // 4-5. Chrome and drawing area
   // In 'grow' mode the plot keeps the full height budget (chrome is not
   // subtracted). The returned SVG height is already content-driven (it sums
   // chrome.bottomHeight + content + padding below), so it grows naturally when
@@ -367,24 +365,49 @@ function compileGeoMapImpl(
     spec as { chromeLayout?: 'subtract' | 'grow' } | undefined,
     options,
   );
-  let fullArea = geoMapFullArea(
-    options.width,
-    options.height,
-    padding,
-    chrome.topHeight,
-    chrome.bottomHeight,
-    chromeLayout,
+  const { chrome, area: chromeArea } = fitGeoMapChrome(
+    (mode) =>
+      computeChrome(
+        mapSpec.chrome,
+        theme,
+        options.width,
+        options.measureText,
+        mode,
+        padding,
+        watermark,
+        0,
+        // The cramped 100-199px range shrinks the default title, as on charts
+        // (layout/plan.ts), so a tile keeps its label instead of losing the map.
+        heightClass === 'cramped',
+      ),
+    (resolved) =>
+      geoMapFullArea(
+        options.width,
+        options.height,
+        padding,
+        resolved.topHeight,
+        resolved.bottomHeight,
+        chromeLayout,
+      ),
+    chromeLayout !== 'grow' && !!mapSpec.chrome,
+    (mode) =>
+      options.onDiagnostic?.({
+        code: 'MAP_CHROME_REDUCED',
+        severity: 'info',
+        status: 'failed',
+        path: '/chrome',
+        viewport: { width: options.width, height: options.height },
+        origin: 'author',
+        message: `Full chrome would leave the map under ${MIN_GEO_MAP_HEIGHT}px of height; using ${mode} chrome.`,
+      }),
   );
+  let fullArea = chromeArea;
 
   if ((fullArea.width <= 0 || fullArea.height <= 0) && mapSpec.geo.insets?.length)
     throw new GeoViewGeometryError(
       'GEO_INSET_SPACE',
       'No positive geographic frame is available for the authored insets.',
     );
-  if ((fullArea.width <= 0 || fullArea.height <= 0) && !hasGeoLabels(mapSpec)) {
-    return emptyLayout(chrome, theme, options, watermark);
-  }
-
   // 6. Parse TopoJSON -> GeoJSON
   const viewsEnabled =
     mapSpec.geo.objectKey !== undefined ||
@@ -401,6 +424,15 @@ function compileGeoMapImpl(
     ? selectGeoInsetFeatures(geoCollection.features, mapSpec.geo.insets ?? [])
     : undefined;
   const geoFeatures = geoCollection.features;
+  // Nothing drawable still has data to describe: the alt text names it.
+  const emptyAltText = describeGeoMap(
+    geoFeatures.length,
+    mapSpec.encoding.color,
+    mapSpec.points?.data.length ?? 0,
+  );
+  if ((fullArea.width <= 0 || fullArea.height <= 0) && !hasGeoLabels(mapSpec)) {
+    return emptyLayout(chrome, theme, options, watermark, emptyAltText);
+  }
 
   // 7. Compile warnings
   const compileWarnings: CompileWarning[] = [];
@@ -458,7 +490,7 @@ function compileGeoMapImpl(
       viewport: { width: options.width, height: options.height },
     });
   const emptyWithLabels = () => {
-    const empty = emptyLayout(chrome, theme, options, watermark);
+    const empty = emptyLayout(chrome, theme, options, watermark, emptyAltText);
     if (preparedLabels) {
       labelDiagnostic(
         'MAP_LABEL_FRAME_UNFIT',
@@ -994,6 +1026,13 @@ function compileGeoMapImpl(
   );
   for (const diagnostic of frame.diagnostics) options.onDiagnostic?.(diagnostic);
   const sideFrame = frame.sideLegend ? { area: frame.area, legend: frame.sideLegend } : null;
+  // A band legend that yielded its reservation to the map draws nothing:
+  // neither the choropleth key nor a point key in the band. Overlay keys and the
+  // size key reserve no band, and they only place where they fit.
+  const bandLegendDropped = frame.legendDropped === true;
+  if (bandLegendDropped) legendBlockHeight = 0;
+  const drawChoroplethLegend = showChoroplethLegend && !bandLegendDropped;
+  const drawPointLegend = showLegend && (pointLegendOverlay || !bandLegendDropped);
   const legendReserveGap = frame.legendReserveGap;
   const mapAreaHeight = frame.area.height;
   const zoom = mapSpec.geo.zoom;
@@ -1188,7 +1227,7 @@ function compileGeoMapImpl(
 
     // Build the continuous legend. Maps place it directly (not via placeLegend,
     // which does cartesian-specific positioning above the chart area).
-    if (showChoroplethLegend && continuousContent) {
+    if (drawChoroplethLegend && continuousContent) {
       const labelStyle: TextStyle = {
         fontFamily: theme.fonts.family,
         fontSize: theme.fonts.sizes.small,
@@ -1338,7 +1377,7 @@ function compileGeoMapImpl(
       mapAreaHeight,
       legendReserveGap,
       legendPosition,
-      showLegend: showChoroplethLegend,
+      showLegend: drawChoroplethLegend,
       droppedFeatures,
     });
     featureMarks = result.marks;
@@ -1576,7 +1615,7 @@ function compileGeoMapImpl(
       pts.color &&
       pts.color.type !== 'quantitative' &&
       pointCategories.length > 0 &&
-      showLegend
+      drawPointLegend
     ) {
       const labelStyle: TextStyle = {
         fontFamily: theme.fonts.family,
@@ -1649,7 +1688,7 @@ function compileGeoMapImpl(
     }
 
     // Point continuous legend (quantitative color)
-    if (pts.color && pts.color.type === 'quantitative' && showLegend) {
+    if (pts.color && pts.color.type === 'quantitative' && drawPointLegend) {
       const ptContinuousContent = pointContinuousContent;
       if (ptContinuousContent) {
         const labelStyle: TextStyle = {
@@ -1923,14 +1962,7 @@ function compileGeoMapImpl(
   // 17. Accessibility
   const a11yDataField = colorEncoding?.field;
   const a11y = {
-    altText:
-      pointMarks.length > 0
-        ? colorEncoding
-          ? `Map showing ${geoFeatures.length} regions with ${isQuantitative ? 'quantitative' : 'categorical'} data and ${pointMarks.length} point markers`
-          : `Map showing ${geoFeatures.length} regions with ${pointMarks.length} point markers`
-        : colorEncoding
-          ? `Map showing ${geoFeatures.length} regions with ${isQuantitative ? 'quantitative' : 'categorical'} data`
-          : `Map showing ${geoFeatures.length} regions`,
+    altText: describeGeoMap(geoFeatures.length, colorEncoding, pointMarks.length),
     dataTableFallback: [
       ...featureMarks
         .filter((m) => m.data)
@@ -2238,7 +2270,7 @@ function compileGeoMapImpl(
     }
   }
   let colorKeys: import('@opendata-ai/openchart-core').GeoColorKeyDescriptor | undefined;
-  if (featureKeyExtra || pointKeyExtra) {
+  if ((featureKeyExtra || pointKeyExtra) && !bandLegendDropped) {
     const featureGroups = new Map<string, GeoJSON.Feature[]>();
     for (const feature of geoFeatures) {
       const id = String(feature.id);
@@ -2961,11 +2993,25 @@ function resolveFocus(
 // Empty layout fallback
 // ---------------------------------------------------------------------------
 
+/** Alt text naming what the map shows: its regions, color data and point markers. */
+function describeGeoMap(
+  regions: number,
+  color: EncodingChannel | undefined,
+  points: number,
+): string {
+  const colorData = color
+    ? ` with ${color.type === 'quantitative' ? 'quantitative' : 'categorical'} data`
+    : '';
+  if (points === 0) return `Map showing ${regions} regions${colorData}`;
+  return `Map showing ${regions} regions${colorData}${color ? ' and' : ' with'} ${points} point markers`;
+}
+
 function emptyLayout(
   chrome: ReturnType<typeof computeChrome>,
   theme: ResolvedTheme,
   options: CompileOptions,
   watermark: boolean,
+  altText: string,
 ): GeoMapLayout {
   return {
     area: { x: 0, y: 0, width: 0, height: 0 },
@@ -2987,7 +3033,7 @@ function emptyLayout(
     pointSizeLegend: null,
     tooltipDescriptors: new Map(),
     a11y: {
-      altText: 'Empty map',
+      altText,
       dataTableFallback: [],
       role: 'img',
       keyboardNavigable: false,
