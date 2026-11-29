@@ -433,7 +433,8 @@ function createImagePlaceholder(cell: ImageTableCell): HTMLSpanElement {
   placeholder.className = 'oc-table-image-placeholder';
   placeholder.style.width = `${cell.imageWidth}px`;
   placeholder.style.height = `${cell.imageHeight}px`;
-  placeholder.textContent = cell.formattedValue || '';
+  // The engine sets formattedValue to the link itself, which only clips to a fragment of a URL.
+  placeholder.textContent = cell.formattedValue === cell.src ? '' : cell.formattedValue;
   return placeholder;
 }
 

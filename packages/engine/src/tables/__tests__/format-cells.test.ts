@@ -169,8 +169,16 @@ describe('date formats on temporal columns', () => {
     expect(formatCell('next spring', monthYear).formattedValue).toBe('next spring');
   });
 
-  it('prints a calendar-impossible date string as typed', () => {
-    expect(formatCell('2024-13-45', monthYear).formattedValue).toBe('2024-13-45');
+  it.each([
+    '2024-13-45',
+    '2024-02-30',
+    '2024-03-15T25:00:00',
+  ])('prints the calendar-impossible date %s as typed', (impossible) => {
+    expect(formatCell(impossible, monthYear).formattedValue).toBe(impossible);
+  });
+
+  it('formats a date-time with no offset as UTC, so a late evening stays on its day', () => {
+    expect(formatCell('2024-03-15T22:00:00', longDate).formattedValue).toBe('Mar 15, 2024');
   });
 
   it('falls back to automatic formatting when the format has no "%" directive', () => {
