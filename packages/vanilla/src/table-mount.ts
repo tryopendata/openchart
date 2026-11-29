@@ -14,29 +14,23 @@ import { applyPriorityTable } from './table-responsive';
 import type {
   CompileTableOptions,
   DarkMode,
+  ElementRef,
   SortState,
   TableLayout,
   TableSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { BREAKPOINT_COMPACT_MAX } from '@opendata-ai/openchart-core';
+import { elementRef } from '@opendata-ai/openchart-core';
 import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
+import type { PNGExportOptions } from './export';
+import type { InteractionMode } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import { attachKeyboardNav } from './table-keyboard';
-import { renderTable } from './table-renderer';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/** Width a text column needs before its values start wrapping. */
-const MIN_READABLE_COLUMN_WIDTH = 96;
-
-/** Below this width even a two-column table reads better condensed. */
-const AUTO_CONDENSE_MAX_WIDTH = 560;
+import { resolveTablePresentation } from './table-presentation';
+import { markSelectedColumn, renderTable } from './table-renderer';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -48,6 +42,17 @@ export interface TableState {
   page: number;
 }
 
+/**
+ * What a table lets the reader do with its columns.
+ *
+ * - `'read'`: reader sorting, search and paging only.
+ * - `'select'`: a header's label is a button that selects its column through
+ *   `onSelect`; the sort button beside it still sorts.
+ * - `'edit'`: the same as `'select'`. Tables have no edit gestures; the mode is
+ *   accepted so hosts can pass every mount the same `InteractionMode`.
+ */
+export type TableInteractionMode = InteractionMode;
+
 export interface TableMountOptions {
   theme?: ThemeConfig;
   darkMode?: DarkMode;
@@ -58,12 +63,52 @@ export interface TableMountOptions {
   onRowClick?: (row: Record<string, unknown>) => void;
   onStateChange?: (state: TableState) => void;
   externalState?: { sort?: SortState | null; search?: string; page?: number };
+  /** `select` (or `edit`): a header's label is a button that selects its column; the sort button still sorts. Defaults to `read`. */
+  interaction?: TableInteractionMode;
+  /** Fired with a `column` ref when the reader selects a column in `select` mode. */
+  onSelect?: (element: ElementRef) => void;
+  /** Fired when the reader clears the column selection in `select` mode. */
+  onDeselect?: () => void;
+  /** The column drawn as selected at mount. `null` or omitted selects nothing. */
+  selectedElement?: ElementRef | null;
+  /**
+   * CSS color for the selected column's header outline and cell fill in
+   * `select` mode, so a host can match its own selection color. Defaults to
+   * the theme's text color.
+   */
+  selectionColor?: string;
+}
+
+/** Options for `TableInstance.update`. */
+export interface TableUpdateOptions {
+  /** The column drawn as selected after the update. `null` clears it; omitted keeps the current selection. */
+  selectedElement?: ElementRef | null;
+}
+
+/** Options for a table's SVG or PNG export. */
+export interface TableExportOptions extends PNGExportOptions {
+  /** `current` (default): what the reader sees now. `initial`: spec sort, no search, first page. */
+  state?: 'current' | 'initial';
 }
 
 export interface TableInstance {
-  update(spec: TableSpec): void;
+  /** Re-compile and re-render with a new spec. */
+  update(spec: TableSpec, options?: TableUpdateOptions): void;
   resize(): void;
+  /** All filtered and sorted rows as CSV text, not just the current page. */
   export(format: 'csv'): string;
+  /**
+   * The table as standalone SVG text, drawn at the container's width.
+   *
+   * @throws Rejects when the table has not drawn or its SVG cannot be rendered.
+   */
+  export(format: 'svg', options?: TableExportOptions): Promise<string>;
+  /**
+   * The table as a PNG, drawn at the container's width times `dpi`.
+   *
+   * @throws Rejects when the table has not drawn or rasterizing fails.
+   */
+  export(format: 'png', options?: TableExportOptions): Promise<Blob>;
   getState(): TableState;
   setState(partial: Partial<TableState>): void;
   destroy(): void;
@@ -97,6 +142,44 @@ function cycleSort(current: SortState | null, column: string): SortState | null 
   }
   // desc -> none
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Column selection
+// ---------------------------------------------------------------------------
+
+/** A selected column: its key and its position in the spec's `columns`. */
+interface ColumnSelection {
+  key: string;
+  index: number;
+}
+
+/** The column a host ref names; null for no ref or a ref to anything but a column. */
+function toColumnSelection(ref: ElementRef | null | undefined): ColumnSelection | null {
+  if (!ref || ref.type !== 'column') return null;
+  return { key: ref.key, index: ref.index };
+}
+
+/** The selection while the layout still has its key at its position, else null. */
+function selectionInLayout(
+  selection: ColumnSelection | null,
+  layout: TableLayout,
+): ColumnSelection | null {
+  if (!selection) return null;
+  return layout.columns[selection.index]?.key === selection.key ? selection : null;
+}
+
+/** The `column` ref `onSelect` reports, with its spec path. */
+function toColumnRef(selection: ColumnSelection): ElementRef {
+  return elementRef.column(selection.key, selection.index, `/columns/${selection.index}`);
+}
+
+/** What `update()` changes only once the new spec compiles. */
+interface PendingUpdate {
+  /** The sort to compile the new spec with, in place of the current state's. */
+  sort: SortState | null | undefined;
+  /** Store the update's sort and selection; runs after a successful compile, before drawing. */
+  commit(): void;
 }
 
 // ---------------------------------------------------------------------------
@@ -143,6 +226,8 @@ export function createTable(
   let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const isControlled = options?.externalState !== undefined;
+  const selectMode = options?.interaction === 'select' || options?.interaction === 'edit';
+  let selectedColumn = selectMode ? toColumnSelection(options?.selectedElement) : null;
 
   function getState(): TableState {
     if (isControlled && options?.externalState) {
@@ -178,7 +263,7 @@ export function createTable(
     }
   }
 
-  function compile(candidate = currentSpec): TableLayout {
+  function compile(candidate: TableSpec, pending?: PendingUpdate): TableLayout {
     const state = getState();
     const darkMode = resolveDarkMode(options?.darkMode);
     const { width } = getContainerDimensions();
@@ -193,7 +278,7 @@ export function createTable(
       // cycled sorting off and expects the original row order back. A
       // controlled caller's natural initial `sort: null` means "no opinion"
       // until the user has actually touched sorting.
-      sort: resolveEffectiveSort(state),
+      sort: pending ? pending.sort : resolveEffectiveSort(state),
       search: state.search || undefined,
       page: state.page,
     };
@@ -231,46 +316,38 @@ export function createTable(
   }
 
   /**
-   * Apply responsive classes based on container width.
-   *
-   * Cards mode below 400px; auto-condense only under real content pressure
-   * (more columns than the width can give 96px each, or a narrow embed).
-   * `getBreakpoint` calls everything up to 700px "medium", so keying on it
-   * condensed every 600-720px editorial column that had room to breathe.
-   * An explicit `density` (or the deprecated `compact`) always wins.
+   * Apply the responsive classes `resolveTablePresentation` picks for the
+   * container width. An explicit `density` (or the deprecated `compact`) is
+   * already on the wrapper from the renderer, so only automatic density
+   * toggles classes here.
    */
   function applyBreakpointClass(): void {
     if (!wrapperElement) return;
     const { width } = getContainerDimensions();
-
-    const compact = width < BREAKPOINT_COMPACT_MAX;
-    wrapperElement.classList.toggle(
-      'oc-table--cards',
-      compact && (currentSpec.mobileLayout ?? 'cards') === 'cards',
+    const presentation = resolveTablePresentation(
+      currentSpec,
+      currentLayout?.columns.length ?? 0,
+      width,
     );
+
+    wrapperElement.classList.toggle('oc-table--cards', presentation.mode === 'cards');
     if (currentLayout)
-      applyPriorityTable(
-        wrapperElement,
-        currentLayout,
-        compact && currentSpec.mobileLayout === 'priority',
-      );
+      applyPriorityTable(wrapperElement, currentLayout, presentation.mode === 'priority');
 
     if (currentSpec.density !== undefined) return;
 
-    const columns = currentLayout?.columns.length ?? 0;
-    const condensed =
-      columns * MIN_READABLE_COLUMN_WIDTH > width || width < AUTO_CONDENSE_MAX_WIDTH;
-
+    const condensed = presentation.density === 'condensed';
     wrapperElement.classList.toggle('oc-table--condensed', condensed);
     wrapperElement.classList.toggle('oc-table--compact', condensed);
     wrapperElement.classList.toggle('oc-table--regular', !condensed);
   }
 
-  function render(candidate = currentSpec): void {
+  function render(candidate = currentSpec, pending?: PendingUpdate): void {
     if (destroyed) return;
 
-    // Keep the previous view usable if validation or compilation rejects an edit.
-    const nextLayout = compile(candidate);
+    // Keep the previous view and state if validation or compilation rejects an edit.
+    const nextLayout = compile(candidate, pending);
+    pending?.commit();
     const active = document.activeElement as HTMLElement | null;
     const bodyFocused = active === wrapperElement?.querySelector('tbody');
     const focusedCell = wrapperElement?.querySelector('.oc-table-cell-focus');
@@ -309,7 +386,11 @@ export function createTable(
       currentLayout.rows.length > 0,
       !!currentLayout.animation?.enter,
     );
-    wrapperElement = renderTable(currentLayout, container, { animate: shouldAnimate });
+    wrapperElement = renderTable(currentLayout, container, {
+      animate: shouldAnimate,
+      selectColumns: selectMode,
+      selectionColor: options?.selectionColor,
+    });
 
     // Set up the entrance on first animated render. It holds paused until the
     // table scrolls into view; the cleanup only starts once it plays.
@@ -333,6 +414,11 @@ export function createTable(
 
     // Apply responsive breakpoint
     applyBreakpointClass();
+
+    if (selectMode) {
+      selectedColumn = selectionInLayout(selectedColumn, currentLayout);
+      markSelectedColumn(wrapperElement, selectedColumn?.index ?? null);
+    }
 
     // Add clickable class if onRowClick is provided
     if (options?.onRowClick) {
@@ -381,6 +467,8 @@ export function createTable(
           announce('Search cleared');
         },
         onAnnounce: announce,
+        onSelectColumn: selectMode ? selectColumn : undefined,
+        releaseEmptySearchEscape: selectMode,
       });
     }
     if (bodyFocused) wrapperElement?.querySelector<HTMLElement>('tbody')?.focus();
@@ -415,6 +503,14 @@ export function createTable(
     ) as HTMLInputElement | null;
     if (searchInput) {
       searchInput.addEventListener('input', handleSearchInput);
+    }
+
+    if (selectMode) {
+      for (const btn of wrapperElement.querySelectorAll('.oc-table-col-select')) {
+        btn.addEventListener('click', handleColumnSelectClick);
+      }
+      // On the wrapper, so Escape deselects whatever is drawn, the empty state included.
+      wrapperElement.addEventListener('keydown', handleDeselectKeydown);
     }
 
     // Pagination buttons
@@ -453,6 +549,34 @@ export function createTable(
     if (!isControlled) {
       rerender();
     }
+  }
+
+  function handleColumnSelectClick(e: Event): void {
+    const button = e.currentTarget as HTMLElement;
+    selectColumn(Number(button.dataset.columnIndex));
+  }
+
+  /** Select the column at `index` for the host and mark it. */
+  function selectColumn(index: number): void {
+    const column = currentLayout.columns[index];
+    if (!column || !wrapperElement) return;
+    selectedColumn = { key: column.key, index };
+    markSelectedColumn(wrapperElement, index);
+    options?.onSelect?.(toColumnRef(selectedColumn));
+  }
+
+  /** Escape that no control inside the table already handled, such as clearing a search. */
+  function handleDeselectKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    deselectColumn();
+  }
+
+  /** Clear the reader's column selection and tell the host. */
+  function deselectColumn(): void {
+    if (!selectedColumn) return;
+    selectedColumn = null;
+    if (wrapperElement) markSelectedColumn(wrapperElement, null);
+    options?.onDeselect?.();
   }
 
   function handleSearchInput(e: Event): void {
@@ -508,7 +632,7 @@ export function createTable(
   /**
    * Re-render the table, preserving search input focus across the DOM rebuild.
    */
-  function rerender(candidate = currentSpec): void {
+  function rerender(candidate = currentSpec, pending?: PendingUpdate): void {
     if (destroyed) return;
 
     // Capture current search input state before re-render
@@ -520,7 +644,7 @@ export function createTable(
     const selectionStart = searchInput?.selectionStart ?? 0;
     const selectionEnd = searchInput?.selectionEnd ?? 0;
 
-    render(candidate);
+    render(candidate, pending);
 
     // Restore search focus after re-render
     if (hadFocus) {
@@ -535,9 +659,38 @@ export function createTable(
     }
   }
 
-  function update(newSpec: TableSpec): void {
+  function update(newSpec: TableSpec, updateOptions?: TableUpdateOptions): void {
     if (destroyed) return;
-    rerender(newSpec);
+    const specSort = newSpec.sort ?? null;
+    const specSortChanged = !sameSort(specSort, currentSpec.sort ?? null);
+    const selection =
+      selectMode && updateOptions?.selectedElement !== undefined
+        ? toColumnSelection(updateOptions.selectedElement)
+        : selectedColumn;
+
+    // A spec without a sort compiles to its default order, as an untouched table does.
+    rerender(newSpec, {
+      sort: specSortChanged ? (specSort ?? undefined) : resolveEffectiveSort(getState()),
+      commit() {
+        if (specSortChanged) dropReaderSort(specSort);
+        selectedColumn = selection;
+      },
+    });
+    if (specSortChanged && isControlled) options?.onStateChange?.(getState());
+  }
+
+  /**
+   * Hand sorting back to the spec after the spec's own sort changed, so a
+   * new default is drawn even when the reader sorted by a header earlier.
+   * A controlled host's state takes the spec sort; it is told after the draw.
+   */
+  function dropReaderSort(specSort: SortState | null): void {
+    sortTouched = false;
+    if (isControlled && options?.externalState) {
+      options.externalState.sort = specSort;
+      return;
+    }
+    internalState.sort = null;
   }
 
   function resize(): void {
@@ -546,11 +699,36 @@ export function createTable(
     rerender();
   }
 
-  function doExport(format: 'csv'): string {
-    if (format !== 'csv') {
-      throw new Error(`Unsupported export format: ${format}`);
+  function doExport(format: 'csv'): string;
+  function doExport(format: 'svg', exportOptions?: TableExportOptions): Promise<string>;
+  function doExport(format: 'png', exportOptions?: TableExportOptions): Promise<Blob>;
+  function doExport(
+    format: 'csv' | 'svg' | 'png',
+    exportOptions?: TableExportOptions,
+  ): string | Promise<string | Blob> {
+    if (format === 'csv') return exportCSVText();
+    if (format === 'svg' || format === 'png') {
+      const input = {
+        spec: currentSpec,
+        width: getContainerDimensions().width,
+        state: drawnState(),
+        options: options ?? {},
+      };
+      // Loaded on first use, so tables that never export an image skip the static renderer.
+      return import('./table-export').then(({ exportTable }) =>
+        exportTable(input, format, exportOptions),
+      );
     }
+    throw new Error(`Unsupported export format: ${format}. Use 'csv', 'svg' or 'png'.`);
+  }
 
+  /** The state the reader sees now, with the sort the layout resolved; null before a draw. */
+  function drawnState(): TableState | null {
+    if (!wrapperElement || !currentLayout) return null;
+    return { ...getState(), sort: currentLayout.sort ?? null };
+  }
+
+  function exportCSVText(): string {
     // Export all filtered/sorted data (not just current page)
     // Re-compile without pagination
     const state = getState();

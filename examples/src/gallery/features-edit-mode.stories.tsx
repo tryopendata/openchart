@@ -346,6 +346,8 @@ function describeRef(ref: ElementRef): string {
       return 'legend';
     case 'legend-entry':
       return `legend "${ref.series}"`;
+    case 'column':
+      return `column ${ref.key}[${ref.index}]`;
   }
 }
 

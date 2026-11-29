@@ -43,6 +43,9 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
       return svg.querySelector(
         `.oc-legend:not(.oc-legend--size) [data-legend-index="${ref.index}"]`,
       ) as SVGElement | null;
+    // Column refs come from tables; a chart's SVG has no column to find.
+    case 'column':
+      return null;
   }
 }
 
@@ -112,6 +115,9 @@ export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): E
     case 'legend':
     case 'legend-entry':
       return { ...ref, path: '/legend' };
+    // A chart spec has no columns, so there is no authored object to point at.
+    case 'column':
+      return ref;
   }
 }
 
@@ -208,6 +214,10 @@ export function refsEqual(a: ElementRef | null, b: ElementRef | null): boolean {
     case 'legend-entry': {
       const bEntry = b as typeof a;
       return a.index === bEntry.index && a.series === bEntry.series;
+    }
+    case 'column': {
+      const bColumn = b as typeof a;
+      return a.key === bColumn.key && a.index === bColumn.index;
     }
   }
 }

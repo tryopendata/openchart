@@ -32,9 +32,27 @@ async function settle(page: Page) {
   );
 }
 
+/**
+ * Scrolls to `y` and waits until the page is there. A ScrollTrigger refresh
+ * (the scrub runs one when web fonts load) restores the scroll position it
+ * saw, which can undo a scroll made while it runs, so the scroll is repeated
+ * until it holds.
+ */
 async function scrollTo(page: Page, y: number) {
-  await page.evaluate((top) => window.scrollTo(0, top), y);
-  await settle(page);
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await settle(page);
+        // Off by the clamp at the page's end, scrollY can never reach `y` itself.
+        return page.evaluate((top) => {
+          const end = document.documentElement.scrollHeight - window.innerHeight;
+          return Math.abs(window.scrollY - Math.max(0, Math.min(top, end))) < 1;
+        }, y);
+      },
+      { message: `scroll reaches ${Math.round(y)}`, intervals: [0] },
+    )
+    .toBe(true);
 }
 
 /** Scrolls from top to bottom a step at a time, so every lazy island hydrates, then waits for them. */
@@ -370,15 +388,44 @@ test("the preset scrub moves through essay, wire, broadsheet and terminal, then 
     top: (document.getElementById("styles")?.getBoundingClientRect().top ?? 0) + window.scrollY,
     height: window.innerHeight,
   }));
-  const nameY = async () => (await name.boundingBox())?.y ?? Number.NaN;
+  // The pin and the stop both follow the scroll a little later than the scroll
+  // itself: ScrollTrigger pins from its own scroll handler, and the stop and
+  // progress rule trail by the scrub's 0.3s catch-up, longer on a busy runner.
+  // Read them only once a frame passes with none of them changing.
+  const fill = section.locator(".scrub-axis-fill");
+  const snapshot = async () => ({
+    nameAt: (await name.boundingBox())?.y ?? Number.NaN,
+    preset: await presetShown(),
+    fill: await fill.evaluate((el) => getComputedStyle(el).transform),
+  });
+  const settledScrub = async () => {
+    let last = await snapshot();
+    await expect
+      .poll(
+        async () => {
+          await settle(page);
+          const next = await snapshot();
+          const still =
+            Math.abs(next.nameAt - last.nameAt) < 0.5 &&
+            next.preset === last.preset &&
+            next.fill === last.fill;
+          last = next;
+          return still;
+        },
+        { message: "preset scrub settles after the scroll", intervals: [0] },
+      )
+      .toBe(true);
+    return last;
+  };
+  const nameY = async () => (await settledScrub()).nameAt;
 
   const seen: string[] = [];
   const samples: { scroll: number; nameAt: number }[] = [];
   for (let y = top - height; y <= top + 4 * height; y += height / 10) {
     await scrollTo(page, y);
-    const preset = await presetShown();
+    const { preset, nameAt } = await settledScrub();
     if (preset && seen.at(-1) !== preset) seen.push(preset);
-    samples.push({ scroll: y, nameAt: await nameY() });
+    samples.push({ scroll: y, nameAt });
   }
   expect(seen).toEqual([...PRESETS]);
   // The pin holds while the name stays put on screen: two viewport heights
