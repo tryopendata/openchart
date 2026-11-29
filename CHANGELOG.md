@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Text annotations added by double-click or moved by dragging their anchor on a temporal axis no longer disappear on the next compile. The edit API now writes the anchor as an ISO date string, the form a spec uses, instead of epoch ms. Annotations whose anchor is already an epoch-ms number (saved from those edits) are placed again; a four-digit number such as `2024` still means that year. ([#141](https://github.com/tryopendata/openchart/issues/141))
+
 ## [9.2.2] - 2026-11-27
 
 Importing one visualization type now ships only that type. A React app that imports `Sankey` gets 178 kB minified (60 kB gzip) of OpenChart, down from 1,237 kB (413 kB gzip); the same holds for tables, bar lists, races, graphs and maps, in every package. See the [bundle size guide](https://openchart.steamfield.io/docs/get-started/bundle-size/) for what each import costs.
