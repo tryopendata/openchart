@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.2.3] - 2026-11-29
+
 ### Fixed
 
 - `compileChart`, `compileLayer` and every render no longer write into the spec they are given. Line, point, beeswarm, range and text marks, an area over a quantitative x, and a binned bar's x used to gain `scale: { zero: false }` on the caller's encoding, so a spec rendered and then saved came back with config the author never wrote. The default still applies to the compiled chart. ([#140](https://github.com/tryopendata/openchart/issues/140))
