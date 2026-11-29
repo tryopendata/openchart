@@ -170,7 +170,7 @@ export function renderCategoryCellSVG(
   const group = renderCellBoxSVG(box, ctx);
   const dot = cell.style.accent ? 12 : 0;
   const style = { fontSize: 12, fontWeight: 500, fill: cell.style.color ?? ctx.theme.colors.text };
-  const label = fit(cell.formattedValue, inner(box) - 2 * CHIP_PAD - dot, style, ctx);
+  const label = fitToWidth(cell.formattedValue, inner(box) - 2 * CHIP_PAD - dot, style, ctx);
   const width = 2 * CHIP_PAD + dot + ctx.measure(label, 12, 500);
   const chip = chipRect(box, width, CHIP_HEIGHT / 2, ctx);
   setAttrs(chip, { class: 'oc-table-chip', fill: cell.style.backgroundColor ?? 'none' });
@@ -234,7 +234,7 @@ export function renderDeltaCellSVG(
   const style = { fontSize: ctx.fontSize, fontWeight: 500, fill: tone ?? colors.neutral[600] };
   const glyph = DELTA_GLYPH[cell.direction];
   const glyphWidth = ctx.measure(glyph, style.fontSize * 0.8, 500) + 4;
-  const value = fit(cell.formattedValue, inner(box) - 2 * CHIP_PAD - glyphWidth, style, ctx);
+  const value = fitToWidth(cell.formattedValue, inner(box) - 2 * CHIP_PAD - glyphWidth, style, ctx);
   const width = 2 * CHIP_PAD + glyphWidth + ctx.measure(value, style.fontSize, 500);
   const chip = chipRect(box, width, 6, ctx);
   setAttrs(chip, { class: 'oc-table-delta-chip', fill: tone ?? colors.text });
@@ -389,7 +389,7 @@ function textStyle(cell: TableCell, ctx: TableCellSVGContext): TableTextStyle {
   return { fontSize: ctx.fontSize, fontWeight: cell.style.fontWeight ?? ctx.fontWeight, fill };
 }
 
-function fit(text: string, budget: number, style: TableTextStyle, ctx: TableCellSVGContext) {
+function fitToWidth(text: string, budget: number, style: TableTextStyle, ctx: TableCellSVGContext) {
   return truncateToWidth(text, budget, style.fontSize, style.fontWeight, ctx.measure);
 }
 
