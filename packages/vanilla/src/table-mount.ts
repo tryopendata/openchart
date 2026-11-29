@@ -172,6 +172,14 @@ function toColumnRef(selection: ColumnSelection): ElementRef {
   return elementRef.column(selection.key, selection.index, `/columns/${selection.index}`);
 }
 
+/** What `update()` changes only once the new spec compiles. */
+interface PendingUpdate {
+  /** The sort to compile the new spec with, in place of the current state's. */
+  sort: SortState | null | undefined;
+  /** Store the update's sort and selection; runs after a successful compile, before drawing. */
+  commit(): void;
+}
+
 // ---------------------------------------------------------------------------
 // Main API
 // ---------------------------------------------------------------------------
@@ -253,7 +261,7 @@ export function createTable(
     }
   }
 
-  function compile(candidate = currentSpec): TableLayout {
+  function compile(candidate: TableSpec, pending?: PendingUpdate): TableLayout {
     const state = getState();
     const darkMode = resolveDarkMode(options?.darkMode);
     const { width } = getContainerDimensions();
@@ -268,7 +276,7 @@ export function createTable(
       // cycled sorting off and expects the original row order back. A
       // controlled caller's natural initial `sort: null` means "no opinion"
       // until the user has actually touched sorting.
-      sort: resolveEffectiveSort(state),
+      sort: pending ? pending.sort : resolveEffectiveSort(state),
       search: state.search || undefined,
       page: state.page,
     };
@@ -332,11 +340,12 @@ export function createTable(
     wrapperElement.classList.toggle('oc-table--regular', !condensed);
   }
 
-  function render(candidate = currentSpec): void {
+  function render(candidate = currentSpec, pending?: PendingUpdate): void {
     if (destroyed) return;
 
-    // Keep the previous view usable if validation or compilation rejects an edit.
-    const nextLayout = compile(candidate);
+    // Keep the previous view and state if validation or compilation rejects an edit.
+    const nextLayout = compile(candidate, pending);
+    pending?.commit();
     const active = document.activeElement as HTMLElement | null;
     const bodyFocused = active === wrapperElement?.querySelector('tbody');
     const focusedCell = wrapperElement?.querySelector('.oc-table-cell-focus');
@@ -457,7 +466,7 @@ export function createTable(
         },
         onAnnounce: announce,
         onSelectColumn: selectMode ? selectColumn : undefined,
-        onDeselect: selectMode ? deselectColumn : undefined,
+        releaseEmptySearchEscape: selectMode,
       });
     }
     if (bodyFocused) wrapperElement?.querySelector<HTMLElement>('tbody')?.focus();
@@ -494,8 +503,12 @@ export function createTable(
       searchInput.addEventListener('input', handleSearchInput);
     }
 
-    for (const btn of wrapperElement.querySelectorAll('.oc-table-col-select')) {
-      btn.addEventListener('click', handleColumnSelectClick);
+    if (selectMode) {
+      for (const btn of wrapperElement.querySelectorAll('.oc-table-col-select')) {
+        btn.addEventListener('click', handleColumnSelectClick);
+      }
+      // On the wrapper, so Escape deselects whatever is drawn, the empty state included.
+      wrapperElement.addEventListener('keydown', handleDeselectKeydown);
     }
 
     // Pagination buttons
@@ -548,6 +561,12 @@ export function createTable(
     selectedColumn = { key: column.key, index };
     markSelectedColumn(wrapperElement, index);
     options?.onSelect?.(toColumnRef(selectedColumn));
+  }
+
+  /** Escape that no control inside the table already handled, such as clearing a search. */
+  function handleDeselectKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    deselectColumn();
   }
 
   /** Clear the reader's column selection and tell the host. */
@@ -611,7 +630,7 @@ export function createTable(
   /**
    * Re-render the table, preserving search input focus across the DOM rebuild.
    */
-  function rerender(candidate = currentSpec): void {
+  function rerender(candidate = currentSpec, pending?: PendingUpdate): void {
     if (destroyed) return;
 
     // Capture current search input state before re-render
@@ -623,7 +642,7 @@ export function createTable(
     const selectionStart = searchInput?.selectionStart ?? 0;
     const selectionEnd = searchInput?.selectionEnd ?? 0;
 
-    render(candidate);
+    render(candidate, pending);
 
     // Restore search focus after re-render
     if (hadFocus) {
@@ -641,22 +660,32 @@ export function createTable(
   function update(newSpec: TableSpec, updateOptions?: TableUpdateOptions): void {
     if (destroyed) return;
     const specSort = newSpec.sort ?? null;
-    if (!sameSort(specSort, currentSpec.sort ?? null)) dropReaderSort(specSort);
-    if (selectMode && updateOptions?.selectedElement !== undefined) {
-      selectedColumn = toColumnSelection(updateOptions.selectedElement);
-    }
-    rerender(newSpec);
+    const specSortChanged = !sameSort(specSort, currentSpec.sort ?? null);
+    const selection =
+      selectMode && updateOptions?.selectedElement !== undefined
+        ? toColumnSelection(updateOptions.selectedElement)
+        : selectedColumn;
+
+    // A spec without a sort compiles to its default order, as an untouched table does.
+    rerender(newSpec, {
+      sort: specSortChanged ? (specSort ?? undefined) : resolveEffectiveSort(getState()),
+      commit() {
+        if (specSortChanged) dropReaderSort(specSort);
+        selectedColumn = selection;
+      },
+    });
+    if (specSortChanged && isControlled) options?.onStateChange?.(getState());
   }
 
   /**
    * Hand sorting back to the spec after the spec's own sort changed, so a
    * new default is drawn even when the reader sorted by a header earlier.
+   * A controlled host's state takes the spec sort; it is told after the draw.
    */
   function dropReaderSort(specSort: SortState | null): void {
     sortTouched = false;
     if (isControlled && options?.externalState) {
       options.externalState.sort = specSort;
-      options.onStateChange?.(getState());
       return;
     }
     internalState.sort = null;

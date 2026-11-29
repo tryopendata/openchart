@@ -41,6 +41,22 @@ const duplicateKeySpec = makeSpec({
   ],
 });
 
+/** 25 searchable rows at ten per page, so search and paging both have work to do. */
+const pagedSpec: TableSpec = {
+  type: 'table',
+  data: Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `Person ${i + 1}`, score: i })),
+  columns: [
+    { key: 'id', label: 'ID' },
+    { key: 'name', label: 'Name' },
+    { key: 'score', label: 'Score' },
+  ],
+  pagination: { pageSize: 10 },
+  search: true,
+};
+
+/** How long the mount waits after the last keystroke before it searches. */
+const SEARCH_DEBOUNCE_MS = 200;
+
 const mounted: TableInstance[] = [];
 
 function mountAt(width: number): HTMLDivElement {
@@ -125,11 +141,26 @@ function firstColumnValues(container: HTMLElement): string[] {
   );
 }
 
+function searchInput(container: HTMLElement): HTMLInputElement {
+  const input = container.querySelector<HTMLInputElement>('.oc-table-search input');
+  if (!input) throw new Error('No search box drawn');
+  return input;
+}
+
+/** Type a query and let the search debounce run. Needs fake timers. */
+function search(container: HTMLElement, query: string): void {
+  const input = searchInput(container);
+  input.value = query;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+}
+
 function pressKey(target: EventTarget, key: string): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   for (const table of mounted.splice(0)) table.destroy();
   document.body.innerHTML = '';
 });
@@ -504,5 +535,143 @@ describe.each([
       [{ sort: { column: 'age', direction: 'desc' }, search: '', page: 0 }],
     ]);
     expect(firstColumnValues(container)).toEqual(['Charlie', 'Alice', 'Bob']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Selection through reader search, paging and resizing
+// ---------------------------------------------------------------------------
+
+const nameColumn = { type: 'column', key: 'name', index: 1 } as const;
+
+describe.each([
+  {
+    step: 'a search',
+    run: (container: HTMLElement) => search(container, 'Person 1'),
+    state: { sort: null, search: 'Person 1', page: 0 },
+  },
+  {
+    step: 'the next page',
+    run: (container: HTMLElement) =>
+      container.querySelector<HTMLButtonElement>('[data-page-action="next"]')?.click(),
+    state: { sort: null, search: '', page: 1 },
+  },
+  {
+    step: 'a resize',
+    run: (_container: HTMLElement, table: TableInstance) => table.resize(),
+    state: { sort: null, search: '', page: 0 },
+  },
+])('the selected column through $step', ({ run, state }) => {
+  it('stays marked and leaves the reader state as the step set it', () => {
+    vi.useFakeTimers();
+    const { container, table } = mountTable(pagedSpec, {
+      interaction: 'select',
+      selectedElement: nameColumn,
+    });
+
+    run(container, table);
+
+    expect(table.getState()).toEqual(state);
+    expect(container.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
+    expectColumnMarked(container, 1, 'Name');
+  });
+});
+
+describe('Escape and the search box in select mode', () => {
+  it('deselects when a search matches no rows and no table is drawn', () => {
+    vi.useFakeTimers();
+    const onDeselect = vi.fn();
+    const { container, table } = mountTable(pagedSpec, {
+      interaction: 'select',
+      selectedElement: nameColumn,
+      onDeselect,
+    });
+
+    search(container, 'nobody');
+    expect(container.querySelector('table')).toBeNull();
+    pressKey(searchInput(container), 'Escape');
+
+    expect(onDeselect).toHaveBeenCalledTimes(1);
+    table.setState({ search: '' });
+    expectNothingMarked(container);
+  });
+
+  it('deselects on Escape in an empty search box', () => {
+    const onDeselect = vi.fn();
+    const { container } = mountTable(pagedSpec, {
+      interaction: 'select',
+      selectedElement: nameColumn,
+      onDeselect,
+    });
+
+    pressKey(searchInput(container), 'Escape');
+
+    expect(onDeselect).toHaveBeenCalledTimes(1);
+    expectNothingMarked(container);
+  });
+
+  it('clears a typed query on Escape and keeps the selection', () => {
+    vi.useFakeTimers();
+    const onDeselect = vi.fn();
+    const { container, table } = mountTable(pagedSpec, {
+      interaction: 'select',
+      selectedElement: nameColumn,
+      onDeselect,
+    });
+
+    search(container, 'Person 1');
+    pressKey(searchInput(container), 'Escape');
+
+    expect(table.getState().search).toBe('');
+    expect(onDeselect).not.toHaveBeenCalled();
+    expectColumnMarked(container, 1, 'Name');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A rejected update changes nothing
+// ---------------------------------------------------------------------------
+
+describe('an update the engine rejects', () => {
+  const byAgeAscending = makeSpec({ sort: { column: 'age', direction: 'asc' } });
+  const rejected = {
+    ...byAgeAscending,
+    data: null,
+    sort: { column: 'age', direction: 'desc' },
+  } as unknown as TableSpec;
+
+  it('keeps the reader sort and the selection for the next render', () => {
+    const { container, table } = mountTable(byAgeAscending, { interaction: 'select' });
+    sortButton(container, 'Name').click();
+    sortButton(container, 'Name').click();
+    selectButton(container, 'City').click();
+
+    expect(() =>
+      table.update(rejected, { selectedElement: { type: 'column', key: 'name', index: 0 } }),
+    ).toThrow();
+    table.resize();
+
+    expect(firstColumnValues(container)).toEqual(['Charlie', 'Bob', 'Alice']);
+    expect(table.getState().sort).toEqual({ column: 'name', direction: 'desc' });
+    expectColumnMarked(container, 2, 'City');
+  });
+
+  it('leaves a controlled host state untouched and unannounced', () => {
+    const onStateChange = vi.fn();
+    const externalState = { sort: { column: 'name', direction: 'desc' as const } };
+    const { container, table } = mountTable(byAgeAscending, {
+      interaction: 'select',
+      externalState,
+      onStateChange,
+    });
+    sortButton(container, 'Name').click();
+    onStateChange.mockClear();
+
+    expect(() => table.update(rejected)).toThrow();
+    table.resize();
+
+    expect(onStateChange).not.toHaveBeenCalled();
+    expect(externalState.sort).toEqual({ column: 'name', direction: 'desc' });
+    expect(firstColumnValues(container)).toEqual(['Charlie', 'Bob', 'Alice']);
   });
 });
