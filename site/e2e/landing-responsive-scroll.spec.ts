@@ -47,6 +47,49 @@ const drawnWidth = (page: Page) =>
     .locator("[data-resize-frame]")
     .evaluate((element) => element.getBoundingClientRect().width);
 
+/**
+ * Arms the frame to measure its next width transition inside the task that starts it: the drawn
+ * width as the transition begins and `at` ms into its run. The transition is then finished, so the
+ * frame is at rest. Reading the frame from the test instead races the clock, since the curve
+ * covers nearly all of its distance in the first 150ms and the page can stop easing (the scroll
+ * takes over after EASE_IN_MS) before a slow runner's next call lands.
+ */
+async function measureNextWidthTransition(page: Page, at: number) {
+  await section(page)
+    .locator("[data-resize-frame]")
+    .evaluate((element, ms) => {
+      element.addEventListener(
+        "transitionrun",
+        (event) => {
+          if ((event as TransitionEvent).propertyName !== "width") return;
+          const run = element
+            .getAnimations()
+            .find(
+              (animation) =>
+                animation instanceof CSSTransition && animation.transitionProperty === "width",
+            );
+          if (!run) return;
+          run.pause();
+          run.currentTime = 0;
+          const start = element.getBoundingClientRect().width;
+          run.currentTime = ms;
+          const during = element.getBoundingClientRect().width;
+          run.finish();
+          element.setAttribute("data-width-samples", JSON.stringify({ start, during }));
+        },
+        { once: true },
+      );
+    }, at);
+}
+
+/** The widths `measureNextWidthTransition` took, once the transition has started. */
+async function transitionSamples(page: Page) {
+  const frame = section(page).locator("[data-resize-frame]");
+  await expect(frame).toHaveAttribute("data-width-samples", /.+/);
+  const raw = (await frame.getAttribute("data-width-samples")) ?? "{}";
+  return JSON.parse(raw) as { start: number; during: number };
+}
+
 /** Waits until the frame is drawn at the slider's value, so the handle is where a pointer would find it. */
 async function frameAtRest(page: Page) {
   const value = await widthNow(page);
@@ -233,12 +276,17 @@ test("on a page opened part-way through the section the frame waits for a scroll
   const full = await fullWidth(page);
   expect(await widthNow(page), "the frame does not move on its own").toBe(full);
 
+  await measureNextWidthTransition(page, 60);
   await page.mouse.move(WIDE.width / 2, WIDE.height / 2);
   await page.mouse.wheel(0, 10);
   await expect.poll(() => widthNow(page)).toBeLessThan(full);
   const target = await widthNow(page);
-  // Still on its way: the first step eases with the frame's transition instead of snapping.
-  expect(await drawnWidth(page)).toBeGreaterThan(target + 2 + 40);
+  // The first step eases with the frame's transition instead of snapping: it starts from the old
+  // width and, a fixed 60ms in, is on its way, not there yet. The frame's box is `width + 2` (border).
+  const { start, during } = await transitionSamples(page);
+  expect(start, "the frame does not jump to the new width").toBe(full + 2);
+  expect(during).toBeGreaterThan(target + 2);
+  expect(during).toBeLessThan(full + 2);
   await frameAtRest(page);
 });
 
