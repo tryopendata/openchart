@@ -14,13 +14,20 @@ import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement, renderChromeRuleAndEyebrow } from './renderers/chrome';
 import { setAttrs } from './renderers/svg-dom';
 import {
-  cellContentHeight,
+  FLAG_LINE_HEIGHT,
+  LINE_HEIGHT,
+  renderBarCellSVG,
   renderCellBoxSVG,
-  renderCellSVG,
   renderCellTextSVG,
+  renderFlagCellSVG,
+  renderHeatmapCellSVG,
+  renderTextCellSVG,
   type TableCellBox,
   type TableCellSVGContext,
 } from './renderers/table-svg-cells';
+import { renderCategoryCellSVG, renderDeltaCellSVG } from './renderers/table-svg-chips';
+import { imageContentHeight, renderImageCellSVG } from './renderers/table-svg-image';
+import { renderSparklineCellSVG, sparklineContentHeight } from './renderers/table-svg-sparkline';
 
 /** Per-density cell metrics from `table.css`. */
 interface DensityMetrics {
@@ -37,8 +44,6 @@ const DENSITY_METRICS: Record<TableLayout['density'], DensityMetrics> = {
   relaxed: { paddingX: 20, paddingY: 16, fontSize: 14, headerSize: 12, barInset: 12 },
 };
 
-/** The `th, td` line box every row holds at least. */
-const LINE_HEIGHT = 24;
 /** The hairline under each row. */
 const RULE = 1;
 
@@ -88,20 +93,60 @@ export function renderTableSVG(
   return svg;
 }
 
+/**
+ * Scales columns in proportion so their widths are whole pixels summing to exactly `width`.
+ *
+ * Rounds the running total rather than each width, so no rounding error builds up.
+ */
+export function fitColumnsToWidth(columns: ResolvedColumn[], width: number): ResolvedColumn[] {
+  const total = columns.reduce((sum, column) => sum + column.width, 0);
+  let cumulative = 0;
+  return columns.map((column) => {
+    const before = Math.round(cumulative);
+    cumulative += (column.width / total) * width;
+    return { ...column, width: Math.round(cumulative) - before };
+  });
+}
+
 function prepareDraw(layout: TableLayout, render: RenderContext): TableDraw {
   const metrics = DENSITY_METRICS[layout.density] ?? DENSITY_METRICS.regular;
   const measureText = layout.measureText;
   const measure = measureText
     ? (text: string, size: number, weight?: number) => measureText(text, size, weight).width
     : estimateTextWidth;
+  const total = layout.columns.reduce((sum, column) => sum + column.width, 0);
+  // The live table is `width: 100%`, so columns narrower in total spread across it.
+  const columns =
+    layout.width && total < layout.width
+      ? fitColumnsToWidth(layout.columns, layout.width)
+      : layout.columns;
   let x = 0;
-  const frames = layout.columns.map((column) => {
+  const frames = columns.map((column) => {
     const frame = { column, x };
     x += column.width;
     return frame;
   });
   const cells = { render, theme: layout.theme, measure, fontWeight: 400, ...metrics };
   return { layout, frames, width: x, metrics, cells };
+}
+
+/** The height a cell's content needs before padding; the tallest cell sets its row's height. */
+function cellContentHeight(cell: TableCell): number {
+  if (cell.cellType === 'sparkline') return sparklineContentHeight(cell);
+  if (cell.cellType === 'image') return imageContentHeight(cell);
+  return cell.cellType === 'flag' ? FLAG_LINE_HEIGHT : LINE_HEIGHT;
+}
+
+/** Draws any cell by its `cellType`, returning its group: the box rect and the content. */
+function renderCellSVG(cell: TableCell, box: TableCellBox, ctx: TableCellSVGContext) {
+  if (cell.cellType === 'heatmap') return renderHeatmapCellSVG(cell, box, ctx);
+  if (cell.cellType === 'category') return renderCategoryCellSVG(cell, box, ctx);
+  if (cell.cellType === 'bar') return renderBarCellSVG(cell, box, ctx);
+  if (cell.cellType === 'sparkline') return renderSparklineCellSVG(cell, box, ctx);
+  if (cell.cellType === 'delta') return renderDeltaCellSVG(cell, box, ctx);
+  if (cell.cellType === 'image') return renderImageCellSVG(cell, box, ctx);
+  if (cell.cellType === 'flag') return renderFlagCellSVG(cell, box, ctx);
+  return renderTextCellSVG(cell, box, ctx);
 }
 
 function createRoot(layout: TableLayout, width: number, height: number, render: RenderContext) {

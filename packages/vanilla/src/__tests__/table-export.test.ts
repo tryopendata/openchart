@@ -197,4 +197,29 @@ describe('inlineImages', () => {
     // The alt text is the link itself here, so the placeholder holds no text.
     expect(placeholders[1].textContent).toBe('');
   });
+
+  it.each([
+    ['an HTML soft 404', () => new Blob(['<html>'], { type: 'text/html' })],
+    ['a blob with no type', () => new Blob(['bytes'])],
+    [
+      'a blob that cannot be read',
+      () => {
+        const blob = new Blob(['bytes'], { type: 'image/png' });
+        blob.arrayBuffer = () => Promise.reject(new Error('read failed'));
+        return blob;
+      },
+    ],
+  ])('shows the placeholder for %s and still resolves', async (_, makeBlob) => {
+    const svg = render();
+    const fetchImage = async (url: string) => {
+      if (url === remote) return makeBlob();
+      return new Blob(['png-bytes'], { type: 'image/png' });
+    };
+    await expect(inlineImages(svg, fetchImage)).resolves.toBeUndefined();
+    const placeholders = [...svg.querySelectorAll('.oc-table-image-placeholder')];
+    expect(placeholders.map((p) => p.getAttribute('display'))).toEqual([null, 'none', null]);
+    expect([...svg.querySelectorAll('image')].map((image) => image.getAttribute('href'))).toEqual([
+      `data:image/png;base64,${btoa('png-bytes')}`,
+    ]);
+  });
 });

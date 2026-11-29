@@ -213,6 +213,27 @@ describe('renderStaticSVG for tables', () => {
     );
   });
 
+  it('spreads columns narrower in total than the width across it, as the live table does', () => {
+    const spec = textTable({
+      striped: true,
+      columns: [
+        { key: 'name', label: 'Name', width: '100px' },
+        { key: 'value', label: 'Value', width: '100px' },
+        { key: 'region', label: 'Region', width: '100px' },
+      ],
+    });
+    const doc = parse(renderStaticSVG(spec, { width: 640 }));
+    // Chromium gives each 213.33 px; cumulative rounding keeps whole pixels summing to 640.
+    expect(headerBoxes(doc)).toEqual([
+      { x: 0, width: 213 },
+      { x: 213, width: 214 },
+      { x: 427, width: 213 },
+    ]);
+    const rule = doc.querySelector('.oc-table-rule');
+    expect([num(rule, 'x1'), num(rule, 'x2')]).toEqual([0, 640]);
+    expect(num(doc.querySelector('.oc-table-stripe'), 'width')).toBe(640);
+  });
+
   it('draws a scroll table at 360 as wide as its columns', () => {
     // Seven columns at the 60 px minimum need 420 px, more than 360.
     const keys = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
@@ -246,10 +267,20 @@ describe('renderStaticSVG for tables', () => {
     const anchor = (key: string) =>
       cellOf(doc, 0, key).querySelector('text')?.getAttribute('text-anchor');
     expect([anchor('name'), anchor('region'), anchor('value')]).toEqual(['start', 'middle', 'end']);
-    const box = cellOf(doc, 0, 'value').querySelector('.oc-table-cell-box');
-    expect(num(cellOf(doc, 0, 'value').querySelector('text'), 'x')).toBe(
-      num(box, 'x') + num(box, 'width') - CELL_PADDING_X.regular,
-    );
+    // The anchor x relative to the cell's left edge.
+    const offset = (key: string) => {
+      const cell = cellOf(doc, 0, key);
+      return (
+        num(cell.querySelector('text'), 'x') - num(cell.querySelector('.oc-table-cell-box'), 'x')
+      );
+    };
+    const width = (key: string) =>
+      num(cellOf(doc, 0, key).querySelector('.oc-table-cell-box'), 'width');
+    expect([offset('name'), offset('region'), offset('value')]).toEqual([
+      CELL_PADDING_X.regular,
+      width('region') / 2,
+      width('value') - CELL_PADDING_X.regular,
+    ]);
   });
 
   it('draws each bar as the live cell does: whole percents of the cell width, inset per density', () => {

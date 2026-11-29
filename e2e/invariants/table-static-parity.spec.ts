@@ -44,6 +44,91 @@ test.beforeEach(async ({ page }) => {
   await page.waitForSelector('.oc-table-wrapper table');
 });
 
+/** Three explicit 100 px columns: their compiled total (300) is below the container width. */
+const fixedWidthFixture: TableSpec = {
+  type: 'table',
+  animation: false,
+  data: parityFixture.data,
+  columns: [
+    { key: 'city', label: 'City', width: '100px' },
+    { key: 'code', label: 'Code', width: '100px' },
+    { key: 'pop', label: 'Pop', width: '100px', format: ',.0f' },
+  ],
+  pagination: { pageSize: 5 },
+};
+
+/**
+ * Mounts `spec` live at `width` and renders it statically, and returns the
+ * live `th` spans and `tr` tops beside the SVG's header boxes, row tops and
+ * rule length, all relative to each table's top left.
+ */
+async function measureTables(page: Page, spec: TableSpec, width: number) {
+  return page.evaluate(
+    async ({ modules, spec, width }) => {
+      const { createTable } = await import(modules.mount);
+      const { renderStaticParts } = await import(modules.render);
+      const { resolveTablePresentation } = await import(modules.presentation);
+      const host = document.createElement('div');
+      host.style.width = `${width}px`;
+      document.body.replaceChildren(host);
+      createTable(host, spec, { autoResize: false });
+      await document.fonts.ready;
+      const table = host.querySelector('table') as HTMLTableElement;
+      const origin = table.getBoundingClientRect();
+      const live = {
+        columns: [...table.querySelectorAll('thead th')].map((th) => {
+          const box = th.getBoundingClientRect();
+          return [box.left - origin.left, box.width];
+        }),
+        rows: [...table.querySelectorAll('tr')].map(
+          (tr) => tr.getBoundingClientRect().top - origin.top,
+        ),
+        tableWidth: origin.width,
+        classes: host.firstElementChild?.className ?? '',
+      };
+      const svg: SVGElement = renderStaticParts(spec, { width }).svg;
+      const header = [...svg.querySelectorAll('.oc-table-header .oc-table-cell-box')];
+      const body = [...svg.querySelectorAll('.oc-table-body .oc-table-row')].map((row) =>
+        row.querySelector('.oc-table-cell-box'),
+      );
+      const top = Number(header[0].getAttribute('y'));
+      const rule = svg.querySelector('.oc-table-rule');
+      const fixed = {
+        columns: header.map((box) => [
+          Number(box.getAttribute('x')),
+          Number(box.getAttribute('width')),
+        ]),
+        rows: [header[0], ...body].map((box) => Number(box?.getAttribute('y')) - top),
+        ruleLength: Number(rule?.getAttribute('x2')) - Number(rule?.getAttribute('x1')),
+        bodyRowHeight: Number(body[0]?.getAttribute('height')),
+      };
+      return {
+        live,
+        fixed,
+        presentation: resolveTablePresentation(spec, spec.columns.length, width),
+      };
+    },
+    { modules, spec, width },
+  );
+}
+
+/** The largest gap between the live and static column spans and row tops, after checking both have the same counts. */
+function worstOffset(measured: Awaited<ReturnType<typeof measureTables>>, width: number): number {
+  expect(measured.fixed.columns).toHaveLength(measured.live.columns.length);
+  expect(measured.fixed.rows).toHaveLength(measured.live.rows.length);
+  const offsets = [
+    ...measured.live.columns.flatMap(([x, w], i) => [
+      x - measured.fixed.columns[i][0],
+      w - measured.fixed.columns[i][1],
+    ]),
+    ...measured.live.rows.map((y, i) => y - measured.fixed.rows[i]),
+  ].map(Math.abs);
+  const worst = Math.max(...offsets);
+  test.info().annotations.push({ type: 'worst offset', description: `${worst} px at ${width}` });
+  console.log(`table-static-parity worst offset at ${width}: ${worst} px`);
+  return worst;
+}
+
 for (const { width, density } of [
   { width: 680, density: 'regular' },
   { width: 480, density: 'condensed' },
@@ -51,70 +136,23 @@ for (const { width, density } of [
   test(`static columns and rows match the live table at ${width} (${density})`, async ({
     page,
   }) => {
-    const measured = await page.evaluate(
-      async ({ modules, spec, width }) => {
-        const { createTable } = await import(modules.mount);
-        const { renderStaticParts } = await import(modules.render);
-        const { resolveTablePresentation } = await import(modules.presentation);
-        const host = document.createElement('div');
-        host.style.width = `${width}px`;
-        document.body.replaceChildren(host);
-        createTable(host, spec, { autoResize: false });
-        await document.fonts.ready;
-        const table = host.querySelector('table') as HTMLTableElement;
-        const origin = table.getBoundingClientRect();
-        const live = {
-          columns: [...table.querySelectorAll('thead th')].map((th) => {
-            const box = th.getBoundingClientRect();
-            return [box.left - origin.left, box.width];
-          }),
-          rows: [...table.querySelectorAll('tr')].map(
-            (tr) => tr.getBoundingClientRect().top - origin.top,
-          ),
-          classes: host.firstElementChild?.className ?? '',
-        };
-        const svg: SVGElement = renderStaticParts(spec, { width }).svg;
-        const header = [...svg.querySelectorAll('.oc-table-header .oc-table-cell-box')];
-        const body = [...svg.querySelectorAll('.oc-table-body .oc-table-row')].map((row) =>
-          row.querySelector('.oc-table-cell-box'),
-        );
-        const top = Number(header[0].getAttribute('y'));
-        const fixed = {
-          columns: header.map((box) => [
-            Number(box.getAttribute('x')),
-            Number(box.getAttribute('width')),
-          ]),
-          rows: [header[0], ...body].map((box) => Number(box?.getAttribute('y')) - top),
-          bodyRowHeight: Number(body[0]?.getAttribute('height')),
-        };
-        return {
-          live,
-          fixed,
-          presentation: resolveTablePresentation(spec, spec.columns.length, width),
-        };
-      },
-      { modules, spec: parityFixture, width },
-    );
-
+    const measured = await measureTables(page, parityFixture, width);
     expect(measured.presentation).toEqual({ mode: 'table', density });
     expect(measured.live.classes).toContain(`oc-table--${density}`);
     expect(measured.fixed.bodyRowHeight).toBe(density === 'regular' ? 48 : 40);
-    expect(measured.fixed.columns).toHaveLength(measured.live.columns.length);
-    expect(measured.fixed.rows).toHaveLength(measured.live.rows.length);
-
-    const offsets = [
-      ...measured.live.columns.flatMap(([x, w], i) => [
-        x - measured.fixed.columns[i][0],
-        w - measured.fixed.columns[i][1],
-      ]),
-      ...measured.live.rows.map((y, i) => y - measured.fixed.rows[i]),
-    ].map(Math.abs);
-    const worst = Math.max(...offsets);
-    test.info().annotations.push({ type: 'worst offset', description: `${worst} px at ${width}` });
-    console.log(`table-static-parity worst offset at ${width}: ${worst} px`);
-    expect(worst).toBeLessThanOrEqual(1);
+    expect(worstOffset(measured, width)).toBeLessThanOrEqual(1);
   });
 }
+
+test('fixed columns narrower in total than the width spread across it, live and static', async ({
+  page,
+}) => {
+  const measured = await measureTables(page, fixedWidthFixture, 640);
+  console.log(`live fixed-width columns at 640: ${JSON.stringify(measured.live.columns)}`);
+  expect(measured.live.tableWidth).toBe(640);
+  expect(measured.fixed.ruleLength).toBe(640);
+  expect(worstOffset(measured, 640)).toBeLessThanOrEqual(1);
+});
 
 /** Mounts `spec` at 680 px, exports a PNG, and reads back its size, colors and the SVG it rasterized. */
 async function exportPNGFromPage(page: Page, spec: TableSpec) {

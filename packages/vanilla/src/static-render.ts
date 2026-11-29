@@ -38,7 +38,7 @@ import { applyRoleStyle, type ElementFactory, SVG_NS, XLINK_NS } from './rendere
 import { StaticElement, serialize, staticFactory } from './static-dom';
 import { renderChartSVG } from './svg-renderer';
 import { resolveTablePresentation } from './table-presentation';
-import { renderTableSVG } from './table-svg-renderer';
+import { fitColumnsToWidth, renderTableSVG } from './table-svg-renderer';
 import { buildThemeStyleBlock } from './theme-style-block';
 import { renderTileMapSVG } from './tilemap-renderer';
 export interface StaticRenderOptions {
@@ -206,14 +206,10 @@ function presentStaticTable(spec: TableSpec, layout: TableLayout, width: number)
   if (mode === 'table') return { ...layout, density };
   const leading = layout.columns.flatMap((column, i) => (column.priority === 1 ? [i] : []));
   const keep = leading.length ? leading : [0];
-  const total = keep.reduce((sum, i) => sum + layout.columns[i].width, 0);
-  let cumulative = 0;
-  const columns = keep.map((i) => {
-    // Cumulative rounding, so the widths sum to exactly `width`.
-    const before = Math.round(cumulative);
-    cumulative += (layout.columns[i].width / total) * width;
-    return { ...layout.columns[i], width: Math.round(cumulative) - before };
-  });
+  const columns = fitColumnsToWidth(
+    keep.map((i) => layout.columns[i]),
+    width,
+  );
   const pick = <T>(cells: T[]) => keep.map((i) => cells[i]);
   return {
     ...layout,
