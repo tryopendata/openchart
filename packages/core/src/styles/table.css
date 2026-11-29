@@ -348,8 +348,25 @@
     }
   }
 
-  .oc-table-image-rounded img {
+  .oc-table-image-rounded img,
+  .oc-table-image-rounded .oc-table-image-placeholder {
     border-radius: 50%;
+  }
+
+  /* Stands in for an image that failed to load or has no link. Its width and
+     height are set inline to the image's size. */
+  .oc-table-image-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: var(--oc-gray-100);
+    border: 1px solid var(--oc-gridline);
+    color: var(--oc-text-secondary);
+    font-size: 10px;
+    line-height: 1;
+    text-align: center;
   }
 
   /* ---------------------------------------------------------------------------

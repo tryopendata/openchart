@@ -139,3 +139,63 @@ describe('formatValueForSearch', () => {
     expect(formatValueForSearch(32.5, col)).toBe('33%');
   });
 });
+
+describe('date formats on temporal columns', () => {
+  const monthYear: ColumnConfig = { key: 'd', type: 'temporal', format: '%b %Y' };
+  const longDate: ColumnConfig = { key: 'd', type: 'temporal', format: '%b %-d, %Y' };
+
+  it.each([
+    ['a Date', new Date('2024-03-15T00:00:00Z')],
+    ['a date-only string', '2024-03-15'],
+    ['a date-time string', '2024-03-15T10:00:00Z'],
+  ])('formats %s with the column format', (_label, value) => {
+    expect(formatCell(value, monthYear).formattedValue).toBe('Mar 2024');
+  });
+
+  it('formats a date-only string as its UTC calendar day', () => {
+    expect(formatCell('2024-03-15', longDate).formattedValue).toBe('Mar 15, 2024');
+  });
+
+  it('keeps the raw value alongside the formatted text', () => {
+    expect(formatCell('2024-03-15', monthYear).value).toBe('2024-03-15');
+  });
+
+  it('keeps today\'s output for ISO strings with a "%" format and no explicit type', () => {
+    const untyped: ColumnConfig = { key: 'd', format: '%b %Y' };
+    expect(formatCell('2024-03-15', untyped).formattedValue).toBe('2024-03-15');
+  });
+
+  it('prints an unparseable date string as typed', () => {
+    expect(formatCell('next spring', monthYear).formattedValue).toBe('next spring');
+  });
+
+  it('prints a calendar-impossible date string as typed', () => {
+    expect(formatCell('2024-13-45', monthYear).formattedValue).toBe('2024-13-45');
+  });
+
+  it('falls back to automatic formatting when the format has no "%" directive', () => {
+    const noDirective: ColumnConfig = { key: 'd', type: 'temporal', format: ',.0f' };
+    expect(formatCell(new Date('2023-06-15'), noDirective).formattedValue).toBe('Jun 15, 2023');
+    expect(formatCell('2024-03-15', noDirective).formattedValue).toBe('2024-03-15');
+  });
+
+  it('leaves a temporal column without a format on the automatic path', () => {
+    const noFormat: ColumnConfig = { key: 'd', type: 'temporal' };
+    expect(formatCell(new Date('2023-06-15'), noFormat).formattedValue).toBe('Jun 15, 2023');
+  });
+
+  it('leaves number formats unchanged', () => {
+    const numeric: ColumnConfig = { key: 'x', type: 'quantitative', format: ',.0f' };
+    expect(formatCell(1234567, numeric).formattedValue).toBe('1,234,567');
+  });
+
+  it('searches the formatted text', () => {
+    expect(formatValueForSearch('2024-03-15', monthYear)).toBe('Mar 2024');
+    expect(formatValueForSearch(new Date('2024-03-15T00:00:00Z'), longDate)).toBe('Mar 15, 2024');
+  });
+
+  it('searches an untyped ISO string as typed', () => {
+    const untyped: ColumnConfig = { key: 'd', format: '%b %Y' };
+    expect(formatValueForSearch('2024-03-15', untyped)).toBe('2024-03-15');
+  });
+});

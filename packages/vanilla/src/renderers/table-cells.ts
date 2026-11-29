@@ -427,7 +427,33 @@ export function renderDeltaCell(cell: DeltaTableCell): HTMLTableCellElement {
   return td;
 }
 
-/** Render a cell with an image. */
+/** Build the box shown in place of an image that failed to load or has no link. */
+function createImagePlaceholder(cell: ImageTableCell): HTMLSpanElement {
+  const placeholder = document.createElement('span');
+  placeholder.className = 'oc-table-image-placeholder';
+  placeholder.style.width = `${cell.imageWidth}px`;
+  placeholder.style.height = `${cell.imageHeight}px`;
+  placeholder.textContent = cell.formattedValue || '';
+  return placeholder;
+}
+
+/** Build the `img` for an image cell. */
+function createCellImage(cell: ImageTableCell): HTMLImageElement {
+  const img = document.createElement('img');
+  img.src = cell.src;
+  img.alt = cell.formattedValue || '';
+  img.width = cell.imageWidth;
+  img.height = cell.imageHeight;
+  img.loading = 'lazy';
+  return img;
+}
+
+/**
+ * Render a cell with an image.
+ *
+ * An image that fails to load, or a cell with no image link, shows a
+ * placeholder box with the cell's text instead of a broken-image icon.
+ */
 export function renderImageCell(cell: ImageTableCell): HTMLTableCellElement {
   const td = document.createElement('td');
   applyCellStyle(td, cell);
@@ -435,14 +461,15 @@ export function renderImageCell(cell: ImageTableCell): HTMLTableCellElement {
   const wrapper = document.createElement('span');
   wrapper.className = `oc-table-image${cell.rounded ? ' oc-table-image-rounded' : ''}`;
 
-  const img = document.createElement('img');
-  img.src = cell.src;
-  img.alt = cell.formattedValue || '';
-  img.width = cell.imageWidth;
-  img.height = cell.imageHeight;
-  img.loading = 'lazy';
-
-  wrapper.appendChild(img);
+  if (cell.src === '') {
+    wrapper.appendChild(createImagePlaceholder(cell));
+  } else {
+    const img = createCellImage(cell);
+    img.addEventListener('error', () => img.replaceWith(createImagePlaceholder(cell)), {
+      once: true,
+    });
+    wrapper.appendChild(img);
+  }
   td.appendChild(wrapper);
 
   return td;
