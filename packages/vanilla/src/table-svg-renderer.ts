@@ -1,24 +1,261 @@
 /**
  * Table SVG renderer: draws a compiled `TableLayout` as one standalone SVG for
- * static rendering and image export. It draws from the layout alone, with
- * no search box or pagination controls, and reuses the chart chrome and
- * attribution renderers.
+ * static rendering and image export. It draws from the layout alone, with no
+ * search box, pagination or sort controls, and reuses the chart chrome and
+ * attribution renderers. Sizes follow `table.css`: rows are the density's
+ * padding around a 24 px line, a 1 px rule apart, and each column is its
+ * compiled width.
  */
 
-import type { TableLayout } from '@opendata-ai/openchart-core';
+import type { ResolvedColumn, TableCell, TableLayout } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import type { RenderContext } from './render-context';
+import { renderAttributionBrand } from './renderers/brand';
+import { renderChromeElement, renderChromeRuleAndEyebrow } from './renderers/chrome';
+import { setAttrs } from './renderers/svg-dom';
+import {
+  cellContentHeight,
+  renderCellBoxSVG,
+  renderCellSVG,
+  renderCellTextSVG,
+  type TableCellBox,
+  type TableCellSVGContext,
+} from './renderers/table-svg-cells';
+
+/** Per-density cell metrics from `table.css`. */
+interface DensityMetrics {
+  paddingX: number;
+  paddingY: number;
+  fontSize: number;
+  headerSize: number;
+  barInset: number;
+}
+
+const DENSITY_METRICS: Record<TableLayout['density'], DensityMetrics> = {
+  condensed: { paddingX: 12, paddingY: 8, fontSize: 13, headerSize: 11, barInset: 5 },
+  regular: { paddingX: 16, paddingY: 12, fontSize: 14, headerSize: 12, barInset: 8 },
+  relaxed: { paddingX: 20, paddingY: 16, fontSize: 14, headerSize: 12, barInset: 12 },
+};
+
+/** The `th, td` line box every row holds at least. */
+const LINE_HEIGHT = 24;
+/** The hairline under each row. */
+const RULE = 1;
+
+/** A column's horizontal span in the drawn table. */
+interface ColumnFrame {
+  column: ResolvedColumn;
+  x: number;
+}
+
+/** Everything the row drawers share for one table. */
+interface TableDraw {
+  layout: TableLayout;
+  frames: ColumnFrame[];
+  /** Width of the table: the columns' total, or the render width when that is wider. */
+  width: number;
+  metrics: DensityMetrics;
+  cells: TableCellSVGContext;
+}
 
 /**
  * Draws a compiled table as one SVG: chrome, header, the layout's rows, totals, footer and watermark.
  *
- * @param _layout - The compiled table, already at the page, sort and density to draw.
- * @param _options - The render context: element factory, id scope and precision.
- * @returns The root `<svg>` element, sized to the table's width and its rows' height.
- * @throws Not implemented yet.
+ * The SVG is as wide as the larger of `layout.width` and the columns' total
+ * width, and as tall as its chrome and rows.
+ *
+ * @param layout - The compiled table, already at the page, sort and density to draw.
+ * @param options - The render context: element factory, id scope and precision.
+ * @returns The root `<svg>` element.
  */
 export function renderTableSVG(
-  _layout: TableLayout,
-  _options: { context: RenderContext },
+  layout: TableLayout,
+  options: { context: RenderContext },
 ): SVGElement {
-  throw new Error('not implemented');
+  const draw = prepareDraw(layout, options.context);
+  const { chrome, theme } = layout;
+  const top = chrome.topHeight > 0 ? theme.spacing.padding + chrome.topHeight : 0;
+  const table = options.context.factory.svg('g');
+  table.setAttribute('class', 'oc-table');
+  let y = drawHeader(table, draw, top);
+  y = drawBody(table, draw, y);
+  if (layout.totalRow) y = drawTotal(table, draw, y);
+  const width = Math.max(layout.width ?? 0, draw.width);
+  const svg = createRoot(layout, width, y + chrome.bottomHeight, options.context);
+  svg.appendChild(drawTopChrome(layout, options.context));
+  svg.appendChild(table);
+  drawBottomChrome(svg, layout, y, options.context);
+  return svg;
+}
+
+function prepareDraw(layout: TableLayout, render: RenderContext): TableDraw {
+  const metrics = DENSITY_METRICS[layout.density] ?? DENSITY_METRICS.regular;
+  const measureText = layout.measureText;
+  const measure = measureText
+    ? (text: string, size: number, weight?: number) => measureText(text, size, weight).width
+    : estimateTextWidth;
+  let x = 0;
+  const frames = layout.columns.map((column) => {
+    const frame = { column, x };
+    x += column.width;
+    return frame;
+  });
+  const cells = { render, theme: layout.theme, measure, fontWeight: 400, ...metrics };
+  return { layout, frames, width: x, metrics, cells };
+}
+
+function createRoot(layout: TableLayout, width: number, height: number, render: RenderContext) {
+  const svg = render.factory.svg('svg');
+  setAttrs(svg, { width, height, viewBox: `0 0 ${width} ${height}`, class: 'oc-table-svg' });
+  setAttrs(svg, { role: 'img', 'aria-label': layout.a11y.caption });
+  const background = render.factory.svg('rect');
+  setAttrs(background, { class: 'oc-table-background', x: 0, y: 0, width, height });
+  // The opaque canvas the live table paints on, even when the theme background is transparent.
+  background.setAttribute('fill', layout.theme.colors.neutral.surface);
+  svg.appendChild(background);
+  return svg;
+}
+
+function cellBox(frame: ColumnFrame, y: number, height: number, draw: TableDraw): TableCellBox {
+  const { width, align } = frame.column;
+  return { x: frame.x, y, width, height, paddingX: draw.metrics.paddingX, align };
+}
+
+/** Draws the header labels as the live `th`: uppercase, tracked, in the muted ink. Returns the next row's top. */
+function drawHeader(parent: SVGElement, draw: TableDraw, top: number): number {
+  const { metrics, cells } = draw;
+  const height = LINE_HEIGHT + 2 * metrics.paddingY;
+  const header = cells.render.factory.svg('g');
+  header.setAttribute('class', 'oc-table-header');
+  const style = {
+    fontSize: metrics.headerSize,
+    fontWeight: 500,
+    fill: draw.layout.theme.colors.neutral[600],
+    letterSpacing: 0.04,
+  };
+  for (const frame of draw.frames) {
+    const box = cellBox(frame, top, height, draw);
+    const cell = renderCellBoxSVG(box, cells);
+    cell.setAttribute('data-column', frame.column.key);
+    cell.appendChild(renderCellTextSVG(frame.column.label.toUpperCase(), box, cells, style));
+    header.appendChild(cell);
+  }
+  header.appendChild(rule(top + height, draw));
+  parent.appendChild(header);
+  return top + height + RULE;
+}
+
+/** Draws the layout's rows, striped when the layout says so. Returns the top below the last rule. */
+function drawBody(parent: SVGElement, draw: TableDraw, top: number): number {
+  const { factory } = draw.cells.render;
+  const body = factory.svg('g');
+  body.setAttribute('class', 'oc-table-body');
+  let y = top;
+  draw.layout.rows.forEach((row, index) => {
+    const height = rowHeight(row.cells, draw.metrics);
+    const group = factory.svg('g');
+    setAttrs(group, { class: 'oc-table-row', 'data-row-id': row.id });
+    // `tbody tr:nth-child(even)` in table.css: the second, fourth, ... row.
+    if (draw.layout.striped && index % 2 === 1) group.appendChild(stripe(y, height, draw));
+    drawCells(group, row.cells, y, height, draw, draw.cells);
+    group.appendChild(rule(y + height, draw));
+    body.appendChild(group);
+    y += height + RULE;
+  });
+  parent.appendChild(body);
+  return y;
+}
+
+/** Draws the totals row in bold with its label in the first column, as `renderTfoot`. Returns its bottom. */
+function drawTotal(parent: SVGElement, draw: TableDraw, top: number): number {
+  const totalRow = draw.layout.totalRow;
+  if (!totalRow) return top;
+  const total = draw.cells.render.factory.svg('g');
+  total.setAttribute('class', 'oc-table-total');
+  const height = rowHeight(totalRow.cells, draw.metrics);
+  const cells = { ...draw.cells, fontWeight: 600 };
+  const labeled = totalRow.cells.map((cell, index) =>
+    index === 0 && !cell?.formattedValue
+      ? ({ value: null, formattedValue: totalRow.label, style: {}, cellType: 'text' } as const)
+      : cell,
+  );
+  drawCells(total, labeled, top, height, draw, cells);
+  parent.appendChild(total);
+  return top + height;
+}
+
+function drawCells(
+  parent: SVGElement,
+  row: Array<TableCell | undefined>,
+  y: number,
+  height: number,
+  draw: TableDraw,
+  cells: TableCellSVGContext,
+): void {
+  draw.frames.forEach((frame, index) => {
+    const box = cellBox(frame, y, height, draw);
+    const cell = row[index];
+    const group = cell ? renderCellSVG(cell, box, cells) : renderCellBoxSVG(box, cells);
+    group.setAttribute('data-column', frame.column.key);
+    parent.appendChild(group);
+  });
+}
+
+/** The tallest cell's content plus the density's padding: a line sparkline or a tall image grows the row. */
+function rowHeight(cells: Array<TableCell | undefined>, metrics: DensityMetrics): number {
+  const content = cells.reduce((max, cell) => Math.max(max, cell ? cellContentHeight(cell) : 0), 0);
+  return Math.max(LINE_HEIGHT, content) + 2 * metrics.paddingY;
+}
+
+function rule(y: number, draw: TableDraw): SVGElement {
+  const line = draw.cells.render.factory.svg('line');
+  setAttrs(line, {
+    class: 'oc-table-rule',
+    x1: 0,
+    x2: draw.width,
+    y1: y + RULE / 2,
+    y2: y + RULE / 2,
+  });
+  setAttrs(line, { stroke: draw.layout.theme.colors.neutral.border, 'stroke-width': RULE });
+  return line;
+}
+
+function stripe(y: number, height: number, draw: TableDraw): SVGElement {
+  const rect = draw.cells.render.factory.svg('rect');
+  setAttrs(rect, { class: 'oc-table-stripe', x: 0, y, width: draw.width, height });
+  // `color-mix(in srgb, var(--oc-text) 3%, transparent)` in table.css.
+  setAttrs(rect, { fill: draw.layout.theme.colors.text, 'fill-opacity': 0.03 });
+  return rect;
+}
+
+function drawTopChrome(layout: TableLayout, render: RenderContext): SVGElement {
+  const { chrome, measureText } = layout;
+  const group = render.factory.svg('g');
+  group.setAttribute('class', 'oc-chrome');
+  renderChromeRuleAndEyebrow(group, chrome, measureText, render);
+  for (const key of ['title', 'subtitle'] as const) {
+    const element = chrome[key];
+    if (element) renderChromeElement(group, element, `oc-${key}`, key, measureText, false, render);
+  }
+  return group;
+}
+
+/** Draws the source, byline and footer below the table, then the brand and watermark. */
+function drawBottomChrome(
+  svg: SVGElement,
+  layout: TableLayout,
+  bottom: number,
+  render: RenderContext,
+) {
+  const { chrome, measureText } = layout;
+  const group = render.factory.svg('g');
+  group.setAttribute('class', 'oc-chrome oc-chrome-footer');
+  for (const key of ['source', 'byline', 'footer'] as const) {
+    const element = chrome[key];
+    if (!element) continue;
+    const placed = { ...element, y: bottom + element.y };
+    renderChromeElement(group, placed, `oc-${key}`, key, measureText, false, render);
+  }
+  svg.appendChild(group);
+  renderAttributionBrand(svg, chrome, bottom, measureText, true, render);
 }
