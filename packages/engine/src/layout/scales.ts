@@ -877,68 +877,53 @@ function applyTemporalBarInterval(
   ]);
 }
 
+/** Marks whose quantitative x and y encode position, not length. */
+const POSITION_MARKS = new Set(['point', 'line', 'beeswarm', 'range', 'text']);
+
+/**
+ * Which quantitative position channels default to `zero: false` for this mark.
+ *
+ * - Point, line, beeswarm, range and text marks encode position on both axes.
+ *   Line charts show trends, so anchoring at zero wastes space; scatter and
+ *   beeswarm encode raw observations whose spread is the story; text marks must
+ *   match the point layer they label.
+ * - An area over a quantitative x is a density curve, and its x is a position.
+ *   Only the x channel: the y baseline still anchors at zero.
+ * - A binned bar's x is a position, not a length: bins start at the data
+ *   minimum, so padding the domain out to zero leaves a wide empty gutter on
+ *   any distribution that doesn't start near it (test scores, years, prices).
+ *   The y (count) axis keeps its zero base.
+ */
+function unanchoredChannels(markType: string, encoding: Encoding): Array<'x' | 'y'> {
+  if (POSITION_MARKS.has(markType)) return ['x', 'y'];
+  if (markType === 'area') return ['x'];
+  if (isBinnedBarEncoding(markType, encoding)) return ['x'];
+  return [];
+}
+
+/**
+ * Apply the `zero: false` default for position channels that leave `zero`
+ * unset. Returns a new encoding and never writes into the one it is given:
+ * that object is the caller's spec, which hosts persist, so a default stamped
+ * onto it would come back on save as config the author never wrote.
+ */
+function withPositionZeroDefaults(markType: string, encoding: Encoding): Encoding {
+  let result = encoding;
+  for (const axis of unanchoredChannels(markType, encoding)) {
+    const channel = encoding[axis];
+    if (channel?.type !== 'quantitative' || channel.scale?.zero !== undefined) continue;
+    result = { ...result, [axis]: { ...channel, scale: { ...channel.scale, zero: false } } };
+  }
+  return result;
+}
+
 export function computeScales(
   spec: NormalizedChartSpec,
   chartArea: Rect,
   data: DataRow[],
 ): ResolvedScales {
   const result: ResolvedScales = {};
-  const encoding = spec.encoding as Encoding;
-
-  // Marks that encode position (not length) default to zero: false so the
-  // domain fits the data range. Line charts show trends — anchoring at zero
-  // wastes space. Scatter/beeswarm encode raw observations whose spread is
-  // the story. Text marks must match the point layer they label.
-  if (
-    spec.markType === 'point' ||
-    spec.markType === 'line' ||
-    spec.markType === 'beeswarm' ||
-    spec.markType === 'range' ||
-    spec.markType === 'text'
-  ) {
-    if (encoding.x?.type === 'quantitative' && encoding.x.scale?.zero === undefined) {
-      if (!encoding.x.scale) {
-        (encoding.x as { scale?: Record<string, unknown> }).scale = { zero: false };
-      } else {
-        (encoding.x.scale as Record<string, unknown>).zero = false;
-      }
-    }
-    if (encoding.y?.type === 'quantitative' && encoding.y.scale?.zero === undefined) {
-      if (!encoding.y.scale) {
-        (encoding.y as { scale?: Record<string, unknown> }).scale = { zero: false };
-      } else {
-        (encoding.y.scale as Record<string, unknown>).zero = false;
-      }
-    }
-  }
-
-  // An area over a quantitative x is a density curve (quantitative x on an
-  // area was a validation error before this shape existed), and its x is a
-  // position. Only the x channel: the y baseline still anchors at zero.
-  if (
-    spec.markType === 'area' &&
-    encoding.x?.type === 'quantitative' &&
-    encoding.x.scale?.zero === undefined
-  ) {
-    if (!encoding.x.scale) {
-      (encoding.x as { scale?: Record<string, unknown> }).scale = { zero: false };
-    } else {
-      (encoding.x.scale as Record<string, unknown>).zero = false;
-    }
-  }
-
-  // A binned bar's x is a position, not a length: bins start at the data
-  // minimum, so padding the domain out to zero leaves a wide empty gutter on
-  // any distribution that doesn't start near it (test scores, years, prices).
-  // Scoped to the binned axis only — the y (count) axis keeps its zero base.
-  const binnedX = isBinnedBarEncoding(spec.markType, encoding) ? encoding.x : undefined;
-  if (binnedX && binnedX.scale?.zero === undefined) {
-    if (!binnedX.scale) {
-      (binnedX as { scale?: Record<string, unknown> }).scale = { zero: false };
-    } else {
-      (binnedX.scale as Record<string, unknown>).zero = false;
-    }
-  }
+  const encoding = withPositionZeroDefaults(spec.markType, spec.encoding as Encoding);
 
   if (encoding.x) {
     // For stacked bars, the x-domain needs the max category sum, not max individual value.

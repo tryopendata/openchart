@@ -1175,16 +1175,9 @@ function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptio
   const prepared = leaves.map((leaf) =>
     buildRenderSpec(prepareChartSpec(leaf, { ...options, onWarn: () => {} }).chartSpec),
   );
-  const domains = prepared.map((spec) => {
-    // Scale-default resolution must not stamp defaults onto authored channels.
-    const encoding = { ...spec.encoding };
-    for (const axis of ['x', 'y'] as const) {
-      const channel = encoding[axis];
-      if (channel)
-        encoding[axis] = { ...channel, ...(channel.scale ? { scale: { ...channel.scale } } : {}) };
-    }
-    return computeScales({ ...spec, encoding }, { x: 0, y: 0, width: 1, height: 1 }, spec.data);
-  });
+  const domains = prepared.map((spec) =>
+    computeScales(spec, { x: 0, y: 0, width: 1, height: 1 }, spec.data),
+  );
 
   for (const channel of ['x', 'y'] as const) {
     const explicitIndex = leaves.findIndex((leaf) => leaf.encoding?.[channel]?.scale?.domain);
