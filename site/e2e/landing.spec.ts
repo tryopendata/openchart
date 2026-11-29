@@ -33,16 +33,17 @@ async function settle(page: Page) {
 }
 
 /**
- * Scrolls to `y` and waits until the page is there. A ScrollTrigger refresh
- * (the scrub runs one when web fonts load) restores the scroll position it
- * saw, which can undo a scroll made while it runs, so the scroll is repeated
- * until it holds.
+ * Scrolls to `y` and waits until the page is there. The scroll is instant,
+ * since the page scrolls smoothly when motion is allowed. A ScrollTrigger
+ * refresh (the scrub runs one when web fonts load) restores the scroll
+ * position it saw, which can undo a scroll made while it runs, so the scroll
+ * is repeated until it holds.
  */
 async function scrollTo(page: Page, y: number) {
   await expect
     .poll(
       async () => {
-        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
         await settle(page);
         // Off by the clamp at the page's end, scrollY can never reach `y` itself.
         return page.evaluate((top) => {
