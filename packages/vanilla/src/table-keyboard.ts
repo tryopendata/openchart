@@ -1,6 +1,8 @@
 /**
  * Table keyboard navigation: arrow-key cell navigation, Enter to sort,
- * Escape to clear search, and aria-activedescendant management.
+ * Escape to clear search, and aria-activedescendant management. In select
+ * mode, Enter or Space on a header label selects its column and Escape
+ * anywhere in the table clears the selection.
  *
  * Designed to be wired up by table-mount.ts after render. Returns a
  * cleanup function to remove listeners on re-render or destroy.
@@ -23,6 +25,10 @@ export interface KeyboardNavOptions {
   onClearSearch: () => void;
   /** Callback to announce text to screen readers via the live region. */
   onAnnounce: (message: string) => void;
+  /** Select mode: Enter or Space on a header label selects the column at this spec position. */
+  onSelectColumn?: (index: number) => void;
+  /** Select mode: Escape inside the table that no control already handled clears the selection. */
+  onDeselect?: () => void;
 }
 
 interface CellPosition {
@@ -232,6 +238,11 @@ export function attachKeyboardNav(options: KeyboardNavOptions): () => void {
       case 'Enter':
       case ' ': {
         e.preventDefault();
+        const selectButton = (e.target as Element).closest<HTMLElement>('.oc-table-col-select');
+        if (selectButton && options.onSelectColumn) {
+          options.onSelectColumn(Number(selectButton.dataset.columnIndex));
+          break;
+        }
         const sortColumn = th.getAttribute('data-column');
         const sortBtn = th.querySelector('[data-sort-column]');
         if (sortColumn && sortBtn) {
@@ -257,7 +268,14 @@ export function attachKeyboardNav(options: KeyboardNavOptions): () => void {
     }
   }
 
+  // The search box handles its own Escape first and marks it handled.
+  function handleWrapperKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented || !options.onDeselect) return;
+    options.onDeselect();
+  }
+
   // Wire up event listeners
+  wrapper.addEventListener('keydown', handleWrapperKeydown);
   tbody.addEventListener('focus', handleTbodyFocus);
   tbody.addEventListener('keydown', handleTbodyKeydown as EventListener);
 
@@ -274,6 +292,7 @@ export function attachKeyboardNav(options: KeyboardNavOptions): () => void {
 
   // Cleanup
   return () => {
+    wrapper.removeEventListener('keydown', handleWrapperKeydown);
     tbody.removeEventListener('focus', handleTbodyFocus);
     tbody.removeEventListener('keydown', handleTbodyKeydown as EventListener);
 

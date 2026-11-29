@@ -20,6 +20,7 @@ import type {
   TableSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
+import { elementRef } from '@opendata-ai/openchart-core';
 import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
@@ -29,7 +30,7 @@ import { resolveDarkMode } from './resolve-dark-mode';
 import { exportTable } from './table-export';
 import { attachKeyboardNav } from './table-keyboard';
 import { resolveTablePresentation } from './table-presentation';
-import { renderTable } from './table-renderer';
+import { markSelectedColumn, renderTable } from './table-renderer';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -68,6 +69,12 @@ export interface TableMountOptions {
   onDeselect?: () => void;
   /** The column drawn as selected at mount. `null` or omitted selects nothing. */
   selectedElement?: ElementRef | null;
+  /**
+   * CSS color for the selected column's header outline and cell fill in
+   * `select` mode, so a host can match its own selection color. Defaults to
+   * the theme's text color.
+   */
+  selectionColor?: string;
 }
 
 /** Options for `TableInstance.update`. */
@@ -136,6 +143,36 @@ function cycleSort(current: SortState | null, column: string): SortState | null 
 }
 
 // ---------------------------------------------------------------------------
+// Column selection
+// ---------------------------------------------------------------------------
+
+/** A selected column: its key and its position in the spec's `columns`. */
+interface ColumnSelection {
+  key: string;
+  index: number;
+}
+
+/** The column a host ref names; null for no ref or a ref to anything but a column. */
+function toColumnSelection(ref: ElementRef | null | undefined): ColumnSelection | null {
+  if (!ref || ref.type !== 'column') return null;
+  return { key: ref.key, index: ref.index };
+}
+
+/** The selection while the layout still has its key at its position, else null. */
+function selectionInLayout(
+  selection: ColumnSelection | null,
+  layout: TableLayout,
+): ColumnSelection | null {
+  if (!selection) return null;
+  return layout.columns[selection.index]?.key === selection.key ? selection : null;
+}
+
+/** The `column` ref `onSelect` reports, with its spec path. */
+function toColumnRef(selection: ColumnSelection): ElementRef {
+  return elementRef.column(selection.key, selection.index, `/columns/${selection.index}`);
+}
+
+// ---------------------------------------------------------------------------
 // Main API
 // ---------------------------------------------------------------------------
 
@@ -179,6 +216,8 @@ export function createTable(
   let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const isControlled = options?.externalState !== undefined;
+  const selectMode = options?.interaction === 'select';
+  let selectedColumn = selectMode ? toColumnSelection(options?.selectedElement) : null;
 
   function getState(): TableState {
     if (isControlled && options?.externalState) {
@@ -336,7 +375,11 @@ export function createTable(
       currentLayout.rows.length > 0,
       !!currentLayout.animation?.enter,
     );
-    wrapperElement = renderTable(currentLayout, container, { animate: shouldAnimate });
+    wrapperElement = renderTable(currentLayout, container, {
+      animate: shouldAnimate,
+      selectColumns: selectMode,
+      selectionColor: options?.selectionColor,
+    });
 
     // Set up the entrance on first animated render. It holds paused until the
     // table scrolls into view; the cleanup only starts once it plays.
@@ -360,6 +403,11 @@ export function createTable(
 
     // Apply responsive breakpoint
     applyBreakpointClass();
+
+    if (selectMode) {
+      selectedColumn = selectionInLayout(selectedColumn, currentLayout);
+      markSelectedColumn(wrapperElement, selectedColumn?.index ?? null);
+    }
 
     // Add clickable class if onRowClick is provided
     if (options?.onRowClick) {
@@ -408,6 +456,8 @@ export function createTable(
           announce('Search cleared');
         },
         onAnnounce: announce,
+        onSelectColumn: selectMode ? selectColumn : undefined,
+        onDeselect: selectMode ? deselectColumn : undefined,
       });
     }
     if (bodyFocused) wrapperElement?.querySelector<HTMLElement>('tbody')?.focus();
@@ -442,6 +492,10 @@ export function createTable(
     ) as HTMLInputElement | null;
     if (searchInput) {
       searchInput.addEventListener('input', handleSearchInput);
+    }
+
+    for (const btn of wrapperElement.querySelectorAll('.oc-table-col-select')) {
+      btn.addEventListener('click', handleColumnSelectClick);
     }
 
     // Pagination buttons
@@ -480,6 +534,28 @@ export function createTable(
     if (!isControlled) {
       rerender();
     }
+  }
+
+  function handleColumnSelectClick(e: Event): void {
+    const button = e.currentTarget as HTMLElement;
+    selectColumn(Number(button.dataset.columnIndex));
+  }
+
+  /** Select the column at `index` for the host and mark it. */
+  function selectColumn(index: number): void {
+    const column = currentLayout.columns[index];
+    if (!column || !wrapperElement) return;
+    selectedColumn = { key: column.key, index };
+    markSelectedColumn(wrapperElement, index);
+    options?.onSelect?.(toColumnRef(selectedColumn));
+  }
+
+  /** Clear the reader's column selection and tell the host. */
+  function deselectColumn(): void {
+    if (!selectedColumn) return;
+    selectedColumn = null;
+    if (wrapperElement) markSelectedColumn(wrapperElement, null);
+    options?.onDeselect?.();
   }
 
   function handleSearchInput(e: Event): void {
@@ -562,9 +638,28 @@ export function createTable(
     }
   }
 
-  function update(newSpec: TableSpec, _updateOptions?: TableUpdateOptions): void {
+  function update(newSpec: TableSpec, updateOptions?: TableUpdateOptions): void {
     if (destroyed) return;
+    const specSort = newSpec.sort ?? null;
+    if (!sameSort(specSort, currentSpec.sort ?? null)) dropReaderSort(specSort);
+    if (selectMode && updateOptions?.selectedElement !== undefined) {
+      selectedColumn = toColumnSelection(updateOptions.selectedElement);
+    }
     rerender(newSpec);
+  }
+
+  /**
+   * Hand sorting back to the spec after the spec's own sort changed, so a
+   * new default is drawn even when the reader sorted by a header earlier.
+   */
+  function dropReaderSort(specSort: SortState | null): void {
+    sortTouched = false;
+    if (isControlled && options?.externalState) {
+      options.externalState.sort = specSort;
+      options.onStateChange?.(getState());
+      return;
+    }
+    internalState.sort = null;
   }
 
   function resize(): void {
