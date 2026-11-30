@@ -148,7 +148,10 @@ export interface NormalizedChartSpec {
   annotations: Annotation[];
   /** Normalized label configuration with defaults applied. density, format, and prefix are always set; offsets and color stay optional. */
   labels: Required<Pick<LabelConfig, 'density' | 'format' | 'prefix'>> &
-    Pick<LabelConfig, 'color' | 'fontSize' | 'suffix' | 'placement' | 'content'>;
+    Pick<
+      LabelConfig,
+      'color' | 'fontSize' | 'suffix' | 'placement' | 'content' | 'highlightedOnly'
+    >;
   /** Legend configuration (position override). */
   legend?: LegendConfig;
   /** Right-side endpoint labels column config (multi-series line/area only). */

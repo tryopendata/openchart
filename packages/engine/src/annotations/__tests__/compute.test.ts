@@ -57,6 +57,30 @@ function makeSpec(annotations: Annotation[]): NormalizedChartSpec {
 // ---------------------------------------------------------------------------
 
 describe('computeAnnotations', () => {
+  it('reports invalid anchors by source index, while compact skips stay silent', () => {
+    const spec = makeSpec([
+      { type: 'text', x: '2020-01-01', y: 20, text: 'Drawn' },
+      { type: 'text', x: 'invalid-date', y: 20, text: 'Invalid' },
+    ]);
+    const unplaced: number[] = [];
+    const ctx = {
+      scales: computeScales(spec, chartArea, spec.data),
+      chartArea,
+      strategy: fullStrategy,
+      isDark: false,
+      obstacles: [],
+      svg: { width: 600, height: 400 },
+      measure: annotationMeasureForTest,
+      onUnplaced: (index: number) => unplaced.push(index),
+    };
+    expect(computeAnnotations(spec, ctx).map((a) => a.specIndex)).toEqual([0]);
+    expect(unplaced).toEqual([1]);
+    unplaced.length = 0;
+    expect(
+      computeAnnotations(spec, { ...ctx, strategy: compactStrategy, autoThin: false }),
+    ).toEqual([]);
+    expect(unplaced).toEqual([]);
+  });
   describe('text annotations', () => {
     it('resolves text annotation to pixel position', () => {
       const spec = makeSpec([{ type: 'text', x: '2020-01-01', y: 20, text: 'Important point' }]);

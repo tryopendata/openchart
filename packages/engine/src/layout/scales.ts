@@ -50,6 +50,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAreaStack } from '../data/area-stack';
 import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, sampleRampColors } from '../legend/continuous';
+import { completeColorDomain } from './color-domain';
 import { applyDomainEnds } from './domain-ends';
 import { fieldIterable } from './shared';
 import { type ResolvedTemporalInterval, resolveTemporalInterval } from './temporal-interval';
@@ -669,7 +670,7 @@ function buildOrdinalColorScale(
   // Use explicit domain if provided, otherwise derive from data
   const explicitDomain = channel.scale?.domain as string[] | undefined;
   const values = explicitDomain
-    ? explicitDomain.map(String)
+    ? completeColorDomain(explicitDomain, uniqueFieldStrings(data, channel.field))
     : applyCategoricalSort(uniqueFieldStrings(data, channel.field), channel.sort);
 
   // Use explicit range if provided, otherwise fall back to theme palette

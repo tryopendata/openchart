@@ -81,7 +81,7 @@ describe('normalizeSpec — highlight', () => {
     expect(highlightWarning).toBeUndefined();
   });
 
-  it('warns when highlight is combined with explicit scale.range', () => {
+  it('does not warn when highlight is combined with explicit scale.range', () => {
     const spec: ChartSpec = {
       mark: 'line',
       data,
@@ -98,6 +98,21 @@ describe('normalizeSpec — highlight', () => {
     };
     const { warnings } = compile(spec);
     const rangeWarning = warnings.find((w) => w.includes('scale.range') && w.includes('highlight'));
-    expect(rangeWarning).toBeDefined();
+    expect(rangeWarning).toBeUndefined();
+  });
+
+  it.each([
+    undefined,
+    [],
+  ])('warns when highlighted-only labels have no highlight (%j)', (highlight) => {
+    const { warnings } = compile({ ...makeSpec(highlight), labels: { highlightedOnly: true } });
+    expect(warnings.filter((w) => w.includes('highlightedOnly'))).toEqual([
+      'labels.highlightedOnly has no effect without encoding.color.highlight.',
+    ]);
+  });
+
+  it('does not warn for highlighted-only labels with a highlight', () => {
+    const { warnings } = compile({ ...makeSpec('Germany'), labels: { highlightedOnly: true } });
+    expect(warnings.filter((w) => w.includes('highlightedOnly'))).toEqual([]);
   });
 });

@@ -333,6 +333,17 @@ export function validateChartSpec(
     const channelObj = channelSpec as Record<string, unknown>;
     const channelRule = rules[channel as keyof typeof rules];
 
+    if (channel === 'color' && 'value' in channelObj && !('field' in channelObj)) {
+      if (typeof channelObj.value !== 'string')
+        errors.push({
+          message: 'encoding.color.value must be a color string.',
+          path: '/encoding/color/value',
+          code: 'INVALID_VALUE',
+          suggestion: 'Use a color string such as "#ff0000".',
+        });
+      continue;
+    }
+
     if (channel === 'description' && 'value' in channelObj) {
       if (typeof channelObj.value !== 'string' || 'field' in channelObj)
         errors.push({

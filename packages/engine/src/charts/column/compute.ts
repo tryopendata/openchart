@@ -14,6 +14,7 @@ import type {
   ConditionalValueDef,
   DataRow,
   Encoding,
+  EncodingChannel,
   GradientDef,
   LayoutStrategy,
   MarkAria,
@@ -58,6 +59,14 @@ function applyStackSeams(marks: RectMark[], theme?: ResolvedTheme): void {
 // ---------------------------------------------------------------------------
 
 const MIN_COLUMN_HEIGHT = 1;
+
+/** Resolve the column renderer's default zero stack; null and false request grouped columns. */
+export function columnStackMode(
+  stack: EncodingChannel['stack'],
+): 'zero' | 'normalize' | 'center' | null {
+  if (stack === null || stack === false) return null;
+  return stack === 'normalize' || stack === 'center' ? stack : 'zero';
+}
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -145,9 +154,9 @@ export function computeColumnMarks(
 
     if (needsStacking) {
       // stack: undefined/true/'zero'/'normalize'/'center' -> stacked (default); null/false -> grouped
-      const stackEnabled = yChannel.stack !== null && yChannel.stack !== false;
+      const stackMode = columnStackMode(yChannel.stack);
 
-      if (!stackEnabled) {
+      if (stackMode === null) {
         marks = computeGroupedColumns(
           measuredData,
           xChannel.field,
@@ -161,13 +170,6 @@ export function computeColumnMarks(
           grouping?.order,
         );
       } else {
-        const stackMode =
-          yChannel.stack === 'normalize'
-            ? 'normalize'
-            : yChannel.stack === 'center'
-              ? 'center'
-              : 'zero';
-
         marks = computeStackedColumns(
           measuredData,
           xChannel.field,

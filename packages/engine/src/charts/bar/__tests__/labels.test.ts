@@ -1,6 +1,7 @@
-import type { RectMark } from '@opendata-ai/openchart-core';
+import type { ChartSpec, RectMark } from '@opendata-ai/openchart-core';
 import { buildD3Formatter } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileChart } from '../../../index';
 import { computeBarLabels } from '../labels';
 
 // ---------------------------------------------------------------------------
@@ -8,6 +9,97 @@ import { computeBarLabels } from '../labels';
 // ---------------------------------------------------------------------------
 
 const chartArea = { x: 0, y: 0, width: 400, height: 300 };
+
+describe('highlighted bar labels', () => {
+  it('filters mirrored value labels without removing muted bars or half labels', () => {
+    const input: ChartSpec = {
+      mark: { type: 'bar', mirror: true },
+      data: [
+        { category: 'A', side: 'Left', value: 100 },
+        { category: 'A', side: 'Right', value: 200 },
+      ],
+      encoding: {
+        x: { field: 'value', type: 'quantitative' },
+        y: { field: 'category', type: 'nominal' },
+        color: { field: 'side', type: 'nominal', highlight: ['Left'] },
+      },
+      labels: { highlightedOnly: true, density: 'all' },
+    };
+    const layout = compileChart(input, { width: 680, height: 400 });
+    expect(layout.marks.filter((m) => m.type === 'rect')).toHaveLength(2);
+    expect(
+      layout.marks.flatMap((m) => (m.type === 'rect' && m.label?.visible ? [m.seriesKey] : [])),
+    ).toEqual(['Left']);
+    expect(layout.marks.filter((m) => m.type === 'textMark').map((m) => m.text)).toContain('Right');
+  });
+  function highlighted(highlight: string[] = ['Germany']): ChartSpec {
+    return {
+      mark: 'bar',
+      data: [
+        { country: 'Germany', value: 1 },
+        { country: 'France', value: 1000000 },
+      ],
+      encoding: {
+        x: { field: 'value', type: 'quantitative' },
+        y: { field: 'country', type: 'nominal' },
+        color: { field: 'country', type: 'nominal', highlight },
+      },
+      labels: { highlightedOnly: true, density: 'all', format: ',.0f' },
+    };
+  }
+  it.each(['all', 'none'] as const)('labels only the focus and respects density %s', (density) => {
+    const input = highlighted();
+    input.labels = { highlightedOnly: true, density };
+    const layout = compileChart(input, { width: 680, height: 400 });
+    expect(
+      layout.marks.filter((m) => 'label' in m && m.label?.visible).map((m) => m.data?.country),
+    ).toEqual(density === 'none' ? [] : ['Germany']);
+  });
+  it('leaves labels unchanged without highlight', () => {
+    const input = highlighted([]);
+    expect(
+      compileChart(input, { width: 680, height: 400 }).marks.filter(
+        (m) => 'label' in m && m.label?.visible,
+      ),
+    ).toHaveLength(2);
+  });
+  it('attaches endpoint labels to the first and last highlighted bars', () => {
+    const input = highlighted(['A', 'C', 'D']);
+    input.data = ['A', 'B', 'C', 'D'].map((country, i) => ({ country, value: i + 1 }));
+    input.labels = { highlightedOnly: true, density: 'endpoints' };
+    const layout = compileChart(input, { width: 680, height: 400 });
+    expect(
+      layout.marks.flatMap((m) => ('label' in m && m.label?.visible ? [m.data?.country] : [])),
+    ).toEqual(['A', 'D']);
+  });
+  for (const width of [330, 360, 680])
+    for (const axisTick of [12, 14]) {
+      it(`measures only highlighted labels in the frame at ${width}px/${axisTick}px`, () => {
+        const input = highlighted();
+        input.labels = {
+          highlightedOnly: true,
+          density: 'all',
+          placement: 'column',
+          format: ',.0f',
+        };
+        input.theme = { fonts: { sizes: { axisTick } } };
+        const options = { width, height: 400 };
+        const filtered = compileChart(input, options);
+        const single = compileChart({ ...input, data: input.data.slice(0, 1) }, options);
+        const all = compileChart(
+          { ...input, labels: { ...input.labels, highlightedOnly: false } },
+          options,
+        );
+        expect(filtered.area.x + filtered.area.width).toBe(single.area.x + single.area.width);
+        expect(filtered.area.x + filtered.area.width).toBeGreaterThan(all.area.x + all.area.width);
+        expect(
+          filtered.marks
+            .filter((m) => 'label' in m && m.label?.visible)
+            .map((m) => m.data?.country),
+        ).toEqual(['Germany']);
+      });
+    }
+});
 
 function makeMark(index: number, value: number): RectMark {
   return {

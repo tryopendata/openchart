@@ -32,7 +32,7 @@
 | CSS token source of truth | `packages/core/src/styles/token-definitions.ts` |
 | CSS-token / JS-theme parity guard | `packages/core/src/styles/__tests__/token-theme-parity.test.ts` |
 | Animation timing parity guard (engine `ResolvedAnimation` defaults vs `--oc-animation-*` CSS tokens vs the canvas entrance budget) | `packages/engine/src/compiler/__tests__/animation-token-parity.test.ts` |
-| Stroke-vs-fill palette selection, muted color, extended-ramp overflow warning | `packages/engine/src/compile/color-scale-range.ts` |
+| Stroke-vs-fill palette selection, muted color, extended-ramp overflow warning | `packages/engine/src/compile/color-scale-range.ts`; muted from `theme.colors.muted`; explicit range/scheme keeps highlight |
 | CSS tokens (light defaults) — **generated** | `packages/core/src/styles/tokens.css` |
 | CSS dark overrides (`.oc-dark`) — **generated** | `packages/core/src/styles/dark.css` |
 | CSS token generator | `scripts/generate-css-tokens.mjs` |
@@ -434,6 +434,7 @@ These are easy mistakes — written down so the next agent doesn't search for th
 | Metadata, diagnostic and reader contracts | `packages/core/src/types/design.ts` |
 | Deterministic bounded spring sampler | `packages/core/src/motion/sample.ts` |
 | Pure review/recommendation/patch/identity APIs | `packages/engine/src/design/` |
+| Design diagnostics `data.outside-domain`, `annotations.unplaced` | `packages/engine/src/design/{domain,annotation}-diagnostic.ts`; drops recorded through `AnnotationContext.onUnplaced` into `ChartLayout.unplacedAnnotations` |
 | Retained SVG and sampled reader geometry | `packages/vanilla/src/transition/{reconcile,scene,labels}.ts`, `reader.ts` |
 | Product dependency and consumer bundle checks | `scripts/check-product-boundary.mjs`, `scripts/check-library-bundle.mjs` |
 | Tree-shaking check (import-time residue per entry, single-import size budgets, forbidden code per mount type) | `scripts/check-tree-shaking.mjs` (`bun run check:tree-shaking`, needs a build). `--package <name> --show` prints the top-level code that survives a bare import. Rules in `docs/architecture.md` under Import-time purity. |

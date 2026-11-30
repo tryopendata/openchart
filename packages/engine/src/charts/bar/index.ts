@@ -7,6 +7,7 @@
 import type { Mark } from '@opendata-ai/openchart-core';
 import { resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
+import { filterHighlighted } from '../_shared/highlight-filter';
 import type { ChartRenderer } from '../registry';
 import { computeBarMarks } from './compute';
 import { computeBarLabels, stackTotals } from './labels';
@@ -50,8 +51,12 @@ export const barRenderer: ChartRenderer = (
           ? spec.data.map((r) => r[valueField])
           : [],
   });
+  const color = spec.encoding.color;
+  const targetMarks = spec.labels.highlightedOnly
+    ? filterHighlighted(marks, spec.highlight, color && 'field' in color ? color.field : undefined)
+    : marks;
   const labels = computeBarLabels(
-    marks,
+    targetMarks,
     chartArea,
     spec.labels.density,
     labelFormatter,
@@ -71,7 +76,7 @@ export const barRenderer: ChartRenderer = (
       measureText: spec.labels.placement ? measureText : undefined,
     },
   );
-  const labelMarks = spec.labels.placement ? filterByDensity(marks, spec.labels.density) : marks;
+  const labelMarks = filterByDensity(targetMarks, spec.labels.density);
   for (let i = 0; i < labelMarks.length && i < labels.length; i++) {
     labelMarks[i].label = labels[i];
   }
