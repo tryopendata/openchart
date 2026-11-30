@@ -673,6 +673,7 @@ export function compileTableLayout(
     a11y: {
       caption,
       summary: `${resolvedColumns.length} columns, ${totalFiltered} rows`,
+      description: null,
     },
     theme,
     animation: resolveAnimation(spec.animation),

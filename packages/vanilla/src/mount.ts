@@ -1,4 +1,5 @@
 import { annotationSource } from './interactions/edit-transactions';
+import { createPlacementSession } from './interactions/placement';
 import { type ReaderHostEvent, registerReaderHost } from './interactions/reader-arbitration';
 import { wireRowHover } from './interactions/row-hover';
 import { createRenderContext, pageIdScope } from './render-context';
@@ -278,6 +279,11 @@ export function createChart<TData extends DataRow = DataRow>(
     layout: () => currentLayout,
     svg: () => svgElement,
     destroyed: () => destroyed,
+  });
+  const placement = createPlacementSession({
+    root: container,
+    emit: edits.emit,
+    onToolChange: (tool) => options?.onPlacementToolChange?.(tool),
   });
 
   // ---------------------------------------------------------------------------
@@ -566,6 +572,10 @@ export function createChart<TData extends DataRow = DataRow>(
     // Wire selection and keyboard selection/edit events in select and edit modes
     if (!editSuppressed && selectable) {
       edits.attach(svgElement);
+    }
+    if (editing && svgElement instanceof SVGSVGElement) {
+      placement.attach(svgElement, currentLayout);
+      track(() => placement.detach());
     }
 
     // Create hidden data table for screen readers (not when the author hid
@@ -911,6 +921,7 @@ export function createChart<TData extends DataRow = DataRow>(
     disposeRender();
     playback.destroy();
     edits.destroy();
+    placement.destroy();
     if (seriesSearch) {
       seriesSearch.destroy();
       seriesSearch = null;
@@ -969,6 +980,14 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   const instance: ChartInstance = {
+    setInteraction() {
+      throw new Error('setInteraction is not implemented');
+    },
+    getInteraction: () => interaction,
+    setPlacementTool(tool) {
+      if (editing) placement.setTool(tool);
+    },
+    getPlacementTool: () => placement.getTool(),
     update,
     beginManualUpdate,
     resize,

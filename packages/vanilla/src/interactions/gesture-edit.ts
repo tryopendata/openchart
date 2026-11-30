@@ -1,5 +1,6 @@
 /** Internal gesture descriptions; public edits are atomic EditTransactions. */
 import type {
+  Annotation,
   AnnotationOffset,
   ChromeKey,
   ElementRef,
@@ -47,6 +48,6 @@ export type GestureEdit =
     }
   | { type: 'chrome'; key: ChromeKey; text: string; offset: AnnotationOffset }
   | { type: 'legend'; offset: AnnotationOffset }
-  | { type: 'add'; annotation: TextAnnotation }
+  | { type: 'add'; annotation: Annotation }
   | { type: 'delete'; element: ElementRef }
   | { type: 'text-edit'; element: ElementRef; oldText: string; newText: string };

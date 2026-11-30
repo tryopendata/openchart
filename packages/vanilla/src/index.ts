@@ -10,6 +10,8 @@
 
 // Re-export core types for convenience
 export type {
+  A11yDescriptionConfig,
+  AnnotationPlacementTool,
   ChartLayout,
   ChartSpec,
   CompileOptions,

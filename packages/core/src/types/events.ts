@@ -80,6 +80,19 @@ export type ElementRef =
       index: number;
       /** `/columns/<index>` */
       path?: string;
+    }
+  | {
+      type: 'axis';
+      axis: 'x' | 'y' | 'y2';
+      /** `/encoding/x/axis` or `/encoding/y/axis`; absent for y2 */
+      path?: string;
+    }
+  | {
+      type: 'series';
+      /** The series key; null on a chart with one unnamed series. */
+      series: string | null;
+      /** `/encoding/color` when color is encoded, else `/mark` */
+      path?: string;
     };
 
 /** Helper constructors for ergonomic ElementRef creation. */
@@ -115,7 +128,25 @@ export const elementRef = {
     index,
     ...(path !== undefined ? { path } : {}),
   }),
+  axis: (axis: 'x' | 'y' | 'y2', path?: string): ElementRef => ({
+    type: 'axis',
+    axis,
+    ...(path !== undefined ? { path } : {}),
+  }),
+  series: (series: string | null, path?: string): ElementRef => ({
+    type: 'series',
+    series,
+    ...(path !== undefined ? { path } : {}),
+  }),
 } as const;
+
+/** An annotation tool the host arms in edit mode. `axis` fixes a range's or line's direction. */
+export interface AnnotationPlacementTool {
+  type: 'text' | 'range' | 'refline';
+  /** range: absent means the drag direction decides. refline: absent means 'y' when the y scale
+   * is continuous, else 'x'. Ignored for text. */
+  axis?: 'x' | 'y';
+}
 
 // ---------------------------------------------------------------------------
 // Mark events
@@ -159,6 +190,9 @@ export interface MarkFocusEvent {
  * or ChartProps (React component) to receive interaction callbacks.
  */
 export interface ChartEventHandlers {
+  /** The engine disarmed or changed the placement tool (Escape, a finished placement, or leaving
+   * edit mode). Not called for the host's own setPlacementTool calls. */
+  onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
   /** Called when a data mark is clicked. */
   onMarkClick?: (event: MarkEvent) => void;
   /** Called when the mouse enters a data mark. */

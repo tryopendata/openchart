@@ -348,6 +348,10 @@ function describeRef(ref: ElementRef): string {
       return `legend "${ref.series}"`;
     case 'column':
       return `column ${ref.key}[${ref.index}]`;
+    case 'axis':
+      return `axis.${ref.axis}`;
+    case 'series':
+      return `series ${ref.series ?? '(unnamed)'}`;
   }
 }
 

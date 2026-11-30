@@ -1085,6 +1085,8 @@ export interface ChromeTextStyle {
 
 /** A chrome text element with optional style overrides. */
 export interface ChromeText {
+  /** Makes the text a link. http, https and mailto only; opens in a new tab. */
+  href?: string;
   /** The text content to display. */
   text: string;
   /** Optional style overrides. Theme defaults are used for any omitted property. */
@@ -1180,8 +1182,9 @@ interface AnnotationBase {
   opacity?: number;
   /** Z-index for render ordering. Higher values render on top. */
   zIndex?: number;
-  /** When false, the annotation is always shown even at compact breakpoints. Default true. */
-  responsive?: boolean;
+  /** At compact widths (below 400 px): true (default) thins or demotes the note to a footnote,
+   * false always shows it, 'hide' leaves it out entirely. */
+  responsive?: boolean | 'hide';
 }
 
 /**
@@ -2161,13 +2164,8 @@ export interface RectEncoding<TData extends DataRow = DataRow> extends Encoding<
 // Accessibility configuration
 // ---------------------------------------------------------------------------
 
-/**
- * Author-facing accessibility overrides.
- *
- * Everything here is optional; when omitted, openchart auto-generates alt
- * text, ARIA labels, and a screen-reader data table from the spec and data.
- */
-export interface A11yConfig {
+/** An author-written description for assistive technology. */
+export interface A11yDescriptionConfig {
   /**
    * Alt text announced by screen readers for the chart as a whole. Replaces
    * the auto-generated description. Also settable via the top-level
@@ -2175,6 +2173,15 @@ export interface A11yConfig {
    * are present.
    */
   description?: string;
+}
+
+/**
+ * Author-facing accessibility overrides.
+ *
+ * Everything here is optional; when omitted, openchart auto-generates alt
+ * text, ARIA labels, and a screen-reader data table from the spec and data.
+ */
+export interface A11yConfig extends A11yDescriptionConfig {
   /** Render the hidden screen-reader data table. Defaults to true; navigation stays enabled. */
   table?: boolean;
   /**
@@ -2504,6 +2511,8 @@ export type TableDensity = 'condensed' | 'regular' | 'relaxed';
  * heatmap coloring, inline sparklines, sorted columns, search, and pagination.
  */
 export interface TableSpec {
+  /** An author-written description for assistive technology. */
+  a11y?: A11yDescriptionConfig;
   /** Compact layout. v8 defaults to cards; priority retains comparable columns with expandable details. */
   mobileLayout?: 'cards' | 'priority' | 'scroll';
   /** Optional authored measure, unit, provenance, and supplied interval metadata. */
@@ -3189,6 +3198,8 @@ export interface GeoMapPointsLayer {
 }
 
 export interface GeoMapSpec {
+  /** An author-written description for assistive technology. */
+  a11y?: A11yDescriptionConfig;
   /** Optional authored measure, unit, provenance, and supplied interval metadata. */
   fields?: Record<string, FieldMetadata>;
   /** Discriminant: always "map". */

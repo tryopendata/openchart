@@ -25,6 +25,10 @@ const baseOptions: CompileTableOptions = {
 };
 
 describe('compileTable', () => {
+  it('initializes the authored accessibility description to null', () => {
+    expect(compileTable(baseSpec, baseOptions).a11y.description).toBeNull();
+  });
+
   it('produces a valid TableLayout from a basic spec', () => {
     const layout = compileTable(baseSpec, baseOptions);
 

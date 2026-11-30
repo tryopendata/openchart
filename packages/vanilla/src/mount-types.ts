@@ -1,6 +1,7 @@
 /** Public types for chart mounts: options, update options, and the instance API. */
 
 import type {
+  AnnotationPlacementTool,
   ChartEventHandlers,
   ChartLayout,
   ChartSpec,
@@ -43,6 +44,8 @@ export function resolveInteractionMode(opts?: {
 }
 
 export interface MountOptions extends ChartEventHandlers {
+  /** Outline color for the selected element in select and edit modes. Defaults to the theme's first categorical color. */
+  selectionColor?: string;
   /** Quiet row inspection for simple horizontal bars. Runtime only; omitted by default. */
   rowHover?: boolean;
   /**
@@ -82,6 +85,14 @@ export interface ExportOptions extends JPGExportOptions {
 }
 
 export interface ChartInstance {
+  /** Switches read, select or edit mode in place: no remount, no entrance replay, reader state kept. */
+  setInteraction(mode: InteractionMode): void;
+  /** The current interaction mode. */
+  getInteraction(): InteractionMode;
+  /** Arms an annotation tool in edit mode, or disarms with null. Ignored outside edit mode. */
+  setPlacementTool(tool: AnnotationPlacementTool | null): void;
+  /** The armed tool, or null. */
+  getPlacementTool(): AnnotationPlacementTool | null;
   /** Re-compile and re-render with a new spec. */
   update(spec: ChartSpec | LayerSpec, options?: UpdateOptions): void;
   /**

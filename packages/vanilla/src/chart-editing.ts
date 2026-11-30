@@ -234,6 +234,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       const mouseEvent = e as MouseEvent;
       const target = mouseEvent.target as Element;
 
+      if (target.closest('a.oc-chrome-link')) mouseEvent.preventDefault();
+
       if (isTextEditingActive) return;
 
       const specAnnotations = getSpecAnnotations();

@@ -177,6 +177,8 @@ export {
 // ---------------------------------------------------------------------------
 
 export type {
+  A11yDescriptionConfig,
+  AnnotationPlacementTool,
   BarListLayout,
   BarListSpec,
   ChartLayout,

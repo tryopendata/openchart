@@ -45,6 +45,8 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
       ) as SVGElement | null;
     // Column refs come from tables; a chart's SVG has no column to find.
     case 'column':
+    case 'axis':
+    case 'series':
       return null;
   }
 }
@@ -117,6 +119,8 @@ export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): E
       return { ...ref, path: '/legend' };
     // A chart spec has no columns, so there is no authored object to point at.
     case 'column':
+    case 'axis':
+    case 'series':
       return ref;
   }
 }
@@ -219,6 +223,9 @@ export function refsEqual(a: ElementRef | null, b: ElementRef | null): boolean {
       const bColumn = b as typeof a;
       return a.key === bColumn.key && a.index === bColumn.index;
     }
+    case 'axis':
+    case 'series':
+      return false;
   }
 }
 
