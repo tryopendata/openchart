@@ -152,7 +152,7 @@ function renderCellSVG(cell: TableCell, box: TableCellBox, ctx: TableCellSVGCont
 function createRoot(layout: TableLayout, width: number, height: number, render: RenderContext) {
   const svg = render.factory.svg('svg');
   setAttrs(svg, { width, height, viewBox: `0 0 ${width} ${height}`, class: 'oc-table-svg' });
-  setAttrs(svg, { role: 'img', 'aria-label': layout.a11y.caption });
+  setAttrs(svg, { role: 'img', 'aria-label': layout.a11y.description ?? layout.a11y.caption });
   const background = render.factory.svg('rect');
   setAttrs(background, { class: 'oc-table-background', x: 0, y: 0, width, height });
   // The opaque canvas the live table paints on, even when the theme background is transparent.

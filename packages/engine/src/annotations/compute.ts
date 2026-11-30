@@ -154,6 +154,9 @@ export function computeAnnotations(
                 : sourceAnnotation.maxWidth,
           }
         : { ...sourceAnnotation, fontSize: sourceAnnotation.fontSize ?? ctx.smallFontSize ?? 12 };
+    if (annotation.responsive === 'hide' && ctx.strategy.annotationPosition === 'tooltip-only') {
+      continue;
+    }
     if (isCompact && annotation.responsive !== false) {
       continue;
     }

@@ -6,10 +6,17 @@
  * The returned element replaces or appends to the given container.
  */
 
-import type { ResolvedColumn, TableLayout, TableRow } from '@opendata-ai/openchart-core';
+import type {
+  ResolvedChromeElement,
+  ResolvedColumn,
+  TableLayout,
+  TableRow,
+} from '@opendata-ai/openchart-core';
+import { isSafeLink } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
 import { stampAnimationVars } from './animation-vars';
 import { applySrOnlyStyles } from './dom-helpers';
+import { pageIdScope } from './render-context';
 import { createAttributionFooter } from './renderers/attribution-footer';
 import { renderCell } from './renderers/table-cells';
 import { stampThemeProperties } from './theme-tokens';
@@ -35,6 +42,20 @@ const SELECTION_COLOR_PROPERTY = '--oc-table-selection-color';
 // Chrome rendering
 // ---------------------------------------------------------------------------
 
+function createChromeText(element: ResolvedChromeElement, className: string): HTMLElement {
+  const link = element.href && isSafeLink(element.href) ? document.createElement('a') : null;
+  const text = link ?? document.createElement('div');
+  text.className = className;
+  text.textContent = element.text;
+  if (link) {
+    link.classList.add('oc-chrome-link');
+    link.setAttribute('href', element.href!);
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+  }
+  return text;
+}
+
 /** Create chrome (title/subtitle or source/footer) block. */
 function renderChromeBlock(
   layout: TableLayout,
@@ -49,16 +70,10 @@ function renderChromeBlock(
     div.className = 'oc-chrome';
 
     if (chrome.title) {
-      const h = document.createElement('div');
-      h.className = 'oc-table-title';
-      h.textContent = chrome.title.text;
-      div.appendChild(h);
+      div.appendChild(createChromeText(chrome.title, 'oc-table-title'));
     }
     if (chrome.subtitle) {
-      const sub = document.createElement('div');
-      sub.className = 'oc-table-subtitle';
-      sub.textContent = chrome.subtitle.text;
-      div.appendChild(sub);
+      div.appendChild(createChromeText(chrome.subtitle, 'oc-table-subtitle'));
     }
 
     return div;
@@ -71,16 +86,10 @@ function renderChromeBlock(
   div.className = 'oc-chrome oc-chrome-footer';
 
   if (chrome.source) {
-    const src = document.createElement('div');
-    src.className = 'oc-table-source';
-    src.textContent = chrome.source.text;
-    div.appendChild(src);
+    div.appendChild(createChromeText(chrome.source, 'oc-table-source'));
   }
   if (chrome.footer) {
-    const foot = document.createElement('div');
-    foot.className = 'oc-table-footer-text';
-    foot.textContent = chrome.footer.text;
-    div.appendChild(foot);
+    div.appendChild(createChromeText(chrome.footer, 'oc-table-footer-text'));
   }
 
   return div;
@@ -385,6 +394,16 @@ export function renderTable(
     const table = document.createElement('table');
     table.setAttribute('role', 'grid');
     table.setAttribute('aria-label', layout.a11y.caption);
+    if (layout.a11y.description) {
+      table.id = pageIdScope.next('oc-table');
+      const description = document.createElement('p');
+      description.id = `${table.id}-desc`;
+      description.className = 'oc-sr-only';
+      applySrOnlyStyles(description);
+      description.textContent = layout.a11y.description;
+      table.setAttribute('aria-describedby', description.id);
+      wrapper.appendChild(description);
+    }
 
     if (layout.stickyFirstColumn) {
       table.classList.add('oc-table--sticky');

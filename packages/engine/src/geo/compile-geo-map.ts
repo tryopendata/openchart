@@ -425,11 +425,17 @@ function compileGeoMapImpl(
     : undefined;
   const geoFeatures = geoCollection.features;
   // Nothing drawable still has data to describe: the alt text names it.
-  const emptyAltText = describeGeoMap(
-    geoFeatures.length,
-    mapSpec.encoding.color,
-    mapSpec.points?.data.length ?? 0,
-  );
+  const description =
+    spec.a11y &&
+    typeof spec.a11y === 'object' &&
+    'description' in spec.a11y &&
+    typeof spec.a11y.description === 'string'
+      ? spec.a11y.description
+      : undefined;
+  const authoredDescription = description?.trim() ? description : undefined;
+  const emptyAltText =
+    authoredDescription ??
+    describeGeoMap(geoFeatures.length, mapSpec.encoding.color, mapSpec.points?.data.length ?? 0);
   if ((fullArea.width <= 0 || fullArea.height <= 0) && !hasGeoLabels(mapSpec)) {
     return emptyLayout(chrome, theme, options, watermark, emptyAltText);
   }
@@ -1962,7 +1968,8 @@ function compileGeoMapImpl(
   // 17. Accessibility
   const a11yDataField = colorEncoding?.field;
   const a11y = {
-    altText: describeGeoMap(geoFeatures.length, colorEncoding, pointMarks.length),
+    altText:
+      authoredDescription ?? describeGeoMap(geoFeatures.length, colorEncoding, pointMarks.length),
     dataTableFallback: [
       ...featureMarks
         .filter((m) => m.data)
@@ -1979,7 +1986,7 @@ function compileGeoMapImpl(
     keyboardNavigable: featureMarks.length > 0 || pointMarks.length > 0,
   };
 
-  if (showChoroplethLegend && classScale) {
+  if (!authoredDescription && showChoroplethLegend && classScale) {
     a11y.altText += `. Color ranges: ${classScale.colors.map((_, index) => classIntervalText(classScale, index, formatter)).join('; ')}.`;
   }
 
