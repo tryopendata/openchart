@@ -39,7 +39,7 @@ export function largestGroup(year: number): string {
 }
 
 const encoding: BarEncoding = {
-  y: { field: "age", type: "ordinal", sort: JAPAN_AGE_GROUPS },
+  y: { field: "age", type: "ordinal", sort: [...JAPAN_AGE_GROUPS].reverse() },
   x: { field: "pop", type: "quantitative", format: ".2~s" },
   color: { field: "sex", type: "nominal", sort: ["Male", "Female"] },
 };

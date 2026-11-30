@@ -57,7 +57,7 @@ export const editableBars = defineDemo({
     mark: "bar",
     data: populationByCountry.data.map((row) => ({ ...row })),
     encoding: {
-      y: { field: "country", type: "nominal", sort: "x" },
+      y: { field: "country", type: "nominal", sort: "-x" },
       x: {
         field: "population",
         type: "quantitative",

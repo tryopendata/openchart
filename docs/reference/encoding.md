@@ -42,11 +42,22 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `aggregate` | `AggregateOp` | `undefined` | Aggregate applied before encoding: `'count'`, `'sum'`, `'mean'`, `'median'`, `'min'`, `'max'`. |
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
+| `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
 | `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| null` | `'zero'` for bar/column/area (Vega-Lite aligned) | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped/dodged bars, or overlap gradients for area). `'normalize'` for 100% stacked. `'center'` for streamgraph. |
 
 `interval` is accepted only on temporal position channels (`x`, `y`, `x2` or `y2`) of `bar` marks; rect, errorbar and other channel/mark combinations are rejected. A numeric interval must be finite, positive milliseconds. Temporal bars use the interval to size bands around timestamps on a continuous time scale.
 
 Omission first looks for a calendar cadence (year, quarter, month, week, then day) whose smallest observed gap is one unit and whose other gaps are whole units. This preserves weekly cadence across daylight-saving changes and month-end runs. Otherwise it uses the smallest positive millisecond difference. With fewer than two distinct dates, it falls back to one day and warns. Dates whose spacing is not aligned with the chosen interval produce a warning. Calendar intervals follow the scale's local-time or UTC interpretation; month-based offsets clamp to the target month's last day. Numeric intervals are fixed durations.
+
+### Sort order
+
+Omitted `sort` and `sort: null` keep categories in first-seen data order. `'ascending'` and `'descending'` sort category values. A channel name sorts by that channel's values, with `-` for descending: `sort: '-x'` on y puts the largest horizontal bar first; `sort: '-y'` on x puts the largest column first. An explicit array lists categories first in the given order, with unlisted values following in data order. `SortByField` takes `{ field: string; op?: AggregateOp; order?: 'ascending' | 'descending' }` to sort by another field's aggregated values; `op` defaults to `'sum'` and `order` to `'ascending'`.
+
+A categorical (band or point) y axis draws its first domain value at the top. Data order and explicit arrays therefore read top to bottom. This applies to heatmap rows, dot plots, dumbbells, beeswarm lanes and mirrored bars as well as ordinary bars. A population pyramid lists the oldest age group first. Set `scale.reverse: true` to restore bottom-to-top order. A spec that used an ascending x sort to put its largest bar on top before 9.5.0 needs `sort: '-x'`.
+
+```ts
+y: { field: 'country', type: 'nominal', sort: '-x' }
+```
 
 ### DescriptionEncoding
 
@@ -94,6 +105,7 @@ Applied to the field values before encoding. Useful when your data has multiple 
 | `type`   | `'linear'` \| `'log'` \| `'time'` \| `'band'` \| `'point'` \| `'ordinal'` | inferred from FieldType | Scale type override.                    |
 | `nice`   | `boolean`                                                                 | `true`                  | Round domain to clean tick values.      |
 | `zero`   | `boolean`                                                                 | `true` (quantitative)   | Whether the domain should include zero. |
+| `reverse` | `boolean` | `false` | Reverse the scale's output direction; categorical y then reads bottom to top. |
 | `range`  | `string[]` (color channels)                                               | palette-derived         | Explicit output values, e.g. exact colors. Wins over `scheme`. |
 | `scheme` | `string`                                                                  | palette default         | Named color ramp (Vega-Lite aligned): sequential `blue`/`green`/`orange`/`purple`/`teal`, diverging `redBlue`/`brownTeal`; common VL aliases (`blues`, `category10`, ...) accepted. |
 

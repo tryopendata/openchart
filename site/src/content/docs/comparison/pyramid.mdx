@@ -23,14 +23,14 @@ A population pyramid puts two groups back to back: men extend left from a center
     { "age": "0-4", "sex": "Female", "pop": 1914000 }
   ],
   "encoding": {
-    "y": { "field": "age", "type": "ordinal", "sort": ["0-4", "5-9", "10-14", "...", "100+"] },
+    "y": { "field": "age", "type": "ordinal", "sort": ["100+", "...", "10-14", "5-9", "0-4"] },
     "x": { "field": "pop", "type": "quantitative", "format": ".2~s" },
     "color": { "field": "sex", "type": "nominal", "sort": ["Male", "Female"] }
   }
 }
 ```
 
-The first value in the color channel's `sort` list goes on the left, or the first one in the data when there is no `sort`. An ordinal `y` axis runs from the bottom up, so listing the age groups from youngest to oldest puts 0-4 at the base and 100+ on top.
+The first value in the color channel's `sort` list goes on the left, or the first one in the data when there is no `sort`. An ordinal `y` axis runs from top to bottom, so listing the age groups from oldest to youngest puts 100+ on top and 0-4 at the base.
 
 ## What mirror changes
 
@@ -55,7 +55,7 @@ Add `encoding.time` and one row per age group, sex and year. Each bar keeps its 
 
 ```json title="pyramid-playback.json"
 "encoding": {
-  "y": { "field": "age", "type": "ordinal", "sort": ["0-4", "5-9", "...", "100+"] },
+  "y": { "field": "age", "type": "ordinal", "sort": ["100+", "...", "5-9", "0-4"] },
   "x": { "field": "pop", "type": "quantitative", "format": ".2~s" },
   "color": { "field": "sex", "type": "nominal", "sort": ["Male", "Female"] },
   "time": { "field": "year", "type": "temporal" }
@@ -76,7 +76,7 @@ A pyramid keeps its categories in a fixed order, and so does any bar chart with 
 | Field | What it does |
 | --- | --- |
 | `mark.mirror` | `true` draws the two color values back to back. Horizontal bars only. |
-| `encoding.y` | The categories, in the center column. A `sort` list sets their order from the bottom up. |
+| `encoding.y` | The categories, in the center column. A `sort` list sets their order from top to bottom. |
 | `encoding.x` | The values. `format` applies to the ticks and value labels. Never takes `stack`. |
 | `encoding.color` | A field with exactly two values. Its `sort` puts the first one on the left. |
 | `encoding.time` | The period field. Each bar is identified by its category and color value. |

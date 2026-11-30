@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.5.0] - 2026-11-30
+
+Charts can select axes and series, switch interaction modes in place, and place annotations with a mouse, touch or keyboard. Categorical y axes now read top to bottom.
+
+### Added
+
+- In `interaction: 'select'` or `'edit'`, clicking an axis or data mark selects its axis or series through `onSelect`. `ElementRef` gains `axis` and `series` variants, with `elementRef.axis()` and `elementRef.series()` constructors; `select()` accepts both. Reader tooltips, crosshairs and legend toggles still work.
+- `ChartInstance.setInteraction(mode)` switches between read, select and edit without remounting or replaying the entrance, keeping reader visibility and highlight state. `getInteraction()` returns the current mode.
+- `selectionColor` sets the selection outline color in select and edit modes, defaulting to the theme's first categorical color.
+- `setPlacementTool(tool)` arms a one-shot `AnnotationPlacementTool` (`text`, `range` or `refline`) in edit mode; `getPlacementTool()` returns it. Click, drag or tap to place, or use arrow keys and Enter; Shift moves five steps and Escape cancels. A committed placement emits one `add` through `onEdit`. `onPlacementToolChange` reports completion, Escape disarming and leaving edit mode, so tool buttons can follow the armed state.
+- Annotations accept `responsive: 'hide'` to omit the note, marker and footnote below 400px. Above that width it follows the default responsive behavior; `responsive: false` still keeps a note visible.
+- `ChromeText.href` links chrome text such as the source to an absolute `http:`, `https:` or `mailto:` URL, opening in a new tab. In select and edit modes, clicking chart chrome selects it instead of navigating. SVG exports retain the link.
+- `a11y.description` on `TableSpec` and `GeoMapSpec` accepts an author-written description through `A11yDescriptionConfig`. Tables expose it to screen readers and use it as the SVG export label; maps use it instead of generated alt text.
+
+### Changed
+
+- React, Vue and Svelte `Chart` components switch `interaction` in place instead of recreating the chart. Adding or removing edit or selection handlers also updates the inferred mode in place when `interaction` is omitted.
+- A categorical (band or point) `y` axis now draws its first domain value at the top, matching Vega-Lite (#154). Data order reads top to bottom and `sort: '-x'` puts the largest bar first; heatmap rows, dot plots, dumbbells, beeswarm lanes and mirrored bars follow. Specs that used `sort: 'x'` to put the largest bar on top now need `sort: '-x'`, and an explicit order array lists rows top first (a population pyramid lists the oldest group first). `scale.reverse: true` restores bottom-to-top. Range annotations on a categorical y cover both named rows in either `y1`/`y2` order.
+- With `encoding.color.highlight`, endpoint labels on line and area charts name every series. Muted series use the theme's axis ink, are placed after the highlighted labels and are dropped first when the column is crowded. `labels.highlightedOnly: true` restores highlighted-only naming. Legend visibility and the `endpointLabels.maxSeries` cutoff are unchanged.
+
 ## [9.4.0] - 2026-11-30
 
 Axes can fix one end of their domain and space their ticks by a step, highlight gets its own muted color, and exports can embed fonts the page loaded from anywhere.

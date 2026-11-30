@@ -192,7 +192,7 @@ export const majorsSwarm = defineDemo({
       y: {
         field: "field",
         type: "nominal",
-        sort: { field: "pay", op: "median", order: "ascending" },
+        sort: { field: "pay", op: "median", order: "descending" },
       },
       color: {
         field: "group",

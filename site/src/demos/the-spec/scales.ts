@@ -76,7 +76,7 @@ export const scalesDomain = defineDemo({
       y: {
         field: "country",
         type: "nominal",
-        sort: "x",
+        sort: "-x",
         axis: { values: lifeRows.map((row) => row.country) },
       },
       x: {
@@ -107,7 +107,7 @@ export const scalesLog = defineDemo({
     mark: { type: "circle", fill: ACCENT, size: 6 },
     data: populationRows,
     encoding: {
-      y: { field: "country", type: "nominal", sort: "x" },
+      y: { field: "country", type: "nominal", sort: "-x" },
       x: {
         field: "population",
         type: "quantitative",

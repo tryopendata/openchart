@@ -41,7 +41,7 @@ const populationBarsBase = (domain: [number, number]): ChartSpec => ({
       scale: { domain },
       axis: { title: "Population", format: ".2~s" },
     },
-    y: { field: "country", type: "nominal", sort: "x" },
+    y: { field: "country", type: "nominal", sort: "-x" },
   },
 });
 

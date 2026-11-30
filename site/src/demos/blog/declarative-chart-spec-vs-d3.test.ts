@@ -49,7 +49,7 @@ describe("the declarative-vs-D3 post's figures", () => {
   it("derives the pay ranges from the dataset, highest median first", () => {
     const rows = specOf(occupationPayRanges).data ?? [];
     expect(rows).toHaveLength(blsOccupationWages.data.length);
-    expect(rows.at(-1)).toEqual({ group: "Management", p10: 60130, p90: 257310, role: "Compared" });
+    expect(rows[0]).toEqual({ group: "Management", p10: 60130, p90: 257310, role: "Compared" });
     expect(rows.find((row) => row.group === "Food service")).toEqual({
       group: "Food service",
       p10: 23120,

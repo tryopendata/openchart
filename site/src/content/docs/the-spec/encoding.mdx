@@ -15,7 +15,7 @@ import Demo from "../../../components/demo/Demo.astro";
 
 <Demo id="the-spec/encoding-column" />
 
-The data and mark are unchanged; only the two channels trade places. With the category on `x` and the number on `y`, the same `mark: "bar"` draws columns. `sort: "x"` becomes `sort: "-y"`, so the largest value still comes first. Long names like "United States" fit better down the side of a bar chart than under a column, which is why bars suit ranked countries.
+The data and mark are unchanged; only the two channels trade places. With the category on `x` and the number on `y`, the same `mark: "bar"` draws columns. `sort: "-x"` becomes `sort: "-y"`, so the largest value still comes first. Long names like "United States" fit better down the side of a bar chart than under a column, which is why bars suit ranked countries.
 
 ## Color
 
@@ -64,7 +64,7 @@ Each identity can have one row per period. Two rows with the same identity and p
 | `color` | A field (one hue per category for `nominal` fields), a `condition` on a field, or a fixed `value`. `highlight` greys out every series but the named ones. |
 | `size` | Point area from a quantitative field. `scale.range` is in pixels of radius. |
 | `theta` | The slice value on pie and donut charts. |
-| `sort` | Category order. `"x"` on a bar chart's `y` and `"-y"` on a column chart's `x` put the largest value first. |
+| `sort` | Category order. `"-x"` on a bar chart's `y` and `"-y"` on a column chart's `x` put the largest value first. |
 | `tooltip` | Extra fields shown on hover, independent of the other channels. |
 | `time` | The period field a chart or map plays through. Point, circle and bar marks, choropleths and tile maps. |
 | `key` | The field that identifies a point across periods. Required on point and circle charts with `time`. |

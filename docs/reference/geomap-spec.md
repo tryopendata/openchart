@@ -29,6 +29,13 @@ Maps render TopoJSON geometries as SVG, join tabular data rows to features by id
 | `theme`       | `ThemeConfig`     | `undefined` | Theme overrides.                                                                     |
 | `watermark`   | `boolean`         | `true`      | Whether to show the OpenChart watermark.                                        |
 | `animation`   | `AnimationSpec`   | on          | Animation configuration. On by default; `false` disables it.                         |
+| `a11y` | `A11yDescriptionConfig` | `undefined` | Author-written `description` for assistive technology. |
+
+`a11y?: A11yDescriptionConfig` accepts `{ description?: string }`. A non-empty `a11y.description` replaces the map's generated alt text, including the color-range sentence. Omitted or whitespace-only text keeps the generated description. Maps do not accept the top-level `description` shorthand or the chart-only `a11y.table` and `a11y.hidden` fields.
+
+```ts
+a11y: { description: 'County unemployment rates in 2024; darker counties have higher rates.' }
+```
 
 ### GeoMapGeo
 

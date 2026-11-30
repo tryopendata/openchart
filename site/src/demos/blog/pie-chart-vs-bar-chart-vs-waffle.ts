@@ -93,7 +93,7 @@ export const debtBars = defineDemo({
     data: byBalance,
     encoding: {
       x: { field: "balance", type: "quantitative", axis: { title: "$ trillions", format: ".0f" } },
-      y: { field: "type", type: "nominal", sort: "x" },
+      y: { field: "type", type: "nominal", sort: "-x" },
     },
     labels: { format: ".2f" },
     theme: { colors: { categorical: [TEAL] } },

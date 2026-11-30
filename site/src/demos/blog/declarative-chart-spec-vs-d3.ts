@@ -113,8 +113,7 @@ const groupName = (title: string) => {
   return short.charAt(0) + short.slice(1).toLowerCase();
 };
 
-// The rows arrive ordered by median pay, highest first. A horizontal bar chart draws the first
-// row at the bottom, so the order is reversed to put the highest median on top.
+// The rows arrive ordered by median pay, highest first, matching the top-to-bottom y axis.
 const groupStartingWith = (title: string) => {
   const match = blsOccupationWages.data.find((row) => row.occ_title.startsWith(title));
   if (!match) throw new Error(`No occupation group starts with "${title}"`);
@@ -127,7 +126,7 @@ if (!(food.a_pct90 < manager.a_pct10)) {
 }
 /** The two groups the title compares are colored; the rest are context. */
 const compared = new Set([manager.occ_title, food.occ_title]);
-const wages = [...blsOccupationWages.data].reverse().map((row) => ({
+const wages = blsOccupationWages.data.map((row) => ({
   group: groupName(row.occ_title),
   p10: row.a_pct10,
   p90: row.a_pct90,

@@ -44,7 +44,7 @@ export const turnoutGains = defineDemo({
         type: "quantitative",
         axis: { title: "Change, points", format: ".0f" },
       },
-      y: { field: "state", type: "nominal", sort: "x" },
+      y: { field: "state", type: "nominal", sort: "-x" },
     },
     labels: { format: "+.1f" },
     chrome: {
@@ -84,7 +84,7 @@ export const fertilityDrops = defineDemo({
     theme: { colors: { categorical: [{ light: ACCENT, dark: "#22a3c4" }] } },
     data: drops.slice(0, TOP),
     encoding: {
-      y: { field: "state", type: "nominal", sort: { field: "drop", order: "ascending" } },
+      y: { field: "state", type: "nominal", sort: { field: "drop", order: "descending" } },
       x: {
         field: "rate_2005",
         type: "quantitative",

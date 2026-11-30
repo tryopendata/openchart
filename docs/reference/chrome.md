@@ -48,7 +48,9 @@ When you need to override the default chrome styling:
 ```ts
 interface ChromeText {
   text: string;
+  href?: string;
   style?: ChromeTextStyle;
+  offset?: { dx?: number; dy?: number };
 }
 
 interface ChromeTextStyle {
@@ -66,11 +68,13 @@ Example:
 chrome: {
   title: { text: 'Revenue by quarter', style: { fontSize: 28, fontWeight: 700 } },
   subtitle: 'FY2024 results',
-  source: 'Source: Internal reporting',
+  source: { text: 'Source: Internal reporting', href: 'https://example.com/reports' },
 }
 ```
 
 Only the style properties you provide are overridden. Omitted properties use the theme defaults.
+
+`href` makes the text a link that opens in a new tab. Only absolute `http:`, `https:` and `mailto:` URLs are accepted; other schemes fail validation. Links work in live charts and HTML tables, and remain links in SVG exports. In select and edit modes, clicking chart chrome selects it instead of navigating.
 
 ### maxLines
 
@@ -130,6 +134,7 @@ interface LabelConfig {
   format?: string;
   prefix?: string;
   suffix?: string;
+  highlightedOnly?: boolean;
   color?: string;
   fontSize?: number;
 }
@@ -140,6 +145,7 @@ interface LabelConfig {
 | `content` | `'label' \| 'value' \| 'label value'` | `'value'` | Compose category/series names with formatted values on bar and range marks. |
 | `prefix` | `string` | `''` | Literal text before the formatted value, not before the name. |
 | `suffix` | `string` | `''` | Literal text after the formatted value. |
+| `highlightedOnly` | `boolean` | `false` | Label only values or series named in `encoding.color.highlight`: bar and column values, and line and area endpoint labels. |
 | `placement` | `'adaptive' \| 'inside' \| 'outside' \| 'column'` | `'adaptive'` | Bar/column placement; column is for simple horizontal bars. |
 | `color` | `string` | fill-derived | Fixed label color. |
 | `fontSize` | `number` | mark/theme default | Bar/column value-label size in pixels. |
@@ -166,6 +172,8 @@ For stacked bars, `label` is the series name; for simple bars it is the category
 `ChartSpec.endpointLabels` and `LayerSpec.endpointLabels` accept `boolean | EndpointLabelsConfig`. Omission automatically shows a trailing endpoint column for two through eight identified line or overlapping-area series, normally replacing the traditional legend. Single-series charts have no column by default. Stacked areas and stacked columns require explicit opt-in, such as `endpointLabels: true` or `{ show: true }`. `false` or `{ show: false }` disables the column. An explicit `legend.show: true` can show the legend alongside it; `legend.show: false` keeps the legend hidden.
 
 On stacked columns, each entry uses that series' rightmost available segment, anchors at the segment midpoint, and displays its own segment value rather than the cumulative stack total. A missing final series segment uses its last available segment; differing endpoint dates can qualify entries with dates. Column entries have no ring markers. The value field defaults to `encoding.y.field`.
+
+With `encoding.color.highlight`, line and area endpoint columns also name muted series in `theme.colors.axis` ink. Highlighted labels are placed first; muted labels use the remaining room and are dropped first when crowded. `labels.highlightedOnly: true` restores highlighted-only naming. Interior area labels stay highlighted-only. Legend visibility and the `endpointLabels.maxSeries` cutoff are unchanged.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |

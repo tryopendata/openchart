@@ -79,7 +79,7 @@ This arrow chart works as an image because its title states the finding, so a re
       "type": "nominal",
       "sort": {
         "field": "drop",
-        "order": "ascending"
+        "order": "descending"
       }
     },
     "x": {
@@ -132,7 +132,7 @@ A scatter of thousands of points draws its dots on a [canvas](/docs/output/canva
 
 ## The spec
 
-`mark: { type: "range", style: "arrow" }` draws one arrow per row, from the `x` value (the 2005 rate) to the `x2` value (the 2024 rate), so the arrowhead shows the direction of the change. `y.sort` orders the states by the `drop` field, and categories run up from the bottom of the axis in sort order, so `"ascending"` puts the largest drop at the top.
+`mark: { type: "range", style: "arrow" }` draws one arrow per row, from the `x` value (the 2005 rate) to the `x2` value (the 2024 rate), so the arrowhead shows the direction of the change. `y.sort` orders the states by the `drop` field, and categories run from top to bottom in sort order, so `"descending"` puts the largest drop at the top.
 
 The `title` on `x` and `x2` names each end of the arrow in the tooltip, `chrome.source` puts the source line inside the exported image, and `theme.colors.categorical` gives the arrows a lighter teal on a dark page.
 
