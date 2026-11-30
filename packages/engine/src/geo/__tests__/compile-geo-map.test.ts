@@ -55,6 +55,48 @@ const DEFAULT_OPTIONS = { width: 600, height: 400 };
 
 describe('compileGeoMap', () => {
   it.each([
+    'Unemployment by state',
+    '  Unemployment by state  ',
+    '',
+    '   ',
+  ])('uses a non-empty authored description verbatim (%j)', (description) => {
+    const spec = {
+      type: 'map',
+      geo: { features: MINI_TOPO, projection: 'mercator' },
+      data: [
+        { fips: '06', value: 10 },
+        { fips: '48', value: 20 },
+        { fips: '36', value: 30 },
+      ],
+      encoding: {
+        key: { field: 'fips', type: 'nominal' },
+        color: { field: 'value', type: 'quantitative' },
+      },
+    };
+    const generated = compileGeoMap(spec, DEFAULT_OPTIONS).a11y.altText;
+    expect(generated).toContain('Color ranges:');
+    const layout = compileGeoMap({ ...spec, a11y: { description } }, DEFAULT_OPTIONS);
+    expect(layout.a11y.altText).toBe(description.trim() ? description : generated);
+  });
+
+  it('keeps the authored description when no map area can be drawn', () => {
+    const layout = compileGeoMap(
+      {
+        type: 'map',
+        geo: { features: MINI_TOPO, projection: 'mercator' },
+        data: [],
+        encoding: {
+          key: { field: 'fips', type: 'nominal' },
+          color: { field: 'value', type: 'quantitative' },
+        },
+        a11y: { description: 'Author description' },
+      },
+      { width: 0, height: 0 },
+    );
+    expect(layout.a11y.altText).toBe('Author description');
+  });
+
+  it.each([
     { scheme: 'blue', reverse: true },
     { range: ['#ffff00', '#ff0000', '#000000'] },
   ])('uses the point legend classes for quantitative fills (%j)', (scale) => {

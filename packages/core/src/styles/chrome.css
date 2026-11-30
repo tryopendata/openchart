@@ -7,6 +7,21 @@
     font-family: var(--oc-font-family);
   }
 
+  .oc-chrome-link {
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .oc-table-title.oc-chrome-link,
+  .oc-table-subtitle.oc-chrome-link {
+    display: block;
+  }
+
+  .oc-chrome-link:hover text,
+  .oc-chrome-link:hover {
+    text-decoration: underline;
+  }
+
   .oc-eyebrow {
     font-size: var(--oc-eyebrow-size);
     font-weight: var(--oc-eyebrow-weight);

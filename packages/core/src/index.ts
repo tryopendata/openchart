@@ -75,6 +75,7 @@ export {
 // Layout: text measurement, chrome computation
 // ---------------------------------------------------------------------------
 
+export { isSafeLink } from './layout/chrome';
 export {
   BRAND_FONT_SIZE,
   BRAND_MIN_WIDTH,

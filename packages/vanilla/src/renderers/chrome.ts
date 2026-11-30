@@ -12,11 +12,12 @@ import type {
 import {
   computeNoteBandHeight,
   FOOTNOTE_LINE_HEIGHT,
+  isSafeLink,
   textAscent,
   truncateToWidth,
   wrapText,
 } from '@opendata-ai/openchart-core';
-import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
+import { applyTextStyle, createSVGElement, setAttrs, XLINK_NS } from './svg-dom';
 
 export function renderChromeElement(
   parent: SVGElement,
@@ -87,7 +88,18 @@ export function renderChromeElement(
     }
   }
 
-  parent.appendChild(text);
+  if (element.href && isSafeLink(element.href)) {
+    const link = createSVGElement('a', ctx.factory);
+    link.setAttribute('class', 'oc-chrome-link');
+    link.setAttribute('href', element.href);
+    link.setAttributeNS(XLINK_NS, 'xlink:href', element.href);
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+    link.appendChild(text);
+    parent.appendChild(link);
+  } else {
+    parent.appendChild(text);
+  }
 }
 
 /** Render the editorial rule and eyebrow into the chrome group. */
