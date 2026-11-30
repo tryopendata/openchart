@@ -902,20 +902,20 @@ Within each year CO2 also rises and falls with the seasons. It builds up over th
       "field": "year",
       "type": "nominal",
       "sort": [
-        "2025",
-        "2020",
-        "2015",
-        "2010",
-        "2005",
-        "2000",
-        "1995",
-        "1990",
-        "1985",
-        "1980",
-        "1975",
-        "1970",
+        "1960",
         "1965",
-        "1960"
+        "1970",
+        "1975",
+        "1980",
+        "1985",
+        "1990",
+        "1995",
+        "2000",
+        "2005",
+        "2010",
+        "2015",
+        "2020",
+        "2025"
       ]
     },
     "color": {
@@ -972,7 +972,7 @@ Fourteen years of twelve months would be fourteen tangled lines on a shared mont
 
 ## The spec
 
-A heatmap is the `rect` mark. Put one category on `encoding.x` and the other on `encoding.y`, both `nominal`, and a quantitative field on `encoding.color`. A `sort` array on a nominal channel lists the categories in order, from the bottom of the axis up for `y`.
+A heatmap is the `rect` mark. Put one category on `encoding.x` and the other on `encoding.y`, both `nominal`, and a quantitative field on `encoding.color`. A `sort` array on a nominal channel lists the categories in order, from top to bottom for `y`.
 
 On `color`, `scale.scheme` picks the ramp: `"blue"` is sequential and `"redBlue"` is diverging. `scale.domain: [-4, 4]` centers the neutral color on zero, and `reverse: true` flips `redBlue` so positive values are red. `format` sets how values print in the tooltip and the legend. See the [color guide](/docs/style/color/) and the [scales guide](/docs/the-spec/scales/) for the other options.
 

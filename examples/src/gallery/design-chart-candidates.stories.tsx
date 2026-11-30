@@ -98,7 +98,7 @@ function chartCraftSpec(kind: Case, candidate: boolean, _dark: boolean, textScal
         y: {
           field: 'country',
           type: 'nominal',
-          sort: 'x',
+          sort: '-x',
           scale: candidate ? { paddingInner: 3 / 7, paddingOuter: 3 / 14 } : undefined,
         },
       },

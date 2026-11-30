@@ -1249,7 +1249,7 @@ export function computeScales(
       }
     }
 
-    // Y axis: range is inverted (SVG y goes down, data y goes up)
+    // Continuous y runs bottom to top (SVG y goes down); categorical y runs top to bottom so domain[0] is first.
     result.y = buildPositionalScale(
       yChannel,
       yData,
@@ -1258,6 +1258,11 @@ export function computeScales(
       spec.markType,
       'y',
     );
+    if (result.y.type === 'band' || result.y.type === 'point') {
+      const scale = result.y.scale as ScaleBand<string> | ScalePoint<string>;
+      const [r0, r1] = scale.range();
+      scale.range([r1, r0]);
+    }
     applyTemporalBarInterval(result.y, spec, data);
     if (result.y && encoding.y.type === 'quantitative' && encoding.y.field) {
       result.y.formatContext = computeFieldFormatContext(fieldIterable(data, encoding.y!.field));

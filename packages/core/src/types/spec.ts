@@ -763,7 +763,7 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * - 'ascending': sort domain values ascending (default VL behavior)
    * - 'descending': sort domain values descending
    * - null: use data order (no sorting)
-   * - undefined: ascending (VL default)
+   * - undefined: keep data order
    * - 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix
    *   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories
    *   by value, largest first. Resolved into an explicit domain during the
@@ -771,6 +771,8 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * - string[]: explicit value order. Listed values come first (in the given
    *   order); unlisted data values follow in data order.
    * - SortByField: sort by the aggregated values of another field.
+   * On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and
+   * `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it.
    */
   sort?: 'ascending' | 'descending' | null | 'x' | '-x' | 'y' | '-y' | string[] | SortByField;
   /**
@@ -1085,6 +1087,8 @@ export interface ChromeTextStyle {
 
 /** A chrome text element with optional style overrides. */
 export interface ChromeText {
+  /** Makes the text a link. http, https and mailto only; opens in a new tab. */
+  href?: string;
   /** The text content to display. */
   text: string;
   /** Optional style overrides. Theme defaults are used for any omitted property. */
@@ -1180,8 +1184,9 @@ interface AnnotationBase {
   opacity?: number;
   /** Z-index for render ordering. Higher values render on top. */
   zIndex?: number;
-  /** When false, the annotation is always shown even at compact breakpoints. Default true. */
-  responsive?: boolean;
+  /** At compact widths (below 400 px): true (default) thins or demotes the note to a footnote,
+   * false always shows it, 'hide' leaves it out entirely. */
+  responsive?: boolean | 'hide';
 }
 
 /**
@@ -1569,7 +1574,8 @@ export interface LabelConfig {
   prefix?: string;
   /** Literal string appended to each formatted label value (e.g. "%" or "x"). Applies to bar, column and arc (pie, donut) labels. */
   suffix?: string;
-  /** Bar and column value labels: label only the values named in `encoding.color.highlight`. */
+  /** Label only the series or values named in `encoding.color.highlight`: bar and column value labels, and the
+   * endpoint labels of line and area charts, which otherwise also name muted series in a quieter ink. */
   highlightedOnly?: boolean;
   /** Fixed CSS color for all labels. Overrides the default fill-derived color. */
   color?: string;
@@ -2161,13 +2167,8 @@ export interface RectEncoding<TData extends DataRow = DataRow> extends Encoding<
 // Accessibility configuration
 // ---------------------------------------------------------------------------
 
-/**
- * Author-facing accessibility overrides.
- *
- * Everything here is optional; when omitted, openchart auto-generates alt
- * text, ARIA labels, and a screen-reader data table from the spec and data.
- */
-export interface A11yConfig {
+/** An author-written description for assistive technology. */
+export interface A11yDescriptionConfig {
   /**
    * Alt text announced by screen readers for the chart as a whole. Replaces
    * the auto-generated description. Also settable via the top-level
@@ -2175,6 +2176,15 @@ export interface A11yConfig {
    * are present.
    */
   description?: string;
+}
+
+/**
+ * Author-facing accessibility overrides.
+ *
+ * Everything here is optional; when omitted, openchart auto-generates alt
+ * text, ARIA labels, and a screen-reader data table from the spec and data.
+ */
+export interface A11yConfig extends A11yDescriptionConfig {
   /** Render the hidden screen-reader data table. Defaults to true; navigation stays enabled. */
   table?: boolean;
   /**
@@ -2504,6 +2514,8 @@ export type TableDensity = 'condensed' | 'regular' | 'relaxed';
  * heatmap coloring, inline sparklines, sorted columns, search, and pagination.
  */
 export interface TableSpec {
+  /** An author-written description for assistive technology. */
+  a11y?: A11yDescriptionConfig;
   /** Compact layout. v8 defaults to cards; priority retains comparable columns with expandable details. */
   mobileLayout?: 'cards' | 'priority' | 'scroll';
   /** Optional authored measure, unit, provenance, and supplied interval metadata. */
@@ -3189,6 +3201,8 @@ export interface GeoMapPointsLayer {
 }
 
 export interface GeoMapSpec {
+  /** An author-written description for assistive technology. */
+  a11y?: A11yDescriptionConfig;
   /** Optional authored measure, unit, provenance, and supplied interval metadata. */
   fields?: Record<string, FieldMetadata>;
   /** Discriminant: always "map". */

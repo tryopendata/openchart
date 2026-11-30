@@ -135,7 +135,7 @@ This chart sets its alt text with `a11y.description` and keeps the generated dat
       "type": "quantitative",
       "axis": { "title": "Population (millions)", "format": ",.0f" }
     },
-    "y": { "field": "country", "type": "nominal", "sort": "x" }
+    "y": { "field": "country", "type": "nominal", "sort": "-x" }
   },
   "labels": { "format": ",.0f" },
   "chrome": {

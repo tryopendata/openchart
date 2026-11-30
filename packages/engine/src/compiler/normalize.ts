@@ -539,6 +539,7 @@ export function normalizeTableSpec(spec: TableSpec, _warnings: string[]): Normal
     data: spec.data,
     columns: spec.columns,
     rowKey: spec.rowKey,
+    a11y: spec.a11y,
     chrome: normalizeChrome(spec.chrome),
     theme: spec.theme ?? {},
     search: spec.search ?? false,

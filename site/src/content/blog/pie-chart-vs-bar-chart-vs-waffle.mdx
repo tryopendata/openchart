@@ -61,7 +61,7 @@ Some gaps are too small even for bars. Auto loans ($1.667 trillion) and student 
     "y": {
       "field": "type",
       "type": "nominal",
-      "sort": "x"
+      "sort": "-x"
     }
   },
   "labels": {
@@ -1438,6 +1438,6 @@ Normalizing hides the total, so state the dollars elsewhere if they matter. "Eve
 
 The donut is `mark: { type: "arc", innerRadius: 0.6 }` with the number on `theta` and the category on `color`, and `centerLabel` prints the share in the hole. A waffle is `mark: "waffle"` with the same two channels, and `highlight` on `color` keeps one category in color and mutes the rest.
 
-The bar chart puts the number on `x` and the category on `y`, with `sort: "x"` to put the longest bar first and `labels.format` to print each value. The area chart sets `stack: "normalize"` on `y` and prints the axis as a percentage with `format: ".0%"`. Each chart lists its colors as `{ light, dark }` pairs in `theme.colors.categorical`, so a value printed in the bar color stays readable on a dark page. The [100% stacked page](/docs/part-to-whole/stacked-100/) and the [waffle page](/docs/part-to-whole/waffle/) cover the stacking and highlight options.
+The bar chart puts the number on `x` and the category on `y`, with `sort: "-x"` to put the longest bar first and `labels.format` to print each value. The area chart sets `stack: "normalize"` on `y` and prints the axis as a percentage with `format: ".0%"`. Each chart lists its colors as `{ light, dark }` pairs in `theme.colors.categorical`, so a value printed in the bar color stays readable on a dark page. The [100% stacked page](/docs/part-to-whole/stacked-100/) and the [waffle page](/docs/part-to-whole/waffle/) cover the stacking and highlight options.
 
 The [pie and donut page](/docs/part-to-whole/pie-donut/) shows how slices under about 3% of a total fold into one "Other" slice.

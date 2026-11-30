@@ -193,6 +193,7 @@ export interface NormalizedTableSpec {
   data: DataRow[];
   columns: ColumnConfig[];
   rowKey?: string;
+  a11y?: import('@opendata-ai/openchart-core').A11yDescriptionConfig;
   chrome: NormalizedChrome;
   theme: ThemeConfig;
   watermark: boolean;

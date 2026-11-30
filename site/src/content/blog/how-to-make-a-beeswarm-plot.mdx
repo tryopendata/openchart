@@ -454,6 +454,6 @@ Set `mark` to `"beeswarm"` and put the value field on `encoding.x`. The teacher 
 
 `detail: { field: "state" }` puts the state's name at the top of each tooltip, and `tooltip` lists the rows under it, with `format: "+.1f"` printing the change to one decimal. `legend: { show: false }` drops the legend because the subtitle names the colors. On a phone a chart moves annotations into tooltips, and `responsive.compactAnnotationLimit: 2` keeps both labels on the chart.
 
-For lanes, add a nominal field on `encoding.y`, as the majors chart does with its field of study. Its `sort` object, `{ field: "pay", op: "median", order: "ascending" }`, orders the lanes by median pay, highest at the top because `y` lists categories from the bottom up. Swap `x` and `y` to turn the swarm vertical.
+For lanes, add a nominal field on `encoding.y`, as the majors chart does with its field of study. Its `sort` object, `{ field: "pay", op: "median", order: "descending" }`, orders the lanes by median pay, highest at the top because `y` lists categories from top to bottom. Swap `x` and `y` to turn the swarm vertical.
 
 To size each dot by a second number, such as the number of graduates, see the [beeswarm page](/docs/distribution/beeswarm/).

@@ -45,8 +45,8 @@ const fallPercent = Math.round(
 /** Cells at or above this many thousand are dark enough to need white text. */
 const DARK_CELL = 150;
 
-/** Fiscal years listed from the bottom of the axis up, so the earliest sits on top. */
-const fiscalYears = greenCardsByCountry.data.map((row) => String(row.year)).reverse();
+/** Fiscal years listed top first, so the earliest sits on top. */
+const fiscalYears = greenCardsByCountry.data.map((row) => String(row.year));
 
 /**
  * Years run down the rows and countries across the columns: six columns leave
@@ -115,8 +115,8 @@ const monthAxisOverrides = {
 };
 const YEARS = [...new Set(co2MaunaLoa.data.map((row) => row.year))].sort((a, b) => a - b);
 
-/** Rows listed from the bottom of the axis up, so the earliest year is drawn on top. */
-const yearOrder = [...YEARS].reverse().map(String);
+/** Rows listed top first, so the earliest year is drawn on top. */
+const yearOrder = YEARS.map(String);
 
 const yearMean = (year: number) => {
   const values = co2MaunaLoa.data.filter((row) => row.year === year).map((row) => row.co2_ppm);

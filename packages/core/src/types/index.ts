@@ -28,6 +28,7 @@ export {
 } from './encoding';
 // Event types (chart interaction callbacks)
 export type {
+  AnnotationPlacementTool,
   ChartEventHandlers,
   ChromeKey,
   EditOp,
@@ -148,6 +149,7 @@ export type * from './reader-slices';
 // Spec types (user input)
 export type {
   A11yConfig,
+  A11yDescriptionConfig,
   AggregateOp,
   AggregateTransform,
   AnimationConfig,

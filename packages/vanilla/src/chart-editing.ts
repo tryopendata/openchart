@@ -35,8 +35,8 @@ import type { MountOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
 
 const EDITABLE_HOVER_CSS = /* @__PURE__ */ (() => `
-.oc-editable-hover {
-  outline: 1.5px solid ${cssTokenDefault('--oc-editable-hover', 'light')};
+.oc-editable-hover:not([data-axis]) {
+  outline: 1.5px solid var(--oc-editable-hover, ${cssTokenDefault('--oc-editable-hover', 'light')});
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -45,6 +45,9 @@ const EDITABLE_HOVER_CSS = /* @__PURE__ */ (() => `
 function makeEditable(svg: SVGElement): void {
   svg.setAttribute('tabindex', '0');
   svg.style.outline = 'none';
+  for (const axis of svg.querySelectorAll<SVGElement>('[data-axis]')) {
+    axis.style.pointerEvents = 'auto';
+  }
 
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent = EDITABLE_HOVER_CSS;
@@ -157,7 +160,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     }
 
     selectedElement = ref;
-    overlayElement = renderSelectionOverlay(svgElement, ref, ctx.layout());
+    overlayElement?.remove();
+    overlayElement = renderSelectionOverlay(svgElement, ref, ctx.layout(), options?.selectionColor);
     options?.onSelect?.(ref);
 
     (svgElement as SVGSVGElement).focus();
@@ -229,15 +233,40 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
   function wireSelectionEvents(svg: SVGElement): () => void {
     const cleanups: Array<() => void> = [];
+    let hovered: Element | null = null;
+    let hoverOverlay: SVGGElement | null = null;
+    const pointerTarget = (event: MouseEvent): Element => {
+      const target = event.target as Element;
+      if (buildElementRef(target, getSpecAnnotations(), ctx.spec())) return target;
+      return (
+        document
+          .elementsFromPoint?.(event.clientX, event.clientY)
+          .find(
+            (candidate) =>
+              svg.contains(candidate) &&
+              !candidate.matches('[data-axis]') &&
+              buildElementRef(candidate, getSpecAnnotations(), ctx.spec()),
+          ) ?? target
+      );
+    };
 
     const handleClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
-      const target = mouseEvent.target as Element;
+      const target = pointerTarget(mouseEvent);
+
+      // Keep the mark's existing click callbacks when the reader surface covered it.
+      if (target !== mouseEvent.target) {
+        mouseEvent.stopPropagation();
+        target.dispatchEvent(new MouseEvent('click', mouseEvent));
+        return;
+      }
+
+      if (target.closest('a.oc-chrome-link')) mouseEvent.preventDefault();
 
       if (isTextEditingActive) return;
 
       const specAnnotations = getSpecAnnotations();
-      const ref = buildElementRef(target, specAnnotations);
+      const ref = buildElementRef(target, specAnnotations, ctx.spec());
 
       if (ref) {
         selectElement(ref);
@@ -246,37 +275,57 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       }
     };
 
-    svg.addEventListener('click', handleClick);
-    cleanups.push(() => svg.removeEventListener('click', handleClick));
+    // Legend toggles can replace the scene at the target; select it first.
+    svg.addEventListener('click', handleClick, true);
+    cleanups.push(() => svg.removeEventListener('click', handleClick, true));
 
     const handleMouseEnter = (e: Event) => {
-      const target = (e.target as Element).closest(
-        '[data-annotation-index], [data-chrome-key], .oc-legend:not(.oc-legend--size), [data-legend-index]',
-      );
-      if (target) {
-        (target as SVGElement).classList.add('oc-editable-hover');
+      const hit = pointerTarget(e as MouseEvent);
+      const target = hit.closest('.oc-gridline')
+        ? null
+        : hit.closest(
+            '[data-annotation-index], [data-chrome-key], .oc-legend:not(.oc-legend--size), [data-legend-index], [data-axis]',
+          );
+      if (hovered === target) return;
+      hovered?.classList.remove('oc-editable-hover');
+      hoverOverlay?.remove();
+      hoverOverlay = null;
+      hovered = target;
+      hovered?.classList.add('oc-editable-hover');
+      const ref = target && buildElementRef(target, getSpecAnnotations(), ctx.spec());
+      if (ref?.type === 'axis') {
+        hoverOverlay = renderSelectionOverlay(
+          svg,
+          ref,
+          ctx.layout(),
+          `var(--oc-editable-hover, ${cssTokenDefault('--oc-editable-hover', 'light')})`,
+        );
+        hoverOverlay?.setAttribute('class', 'oc-axis-hover-overlay');
       }
     };
 
-    const handleMouseLeave = (e: Event) => {
-      const target = (e.target as Element).closest('.oc-editable-hover');
-      if (target) {
-        (target as SVGElement).classList.remove('oc-editable-hover');
-      }
+    const handleMouseLeave = () => {
+      hovered?.classList.remove('oc-editable-hover');
+      hovered = null;
+      hoverOverlay?.remove();
+      hoverOverlay = null;
     };
 
     svg.addEventListener('mouseenter', handleMouseEnter, true);
+    svg.addEventListener('mousemove', handleMouseEnter);
     svg.addEventListener('mouseleave', handleMouseLeave, true);
     cleanups.push(() => {
+      handleMouseLeave();
       svg.removeEventListener('mouseenter', handleMouseEnter, true);
+      svg.removeEventListener('mousemove', handleMouseEnter);
       svg.removeEventListener('mouseleave', handleMouseLeave, true);
     });
 
     const handleDblClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
-      const target = mouseEvent.target as Element;
+      const target = pointerTarget(mouseEvent);
       const specAnnotations = getSpecAnnotations();
-      const ref = buildElementRef(target, specAnnotations);
+      const ref = buildElementRef(target, specAnnotations, ctx.spec());
 
       if (!editing) return;
 
@@ -348,7 +397,13 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       switch (e.key) {
         case 'Delete':
         case 'Backspace': {
-          if (editing && selectedElement && !isTextEditingActive) {
+          if (
+            editing &&
+            selectedElement &&
+            selectedElement.type !== 'axis' &&
+            selectedElement.type !== 'series' &&
+            !isTextEditingActive
+          ) {
             e.preventDefault();
             emitEdit({ type: 'delete', element: selectedElement });
           }
@@ -409,7 +464,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     window.addEventListener('blur', flushNudges);
     const startGesture = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Element;
-      const ref = buildElementRef(target, getSpecAnnotations());
+      const ref = buildElementRef(target, getSpecAnnotations(), ctx.spec());
       const previousLayout = ctx.layout();
       // Capture the specific handle before a controlled update replaces it.
       const role = target.closest('.oc-connector-handle, .oc-anchor-handle, .oc-annotation-label');
@@ -470,7 +525,12 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     if (selectedElement) {
       const target = findElementByRef(svg, selectedElement);
       if (target) {
-        overlayElement = renderSelectionOverlay(svg, selectedElement, ctx.layout());
+        overlayElement = renderSelectionOverlay(
+          svg,
+          selectedElement,
+          ctx.layout(),
+          options?.selectionColor,
+        );
       } else {
         selectedElement = null;
         overlayElement = null;

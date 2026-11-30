@@ -83,6 +83,8 @@ export interface CellStyle {
 
 /** A single resolved chrome text element with computed position and style. */
 export interface ResolvedChromeElement {
+  /** Makes the text a link. http, https and mailto only; opens in a new tab. */
+  href?: string;
   /** The text content. */
   text: string;
   /** X position in the layout coordinate system. */
@@ -1117,6 +1119,8 @@ export type LegendLayout =
 
 /** A single resolved endpoint-label entry, fully positioned. */
 export interface EndpointLabelEntry {
+  /** Set on a series that `highlight` mutes; its name, value and date draw in `EndpointLabelsLayout.mutedTextColor`. */
+  muted?: true;
   /** Actual observation x in pixels; leaders must not imply a shared final date. */
   dataX?: number;
   /** Source observation retained without parsing display text. */
@@ -1155,6 +1159,8 @@ export interface EndpointLabelEntry {
 
 /** Resolved layout for the endpoint labels column. */
 export interface EndpointLabelsLayout {
+  /** Ink for muted entries' text: the theme's axis tick-label color (4.8:1 on the light canvas, 7.8:1 on dark). */
+  mutedTextColor: string;
   /** Fit-tested, series-name-only labels in stacked bands. */
   interior?: Array<{
     seriesKey: string;
@@ -1779,7 +1785,7 @@ export interface TableLayout {
   /** Totals footer, present only when `totalRow` is enabled. */
   totalRow?: TableTotalRow;
   /** Accessibility metadata. */
-  a11y: { caption: string; summary: string };
+  a11y: { caption: string; summary: string; description: string | null };
   /** The resolved theme. */
   theme: ResolvedTheme;
   /** Resolved animation config. Present only when animation is enabled. */

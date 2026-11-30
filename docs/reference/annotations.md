@@ -17,6 +17,12 @@ Data-positioned overlays. Source: `core/src/types/spec.ts`.
 
 Use unique annotation `id` values for durable selection and editing. Notes preserve complete primary/subtitle text and rich spans; their numbers follow source text-annotation order before filtering, so gaps are intentional. Notes and markers support linked focus and click/tap emphasis.
 
+All three annotation types accept `responsive?: boolean | 'hide'`. The default `true` lets compact layouts (below 400px) thin or demote notes to footnotes; `false` keeps them visible. `'hide'` omits the annotation entirely at compact widths, including its marker and footnote, and behaves like `true` above that width.
+
+```ts
+{ type: 'text', x: '2022-06', y: 8.5, text: 'Inflation peaked', responsive: 'hide' }
+```
+
 Three annotation types are available, discriminated by the `type` field:
 
 ### TextAnnotation
@@ -35,7 +41,7 @@ A callout label positioned at a data coordinate.
 | `dot`        | `boolean \| AnnotationDot` | see below        | Open-ring marker on the data point. Appears by default on non-arrowed connectors. `false` for none, an object to restyle. |
 | `fontSize`   | `number`             | `13`                   | Font size override in pixels.                                                                                          |
 | `priority` | `number` | source order | Lower values get placement and compact-inline preference; ties retain source order. |
-| `responsive` | `boolean` | `true` | `false` pins the annotation inline and exempts it from thinning/count limits. |
+| `responsive` | `boolean \| 'hide'` | `true` | `false` pins the annotation inline and exempts it from thinning/count limits; `'hide'` omits it below 400px. |
 | `fontWeight` | `number`             | `400` | Font weight override.                                                                                         |
 | `offset`     | `AnnotationOffset`   | `undefined`            | Pixel offset from computed position. `{ dx?: number, dy?: number }`.                                                   |
 | `anchor`     | `AnnotationAnchor`   | `'auto'`               | Label placement direction: `'top'`, `'bottom'`, `'left'`, `'right'`, `'auto'`.                                         |
@@ -112,6 +118,8 @@ Range behavior depends on which bounds are provided:
 - `x1`/`x2` only: vertical band (full chart height)
 - `y1`/`y2` only: horizontal band (full chart width)
 - All four: rectangle
+
+On a categorical y axis, the range covers both named rows regardless of the order of `y1` and `y2`. With `extendToEdges: false`, it spans their centers instead.
 
 ### RefLineAnnotation
 

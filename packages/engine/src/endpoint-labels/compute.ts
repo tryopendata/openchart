@@ -60,6 +60,7 @@ import { composeEndpointText, formatEndpointValue, resolveEndpointContent } from
 import { endpointFormatter as resolveEndpointFormatter } from './formatter';
 import { fitInteriorLabel } from './interior';
 import { endpointObservation } from './observations';
+import { placeEndpointEntries } from './placement';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -90,81 +91,13 @@ function emptyLayout(theme: ResolvedTheme): EndpointLabelsLayout {
     swatchSize: ENDPOINT_SWATCH_SIZE,
     gap: ENDPOINT_GAP,
     valueGap: theme.spacing.endpointValueGap,
+    mutedTextColor: theme.colors.axis,
     swatchChipFill: theme.colors.annotationFill ?? theme.colors.background,
   };
 }
 
 function isLineOrArea(mark: Mark): mark is LineMark | AreaMark {
   return mark.type === 'line' || mark.type === 'area';
-}
-
-/**
- * Local collision sweep: keep each label anchored to its line's `dataY` and
- * only displace neighbors that actually overlap.
- *
- * Each entry's "natural" top is `naturalTop` (typically `dataY - fontSize/2`
- * so the label's first-line baseline-center aligns with the data point). We
- * only push neighbors apart when their stacks would collide, by the minimum
- * amount needed. This preserves the line-tracking behavior the design calls
- * for: when lines are well-separated, labels sit at their lines; when close
- * together, the sweep nudges them apart while staying near their data points.
- *
- * Algorithm:
- *   1. Sort by naturalTop ascending.
- *   2. Forward pass (top→bottom): push i down if it overlaps i-1, then clamp
- *      to `areaBottom - height` so an entry never lands below the chart.
- *   3. Reverse pass (bottom→top): push i up if it overlaps i+1, then clamp
- *      to `areaTop` so an entry never lands above the chart.
- *
- * Both passes cascade the clamp through neighbors, so a clamp at one end can
- * propagate all the way to the other when the chart is too short to fit every
- * label without overlap. (When the total stack is taller than the area, the
- * earliest entries get pinned to areaTop and overlap is unavoidable — the
- * caller has to drop entries or shrink them.)
- */
-export function bidirectionalSweep(
-  entries: { naturalTop: number; height: number; index: number }[],
-  areaTop: number,
-  areaBottom: number,
-): number[] {
-  const n = entries.length;
-  if (n === 0) return [];
-
-  // Sort by naturalTop ascending so neighbors in the chart are neighbors here.
-  const sorted = [...entries].sort((a, b) => a.naturalTop - b.naturalTop);
-
-  // Clamp the first edge before separating neighbors. Clamping only in the
-  // reverse pass collapses multiple above-domain anchors onto the same top.
-  const tops = sorted.map((e) => Math.max(areaTop, e.naturalTop));
-
-  // Forward pass: push down only when overlapping the previous entry, then
-  // cap at the chart's bottom edge so we don't run off the canvas.
-  for (let i = 0; i < n; i++) {
-    if (i > 0) {
-      const minTop = tops[i - 1] + sorted[i - 1].height;
-      if (tops[i] < minTop) tops[i] = minTop;
-    }
-    const maxTop = areaBottom - sorted[i].height;
-    if (tops[i] > maxTop) tops[i] = maxTop;
-  }
-
-  // Reverse pass: when the forward pass clamped a tail entry up to fit the
-  // bottom edge, propagate that displacement back through the predecessors so
-  // they don't overlap the now-raised tail. Then clamp at areaTop.
-  for (let i = n - 1; i >= 0; i--) {
-    if (i < n - 1) {
-      const maxTop = tops[i + 1] - sorted[i].height;
-      if (tops[i] > maxTop) tops[i] = maxTop;
-    }
-    if (tops[i] < areaTop) tops[i] = areaTop;
-  }
-
-  // Write back in original index order.
-  const result = new Array<number>(n);
-  for (let i = 0; i < n; i++) {
-    result[sorted[i].index] = tops[i];
-  }
-  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +146,8 @@ export function computeEndpointLabels(
     labelsHiddenByStrategy: false,
     endpointLabelsDemoted,
   });
+  const nameMuted = highlightActive && sup.showEndpointLabels && !spec.labels.highlightedOnly;
+  const isMuted = (key: string) => highlightActive && !highlight.includes(key);
   const epExplicitlyOff =
     spec.endpointLabels === false ||
     (typeof spec.endpointLabels === 'object' && spec.endpointLabels?.show === false);
@@ -268,7 +203,7 @@ export function computeEndpointLabels(
     }
   }
   const lineOrAreaMarks = Array.from(bySeriesKey.values()).filter(
-    (mark) => !highlightActive || highlight.includes(mark.seriesKey!),
+    (mark) => !isMuted(mark.seriesKey!) || nameMuted,
   );
   if (lineOrAreaMarks.length < 2 && !highlightActive) return emptyLayout(theme);
 
@@ -327,7 +262,7 @@ export function computeEndpointLabels(
   const interior =
     config?.placement === 'interior'
       ? lineOrAreaMarks.flatMap((mark) => {
-          if (mark.type !== 'area' || !mark.stacked) return [];
+          if (mark.type !== 'area' || !mark.stacked || isMuted(mark.seriesKey!)) return [];
           const color =
             mark.stroke ?? (typeof mark.fill === 'string' ? mark.fill : theme.colors.text);
           const label = fitInteriorLabel(
@@ -360,6 +295,7 @@ export function computeEndpointLabels(
   const interiorSeries = new Set(interior.map((label) => label.seriesKey));
   // First pass: build entries with wrapped labels and dataY (no positions yet).
   type Provisional = {
+    muted: boolean;
     seriesKey: string;
     labelLines: string[];
     value: string;
@@ -380,8 +316,6 @@ export function computeEndpointLabels(
   for (const mark of lineOrAreaMarks) {
     const seriesKey = mark.seriesKey;
     if (!seriesKey) continue;
-
-    if (highlightActive && !highlight.includes(seriesKey)) continue;
 
     const last = endpointObservation(mark, 'trailing', anchor);
     if (!last) continue;
@@ -442,6 +376,7 @@ export function computeEndpointLabels(
           (typeof mark.fill === 'string' ? mark.fill : theme.colors.categorical[0]));
 
     provisional.push({
+      muted: isMuted(seriesKey),
       seriesKey,
       labelLines,
       value,
@@ -467,12 +402,12 @@ export function computeEndpointLabels(
   // Add theme.spacing.endpointEntryGap to each entry's claimed height so the sweep leaves
   // breathing room between stacked labels. The renderer doesn't draw the gap,
   // so it's invisible when entries are well-separated.
-  const sweepInput = provisional.map((p, i) => ({
+  const sweepInput = provisional.map((p) => ({
     naturalTop: p.dataY - theme.fonts.sizes.endpointLabel / 2,
     height: p.height + theme.spacing.endpointEntryGap,
-    index: i,
+    muted: p.muted,
   }));
-  const sweptTops = bidirectionalSweep(sweepInput, chartArea.y, chartArea.y + chartArea.height);
+  const sweptTops = placeEndpointEntries(sweepInput, chartArea.y, chartArea.y + chartArea.height);
 
   // Build final entries.
   const columnWidth = Math.max(
@@ -495,8 +430,9 @@ export function computeEndpointLabels(
   // adding information for the small displacements the sweep produces. Users
   // who want them can opt in via `endpointLabels.showLeader: true`.
   const showLeader = config?.showLeader === true;
-  const entries: EndpointLabelEntry[] = provisional.map((p, i) => {
+  const entries: EndpointLabelEntry[] = provisional.flatMap((p, i) => {
     const labelY = sweptTops[i];
+    if (labelY === null) return [];
     const swatchRowY = labelY + theme.fonts.sizes.endpointLabel / 2;
     const displaced = Math.abs(swatchRowY - p.dataY) > ENDPOINT_LEADER_THRESHOLD;
     const entry: EndpointLabelEntry = {
@@ -511,6 +447,7 @@ export function computeEndpointLabels(
       labelY,
       showLeader: p.band || (showLeader && displaced),
     };
+    if (p.muted) entry.muted = true;
     if (p.strokeDasharray) entry.strokeDasharray = p.strokeDasharray;
     if (showMarker && !p.band) {
       entry.marker = {
@@ -523,7 +460,7 @@ export function computeEndpointLabels(
         radius: markerRadius,
       };
     }
-    return entry;
+    return [entry];
   });
 
   // Leading column (left side) for `ends: 'both'` mode.
@@ -533,6 +470,7 @@ export function computeEndpointLabels(
 
   if (endsBoth) {
     type LeadingProvisional = {
+      muted: boolean;
       seriesKey: string;
       labelLines: string[];
       value: string;
@@ -551,8 +489,6 @@ export function computeEndpointLabels(
     for (const mark of lineOrAreaMarks) {
       const seriesKey = mark.seriesKey;
       if (!seriesKey) continue;
-
-      if (highlightActive && !highlight.includes(seriesKey)) continue;
 
       const first = endpointObservation(mark, 'leading', anchor);
       if (!first) continue;
@@ -607,6 +543,7 @@ export function computeEndpointLabels(
             (typeof mark.fill === 'string' ? mark.fill : theme.colors.categorical[0]));
 
       leadingProvisional.push({
+        muted: isMuted(seriesKey),
         seriesKey,
         labelLines,
         value,
@@ -627,12 +564,12 @@ export function computeEndpointLabels(
     }
 
     if (leadingProvisional.length >= 2 || (leadingProvisional.length === 1 && highlightActive)) {
-      const leadingSweepInput = leadingProvisional.map((p, i) => ({
+      const leadingSweepInput = leadingProvisional.map((p) => ({
         naturalTop: p.dataY - theme.fonts.sizes.endpointLabel / 2,
         height: p.height + theme.spacing.endpointEntryGap,
-        index: i,
+        muted: p.muted,
       }));
-      const leadingSweptTops = bidirectionalSweep(
+      const leadingSweptTops = placeEndpointEntries(
         leadingSweepInput,
         chartArea.y,
         chartArea.y + chartArea.height,
@@ -647,8 +584,9 @@ export function computeEndpointLabels(
       );
       const leadingColumnX = chartArea.x - theme.spacing.endpointColumnGap - leadingColumnWidth;
 
-      leading = leadingProvisional.map((p, i) => {
+      leading = leadingProvisional.flatMap((p, i) => {
         const labelY = leadingSweptTops[i];
+        if (labelY === null) return [];
         const swatchRowY = labelY + theme.fonts.sizes.endpointLabel / 2;
         const displaced = Math.abs(swatchRowY - p.dataY) > ENDPOINT_LEADER_THRESHOLD;
         const entry: EndpointLabelEntry = {
@@ -663,6 +601,7 @@ export function computeEndpointLabels(
           labelY,
           showLeader: p.band || (showLeader && displaced),
         };
+        if (p.muted) entry.muted = true;
         if (p.strokeDasharray) entry.strokeDasharray = p.strokeDasharray;
         if (showMarker && !p.band) {
           entry.marker = {
@@ -675,7 +614,7 @@ export function computeEndpointLabels(
             radius: markerRadius,
           };
         }
-        return entry;
+        return [entry];
       });
 
       leadingBounds = {
@@ -701,6 +640,7 @@ export function computeEndpointLabels(
     swatchSize: ENDPOINT_SWATCH_SIZE,
     gap: ENDPOINT_GAP,
     valueGap: theme.spacing.endpointValueGap,
+    mutedTextColor: theme.colors.axis,
     swatchChipFill: theme.colors.annotationFill ?? theme.colors.background,
     leading,
     leadingBounds,

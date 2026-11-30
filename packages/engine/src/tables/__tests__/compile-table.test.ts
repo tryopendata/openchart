@@ -25,6 +25,20 @@ const baseOptions: CompileTableOptions = {
 };
 
 describe('compileTable', () => {
+  it.each([
+    'Unemployment by state',
+    '  Unemployment by state  ',
+    '',
+    '   ',
+  ])('resolves the authored description %j', (description) => {
+    const layout = compileTable({ ...baseSpec, a11y: { description } }, baseOptions);
+    expect(layout.a11y.description).toBe(description.trim() || null);
+  });
+
+  it('initializes the authored accessibility description to null', () => {
+    expect(compileTable(baseSpec, baseOptions).a11y.description).toBeNull();
+  });
+
   it('produces a valid TableLayout from a basic spec', () => {
     const layout = compileTable(baseSpec, baseOptions);
 

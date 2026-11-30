@@ -53,7 +53,7 @@ const foodX = {
   type: "quantitative",
   axis: { title: "kg CO2 per person per year", format: ",.0f" },
 } as const;
-const foodY = { field: "country", type: "nominal", sort: "x" } as const;
+const foodY = { field: "country", type: "nominal", sort: "-x" } as const;
 export const foodRange = {
   low: kg(lastCountry.kg_co2_per_person),
   high: kg(topCountry.kg_co2_per_person),
@@ -111,7 +111,7 @@ export const educationBars = defineDemo({
         type: "quantitative",
         axis: { title: "Median weekly earnings ($)", format: "$,.0f" },
       },
-      y: { field: "education", type: "nominal", sort: "x" },
+      y: { field: "education", type: "nominal", sort: "-x" },
     },
     labels: { density: "all", format: "$,.0f" },
     theme: teal,
@@ -149,7 +149,7 @@ export const educationLollipopTrimmed = defineDemo({
     data: educationRows,
     encoding: {
       x: trimmedX,
-      y: { field: "education", type: "nominal", sort: "x" },
+      y: { field: "education", type: "nominal", sort: "-x" },
     },
     theme: teal,
     chrome: {
@@ -175,7 +175,7 @@ export const educationDotPlot = defineDemo({
       y: {
         field: "education",
         type: "nominal",
-        sort: "x",
+        sort: "-x",
         axis: { values: educationRows.map((row) => row.education) },
       },
     },

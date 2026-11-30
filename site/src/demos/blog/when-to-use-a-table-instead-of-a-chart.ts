@@ -58,7 +58,7 @@ const rankedBarSpec: ChartSpec = {
         tickCount: 5,
       },
     },
-    y: { field: "country", type: "nominal", sort: "x" },
+    y: { field: "country", type: "nominal", sort: "-x" },
   },
   chrome: {
     title: `${richest.country} GDP per person is ${dollars(richest.gdpPerCapita)}, ${incomeRatio} times ${poorest.country}'s ${dollars(poorest.gdpPerCapita)}`,

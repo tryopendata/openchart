@@ -85,7 +85,10 @@ function renderColumn(
     label.setAttribute('class', 'oc-endpoint-label');
     setAttrs(label, { x: textX, y: entry.labelY + labelFontSize });
     applyTextStyle(label, ep.labelStyle);
-    (label as SVGElement & ElementCSSInlineStyle).style.setProperty('fill', entry.color);
+    (label as SVGElement & ElementCSSInlineStyle).style.setProperty(
+      'fill',
+      entry.muted ? ep.mutedTextColor : entry.color,
+    );
 
     if (entry.labelLines.length <= 1) {
       label.textContent = entry.labelLines[0] ?? entry.seriesKey;
@@ -110,6 +113,7 @@ function renderColumn(
     value.setAttribute('class', 'oc-endpoint-value');
     setAttrs(value, { x: textX, y: valueY });
     applyTextStyle(value, ep.valueStyle);
+    if (entry.muted) value.style.setProperty('fill', ep.mutedTextColor);
     value.textContent = entry.value;
     entryG.appendChild(value);
     if (entry.date) {
@@ -120,6 +124,7 @@ function renderColumn(
         (entry.value ? valueFontSize * (ep.valueStyle.lineHeight ?? 1.25) + ep.valueGap : 0);
       setAttrs(date, { x: textX, y: dateY });
       applyTextStyle(date, ep.valueStyle);
+      if (entry.muted) date.style.setProperty('fill', ep.mutedTextColor);
       date.textContent = entry.date;
       entryG.appendChild(date);
     }

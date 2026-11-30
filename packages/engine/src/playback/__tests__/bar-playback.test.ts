@@ -255,7 +255,7 @@ describe('mirrored bars over time', () => {
 
 describe('the Japan pyramid, 1950 to 2100', () => {
   const playback = compileChartPlayback(
-    pyramidSpec(japanPopulation.data, JAPAN_AGE_GROUPS),
+    pyramidSpec(japanPopulation.data, [...JAPAN_AGE_GROUPS].reverse()),
     compileOptions,
   );
   const rows = japanPopulation.data;
@@ -285,7 +285,7 @@ describe('the Japan pyramid, 1950 to 2100', () => {
   });
 
   it('shrinks the period label on a phone so no bar or value label in any year reaches it', () => {
-    const narrow = compileChartPlayback(pyramidSpec(rows, JAPAN_AGE_GROUPS), {
+    const narrow = compileChartPlayback(pyramidSpec(rows, [...JAPAN_AGE_GROUPS].reverse()), {
       ...compileOptions,
       width: 360,
       height: 600,

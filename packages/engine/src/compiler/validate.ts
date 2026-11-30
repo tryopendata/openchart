@@ -14,6 +14,7 @@ import { collectRemovedSpecErrors } from './removed-spec-fields';
 import type { ValidationError, ValidationResult } from './types';
 import { validateBarListSpec } from './validation/barlist';
 import { validateChartSpec } from './validation/chart';
+import { validateChromeLinks } from './validation/chrome-links';
 import {
   validateAnimation,
   validateFieldMetadata,
@@ -130,6 +131,7 @@ export function validateCommonSpecFields(
 ): void {
   errors.push(...collectRemovedSpecErrors(obj));
   validateAnnotationLayout(obj, errors);
+  validateChromeLinks(obj, errors);
   validateFieldMetadata(obj, errors);
   if (obj.chrome !== undefined) {
     const chrome = obj.chrome;

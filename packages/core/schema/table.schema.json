@@ -9,6 +9,10 @@
     "TableSpec": {
       "type": "object",
       "properties": {
+        "a11y": {
+          "$ref": "#/definitions/A11yDescriptionConfig",
+          "description": "An author-written description for assistive technology."
+        },
         "mobileLayout": {
           "type": "string",
           "enum": [
@@ -133,6 +137,17 @@
       ],
       "additionalProperties": false,
       "description": "Table specification: input for data table visualizations.\n\nTables are a visualization type, not just an HTML grid. They support heatmap coloring, inline sparklines, sorted columns, search, and pagination."
+    },
+    "A11yDescriptionConfig": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Alt text announced by screen readers for the chart as a whole. Replaces the auto-generated description. Also settable via the top-level `description` field (Vega-Lite convention); this field wins when both are present."
+        }
+      },
+      "additionalProperties": false,
+      "description": "An author-written description for assistive technology."
     },
     "FieldMetadata": {
       "type": "object",
@@ -519,6 +534,10 @@
     "ChromeText": {
       "type": "object",
       "properties": {
+        "href": {
+          "type": "string",
+          "description": "Makes the text a link. http, https and mailto only; opens in a new tab."
+        },
         "text": {
           "type": "string",
           "description": "The text content to display."

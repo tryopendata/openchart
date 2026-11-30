@@ -93,7 +93,7 @@ The spec is plain JSON, so the same file can feed the server render and a live `
     "y": {
       "field": "state",
       "type": "nominal",
-      "sort": "-x"
+      "sort": { "field": "net", "order": "ascending" }
     },
     "color": {
       "field": "direction",
@@ -145,6 +145,6 @@ The spec is plain JSON, so the same file can feed the server render and a live `
 }
 ```
 
-The `direction` field is added when the rows are prepared, as "Net gain" or "Net loss". The `color` scale's `domain` fixes that order, and `theme.colors.categorical` gives each a light and a dark color, so losses stay orange on every render and their outside labels stay readable on both pages. `sort: "-x"` puts the largest loss first, and `labels` prints each value on its bar. The [anatomy of a spec](/docs/the-spec/anatomy/) explains the other blocks.
+The `direction` field is added when the rows are prepared, as "Net gain" or "Net loss". The `color` scale's `domain` fixes that order, and `theme.colors.categorical` gives each a light and a dark color, so losses stay orange on every render and their outside labels stay readable on both pages. Sorting `net` in ascending order puts the largest loss first, and `labels` prints each value on its bar. The [anatomy of a spec](/docs/the-spec/anatomy/) explains the other blocks.
 
 [The static rendering docs](/docs/get-started/static-rendering/) give the default for every option, including `precision`, which sets how many decimals the SVG coordinates keep.

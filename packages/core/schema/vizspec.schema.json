@@ -2655,7 +2655,7 @@
               "$ref": "#/definitions/SortByField"
             }
           ],
-          "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: ascending (VL default)\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field."
+          "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
         },
         "legend": {
           "anyOf": [
@@ -4043,6 +4043,10 @@
     "ChromeText": {
       "type": "object",
       "properties": {
+        "href": {
+          "type": "string",
+          "description": "Makes the text a link. http, https and mailto only; opens in a new tab."
+        },
         "text": {
           "type": "string",
           "description": "The text content to display."
@@ -4181,8 +4185,16 @@
           "description": "Z-index for render ordering. Higher values render on top."
         },
         "responsive": {
-          "type": "boolean",
-          "description": "When false, the annotation is always shown even at compact breakpoints. Default true."
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "const": "hide"
+            }
+          ],
+          "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
         },
         "type": {
           "type": "string",
@@ -4396,8 +4408,16 @@
           "description": "Z-index for render ordering. Higher values render on top."
         },
         "responsive": {
-          "type": "boolean",
-          "description": "When false, the annotation is always shown even at compact breakpoints. Default true."
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "const": "hide"
+            }
+          ],
+          "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
         },
         "type": {
           "type": "string",
@@ -4486,8 +4506,16 @@
           "description": "Z-index for render ordering. Higher values render on top."
         },
         "responsive": {
-          "type": "boolean",
-          "description": "When false, the annotation is always shown even at compact breakpoints. Default true."
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "const": "hide"
+            }
+          ],
+          "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
         },
         "type": {
           "type": "string",
@@ -4611,7 +4639,7 @@
         },
         "highlightedOnly": {
           "type": "boolean",
-          "description": "Bar and column value labels: label only the values named in `encoding.color.highlight`."
+          "description": "Label only the series or values named in `encoding.color.highlight`: bar and column value labels, and the endpoint labels of line and area charts, which otherwise also name muted series in a quieter ink."
         },
         "color": {
           "type": "string",
@@ -14588,6 +14616,10 @@
     "TableSpec": {
       "type": "object",
       "properties": {
+        "a11y": {
+          "$ref": "#/definitions/A11yDescriptionConfig",
+          "description": "An author-written description for assistive technology."
+        },
         "mobileLayout": {
           "type": "string",
           "enum": [
@@ -14712,6 +14744,17 @@
       ],
       "additionalProperties": false,
       "description": "Table specification: input for data table visualizations.\n\nTables are a visualization type, not just an HTML grid. They support heatmap coloring, inline sparklines, sorted columns, search, and pagination."
+    },
+    "A11yDescriptionConfig": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Alt text announced by screen readers for the chart as a whole. Replaces the auto-generated description. Also settable via the top-level `description` field (Vega-Lite convention); this field wins when both are present."
+        }
+      },
+      "additionalProperties": false,
+      "description": "An author-written description for assistive technology."
     },
     "ColumnConfig": {
       "type": "object",
@@ -15856,7 +15899,7 @@
               "$ref": "#/definitions/SortByField"
             }
           ],
-          "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: ascending (VL default)\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field."
+          "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
         },
         "legend": {
           "anyOf": [
@@ -16107,6 +16150,10 @@
     "GeoMapSpec": {
       "type": "object",
       "properties": {
+        "a11y": {
+          "$ref": "#/definitions/A11yDescriptionConfig",
+          "description": "An author-written description for assistive technology."
+        },
         "fields": {
           "type": "object",
           "additionalProperties": {
@@ -16843,8 +16890,16 @@
                 "description": "Z-index for render ordering. Higher values render on top."
               },
               "responsive": {
-                "type": "boolean",
-                "description": "When false, the annotation is always shown even at compact breakpoints. Default true."
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string",
+                    "const": "hide"
+                  }
+                ],
+                "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
               }
             },
             "required": [
@@ -17339,7 +17394,7 @@
                   "$ref": "#/definitions/SortByField"
                 }
               ],
-              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: ascending (VL default)\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field."
+              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
             },
             "legend": {
               "anyOf": [
@@ -17520,7 +17575,7 @@
                   "$ref": "#/definitions/SortByField"
                 }
               ],
-              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: ascending (VL default)\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field."
+              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
             },
             "legend": {
               "anyOf": [
@@ -17702,7 +17757,7 @@
                   "$ref": "#/definitions/SortByField"
                 }
               ],
-              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: ascending (VL default)\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field."
+              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
             },
             "legend": {
               "anyOf": [
@@ -17885,7 +17940,7 @@
                       "$ref": "#/definitions/SortByField"
                     }
                   ],
-                  "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: ascending (VL default)\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field."
+                  "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
                 },
                 "legend": {
                   "anyOf": [
@@ -18081,7 +18136,7 @@
                   "$ref": "#/definitions/SortByField"
                 }
               ],
-              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: ascending (VL default)\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field."
+              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
             },
             "legend": {
               "anyOf": [

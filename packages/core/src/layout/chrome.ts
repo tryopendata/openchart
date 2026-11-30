@@ -35,13 +35,27 @@ import {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Normalize a chrome field to text + optional style and offset overrides. */
-function normalizeChromeText(
-  value: string | ChromeText | undefined,
-): { text: string; style?: ChromeText['style']; offset?: ChromeText['offset'] } | null {
+/** Whether a chrome link is an absolute http, https or mailto URL. */
+export function isSafeLink(href: string): boolean {
+  try {
+    const { protocol } = new URL(href);
+    return protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:';
+  } catch (error) {
+    if (error instanceof TypeError) return false;
+    throw error;
+  }
+}
+
+/** Normalize a chrome field, preserving only safe links. */
+function normalizeChromeText(value: string | ChromeText | undefined): ChromeText | null {
   if (value === undefined) return null;
   if (typeof value === 'string') return { text: value };
-  return { text: value.text, style: value.style, offset: value.offset };
+  return {
+    text: value.text,
+    style: value.style,
+    offset: value.offset,
+    ...(value.href && isSafeLink(value.href) ? { href: value.href } : {}),
+  };
 }
 
 /**
@@ -331,6 +345,7 @@ export function computeChrome(
     const lineCount = estimateLineCount(eyebrowNorm.text, style, maxWidth, measureText, maxLines);
     const element: ResolvedChromeElement = {
       text: eyebrowNorm.text,
+      ...(eyebrowNorm.href ? { href: eyebrowNorm.href } : {}),
       x: pad + (eyebrowNorm.offset?.dx ?? 0),
       y: topY + (eyebrowNorm.offset?.dy ?? 0),
       maxWidth,
@@ -356,6 +371,7 @@ export function computeChrome(
     const lineCount = estimateLineCount(titleNorm.text, style, maxWidth, measureText, maxLines);
     const element: ResolvedChromeElement = {
       text: titleNorm.text,
+      ...(titleNorm.href ? { href: titleNorm.href } : {}),
       x: pad + (titleNorm.offset?.dx ?? 0),
       y: topY + (titleNorm.offset?.dy ?? 0),
       maxWidth,
@@ -380,6 +396,7 @@ export function computeChrome(
     const lineCount = estimateLineCount(subtitleNorm.text, style, maxWidth, measureText, maxLines);
     const element: ResolvedChromeElement = {
       text: subtitleNorm.text,
+      ...(subtitleNorm.href ? { href: subtitleNorm.href } : {}),
       x: pad + (subtitleNorm.offset?.dx ?? 0),
       y: topY + (subtitleNorm.offset?.dy ?? 0),
       maxWidth,
@@ -457,6 +474,7 @@ export function computeChrome(
     );
     brandElement = {
       text: brandNorm.text,
+      ...(brandNorm.href ? { href: brandNorm.href } : {}),
       x: width - pad + (brandNorm.offset?.dx ?? 0),
       y: startY + (brandNorm.offset?.dy ?? 0),
       maxWidth: Math.max(1, Math.min(maxWidth, naturalWidth)),
@@ -511,6 +529,7 @@ export function computeChrome(
       const itemY = y + (norm.offset?.dy ?? 0);
       elements[key] = {
         text: norm.text,
+        ...(norm.href ? { href: norm.href } : {}),
         x: pad + (norm.offset?.dx ?? 0),
         y: itemY,
         maxWidth: available,

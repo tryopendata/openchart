@@ -8,6 +8,7 @@
 <script lang="ts">
 import type {
   Annotation,
+  AnnotationPlacementTool,
   ChartSpec,
   DarkMode,
   EditTransaction,
@@ -27,6 +28,7 @@ import {
   type InteractionMode,
   type MountOptions,
   type ReaderPresentationOptions,
+  resolveInteractionMode,
 } from '@opendata-ai/openchart-vanilla';
 import { onMount, untrack } from 'svelte';
 import { getVizDarkMode, getVizTheme } from './context.js';
@@ -53,7 +55,9 @@ let {
   onreveal,
   onselect,
   ondeselect,
+  onplacementtoolchange,
   interaction,
+  selectionColor,
   selectedElement: selectedElementProp,
   highlight,
   class: className,
@@ -81,7 +85,12 @@ let {
   onreveal?: (guess: Array<{ x: string | number; y: number }>) => void;
   onselect?: (element: ElementRef) => void;
   ondeselect?: (element: ElementRef) => void;
+  /** Reports engine changes to the armed placement tool. */
+  onplacementtoolchange?: (tool: AnnotationPlacementTool | null) => void;
+  /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
   interaction?: InteractionMode;
+  /** Selection outline color. Changing it recreates the chart, like theme. */
+  selectionColor?: string;
   selectedElement?: ElementRef;
   highlight?: string[] | null;
   class?: string;
@@ -123,30 +132,35 @@ const stableHandlers: MountOptions = {
     untrack(() => onannotationclick)?.(annotation, event, element),
   onHighlightChange: (values: string[]) => untrack(() => onhighlightchange)?.(values),
   onReveal: (guess: Array<{ x: string | number; y: number }>) => untrack(() => onreveal)?.(guess),
+  onPlacementToolChange: (tool) => untrack(() => onplacementtoolchange)?.(tool),
 };
 
-// Selection/edit callbacks - stable wrappers, included in options only when
-// the consumer provides the prop. Their presence infers the interaction mode
-// when `interaction` is omitted, so presence (not identity) recreates the chart.
+// Stable wrappers stay wired so listeners added later receive events too.
 const stableOnSelect = (element: ElementRef) => untrack(() => onselect)?.(element);
 const stableOnDeselect = (element: ElementRef) => untrack(() => ondeselect)?.(element);
 
-const hasEditListener = $derived(Boolean(onedit));
-const hasSelectListener = $derived(Boolean(onselect));
-const hasDeselectListener = $derived(Boolean(ondeselect));
+const mode = $derived(
+  resolveInteractionMode({
+    interaction,
+    onEdit: onedit,
+    onSelect: onselect,
+    onDeselect: ondeselect,
+  }),
+);
 const stableOnEdit = (tx: EditTransaction) => untrack(() => onedit)?.(tx);
+const hasEditListener = $derived(Boolean(onedit));
 
 let prevSpec = '';
 let mountedConfig = '';
 let prevRevision: string | number | undefined;
+let previousSelectedElement: ElementRef | undefined;
 
-// Effect 1: Mount/recreate chart on theme/darkMode/renderer/interaction changes.
+// Effect 1: Mount/recreate chart when mount options change.
 // Reads spec via untrack() so spec changes don't trigger full recreate.
 $effect(() => {
   const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
   const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
   const resolvedRenderer = renderer;
-  const resolvedInteraction = interaction;
   // Read spec without tracking - spec changes handled in Effect 2
   const currentSpec = untrack(() => spec);
 
@@ -154,12 +168,9 @@ $effect(() => {
     resolvedTheme,
     resolvedDarkMode,
     resolvedRenderer,
-    resolvedInteraction,
+    selectionColor,
     rowHover,
     autoResize,
-    hasEditListener,
-    hasSelectListener,
-    hasDeselectListener,
   ]);
   if (instance && config === mountedConfig) return;
   mountedConfig = config;
@@ -172,14 +183,15 @@ $effect(() => {
     theme: resolvedTheme,
     darkMode: resolvedDarkMode,
     renderer: resolvedRenderer,
+    selectionColor,
     rowHover,
     autoResize,
     revision: untrack(() => revision),
-    ...(hasEditListener ? { onEdit: stableOnEdit } : {}),
+    onEdit: stableOnEdit,
     ...stableHandlers,
-    ...(resolvedInteraction != null ? { interaction: resolvedInteraction } : {}),
-    ...(hasSelectListener ? { onSelect: stableOnSelect } : {}),
-    ...(hasDeselectListener ? { onDeselect: stableOnDeselect } : {}),
+    interaction: untrack(() => mode),
+    onSelect: stableOnSelect,
+    onDeselect: stableOnDeselect,
     ...(currentSelectedElement ? { selectedElement: currentSelectedElement } : {}),
   };
 
@@ -187,6 +199,21 @@ $effect(() => {
   untrack(() => syncReader());
   prevSpec = JSON.stringify(currentSpec);
   prevRevision = options.revision;
+});
+
+$effect(() => {
+  const currentMode = mode;
+  untrack(() => {
+    if (instance && instance.getInteraction() !== currentMode) instance.setInteraction(currentMode);
+  });
+});
+
+$effect(() => {
+  if (mode === 'edit' && !hasEditListener) {
+    console.warn(
+      "[openchart] interaction: 'edit' was set without an onEdit handler; edit gestures will run but their transactions have no sink.",
+    );
+  }
 });
 
 $effect(() => {
@@ -216,6 +243,7 @@ $effect(() => {
 
 // Effect 3: Watch selectedElement prop changes.
 $effect(() => {
+  mode;
   const sel = selectedElementProp;
   // Read instance without tracking to avoid coupling to Effect 1
   const inst = untrack(() => instance);
@@ -223,9 +251,10 @@ $effect(() => {
 
   if (sel) {
     inst.select(sel);
-  } else {
+  } else if (previousSelectedElement) {
     inst.deselect();
   }
+  previousSelectedElement = sel;
 });
 
 // Effect 4: Watch highlight prop changes.
