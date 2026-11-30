@@ -8,6 +8,7 @@
 // biome-ignore-all lint/correctness/useHookAtTopLevel: Biome doesn't recognize overloaded function declarations as React components; hooks are correctly at the top level of ChartInner
 
 import type {
+  AnnotationPlacementTool,
   ChartEventHandlers,
   ChartSpec,
   DarkMode,
@@ -26,6 +27,7 @@ import {
   createChartReaderBinding,
   type InteractionMode,
   type MountOptions,
+  resolveInteractionMode,
 } from '@opendata-ai/openchart-vanilla';
 import {
   type CSSProperties,
@@ -55,9 +57,11 @@ export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEv
   /**
    * Interaction mode: `'read'`, `'select'`, or `'edit'`. When omitted it is
    * inferred from the callbacks (`onEdit` -> edit, `onSelect`/`onDeselect` ->
-   * select, otherwise read). Changing it recreates the chart.
+   * select, otherwise read). Changes switch modes in place.
    */
   interaction?: InteractionMode;
+  /** Selection outline color. Changing it recreates the chart, like theme. */
+  selectionColor?: string;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -133,7 +137,9 @@ function ChartInner(
     onSelect,
     onDeselect,
     onReveal,
+    onPlacementToolChange,
     interaction,
+    selectionColor,
     selectedElement: selectedElementProp,
     highlight,
     className,
@@ -141,10 +147,9 @@ function ChartInner(
   }: ChartProps,
   ref: React.Ref<ChartHandle>,
 ) {
-  // Callback presence feeds the inferred interaction mode, so it recreates the chart.
+  const mode = resolveInteractionMode({ interaction, onEdit, onSelect, onDeselect });
   const hasEditListener = Boolean(onEdit);
-  const hasSelectListener = Boolean(onSelect);
-  const hasDeselectListener = Boolean(onDeselect);
+  const previousSelectedElement = useRef(selectedElementProp);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -188,6 +193,7 @@ function ChartInner(
     onSelect?: ChartProps['onSelect'];
     onDeselect?: ChartProps['onDeselect'];
     onReveal?: ChartProps['onReveal'];
+    onPlacementToolChange?: ChartProps['onPlacementToolChange'];
   }>({});
   handlersRef.current = {
     onEdit,
@@ -201,6 +207,7 @@ function ChartInner(
     onSelect,
     onDeselect,
     onReveal,
+    onPlacementToolChange,
   };
 
   // Stable callback wrappers that read from refs
@@ -252,6 +259,10 @@ function ChartInner(
     (guess: Array<{ x: string | number; y: number }>) => handlersRef.current.onReveal?.(guess),
     [],
   );
+  const stableOnPlacementToolChange = useCallback(
+    (tool: AnnotationPlacementTool | null) => handlersRef.current.onPlacementToolChange?.(tool),
+    [],
+  );
 
   // Expose imperative handle for ref-based control
   useImperativeHandle(
@@ -284,6 +295,7 @@ function ChartInner(
       theme,
       darkMode: resolvedDarkMode,
       renderer,
+      selectionColor,
       onMarkClick: stableOnMarkClick,
       onMarkHover: stableOnMarkHover,
       onMarkFocus: stableOnMarkFocus,
@@ -291,18 +303,16 @@ function ChartInner(
       onLegendToggle: stableOnLegendToggle,
       onHighlightChange: stableOnHighlightChange,
       onAnnotationClick: stableOnAnnotationClick,
-      // Only include editing callbacks when the consumer provides them.
-      // The stable wrappers are always truthy, so gating on handlersRef
-      // avoids adding unstable prop references to the effect deps.
-      ...(handlersRef.current.onSelect ? { onSelect: stableOnSelect } : {}),
-      ...(handlersRef.current.onDeselect ? { onDeselect: stableOnDeselect } : {}),
+      onSelect: stableOnSelect,
+      onDeselect: stableOnDeselect,
+      onPlacementToolChange: stableOnPlacementToolChange,
       ...(handlersRef.current.onReveal ? { onReveal: stableOnReveal } : {}),
-      ...(interaction != null ? { interaction } : {}),
+      interaction: mode,
       ...(selectedElementProp ? { selectedElement: selectedElementProp } : {}),
       rowHover,
       autoResize,
       revision,
-      ...(handlersRef.current.onEdit ? { onEdit: stableOnEdit } : {}),
+      onEdit: stableOnEdit,
     };
 
     chartRef.current = createChart(container, spec, options);
@@ -320,12 +330,10 @@ function ChartInner(
     theme,
     resolvedDarkMode,
     renderer,
-    interaction,
+    selectionColor,
     stableOnAnnotationClick,
     stableOnEdit,
-    hasEditListener,
-    hasSelectListener,
-    hasDeselectListener,
+    stableOnPlacementToolChange,
     rowHover,
     autoResize,
     stableOnLegendToggle,
@@ -338,6 +346,19 @@ function ChartInner(
     stableOnDeselect,
     stableOnReveal,
   ]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (chart && chart.getInteraction() !== mode) chart.setInteraction(mode);
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode === 'edit' && !hasEditListener) {
+      console.warn(
+        "[openchart] interaction: 'edit' was set without an onEdit handler; edit gestures will run but their transactions have no sink.",
+      );
+    }
+  }, [mode, hasEditListener]);
 
   // Stable callbacks and host changes update only the reader controller.
   // biome-ignore lint/correctness/useExhaustiveDependencies: sync reads the current stable instance and callback ref
@@ -368,11 +389,12 @@ function ChartInner(
     if (!chart || !chart.select) return;
 
     if (selectedElementProp) {
-      chart.select(selectedElementProp);
-    } else if (chart.getSelectedElement?.()) {
+      if (mode !== 'read') chart.select(selectedElementProp);
+    } else if (previousSelectedElement.current && chart.getSelectedElement?.()) {
       chart.deselect();
     }
-  }, [selectedElementProp]);
+    previousSelectedElement.current = selectedElementProp;
+  }, [selectedElementProp, mode]);
 
   // Handle highlight prop changes
   useEffect(() => {

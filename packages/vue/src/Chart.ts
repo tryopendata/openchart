@@ -8,6 +8,7 @@
 
 import type {
   Annotation,
+  AnnotationPlacementTool,
   ChartSpec,
   DarkMode,
   EditTransaction,
@@ -27,6 +28,7 @@ import {
   type InteractionMode,
   type MountOptions,
   type ReaderPresentationOptions,
+  resolveInteractionMode,
 } from '@opendata-ai/openchart-vanilla';
 import {
   type CSSProperties,
@@ -54,8 +56,12 @@ export interface ChartProps {
   rowHover?: boolean;
   autoResize?: boolean;
   revision?: string | number;
-  /** Interaction mode; inferred from the edit/select listeners when omitted. */
+  /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
   interaction?: InteractionMode;
+  /** Selection outline color. Changing it recreates the chart, like theme. */
+  selectionColor?: string;
+  /** Reports engine changes to the armed placement tool. */
+  onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
   onEdit?: (tx: EditTransaction) => void;
   onSelect?: (element: ElementRef) => void;
   onDeselect?: (element: ElementRef) => void;
@@ -126,6 +132,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
       type: String as PropType<InteractionMode>,
       default: undefined,
     },
+    selectionColor: { type: String, default: undefined },
   },
   emits: {
     'reader-change': (_selection: ChartReaderSelection, _meta: ReaderChangeMeta) => true,
@@ -137,6 +144,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
     'annotation-click': (_annotation: Annotation, _event: MouseEvent, _element: ElementRef) => true,
     'highlight-change': (_values: string[]) => true,
     reveal: (_guess: Array<{ x: string | number; y: number }>) => true,
+    'placement-tool-change': (_tool: AnnotationPlacementTool | null) => true,
   },
   setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
@@ -175,6 +183,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
         theme: resolveTheme(),
         darkMode: resolveDarkMode(),
         renderer: props.renderer,
+        selectionColor: props.selectionColor,
         onMarkClick: (event: MarkEvent) => emit('mark-click', event),
         onMarkHover: (event: MarkEvent) => emit('mark-hover', event),
         onMarkFocus: (event: MarkFocusEvent) => emit('mark-focus', event),
@@ -185,18 +194,15 @@ export const Chart = /* @__PURE__ */ defineComponent({
           emit('annotation-click', annotation, event, element),
         onHighlightChange: (values: string[]) => emit('highlight-change', values),
         onReveal: (guess) => emit('reveal', guess),
-        // Only include selection/edit callbacks when the parent binds a listener:
-        // their presence infers the interaction mode when `interaction` is omitted.
-        ...(props.onSelect ? { onSelect: (element: ElementRef) => props.onSelect?.(element) } : {}),
-        ...(props.onDeselect
-          ? { onDeselect: (element: ElementRef) => props.onDeselect?.(element) }
-          : {}),
-        ...(props.interaction != null ? { interaction: props.interaction } : {}),
+        onSelect: (element: ElementRef) => props.onSelect?.(element),
+        onDeselect: (element: ElementRef) => props.onDeselect?.(element),
+        onPlacementToolChange: (tool) => emit('placement-tool-change', tool),
+        interaction: resolveInteractionMode(props),
         ...(props.selectedElement ? { selectedElement: props.selectedElement } : {}),
         rowHover: props.rowHover,
         autoResize: props.autoResize,
         revision: props.revision,
-        ...(props.onEdit ? { onEdit: (tx: EditTransaction) => props.onEdit?.(tx) } : {}),
+        onEdit: (tx: EditTransaction) => props.onEdit?.(tx),
       };
 
       instance = createChart(container, props.spec, options);
@@ -232,6 +238,17 @@ export const Chart = /* @__PURE__ */ defineComponent({
 
     onMounted(() => {
       mountChart();
+      watch(
+        [() => resolveInteractionMode(props), () => Boolean(props.onEdit)],
+        ([mode, hasEditListener]) => {
+          if (mode === 'edit' && !hasEditListener) {
+            console.warn(
+              "[openchart] interaction: 'edit' was set without an onEdit handler; edit gestures will run but their transactions have no sink.",
+            );
+          }
+        },
+        { immediate: true },
+      );
     });
 
     onUnmounted(() => {
@@ -254,14 +271,21 @@ export const Chart = /* @__PURE__ */ defineComponent({
       },
     );
 
-    // Watch selectedElement prop changes
     watch(
-      () => props.selectedElement,
-      (newVal) => {
+      () => resolveInteractionMode(props),
+      (mode) => {
+        if (instance && instance.getInteraction() !== mode) instance.setInteraction(mode);
+      },
+    );
+
+    // Reapply controlled selection after a mode switch; keep uncontrolled selection.
+    watch(
+      [() => props.selectedElement, () => resolveInteractionMode(props)],
+      ([newVal], [oldVal]) => {
         if (!instance) return;
         if (newVal) {
           instance.select(newVal);
-        } else {
+        } else if (oldVal) {
           instance.deselect();
         }
       },
@@ -278,19 +302,15 @@ export const Chart = /* @__PURE__ */ defineComponent({
 
     watch([() => props.reader, () => props.readerSelection], () => syncReader(), { deep: false });
 
-    // Recreate chart when theme, darkMode, renderer, or the interaction mode
-    // (explicit or inferred from listener presence) change
+    // Recreate chart when mount options change.
     watch(
       [
-        () => Boolean(props.onEdit),
-        () => Boolean(props.onSelect),
-        () => Boolean(props.onDeselect),
         () => props.rowHover,
         () => props.autoResize,
         () => props.theme,
         () => props.darkMode,
         () => props.renderer,
-        () => props.interaction,
+        () => props.selectionColor,
         () => contextTheme?.value,
         () => contextDarkMode?.value,
       ],
