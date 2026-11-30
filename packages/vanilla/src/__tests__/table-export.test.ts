@@ -6,6 +6,7 @@ import {
   tableExportFixture,
 } from '../../../../examples/src/testing/table-export-fixture';
 import { inlineImages } from '../image-inline';
+import { stubCanvas2D } from '../scatter-canvas/__tests__/canvas-stub';
 import { renderStaticSVG } from '../static';
 import { renderStaticParts } from '../static-render';
 import { exportTable } from '../table-export';
@@ -127,6 +128,50 @@ describe('table export', () => {
       (placeholder) => placeholder.getAttribute('display') !== 'none',
     );
     expect(shown).toHaveLength(1);
+  });
+
+  it('passes fonts to mounted table exports before rasterizing', async () => {
+    const container = document.createElement('div');
+    container.getBoundingClientRect = () => ({ width: WIDTH, height: 400 }) as DOMRect;
+    document.body.appendChild(container);
+    const table = createTable(container, spec, {
+      autoResize: false,
+      theme: { fonts: { family: 'Brand' } },
+    });
+    mounted.push(table);
+    const options = { fonts: [{ family: 'Brand', data: new Uint8Array([1, 2, 3]) }] };
+    expect(await table.export('svg', options)).toContain('data:font/woff2;base64,AQID');
+    const warn = vi.fn();
+    await expect(table.export('png', { onFontWarning: warn })).rejects.toThrow(/rasterizing/);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ family: 'Brand', reason: 'no-source' }),
+    );
+  });
+
+  it('embeds supplied fonts in the SVG sent to the PNG rasterizer', async () => {
+    const container = document.createElement('div');
+    container.getBoundingClientRect = () => ({ width: WIDTH, height: 400 }) as DOMRect;
+    document.body.appendChild(container);
+    const table = createTable(container, spec, {
+      autoResize: false,
+      theme: { fonts: { family: 'Brand' } },
+    });
+    mounted.push(table);
+    const canvas = stubCanvas2D();
+    let serialized: Blob | undefined;
+    const createURL = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      serialized = blob;
+      throw new Error('stop after SVG preparation');
+    });
+    try {
+      await expect(
+        table.export('png', { fonts: [{ family: 'Brand', data: new Uint8Array([1, 2, 3]) }] }),
+      ).rejects.toThrow(/rasterizing/);
+      expect(await serialized?.text()).toContain('data:font/woff2;base64,AQID');
+    } finally {
+      createURL.mockRestore();
+      canvas.restore();
+    }
   });
 
   it("leaves export('csv') unchanged", () => {

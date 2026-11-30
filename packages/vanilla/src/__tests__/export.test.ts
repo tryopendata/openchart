@@ -131,7 +131,7 @@ describe('exportSVGWithFonts', () => {
     const exported = await sankey.export('svg-with-fonts');
     expect(fetchFont).toHaveBeenCalled();
     expect(exported).toContain("font-family: 'ExportFont'");
-    expect(exported).toContain('src: url(data:font/woff2;base64,AQID)');
+    expect(exported).toContain("src: url('data:font/woff2;base64,AQID')");
     // Embedding the detached export must not mutate the interactive SVG.
     expect(container.querySelector('svg style')).toBeNull();
     sankey.destroy();
@@ -196,6 +196,42 @@ describe('exportSVGWithFonts', () => {
     const exported = await exportSVGWithFonts(svg);
     expect(fetchFont).not.toHaveBeenCalled();
     expect(exported).not.toContain('@font-face');
+  });
+
+  it('forwards supplied fonts and warnings from mounted chart exports', async () => {
+    const container = createContainer();
+    const chart = createChart(container, lineSpec, {
+      width: 600,
+      height: 400,
+      theme: { fonts: { family: 'Brand' } },
+    });
+    const warn = vi.fn();
+    const output = await chart.export('svg-with-fonts', {
+      fonts: [{ family: 'Brand', data: new Uint8Array([1, 2, 3]) }],
+      onFontWarning: warn,
+    });
+    expect(output).toContain('data:font/woff2;base64,AQID');
+    expect(warn).toHaveBeenCalled();
+    expect(chart.export('svg')).not.toContain('@font-face');
+    chart.destroy();
+  });
+
+  it.each([
+    exportPNG,
+    exportJPG,
+  ])('forwards font options to raster preparation', async (exportRaster) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('font-family', 'Brand');
+    svg.appendChild(text);
+    const warn = vi.fn();
+    await expect(exportRaster(svg, { onFontWarning: warn })).rejects.toThrow();
+    expect(warn).toHaveBeenCalledWith({
+      family: 'Brand',
+      weight: '400',
+      style: 'normal',
+      reason: 'no-source',
+    });
   });
 
   it('returns a promise', () => {
