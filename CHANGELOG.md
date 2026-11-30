@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.6.0] - 2026-11-30
+
+Charts can play their entrance again on demand, and endpoint labels select their series.
+
 ### Added
 
 - `ChartInstance.replayEntrance()` replays the current chart's entrance in any interaction mode, keeping selection and the armed placement tool. Disabled entrances and playback specs are unchanged; reduced motion settles immediately.
