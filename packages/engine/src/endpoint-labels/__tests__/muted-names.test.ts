@@ -118,6 +118,52 @@ describe('muted endpoint names', () => {
     }
   });
 
+  describe.each([330, 360, 680])('clipped endpoint width at %ipx', (width) => {
+    it.each([12, 14])('excludes an undrawn muted name at axisTick %i', (axisTick) => {
+      const spec = lines(['Obesity', 'Diabetes']);
+      spec.data = spec.data.map((row) => ({
+        ...row,
+        value: row.country === 'Obesity' ? 34 : 12,
+      }));
+      spec.encoding.y!.scale = { domain: [30, 36], clip: true, nice: false };
+      spec.endpointLabels = true;
+      const options = { width, height: 400, theme: { fonts: { sizes: { axisTick } } } };
+      const clipped = compileChart(spec, options);
+      const only = compileChart({ ...spec, labels: { highlightedOnly: true } }, options);
+
+      expect(keys(clipped.endpointLabels!.entries)).toEqual([['Obesity', false]]);
+      expect(clipped.area.width).toBe(only.area.width);
+      expect(clipped.endpointLabels!.bounds.width).toBe(only.endpointLabels!.bounds.width);
+
+      for (const nearMiss of [
+        {
+          ...spec,
+          encoding: {
+            ...spec.encoding,
+            y: { ...spec.encoding.y!, scale: { domain: [30, 36], nice: false } },
+          },
+        },
+        {
+          ...spec,
+          data: spec.data.map((row) => ({
+            ...row,
+            value: row.country === 'Diabetes' ? 31 : row.value,
+          })),
+        },
+      ]) {
+        const drawn = compileChart(nearMiss, options);
+        expect(keys(drawn.endpointLabels!.entries)).toEqual([
+          ['Diabetes', true],
+          ['Obesity', false],
+        ]);
+        expect(drawn.area.width).toBeLessThan(clipped.area.width);
+        expect(drawn.endpointLabels!.bounds.width).toBeGreaterThan(
+          clipped.endpointLabels!.bounds.width,
+        );
+      }
+    });
+  });
+
   it('merges layers without moving any non-muted name', () => {
     const first = lines(['A', 'B']);
     first.data = first.data.map((row) => ({ ...row, value: row.country === 'B' ? 3 : row.value }));

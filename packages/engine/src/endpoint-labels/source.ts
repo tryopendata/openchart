@@ -1,5 +1,6 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { sortByField } from '../charts/utils';
+import { filterClippedDomains } from '../compile/data-clip';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
 import { seriesField } from '../legend/suppression';
@@ -11,15 +12,15 @@ export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataR
   const y = spec.encoding.y;
   const groups = new Map<string, DataRow[]>();
   if (!field || !x || !y) return groups;
+  const data = filterClippedDomains(spec.data, spec.encoding);
   const stacked = spec.markType === 'area' && y.stack !== null && y.stack !== false;
   const gaps = new Set<string>();
   if (stacked) {
-    for (const row of spec.data) {
+    for (const row of data) {
       if (finiteNumber(row[y.field]) === undefined) gaps.add(String(row[x.field]));
     }
   }
-  const rows =
-    x.type === 'nominal' || x.type === 'ordinal' ? spec.data : sortByField(spec.data, x.field);
+  const rows = x.type === 'nominal' || x.type === 'ordinal' ? data : sortByField(data, x.field);
   for (const row of rows) {
     const xValue = row[x.field];
     const positionalType = x.scale?.type;
