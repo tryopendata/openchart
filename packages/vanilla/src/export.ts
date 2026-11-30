@@ -8,6 +8,10 @@
  * - CSV: converts a data array to comma-separated text
  */
 
+import { embedFonts } from './font-embed';
+
+export { embedFonts } from './font-embed';
+
 import type { ResolvedTheme } from '@opendata-ai/openchart-core';
 import { copyComputedThemeProperties, injectThemeStyleBlock } from './theme-style-block';
 
@@ -65,14 +69,6 @@ export interface JPGExportOptions extends PNGExportOptions {
   quality?: number;
 }
 
-interface FontFaceData {
-  family: string;
-  weight: string;
-  style: string;
-  base64: string;
-  format: string;
-}
-
 // ---------------------------------------------------------------------------
 // Dimension parsing
 // ---------------------------------------------------------------------------
@@ -115,199 +111,6 @@ export function ensureSVGDimensions(svgString: string, width: number, height: nu
 // ---------------------------------------------------------------------------
 // Font embedding
 // ---------------------------------------------------------------------------
-
-/**
- * Resolve an authored font declaration, including SVG inheritance. Inline
- * styles win over presentation attributes, as they do in the live renderer.
- * This also works on detached terminal scenes used for exports.
- */
-function inheritedFontProperty(element: SVGElement, root: SVGElement, property: string): string {
-  let current: SVGElement | null = element;
-  while (current) {
-    const value = current.style.getPropertyValue(property) || current.getAttribute(property);
-    const keyword = value?.trim().toLowerCase();
-    // Unlike inheritance, initial resets to normal weight or the browser's
-    // default family, which has no authored font face to embed.
-    if (keyword === 'initial') return property === 'font-weight' ? '400' : '';
-    if (value && keyword !== 'inherit' && keyword !== 'unset') return value;
-    if (current === root) break;
-    current = current.parentElement as SVGElement | null;
-  }
-  return '';
-}
-
-function normalizeFontWeight(weight: string): string {
-  const value = weight.trim();
-  return value === 'normal' ? '400' : value === 'bold' ? '700' : value;
-}
-
-/** Collect font families and weights, including styled spans within labels. */
-function collectUsedFonts(svgElement: SVGElement): Map<string, Set<string>> {
-  const fonts = new Map<string, Set<string>>();
-  const textElements = svgElement.querySelectorAll<SVGElement>('text, tspan');
-
-  for (const el of textElements) {
-    const family = inheritedFontProperty(el, svgElement, 'font-family');
-    const weight = normalizeFontWeight(
-      inheritedFontProperty(el, svgElement, 'font-weight') || '400',
-    );
-    if (family) {
-      // Take the first font in the stack (e.g., "Inter, sans-serif" → "Inter")
-      const primary = family.split(',')[0].trim().replace(/["']/g, '');
-      if (!fonts.has(primary)) fonts.set(primary, new Set());
-      fonts.get(primary)!.add(String(weight));
-    }
-  }
-
-  return fonts;
-}
-
-/**
- * Find @font-face rules in document stylesheets that match the requested fonts.
- * Returns the src URLs for .woff2 files.
- */
-function findFontFaceRules(
-  usedFonts: Map<string, Set<string>>,
-): Array<{ family: string; weight: string; style: string; url: string; format: string }> {
-  const results: Array<{
-    family: string;
-    weight: string;
-    style: string;
-    url: string;
-    format: string;
-  }> = [];
-
-  try {
-    for (const sheet of document.styleSheets) {
-      let rules: CSSRuleList;
-      try {
-        rules = sheet.cssRules;
-      } catch {
-        // Cross-origin stylesheet, skip
-        continue;
-      }
-
-      for (const rule of rules) {
-        if (!(rule instanceof CSSFontFaceRule)) continue;
-
-        const familyRaw = rule.style.getPropertyValue('font-family').replace(/["']/g, '').trim();
-        const weight = normalizeFontWeight(rule.style.getPropertyValue('font-weight') || '400');
-        const style = rule.style.getPropertyValue('font-style') || 'normal';
-        const src = rule.style.getPropertyValue('src');
-
-        const weights = usedFonts.get(familyRaw);
-        if (!weights) continue;
-
-        // Check if this weight is used (handle ranges like "100 900")
-        const weightMatch = weights.has(weight) || weight.includes(' ');
-        if (!weightMatch) continue;
-
-        // Extract woff2 URL from src descriptor
-        const woff2Match = src.match(/url\(["']?([^"')]+\.woff2[^"')]*?)["']?\)/);
-        if (woff2Match) {
-          results.push({
-            family: familyRaw,
-            weight,
-            style,
-            url: woff2Match[1],
-            format: 'woff2',
-          });
-        }
-      }
-    }
-  } catch {
-    // Stylesheet access failed entirely, return empty
-  }
-
-  return results;
-}
-
-/**
- * Fetch font files and convert to base64 data URIs.
- */
-async function fetchFontsAsBase64(
-  fontRules: Array<{ family: string; weight: string; style: string; url: string; format: string }>,
-): Promise<FontFaceData[]> {
-  const results: FontFaceData[] = [];
-
-  const fetches = fontRules.map(async (rule) => {
-    try {
-      const response = await fetch(rule.url);
-      if (!response.ok) return;
-      const buffer = await response.arrayBuffer();
-      const base64 = arrayBufferToBase64(buffer);
-      results.push({
-        family: rule.family,
-        weight: rule.weight,
-        style: rule.style,
-        base64,
-        format: rule.format,
-      });
-    } catch {
-      // Font fetch failed (CORS, network, etc.) - skip this font
-    }
-  });
-
-  await Promise.all(fetches);
-  return results;
-}
-
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  let binary = '';
-  const bytes = new Uint8Array(buffer);
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-/**
- * Inject @font-face rules with base64 data URIs into the SVG's <defs>.
- */
-function injectFontsIntoSVG(svgElement: SVGElement, fonts: FontFaceData[]): void {
-  if (fonts.length === 0) return;
-
-  const cssRules = fonts
-    .map(
-      (f) =>
-        `@font-face { font-family: '${f.family}'; font-weight: ${f.weight}; font-style: ${f.style}; src: url(data:font/${f.format};base64,${f.base64}) format('${f.format}'); }`,
-    )
-    .join('\n');
-
-  const ns = 'http://www.w3.org/2000/svg';
-  let defs = svgElement.querySelector('defs');
-  if (!defs) {
-    defs = document.createElementNS(ns, 'defs');
-    svgElement.insertBefore(defs, svgElement.firstChild);
-  }
-
-  const styleEl = document.createElementNS(ns, 'style');
-  styleEl.textContent = cssRules;
-  defs.insertBefore(styleEl, defs.firstChild);
-}
-
-/**
- * Embed fonts into an SVG element by finding matching @font-face rules
- * in the page's stylesheets, fetching the font files, and injecting
- * them as base64 data URIs.
- *
- * Modifies the SVG element in place. Call this before serialization.
- * If font fetching fails for any font, that font is silently skipped
- * and the export proceeds with system font fallback for that face.
- */
-export async function embedFonts(
-  svgElement: SVGElement,
-  _options?: Pick<SVGExportOptions, 'fonts' | 'onFontWarning'>,
-): Promise<void> {
-  const usedFonts = collectUsedFonts(svgElement);
-  if (usedFonts.size === 0) return;
-
-  const fontRules = findFontFaceRules(usedFonts);
-  if (fontRules.length === 0) return;
-
-  const fontData = await fetchFontsAsBase64(fontRules);
-  injectFontsIntoSVG(svgElement, fontData);
-}
 
 // ---------------------------------------------------------------------------
 // SVG background color
@@ -385,7 +188,7 @@ export async function exportSVGWithFonts(
   const shouldEmbed = options?.embedFonts ?? true;
   injectThemeStyleBlock(clone, options?.theme);
   if (shouldEmbed) {
-    await embedFonts(clone);
+    await embedFonts(clone, options);
   }
   return exportSVG(clone);
 }
@@ -503,16 +306,16 @@ export function rasterizeSVGToCanvas(
 async function prepareRasterSVG(
   svgElement: SVGElement,
   shouldEmbed: boolean,
-  theme?: ResolvedTheme,
+  options?: SVGExportOptions,
 ): Promise<{ svgString: string; width: number; height: number }> {
   const { width, height } = getSVGDimensions(svgElement);
   const clone = svgElement.cloneNode(true) as SVGElement;
   copyComputedThemeProperties(svgElement, clone);
   // Inline the theme style block so class-based fills survive the detach from
   // the page stylesheet. No-op when theme is undefined.
-  injectThemeStyleBlock(clone, theme);
+  injectThemeStyleBlock(clone, options?.theme);
   if (shouldEmbed) {
-    await embedFonts(clone);
+    await embedFonts(clone, options);
   }
   const svgString = ensureSVGDimensions(exportSVG(clone), width, height);
   return { svgString, width, height };
@@ -531,11 +334,7 @@ async function prepareRasterSVG(
 export async function exportPNG(svgElement: SVGElement, options?: PNGExportOptions): Promise<Blob> {
   const dpi = options?.dpi ?? 2;
   const shouldEmbed = options?.embedFonts ?? true;
-  const { svgString, width, height } = await prepareRasterSVG(
-    svgElement,
-    shouldEmbed,
-    options?.theme,
-  );
+  const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
   const canvas = await rasterizeSVGToCanvas(svgString, width, height, dpi);
 
   return new Promise<Blob>((resolve, reject) => {
@@ -565,11 +364,7 @@ export async function exportJPG(svgElement: SVGElement, options?: JPGExportOptio
   const quality = options?.quality ?? 0.92;
   const shouldEmbed = options?.embedFonts ?? true;
   const backgroundColor = getSVGBackgroundColor(svgElement);
-  const { svgString, width, height } = await prepareRasterSVG(
-    svgElement,
-    shouldEmbed,
-    options?.theme,
-  );
+  const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
 
   // Fill an opaque background before drawing so transparency doesn't render
   // as black in the JPEG. Runs before ctx.scale, so use the raw canvas size.

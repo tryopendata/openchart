@@ -50,7 +50,7 @@ export async function exportTable(
   const options = staticOptions(input, input.state, exportOptions.state ?? 'current');
   const { svg } = renderStaticTableParts(input.spec, options, defaultElementFactory);
   await inlineImages(svg);
-  if (exportOptions.embedFonts ?? true) await embedFonts(svg);
+  if (exportOptions.embedFonts ?? true) await embedFonts(svg, exportOptions);
   if (format === 'svg') return exportSVG(svg);
   try {
     return await exportPNG(svg, { dpi: exportOptions.dpi, embedFonts: false });

@@ -500,6 +500,7 @@ describe('race GIF export', () => {
   });
 
   it('embeds the mounted period label font in every rasterized frame', async () => {
+    const fetchFont = vi.spyOn(globalThis, 'fetch');
     const stylesheet = document.createElement('style');
     stylesheet.textContent = `${raceRules}\n@font-face {
       font-family: 'RaceFont'; font-weight: 600;
@@ -511,9 +512,10 @@ describe('race GIF export', () => {
         fps: 2,
       });
       expect(frames).toHaveLength(4);
+      expect(fetchFont).not.toHaveBeenCalled();
       for (const frame of frames) {
         expect(frame.querySelector('defs > style')?.textContent).toContain(
-          'data:font/woff2;base64,AQID',
+          'data:font/woff2;name=fixture.woff2;base64,AQID',
         );
       }
     } finally {
