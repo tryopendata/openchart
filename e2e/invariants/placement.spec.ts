@@ -1,6 +1,29 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 const fixture = '/?story=testing--selection-and-placement--selection-and-placement&mode=preview';
+
+async function dispatchTouch(
+  surface: Locator,
+  type: 'touchstart' | 'touchmove' | 'touchend',
+  point: { x: number; y: number },
+): Promise<void> {
+  await surface.evaluate((element, { type, point }) => {
+    // WebKit exposes legacy native factories instead of a constructible Touch.
+    const touch = 'createTouch' in document && typeof document.createTouch === 'function'
+      ? document.createTouch(window, element, 1, point.x + window.scrollX, point.y + window.scrollY, 0, 0)
+      : new Touch({ identifier: 1, target: element, clientX: point.x, clientY: point.y });
+    const list = (touches: Touch[]) =>
+      'createTouchList' in document && typeof document.createTouchList === 'function'
+        ? document.createTouchList(...touches)
+        : touches;
+    element.dispatchEvent(new TouchEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      touches: list(type === 'touchend' ? [] : [touch]),
+      changedTouches: list([touch]),
+    }));
+  }, { type, point });
+}
 
 test('places one range with a preview matching its dragged span', async ({ page, isMobile }) => {
   await page.goto(fixture);
@@ -13,12 +36,8 @@ test('places one range with a preview matching its dragged span', async ({ page,
   const from = { x: box.x + box.width * .2, y: box.y + box.height * .5 };
   const to = { x: box.x + box.width * .7, y: from.y + 5 };
   if (isMobile) {
-    await surface.evaluate((element, points) => {
-      const touch = new Touch({ identifier: 1, target: element, clientX: points.from.x, clientY: points.from.y });
-      element.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch], changedTouches: [touch] }));
-      const moved = new Touch({ identifier: 1, target: element, clientX: points.to.x, clientY: points.to.y });
-      element.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [moved], changedTouches: [moved] }));
-    }, { from, to });
+    await dispatchTouch(surface, 'touchstart', from);
+    await dispatchTouch(surface, 'touchmove', to);
   } else {
     await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y);
   }
@@ -31,10 +50,7 @@ test('places one range with a preview matching its dragged span', async ({ page,
   expect(Math.abs(previewBox.y - box.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(previewBox.height - box.height)).toBeLessThanOrEqual(1);
   if (isMobile) {
-    await surface.evaluate((element, point) => {
-      const touch = new Touch({ identifier: 1, target: element, clientX: point.x, clientY: point.y });
-      element.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [touch] }));
-    }, to);
+    await dispatchTouch(surface, 'touchend', to);
   } else await page.mouse.up();
   const input = page.locator('textarea');
   await expect(input).toBeFocused(); await input.fill('Recession'); await input.press('Enter');
