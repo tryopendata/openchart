@@ -1,5 +1,14 @@
 # Changelog
 
+## [9.6.0](https://github.com/tryopendata/openchart/compare/core-v9.5.0...core-v9.6.0) (2026-11-30)
+
+Charts can play their entrance again on demand, and endpoint labels select their series.
+
+### Added
+
+- `ChartInstance.replayEntrance()` replays the current chart's entrance in any interaction mode, keeping selection and the armed placement tool. Disabled entrances and playback specs are unchanged; reduced motion settles immediately.
+- Line and area endpoint labels select their series in select and edit modes, including muted series.
+
 ## [9.5.0](https://github.com/tryopendata/openchart/compare/core-v9.4.0...core-v9.5.0) (2026-11-30)
 
 Charts can select axes and series, switch interaction modes in place, and place annotations with a mouse, touch or keyboard. Categorical y axes now read top to bottom.
