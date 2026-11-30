@@ -42,6 +42,7 @@ import {
   resolveNoteOverflow,
 } from '../layout/budget';
 import { computeDimensions } from '../layout/dimensions';
+import { applyDomainEnds } from '../layout/domain-ends';
 import { computeFacetGrid, facetMinHeight, MIN_PANEL_HEIGHT } from '../layout/facet';
 import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, resolveLayoutPlan } from '../layout/plan';
@@ -250,9 +251,23 @@ export function compileFaceted(
   // Compute shared scale domains from the full dataset (when shared)
   const fullScales = computeScales(panelSpec, chartArea, renderSpec.data);
   const sharedXDomain =
-    xResolve === 'shared' && fullScales.x ? fullScales.x.scale.domain() : undefined;
+    xResolve === 'shared' && fullScales.x
+      ? panelEncoding.x?.type === 'quantitative'
+        ? applyDomainEnds(
+            [Number(fullScales.x.scale.domain()[0]), Number(fullScales.x.scale.domain()[1])],
+            panelEncoding.x.scale,
+          )
+        : fullScales.x.scale.domain()
+      : undefined;
   const sharedYDomain =
-    yResolve === 'shared' && fullScales.y ? fullScales.y.scale.domain() : undefined;
+    yResolve === 'shared' && fullScales.y
+      ? panelEncoding.y?.type === 'quantitative'
+        ? applyDomainEnds(
+            [Number(fullScales.y.scale.domain()[0]), Number(fullScales.y.scale.domain()[1])],
+            panelEncoding.y.scale,
+          )
+        : fullScales.y.scale.domain()
+      : undefined;
 
   // Size and color are shared unless resolved independent, as in Vega-Lite:
   // the same radius or color must mean the same value in every panel, and the
@@ -302,14 +317,30 @@ export function compileFaceted(
       const xCh = panelEnc.x as Record<string, unknown>;
       panelEnc = {
         ...panelEnc,
-        x: { ...xCh, scale: { ...((xCh.scale as object) ?? {}), domain: sharedXDomain } },
+        x: {
+          ...xCh,
+          scale: {
+            ...((xCh.scale as object) ?? {}),
+            domainMin: undefined,
+            domainMax: undefined,
+            domain: sharedXDomain,
+          },
+        },
       };
     }
     if (sharedYDomain && panelEnc.y) {
       const yCh = panelEnc.y as Record<string, unknown>;
       panelEnc = {
         ...panelEnc,
-        y: { ...yCh, scale: { ...((yCh.scale as object) ?? {}), domain: sharedYDomain } },
+        y: {
+          ...yCh,
+          scale: {
+            ...((yCh.scale as object) ?? {}),
+            domainMin: undefined,
+            domainMax: undefined,
+            domain: sharedYDomain,
+          },
+        },
       };
     }
     if (sharedSizeDomain && sizeChannel) {

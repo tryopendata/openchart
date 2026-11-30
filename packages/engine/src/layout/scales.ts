@@ -50,6 +50,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAreaStack } from '../data/area-stack';
 import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, sampleRampColors } from '../legend/continuous';
+import { applyDomainEnds } from './domain-ends';
 import { fieldIterable } from './shared';
 import { type ResolvedTemporalInterval, resolveTemporalInterval } from './temporal-interval';
 
@@ -286,6 +287,27 @@ function buildUtcScale(
   return { scale, type: 'utc', channel };
 }
 
+/** Nice only the free endpoint after applying authored quantitative bounds. */
+function applyQuantitativeEnds(
+  scale:
+    | ScaleLinear<number, number>
+    | ScaleLogarithmic<number, number>
+    | ScalePower<number, number>
+    | ScaleSymLog<number, number>,
+  channel: EncodingChannel,
+): void {
+  const config = channel.scale;
+  if (config?.domain || (config?.domainMin === undefined && config?.domainMax === undefined))
+    return;
+  const [lo, hi] = scale.domain();
+  scale.domain(applyDomainEnds([lo, hi], config));
+  if (config.nice !== false) {
+    scale.nice();
+    const [niceLo, niceHi] = scale.domain();
+    scale.domain(applyDomainEnds([niceLo, niceHi], config));
+  }
+}
+
 function buildLinearScale(
   channel: EncodingChannel,
   data: DataRow[],
@@ -327,6 +349,7 @@ function buildLinearScale(
       }
     }
   }
+  applyQuantitativeEnds(scale, channel);
   applyContinuousConfig(scale, channel);
 
   return { scale, type: 'linear', channel };
@@ -354,6 +377,7 @@ function buildLogScale(
   if (!channel.scale?.domain && channel.scale?.nice !== false) {
     scale.nice();
   }
+  applyQuantitativeEnds(scale, channel);
   applyContinuousConfig(scale, channel);
 
   return { scale, type: 'log', channel };
@@ -389,6 +413,7 @@ function buildPowScale(
   if (!channel.scale?.domain && channel.scale?.nice !== false) {
     scale.nice();
   }
+  applyQuantitativeEnds(scale, channel);
   applyContinuousConfig(scale, channel);
 
   return { scale, type: 'pow', channel };
@@ -421,6 +446,7 @@ function buildSqrtScale(
   if (!channel.scale?.domain && channel.scale?.nice !== false) {
     scale.nice();
   }
+  applyQuantitativeEnds(scale, channel);
   applyContinuousConfig(scale, channel);
 
   return { scale, type: 'sqrt', channel };
@@ -456,6 +482,7 @@ function buildSymlogScale(
   if (!channel.scale?.domain && channel.scale?.nice !== false) {
     scale.nice();
   }
+  applyQuantitativeEnds(scale, channel);
   applyContinuousConfig(scale, channel);
 
   return { scale, type: 'symlog', channel };
@@ -964,7 +991,11 @@ export function computeScales(
             : { ...(typeof existingAxis === 'object' ? existingAxis : {}), format: '.0%' };
         xChannel = {
           ...encoding.x,
-          scale: { ...encoding.x.scale, domain: [0, 1], nice: false },
+          scale: {
+            ...encoding.x.scale,
+            domain: applyDomainEnds([0, 1], encoding.x.scale),
+            nice: false,
+          },
           axis,
         };
       } else if (encoding.x.stack === 'center') {
@@ -987,7 +1018,11 @@ export function computeScales(
           const half = maxSum / 2;
           xChannel = {
             ...encoding.x,
-            scale: { ...encoding.x.scale, domain: [-half, half], zero: true },
+            scale: {
+              ...encoding.x.scale,
+              domain: applyDomainEnds([-half, half], encoding.x.scale),
+              zero: true,
+            },
           };
         }
       } else {
@@ -1133,7 +1168,7 @@ export function computeScales(
           ...encoding.y,
           scale: {
             ...encoding.y.scale,
-            domain: encoding.y.scale?.domain ?? [lower, upper],
+            domain: encoding.y.scale?.domain ?? applyDomainEnds([lower, upper], encoding.y.scale),
             ...(stackProp === 'normalize' ? { nice: false } : {}),
           },
           ...(stackProp === 'normalize'
@@ -1156,7 +1191,11 @@ export function computeScales(
             : { ...(typeof existingAxis === 'object' ? existingAxis : {}), format: '.0%' };
         yChannel = {
           ...encoding.y,
-          scale: { ...encoding.y.scale, domain: [0, 1], nice: false },
+          scale: {
+            ...encoding.y.scale,
+            domain: applyDomainEnds([0, 1], encoding.y.scale),
+            nice: false,
+          },
           axis,
         };
       } else if (encoding.y.stack === 'center') {
@@ -1179,7 +1218,11 @@ export function computeScales(
           const half = maxSum / 2;
           yChannel = {
             ...encoding.y,
-            scale: { ...encoding.y.scale, domain: [-half, half], zero: true },
+            scale: {
+              ...encoding.y.scale,
+              domain: applyDomainEnds([-half, half], encoding.y.scale),
+              zero: true,
+            },
           };
         }
       } else {

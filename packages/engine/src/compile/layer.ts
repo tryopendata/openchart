@@ -33,6 +33,7 @@ import { bidirectionalSweep } from '../endpoint-labels/compute';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
 import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
 import { getSparklinePad, NO_REFERENCE_RESERVE, outsideBudget } from '../layout/budget';
+import { applyDomainEnds } from '../layout/domain-ends';
 import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
 import { computeScales, resolveTemporalScaleType } from '../layout/scales';
@@ -270,12 +271,15 @@ function estimateYAxisLabelWidth(
   if (!yField) return 40;
 
   const m = measure ?? estimateTextWidth;
+  const axis = yEnc.axis || undefined;
+  const prefix = axis?.labelPrefix ?? '';
+  const suffix = axis?.labelSuffix ?? '';
 
   const yType = yEnc.type;
   if (yType === 'nominal' || yType === 'ordinal') {
     let maxWidth = 0;
     for (const row of data) {
-      const label = String(row[yField] ?? '');
+      const label = prefix + String(row[yField] ?? '') + suffix;
       const w = m(label, baseFontSize, 400);
       if (w > maxWidth) maxWidth = w;
     }
@@ -308,7 +312,7 @@ function estimateYAxisLabelWidth(
     );
   }
   const hasNeg = data.some((r) => Number(r[yField]) < 0);
-  const labelEst = (hasNeg ? '-' : '') + sampleLabel;
+  const labelEst = prefix + (hasNeg ? '-' : '') + sampleLabel + suffix;
   return m(labelEst, baseFontSize, 400) + 10;
 }
 
@@ -932,6 +936,11 @@ function mergeEndpointColumns(
 /** Merge an x-scale `domain` onto a leaf's x-encoding, preserving other scale config. */
 function withXDomain(leaf: ChartSpec, domain: number[] | string[]): ChartSpec {
   if (!leaf.encoding?.x) return leaf;
+  const scale = leaf.encoding.x.scale;
+  const resolvedDomain =
+    leaf.encoding.x.type === 'quantitative'
+      ? applyDomainEnds([Number(domain[0]), Number(domain[1])], scale)
+      : domain;
   return {
     ...leaf,
     encoding: {
@@ -940,7 +949,9 @@ function withXDomain(leaf: ChartSpec, domain: number[] | string[]): ChartSpec {
         ...leaf.encoding.x,
         scale: {
           ...leaf.encoding.x.scale,
-          domain,
+          domainMin: undefined,
+          domainMax: undefined,
+          domain: resolvedDomain,
         },
       },
     },
@@ -1028,7 +1039,12 @@ function withUnionXDomain(
       if (n < min) min = n;
       if (n > max) max = n;
     }
-    if (min <= max) domain = [min, max];
+    if (min <= max) {
+      const authored = [xEnc0?.scale, xEnc1?.scale].find(
+        (scale) => scale?.domainMin !== undefined || scale?.domainMax !== undefined,
+      );
+      domain = applyDomainEnds([min, max], authored);
+    }
   } else {
     // Discrete x (nominal/ordinal): ordered union of category labels. leaf0's
     // categories in data order, then leaf1's not-yet-seen values appended. Pinned
@@ -1063,7 +1079,13 @@ function alignYDomains(
   if (!yEnc0 || !yEnc1) return undefined;
   if (yEnc0.type !== 'quantitative' || yEnc1.type !== 'quantitative') return undefined;
 
-  if (yEnc0.scale?.domain || yEnc1.scale?.domain) return undefined;
+  // Authored endpoints, like authored domains, take precedence over zero alignment.
+  if (
+    [yEnc0.scale, yEnc1.scale].some(
+      (scale) => scale?.domain || scale?.domainMin !== undefined || scale?.domainMax !== undefined,
+    )
+  )
+    return undefined;
 
   // Raw row extrema cannot represent a stack's accumulated/normalized domain.
   // Leave those domains to the existing per-leaf stack scale resolver instead
@@ -1212,7 +1234,13 @@ function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptio
     const values = domains
       .flatMap((scales) => (scales[channel]?.scale.domain() ?? []).map(Number))
       .filter(Number.isFinite);
-    if (values.length) shared[channel] = [Math.min(...values), Math.max(...values)];
+    if (values.length) {
+      const authored = leaves.find((leaf) => {
+        const scale = leaf.encoding[channel]?.scale;
+        return scale?.domainMin !== undefined || scale?.domainMax !== undefined;
+      })?.encoding[channel]?.scale;
+      shared[channel] = applyDomainEnds([Math.min(...values), Math.max(...values)], authored);
+    }
   }
   return shared;
 }
@@ -1227,9 +1255,19 @@ function withSharedDomains(leaf: ChartSpec, shared: SharedDomains): ChartSpec {
     const domain = shared[channel];
     const ch = encoding[channel] as Record<string, unknown> | undefined;
     if (!domain || !ch || (ch.scale as { domain?: unknown } | undefined)?.domain) continue;
+    const authored = leaf.encoding[channel];
+    const resolvedDomain =
+      authored?.type === 'quantitative'
+        ? applyDomainEnds([Number(domain[0]), Number(domain[1])], authored.scale)
+        : domain;
     encoding[channel] = {
       ...ch,
-      scale: { ...((ch.scale as object) ?? {}), domain },
+      scale: {
+        ...((ch.scale as object) ?? {}),
+        domainMin: undefined,
+        domainMax: undefined,
+        domain: resolvedDomain,
+      },
     };
   }
 
