@@ -29,8 +29,8 @@ import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
 import { flattenLayers } from '../compiler/index';
 import { finiteNumber } from '../data/finite-number';
-import { bidirectionalSweep } from '../endpoint-labels/compute';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
+import { placeEndpointEntries } from '../endpoint-labels/placement';
 import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
 import { getSparklinePad, NO_REFERENCE_RESERVE, outsideBudget } from '../layout/budget';
 import { applyDomainEnds } from '../layout/domain-ends';
@@ -866,8 +866,8 @@ function mergeEndpointColumns(
     entries: (EndpointLabelEntry & { leadersEnabled: boolean; bandLeader: boolean })[],
   ) => {
     const size = first.labelStyle.fontSize;
-    const tops = bidirectionalSweep(
-      entries.map((entry, index) => ({
+    const tops = placeEndpointEntries(
+      entries.map((entry) => ({
         naturalTop: entry.dataY - size / 2,
         height:
           entry.labelLines.length * size * (first.labelStyle.lineHeight ?? 1.25) +
@@ -878,19 +878,24 @@ function mergeEndpointColumns(
             ? first.valueStyle.fontSize * (first.valueStyle.lineHeight ?? 1.25) + first.valueGap
             : 0) +
           entryGap,
-        index,
+        muted: entry.muted === true,
       })),
       area.y,
       area.y + area.height,
     );
-    return entries.map(({ leadersEnabled, bandLeader, ...entry }, index) => ({
-      ...entry,
-      labelY: tops[index],
-      showLeader:
-        bandLeader ||
-        (leadersEnabled &&
-          Math.abs(tops[index] + size / 2 - entry.dataY) > ENDPOINT_LEADER_THRESHOLD),
-    }));
+    return entries.flatMap(({ leadersEnabled, bandLeader, ...entry }, index) => {
+      const top = tops[index];
+      if (top === null) return [];
+      return [
+        {
+          ...entry,
+          labelY: top,
+          showLeader:
+            bandLeader ||
+            (leadersEnabled && Math.abs(top + size / 2 - entry.dataY) > ENDPOINT_LEADER_THRESHOLD),
+        },
+      ];
+    });
   };
   const leadingColumns = columns.filter((column) => column.leadingBounds);
   const leadingWidth = Math.max(0, ...leadingColumns.map((column) => column.leadingBounds!.width));

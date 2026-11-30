@@ -63,6 +63,7 @@ import {
   APPROVED_RFC_B1_LAYOUT,
 } from './migration-v8-approved-changes';
 import { APPROVED_C7_ATTRIBUTION } from './migration-v8-attribution-changes';
+import { APPROVED_CATEGORICAL_Y_ORDER } from './migration-v8-y-order-changes';
 import {
   flatten,
   GEOMETRY_CATEGORIES,
@@ -1291,6 +1292,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_ARC_LAYOUT),
       ...Object.entries(APPROVED_C7_ATTRIBUTION),
+      ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
       ...Object.entries(APPROVED_PRE_RFC_LAYOUT),
       ...Object.entries(APPROVED_R14_SHARED_AXIS),
@@ -1312,6 +1314,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           // #146/#151 arc fixes and later B3/C7 reservations can supersede an older path.
           // The new approval still guards the original v8 value and final v9 value.
           const latestPair =
+            APPROVED_CATEGORICAL_Y_ORDER[key]?.changes[category]?.[path] ??
             APPROVED_ARC_LAYOUT[key]?.changes[category]?.[path] ??
             APPROVED_C7_ATTRIBUTION[key]?.changes[category]?.[path] ??
             APPROVED_B3_MAP_LAYOUT[key]?.changes[category]?.[path];
@@ -1329,6 +1332,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_MAP_KEY_PLACEMENT),
       ...Object.entries(APPROVED_C7_ATTRIBUTION),
+      ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
@@ -1394,6 +1398,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
                 ...APPROVED_MAP_KEY_PLACEMENT[`${result.name} @${result.width}`]?.style,
                 ...APPROVED_B3_MAP_LAYOUT[`${result.name} @${result.width}`]?.style,
                 ...APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`]?.style,
+                ...APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`]?.style,
               }).some(
                 ([path, pair]) => path === diff.path && pair[0] === diff.v8 && pair[1] === diff.v9,
               ),
@@ -1408,6 +1413,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
         const approved = [
           APPROVED_ARC_LAYOUT[`${result.name} @${result.width}`],
           APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`],
+          APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`],
           APPROVED_B3_MAP_LAYOUT[`${result.name} @${result.width}`],
           APPROVED_PRE_RFC_LAYOUT[`${result.name} @${result.width}`],
           APPROVED_R14_SHARED_AXIS[`${result.name} @${result.width}`],

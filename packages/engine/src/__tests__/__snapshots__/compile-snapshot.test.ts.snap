@@ -1559,7 +1559,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "gridlines": [
         {
           "major": true,
-          "position": 300.78846153846155,
+          "position": 124.11153846153847,
         },
         {
           "major": true,
@@ -1567,7 +1567,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         },
         {
           "major": true,
-          "position": 124.11153846153847,
+          "position": 300.78846153846155,
         },
       ],
       "label": undefined,
@@ -1601,7 +1601,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "ticks": [
         {
           "label": "A",
-          "position": 300.78846153846155,
+          "position": 124.11153846153847,
           "value": "A",
         },
         {
@@ -1611,7 +1611,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         },
         {
           "label": "C",
-          "position": 124.11153846153847,
+          "position": 300.78846153846155,
           "value": "C",
         },
       ],
@@ -1729,14 +1729,14 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "text": "10",
         "visible": true,
         "x": 139.5312,
-        "y": 300.78846153846155,
+        "y": 124.11153846153847,
       },
       "markType": "bar",
       "orient": "horizontal",
       "type": "rect",
       "width": 107.86720000000001,
       "x": 37.664,
-      "y": 267.6615384615385,
+      "y": 90.9846153846154,
     },
     {
       "aria": {
@@ -1823,14 +1823,14 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "text": "40",
         "visible": true,
         "x": 463.13280000000003,
-        "y": 124.11153846153847,
+        "y": 300.78846153846155,
       },
       "markType": "bar",
       "orient": "horizontal",
       "type": "rect",
       "width": 431.46880000000004,
       "x": 37.664,
-      "y": 90.9846153846154,
+      "y": 267.6615384615385,
     },
   ],
   "metrics": undefined,
@@ -2090,19 +2090,19 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
   },
   "yInvert": {
     "bottomData": 0,
-    "bottomPixel": 68.9,
+    "bottomPixel": 356,
     "domain": [
       "A",
       "B",
       "C",
     ],
     "positions": [
-      300.78846153846155,
-      212.45000000000002,
       124.11153846153847,
+      212.45000000000002,
+      300.78846153846155,
     ],
     "topData": 0,
-    "topPixel": 356,
+    "topPixel": 68.9,
   },
 }
 `;
@@ -2495,6 +2495,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
     },
     "leading": undefined,
     "leadingBounds": undefined,
+    "mutedTextColor": "#71717a",
     "swatchChipFill": "rgba(0,0,0,0.04)",
     "swatchSize": 18,
     "valueGap": 4,

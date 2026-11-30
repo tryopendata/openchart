@@ -53,12 +53,16 @@ export function resolveRangeAnnotation(
 
   // Y-range (horizontal band)
   if (annotation.y1 !== undefined && annotation.y2 !== undefined) {
-    const y1px = resolveEdge(annotation.y1, scales.y, 'end');
-    const y2px = resolveEdge(annotation.y2, scales.y, 'start');
-    if (y1px === null || y2px === null) return null;
-
-    y = Math.min(y1px, y2px);
-    height = Math.abs(y2px - y1px);
+    const edges = [
+      resolveEdge(annotation.y1, scales.y, 'start'),
+      resolveEdge(annotation.y1, scales.y, 'end'),
+      resolveEdge(annotation.y2, scales.y, 'start'),
+      resolveEdge(annotation.y2, scales.y, 'end'),
+    ];
+    if (edges.some((edge) => edge === null)) return null;
+    const positions = edges.filter((edge) => edge !== null);
+    y = Math.min(...positions);
+    height = Math.max(...positions) - y;
   }
 
   const rect: Rect = { x, y, width, height };

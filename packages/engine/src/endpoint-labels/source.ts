@@ -37,7 +37,8 @@ export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataR
       continue;
     if (numeric && finiteNumber(xValue) === undefined) continue;
     const name = String(row[field]);
-    if (spec.highlight?.length && !spec.highlight.includes(name)) continue;
+    if (spec.labels?.highlightedOnly && spec.highlight?.length && !spec.highlight.includes(name))
+      continue;
     if (
       row[x.field] == null ||
       finiteNumber(row[y.field]) === undefined ||
