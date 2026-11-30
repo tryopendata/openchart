@@ -1,5 +1,30 @@
 # Changelog
 
+## [9.4.0](https://github.com/tryopendata/openchart/compare/core-v9.3.0...core-v9.4.0) (2026-11-30)
+
+Axes can fix one end of their domain and space their ticks by a step, highlight gets its own muted color, and exports can embed fonts the page loaded from anywhere.
+
+### Added
+
+- `scale.domainMin` and `scale.domainMax` fix one end of a quantitative scale while the other end still fits the data. Validation rejects either one together with `domain`.
+- `axis.tickStep` spaces ticks by a distance: a number in data units on a quantitative axis, or `{ interval, step }` on a temporal axis (`interval` is one of `year`, `quarter`, `month`, `week`, `day`, `hour`, `minute`). `values` wins over `tickStep`, which wins over `tickCount`. `TimeTickInterval` and `TimeTickStep` are exported.
+- `axis.labelPrefix` puts text before every tick label, and `labelPrefix` and `labelSuffix` now also wrap that channel's values in tooltips.
+- `theme.colors.muted` sets the color highlight gives to values it mutes (light default `#d4d4d8`). An explicit `scale.range` palette is now honored together with `highlight`.
+- `labels.highlightedOnly` on bars and columns labels only the values named in `encoding.color.highlight`. Endpoint labels already skip muted series.
+- A partial color `domain` is completed with the categories found in the data, in data order, so the legend and colors cover every series.
+- `labels.prefix` and `labels.suffix` apply to arc (pie and donut) labels, and endpoint label values take their own `prefix` and `suffix`.
+- `ChartLayout.unplacedAnnotations` lists the spec indices of annotations whose anchor does not resolve on the chart's scales. Two design diagnostics report authoring problems: `annotations.unplaced` for those annotations and `data.outside-domain` for observations outside a fixed domain.
+- Exports take `fonts: ExportFont[]` (family, weight, style and the font bytes), used for SVG and PNG; a supplied face wins over one found in the page. `onFontWarning` is called once per font the export uses but cannot embed, with a reason of `no-source`, `fetch-failed` or `unsupported-source`. `embedFonts` is exported. ([#147](https://github.com/tryopendata/openchart/issues/147))
+
+### Fixed
+
+- `mark.innerRadius` is honored: a value below 1 is a fraction of the outer radius and 1 or more is pixels. Any value above 0 used to give a 0.6 hole. ([#146](https://github.com/tryopendata/openchart/issues/146))
+- Pie and donut labels reserve their own width on each side, so left-hand labels are no longer offset by their width and a half-sweep donut no longer clips them. When the labels would leave the pie too small, they are dropped and the legend returns. ([#151](https://github.com/tryopendata/openchart/issues/151))
+- A donut's center label fits its hole: the value shrinks down to 11px, the subtitle is dropped when it does not fit, and the label is omitted when the value still does not fit.
+- Font embedding reads any `@font-face` source, including `blob:` and `data:` URLs and any `url()` declared as `format('woff')` or `format('woff2')`, and no longer swallows fetch failures. ([#147](https://github.com/tryopendata/openchart/issues/147))
+- The embedded `@font-face` rule escapes the family name and quotes the source URL, so a quote or parenthesis cannot break the exported SVG. ([#148](https://github.com/tryopendata/openchart/issues/148))
+- `validateSpec` accepts `encoding.color: { value }`, which the types and `compileChart` already accepted, and rejects a non-string value. ([#153](https://github.com/tryopendata/openchart/issues/153))
+
 ## [9.3.0](https://github.com/tryopendata/openchart/compare/core-v9.2.3...core-v9.3.0) (2026-11-29)
 
 Tables can now be exported as images and selected column by column. `renderStaticSVG` draws a table spec with no browser, and a mounted table's `export('svg')` and `export('png')` give an image of what the reader sees, images included.
