@@ -50,6 +50,7 @@ import { createMeasureText, resolveFontFamily, scheduleFontReload } from './meas
 import { prefersReducedMotion } from './motion/tween';
 import {
   type ChartInstance,
+  type InteractionMode,
   type MountOptions,
   resolveInteractionMode,
   type UpdateOptions,
@@ -126,10 +127,9 @@ export function createChart<TData extends DataRow = DataRow>(
   options?: MountOptions,
 ): ChartInstance {
   let currentSpec: ChartSpec | LayerSpec = spec as ChartSpec | LayerSpec;
-  // Resolved once: every selection/edit gate below reads these, never the raw options.
-  const interaction = resolveInteractionMode(options);
-  const selectable = interaction !== 'read';
-  const editing = interaction === 'edit';
+  let interaction = resolveInteractionMode(options);
+  let selectable = interaction !== 'read';
+  let editing = interaction === 'edit';
   if (options?.interaction === 'edit' && !options.onEdit) {
     console.warn(
       "[openchart] interaction: 'edit' was set without an onEdit handler; edit gestures will run but their transactions have no sink.",
@@ -270,19 +270,25 @@ export function createChart<TData extends DataRow = DataRow>(
   // Selection & text editing
   // ---------------------------------------------------------------------------
 
-  const edits = createEditSession({
-    container,
-    options,
-    selectable,
-    editing,
-    spec: () => currentSpec,
-    layout: () => currentLayout,
-    svg: () => svgElement,
-    destroyed: () => destroyed,
-  });
+  let editRevision = options?.revision;
+  function newEditSession() {
+    const session = createEditSession({
+      container,
+      options,
+      selectable,
+      editing,
+      spec: () => currentSpec,
+      layout: () => currentLayout,
+      svg: () => svgElement,
+      destroyed: () => destroyed,
+    });
+    session.setRevision(editRevision);
+    return session;
+  }
+  let edits = newEditSession();
   const placement = createPlacementSession({
     root: container,
-    emit: edits.emit,
+    emit: (gesture) => edits.emit(gesture),
     onToolChange: (tool) => options?.onPlacementToolChange?.(tool),
   });
 
@@ -290,7 +296,7 @@ export function createChart<TData extends DataRow = DataRow>(
   // Render cycle
   // ---------------------------------------------------------------------------
 
-  function render(retainScene = false, prepared?: ChartLayout): void {
+  function render(retainScene = false, prepared?: ChartLayout, suppressEntrance = false): void {
     const retainedSVG = retainScene ? svgElement : null;
     if (isDragging) {
       pendingRender = true;
@@ -335,7 +341,10 @@ export function createChart<TData extends DataRow = DataRow>(
     // chart's motion is the playback itself.
     const shouldAnimate = entrance.claim(
       hasMarks,
-      !!currentLayout.animation?.enter && !editing && !isPlaybackSpec(currentSpec),
+      !!currentLayout.animation?.enter &&
+        !editing &&
+        !isPlaybackSpec(currentSpec) &&
+        !suppressEntrance,
     );
     const crosshair = !!currentLayout.crosshair;
 
@@ -704,6 +713,29 @@ export function createChart<TData extends DataRow = DataRow>(
   // Public API methods
   // ---------------------------------------------------------------------------
 
+  function setInteraction(mode: InteractionMode): void {
+    if (destroyed || mode === interaction) return;
+    edits.flush();
+    if (destroyed) return;
+    if (isDragging) {
+      pendingRender = false;
+      svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
+    }
+    const selected = edits.selected;
+    const leavingEdit = editing;
+    edits.destroy();
+    interaction = mode;
+    selectable = mode !== 'read';
+    editing = mode === 'edit';
+    edits = newEditSession();
+    edits.setSelection(selectable ? selected : null);
+    if (leavingEdit && !editing && placement.getTool()) {
+      placement.setTool(null);
+      options?.onPlacementToolChange?.(null);
+    }
+    if (!destroyed) render(true, undefined, true);
+  }
+
   function update(newSpec: ChartSpec | LayerSpec, updateOpts?: UpdateOptions): void {
     doUpdate(newSpec, updateOpts, false);
   }
@@ -755,7 +787,10 @@ export function createChart<TData extends DataRow = DataRow>(
     // Capture only after compilation succeeds, before render() cancels the
     // current motion. A rejected edit must not leave geometry for a later update.
     const snapshot = transitionHandle?.running ? transitionHandle.snapshot() : undefined;
-    if (updateOpts && Object.hasOwn(updateOpts, 'revision')) edits.setRevision(updateOpts.revision);
+    if (updateOpts && Object.hasOwn(updateOpts, 'revision')) {
+      editRevision = updateOpts.revision;
+      edits.setRevision(editRevision);
+    }
     currentSpec = newSpec;
     fontFamily = nextFont;
     measureText = nextMeasure;
@@ -980,9 +1015,7 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   const instance: ChartInstance = {
-    setInteraction() {
-      throw new Error('setInteraction is not implemented');
-    },
+    setInteraction,
     getInteraction: () => interaction,
     setPlacementTool(tool) {
       if (editing) placement.setTool(tool);

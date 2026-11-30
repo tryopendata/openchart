@@ -43,10 +43,12 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
       return svg.querySelector(
         `.oc-legend:not(.oc-legend--size) [data-legend-index="${ref.index}"]`,
       ) as SVGElement | null;
+    case 'axis':
+      return svg.querySelector(`[data-axis="${ref.axis}"]`);
+    case 'series':
+      return seriesElements(svg, ref.series)[0] ?? null;
     // Column refs come from tables; a chart's SVG has no column to find.
     case 'column':
-    case 'axis':
-    case 'series':
       return null;
   }
 }
@@ -61,6 +63,7 @@ export function encodePointerToken(token: string): string {
 export function buildElementRef(
   element: Element,
   _specAnnotations: Annotation[],
+  spec?: ChartSpec | LayerSpec,
 ): ElementRef | null {
   const annotationEl = element.closest('[data-annotation-index]');
   if (annotationEl) {
@@ -98,7 +101,30 @@ export function buildElementRef(
   if (legendEl && !legendEl.classList.contains('oc-legend--size'))
     return elementRef.legend('/legend');
 
+  if (element.closest('.oc-gridline')) return null;
+  const axis = element.closest('[data-axis]')?.getAttribute('data-axis');
+  if (axis === 'x' || axis === 'y' || axis === 'y2')
+    return elementRef.axis(axis, axis === 'y2' ? undefined : `/encoding/${axis}/axis`);
+
+  const mark = element.closest('[data-series], [data-mark-id]');
+  if (mark) {
+    const ref = elementRef.series(
+      spec && !hasColorEncoding(spec) ? null : mark.getAttribute('data-series'),
+    );
+    return spec ? withElementPath(ref, spec) : ref;
+  }
+
   return null;
+}
+
+function hasColorEncoding(spec: ChartSpec | LayerSpec): boolean {
+  return 'layer' in spec ? spec.layer.some(hasColorEncoding) : spec.encoding.color !== undefined;
+}
+
+function seriesElements(svg: SVGElement, series: string | null): SVGElement[] {
+  return [...svg.querySelectorAll<SVGElement>('[data-mark-id]')].filter(
+    (el) => series === null || el.getAttribute('data-series') === series,
+  );
 }
 
 /**
@@ -108,6 +134,10 @@ export function buildElementRef(
  * (entries are derived from data, so the legend config is their authored object).
  */
 export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): ElementRef {
+  if (ref.type === 'series') {
+    const colored = hasColorEncoding(spec);
+    return { ...ref, path: ref.path ?? (colored ? '/encoding/color' : '/mark') };
+  }
   if (ref.path !== undefined) return ref;
   switch (ref.type) {
     case 'annotation':
@@ -118,9 +148,9 @@ export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): E
     case 'legend-entry':
       return { ...ref, path: '/legend' };
     // A chart spec has no columns, so there is no authored object to point at.
-    case 'column':
     case 'axis':
-    case 'series':
+      return ref.axis === 'y2' ? ref : { ...ref, path: `/encoding/${ref.axis}/axis` };
+    case 'column':
       return ref;
   }
 }
@@ -158,6 +188,14 @@ export function getEditableElements(
 
   if ('entries' in layout.legend && layout.legend.entries.length > 0) {
     refs.push(elementRef.legend('/legend'));
+  }
+
+  for (const axis of ['x', 'y', 'y2'] as const) {
+    if (
+      layout.axes[axis] ||
+      (axis !== 'y2' && layout.facet?.panels.some((panel) => panel.axes[axis]))
+    )
+      refs.push(withElementPath(elementRef.axis(axis), spec));
   }
 
   return refs;
@@ -224,9 +262,48 @@ export function refsEqual(a: ElementRef | null, b: ElementRef | null): boolean {
       return a.key === bColumn.key && a.index === bColumn.index;
     }
     case 'axis':
+      return b.type === 'axis' && a.axis === b.axis;
     case 'series':
-      return false;
+      return b.type === 'series' && a.series === b.series;
   }
+}
+
+function axisBounds(target: SVGElement): DOMRect {
+  // Measure the union in SVG so rotated titles and wrapped ticks retain their transforms.
+  const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  for (const child of target.children) {
+    if (!child.classList.contains('oc-gridline')) group.appendChild(child.cloneNode(true));
+  }
+  target.parentNode?.appendChild(group);
+  const bounds = group.getBBox();
+  group.remove();
+  return bounds;
+}
+
+function rootBounds(svg: SVGElement, target: SVGElement, bounds: DOMRect) {
+  if (!(svg instanceof SVGGraphicsElement) || !(target instanceof SVGGraphicsElement))
+    return bounds;
+  const root = svg.getCTM?.();
+  const local = target.getCTM?.();
+  if (!root || !local) return bounds;
+  const matrix = root.inverse().multiply(local);
+  const points = [
+    [bounds.x, bounds.y],
+    [bounds.x + bounds.width, bounds.y],
+    [bounds.x, bounds.y + bounds.height],
+    [bounds.x + bounds.width, bounds.y + bounds.height],
+  ].map(([x, y]) => ({
+    x: matrix.a * x + matrix.c * y + matrix.e,
+    y: matrix.b * x + matrix.d * y + matrix.f,
+  }));
+  const x = Math.min(...points.map((p) => p.x));
+  const y = Math.min(...points.map((p) => p.y));
+  return {
+    x,
+    y,
+    width: Math.max(...points.map((p) => p.x)) - x,
+    height: Math.max(...points.map((p) => p.y)) - y,
+  };
 }
 
 /**
@@ -236,30 +313,38 @@ export function renderSelectionOverlay(
   svg: SVGElement,
   ref: ElementRef,
   layout: ChartLayout,
+  selectionColor?: string,
 ): SVGGElement | null {
-  const target = findElementByRef(svg, ref);
-  if (!target) return null;
-
-  const bbox = (target as SVGGraphicsElement).getBBox();
-  const padding = 4;
-
-  const accentColor = layout.theme.colors.categorical?.[0] ?? '#4f46e5';
+  const targets =
+    ref.type === 'series'
+      ? seriesElements(svg, ref.series).slice(0, 200)
+      : [findElementByRef(svg, ref)].filter((el) => el !== null);
+  if (!targets.length) return null;
+  const accentColor = selectionColor ?? layout.theme.colors.categorical[0];
 
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   g.setAttribute('class', 'oc-selection-overlay');
 
-  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  rect.setAttribute('x', String(bbox.x - padding));
-  rect.setAttribute('y', String(bbox.y - padding));
-  rect.setAttribute('width', String(bbox.width + padding * 2));
-  rect.setAttribute('height', String(bbox.height + padding * 2));
-  rect.setAttribute('rx', '3');
-  rect.setAttribute('fill', 'transparent');
-  rect.setAttribute('stroke', accentColor);
-  rect.setAttribute('stroke-width', '1.5');
-  rect.setAttribute('pointer-events', 'none');
+  for (const target of targets) {
+    const bbox = rootBounds(
+      svg,
+      target,
+      ref.type === 'axis' ? axisBounds(target) : (target as SVGGraphicsElement).getBBox(),
+    );
+    const padding = 4;
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', String(bbox.x - padding));
+    rect.setAttribute('y', String(bbox.y - padding));
+    rect.setAttribute('width', String(bbox.width + padding * 2));
+    rect.setAttribute('height', String(bbox.height + padding * 2));
+    rect.setAttribute('rx', '3');
+    rect.setAttribute('fill', 'transparent');
+    rect.setAttribute('stroke', accentColor);
+    rect.setAttribute('stroke-width', '1.5');
+    rect.setAttribute('pointer-events', 'none');
 
-  g.appendChild(rect);
+    g.appendChild(rect);
+  }
   svg.appendChild(g);
 
   return g;

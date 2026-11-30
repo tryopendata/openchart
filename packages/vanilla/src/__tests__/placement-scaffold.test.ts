@@ -15,7 +15,7 @@ describe('placement scaffold', () => {
     'read',
     'select',
     'edit',
-  ])('reports the mounted %s mode and throws for mode switching', (interaction) => {
+  ])('reports the mounted %s mode and switches to select', (interaction) => {
     const chart = createChart(createContainer(), lineSpec, {
       interaction,
       autoResize: false,
@@ -24,8 +24,8 @@ describe('placement scaffold', () => {
     charts.push(chart);
 
     expect(chart.getInteraction()).toBe(interaction);
-    expect(() => chart.setInteraction('select')).toThrow('setInteraction is not implemented');
-    expect(chart.getInteraction()).toBe(interaction);
+    chart.setInteraction('select');
+    expect(chart.getInteraction()).toBe('select');
   });
 
   it.each<InteractionMode>([
