@@ -97,7 +97,7 @@ export const orderedHeatmap = defineDemo({
       y: {
         field: "source",
         type: "nominal",
-        sort: ["Solar", "Wind", "Hydro", "Nuclear", "Coal", "Gas"],
+        sort: ["Gas", "Coal", "Nuclear", "Hydro", "Wind", "Solar"],
       },
       color: {
         field: "share",

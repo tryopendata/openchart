@@ -15,12 +15,19 @@ See it: [Data table](https://openchart.steamfield.io/docs/tables/data-table/), [
 
 Input for data table visualizations. Source: `core/src/types/spec.ts`.
 
+`a11y?: A11yDescriptionConfig` accepts `{ description?: string }`. A non-empty `a11y.description` is trimmed and read through the grid's `aria-describedby`; SVG exports use it as their accessible label instead of the caption. Omitted or whitespace-only text keeps the generated caption and summary. Tables do not accept the top-level `description` shorthand or the chart-only `a11y.table` and `a11y.hidden` fields.
+
+```ts
+a11y: { description: 'Revenue by region, with year-over-year growth in the final column.' }
+```
+
 | Field               | Type                              | Default        | Description                                                                       |
 | ------------------- | --------------------------------- | -------------- | --------------------------------------------------------------------------------- |
 | `type`              | `'table'`                         | (required)     | Discriminant. Always `'table'`.                                                   |
 | `data`              | `DataRow[]`                       | (required)     | Array of data rows. Must be non-empty.                                            |
 | `columns`           | `ColumnConfig[]`                  | (required)     | Column definitions. See [ColumnConfig](#columnconfig).                            |
 | `rowKey`            | `string`                          | auto-generated | Field to use as a unique row identifier.                                          |
+| `a11y` | `A11yDescriptionConfig` | `undefined` | Author-written `description` for assistive technology. |
 | `chrome`            | `Chrome`                          | `undefined`    | Editorial text (title, subtitle, source, etc.).                                   |
 | `theme`             | `ThemeConfig`                     | `undefined`    | Theme overrides.                                                                  |
 | `search`            | `boolean`                         | `false`        | Enable client-side search/filter bar.                                             |

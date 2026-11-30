@@ -30,7 +30,7 @@ export const encodingBar = defineDemo({
     mark: { type: "bar", fill: ACCENT },
     data: populationMillions,
     encoding: {
-      y: { field: "country", type: "nominal", sort: "x" },
+      y: { field: "country", type: "nominal", sort: "-x" },
       x: { field: "population", type: "quantitative", axis: populationAxis },
     },
     labels: false,
@@ -76,7 +76,7 @@ export const encodingColor = defineDemo({
     mark: "bar",
     data: countries,
     encoding: {
-      y: { field: "country", type: "nominal", sort: "x" },
+      y: { field: "country", type: "nominal", sort: "-x" },
       x: {
         field: "lifeExpectancy",
         type: "quantitative",

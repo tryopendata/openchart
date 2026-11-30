@@ -51,7 +51,7 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` a
 
 ### Chart props
 
-Event handlers are lowercase callback props: `onmarkclick`, `onmarkhover`, `onmarkfocus`, `onmarkleave`, `onlegendtoggle`, `onhighlightchange`, `onannotationclick`, `onselect`, `ondeselect`, `onedit`, `onreveal` and `onreaderchange`. Payloads match the [Events](./events.md#charteventhandlers) table. A camelCase name such as `onMarkClick` is not a prop, so Svelte ignores it.
+Event handlers are lowercase callback props: `onmarkclick`, `onmarkhover`, `onmarkfocus`, `onmarkleave`, `onlegendtoggle`, `onhighlightchange`, `onannotationclick`, `onselect`, `ondeselect`, `onedit`, `onreveal`, `onplacementtoolchange` and `onreaderchange`. Payloads match the [Events](./events.md#charteventhandlers) table. A camelCase name such as `onMarkClick` is not a prop, so Svelte ignores it.
 
 The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`ChartInstance`](./vanilla.md#chartinstance) methods:
 
@@ -60,7 +60,8 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
-| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. |
+| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
+| `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -69,6 +70,10 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `onreaderchange`. |
 | `class`, `style` | `string` | The wrapper `<div>`. |
+
+Changing `interaction`, or adding or removing `onedit`, `onselect` or `ondeselect` when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `onedit`, select with `onselect` or `ondeselect`, otherwise read. Changing `selectionColor` recreates the chart, like changing `theme`.
+
+Arm [placement tools](./vanilla.md#interaction-and-placement) through `getInstance()?.setPlacementTool(tool)` on the bound component. `onplacementtoolchange` receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
 ### Other component props
 

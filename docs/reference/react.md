@@ -57,7 +57,8 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `classNam
 | `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
-| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change recreates the chart. |
+| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
+| `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -67,9 +68,11 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `classNam
 | `reader`, `readerSelection`, `onReaderChange` | see `ChartReaderProps` | Reader pinning through `createReader`; `reader: { mode: 'slices' }` pins slices. |
 | `className`, `style` | `string`, `CSSProperties` | The wrapper `<div>`. |
 
-A change to `theme` (its own or the provider's), `darkMode`, `renderer`, `interaction`, `rowHover` or `autoResize` destroys and recreates the chart, and so does adding or removing an `onEdit`, `onSelect` or `onDeselect` handler. Other handler changes don't. With `interaction` omitted, the mode is inferred from those three handlers: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`.
+A change to `theme` (its own or the provider's), `darkMode`, `renderer`, `selectionColor`, `rowHover` or `autoResize` destroys and recreates the chart. Changes to `interaction` switch modes in place, preserving reader state without replaying the entrance. With `interaction` omitted, adding or removing an `onEdit`, `onSelect` or `onDeselect` handler updates the inferred mode in place: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`. Other handler changes don't recreate the chart.
 
 `ChartHandle`, from a `ref` on `<Chart>`, has `getSelectedElement()`, `select(ref)`, `deselect()` and `instance`, the underlying `ChartInstance` (`null` until mounted).
+
+Arm [placement tools](./vanilla.md#interaction-and-placement) through `ref.current?.instance?.setPlacementTool(tool)`. The `onPlacementToolChange` prop receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
 ### Other component props
 

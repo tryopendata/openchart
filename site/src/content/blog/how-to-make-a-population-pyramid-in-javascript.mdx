@@ -42,7 +42,7 @@ The UN publishes the figures in thousands of people, and these rows multiply the
     "y": {
       "field": "age",
       "type": "ordinal",
-      "sort": ["0-4", "5-9", "10-14", "15-19", "20-24", "25-29", "30-34", "35-39", "40-44", "45-49", "50-54", "55-59", "60-64", "65-69", "70-74", "75-79", "80-84", "85-89", "90-94", "95-99", "100+"]
+      "sort": ["100+", "95-99", "90-94", "85-89", "80-84", "75-79", "70-74", "65-69", "60-64", "55-59", "50-54", "45-49", "40-44", "35-39", "30-34", "25-29", "20-24", "15-19", "10-14", "5-9", "0-4"]
     },
     "x": {
       "field": "pop",
@@ -108,7 +108,7 @@ The UN publishes the figures in thousands of people, and these rows multiply the
 
 Three encoding choices make it read as a pyramid:
 
-- `y.sort` lists the age groups youngest first, which puts 0-4 at the bottom of the axis and 100+ at the top. Leave the list in that order; reversing it turns the pyramid upside down.
+- `y.sort` lists the age groups oldest first, which puts 100+ at the top of the axis and 0-4 at the bottom.
 - `color.sort: ["Male", "Female"]` puts men on the left, the convention in demography. Without a `sort`, the first value in the data goes left.
 - `x.format: ".2~s"` prints the axis in millions, and both sides read as positive numbers going out from the center.
 
@@ -131,7 +131,7 @@ const spec = {
   mark: { type: "bar", mirror: true },
   data: rows, // 31 years x 21 age groups x 2 sexes: 1,302 rows
   encoding: {
-    y: { field: "age", type: "ordinal", sort: ageGroups }, // ["0-4", "5-9", ..., "100+"]
+    y: { field: "age", type: "ordinal", sort: [...ageGroups].reverse() }, // ageGroups lists youngest to oldest
     x: { field: "pop", type: "quantitative", format: ".2~s" },
     color: { field: "sex", type: "nominal", sort: ["Male", "Female"] },
     time: { field: "year", type: "temporal" },

@@ -50,7 +50,7 @@ export const housePriceRange = defineDemo({
         type: "quantitative",
         axis: { title: "Change in house price index (%)", format: ".0f" },
       },
-      y: { field: "state", type: "nominal", sort: "x" },
+      y: { field: "state", type: "nominal", sort: "-x" },
     },
     labels: { format: ".1f", suffix: "%" },
     chrome: {
@@ -92,7 +92,7 @@ export const migrationExtremes = defineDemo({
         type: "quantitative",
         axis: { title: "People (tax-filer exemptions)", format: ",.0f" },
       },
-      y: { field: "state", type: "nominal", sort: "-x" },
+      y: { field: "state", type: "nominal", sort: { field: "net", order: "ascending" } },
       color: {
         field: "direction",
         type: "nominal",

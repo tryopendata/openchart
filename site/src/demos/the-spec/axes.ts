@@ -88,7 +88,7 @@ export const axesHidden = defineDemo({
     mark: { type: "bar", fill: ACCENT },
     data: highestRates,
     encoding: {
-      y: { field: "state", type: "nominal", sort: "x" },
+      y: { field: "state", type: "nominal", sort: "-x" },
       x: { field: "rate", type: "quantitative", axis: false },
     },
     labels: { format: ".1f", suffix: "%" },

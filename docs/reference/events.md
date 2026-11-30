@@ -29,12 +29,28 @@ Source: `core/src/types/events.ts`. Vanilla mount options and React props use th
 | `onSelect` | `@select` | `onselect` | `ElementRef` | An element is selected by click, Tab or `select()`. Needs `interaction` `'select'` or `'edit'`. |
 | `onDeselect` | `@deselect` | `ondeselect` | `ElementRef` | The selected element is deselected: a click on empty space, Escape, or a new selection. |
 | `onEdit` | `@edit` | `onedit` | `EditTransaction` | One committed edit gesture. Apply it atomically with `applyEditTransaction` and keep its inverse for undo. |
+| `onPlacementToolChange` | `@placement-tool-change` | `onplacementtoolchange` | `AnnotationPlacementTool \| null` | Placement completes, Escape disarms the tool, or the chart leaves edit mode. Host calls to `setPlacementTool` do not fire it. |
 | `onReveal` | `@reveal` | `onreveal` | `Array<{ x: string \| number; y: number }>` | A `youDrawIt` chart reveals its data, by button or `revealDrawing()`. The payload is the reader's guess in data coordinates, ordered by x. |
 | `onReaderChange` | `@reader-change` | `onreaderchange` | `(selection, meta: ReaderChangeMeta)` | The reader's pinned observations or slices change. Framework components with a `reader` prop only; vanilla passes the callback to `createReader`. |
 
 `ChartEventHandlers` also carries `revision` (`string | number`), not a handler: a source revision the chart stamps on each `EditTransaction` it emits, so a host can tell which version of the spec an edit was made against.
 
-The `interaction` mount option (`'read' | 'select' | 'edit'`) gates selection and editing; when omitted, `onEdit` implies `'edit'` and `onSelect`/`onDeselect` imply `'select'`. Every `ElementRef` carries a JSON Pointer `path`. See [Interaction mode](#interaction-mode) for the full table.
+The `interaction` mount option (`'read' | 'select' | 'edit'`) gates selection and editing; when omitted, `onEdit` implies `'edit'` and `onSelect`/`onDeselect` imply `'select'`. See [Interaction mode](#interaction-mode) for the full table.
+
+### ElementRef
+
+In select and edit modes, clicking an axis or a data mark selects its axis or series. Reader tooltips, crosshairs and legend toggles still work, and a mark click still fires `onMarkClick`.
+
+The axis and series variants are:
+
+```ts
+type AxisRef = { type: 'axis'; axis: 'x' | 'y' | 'y2'; path?: string };
+type SeriesRef = { type: 'series'; series: string | null; path?: string };
+```
+
+An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 has no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
+
+Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref)`. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
 
 ### MarkEvent
 
@@ -81,9 +97,12 @@ chart elements:
 | `'select'` | Click and Tab; `onSelect`/`onDeselect` fire | None | Reader data navigation |
 | `'edit'` | Click and Tab | All, emitted through `onEdit` | Nudge the selection |
 
-When `interaction` is omitted it is inferred once per mount: an `onEdit` handler
+When `interaction` is omitted on a vanilla mount it is inferred once: an `onEdit` handler
 gives `'edit'`, otherwise `onSelect`/`onDeselect` give `'select'`, otherwise
-`'read'`. Selection callbacks alone never enable text editing.
+`'read'`. Selection callbacks alone never enable text editing. Call
+`chart.setInteraction(mode)` to switch a mounted chart in place; `getInteraction()`
+returns its current mode. Framework components also update the inferred mode when
+these handlers are added or removed, without recreating the chart.
 
 ```tsx
 <Chart spec={spec} interaction="edit" onEdit={persist} />
@@ -91,8 +110,8 @@ gives `'edit'`, otherwise `onSelect`/`onDeselect` give `'select'`, otherwise
 
 Vue uses `:interaction="'edit'"`, Svelte uses `interaction="edit"`. Every
 `ElementRef` passed to `onSelect`, `onDeselect` and `onAnnotationClick`, or
-returned by `getSelectedElement()`, carries a JSON Pointer `path` (`/chrome/<key>`
-for chrome, `/legend` for the legend and its entries). `chart.isTextEditing` is
+returned by `getSelectedElement()`, can carry a JSON Pointer `path` (`/chrome/<key>`
+for chrome, `/legend` for the legend and its entries); the y2 axis has none. `chart.isTextEditing` is
 true while the inline text editor is open.
 
 ### Persisting edits

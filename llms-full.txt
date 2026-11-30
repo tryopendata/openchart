@@ -1418,11 +1418,22 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `aggregate` | `AggregateOp` | `undefined` | Aggregate applied before encoding: `'count'`, `'sum'`, `'mean'`, `'median'`, `'min'`, `'max'`. |
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
+| `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
 | `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| null` | `'zero'` for bar/column/area (Vega-Lite aligned) | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped/dodged bars, or overlap gradients for area). `'normalize'` for 100% stacked. `'center'` for streamgraph. |
 
 `interval` is accepted only on temporal position channels (`x`, `y`, `x2` or `y2`) of `bar` marks; rect, errorbar and other channel/mark combinations are rejected. A numeric interval must be finite, positive milliseconds. Temporal bars use the interval to size bands around timestamps on a continuous time scale.
 
 Omission first looks for a calendar cadence (year, quarter, month, week, then day) whose smallest observed gap is one unit and whose other gaps are whole units. This preserves weekly cadence across daylight-saving changes and month-end runs. Otherwise it uses the smallest positive millisecond difference. With fewer than two distinct dates, it falls back to one day and warns. Dates whose spacing is not aligned with the chosen interval produce a warning. Calendar intervals follow the scale's local-time or UTC interpretation; month-based offsets clamp to the target month's last day. Numeric intervals are fixed durations.
+
+### Sort order
+
+Omitted `sort` and `sort: null` keep categories in first-seen data order. `'ascending'` and `'descending'` sort category values. A channel name sorts by that channel's values, with `-` for descending: `sort: '-x'` on y puts the largest horizontal bar first; `sort: '-y'` on x puts the largest column first. An explicit array lists categories first in the given order, with unlisted values following in data order. `SortByField` takes `{ field: string; op?: AggregateOp; order?: 'ascending' | 'descending' }` to sort by another field's aggregated values; `op` defaults to `'sum'` and `order` to `'ascending'`.
+
+A categorical (band or point) y axis draws its first domain value at the top. Data order and explicit arrays therefore read top to bottom. This applies to heatmap rows, dot plots, dumbbells, beeswarm lanes and mirrored bars as well as ordinary bars. A population pyramid lists the oldest age group first. Set `scale.reverse: true` to restore bottom-to-top order. A spec that used an ascending x sort to put its largest bar on top before 9.5.0 needs `sort: '-x'`.
+
+```ts
+y: { field: 'country', type: 'nominal', sort: '-x' }
+```
 
 ### DescriptionEncoding
 
@@ -1470,6 +1481,7 @@ Applied to the field values before encoding. Useful when your data has multiple 
 | `type`   | `'linear'` \| `'log'` \| `'time'` \| `'band'` \| `'point'` \| `'ordinal'` | inferred from FieldType | Scale type override.                    |
 | `nice`   | `boolean`                                                                 | `true`                  | Round domain to clean tick values.      |
 | `zero`   | `boolean`                                                                 | `true` (quantitative)   | Whether the domain should include zero. |
+| `reverse` | `boolean` | `false` | Reverse the scale's output direction; categorical y then reads bottom to top. |
 | `range`  | `string[]` (color channels)                                               | palette-derived         | Explicit output values, e.g. exact colors. Wins over `scheme`. |
 | `scheme` | `string`                                                                  | palette default         | Named color ramp (Vega-Lite aligned): sequential `blue`/`green`/`orange`/`purple`/`teal`, diverging `redBlue`/`brownTeal`; common VL aliases (`blues`, `category10`, ...) accepted. |
 
@@ -1939,7 +1951,9 @@ When you need to override the default chrome styling:
 ```ts
 interface ChromeText {
   text: string;
+  href?: string;
   style?: ChromeTextStyle;
+  offset?: { dx?: number; dy?: number };
 }
 
 interface ChromeTextStyle {
@@ -1957,11 +1971,13 @@ Example:
 chrome: {
   title: { text: 'Revenue by quarter', style: { fontSize: 28, fontWeight: 700 } },
   subtitle: 'FY2024 results',
-  source: 'Source: Internal reporting',
+  source: { text: 'Source: Internal reporting', href: 'https://example.com/reports' },
 }
 ```
 
 Only the style properties you provide are overridden. Omitted properties use the theme defaults.
+
+`href` makes the text a link that opens in a new tab. Only absolute `http:`, `https:` and `mailto:` URLs are accepted; other schemes fail validation. Links work in live charts and HTML tables, and remain links in SVG exports. In select and edit modes, clicking chart chrome selects it instead of navigating.
 
 ### maxLines
 
@@ -2021,6 +2037,7 @@ interface LabelConfig {
   format?: string;
   prefix?: string;
   suffix?: string;
+  highlightedOnly?: boolean;
   color?: string;
   fontSize?: number;
 }
@@ -2031,6 +2048,7 @@ interface LabelConfig {
 | `content` | `'label' \| 'value' \| 'label value'` | `'value'` | Compose category/series names with formatted values on bar and range marks. |
 | `prefix` | `string` | `''` | Literal text before the formatted value, not before the name. |
 | `suffix` | `string` | `''` | Literal text after the formatted value. |
+| `highlightedOnly` | `boolean` | `false` | Label only values or series named in `encoding.color.highlight`: bar and column values, and line and area endpoint labels. |
 | `placement` | `'adaptive' \| 'inside' \| 'outside' \| 'column'` | `'adaptive'` | Bar/column placement; column is for simple horizontal bars. |
 | `color` | `string` | fill-derived | Fixed label color. |
 | `fontSize` | `number` | mark/theme default | Bar/column value-label size in pixels. |
@@ -2057,6 +2075,8 @@ For stacked bars, `label` is the series name; for simple bars it is the category
 `ChartSpec.endpointLabels` and `LayerSpec.endpointLabels` accept `boolean | EndpointLabelsConfig`. Omission automatically shows a trailing endpoint column for two through eight identified line or overlapping-area series, normally replacing the traditional legend. Single-series charts have no column by default. Stacked areas and stacked columns require explicit opt-in, such as `endpointLabels: true` or `{ show: true }`. `false` or `{ show: false }` disables the column. An explicit `legend.show: true` can show the legend alongside it; `legend.show: false` keeps the legend hidden.
 
 On stacked columns, each entry uses that series' rightmost available segment, anchors at the segment midpoint, and displays its own segment value rather than the cumulative stack total. A missing final series segment uses its last available segment; differing endpoint dates can qualify entries with dates. Column entries have no ring markers. The value field defaults to `encoding.y.field`.
+
+With `encoding.color.highlight`, line and area endpoint columns also name muted series in `theme.colors.axis` ink. Highlighted labels are placed first; muted labels use the remaining room and are dropped first when crowded. `labels.highlightedOnly: true` restores highlighted-only naming. Interior area labels stay highlighted-only. Legend visibility and the `endpointLabels.maxSeries` cutoff are unchanged.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -2154,6 +2174,12 @@ Data-positioned overlays. Source: `core/src/types/spec.ts`.
 
 Use unique annotation `id` values for durable selection and editing. Notes preserve complete primary/subtitle text and rich spans; their numbers follow source text-annotation order before filtering, so gaps are intentional. Notes and markers support linked focus and click/tap emphasis.
 
+All three annotation types accept `responsive?: boolean | 'hide'`. The default `true` lets compact layouts (below 400px) thin or demote notes to footnotes; `false` keeps them visible. `'hide'` omits the annotation entirely at compact widths, including its marker and footnote, and behaves like `true` above that width.
+
+```ts
+{ type: 'text', x: '2022-06', y: 8.5, text: 'Inflation peaked', responsive: 'hide' }
+```
+
 Three annotation types are available, discriminated by the `type` field:
 
 ### TextAnnotation
@@ -2172,7 +2198,7 @@ A callout label positioned at a data coordinate.
 | `dot`        | `boolean \| AnnotationDot` | see below        | Open-ring marker on the data point. Appears by default on non-arrowed connectors. `false` for none, an object to restyle. |
 | `fontSize`   | `number`             | `13`                   | Font size override in pixels.                                                                                          |
 | `priority` | `number` | source order | Lower values get placement and compact-inline preference; ties retain source order. |
-| `responsive` | `boolean` | `true` | `false` pins the annotation inline and exempts it from thinning/count limits. |
+| `responsive` | `boolean \| 'hide'` | `true` | `false` pins the annotation inline and exempts it from thinning/count limits; `'hide'` omits it below 400px. |
 | `fontWeight` | `number`             | `400` | Font weight override.                                                                                         |
 | `offset`     | `AnnotationOffset`   | `undefined`            | Pixel offset from computed position. `{ dx?: number, dy?: number }`.                                                   |
 | `anchor`     | `AnnotationAnchor`   | `'auto'`               | Label placement direction: `'top'`, `'bottom'`, `'left'`, `'right'`, `'auto'`.                                         |
@@ -2249,6 +2275,8 @@ Range behavior depends on which bounds are provided:
 - `x1`/`x2` only: vertical band (full chart height)
 - `y1`/`y2` only: horizontal band (full chart width)
 - All four: rectangle
+
+On a categorical y axis, the range covers both named rows regardless of the order of `y1` and `y2`. With `extendToEdges: false`, it spans their centers instead.
 
 ### RefLineAnnotation
 
@@ -2580,12 +2608,19 @@ See it: [Data table](https://openchart.steamfield.io/docs/tables/data-table/), [
 
 Input for data table visualizations. Source: `core/src/types/spec.ts`.
 
+`a11y?: A11yDescriptionConfig` accepts `{ description?: string }`. A non-empty `a11y.description` is trimmed and read through the grid's `aria-describedby`; SVG exports use it as their accessible label instead of the caption. Omitted or whitespace-only text keeps the generated caption and summary. Tables do not accept the top-level `description` shorthand or the chart-only `a11y.table` and `a11y.hidden` fields.
+
+```ts
+a11y: { description: 'Revenue by region, with year-over-year growth in the final column.' }
+```
+
 | Field               | Type                              | Default        | Description                                                                       |
 | ------------------- | --------------------------------- | -------------- | --------------------------------------------------------------------------------- |
 | `type`              | `'table'`                         | (required)     | Discriminant. Always `'table'`.                                                   |
 | `data`              | `DataRow[]`                       | (required)     | Array of data rows. Must be non-empty.                                            |
 | `columns`           | `ColumnConfig[]`                  | (required)     | Column definitions. See [ColumnConfig](#columnconfig).                            |
 | `rowKey`            | `string`                          | auto-generated | Field to use as a unique row identifier.                                          |
+| `a11y` | `A11yDescriptionConfig` | `undefined` | Author-written `description` for assistive technology. |
 | `chrome`            | `Chrome`                          | `undefined`    | Editorial text (title, subtitle, source, etc.).                                   |
 | `theme`             | `ThemeConfig`                     | `undefined`    | Theme overrides.                                                                  |
 | `search`            | `boolean`                         | `false`        | Enable client-side search/filter bar.                                             |
@@ -3191,6 +3226,13 @@ Maps render TopoJSON geometries as SVG, join tabular data rows to features by id
 | `theme`       | `ThemeConfig`     | `undefined` | Theme overrides.                                                                     |
 | `watermark`   | `boolean`         | `true`      | Whether to show the OpenChart watermark.                                        |
 | `animation`   | `AnimationSpec`   | on          | Animation configuration. On by default; `false` disables it.                         |
+| `a11y` | `A11yDescriptionConfig` | `undefined` | Author-written `description` for assistive technology. |
+
+`a11y?: A11yDescriptionConfig` accepts `{ description?: string }`. A non-empty `a11y.description` replaces the map's generated alt text, including the color-range sentence. Omitted or whitespace-only text keeps the generated description. Maps do not accept the top-level `description` shorthand or the chart-only `a11y.table` and `a11y.hidden` fields.
+
+```ts
+a11y: { description: 'County unemployment rates in 2024; darker counties have higher rates.' }
+```
 
 ### GeoMapGeo
 
@@ -3477,6 +3519,7 @@ Options for `createChart`. It extends `ChartEventHandlers`, so every handler in 
 | `autoResize` | `boolean` | `true` | Re-render when the container resizes, through `ResizeObserver`. |
 | `watermark` | `boolean` | `true` | Show the OpenChart watermark. Overrides the spec's `watermark`. |
 | `selectedElement` | `ElementRef` | `undefined` | Element selected at mount. |
+| `selectionColor` | `string` | theme `colors.categorical[0]` | Outline color for the selected element in select and edit modes. |
 | `rowHover` | `boolean` | `undefined` | Quiet row inspection on simple horizontal bar charts. |
 | `revision` | `string \| number` | `undefined` | Source revision stamped on emitted edit transactions. |
 
@@ -3496,12 +3539,43 @@ What `createChart` returns.
 | `getSelectedElement` | `() => ElementRef \| null` | The selected element. |
 | `select` | `(ref: ElementRef) => void` | Select an element. Does nothing if it isn't found. |
 | `deselect` | `() => void` | Clear the selection. |
+| `setInteraction` | `(mode: InteractionMode) => void` | Switch `'read'`, `'select'` or `'edit'` in place, keeping the SVG root, reader state and highlight without replaying the entrance. |
+| `getInteraction` | `() => InteractionMode` | The current interaction mode. |
+| `setPlacementTool` | `(tool: AnnotationPlacementTool \| null) => void` | Arm a one-shot annotation tool in edit mode, or disarm with `null`. Ignored outside edit mode. |
+| `getPlacementTool` | `() => AnnotationPlacementTool \| null` | The armed tool, or `null`. |
 | `isTextEditing` | `boolean` (read-only) | True while the inline text editor is open. |
 | `setHighlight` | `(values: string[] \| null) => void` | Highlight these color-field values and re-render. `null` clears. |
 | `resetDrawing` | `() => void` | Clear a `youDrawIt` guess and return to drawing. |
 | `revealDrawing` | `() => void` | Reveal a `youDrawIt` chart, as the reveal button does. |
 
 Every other instance has `update`, `resize` and `destroy`, and all but `GraphInstance` have `export`. `TableInstance` adds `getState()` and `setState()`, shown below. `GraphInstance` adds search, selection, highlight and camera methods (see [GraphSpec](./graph-spec.md#vanilla)). `GeoMapInstance` adds `zoomTo`, `panTo`, `fitBounds`, `resetView`, `getCamera`, `getCameras` (every current view camera) and `setCamera`, plus `setLabelInventory(options?)`, which replaces the label disclosure host without resetting the camera. The Sankey, bar list, tile map and map instances also carry a read-only `layout`.
+
+### Interaction and placement
+
+Switching between select and edit keeps the selection. Entering read clears it without firing `onDeselect`. Leaving edit also disarms any placement tool and calls `onPlacementToolChange(null)`. Setting the current mode again, or calling `setInteraction` after `destroy`, does nothing.
+
+`AnnotationPlacementTool` has this shape:
+
+```ts
+interface AnnotationPlacementTool {
+  type: 'text' | 'range' | 'refline';
+  axis?: 'x' | 'y';
+}
+```
+
+For text, click or tap the plot to open a text box. For a range, drag across the plot; without `axis`, the drag direction chooses x or y. For a reference line, click or tap; without `axis`, it uses y when y is continuous, otherwise x. `axis` is ignored for text. Band axes snap to categories and temporal anchors use ISO strings.
+
+Arming a tool focuses the plot. Arrow keys move a cursor by one category or 2% of the plot on continuous axes; Shift moves five steps. Enter places text or a reference line. For a range, Enter sets the start, arrows move the end, and Enter opens the label box. Enter in the box commits one `add` through `onEdit` and disarms the tool; text requires non-empty text, while a range or line can have no label. Apply the transaction and update the spec to keep the annotation.
+
+Escape cancels the current drag or text box while keeping the tool armed; Escape with no placement in progress disarms it and restores focus. `onPlacementToolChange` reports engine disarms, including completion and leaving edit, but not host calls to `setPlacementTool`. An update cancels a placement in progress and keeps the tool armed. Faceted panels without scale inversions cannot place annotations; the tool stays armed without placing.
+
+```ts
+chart.setInteraction('edit');
+chart.setPlacementTool({ type: 'range', axis: 'x' });
+console.log(chart.getInteraction(), chart.getPlacementTool());
+// Disarm from the host without firing onPlacementToolChange.
+chart.setPlacementTool(null);
+```
 
 ## Vanilla lifecycle
 
@@ -3668,7 +3742,8 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `classNam
 | `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
-| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change recreates the chart. |
+| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
+| `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -3678,9 +3753,11 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `classNam
 | `reader`, `readerSelection`, `onReaderChange` | see `ChartReaderProps` | Reader pinning through `createReader`; `reader: { mode: 'slices' }` pins slices. |
 | `className`, `style` | `string`, `CSSProperties` | The wrapper `<div>`. |
 
-A change to `theme` (its own or the provider's), `darkMode`, `renderer`, `interaction`, `rowHover` or `autoResize` destroys and recreates the chart, and so does adding or removing an `onEdit`, `onSelect` or `onDeselect` handler. Other handler changes don't. With `interaction` omitted, the mode is inferred from those three handlers: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`.
+A change to `theme` (its own or the provider's), `darkMode`, `renderer`, `selectionColor`, `rowHover` or `autoResize` destroys and recreates the chart. Changes to `interaction` switch modes in place, preserving reader state without replaying the entrance. With `interaction` omitted, adding or removing an `onEdit`, `onSelect` or `onDeselect` handler updates the inferred mode in place: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`. Other handler changes don't recreate the chart.
 
 `ChartHandle`, from a `ref` on `<Chart>`, has `getSelectedElement()`, `select(ref)`, `deselect()` and `instance`, the underlying `ChartInstance` (`null` until mounted).
+
+Arm [placement tools](./vanilla.md#interaction-and-placement) through `ref.current?.instance?.setPlacementTool(tool)`. The `onPlacementToolChange` prop receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
 ### Other component props
 
@@ -3774,7 +3851,7 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` a
 
 ### Chart props and events
 
-Each handler in the [Events](./events.md#charteventhandlers) table is a kebab-case event on `<Chart>`: `@mark-click`, `@mark-hover`, `@mark-focus`, `@mark-leave`, `@legend-toggle`, `@highlight-change`, `@annotation-click`, `@reveal` and `@reader-change`. `onEdit`, `onSelect` and `onDeselect` are declared as props, because their presence picks the interaction mode, but you still bind them as `@edit`, `@select` and `@deselect`.
+Each handler in the [Events](./events.md#charteventhandlers) table is a kebab-case event on `<Chart>`: `@mark-click`, `@mark-hover`, `@mark-focus`, `@mark-leave`, `@legend-toggle`, `@highlight-change`, `@annotation-click`, `@reveal`, `@placement-tool-change` and `@reader-change`. `onEdit`, `onSelect` and `onDeselect` are declared as props, because their presence picks the interaction mode, but you still bind them as `@edit`, `@select` and `@deselect`.
 
 The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`ChartInstance`](./vanilla.md#chartinstance) methods:
 
@@ -3783,7 +3860,8 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
-| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. |
+| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
+| `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -3792,6 +3870,10 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `@reader-change`. |
 | `class`, `style` | `string`, `string \| CSSProperties` | The wrapper `<div>`. |
+
+Changing `interaction`, or adding or removing an `@edit`, `@select` or `@deselect` listener when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `@edit`, select with `@select` or `@deselect`, otherwise read. Changing `selectionColor` recreates the chart, like changing `theme`.
+
+Arm [placement tools](./vanilla.md#interaction-and-placement) through the template ref's `instance.setPlacementTool(tool)`. `@placement-tool-change` receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
 ### Other component props and events
 
@@ -3881,7 +3963,7 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` a
 
 ### Chart props
 
-Event handlers are lowercase callback props: `onmarkclick`, `onmarkhover`, `onmarkfocus`, `onmarkleave`, `onlegendtoggle`, `onhighlightchange`, `onannotationclick`, `onselect`, `ondeselect`, `onedit`, `onreveal` and `onreaderchange`. Payloads match the [Events](./events.md#charteventhandlers) table. A camelCase name such as `onMarkClick` is not a prop, so Svelte ignores it.
+Event handlers are lowercase callback props: `onmarkclick`, `onmarkhover`, `onmarkfocus`, `onmarkleave`, `onlegendtoggle`, `onhighlightchange`, `onannotationclick`, `onselect`, `ondeselect`, `onedit`, `onreveal`, `onplacementtoolchange` and `onreaderchange`. Payloads match the [Events](./events.md#charteventhandlers) table. A camelCase name such as `onMarkClick` is not a prop, so Svelte ignores it.
 
 The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`ChartInstance`](./vanilla.md#chartinstance) methods:
 
@@ -3890,7 +3972,8 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
-| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. |
+| `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
+| `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -3899,6 +3982,10 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `onreaderchange`. |
 | `class`, `style` | `string` | The wrapper `<div>`. |
+
+Changing `interaction`, or adding or removing `onedit`, `onselect` or `ondeselect` when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `onedit`, select with `onselect` or `ondeselect`, otherwise read. Changing `selectionColor` recreates the chart, like changing `theme`.
+
+Arm [placement tools](./vanilla.md#interaction-and-placement) through `getInstance()?.setPlacementTool(tool)` on the bound component. `onplacementtoolchange` receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
 ### Other component props
 
@@ -3979,12 +4066,28 @@ Source: `core/src/types/events.ts`. Vanilla mount options and React props use th
 | `onSelect` | `@select` | `onselect` | `ElementRef` | An element is selected by click, Tab or `select()`. Needs `interaction` `'select'` or `'edit'`. |
 | `onDeselect` | `@deselect` | `ondeselect` | `ElementRef` | The selected element is deselected: a click on empty space, Escape, or a new selection. |
 | `onEdit` | `@edit` | `onedit` | `EditTransaction` | One committed edit gesture. Apply it atomically with `applyEditTransaction` and keep its inverse for undo. |
+| `onPlacementToolChange` | `@placement-tool-change` | `onplacementtoolchange` | `AnnotationPlacementTool \| null` | Placement completes, Escape disarms the tool, or the chart leaves edit mode. Host calls to `setPlacementTool` do not fire it. |
 | `onReveal` | `@reveal` | `onreveal` | `Array<{ x: string \| number; y: number }>` | A `youDrawIt` chart reveals its data, by button or `revealDrawing()`. The payload is the reader's guess in data coordinates, ordered by x. |
 | `onReaderChange` | `@reader-change` | `onreaderchange` | `(selection, meta: ReaderChangeMeta)` | The reader's pinned observations or slices change. Framework components with a `reader` prop only; vanilla passes the callback to `createReader`. |
 
 `ChartEventHandlers` also carries `revision` (`string | number`), not a handler: a source revision the chart stamps on each `EditTransaction` it emits, so a host can tell which version of the spec an edit was made against.
 
-The `interaction` mount option (`'read' | 'select' | 'edit'`) gates selection and editing; when omitted, `onEdit` implies `'edit'` and `onSelect`/`onDeselect` imply `'select'`. Every `ElementRef` carries a JSON Pointer `path`. See [Interaction mode](#interaction-mode) for the full table.
+The `interaction` mount option (`'read' | 'select' | 'edit'`) gates selection and editing; when omitted, `onEdit` implies `'edit'` and `onSelect`/`onDeselect` imply `'select'`. See [Interaction mode](#interaction-mode) for the full table.
+
+### ElementRef
+
+In select and edit modes, clicking an axis or a data mark selects its axis or series. Reader tooltips, crosshairs and legend toggles still work, and a mark click still fires `onMarkClick`.
+
+The axis and series variants are:
+
+```ts
+type AxisRef = { type: 'axis'; axis: 'x' | 'y' | 'y2'; path?: string };
+type SeriesRef = { type: 'series'; series: string | null; path?: string };
+```
+
+An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 has no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
+
+Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref)`. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
 
 ### MarkEvent
 
@@ -4031,9 +4134,12 @@ chart elements:
 | `'select'` | Click and Tab; `onSelect`/`onDeselect` fire | None | Reader data navigation |
 | `'edit'` | Click and Tab | All, emitted through `onEdit` | Nudge the selection |
 
-When `interaction` is omitted it is inferred once per mount: an `onEdit` handler
+When `interaction` is omitted on a vanilla mount it is inferred once: an `onEdit` handler
 gives `'edit'`, otherwise `onSelect`/`onDeselect` give `'select'`, otherwise
-`'read'`. Selection callbacks alone never enable text editing.
+`'read'`. Selection callbacks alone never enable text editing. Call
+`chart.setInteraction(mode)` to switch a mounted chart in place; `getInteraction()`
+returns its current mode. Framework components also update the inferred mode when
+these handlers are added or removed, without recreating the chart.
 
 ```tsx
 <Chart spec={spec} interaction="edit" onEdit={persist} />
@@ -4041,8 +4147,8 @@ gives `'edit'`, otherwise `onSelect`/`onDeselect` give `'select'`, otherwise
 
 Vue uses `:interaction="'edit'"`, Svelte uses `interaction="edit"`. Every
 `ElementRef` passed to `onSelect`, `onDeselect` and `onAnnotationClick`, or
-returned by `getSelectedElement()`, carries a JSON Pointer `path` (`/chrome/<key>`
-for chrome, `/legend` for the legend and its entries). `chart.isTextEditing` is
+returned by `getSelectedElement()`, can carry a JSON Pointer `path` (`/chrome/<key>`
+for chrome, `/legend` for the legend and its entries); the y2 axis has none. `chart.isTextEditing` is
 true while the inline text editor is open.
 
 ### Persisting edits

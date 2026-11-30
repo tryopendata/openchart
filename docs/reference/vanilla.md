@@ -52,6 +52,7 @@ Options for `createChart`. It extends `ChartEventHandlers`, so every handler in 
 | `autoResize` | `boolean` | `true` | Re-render when the container resizes, through `ResizeObserver`. |
 | `watermark` | `boolean` | `true` | Show the OpenChart watermark. Overrides the spec's `watermark`. |
 | `selectedElement` | `ElementRef` | `undefined` | Element selected at mount. |
+| `selectionColor` | `string` | theme `colors.categorical[0]` | Outline color for the selected element in select and edit modes. |
 | `rowHover` | `boolean` | `undefined` | Quiet row inspection on simple horizontal bar charts. |
 | `revision` | `string \| number` | `undefined` | Source revision stamped on emitted edit transactions. |
 
@@ -71,12 +72,43 @@ What `createChart` returns.
 | `getSelectedElement` | `() => ElementRef \| null` | The selected element. |
 | `select` | `(ref: ElementRef) => void` | Select an element. Does nothing if it isn't found. |
 | `deselect` | `() => void` | Clear the selection. |
+| `setInteraction` | `(mode: InteractionMode) => void` | Switch `'read'`, `'select'` or `'edit'` in place, keeping the SVG root, reader state and highlight without replaying the entrance. |
+| `getInteraction` | `() => InteractionMode` | The current interaction mode. |
+| `setPlacementTool` | `(tool: AnnotationPlacementTool \| null) => void` | Arm a one-shot annotation tool in edit mode, or disarm with `null`. Ignored outside edit mode. |
+| `getPlacementTool` | `() => AnnotationPlacementTool \| null` | The armed tool, or `null`. |
 | `isTextEditing` | `boolean` (read-only) | True while the inline text editor is open. |
 | `setHighlight` | `(values: string[] \| null) => void` | Highlight these color-field values and re-render. `null` clears. |
 | `resetDrawing` | `() => void` | Clear a `youDrawIt` guess and return to drawing. |
 | `revealDrawing` | `() => void` | Reveal a `youDrawIt` chart, as the reveal button does. |
 
 Every other instance has `update`, `resize` and `destroy`, and all but `GraphInstance` have `export`. `TableInstance` adds `getState()` and `setState()`, shown below. `GraphInstance` adds search, selection, highlight and camera methods (see [GraphSpec](./graph-spec.md#vanilla)). `GeoMapInstance` adds `zoomTo`, `panTo`, `fitBounds`, `resetView`, `getCamera`, `getCameras` (every current view camera) and `setCamera`, plus `setLabelInventory(options?)`, which replaces the label disclosure host without resetting the camera. The Sankey, bar list, tile map and map instances also carry a read-only `layout`.
+
+### Interaction and placement
+
+Switching between select and edit keeps the selection. Entering read clears it without firing `onDeselect`. Leaving edit also disarms any placement tool and calls `onPlacementToolChange(null)`. Setting the current mode again, or calling `setInteraction` after `destroy`, does nothing.
+
+`AnnotationPlacementTool` has this shape:
+
+```ts
+interface AnnotationPlacementTool {
+  type: 'text' | 'range' | 'refline';
+  axis?: 'x' | 'y';
+}
+```
+
+For text, click or tap the plot to open a text box. For a range, drag across the plot; without `axis`, the drag direction chooses x or y. For a reference line, click or tap; without `axis`, it uses y when y is continuous, otherwise x. `axis` is ignored for text. Band axes snap to categories and temporal anchors use ISO strings.
+
+Arming a tool focuses the plot. Arrow keys move a cursor by one category or 2% of the plot on continuous axes; Shift moves five steps. Enter places text or a reference line. For a range, Enter sets the start, arrows move the end, and Enter opens the label box. Enter in the box commits one `add` through `onEdit` and disarms the tool; text requires non-empty text, while a range or line can have no label. Apply the transaction and update the spec to keep the annotation.
+
+Escape cancels the current drag or text box while keeping the tool armed; Escape with no placement in progress disarms it and restores focus. `onPlacementToolChange` reports engine disarms, including completion and leaving edit, but not host calls to `setPlacementTool`. An update cancels a placement in progress and keeps the tool armed. Faceted panels without scale inversions cannot place annotations; the tool stays armed without placing.
+
+```ts
+chart.setInteraction('edit');
+chart.setPlacementTool({ type: 'range', axis: 'x' });
+console.log(chart.getInteraction(), chart.getPlacementTool());
+// Disarm from the host without firing onPlacementToolChange.
+chart.setPlacementTool(null);
+```
 
 ## Vanilla lifecycle
 

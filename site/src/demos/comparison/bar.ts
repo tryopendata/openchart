@@ -47,7 +47,7 @@ export const sortedBar = defineDemo({
         type: "quantitative",
         axis: { title: "Population", format: ".2~s" },
       },
-      y: { field: "country", type: "nominal", sort: "x" },
+      y: { field: "country", type: "nominal", sort: "-x" },
     },
     chrome: {
       title: "India and China each have about four times the US population",
@@ -127,7 +127,7 @@ export const labelledBar = defineDemo({
         type: "quantitative",
         axis: { title: "Total return (%)", format: "+.0f" },
       },
-      y: { field: "sector", type: "nominal", sort: "x" },
+      y: { field: "sector", type: "nominal", sort: "-x" },
       color: {
         field: "direction",
         type: "nominal",
@@ -158,7 +158,7 @@ export const highlightedBar = defineDemo({
         type: "quantitative",
         axis: { title: "Population", format: ".2~s" },
       },
-      y: { field: "country", type: "nominal", sort: "x" },
+      y: { field: "country", type: "nominal", sort: "-x" },
       color: { field: "country", type: "nominal", highlight: ["India", "China"] },
     },
     legend: { show: false },
