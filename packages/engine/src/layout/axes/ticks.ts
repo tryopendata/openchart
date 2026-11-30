@@ -14,6 +14,17 @@ import {
 import type { ScaleBand } from 'd3-scale';
 import { resolveFieldFormatter } from '../../format/field-format';
 import type { D3CategoricalScale, D3ContinuousScale, ResolvedScale } from '../scales';
+import { stepTicks } from './tick-step';
+
+/** Resolve an authored step to the same positioned labels for planning and drawing. */
+export function resolveStepTicks(resolvedScale: ResolvedScale): AxisTick[] | null {
+  const config = resolvedScale.channel.axis;
+  if (!config || config.tickStep === undefined || resolvedScale.type === 'sequential') return null;
+  const scale = resolvedScale.scale;
+  if (!('ticks' in scale) || !('invert' in scale)) return null;
+  const values = stepTicks(scale, config.tickStep, resolvedScale.type);
+  return values === null ? null : resolveExplicitTicks(values, resolvedScale);
+}
 
 /**
  * Target pixels-per-tick for continuous axes. The target count is computed as
@@ -135,14 +146,15 @@ export function formatTickLabel(
 ): string {
   const axisConfig = resolvedScale.channel.axis || undefined;
   const formatStr = axisConfig?.format;
+  const prefix = axisConfig?.labelPrefix ?? '';
   const suffix = axisConfig?.labelSuffix ?? '';
 
   if (TEMPORAL_SCALE_TYPES.has(resolvedScale.type)) {
     // Explicit user axis.format always wins, compact or not.
     const temporalFmt = buildTemporalFormatter(formatStr);
-    if (temporalFmt) return temporalFmt(value as Date) + suffix;
+    if (temporalFmt) return prefix + temporalFmt(value as Date) + suffix;
     const useUtc = resolvedScale.type === 'utc';
-    return formatDate(value as Date, undefined, undefined, useUtc, compact) + suffix;
+    return prefix + formatDate(value as Date, undefined, undefined, useUtc, compact) + suffix;
   }
 
   if (NUMERIC_SCALE_TYPES.has(resolvedScale.type)) {
@@ -154,7 +166,7 @@ export function formatTickLabel(
         stepReference: tickContext?.maxAbsTick,
       };
       const fmt = resolveNumberFormatter(formatStr, ctx);
-      if (fmt) return fmt(num) + suffix;
+      if (fmt) return prefix + fmt(num) + suffix;
     }
     const fmt = resolveFieldFormatter({
       channelFormat: resolvedScale.channel.format,
@@ -164,10 +176,10 @@ export function formatTickLabel(
         stepReference: tickContext?.maxAbsTick,
       },
     });
-    return fmt(num) + suffix;
+    return prefix + fmt(num) + suffix;
   }
 
-  return String(value) + suffix;
+  return prefix + String(value) + suffix;
 }
 
 function computeTickContext(ticks: unknown[]): TickContext | undefined {
@@ -379,7 +391,7 @@ export function categoricalTicks(
     const tick: AxisTick = {
       value,
       position: pos,
-      label: value,
+      label: formatTickLabel(value, resolvedScale),
     };
 
     if (subtitleMap) {

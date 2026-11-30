@@ -55,6 +55,8 @@ import { resolveBandTickAngle } from './axes/rotation';
 import {
   buildContinuousTicks,
   buildDefaultYTicks,
+  resolveExplicitTicks,
+  resolveStepTicks,
   scaleSupportsTickCount,
   targetTickCount,
 } from './axes/ticks';
@@ -369,7 +371,7 @@ export function resolveLayoutPlan(
       const yLabelField = yAxisCfg?.labelField as string | undefined;
       let maxLabelWidth = 0;
       for (const row of renderSpec.data) {
-        const label = String(row[yField] ?? '');
+        const label = `${yAxisCfg?.labelPrefix ?? ''}${String(row[yField] ?? '')}${yAxisCfg?.labelSuffix ?? ''}`;
         let w = measure(label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
         if (yLabelField) {
           const subtitle = String(row[yLabelField] ?? '');
@@ -519,6 +521,10 @@ export function resolveLayoutPlan(
   const yTicksFor = (area: Rect) => {
     const scales = computeScales(renderSpec, area, renderSpec.data);
     if (!scales.y || !scaleSupportsTickCount(scales.y)) return null;
+    const config = scales.y.channel.axis || undefined;
+    if (config?.values) return resolveExplicitTicks(config.values, scales.y);
+    const stepped = resolveStepTicks(scales.y);
+    if (stepped !== null) return stepped;
     const axisTickCount = yAxisCfg?.tickCount as number | undefined;
     const effectiveCount = axisTickCount ?? targetTickCount(area.height, 'full', 'y');
     return axisTickCount != null
@@ -753,7 +759,7 @@ export function resolveLayoutPlan(
           // Build ticks from the final scales to get formatted labels
           const scales = computeScales(renderSpec, finalArea, renderSpec.data);
           if (scales.y && scaleSupportsTickCount(scales.y)) {
-            const ticks = buildContinuousTicks(scales.y, yTickCount || 5);
+            const ticks = resolveExplicitTicks(yTickValues, scales.y);
             let maxLabelWidth = 0;
             for (const t of ticks) {
               const w = measure(t.label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
@@ -805,7 +811,7 @@ export function resolveLayoutPlan(
           if (yTickValues.length > 0) {
             const scales = computeScales(renderSpec, finalArea, renderSpec.data);
             if (scales.y && scaleSupportsTickCount(scales.y)) {
-              const ticks = buildContinuousTicks(scales.y, yTickCount || 5);
+              const ticks = resolveExplicitTicks(yTickValues, scales.y);
               for (const t of ticks) {
                 const w = measure(t.label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
                 if (w > estTickLabelWidth) estTickLabelWidth = w;
