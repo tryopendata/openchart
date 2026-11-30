@@ -52,6 +52,17 @@ function makeSpec(highlight?: string | string[]): ChartSpec {
 // ---------------------------------------------------------------------------
 
 describe('highlight — color partitioning', () => {
+  it('takes the muted color from the theme without an explicit range', () => {
+    const layout = compileChart(
+      { ...makeSpec(['Germany']), theme: { colors: { muted: '#eeeeee' } } },
+      compileOptions,
+    );
+    expect(
+      layout.marks
+        .filter((m) => m.type === 'line' && m.seriesKey !== 'Germany')
+        .map((m) => m.stroke),
+    ).toEqual(['#eeeeee', '#eeeeee', '#eeeeee', '#eeeeee']);
+  });
   it('assigns palette color to highlighted series and muted color to others', () => {
     const layout = compileChart(makeSpec(['Germany']), compileOptions);
     const marks = layout.marks as LineMark[];

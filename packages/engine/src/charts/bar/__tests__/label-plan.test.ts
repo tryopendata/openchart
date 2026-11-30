@@ -25,6 +25,38 @@ function spec(
 }
 const theme = resolveTheme();
 describe('pre-layout bar label plan', () => {
+  it('preserves the full formatter context while measuring highlighted candidates', () => {
+    const input = spec('column', [0.9, 90]);
+    input.labels.format = 'percent';
+    input.encoding.color = { field: 'name', type: 'nominal' };
+    input.highlight = ['0'];
+    input.labels.highlightedOnly = true;
+    const seen: string[] = [];
+    planBarLabels(input, theme, {
+      availableWidth: 400,
+      measureText: (text) => {
+        seen.push(text);
+        return { width: text.length * 10, height: 12 };
+      },
+    });
+    expect(seen).toEqual(['0.9%']);
+  });
+  it('measures only highlighted candidate values', () => {
+    const input = spec('column', [1, 1000000]);
+    input.encoding.color = { field: 'name', type: 'nominal' };
+    input.highlight = ['0'];
+    input.labels.highlightedOnly = true;
+    const seen: string[] = [];
+    const plan = planBarLabels(input, theme, {
+      availableWidth: 400,
+      measureText: (text) => {
+        seen.push(text);
+        return { width: text.length * 10, height: 12 };
+      },
+    });
+    expect(seen).toEqual(['1.0']);
+    expect(plan.columnWidth).toBe(30);
+  });
   it('measures every formatted value, including affixes, with the host measurer', () => {
     const input = spec('column', [100, 0.01]);
     input.labels.prefix = '$';

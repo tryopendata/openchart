@@ -252,6 +252,8 @@ export function computeAnnotations(
         nudgeRefLineLabel(resolved, annotation, ctx.obstacles, ctx.chartArea, ctx.measure);
       }
       annotations.push(resolved);
+    } else {
+      ctx.onUnplaced?.(specIndex);
     }
   }
 

@@ -19,6 +19,7 @@ import type { ScaleBand } from 'd3-scale';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
+import { filterHighlighted } from '../_shared/highlight-filter';
 import type { MirrorGeometry } from './mirror';
 
 /** Space between a category label and each half's inner edge. */
@@ -65,7 +66,11 @@ export function attachValueLabels(
     values: spec.data.map((row) => row[xField]),
   });
   const fontSize = spec.labels.fontSize ?? VALUE_LABEL_FONT_SIZE;
-  for (const mark of filterByDensity(rects, spec.labels.density)) {
+  const color = spec.encoding.color;
+  const candidates = spec.labels.highlightedOnly
+    ? filterHighlighted(rects, spec.highlight, color && 'field' in color ? color.field : undefined)
+    : rects;
+  for (const mark of filterByDensity(candidates, spec.labels.density)) {
     const onLeft = mark.seriesKey === leftSeries;
     const text = `${spec.labels.prefix ?? ''}${format(Number(mark.data[xField]))}${spec.labels.suffix ?? ''}`;
     const label: ResolvedLabel = {

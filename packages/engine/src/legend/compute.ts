@@ -34,6 +34,7 @@ import { strokeDashPatterns } from '../charts/line/compute';
 import { isStrokeSeriesMark, resolveSeriesStroke } from '../charts/utils';
 import { categoricalColorsForDomain, defaultSeriesColor } from '../compile/color-scale-range';
 import type { NormalizedChartSpec } from '../compiler/types';
+import { completeColorDomain } from '../layout/color-domain';
 import type { MeasureFn } from '../layout/plan';
 import { applyCategoricalSort } from '../layout/scales';
 import {
@@ -247,14 +248,19 @@ function extractColorEntries(spec: NormalizedChartSpec, theme: ResolvedTheme): L
   // palette exactly like the mark colors do. `buildOrdinalColorScale` takes an
   // explicit domain verbatim, otherwise sorts the data values by `sort`.
   const scaleDomain = explicitDomain
-    ? explicitDomain.map(String)
+    ? completeColorDomain(explicitDomain, dataValues)
     : applyCategoricalSort(dataValues, colorEnc.sort);
 
   // Colors come from the same resolver the scale uses, so `highlight` muting
   // and the accent-neutral series strategy show up in the legend too. An
-  // explicit range always wins (the scale honours it verbatim).
-  const rawDomainColors =
-    explicitRange ?? categoricalColorsForDomain(scaleDomain, theme, spec.highlight, spec.markType);
+  // explicit range supplies the highlighted colors at their domain indices.
+  const rawDomainColors = categoricalColorsForDomain(
+    scaleDomain,
+    theme,
+    spec.highlight,
+    spec.markType,
+    explicitRange,
+  );
 
   // Line and area series draw their color as a foreground stroke, which the
   // mark compute darkens on a light canvas (resolveSeriesStroke). The swatch

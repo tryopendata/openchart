@@ -1,6 +1,8 @@
 import type { ChartLayout, ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { computeLabelBounds, contrastRatio, isOpaqueColor } from '@opendata-ai/openchart-core';
 import { MIN_CHART_WIDTH } from '../layout/frame';
+import { unplacedAnnotationDiagnostics } from './annotation-diagnostic';
+import { outsideDomainDiagnostics } from './domain-diagnostic';
 import { resolveObservationIdentities } from './identity';
 
 /** A fixed figure budget may be exhausted by the stable source-note capacity. */
@@ -174,5 +176,9 @@ export function diagnoseChart(spec: ChartSpec, layout: ChartLayout): DesignDiagn
       ],
     };
   }
+  diagnostics.push(
+    ...outsideDomainDiagnostics(spec, layout),
+    ...unplacedAnnotationDiagnostics(spec, layout),
+  );
   return diagnostics;
 }

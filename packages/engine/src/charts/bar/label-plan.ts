@@ -54,13 +54,19 @@ export function planBarLabels(
   const channel = horizontal ? spec.encoding.x : spec.encoding.y;
   if (!channel || !('field' in channel)) return empty;
   const field = channel.field;
-  const values = spec.data
+  const color = spec.encoding.color;
+  const highlight = spec.labels.highlightedOnly ? spec.highlight : undefined;
+  const rows =
+    highlight?.length && color && 'field' in color
+      ? spec.data.filter((row) => highlight.includes(String(row[color.field])))
+      : spec.data;
+  const values = rows
     .map((row) => finiteNumber(row[field]))
     .filter((value): value is number => value !== undefined);
   const format = resolveFieldFormatter({
     surfaceFormat: spec.labels.format,
     channelFormat: 'format' in channel ? channel.format : undefined,
-    values,
+    values: spec.data.map((row) => row[field]),
   });
   const fontSize = spec.labels.fontSize ?? (horizontal ? 11 : 10);
   let maxWidth = 0;

@@ -179,6 +179,7 @@ function normalizeLabels(labels?: LabelSpec): NormalizedChartSpec['labels'] {
   if (labels === true || labels === undefined) return { density: 'auto', format: '', prefix: '' };
   return {
     density: labels.density ?? 'auto',
+    highlightedOnly: labels.highlightedOnly,
     format: labels.format ?? '',
     prefix: labels.prefix ?? '',
     suffix: labels.suffix,
@@ -216,12 +217,6 @@ function normalizeHighlight(encoding: Encoding, data: DataRow[], warnings: strin
         );
       }
     }
-  }
-
-  if (highlight.length > 0 && color.scale?.range) {
-    warnings.push(
-      '[openchart] encoding.color.highlight has no effect on color assignment when encoding.color.scale.range is explicitly provided',
-    );
   }
 
   return highlight;
@@ -477,6 +472,10 @@ function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChar
     warnParliamentMajorityRange(markDef, encoding, spec.data, warnings);
   }
 
+  const highlight = normalizeHighlight(encoding, spec.data, warnings);
+  if (typeof spec.labels === 'object' && spec.labels.highlightedOnly && !highlight.length) {
+    warnings.push('labels.highlightedOnly has no effect without encoding.color.highlight.');
+  }
   return {
     markType,
     sourceMarkType: (spec as SourceMarkSpec)[SOURCE_MARK_TYPE] ?? markType,
@@ -505,7 +504,7 @@ function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChar
     hiddenSeries: spec.hiddenSeries ?? [],
     seriesStyles: spec.seriesStyles ?? {},
     watermark: spec.watermark ?? true,
-    highlight: normalizeHighlight(encoding, spec.data, warnings),
+    highlight,
     a11y: spec.a11y,
     frame: spec.frame,
     display,

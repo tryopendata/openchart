@@ -1,6 +1,7 @@
-import type { RectMark } from '@opendata-ai/openchart-core';
+import type { ChartSpec, RectMark } from '@opendata-ai/openchart-core';
 import { buildD3Formatter } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileChart } from '../../../index';
 import { computeColumnLabels } from '../labels';
 
 // ---------------------------------------------------------------------------
@@ -8,6 +9,31 @@ import { computeColumnLabels } from '../labels';
 // ---------------------------------------------------------------------------
 
 const chartArea = { x: 0, y: 0, width: 400, height: 300 };
+
+it('labels the highlighted series in every column group', () => {
+  const input: ChartSpec = {
+    mark: 'bar',
+    data: ['One', 'Two'].flatMap((group) =>
+      ['Germany', 'France'].map((country) => ({ group, country, value: 20 })),
+    ),
+    encoding: {
+      x: { field: 'group', type: 'nominal' },
+      y: { field: 'value', type: 'quantitative', stack: null },
+      color: { field: 'country', type: 'nominal', highlight: ['Germany'] },
+    },
+    labels: { highlightedOnly: true, density: 'all' },
+  };
+  const layout = compileChart(input, { width: 680, height: 400 });
+  expect(layout.marks.filter((m) => 'label' in m && m.label?.visible).map((m) => m.data)).toEqual(
+    input.data.filter((row) => row.country === 'Germany'),
+  );
+  input.labels = { highlightedOnly: true, density: 'none' };
+  expect(
+    compileChart(input, { width: 680, height: 400 }).marks.filter(
+      (m) => 'label' in m && m.label?.visible,
+    ),
+  ).toEqual([]);
+});
 
 function makeMark(index: number, value: number): RectMark {
   const height = Math.abs(value) * 5;

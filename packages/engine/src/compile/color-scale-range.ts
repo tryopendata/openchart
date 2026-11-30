@@ -4,8 +4,8 @@
  * Sequential scales take the first/last stops of the first sequential palette
  * (or the categorical endpoints as a fallback). Categorical scales get the
  * full categorical palette — the fill variant for area-filling marks, the
- * stroke variant otherwise. A user-provided `encoding.color.scale.range`
- * always wins.
+ * stroke variant otherwise. Highlight preserves authored palette colors for
+ * highlighted values and replaces the rest with the theme's muted color.
  *
  * When `highlight` is non-empty, highlighted series get sequential palette
  * colors and muted series get a neutral gray.
@@ -40,12 +40,10 @@ const FILL_MARKS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Neutral gray applied to muted (non-highlighted) series. Derived from the
- * theme's mode rather than a fixed literal so a muted series on a dark canvas
- * recedes instead of glowing.
+ * Theme color applied to muted (non-highlighted) series.
  */
 export function mutedSeriesColor(theme: ResolvedTheme): string {
-  return theme.isDark ? ACHROMATIC_RAMP.fgFaint : '#d4d4d8';
+  return theme.colors.muted;
 }
 
 /** Pick the stroke or the fill palette for a mark type. */
@@ -111,14 +109,19 @@ export function categoricalColorsForDomain(
   theme: ResolvedTheme,
   highlight?: string[],
   markType?: MarkType,
+  explicitPalette?: string[],
 ): string[] {
-  const palette = extendPalette(paletteFor(theme, markType), domain.length);
+  const palette = explicitPalette?.length
+    ? explicitPalette
+    : extendPalette(paletteFor(theme, markType), domain.length);
 
   if (highlight && highlight.length > 0) {
     const highlightSet = new Set(highlight);
     const muted = mutedSeriesColor(theme);
     return domain.map((v, i) => (highlightSet.has(v) ? palette[i % palette.length] : muted));
   }
+
+  if (explicitPalette?.length) return explicitPalette;
 
   const strategy = theme.seriesStrategy ?? 'palette';
   if (strategy !== 'accent-neutral') return palette;
@@ -135,7 +138,7 @@ export function categoricalColorsForDomain(
   return domain.map((_, i) => (i === 0 ? palette[0] : neutrals[(i - 1) % neutrals.length]));
 }
 
-/** Mutates `scales.color.scale.range` in place when no explicit palette was set. */
+/** Apply palette defaults and highlight muting to the color scale's range in place. */
 export function applyColorScaleRange(
   scales: ResolvedScales,
   encoding: Encoding,
@@ -145,12 +148,23 @@ export function applyColorScaleRange(
 ): string[] {
   if (!scales.color) return [];
 
-  const hasExplicitRange = !!(
-    encoding.color &&
-    'field' in encoding.color &&
-    (encoding.color.scale?.range as string[] | undefined)?.length
-  );
-  if (hasExplicitRange) return [];
+  const explicitRange =
+    encoding.color && 'field' in encoding.color ? encoding.color.scale?.range : undefined;
+  if (explicitRange?.length) {
+    if (highlight?.length && scales.color.type === 'ordinal') {
+      const scale = scales.color.scale as ScaleOrdinal<string, string>;
+      scale.range(
+        categoricalColorsForDomain(
+          scale.domain(),
+          theme,
+          highlight,
+          markType,
+          explicitRange.map(String),
+        ),
+      );
+    }
+    return [];
+  }
 
   if (scales.color.type === 'sequential') {
     const seqStops = Object.values(theme.colors.sequential)[0] ?? theme.colors.categorical;
