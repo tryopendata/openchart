@@ -763,7 +763,7 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * - 'ascending': sort domain values ascending (default VL behavior)
    * - 'descending': sort domain values descending
    * - null: use data order (no sorting)
-   * - undefined: ascending (VL default)
+   * - undefined: keep data order
    * - 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix
    *   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories
    *   by value, largest first. Resolved into an explicit domain during the
@@ -771,6 +771,8 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * - string[]: explicit value order. Listed values come first (in the given
    *   order); unlisted data values follow in data order.
    * - SortByField: sort by the aggregated values of another field.
+   * On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and
+   * `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it.
    */
   sort?: 'ascending' | 'descending' | null | 'x' | '-x' | 'y' | '-y' | string[] | SortByField;
   /**
@@ -1572,7 +1574,8 @@ export interface LabelConfig {
   prefix?: string;
   /** Literal string appended to each formatted label value (e.g. "%" or "x"). Applies to bar, column and arc (pie, donut) labels. */
   suffix?: string;
-  /** Bar and column value labels: label only the values named in `encoding.color.highlight`. */
+  /** Label only the series or values named in `encoding.color.highlight`: bar and column value labels, and the
+   * endpoint labels of line and area charts, which otherwise also name muted series in a quieter ink. */
   highlightedOnly?: boolean;
   /** Fixed CSS color for all labels. Overrides the default fill-derived color. */
   color?: string;

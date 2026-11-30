@@ -373,7 +373,7 @@ const populationBarSpec: ChartSpec = {
   ],
   encoding: {
     x: { field: 'population', type: 'quantitative', axis: { title: 'Population' } },
-    y: { field: 'country', type: 'nominal', sort: 'x' },
+    y: { field: 'country', type: 'nominal', sort: '-x' },
     color: { field: 'country', type: 'nominal', highlight: ['India', 'China'] },
   },
   legend: { show: false },

@@ -73,7 +73,7 @@ describe('highlight update transitions', () => {
     container.remove();
   });
 
-  it('smoothly tweens line stroke-width and fades in entering endpoint labels', () => {
+  it('smoothly tweens line stroke-width while retaining muted endpoint names', () => {
     const container = makeContainer();
     const specFor = (highlight: string): ChartSpec => ({
       mark: { type: 'line', strokeWidth: 2 },
@@ -88,26 +88,33 @@ describe('highlight update transitions', () => {
     });
 
     const chart = createChart(container, specFor('Coal'), { autoResize: false });
-    const handle = chart.beginManualUpdate(specFor('Gas'));
-    expect(handle).not.toBeNull();
 
     const gasPath = () => container.querySelector('.oc-mark-line[data-key="Gas"] path');
     const gasLabel = () =>
       container.querySelector('[data-endpoint-key="Gas"]') as SVGElement | null;
 
-    // Starts at muted line width (1.5) and opacity 0 for the entering endpoint label.
+    // The existing endpoint name starts in readable muted ink.
+    expect(gasLabel()?.querySelector<SVGElement>('.oc-endpoint-label')?.style.fill).toBe('#71717a');
+    expect(gasLabel()?.style.opacity).not.toBe('0');
+
+    const handle = chart.beginManualUpdate(specFor('Gas'));
+    expect(handle).not.toBeNull();
     expect(Number(gasPath()?.getAttribute('stroke-width'))).toBeCloseTo(1.5, 2);
-    expect(Number(gasLabel()?.style.opacity)).toBe(0);
 
     handle!.step(100);
     const midWidth = Number(gasPath()?.getAttribute('stroke-width'));
     expect(midWidth).toBeGreaterThan(1.55);
     expect(midWidth).toBeLessThan(1.98);
-    expect(Number(gasLabel()?.style.opacity)).toBeGreaterThan(0.2);
+    expect(gasLabel()?.style.opacity).not.toBe('0');
 
     handle!.step(handle!.totalMs);
     expect(Number(gasPath()?.getAttribute('stroke-width'))).toBeCloseTo(2, 2);
     expect(gasLabel()?.style.opacity).toBe('');
+    expect(gasLabel()?.querySelector<SVGElement>('.oc-endpoint-label')?.style.fill).toBe(
+      container
+        .querySelector('[data-endpoint-key="Gas"] .oc-endpoint-swatch-line')
+        ?.getAttribute('stroke'),
+    );
 
     handle!.cancel();
     chart.destroy();

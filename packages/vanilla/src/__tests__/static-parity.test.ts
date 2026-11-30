@@ -200,8 +200,13 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
     else el.removeAttribute('style'); // R1
   });
 }
+// #154 changes categorical y geometry; the complete output stays pinned by static goldens.
+const RC2_GEOMETRY_CHANGED = new Set(['bar', 'legend-notes']);
+
 describe('static output equals rc.2 after the intended changes', () => {
-  for (const [name, spec] of Object.entries(staticPlatformSpecs))
+  for (const [name, spec] of Object.entries(staticPlatformSpecs).filter(
+    ([name]) => !RC2_GEOMETRY_CHANGED.has(name),
+  ))
     for (const darkMode of ['off', 'force'] as const)
       it(`${name} ${darkMode}`, () => {
         const chart = name !== 'map' && name !== 'tilemap';

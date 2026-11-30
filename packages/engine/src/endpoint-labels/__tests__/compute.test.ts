@@ -18,7 +18,8 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 
 import type { NormalizedChartSpec } from '../../compiler/types';
-import { bidirectionalSweep, computeEndpointLabels } from '../compute';
+import { computeEndpointLabels } from '../compute';
+import { bidirectionalSweep } from '../placement';
 
 // ---------------------------------------------------------------------------
 // Fixtures

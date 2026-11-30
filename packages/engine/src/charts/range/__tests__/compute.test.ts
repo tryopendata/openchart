@@ -393,13 +393,12 @@ describe('compileChart with range marks', () => {
     expect(points).toHaveLength(6);
 
     // Descending sort by y2024 resolves to band domain [Japan, USA, Brazil].
-    // Band domain[0] maps to the bottom of the inverted y range (same
-    // convention horizontal bars follow), so Japan gets the largest cy.
+    // Categorical y reads top to bottom, so Japan gets the smallest cy.
     const japanEnd = points.find((m) => m.key === 'Japan|end')!;
     const usaEnd = points.find((m) => m.key === 'USA|end')!;
     const brazilEnd = points.find((m) => m.key === 'Brazil|end')!;
-    expect(japanEnd.cy).toBeGreaterThan(usaEnd.cy);
-    expect(usaEnd.cy).toBeGreaterThan(brazilEnd.cy);
+    expect(japanEnd.cy).toBeLessThan(usaEnd.cy);
+    expect(usaEnd.cy).toBeLessThan(brazilEnd.cy);
   });
 
   it('produces tooltips with start, end, and signed delta on every range mark', () => {

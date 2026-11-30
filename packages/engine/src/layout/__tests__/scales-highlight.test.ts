@@ -173,8 +173,12 @@ describe('highlight — muted line stroke width', () => {
 // ---------------------------------------------------------------------------
 
 describe('highlight — endpoint labels', () => {
-  it('only includes highlighted series in endpoint labels', () => {
-    const spec = { ...makeSpec(['Germany']), endpointLabels: { show: true } } as ChartSpec;
+  it('only includes highlighted series when labels.highlightedOnly opts out of muted names', () => {
+    const spec = {
+      ...makeSpec(['Germany']),
+      endpointLabels: { show: true },
+      labels: { highlightedOnly: true },
+    } as ChartSpec;
     const layout = compileChart(spec, compileOptions);
 
     expect(layout.endpointLabels).toBeDefined();

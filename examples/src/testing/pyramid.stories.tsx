@@ -13,7 +13,7 @@ const japan2025: ChartSpec = {
   mark: { type: 'bar', mirror: true },
   data: japanPopulation.data.filter((row) => row.year === 2025),
   encoding: {
-    y: { field: 'age', type: 'ordinal', sort: JAPAN_AGE_GROUPS },
+    y: { field: 'age', type: 'ordinal', sort: [...JAPAN_AGE_GROUPS].reverse() },
     x: { field: 'pop', type: 'quantitative', format: '.2~s' },
     color: { field: 'sex', type: 'nominal', sort: ['Male', 'Female'] },
   },

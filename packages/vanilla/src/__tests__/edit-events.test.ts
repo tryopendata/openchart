@@ -163,6 +163,12 @@ describe('edit events', () => {
       const annotation = container.querySelector('.oc-annotation-text') as SVGGElement | null;
       if (!annotation) throw new Error('annotation was not rendered');
 
+      const bounds = chart.layout.annotations[0].bounds!;
+      expect(bounds.y).toBeGreaterThanOrEqual(chart.layout.area.y);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(
+        chart.layout.area.y + chart.layout.area.height,
+      );
+
       simulateDrag(annotation, 100, 100, 150, 130);
 
       expect(onEdit).toHaveBeenCalledTimes(1);
@@ -171,7 +177,7 @@ describe('edit events', () => {
 
       // Canonical placement converts the implicit diagonal anchor into explicit right.
       expect(valueAt<{ dx: number; dy: number }>(edit, '/offset').dx).toBe(60);
-      expect(valueAt<{ dx: number; dy: number }>(edit, '/offset').dy).toBe(-18);
+      expect(valueAt<{ dx: number; dy: number }>(edit, '/offset').dy).toBe(38);
       expect(valueAt<string>(edit, '/anchor')).toBe('right');
       expect(valueAt<boolean>(edit, '/responsive')).toBe(false);
       // RFC 6901 path to the offset property

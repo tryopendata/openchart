@@ -1119,6 +1119,8 @@ export type LegendLayout =
 
 /** A single resolved endpoint-label entry, fully positioned. */
 export interface EndpointLabelEntry {
+  /** Set on a series that `highlight` mutes; its name, value and date draw in `EndpointLabelsLayout.mutedTextColor`. */
+  muted?: true;
   /** Actual observation x in pixels; leaders must not imply a shared final date. */
   dataX?: number;
   /** Source observation retained without parsing display text. */
@@ -1157,6 +1159,8 @@ export interface EndpointLabelEntry {
 
 /** Resolved layout for the endpoint labels column. */
 export interface EndpointLabelsLayout {
+  /** Ink for muted entries' text: the theme's axis tick-label color (4.8:1 on the light canvas, 7.8:1 on dark). */
+  mutedTextColor: string;
   /** Fit-tested, series-name-only labels in stacked bands. */
   interior?: Array<{
     seriesKey: string;
