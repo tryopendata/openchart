@@ -70,6 +70,8 @@ export interface AnnotationContext {
   colors?: import('@opendata-ai/openchart-core').ThemeColors;
   debugPlacement?: boolean;
   onWarn?: (message: string) => void;
+  /** Called with the spec index of each annotation whose resolver returned nothing. */
+  onUnplaced?: (specIndex: number) => void;
   /** When true, annotations that overlap are demoted to footnote markers instead of being hidden. */
   autoThin?: boolean;
   /**

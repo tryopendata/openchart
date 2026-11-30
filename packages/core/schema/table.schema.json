@@ -664,6 +664,10 @@
                   "$ref": "#/definitions/TokenValue",
                   "description": "Annotation muted color. Accepts a TokenValue light/dark pair."
                 },
+                "muted": {
+                  "$ref": "#/definitions/TokenValue",
+                  "description": "Color for values that highlight mutes. Accepts a TokenValue for light/dark pairs."
+                },
                 "annotationLeader": {
                   "$ref": "#/definitions/TokenValue",
                   "description": "Annotation leader color. Accepts a TokenValue light/dark pair."

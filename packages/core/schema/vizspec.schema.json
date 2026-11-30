@@ -164,7 +164,7 @@
                       "properties": {
                         "innerRadius": {
                           "type": "number",
-                          "description": "Inner radius for arc marks. >0 produces a donut, 0 or omitted produces a pie."
+                          "description": "Inner radius for arc marks: 0 for a pie; a value below 1 is a fraction of the outer radius (0.6 = 60%); 1 or more is pixels."
                         },
                         "outerRadius": {
                           "type": "number",
@@ -2730,6 +2730,17 @@
           "type": "number",
           "description": "Override tick count. Engine picks a sensible default if omitted."
         },
+        "tickStep": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/TimeTickStep"
+            }
+          ],
+          "description": "Distance between ticks: a number in data units on a quantitative axis, a `TimeTickStep` on a temporal axis. `values` wins over `tickStep`, which wins over `tickCount`."
+        },
         "grid": {
           "type": "boolean",
           "description": "Whether to show gridlines for this axis."
@@ -2810,9 +2821,13 @@
           "type": "string",
           "description": "Color override for axis tick labels and title. Useful in dual-axis charts to match axis color to its series."
         },
+        "labelPrefix": {
+          "type": "string",
+          "description": "Text before every tick label, e.g. \"$\". Also shown before this channel's values in tooltips."
+        },
         "labelSuffix": {
           "type": "string",
-          "description": "Literal string appended to every formatted tick label. e.g. \"B\" gives \"$4.5B\" when format is \"$,.1~f\"."
+          "description": "Literal string appended to every formatted tick label. e.g. \"B\" gives \"$4.5B\" when format is \"$,.1~f\". Also shown after this channel's values in tooltips."
         },
         "labelField": {
           "type": "string",
@@ -2829,6 +2844,35 @@
       },
       "additionalProperties": false,
       "description": "Axis configuration for an encoding channel."
+    },
+    "TimeTickStep": {
+      "type": "object",
+      "properties": {
+        "interval": {
+          "$ref": "#/definitions/TimeTickInterval"
+        },
+        "step": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "interval"
+      ],
+      "additionalProperties": false,
+      "description": "A tick every `step` intervals, e.g. `{ interval: 'month', step: 3 }`. `step` defaults to 1."
+    },
+    "TimeTickInterval": {
+      "type": "string",
+      "enum": [
+        "year",
+        "quarter",
+        "month",
+        "week",
+        "day",
+        "hour",
+        "minute"
+      ],
+      "description": "A time interval for temporal axis ticks. `quarter` is three months."
     },
     "ScaleConfig": {
       "type": "object",
@@ -2849,6 +2893,14 @@
             }
           ],
           "description": "Explicit domain override. Auto-derived from data if omitted. Continuous scales take `[min, max]`; threshold scales take the full list of class break values; categorical scales take the value list."
+        },
+        "domainMin": {
+          "type": "number",
+          "description": "Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero` and `nice` applied to it). Ignored when `domain` is set; validation rejects both together."
+        },
+        "domainMax": {
+          "type": "number",
+          "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
         },
         "type": {
           "$ref": "#/definitions/ScaleType",
@@ -4551,11 +4603,15 @@
         },
         "prefix": {
           "type": "string",
-          "description": "Literal string prepended to each formatted label value (e.g. \"-\" or \"$\")."
+          "description": "Literal string prepended to each formatted label value (e.g. \"-\" or \"$\"). Applies to bar, column and arc (pie, donut) labels."
         },
         "suffix": {
           "type": "string",
-          "description": "Literal string appended to each formatted label value (e.g. \"%\" or \"x\")."
+          "description": "Literal string appended to each formatted label value (e.g. \"%\" or \"x\"). Applies to bar, column and arc (pie, donut) labels."
+        },
+        "highlightedOnly": {
+          "type": "boolean",
+          "description": "Bar and column value labels: label only the values named in `encoding.color.highlight`."
         },
         "color": {
           "type": "string",
@@ -4650,6 +4706,14 @@
         "format": {
           "type": "string",
           "description": "d3-format string for the value. Defaults to `encoding.y.axis.format`."
+        },
+        "prefix": {
+          "type": "string",
+          "description": "Text before the formatted value, e.g. \"$\"."
+        },
+        "suffix": {
+          "type": "string",
+          "description": "Text after the formatted value, e.g. \"bn\"."
         },
         "width": {
           "type": "number",
@@ -4795,6 +4859,10 @@
                 "annotationMuted": {
                   "$ref": "#/definitions/TokenValue",
                   "description": "Annotation muted color. Accepts a TokenValue light/dark pair."
+                },
+                "muted": {
+                  "$ref": "#/definitions/TokenValue",
+                  "description": "Color for values that highlight mutes. Accepts a TokenValue for light/dark pairs."
                 },
                 "annotationLeader": {
                   "$ref": "#/definitions/TokenValue",
@@ -5163,6 +5231,14 @@
                       ],
                       "description": "Explicit domain override. Auto-derived from data if omitted. Continuous scales take `[min, max]`; threshold scales take the full list of class break values; categorical scales take the value list."
                     },
+                    "domainMin": {
+                      "type": "number",
+                      "description": "Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero` and `nice` applied to it). Ignored when `domain` is set; validation rejects both together."
+                    },
+                    "domainMax": {
+                      "type": "number",
+                      "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
+                    },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
                       "description": "Scale type override. Usually inferred from field type."
@@ -5251,6 +5327,14 @@
                         }
                       ],
                       "description": "Explicit domain override. Auto-derived from data if omitted. Continuous scales take `[min, max]`; threshold scales take the full list of class break values; categorical scales take the value list."
+                    },
+                    "domainMin": {
+                      "type": "number",
+                      "description": "Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero` and `nice` applied to it). Ignored when `domain` is set; validation rejects both together."
+                    },
+                    "domainMax": {
+                      "type": "number",
+                      "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
                     },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
@@ -5341,6 +5425,14 @@
                       ],
                       "description": "Explicit domain override. Auto-derived from data if omitted. Continuous scales take `[min, max]`; threshold scales take the full list of class break values; categorical scales take the value list."
                     },
+                    "domainMin": {
+                      "type": "number",
+                      "description": "Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero` and `nice` applied to it). Ignored when `domain` is set; validation rejects both together."
+                    },
+                    "domainMax": {
+                      "type": "number",
+                      "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
+                    },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
                       "description": "Scale type override. Usually inferred from field type."
@@ -5429,6 +5521,14 @@
                         }
                       ],
                       "description": "Explicit domain override. Auto-derived from data if omitted. Continuous scales take `[min, max]`; threshold scales take the full list of class break values; categorical scales take the value list."
+                    },
+                    "domainMin": {
+                      "type": "number",
+                      "description": "Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero` and `nice` applied to it). Ignored when `domain` is set; validation rejects both together."
+                    },
+                    "domainMax": {
+                      "type": "number",
+                      "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
                     },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
@@ -8674,7 +8774,7 @@
                   "properties": {
                     "innerRadius": {
                       "type": "number",
-                      "description": "Inner radius for arc marks. >0 produces a donut, 0 or omitted produces a pie."
+                      "description": "Inner radius for arc marks: 0 for a pie; a value below 1 is a fraction of the outer radius (0.6 = 60%); 1 or more is pixels."
                     },
                     "outerRadius": {
                       "type": "number",
@@ -16763,11 +16863,11 @@
             },
             "prefix": {
               "type": "string",
-              "description": "Literal string prepended to each formatted label value (e.g. \"-\" or \"$\")."
+              "description": "Literal string prepended to each formatted label value (e.g. \"-\" or \"$\"). Applies to bar, column and arc (pie, donut) labels."
             },
             "suffix": {
               "type": "string",
-              "description": "Literal string appended to each formatted label value (e.g. \"%\" or \"x\")."
+              "description": "Literal string appended to each formatted label value (e.g. \"%\" or \"x\"). Applies to bar, column and arc (pie, donut) labels."
             }
           },
           "additionalProperties": false,

@@ -1515,6 +1515,12 @@ export interface ChartLayout {
   /** Resolved annotations with pixel positions. */
   annotations: ResolvedAnnotation[];
   /**
+   * Spec indices of annotations that were not drawn because their anchor does not resolve on
+   * the chart's scales (a category not in the domain, an invalid date or number). Excludes notes
+   * skipped at compact widths, demoted to footnotes, or hidden by `responsive: 'hide'`.
+   */
+  unplacedAnnotations: number[];
+  /**
    * Primary legend (the color legend). Kept as a singular slot: it is what every
    * existing consumer reads, and a chart's legend is a color legend unless it
    * says otherwise.

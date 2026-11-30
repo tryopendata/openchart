@@ -990,6 +990,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "hairline": "rgba(0,0,0,0.14)",
       "mapInteriorBorder": "rgba(0,0,0,0.14)",
       "mapOutlineBorder": "rgba(0,0,0,0.40)",
+      "muted": "#d4d4d8",
       "negative": "#dc2626",
       "neutral": {
         "100": "#f0f0f0",
@@ -1412,6 +1413,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       },
     ],
   ],
+  "unplacedAnnotations": [],
   "watermark": false,
   "xInvert": {
     "bottomData": 110,
@@ -1927,6 +1929,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "hairline": "rgba(0,0,0,0.14)",
       "mapInteriorBorder": "rgba(0,0,0,0.14)",
       "mapOutlineBorder": "rgba(0,0,0,0.40)",
+      "muted": "#d4d4d8",
       "negative": "#dc2626",
       "neutral": {
         "100": "#f0f0f0",
@@ -2076,6 +2079,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       },
     ],
   ],
+  "unplacedAnnotations": [],
   "watermark": false,
   "xInvert": {
     "bottomData": 50,
@@ -3265,6 +3269,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "hairline": "rgba(0,0,0,0.14)",
       "mapInteriorBorder": "rgba(0,0,0,0.14)",
       "mapOutlineBorder": "rgba(0,0,0,0.40)",
+      "muted": "#d4d4d8",
       "negative": "#dc2626",
       "neutral": {
         "100": "#f0f0f0",
@@ -3362,6 +3367,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
     },
   },
   "tooltipDescriptors": [],
+  "unplacedAnnotations": [],
   "watermark": false,
   "xInvert": {
     "bottomData": 1609459200000,
@@ -4054,6 +4060,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "hairline": "rgba(0,0,0,0.14)",
       "mapInteriorBorder": "rgba(0,0,0,0.14)",
       "mapOutlineBorder": "rgba(0,0,0,0.40)",
+      "muted": "#d4d4d8",
       "negative": "#dc2626",
       "neutral": {
         "100": "#f0f0f0",
@@ -4224,6 +4231,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       },
     ],
   ],
+  "unplacedAnnotations": [],
   "watermark": true,
   "xInvert": {
     "bottomData": 0,

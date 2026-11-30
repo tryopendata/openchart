@@ -165,6 +165,7 @@ export function adaptTheme(theme: ResolvedTheme): ResolvedTheme {
     key:
       | 'annotationLabel'
       | 'annotationMuted'
+      | 'muted'
       | 'annotationLeader'
       | 'annotationRule'
       | 'annotationRangeFill'
@@ -193,6 +194,7 @@ export function adaptTheme(theme: ResolvedTheme): ResolvedTheme {
         : overridden(theme.colors.annotationText, light.annotationText, darkMuted),
       annotationLabel: authoredColor('annotationLabel', '#d1d5db'),
       annotationMuted: authoredColor('annotationMuted', '#9ca3af'),
+      muted: authoredColor('muted', ACHROMATIC_RAMP.fgFaint),
       annotationLeader: authoredColor('annotationLeader', '#9aa0a6'),
       annotationRule: authoredColor('annotationRule', '#9ca3af'),
       annotationRangeFill: authoredColor('annotationRangeFill', '#f0c040'),

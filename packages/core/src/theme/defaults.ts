@@ -56,6 +56,7 @@ export const DEFAULT_THEME: ThemeBase = /* @__PURE__ */ (() => ({
     annotationText: '#71717a',
     annotationLabel: '#333333',
     annotationMuted: '#6b7280',
+    muted: '#d4d4d8',
     annotationLeader: '#8f8f8f',
     annotationRule: '#888888',
     annotationRangeFill: '#f0c040',

@@ -285,6 +285,7 @@ export function compileFaceted(
 
   const allMarks: Mark[] = [];
   const panelLayouts: FacetPanelLayout[] = [];
+  const unplacedByPanel: Set<number>[] = [];
   // Footnotes pool across panels into one figure-level list (the renderer draws
   // a single list below the grid from `chrome.footnotes`), so the numbering is
   // continuous and each panel's markers index into it.
@@ -405,7 +406,10 @@ export function compileFaceted(
 
     // Compute annotations for this panel
     const annotationMeasure = annotationMeasureFn(options.measureText);
+    const panelUnplaced = new Set<number>();
+    unplacedByPanel.push(panelUnplaced);
     let panelAnnotations = computeAnnotations(panelSpecWithDomains, {
+      onUnplaced: (i) => panelUnplaced.add(i),
       scales: panelScales,
       chartArea: gridPanel.area,
       referenceContainer: gridPanel.referenceContainer,
@@ -560,6 +564,9 @@ export function compileFaceted(
     axes: { x: undefined, y: undefined },
     marks: allMarks,
     annotations: [],
+    unplacedAnnotations: [...(unplacedByPanel[0] ?? [])].filter((i) =>
+      unplacedByPanel.every((panel) => panel.has(i)),
+    ),
     legend: finalLegend,
     // Facets share one color legend across the grid; the size channel isn't
     // supported in facet specs, so there is no second legend to carry.

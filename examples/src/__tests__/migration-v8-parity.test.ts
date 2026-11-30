@@ -589,12 +589,16 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
         expect(result.error).toBeUndefined();
       });
       it('keeps v8 styling', () => {
+        // This role was added after v8; keep every captured color compared below.
+        const fields = flatten(result.v9?.style);
+        expect(fields['theme.colors.muted']).toBe(fields['theme.isDark'] ? '#52525b' : '#d4d4d8');
         const allowed = STYLE_ALLOWLIST[result.name]?.style ?? [];
         expect(
           result.style.filter(
             (diff) =>
               !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
               !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
+              !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
               !additiveEndpointMetadata(diff) &&
               !additiveBarListRowKey(diff, result.v9) &&
               !additiveV8ScaffoldingMetadata(

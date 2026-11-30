@@ -15,7 +15,35 @@ import { copyComputedThemeProperties, injectThemeStyleBlock } from './theme-styl
 // Types
 // ---------------------------------------------------------------------------
 
+/** Font bytes to embed in an exported SVG or PNG, instead of finding them in the page's stylesheets. */
+export interface ExportFont {
+  family: string;
+  /** CSS weight, e.g. 400 or '400'. Defaults to 400. */
+  weight?: number | string;
+  /** Defaults to 'normal'. */
+  style?: 'normal' | 'italic';
+  data: ArrayBuffer | Uint8Array;
+  /** Defaults to 'woff2'. */
+  format?: 'woff2' | 'woff' | 'truetype' | 'opentype';
+}
+
+/** A font the export uses but could not embed. */
+export interface FontEmbedWarning {
+  family: string;
+  weight: string;
+  style: string;
+  /** `no-source`: no @font-face rule or `fonts` entry; `fetch-failed`: its URL did not load;
+   *  `unsupported-source`: loaded through the FontFace API or a source the export cannot read. */
+  reason: 'no-source' | 'fetch-failed' | 'unsupported-source';
+  url?: string;
+}
+
+/** Options for SVG serialization and font embedding. */
 export interface SVGExportOptions {
+  /** Fonts to embed. A family/weight/style given here wins over one found in the page. */
+  fonts?: ExportFont[];
+  /** Called once per font the export uses but could not embed. */
+  onFontWarning?: (warning: FontEmbedWarning) => void;
   /** Embed fonts as base64 data URIs in the SVG. Defaults to true. */
   embedFonts?: boolean;
   /**
@@ -267,7 +295,10 @@ function injectFontsIntoSVG(svgElement: SVGElement, fonts: FontFaceData[]): void
  * If font fetching fails for any font, that font is silently skipped
  * and the export proceeds with system font fallback for that face.
  */
-export async function embedFonts(svgElement: SVGElement): Promise<void> {
+export async function embedFonts(
+  svgElement: SVGElement,
+  _options?: Pick<SVGExportOptions, 'fonts' | 'onFontWarning'>,
+): Promise<void> {
   const usedFonts = collectUsedFonts(svgElement);
   if (usedFonts.size === 0) return;
 

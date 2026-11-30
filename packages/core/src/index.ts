@@ -15,6 +15,7 @@ export type { EditTransactionResult } from './helpers/edit-transactions';
 export { applyEditTransaction } from './helpers/edit-transactions';
 export { encodePointerToken, jsonPointer } from './helpers/json-pointer';
 export * from './types/index';
+export type { TimeTickInterval, TimeTickStep } from './types/spec';
 
 // ---------------------------------------------------------------------------
 // Colors: palette collections, contrast utilities, color-blindness simulation

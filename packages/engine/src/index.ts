@@ -194,6 +194,8 @@ export type {
   TableSpec,
   TileMapLayout,
   TileMapSpec,
+  TimeTickInterval,
+  TimeTickStep,
   VizSpec,
 } from '@opendata-ai/openchart-core';
 export type { AnnotationEditContext } from './annotations/edit-context';

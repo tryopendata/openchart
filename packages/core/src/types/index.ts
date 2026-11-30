@@ -292,6 +292,8 @@ export type {
   TileMapPalette,
   TileMapSpec,
   TileMapSpecWithoutData,
+  TimeTickInterval,
+  TimeTickStep,
   TimeUnit,
   TimeUnitTransform,
   Transform,

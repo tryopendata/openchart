@@ -8,6 +8,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { hasTimeEncoding } from '../../playback/time-spec';
 import type { ValidationError } from '../types';
+import { validateAxisScaleOptions } from './axis-scale';
 import { validateFrame } from './frame';
 import {
   checkSchemeName,
@@ -18,6 +19,7 @@ import {
 } from './helpers';
 import { validateLabelPlacement } from './label-placement';
 import {
+  validateArcRadius,
   validateCalendarSpec,
   validateCenterLabel,
   validateErrorbarSpec,
@@ -218,6 +220,8 @@ export function validateChartSpec(
 
   // Donut center stat: arc-only, and the object form needs a text string.
   validateCenterLabel(spec, markType, errors);
+  validateAxisScaleOptions(spec, errors);
+  validateArcRadius(spec, errors);
 
   if (markType === 'errorbar') validateErrorbarSpec(spec, errors);
 

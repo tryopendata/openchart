@@ -119,6 +119,12 @@ export function validateRangeSpec(spec: Record<string, unknown>, errors: Validat
 // Arc mark validation
 // ---------------------------------------------------------------------------
 
+/** Validate arc inner radii. Scaffold; adds no errors. */
+export function validateArcRadius(
+  _spec: Record<string, unknown>,
+  _errors: ValidationError[],
+): void {}
+
 /**
  * `mark.centerLabel` draws into the hole of a donut, so it means nothing on
  * any other mark type. The object form must carry a non-empty `text`.

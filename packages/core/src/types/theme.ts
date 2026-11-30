@@ -78,6 +78,8 @@ export interface ThemeColors {
   annotationLabel: string;
   /** Annotation muted color. */
   annotationMuted: string;
+  /** Color for non-highlighted values. Light default #d4d4d8; dark default the neutral ramp's fgFaint. */
+  muted: string;
   /** Annotation leader color. */
   annotationLeader: string;
   /** Annotation rule color. */

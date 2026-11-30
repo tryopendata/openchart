@@ -12,6 +12,7 @@
 
 import { isOpaqueColor } from '../colors/contrast';
 import { deriveNeutralRamp } from '../colors/neutral';
+import { ACHROMATIC_RAMP } from '../colors/palettes';
 import { cssTokenDefault } from '../styles/token-definitions';
 import type { ChromeThemeOverride, ThemeConfig } from '../types/spec';
 import type { ChromeDefaults, ResolvedTheme, ThemeBase, TokenValue } from '../types/theme';
@@ -57,6 +58,7 @@ function themeConfigToPartial(config: ThemeConfig, base: ThemeBase): Partial<The
         colors.annotationLabel = resolveTokenLight(config.colors.annotationLabel);
       if (config.colors.annotationMuted)
         colors.annotationMuted = resolveTokenLight(config.colors.annotationMuted);
+      if (config.colors.muted) colors.muted = resolveTokenLight(config.colors.muted);
       if (config.colors.annotationLeader)
         colors.annotationLeader = resolveTokenLight(config.colors.annotationLeader);
       if (config.colors.annotationRule)
@@ -189,6 +191,7 @@ function collectTokenPairs(
       'annotationText',
       'annotationLabel',
       'annotationMuted',
+      'muted',
       'annotationLeader',
       'annotationRule',
       'annotationRangeFill',
@@ -358,6 +361,7 @@ export function resolveTheme(
     // Default ink follows a dark authored canvas even without a runtime mode flag.
     const authoredColors =
       userTheme?.colors && !Array.isArray(userTheme.colors) ? userTheme.colors : {};
+    if (authoredColors.muted === undefined) merged.colors.muted = ACHROMATIC_RAMP.fgFaint;
     for (const key of [
       'annotationLabel',
       'annotationMuted',

@@ -218,7 +218,10 @@ interface MarkOptions {
    * values, the first drawn to the left. Defaults to false.
    */
   mirror?: boolean;
-  /** Inner radius for arc marks. >0 produces a donut, 0 or omitted produces a pie. */
+  /**
+   * Inner radius for arc marks: 0 for a pie; a value below 1 is a fraction of the
+   * outer radius (0.6 = 60%); 1 or more is pixels.
+   */
   innerRadius?: number;
   /** Outer radius for arc marks. */
   outerRadius?: number;
@@ -500,6 +503,15 @@ export type AggregateOp =
   | 'q1'
   | 'q3';
 
+/** A time interval for temporal axis ticks. `quarter` is three months. */
+export type TimeTickInterval = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour' | 'minute';
+
+/** A tick every `step` intervals, e.g. `{ interval: 'month', step: 3 }`. `step` defaults to 1. */
+export interface TimeTickStep {
+  interval: TimeTickInterval;
+  step?: number;
+}
+
 /** Axis configuration for an encoding channel. */
 export interface AxisConfig {
   /** Axis title text. If omitted, the field name is used. */
@@ -512,6 +524,11 @@ export interface AxisConfig {
   format?: string;
   /** Override tick count. Engine picks a sensible default if omitted. */
   tickCount?: number;
+  /**
+   * Distance between ticks: a number in data units on a quantitative axis, a `TimeTickStep`
+   * on a temporal axis. `values` wins over `tickStep`, which wins over `tickCount`.
+   */
+  tickStep?: number | TimeTickStep;
   /** Whether to show gridlines for this axis. */
   grid?: boolean;
   /** Rotation angle in degrees for tick labels. Common values: -45, -90, 90. */
@@ -540,7 +557,9 @@ export interface AxisConfig {
   labelPadding?: number;
   /** Color override for axis tick labels and title. Useful in dual-axis charts to match axis color to its series. */
   labelColor?: string;
-  /** Literal string appended to every formatted tick label. e.g. "B" gives "$4.5B" when format is "$,.1~f". */
+  /** Text before every tick label, e.g. "$". Also shown before this channel's values in tooltips. */
+  labelPrefix?: string;
+  /** Literal string appended to every formatted tick label. e.g. "B" gives "$4.5B" when format is "$,.1~f". Also shown after this channel's values in tooltips. */
   labelSuffix?: string;
   /** Secondary data field to display alongside each tick label. Renders in lighter weight/color. Only effective on categorical y-axis labels (horizontal bar charts). */
   labelField?: string;
@@ -562,6 +581,13 @@ export interface ScaleConfig {
    * list of class break values; categorical scales take the value list.
    */
   domain?: number[] | string[];
+  /**
+   * Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero`
+   * and `nice` applied to it). Ignored when `domain` is set; validation rejects both together.
+   */
+  domainMin?: number;
+  /** Fixed upper end of a quantitative scale; the lower end still fits the data. */
+  domainMax?: number;
   /** Scale type override. Usually inferred from field type. */
   type?: ScaleType;
   /** Whether to nice-ify the domain for clean tick values. Defaults to true. */
@@ -1393,6 +1419,8 @@ export interface ThemeConfig {
         annotationLabel?: TokenValue;
         /** Annotation muted color. Accepts a TokenValue light/dark pair. */
         annotationMuted?: TokenValue;
+        /** Color for values that highlight mutes. Accepts a TokenValue for light/dark pairs. */
+        muted?: TokenValue;
         /** Annotation leader color. Accepts a TokenValue light/dark pair. */
         annotationLeader?: TokenValue;
         /** Annotation rule color. Accepts a TokenValue light/dark pair. */
@@ -1537,10 +1565,12 @@ export interface LabelConfig {
   density?: LabelDensity;
   /** Number format override for label values (d3-format string, e.g. ",.0f"). */
   format?: string;
-  /** Literal string prepended to each formatted label value (e.g. "-" or "$"). */
+  /** Literal string prepended to each formatted label value (e.g. "-" or "$"). Applies to bar, column and arc (pie, donut) labels. */
   prefix?: string;
-  /** Literal string appended to each formatted label value (e.g. "%" or "x"). */
+  /** Literal string appended to each formatted label value (e.g. "%" or "x"). Applies to bar, column and arc (pie, donut) labels. */
   suffix?: string;
+  /** Bar and column value labels: label only the values named in `encoding.color.highlight`. */
+  highlightedOnly?: boolean;
   /** Fixed CSS color for all labels. Overrides the default fill-derived color. */
   color?: string;
   /** Font size in pixels for bar/column value labels. */
@@ -1672,6 +1702,10 @@ export interface EndpointLabelsConfig {
   valueField?: string;
   /** d3-format string for the value. Defaults to `encoding.y.axis.format`. */
   format?: string;
+  /** Text before the formatted value, e.g. "$". */
+  prefix?: string;
+  /** Text after the formatted value, e.g. "bn". */
+  suffix?: string;
   /** Max wrap width in pixels for long series names. Default 96. */
   width?: number;
   /**

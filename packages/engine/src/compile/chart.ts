@@ -531,7 +531,9 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
 
   const annotationMeasure = annotationMeasureFn(options.measureText);
 
+  const unplaced: number[] = [];
   let annotations: ResolvedAnnotation[] = computeAnnotations(chartSpec, {
+    onUnplaced: (i) => unplaced.push(i),
     scales,
     chartArea,
     strategy,
@@ -655,6 +657,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     marks,
     annotations,
     legend: finalLegend,
+    unplacedAnnotations: unplaced,
     legends: allLegends,
     ...(endpointLabels.entries.length > 0 ? { endpointLabels } : {}),
     tooltipDescriptors,
