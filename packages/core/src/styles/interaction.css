@@ -1,4 +1,12 @@
 @layer oc.components {
+  .oc-axis.oc-editable-hover {
+    outline: none;
+  }
+
+  .oc-axis-hover-overlay rect {
+    stroke: var(--oc-editable-hover);
+  }
+
   /* ---------------------------------------------------------------------------
    * Hover language
    *

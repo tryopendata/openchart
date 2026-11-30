@@ -43,6 +43,7 @@ function renderAxis(
 ): void {
   const g = createSVGElement('g', ctx.factory);
   const isRight = orientation === 'y' && axis.orient === 'right';
+  if (ctx.interactive) g.setAttribute('data-axis', isRight ? 'y2' : orientation);
   const isInlineY = orientation === 'y' && axis.tickPosition === 'inline' && !isRight;
   g.setAttribute(
     'class',
