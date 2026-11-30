@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.6.1] - 2026-11-30
+
+### Fixed
+
+- `replayEntrance()` under reduced motion now matches a first entrance: the root keeps `oc-animate`, nothing animates, and it settles at once (#156).
+
 ## [9.6.0] - 2026-11-30
 
 Charts can play their entrance again on demand, and endpoint labels select their series.

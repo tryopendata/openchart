@@ -92,7 +92,7 @@ describe('replayEntrance', () => {
     expect(fake.observedCount()).toBe(0);
   });
 
-  it('settles immediately without animation classes under reduced motion', () => {
+  it('settles at once under reduced motion, as a first entrance does', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
       media: query,
@@ -100,10 +100,17 @@ describe('replayEntrance', () => {
       removeEventListener: () => {},
     }));
     const { chart, container, svg } = mount();
+    const entranceState = () => ({
+      animate: svg().classList.contains('oc-animate'),
+      playState: svg().style.getPropertyValue('--oc-play-state'),
+    });
+    const first = entranceState();
+    // A first entrance keeps oc-animate on the root; CSS turns the animation off.
+    expect(first.animate).toBe(true);
+    const observed = fake.observedCount();
     chart.replayEntrance();
-    expect(svg().classList.contains('oc-animate')).toBe(false);
-    expect(svg().style.getPropertyValue('--oc-play-state')).toBe('');
-    expect(fake.observedCount()).toBe(0);
+    expect(entranceState()).toEqual(first);
+    expect(fake.observedCount()).toBe(observed);
     const generation = Number(container.dataset.ocRenderGen);
     chart.resize();
     expect(container.dataset.ocRenderGen).toBe(String(generation + 1));

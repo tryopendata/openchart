@@ -348,7 +348,6 @@ export function createChart<TData extends DataRow = DataRow>(
       hasMarks,
       !!currentLayout.animation?.enter &&
         (!editing || replayEntrance) &&
-        (!replayEntrance || !prefersReducedMotion()) &&
         !isPlaybackSpec(currentSpec) &&
         !suppressEntrance,
     );
