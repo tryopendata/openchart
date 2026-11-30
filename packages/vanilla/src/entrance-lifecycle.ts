@@ -69,6 +69,8 @@ export interface EntranceLifecycle {
   arm(opts: EntranceArm): void;
   /** Before a re-render: cancel. True if it was waiting (the entrance stays owed). */
   reset(): boolean;
+  /** Make the next render with content eligible for an entrance again. */
+  owe(): void;
   /**
    * During a render, after `reset()`: true when the entrance is owed, the
    * render has content, and entrances are enabled. A render with content
@@ -187,6 +189,9 @@ export function createEntranceLifecycle(
       const animate = owed && hasContent && enabled;
       if (hasContent) owed = false;
       return animate;
+    },
+    owe() {
+      owed = true;
     },
     drop: cancel,
     admitResize() {

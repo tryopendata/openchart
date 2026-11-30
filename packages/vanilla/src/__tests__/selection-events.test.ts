@@ -93,6 +93,49 @@ describe('selection events', () => {
   // 1. Click selection
   // =========================================================================
   describe('click selection', () => {
+    describe.each(['select', 'edit'] as const)('%s mode endpoint labels', (interaction) => {
+      it.each([
+        ['line', 'US'],
+        ['line', 'UK'],
+        ['area', 'US'],
+        ['area', 'UK'],
+      ] as const)('selects the %s endpoint label for %s exactly like its mark', (mark, series) => {
+        const onSelect = vi.fn();
+        const chart = createChart(
+          container,
+          {
+            ...lineSpec,
+            mark,
+            animation: false,
+            endpointLabels: { enabled: true },
+            encoding: {
+              ...lineSpec.encoding,
+              color: { field: 'country', type: 'nominal', highlight: 'US' },
+            },
+          },
+          { interaction, onSelect, onEdit: vi.fn(), autoResize: false },
+        );
+        try {
+          const markElement = container.querySelector(`[data-mark-id][data-series="${series}"]`);
+          const label = container.querySelector(
+            `[data-endpoint-key="${series}"] .oc-endpoint-label`,
+          );
+          expect(markElement).not.toBeNull();
+          expect(label).not.toBeNull();
+          simulateClick(markElement!);
+          const ref = chart.getSelectedElement();
+          expect(ref).toEqual({ type: 'series', series, path: '/encoding/color' });
+          chart.deselect();
+          onSelect.mockClear();
+          simulateClick(label!);
+          expect(chart.getSelectedElement()).toEqual(ref);
+          expect(onSelect.mock.calls).toEqual([[ref]]);
+        } finally {
+          chart.destroy();
+        }
+      });
+    });
+
     it('click on an annotation fires onSelect with correct ElementRef', () => {
       const onSelect = vi.fn();
       const chart = createChart(container, selectionSpec, { onSelect });

@@ -296,7 +296,12 @@ export function createChart<TData extends DataRow = DataRow>(
   // Render cycle
   // ---------------------------------------------------------------------------
 
-  function render(retainScene = false, prepared?: ChartLayout, suppressEntrance = false): void {
+  function render(
+    retainScene = false,
+    prepared?: ChartLayout,
+    suppressEntrance = false,
+    replayEntrance = false,
+  ): void {
     const retainedSVG = retainScene ? svgElement : null;
     if (isDragging) {
       pendingRender = true;
@@ -342,7 +347,8 @@ export function createChart<TData extends DataRow = DataRow>(
     const shouldAnimate = entrance.claim(
       hasMarks,
       !!currentLayout.animation?.enter &&
-        !editing &&
+        (!editing || replayEntrance) &&
+        (!replayEntrance || !prefersReducedMotion()) &&
         !isPlaybackSpec(currentSpec) &&
         !suppressEntrance,
     );
@@ -713,6 +719,18 @@ export function createChart<TData extends DataRow = DataRow>(
   // Public API methods
   // ---------------------------------------------------------------------------
 
+  function replayEntrance(): void {
+    if (destroyed || !currentLayout.animation?.enter || isPlaybackSpec(currentSpec)) return;
+    edits.flush();
+    if (destroyed || !currentLayout.animation?.enter || isPlaybackSpec(currentSpec)) return;
+    if (isDragging) {
+      pendingRender = false;
+      svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
+    }
+    entrance.owe();
+    render(false, undefined, false, true);
+  }
+
   function setInteraction(mode: InteractionMode): void {
     if (destroyed || mode === interaction) return;
     edits.flush();
@@ -863,7 +881,7 @@ export function createChart<TData extends DataRow = DataRow>(
     // re-arms the paused entrance on the new SVG). This also lets the webfont
     // reload publish data-oc-fonts-state='ready' without a scroll.
     if (entrance.waiting) {
-      render();
+      render(false, undefined, false, editing);
       return;
     }
     // Canvas mode cancels the entrance and re-renders immediately instead of
@@ -1024,6 +1042,7 @@ export function createChart<TData extends DataRow = DataRow>(
     update,
     beginManualUpdate,
     resize,
+    replayEntrance,
     sampleLayout: () =>
       playback.frameLayout() ??
       sampleLayout(

@@ -106,10 +106,12 @@ export function buildElementRef(
   if (axis === 'x' || axis === 'y' || axis === 'y2')
     return elementRef.axis(axis, axis === 'y2' ? undefined : `/encoding/${axis}/axis`);
 
-  const mark = element.closest('[data-series], [data-mark-id]');
+  const mark = element.closest('[data-series], [data-mark-id], [data-endpoint-key]');
   if (mark) {
     const ref = elementRef.series(
-      spec && !hasColorEncoding(spec) ? null : mark.getAttribute('data-series'),
+      spec && !hasColorEncoding(spec)
+        ? null
+        : (mark.getAttribute('data-series') ?? mark.getAttribute('data-endpoint-key')),
     );
     return spec ? withElementPath(ref, spec) : ref;
   }

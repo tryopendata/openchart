@@ -104,6 +104,12 @@ export interface ChartInstance {
   beginManualUpdate(spec: ChartSpec | LayerSpec): TransitionHandle | null;
   /** Re-compile at current container dimensions. */
   resize(): void;
+  /**
+   * Plays the entrance animation again on the current chart, in any interaction mode. Keeps the selection, interaction mode and armed placement tool. Does nothing when the spec has no entrance (`animation: false` or none resolved) or is a playback spec. Under reduced motion it settles at once, as a first entrance does.
+   *
+   * Redraws the chart's SVG. Hosts holding the SVG element should re-query it after replay.
+   */
+  replayEntrance(): void;
   /** Geometry currently visible, sampled on demand for reader hit testing. */
   sampleLayout(): ChartLayout;
   /** Export the chart. */

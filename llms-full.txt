@@ -3531,6 +3531,7 @@ What `createChart` returns.
 | --- | --- | --- |
 | `update` | `(spec, options?: { revision?, selectedElement? }) => void` | Recompile and re-render with a new spec. Data changes tween when animation is on. Omitting `selectedElement` keeps the current selection. |
 | `resize` | `() => void` | Recompile at the container's current size. `autoResize` usually calls it for you. |
+| `replayEntrance` | `() => void` | Play the current chart's entrance again in any interaction mode, keeping selection and the armed placement tool. Does nothing without a resolved entrance, for playback specs or after destroy. Settles immediately under reduced motion. |
 | `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'` and `'gif'` a promise of a `Blob`. See [Export API](./export.md). |
 | `destroy` | `() => void` | Remove the chart's DOM and disconnect its observers. |
 | `layout` | `ChartLayout` (read-only) | The current compiled layout: dimensions, scales and marks. |
@@ -3553,6 +3554,10 @@ Every other instance has `update`, `resize` and `destroy`, and all but `GraphIns
 ### Interaction and placement
 
 Switching between select and edit keeps the selection. Entering read clears it without firing `onDeselect`. Leaving edit also disarms any placement tool and calls `onPlacementToolChange(null)`. Setting the current mode again, or calling `setInteraction` after `destroy`, does nothing.
+
+`chart.replayEntrance()` cancels any running update transition or entrance and renders one fresh entrance. It redraws the chart's SVG, so hosts holding the SVG element should re-query it after replay. It keeps the current interaction mode, selection and armed placement tool, including in edit mode. Ordinary updates still skip the entrance.
+
+In select and edit modes, clicking a line or area endpoint label selects the same series as clicking its mark, including muted series.
 
 `AnnotationPlacementTool` has this shape:
 
