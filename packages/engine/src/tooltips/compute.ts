@@ -70,6 +70,12 @@ function resolveFormat(ch: EncodingChannel): string | undefined {
   return ch.format ?? ax?.format;
 }
 
+function formatAxisValue(row: DataRow, ch: EncodingChannel, formatters: FormatterCache): string {
+  const axis = ch.axis && typeof ch.axis === 'object' ? ch.axis : undefined;
+  const text = formatValue(row[ch.field], ch.type, getFormatter(formatters, ch));
+  return `${axis?.labelPrefix ?? ''}${text}${axis?.labelSuffix ?? ''}`;
+}
+
 type ChannelFormatter = NumberFormatter | ((v: Date | string | number) => string) | null;
 type FieldSemantics = Pick<TooltipField, 'role' | 'source'>;
 type FormatterCache = Map<string, ChannelFormatter> & {
@@ -225,11 +231,7 @@ function buildFields(
     (titleChannel === 'y' ? skipped : fields).push({
       ...semanticField(encoding.y, encoding, 'y', undefined, formatters),
       label: resolveLabel(encoding.y),
-      value: formatValue(
-        row[encoding.y.field],
-        encoding.y.type,
-        getFormatter(formatters, encoding.y),
-      ),
+      value: formatAxisValue(row, encoding.y, formatters),
       color: encoding.color ? undefined : color,
     });
   }
@@ -238,11 +240,7 @@ function buildFields(
     (titleChannel === 'x' ? skipped : fields).push({
       ...semanticField(encoding.x, encoding, 'x', undefined, formatters),
       label: resolveLabel(encoding.x),
-      value: formatValue(
-        row[encoding.x.field],
-        encoding.x.type,
-        getFormatter(formatters, encoding.x),
-      ),
+      value: formatAxisValue(row, encoding.x, formatters),
     });
   }
 

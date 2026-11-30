@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import { Window } from 'happy-dom';
 import { describe, expect, it } from 'vitest';
 import { SVG_NS } from '../renderers/svg-dom';
@@ -125,7 +126,15 @@ function carriesRole(el: Element, root: Element): boolean {
   if (el.tagName === 'text' && el.closest('.oc-legend')) return true;
   return (el.getAttribute('class') ?? '').split(/\s+/).some((name) => ROLE_CLASSES.has(name));
 }
-function normalizeLegacy(root: Element, chart: boolean): void {
+function normalizeLegacy(root: Element, chart: boolean, name: string): void {
+  if (name === 'pie') {
+    // #151: recover the leader endpoint from the legacy left label's box edge.
+    // The renderer already applied text-anchor=end, duplicating this width shift.
+    for (const label of root.querySelectorAll('.oc-mark-arc text[text-anchor="end"]')) {
+      const width = estimateTextWidth(label.textContent ?? '', 11, 500);
+      label.setAttribute('x', String(Number(label.getAttribute('x')) + width));
+    }
+  }
   if (chart) root.querySelector('defs > style')?.remove(); // R1
   if (root.getAttribute('role') === 'group') root.setAttribute('role', 'img'); // R3
   for (const link of Array.from(root.querySelectorAll('a[href="https://tryopendata.ai"]'))) {
@@ -212,7 +221,7 @@ describe('static output equals rc.2 after the intended changes', () => {
             theme: darkMode === 'off' && chart ? { colors: RC2_LIGHT_PALETTES } : undefined,
           }),
         );
-        normalizeLegacy(legacy, chart);
+        normalizeLegacy(legacy, chart, name);
         normalizeActual(actual, legacy, name);
         if (!chart && darkMode === 'off') {
           // R9: the map block's accent tokens follow the retuned first palette color.

@@ -98,10 +98,14 @@ export function resolveCompileTheme(
 export function compileChartInternal(
   spec: unknown,
   optionsInput: InternalCompileOptions,
+  hideArcLabels = false,
 ): ChartLayout {
   const prepared = prepareChartSpec(spec, optionsInput);
   const { options } = prepared;
   let { chartSpec } = prepared;
+  if (hideArcLabels && chartSpec.markType === 'arc') {
+    chartSpec = { ...chartSpec, labels: { ...chartSpec.labels, density: 'none' } };
+  }
 
   const theme = resolveCompileTheme(chartSpec.theme, options);
 
@@ -170,6 +174,16 @@ export function compileChartInternal(
     theme,
     sizing,
   });
+  // A small reserved pie restores its unreserved geometry without labels.
+  // Replan once so its legend identifies the slices and reserves its own space.
+  if (
+    chartSpec.markType === 'arc' &&
+    chartSpec.labels.density !== 'none' &&
+    layout.marks.some((mark) => mark.type === 'arc') &&
+    layout.marks.every((mark) => mark.type !== 'arc' || mark.label === undefined)
+  ) {
+    return compileChartInternal(spec, optionsInput, true);
+  }
   emitSpecWarnings(seriesWarnings, options.onWarn);
   if (options.onDiagnostic) {
     // Diagnostics inspect the same rows/fields as the compiled scene, including

@@ -68,7 +68,7 @@ const basicPieSpec: ChartSpec = {
 
 const donutSpec: ChartSpec = {
   animation: true,
-  mark: { type: 'arc', innerRadius: 70 },
+  mark: { type: 'arc', innerRadius: 70, centerLabel: { text: '$6.9T', subtitle: 'total outlays' } },
   data: [...federalBudget.data],
   encoding: {
     theta: { field: 'spending', type: 'quantitative' },
@@ -80,12 +80,12 @@ const donutSpec: ChartSpec = {
     source: federalBudget.source,
     byline: 'Chart: OpenChart',
   },
+  theme: { fonts: { sizes: { metricValue: 32 } } },
 };
 
 /**
- * Track the donut hole's real center, in coordinates relative to the wrapper.
- *
- * The engine has no built-in center-metric config, so the metric is an overlay.
+ * Track an interactive donut metric's center relative to its wrapper.
+ * Static center text uses the engine's mark.centerLabel instead.
  * It must NOT simply center itself on the chart container: the arc is not at the
  * container's center, because chrome (title/subtitle) pushes it down and the
  * legend pushes it left. Both donuts here used to flex-center over `inset: 0`
@@ -142,38 +142,6 @@ function centerOverlayStyle(center: { x: number; y: number } | null): React.CSSP
     textAlign: 'center',
     visibility: center ? 'visible' : 'hidden',
   };
-}
-
-function CenterMetricDonut() {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const center = useArcCenter(wrapperRef);
-
-  return (
-    <div ref={wrapperRef} style={{ position: 'relative', height: '100%' }}>
-      <Chart spec={donutSpec} />
-      <div style={centerOverlayStyle(center)}>
-        <span
-          style={{
-            fontSize: 32,
-            fontWeight: 700,
-            lineHeight: 1,
-            color: 'var(--gx-text)',
-          }}
-        >
-          $6.9T
-        </span>
-        <span
-          style={{
-            marginTop: 4,
-            fontSize: 'var(--gx-type-caption)',
-            color: 'var(--gx-text-muted)',
-          }}
-        >
-          total outlays
-        </span>
-      </div>
-    </div>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -469,12 +437,10 @@ export const PieAndDonut = () => (
       <Demo
         id="donut-center-metric"
         title="Donut with center metric"
-        description="One innerRadius turns the pie into a donut; the hole is prime real estate for a headline number, overlaid as a pointer-events-none div."
-        specForPanel={donutSpec}
+        description="One innerRadius turns the pie into a donut; centerLabel fits a value and caption inside the hole."
+        spec={donutSpec}
         height={480}
-      >
-        <CenterMetricDonut />
-      </Demo>
+      />
       <Demo
         id="small-slice-grouping"
         title="Small-slice grouping"

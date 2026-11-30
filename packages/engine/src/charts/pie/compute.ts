@@ -169,15 +169,19 @@ function computeSweepBounds(
  * come from the color field, values from the quantitative y (or x) field.
  * Slices are sorted largest first. Small slices are grouped into "Other".
  *
- * @param isDonut - When true, creates a donut with inner radius at 60% of outer.
+ * @param innerRadiusSpec - A fraction below 1, or a radius in pixels from 1 up.
+ * @param leftLabelReserve - Horizontal room for labels on the left of the sweep.
+ * @param rightLabelReserve - Horizontal room for labels on the right; defaults to the left reserve.
  */
 export function computePieMarks(
   spec: NormalizedChartSpec,
   scales: ResolvedScales,
   chartArea: Rect,
   _strategy: LayoutStrategy,
-  isDonut = false,
+  innerRadiusSpec = 0,
   theme?: ResolvedTheme,
+  leftLabelReserve = 0,
+  rightLabelReserve = leftLabelReserve,
 ): ArcMark[] {
   // Arcs are a fill mark, so slices take the quieter fill palette.
   const palette = theme?.colors.categoricalFill ?? DEFAULT_PALETTE;
@@ -269,12 +273,29 @@ export function computePieMarks(
   const sweepBounds = computeSweepBounds(startAngle, endAngle);
   const sweepWidth = sweepBounds.maxX - sweepBounds.minX;
   const sweepHeight = sweepBounds.maxY - sweepBounds.minY;
-  const outerRadius = Math.min(chartArea.width / sweepWidth, chartArea.height / sweepHeight) * 0.85;
-  const innerRadius = isDonut ? outerRadius * 0.6 : 0;
+  const partialSweep = Math.abs(endAngle - startAngle) < Math.PI * 2;
+  const maxReserve = chartArea.width * (partialSweep ? 0.25 : 0.5);
+  const leftReserve = spec.labels.density === 'none' ? 0 : Math.min(leftLabelReserve, maxReserve);
+  const rightReserve = spec.labels.density === 'none' ? 0 : Math.min(rightLabelReserve, maxReserve);
+  const availableWidth = chartArea.width - leftReserve - rightReserve;
+  const unreservedOuter =
+    Math.min(chartArea.width / sweepWidth, chartArea.height / sweepHeight) * 0.85;
+  const outerRadius = Math.min(availableWidth / sweepWidth, chartArea.height / sweepHeight) * 0.85;
+  const innerRadius =
+    innerRadiusSpec <= 0
+      ? 0
+      : innerRadiusSpec < 1
+        ? outerRadius * innerRadiusSpec
+        : Math.min(innerRadiusSpec * (outerRadius / unreservedOuter), outerRadius * 0.95);
 
-  // Center the sweep's bounding box within the chart area.
-  const centerX =
+  // Keep the sweep centered unless a label column needs an edge correction.
+  const centeredX =
     chartArea.x + chartArea.width / 2 - ((sweepBounds.minX + sweepBounds.maxX) / 2) * outerRadius;
+  const columnLeft = centeredX + sweepBounds.minX * outerRadius - leftReserve;
+  const columnRight = centeredX + sweepBounds.maxX * outerRadius + rightReserve;
+  const minShift = chartArea.x - columnLeft;
+  const maxShift = chartArea.x + chartArea.width - columnRight;
+  const centerX = centeredX + Math.max(minShift, Math.min(0, maxShift));
   const centerY =
     chartArea.y + chartArea.height / 2 - ((sweepBounds.minY + sweepBounds.maxY) / 2) * outerRadius;
 
