@@ -1,5 +1,11 @@
 # Changelog
 
+## [9.6.1](https://github.com/tryopendata/openchart/compare/core-v9.6.0...core-v9.6.1) (2026-11-30)
+
+### Fixed
+
+- `replayEntrance()` under reduced motion now matches a first entrance: the root keeps `oc-animate`, nothing animates, and it settles at once (#156).
+
 ## [9.6.0](https://github.com/tryopendata/openchart/compare/core-v9.5.0...core-v9.6.0) (2026-11-30)
 
 Charts can play their entrance again on demand, and endpoint labels select their series.
