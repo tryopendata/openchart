@@ -1,5 +1,7 @@
-import type { ArcMark } from '@opendata-ai/openchart-core';
+import type { ArcMark, ChartSpec } from '@opendata-ai/openchart-core';
+import { computeLabelBounds, detectCollision } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileChart } from '../../../compile';
 import { computePieLabels } from '../labels';
 
 // ---------------------------------------------------------------------------
@@ -183,5 +185,77 @@ describe('label/slice identity', () => {
       const source = marks[label.index as number];
       expect(source.aria.label.startsWith(label.text.split(' ')[0])).toBe(true);
     }
+  });
+});
+
+describe('pie label affixes', () => {
+  const spec: ChartSpec = {
+    mark: 'arc',
+    data: [
+      { party: 'Labour', seats: 180 },
+      { party: 'Other', seats: 225 },
+    ],
+    encoding: {
+      theta: { field: 'seats', type: 'quantitative' },
+      color: { field: 'party', type: 'nominal' },
+    },
+  };
+
+  it.each([
+    [',.0f', 'Labour ~180 seats'],
+    [undefined, 'Labour ~44.4% seats'],
+  ])('wraps only the value with format %s', (format, expected) => {
+    const layout = compileChart(
+      { ...spec, labels: { density: 'all', format, prefix: '~', suffix: ' seats' } },
+      { width: 680, height: 446 },
+    );
+    expect(
+      layout.marks
+        .filter((mark) => mark.type === 'arc')
+        .find((mark) => mark.data.party === 'Labour')?.label?.text,
+    ).toBe(expected);
+  });
+
+  it('preserves unadorned text', () => {
+    const layout = compileChart(
+      { ...spec, labels: { density: 'all' } },
+      { width: 680, height: 446 },
+    );
+    expect(
+      layout.marks
+        .filter((mark) => mark.type === 'arc')
+        .find((mark) => mark.data.party === 'Labour')?.label?.text,
+    ).toBe('Labour 44.4%');
+  });
+});
+
+describe('pie text anchors and collision boxes', () => {
+  it.each([
+    'all',
+    'auto',
+  ] as const)('anchors both sides at the leader endpoint with density %s', (density) => {
+    const labels = computePieLabels(marks, chartArea, density);
+    expect(labels).toHaveLength(3);
+    for (const label of labels) {
+      const mark = marks[label.index!];
+      const angle = (mark.startAngle + mark.endAngle) / 2;
+      expect(label.x).toBeCloseTo(center.x + Math.sin(angle) * (outerRadius + 12));
+      expect(label.style.textAnchor).toBe(Math.sin(angle) > 0 ? 'start' : 'end');
+      expect(label.connector?.from.x).toBeCloseTo(label.x);
+    }
+  });
+
+  it('separates overlapping left labels using their full text boxes', () => {
+    const overlapping = [
+      makeArc('First', 50, Math.PI, Math.PI * 1.5),
+      makeArc('Second', 50, Math.PI, Math.PI * 1.5),
+    ];
+    const labels = computePieLabels(overlapping, chartArea, 'auto');
+    expect(labels.every((label) => label.visible)).toBe(true);
+    const boxes = labels.map(computeLabelBounds);
+    expect(detectCollision(boxes[0], boxes[1])).toBe(false);
+    const labelX = center.x + Math.sin(Math.PI * 1.25) * (outerRadius + 12);
+    expect(boxes[0].x + boxes[0].width).toBeCloseTo(labelX);
+    expect(boxes[1].x + boxes[1].width).toBeCloseTo(labelX);
   });
 });

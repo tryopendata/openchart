@@ -117,3 +117,32 @@ export const ElectricityMix = () => (
     <p className="tfix-editorial-source tfix-pad-sides">Source: IEA World Energy Outlook</p>
   </div>
 );
+
+const halfSweepSpec: ChartSpec = {
+  animation: false,
+  mark: { type: 'arc', innerRadius: 0.3, startAngle: -Math.PI / 2, endAngle: Math.PI / 2 },
+  data: [
+    { party: 'Labour', seats: 180 },
+    { party: 'Conservative', seats: 140 },
+    { party: 'Liberal', seats: 64 },
+    { party: 'Other', seats: 21 },
+  ],
+  encoding: {
+    theta: { field: 'seats', type: 'quantitative' },
+    color: { field: 'party', type: 'nominal' },
+  },
+  labels: { density: 'all', format: ',.0f', suffix: ' seats' },
+  legend: { show: false },
+};
+
+/** Half-sweep regression fixture with configurable host width and tick size. */
+export const HalfSweepDonut = () => {
+  const params = new URLSearchParams(window.location.search);
+  const width = Number(params.get('chartWidth')) || 656;
+  const axisTick = params.get('axisTick') === '14' ? 14 : 12;
+  return (
+    <div style={{ width, height: 446 }}>
+      <Chart spec={{ ...halfSweepSpec, theme: { fonts: { sizes: { axisTick } } } }} />
+    </div>
+  );
+};

@@ -119,11 +119,22 @@ export function validateRangeSpec(spec: Record<string, unknown>, errors: Validat
 // Arc mark validation
 // ---------------------------------------------------------------------------
 
-/** Validate arc inner radii. Scaffold; adds no errors. */
-export function validateArcRadius(
-  _spec: Record<string, unknown>,
-  _errors: ValidationError[],
-): void {}
+/** Validate authored arc inner radii in fractional or pixel units. */
+export function validateArcRadius(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  if (!spec.mark || typeof spec.mark !== 'object' || !('innerRadius' in spec.mark)) return;
+  const radius = spec.mark.innerRadius;
+  if (radius === undefined) return;
+  if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < 0) {
+    errors.push({
+      code: 'INVALID_VALUE',
+      path: '/mark/innerRadius',
+      message:
+        'mark.innerRadius must be 0 or more: a fraction of the radius below 1, or pixels from 1 up.',
+      suggestion:
+        'Use 0 for a pie, a fraction such as 0.6 for a donut, or a pixel radius such as 20.',
+    });
+  }
+}
 
 /**
  * `mark.centerLabel` draws into the hole of a donut, so it means nothing on

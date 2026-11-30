@@ -39,11 +39,23 @@ export interface PieLabelOptions {
    * `labels.format`; otherwise the label shows the slice's percent share.
    */
   formatValue?: (value: number) => string;
+  /** Text before the formatted slice value. */
+  prefix?: string;
+  /** Text after the formatted slice value. */
+  suffix?: string;
 }
 
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
+
+/** Horizontal room for the widest pie label, its leader and an edge gap. */
+export function pieLabelReserve(texts: string[], fontSize: number): number {
+  if (texts.length === 0) return 0;
+  return (
+    Math.max(...texts.map((text) => estimateTextWidth(text, fontSize))) + LEADER_LINE_OFFSET + 8
+  );
+}
 
 /**
  * Compute leader-line labels for pie/donut arc marks.
@@ -98,7 +110,9 @@ export function computePieLabels(
     const rawValue = Number(rawValueText);
     const valueText =
       formatValue && Number.isFinite(rawValue) ? formatValue(rawValue) : percentText;
-    const labelText = valueText ? `${sliceName} ${valueText}` : sliceName;
+    const labelText = valueText
+      ? `${sliceName} ${options.prefix ?? ''}${valueText}${options.suffix ?? ''}`
+      : sliceName;
 
     const textWidth = estimateTextWidth(labelText, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT);
     const textHeight = LABEL_FONT_SIZE * 1.2;
@@ -115,7 +129,7 @@ export function computePieLabels(
 
     candidates.push({
       text: labelText,
-      anchorX: isRight ? labelX : labelX - textWidth,
+      anchorX: labelX,
       anchorY: labelY - textHeight / 2,
       width: textWidth,
       height: textHeight,
@@ -155,7 +169,19 @@ export function computePieLabels(
     }));
   } else {
     // Run collision detection
-    resolved = resolveCollisions(candidates);
+    const boxes = candidates.map((candidate) => {
+      const boxLeft =
+        candidate.style.textAnchor === 'end'
+          ? candidate.anchorX - candidate.width
+          : candidate.anchorX;
+      return { ...candidate, anchorX: boxLeft };
+    });
+    resolved = resolveCollisions(boxes);
+    for (const label of resolved) {
+      if (label.style.textAnchor === 'end') {
+        label.x += estimateTextWidth(label.text, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT);
+      }
+    }
   }
 
   // Add connector lines from centroid to label. Resolve the mark through the

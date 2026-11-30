@@ -5,6 +5,7 @@ import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
 import { endpointPrecisionStep } from './precision';
 
+/** Resolve one value formatter shared by endpoint prediction and drawing. */
 export function endpointFormatter(
   spec: NormalizedChartSpec,
   displayedValues: Iterable<unknown>,
@@ -32,11 +33,12 @@ export function endpointFormatter(
     !explicit && maxAbs < 1000 && !isYearContext(context)
       ? `,.${Math.round(-Math.log10(step))}f`
       : undefined;
-  return resolveFieldFormatter({
+  const formatter = resolveFieldFormatter({
     surfaceFormat: config?.format || axisFormat || fallbackFormat,
     channelFormat: spec.encoding.y?.format,
     values: valueField ? spec.data.map((row) => row[valueField]) : [],
     // Raw-unit precision must not turn compact magnitudes into full integers.
     step: maxAbs < 1000 ? step : undefined,
   });
+  return (value) => `${config?.prefix ?? ''}${formatter(value)}${config?.suffix ?? ''}`;
 }
