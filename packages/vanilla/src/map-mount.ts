@@ -68,7 +68,12 @@ import {
 import { renderMapSVG } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createMeasureText,
+  resolveFontFamily,
+  scheduleFontReload,
+  themeFontFamilies,
+} from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
 import type { MountOptions } from './mount-types';
 import { geoMapPlaybackAdapter } from './playback/map-adapters';
@@ -1342,7 +1347,7 @@ export function createGeoMap(
   function watchCurrentFont(): void {
     const generation = ++fontWatchGeneration;
     const fontsPending = scheduleFontReload(
-      fontFamily,
+      themeFontFamilies(fontFamily, currentLayout.theme),
       () => !destroyed && generation === fontWatchGeneration,
       () => {
         fontsReloadPending = true;
@@ -1398,6 +1403,7 @@ export function createGeoMap(
     update,
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
+      const previousFamilies = themeFontFamilies(fontFamily, currentLayout.theme);
       appearance = { theme: next.theme, darkMode: next.darkMode };
       const nextFont = resolveEffectiveFont();
       const changed = nextFont !== fontFamily;
@@ -1408,7 +1414,12 @@ export function createGeoMap(
       currentLayout = compile();
       container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
       render(true);
-      if (changed) watchCurrentFont();
+      if (
+        changed ||
+        JSON.stringify(previousFamilies) !==
+          JSON.stringify(themeFontFamilies(fontFamily, currentLayout.theme))
+      )
+        watchCurrentFont();
     },
     resize,
     export: exportChart,

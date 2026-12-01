@@ -12,7 +12,7 @@
  * wrong widths and mangles layout.
  */
 
-import type { MeasureTextFn } from '@opendata-ai/openchart-core';
+import type { MeasureTextFn, ResolvedTheme } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 
 const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
@@ -113,6 +113,14 @@ export function fontsPending(fontFamily: string): boolean {
   }
 }
 
+export function themeFontFamilies(bodyFamily: string, theme: ResolvedTheme): string[] {
+  const families = new Set([bodyFamily]);
+  for (const chrome of Object.values(theme.chrome)) {
+    if (chrome.fontFamily) families.add(chrome.fontFamily);
+  }
+  return [...families];
+}
+
 /**
  * Run `onReady` exactly once after webfonts finish loading, if they were
  * pending at call time. `isAlive` is checked before invoking so a destroyed
@@ -121,11 +129,12 @@ export function fontsPending(fontFamily: string): boolean {
  * when the primary font is already loaded.
  */
 export function scheduleFontReload(
-  fontFamily: string,
+  fontFamily: string | readonly string[],
   isAlive: () => boolean,
   onReady: () => void,
 ): boolean {
-  if (!fontsPending(fontFamily)) return false;
+  if (!(typeof fontFamily === 'string' ? fontsPending(fontFamily) : fontFamily.some(fontsPending)))
+    return false;
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
   if (!fonts?.ready) return false;
   fonts.ready.then(() => {

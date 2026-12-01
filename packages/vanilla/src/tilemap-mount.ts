@@ -35,7 +35,12 @@ import {
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createMeasureText,
+  resolveFontFamily,
+  scheduleFontReload,
+  themeFontFamilies,
+} from './measure-text';
 import {
   type ElementTween,
   type ElementTweenHandle,
@@ -662,7 +667,7 @@ export function createTileMap(
   // Recompile once after webfonts load so labels aren't stuck measured
   // against fallback metrics on real devices.
   const fontsPending = scheduleFontReload(
-    fontFamily,
+    themeFontFamilies(fontFamily, currentLayout.theme),
     () => !destroyed,
     () => {
       // Mark the reload owed, then recompile. render() flips the attribute to

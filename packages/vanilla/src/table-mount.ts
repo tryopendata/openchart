@@ -25,7 +25,7 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import { resolveFontFamily, scheduleFontReload } from './measure-text';
+import { resolveFontFamily, scheduleFontReload, themeFontFamilies } from './measure-text';
 import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
@@ -696,6 +696,7 @@ export function createTable(
         selectedColumn = selection;
       },
     });
+    watchCurrentFont();
     if (specSortChanged && isControlled) options?.onStateChange?.(getState());
   }
 
@@ -845,8 +846,22 @@ export function createTable(
     container.classList.remove('oc-dark');
   }
 
+  function watchCurrentFont(): void {
+    const generation = ++fontWatchGeneration;
+    const pending = scheduleFontReload(
+      themeFontFamilies(effectiveFont(), currentLayout.theme),
+      () => !destroyed && generation === fontWatchGeneration,
+      () => {
+        rerender(currentSpec, undefined, true);
+        container.dataset.ocFontsState = 'ready';
+      },
+    );
+    container.dataset.ocFontsState = pending ? 'pending' : 'ready';
+  }
+
   // Initial render
   render();
+  watchCurrentFont();
 
   // Set up responsive resize with breakpoint detection
   if (options?.autoResize !== false) {
@@ -867,18 +882,9 @@ export function createTable(
     update,
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      const previousFont = effectiveFont();
       appearance = { theme: next.theme, darkMode: next.darkMode };
       rerender(currentSpec, undefined, true);
-      const font = effectiveFont();
-      if (font !== previousFont) {
-        const generation = ++fontWatchGeneration;
-        scheduleFontReload(
-          font,
-          () => !destroyed && generation === fontWatchGeneration,
-          () => rerender(currentSpec, undefined, true),
-        );
-      }
+      watchCurrentFont();
     },
     resize,
     export: doExport,

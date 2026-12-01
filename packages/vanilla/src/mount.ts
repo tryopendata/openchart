@@ -46,7 +46,12 @@ import {
   wireTooltipEvents,
   wireVoronoiTooltipEvents,
 } from './interactions';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createMeasureText,
+  resolveFontFamily,
+  scheduleFontReload,
+  themeFontFamilies,
+} from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
 import {
   type ChartInstance,
@@ -843,7 +848,12 @@ export function createChart<TData extends DataRow = DataRow>(
     // new data (the common "mount empty, update when the fetch resolves"
     // case); one while it plays snaps.
     render(canTransitionSpecShape(prevSpec, newSpec), nextLayout);
-    if (fontChanged) watchCurrentFont();
+    if (
+      JSON.stringify(themeFontFamilies(fontFamily, prevLayout.theme)) !==
+        JSON.stringify(themeFontFamilies(fontFamily, currentLayout.theme)) ||
+      fontChanged
+    )
+      watchCurrentFont();
 
     // After render, check if we can run a smooth transition instead of the
     // instant swap that render() already performed.
@@ -1022,7 +1032,7 @@ export function createChart<TData extends DataRow = DataRow>(
   function watchCurrentFont(): void {
     const generation = ++fontWatchGeneration;
     const pending = scheduleFontReload(
-      fontFamily,
+      themeFontFamilies(fontFamily, currentLayout.theme),
       () => !destroyed && generation === fontWatchGeneration,
       () => {
         // render() marks ready only after the new metrics actually compile,
@@ -1059,6 +1069,7 @@ export function createChart<TData extends DataRow = DataRow>(
       const hoveredMark = svgElement
         ?.querySelector('.oc-mark--hover')
         ?.getAttribute('data-mark-id');
+      const previousFamilies = themeFontFamilies(fontFamily, currentLayout.theme);
       appearance = { theme: next.theme, darkMode: next.darkMode };
       const nextFont = resolveEffectiveFont();
       const changed = nextFont !== fontFamily;
@@ -1095,7 +1106,12 @@ export function createChart<TData extends DataRow = DataRow>(
           );
         }
       }
-      if (changed) watchCurrentFont();
+      if (
+        changed ||
+        JSON.stringify(previousFamilies) !==
+          JSON.stringify(themeFontFamilies(fontFamily, currentLayout.theme))
+      )
+        watchCurrentFont();
     },
     beginManualUpdate,
     resize,
