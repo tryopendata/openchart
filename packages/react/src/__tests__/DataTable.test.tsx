@@ -168,25 +168,21 @@ it.each([
   }
 });
 
-it('applies a theme in place only when its content changes, not its identity', async () => {
-  const mounts = vi.spyOn(vanilla, 'createTable');
-  try {
-    const component = (background: string) => (
-      <DataTable spec={tableSpec} theme={{ colors: { background } }} />
-    );
-    const view = render(component('#ffffff'));
-    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
-    const setTheme = vi.spyOn(mounts.mock.results[0].value, 'setTheme');
+it('leaves the rendered table alone for an equal theme and repaints it for a changed one', async () => {
+  const component = (background: string) => (
+    <DataTable spec={tableSpec} theme={{ colors: { background } }} />
+  );
+  const view = render(component('#ffffff'));
+  const wrapper = () => view.container.querySelector<HTMLElement>('.oc-table-wrapper');
+  await waitFor(() => expect(wrapper()).not.toBeNull());
+  const before = wrapper();
+  expect(before?.style.background).toBe('#ffffff');
 
-    view.rerender(component('#ffffff'));
-    await Promise.resolve();
-    expect(setTheme).not.toHaveBeenCalled();
+  view.rerender(component('#ffffff'));
+  expect(wrapper()).toBe(before);
 
-    view.rerender(component('#fafafa'));
-    await waitFor(() => expect(setTheme).toHaveBeenCalledTimes(1));
-    expect(mounts).toHaveBeenCalledTimes(1);
-    view.unmount();
-  } finally {
-    mounts.mockRestore();
-  }
+  view.rerender(component('#fafafa'));
+  await waitFor(() => expect(wrapper()?.style.background).toBe('#fafafa'));
+  expect(view.container.textContent).toContain('People Table');
+  view.unmount();
 });

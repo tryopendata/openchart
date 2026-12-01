@@ -539,22 +539,36 @@ export function createGeoMap(
     tooltipManager?.hide();
   }
 
-  /** The hovered feature and its tooltip anchor, or null when no tooltip is open. */
-  function captureHoveredFeature() {
+  /** The hovered mark (feature or symbol point), its view and tooltip anchor, or null when no tooltip is open. */
+  function captureHoveredMark() {
     if (!svgElement || !tooltipAnchor || !refreshHoveredTooltip) return null;
-    const hovered = svgElement.querySelector('.oc-map-feature--hover');
-    const featureId = hovered?.getAttribute('data-feature-id');
-    if (!hovered || !featureId) return null;
+    const feature = svgElement.querySelector('.oc-map-feature--hover');
+    const featureId = feature?.getAttribute('data-feature-id');
+    // Point hover has no class; wireTooltipAndInteraction marks it with an inline brightness filter.
+    const point = featureId
+      ? null
+      : [...svgElement.querySelectorAll<SVGElement>('.oc-map-point')].find(
+          (el) => el.style.filter !== '',
+        );
+    const hovered = featureId ? feature : point;
+    const key = featureId ?? point?.getAttribute('data-point-key');
+    if (!hovered || !key) return null;
     const viewId = hovered.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null;
-    return { featureId, viewId, anchor: tooltipAnchor };
+    return {
+      selector: featureId ? '.oc-map-feature' : '.oc-map-point',
+      keyAttribute: featureId ? 'data-feature-id' : 'data-point-key',
+      key,
+      viewId,
+      anchor: tooltipAnchor,
+    };
   }
 
-  /** Re-enter the captured feature on the new SVG so hover, tooltip and its leave handler return together. */
-  function restoreHoveredFeature(hovered: NonNullable<ReturnType<typeof captureHoveredFeature>>) {
+  /** Re-enter the captured mark on the new SVG so hover, tooltip and its leave handler return together. */
+  function restoreHoveredMark(hovered: NonNullable<ReturnType<typeof captureHoveredMark>>) {
     if (!svgElement) return;
-    const next = [...svgElement.querySelectorAll('.oc-map-feature')].find(
+    const next = [...svgElement.querySelectorAll(hovered.selector)].find(
       (el) =>
-        el.getAttribute('data-feature-id') === hovered.featureId &&
+        el.getAttribute(hovered.keyAttribute) === hovered.key &&
         (el.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null) ===
           hovered.viewId,
     );
@@ -1449,11 +1463,11 @@ export function createGeoMap(
         fontFamily = nextFont;
         measureText = createMeasureText(nextFont);
       }
-      const hovered = captureHoveredFeature();
+      const hovered = captureHoveredMark();
       currentLayout = compile();
       container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
       render(true);
-      if (hovered) restoreHoveredFeature(hovered);
+      if (hovered) restoreHoveredMark(hovered);
     },
     resize,
     export: exportChart,
