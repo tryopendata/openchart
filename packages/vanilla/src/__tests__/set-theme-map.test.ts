@@ -85,6 +85,45 @@ describe('map setTheme keeps what the reader sees', () => {
     instance.destroy();
   });
 
+  it('keeps the open tooltip and hover on a hovered symbol point, and still closes it on leave', () => {
+    const pointSpec: GeoMapSpec = {
+      ...mapSpec,
+      points: {
+        data: [
+          { lat: 34, lon: -118, name: 'LA', value: 100 },
+          { lat: 40.7, lon: -74, name: 'NYC', value: 500 },
+        ],
+        longitude: { field: 'lon', type: 'quantitative' },
+        latitude: { field: 'lat', type: 'quantitative' },
+        size: { field: 'value', type: 'quantitative' },
+        key: { field: 'name', type: 'nominal' },
+      },
+    };
+    const host = createContainer();
+    const instance = createGeoMap(host, pointSpec, { autoResize: false });
+    const pointFor = () => host.querySelector<SVGElement>('.oc-map-point[data-point-key="NYC"]');
+    const point = pointFor();
+    if (!point) throw new Error('missing point');
+    point.dispatchEvent(new MouseEvent('mouseenter', { clientX: 30, clientY: 40 }));
+    const tooltip = () => host.querySelector<HTMLElement>('.oc-tooltip');
+    expect(tooltip()?.style.display).toBe('block');
+    const text = tooltip()?.textContent;
+    expect(text).toBeTruthy();
+
+    instance.setTheme({ darkMode: 'force' });
+
+    const after = pointFor();
+    expect(after).not.toBe(point);
+    expect(after?.style.filter).toBe('brightness(1.15)');
+    expect(tooltip()?.style.display).toBe('block');
+    expect(tooltip()?.textContent).toBe(text);
+
+    after?.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(tooltip()?.style.display).not.toBe('block');
+    expect(pointFor()?.style.filter).toBe('');
+    instance.destroy();
+  });
+
   it('opens no tooltip when none was open', () => {
     const host = createContainer();
     const instance = createGeoMap(host, mapSpec, { autoResize: false });
