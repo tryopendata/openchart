@@ -1,25 +1,8 @@
 import type { CompileOptions, DataRow } from '@opendata-ai/openchart-core';
 
-import type { NormalizedChrome } from '../compiler/types';
-
 /** Lazily yield a field's raw values without materializing an intermediate array. */
 export function* fieldIterable(data: DataRow[], field: string): Generator<unknown> {
   for (const d of data) yield d[field];
-}
-
-/** Convert NormalizedChrome back to a Chrome-compatible shape for computeChrome. */
-export function chromeToInput(
-  chrome: NormalizedChrome,
-): import('@opendata-ai/openchart-core').Chrome {
-  return {
-    eyebrow: chrome.eyebrow,
-    title: chrome.title,
-    subtitle: chrome.subtitle,
-    source: chrome.source,
-    byline: chrome.byline,
-    footer: chrome.footer,
-    brand: chrome.brand,
-  };
 }
 
 /**

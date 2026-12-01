@@ -2591,7 +2591,11 @@ createChart(el, spec, { theme: { locale: 'de-DE' } }); // 1234.5 reads 1.234,50
 
 ### Logo
 
-`logo` paints an image in a corner of the chrome in every renderer, static output and export. `null` clears a logo inherited from a preset or the spec.
+`theme.logo` paints an image in a corner of the chrome, including static output and export. `theme.logo: null` clears an inherited logo. Set `chrome.logo: false` to hide the logo for one spec and release its reserved space. An omitted flag or `chrome.logo: true` shows it when the size rules allow.
+
+Logos require full chrome and a total visualization width of at least 120 px. Charts, including fixed-size charts, use compact chrome at heights from 100 through 350 px and hidden chrome below 100 px. They also reduce chrome when full chrome would squeeze the plot. Compact and hidden chrome omit the logo, so a 400 × 300 chart has none. `display: 'sparkline'` hides chrome by default; explicit spec chrome can keep it. Fixed spec dimensions override the container size before these rules apply.
+
+Geo maps reduce chrome from full to compact to hidden when it would leave the map area below `MIN_GEO_MAP_HEIGHT` (40 px), unless chrome grows outside the height budget. Other spec kinds keep full chrome regardless of height.
 
 | Field | Default | Description |
 | --- | --- | --- |
