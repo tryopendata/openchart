@@ -160,3 +160,25 @@ it.each([
     mounts.mockRestore();
   }
 });
+
+it('applies a theme in place only when its content changes, not its identity', async () => {
+  const mounts = vi.spyOn(vanilla, 'createTable');
+  const view = mount(DataTable, {
+    props: { spec: tableSpec, theme: { colors: { background: '#ffffff' } } },
+  });
+  try {
+    await flushPromises();
+    const setTheme = vi.spyOn(mounts.mock.results[0].value, 'setTheme');
+    await view.setProps({ theme: { colors: { background: '#ffffff' } } });
+    await flushPromises();
+    expect(setTheme).not.toHaveBeenCalled();
+
+    await view.setProps({ theme: { colors: { background: '#fafafa' } } });
+    await flushPromises();
+    expect(setTheme).toHaveBeenCalledTimes(1);
+    expect(mounts).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    mounts.mockRestore();
+  }
+});

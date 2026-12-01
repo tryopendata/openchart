@@ -317,6 +317,8 @@ export function createGeoMap(
   const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
   // Re-shows the hovered mark's tooltip; playback calls it when the period changes.
   let refreshHoveredTooltip: (() => void) | null = null;
+  // Where the open tooltip is anchored, relative to the SVG; setTheme re-shows it there.
+  let tooltipAnchor: { x: number; y: number } | null = null;
   // A time spec's motion is the playback itself: no entrance, no update tween.
   const playback = createMapPlaybackHost(container, geoMapPlaybackAdapter, {
     onPeriodChange: () => refreshHoveredTooltip?.(),
@@ -523,6 +525,7 @@ export function createGeoMap(
     const svgRect = svg.getBoundingClientRect();
     const x = event.clientX - svgRect.left;
     const y = event.clientY - svgRect.top;
+    tooltipAnchor = { x, y };
     refreshHoveredTooltip = () => {
       const shown = content();
       if (shown && tooltipManager && options?.tooltip !== false) tooltipManager.show(shown, x, y);
@@ -532,7 +535,37 @@ export function createGeoMap(
 
   function hideTooltip(): void {
     refreshHoveredTooltip = null;
+    tooltipAnchor = null;
     tooltipManager?.hide();
+  }
+
+  /** The hovered feature and its tooltip anchor, or null when no tooltip is open. */
+  function captureHoveredFeature() {
+    if (!svgElement || !tooltipAnchor || !refreshHoveredTooltip) return null;
+    const hovered = svgElement.querySelector('.oc-map-feature--hover');
+    const featureId = hovered?.getAttribute('data-feature-id');
+    if (!hovered || !featureId) return null;
+    const viewId = hovered.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null;
+    return { featureId, viewId, anchor: tooltipAnchor };
+  }
+
+  /** Re-enter the captured feature on the new SVG so hover, tooltip and its leave handler return together. */
+  function restoreHoveredFeature(hovered: NonNullable<ReturnType<typeof captureHoveredFeature>>) {
+    if (!svgElement) return;
+    const next = [...svgElement.querySelectorAll('.oc-map-feature')].find(
+      (el) =>
+        el.getAttribute('data-feature-id') === hovered.featureId &&
+        (el.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null) ===
+          hovered.viewId,
+    );
+    if (!next) return;
+    const svgRect = svgElement.getBoundingClientRect();
+    next.dispatchEvent(
+      new MouseEvent('mouseenter', {
+        clientX: hovered.anchor.x + svgRect.left,
+        clientY: hovered.anchor.y + svgRect.top,
+      }),
+    );
   }
 
   function wireTooltipAndInteraction(svg: SVGSVGElement, layout: GeoMapLayout): () => void {
@@ -1416,9 +1449,11 @@ export function createGeoMap(
         fontFamily = nextFont;
         measureText = createMeasureText(nextFont);
       }
+      const hovered = captureHoveredFeature();
       currentLayout = compile();
       container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
       render(true);
+      if (hovered) restoreHoveredFeature(hovered);
     },
     resize,
     export: exportChart,
