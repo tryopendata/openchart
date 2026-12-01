@@ -65,6 +65,16 @@ function createChromeText(element: ResolvedChromeElement, className: string): HT
   return text;
 }
 
+function positionChromeText(text: HTMLElement, element: ResolvedChromeElement): void {
+  text.style.position = 'absolute';
+  text.style.left = `${element.x}px`;
+  text.style.top = `${element.y}px`;
+  text.style.width = `${element.maxWidth}px`;
+  text.style.margin = '0';
+  if (element.style.textAnchor === 'middle') text.style.transform = 'translateX(-50%)';
+  else if (element.style.textAnchor === 'end') text.style.transform = 'translateX(-100%)';
+}
+
 /** Create chrome (title/subtitle or source/footer) block. */
 function renderChromeBlock(
   layout: TableLayout,
@@ -80,25 +90,32 @@ function renderChromeBlock(
     div.className = 'oc-chrome';
     if (topLogo && chrome.logo) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('width', String(chrome.logo.width));
-      svg.setAttribute('height', String(chrome.logo.height));
-      svg.setAttribute('viewBox', `0 0 ${chrome.logo.width} ${chrome.logo.height}`);
-      svg.style.display = 'block';
-      if (chrome.logo.position === 'top-right') svg.style.marginLeft = 'auto';
-      renderChromeLogo(
-        svg,
-        { ...chrome, logo: { ...chrome.logo, x: 0, y: 0 } },
-        0,
-        createRenderContext(),
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', String(chrome.topHeight + layout.theme.spacing.padding));
+      svg.setAttribute(
+        'viewBox',
+        `0 0 ${layout.width ?? 600} ${chrome.topHeight + layout.theme.spacing.padding}`,
       );
+      svg.style.position = 'absolute';
+      svg.style.left = '0';
+      svg.style.top = '0';
+      svg.style.pointerEvents = 'none';
+      div.style.position = 'relative';
+      div.style.padding = '0';
+      div.style.height = `${chrome.topHeight + layout.theme.spacing.padding}px`;
+      renderChromeLogo(svg, chrome, 0, createRenderContext());
       div.appendChild(svg);
     }
 
     if (chrome.title) {
-      div.appendChild(createChromeText(chrome.title, 'oc-table-title'));
+      const title = createChromeText(chrome.title, 'oc-table-title');
+      if (topLogo) positionChromeText(title, chrome.title);
+      div.appendChild(title);
     }
     if (chrome.subtitle) {
-      div.appendChild(createChromeText(chrome.subtitle, 'oc-table-subtitle'));
+      const subtitle = createChromeText(chrome.subtitle, 'oc-table-subtitle');
+      if (topLogo) positionChromeText(subtitle, chrome.subtitle);
+      div.appendChild(subtitle);
     }
 
     return div;

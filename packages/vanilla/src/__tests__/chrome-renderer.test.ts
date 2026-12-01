@@ -314,3 +314,90 @@ it('applies resolved typography and prefix to an HTML table heading', async () =
     'center',
   ]);
 });
+
+it('measures an authored title family while a subtitle is measured in the host family', async () => {
+  const { createChart } = await import('../mount');
+  const { createContainer } = await import('../__test-fixtures__/dom');
+  const { stubCanvas2D } = await import('../scatter-canvas/__tests__/canvas-stub');
+  const spec: ChartSpec = {
+    mark: 'bar',
+    animation: false,
+    data: [{ x: 'A', y: 1 }],
+    encoding: { x: { field: 'x', type: 'nominal' }, y: { field: 'y', type: 'quantitative' } },
+    chrome: { title: 'Theme headline', subtitle: 'Host subtitle' },
+    theme: { chrome: { title: { fontFamily: 'HeadlineFont' } } },
+  };
+  const measurements: Array<[string, string | undefined]> = [];
+  compileChart(spec, {
+    width: 600,
+    height: 400,
+    measureText: (text, _size, _weight, family) => {
+      if (text === 'Theme headline' || text === 'Host subtitle') measurements.push([text, family]);
+      return { width: text.length * 7 };
+    },
+  });
+  expect([
+    ...new Set(
+      measurements.filter(([text]) => text === 'Theme headline').map(([, family]) => family),
+    ),
+  ]).toEqual(['HeadlineFont']);
+  expect([
+    ...new Set(
+      measurements.filter(([text]) => text === 'Host subtitle').map(([, family]) => family),
+    ),
+  ]).toEqual([undefined]);
+  const canvas = stubCanvas2D();
+  const container = createContainer();
+  container.style.setProperty('--oc-font-family', 'HostFont');
+  try {
+    const chart = createChart(container, spec, { autoResize: false });
+    try {
+      const title = container.querySelector<SVGElement>('.oc-title')!;
+      const subtitle = container.querySelector<SVGElement>('.oc-subtitle')!;
+      // Painting is unchanged from 9.6: every chrome element carries its family inline.
+      expect([title.textContent, title.style.fontFamily, subtitle.textContent]).toEqual([
+        'Theme headline',
+        'HeadlineFont',
+        'Host subtitle',
+      ]);
+      const fonts = canvas.sets
+        .filter((entry) => entry.prop === 'font')
+        .map((entry) => entry.value);
+      expect(fonts.some((font) => typeof font === 'string' && font.endsWith('HeadlineFont'))).toBe(
+        true,
+      );
+      expect(fonts.some((font) => typeof font === 'string' && font.endsWith('HostFont'))).toBe(
+        true,
+      );
+    } finally {
+      chart.destroy();
+    }
+  } finally {
+    canvas.restore();
+    container.remove();
+  }
+});
+
+it('treats a chrome family equal to the body family as unset when measuring', () => {
+  const families: Array<string | undefined> = [];
+  const body = compileChart(
+    {
+      mark: 'bar',
+      animation: false,
+      data: [{ x: 'A', y: 1 }],
+      encoding: { x: { field: 'x', type: 'nominal' }, y: { field: 'y', type: 'quantitative' } },
+      chrome: { title: 'Same family' },
+      theme: { fonts: { family: 'BodyFont' }, chrome: { title: { fontFamily: 'BodyFont' } } },
+    },
+    {
+      width: 600,
+      height: 400,
+      measureText: (text, _size, _weight, family) => {
+        if (text === 'Same family') families.push(family);
+        return { width: text.length * 7 };
+      },
+    },
+  );
+  expect(body.chrome.title?.style.fontFamily).toBe('BodyFont');
+  expect([...new Set(families)]).toEqual([undefined]);
+});

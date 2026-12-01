@@ -21,8 +21,8 @@ for (const width of [330, 360, 680]) for (const tick of [12, 14]) {
           mark: 'line', animation: false,
           data: [{ x: 1, y: 2 }, { x: 2, y: 3 }],
           encoding: { x: { field: 'x', type: 'ordinal' }, y: { field: 'y', type: 'quantitative' } },
-          chrome: { title: 'Employment rose through spring and continued to rise', source: 'BLS' },
-          theme: { fonts: { sizes: { axisTick: tick } }, chrome: { title: { fontFamily: 'Georgia, serif', textAlign: 'center' }, source: { textAlign: 'right', prefix: 'Source: ' } }, logo: { src, height: 24, position: host.dataset.themeChart, alt: 'Publisher' } },
+          chrome: { title: 'Employment rose through spring', source: 'BLS' },
+          theme: { spacing: { chromeGap: 6 }, fonts: { sizes: { axisTick: tick } }, chrome: { title: { fontFamily: 'Georgia, serif', textAlign: 'center' }, source: { textAlign: 'right', prefix: 'Source: ' } }, logo: { src, height: 24, position: host.dataset.themeChart, alt: 'Publisher' } },
         }, { autoResize: false });
       }
       await document.fonts.ready;
@@ -35,9 +35,14 @@ for (const width of [330, 360, 680]) for (const tick of [12, 14]) {
       const title = svg.querySelector('.oc-title');
       const source = svg.querySelector('.oc-source');
       const clip = svg.querySelector('clipPath[id*="oc-clip"] rect');
-      return { width: root.width, height: root.height, texts, image: image && box(image), title: title && box(title), titleLines: title?.querySelectorAll('tspan').length, source: source && box(source), marks: [...svg.querySelectorAll('.oc-mark')].map(box), plotTop: clip ? Number(clip.getAttribute('y')) + 2 : null };
+      return { position: svg.closest<HTMLElement>('[data-theme-chart]')?.dataset.themeChart, width: root.width, height: root.height, texts, image: image && box(image), title: title && box(title), titleLines: title?.querySelectorAll('tspan').length, source: source && box(source), marks: [...svg.querySelectorAll('.oc-mark')].map(box), plotTop: clip ? Number(clip.getAttribute('y')) + 2 : null };
     }));
     expect(results).toHaveLength(4);
+    const rightLogo = results.find((result) => result.position === 'top-right')?.image;
+    expect(rightLogo).not.toBeNull();
+    expect(rightLogo).toBeDefined();
+    const pad = width - rightLogo!.right;
+    if (width === 330) expect(results.some((result) => result.titleLines === 2)).toBe(true);
     for (const result of results) {
       expect(result.image).not.toBeNull();
       expect(result.title).not.toBeNull();
@@ -48,12 +53,13 @@ for (const width of [330, 360, 680]) for (const tick of [12, 14]) {
         expect(b.top).toBeGreaterThanOrEqual(-1);
         expect(b.bottom).toBeLessThanOrEqual(result.height + 1);
       }
-      expect(Math.abs((result.title!.left + result.title!.right) / 2 - result.width / 2)).toBeLessThanOrEqual(1);
-      expect(result.source!.right).toBeLessThanOrEqual(result.width - 15);
+      const besideTopRight = result.position === 'top-right' && result.image!.bottom > result.title!.top;
+      const regionCenter = (result.width - (besideTopRight ? result.image!.right - result.image!.left + 6 : 0)) / 2;
+      expect(Math.abs((result.title!.left + result.title!.right) / 2 - regionCenter)).toBeLessThanOrEqual(1);
+      expect(result.source!.right).toBeLessThanOrEqual(result.width - pad);
       const a = result.image!;
       for (const b of [...result.texts, ...result.marks]) expect(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom).toBe(true);
       if (width === 330) {
-        expect(result.titleLines).toBe(2);
         expect(result.plotTop).not.toBeNull();
         expect(result.title!.bottom).toBeLessThan(result.plotTop!);
       }

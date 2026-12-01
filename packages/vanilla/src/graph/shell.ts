@@ -113,18 +113,23 @@ export function createGraphShell(
       const topLogo = next.chrome.logo?.position.startsWith('top');
       if (topLogo && next.chrome.logo) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('width', String(next.chrome.logo.width));
-        svg.setAttribute('height', String(next.chrome.logo.height));
-        svg.setAttribute('viewBox', `0 0 ${next.chrome.logo.width} ${next.chrome.logo.height}`);
-        svg.style.display = 'block';
-        if (next.chrome.logo.position === 'top-right') svg.style.marginLeft = 'auto';
-        renderChromeLogo(
-          svg,
-          { ...next.chrome, logo: { ...next.chrome.logo, x: 0, y: 0 } },
-          0,
-          createRenderContext(),
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', String(next.chrome.topHeight + next.theme.spacing.padding));
+        svg.setAttribute(
+          'viewBox',
+          `0 0 ${next.dimensions.width} ${next.chrome.topHeight + next.theme.spacing.padding}`,
         );
+        svg.style.position = 'absolute';
+        svg.style.top = '0';
+        svg.style.left = '0';
+        chromeEl.style.padding = '0';
+        chromeEl.style.height = `${next.chrome.topHeight + next.theme.spacing.padding}px`;
+        renderChromeLogo(svg, next.chrome, 0, createRenderContext());
         chromeEl.appendChild(svg);
+      }
+      if (!topLogo) {
+        chromeEl.style.padding = '';
+        chromeEl.style.height = '';
       }
       const addHeading = (element: ResolvedChromeElement, tag: 'h2' | 'p', className: string) => {
         const heading = document.createElement(tag);
@@ -137,6 +142,16 @@ export function createGraphShell(
             : element.style.textAnchor === 'end'
               ? 'right'
               : 'left';
+        if (topLogo) {
+          heading.style.position = 'absolute';
+          heading.style.left = `${element.x}px`;
+          heading.style.top = `${element.y}px`;
+          heading.style.width = `${element.maxWidth}px`;
+          heading.style.margin = '0';
+          if (element.style.textAnchor === 'middle') heading.style.transform = 'translateX(-50%)';
+          else if (element.style.textAnchor === 'end')
+            heading.style.transform = 'translateX(-100%)';
+        }
         chromeEl.appendChild(heading);
       };
       if (next.chrome.title) addHeading(next.chrome.title, 'h2', 'oc-title');
