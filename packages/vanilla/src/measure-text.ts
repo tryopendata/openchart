@@ -112,10 +112,23 @@ export function fontsPending(fontFamily: string): boolean {
   }
 }
 
-/** Return the body stack and drawn chrome stacks, once per primary family. */
-export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): string[] {
-  const families = [bodyFamily];
-  const names = new Set([primaryFontName(bodyFamily)]);
+/** A font stack with the weight and size it is drawn at, so its face can be requested exactly. */
+export interface FontRequest {
+  family: string;
+  weight: number;
+  size: number;
+}
+
+const BODY_WEIGHT = 400;
+const BODY_SIZE = 16;
+
+/**
+ * Return the body stack and drawn chrome stacks with the weight and size each
+ * is drawn at, once per primary family and weight.
+ */
+export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): FontRequest[] {
+  const requests: FontRequest[] = [{ family: bodyFamily, weight: BODY_WEIGHT, size: BODY_SIZE }];
+  const seen = new Set([`${primaryFontName(bodyFamily)}|${BODY_WEIGHT}`]);
   for (const element of [
     chrome.eyebrow,
     chrome.title,
@@ -125,12 +138,18 @@ export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): 
     chrome.footer,
   ]) {
     const family = element?.style.fontFamily;
-    if (family && !names.has(primaryFontName(family))) {
-      names.add(primaryFontName(family));
-      families.push(family);
-    }
+    if (!family) continue;
+    const weight = element.style.fontWeight ?? BODY_WEIGHT;
+    const key = `${primaryFontName(family)}|${weight}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    requests.push({ family, weight, size: element.style.fontSize ?? BODY_SIZE });
   }
-  return families;
+  return requests;
+}
+
+function toRequest(font: string | FontRequest): FontRequest {
+  return typeof font === 'string' ? { family: font, weight: BODY_WEIGHT, size: BODY_SIZE } : font;
 }
 
 /**
@@ -139,17 +158,38 @@ export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): 
  * chart is never re-rendered. Returns the initial pending state so callers can
  * set their `ocFontsState` dataset flag. No-op (returns false) under SSR or
  * when every listed family's primary font is already loaded.
+ *
+ * Each pending face is requested with `document.fonts.load` at its drawn weight.
+ * Waiting on `fonts.ready` alone is not enough: the watch runs before any style
+ * recalc has asked the browser for a chrome-only face, so `ready` may already be
+ * resolved while the face is still unrequested. Without `fonts.load` (a minimal
+ * FontFaceSet) it falls back to `fonts.ready`.
  */
 export function scheduleFontReload(
-  fontFamily: string | readonly string[],
+  fontFamily: string | readonly (string | FontRequest)[],
   isAlive: () => boolean,
   onReady: () => void,
 ): boolean {
-  if (!(typeof fontFamily === 'string' ? fontsPending(fontFamily) : fontFamily.some(fontsPending)))
-    return false;
+  const requests = (typeof fontFamily === 'string' ? [fontFamily] : fontFamily).map(toRequest);
+  const pendingByName = new Map<string, boolean>();
+  const pending = requests.filter(({ family }) => {
+    const name = primaryFontName(family);
+    if (!pendingByName.has(name)) pendingByName.set(name, fontsPending(family));
+    return pendingByName.get(name);
+  });
+  if (pending.length === 0) return false;
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
-  if (!fonts?.ready) return false;
-  fonts.ready.then(() => {
+  if (!fonts) return false;
+  const settled =
+    typeof fonts.load === 'function'
+      ? Promise.allSettled(
+          pending.map(({ family, weight, size }) =>
+            fonts.load(`${weight} ${size}px "${primaryFontName(family)}"`),
+          ),
+        )
+      : fonts.ready;
+  if (!settled) return false;
+  settled.then(() => {
     if (isAlive()) onReady();
   });
   return true;
@@ -163,14 +203,17 @@ export function createFontWatch(
 ) {
   let previous: readonly string[] | undefined;
   let generation = 0;
-  return (families: readonly string[]): void => {
+  const key = (font: string | FontRequest) =>
+    typeof font === 'string' ? font : `${font.family}|${font.weight}|${font.size}`;
+  return (families: readonly (string | FontRequest)[]): void => {
+    const keys = families.map(key);
     if (
       previous &&
-      previous.length === families.length &&
-      previous.every((family, i) => family === families[i])
+      previous.length === keys.length &&
+      previous.every((entry, i) => entry === keys[i])
     )
       return;
-    previous = families;
+    previous = keys;
     const current = ++generation;
     const pending = scheduleFontReload(
       families,
