@@ -98,18 +98,14 @@ export function validateThemeChrome(
                 suggestion: `Use a string for ${field}, or omit it.`,
               });
           }
-          if (value.textAlign === undefined) continue;
-          if (
-            value.textAlign === 'left' ||
-            value.textAlign === 'center' ||
-            value.textAlign === 'right'
-          )
+          if (value.align === undefined) continue;
+          if (value.align === 'left' || value.align === 'center' || value.align === 'right')
             continue;
           errors.push({
             code: 'INVALID_VALUE',
-            path: `${prefix}${jsonPointer('theme', 'chrome', key, 'textAlign')}`,
-            suggestion: 'Use left, center or right, or omit textAlign.',
-            message: `theme.chrome.${key}.textAlign must be left, center or right.`,
+            path: `${prefix}${jsonPointer('theme', 'chrome', key, 'align')}`,
+            suggestion: 'Use left, center or right, or omit align.',
+            message: `theme.chrome.${key}.align must be left, center or right.`,
           });
         }
     }

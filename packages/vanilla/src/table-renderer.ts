@@ -114,7 +114,7 @@ function renderChromeBlock(
         chrome.title,
         'oc-table-title',
         layout.theme.fonts.family,
-        layout.theme.chrome.title.textAlign === 'left',
+        layout.theme.chrome.title.align === 'left',
       );
       if (topLogo) positionChromeText(title, chrome.title);
       div.appendChild(title);
@@ -124,7 +124,7 @@ function renderChromeBlock(
         chrome.subtitle,
         'oc-table-subtitle',
         layout.theme.fonts.family,
-        layout.theme.chrome.subtitle.textAlign === 'left',
+        layout.theme.chrome.subtitle.align === 'left',
       );
       if (topLogo) positionChromeText(subtitle, chrome.subtitle);
       div.appendChild(subtitle);
@@ -145,7 +145,7 @@ function renderChromeBlock(
         chrome.source,
         'oc-table-source',
         layout.theme.fonts.family,
-        layout.theme.chrome.source.textAlign === 'left',
+        layout.theme.chrome.source.align === 'left',
       ),
     );
   }
@@ -155,7 +155,7 @@ function renderChromeBlock(
         chrome.footer,
         'oc-table-footer-text',
         layout.theme.fonts.family,
-        layout.theme.chrome.footer.textAlign === 'left',
+        layout.theme.chrome.footer.align === 'left',
       ),
     );
   }

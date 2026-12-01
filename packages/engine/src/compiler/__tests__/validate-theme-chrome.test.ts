@@ -51,23 +51,23 @@ describe('theme chrome validation', () => {
     'footer',
   ])('validates alignment on %s', (key) => {
     expect(
-      validateSpec({ ...chart, theme: { chrome: { [key]: { textAlign: 'justify' } } } }).errors,
+      validateSpec({ ...chart, theme: { chrome: { [key]: { align: 'justify' } } } }).errors,
     ).toEqual([
       {
         code: 'INVALID_VALUE',
-        path: `/theme/chrome/${key}/textAlign`,
-        suggestion: 'Use left, center or right, or omit textAlign.',
-        message: `theme.chrome.${key}.textAlign must be left, center or right.`,
+        path: `/theme/chrome/${key}/align`,
+        suggestion: 'Use left, center or right, or omit align.',
+        message: `theme.chrome.${key}.align must be left, center or right.`,
       },
     ]);
   });
-  it.each(['left', 'center', 'right'])('accepts supported alignment %s and logo', (textAlign) => {
+  it.each(['left', 'center', 'right'])('accepts supported alignment %s and logo', (align) => {
     expect(
       validateSpec({
         ...chart,
         theme: {
           logo: { src, height: 20 },
-          chrome: { title: { textAlign, fontFamily: 'Georgia', prefix: 'News: ' } },
+          chrome: { title: { align, fontFamily: 'Georgia', prefix: 'News: ' } },
         },
       }).errors,
     ).toEqual([]);
@@ -79,7 +79,7 @@ describe('theme chrome validation', () => {
           {
             ...chart,
             theme: {
-              chrome: { 'a/b~c': { textAlign: false } },
+              chrome: { 'a/b~c': { align: false } },
               logo: { src: 'https:x', height: -1 },
             },
           },
@@ -100,9 +100,9 @@ describe('theme chrome validation', () => {
       },
       {
         code: 'INVALID_VALUE',
-        path: '/layer/0/theme/chrome/a~1b~0c/textAlign',
-        suggestion: 'Use left, center or right, or omit textAlign.',
-        message: 'theme.chrome.a/b~c.textAlign must be left, center or right.',
+        path: '/layer/0/theme/chrome/a~1b~0c/align',
+        suggestion: 'Use left, center or right, or omit align.',
+        message: 'theme.chrome.a/b~c.align must be left, center or right.',
       },
     ]);
   });

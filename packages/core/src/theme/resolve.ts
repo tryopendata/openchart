@@ -149,7 +149,7 @@ function themeConfigToPartial(config: ThemeConfig, base: ThemeBase): Partial<The
         if (obj.fontWeight !== undefined) override.fontWeight = obj.fontWeight;
         if (obj.lineHeight !== undefined) override.lineHeight = obj.lineHeight;
         if (obj.fontFamily !== undefined) override.fontFamily = obj.fontFamily;
-        if (obj.textAlign !== undefined) override.textAlign = obj.textAlign;
+        if (obj.align !== undefined) override.align = obj.align;
         if (obj.prefix !== undefined) override.prefix = obj.prefix;
         chrome[element] = override;
       }

@@ -114,7 +114,7 @@ function buildTextStyle(
     fill: overrides?.color ?? textColor ?? defaults.color,
     lineHeight: defaults.lineHeight,
     textAnchor:
-      defaults.textAlign === 'center' ? 'middle' : defaults.textAlign === 'right' ? 'end' : 'start',
+      defaults.align === 'center' ? 'middle' : defaults.align === 'right' ? 'end' : 'start',
   };
 }
 
@@ -368,10 +368,10 @@ export function computeChrome(
   let ruleElement: ResolvedChromeRule | undefined;
   if (theme.rule && (eyebrowNorm || titleNormPeek || subtitleNormPeek)) {
     const { x, textAnchor } = alignChromeText(
-      theme.chrome.title.textAlign,
+      theme.chrome.title.align,
       topWidth,
       pad,
-      theme.chrome.title.textAlign ? titleNormPeek?.offset?.dx : 0,
+      theme.chrome.title.align ? titleNormPeek?.offset?.dx : 0,
     );
     ruleElement = {
       x:
@@ -410,7 +410,7 @@ export function computeChrome(
       text: eyebrowNorm.text,
       ...prefix,
       ...(eyebrowNorm.href ? { href: eyebrowNorm.href } : {}),
-      x: alignChromeText(theme.chrome.eyebrow.textAlign, topWidth, pad, eyebrowNorm.offset?.dx).x,
+      x: alignChromeText(theme.chrome.eyebrow.align, topWidth, pad, eyebrowNorm.offset?.dx).x,
       y: topY + (eyebrowNorm.offset?.dy ?? 0),
       maxWidth: topMaxWidth,
       ...(maxLines != null ? { maxLines } : {}),
@@ -444,7 +444,7 @@ export function computeChrome(
       text: titleNorm.text,
       ...prefix,
       ...(titleNorm.href ? { href: titleNorm.href } : {}),
-      x: alignChromeText(theme.chrome.title.textAlign, topWidth, pad, titleNorm.offset?.dx).x,
+      x: alignChromeText(theme.chrome.title.align, topWidth, pad, titleNorm.offset?.dx).x,
       y: topY + (titleNorm.offset?.dy ?? 0),
       maxWidth: topMaxWidth,
       ...(maxLines != null ? { maxLines } : {}),
@@ -477,7 +477,7 @@ export function computeChrome(
       text: subtitleNorm.text,
       ...prefix,
       ...(subtitleNorm.href ? { href: subtitleNorm.href } : {}),
-      x: alignChromeText(theme.chrome.subtitle.textAlign, topWidth, pad, subtitleNorm.offset?.dx).x,
+      x: alignChromeText(theme.chrome.subtitle.align, topWidth, pad, subtitleNorm.offset?.dx).x,
       y: topY + (subtitleNorm.offset?.dy ?? 0),
       maxWidth: topMaxWidth,
       ...(maxLines != null ? { maxLines } : {}),
@@ -628,7 +628,7 @@ export function computeChrome(
         text: norm.text,
         ...prefix,
         ...(norm.href ? { href: norm.href } : {}),
-        x: alignChromeText(theme.chrome[key].textAlign, width, pad, norm.offset?.dx).x,
+        x: alignChromeText(theme.chrome[key].align, width, pad, norm.offset?.dx).x,
         y: itemY,
         maxWidth: available,
         ...(norm.style?.maxLines != null ? { maxLines: norm.style.maxLines } : {}),
@@ -653,7 +653,7 @@ export function computeChrome(
     rowHeight +
     Math.max(0, brandNorm?.offset?.dy ?? 0);
   const allLeft = items.every(
-    ({ key }) => !theme.chrome[key].textAlign || theme.chrome[key].textAlign === 'left',
+    ({ key }) => !theme.chrome[key].align || theme.chrome[key].align === 'left',
   );
   const hasAttribution = !!brand || !!rightLogo.logo;
   const stacked =

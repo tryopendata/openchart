@@ -183,7 +183,7 @@ export type {
   BarListSpec,
   ChartLayout,
   ChartSpec,
-  ChromeTextAlign,
+  ChromeAlign,
   CompileOptions,
   CompileTableOptions,
   GeoMapLayout,

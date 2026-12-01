@@ -14,7 +14,7 @@ export type {
   AnnotationPlacementTool,
   ChartLayout,
   ChartSpec,
-  ChromeTextAlign,
+  ChromeAlign,
   CompileOptions,
   LogoPosition,
   ResolvedChromeLogo,

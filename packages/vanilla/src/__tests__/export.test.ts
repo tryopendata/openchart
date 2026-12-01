@@ -496,7 +496,7 @@ it('keeps themed chrome geometry and content across live, static, and SVG export
     animation: false,
     chrome: { title: 'A title', source: 'BLS' },
     theme: {
-      chrome: { title: { textAlign: 'center' }, source: { prefix: 'Source: ' } },
+      chrome: { title: { align: 'center' }, source: { prefix: 'Source: ' } },
       logo: { src, height: 10, position: 'bottom-right', alt: 'Publisher' },
     },
   };

@@ -23,9 +23,8 @@ export function resolveChromeLogo(
   )
     return undefined;
   const intrinsic = readLogoSize(logo.src);
-  const logoWidth = intrinsic
-    ? (logo.height * intrinsic.width) / intrinsic.height
-    : (logo.width ?? logo.height);
+  const logoWidth =
+    logo.width ?? (intrinsic ? (logo.height * intrinsic.width) / intrinsic.height : logo.height);
   const availableWidth = width - padding * 2;
   if (!Number.isFinite(logoWidth) || logoWidth <= 0 || availableWidth <= 0) return undefined;
   const scale = Math.min(1, availableWidth / logoWidth);
