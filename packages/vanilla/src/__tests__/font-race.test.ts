@@ -156,7 +156,7 @@ describe('createChart font-load recompile', () => {
     chart.update({ layer: [{ ...lineSpec, animation: false }] });
     expect(ctx.font).toContain(hostFont ?? 'Inter');
     expect(ctx.font).not.toContain('LeafFont');
-    expect(check).toHaveBeenLastCalledWith(`12px "${hostFont ?? 'Inter'}"`);
+    expect(check).toHaveBeenCalledWith(`12px "${hostFont ?? 'Inter'}"`);
     expect(container.style.getPropertyValue('--oc-font-family')).toBe(hostFont ?? '');
     chart.destroy();
   });

@@ -304,7 +304,7 @@ it('watches a theme applied during an annotation drag', async () => {
   chart.destroy();
 });
 
-it('reports table fonts ready without rebuilding the table', async () => {
+it('reports table fonts ready and re-lays out the header once they load', async () => {
   const face = fonts();
   const host = createContainer();
   const table = createTable(
@@ -323,7 +323,7 @@ it('reports table fonts ready without rebuilding the table', async () => {
   const wrapper = host.querySelector('.oc-table-wrapper');
   await face.finish();
   expect(host.dataset.ocFontsState).toBe('ready');
-  expect(host.querySelector('.oc-table-wrapper')).toBe(wrapper);
+  expect(host.querySelector('.oc-table-wrapper')).not.toBe(wrapper);
   table.destroy();
 });
 
@@ -356,4 +356,39 @@ it('reports race font state and reloads its chrome font', async () => {
   expect(host.dataset.ocFontsState).toBe('ready');
   expect(host.firstElementChild).not.toBe(root);
   race.destroy();
+});
+
+it('requests a chrome-only face at its drawn weight when ready has already resolved', async () => {
+  // Models the browser: nothing has asked for the face yet, so `ready` is
+  // resolved and `check` is false until `load` is called.
+  let loaded = false;
+  const check = vi.fn((font: string) => loaded || !font.includes('PendingFace'));
+  const load = vi.fn(async () => {
+    await Promise.resolve();
+    loaded = true;
+    return [];
+  });
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { check, load, ready: Promise.resolve() },
+  });
+  const host = createContainer();
+  const chart = createChart(
+    host,
+    {
+      ...chartSpec,
+      theme: {
+        fonts: { family: 'BodyFace' },
+        chrome: { title: { fontFamily: 'PendingFace', fontWeight: 700 } },
+      },
+    },
+    { autoResize: false },
+  );
+  expect(host.dataset.ocFontsState).toBe('pending');
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(load.mock.calls[0]?.[0]).toMatch(/^700 \d+(\.\d+)?px "PendingFace"$/);
+  const before = Number(host.dataset.ocRenderGen);
+  await vi.waitFor(() => expect(host.dataset.ocFontsState).toBe('ready'));
+  expect(Number(host.dataset.ocRenderGen)).toBe(before + 1);
+  chart.destroy();
 });

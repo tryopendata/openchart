@@ -100,7 +100,7 @@ it.each([
     resolveB();
     await readyB;
     await Promise.resolve();
-    if (root === '.oc-table-wrapper') expect(host.querySelector(root)).toBe(rootBefore);
+    if (root === '.oc-table-wrapper') expect(host.querySelector(root)).not.toBe(rootBefore);
     else expect(Number(host.dataset.ocRenderGen)).toBe(Number(before) + 1);
     const rendered = host.querySelector(root);
     const family =
