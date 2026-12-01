@@ -338,6 +338,7 @@ export function renderTileMapSVG(
   opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
+  ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, tiles, a11y, animation } = layout;
   const animate = opts?.animate && !!animation?.enter;
 

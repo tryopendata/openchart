@@ -254,6 +254,21 @@ function measuredWatermark(
 }
 
 /**
+ * Wraps a measurer so text in the theme's body family is measured with no explicit family,
+ * letting the adapter use the host's font as it did before chrome families existed. An element
+ * that explicitly sets the body family is treated the same way, so a host CSS family wins for it.
+ */
+function inheritBodyFamily(
+  measureText: MeasureTextFn | undefined,
+  bodyFamily: string,
+): MeasureTextFn | undefined {
+  return measureText
+    ? (text, fontSize, fontWeight, fontFamily) =>
+        measureText(text, fontSize, fontWeight, fontFamily === bodyFamily ? undefined : fontFamily)
+    : undefined;
+}
+
+/**
  * Compute resolved chrome layout from a Chrome spec and resolved theme.
  *
  * Produces positioned text elements and total chrome heights (top and bottom).
@@ -262,7 +277,7 @@ function measuredWatermark(
  * @param chrome - The Chrome spec from the user's VizSpec.
  * @param theme - The fully resolved theme.
  * @param width - Total available width in pixels.
- * @param measureText - Optional real text measurement function from the adapter.
+ * @param measureTextFn - Optional real text measurement function from the adapter.
  * @param chromeMode - Chrome display mode: full, compact (title only), or hidden.
  * @param padding - Override padding (for scaled padding from dimensions).
  * @param watermark - Whether the brand watermark renders (affects bottom space).
@@ -281,13 +296,14 @@ export function computeChrome(
   chrome: Chrome | undefined,
   theme: ResolvedTheme,
   width: number,
-  measureText?: MeasureTextFn,
+  measureTextFn?: MeasureTextFn,
   chromeMode: ChromeMode = 'full',
   padding?: number,
   watermark: boolean = true,
   bottomLegendHeight: number = 0,
   crampedTitle: boolean = false,
 ): ResolvedChrome {
+  const measureText = inheritBodyFamily(measureTextFn, theme.fonts.family);
   const logo =
     chromeMode === 'full' &&
     width >= BRAND_MIN_WIDTH &&

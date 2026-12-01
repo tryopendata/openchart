@@ -16,7 +16,6 @@ import type { MeasureTextFn } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 
 const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
-
 export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): MeasureTextFn {
   let canvas: HTMLCanvasElement | null = null;
   let ctx: CanvasRenderingContext2D | null = null;
@@ -25,6 +24,7 @@ export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): Mea
     text: string,
     fontSize: number,
     fontWeight?: number,
+    overrideFamily?: string,
   ): { width: number; height: number } => {
     if (!canvas) {
       canvas = document.createElement('canvas');
@@ -39,7 +39,8 @@ export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): Mea
     }
 
     const weight = fontWeight ?? 400;
-    ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
+    const family = overrideFamily ?? fontFamily;
+    ctx.font = `${weight} ${fontSize}px ${family}`;
     const metrics = ctx.measureText(text);
     return {
       width: metrics.width,

@@ -17,6 +17,7 @@ export interface RenderContext {
   marks: MarkRenderState;
   interactive: boolean;
   precision: number | null;
+  bodyFamily?: string;
 }
 export function createRenderContext(
   opts: {
@@ -24,9 +25,11 @@ export function createRenderContext(
     ids?: IdScope;
     interactive?: boolean;
     precision?: number | null;
+    bodyFamily?: string;
   } = {},
 ): RenderContext {
   return {
+    bodyFamily: opts.bodyFamily,
     factory: opts.factory ?? defaultElementFactory,
     ids: opts.ids ?? pageIdScope,
     marks: { gradientMap: new Map(), patternMap: new Map(), surface: '' },

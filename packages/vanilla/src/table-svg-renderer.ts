@@ -77,6 +77,7 @@ export function renderTableSVG(
   layout: TableLayout,
   options: { context: RenderContext },
 ): SVGElement {
+  options.context.bodyFamily = layout.theme.fonts.family;
   const draw = prepareDraw(layout, options.context);
   const { chrome, theme } = layout;
   const top = chrome.topHeight > 0 ? theme.spacing.padding + chrome.topHeight : 0;

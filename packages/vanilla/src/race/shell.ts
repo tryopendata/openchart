@@ -1,7 +1,7 @@
 import { type RaceLayout, type RaceMarkType, wrapText } from '@opendata-ai/openchart-core';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { renderAttributionBrand } from '../renderers/brand';
-import { renderChromeElement, renderChromeRuleAndEyebrow } from '../renderers/chrome';
+import { chromeText, renderChromeElement, renderChromeRuleAndEyebrow } from '../renderers/chrome';
 import { SVG_NS, setAttrs } from '../renderers/svg-dom';
 import { stampThemeProperties } from '../theme-tokens';
 
@@ -20,6 +20,7 @@ export interface RaceShell<TMark extends RaceMarkType = RaceMarkType> {
 }
 
 export function renderRaceChrome(svg: SVGElement, layout: RaceLayout, ctx: RenderContext): void {
+  ctx.bodyFamily = layout.theme.fonts.family;
   const { chrome, area, measureText } = layout;
   const chromeGroup = ctx.factory.svg('g');
   chromeGroup.setAttribute('class', 'oc-chrome');
@@ -61,13 +62,20 @@ export function controlsLift(layout: RaceLayout): number {
     const element = chrome[key];
     if (!element || (key === 'watermark' && !watermark)) continue;
     const { fontSize, fontWeight, lineHeight = 1.3 } = element.style;
-    const wrapped = wrapText(element.text, fontSize, fontWeight, element.maxWidth, measureText);
+    const family =
+      element.style.fontFamily === layout.theme.fonts.family ? undefined : element.style.fontFamily;
+    const measure = measureText
+      ? (text: string, size: number, weight?: number) => measureText(text, size, weight, family)
+      : undefined;
+    const wrapped = wrapText(chromeText(element), fontSize, fontWeight, element.maxWidth, measure);
     const lines = Math.min(wrapped.length, element.maxLines ?? Infinity);
     if (lines > 0) {
       const lastLineBottom = bottom + element.y + fontSize * (1 + lineHeight * (lines - 1));
       contentBottom = Math.max(contentBottom, lastLineBottom);
     }
   }
+  if (chrome.logo?.position === 'bottom-left')
+    contentBottom = Math.max(contentBottom, bottom + chrome.logo.y + chrome.logo.height);
   return Math.max(0, height - contentBottom - 8);
 }
 
@@ -140,7 +148,7 @@ export function createRaceShell(
   stampThemeProperties(svg, theme);
   root.append(svg);
 
-  renderRaceChrome(svg, layout, createRenderContext());
+  renderRaceChrome(svg, layout, createRenderContext({ bodyFamily: theme.fonts.family }));
   const { markHost, controlsSlot } = createMarkHost(root, svg, layout);
   controlsSlot.style.setProperty('--oc-race-padding', `${theme.spacing.padding}px`);
   if (layout.chrome.source) {

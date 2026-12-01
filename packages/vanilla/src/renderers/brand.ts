@@ -55,6 +55,7 @@ export function renderBrand(
   layout: ChartLayout,
   ctx: RenderContext = createRenderContext(),
 ): void {
+  ctx.bodyFamily = layout.theme.fonts.family;
   const bandHeight =
     layout.chrome.noteBandHeight ?? computeNoteBandHeight(layout.chrome, layout.theme);
   const bottomOffset =

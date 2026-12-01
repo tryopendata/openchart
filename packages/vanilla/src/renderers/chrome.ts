@@ -11,6 +11,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import {
   computeNoteBandHeight,
+  estimateTextWidth,
   FOOTNOTE_LINE_HEIGHT,
   isSafeLink,
   textAscent,
@@ -18,6 +19,11 @@ import {
   wrapText,
 } from '@opendata-ai/openchart-core';
 import { applyTextStyle, createSVGElement, setAttrs, XLINK_NS } from './svg-dom';
+
+/** Return the authored chrome text with its resolved display prefix. */
+export function chromeText(element: ResolvedChromeElement): string {
+  return (element.prefix ?? '') + element.text;
+}
 
 export function renderChromeElement(
   parent: SVGElement,
@@ -40,14 +46,19 @@ export function renderChromeElement(
   // happy-dom doesn't apply CSS text-transform inside SVG measurement, so
   // pre-uppercase the rendered text for elements that style as uppercase.
   // Browsers honor the CSS rule too, so this is double-applied harmlessly.
-  const renderedText = uppercase ? element.text.toUpperCase() : element.text;
+  const content = chromeText(element);
+  const renderedText = uppercase ? content.toUpperCase() : content;
+  const family = element.style.fontFamily === ctx.bodyFamily ? undefined : element.style.fontFamily;
+  const measureChromeText: MeasureTextFn | undefined = measureText
+    ? (text, size, weight) => measureText(text, size, weight, family)
+    : undefined;
 
   const lines = wrapText(
     renderedText,
     element.style.fontSize,
     element.style.fontWeight,
     element.maxWidth,
-    measureText,
+    measureChromeText,
   );
 
   // Cap wrapped output to maxLines, truncating the last kept line with an
@@ -59,7 +70,7 @@ export function renderChromeElement(
     const lastIndex = element.maxLines - 1;
     const measure = measureText
       ? (text: string, fontSize: number, fontWeight?: number) =>
-          measureText(text, fontSize, fontWeight).width
+          measureText(text, fontSize, fontWeight, family).width
       : undefined;
     // Content was dropped, so the last kept line always gets an ellipsis.
     // Append it first, then shrink to fit maxWidth if the combined string
@@ -136,7 +147,32 @@ export function renderChromeRuleAndEyebrow(
     const eyebrow = chrome.eyebrow;
     const dotR = 3;
     const dotGap = 8;
-    const dotX = eyebrow.x + dotR;
+    const family =
+      eyebrow.style.fontFamily === ctx.bodyFamily ? undefined : eyebrow.style.fontFamily;
+    const text = chromeText(eyebrow).toUpperCase();
+    const measure: MeasureTextFn | undefined = measureText
+      ? (value, size, weight) => measureText(value, size, weight, family)
+      : undefined;
+    const lines = wrapText(
+      text,
+      eyebrow.style.fontSize,
+      eyebrow.style.fontWeight,
+      eyebrow.maxWidth,
+      measure,
+    );
+    const firstWidth =
+      measure?.(lines[0], eyebrow.style.fontSize, eyebrow.style.fontWeight).width ??
+      estimateTextWidth(lines[0], eyebrow.style.fontSize, eyebrow.style.fontWeight);
+    const start =
+      eyebrow.style.textAnchor === 'middle'
+        ? eyebrow.x - firstWidth / 2
+        : eyebrow.style.textAnchor === 'end'
+          ? eyebrow.x - firstWidth
+          : eyebrow.x;
+    const dotX =
+      eyebrow.style.textAnchor === 'middle' || eyebrow.style.textAnchor === 'end'
+        ? start - dotGap - dotR
+        : eyebrow.x + dotR;
     const dotY = eyebrow.y + eyebrow.style.fontSize * 0.42;
     const dot = createSVGElement('circle', ctx.factory);
     dot.setAttribute('class', 'oc-eyebrow-dot');
@@ -146,7 +182,10 @@ export function renderChromeRuleAndEyebrow(
 
     const shifted: ResolvedChromeElement = {
       ...eyebrow,
-      x: eyebrow.x + dotR * 2 + dotGap,
+      x:
+        eyebrow.style.textAnchor === 'middle' || eyebrow.style.textAnchor === 'end'
+          ? eyebrow.x
+          : eyebrow.x + dotR * 2 + dotGap,
     };
     renderChromeElement(g, shifted, 'oc-eyebrow', 'eyebrow', measureText, true, ctx);
   }
@@ -162,6 +201,7 @@ export function renderChrome(
   g.setAttribute('class', 'oc-chrome');
 
   const { chrome, measureText } = layout;
+  ctx.bodyFamily = layout.theme.fonts.family;
   renderChromeRuleAndEyebrow(g, chrome, measureText, ctx);
   if (chrome.title) {
     renderChromeElement(g, chrome.title, 'oc-title', 'title', measureText, undefined, ctx);
