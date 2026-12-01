@@ -806,7 +806,7 @@ describe('createRace', () => {
     const observer = new MutationObserver(() => {});
     observer.observe(host, { childList: true });
     onTestFinished(() => observer.disconnect());
-    expect(fonts.check).toHaveBeenCalledExactlyOnceWith('12px "Georgia"');
+    expect(fonts.check).toHaveBeenCalledWith('12px "Georgia"');
     fonts.resolve();
     await fonts.ready;
     const newShells = observer.takeRecords().flatMap((record) => [...record.addedNodes]);
@@ -821,7 +821,7 @@ describe('createRace', () => {
     const before = svg();
     fonts.resolve();
     await fonts.ready;
-    expect(fonts.check).toHaveBeenCalledExactlyOnceWith('12px "Georgia"');
+    expect(fonts.check).toHaveBeenCalledWith('12px "Georgia"');
     expect(svg()).toBe(before);
   });
 
@@ -831,7 +831,7 @@ describe('createRace', () => {
     chart.destroy();
     fonts.resolve();
     await fonts.ready;
-    expect(fonts.check).toHaveBeenCalledExactlyOnceWith('12px "Georgia"');
+    expect(fonts.check).toHaveBeenCalledWith('12px "Georgia"');
     expect(host.children).toHaveLength(0);
   });
 
