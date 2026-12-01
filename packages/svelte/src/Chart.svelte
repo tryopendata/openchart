@@ -89,7 +89,7 @@ let {
   onplacementtoolchange?: (tool: AnnotationPlacementTool | null) => void;
   /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
   interaction?: InteractionMode;
-  /** Selection outline color. Changing it recreates the chart, like theme. */
+  /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
   selectedElement?: ElementRef;
   highlight?: string[] | null;
@@ -154,26 +154,21 @@ let prevSpec = '';
 let mountedConfig = '';
 let prevRevision: string | number | undefined;
 let previousSelectedElement: ElementRef | undefined;
+let mountedAppearance = '';
 
 // Effect 1: Mount/recreate chart when mount options change.
 // Reads spec via untrack() so spec changes don't trigger full recreate.
 $effect(() => {
-  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
-  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
+  const resolvedTheme = untrack(() => mergeThemeConfig(ctxTheme?.(), theme));
+  const resolvedDarkMode = untrack(() => darkMode ?? ctxDarkMode?.());
   const resolvedRenderer = renderer;
   // Read spec without tracking - spec changes handled in Effect 2
   const currentSpec = untrack(() => spec);
 
-  const config = JSON.stringify([
-    resolvedTheme,
-    resolvedDarkMode,
-    resolvedRenderer,
-    selectionColor,
-    rowHover,
-    autoResize,
-  ]);
+  const config = JSON.stringify([resolvedRenderer, selectionColor, rowHover, autoResize]);
   if (instance && config === mountedConfig) return;
   mountedConfig = config;
+  mountedAppearance = JSON.stringify([resolvedTheme, resolvedDarkMode]);
   readerBinding.detach();
   instance?.destroy();
 
@@ -199,6 +194,16 @@ $effect(() => {
   untrack(() => syncReader());
   prevSpec = JSON.stringify(currentSpec);
   prevRevision = options.revision;
+});
+
+$effect(() => {
+  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
+  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
+  const appearance = JSON.stringify([resolvedTheme, resolvedDarkMode]);
+  if (appearance !== mountedAppearance) {
+    mountedAppearance = appearance;
+    untrack(() => instance?.setTheme({ theme: resolvedTheme, darkMode: resolvedDarkMode }));
+  }
 });
 
 $effect(() => {

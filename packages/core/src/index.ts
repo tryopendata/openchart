@@ -38,6 +38,7 @@ export {
   CATEGORICAL_FILL_PALETTE_DARK,
   CATEGORICAL_PALETTE,
   CATEGORICAL_PALETTE_DARK,
+  canonicalSchemeName,
   checkPaletteDistinguishability,
   contrastRatio,
   DIVERGING_PALETTES,

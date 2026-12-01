@@ -251,6 +251,23 @@ function collectTokenPairs(
   return Object.keys(pairs).length > 0 ? pairs : undefined;
 }
 
+function collectRampPairs(config: ThemeConfig): ResolvedTheme['_rampPairs'] {
+  if (!config.colors || Array.isArray(config.colors)) return undefined;
+  const result: NonNullable<ResolvedTheme['_rampPairs']> = {};
+  for (const kind of ['sequential', 'diverging'] as const) {
+    const ramps = config.colors[kind];
+    if (ramps) {
+      result[kind] = Object.fromEntries(
+        Object.entries(ramps).map(([name, stops]) => [
+          name,
+          stops.map((stop) => (typeof stop === 'string' ? undefined : stop)),
+        ]),
+      );
+    }
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
 /**
  * Parse a hex color to sRGB relative luminance (WCAG 2.1).
  * Returns 0 for invalid/unparseable colors.
@@ -405,6 +422,7 @@ export function resolveTheme(
   const neutral = deriveNeutralRamp(merged.colors.text, merged.colors.background, dark);
   const authoredColors =
     userTheme?.colors && !Array.isArray(userTheme.colors) ? userTheme.colors : {};
+  const rampPairs = userTheme ? collectRampPairs(userTheme) : undefined;
   return {
     ...merged,
     _authored: userTheme,
@@ -422,5 +440,6 @@ export function resolveTheme(
     },
     isDark: dark,
     _tokenPairs: userTheme ? collectTokenPairs(userTheme) : undefined,
+    ...(rampPairs ? { _rampPairs: rampPairs } : {}),
   } as ResolvedTheme;
 }

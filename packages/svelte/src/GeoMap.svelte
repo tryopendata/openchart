@@ -83,7 +83,7 @@ onMount(() => {
 let prevSpec = '';
 let mountedConfig = '';
 
-// Effect 1: Mount/recreate map on theme/darkMode changes.
+// Effect 1: Mount the map and apply appearance changes.
 $effect(() => {
   const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
   const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
@@ -92,8 +92,10 @@ $effect(() => {
   if (instance && config === mountedConfig) return;
   mountedConfig = config;
 
-  readerBinding.detach();
-  instance?.destroy();
+  if (instance) {
+    instance.setTheme({ theme: resolvedTheme, darkMode: resolvedDarkMode });
+    return;
+  }
 
   const options: GeoMapMountOptions = {
     theme: resolvedTheme,

@@ -206,7 +206,7 @@ export interface GeoMapInstance {
   setLabelInventory(options?: LabelInventoryOptions): void;
   /** Re-compile and re-render with a new spec. */
   update(spec: GeoMapSpec): void;
-  /** Replace theme overrides and dark mode; in-place re-rendering is pending. */
+  /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   /** Re-compile at current container dimensions. */
   resize(): void;
@@ -258,6 +258,7 @@ export function createGeoMap(
   let currentSpec = spec;
   let currentLayout: GeoMapLayout;
   let destroyed = false;
+  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
   let readerOwned = false;
   const readerListeners = new Set<(event: ReaderHostEvent) => void>();
   const emitReader = (kind: ReaderHostEvent['kind']) => {
@@ -444,7 +445,7 @@ export function createGeoMap(
   // Resolve the effective font the same way compile() will.
   function resolveEffectiveFont(candidate = currentSpec): string {
     return (
-      options?.theme?.fonts?.family ??
+      appearance.theme?.fonts?.family ??
       candidate.theme?.fonts?.family ??
       resolveFontFamily(container)
     );
@@ -480,12 +481,12 @@ export function createGeoMap(
 
   function compile(candidate = currentSpec, measure = measureText): GeoMapLayout {
     const { width, height } = getContainerDimensions(candidate);
-    const darkMode = resolveDarkMode(options?.darkMode);
+    const darkMode = resolveDarkMode(appearance.darkMode);
 
     const compileOpts: CompileOptions = {
       width,
       height,
-      theme: options?.theme,
+      theme: appearance.theme,
       darkMode,
       watermark: options?.watermark,
       measureText: measure,
@@ -940,18 +941,20 @@ export function createGeoMap(
   // Render + update
   // ---------------------------------------------------------------------------
 
-  function render(): void {
+  function render(suppressEntrance = false): void {
     const focusedMark = captureMarkFocus(svgElement);
     hideTooltip();
     // Cancel the running entrance; one still waiting to be seen re-arms.
-    entrance.reset();
+    const wasWaiting = entrance.reset();
     if (fillTransitionHandle) {
       fillTransitionHandle.cancel();
       fillTransitionHandle = null;
     }
     const animate = entrance.claim(
       layoutHasContent(currentLayout),
-      !!currentLayout.animation?.enter && !playback.isPlaybackSpec(currentSpec),
+      !!currentLayout.animation?.enter &&
+        !playback.isPlaybackSpec(currentSpec) &&
+        (!suppressEntrance || wasWaiting),
     );
 
     // Render new SVG before removing old to avoid a paint gap
@@ -978,7 +981,7 @@ export function createGeoMap(
       svg: newSvg,
       layout: currentLayout,
       spec: currentSpec,
-      darkMode: resolveDarkMode(options?.darkMode),
+      darkMode: resolveDarkMode(appearance.darkMode),
     });
     const labelDesc = newSvg.querySelector('desc[data-geo-label-inventory]');
     if (labelDesc) {
@@ -1326,7 +1329,7 @@ export function createGeoMap(
   // Initialize
   // ---------------------------------------------------------------------------
 
-  if (resolveDarkMode(options?.darkMode)) {
+  if (resolveDarkMode(appearance.darkMode)) {
     container.classList.add('oc-dark');
   }
 
@@ -1334,16 +1337,21 @@ export function createGeoMap(
   currentLayout = compile();
   render();
 
-  // Recompile once after webfonts load
-  const fontsPending = scheduleFontReload(
-    fontFamily,
-    () => !destroyed,
-    () => {
-      fontsReloadPending = true;
-      resize();
-    },
-  );
-  container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
+  // Recompile once after webfonts load, ignoring superseded font checks.
+  let fontWatchGeneration = 0;
+  function watchCurrentFont(): void {
+    const generation = ++fontWatchGeneration;
+    const fontsPending = scheduleFontReload(
+      fontFamily,
+      () => !destroyed && generation === fontWatchGeneration,
+      () => {
+        fontsReloadPending = true;
+        resize();
+      },
+    );
+    container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
+  }
+  watchCurrentFont();
 
   // Setup responsive resizing
   if (options?.autoResize !== false) {
@@ -1388,8 +1396,20 @@ export function createGeoMap(
   }
   const instance: GeoMapInstance = {
     update,
-    /** Stub: storing appearance and re-rendering without entrance animation is pending. */
-    setTheme(_options: Pick<MountOptions, 'theme' | 'darkMode'>): void {},
+    setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
+      if (destroyed) return;
+      appearance = { theme: next.theme, darkMode: next.darkMode };
+      const nextFont = resolveEffectiveFont();
+      const changed = nextFont !== fontFamily;
+      if (changed) {
+        fontFamily = nextFont;
+        measureText = createMeasureText(nextFont);
+      }
+      currentLayout = compile();
+      container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
+      render(true);
+      if (changed) watchCurrentFont();
+    },
     resize,
     export: exportChart,
     setLabelInventory(next) {

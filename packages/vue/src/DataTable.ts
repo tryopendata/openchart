@@ -155,7 +155,7 @@ export const DataTable = /* @__PURE__ */ defineComponent({
       },
     );
 
-    // Recreate when theme or darkMode change
+    // Apply theme and dark mode changes in place
     watch(
       [
         () => props.theme,
@@ -164,9 +164,7 @@ export const DataTable = /* @__PURE__ */ defineComponent({
         () => contextDarkMode?.value,
       ],
       () => {
-        if (!containerRef.value) return;
-        destroyTable();
-        mountTable();
+        instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() });
       },
     );
 

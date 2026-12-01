@@ -1,6 +1,9 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
+import { VizDarkModeKey } from '../context';
 import { DataTable } from '../DataTable';
 
 // ---------------------------------------------------------------------------
@@ -128,4 +131,32 @@ describe('DataTable', () => {
     expect(wrapper.attributes('style')).toContain('border');
     wrapper.unmount();
   });
+});
+
+it.each([
+  'prop',
+  'provider',
+] as const)('updates DataTable appearance in place from %s', async (source) => {
+  const mounts = vi.spyOn(vanilla, 'createTable');
+  const mode = ref<'off' | 'force'>('off');
+  const initialDarkMode: 'off' = 'off';
+  const view = mount(DataTable, {
+    props: { spec: tableSpec, ...(source === 'prop' ? { darkMode: initialDarkMode } : {}) },
+    global: { provide: { [VizDarkModeKey]: mode } },
+  });
+  try {
+    await flushPromises();
+    expect(mounts).toHaveBeenCalledTimes(1);
+    const instance = mounts.mock.results[0].value;
+    const setTheme = vi.spyOn(instance, 'setTheme');
+    if (source === 'prop') await view.setProps({ darkMode: 'force' });
+    else mode.value = 'force';
+    await flushPromises();
+    expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' });
+    expect(mounts).toHaveBeenCalledTimes(1);
+    expect(view.element.classList.contains('oc-dark')).toBe(true);
+  } finally {
+    view.unmount();
+    mounts.mockRestore();
+  }
 });

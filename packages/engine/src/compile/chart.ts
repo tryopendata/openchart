@@ -84,6 +84,7 @@ import { buildRenderSpec, desugarRowColumn } from './render-spec';
 import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
 import { emitSpecWarnings } from './spec-sugar';
+import { applyThemeScheme } from './theme-scheme';
 import { resolveYouDrawIt } from './you-draw-it';
 
 /** Merge the spec theme with host overrides, then adapt for dark mode. */
@@ -113,6 +114,8 @@ export function compileChartInternal(
   }
 
   const theme = resolveCompileTheme(chartSpec.theme, options, chartSpec.locale);
+
+  chartSpec = applyThemeScheme(chartSpec, theme);
 
   // Emitted once the layout resolves (facets emit them with their panels).
   const seriesWarnings = [

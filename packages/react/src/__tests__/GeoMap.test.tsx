@@ -1,7 +1,9 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeoMap } from '../GeoMap';
+import { VizThemeProvider } from '../ThemeContext';
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -303,4 +305,34 @@ it('forwards scoped camera metadata through the stable imperative instance', asy
   instance.setCamera(camera, { viewId: 'texas' });
   expect(changed).toHaveBeenLastCalledWith(camera, { viewId: 'texas' });
   result.unmount();
+});
+
+it.each([
+  'prop',
+  'provider',
+] as const)('updates GeoMap appearance in place from %s', async (source) => {
+  const mounts = vi.spyOn(vanilla, 'createGeoMap');
+  try {
+    const component = (mode: 'off' | 'force') =>
+      source === 'prop' ? (
+        <GeoMap spec={mapSpec} darkMode={mode} />
+      ) : (
+        <VizThemeProvider theme={undefined} darkMode={mode}>
+          <GeoMap spec={mapSpec} />
+        </VizThemeProvider>
+      );
+    const view = render(component('off'));
+    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
+    const instance = mounts.mock.results[0].value;
+    const setTheme = vi.spyOn(instance, 'setTheme');
+    view.rerender(component('force'));
+    await waitFor(() =>
+      expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' }),
+    );
+    expect(mounts).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('.oc-dark')).not.toBeNull();
+    view.unmount();
+  } finally {
+    mounts.mockRestore();
+  }
 });

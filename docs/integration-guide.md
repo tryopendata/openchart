@@ -295,7 +295,7 @@ let darkMode: DarkMode = $state("off");
 </div>
 ```
 
-The `darkMode` prop is reactive. Changing it destroys and recreates the chart instance with the new dark mode setting. The engine handles all color adaptations automatically (background swap, text inversion, palette brightness adjustment).
+The `darkMode` prop is reactive. Changing it applies the new mode in place through `setTheme()`, preserving the instance and its interaction state. Theme prop and provider changes use the same path for charts, tables and geo maps.
 
 ### Vanilla
 
@@ -305,7 +305,7 @@ import { createChart } from "@opendata-ai/openchart-vanilla";
 const chart = createChart(container, spec, { darkMode: "auto" });
 ```
 
-In vanilla mode, `darkMode: 'auto'` checks `window.matchMedia('(prefers-color-scheme: dark)')` at mount time. To react to live system preference changes, destroy and recreate the chart, or use a framework wrapper which handles this for you.
+In vanilla mode, `darkMode: 'auto'` checks `window.matchMedia('(prefers-color-scheme: dark)')` at mount time. Call `chart.setTheme({ darkMode: 'auto' })` to check again when the system preference changes; `auto` does not add a listener. The call replaces the mount-level theme and dark mode, so include `theme` if you want to retain a mount-level override.
 
 ### useDarkMode hook
 
