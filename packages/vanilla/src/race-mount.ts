@@ -10,6 +10,7 @@ import type {
   RaceSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
+import { matchLocale } from '@opendata-ai/openchart-core';
 import {
   layoutRace,
   prepareRace,
@@ -190,7 +191,8 @@ export function createRace(
   { theme, darkMode, autoResize = true, watermark, onWarn, initialState }: RaceMountOptions = {},
 ): RaceInstance {
   const warn = onWarn && ((warning: CompileWarning) => onWarn(warning.message));
-  let model = prepareRace(spec, { onWarn: warn });
+  let currentSpec = spec;
+  let model = prepareRace(spec, { onWarn: warn, theme });
   const idScope = pageIdScope.next('race');
   const exportLifetime = new AbortController();
   let destroyed = false;
@@ -311,8 +313,17 @@ export function createRace(
   function setTheme({ theme, darkMode }: Pick<RaceMountOptions, 'theme' | 'darkMode'>) {
     if (destroyed) return;
     const nextAppearance = { theme, darkMode };
-    const nextFont = resolveFont(model, font, nextAppearance);
-    const nextLayout = compileLayout(model, nextFont, dimensions(model), nextAppearance);
+    const effectiveLocale =
+      model.spec.locale ?? theme?.locale ?? model.spec.theme.locale ?? 'en-US';
+    const nextLocale = matchLocale(effectiveLocale) ?? 'en-US';
+    const nextModel =
+      nextLocale !== model.locale || theme?.locale !== appearance.theme?.locale
+        ? prepareRace(currentSpec, { onWarn: warn, previousModel: model, theme })
+        : model;
+    const nextFont = resolveFont(nextModel, font, nextAppearance);
+    const nextLayout = compileLayout(nextModel, nextFont, dimensions(nextModel), nextAppearance);
+    if (nextModel !== model) session.retime(sessionTiming(nextModel), nextModel.periodLabels);
+    model = nextModel;
     appearance = nextAppearance;
     font = nextFont;
     render(nextLayout);
@@ -329,13 +340,18 @@ export function createRace(
 
   function update(nextSpec: RaceSpec) {
     if (destroyed) return;
-    const next = prepareRace(nextSpec, { onWarn: warn, previousModel: model });
+    const next = prepareRace(nextSpec, {
+      onWarn: warn,
+      previousModel: model,
+      theme: appearance.theme,
+    });
     if (destroyed) return;
     const nextFont = resolveFont(next, font);
     const nextLayout = compileLayout(next, nextFont);
     const focus = focusedControl();
     const anchor = playbackTimingChanged(model, next) ? detachViewForRetime() : undefined;
     model = next;
+    currentSpec = nextSpec;
     font = nextFont;
     session.retime(sessionTiming(model), model.periodLabels);
     render(nextLayout, focus, anchor);

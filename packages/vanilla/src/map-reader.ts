@@ -5,6 +5,7 @@ import type {
   ReaderChangeMeta,
   ReaderComparisonOperand,
 } from '@opendata-ai/openchart-core';
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 import {
   buildGeoReaderIndex,
   compareReaderValues,
@@ -132,7 +133,7 @@ export function createGeoReader(
       {
         id: 'difference',
         label: 'B − A',
-        absolute: result.absolute,
+        absolute: formatRawNumber(result.absolute, instance.layout.theme.locale),
         unit: result.unit,
         ...(options.comparison === 'relative'
           ? result.relative === undefined
@@ -142,7 +143,9 @@ export function createGeoReader(
                     ? 'Relative change is unavailable from zero.'
                     : 'Relative change from a negative baseline requires explicit permission.',
               }
-            : { relative: `${(result.relative * 100).toFixed(1)}%` }
+            : {
+                relative: `${(result.relative * 100).toFixed(1).replace('.', formatRawNumber(1.1, instance.layout.theme.locale).charAt(1))}%`,
+              }
           : {}),
       },
     ];

@@ -184,6 +184,7 @@ export {
   formatNumber,
   formatOrdinal,
   formatPercent,
+  formatRawNumber,
   isYearContext,
   resolveNumberFormatter,
 } from './locale/index';

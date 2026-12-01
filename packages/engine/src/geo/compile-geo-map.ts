@@ -25,6 +25,7 @@ import {
   computeChrome,
   estimateTextWidth,
   formatNumber,
+  formatRawNumber,
   getBreakpoint,
   getHeightClass,
   HPAD_COMPACT_FRACTION,
@@ -42,6 +43,7 @@ import { resolveAnimation } from '../compiler/animation';
 import { assertKindType, compileKind } from '../compiler/kind';
 import { normalizeGeoMapSpec } from '../compiler/normalize';
 import { validateGeoMapSpec } from '../compiler/validation/geo-map';
+import { localeWarnings } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { resolveChromeLayout } from '../layout/shared';
 import {
@@ -322,7 +324,14 @@ function compileGeoMapImpl(
   const sugarWarnings: string[] = [];
   const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
   const { spec: mapSpec, warnings } = compileKind(expandedSpec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
-  emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
+  emitSpecWarnings(
+    [
+      ...sugarWarnings,
+      ...warnings,
+      ...localeWarnings(mapSpec.locale ?? options.theme?.locale ?? mapSpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   // 2. Validate geo features
   const topology = validateGeoFeatures(mapSpec.geo);
@@ -623,11 +632,13 @@ function compileGeoMapImpl(
     showChoroplethLegend && colorEncoding && unit
       ? measureGeoKeyText(unit, keyTextWidth, keyStyle, measureKeyText)
       : undefined;
-  const keyFormat = colorEncoding?.format ? buildD3Formatter(colorEncoding.format) : undefined;
+  const keyFormat = colorEncoding?.format
+    ? buildD3Formatter(colorEncoding.format, theme.locale)
+    : undefined;
   const neutralContext = classScale
     ? mapNeutralClassContext(
         classScale,
-        keyFormat ?? ((value) => formatNumber(value)),
+        keyFormat ?? ((value) => formatNumber(value, theme.locale)),
         Object.values(theme.colors.diverging).map(
           (colors) => colors[Math.floor(colors.length / 2)],
         ),
@@ -686,7 +697,9 @@ function compileGeoMapImpl(
     let lines = 1,
       width = 0;
     if (mapSpec.colorKey?.activeValue && channel) {
-      const format = buildD3Formatter(channel.format) ?? formatNumber;
+      const format =
+        buildD3Formatter(channel.format, theme.locale) ??
+        ((value) => formatNumber(value, theme.locale));
       const domain = channel.scale?.domain;
       const clamp =
         channel.scale?.type !== 'threshold' &&
@@ -915,7 +928,9 @@ function compileGeoMapImpl(
       (row) => measureSideText(row.text, row.style.fontSize, row.style.fontWeight).width,
     ),
   );
-  const pointFormatter = buildD3Formatter(pointColor?.format) ?? formatNumber;
+  const pointFormatter =
+    buildD3Formatter(pointColor?.format, theme.locale) ??
+    ((value) => formatNumber(value, theme.locale));
   const sideRangeLabel = (scale: ClassScale, index: number, format: (value: number) => string) => {
     const lo = index ? scale.breaks[index - 1] : undefined;
     const hi = scale.breaks[index];
@@ -964,7 +979,7 @@ function compileGeoMapImpl(
               NO_DATA_LABEL_GAP +
               measureSideText('No data', sideLabelStyle.fontSize).width
           : 0,
-        rangeWidth(classScale, keyFormat ?? formatNumber),
+        rangeWidth(classScale, keyFormat ?? ((value) => formatNumber(value, theme.locale))),
         rangeWidth(pointClassScale, pointFormatter),
         measuredSizeContent?.width ?? 0,
         ...[colorEncoding, pointColor].flatMap((channel) =>
@@ -1182,7 +1197,9 @@ function compileGeoMapImpl(
   const droppedFeatures: string[] = [];
 
   // 13. Build color scale + feature marks
-  const formatter = buildD3Formatter(mapSpec.encoding?.color?.format) ?? formatNumber;
+  const formatter =
+    buildD3Formatter(mapSpec.encoding?.color?.format, theme.locale) ??
+    ((value) => formatNumber(value, theme.locale));
   const formatQuantitative = (value: unknown): string => {
     const number = finiteNumber(value);
     return number === undefined ? 'No data' : formatter(number);
@@ -1191,7 +1208,10 @@ function compileGeoMapImpl(
   const formatPointValue = (channel: { format?: string }, value: unknown): string => {
     const number = finiteNumber(value);
     if (number === undefined) return 'No data';
-    return (buildD3Formatter(channel.format) ?? formatNumber)(number);
+    return (
+      buildD3Formatter(channel.format, theme.locale) ??
+      ((value) => formatNumber(value, theme.locale))
+    )(number);
   };
   // The theme's own neutral ramp, so a warm or cool theme gets a warm or cool
   // "no data" gray instead of an uninvited zinc.
@@ -1969,6 +1989,11 @@ function compileGeoMapImpl(
 
   // 17. Accessibility
   const a11yDataField = colorEncoding?.field;
+  const rawText = (value: unknown, quantitative: boolean) =>
+    typeof value === 'number' ||
+    (quantitative && typeof value === 'string' && finiteNumber(value) !== undefined)
+      ? formatRawNumber(value, theme.locale)
+      : String(value ?? '');
   const a11y = {
     altText:
       authoredDescription ?? describeGeoMap(geoFeatures.length, colorEncoding, pointMarks.length),
@@ -1977,11 +2002,18 @@ function compileGeoMapImpl(
         .filter((m) => m.data)
         .map((m) => [
           m.name ?? String(m.id),
-          a11yDataField ? String(m.data?.[a11yDataField] ?? '') : '',
+          a11yDataField
+            ? rawText(m.data?.[a11yDataField], colorEncoding?.type === 'quantitative')
+            : '',
         ]),
       ...pointMarks.map((pm) => [
         pm.key,
-        mapSpec.points?.color ? String(pm.data[mapSpec.points.color.field] ?? '') : '',
+        mapSpec.points?.color
+          ? rawText(
+              pm.data[mapSpec.points.color.field],
+              mapSpec.points.color.type === 'quantitative',
+            )
+          : '',
       ]),
     ],
     role: 'img' as const,
@@ -1989,7 +2021,7 @@ function compileGeoMapImpl(
   };
 
   if (!authoredDescription && showChoroplethLegend && classScale) {
-    a11y.altText += `. Color ranges: ${classScale.colors.map((_, index) => classIntervalText(classScale, index, formatter)).join('; ')}.`;
+    a11y.altText += `. Color ranges: ${classScale.colors.map((_, index) => classIntervalText(classScale, index, buildD3Formatter(mapSpec.encoding?.color?.format) ?? formatNumber)).join('; ')}.`;
   }
 
   // 18. Resolve focus

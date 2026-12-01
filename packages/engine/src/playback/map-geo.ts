@@ -35,6 +35,7 @@ export interface GeoPlaybackContext {
   plan: GeoPlan;
   scales: GeoMapFrozenScales;
   periodLabels: string[];
+  locale: string;
   /** Display name per feature id, for the features the base layout names. */
   names: Map<string, string>;
   /** Data key per feature id, the reverse of `scales.featureIds`. */
@@ -154,5 +155,5 @@ export function geoPlaybackContext(
     if (mark.name) names.set(String(mark.id), mark.name);
   }
   const keys = new Map([...scales.featureIds].map(([key, id]) => [String(id), key]));
-  return { plan, scales, periodLabels, names, keys };
+  return { plan, scales, periodLabels, names, keys, locale: layout.theme.locale };
 }

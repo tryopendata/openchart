@@ -1,4 +1,5 @@
 import type { A11yMetadata } from '@opendata-ai/openchart-core';
+import { formatPeriodLabels } from './period-labels';
 import type { RaceModel } from './types';
 
 const MAX_PERIOD_ROWS = 60;
@@ -17,7 +18,12 @@ export function raceA11yLeaders(model: RaceModel, t: number): string[] {
 }
 
 function describeRace(model: RaceModel, first: number[], last: number[]): string {
-  const { matrix, periodLabels } = model;
+  const { matrix, spec } = model;
+  const periodFormat = spec.race.period === false ? undefined : spec.race.period.format;
+  const periodLabels = formatPeriodLabels(matrix.periods, {
+    ...spec.encoding.time,
+    format: periodFormat ?? spec.encoding.time.format,
+  });
   const startLabel = periodLabels[0];
   const endLabel = periodLabels[periodLabels.length - 1];
   const lead = (ranked: number[], period: string) =>

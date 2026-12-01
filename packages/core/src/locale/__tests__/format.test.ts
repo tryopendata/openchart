@@ -721,3 +721,13 @@ describe('localized formatting', () => {
     ]);
   });
 });
+
+it('preserves raw digits and exponent notation when localizing decimal symbols', () => {
+  expect(
+    [1234.56789, -0.000000123456789, 1e21, NaN, Infinity].map((value) =>
+      format.formatRawNumber(value, 'de-DE'),
+    ),
+  ).toEqual(['1234,56789', '-1,23456789e-7', '1e+21', 'NaN', 'Infinity']);
+  expect(format.formatRawNumber(1234.56789, 'en-US')).toBe('1234.56789');
+  expect(format.formatRawNumber('001234.567890', 'de-DE')).toBe('001234,567890');
+});
