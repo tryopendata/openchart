@@ -1,5 +1,23 @@
 # Changelog
 
+## [9.7.0](https://github.com/tryopendata/openchart/compare/core-v9.6.1...core-v9.7.0) (2026-12-01)
+
+Themes can set the chrome title font, alignment, a source prefix and a logo, format numbers and dates in nine locales, pair continuous ramps for dark mode, and change in place with `setTheme`.
+
+### Added
+
+- `ThemeConfig.locale` and `spec.locale` (on every spec type, overriding the theme) format numbers and dates in `en-US`, `en-GB`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`, `pt-PT`, `it-IT` or `nl-NL`. Axes, tooltips, data labels, tables, legends, endpoint labels, readers, maps, map playback, races, sankeys and graphs use it, and label fitting measures the localized text. A locale swaps symbols, never precision: output is the en-US output with the locale's separators. Alt text stays English. An unsupported or empty locale falls back to en-US and reports a warning through `onWarn`.
+- `SUPPORTED_LOCALES`, `SupportedLocale`, `isSupportedLocale()` and `matchLocale()` (which also accepts bare languages such as `de`), and `formatRawNumber()` for full-precision values in a locale.
+- Chrome elements accept `fontFamily`, `textAlign` (`left`, `center` or `right`) and, for the source, a display `prefix` that leaves the authored text unchanged. Every renderer, static output and export paints them; chrome measures in the family it paints.
+- `ThemeConfig.logo` places a `ThemeLogo` (`src` as a PNG or SVG data URL, `height`, optional `width`, `position` and `alt`) in a corner of charts, tables, maps and graphs; `null` clears an inherited logo and a spec's `chrome.logo: false` hides it. A logo with any other source, or a non-positive height, is a validation error. `isSafeLogoSource()` checks a source.
+- Sequential and diverging palettes accept `{ light, dark }` stop pairs, resolved for the current mode like categorical pairs.
+- Chart, table and map instances gain `setTheme({ theme, darkMode })`, which restyles in place without replaying the entrance and keeps selection, focus, open tooltips, drags and table search. React, Vue and Svelte components use it when `theme` or `darkMode` changes instead of recreating the chart.
+- Mounts re-lay out once when a chrome font family (a title font, for example) finishes loading, as they already did for the body font.
+
+### Changed
+
+- Single-import bundle budgets for `createTable`, `createSankey`, `createBarList` and the React and Vue Sankey and DataTable wrappers are raised for the locale definitions and chrome code those entries use.
+
 ## [9.6.1](https://github.com/tryopendata/openchart/compare/core-v9.6.0...core-v9.6.1) (2026-11-30)
 
 ### Fixed
