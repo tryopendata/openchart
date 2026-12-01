@@ -177,12 +177,8 @@ export const GeoMap = /* @__PURE__ */ defineComponent({
 
     // Apply theme and dark mode changes in place
     watch(
-      [
-        () => props.theme,
-        () => props.darkMode,
-        () => contextTheme?.value,
-        () => contextDarkMode?.value,
-      ],
+      // Structural, so an inline theme object that is re-created each render does not re-apply.
+      [() => JSON.stringify(resolveTheme()), () => resolveDarkMode()],
       () => {
         instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() });
       },

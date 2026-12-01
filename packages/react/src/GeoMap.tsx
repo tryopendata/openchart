@@ -173,7 +173,10 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
 
   useEffect(() => {
     const previous = mountedAppearance.current;
-    if (previous.theme !== theme || previous.darkMode !== resolvedDarkMode) {
+    if (
+      JSON.stringify(previous.theme) !== JSON.stringify(theme) ||
+      previous.darkMode !== resolvedDarkMode
+    ) {
       instanceRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
       mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
     }

@@ -137,7 +137,10 @@ export function DataTable({
   // Apply appearance changes to the mounted table.
   useEffect(() => {
     const previous = mountedAppearance.current;
-    if (previous.theme !== theme || previous.darkMode !== resolvedDarkMode) {
+    if (
+      JSON.stringify(previous.theme) !== JSON.stringify(theme) ||
+      previous.darkMode !== resolvedDarkMode
+    ) {
       tableRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
       mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
     }
