@@ -44,18 +44,20 @@ const SELECTION_COLOR_PROPERTY = '--oc-table-selection-color';
 // Chrome rendering
 // ---------------------------------------------------------------------------
 
-function createChromeText(element: ResolvedChromeElement, className: string): HTMLElement {
+function createChromeText(
+  element: ResolvedChromeElement,
+  className: string,
+  bodyFamily: string,
+  explicitAlign?: boolean,
+): HTMLElement {
   const link = element.href && isSafeLink(element.href) ? document.createElement('a') : null;
   const text = link ?? document.createElement('div');
   text.className = className;
   text.textContent = chromeText(element);
-  if (element.style.fontFamily) text.style.fontFamily = element.style.fontFamily;
-  text.style.textAlign =
-    element.style.textAnchor === 'middle'
-      ? 'center'
-      : element.style.textAnchor === 'end'
-        ? 'right'
-        : 'left';
+  if (element.style.fontFamily !== bodyFamily) text.style.fontFamily = element.style.fontFamily;
+  if (element.style.textAnchor === 'middle') text.style.textAlign = 'center';
+  else if (element.style.textAnchor === 'end') text.style.textAlign = 'right';
+  else if (explicitAlign) text.style.textAlign = 'left';
   if (link) {
     link.classList.add('oc-chrome-link');
     link.setAttribute('href', element.href!);
@@ -108,12 +110,22 @@ function renderChromeBlock(
     }
 
     if (chrome.title) {
-      const title = createChromeText(chrome.title, 'oc-table-title');
+      const title = createChromeText(
+        chrome.title,
+        'oc-table-title',
+        layout.theme.fonts.family,
+        layout.theme.chrome.title.textAlign === 'left',
+      );
       if (topLogo) positionChromeText(title, chrome.title);
       div.appendChild(title);
     }
     if (chrome.subtitle) {
-      const subtitle = createChromeText(chrome.subtitle, 'oc-table-subtitle');
+      const subtitle = createChromeText(
+        chrome.subtitle,
+        'oc-table-subtitle',
+        layout.theme.fonts.family,
+        layout.theme.chrome.subtitle.textAlign === 'left',
+      );
       if (topLogo) positionChromeText(subtitle, chrome.subtitle);
       div.appendChild(subtitle);
     }
@@ -128,10 +140,24 @@ function renderChromeBlock(
   div.className = 'oc-chrome oc-chrome-footer';
 
   if (chrome.source) {
-    div.appendChild(createChromeText(chrome.source, 'oc-table-source'));
+    div.appendChild(
+      createChromeText(
+        chrome.source,
+        'oc-table-source',
+        layout.theme.fonts.family,
+        layout.theme.chrome.source.textAlign === 'left',
+      ),
+    );
   }
   if (chrome.footer) {
-    div.appendChild(createChromeText(chrome.footer, 'oc-table-footer-text'));
+    div.appendChild(
+      createChromeText(
+        chrome.footer,
+        'oc-table-footer-text',
+        layout.theme.fonts.family,
+        layout.theme.chrome.footer.textAlign === 'left',
+      ),
+    );
   }
 
   return div;
@@ -492,14 +518,12 @@ export function renderTable(
   const footerChrome = layout.chrome.logo?.position.startsWith('top')
     ? { ...layout.chrome, logo: undefined }
     : layout.chrome;
-  let footer = createAttributionFooter(footerChrome, layout.width ?? 600, layout.measureText);
-  if (!footer && footerChrome.logo) {
-    footer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    footer.setAttribute('width', '100%');
-    footer.setAttribute('height', String(footerChrome.bottomHeight));
-    footer.setAttribute('viewBox', `0 0 ${layout.width ?? 600} ${footerChrome.bottomHeight}`);
-    renderChromeLogo(footer, footerChrome, 0, createRenderContext());
-  }
+  const footer = createAttributionFooter(
+    footerChrome,
+    layout.width ?? 600,
+    layout.measureText,
+    createRenderContext({ bodyFamily: layout.theme.fonts.family }),
+  );
   if (footer) wrapper.appendChild(footer);
 
   // Animation: stamp CSS custom properties and add oc-animate class BEFORE

@@ -209,6 +209,7 @@ export function renderBarListSVG(
   opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
+  ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, a11y, animation } = layout;
   const animate = ctx.interactive && opts?.animate && !!animation?.enter;
 

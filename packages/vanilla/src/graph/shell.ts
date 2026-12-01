@@ -135,14 +135,17 @@ export function createGraphShell(
         const heading = document.createElement(tag);
         heading.className = className;
         heading.textContent = chromeText(element);
-        if (element.style.fontFamily) heading.style.fontFamily = element.style.fontFamily;
-        heading.style.textAlign =
-          element.style.textAnchor === 'middle'
-            ? 'center'
-            : element.style.textAnchor === 'end'
-              ? 'right'
-              : 'left';
+        if (element.style.fontFamily !== next.theme.fonts.family)
+          heading.style.fontFamily = element.style.fontFamily;
+        if (element.style.textAnchor === 'middle') heading.style.textAlign = 'center';
+        else if (element.style.textAnchor === 'end') heading.style.textAlign = 'right';
+        else if (
+          next.theme.chrome[className === 'oc-title' ? 'title' : 'subtitle'].textAlign === 'left'
+        )
+          heading.style.textAlign = 'left';
         if (topLogo) {
+          heading.style.fontSize = `${element.style.fontSize}px`;
+          heading.style.lineHeight = String(element.style.lineHeight);
           heading.style.position = 'absolute';
           heading.style.left = `${element.x}px`;
           heading.style.top = `${element.y}px`;
@@ -159,14 +162,16 @@ export function createGraphShell(
       chromeEl.style.display = chromeEl.childElementCount ? '' : 'none';
       footer?.remove();
       const footerChrome = topLogo ? { ...next.chrome, logo: undefined } : next.chrome;
-      footer = createAttributionFooter(footerChrome, next.dimensions.width);
-      if (!footer && footerChrome.logo) {
-        footer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        footer.setAttribute('width', '100%');
-        footer.setAttribute('height', String(footerChrome.bottomHeight));
-        footer.setAttribute('viewBox', `0 0 ${next.dimensions.width} ${footerChrome.bottomHeight}`);
-        renderChromeLogo(footer, footerChrome, 0, createRenderContext());
-      }
+      footer = createAttributionFooter(
+        footerChrome,
+        next.dimensions.width,
+        undefined,
+        createRenderContext({ bodyFamily: next.theme.fonts.family }),
+      );
+      if (legendEl)
+        legendEl.style.top = topLogo
+          ? `${next.chrome.topHeight + next.theme.spacing.padding}px`
+          : '';
       footerHeight = footer ? next.chrome.bottomHeight : 0;
       if (surface) surface.style.height = `calc(100% - ${footerHeight}px)`;
       if (footer) {
@@ -184,7 +189,11 @@ export function createGraphShell(
      */
     syncChromeInset(): void {
       const legendW = legendEl?.offsetWidth ?? 0;
-      chromeEl.style.right = legendW > 0 ? `${legendW + 24}px` : '';
+      chromeEl.style.right = chromeEl.querySelector('.oc-chrome-logo')
+        ? ''
+        : legendW > 0
+          ? `${legendW + 24}px`
+          : '';
     },
 
     getSize(): { width: number; height: number } {

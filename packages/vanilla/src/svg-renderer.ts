@@ -73,6 +73,7 @@ export function renderChartSVG(
   },
 ): SVGElement {
   const ctx = opts?.context ?? createRenderContext();
+  ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
   const interactive = ctx.interactive && opts?.interactive !== false;
   // Entrance stamps (`--oc-*` timing vars, mark indexes, stack reveals) only
