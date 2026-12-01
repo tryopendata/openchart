@@ -8,6 +8,7 @@ import {
   type RaceMarkDef,
 } from '@opendata-ai/openchart-core';
 import { resolveCompileTheme } from '../compile/chart';
+import { emitSpecWarnings } from '../compile/spec-sugar';
 import { raceA11y } from './a11y';
 import { resolveRaceColors } from './colors';
 import { truncateRaceLabel } from './layout-bar';
@@ -85,5 +86,10 @@ export function layoutRace(
       height: fontSize,
     }));
   const base = raceLayoutBase(model, options, measureText);
+  if (base.theme.locale !== model.locale) {
+    const message = `Race layout locale ${base.theme.locale} differs from prepared model locale ${model.locale}; prepare the model with the same theme.`;
+    base.warnings = [...(base.warnings ?? []), raceSpecWarning(message)];
+    emitSpecWarnings([message], options.onWarn);
+  }
   return layoutForRaceMark(model, base, options.mark ?? model.spec.mark, measureText);
 }

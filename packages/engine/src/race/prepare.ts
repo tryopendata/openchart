@@ -2,10 +2,12 @@ import {
   type CompileWarning,
   computeFieldFormatContext,
   resolveTheme,
+  type ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import { resolveCompileTheme } from '../compile/chart';
 import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
 import { compileKind } from '../compiler/kind';
+import { localeWarnings } from '../compiler/validation/locale';
 import { validateRaceSpec } from '../compiler/validation/race';
 import { resolveFieldFormatter } from '../format/field-format';
 import { resolvePlayback } from '../playback/options';
@@ -151,7 +153,6 @@ function prepareRanking(
     context: { ...computeFieldFormatContext(values()), locale },
     surfaceFormat: labels?.format,
     channelFormat: encoding.value.format,
-    values: values(),
   });
   return { matrix, timeline, periodLabels, formatValue };
 }
@@ -163,7 +164,7 @@ const RACE_KIND = {
 };
 
 /**
- * Validate and prepare the size-independent race model.
+ * Validate and prepare the size-independent race model, including its resolved formatting locale.
  * @throws {Error} Aggregated spec validation errors or a non-race spec.
  * @throws {RaceDataError} Duplicate rows, too few periods, or no finite values.
  * @throws {RangeError} The step multiplied by the period intervals overflows.
@@ -173,7 +174,7 @@ export function prepareRace(
   options: {
     onWarn?: (w: CompileWarning) => void;
     previousModel?: RaceModel;
-    theme?: import('@opendata-ai/openchart-core').ThemeConfig;
+    theme?: ThemeConfig;
   },
 ): RaceModel {
   const { spec: normalized, warnings } = compileKind(
@@ -182,6 +183,9 @@ export function prepareRace(
     'prepareRace received a non-race spec. Set type to "race" or use the matching compiler.',
   );
 
+  warnings.push(
+    ...localeWarnings(normalized.locale ?? options.theme?.locale ?? normalized.theme?.locale),
+  );
   const warn = createRaceWarn(warnings, options.onWarn);
   const { encoding, race } = normalized;
   const locale = resolveCompileTheme(
@@ -215,6 +219,7 @@ export function prepareRace(
   const frameColors = resolveRaceColors(colorAssignment.slotsFor(palette.length), palette);
 
   const model: RaceModel = {
+    locale,
     spec: normalized,
     specWatermark: authoredWatermark(spec, normalized.watermark),
     matrix,

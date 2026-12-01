@@ -1,5 +1,6 @@
 import { resolveCompileTheme } from '../compile/chart';
 import { resolveThemeScheme } from '../compile/theme-scheme';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * TileMap compilation pipeline.
  *
@@ -37,6 +38,7 @@ import {
   adaptTheme,
   CATEGORICAL_PALETTE,
   computeChrome,
+  computeFieldFormatContext,
   estimateTextWidth,
   getBreakpoint,
   HPAD_COMPACT_FRACTION,
@@ -178,7 +180,14 @@ export function compileTileMapFrame(
     TILE_MAP_KIND,
     TILE_MAP_WRONG_TYPE,
   );
-  emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
+  emitSpecWarnings(
+    [
+      ...sugarWarnings,
+      ...warnings,
+      ...localeWarnings(tilemapSpec.locale ?? options.theme?.locale ?? tilemapSpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   // Resolve watermark: explicit spec value wins, then options fallback, then default true.
   const rawWatermark = spec.watermark;
@@ -336,7 +345,7 @@ function compileQuantitative(
   // Encoding-level format (v8 canonical) wins over deprecated top-level valueFormat
   const formatter = resolveFieldFormatter({
     surfaceFormat: tilemapSpec.encoding.value.format ?? tilemapSpec.valueFormat,
-    values,
+    context: { ...computeFieldFormatContext(values), locale: theme.locale },
   });
   // The theme's own neutrals, so a warm or cool theme gets matching empty cells.
   const neutralFill = isDarkMode ? theme.colors.neutral[800] : theme.colors.neutral[100];
@@ -419,8 +428,12 @@ function compileQuantitative(
   }
 
   const tooltipDescriptors = buildTooltips(tiles);
+  const englishFormatter = resolveFieldFormatter({
+    surfaceFormat: tilemapSpec.encoding.value.format ?? tilemapSpec.valueFormat,
+    values,
+  });
   const a11y = {
-    altText: `Tile map of US states showing values from ${formatter(min)} to ${formatter(max)}`,
+    altText: `Tile map of US states showing values from ${englishFormatter(min)} to ${englishFormatter(max)}`,
     dataTableFallback: tiles.map((t) => [t.stateCode, t.formattedValue]),
     role: 'img',
     keyboardNavigable: tiles.length > 0,

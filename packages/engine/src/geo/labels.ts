@@ -75,7 +75,6 @@ function fieldText(
       ? resolveFieldFormatter({
           context: { ...computeFieldFormatContext(rows.map((row) => row[channel.field])), locale },
           channelFormat: channel.format,
-          values: rows.map((row) => row[channel.field]),
         })
       : undefined;
   return (row) => {

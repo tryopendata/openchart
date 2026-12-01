@@ -3,7 +3,7 @@ import type {
   GeoMapLayout,
   GeoReaderSelection,
 } from '@opendata-ai/openchart-core';
-import { buildD3Formatter, formatNumber } from '@opendata-ai/openchart-core';
+import { buildD3Formatter, formatNumber, formatRawNumber } from '@opendata-ai/openchart-core';
 import { type GeoReaderIndex, geoColorKeyPosition } from '@opendata-ai/openchart-engine';
 import { createRenderContext, type RenderContext } from './render-context';
 
@@ -51,17 +51,9 @@ export function renderStaticGeoColorKeys(
     const group = node('g', { 'data-geo-distribution': scope, role: 'img' }, undefined, ctx);
     const line = Math.ceil(layout.theme.fonts.sizes.small * 1.4);
     const noun = scope === 'features' ? 'Regions' : 'Points';
-    const rangeFormat =
-      buildD3Formatter(key.format, layout.theme.locale) ??
-      ((value: number) => formatNumber(value, layout.theme.locale));
     const bound = (value: number | null | undefined, fallback: string) =>
-      value == null
-        ? fallback
-        : layout.theme.locale === 'en-US'
-          ? String(value)
-          : rangeFormat(value);
-    const count = (value: number) =>
-      layout.theme.locale === 'en-US' ? String(value) : formatNumber(value, layout.theme.locale);
+      value == null ? fallback : formatRawNumber(value, layout.theme.locale);
+    const count = (value: number) => formatRawNumber(value, layout.theme.locale);
     group.append(
       text(layout, bounds.x, bounds.y + layout.theme.fonts.sizes.small, `${noun} per range`, ctx),
     );

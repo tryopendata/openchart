@@ -11,6 +11,8 @@
  * previews that category via the same highlight code path.
  */
 
+import { formatNumber } from '@opendata-ai/openchart-core';
+
 /** Escape a string for safe interpolation into innerHTML. */
 function escapeHtml(str: string): string {
   return str
@@ -49,6 +51,8 @@ export interface GraphLegendCallbacks {
   interactive: boolean;
   /** Whether to show per-category counts. */
   counts: boolean;
+  /** Current compilation locale, including theme updates. */
+  locale?: () => string;
   /** Toggle a node category's emphasis. */
   onToggle(value: string): void;
   /** Hover a node category (null on leave) for a live preview. */
@@ -119,7 +123,7 @@ export function createGraphLegend(
       `<span class="oc-graph-legend-swatch" style="background:${escapeHtml(entry.color)}"></span>` +
       `<span class="oc-graph-legend-label">${escapeHtml(entry.label)}</span>` +
       (callbacks.counts && entry.count != null
-        ? `<span class="oc-graph-legend-count">${entry.count.toLocaleString()}</span>`
+        ? `<span class="oc-graph-legend-count">${formatNumber(entry.count, callbacks.locale?.())}</span>`
         : '');
     return el;
   }
@@ -131,7 +135,7 @@ export function createGraphLegend(
       `<span class="oc-graph-legend-swatch oc-graph-legend-swatch--line" style="background:${escapeHtml(entry.color)}"></span>` +
       `<span class="oc-graph-legend-label">${escapeHtml(entry.label)}</span>` +
       (callbacks.counts && entry.count != null
-        ? `<span class="oc-graph-legend-count">${entry.count.toLocaleString()}</span>`
+        ? `<span class="oc-graph-legend-count">${formatNumber(entry.count, callbacks.locale?.())}</span>`
         : '');
     return el;
   }

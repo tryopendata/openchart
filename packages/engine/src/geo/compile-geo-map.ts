@@ -23,16 +23,14 @@ import {
   adaptTheme,
   buildD3Formatter,
   computeChrome,
-  computeFieldFormatContext,
-  defaultNumberFormatter,
   estimateTextWidth,
   formatNumber,
+  formatRawNumber,
   getBreakpoint,
   getHeightClass,
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   pickLabelColor,
-  resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
 import { geoArea, geoPath } from 'd3-geo';
 import { feature as topoFeature, mesh as topoMesh } from 'topojson-client';
@@ -45,6 +43,7 @@ import { resolveAnimation } from '../compiler/animation';
 import { assertKindType, compileKind } from '../compiler/kind';
 import { normalizeGeoMapSpec } from '../compiler/normalize';
 import { validateGeoMapSpec } from '../compiler/validation/geo-map';
+import { localeWarnings } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { resolveChromeLayout } from '../layout/shared';
 import {
@@ -325,7 +324,14 @@ function compileGeoMapImpl(
   const sugarWarnings: string[] = [];
   const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
   const { spec: mapSpec, warnings } = compileKind(expandedSpec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
-  emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
+  emitSpecWarnings(
+    [
+      ...sugarWarnings,
+      ...warnings,
+      ...localeWarnings(mapSpec.locale ?? options.theme?.locale ?? mapSpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   // 2. Validate geo features
   const topology = validateGeoFeatures(mapSpec.geo);
@@ -570,15 +576,6 @@ function compileGeoMapImpl(
         classScale ?? undefined,
       );
     }
-    if (continuousContent && theme.locale !== 'en-US') {
-      const context = { ...computeFieldFormatContext(colorValues), locale: theme.locale };
-      const fmt =
-        resolveNumberFormatter(legendChannel.format, context) ?? defaultNumberFormatter(context);
-      continuousContent.ticks = continuousContent.ticks.map((tick) => ({
-        ...tick,
-        label: fmt(tick.value),
-      }));
-    }
     if (continuousContent) {
       const caption = mapLegendCaptionCandidate(colorEncoding, mapFields?.[colorEncoding.field]);
       legendTitle = caption.title || undefined;
@@ -775,16 +772,6 @@ function compileGeoMapImpl(
           pointClassScale,
         )
       : null;
-
-  if (pointContinuousContent && pointColorChannel && theme.locale !== 'en-US') {
-    const context = { ...computeFieldFormatContext(pointColorValues), locale: theme.locale };
-    const fmt =
-      resolveNumberFormatter(pointColorChannel.format, context) ?? defaultNumberFormatter(context);
-    pointContinuousContent.ticks = pointContinuousContent.ticks.map((tick) => ({
-      ...tick,
-      label: fmt(tick.value),
-    }));
-  }
 
   const pointCaption = pointColor
     ? mapLegendCaptionCandidate(pointColor, mapFields?.[pointColor.field])
@@ -1902,12 +1889,7 @@ function compileGeoMapImpl(
             label: ch.title ?? ch.field,
             role: 'value',
             source: { field: ch.field, channel: 'tooltip' },
-            value:
-              ch.type === 'quantitative'
-                ? theme.locale === 'en-US'
-                  ? formatQuantitative(val)
-                  : formatPointValue(ch, val)
-                : String(val),
+            value: ch.type === 'quantitative' ? formatQuantitative(val) : String(val),
           });
         }
       }
@@ -1961,12 +1943,7 @@ function compileGeoMapImpl(
               label: ch.title ?? ch.field,
               role: 'value',
               source: { field: ch.field, channel: 'tooltip' },
-              value:
-                ch.type === 'quantitative'
-                  ? theme.locale === 'en-US'
-                    ? formatQuantitative(val)
-                    : formatPointValue(ch, val)
-                  : String(val),
+              value: ch.type === 'quantitative' ? formatPointValue(ch, val) : String(val),
             });
           }
         }
@@ -2012,6 +1989,11 @@ function compileGeoMapImpl(
 
   // 17. Accessibility
   const a11yDataField = colorEncoding?.field;
+  const rawText = (value: unknown, quantitative: boolean) =>
+    typeof value === 'number' ||
+    (quantitative && typeof value === 'string' && finiteNumber(value) !== undefined)
+      ? formatRawNumber(value, theme.locale)
+      : String(value ?? '');
   const a11y = {
     altText:
       authoredDescription ?? describeGeoMap(geoFeatures.length, colorEncoding, pointMarks.length),
@@ -2021,21 +2003,16 @@ function compileGeoMapImpl(
         .map((m) => [
           m.name ?? String(m.id),
           a11yDataField
-            ? colorEncoding?.type === 'quantitative' &&
-              theme.locale !== 'en-US' &&
-              finiteNumber(m.data?.[a11yDataField]) !== undefined
-              ? formatQuantitative(m.data?.[a11yDataField])
-              : String(m.data?.[a11yDataField] ?? '')
+            ? rawText(m.data?.[a11yDataField], colorEncoding?.type === 'quantitative')
             : '',
         ]),
       ...pointMarks.map((pm) => [
         pm.key,
         mapSpec.points?.color
-          ? theme.locale !== 'en-US' &&
-            mapSpec.points.color.type === 'quantitative' &&
-            finiteNumber(pm.data[mapSpec.points.color.field]) !== undefined
-            ? formatPointValue(mapSpec.points.color, pm.data[mapSpec.points.color.field])
-            : String(pm.data[mapSpec.points.color.field] ?? '')
+          ? rawText(
+              pm.data[mapSpec.points.color.field],
+              mapSpec.points.color.type === 'quantitative',
+            )
           : '',
       ]),
     ],

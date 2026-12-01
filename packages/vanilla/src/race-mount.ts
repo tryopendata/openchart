@@ -10,6 +10,7 @@ import type {
   RaceSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
+import { matchLocale } from '@opendata-ai/openchart-core';
 import {
   layoutRace,
   prepareRace,
@@ -312,13 +313,17 @@ export function createRace(
   function setTheme({ theme, darkMode }: Pick<RaceMountOptions, 'theme' | 'darkMode'>) {
     if (destroyed) return;
     const nextAppearance = { theme, darkMode };
-    const nextFont = resolveFont(model, font, nextAppearance);
-    let nextLayout = compileLayout(model, nextFont, dimensions(model), nextAppearance);
-    if (nextLayout.layout.theme.locale !== view?.layout.theme.locale) {
-      model = prepareRace(currentSpec, { onWarn: () => {}, previousModel: model, theme });
-      nextLayout = compileLayout(model, nextFont, dimensions(model), nextAppearance);
-      session.retime(sessionTiming(model), model.periodLabels);
-    }
+    const effectiveLocale =
+      model.spec.locale ?? theme?.locale ?? model.spec.theme.locale ?? 'en-US';
+    const nextLocale = matchLocale(effectiveLocale) ?? 'en-US';
+    const nextModel =
+      nextLocale !== model.locale || theme?.locale !== appearance.theme?.locale
+        ? prepareRace(currentSpec, { onWarn: warn, previousModel: model, theme })
+        : model;
+    const nextFont = resolveFont(nextModel, font, nextAppearance);
+    const nextLayout = compileLayout(nextModel, nextFont, dimensions(nextModel), nextAppearance);
+    if (nextModel !== model) session.retime(sessionTiming(nextModel), nextModel.periodLabels);
+    model = nextModel;
     appearance = nextAppearance;
     font = nextFont;
     render(nextLayout);

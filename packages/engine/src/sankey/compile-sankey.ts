@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Sankey diagram compilation pipeline.
  *
@@ -35,6 +36,7 @@ import {
   computeFieldFormatContext,
   defaultNumberFormatter,
   estimateTextWidth,
+  formatRawNumber,
 } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -256,7 +258,14 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
     sugarWarnings,
   );
   const { spec: sankeySpec, warnings } = compileKind(expandedSpec, SANKEY_KIND, WRONG_TYPE);
-  emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
+  emitSpecWarnings(
+    [
+      ...sugarWarnings,
+      ...warnings,
+      ...localeWarnings(sankeySpec.locale ?? options.theme?.locale ?? sankeySpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   // Resolve format: encoding-level (v8 canonical) wins over deprecated top-level valueFormat
   const resolvedValueFormat = sankeySpec.encoding.value.format;
@@ -365,7 +374,6 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
       ...computeFieldFormatContext(measuredData.map((r) => r[valueField])),
       locale: theme.locale,
     },
-    values: measuredData.map((r) => r[valueField]),
   });
 
   // 5b. Pre-compute legend to reserve vertical space
@@ -640,7 +648,7 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
     dataTableFallback: linkMarks.map((l) => [
       l.sourceId,
       l.targetId,
-      theme.locale === 'en-US' ? String(l.value) : flowFmt(l.value),
+      formatRawNumber(l.value, theme.locale),
     ]),
     role: 'img',
     keyboardNavigable: nodeMarks.length > 0,

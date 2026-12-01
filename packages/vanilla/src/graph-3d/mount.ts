@@ -1037,6 +1037,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
       legendController = createGraphLegend(shell.legendEl, view, {
         interactive: cfg.interactive,
         counts: cfg.counts,
+        locale: () => compilation.theme.locale,
         onToggle: (value) => toggleLegendCategory(value),
         onHover: (value) => {
           const field = compilation.legendField;

@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Graph compilation pipeline.
  *
@@ -334,7 +335,13 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
     GRAPH_KIND,
     'compileGraph received a non-graph spec. Use compileChart or compileTable instead.',
   );
-  emitSpecWarnings(warnings, options.onWarn);
+  emitSpecWarnings(
+    [
+      ...warnings,
+      ...localeWarnings(graphSpec.locale ?? options.theme?.locale ?? graphSpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   const numDimensions = resolveNumDimensions(graphSpec, options.onWarn);
 

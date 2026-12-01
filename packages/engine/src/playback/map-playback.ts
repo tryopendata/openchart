@@ -215,7 +215,13 @@ function compileTileBase(plan: TilePlan, options: CompileOptions, run: MapRunTim
 export function compileTileMapPlayback(spec: unknown, options: CompileOptions): TileMapPlayback {
   const collector = collectWarnings(options);
   const plan = planTilePlayback(spec, collector.warn);
-  const run = resolveMapRun(plan.series, plan.prepared.block, plan.time);
+  const run = resolveMapRun(
+    plan.series,
+    plan.prepared.block,
+    plan.time,
+    resolveCompileTheme(plan.prepared.normalized.theme, options, plan.prepared.normalized.locale)
+      .locale,
+  );
   // A compile with no room to draw returns before building tiles, and every frame is empty.
   const { layout, tiles } = compileTileBase(plan, collector.options, run);
   const overlaysAt = tilePeriodOverlay(run, layout);
@@ -256,7 +262,13 @@ export function compileTileMapAtPlayhead(
 ): TileMapLayout & PlaybackOverlayLayout {
   const collector = collectWarnings(options);
   const plan = planTilePlayback(spec, collector.warn);
-  const run = resolveMapRun(plan.series, plan.prepared.block, plan.time);
+  const run = resolveMapRun(
+    plan.series,
+    plan.prepared.block,
+    plan.time,
+    resolveCompileTheme(plan.prepared.normalized.theme, options, plan.prepared.normalized.locale)
+      .locale,
+  );
   const t = staticPlayhead(run, options);
   const layout = compileTileMapFrame(tileFrameSpec(plan, t), collector.options, tileScope(plan));
   return { ...layout, playbackOverlays: tilePeriodOverlay(run, layout)(t) };

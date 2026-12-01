@@ -6,7 +6,12 @@ import {
   type RaceTableGeometry,
   truncateToWidth,
 } from '@opendata-ai/openchart-core';
-import { layoutRace, prepareRace, raceGeometryAt } from '@opendata-ai/openchart-engine';
+import {
+  formatPeriodLabels,
+  layoutRace,
+  prepareRace,
+  raceGeometryAt,
+} from '@opendata-ai/openchart-engine';
 import type { RenderContext } from '../render-context';
 import { setAttrs } from '../renderers/svg-dom';
 import type { StaticRenderOptions } from '../static-render';
@@ -176,6 +181,11 @@ export function renderRaceStaticParts(
   });
   const t = model.timeline.periodCount - 1;
   const period = model.periodLabels[t];
+  const periodFormat = model.spec.race.period === false ? undefined : model.spec.race.period.format;
+  const englishPeriod = formatPeriodLabels(model.matrix.periods, {
+    ...model.spec.encoding.time,
+    format: periodFormat ?? model.spec.encoding.time.format,
+  })[t];
   const geometry = raceGeometryAt(model, layout, t);
   const svg = factory.svg('svg');
   const id = ctx.ids.next('oc-root');
@@ -229,7 +239,7 @@ ${[
       .join(' ');
     setAttrs(svg, {
       role: 'img',
-      'aria-label': `${layout.chrome.title?.text || 'Race chart'} (${period})`,
+      'aria-label': `${layout.chrome.title?.text || 'Race chart'} (${englishPeriod})`,
       'aria-describedby': descriptionId,
     });
     svg.append(description);

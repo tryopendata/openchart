@@ -33,12 +33,11 @@ function formatTemporalLabels(
   const allFirstOfMonth = dates.every(({ date }) => date.getUTCDate() === 1);
   const allJanuary = dates.every(({ date }) => date.getUTCMonth() === 0);
   const formatDate = buildTemporalFormatter(
-    format ?? (allFirstOfMonth ? (allJanuary ? '%Y' : '%b %Y') : '%b %-d, %Y'),
+    format || (allFirstOfMonth ? (allJanuary ? '%Y' : '%b %Y') : '%b %-d, %Y'),
     locale,
-  )!;
-  return dates.map(({ value, year, date }) =>
-    year && format === undefined ? String(value) : formatDate(date),
   );
+  if (!formatDate) throw new Error('Unable to build the automatic period formatter.');
+  return dates.map(({ value, year, date }) => (year && !format ? String(value) : formatDate(date)));
 }
 
 /**
@@ -58,7 +57,6 @@ export function formatPeriodLabels(
     const format = resolveFieldFormatter({
       context: { ...computeFieldFormatContext(periods.map(({ value }) => value)), locale },
       channelFormat: time.format,
-      values: periods.map(({ value }) => value),
     });
     return periods.map(({ value }) => format(Number(value)));
   }

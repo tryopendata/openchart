@@ -11,7 +11,7 @@ import type {
 import {
   buildD3Formatter,
   computeFieldFormatContext,
-  formatNumber,
+  formatRawNumber,
 } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -59,9 +59,6 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
           locale: layout.theme.locale,
         },
         channelFormat: channel.format,
-        values: (kind === 'feature' ? spec.data : (spec.points?.data ?? [])).map(
-          (row) => row[channel.field],
-        ),
       });
       formatters.set(key, format);
     }
@@ -195,9 +192,7 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
                   ? 'No data'
                   : format
                     ? format(numeric)
-                    : layout.theme.locale === 'en-US'
-                      ? String(numeric)
-                      : formatNumber(numeric, layout.theme.locale)
+                    : formatRawNumber(numeric, layout.theme.locale)
                 : String(raw),
         };
       },
