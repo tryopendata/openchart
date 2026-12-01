@@ -251,10 +251,14 @@ compileChart(spec, { width, height, dev: import.meta.env.DEV });
 
 ## Colorblind-safe palettes
 
-The default categorical palette interleaves hues so adjacent slots stay separated under the common color vision deficiencies. Two tools keep it that way:
+At the default threshold of 15, the light stroke palette passes deuteranopia and the dark stroke palette passes tritanopia. The remaining array/deficiency combinations fail. See [each array's result and nearest pair](design-system.md#categorical-palette) for all four deficiencies. Two tools help inspect palettes:
 
-- `simulateColorBlindness(color, type)` and `checkPaletteDistinguishability(colors, type)` from `@opendata-ai/openchart-core`, covering `protanopia`, `deuteranopia`, `tritanopia`, and `achromatopsia`.
-- The `testing--a11y--colorblind-palette-audit` story renders the default palette through all four simulations and is pinned by the visual regression suite, so palette changes get reviewed against it.
+- `simulateColorBlindness(color, type)` and `checkPaletteDistinguishability(colors, type, minDistance?)` from `@opendata-ai/openchart-core`, covering `protanopia`, `deuteranopia`, `tritanopia`, and `achromatopsia`.
+- The `testing--a11y--colorblind-palette-audit` story renders the default palette through all four simulations; its visual baseline tracks simulation output. `palette-a11y.test.ts` guards measured distance floors and default-threshold results.
+
+The check uses CIE76 distance in simulated Lab space, with a default `minDistance` of 15. This is a heuristic for small categorical marks: it exceeds the roughly 2.3-unit just-noticeable difference and rejects the measured confusable deuteranopia pairs at 7.15 and 12.04, while blue/orange passes all three chromatic simulations. Existing sRGB-distance thresholds must be retuned. See the [color accessibility API](reference/colors.md).
+
+Under the Machado model, tritanopia results are less reliable than protanopia and deuteranopia results.
 
 For guaranteed series identification independent of color, combine palettes with [pattern fills](#pattern-fills).
 

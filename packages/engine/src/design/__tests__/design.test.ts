@@ -1,5 +1,5 @@
 import type { ChartSpec, ReaderSelection } from '@opendata-ai/openchart-core';
-import { FLUID_SPRING } from '@opendata-ai/openchart-core';
+import { broadsheet, essay, FLUID_SPRING, terminal, wire } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../compile';
 import { resolveAnimation } from '../../compiler/animation';
@@ -28,6 +28,51 @@ const spec: ChartSpec = {
   },
 };
 describe('design contracts', () => {
+  it.each([
+    { name: 'essay', theme: essay },
+    { name: 'wire', theme: wire },
+    { name: 'broadsheet', theme: broadsheet },
+    { name: 'terminal', theme: terminal },
+  ])('$name compiles without type.small-axis', ({ theme }) => {
+    const diagnostics: ReturnType<typeof diagnoseChart> = [];
+    const layout = compileChart(
+      { ...spec, theme },
+      {
+        width: 600,
+        height: 400,
+        onDiagnostic: (item) => diagnostics.push(item),
+      },
+    );
+    expect(diagnostics.filter((item) => item.code === 'type.small-axis')).toEqual([]);
+    expect(layout.theme.fonts.sizes.axisTick).toBeGreaterThanOrEqual(12);
+  });
+
+  it('still diagnoses an authored 10px axis', () => {
+    const authored: ChartSpec = { ...spec, theme: { fonts: { sizes: { axisTick: 10 } } } };
+    const diagnostics: ReturnType<typeof diagnoseChart> = [];
+    compileChart(authored, {
+      width: 600,
+      height: 400,
+      onDiagnostic: (item) => diagnostics.push(item),
+    });
+    expect(diagnostics.filter((item) => item.code === 'type.small-axis')).toEqual([
+      {
+        code: 'type.small-axis',
+        path: '/theme/fonts/sizes/axisTick',
+        origin: 'author',
+        status: 'failed',
+        severity: 'info',
+        viewport: { width: 600, height: 400 },
+        message: 'Axis labels are smaller than the 12px editorial target.',
+        fix: {
+          label: 'Use 12px axis labels',
+          precondition: JSON.stringify(authored),
+          changes: [{ op: 'set', path: '/theme/fonts/sizes/axisTick', value: 12 }],
+        },
+      },
+    ]);
+  });
+
   it('does not silently rebind ambiguous or unkeyed observations', () => {
     const ids = resolveObservationIdentities(
       [{ id: 1 }, { id: '1' }, { id: null }, { id: 'same' }, { id: 'same' }],

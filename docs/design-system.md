@@ -34,13 +34,12 @@ except the tooltip.
 
 ### Categorical palette
 
-Six hues, cyan in slot 1. The hue order is cyan (215°) → ochre (70°) → blue
+Six hues, cyan in slot 1. The hue order is cyan (216°) → ochre (70°) → blue
 (262°) → rose (350°) → green (155°) → violet (300°), chosen so every
 adjacent pair (including the wrap from violet back to cyan) is at least
 80° apart. Lightness alternates (high/low/high/low/high/high) rather than
-matching across slots: color-vision deficiency collapses hue and only
-lightness survives, and a matched-lightness draft of this ramp failed the
-repo's own Brettel CVD simulator on the ochre/rose and blue/violet pairs.
+matching across slots: color-vision deficiency can reduce hue separation,
+while differences in lightness can survive.
 Strokes carry more chroma than fills (a fill is the same hue, roughly 0.03
 lighter and 0.03 lower chroma), so a bar or slice never shouts as loud as a
 line drawn beside it. Dark-mode variants raise lightness by roughly 0.08–0.10
@@ -48,12 +47,12 @@ and trim chroma instead of reusing the light hexes.
 
 | Slot | Hue | Stroke (light) | OKLCH | Fill (light) | OKLCH | Stroke (dark) | Fill (dark) |
 |---|---|---|---|---|---|---|---|
-| 1 | cyan | `#06b6d4` | 0.715 / 0.126 / 215 | `#51bccc` | 0.739 / 0.100 / 209 | `#22d3ee` | `#72cedc` |
-| 2 | ochre | `#e29e47` | 0.750 / 0.130 / 70 | `#dda96b` | 0.770 / 0.100 / 70 | `#f9be78` | `#f3c898` |
+| 1 | cyan | `#0a879e` | 0.575 / 0.100 / 216 | `#1390a0` | 0.599 / 0.100 / 209 | `#22d3ee` | `#72cedc` |
+| 2 | ochre | `#bf7e1f` | 0.646 / 0.130 / 70 | `#b58245` | 0.645 / 0.100 / 69 | `#f9be78` | `#f3c898` |
 | 3 | blue | `#4170cb` | 0.559 / 0.150 / 262 | `#587fc8` | 0.601 / 0.120 / 262 | `#6591e1` | `#7698d6` |
 | 4 | rose | `#b2417f` | 0.550 / 0.161 / 350 | `#bf6291` | 0.619 / 0.131 / 350 | `#d771a4` | `#d281a8` |
-| 5 | green | `#3ca368` | 0.640 / 0.130 / 155 | `#62ab7d` | 0.681 / 0.101 / 155 | `#6ebf8c` | `#82ba95` |
-| 6 | violet | `#a584dc` | 0.679 / 0.130 / 300 | `#ae96da` | 0.719 / 0.100 / 300 | `#bca1ed` | `#c2afe7` |
+| 5 | green | `#3ca368` | 0.640 / 0.130 / 155 | `#57a072` | 0.645 / 0.101 / 155 | `#6ebf8c` | `#82ba95` |
+| 6 | violet | `#9c7bd2` | 0.650 / 0.130 / 300 | `#9981c3` | 0.651 / 0.100 / 300 | `#bca1ed` | `#c2afe7` |
 
 Source: `packages/core/src/colors/palettes.ts`: `CATEGORICAL_PALETTE`,
 `CATEGORICAL_FILL_PALETTE`, `CATEGORICAL_PALETTE_DARK`,
@@ -90,12 +89,53 @@ facet, or direct-label instead of adding a seventh hue.
 Source: `packages/core/src/colors/palettes.ts`: `CATEGORICAL_EXTENDED_PALETTE`.
 Built by interleaving hue (+40° from each base slot) with lightness
 alternating ±0.12, then rotated so slot 7 sits 105° from cyan and never
-neighbors it on a seven-slice pie wrap. Every array (the four base arrays
-plus this extended ramp) clears `checkPaletteDistinguishability` at
-`minDistance` 30 for deuteranopia and protanopia; this is guarded by
-`packages/core/src/colors/__tests__/palette-a11y.test.ts`, which also asserts
-stroke contrast ≥ 2.2:1 on white and ≥ 3:1 on `#09090b`, fill contrast ≥
-2.0:1 light / 3:1 dark, and adjacent-slot hue delta ≥ 80° including the wrap.
+neighbors it on a seven-slice pie wrap.
+
+Machado severity-1.0 simulation uses a heuristic CIE76 threshold of 15 for
+small categorical marks. It rejects the measured confusable deuteranopia
+pairs at 7.15 and 12.04, while accepting blue/orange under all three
+chromatic simulations. Small marks need more separation than the roughly
+2.3-unit just-noticeable difference; 15 sits between the confusable pairs
+measured here and the clearly distinct ones. This is a screening heuristic,
+not a guarantee of accessibility.
+
+Under the Machado model, tritanopia results are less reliable than protanopia and deuteranopia results.
+
+The light stroke array passes deuteranopia and the dark stroke array passes
+tritanopia. Every other array/deficiency combination fails. All five arrays
+previously passed deuteranopia and protanopia under the simplified matrices
+and sRGB threshold of 30. Below are the nearest pairs after simulation and
+hex rounding; a palette passes when its nearest distance is at least 15.
+
+| Array | Deficiency | Nearest pair | CIE76 distance | Result at 15 |
+|---|---|---|---:|---|
+| Stroke light | deuteranopia | `#0a879e` / `#9c7bd2` | 17.92 | Pass |
+| Stroke light | protanopia | `#4170cb` / `#9c7bd2` | 10.30 | Fail |
+| Stroke light | tritanopia | `#0a879e` / `#3ca368` | 9.72 | Fail |
+| Stroke light | achromatopsia | `#bf7e1f` / `#9c7bd2` | 0.39 | Fail |
+| Fill light | deuteranopia | `#1390a0` / `#9981c3` | 11.52 | Fail |
+| Fill light | protanopia | `#587fc8` / `#9981c3` | 7.86 | Fail |
+| Fill light | tritanopia | `#1390a0` / `#587fc8` | 8.50 | Fail |
+| Fill light | achromatopsia | `#b58245` / `#9981c3` | 0.00 | Fail |
+| Stroke dark | deuteranopia | `#22d3ee` / `#bca1ed` | 6.21 | Fail |
+| Stroke dark | protanopia | `#6591e1` / `#bca1ed` | 10.63 | Fail |
+| Stroke dark | tritanopia | `#6591e1` / `#6ebf8c` | 16.37 | Pass |
+| Stroke dark | achromatopsia | `#6ebf8c` / `#bca1ed` | 0.00 | Fail |
+| Fill dark | deuteranopia | `#72cedc` / `#c2afe7` | 6.72 | Fail |
+| Fill dark | protanopia | `#7698d6` / `#c2afe7` | 12.90 | Fail |
+| Fill dark | tritanopia | `#7698d6` / `#82ba95` | 13.19 | Fail |
+| Fill dark | achromatopsia | `#7698d6` / `#d281a8` | 1.14 | Fail |
+| Extended | deuteranopia | `#b086eb` / `#65b1f6` | 4.25 | Fail |
+| Extended | protanopia | `#b086eb` / `#65b1f6` | 14.08 | Fail |
+| Extended | tritanopia | `#00bfc0` / `#65b1f6` | 8.58 | Fail |
+| Extended | achromatopsia | `#00bfc0` / `#65b1f6` | 0.37 | Fail |
+
+The palettes retain their colors. Use labels, patterns or dash styles for
+series identification. `packages/core/src/colors/__tests__/palette-a11y.test.ts`
+guards each measured nearest distance with a 0.5-unit tolerance, retains
+the default-threshold results, and checks contrast and adjacent-slot hue
+separation. See the [color accessibility API](reference/colors.md) for
+simulation details and threshold tuning.
 
 ### Neutral ramp
 

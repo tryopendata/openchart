@@ -120,9 +120,9 @@ const DEFICIENCIES: Array<{ type: ColorBlindnessType | 'normal'; label: string }
 ];
 
 /**
- * The default categorical palette under each simulated deficiency. Adjacent
- * swatches in a row should remain distinguishable; if a palette change makes
- * two neighbors merge in any row, this baseline catches it.
+ * The default categorical palette under each simulated deficiency. The
+ * baseline records how each row looks, so a palette or simulation change shows
+ * up here; the measured pair distances live in docs/design-system.md.
  */
 export const ColorblindPaletteAudit: Story = () => (
   <div
@@ -133,7 +133,7 @@ export const ColorblindPaletteAudit: Story = () => (
       Default categorical palette
     </div>
     <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 20 }}>
-      Simulated with the core colorblind utilities. Each row must stay pairwise distinguishable.
+      Simulated with the core colorblind utilities (Machado 2009, severity 1.0).
     </div>
     {DEFICIENCIES.map(({ type, label }) => (
       <div key={type} style={{ marginBottom: 16 }}>
