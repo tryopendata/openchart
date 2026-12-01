@@ -1,4 +1,4 @@
-import { matchLocale, SUPPORTED_LOCALES } from '@opendata-ai/openchart-core';
+import { jsonPointer, matchLocale, SUPPORTED_LOCALES } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 
 const INVALID_LOCALE_TYPE = '[INVALID_LOCALE_TYPE]';
@@ -20,10 +20,20 @@ export function validateLocale(spec: Record<string, unknown>, errors: Validation
         suggestion: 'Use a string such as "de-DE".',
       });
   };
-  validate(spec.locale, '/locale');
-  const theme = spec.theme;
-  if (theme && typeof theme === 'object' && 'locale' in theme)
-    validate(theme.locale, '/theme/locale');
+  const validateSpecLocales = (current: Record<string, unknown>, prefix: string) => {
+    validate(current.locale, `${prefix}/locale`);
+    const theme = current.theme;
+    if (theme && typeof theme === 'object' && 'locale' in theme)
+      validate(theme.locale, `${prefix}/theme/locale`);
+    if (Array.isArray(current.layer))
+      for (const [index, child] of current.layer.entries())
+        if (child && typeof child === 'object' && !Array.isArray(child))
+          validateSpecLocales(
+            child as Record<string, unknown>,
+            `${prefix}${jsonPointer('layer', index)}`,
+          );
+  };
+  validateSpecLocales(spec, '');
 }
 
 /** Warn about unsupported effective locale tags; formatting falls back to en-US. */
