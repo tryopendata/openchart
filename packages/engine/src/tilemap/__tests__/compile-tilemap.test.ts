@@ -400,6 +400,45 @@ describe('compileTileMap', () => {
   });
 
   describe('palette', () => {
+    it('uses the paired theme ramp for every data tile in each mode', () => {
+      const spec = {
+        ...basicSpec,
+        theme: {
+          colors: {
+            sequential: {
+              blue: [
+                { light: '#123456', dark: '#654321' },
+                { light: '#abcdef', dark: '#fedcba' },
+              ],
+            },
+          },
+        },
+      };
+      const fills = (darkMode: boolean) =>
+        compileTileMap(spec, { ...defaultOptions, darkMode })
+          .tiles.filter((tile) => tile.hasData)
+          .map((tile) => [tile.stateCode, tile.fill])
+          .sort((a, b) => a[0].localeCompare(b[0]));
+      expect(fills(false)).toEqual(
+        [
+          ['CA', '#abcdef'],
+          ['TX', '#abcdef'],
+          ['NY', '#abcdef'],
+          ['FL', '#abcdef'],
+          ['IL', '#abcdef'],
+        ].sort((a, b) => a[0].localeCompare(b[0])),
+      );
+      expect(fills(true)).toEqual(
+        [
+          ['CA', '#654321'],
+          ['TX', '#654321'],
+          ['NY', '#654321'],
+          ['FL', '#654321'],
+          ['IL', '#654321'],
+        ].sort((a, b) => a[0].localeCompare(b[0])),
+      );
+    });
+
     it('uses the specified palette (data tiles differ between palettes)', () => {
       const blueResult = compileTileMap(basicSpec, defaultOptions);
       const greenResult = compileTileMap({ ...basicSpec, palette: 'green' }, defaultOptions);

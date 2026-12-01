@@ -38,6 +38,7 @@ export {
   CATEGORICAL_FILL_PALETTE_DARK,
   CATEGORICAL_PALETTE,
   CATEGORICAL_PALETTE_DARK,
+  canonicalSchemeName,
   checkPaletteDistinguishability,
   contrastRatio,
   DIVERGING_PALETTES,
@@ -90,6 +91,7 @@ export {
   textAscent,
   wrapText,
 } from './layout/index';
+export { isSafeLogoSource } from './layout/logo-source';
 
 // ---------------------------------------------------------------------------
 // Responsive: breakpoints and layout strategies
@@ -182,9 +184,12 @@ export {
   formatNumber,
   formatOrdinal,
   formatPercent,
+  formatRawNumber,
   isYearContext,
   resolveNumberFormatter,
 } from './locale/index';
+export type { SupportedLocale } from './locale/supported';
+export { isSupportedLocale, matchLocale, SUPPORTED_LOCALES } from './locale/supported';
 
 // ---------------------------------------------------------------------------
 // Accessibility: alt text and ARIA label generation

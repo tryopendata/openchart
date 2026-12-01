@@ -6,6 +6,7 @@ import {
 } from '@opendata-ai/openchart-core';
 
 export interface FieldFormatOptions {
+  locale?: string;
   surfaceFormat?: string;
   channelFormat?: string;
   values?: Iterable<unknown>;
@@ -20,6 +21,7 @@ export function resolveFieldFormatter(opts: FieldFormatOptions): NumberFormatter
   const ctx: FieldFormatContext = opts.context
     ? { ...opts.context }
     : computeFieldFormatContext(opts.values ?? [], opts.surface);
+  if (opts.locale !== undefined) ctx.locale = opts.locale;
   if (opts.step != null) ctx.step = opts.step;
   if (opts.surface) ctx.surface = opts.surface;
   const fmt = resolveNumberFormatter(surfFmt ?? chanFmt, ctx);

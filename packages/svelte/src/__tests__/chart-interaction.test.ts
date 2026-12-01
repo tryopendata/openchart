@@ -258,13 +258,18 @@ describe('Chart interaction props', () => {
     expect(chart.getPlacementTool()).toBeNull();
   });
 
-  it('still recreates for a theme change and keeps the current mode', async () => {
+  it('updates the theme on the same instance and keeps the current mode', async () => {
     const view = await renderChart({ interaction: 'select' });
     const chart = currentChart(),
       svg = view.container.querySelector('svg');
-    await view.rerender({ interaction: 'select', theme: { colors: { categorical: ['#ff0000'] } } });
-    expect(currentChart()).not.toBe(chart);
-    expect(view.container.querySelector('svg')).not.toBe(svg);
+    const theme = { colors: { categorical: ['#ff0000'] } };
+    const setTheme = vi.spyOn(chart, 'setTheme');
+    const mountCount = mounts.mock.calls.length;
+    await view.rerender({ interaction: 'select', theme });
+    expect(mounts.mock.calls).toHaveLength(mountCount);
+    expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme, darkMode: undefined });
+    expect(currentChart()).toBe(chart);
+    expect(view.container.querySelector('svg')).toBe(svg);
     expect(currentChart().getInteraction()).toBe('select');
   });
 });

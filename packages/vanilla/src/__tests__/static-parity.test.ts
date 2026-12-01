@@ -243,3 +243,26 @@ describe('static output equals rc.2 after the intended changes', () => {
         expect(serializer.serializeToString(actual)).toBe(serializer.serializeToString(legacy));
       });
 });
+
+it('serializes a theme logo with an escaped data href and title', () => {
+  const src =
+    'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%222%22%20height%3D%221%22%2F%3E';
+  const svg = renderStaticSVG(
+    {
+      ...staticPlatformSpecs.line,
+      theme: { logo: { src, width: 20, height: 10, alt: 'Publisher' } },
+    },
+    { width: 640, height: 400 },
+  );
+  const doc = new Window().DOMParser;
+  const parsed = new doc().parseFromString(svg, 'image/svg+xml');
+  const images = [...parsed.querySelectorAll('image.oc-chrome-logo')];
+  expect(
+    images.map((image) => [
+      image.getAttribute('href'),
+      image.getAttribute('width'),
+      image.getAttribute('height'),
+      image.querySelector('title')?.textContent,
+    ]),
+  ).toEqual([[src, '20', '10', 'Publisher']]);
+});

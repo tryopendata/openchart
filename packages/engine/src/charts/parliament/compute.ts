@@ -32,7 +32,7 @@ import type {
   RuleMarkLayout,
   TextMarkLayout,
 } from '@opendata-ai/openchart-core';
-import { formatPercent } from '@opendata-ai/openchart-core';
+import { formatPercent, formatRawNumber } from '@opendata-ai/openchart-core';
 import { serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
@@ -242,7 +242,8 @@ export function computeParliamentMarks(
     const count = partyTotals.get(party) ?? 0;
     if (count <= 0) continue;
     const row = partyRows.get(party)!;
-    const shareStr = totalSeats > 0 ? formatPercent(count / totalSeats) : '0%';
+    const shareStr =
+      totalSeats > 0 ? formatPercent(count / totalSeats, { locale: theme.locale }) : '0%';
     const fill = getColor(scales, party);
     const partyKey = serializeKeyValue(party);
 
@@ -257,7 +258,9 @@ export function computeParliamentMarks(
       // decorative duplicates (435 seats would drown screen reader users).
       const aria: MarkAria =
         k === 0
-          ? { label: `${party}: ${count} seats (${shareStr})` }
+          ? {
+              label: `${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), theme.locale) : party}: ${count} seats (${shareStr})`,
+            }
           : { label: `${party} seat`, decorative: true };
 
       const seat: PointMark = {

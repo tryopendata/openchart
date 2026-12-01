@@ -16,8 +16,10 @@ import { isSafeLink } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
 import { stampAnimationVars } from './animation-vars';
 import { applySrOnlyStyles } from './dom-helpers';
-import { pageIdScope } from './render-context';
+import { createRenderContext, pageIdScope } from './render-context';
 import { createAttributionFooter } from './renderers/attribution-footer';
+import { chromeText } from './renderers/chrome';
+import { renderChromeLogo } from './renderers/logo';
 import { renderCell } from './renderers/table-cells';
 import { stampThemeProperties } from './theme-tokens';
 
@@ -42,11 +44,20 @@ const SELECTION_COLOR_PROPERTY = '--oc-table-selection-color';
 // Chrome rendering
 // ---------------------------------------------------------------------------
 
-function createChromeText(element: ResolvedChromeElement, className: string): HTMLElement {
+function createChromeText(
+  element: ResolvedChromeElement,
+  className: string,
+  bodyFamily: string,
+  explicitAlign?: boolean,
+): HTMLElement {
   const link = element.href && isSafeLink(element.href) ? document.createElement('a') : null;
   const text = link ?? document.createElement('div');
   text.className = className;
-  text.textContent = element.text;
+  text.textContent = chromeText(element);
+  if (element.style.fontFamily !== bodyFamily) text.style.fontFamily = element.style.fontFamily;
+  if (element.style.textAnchor === 'middle') text.style.textAlign = 'center';
+  else if (element.style.textAnchor === 'end') text.style.textAlign = 'right';
+  else if (explicitAlign) text.style.textAlign = 'left';
   if (link) {
     link.classList.add('oc-chrome-link');
     link.setAttribute('href', element.href!);
@@ -54,6 +65,16 @@ function createChromeText(element: ResolvedChromeElement, className: string): HT
     link.setAttribute('rel', 'noopener noreferrer');
   }
   return text;
+}
+
+function positionChromeText(text: HTMLElement, element: ResolvedChromeElement): void {
+  text.style.position = 'absolute';
+  text.style.left = `${element.x}px`;
+  text.style.top = `${element.y}px`;
+  text.style.width = `${element.maxWidth}px`;
+  text.style.margin = '0';
+  if (element.style.textAnchor === 'middle') text.style.transform = 'translateX(-50%)';
+  else if (element.style.textAnchor === 'end') text.style.transform = 'translateX(-100%)';
 }
 
 /** Create chrome (title/subtitle or source/footer) block. */
@@ -64,16 +85,49 @@ function renderChromeBlock(
   const chrome = layout.chrome;
 
   if (position === 'header') {
-    if (!chrome.title && !chrome.subtitle) return null;
+    const topLogo = chrome.logo?.position.startsWith('top');
+    if (!chrome.title && !chrome.subtitle && !topLogo) return null;
 
     const div = document.createElement('div');
     div.className = 'oc-chrome';
+    if (topLogo && chrome.logo) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', String(chrome.topHeight + layout.theme.spacing.padding));
+      svg.setAttribute(
+        'viewBox',
+        `0 0 ${layout.width ?? 600} ${chrome.topHeight + layout.theme.spacing.padding}`,
+      );
+      svg.style.position = 'absolute';
+      svg.style.left = '0';
+      svg.style.top = '0';
+      svg.style.pointerEvents = 'none';
+      div.style.position = 'relative';
+      div.style.padding = '0';
+      div.style.height = `${chrome.topHeight + layout.theme.spacing.padding}px`;
+      renderChromeLogo(svg, chrome, 0, createRenderContext());
+      div.appendChild(svg);
+    }
 
     if (chrome.title) {
-      div.appendChild(createChromeText(chrome.title, 'oc-table-title'));
+      const title = createChromeText(
+        chrome.title,
+        'oc-table-title',
+        layout.theme.fonts.family,
+        layout.theme.chrome.title.textAlign === 'left',
+      );
+      if (topLogo) positionChromeText(title, chrome.title);
+      div.appendChild(title);
     }
     if (chrome.subtitle) {
-      div.appendChild(createChromeText(chrome.subtitle, 'oc-table-subtitle'));
+      const subtitle = createChromeText(
+        chrome.subtitle,
+        'oc-table-subtitle',
+        layout.theme.fonts.family,
+        layout.theme.chrome.subtitle.textAlign === 'left',
+      );
+      if (topLogo) positionChromeText(subtitle, chrome.subtitle);
+      div.appendChild(subtitle);
     }
 
     return div;
@@ -86,10 +140,24 @@ function renderChromeBlock(
   div.className = 'oc-chrome oc-chrome-footer';
 
   if (chrome.source) {
-    div.appendChild(createChromeText(chrome.source, 'oc-table-source'));
+    div.appendChild(
+      createChromeText(
+        chrome.source,
+        'oc-table-source',
+        layout.theme.fonts.family,
+        layout.theme.chrome.source.textAlign === 'left',
+      ),
+    );
   }
   if (chrome.footer) {
-    div.appendChild(createChromeText(chrome.footer, 'oc-table-footer-text'));
+    div.appendChild(
+      createChromeText(
+        chrome.footer,
+        'oc-table-footer-text',
+        layout.theme.fonts.family,
+        layout.theme.chrome.footer.textAlign === 'left',
+      ),
+    );
   }
 
   return div;
@@ -447,7 +515,15 @@ export function renderTable(
   liveRegion.setAttribute('role', 'status');
   wrapper.appendChild(liveRegion);
 
-  const footer = createAttributionFooter(layout.chrome, layout.width ?? 600, layout.measureText);
+  const footerChrome = layout.chrome.logo?.position.startsWith('top')
+    ? { ...layout.chrome, logo: undefined }
+    : layout.chrome;
+  const footer = createAttributionFooter(
+    footerChrome,
+    layout.width ?? 600,
+    layout.measureText,
+    createRenderContext({ bodyFamily: layout.theme.fonts.family }),
+  );
   if (footer) wrapper.appendChild(footer);
 
   // Animation: stamp CSS custom properties and add oc-animate class BEFORE

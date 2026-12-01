@@ -68,8 +68,14 @@ import {
 import { renderMapSVG } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
+import type { MountOptions } from './mount-types';
 import { geoMapPlaybackAdapter } from './playback/map-adapters';
 import {
   FEATURE_UNDERLAY_CLASS,
@@ -205,6 +211,8 @@ export interface GeoMapInstance {
   setLabelInventory(options?: LabelInventoryOptions): void;
   /** Re-compile and re-render with a new spec. */
   update(spec: GeoMapSpec): void;
+  /** Replace theme overrides and dark mode without replaying the entrance. */
+  setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /** Export the map. */
@@ -255,6 +263,7 @@ export function createGeoMap(
   let currentSpec = spec;
   let currentLayout: GeoMapLayout;
   let destroyed = false;
+  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
   let readerOwned = false;
   const readerListeners = new Set<(event: ReaderHostEvent) => void>();
   const emitReader = (kind: ReaderHostEvent['kind']) => {
@@ -441,7 +450,7 @@ export function createGeoMap(
   // Resolve the effective font the same way compile() will.
   function resolveEffectiveFont(candidate = currentSpec): string {
     return (
-      options?.theme?.fonts?.family ??
+      appearance.theme?.fonts?.family ??
       candidate.theme?.fonts?.family ??
       resolveFontFamily(container)
     );
@@ -477,12 +486,12 @@ export function createGeoMap(
 
   function compile(candidate = currentSpec, measure = measureText): GeoMapLayout {
     const { width, height } = getContainerDimensions(candidate);
-    const darkMode = resolveDarkMode(options?.darkMode);
+    const darkMode = resolveDarkMode(appearance.darkMode);
 
     const compileOpts: CompileOptions = {
       width,
       height,
-      theme: options?.theme,
+      theme: appearance.theme,
       darkMode,
       watermark: options?.watermark,
       measureText: measure,
@@ -937,18 +946,36 @@ export function createGeoMap(
   // Render + update
   // ---------------------------------------------------------------------------
 
-  function render(): void {
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      resize();
+    },
+  );
+
+  function render(suppressEntrance = false): void {
     const focusedMark = captureMarkFocus(svgElement);
+    const active = container.ownerDocument.activeElement;
+    const focusedPlayback =
+      active instanceof HTMLElement &&
+      container.contains(active) &&
+      active.closest('.oc-playback-controls')
+        ? active.localName
+        : undefined;
     hideTooltip();
     // Cancel the running entrance; one still waiting to be seen re-arms.
-    entrance.reset();
+    const wasWaiting = entrance.reset();
     if (fillTransitionHandle) {
       fillTransitionHandle.cancel();
       fillTransitionHandle = null;
     }
     const animate = entrance.claim(
       layoutHasContent(currentLayout),
-      !!currentLayout.animation?.enter && !playback.isPlaybackSpec(currentSpec),
+      !!currentLayout.animation?.enter &&
+        !playback.isPlaybackSpec(currentSpec) &&
+        (!suppressEntrance || wasWaiting),
     );
 
     // Render new SVG before removing old to avoid a paint gap
@@ -975,13 +1002,18 @@ export function createGeoMap(
       svg: newSvg,
       layout: currentLayout,
       spec: currentSpec,
-      darkMode: resolveDarkMode(options?.darkMode),
+      darkMode: resolveDarkMode(appearance.darkMode),
     });
     const labelDesc = newSvg.querySelector('desc[data-geo-label-inventory]');
     if (labelDesc) {
       newSvg.removeAttribute('aria-describedby');
       labelDesc.remove();
     }
+
+    if (focusedPlayback)
+      container
+        .querySelector<HTMLElement>(`.oc-playback-controls ${focusedPlayback}`)
+        ?.focus({ preventScroll: true });
 
     // Wire interactions
     cleanupTooltipEvents = readerOwned ? null : wireTooltipAndInteraction(newSvg, currentLayout);
@@ -1052,6 +1084,7 @@ export function createGeoMap(
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
     settleLabels();
     emitReader('layout');
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   function update(newSpec: GeoMapSpec): void {
@@ -1323,24 +1356,13 @@ export function createGeoMap(
   // Initialize
   // ---------------------------------------------------------------------------
 
-  if (resolveDarkMode(options?.darkMode)) {
+  if (resolveDarkMode(appearance.darkMode)) {
     container.classList.add('oc-dark');
   }
 
   // Initial compile and render (animate on first mount)
   currentLayout = compile();
   render();
-
-  // Recompile once after webfonts load
-  const fontsPending = scheduleFontReload(
-    fontFamily,
-    () => !destroyed,
-    () => {
-      fontsReloadPending = true;
-      resize();
-    },
-  );
-  container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
 
   // Setup responsive resizing
   if (options?.autoResize !== false) {
@@ -1385,6 +1407,19 @@ export function createGeoMap(
   }
   const instance: GeoMapInstance = {
     update,
+    setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
+      if (destroyed) return;
+      appearance = { theme: next.theme, darkMode: next.darkMode };
+      const nextFont = resolveEffectiveFont();
+      const changed = nextFont !== fontFamily;
+      if (changed) {
+        fontFamily = nextFont;
+        measureText = createMeasureText(nextFont);
+      }
+      currentLayout = compile();
+      container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
+      render(true);
+    },
     resize,
     export: exportChart,
     setLabelInventory(next) {

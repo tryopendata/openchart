@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Text mark renderer.
  *
@@ -82,7 +83,14 @@ export function computeTextMarks(
       y = yVal;
     }
 
-    const text = String(row[textChannel.field] ?? '');
+    const rawText = row[textChannel.field];
+    const text =
+      typeof rawText === 'number' || textChannel.type === 'quantitative'
+        ? formatRawNumber(
+            String(rawText ?? ''),
+            scales.x?.formatContext?.locale ?? scales.y?.formatContext?.locale,
+          )
+        : String(rawText ?? '');
     if (!text) continue;
 
     const color = getRepresentativeColor(

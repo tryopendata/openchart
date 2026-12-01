@@ -149,7 +149,7 @@ export function compileTable(spec: unknown, options: CompileTableOptions): Table
   emitSpecWarnings(normalizeWarnings, options.onWarn);
 
   // Resolve theme: merge spec-level theme with options-level overrides
-  const theme = resolveCompileTheme(tableSpec.theme, options);
+  const theme = resolveCompileTheme(tableSpec.theme, options, tableSpec.locale);
 
   // Resolve watermark: spec-level wins, then options, then default true
   const rawWatermark = (spec as Record<string, unknown>).watermark;

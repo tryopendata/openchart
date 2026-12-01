@@ -30,6 +30,7 @@ export const dotRenderer: ChartRenderer = (spec, scales, chartArea, strategy, th
   const valueField =
     spec.encoding?.x && 'field' in spec.encoding.x ? spec.encoding.x.field : undefined;
   const labelFormatter = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: spec.labels.format,
     channelFormat:
       spec.encoding?.x && 'format' in spec.encoding.x ? spec.encoding.x.format : undefined,

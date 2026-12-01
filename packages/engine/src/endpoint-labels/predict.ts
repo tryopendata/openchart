@@ -88,6 +88,7 @@ export function predictEndpointLabelsWidth(
   const formatter = endpointFormatter(
     spec,
     displayed.map(({ row }) => row[valueField ?? '']),
+    theme.locale,
   );
   const measure = (text: string, size: number, weight?: number) =>
     measureText?.(text, size, weight).width ?? estimateTextWidth(text, size, weight);
@@ -129,7 +130,7 @@ export function predictEndpointLabelsWidth(
           spec.encoding.x?.type === 'temporal'
             ? formatDate(
                 row[xField] as Date | string | number,
-                undefined,
+                theme.locale,
                 undefined,
                 xScaleType === 'utc',
               )

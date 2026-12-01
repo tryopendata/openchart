@@ -12,6 +12,7 @@ export function buildChartA11y(
   chartSpec: NormalizedChartSpec,
   marks: Mark[],
   facet?: { panelCount: number; field: string },
+  locale?: string,
 ): ChartLayout['a11y'] {
   const generated = () => {
     const base = generateAltText(
@@ -33,6 +34,7 @@ export function buildChartA11y(
       encoding: chartSpec.encoding,
     } as ChartSpec,
     chartSpec.data,
+    locale,
   );
   return {
     altText,

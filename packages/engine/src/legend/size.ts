@@ -128,13 +128,13 @@ function buildRadiusScale(
 }
 
 /** Format a legend value: channel format wins, then the house number style. */
-function formatValue(value: number, formatStr?: string): string {
+function formatValue(value: number, formatStr?: string, locale?: string): string {
   if (formatStr) {
-    const fmt = buildD3Formatter(formatStr);
+    const fmt = buildD3Formatter(formatStr, locale);
     if (fmt) return fmt(value);
   }
-  if (Math.abs(value) >= 1000) return abbreviateNumber(value);
-  return formatNumber(value);
+  if (Math.abs(value) >= 1000) return abbreviateNumber(value, locale);
+  return formatNumber(value, locale);
 }
 
 /**
@@ -352,7 +352,7 @@ export function computeSizeLegendContent(
     prevLabelY = labelY;
     return {
       value,
-      label: formatValue(value, (sizeEncoding as EncodingChannel).format),
+      label: formatValue(value, (sizeEncoding as EncodingChannel).format, theme.locale),
       radius,
       cx,
       cy: baseline - radius,

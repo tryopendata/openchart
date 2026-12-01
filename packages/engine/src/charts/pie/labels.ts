@@ -39,6 +39,9 @@ export interface PieLabelOptions {
    * `labels.format`; otherwise the label shows the slice's percent share.
    */
   formatValue?: (value: number) => string;
+  /** Exact aggregate slice values supplied by compute, aligned with marks. */
+  values?: readonly number[];
+  valueField?: string;
   /** Text before the formatted slice value. */
   prefix?: string;
   /** Text after the formatted slice value. */
@@ -105,9 +108,8 @@ export function computePieLabels(
       openParen > firstColon && closeParen > openParen
         ? ariaLabel.slice(openParen + 1, closeParen).trim()
         : '';
-    const rawValueText =
-      openParen > firstColon ? ariaLabel.slice(firstColon + 1, openParen).trim() : '';
-    const rawValue = Number(rawValueText);
+    const rawValue =
+      options.values?.[marks.indexOf(mark)] ?? Number(mark.data[options.valueField ?? 'value']);
     const valueText =
       formatValue && Number.isFinite(rawValue) ? formatValue(rawValue) : percentText;
     const labelText = valueText

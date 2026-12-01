@@ -468,3 +468,83 @@ describe('getSVGBackgroundColor', () => {
     }
   });
 });
+
+it('exports a theme logo in SVG', () => {
+  const src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"></svg>')}`;
+  const chart = createChart(createContainer(), {
+    ...lineSpec,
+    theme: { logo: { src, width: 20, height: 10, alt: 'Publisher' } },
+  });
+  try {
+    const doc = new DOMParser().parseFromString(chart.export('svg'), 'image/svg+xml');
+    expect(
+      [...doc.querySelectorAll('image.oc-chrome-logo')].map((image) => [
+        image.getAttribute('href'),
+        image.querySelector('title')?.textContent,
+      ]),
+    ).toEqual([[src, 'Publisher']]);
+  } finally {
+    chart.destroy();
+  }
+});
+
+it('keeps themed chrome geometry and content across live, static, and SVG export', async () => {
+  const { renderStaticSVG } = await import('../static');
+  const src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"></svg>')}`;
+  const spec: ChartSpec = {
+    ...lineSpec,
+    animation: false,
+    chrome: { title: 'A title', source: 'BLS' },
+    theme: {
+      chrome: { title: { textAlign: 'center' }, source: { prefix: 'Source: ' } },
+      logo: { src, height: 10, position: 'bottom-right', alt: 'Publisher' },
+    },
+  };
+  const host = createContainer(600, 400);
+  const chart = createChart(host, spec, { autoResize: false });
+  try {
+    const parser = new DOMParser();
+    const live = host.querySelector('svg.oc-chart')!;
+    const staticDoc = parser.parseFromString(
+      renderStaticSVG(spec, {
+        width: 600,
+        height: 400,
+        measureText: chart.layout.measureText,
+        precision: null,
+      }),
+      'image/svg+xml',
+    );
+    const exported = parser.parseFromString(chart.export('svg'), 'image/svg+xml');
+    for (const selector of ['.oc-chrome-logo', '.oc-source', '.oc-title']) {
+      const read = (root: ParentNode) => {
+        const element = root.querySelector(selector)!;
+        return {
+          text: element.textContent,
+          attrs: Object.fromEntries(
+            [...element.attributes].map((attribute) => [attribute.name, attribute.value]),
+          ),
+        };
+      };
+      const mounted = read(live);
+      const staticResult = read(staticDoc);
+      const exportedResult = read(exported);
+      const style =
+        selector === '.oc-title'
+          ? chart.layout.chrome.title?.style
+          : chart.layout.chrome.source?.style;
+      const staticRoles =
+        selector === '.oc-chrome-logo'
+          ? {}
+          : {
+              'font-size': String(style!.fontSize),
+              'font-weight': String(style!.fontWeight),
+              fill: style!.fill,
+              ...(selector === '.oc-title' ? { 'letter-spacing': '-0.022em' } : {}),
+            };
+      expect(staticResult).toEqual({ ...mounted, attrs: { ...mounted.attrs, ...staticRoles } });
+      expect(exportedResult).toEqual(mounted);
+    }
+  } finally {
+    chart.destroy();
+  }
+});

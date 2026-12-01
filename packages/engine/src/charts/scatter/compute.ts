@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Scatter / bubble chart mark computation.
  *
@@ -197,10 +198,16 @@ export function computeScatterMarks(
     }
     if (!Number.isFinite(radius) || radius < 0) continue;
 
-    const labelParts = [`${xChannel.field}=${rawX}`, `${yChannel.field}=${rawY}`];
-    if (category) labelParts.push(`${colorField}=${category}`);
+    const labelParts = [
+      `${xChannel.field}=${typeof rawX === 'number' || xChannel.type === 'quantitative' ? formatRawNumber(String(rawX), theme?.locale) : String(rawX)}`,
+      `${yChannel.field}=${typeof rawY === 'number' || yChannel.type === 'quantitative' ? formatRawNumber(String(rawY), theme?.locale) : String(rawY)}`,
+    ];
+    if (category)
+      labelParts.push(
+        `${colorField}=${typeof row[colorField ?? ''] === 'number' ? formatRawNumber(String(row[colorField ?? '']), theme?.locale) : category}`,
+      );
     if (sizeField && row[sizeField] != null) {
-      labelParts.push(`${sizeField}=${row[sizeField]}`);
+      labelParts.push(`${sizeField}=${formatRawNumber(String(row[sizeField]), theme?.locale)}`);
     }
 
     const aria: MarkAria = {

@@ -46,7 +46,12 @@ import {
   wireTooltipEvents,
   wireVoronoiTooltipEvents,
 } from './interactions';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
 import {
   type ChartInstance,
@@ -127,6 +132,7 @@ export function createChart<TData extends DataRow = DataRow>(
   options?: MountOptions,
 ): ChartInstance {
   let currentSpec: ChartSpec | LayerSpec = spec as ChartSpec | LayerSpec;
+  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
   let interaction = resolveInteractionMode(options);
   let selectable = interaction !== 'read';
   let editing = interaction === 'edit';
@@ -151,6 +157,7 @@ export function createChart<TData extends DataRow = DataRow>(
   let destroyed = false;
   let isDragging = false;
   let pendingRender = false;
+  let pendingThemeRender = false;
   let gestureWidth = 0;
 
   // Animation state
@@ -198,7 +205,7 @@ export function createChart<TData extends DataRow = DataRow>(
   function resolveEffectiveFont(candidate = currentSpec): string {
     const theme = isLayerSpec(candidate) ? resolveLayerTheme(candidate) : candidate.theme;
     return (
-      options?.theme?.fonts?.family ??
+      appearance.theme?.fonts?.family ??
       theme?.fonts?.family ??
       readWithoutThemeStamp(container, '--oc-font-family', () => resolveFontFamily(container))
     );
@@ -206,7 +213,6 @@ export function createChart<TData extends DataRow = DataRow>(
   let fontFamily = resolveEffectiveFont();
   let measureText = createMeasureText(fontFamily);
   let renderGen = 0;
-  let fontWatchGeneration = 0;
 
   // Teardown for everything one render wires up. render() runs it before
   // rebuilding and destroy() runs it on the way out, newest first.
@@ -248,8 +254,8 @@ export function createChart<TData extends DataRow = DataRow>(
     return sizer.compile(
       runtime ? visibility.apply(candidate) : candidate,
       {
-        theme: options?.theme,
-        darkMode: resolveDarkMode(options?.darkMode),
+        theme: appearance.theme,
+        darkMode: resolveDarkMode(appearance.darkMode),
         renderer: options?.renderer,
         watermark: options?.watermark,
         measureText: measure,
@@ -296,6 +302,16 @@ export function createChart<TData extends DataRow = DataRow>(
   // Render cycle
   // ---------------------------------------------------------------------------
 
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      playback.invalidate();
+      resize();
+    },
+  );
+
   function render(
     retainScene = false,
     prepared?: ChartLayout,
@@ -303,6 +319,7 @@ export function createChart<TData extends DataRow = DataRow>(
     replayEntrance = false,
   ): void {
     const retainedSVG = retainScene ? svgElement : null;
+    const focusedMark = svgElement?.querySelector('.oc-mark-focused')?.getAttribute('data-mark-id');
     if (isDragging) {
       pendingRender = true;
       return;
@@ -319,7 +336,7 @@ export function createChart<TData extends DataRow = DataRow>(
     // Cancel any in-progress entrance before tearing down. A render while the
     // entrance waits to be seen (resize, font reload, highlight, update)
     // re-arms it on the new SVG.
-    entrance.reset();
+    const wasWaiting = entrance.reset();
     canvasEntrance?.cancel();
     canvasEntrance = null;
     cancelAnimations(svgElement);
@@ -349,7 +366,7 @@ export function createChart<TData extends DataRow = DataRow>(
       !!currentLayout.animation?.enter &&
         (!editing || replayEntrance) &&
         !isPlaybackSpec(currentSpec) &&
-        !suppressEntrance,
+        (!suppressEntrance || wasWaiting),
     );
     const crosshair = !!currentLayout.crosshair;
 
@@ -452,7 +469,11 @@ export function createChart<TData extends DataRow = DataRow>(
               : currentLayout.tooltipDescriptors,
             tooltipManager,
             currentLayout,
-            { crosshair: crosshairController, onFocus: options?.onMarkFocus },
+            {
+              crosshair: crosshairController,
+              onFocus: options?.onMarkFocus,
+              initialMarkId: focusedMark,
+            },
           ),
         );
       disposeNavigation = () => {
@@ -538,7 +559,9 @@ export function createChart<TData extends DataRow = DataRow>(
       isDragging = dragging;
       if (!dragging && pendingRender) {
         pendingRender = false;
-        render();
+        const themeRender = pendingThemeRender;
+        pendingThemeRender = false;
+        render(themeRender, undefined, themeRender);
       }
     };
 
@@ -650,7 +673,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     // Apply container classes for CSS variable scoping and dark mode
     container.classList.add('oc-root');
-    const isDark = resolveDarkMode(options?.darkMode);
+    const isDark = resolveDarkMode(appearance.darkMode);
     if (isDark) {
       container.classList.add('oc-dark');
     } else {
@@ -712,6 +735,7 @@ export function createChart<TData extends DataRow = DataRow>(
       fontsReloadPending = false;
       container.dataset.ocFontsState = 'ready';
     }
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   // ---------------------------------------------------------------------------
@@ -724,6 +748,7 @@ export function createChart<TData extends DataRow = DataRow>(
     if (destroyed || !currentLayout.animation?.enter || isPlaybackSpec(currentSpec)) return;
     if (isDragging) {
       pendingRender = false;
+      pendingThemeRender = false;
       svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
     }
     entrance.owe();
@@ -736,6 +761,7 @@ export function createChart<TData extends DataRow = DataRow>(
     if (destroyed) return;
     if (isDragging) {
       pendingRender = false;
+      pendingThemeRender = false;
       svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
     }
     const selected = edits.selected;
@@ -788,6 +814,7 @@ export function createChart<TData extends DataRow = DataRow>(
         return null;
       }
       pendingRender = false;
+      pendingThemeRender = false;
       svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
     }
 
@@ -831,7 +858,6 @@ export function createChart<TData extends DataRow = DataRow>(
     // new data (the common "mount empty, update when the fetch resolves"
     // case); one while it plays snaps.
     render(canTransitionSpecShape(prevSpec, newSpec), nextLayout);
-    if (fontChanged) watchCurrentFont();
 
     // After render, check if we can run a smooth transition instead of the
     // instant swap that render() already performed.
@@ -1005,25 +1031,6 @@ export function createChart<TData extends DataRow = DataRow>(
   // Initial render
   render();
 
-  // Track the effective font after initial mount and spec updates. A delayed
-  // promise for a superseded font must not recompile the current chart.
-  function watchCurrentFont(): void {
-    const generation = ++fontWatchGeneration;
-    const pending = scheduleFontReload(
-      fontFamily,
-      () => !destroyed && generation === fontWatchGeneration,
-      () => {
-        // render() marks ready only after the new metrics actually compile,
-        // including deferred resize work during an entrance animation.
-        fontsReloadPending = true;
-        playback.invalidate();
-        resize();
-      },
-    );
-    container.dataset.ocFontsState = pending ? 'pending' : 'ready';
-  }
-  watchCurrentFont();
-
   // Set up responsive resize
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, (width, height) => {
@@ -1039,6 +1046,51 @@ export function createChart<TData extends DataRow = DataRow>(
     },
     getPlacementTool: () => placement.getTool(),
     update,
+    setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
+      if (destroyed) return;
+      const hoveredSeries = svgElement
+        ?.querySelector('.oc-legend-entry--hover')
+        ?.getAttribute('data-legend-label');
+      const hoveredMark = svgElement
+        ?.querySelector('.oc-mark--hover')
+        ?.getAttribute('data-mark-id');
+      appearance = { theme: next.theme, darkMode: next.darkMode };
+      const nextFont = resolveEffectiveFont();
+      const changed = nextFont !== fontFamily;
+      if (changed) {
+        fontFamily = nextFont;
+        measureText = createMeasureText(nextFont);
+      }
+      playback.invalidate();
+      if (isDragging) pendingThemeRender = true;
+      render(true, undefined, true);
+      if (!isDragging && svgElement && tooltipManager && (hoveredSeries || hoveredMark)) {
+        const mark = [...svgElement.querySelectorAll('[data-mark-id]')].find((element) => {
+          const id = element.getAttribute('data-mark-id');
+          return (
+            id &&
+            currentLayout.tooltipDescriptors.has(id) &&
+            (hoveredSeries
+              ? element.getAttribute('data-series') === hoveredSeries
+              : id === hoveredMark)
+          );
+        });
+        const id = mark?.getAttribute('data-mark-id');
+        const content = id ? currentLayout.tooltipDescriptors.get(id) : undefined;
+        if (mark && content) {
+          const emphasis = createHoverEmphasis(svgElement, currentLayout);
+          if (hoveredSeries) emphasis.setSeries(hoveredSeries);
+          else emphasis.setMark(mark);
+          const bounds = mark.getBoundingClientRect();
+          const svgBounds = svgElement.getBoundingClientRect();
+          tooltipManager.show(
+            content,
+            bounds.left + bounds.width / 2 - svgBounds.left,
+            bounds.top - svgBounds.top,
+          );
+        }
+      }
+    },
     beginManualUpdate,
     resize,
     replayEntrance,

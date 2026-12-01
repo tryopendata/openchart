@@ -1,4 +1,5 @@
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * BarList compilation pipeline.
  *
@@ -28,7 +29,7 @@ import {
   adaptTheme,
   computeChrome,
   estimateTextWidth,
-  resolveTheme,
+  formatRawNumber,
 } from '@opendata-ai/openchart-core';
 import { descriptionForRows, identityForRows } from '../charts/_shared/mark-metadata';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
@@ -84,9 +85,23 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   const watermark =
     rawWatermark !== undefined ? barlistSpec.watermark : (options.watermark ?? true);
 
+  emitSpecWarnings(
+    localeWarnings(
+      barlistSpec.locale !== undefined
+        ? barlistSpec.locale
+        : options.theme?.locale !== undefined
+          ? options.theme.locale
+          : barlistSpec.theme?.locale,
+    ),
+    options.onWarn,
+  );
+
   // Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(barlistSpec.theme, options.theme);
-  const lightTheme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  const lightTheme: ResolvedTheme = resolveCompileTheme(
+    barlistSpec.theme,
+    { ...options, darkMode: false },
+    barlistSpec.locale,
+  );
   let theme: ResolvedTheme = lightTheme;
   if (options.darkMode) {
     theme = adaptTheme(theme);
@@ -230,6 +245,7 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
 
   // Value formatter: prefer encoding-level format (v8 canonical), fall back to deprecated valueFormat
   const formatter = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: barlistSpec.labels?.format ?? barlistSpec.encoding.value.format,
     values: validRows.map((r) => r[valueField]),
   });
@@ -250,7 +266,10 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   let maxCombinedWidth = 0;
   for (let i = 0; i < validRows.length; i++) {
     const row = validRows[i];
-    const label = String(row[labelField] ?? '');
+    const label =
+      typeof row[labelField] === 'number'
+        ? formatRawNumber(row[labelField], theme.locale)
+        : String(row[labelField] ?? '');
     const labelW = measureText(label, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT).width;
     perRowLabelWidths.set(i, labelW);
     let combined = labelW + 4;
@@ -311,7 +330,10 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   for (let i = 0; i < validRows.length; i++) {
     const row = validRows[i];
     const value = Number(row[valueField]);
-    const labelText = String(row[labelField] ?? '');
+    const labelText =
+      typeof row[labelField] === 'number'
+        ? formatRawNumber(row[labelField], theme.locale)
+        : String(row[labelField] ?? '');
     const formattedValue = formatValue(value);
     const barColor = getColor(row, i);
     const domain = barlistSpec.encoding.value.scale?.domain as number[] | undefined;

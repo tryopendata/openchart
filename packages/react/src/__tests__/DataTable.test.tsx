@@ -1,7 +1,9 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from '../DataTable';
+import { VizThemeProvider } from '../ThemeContext';
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -134,4 +136,34 @@ describe('<DataTable /> controlled sort', () => {
       expect(firstCell?.textContent).toBe('Bob');
     });
   });
+});
+
+it.each([
+  'prop',
+  'provider',
+] as const)('updates DataTable appearance in place from %s', async (source) => {
+  const mounts = vi.spyOn(vanilla, 'createTable');
+  try {
+    const component = (mode: 'off' | 'force') =>
+      source === 'prop' ? (
+        <DataTable spec={tableSpec} darkMode={mode} />
+      ) : (
+        <VizThemeProvider theme={undefined} darkMode={mode}>
+          <DataTable spec={tableSpec} />
+        </VizThemeProvider>
+      );
+    const view = render(component('off'));
+    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
+    const instance = mounts.mock.results[0].value;
+    const setTheme = vi.spyOn(instance, 'setTheme');
+    view.rerender(component('force'));
+    await waitFor(() =>
+      expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' }),
+    );
+    expect(mounts).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('.oc-dark')).not.toBeNull();
+    view.unmount();
+  } finally {
+    mounts.mockRestore();
+  }
 });

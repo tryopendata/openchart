@@ -140,13 +140,14 @@ function ariaFor(
   x2Field: string,
   yField: string,
   seriesKey: string | undefined,
+  locale?: string,
 ): MarkAria {
   const start = Number(row[xField]);
   const end = Number(row[x2Field]);
   const value = Number(row[yField]);
-  const range = `${formatNumber(start)} to ${formatNumber(end)}`;
+  const range = `${formatNumber(start, locale)} to ${formatNumber(end, locale)}`;
   const prefix = seriesKey ? `${seriesKey}, ` : '';
-  return { label: `${prefix}${range}: ${formatNumber(value)}` };
+  return { label: `${prefix}${range}: ${formatNumber(value, locale)}` };
 }
 
 /**
@@ -203,7 +204,14 @@ function overlappingBins(
         orient: 'vertical',
         ...(colorField ? { seriesKey: key } : {}),
         data: row as Record<string, unknown>,
-        aria: ariaFor(row, xField, x2Field, yField, colorField ? key : undefined),
+        aria: ariaFor(
+          row,
+          xField,
+          x2Field,
+          yField,
+          colorField ? key : undefined,
+          scales.x?.formatContext?.locale,
+        ),
       });
     }
   }
@@ -259,7 +267,7 @@ function stackedBins(
         strokeWidth: 1,
         seriesKey: key,
         data: row as Record<string, unknown>,
-        aria: ariaFor(row, xField, x2Field, yField, key),
+        aria: ariaFor(row, xField, x2Field, yField, key, scales.x?.formatContext?.locale),
       });
     }
   }

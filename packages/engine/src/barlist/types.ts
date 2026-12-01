@@ -26,6 +26,8 @@ export interface NormalizedBarListSpec {
   a11y?: BarListSpec['a11y'];
   chrome: NormalizedChrome;
   theme: ThemeConfig;
+  /** Authored formatting locale, resolved at compilation. */
+  locale?: string;
   watermark: boolean;
   animation?: AnimationSpec;
 }

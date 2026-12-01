@@ -15,6 +15,7 @@ export {
   formatNumber,
   formatOrdinal,
   formatPercent,
+  formatRawNumber,
   isYearContext,
   isYearLikeValues,
   resolveNumberFormatter,

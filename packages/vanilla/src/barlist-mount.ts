@@ -34,7 +34,12 @@ import {
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import {
   currentOffset,
   type ElementTween,
@@ -317,6 +322,15 @@ export function createBarList(
     };
   }
 
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      resize();
+    },
+  );
+
   function render(): void {
     const focusedMark = captureMarkFocus(svgElement);
     tooltipManager?.hide();
@@ -366,6 +380,7 @@ export function createBarList(
       container.dataset.ocFontsState = 'ready';
     }
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   function update(newSpec: BarListSpec): void {
@@ -478,21 +493,6 @@ export function createBarList(
 
   currentLayout = compile();
   render();
-
-  // Recompile once after webfonts load so row labels aren't stuck measured
-  // against fallback metrics on real devices.
-  const fontsPending = scheduleFontReload(
-    fontFamily,
-    () => !destroyed,
-    () => {
-      // Mark the reload owed, then recompile. render() flips the attribute to
-      // 'ready' once it actually recompiles, including the pendingResize replay
-      // after the entrance animation finishes.
-      fontsReloadPending = true;
-      resize();
-    },
-  );
-  container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
 
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, () => resize());

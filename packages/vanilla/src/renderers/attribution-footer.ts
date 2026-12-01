@@ -11,7 +11,14 @@ export function createAttributionFooter(
   measureText?: MeasureTextFn,
   ctx: RenderContext = createRenderContext(),
 ): SVGSVGElement | null {
-  if (!chrome.source && !chrome.byline && !chrome.footer && !chrome.brand && !chrome.watermark)
+  if (
+    !chrome.source &&
+    !chrome.byline &&
+    !chrome.footer &&
+    !chrome.brand &&
+    !chrome.watermark &&
+    !chrome.logo
+  )
     return null;
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('class', 'oc-attribution-footer');

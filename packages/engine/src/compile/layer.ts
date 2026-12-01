@@ -21,13 +21,13 @@ import {
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
-  resolveTheme,
   TICK_LABEL_OFFSET,
 } from '@opendata-ai/openchart-core';
 import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
 import { flattenLayers } from '../compiler/index';
+import { isLocaleWarning } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
 import { placeEndpointEntries } from '../endpoint-labels/placement';
@@ -40,6 +40,7 @@ import { computeScales, resolveTemporalScaleType } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { resolveTemporalInterval } from '../layout/temporal-interval';
 import { scopeTooltipContent } from '../tooltips/metadata';
+import { resolveCompileTheme } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { prepareChartSpec } from './prepare';
 import { buildRenderSpec } from './render-spec';
@@ -118,10 +119,15 @@ export function compileLayer(
   compileChart: ChartCompiler,
 ): ChartLayout {
   const onWarn = options.onWarn;
+  const emittedLocaleWarnings = new Set<string>();
   let frameLabelWarning = false;
   options = {
     ...options,
     onWarn: (message) => {
+      if (isLocaleWarning(message)) {
+        if (emittedLocaleWarnings.has(message)) return;
+        emittedLocaleWarnings.add(message);
+      }
       if (message.includes('Y-axis labels were shortened to fit frame.left')) {
         if (frameLabelWarning) return;
         frameLabelWarning = true;
@@ -221,6 +227,7 @@ export function compileLayer(
     const themedLeaf = {
       ...withSharedDomains(leaf as ChartSpec, sharedDomains),
       theme: mergeThemeConfig(spec.theme, (leaf as ChartSpec).theme),
+      locale: spec.locale ?? leaf.locale,
     };
     const leafLayout = compileChart(themedLeaf as unknown, leafOptions);
 
@@ -264,6 +271,7 @@ function estimateYAxisLabelWidth(
   encoding: Encoding | undefined,
   baseFontSize: number,
   measure?: MeasureFn,
+  locale?: string,
 ): number {
   if (!encoding?.y) return 40;
   const yEnc = encoding.y;
@@ -301,7 +309,7 @@ function estimateYAxisLabelWidth(
     const mag = 10 ** (Math.floor(Math.log10(maxAbsVal)) - 1);
     maxAbsVal = Math.ceil(maxAbsVal / mag) * mag;
   }
-  const ctx = computeFieldFormatContext(data.map((r) => r[yField]));
+  const ctx = { ...computeFieldFormatContext(data.map((r) => r[yField])), locale };
   let sampleLabel: string;
   if (yAxisFormat) {
     const fmt = resolveNumberFormatter(yAxisFormat, ctx);
@@ -362,7 +370,11 @@ function compileLayerIndependent(
   // deep-merged over the layer's (as shared-axis leaf marks do). Root chrome
   // and the shared legend come from leaf 0's compile with the root theme.
   const leafTheme1 = mergeThemeConfig(layerSpec.theme, leaf1.theme);
-  const theme = resolveTheme(mergeThemeConfig(leafTheme1, options.theme));
+  const theme = resolveCompileTheme(
+    leafTheme1,
+    { ...options, darkMode: false },
+    layerSpec.locale ?? leaf1.locale,
+  );
   const axisFontSize = theme.fonts?.sizes?.axisTick ?? 11;
   const measureFn = createMeasureFn(options.measureText);
   const rightAxisWidth = estimateYAxisLabelWidth(
@@ -370,6 +382,7 @@ function compileLayerIndependent(
     leaf1.encoding,
     axisFontSize,
     measureFn,
+    theme.locale,
   );
   const yAxisConfig = leaf1.encoding?.y?.axis || undefined;
   const rightHeader = isYAxisHeader(leaf1.encoding?.y);
@@ -1311,6 +1324,7 @@ export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): Cha
     legend: layerSpec.legend ?? leaves[0].legend,
     responsive: layerSpec.responsive ?? leaves[0].responsive,
     theme: resolveLayerTheme(layerSpec, leaves[0]),
+    locale: layerSpec.locale ?? leaves[0].locale,
     watermark: layerSpec.watermark ?? leaves[0].watermark,
     hiddenSeries: layerSpec.hiddenSeries ?? leaves[0].hiddenSeries,
     endpointLabels: layerSpec.endpointLabels ?? leaves[0].endpointLabels,

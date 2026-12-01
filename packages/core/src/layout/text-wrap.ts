@@ -25,6 +25,7 @@ import { estimateCharWidth } from './text-measure';
  * @param fontWeight - Font weight (100-900).
  * @param maxWidth - Maximum line width in pixels. Non-positive values return `[text]` unchanged.
  * @param measureText - Optional real text measurer. When omitted, uses a character-width heuristic.
+ * @param fontFamily - Optional family passed through to the text measurer.
  */
 export function wrapText(
   text: string,
@@ -32,6 +33,7 @@ export function wrapText(
   fontWeight: number,
   maxWidth: number,
   measureText?: MeasureTextFn,
+  fontFamily?: string,
 ): string[] {
   if (maxWidth <= 0) return [text];
 
@@ -39,13 +41,15 @@ export function wrapText(
   const segments = text.split('\n');
   if (segments.length > 1) {
     return segments.flatMap((segment) =>
-      segment.length === 0 ? [''] : wrapText(segment, fontSize, fontWeight, maxWidth, measureText),
+      segment.length === 0
+        ? ['']
+        : wrapText(segment, fontSize, fontWeight, maxWidth, measureText, fontFamily),
     );
   }
 
   // Use real text measurement when available
   if (measureText) {
-    const textWidth = measureText(text, fontSize, fontWeight).width;
+    const textWidth = measureText(text, fontSize, fontWeight, fontFamily).width;
     if (textWidth <= maxWidth) return [text];
 
     const words = text.split(' ');
@@ -54,7 +58,7 @@ export function wrapText(
 
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
-      const candidateWidth = measureText(candidate, fontSize, fontWeight).width;
+      const candidateWidth = measureText(candidate, fontSize, fontWeight, fontFamily).width;
       if (candidateWidth > maxWidth && current) {
         lines.push(current);
         current = word;

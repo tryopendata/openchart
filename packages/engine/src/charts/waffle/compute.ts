@@ -28,7 +28,7 @@ import type {
   Rect,
   RectMark,
 } from '@opendata-ai/openchart-core';
-import { formatPercent } from '@opendata-ai/openchart-core';
+import { formatPercent, formatRawNumber } from '@opendata-ai/openchart-core';
 import { serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
@@ -105,6 +105,7 @@ export function computeWaffleMarks(
   scales: ResolvedScales,
   chartArea: Rect,
   _strategy: LayoutStrategy,
+  locale?: string,
 ): RectMark[] {
   const encoding = spec.encoding as Encoding;
 
@@ -167,7 +168,7 @@ export function computeWaffleMarks(
     const category = categories[c];
     const count = cellCounts[c];
     const value = categoryTotals.get(category)!;
-    const percentStr = total > 0 ? formatPercent(value / total) : '0%';
+    const percentStr = total > 0 ? formatPercent(value / total, { locale }) : '0%';
     const row = categoryRows.get(category)!;
     const catKey = serializeKeyValue(category);
     const fill = getColor(scales, category);
@@ -175,7 +176,7 @@ export function computeWaffleMarks(
     // One SR stop per category: the first cell carries the label, the rest
     // are decorative duplicates (100 cells would drown screen reader users).
     const aria: MarkAria = {
-      label: `${category}: ${count} of ${units} units (${percentStr})`,
+      label: `${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), locale) : category}: ${count} of ${units} units (${percentStr})`,
     };
 
     for (let k = 0; k < count; k++, cellIndex++) {

@@ -61,6 +61,7 @@ export function attachValueLabels(
   theme: ResolvedTheme,
 ): void {
   const format = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: spec.labels.format,
     channelFormat: spec.encoding.x?.format,
     values: spec.data.map((row) => row[xField]),

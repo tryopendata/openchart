@@ -60,7 +60,7 @@ export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEv
    * select, otherwise read). Changes switch modes in place.
    */
   interaction?: InteractionMode;
-  /** Selection outline color. Changing it recreates the chart, like theme. */
+  /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
   /** Theme overrides. */
   theme?: ThemeConfig;
@@ -156,6 +156,7 @@ function ChartInner(
   const resolvedDarkMode = darkMode ?? contextDarkMode;
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ChartInstance | null>(null);
+  const mountedAppearance = useRef({ theme, darkMode: resolvedDarkMode });
   const specRef = useRef<string>('');
   const readerBinding = useRef<ReturnType<typeof createChartReaderBinding> | null>(null);
   readerBinding.current ??= createChartReaderBinding();
@@ -284,7 +285,7 @@ function ChartInner(
     [],
   );
 
-  // Mount chart and recreate when theme/darkMode change.
+  // Mount chart and recreate when structural options change.
   // Event handlers use stable refs so they don't trigger recreation.
   // biome-ignore lint/correctness/useExhaustiveDependencies: spec intentionally excluded - spec changes handled via update() in Effect 2
   useEffect(() => {
@@ -316,6 +317,7 @@ function ChartInner(
     };
 
     chartRef.current = createChart(container, spec, options);
+    mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
     specRef.current = JSON.stringify(spec);
     syncReader();
 
@@ -324,11 +326,9 @@ function ChartInner(
       chartRef.current?.destroy();
       chartRef.current = null;
     };
-    // Only recreate when theme or darkMode change. Event handlers use stable refs.
+    // Event handlers use stable refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    theme,
-    resolvedDarkMode,
     renderer,
     selectionColor,
     stableOnAnnotationClick,
@@ -346,6 +346,14 @@ function ChartInner(
     stableOnDeselect,
     stableOnReveal,
   ]);
+
+  useEffect(() => {
+    const previous = mountedAppearance.current;
+    if (previous.theme !== theme || previous.darkMode !== resolvedDarkMode) {
+      chartRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
+      mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
+    }
+  }, [theme, resolvedDarkMode]);
 
   useEffect(() => {
     const chart = chartRef.current;

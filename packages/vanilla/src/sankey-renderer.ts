@@ -509,6 +509,7 @@ export function renderSankeySVG(
   animation?: ResolvedAnimation,
   ctx = createRenderContext(),
 ): SVGSVGElement {
+  ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
 
   const svg = createSVGElement('svg') as SVGSVGElement;

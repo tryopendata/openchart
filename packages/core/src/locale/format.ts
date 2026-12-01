@@ -6,13 +6,22 @@
  */
 
 import { format as d3Format } from 'd3-format';
-import { timeFormat, utcFormat } from 'd3-time-format';
+import type { timeFormat, utcFormat } from 'd3-time-format';
+import { LOCALE_DEFINITIONS } from './definitions';
+import {
+  getNumberLocale,
+  getTimeLocale,
+  getTimeLocaleForTag,
+  localeTag,
+  numberFormatter,
+} from './format-locale';
+import type { SupportedLocale } from './supported';
 
 // ---------------------------------------------------------------------------
 // Cached d3-format instances
 // ---------------------------------------------------------------------------
 
-// Module-level caching assumes the d3-format/d3-time-format default locale;
+// US module-level caching assumes the d3-format/d3-time-format default locale;
 // consumer `formatDefaultLocale()` calls are unsupported (verified: no
 // callers of formatDefaultLocale exist in this codebase).
 const FORMAT_INTEGER = /* @__PURE__ */ d3Format(',');
@@ -46,17 +55,22 @@ const FORMAT_STEP_PRECISION = [
  * with auto-precision (e.g. 1500000 -> "1,500,000").
  *
  * @param value - The number to format.
- * @param locale - Locale string (currently unused, reserved for i18n).
+ * @param locale - Formatting locale tag or bare-language alias.
  */
-export function formatNumber(value: number, _locale?: string): string {
+export function formatNumber(value: number, locale?: string): string {
   if (!Number.isFinite(value)) return String(value);
   if (Number.isInteger(value)) {
-    return FORMAT_INTEGER(value);
+    return numberFormatter(FORMAT_INTEGER, ',', locale)(value);
   }
   if (Math.abs(value) < 0.005) {
-    return FORMAT_TINY(value);
+    return numberFormatter(FORMAT_TINY, '.2~r', locale)(value);
   }
-  return FORMAT_DECIMAL(value);
+  return numberFormatter(FORMAT_DECIMAL, ',.2f', locale)(value);
+}
+
+/** Preserve String(value)'s precision and grouping while localizing its decimal symbol. */
+export function formatRawNumber(value: number | string, locale?: string): string {
+  return String(value).replace('.', LOCALE_DEFINITIONS[localeTag(locale)].number.decimal);
 }
 
 // ---------------------------------------------------------------------------
@@ -86,7 +100,8 @@ function fractionDigits(x: number): number {
   return 4;
 }
 
-export function abbreviateNumber(value: number): string {
+/** Abbreviate a number; uses locale-specific symbols. */
+export function abbreviateNumber(value: number, locale?: string): string {
   if (!Number.isFinite(value)) return String(value);
 
   const absValue = Math.abs(value);
@@ -95,7 +110,7 @@ export function abbreviateNumber(value: number): string {
   for (let i = 0; i < UNIT_TABLE.length; i++) {
     const { threshold, suffix, divisor } = UNIT_TABLE[i];
     if (absValue >= threshold) {
-      const mantissa = FORMAT_ABBREV_MANTISSA(absValue / divisor);
+      const mantissa = numberFormatter(FORMAT_ABBREV_MANTISSA, '.1~f', locale)(absValue / divisor);
       // Roll-up: if mantissa rounds to 1000, use the next unit up.
       // When i === 0 (T), there's no larger unit so we emit "1000T".
       if (mantissa === '1000' && i > 0) {
@@ -105,7 +120,7 @@ export function abbreviateNumber(value: number): string {
     }
   }
 
-  return formatNumber(value);
+  return formatNumber(value, locale);
 }
 
 // ---------------------------------------------------------------------------
@@ -156,8 +171,12 @@ const D3_FORMAT_SUFFIX_RE = /^(.*~?[efgsrdxXobcnp%])(.+)$/;
  * ordinals ("1st", "2nd", "3rd") for rank axes.
  *
  * Returns null if the format string is falsy or unparseable.
+ * @param locale - Formatting locale tag or bare-language alias.
  */
-export function buildD3Formatter(formatStr: string | undefined): ((v: number) => string) | null {
+export function buildD3Formatter(
+  formatStr: string | undefined,
+  locale?: string,
+): ((v: number) => string) | null {
   if (!formatStr) return null;
 
   // OpenChart extension: rank-axis ordinals ("1st", "2nd", "3rd").
@@ -169,12 +188,12 @@ export function buildD3Formatter(formatStr: string | undefined): ((v: number) =>
   if (formatStr === 'compact') {
     return (v: number) => {
       if (!Number.isFinite(v)) return String(v);
-      return Math.abs(v) >= 1000 ? abbreviateNumber(v) : formatNumber(v);
+      return Math.abs(v) >= 1000 ? abbreviateNumber(v, locale) : formatNumber(v, locale);
     };
   }
 
   try {
-    const fmt = /* @__PURE__ */ d3Format(formatStr);
+    const fmt = /* @__PURE__ */ getNumberLocale(locale).format(formatStr);
     // Replace SI prefix "G" (giga) with "B" (billion) for financial readability
     if (formatStr.includes('s')) {
       return (v: number) => fmt(v).replace(/G$/, 'B');
@@ -185,7 +204,7 @@ export function buildD3Formatter(formatStr: string | undefined): ((v: number) =>
     const m = formatStr.match(D3_FORMAT_SUFFIX_RE);
     if (m) {
       try {
-        const fmt = /* @__PURE__ */ d3Format(m[1]);
+        const fmt = /* @__PURE__ */ getNumberLocale(locale).format(m[1]);
         const suffix = m[2];
         return (v: number) => fmt(v) + suffix;
       } catch {
@@ -202,36 +221,57 @@ export function buildD3Formatter(formatStr: string | undefined): ((v: number) =>
 
 export type NumberFormatter = (value: number) => string;
 
-export function formatPercent(value: number, options?: { fraction?: boolean }): string {
+/** Format a percentage; uses locale-specific symbols. */
+export function formatPercent(
+  value: number,
+  options?: {
+    fraction?: boolean;
+    /** Formatting locale tag or bare-language alias. */
+    locale?: string;
+  },
+): string {
   const fraction = options?.fraction ?? true;
+  const locale = options?.locale;
+  const suffix = LOCALE_DEFINITIONS[localeTag(locale)].number.percent;
   // Semantic percentages promise a readable magnitude, not fixed precision.
   // Never turn a small observation into an apparent absence. Keep explicit
   // d3 formats untouched for callers who need exact decimal-place control.
   const percent = fraction ? value * 100 : value;
   if (Number.isFinite(percent) && percent !== 0 && Math.abs(percent) < 0.1) {
-    return percent < 0 ? `>${FORMAT_PERCENT_RAW(-0.1)}%` : `<${FORMAT_PERCENT_RAW(0.1)}%`;
+    return percent < 0
+      ? `>${numberFormatter(FORMAT_PERCENT_RAW, ',.1~f', locale)(-0.1)}${suffix}`
+      : `<${numberFormatter(FORMAT_PERCENT_RAW, ',.1~f', locale)(0.1)}${suffix}`;
   }
   if (fraction) {
-    return FORMAT_PERCENT_FRACTION(value);
+    return numberFormatter(FORMAT_PERCENT_FRACTION, '.1~%', locale)(value);
   }
-  return `${FORMAT_PERCENT_RAW(value)}%`;
+  return `${numberFormatter(FORMAT_PERCENT_RAW, ',.1~f', locale)(value)}${suffix}`;
 }
 
-export function formatCurrency(value: number, options?: { compact?: boolean }): string {
+/** Format a dollar amount; uses locale-specific symbols. */
+export function formatCurrency(
+  value: number,
+  options?: {
+    compact?: boolean;
+    /** Formatting locale tag or bare-language alias. */
+    locale?: string;
+  },
+): string {
   const compact = options?.compact ?? false;
+  const locale = options?.locale;
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
 
   if (compact) {
     if (abs >= 1000) {
-      return `${sign}$${abbreviateNumber(abs)}`;
+      return `${sign}$${abbreviateNumber(abs, locale)}`;
     }
-    return `${sign}$${formatNumber(abs)}`;
+    return `${sign}$${formatNumber(abs, locale)}`;
   }
   if (Number.isInteger(value)) {
-    return sign + FORMAT_CURRENCY_INTEGER(abs);
+    return sign + numberFormatter(FORMAT_CURRENCY_INTEGER, '$,', locale)(abs);
   }
-  return sign + FORMAT_CURRENCY_DECIMAL(abs);
+  return sign + numberFormatter(FORMAT_CURRENCY_DECIMAL, '$,.2f', locale)(abs);
 }
 
 // ---------------------------------------------------------------------------
@@ -251,6 +291,8 @@ export function isYearLikeValues(values: readonly number[]): boolean {
 // ---------------------------------------------------------------------------
 
 export interface FieldFormatContext {
+  /** Number and date formatting locale. */
+  locale?: string;
   extent?: [number, number];
   allIntegers?: boolean;
   surface?: 'chart' | 'table';
@@ -300,6 +342,7 @@ export function resolveNumberFormatter(
   ctx?: FieldFormatContext,
 ): NumberFormatter | null {
   if (!formatStr) return null;
+  const locale = ctx?.locale;
 
   if (formatStr === 'ordinal') return formatOrdinal;
 
@@ -309,7 +352,7 @@ export function resolveNumberFormatter(
   if (formatStr === 'compact') {
     return (v: number) => {
       if (!Number.isFinite(v)) return String(v);
-      return Math.abs(v) >= 1000 ? abbreviateNumber(v) : formatNumber(v);
+      return Math.abs(v) >= 1000 ? abbreviateNumber(v, locale) : formatNumber(v, locale);
     };
   }
 
@@ -321,22 +364,22 @@ export function resolveNumberFormatter(
     const fraction = ctx?.extent
       ? Math.max(Math.abs(ctx.extent[0]), Math.abs(ctx.extent[1])) <= 1
       : true;
-    return (v: number) => formatPercent(v, { fraction });
+    return (v: number) => formatPercent(v, { fraction, locale });
   }
 
   if (formatStr === 'currency') {
     const isTable = ctx?.surface === 'table';
     if (!isTable && ctx?.step != null && (ctx.stepReference ?? 0) >= 1000) {
-      const stepFmt = buildCompactStepFormatter(ctx.step);
+      const stepFmt = buildCompactStepFormatter(ctx.step, locale);
       return (v: number) => {
         const sign = v < 0 ? '-' : '';
         return `${sign}$${stepFmt(Math.abs(v))}`;
       };
     }
-    return (v: number) => formatCurrency(v, { compact: !isTable });
+    return (v: number) => formatCurrency(v, { compact: !isTable, locale });
   }
 
-  return buildD3Formatter(formatStr);
+  return buildD3Formatter(formatStr, locale);
 }
 
 // ---------------------------------------------------------------------------
@@ -344,16 +387,17 @@ export function resolveNumberFormatter(
 // ---------------------------------------------------------------------------
 
 export function defaultNumberFormatter(ctx?: FieldFormatContext): NumberFormatter {
+  const locale = ctx?.locale;
   if (isYearContext(ctx)) {
     return (v: number) => String(Math.round(v));
   }
 
   if (ctx?.surface === 'table') {
-    return formatNumber;
+    return (v) => formatNumber(v, locale);
   }
 
   if (ctx?.step != null && (ctx.stepReference ?? maxAbs(ctx.extent)) >= 1000) {
-    return buildCompactStepFormatter(ctx.step);
+    return buildCompactStepFormatter(ctx.step, locale);
   }
 
   // Uniform ticks below 1000: the step's own precision tells every tick apart,
@@ -361,7 +405,7 @@ export function defaultNumberFormatter(ctx?: FieldFormatContext): NumberFormatte
   if (ctx?.step != null && ctx.step > 0) {
     const p = fractionDigits(ctx.step);
     if (p <= 3) {
-      const fmt = FORMAT_STEP_PRECISION[p];
+      const fmt = numberFormatter(FORMAT_STEP_PRECISION[p], `,.${p}~f`, locale);
       return (v: number) => (Number.isFinite(v) ? fmt(v) : String(v));
     }
   }
@@ -377,7 +421,7 @@ export function defaultNumberFormatter(ctx?: FieldFormatContext): NumberFormatte
     if (ctx?.extent === undefined && ctx?.allIntegers === undefined) {
       if (Number.isInteger(v) && v >= 1500 && v <= 2500) return String(v);
     }
-    return Math.abs(v) >= 1000 ? abbreviateNumber(v) : formatNumber(v);
+    return Math.abs(v) >= 1000 ? abbreviateNumber(v, locale) : formatNumber(v, locale);
   };
 }
 
@@ -390,19 +434,24 @@ function maxAbs(extent: [number, number] | undefined): number {
 // Step-aware compact tick formatter
 // ---------------------------------------------------------------------------
 
-export function buildCompactStepFormatter(step: number): NumberFormatter {
+/** Build a step-aware compact formatter; uses locale-specific symbols. */
+export function buildCompactStepFormatter(step: number, locale?: string): NumberFormatter {
   return (v: number) => {
     if (v === 0) return '0';
     if (!Number.isFinite(v)) return String(v);
     const abs = Math.abs(v);
-    if (abs < 1000) return formatNumber(v);
+    if (abs < 1000) return formatNumber(v, locale);
     const { suffix, divisor } = unitFor(abs);
     const p = fractionDigits(step / divisor);
     if (p > 2) {
-      return Number.isInteger(v) ? FORMAT_INTEGER(v) : FORMAT_DECIMAL(v);
+      return Number.isInteger(v)
+        ? numberFormatter(FORMAT_INTEGER, ',', locale)(v)
+        : numberFormatter(FORMAT_DECIMAL, ',.2f', locale)(v);
     }
     const sign = v < 0 ? '-' : '';
-    return sign + FORMAT_STEP_FRACTION[p](abs / divisor) + suffix;
+    return (
+      sign + numberFormatter(FORMAT_STEP_FRACTION[p], `.${p}~f`, locale)(abs / divisor) + suffix
+    );
   };
 }
 
@@ -413,38 +462,11 @@ export function buildCompactStepFormatter(step: number): NumberFormatter {
 /** Granularity levels for date formatting. */
 export type DateGranularity = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour' | 'minute';
 
-/** Format strings for each granularity level. */
-const GRANULARITY_FORMATS: Record<DateGranularity, string> = {
-  year: '%Y',
-  quarter: '', // Quarter is always special-cased in formatDate() below
-  month: '%b %Y',
-  week: '%b %d',
-  day: '%b %d, %Y',
-  hour: '%b %d %H:%M',
-  minute: '%H:%M',
-};
-
-/**
- * Compact format strings used by axis ticks when full-format labels overlap.
- * Month is bare '%b': granularity inference runs per tick, so year-boundary
- * ticks already render as '2025' and the axis reads "2025 · Feb · Mar".
- * Year stays '%Y' — abbreviating to "'25" saves too little for the ambiguity.
- */
-const GRANULARITY_FORMATS_COMPACT: Record<DateGranularity, string> = {
-  year: '%Y',
-  quarter: '', // special-cased below, like GRANULARITY_FORMATS
-  month: '%b',
-  week: '%b %d',
-  day: '%b %d',
-  hour: '%H:%M',
-  minute: '%H:%M',
-};
-
 /**
  * Format a date value for display.
  *
  * @param value - Date object, ISO string, or timestamp number.
- * @param locale - Locale string (currently unused, reserved for i18n).
+ * @param locale - Formatting locale tag or bare-language alias.
  * @param granularity - Time granularity for format selection.
  * @param useUtc - Whether to infer granularity and format using UTC methods.
  *   Pass `false` when formatting ticks from a local-time scale (d3 scaleTime),
@@ -455,7 +477,7 @@ const GRANULARITY_FORMATS_COMPACT: Record<DateGranularity, string> = {
  */
 export function formatDate(
   value: Date | string | number,
-  _locale?: string,
+  locale?: string,
   granularity?: DateGranularity,
   useUtc: boolean = true,
   compact: boolean = false,
@@ -464,6 +486,8 @@ export function formatDate(
   if (Number.isNaN(date.getTime())) return String(value);
 
   const gran = granularity ?? inferGranularity(date, useUtc);
+  const tag = localeTag(locale);
+  const definition = LOCALE_DEFINITIONS[tag];
 
   // Special handling for quarter (not a d3 format token)
   if (gran === 'quarter') {
@@ -471,38 +495,45 @@ export function formatDate(
       ? Math.ceil((date.getUTCMonth() + 1) / 3)
       : Math.ceil((date.getMonth() + 1) / 3);
     const year = useUtc ? date.getUTCFullYear() : date.getFullYear();
+    if (tag !== 'en-US') {
+      const template = compact ? definition.compactQuarter : definition.quarter;
+      const pattern = template.replace('{q}', String(q));
+      return (useUtc ? getUtcFormatter(pattern, tag) : getTimeFormatter(pattern, tag))(date);
+    }
     if (compact) {
       return `Q${q} '${String(year).slice(-2)}`;
     }
     return `Q${q} ${year}`;
   }
 
-  const formatStr = (compact ? GRANULARITY_FORMATS_COMPACT : GRANULARITY_FORMATS)[gran];
+  const formats = compact ? definition.compactFormats : definition.formats;
+  const formatStr = formats[gran];
   if (useUtc) {
-    return getUtcFormatter(formatStr)(date);
+    return getUtcFormatter(formatStr, tag)(date);
   }
-  return getTimeFormatter(formatStr)(date);
+  return getTimeFormatter(formatStr, tag)(date);
 }
 
-// Compiled d3-time-format formatters, keyed by format string. The key space
-// is bounded to the strings in GRANULARITY_FORMATS / GRANULARITY_FORMATS_COMPACT.
+// Compiled built-in date patterns, keyed by canonical tag and pattern.
 const TIME_FORMAT_CACHE = new Map<string, ReturnType<typeof timeFormat>>();
 const UTC_FORMAT_CACHE = new Map<string, ReturnType<typeof utcFormat>>();
 
-function getTimeFormatter(formatStr: string): ReturnType<typeof timeFormat> {
-  let fmt = TIME_FORMAT_CACHE.get(formatStr);
+function getTimeFormatter(formatStr: string, tag: SupportedLocale): ReturnType<typeof timeFormat> {
+  const key = `${tag}:${formatStr}`;
+  let fmt = TIME_FORMAT_CACHE.get(key);
   if (!fmt) {
-    fmt = timeFormat(formatStr);
-    TIME_FORMAT_CACHE.set(formatStr, fmt);
+    fmt = getTimeLocaleForTag(tag).format(formatStr);
+    TIME_FORMAT_CACHE.set(key, fmt);
   }
   return fmt;
 }
 
-function getUtcFormatter(formatStr: string): ReturnType<typeof utcFormat> {
-  let fmt = UTC_FORMAT_CACHE.get(formatStr);
+function getUtcFormatter(formatStr: string, tag: SupportedLocale): ReturnType<typeof utcFormat> {
+  const key = `${tag}:${formatStr}`;
+  let fmt = UTC_FORMAT_CACHE.get(key);
   if (!fmt) {
-    fmt = utcFormat(formatStr);
-    UTC_FORMAT_CACHE.set(formatStr, fmt);
+    fmt = getTimeLocaleForTag(tag).utcFormat(formatStr);
+    UTC_FORMAT_CACHE.set(key, fmt);
   }
   return fmt;
 }
@@ -511,12 +542,14 @@ function getUtcFormatter(formatStr: string): ReturnType<typeof utcFormat> {
  * Build a formatter for temporal values using a d3-time-format string (e.g. "%Y", "%b %Y").
  * Returns a function that accepts a Date, string, or number and returns the formatted string.
  * Returns null if the format string is falsy.
+ * @param locale - Formatting locale tag or bare-language alias.
  */
 export function buildTemporalFormatter(
   formatStr: string | undefined,
+  locale?: string,
 ): ((value: Date | string | number) => string) | null {
   if (!formatStr) return null;
-  const fmt = utcFormat(formatStr);
+  const fmt = getTimeLocale(locale).utcFormat(formatStr);
   return (value: Date | string | number) => {
     const date = value instanceof Date ? value : new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
@@ -531,7 +564,7 @@ export function buildTemporalFormatter(
  * @param useUtc - When true, inspect UTC fields. When false, inspect local-time
  *   fields. This must match the D3 scale type: scaleUtc -> true, scaleTime -> false.
  */
-function inferGranularity(date: Date, useUtc: boolean = true): DateGranularity {
+export function inferGranularity(date: Date, useUtc: boolean = true): DateGranularity {
   const hours = useUtc ? date.getUTCHours() : date.getHours();
   const minutes = useUtc ? date.getUTCMinutes() : date.getMinutes();
   const day = useUtc ? date.getUTCDate() : date.getDate();

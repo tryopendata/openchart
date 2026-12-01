@@ -249,7 +249,7 @@ export function compileFaceted(
   const xResolve = resolveConfig?.scale?.x ?? xDefault;
 
   // Compute shared scale domains from the full dataset (when shared)
-  const fullScales = computeScales(panelSpec, chartArea, renderSpec.data);
+  const fullScales = computeScales(panelSpec, chartArea, renderSpec.data, theme.locale);
   const sharedXDomain =
     xResolve === 'shared' && fullScales.x
       ? panelEncoding.x?.type === 'quantitative'
@@ -433,6 +433,7 @@ export function compileFaceted(
       panelSpecWithDomains.encoding as Encoding,
       panelSpecWithDomains.sourceMarkType ?? panelSpecWithDomains.markType,
       seriesWarnings,
+      theme.locale,
     );
 
     // Compute annotations for this panel
@@ -531,7 +532,7 @@ export function compileFaceted(
   );
 
   // Compute tooltip descriptors from all marks across panels
-  const tooltipDescriptors = computeTooltipDescriptors(panelChartSpec, allMarks);
+  const tooltipDescriptors = computeTooltipDescriptors(panelChartSpec, allMarks, theme.locale);
   for (const panel of panelLayouts)
     for (const mark of panel.marks)
       if (mark.type === 'line' || mark.type === 'area')
@@ -605,10 +606,15 @@ export function compileFaceted(
     tooltipDescriptors,
     // A11y: an author description is used verbatim (the author already
     // describes the whole figure); generated text mentions the faceting.
-    a11y: buildChartA11y(chartSpec, allMarks, {
-      panelCount: facetValues.length,
-      field: facetChannel.field,
-    }),
+    a11y: buildChartA11y(
+      chartSpec,
+      allMarks,
+      {
+        panelCount: facetValues.length,
+        field: facetChannel.field,
+      },
+      theme.locale,
+    ),
     theme,
     dimensions: { width: dims.total.width, height: dims.total.height },
     animation: resolvedAnimation,

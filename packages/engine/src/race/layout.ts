@@ -4,11 +4,11 @@ import {
   computeChrome,
   estimateTextWidth,
   type MeasureTextFn,
-  mergeThemeConfig,
   type RaceLayout,
   type RaceMarkDef,
-  resolveTheme,
 } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
+import { emitSpecWarnings } from '../compile/spec-sugar';
 import { raceA11y } from './a11y';
 import { resolveRaceColors } from './colors';
 import { truncateRaceLabel } from './layout-bar';
@@ -24,7 +24,7 @@ function raceLayoutBase(
   const { width, height } = options;
   const { spec } = model;
   const watermark = model.specWatermark ?? options.watermark ?? true;
-  const lightTheme = resolveTheme(mergeThemeConfig(spec.theme, options.theme));
+  const lightTheme = resolveCompileTheme(spec.theme, { ...options, darkMode: false }, spec.locale);
   const theme = options.darkMode ? adaptTheme(lightTheme) : lightTheme;
   const chrome = computeChrome(
     spec.chrome,
@@ -86,5 +86,10 @@ export function layoutRace(
       height: fontSize,
     }));
   const base = raceLayoutBase(model, options, measureText);
+  if (base.theme.locale !== model.locale) {
+    const message = `Race layout locale ${base.theme.locale} differs from prepared model locale ${model.locale}; prepare the model with the same theme.`;
+    base.warnings = [...(base.warnings ?? []), raceSpecWarning(message)];
+    emitSpecWarnings([message], options.onWarn);
+  }
   return layoutForRaceMark(model, base, options.mark ?? model.spec.mark, measureText);
 }

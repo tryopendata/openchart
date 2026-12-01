@@ -10,7 +10,7 @@
  */
 
 import type { GeoLabelsBundle } from './geo-labels';
-import type { GradientDef, MarkType } from './spec';
+import type { GradientDef, LogoPosition, MarkType } from './spec';
 import type { ResolvedTheme } from './theme';
 
 // ---------------------------------------------------------------------------
@@ -83,6 +83,8 @@ export interface CellStyle {
 
 /** A single resolved chrome text element with computed position and style. */
 export interface ResolvedChromeElement {
+  /** Display prefix, separate from the authored text. */
+  prefix?: string;
   /** Makes the text a link. http, https and mailto only; opens in a new tab. */
   href?: string;
   /** The text content. */
@@ -116,7 +118,27 @@ export interface ResolvedChromeRule {
   color: string;
 }
 
+/** Resolved logo image bounds in the chrome coordinate system. */
+export interface ResolvedChromeLogo {
+  /** Safe image source URL. */
+  href: string;
+  /** Horizontal position in pixels. */
+  x: number;
+  /** Vertical position in pixels; bottom placements are relative to the footer anchor. */
+  y: number;
+  /** Display width in pixels. */
+  width: number;
+  /** Display height in pixels. */
+  height: number;
+  /** Placement relative to the visualization. */
+  position: LogoPosition;
+  /** Accessible description of the logo. */
+  alt?: string;
+}
+
 export interface ResolvedChrome {
+  /** Theme logo with resolved dimensions and placement. */
+  logo?: ResolvedChromeLogo;
   /** Total height consumed by chrome elements above the chart area. */
   topHeight: number;
   /** Total height consumed by chrome elements below the chart area. */
@@ -1664,6 +1686,9 @@ export interface SparklineData {
   startValue: number;
   /** Raw value of the last data point. */
   endValue: number;
+  /** Locale-formatted first and last values, ready for adapters to draw. */
+  formattedStartValue: string;
+  formattedEndValue: string;
 }
 
 /** Cell with an inline sparkline. */
@@ -2328,6 +2353,8 @@ export type MeasureTextFn = (
   text: string,
   fontSize: number,
   fontWeight?: number,
+  /** Font family override for this measurement. */
+  fontFamily?: string,
 ) => { width: number; height: number };
 
 /**

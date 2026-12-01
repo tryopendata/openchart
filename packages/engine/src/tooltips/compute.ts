@@ -41,18 +41,19 @@ function formatValue(
   value: unknown,
   fieldType?: string,
   formatter?: NumberFormatter | ((v: Date | string | number) => string) | null,
+  locale?: string,
 ): string {
   if (value == null) return '';
 
   if (fieldType === 'temporal' || value instanceof Date) {
     if (formatter)
       return (formatter as (v: Date | string | number) => string)(value as Date | string | number);
-    return formatDate(value as Date | string | number);
+    return formatDate(value as Date | string | number, locale);
   }
 
   if (typeof value === 'number') {
     if (formatter) return (formatter as NumberFormatter)(value);
-    return defaultNumberFormatter()(value);
+    return defaultNumberFormatter({ locale })(value);
   }
 
   return String(value);
@@ -80,6 +81,7 @@ type ChannelFormatter = NumberFormatter | ((v: Date | string | number) => string
 type FieldSemantics = Pick<TooltipField, 'role' | 'source'>;
 type FormatterCache = Map<string, ChannelFormatter> & {
   semantics: Map<EncodingChannel, Map<string, FieldSemantics>>;
+  locale?: string;
 };
 
 function cacheKey(ch: EncodingChannel): string {
@@ -88,21 +90,30 @@ function cacheKey(ch: EncodingChannel): string {
 }
 
 /** Build a per-channel formatter cache for tooltip display. */
-function buildFormatterCache(data: DataRow[], channels: EncodingChannel[]): FormatterCache {
+function buildFormatterCache(
+  data: DataRow[],
+  channels: EncodingChannel[],
+  locale?: string,
+): FormatterCache {
   const cache: FormatterCache = Object.assign(new Map<string, ChannelFormatter>(), {
     semantics: new Map<EncodingChannel, Map<string, FieldSemantics>>(),
+    locale,
   });
   for (const ch of channels) {
     const key = cacheKey(ch);
     if (cache.has(key)) continue;
     const fmt = resolveFormat(ch);
     if (ch.type === 'temporal') {
-      const temporalFmt = buildTemporalFormatter(fmt);
-      cache.set(key, temporalFmt ?? null);
+      const temporalFmt = buildTemporalFormatter(fmt, locale);
+      cache.set(
+        key,
+        temporalFmt ?? ((value: unknown) => formatValue(value, ch.type, undefined, locale)),
+      );
     } else if (ch.type === 'quantitative') {
       cache.set(
         key,
         resolveFieldFormatter({
+          locale,
           surfaceFormat: fmt,
           values: fieldIterable(data, ch.field),
         }),
@@ -115,7 +126,10 @@ function buildFormatterCache(data: DataRow[], channels: EncodingChannel[]): Form
 }
 
 function getFormatter(cache: FormatterCache, ch: EncodingChannel): ChannelFormatter | undefined {
-  return cache.get(cacheKey(ch));
+  return (
+    cache.get(cacheKey(ch)) ??
+    ((value: unknown) => formatValue(value, ch.type, undefined, cache.locale))
+  );
 }
 
 function semanticField(
@@ -295,6 +309,7 @@ function getTooltipTitle(
   row: DataRow,
   encoding: Encoding,
   encodedFields?: Set<string>,
+  locale?: string,
 ): TooltipTitle {
   // Detail channel provides an explicit label (e.g. district name in scatter).
   // Detail is never rendered as a field row, so nothing is consumed.
@@ -304,7 +319,10 @@ function getTooltipTitle(
 
   // For charts with a temporal x-axis, use the date as the title
   if (encoding.x?.type === 'temporal') {
-    return { title: formatValue(row[encoding.x.field], 'temporal'), channel: 'x' };
+    return {
+      title: formatValue(row[encoding.x.field], 'temporal', undefined, locale),
+      channel: 'x',
+    };
   }
 
   // For nominal x, use the category
@@ -351,7 +369,12 @@ function tooltipsForLine(
 ): Array<[string, TooltipContent]> {
   if (mark.dataPoints) {
     for (const dp of mark.dataPoints) {
-      const { title, channel } = getTooltipTitle(dp.datum, encoding, encodedFields);
+      const { title, channel } = getTooltipTitle(
+        dp.datum,
+        encoding,
+        encodedFields,
+        formatters.locale,
+      );
       const fields = buildFields(dp.datum, encoding, formatters, mark.stroke, channel);
       // A stacked area chart also emits a derived line mark per band, and the
       // crosshair reads the line's tooltip in preference to the area's. The
@@ -374,7 +397,7 @@ function tooltipsForPoint(
   markIndex: number,
   encodedFields?: Set<string>,
 ): Array<[string, TooltipContent]> {
-  const { title, channel } = getTooltipTitle(mark.data, encoding, encodedFields);
+  const { title, channel } = getTooltipTitle(mark.data, encoding, encodedFields, formatters.locale);
   const fields = buildFields(
     mark.data,
     encoding,
@@ -394,7 +417,7 @@ function tooltipsForRect(
   encodedFields?: Set<string>,
   stackTotals?: Map<string, TooltipField>,
 ): Array<[string, TooltipContent]> {
-  const { title, channel } = getTooltipTitle(mark.data, encoding, encodedFields);
+  const { title, channel } = getTooltipTitle(mark.data, encoding, encodedFields, formatters.locale);
   const fields = buildFields(
     mark.data,
     encoding,
@@ -462,7 +485,12 @@ function tooltipsForArea(
   if (mark.dataPoints) {
     const wantsTotal = mark.stacked === true && mark.stackNormalized !== true;
     for (const dp of mark.dataPoints) {
-      const { title, channel } = getTooltipTitle(dp.datum, encoding, encodedFields);
+      const { title, channel } = getTooltipTitle(
+        dp.datum,
+        encoding,
+        encodedFields,
+        formatters.locale,
+      );
       const fields = buildFields(
         dp.datum,
         encoding,
@@ -596,6 +624,7 @@ function computeAreaStackTotals(
 function computeRangeTooltips(
   spec: NormalizedChartSpec,
   marks: Mark[],
+  locale?: string,
 ): Map<string, TooltipContent> {
   const encoding = spec.encoding as Encoding;
   const descriptors = new Map<string, TooltipContent>();
@@ -608,12 +637,12 @@ function computeRangeTooltips(
   const allChannels = [startCh, endCh, encoding.color, encoding.tooltip]
     .flat()
     .filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
-  const fmtCache = buildFormatterCache(spec.data, allChannels);
+  const fmtCache = buildFormatterCache(spec.data, allChannels, locale);
   const startFmt = getFormatter(fmtCache, startCh);
   const encodedFields = computeEncodedFieldsSet(encoding);
 
   const contentFor = (row: DataRow): TooltipContent => {
-    const { title } = getTooltipTitle(row, encoding, encodedFields);
+    const { title } = getTooltipTitle(row, encoding, encodedFields, fmtCache.locale);
     if (encoding.tooltip) {
       const channels = Array.isArray(encoding.tooltip) ? encoding.tooltip : [encoding.tooltip];
       return { title, fields: buildExplicitTooltipFields(row, channels, fmtCache, encoding) };
@@ -638,7 +667,7 @@ function computeRangeTooltips(
       const delta = endVal - startVal;
       const formatted = startFmt
         ? (startFmt as NumberFormatter)(delta)
-        : defaultNumberFormatter()(delta);
+        : defaultNumberFormatter({ locale })(delta);
       fields.push({ label: 'Change', value: delta > 0 ? `+${formatted}` : formatted });
     }
 
@@ -665,6 +694,7 @@ function computeRangeTooltips(
 function computeCalendarTooltips(
   spec: NormalizedChartSpec,
   marks: Mark[],
+  locale?: string,
 ): Map<string, TooltipContent> {
   const encoding = spec.encoding as Encoding;
   const descriptors = new Map<string, TooltipContent>();
@@ -682,7 +712,7 @@ function computeCalendarTooltips(
         : [encoding.tooltip]
       : []),
   ].filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
-  const fmtCache = buildFormatterCache(spec.data, allChannels);
+  const fmtCache = buildFormatterCache(spec.data, allChannels, locale);
 
   for (let i = 0; i < marks.length; i++) {
     const mark = marks[i];
@@ -731,6 +761,7 @@ function computeCalendarTooltips(
 function computeWaffleTooltips(
   spec: NormalizedChartSpec,
   marks: Mark[],
+  locale?: string,
 ): Map<string, TooltipContent> {
   const encoding = spec.encoding as Encoding;
   const descriptors = new Map<string, TooltipContent>();
@@ -748,7 +779,7 @@ function computeWaffleTooltips(
         : [encoding.tooltip]
       : []),
   ].filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
-  const fmtCache = buildFormatterCache(spec.data, allChannels);
+  const fmtCache = buildFormatterCache(spec.data, allChannels, locale);
 
   const units = Math.max(1, Math.round(spec.markDef.units ?? 100));
 
@@ -819,6 +850,7 @@ function isBinnedBarSpec(spec: NormalizedChartSpec): boolean {
 function computeBinnedBarTooltips(
   spec: NormalizedChartSpec,
   marks: Mark[],
+  locale?: string,
 ): Map<string, TooltipContent> {
   const encoding = spec.encoding as Encoding;
   const descriptors = new Map<string, TooltipContent>();
@@ -839,7 +871,7 @@ function computeBinnedBarTooltips(
         : [encoding.tooltip]
       : []),
   ].filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
-  const fmtCache = buildFormatterCache(spec.data, allChannels);
+  const fmtCache = buildFormatterCache(spec.data, allChannels, locale);
   const xFormatter = getFormatter(fmtCache, xCh);
   // A stacked histogram gets the same Total row every other stacked bar has.
   const stackTotals = computeRectStackTotals(marks, encoding, fmtCache);
@@ -903,6 +935,7 @@ function computeBinnedBarTooltips(
 function computeParliamentTooltips(
   spec: NormalizedChartSpec,
   marks: Mark[],
+  locale?: string,
 ): Map<string, TooltipContent> {
   const encoding = spec.encoding as Encoding;
   const descriptors = new Map<string, TooltipContent>();
@@ -920,7 +953,7 @@ function computeParliamentTooltips(
         : [encoding.tooltip]
       : []),
   ].filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
-  const fmtCache = buildFormatterCache(spec.data, allChannels);
+  const fmtCache = buildFormatterCache(spec.data, allChannels, locale);
 
   const seatCounts = new Map<string, number>();
   for (const mark of marks) {
@@ -947,7 +980,7 @@ function computeParliamentTooltips(
         };
       } else {
         const count = seatCounts.get(party) ?? 0;
-        const share = totalSeats > 0 ? formatPercent(count / totalSeats) : '';
+        const share = totalSeats > 0 ? formatPercent(count / totalSeats, { locale }) : '';
         content = {
           title: party,
           fields: [
@@ -983,33 +1016,34 @@ function computeParliamentTooltips(
 export function computeTooltipDescriptors(
   spec: NormalizedChartSpec,
   marks: Mark[],
+  locale?: string,
 ): Map<string, TooltipContent> {
   // Range marks share one start/end/delta tooltip across every mark of a row.
   if (spec.markType === 'range') {
-    return computeRangeTooltips(spec, marks);
+    return computeRangeTooltips(spec, marks, locale);
   }
   // Calendar heatmaps get one date-titled tooltip per data cell; empty
   // (missing-day) cells get none.
   if (spec.markType === 'calendar') {
-    return computeCalendarTooltips(spec, marks);
+    return computeCalendarTooltips(spec, marks, locale);
   }
 
   // Waffle cells share one tooltip per category (the cells act as one target).
   if (spec.markType === 'waffle') {
-    return computeWaffleTooltips(spec, marks);
+    return computeWaffleTooltips(spec, marks, locale);
   }
 
   // Parliament seats share one tooltip per party (all of a party's seats act
   // as one target).
   if (spec.markType === 'parliament') {
-    return computeParliamentTooltips(spec, marks);
+    return computeParliamentTooltips(spec, marks, locale);
   }
 
   // A binned bar's x field is the bin's *start*. The generic path would show
   // "bin_amount: 0", which is neither the field the reader sees on the axis
   // nor the range the bar actually covers.
   if (isBinnedBarSpec(spec)) {
-    return computeBinnedBarTooltips(spec, marks);
+    return computeBinnedBarTooltips(spec, marks, locale);
   }
 
   const encoding = spec.encoding as Encoding;
@@ -1032,7 +1066,7 @@ export function computeTooltipDescriptors(
         : [encoding.tooltip]
       : []),
   ].filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
-  const formatters = buildFormatterCache(spec.data, allChannels);
+  const formatters = buildFormatterCache(spec.data, allChannels, locale);
   const encodedFields = computeEncodedFieldsSet(encoding);
   const rectStackTotals = computeRectStackTotals(marks, encoding, formatters);
   const areaStackTotals = computeAreaStackTotals(marks, encoding, formatters);
@@ -1051,7 +1085,12 @@ export function computeTooltipDescriptors(
       case 'rule':
         // Isolated interval areas retain their full y/y2 span as one data mark.
         if (mark.markType === 'area' && intervalEnd && !mark.aria.decorative) {
-          const { title, channel } = getTooltipTitle(mark.data, encoding, encodedFields);
+          const { title, channel } = getTooltipTitle(
+            mark.data,
+            encoding,
+            encodedFields,
+            formatters.locale,
+          );
           const fields = buildFields(mark.data, encoding, formatters, mark.stroke, channel);
           if (!encoding.tooltip)
             fields.push({

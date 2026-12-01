@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Tick mark renderer.
  *
@@ -60,7 +61,7 @@ export function computeTickMarks(
     );
 
     const aria: MarkAria = {
-      label: `${row[xChannel.field]}, ${row[yChannel.field]}`,
+      label: `${typeof row[xChannel.field] === 'number' || xChannel.type === 'quantitative' ? formatRawNumber(String(row[xChannel.field]), scales.x.formatContext?.locale) : String(row[xChannel.field])}, ${typeof row[yChannel.field] === 'number' || yChannel.type === 'quantitative' ? formatRawNumber(String(row[yChannel.field]), scales.y.formatContext?.locale) : String(row[yChannel.field])}`,
     };
 
     marks.push({

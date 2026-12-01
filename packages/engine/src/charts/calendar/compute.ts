@@ -29,12 +29,18 @@ import type {
   Encoding,
   Mark,
   MarkAria,
+  MeasureTextFn,
   Rect,
   RectMark,
   ResolvedTheme,
   TextMarkLayout,
 } from '@opendata-ai/openchart-core';
-import { defaultNumberFormatter, formatDate } from '@opendata-ai/openchart-core';
+import {
+  buildTemporalFormatter,
+  defaultNumberFormatter,
+  estimateTextWidth,
+  formatDate,
+} from '@opendata-ai/openchart-core';
 import { type CountableTimeInterval, utcDay, utcMonday, utcSunday } from 'd3-time';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
@@ -140,6 +146,7 @@ export function computeCalendarMarks(
   scales: ResolvedScales,
   chartArea: Rect,
   theme: ResolvedTheme,
+  measureText?: MeasureTextFn,
 ): Mark[] {
   const encoding = spec.encoding as Encoding;
   const xEnc = encoding.x;
@@ -180,8 +187,21 @@ export function computeCalendarMarks(
   // -------------------------------------------------------------------------
   // Geometry
   // -------------------------------------------------------------------------
+  const monthLabels = MONTH_LABELS.map(
+    (_, month) =>
+      buildTemporalFormatter('%b', theme.locale)?.(new Date(Date.UTC(2024, month, 1))) ?? '',
+  );
+  const weekdayLabels = WEEKDAY_LABELS.map(({ dow }) => ({
+    dow,
+    label: buildTemporalFormatter('%a', theme.locale)?.(new Date(Date.UTC(2024, 0, dow + 7))) ?? '',
+  }));
   const labelFont = theme.fonts.sizes.small;
-  const gutter = Math.ceil(labelFont * 2.6) + WEEKDAY_LABEL_GAP;
+  const measure = (text: string) =>
+    measureText?.(text, labelFont, theme.fonts.weights.normal).width ??
+    estimateTextWidth(text, labelFont, theme.fonts.weights.normal);
+  const gutter =
+    Math.ceil(Math.max(labelFont * 2.6, ...weekdayLabels.map(({ label }) => measure(label)))) +
+    WEEKDAY_LABEL_GAP;
   const monthRow = Math.ceil(labelFont * 1.3) + 2;
   const bands = sortedYears.length;
   const showYearLabels = bands > 1;
@@ -211,7 +231,7 @@ export function computeCalendarMarks(
 
   // Month label thinning: when four week columns can't fit a three-letter
   // label, keep every other month so labels never collide.
-  const monthLabelWidth = labelFont * 2.2;
+  const monthLabelWidth = Math.max(labelFont * 2.2, ...monthLabels.map(measure));
   const monthLabelEvery = step * 4.34 < monthLabelWidth + 4 ? 2 : 1;
 
   const labelBaseline = labelFont; // baseline offset from the band top
@@ -230,7 +250,7 @@ export function computeCalendarMarks(
   // -------------------------------------------------------------------------
   // Bands
   // -------------------------------------------------------------------------
-  const calendarFmt = defaultNumberFormatter();
+  const calendarFmt = defaultNumberFormatter({ locale: theme.locale });
   for (let b = 0; b < bands; b++) {
     const year = sortedYears[b];
     const bandTop = originY + b * (bandHeight + BAND_GAP);
@@ -262,7 +282,7 @@ export function computeCalendarMarks(
         type: 'textMark',
         x: originX + col * step,
         y: bandTop + labelBaseline,
-        text: MONTH_LABELS[m],
+        text: monthLabels[m],
         ...labelStyle,
         textAnchor: 'start',
         data: {},
@@ -271,7 +291,7 @@ export function computeCalendarMarks(
     }
 
     // Weekday labels (Mon/Wed/Fri) left of the grid, centered on their row.
-    for (const { dow, label } of WEEKDAY_LABELS) {
+    for (const { dow, label } of weekdayLabels) {
       const row = (dow - (weekStart === 'sunday' ? 0 : 1) + 7) % 7;
       labelMarks.push({
         type: 'textMark',
@@ -291,7 +311,7 @@ export function computeCalendarMarks(
       const row = weekdayRow(day, weekStart);
       const key = isoDayKey(day);
       const datum = dayData.get(key);
-      const dateLabel = formatDate(day, undefined, 'day');
+      const dateLabel = formatDate(day, theme.locale, 'day');
 
       if (datum) {
         cellMarks.push({

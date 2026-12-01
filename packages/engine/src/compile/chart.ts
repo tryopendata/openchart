@@ -48,6 +48,7 @@ import { getChartRenderer } from '../charts/registry';
 import { collectContrastWarnings, seriesIdentificationWarnings } from '../compiler/a11y-warnings';
 import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
 import type { NormalizedChartSpec } from '../compiler/types';
+import { localeWarnings } from '../compiler/validation/locale';
 import { diagnoseChart, noteCapacityDiagnostic } from '../design/diagnostics';
 import { computeEndpointLabels } from '../endpoint-labels/compute';
 import { computeAxes } from '../layout/axes';
@@ -83,14 +84,19 @@ import { buildRenderSpec, desugarRowColumn } from './render-spec';
 import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
 import { emitSpecWarnings } from './spec-sugar';
+import { applyThemeScheme } from './theme-scheme';
 import { resolveYouDrawIt } from './you-draw-it';
 
 /** Merge the spec theme with host overrides, then adapt for dark mode. */
 export function resolveCompileTheme(
   specTheme: Parameters<typeof mergeThemeConfig>[0],
   options: CompileOptions,
+  specLocale?: string,
 ): ResolvedTheme {
-  const theme = resolveTheme(mergeThemeConfig(specTheme, options.theme));
+  const config = mergeThemeConfig(specTheme, options.theme);
+  const theme = resolveTheme(
+    specLocale === undefined ? config : mergeThemeConfig(config, { locale: specLocale }),
+  );
   return options.darkMode ? adaptTheme(theme) : theme;
 }
 
@@ -107,10 +113,21 @@ export function compileChartInternal(
     chartSpec = { ...chartSpec, labels: { ...chartSpec.labels, density: 'none' } };
   }
 
-  const theme = resolveCompileTheme(chartSpec.theme, options);
+  const theme = resolveCompileTheme(chartSpec.theme, options, chartSpec.locale);
+
+  chartSpec = applyThemeScheme(chartSpec, theme);
 
   // Emitted once the layout resolves (facets emit them with their panels).
-  const seriesWarnings = seriesIdentificationWarnings(chartSpec);
+  const seriesWarnings = [
+    ...seriesIdentificationWarnings(chartSpec),
+    ...localeWarnings(
+      chartSpec.locale !== undefined
+        ? chartSpec.locale
+        : options.theme?.locale !== undefined
+          ? options.theme.locale
+          : chartSpec.theme?.locale,
+    ),
+  ];
 
   const heightContext = heightContextResolver({
     options,
@@ -229,7 +246,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const referenceX: ReferenceXResolver | undefined =
     reserves.reference.labels.length > 0
       ? (area) => {
-          const xScale = computeScales(renderSpec, area, renderSpec.data).x;
+          const xScale = computeScales(renderSpec, area, renderSpec.data, theme.locale).x;
           return (index) => {
             const annotation = chartSpec.annotations[index];
             return annotation?.type === 'refline' && annotation.x !== undefined
@@ -626,8 +643,8 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       : [];
 
   // Compute tooltip descriptors from marks and encoding
-  const tooltipDescriptors = computeTooltipDescriptors(chartSpec, marks);
-  const a11y = buildChartA11y(chartSpec, marks);
+  const tooltipDescriptors = computeTooltipDescriptors(chartSpec, marks, theme.locale);
+  const a11y = buildChartA11y(chartSpec, marks, undefined, theme.locale);
 
   // Assign animationIndex for stagger ordering when animation is enabled
   assignAnimationIndices(marks, prepared.resolvedAnimation);
@@ -733,6 +750,7 @@ function computeChartMarks(
     renderSpec.encoding,
     renderSpec.sourceMarkType ?? renderSpec.markType,
     metadataWarnings,
+    theme.locale,
   );
   emitSpecWarnings([...markWarnings, ...metadataWarnings], options.onWarn);
 

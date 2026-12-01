@@ -6,6 +6,8 @@
  */
 
 import type { NeutralRamp } from '../colors/neutral';
+import type { SupportedLocale } from '../locale/supported';
+import type { ChromeTextAlign, ThemeLogo } from './spec';
 
 // ---------------------------------------------------------------------------
 // Token value (light/dark pair)
@@ -198,6 +200,12 @@ export interface ThemeSpacing {
 
 /** Default style configuration for a chrome text element. */
 export interface ChromeDefaults {
+  /** Font family override for this chrome element. */
+  fontFamily?: string;
+  /** Horizontal alignment of this chrome element. */
+  textAlign?: ChromeTextAlign;
+  /** Display prefix, separate from the authored text. */
+  prefix?: string;
   /** Font size in pixels. */
   fontSize: number;
   /** Font weight. */
@@ -246,6 +254,10 @@ export interface ThemeChromeDefaults {
  */
 /** @internal Base structure before runtime color resolution. */
 export interface ThemeBase {
+  /** Theme logo, or null when no logo is configured. */
+  logo: ThemeLogo | null;
+  /** Canonical locale for number and date formatting. */
+  locale: SupportedLocale;
   /** Color palettes. */
   colors: ThemeColors;
   /** Typography settings. */
@@ -280,4 +292,9 @@ export interface ResolvedTheme extends ThemeBase {
    * @internal
    */
   _tokenPairs?: Record<string, { light: string; dark: string }>;
+  /** Original continuous palette pairs, indexed by palette name and stop. @internal */
+  _rampPairs?: {
+    sequential?: Record<string, ReadonlyArray<{ light: string; dark: string } | undefined>>;
+    diverging?: Record<string, ReadonlyArray<{ light: string; dark: string } | undefined>>;
+  };
 }

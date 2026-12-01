@@ -4,7 +4,14 @@ import type {
   ReaderSlice,
   ReaderSliceSelection,
 } from '@opendata-ai/openchart-core';
-import { buildD3Formatter, formatNumber } from '@opendata-ai/openchart-core';
+import {
+  buildD3Formatter,
+  formatNumber,
+  formatPercent,
+  formatRawNumber,
+  mergeThemeConfig,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import { compareReaderValues, normalizeSpec } from '@opendata-ai/openchart-engine';
 import type { ReaderPresentationOptions } from './reader-options';
 import type { ReaderPanelRecord, ReaderPanelViewModel } from './reader-panel';
@@ -15,8 +22,12 @@ const number = (value: unknown) =>
     : typeof value === 'string' && value.trim()
       ? Number(value)
       : NaN;
-const string = (value: unknown) =>
-  value === null || value === undefined ? 'No observation' : String(value);
+const string = (value: unknown, locale?: string) =>
+  value === null || value === undefined
+    ? 'No observation'
+    : typeof value === 'number'
+      ? formatRawNumber(value, locale)
+      : String(value);
 const semanticEncodings = new WeakMap<
   ChartSpec,
   { data: ChartSpec['data']; encoding: ChartSpec['encoding']; normalized: ChartSpec['encoding'] }
@@ -34,11 +45,51 @@ function observationEncoding(spec: ChartSpec | null) {
   }
   return cached.normalized;
 }
+function comparisonValue(value: number, locale: string): string | number {
+  return locale === 'en-US' ? value : formatRawNumber(value, locale);
+}
+function relativeValue(value: number, locale: string): string {
+  const percent = value * 100;
+  const suffix = formatPercent(0, { locale }).slice(1);
+  const minus = locale === 'en-US' ? '-' : formatPercent(-1, { locale })[0];
+  const sign = percent < 0 || Object.is(percent, -0) ? minus : '';
+  if (!Number.isFinite(percent)) return `${sign}${Number.isNaN(percent) ? 'NaN' : '∞'}${suffix}`;
+
+  // Preserve the legacy maximumFractionDigits: 2 decimal rounding and shortest
+  // input digits. Converting through toFixed would add binary digits to large values.
+  const [coefficient, exponent = '0'] = String(Math.abs(percent)).split('e');
+  const digits = coefficient.replace('.', '');
+  const fractionDigits = (coefficient.split('.')[1]?.length ?? 0) - Number(exponent);
+  const shift = 2 - fractionDigits;
+  let cents = BigInt(digits);
+  if (shift >= 0) cents *= 10n ** BigInt(shift);
+  else {
+    const divisor = 10n ** BigInt(-shift);
+    cents = (cents + divisor / 2n) / divisor;
+  }
+  const rounded = cents.toString().padStart(3, '0');
+  const whole = rounded.slice(0, -2);
+  const fraction = rounded.slice(-2).replace(/0+$/, '');
+  const formatter = buildD3Formatter(',d', locale);
+  if (!formatter) throw new Error('Unable to build reader percentage number formatter.');
+  const group = formatter(1000).slice(1, -3);
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  const decimal = fraction ? formatRawNumber(`0.${fraction}`, locale).slice(1) : '';
+  return `${sign}${grouped}${decimal}${suffix}`;
+}
 export function observationPanelModel(
   state: ReaderSelection,
   spec: ChartSpec | null,
   options: ReaderPresentationOptions,
+  resolvedLocale?: string,
 ): ReaderPanelViewModel {
+  const locale =
+    resolvedLocale ??
+    resolveTheme(
+      spec?.locale === undefined
+        ? spec?.theme
+        : mergeThemeConfig(spec.theme, { locale: spec.locale }),
+    ).locale;
   const encoding = observationEncoding(spec);
   const horizontal = encoding?.x?.type === 'quantitative' && encoding?.y?.type !== 'quantitative';
   const category = horizontal ? encoding?.y : encoding?.x;
@@ -49,7 +100,9 @@ export function observationPanelModel(
     return {
       id: observation.observation,
       name:
-        category && 'field' in category ? string(data[category.field]) : observation.observation,
+        category && 'field' in category
+          ? string(data[category.field], locale)
+          : observation.observation,
       valueLabel:
         value && 'field' in value
           ? (() => {
@@ -60,13 +113,18 @@ export function observationPanelModel(
                 (typeof value.axis === 'object' && value.axis !== null
                   ? value.axis.format
                   : undefined);
-              const formatter = buildD3Formatter(explicit) || formatNumber;
+              const formatter =
+                buildD3Formatter(explicit, locale) ||
+                ((value: number) => formatNumber(value, locale));
               return Number.isFinite(numeric) ? formatter(numeric) : string(raw);
             })()
           : '',
       unit: value && 'field' in value ? spec?.fields?.[value.field]?.unit : undefined,
       state: observation.state,
-      fields: Object.entries(data).map(([label, value]) => ({ label, value: string(value) })),
+      fields: Object.entries(data).map(([label, value]) => ({
+        label,
+        value: string(value, locale),
+      })),
     };
   };
   const comparisons: NonNullable<ReaderPanelViewModel['comparisons']> = [];
@@ -109,14 +167,12 @@ export function observationPanelModel(
       comparisons.push({
         id: field,
         label: 'B minus A',
-        absolute: result.absolute,
+        absolute: comparisonValue(result.absolute, locale),
         unit: result.unit,
         ...(options.comparison === 'relative'
           ? {
               relative:
-                result.relative === undefined
-                  ? undefined
-                  : `${(result.relative * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`,
+                result.relative === undefined ? undefined : relativeValue(result.relative, locale),
               explanation: result.relativeUnavailable
                 ? `Relative change unavailable: ${result.relativeUnavailable.replaceAll('-', ' ')}.`
                 : undefined,
@@ -134,9 +190,9 @@ export function observationPanelModel(
     announcement: state.announcement,
   };
 }
-function sliceRecord(slice: ReaderSlice): ReaderPanelRecord {
+function sliceRecord(slice: ReaderSlice, locale: string): ReaderPanelRecord {
   const panel = slice.panel.facet
-    ? slice.panel.facet.values.map((value) => string(value.value)).join(', ')
+    ? slice.panel.facet.values.map((value) => string(value.value, locale)).join(', ')
     : '';
   return {
     id: slice.key,
@@ -153,7 +209,7 @@ function sliceRecord(slice: ReaderSlice): ReaderPanelRecord {
           ? 'No observation'
           : member.status === 'ambiguous'
             ? 'Ambiguous observations'
-            : (member.formattedValue ?? string(member.value)),
+            : (member.formattedValue ?? string(member.value, locale)),
       status:
         member.status === 'no-observation'
           ? 'missing'
@@ -166,6 +222,7 @@ function sliceRecord(slice: ReaderSlice): ReaderPanelRecord {
 export function slicePanelModel(
   state: ReaderSliceSelection,
   options: ReaderPresentationOptions,
+  locale = 'en-US',
 ): ReaderPanelViewModel {
   const pair =
     state.pinned.length === 2
@@ -221,14 +278,14 @@ export function slicePanelModel(
         comparisons.push({
           id: member.series.key,
           label: `${member.series.label}: B minus A`,
-          absolute: result.absolute,
+          absolute: comparisonValue(result.absolute, locale),
           unit: result.unit,
           ...(options.comparison === 'relative'
             ? {
                 relative:
                   result.relative === undefined
                     ? undefined
-                    : `${(result.relative * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`,
+                    : relativeValue(result.relative, locale),
                 explanation: result.relativeUnavailable
                   ? `Relative change unavailable: ${result.relativeUnavailable.replaceAll('-', ' ')}.`
                   : undefined,
@@ -238,10 +295,10 @@ export function slicePanelModel(
     }
   }
   return {
-    preview: state.preview ? sliceRecord(state.preview) : undefined,
+    preview: state.preview ? sliceRecord(state.preview, locale) : undefined,
     pinned: state.pinned.map((slice, index) => ({
       slot: index === 0 ? 'A' : 'B',
-      record: sliceRecord(slice),
+      record: sliceRecord(slice, locale),
     })),
     comparisons,
     announcement: state.announcement,

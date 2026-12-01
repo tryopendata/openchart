@@ -34,6 +34,8 @@ const FONT_SIZES = {
  * The default theme. All fields are required and fully specified.
  */
 export const DEFAULT_THEME: ThemeBase = /* @__PURE__ */ (() => ({
+  locale: 'en-US',
+  logo: null,
   colors: {
     categorical: [...CATEGORICAL_PALETTE],
     categoricalFill: [...CATEGORICAL_FILL_PALETTE],

@@ -39,6 +39,7 @@ export const columnRenderer: ChartRenderer = (
       ? stackTotals(marks, valueField)
       : undefined;
   const labelFormatter = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: spec.labels.format || spec.encoding.y?.format || (totals ? '.0%' : undefined),
     channelFormat:
       spec.encoding?.y && 'format' in spec.encoding.y ? spec.encoding.y.format : undefined,

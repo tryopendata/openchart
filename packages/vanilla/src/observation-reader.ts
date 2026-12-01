@@ -90,7 +90,7 @@ export function createObservationReader(
   let emitted = '';
   const paint = () => {
     panel?.setTheme(instance.layout.theme);
-    panel?.update(observationPanelModel(state, spec, options));
+    panel?.update(observationPanelModel(state, spec, options, instance.layout.theme.locale));
   };
   const emit = (reason: ReaderChangeMeta['reason'] = 'user') => {
     if (destroyed) return;

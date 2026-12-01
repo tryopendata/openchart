@@ -408,7 +408,10 @@ export function resolveLayoutPlan(
         const v = Number(row[yField]);
         if (Number.isFinite(v) && Math.abs(v) > maxAbsVal) maxAbsVal = Math.abs(v);
       }
-      const ctx = computeFieldFormatContext(fieldIterable(renderSpec.data, yField));
+      const ctx = {
+        ...computeFieldFormatContext(fieldIterable(renderSpec.data, yField)),
+        locale: theme.locale,
+      };
       const sampleLabel = sampleLabelFromContext(maxAbsVal, yAxisFormat, ctx);
       const negPrefix = renderSpec.data.some((r) => Number(r[yField]) < 0) ? '-' : '';
       const labelWidth = measure(
@@ -519,7 +522,7 @@ export function resolveLayoutPlan(
 
   // Continuous y ticks for a plot, as computeAxes will generate them.
   const yTicksFor = (area: Rect) => {
-    const scales = computeScales(renderSpec, area, renderSpec.data);
+    const scales = computeScales(renderSpec, area, renderSpec.data, theme.locale);
     if (!scales.y || !scaleSupportsTickCount(scales.y)) return null;
     const config = scales.y.channel.axis || undefined;
     if (config?.values) return resolveExplicitTicks(config.values, scales.y);
@@ -757,7 +760,7 @@ export function resolveLayoutPlan(
       ) {
         if (yTickValues.length > 0) {
           // Build ticks from the final scales to get formatted labels
-          const scales = computeScales(renderSpec, finalArea, renderSpec.data);
+          const scales = computeScales(renderSpec, finalArea, renderSpec.data, theme.locale);
           if (scales.y && scaleSupportsTickCount(scales.y)) {
             const ticks = resolveExplicitTicks(yTickValues, scales.y);
             let maxLabelWidth = 0;
@@ -778,7 +781,10 @@ export function resolveLayoutPlan(
             const v = Number(row[yField]);
             if (Number.isFinite(v) && Math.abs(v) > maxAbsVal) maxAbsVal = Math.abs(v);
           }
-          const ctx = computeFieldFormatContext(fieldIterable(renderSpec.data, yField));
+          const ctx = {
+            ...computeFieldFormatContext(fieldIterable(renderSpec.data, yField)),
+            locale: theme.locale,
+          };
           const sample = sampleLabelFromContext(maxAbsVal, yAxisFormat, ctx);
           const neg = renderSpec.data.some((r) => Number(r[encoding.y!.field]) < 0) ? '-' : '';
           const maxLabelWidth = measure(
@@ -809,7 +815,7 @@ export function resolveLayoutPlan(
         // and the plot. Only gutter (non-inline) tick labels count.
         if (encoding.y?.field && yIsContinuous && !yIsInline) {
           if (yTickValues.length > 0) {
-            const scales = computeScales(renderSpec, finalArea, renderSpec.data);
+            const scales = computeScales(renderSpec, finalArea, renderSpec.data, theme.locale);
             if (scales.y && scaleSupportsTickCount(scales.y)) {
               const ticks = resolveExplicitTicks(yTickValues, scales.y);
               for (const t of ticks) {

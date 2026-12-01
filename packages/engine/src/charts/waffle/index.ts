@@ -21,7 +21,7 @@ import { computeWaffleMarks } from './compute';
  * Produces one square cell per unit, filled bottom-left to top-right by rows.
  */
 export const waffleRenderer: ChartRenderer = (spec, scales, chartArea, strategy, _theme) => {
-  return computeWaffleMarks(spec, scales, chartArea, strategy) as Mark[];
+  return computeWaffleMarks(spec, scales, chartArea, strategy, _theme.locale) as Mark[];
 };
 
 // ---------------------------------------------------------------------------

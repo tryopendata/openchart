@@ -94,17 +94,17 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
  * chart renderer, and its validator is the generic one that knows every type.
  */
 const IMPORT_BUDGETS = [
-  vanilla('createSankey', kB(193), [...CHART_ONLY, ...allBut('sankey')]),
-  vanilla('createTable', kB(174), [...CHART_ONLY, ...allBut('table')]),
-  vanilla('createBarList', kB(187), [...CHART_ONLY, ...allBut('barlist')]),
+  vanilla('createSankey', kB(214), [...CHART_ONLY, ...allBut('sankey')]),
+  vanilla('createTable', kB(201), [...CHART_ONLY, ...allBut('table')]),
+  vanilla('createBarList', kB(209), [...CHART_ONLY, ...allBut('barlist')]),
   vanilla('createGraph', kB(231), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(250), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(440), [...CHART_ONLY, ...allBut('map')]),
   vanilla('createChart', kB(866), []),
-  wrapper('react', 'Sankey', kB(196), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('react', 'DataTable', kB(177), [...CHART_ONLY, ...allBut('table')]),
+  wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('react', 'DataTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
   wrapper('react', 'Chart', kB(906), []),
-  wrapper('vue', 'Sankey', kB(196), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('vue', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('vue', 'Chart', kB(906), []),
 ];
 

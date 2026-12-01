@@ -217,13 +217,18 @@ export function computeEndpointLabels(
       ? [trailing, endpointObservation(mark, 'leading', anchor)?.datum[valueField ?? '']]
       : [trailing];
   });
-  const endpointFormatter = resolveEndpointFormatter(spec, endpointValues);
+  const endpointFormatter = resolveEndpointFormatter(spec, endpointValues, theme.locale);
   const measure = (text: string, size: number, weight?: number) =>
     measureText?.(text, size, weight).width ?? estimateTextWidth(text, size, weight);
   const dateFor = (value: unknown): string | undefined => {
     if (spec.encoding.x?.type !== 'temporal') return value == null ? undefined : String(value);
     if (!xScaleType) return undefined;
-    return formatDate(value as Date | string | number, undefined, undefined, xScaleType === 'utc');
+    return formatDate(
+      value as Date | string | number,
+      theme.locale,
+      undefined,
+      xScaleType === 'utc',
+    );
   };
   const endpointDates = (side: 'leading' | 'trailing') =>
     new Set(

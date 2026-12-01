@@ -1,4 +1,6 @@
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
+import { resolveThemeScheme } from '../compile/theme-scheme';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * TileMap compilation pipeline.
  *
@@ -36,12 +38,12 @@ import {
   adaptTheme,
   CATEGORICAL_PALETTE,
   computeChrome,
+  computeFieldFormatContext,
   estimateTextWidth,
   getBreakpoint,
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   pickLabelColor,
-  resolveTheme,
   SEQUENTIAL_PALETTES,
 } from '@opendata-ai/openchart-core';
 import { interpolateRgb } from 'd3-interpolate';
@@ -178,7 +180,14 @@ export function compileTileMapFrame(
     TILE_MAP_KIND,
     TILE_MAP_WRONG_TYPE,
   );
-  emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
+  emitSpecWarnings(
+    [
+      ...sugarWarnings,
+      ...warnings,
+      ...localeWarnings(tilemapSpec.locale ?? options.theme?.locale ?? tilemapSpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   // Resolve watermark: explicit spec value wins, then options fallback, then default true.
   const rawWatermark = spec.watermark;
@@ -186,8 +195,11 @@ export function compileTileMapFrame(
     rawWatermark !== undefined ? tilemapSpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(tilemapSpec.theme, options.theme);
-  const lightTheme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  const lightTheme: ResolvedTheme = resolveCompileTheme(
+    tilemapSpec.theme,
+    { ...options, darkMode: false },
+    tilemapSpec.locale,
+  );
   let theme: ResolvedTheme = lightTheme;
   if (options.darkMode) {
     theme = adaptTheme(theme);
@@ -305,7 +317,7 @@ function compileQuantitative(
   const min = values.length > 0 ? Math.min(...values) : 0;
   const max = values.length > 0 ? Math.max(...values) : 100;
 
-  const paletteStops = [...(SEQUENTIAL_PALETTES[tilemapSpec.palette] ?? SEQUENTIAL_PALETTES.blue)];
+  const paletteStops = resolveThemeScheme(tilemapSpec.palette, theme) ?? SEQUENTIAL_PALETTES.blue;
   const baseColor = isDarkMode ? paletteStops[0] : paletteStops[paletteStops.length - 1];
   // Floor the low end high enough that the lightest tile is still a value and
   // not an empty cell. Dark mode needs more of it: a 15%-alpha tile on near
@@ -333,7 +345,7 @@ function compileQuantitative(
   // Encoding-level format (v8 canonical) wins over deprecated top-level valueFormat
   const formatter = resolveFieldFormatter({
     surfaceFormat: tilemapSpec.encoding.value.format ?? tilemapSpec.valueFormat,
-    values,
+    context: { ...computeFieldFormatContext(values), locale: theme.locale },
   });
   // The theme's own neutrals, so a warm or cool theme gets matching empty cells.
   const neutralFill = isDarkMode ? theme.colors.neutral[800] : theme.colors.neutral[100];
@@ -416,8 +428,12 @@ function compileQuantitative(
   }
 
   const tooltipDescriptors = buildTooltips(tiles);
+  const englishFormatter = resolveFieldFormatter({
+    surfaceFormat: tilemapSpec.encoding.value.format ?? tilemapSpec.valueFormat,
+    values,
+  });
   const a11y = {
-    altText: `Tile map of US states showing values from ${formatter(min)} to ${formatter(max)}`,
+    altText: `Tile map of US states showing values from ${englishFormatter(min)} to ${englishFormatter(max)}`,
     dataTableFallback: tiles.map((t) => [t.stateCode, t.formattedValue]),
     role: 'img',
     keyboardNavigable: tiles.length > 0,

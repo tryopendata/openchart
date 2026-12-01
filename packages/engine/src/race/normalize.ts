@@ -8,7 +8,7 @@ import {
 import type { NormalizedChrome } from '../compiler/types';
 import type { NormalizedRaceSpec } from './types';
 
-const CHROME_FIELDS: (keyof Chrome)[] = [
+const CHROME_FIELDS: Exclude<keyof Chrome, 'logo'>[] = [
   'eyebrow',
   'title',
   'subtitle',
@@ -20,6 +20,7 @@ const CHROME_FIELDS: (keyof Chrome)[] = [
 
 function normalizeChrome(chrome: Chrome | undefined): NormalizedChrome {
   const result: NormalizedChrome = {};
+  if (chrome?.logo !== undefined) result.logo = chrome.logo;
   for (const field of CHROME_FIELDS) {
     const value = chrome?.[field];
     if (value !== undefined) result[field] = typeof value === 'string' ? { text: value } : value;

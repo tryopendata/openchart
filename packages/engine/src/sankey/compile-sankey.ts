@@ -1,4 +1,5 @@
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Sankey diagram compilation pipeline.
  *
@@ -32,9 +33,10 @@ import {
   adaptTheme,
   buildD3Formatter,
   computeChrome,
+  computeFieldFormatContext,
   defaultNumberFormatter,
   estimateTextWidth,
-  resolveTheme,
+  formatRawNumber,
 } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -256,7 +258,14 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
     sugarWarnings,
   );
   const { spec: sankeySpec, warnings } = compileKind(expandedSpec, SANKEY_KIND, WRONG_TYPE);
-  emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
+  emitSpecWarnings(
+    [
+      ...sugarWarnings,
+      ...warnings,
+      ...localeWarnings(sankeySpec.locale ?? options.theme?.locale ?? sankeySpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   // Resolve format: encoding-level (v8 canonical) wins over deprecated top-level valueFormat
   const resolvedValueFormat = sankeySpec.encoding.value.format;
@@ -266,8 +275,11 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   const watermark = rawWatermark !== undefined ? sankeySpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(sankeySpec.theme, options.theme);
-  const lightTheme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  const lightTheme: ResolvedTheme = resolveCompileTheme(
+    sankeySpec.theme,
+    { ...options, darkMode: false },
+    sankeySpec.locale,
+  );
   let theme: ResolvedTheme = lightTheme;
   if (options.darkMode) {
     theme = adaptTheme(theme);
@@ -358,7 +370,10 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   }
   const flowFmt = resolveFieldFormatter({
     surfaceFormat: resolvedValueFormat,
-    values: measuredData.map((r) => r[valueField]),
+    context: {
+      ...computeFieldFormatContext(measuredData.map((r) => r[valueField])),
+      locale: theme.locale,
+    },
   });
 
   // 5b. Pre-compute legend to reserve vertical space
@@ -463,7 +478,7 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   // precision. Formatting each independently drops trailing zeros per node and
   // prints "Transport 28" beside "Industry 32.70" -- the same quantity written
   // two ways, which reads as two different levels of precision in the data.
-  const nodeFmt = resolveNodeValueFormatter(nodes, resolvedValueFormat, flowFmt);
+  const nodeFmt = resolveNodeValueFormatter(nodes, resolvedValueFormat, flowFmt, theme.locale);
 
   // 6b. Reserve label gutters. Outside-left labels on the first column and
   //     outside-right labels on the last need room the layout does not know
@@ -630,7 +645,11 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   // 14. Build a11y metadata
   const a11y = {
     altText: `Sankey diagram with ${nodeMarks.length} nodes and ${linkMarks.length} links`,
-    dataTableFallback: linkMarks.map((l) => [l.sourceId, l.targetId, String(l.value)]),
+    dataTableFallback: linkMarks.map((l) => [
+      l.sourceId,
+      l.targetId,
+      formatRawNumber(l.value, theme.locale),
+    ]),
     role: 'img',
     keyboardNavigable: nodeMarks.length > 0,
   };
@@ -776,6 +795,7 @@ function resolveNodeValueFormatter(
   nodes: readonly ComputedNode[],
   explicitFormat: string | undefined,
   fallback: NumberFormatter,
+  locale: string,
 ): NumberFormatter {
   if (explicitFormat) return fallback;
 
@@ -789,7 +809,7 @@ function resolveNodeValueFormatter(
     decimals = Math.max(decimals, decimalPlaces(v));
     if (decimals >= MAX_UNIFORM_DECIMALS) break;
   }
-  return buildD3Formatter(`,.${decimals}f`) ?? fallback;
+  return buildD3Formatter(`,.${decimals}f`, locale) ?? fallback;
 }
 
 // ---------------------------------------------------------------------------

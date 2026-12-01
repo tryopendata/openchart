@@ -7,7 +7,7 @@ import type {
   RaceTableStatic,
   Rect,
 } from '@opendata-ai/openchart-core';
-import { format } from 'd3-format';
+import { buildD3Formatter } from '@opendata-ai/openchart-core';
 import { interpolateRaceValue } from './interpolate';
 import type { RaceMarkEntry } from './marks';
 import type { RaceMatrix, RaceModel } from './types';
@@ -25,7 +25,7 @@ const COMPACT_WIDTH = 520;
 const COMPACT_CHANGE = '↕';
 const CHIP_WIDTH_AND_GAP = 14;
 const EMPTY = '—';
-const formatShare = /* @__PURE__ */ format('.1%');
+const formatShare = (locale: string) => buildD3Formatter('.1%', locale) ?? String;
 // Quartiles alone can all land on whole numbers and miss the formatter's decimal digits.
 const VALUE_WIDTH_SAMPLES = [0.25, 0.5, 0.75, Math.SQRT1_2];
 
@@ -52,10 +52,10 @@ function frameShareBase(values: RaceMatrix['values'], period: number, fraction: 
 
 type ShareBase = ReturnType<typeof frameShareBase>;
 
-function shareText(value: number, base: ShareBase): string {
+function shareText(value: number, base: ShareBase, locale: string): string {
   if (!base || base.total === 0) return EMPTY;
   const share = value / base.scale / base.total;
-  return Number.isFinite(share * 100) ? formatShare(share) : EMPTY;
+  return Number.isFinite(share * 100) ? formatShare(locale)(share) : EMPTY;
 }
 
 interface TableModelData {
@@ -140,7 +140,7 @@ function measureColumns(
     bar: 0,
     value: measureNumbers(valueLabels),
     // Gaps can leave a single key with a 100% share between observations.
-    share: Math.max(emptyWidth, measureNumber(digitPattern(formatShare(1)))),
+    share: Math.max(emptyWidth, measureNumber(digitPattern(formatShare(model.locale)(1)))),
   };
   for (const column of columns) {
     if (column === 'bar') continue;
@@ -349,7 +349,7 @@ export const tableGeometry: RaceMarkEntry<'table'>['geometry'] = (
           return { column, x, width: (Math.abs(value) / span) * width, color: item.color };
         }
         case 'share':
-          return { column, text: shareText(item.value, shareBase) };
+          return { column, text: shareText(item.value, shareBase, model.locale) };
       }
       return { column, text: item.valueLabel };
     });

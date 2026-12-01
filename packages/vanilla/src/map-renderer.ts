@@ -342,6 +342,7 @@ export function renderMapSVG(
   opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
+  ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, features, borders, a11y, animation } = layout;
   const animate = opts?.animate && !!animation?.enter;
 

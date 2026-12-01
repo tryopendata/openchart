@@ -96,16 +96,17 @@ export function resolveMapRun(
   series: MapSeries,
   block: PlaybackConfig | undefined,
   time: EncodingChannel,
+  locale?: string,
 ): MapRunTiming {
   const periods = series.sampler.matrix.periods;
   const timing = resolvePlayback(block, periods.length);
-  const periodLabels = formatPeriodLabels(periods, time);
+  const periodLabels = formatPeriodLabels(periods, time, locale);
   const { period } = timing;
   const periodTexts =
     period === false || periods.length < MIN_PLAYBACK_PERIODS
       ? null
       : period.format
-        ? formatPeriodLabels(periods, { ...time, format: period.format })
+        ? formatPeriodLabels(periods, { ...time, format: period.format }, locale)
         : periodLabels;
   return { periods, periodLabels, timing, periodTexts };
 }

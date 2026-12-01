@@ -5,6 +5,9 @@
  * and a tabular fallback for data access.
  */
 
+import { LOCALE_DEFINITIONS } from '../locale/definitions';
+import { type DateGranularity, formatDate, inferGranularity } from '../locale/format';
+import { getNumberLocale, localeTag } from '../locale/format-locale';
 import type { ChartSpec, DataRow } from '../types/spec';
 import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/spec';
 
@@ -20,8 +23,10 @@ import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/sp
  *
  * @param spec - The chart spec.
  * @param data - The data array.
+ * @param locale - Localizes only numbers and dates; words stay English.
  */
-export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
+export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: string): string {
+  const number = getNumberLocale(locale).format('d');
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);
   let chartName = MARK_DISPLAY_NAMES[markType] ?? `${markType} chart`;
@@ -58,7 +63,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
   // lives on the mark aria labels; the chart-level text carries the total.
   if (markDef.type === 'waffle') {
     const units = markDef.units ?? 100;
-    parts.push(`dividing ${units} units`);
+    parts.push(`dividing ${number(units)} units`);
   }
 
   // Parliament: name the total seat count and the majority threshold, the two
@@ -73,7 +78,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
       }, 0);
       if (totalSeats > 0) {
         const majority = Math.floor(totalSeats / 2) + 1;
-        parts.push(`with ${totalSeats} seats, ${majority} needed for a majority`);
+        parts.push(`with ${number(totalSeats)} seats, ${number(majority)} needed for a majority`);
       }
     }
   }
@@ -121,7 +126,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
         }
       } else if (spec.encoding.x.type === 'nominal' || spec.encoding.x.type === 'ordinal') {
         const uniqueValues = [...new Set(values.map(String))];
-        parts.push(`across ${uniqueValues.length} categories`);
+        parts.push(`across ${number(uniqueValues.length)} categories`);
       }
     }
   }
@@ -131,12 +136,12 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
     const colorField = spec.encoding.color.field;
     const uniqueSeries = [...new Set(data.map((d) => String(d[colorField])).filter(Boolean))];
     if (uniqueSeries.length > 0) {
-      parts.push(`with ${uniqueSeries.length} series (${uniqueSeries.join(', ')})`);
+      parts.push(`with ${number(uniqueSeries.length)} series (${uniqueSeries.join(', ')})`);
     }
   }
 
   // Add data point count
-  parts.push(`(${data.length} data points)`);
+  parts.push(`(${number(data.length)} data points)`);
 
   return parts.join(' ');
 }
@@ -164,8 +169,12 @@ export const MAX_SR_TABLE_ROWS = 1000;
  *
  * @param spec - The chart spec.
  * @param data - The data array.
+ * @param locale - Localizes only numbers and dates; words stay English.
  */
-export function generateDataTable(spec: ChartSpec, data: DataRow[]): unknown[][] {
+export function generateDataTable(spec: ChartSpec, data: DataRow[], locale?: string): unknown[][] {
+  const tag = localeTag(locale);
+  const localized = tag !== 'en-US';
+  const symbols = LOCALE_DEFINITIONS[tag].number;
   // Collect fields from encoding
   const fields: string[] = [];
   const encoding = spec.encoding;
@@ -183,10 +192,52 @@ export function generateDataTable(spec: ChartSpec, data: DataRow[]): unknown[][]
   // Header row
   const headers = uniqueFields;
 
+  const granularities = new Map<string, DateGranularity>();
+  if (localized) {
+    const precision: DateGranularity[] = [
+      'year',
+      'quarter',
+      'month',
+      'week',
+      'day',
+      'hour',
+      'minute',
+    ];
+    for (const field of uniqueFields) {
+      const temporal = [encoding.x, encoding.y, encoding.color, encoding.size].some(
+        (channel) =>
+          channel && 'field' in channel && channel.field === field && channel.type === 'temporal',
+      );
+      for (const row of data) {
+        const value = row[field];
+        if (value == null || (!temporal && !(value instanceof Date))) continue;
+        const date = value instanceof Date ? value : new Date(String(value));
+        if (Number.isNaN(date.getTime())) continue;
+        const granularity = inferGranularity(date);
+        const current = granularities.get(field);
+        if (!current || precision.indexOf(granularity) > precision.indexOf(current))
+          granularities.set(field, granularity);
+      }
+    }
+  }
+
   // Data rows
-  const rows = data
-    .slice(0, MAX_SR_TABLE_ROWS)
-    .map((row) => uniqueFields.map((field) => row[field] ?? ''));
+  const rows = data.slice(0, MAX_SR_TABLE_ROWS).map((row) =>
+    uniqueFields.map((field) => {
+      const value = row[field];
+      if (!localized || value == null) return value ?? '';
+      const granularity = granularities.get(field);
+      if (granularity) {
+        const date = value instanceof Date ? value : new Date(String(value));
+        return Number.isNaN(date.getTime()) ? String(value) : formatDate(date, tag, granularity);
+      }
+      return typeof value === 'number'
+        ? String(value)
+            .replace('.', symbols.decimal)
+            .replace(/^-/, symbols.minus ?? '−')
+        : value;
+    }),
+  );
 
   return [headers, ...rows];
 }

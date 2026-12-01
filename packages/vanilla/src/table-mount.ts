@@ -25,7 +25,8 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import type { InteractionMode } from './mount-types';
+import { createFontWatch, layoutFontFamilies, resolveFontFamily } from './measure-text';
+import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import { attachKeyboardNav } from './table-keyboard';
@@ -94,6 +95,8 @@ export interface TableExportOptions extends PNGExportOptions {
 export interface TableInstance {
   /** Re-compile and re-render with a new spec. */
   update(spec: TableSpec, options?: TableUpdateOptions): void;
+  /** Replace theme overrides and dark mode without replaying the entrance. */
+  setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   resize(): void;
   /** All filtered and sorted rows as CSV text, not just the current page. */
   export(format: 'csv'): string;
@@ -200,6 +203,7 @@ export function createTable(
   options?: TableMountOptions,
 ): TableInstance {
   let currentSpec = spec;
+  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
   let currentLayout: TableLayout;
   let wrapperElement: HTMLElement | null = null;
   let disconnectResize: (() => void) | null = null;
@@ -210,6 +214,13 @@ export function createTable(
   // Playing: resizes defer and replay after it settles; other renders snap.
   const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
   let destroyed = false;
+  function effectiveFont(): string {
+    return (
+      appearance.theme?.fonts?.family ??
+      currentSpec.theme?.fonts?.family ??
+      resolveFontFamily(container)
+    );
+  }
   // Whether the user has touched sorting. Once they have, a null sort means
   // "explicitly unsorted" and must not fall back to the spec/bar-column default.
   let sortTouched = false;
@@ -265,13 +276,13 @@ export function createTable(
 
   function compile(candidate: TableSpec, pending?: PendingUpdate): TableLayout {
     const state = getState();
-    const darkMode = resolveDarkMode(options?.darkMode);
+    const darkMode = resolveDarkMode(appearance.darkMode);
     const { width } = getContainerDimensions();
 
     const compileOpts: CompileTableOptions = {
       width,
       height: 600,
-      theme: options?.theme,
+      theme: appearance.theme,
       darkMode,
       watermark: options?.watermark,
       // undefined = "no opinion, apply the spec default"; null = the user
@@ -342,7 +353,19 @@ export function createTable(
     wrapperElement.classList.toggle('oc-table--regular', !condensed);
   }
 
-  function render(candidate = currentSpec, pending?: PendingUpdate): void {
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      container.dataset.ocFontsState = 'ready';
+    },
+  );
+
+  function render(
+    candidate = currentSpec,
+    pending?: PendingUpdate,
+    suppressEntrance = false,
+  ): void {
     if (destroyed) return;
 
     // Keep the previous view and state if validation or compilation rejects an edit.
@@ -367,7 +390,7 @@ export function createTable(
     currentSpec = candidate;
     // Cancel any in-flight entrance before re-rendering; one still waiting to
     // be seen (resize, sort, search, paging, update) re-arms on the new wrapper.
-    entrance.reset();
+    const wasWaiting = entrance.reset();
 
     // Clean up previous keyboard nav
     if (cleanupKeyboard) {
@@ -384,7 +407,7 @@ export function createTable(
     currentLayout = nextLayout;
     const shouldAnimate = entrance.claim(
       currentLayout.rows.length > 0,
-      !!currentLayout.animation?.enter,
+      !!currentLayout.animation?.enter && (!suppressEntrance || wasWaiting),
     );
     wrapperElement = renderTable(currentLayout, container, {
       animate: shouldAnimate,
@@ -405,7 +428,7 @@ export function createTable(
     }
 
     // Apply dark mode class
-    const isDark = resolveDarkMode(options?.darkMode);
+    const isDark = resolveDarkMode(appearance.darkMode);
     if (isDark) {
       container.classList.add('oc-dark');
     } else {
@@ -486,6 +509,7 @@ export function createTable(
         wrapperElement?.querySelector<HTMLElement>('tbody')
       )?.focus();
     }
+    watchFonts(layoutFontFamilies(effectiveFont(), currentLayout.chrome));
   }
 
   function wireEvents(): void {
@@ -632,7 +656,11 @@ export function createTable(
   /**
    * Re-render the table, preserving search input focus across the DOM rebuild.
    */
-  function rerender(candidate = currentSpec, pending?: PendingUpdate): void {
+  function rerender(
+    candidate = currentSpec,
+    pending?: PendingUpdate,
+    suppressEntrance = false,
+  ): void {
     if (destroyed) return;
 
     // Capture current search input state before re-render
@@ -644,7 +672,7 @@ export function createTable(
     const selectionStart = searchInput?.selectionStart ?? 0;
     const selectionEnd = searchInput?.selectionEnd ?? 0;
 
-    render(candidate, pending);
+    render(candidate, pending, suppressEntrance);
 
     // Restore search focus after re-render
     if (hadFocus) {
@@ -732,7 +760,7 @@ export function createTable(
     // Export all filtered/sorted data (not just current page)
     // Re-compile without pagination
     const state = getState();
-    const darkMode = resolveDarkMode(options?.darkMode);
+    const darkMode = resolveDarkMode(appearance.darkMode);
     const { width } = getContainerDimensions();
 
     const fullLayout = compileTable(
@@ -740,7 +768,7 @@ export function createTable(
       {
         width,
         height: 600,
-        theme: options?.theme,
+        theme: appearance.theme,
         darkMode,
         sort: resolveEffectiveSort(state),
         search: state.search || undefined,
@@ -845,6 +873,11 @@ export function createTable(
 
   return {
     update,
+    setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
+      if (destroyed) return;
+      appearance = { theme: next.theme, darkMode: next.darkMode };
+      rerender(currentSpec, undefined, true);
+    },
     resize,
     export: doExport,
     getState,
