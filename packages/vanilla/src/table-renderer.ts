@@ -16,8 +16,10 @@ import { isSafeLink } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
 import { stampAnimationVars } from './animation-vars';
 import { applySrOnlyStyles } from './dom-helpers';
-import { pageIdScope } from './render-context';
+import { createRenderContext, pageIdScope } from './render-context';
 import { createAttributionFooter } from './renderers/attribution-footer';
+import { chromeText } from './renderers/chrome';
+import { renderChromeLogo } from './renderers/logo';
 import { renderCell } from './renderers/table-cells';
 import { stampThemeProperties } from './theme-tokens';
 
@@ -46,7 +48,14 @@ function createChromeText(element: ResolvedChromeElement, className: string): HT
   const link = element.href && isSafeLink(element.href) ? document.createElement('a') : null;
   const text = link ?? document.createElement('div');
   text.className = className;
-  text.textContent = element.text;
+  text.textContent = chromeText(element);
+  if (element.style.fontFamily) text.style.fontFamily = element.style.fontFamily;
+  text.style.textAlign =
+    element.style.textAnchor === 'middle'
+      ? 'center'
+      : element.style.textAnchor === 'end'
+        ? 'right'
+        : 'left';
   if (link) {
     link.classList.add('oc-chrome-link');
     link.setAttribute('href', element.href!);
@@ -64,10 +73,26 @@ function renderChromeBlock(
   const chrome = layout.chrome;
 
   if (position === 'header') {
-    if (!chrome.title && !chrome.subtitle) return null;
+    const topLogo = chrome.logo?.position.startsWith('top');
+    if (!chrome.title && !chrome.subtitle && !topLogo) return null;
 
     const div = document.createElement('div');
     div.className = 'oc-chrome';
+    if (topLogo && chrome.logo) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', String(chrome.logo.width));
+      svg.setAttribute('height', String(chrome.logo.height));
+      svg.setAttribute('viewBox', `0 0 ${chrome.logo.width} ${chrome.logo.height}`);
+      svg.style.display = 'block';
+      if (chrome.logo.position === 'top-right') svg.style.marginLeft = 'auto';
+      renderChromeLogo(
+        svg,
+        { ...chrome, logo: { ...chrome.logo, x: 0, y: 0 } },
+        0,
+        createRenderContext(),
+      );
+      div.appendChild(svg);
+    }
 
     if (chrome.title) {
       div.appendChild(createChromeText(chrome.title, 'oc-table-title'));
@@ -447,7 +472,17 @@ export function renderTable(
   liveRegion.setAttribute('role', 'status');
   wrapper.appendChild(liveRegion);
 
-  const footer = createAttributionFooter(layout.chrome, layout.width ?? 600, layout.measureText);
+  const footerChrome = layout.chrome.logo?.position.startsWith('top')
+    ? { ...layout.chrome, logo: undefined }
+    : layout.chrome;
+  let footer = createAttributionFooter(footerChrome, layout.width ?? 600, layout.measureText);
+  if (!footer && footerChrome.logo) {
+    footer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    footer.setAttribute('width', '100%');
+    footer.setAttribute('height', String(footerChrome.bottomHeight));
+    footer.setAttribute('viewBox', `0 0 ${layout.width ?? 600} ${footerChrome.bottomHeight}`);
+    renderChromeLogo(footer, footerChrome, 0, createRenderContext());
+  }
   if (footer) wrapper.appendChild(footer);
 
   // Animation: stamp CSS custom properties and add oc-animate class BEFORE

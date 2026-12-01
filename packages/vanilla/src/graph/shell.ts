@@ -10,10 +10,13 @@
  * See {@link GraphShell} in ./renderer-registry for the contract.
  */
 
-import type { GraphSpec } from '@opendata-ai/openchart-core';
+import type { GraphSpec, ResolvedChromeElement } from '@opendata-ai/openchart-core';
 import type { GraphCompilation } from '@opendata-ai/openchart-engine';
 import type { GraphMountOptions } from '../graph-mount';
+import { createRenderContext } from '../render-context';
 import { createAttributionFooter } from '../renderers/attribution-footer';
+import { chromeText } from '../renderers/chrome';
+import { renderChromeLogo } from '../renderers/logo';
 import { observeResize } from '../resize-observer';
 import { resolveDarkMode } from '../resolve-dark-mode';
 import { stampThemeProperties } from '../theme-tokens';
@@ -106,21 +109,49 @@ export function createGraphShell(
     },
 
     renderChrome(next: GraphCompilation): void {
-      let html = '';
-
-      if (next.chrome.title) {
-        html += `<h2 class="oc-title">${escapeHtml(next.chrome.title.text)}</h2>`;
+      chromeEl.replaceChildren();
+      const topLogo = next.chrome.logo?.position.startsWith('top');
+      if (topLogo && next.chrome.logo) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', String(next.chrome.logo.width));
+        svg.setAttribute('height', String(next.chrome.logo.height));
+        svg.setAttribute('viewBox', `0 0 ${next.chrome.logo.width} ${next.chrome.logo.height}`);
+        svg.style.display = 'block';
+        if (next.chrome.logo.position === 'top-right') svg.style.marginLeft = 'auto';
+        renderChromeLogo(
+          svg,
+          { ...next.chrome, logo: { ...next.chrome.logo, x: 0, y: 0 } },
+          0,
+          createRenderContext(),
+        );
+        chromeEl.appendChild(svg);
       }
-      if (next.chrome.subtitle) {
-        html += `<p class="oc-subtitle">${escapeHtml(next.chrome.subtitle.text)}</p>`;
-      }
-
-      chromeEl.innerHTML = html;
-
-      // Hide chrome if empty
-      chromeEl.style.display = html ? '' : 'none';
+      const addHeading = (element: ResolvedChromeElement, tag: 'h2' | 'p', className: string) => {
+        const heading = document.createElement(tag);
+        heading.className = className;
+        heading.textContent = chromeText(element);
+        if (element.style.fontFamily) heading.style.fontFamily = element.style.fontFamily;
+        heading.style.textAlign =
+          element.style.textAnchor === 'middle'
+            ? 'center'
+            : element.style.textAnchor === 'end'
+              ? 'right'
+              : 'left';
+        chromeEl.appendChild(heading);
+      };
+      if (next.chrome.title) addHeading(next.chrome.title, 'h2', 'oc-title');
+      if (next.chrome.subtitle) addHeading(next.chrome.subtitle, 'p', 'oc-subtitle');
+      chromeEl.style.display = chromeEl.childElementCount ? '' : 'none';
       footer?.remove();
-      footer = createAttributionFooter(next.chrome, next.dimensions.width);
+      const footerChrome = topLogo ? { ...next.chrome, logo: undefined } : next.chrome;
+      footer = createAttributionFooter(footerChrome, next.dimensions.width);
+      if (!footer && footerChrome.logo) {
+        footer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        footer.setAttribute('width', '100%');
+        footer.setAttribute('height', String(footerChrome.bottomHeight));
+        footer.setAttribute('viewBox', `0 0 ${next.dimensions.width} ${footerChrome.bottomHeight}`);
+        renderChromeLogo(footer, footerChrome, 0, createRenderContext());
+      }
       footerHeight = footer ? next.chrome.bottomHeight : 0;
       if (surface) surface.style.height = `calc(100% - ${footerHeight}px)`;
       if (footer) {

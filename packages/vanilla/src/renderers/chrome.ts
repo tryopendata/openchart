@@ -19,6 +19,13 @@ import {
 } from '@opendata-ai/openchart-core';
 import { applyTextStyle, createSVGElement, setAttrs, XLINK_NS } from './svg-dom';
 
+export function chromeText(element: ResolvedChromeElement): string {
+  const prefix = element.prefix ?? '';
+  return prefix && !element.text.trimStart().toLowerCase().startsWith(prefix.trim().toLowerCase())
+    ? prefix + element.text
+    : element.text;
+}
+
 export function renderChromeElement(
   parent: SVGElement,
   element: ResolvedChromeElement,
@@ -40,14 +47,18 @@ export function renderChromeElement(
   // happy-dom doesn't apply CSS text-transform inside SVG measurement, so
   // pre-uppercase the rendered text for elements that style as uppercase.
   // Browsers honor the CSS rule too, so this is double-applied harmlessly.
-  const renderedText = uppercase ? element.text.toUpperCase() : element.text;
+  const content = chromeText(element);
+  const renderedText = uppercase ? content.toUpperCase() : content;
+  const measureChromeText: MeasureTextFn | undefined = measureText
+    ? (text, size, weight) => measureText(text, size, weight, element.style.fontFamily)
+    : undefined;
 
   const lines = wrapText(
     renderedText,
     element.style.fontSize,
     element.style.fontWeight,
     element.maxWidth,
-    measureText,
+    measureChromeText,
   );
 
   // Cap wrapped output to maxLines, truncating the last kept line with an
@@ -59,7 +70,7 @@ export function renderChromeElement(
     const lastIndex = element.maxLines - 1;
     const measure = measureText
       ? (text: string, fontSize: number, fontWeight?: number) =>
-          measureText(text, fontSize, fontWeight).width
+          measureText(text, fontSize, fontWeight, element.style.fontFamily).width
       : undefined;
     // Content was dropped, so the last kept line always gets an ellipsis.
     // Append it first, then shrink to fit maxWidth if the combined string

@@ -224,3 +224,93 @@ it('grows an exported figure in grow mode only by the notes it draws', () => {
   expect(y(withNotes, '.oc-source')).toBeGreaterThan(y(withNotes, '.oc-footnotes'));
   expect(y(withNotes, '.oc-source')).toBeLessThanOrEqual(height(withNotes));
 });
+
+it('paints the prefix and measures wrapped centered text in its resolved family', () => {
+  const parent = document.createElementNS(SVG_NS, 'g');
+  const families: Array<string | undefined> = [];
+  renderChromeElement(
+    parent,
+    makeElement({
+      text: 'BLS',
+      prefix: 'Source: ',
+      x: 100,
+      maxWidth: 500,
+      style: {
+        fontFamily: 'Georgia, serif',
+        fontSize: 16,
+        fontWeight: 700,
+        fill: '#000',
+        textAnchor: 'middle',
+      },
+    }),
+    'oc-source',
+    'source',
+    (text, _size, _weight, family) => {
+      families.push(family);
+      return { width: text.length * 10 };
+    },
+  );
+  const text = parent.querySelector('text')!;
+  expect(text.textContent).toBe('Source: BLS');
+  expect(text.getAttribute('text-anchor')).toBe('middle');
+  expect(families).toEqual(['Georgia, serif']);
+});
+
+it('keeps every wrapped line at the centered anchor', () => {
+  const parent = document.createElementNS(SVG_NS, 'g');
+  renderChromeElement(
+    parent,
+    makeElement({
+      text: 'one two three',
+      x: 100,
+      maxWidth: 60,
+      style: {
+        fontFamily: 'serif',
+        fontSize: 16,
+        fontWeight: 700,
+        fill: '#000',
+        textAnchor: 'middle',
+      },
+    }),
+    'oc-title',
+    'title',
+    measureText,
+  );
+  const text = parent.querySelector('text')!;
+  expect(text.getAttribute('text-anchor')).toBe('middle');
+  expect(
+    [...text.querySelectorAll('tspan')].map((span) => [span.getAttribute('x'), span.textContent]),
+  ).toEqual([
+    ['100', 'one'],
+    ['100', 'two'],
+    ['100', 'three'],
+  ]);
+});
+
+it('applies resolved typography and prefix to an HTML table heading', async () => {
+  const { compileTable } = await import('@opendata-ai/openchart-engine');
+  const { renderTable } = await import('../table-renderer');
+  const layout = compileTable(
+    { type: 'table', data: [{ name: 'A' }], columns: [{ key: 'name' }], chrome: { title: 'BLS' } },
+    { width: 600, height: 400 },
+  );
+  layout.chrome.title = makeElement({
+    text: 'BLS',
+    prefix: 'Source: ',
+    style: {
+      fontFamily: 'Georgia, serif',
+      fontSize: 16,
+      fontWeight: 700,
+      fill: '#000',
+      textAnchor: 'middle',
+    },
+  });
+  const container = document.createElement('div');
+  renderTable(layout, container);
+  const title = container.querySelector<HTMLElement>('.oc-table-title')!;
+  expect([title.textContent, title.style.fontFamily, title.style.textAlign]).toEqual([
+    'Source: BLS',
+    'Georgia, serif',
+    'center',
+  ]);
+});

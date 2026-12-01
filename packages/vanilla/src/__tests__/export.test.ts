@@ -468,3 +468,19 @@ describe('getSVGBackgroundColor', () => {
     }
   });
 });
+
+it('exports a theme logo in SVG', () => {
+  const src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"></svg>')}`;
+  const chart = createChart(createContainer(), {
+    ...lineSpec,
+    theme: { logo: { src, width: 20, height: 10, alt: 'Publisher' } },
+  });
+  const doc = new DOMParser().parseFromString(chart.export('svg'), 'image/svg+xml');
+  expect(
+    [...doc.querySelectorAll('image.oc-chrome-logo')].map((image) => [
+      image.getAttribute('href'),
+      image.querySelector('title')?.textContent,
+    ]),
+  ).toEqual([[src, 'Publisher']]);
+  chart.destroy();
+});

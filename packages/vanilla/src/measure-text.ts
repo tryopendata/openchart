@@ -25,6 +25,7 @@ export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): Mea
     text: string,
     fontSize: number,
     fontWeight?: number,
+    overrideFamily?: string,
   ): { width: number; height: number } => {
     if (!canvas) {
       canvas = document.createElement('canvas');
@@ -39,7 +40,7 @@ export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): Mea
     }
 
     const weight = fontWeight ?? 400;
-    ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
+    ctx.font = `${weight} ${fontSize}px ${overrideFamily ?? fontFamily}`;
     const metrics = ctx.measureText(text);
     return {
       width: metrics.width,
