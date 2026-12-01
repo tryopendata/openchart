@@ -15,6 +15,7 @@ import type {
   CompileTableOptions,
   DarkMode,
   ElementRef,
+  MeasureTextFn,
   SortState,
   TableLayout,
   TableSpec,
@@ -25,7 +26,12 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import { createFontWatch, layoutFontFamilies, resolveFontFamily } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
@@ -221,6 +227,13 @@ export function createTable(
       resolveFontFamily(container)
     );
   }
+  let measured: { family: string; measure: MeasureTextFn } | null = null;
+  /** Canvas measurement for the current font, so chrome wraps at the widths the browser draws. */
+  function measureText(): MeasureTextFn {
+    const family = effectiveFont();
+    if (measured?.family !== family) measured = { family, measure: createMeasureText(family) };
+    return measured.measure;
+  }
   // Whether the user has touched sorting. Once they have, a null sort means
   // "explicitly unsorted" and must not fall back to the spec/bar-column default.
   let sortTouched = false;
@@ -286,6 +299,7 @@ export function createTable(
       height: 600,
       theme: appearance.theme,
       darkMode,
+      measureText: measureText(),
       watermark: options?.watermark,
       // undefined = "no opinion, apply the spec default"; null = the user
       // cycled sorting off and expects the original row order back. A
@@ -366,6 +380,9 @@ export function createTable(
     () => !destroyed,
     () => {
       container.dataset.ocFontsState = 'ready';
+      // The header's line counts and box height come from measured widths;
+      // resize() defers behind a playing entrance and keeps search focus and state.
+      resize();
     },
   );
 
@@ -779,6 +796,7 @@ export function createTable(
         height: 600,
         theme: appearance.theme,
         darkMode,
+        measureText: measureText(),
         sort: resolveEffectiveSort(state),
         search: state.search || undefined,
         // No page/pageSize: get all rows

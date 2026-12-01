@@ -6,7 +6,12 @@
  * manager, and search manager, then runs an animation loop driven by
  * simulation ticks. Returns a GraphInstance with update/search/zoom/destroy.
  */
-import { type CompileOptions, computeChrome, type GraphSpec } from '@opendata-ai/openchart-core';
+import {
+  type CompileOptions,
+  computeChrome,
+  type GraphSpec,
+  type MeasureTextFn,
+} from '@opendata-ai/openchart-core';
 import { compileGraph, type GraphCompilation } from '@opendata-ai/openchart-engine';
 import { createEntranceLifecycle, type EntrancePlay } from './entrance-lifecycle';
 import {
@@ -50,6 +55,12 @@ import type {
 import { diffGraphUpdate, reheatAlpha } from './graph/update-diff';
 import { createGraphUpdateFades } from './graph/update-fades';
 import { ZoomTransform } from './graph/zoom';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import { AnimationScheduler, type Animation as GraphAnimation } from './motion/scheduler';
 import { createTween, motionEase, prefersReducedMotion } from './motion/tween';
 import { resolveDarkMode } from './resolve-dark-mode';
@@ -227,6 +238,17 @@ export function createGraph(
     else console.warn(message);
   }
 
+  let measured: { family: string; measure: MeasureTextFn } | null = null;
+  /** Canvas measurement for the drawn font, so the header wraps at the widths the browser draws. */
+  function measureText(specToMeasure: GraphSpec = currentSpec): MeasureTextFn {
+    const family =
+      options?.theme?.fonts?.family ??
+      specToMeasure.theme?.fonts?.family ??
+      resolveFontFamily(container);
+    if (measured?.family !== family) measured = { family, measure: createMeasureText(family) };
+    return measured.measure;
+  }
+
   function compile(specToCompile: GraphSpec = currentSpec): GraphCompilation {
     const { width, height } = getContainerDimensions();
     const darkMode = resolveDarkMode(options?.darkMode);
@@ -236,6 +258,7 @@ export function createGraph(
       height,
       theme: options?.theme,
       darkMode,
+      measureText: measureText(specToCompile),
       watermark: options?.watermark,
       onWarn: warnOnce,
     };
@@ -296,8 +319,27 @@ export function createGraph(
     renderer.resize(width, height);
   }
 
+  // A chrome-only webfont that loads after the first layout changes the line
+  // counts the header box was sized for; re-derive the chrome once it lands.
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      container.dataset.ocFontsState = 'ready';
+      doResize();
+    },
+  );
+  function watchChromeFonts(): void {
+    const family =
+      options?.theme?.fonts?.family ??
+      currentSpec.theme?.fonts?.family ??
+      resolveFontFamily(container);
+    watchFonts(layoutFontFamilies(family, compilation.chrome));
+  }
+
   function renderChrome(): void {
     shell?.renderChrome(compilation);
+    watchChromeFonts();
     if (shell && renderer) {
       const size = shell.getSize();
       renderer.resize(size.width, size.height);
@@ -1219,13 +1261,14 @@ export function createGraph(
         currentSpec.chrome,
         compilation.theme,
         dimensions.width,
-        undefined,
+        measureText(),
         'full',
         undefined,
         compilation.watermark,
       ),
     };
     shell.renderChrome(compilation);
+    watchChromeFonts();
     const { width, height } = shell.getSize();
     renderer.resize(width, height);
     // A width change can rewrap the title or move the legend; re-derive the
@@ -1541,6 +1584,7 @@ export function createGraph(
     compilation = compile();
     shell = createGraphShell(container, currentSpec, compilation, options, warnOnce);
     shell.renderChrome(compilation);
+    watchChromeFonts();
   } catch (err) {
     // Same failure semantics as createChart and createSankey: a spec that
     // cannot compile or mount is a caller bug, and a throw is the only signal
