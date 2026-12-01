@@ -1280,15 +1280,28 @@ function rssFeed(window: Window): Document {
 }
 
 describe("the header and footer", () => {
-  it("every page's main nav lists Docs, Examples, Blog and GitHub, marks the current one, and the header has one search trigger", async () => {
+  it("every page's main nav lists Docs, Examples, Blog and the GitHub star button, marks the current one, and the header has one search trigger", async () => {
     const window = new Window();
     const problems: string[] = [];
     try {
       for (const file of htmlFiles("dist")) {
         const header = headerOf(window, file);
-        const links = [...header.querySelectorAll('nav[aria-label="Main"] a')];
+        const links = [
+          ...header.querySelectorAll('nav[aria-label="Main"] a:not([data-part="github-star"])'),
+        ];
         const labels = links.map((link) => link.textContent?.trim()).join(", ");
-        if (labels !== "Docs, Examples, Blog, GitHub") problems.push(`${file}: ${labels}`);
+        if (labels !== "Docs, Examples, Blog") problems.push(`${file}: ${labels}`);
+        const stars = [
+          ...header.querySelectorAll('nav[aria-label="Main"] [data-part="github-star"]'),
+        ];
+        const star = stars[0];
+        if (
+          stars.length !== 1 ||
+          star?.getAttribute("data-repo") !== "tryopendata/openchart" ||
+          star?.getAttribute("data-variant") !== "compact" ||
+          star?.getAttribute("href") !== "https://github.com/tryopendata/openchart"
+        )
+          problems.push(`${file}: ${stars.length} compact star buttons for tryopendata/openchart`);
         const path = `/${file.replace(/index\.html$/, "")}`;
         const expected = ["/docs/", "/examples/", "/blog/"].find((href) => path.startsWith(href));
         const current = links
@@ -1310,6 +1323,17 @@ describe("the header and footer", () => {
     for (const href of ["/examples/", "/blog/", "/blog/rss.xml"]) {
       expect(footer?.querySelector(`a[href="${href}"]`), href).not.toBeNull();
     }
+  });
+
+  it("the footer has the split GitHub star button and the Releases link", () => {
+    const footer = page("dist", "index.html").querySelector("footer");
+    const star = footer?.querySelector('a[data-part="github-star"]');
+    expect(star?.getAttribute("data-variant")).toBe("split");
+    expect(star?.getAttribute("data-repo")).toBe("tryopendata/openchart");
+    expect(star?.getAttribute("href")).toBe("https://github.com/tryopendata/openchart");
+    expect(
+      footer?.querySelector('a[href="https://github.com/tryopendata/openchart/releases"]'),
+    ).not.toBeNull();
   });
 
   it("every page links the blog's RSS feed as an alternate", () => {

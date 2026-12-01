@@ -20,6 +20,8 @@ export const site = {
   /** Absolute production URL: canonicals, the sitemap, OG images and llms.txt use it. */
   url: "https://openchart.steamfield.io",
   repo,
+  /** The repository as "owner/name", for the star button and its count. */
+  repoName: new URL(repo).pathname.slice(1),
   /** Current release, shown in the header: the core package's version, which every package shares. */
   version: corePackage.version,
   install: [
@@ -27,8 +29,7 @@ export const site = {
     { label: "bun", command: "bun add @opendata-ai/openchart-react" },
     { label: "pnpm", command: "pnpm add @opendata-ai/openchart-react" },
   ] as InstallOption[],
-  social: [{ label: "GitHub", href: repo }] as Link[],
-  /** Header links between Docs and the social links, in order. Every entry renders, so list built pages only. */
+  /** Header links after Docs, in order (the GitHub star button follows them). Every entry renders, so list built pages only. */
   nav: [
     { label: "Examples", href: "/examples/" },
     { label: "Blog", href: "/blog/" },

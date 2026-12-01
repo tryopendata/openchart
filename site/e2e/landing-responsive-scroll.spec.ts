@@ -9,7 +9,8 @@
  * sections above. Content above that grows is re-measured page-wide, before
  * the frame hydrates too, which the styles pin above the section shows.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./test";
 
 const WIDE = { width: 1440, height: 900 };
 const FOLLOW_HINT =

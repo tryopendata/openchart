@@ -3,8 +3,9 @@
  * scroll sideways on one row. A fuel picked while the picker is off screen must
  * bring its chip into view in the row without moving the page.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { HERO_SPOTLIGHTS } from "../src/landing/hero";
+import { test } from "./test";
 
 const PHONE = { width: 390, height: 844 };
 

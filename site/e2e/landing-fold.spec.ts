@@ -2,7 +2,8 @@
  * The hero's first screen at phone and tablet sizes: the chart has to be in it.
  * Each test sets its own viewport, so the file runs on the desktop project only.
  */
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./test";
 
 const NARROW = [
   { width: 375, height: 812 },

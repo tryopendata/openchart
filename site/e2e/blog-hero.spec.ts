@@ -5,7 +5,8 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./test";
 
 /** Every published post that names a lead chart, from the content folder (drafts never build). */
 const SLUGS = readdirSync("src/content/blog")
