@@ -5,6 +5,8 @@
  * and a tabular fallback for data access.
  */
 
+import { formatDate, formatNumber } from '../locale/format';
+import { localeTag } from '../locale/format-locale';
 import type { ChartSpec, DataRow } from '../types/spec';
 import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/spec';
 
@@ -21,7 +23,9 @@ import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/sp
  * @param spec - The chart spec.
  * @param data - The data array.
  */
-export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
+export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: string): string {
+  const localized = localeTag(locale) !== 'en-US';
+  const number = (value: number) => (localized ? formatNumber(value, locale) : String(value));
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);
   let chartName = MARK_DISPLAY_NAMES[markType] ?? `${markType} chart`;
@@ -58,7 +62,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
   // lives on the mark aria labels; the chart-level text carries the total.
   if (markDef.type === 'waffle') {
     const units = markDef.units ?? 100;
-    parts.push(`dividing ${units} units`);
+    parts.push(`dividing ${number(units)} units`);
   }
 
   // Parliament: name the total seat count and the majority threshold, the two
@@ -73,7 +77,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
       }, 0);
       if (totalSeats > 0) {
         const majority = Math.floor(totalSeats / 2) + 1;
-        parts.push(`with ${totalSeats} seats, ${majority} needed for a majority`);
+        parts.push(`with ${number(totalSeats)} seats, ${number(majority)} needed for a majority`);
       }
     }
   }
@@ -115,13 +119,17 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
           validDates.sort((a, b) => a.getTime() - b.getTime());
           const first = validDates[0].getUTCFullYear();
           const last = validDates[validDates.length - 1].getUTCFullYear();
-          if (first !== last) {
+          if (localized) {
+            parts.push(
+              `from ${formatDate(validDates[0], locale, 'day')} to ${formatDate(validDates[validDates.length - 1], locale, 'day')}`,
+            );
+          } else if (first !== last) {
             parts.push(`from ${first} to ${last}`);
           }
         }
       } else if (spec.encoding.x.type === 'nominal' || spec.encoding.x.type === 'ordinal') {
         const uniqueValues = [...new Set(values.map(String))];
-        parts.push(`across ${uniqueValues.length} categories`);
+        parts.push(`across ${number(uniqueValues.length)} categories`);
       }
     }
   }
@@ -131,12 +139,12 @@ export function generateAltText(spec: ChartSpec, data: DataRow[]): string {
     const colorField = spec.encoding.color.field;
     const uniqueSeries = [...new Set(data.map((d) => String(d[colorField])).filter(Boolean))];
     if (uniqueSeries.length > 0) {
-      parts.push(`with ${uniqueSeries.length} series (${uniqueSeries.join(', ')})`);
+      parts.push(`with ${number(uniqueSeries.length)} series (${uniqueSeries.join(', ')})`);
     }
   }
 
   // Add data point count
-  parts.push(`(${data.length} data points)`);
+  parts.push(`(${number(data.length)} data points)`);
 
   return parts.join(' ');
 }
@@ -165,7 +173,8 @@ export const MAX_SR_TABLE_ROWS = 1000;
  * @param spec - The chart spec.
  * @param data - The data array.
  */
-export function generateDataTable(spec: ChartSpec, data: DataRow[]): unknown[][] {
+export function generateDataTable(spec: ChartSpec, data: DataRow[], locale?: string): unknown[][] {
+  const localized = localeTag(locale) !== 'en-US';
   // Collect fields from encoding
   const fields: string[] = [];
   const encoding = spec.encoding;
@@ -184,9 +193,23 @@ export function generateDataTable(spec: ChartSpec, data: DataRow[]): unknown[][]
   const headers = uniqueFields;
 
   // Data rows
-  const rows = data
-    .slice(0, MAX_SR_TABLE_ROWS)
-    .map((row) => uniqueFields.map((field) => row[field] ?? ''));
+  const rows = data.slice(0, MAX_SR_TABLE_ROWS).map((row) =>
+    uniqueFields.map((field) => {
+      const value = row[field];
+      if (!localized || value == null) return value ?? '';
+      const temporal = [encoding.x, encoding.y, encoding.color, encoding.size].some(
+        (channel) =>
+          channel && 'field' in channel && channel.field === field && channel.type === 'temporal',
+      );
+      if (value instanceof Date || temporal)
+        return formatDate(
+          value instanceof Date || typeof value === 'number' ? value : String(value),
+          locale,
+          'day',
+        );
+      return typeof value === 'number' ? formatNumber(value, locale) : value;
+    }),
+  );
 
   return [headers, ...rows];
 }

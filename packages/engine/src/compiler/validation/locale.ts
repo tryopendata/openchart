@@ -1,4 +1,9 @@
-import type { ValidationError } from '../types';
+import { matchLocale, SUPPORTED_LOCALES } from '@opendata-ai/openchart-core';
 
-/** Validate spec and theme locales. Unsupported-locale warnings are pending. */
-export function validateLocale(_spec: Record<string, unknown>, _errors: ValidationError[]): void {}
+/** Warn about unsupported effective locale tags; formatting falls back to en-US. */
+export function localeWarnings(locale: string | undefined): string[] {
+  if (locale === undefined || matchLocale(locale)) return [];
+  return [
+    `locale "${locale}" is not supported; using en-US. Supported: ${SUPPORTED_LOCALES.join(', ')}`,
+  ];
+}

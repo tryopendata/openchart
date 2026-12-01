@@ -118,10 +118,15 @@ export function compileLayer(
   compileChart: ChartCompiler,
 ): ChartLayout {
   const onWarn = options.onWarn;
+  const emittedLocaleWarnings = new Set<string>();
   let frameLabelWarning = false;
   options = {
     ...options,
     onWarn: (message) => {
+      if (message.startsWith('locale "')) {
+        if (emittedLocaleWarnings.has(message)) return;
+        emittedLocaleWarnings.add(message);
+      }
       if (message.includes('Y-axis labels were shortened to fit frame.left')) {
         if (frameLabelWarning) return;
         frameLabelWarning = true;
