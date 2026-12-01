@@ -39,8 +39,41 @@ const table = {
   data: [{ x: 'A' }],
   columns: [{ key: 'x', label: 'X' }],
 };
+const longTitle = 'one two three four five six seven eight nine ten';
+const logo = {
+  src: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10"></svg>')}`,
+  width: 30,
+  height: 10,
+  position: 'top-right' as const,
+};
 const fontsDescriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
+const canvasDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
+
+/** Canvas that measures FaceB glyphs wide once `state.wide` is set. */
+function stubCanvas(state: { wide: boolean }) {
+  const ctx = {
+    font: '',
+    measureText(text: string) {
+      return { width: text.length * (state.wide && this.font.includes('FaceB') ? 50 : 3) };
+    },
+  };
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    value: () => ctx,
+  });
+}
+
+/** Rendered header size: wrapped title lines for SVG mounts, the fixed header height for tables. */
+function headerGeometry(host: HTMLElement, kind: string): number {
+  if (kind === 'table')
+    return Number.parseFloat(host.querySelector<HTMLElement>('.oc-chrome')?.style.height ?? '0');
+  return (
+    host.querySelectorAll('.oc-title tspan').length || host.querySelectorAll('.oc-title').length
+  );
+}
 afterEach(() => {
+  if (canvasDescriptor)
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', canvasDescriptor);
   if (fontsDescriptor) Object.defineProperty(document, 'fonts', fontsDescriptor);
   else Object.defineProperty(document, 'fonts', { configurable: true, value: undefined });
   document.body.innerHTML = '';
@@ -49,21 +82,40 @@ afterEach(() => {
 it.each([
   {
     name: 'chart',
+    kind: 'svg',
     root: 'svg.oc-chart',
     mount: (host: HTMLElement) =>
-      createChart(host, { ...barSpec, animation: false }, { autoResize: false }),
+      createChart(
+        host,
+        { ...barSpec, animation: false, chrome: { title: longTitle } },
+        { autoResize: false },
+      ),
   },
   {
     name: 'table',
+    kind: 'table',
     root: '.oc-table-wrapper',
-    mount: (host: HTMLElement) => createTable(host, table, { autoResize: false }),
+    mount: (host: HTMLElement) =>
+      createTable(
+        host,
+        { ...table, chrome: { title: longTitle }, theme: { logo } },
+        { autoResize: false },
+      ),
   },
   {
     name: 'map',
+    kind: 'svg',
     root: 'svg.oc-map',
-    mount: (host: HTMLElement) => createGeoMap(host, map, { autoResize: false }),
+    mount: (host: HTMLElement) =>
+      createGeoMap(host, { ...map, chrome: { title: longTitle } }, { autoResize: false }),
   },
-])('$name handles the latest font and ignores the superseded load', async ({ mount, root }) => {
+])('$name handles the latest font and ignores the superseded load', async ({
+  mount,
+  root,
+  kind,
+}) => {
+  const state = { wide: false };
+  stubCanvas(state);
   let resolveA = () => {};
   let resolveB = () => {};
   const readyA = new Promise<void>((resolve) => {
@@ -90,18 +142,18 @@ it.each([
   try {
     instance.setTheme({ theme: { fonts: { family: 'FaceA' } } });
     instance.setTheme({ theme: { fonts: { family: 'FaceB' } } });
-    const before = host.dataset.ocRenderGen;
-    const rootBefore = host.querySelector(root);
+    const before = headerGeometry(host, kind);
+    expect(before).toBeGreaterThan(0);
+    // FaceB now measures wide, so a reload that wrongly acts on FaceA's load would show here.
+    state.wide = true;
     resolveA();
     await readyA;
     await Promise.resolve();
-    expect(host.dataset.ocRenderGen).toBe(before);
-    expect(host.querySelector(root)).toBe(rootBefore);
+    expect(headerGeometry(host, kind)).toBe(before);
     resolveB();
     await readyB;
     await Promise.resolve();
-    if (root === '.oc-table-wrapper') expect(host.querySelector(root)).not.toBe(rootBefore);
-    else expect(Number(host.dataset.ocRenderGen)).toBe(Number(before) + 1);
+    expect(headerGeometry(host, kind)).toBeGreaterThan(before);
     const rendered = host.querySelector(root);
     const family =
       root === 'svg.oc-chart'

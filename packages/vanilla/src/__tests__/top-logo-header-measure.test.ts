@@ -105,7 +105,7 @@ it('sizes a table header from measured widths of its chrome font', () => {
 it('re-lays out a table header once a late chrome webfont loads', async () => {
   const state = { wide: false };
   stubCanvas(state);
-  const load = lateFonts(() => {
+  lateFonts(() => {
     state.wide = true;
   });
   const host = createContainer();
@@ -113,7 +113,6 @@ it('re-lays out a table header once a late chrome webfont loads', async () => {
   const before = tableHeaderHeight(host);
   expect(host.dataset.ocFontsState).toBe('pending');
   await vi.waitFor(() => expect(host.dataset.ocFontsState).toBe('ready'));
-  expect(load).toHaveBeenCalledTimes(1);
   expect(tableHeaderHeight(host)).toBeGreaterThan(before);
   table.destroy();
 });

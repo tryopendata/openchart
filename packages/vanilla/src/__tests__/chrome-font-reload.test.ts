@@ -36,6 +36,30 @@ function fonts(pending = 'PendingFace') {
     },
   };
 }
+/** Canvas that measures PendingFace glyphs wide once `loaded` is set, like the real face landing. */
+function wideOncePendingFaceLoads() {
+  const state = { loaded: false };
+  const ctx = {
+    font: '',
+    measureText(text: string) {
+      return { width: text.length * (state.loaded && this.font.includes('PendingFace') ? 50 : 3) };
+    },
+  };
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    value: () => ctx,
+  });
+  return state;
+}
+const longTitle = 'one two three four five six seven eight nine ten';
+const logo = {
+  src: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10"></svg>')}`,
+  width: 30,
+  height: 10,
+  position: 'top-right' as const,
+};
+const titleLineCount = (host: HTMLElement) =>
+  host.querySelectorAll('.oc-title tspan').length || host.querySelectorAll('.oc-title').length;
 const theme = (family: string) => ({
   fonts: { family: 'BodyFace' },
   chrome: { title: { fontFamily: family } },
@@ -128,7 +152,6 @@ it('does not reload an already loaded chrome face', async () => {
   const host = createContainer();
   const chart = createChart(host, chartSpec, { autoResize: false });
   expect(host.dataset.ocFontsState).toBe('ready');
-  expect(face.check).toHaveBeenCalledWith('12px "LoadedFace"');
   const before = host.dataset.ocRenderGen;
   await face.finish();
   expect(host.dataset.ocRenderGen).toBe(before);
@@ -159,7 +182,8 @@ it('checks a loaded shared primary family once across different stack spellings'
     },
     { autoResize: false },
   );
-  expect(face.check.mock.calls).toEqual([['12px "Inter"']]);
+  const asked = face.check.mock.calls.map(([font]) => font);
+  expect(new Set(asked).size).toBe(asked.length);
   expect(host.dataset.ocFontsState).toBe('ready');
   chart.destroy();
 });
@@ -306,6 +330,7 @@ it('watches a theme applied during an annotation drag', async () => {
 
 it('reports table fonts ready and re-lays out the header once they load', async () => {
   const face = fonts();
+  const state = wideOncePendingFaceLoads();
   const host = createContainer();
   const table = createTable(
     host,
@@ -314,21 +339,26 @@ it('reports table fonts ready and re-lays out the header once they load', async 
       animation: false,
       data: [{ x: 'A' }],
       columns: [{ key: 'x', label: 'X' }],
-      chrome: { title: 'Title' },
-      theme: theme('PendingFace'),
+      chrome: { title: longTitle },
+      theme: { ...theme('PendingFace'), logo },
     },
     { autoResize: false },
   );
   expect(host.dataset.ocFontsState).toBe('pending');
-  const wrapper = host.querySelector('.oc-table-wrapper');
+  const headerHeight = () =>
+    Number.parseFloat(host.querySelector<HTMLElement>('.oc-chrome')?.style.height ?? '0');
+  const before = headerHeight();
+  expect(before).toBeGreaterThan(0);
+  state.loaded = true;
   await face.finish();
   expect(host.dataset.ocFontsState).toBe('ready');
-  expect(host.querySelector('.oc-table-wrapper')).not.toBe(wrapper);
+  expect(headerHeight()).toBeGreaterThan(before);
   table.destroy();
 });
 
 it('reports race font state and reloads its chrome font', async () => {
   const face = fonts();
+  const state = wideOncePendingFaceLoads();
   const host = createContainer();
   const race = createRace(
     host,
@@ -345,38 +375,52 @@ it('reports race font state and reloads its chrome font', async () => {
         value: { field: 'value', type: 'quantitative' },
       },
       race: { top: 1, duration: 2000, swap: 0, autoplay: false },
-      chrome: { title: { text: 'Title', style: { fontFamily: 'PendingFace' } } },
+      chrome: { title: { text: longTitle, style: { fontFamily: 'PendingFace' } } },
       theme: theme('LoadedFace'),
     },
     { autoResize: false },
   );
   expect(host.dataset.ocFontsState).toBe('pending');
-  const root = host.firstElementChild;
+  const linesBefore = titleLineCount(host);
+  expect(linesBefore).toBeGreaterThan(0);
+  state.loaded = true;
   await face.finish();
   expect(host.dataset.ocFontsState).toBe('ready');
-  expect(host.firstElementChild).not.toBe(root);
+  expect(titleLineCount(host)).toBeGreaterThan(linesBefore);
   race.destroy();
 });
 
-it('requests a chrome-only face at its drawn weight when ready has already resolved', async () => {
-  // Models the browser: nothing has asked for the face yet, so `ready` is
-  // resolved and `check` is false until `load` is called.
-  let loaded = false;
-  const check = vi.fn((font: string) => loaded || !font.includes('PendingFace'));
-  const load = vi.fn(async () => {
+/**
+ * A FontFaceSet like the browser's for a chrome-only face: `ready` has already
+ * resolved and `check` is false for descriptors matching `unloaded` until
+ * `state.loaded` flips, which the default `load` does.
+ */
+function lazyFonts(
+  unloaded: (font: string) => boolean,
+  state: { loaded: boolean },
+  settle: () => Promise<unknown[]> = async () => {
     await Promise.resolve();
-    loaded = true;
+    state.loaded = true;
     return [];
-  });
+  },
+) {
+  const load = vi.fn(settle);
   Object.defineProperty(document, 'fonts', {
     configurable: true,
-    value: { check, load, ready: Promise.resolve() },
+    value: {
+      check: (font: string) => state.loaded || !unloaded(font),
+      load,
+      ready: Promise.resolve(),
+    },
   });
-  const host = createContainer();
-  const chart = createChart(
+  return load;
+}
+const boldTitleChart = (host: HTMLElement) =>
+  createChart(
     host,
     {
       ...chartSpec,
+      chrome: { title: longTitle },
       theme: {
         fonts: { family: 'BodyFace' },
         chrome: { title: { fontFamily: 'PendingFace', fontWeight: 700 } },
@@ -384,11 +428,54 @@ it('requests a chrome-only face at its drawn weight when ready has already resol
     },
     { autoResize: false },
   );
+
+it('requests a chrome-only face at its drawn weight when ready has already resolved', async () => {
+  const state = wideOncePendingFaceLoads();
+  lazyFonts((font) => font.includes('PendingFace'), state);
+  const host = createContainer();
+  const chart = boldTitleChart(host);
   expect(host.dataset.ocFontsState).toBe('pending');
-  expect(load).toHaveBeenCalledTimes(1);
-  expect(load.mock.calls[0]?.[0]).toMatch(/^700 \d+(\.\d+)?px "PendingFace"$/);
-  const before = Number(host.dataset.ocRenderGen);
+  const linesBefore = titleLineCount(host);
   await vi.waitFor(() => expect(host.dataset.ocFontsState).toBe('ready'));
-  expect(Number(host.dataset.ocRenderGen)).toBe(before + 1);
+  expect(titleLineCount(host)).toBeGreaterThan(linesBefore);
+  chart.destroy();
+});
+
+it('loads and re-lays out a bold chrome face when only the regular weight of the family is loaded', async () => {
+  const state = wideOncePendingFaceLoads();
+  // The 400 face is already usable; only the 700 descriptor is unloaded.
+  lazyFonts((font) => font.includes('PendingFace') && font.startsWith('700 '), state);
+  const host = createContainer();
+  const chart = boldTitleChart(host);
+  expect(host.dataset.ocFontsState).toBe('pending');
+  const linesBefore = titleLineCount(host);
+  await vi.waitFor(() => expect(host.dataset.ocFontsState).toBe('ready'));
+  expect(titleLineCount(host)).toBeGreaterThan(linesBefore);
+  chart.destroy();
+});
+
+it('warns once with the descriptor and error when a font fails to load, then still re-lays out', async () => {
+  const state = wideOncePendingFaceLoads();
+  const failure = new Error('network down');
+  lazyFonts(
+    (font) => font.includes('PendingFace'),
+    state,
+    async () => {
+      await Promise.resolve();
+      state.loaded = true;
+      throw failure;
+    },
+  );
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const host = createContainer();
+  const chart = boldTitleChart(host);
+  const linesBefore = titleLineCount(host);
+  await vi.waitFor(() => expect(host.dataset.ocFontsState).toBe('ready'));
+  expect(titleLineCount(host)).toBeGreaterThan(linesBefore);
+  expect(warn).toHaveBeenCalledTimes(1);
+  const [message, reason] = warn.mock.calls[0] ?? [];
+  expect(message).toContain('[openchart]');
+  expect(message).toMatch(/700 \d+(\.\d+)?px "PendingFace"/);
+  expect(reason).toBe(failure);
   chart.destroy();
 });

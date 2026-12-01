@@ -15,6 +15,7 @@ import type { MeasureTextFn, ResolvedChrome } from '@opendata-ai/openchart-core'
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 
 const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
+const BODY_WEIGHT = 400;
 export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): MeasureTextFn {
   let canvas: HTMLCanvasElement | null = null;
   let ctx: CanvasRenderingContext2D | null = null;
@@ -86,8 +87,10 @@ export function primaryFontName(fontFamily: string): string {
  * True when the primary font of the resolved stack is not yet loaded and a
  * later document.fonts.ready may change text metrics. False when fonts are
  * ready, unavailable (SSR / no FontFaceSet), or the primary is a generic family.
+ * The check is made at `weight`, since a family's regular face can be loaded
+ * while its bold face is not.
  */
-export function fontsPending(fontFamily: string): boolean {
+export function fontsPending(fontFamily: string, weight: number = BODY_WEIGHT): boolean {
   if (typeof document === 'undefined') return false;
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
   if (!fonts || typeof fonts.check !== 'function') return false;
@@ -106,7 +109,7 @@ export function fontsPending(fontFamily: string): boolean {
   ]);
   if (generics.has(name.toLowerCase())) return false;
   try {
-    return !fonts.check(`12px "${name}"`);
+    return !fonts.check(`${weight === BODY_WEIGHT ? '' : `${weight} `}12px "${name}"`);
   } catch {
     return false;
   }
@@ -119,7 +122,6 @@ export interface FontRequest {
   size: number;
 }
 
-const BODY_WEIGHT = 400;
 const BODY_SIZE = 16;
 
 /**
@@ -171,25 +173,34 @@ export function scheduleFontReload(
   onReady: () => void,
 ): boolean {
   const requests = (typeof fontFamily === 'string' ? [fontFamily] : fontFamily).map(toRequest);
-  const pendingByName = new Map<string, boolean>();
-  const pending = requests.filter(({ family }) => {
-    const name = primaryFontName(family);
-    if (!pendingByName.has(name)) pendingByName.set(name, fontsPending(family));
-    return pendingByName.get(name);
+  const pendingByFace = new Map<string, boolean>();
+  const pending = requests.filter(({ family, weight, size }) => {
+    const face = `${primaryFontName(family)}|${weight}|${size}`;
+    if (!pendingByFace.has(face)) pendingByFace.set(face, fontsPending(family, weight));
+    return pendingByFace.get(face);
   });
   if (pending.length === 0) return false;
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
   if (!fonts) return false;
+  const descriptors = pending.map(
+    ({ family, weight, size }) => `${weight} ${size}px "${primaryFontName(family)}"`,
+  );
   const settled =
     typeof fonts.load === 'function'
-      ? Promise.allSettled(
-          pending.map(({ family, weight, size }) =>
-            fonts.load(`${weight} ${size}px "${primaryFontName(family)}"`),
-          ),
-        )
+      ? Promise.allSettled(descriptors.map((descriptor) => fonts.load(descriptor)))
       : fonts.ready;
   if (!settled) return false;
-  settled.then(() => {
+  settled.then((results) => {
+    if (Array.isArray(results)) {
+      results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+          console.warn(
+            `[openchart] Font "${descriptors[i]}" failed to load; laying out with the fallback face.`,
+            result.reason,
+          );
+        }
+      });
+    }
     if (isAlive()) onReady();
   });
   return true;
