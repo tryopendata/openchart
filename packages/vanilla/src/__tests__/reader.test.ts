@@ -276,3 +276,34 @@ it('clears unkeyed pins on options-only source revision and keyed pins on bindin
   keyed.reader.setOptions({ revision: 'source-2', binding: { dataset: 'replacement' } });
   expect(keyed.reader.selection.pinned).toHaveLength(0);
 });
+
+describe('aggregate identities on transformed series (#152)', () => {
+  it('keeps pins on the same category in different folded series', () => {
+    const folded: ChartSpec = {
+      mark: 'line',
+      animation: false,
+      data: [
+        { year: '2024', Sales: 10, Margin: 3 },
+        { year: '2025', Sales: 20, Margin: 5 },
+      ],
+      transform: [{ fold: ['Sales', 'Margin'], as: ['Series', 'Value'] }],
+      encoding: {
+        x: { field: 'year', type: 'ordinal' },
+        y: { field: 'Value', type: 'quantitative' },
+        color: { field: 'Series', type: 'nominal' },
+      },
+    };
+    const { container, reader } = mount(folded);
+    const press = (key: string) =>
+      container.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    press('ArrowRight');
+    press('Enter');
+    press('ArrowRight');
+    press('ArrowRight');
+    press('Enter');
+    const pinned = reader.selection.pinned;
+    expect(pinned).toHaveLength(2);
+    expect(new Set(pinned.map(({ datum }) => datum.Series))).toEqual(new Set(['Sales', 'Margin']));
+    expect(new Set(pinned.map(({ datum }) => datum.year))).toEqual(new Set(['2024']));
+  });
+});

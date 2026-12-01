@@ -108,10 +108,18 @@ export function createObservationReader(
     ).flatMap((mark) => {
       if ('opacity' in mark && mark.opacity === 0) return [];
       if (mark.type === 'line' || mark.type === 'area')
-        return (mark.dataPoints ?? []).map((point, index) => ({
-          datum: point.datum,
-          key: mark.pointKeys?.[index],
-        }));
+        return (mark.dataPoints ?? []).map((point, index) => {
+          // Point keys are deduped per series, so the same category repeats
+          // across series; the series keeps aggregate identities distinct (#152).
+          const pointKey = mark.pointKeys?.[index];
+          return {
+            datum: point.datum,
+            key:
+              pointKey !== undefined && mark.seriesKey !== undefined
+                ? JSON.stringify([mark.seriesKey, pointKey])
+                : pointKey,
+          };
+        });
       if ('data' in mark) return [{ datum: mark.data as DataRow, key: mark.key }];
       return [];
     });
