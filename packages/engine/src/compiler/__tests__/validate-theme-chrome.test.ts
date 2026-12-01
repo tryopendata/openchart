@@ -111,3 +111,60 @@ describe('theme chrome validation', () => {
     expect(validateSpec(chart).errors).toEqual([]);
   });
 });
+
+describe('malformed theme chrome values', () => {
+  it.each(['center', 42])('rejects logo position %j', (position) => {
+    expect(
+      validateSpec({ ...chart, theme: { logo: { src, height: 20, position } } }).errors,
+    ).toEqual([
+      {
+        code: 'INVALID_VALUE',
+        path: '/theme/logo/position',
+        message: 'theme.logo.position must be top-left, top-right, bottom-left or bottom-right.',
+        suggestion: 'Use top-left, top-right, bottom-left or bottom-right, or omit position.',
+      },
+    ]);
+  });
+  it.each(['prefix', 'fontFamily'])('rejects non-string %s', (field) => {
+    expect(
+      validateSpec({ ...chart, theme: { chrome: { source: { [field]: 42 } } } }).errors,
+    ).toEqual([
+      {
+        code: 'INVALID_VALUE',
+        path: `/theme/chrome/source/${field}`,
+        message: `theme.chrome.source.${field} must be a string.`,
+        suggestion: `Use a string for ${field}, or omit it.`,
+      },
+    ]);
+  });
+  it.each([
+    [
+      { theme: { logo: 42 } },
+      '/theme/logo',
+      'theme.logo must be an object or null.',
+      'Use a logo object, null, or omit theme.logo.',
+    ],
+    [
+      { theme: { logo: { src, height: 20, width: -1 } } },
+      '/theme/logo/width',
+      'theme.logo.width must be a positive number.',
+      'Set theme.logo.width to a finite number greater than zero, or omit it.',
+    ],
+    [
+      { theme: { logo: { src, height: 20, alt: 42 } } },
+      '/theme/logo/alt',
+      'theme.logo.alt must be a string.',
+      'Use a string for alt, or omit it.',
+    ],
+    [
+      { chrome: { logo: 'false' } },
+      '/chrome/logo',
+      'chrome.logo must be a boolean.',
+      'Use true or false, or omit chrome.logo.',
+    ],
+  ])('rejects malformed value at %s', (input, path, message, suggestion) => {
+    expect(validateSpec({ ...chart, ...input }).errors).toEqual([
+      { code: 'INVALID_VALUE', path, message, suggestion },
+    ]);
+  });
+});

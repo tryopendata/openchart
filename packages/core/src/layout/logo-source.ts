@@ -1,8 +1,11 @@
-/** Whether a logo uses one of the image data URL formats supported by chrome. */
+/**
+ * Whether a logo data URL is safe to paint via <image href> or <img src> only.
+ * The payload is not sanitized; renderers must attribute-escape the source.
+ */
 export function isSafeLogoSource(src: string): boolean {
   return (
     /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src) ||
-    /^data:image\/svg\+xml(;charset=utf-8)?(;base64)?,/.test(src)
+    /^data:image\/svg\+xml(;[cC][hH][aA][rR][sS][eE][tT]=[uU][tT][fF]-8)?(;base64)?,/.test(src)
   );
 }
 
@@ -25,7 +28,7 @@ export function readLogoSize(src: string): { width: number; height: number } | n
     // Malformed image data has no intrinsic size; layout uses the authored fallback.
     if (
       error instanceof URIError ||
-      (error instanceof DOMException && error.name === 'InvalidCharacterError')
+      (error instanceof Error && error.name === 'InvalidCharacterError')
     )
       return null;
     throw error;
@@ -41,7 +44,7 @@ export function readLogoSize(src: string): { width: number; height: number } | n
     const view = new DataView(bytes.buffer);
     return positiveSize(view.getUint32(0), view.getUint32(4));
   }
-  const root = /<svg\b([^>]*)>/i.exec(decoded)?.[1];
+  const root = /<svg\b([^>]*)>/i.exec(decoded.replace(/<!--[\s\S]*?-->/g, ''))?.[1];
   if (root === undefined) return null;
   const attr = (name: string) =>
     new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, 'i').exec(root)?.[2];

@@ -215,6 +215,43 @@ describe('theme chrome typography', () => {
   });
 });
 
+describe('runtime chrome typography and centered regions', () => {
+  it.each(['prefix', 'fontFamily'])('ignores a non-string theme %s', (field) => {
+    const config = JSON.parse(JSON.stringify({ chrome: { title: { [field]: 42 } } }));
+    expect(computeChrome({ title: 'Title' }, resolveTheme(config), 330)).toEqual(
+      computeChrome({ title: 'Title' }, body, 330),
+    );
+  });
+  it.each([false, true])('centers in the available region with top-right logo %s', (withLogo) => {
+    const config = {
+      chrome: { title: { textAlign: 'center' as const } },
+      ...(withLogo
+        ? {
+            logo: {
+              src: 'data:image/svg+xml,<svg viewBox="0 0 3 1"/>',
+              height: 20,
+              position: 'top-right' as const,
+            },
+          }
+        : {}),
+    };
+    const result = computeChrome(
+      { title: { text: 'Title', offset: { dx: 7 } } },
+      resolveTheme(config),
+      330,
+    );
+    expect({
+      x: result.title!.x,
+      textAnchor: result.title!.style.textAnchor,
+      maxWidth: result.title!.maxWidth,
+    }).toEqual({
+      x: (withLogo ? (330 - 60 - 6) / 2 : 330 / 2) + 7,
+      textAnchor: 'middle',
+      maxWidth: withLogo ? 219 : 285,
+    });
+  });
+});
+
 // Every computeChrome call from chrome.test.ts, captured against the scaffold.
 const legacyFixtures: Array<{
   chrome?: Chrome;

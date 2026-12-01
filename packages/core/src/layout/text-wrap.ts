@@ -24,8 +24,8 @@ import { estimateCharWidth } from './text-measure';
  * @param fontSize - Font size in pixels.
  * @param fontWeight - Font weight (100-900).
  * @param maxWidth - Maximum line width in pixels. Non-positive values return `[text]` unchanged.
- * @param fontFamily - Optional family passed through to the text measurer.
  * @param measureText - Optional real text measurer. When omitted, uses a character-width heuristic.
+ * @param fontFamily - Optional family passed through to the text measurer.
  */
 export function wrapText(
   text: string,

@@ -24,7 +24,12 @@ import type {
 import type { Chrome, ChromeText } from '../types/spec';
 import type { ChromeDefaults, ResolvedTheme } from '../types/theme';
 import { alignChromeText, chromePrefix } from './chrome-align';
-import { resolveChromeLogo } from './chrome-logo';
+import {
+  planBottomLeftLogo,
+  planBottomRightLogo,
+  planTopLogo,
+  resolveChromeLogo,
+} from './chrome-logo';
 import {
   BRAND_FONT_SIZE,
   BRAND_MIN_WIDTH,
@@ -98,7 +103,12 @@ function buildTextStyle(
   // inherits it into tspans (bugs 139258/297455), which shifted wrapped
   // titles above the container on iOS Safari.
   return {
-    fontFamily: overrides?.fontFamily ?? defaults.fontFamily ?? fontFamily,
+    fontFamily:
+      typeof overrides?.fontFamily === 'string'
+        ? overrides.fontFamily
+        : typeof defaults.fontFamily === 'string'
+          ? defaults.fontFamily
+          : fontFamily,
     fontSize,
     fontWeight: overrides?.fontWeight ?? defaults.fontWeight,
     fill: overrides?.color ?? textColor ?? defaults.color,
@@ -279,7 +289,9 @@ export function computeChrome(
   crampedTitle: boolean = false,
 ): ResolvedChrome {
   const logo =
-    chromeMode === 'full' && width >= BRAND_MIN_WIDTH && chrome?.logo !== false
+    chromeMode === 'full' &&
+    width >= BRAND_MIN_WIDTH &&
+    (chrome?.logo === undefined || chrome.logo === true)
       ? resolveChromeLogo(theme.logo, width, padding ?? theme.spacing.padding)
       : undefined;
   if ((!chrome && !logo) || chromeMode === 'hidden') {
@@ -319,19 +331,13 @@ export function computeChrome(
   // estimate triggers word-wrap before the real font overflows the container.
   const WRAP_SAFETY_BUFFER = 5;
   const maxWidth = width - pad * 2 - WRAP_SAFETY_BUFFER;
-  const topWidth = width - (logo?.position === 'top-right' ? logo.width + chromeGap : 0);
-  const topMaxWidth =
-    logo?.position === 'top-right'
-      ? Math.max(1, topWidth - pad * 2 - WRAP_SAFETY_BUFFER)
-      : maxWidth;
+  const topLogo = planTopLogo(logo, pad, chromeGap, maxWidth);
+  const topWidth = width - topLogo.beside;
+  const topMaxWidth = topLogo.beside > 0 ? topWidth - pad * 2 - WRAP_SAFETY_BUFFER : maxWidth;
   const fontFamily = theme.fonts.family;
 
   // Track vertical cursor for top elements
-  let topY = pad;
-  if (logo?.position.startsWith('top')) {
-    logo.y = pad;
-    if (logo.position === 'top-left') topY += logo.height + chromeGap;
-  }
+  let topY = pad + topLogo.before;
   const topElements: Partial<Pick<ResolvedChrome, 'eyebrow' | 'title' | 'subtitle'>> = {};
 
   // Eyebrow (hidden in compact mode — same rule as subtitle, keeps the
@@ -471,8 +477,8 @@ export function computeChrome(
   const chromeToChart =
     width < COMPACT_WIDTH ? Math.min(theme.spacing.chromeToChart, 2) : theme.spacing.chromeToChart;
   const textTopHeight = hasTopChrome ? topY - pad + chromeToChart - chromeGap : 0;
-  const topHeight = logo?.position.startsWith('top')
-    ? Math.max(textTopHeight, logo.height + chromeToChart)
+  const topHeight = topLogo.logo
+    ? Math.max(textTopHeight, topLogo.height + chromeToChart)
     : textTopHeight;
 
   // Bottom chrome text hidden in compact mode, but brand watermark still
@@ -545,14 +551,6 @@ export function computeChrome(
   }
   const brand = brandElement ?? watermarkElement;
   const gap = Math.max(12, chromeGap);
-  const rightLogo = logo?.position === 'bottom-right' ? logo : undefined;
-  if (rightLogo) {
-    rightLogo.y = startY;
-    if (brand) {
-      brand.x -= rightLogo.width + gap;
-      brand.maxWidth = Math.max(1, Math.min(brand.maxWidth, brand.x - pad));
-    }
-  }
   const brandHeight = brand
     ? estimateTextHeight(
         brand.style.fontSize,
@@ -560,6 +558,15 @@ export function computeChrome(
         brand.style.lineHeight,
       )
     : 0;
+  const rightLogo = planBottomRightLogo(
+    logo,
+    brand?.maxWidth ?? 0,
+    brandHeight,
+    width - pad * 2,
+    gap,
+    startY,
+  );
+  if (brand) brand.x -= rightLogo.brandShift;
   const items = (['source', 'byline', 'footer'] as const).flatMap((key) => {
     const norm = normalizeChromeText(chrome[key]);
     return norm
@@ -582,8 +589,8 @@ export function computeChrome(
   // offsets still win; the planner doesn't silently rewrite their intent.
   const inlineWidth = brand
     ? Math.max(0, brand.x - brand.maxWidth - gap - pad)
-    : rightLogo
-      ? Math.max(0, rightLogo.x - gap - pad)
+    : rightLogo.reservedWidth > 0
+      ? Math.max(0, width - pad * 2 - rightLogo.reservedWidth)
       : maxWidth;
   function resolveItems(availableWidth: number) {
     const elements: Partial<Pick<ResolvedChrome, 'source' | 'byline' | 'footer'>> = {};
@@ -622,7 +629,7 @@ export function computeChrome(
   }
   const full = resolveItems(maxWidth);
   const inline = resolveItems(inlineWidth);
-  const rowHeight = Math.max(brandHeight, rightLogo?.height ?? 0);
+  const rowHeight = rightLogo.height;
   const inlineHeight = Math.max(inline.height, (brand?.y ?? startY) - startY + rowHeight);
   const stackedHeight =
     full.height +
@@ -632,18 +639,33 @@ export function computeChrome(
   const allLeft = items.every(
     ({ key }) => !theme.chrome[key].textAlign || theme.chrome[key].textAlign === 'left',
   );
-  const hasAttribution = !!brand || !!rightLogo;
+  const hasAttribution = !!brand || !!rightLogo.logo;
   const stacked =
     items.length > 0 &&
-    (!allLeft || (hasAttribution && (inlineWidth < 40 || stackedHeight < inlineHeight)));
+    (!allLeft ||
+      rightLogo.ownRow ||
+      (hasAttribution && (inlineWidth < 40 || stackedHeight < inlineHeight)));
   const bottomElements = stacked ? full.elements : inline.elements;
   if (stacked && brand) brand.y += full.height + chromeGap;
-  if (stacked && rightLogo) rightLogo.y += full.height + chromeGap;
   let contentHeight = stacked ? (hasAttribution ? stackedHeight : full.height) : inlineHeight;
-  if (logo?.position === 'bottom-left') {
-    logo.y = startY + contentHeight + (items.length || brand ? chromeGap : 0);
-    contentHeight = logo.y - startY + logo.height;
-  }
+  const bottomLeftLogo = planBottomLeftLogo(
+    logo,
+    startY + contentHeight,
+    chromeGap,
+    !!(items.length || brand),
+  );
+  contentHeight += bottomLeftLogo.height;
+  const positionedLogo =
+    topLogo.logo ??
+    planBottomRightLogo(
+      logo,
+      brand?.maxWidth ?? 0,
+      brandHeight,
+      width - pad * 2,
+      gap,
+      startY + (stacked ? full.height + chromeGap : 0),
+    ).logo ??
+    bottomLeftLogo.logo;
   const hasBottom = items.length || brand || logo?.position.startsWith('bottom');
   const bottomHeight = hasBottom ? startY + contentHeight + pad : bottomLegendHeight;
 
@@ -656,6 +678,6 @@ export function computeChrome(
     ...(brandElement ? { brand: brandElement } : {}),
     ...(watermarkElement ? { watermark: watermarkElement } : {}),
     ...(hasBottom ? { attributionLayout: stacked ? 'stacked' : 'inline' } : {}),
-    ...(logo ? { logo } : {}),
+    ...(positionedLogo ? { logo: positionedLogo } : {}),
   };
 }

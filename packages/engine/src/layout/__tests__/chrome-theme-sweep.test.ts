@@ -5,7 +5,9 @@ import { compileChart } from '../../compile';
 
 const positions: LogoPosition[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const cases = positions.flatMap((position) =>
-  [330, 360, 680].flatMap((width) => [12, 14].map((axisTick) => ({ position, width, axisTick }))),
+  [330, 360, 680].flatMap((width) =>
+    [12, 14].map((axisTick) => ({ position, width, axisTick, wide: false })),
+  ),
 );
 
 describe('theme chrome frame sweep', () => {
@@ -34,10 +36,14 @@ describe('theme chrome frame sweep', () => {
     expect(actual.area).toEqual(plain.area);
   });
 
-  it.each(cases)('$position at $width px with $axisTick px ticks', ({
+  it.each([
+    ...cases,
+    ...positions.map((position) => ({ position, width: 330, axisTick: 14, wide: true })),
+  ])('$position at $width px with $axisTick px ticks, wide=$wide', ({
     position,
     width,
     axisTick,
+    wide,
   }) => {
     const layout = compileChart(
       {
@@ -56,6 +62,9 @@ describe('theme chrome frame sweep', () => {
           title: 'Employment rose through spring',
           subtitle: 'Monthly observations in 2024',
           source: 'BLS',
+          byline: 'By Author',
+          footer: 'Methodology',
+          ...(wide ? { brand: 'Publisher' } : {}),
         },
         theme: {
           fonts: { sizes: { axisTick } },
@@ -64,7 +73,11 @@ describe('theme chrome frame sweep', () => {
             subtitle: { textAlign: 'right' },
             source: { textAlign: 'right', prefix: 'Source: ' },
           },
-          logo: { src: 'data:image/svg+xml,<svg viewBox="0 0 3 1"/>', height: 20, position },
+          logo: {
+            src: `data:image/svg+xml,<svg viewBox="0 0 ${wide ? 8 : 3} 1"/>`,
+            height: wide ? 40 : 20,
+            position,
+          },
         },
       },
       { width, height: 500 },
@@ -73,14 +86,18 @@ describe('theme chrome frame sweep', () => {
     expect(area.height).toBeGreaterThan(0);
     expect(chrome.logo).toBeDefined();
     const logo = chrome.logo!;
+    expect(logo.x).toBeGreaterThanOrEqual(0);
+    expect(logo.x + logo.width).toBeLessThanOrEqual(width);
+    if (wide) expect(chrome.title!.maxWidth).toBeGreaterThanOrEqual(120);
     const logoY = logo.y + (position.startsWith('bottom') ? chrome.bottomAnchorY! : 0);
+    expect(logoY + logo.height).toBeLessThanOrEqual(chrome.bottomAnchorY! + chrome.bottomHeight);
     const overlaps = (x: number, y: number, width: number, height: number) =>
       logo.x < x + width &&
       logo.x + logo.width > x &&
       logoY < y + height &&
       logoY + logo.height > y;
     expect(overlaps(area.x, area.y, area.width, area.height)).toBe(false);
-    function textBox(el: ResolvedChromeElement) {
+    function textBox(el: ResolvedChromeElement, anchorY = 0) {
       const lines = wrapText(
         (el.prefix ?? '') + el.text,
         el.style.fontSize,
@@ -95,7 +112,7 @@ describe('theme chrome frame sweep', () => {
             : el.x;
       return {
         x,
-        y: el.y,
+        y: el.y + anchorY,
         width: el.maxWidth,
         height: el.style.fontSize * (el.style.lineHeight ?? 1.3) * lines.length,
       };
@@ -105,15 +122,26 @@ describe('theme chrome frame sweep', () => {
       const box = textBox(el);
       expect(overlaps(box.x, box.y, box.width, box.height)).toBe(false);
     }
+    for (const el of [
+      chrome.source,
+      chrome.byline,
+      chrome.footer,
+      chrome.watermark,
+      chrome.brand,
+    ]) {
+      if (!el) continue;
+      const box = textBox(el, chrome.bottomAnchorY!);
+      expect(overlaps(box.x, box.y, box.width, box.height)).toBe(false);
+    }
     const axis = layout.axes.x!;
-    for (const tick of axis.ticks) {
+    expect(axis.ticks.map((tick) => tick.label)).toEqual(['March', 'April', 'May']);
+    if (axis.ticks.length) {
       const bottom =
         area.y +
         area.height +
         (axis.labelPadding ?? layout.theme.spacing.xAxisLabelPadding) +
         axis.tickLabelStyle.fontSize;
       expect(bottom).toBeLessThanOrEqual(chrome.bottomAnchorY!);
-      expect(tick.label).toBeDefined();
     }
   });
 });

@@ -15,7 +15,9 @@ export function alignChromeText(
 
 /** Keep a display prefix separate from authored text, avoiding duplicate prefixes. */
 export function chromePrefix(text: string, prefix: string | undefined): { prefix?: string } {
-  return prefix && !text.trimStart().toLowerCase().startsWith(prefix.trim().toLowerCase())
+  return typeof prefix === 'string' &&
+    prefix &&
+    !text.trimStart().toLowerCase().startsWith(prefix.trim().toLowerCase())
     ? { prefix }
     : {};
 }

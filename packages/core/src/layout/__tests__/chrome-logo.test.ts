@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { resolveTheme } from '../../theme/resolve';
 import type { LogoPosition } from '../../types/spec';
 import { computeChrome } from '../chrome';
@@ -163,5 +163,93 @@ describe('theme logo layout', () => {
     expect(computeChrome(chrome, resolveTheme({ logo: { ...logo, src } }), 680)).toEqual(
       computeChrome(chrome, resolveTheme(), 680),
     );
+  });
+});
+
+describe('logo containment and runtime inputs', () => {
+  it.each(positions)('contains an 8:1 logo in the %s band', (position) => {
+    const theme = resolveTheme({
+      logo: { src: 'data:image/svg+xml,<svg viewBox="0 0 8 1"/>', height: 40, position },
+    });
+    const result = computeChrome({ title: 'Title', source: 'BLS' }, theme, 330);
+    expect(result.logo).toEqual({
+      href: theme.logo!.src,
+      x: 20,
+      y: expect.any(Number),
+      width: 290,
+      height: 36.25,
+      position,
+    });
+    expect(result.title!.maxWidth).toBe(285);
+    if (position === 'top-right') {
+      expect(result.title!.y).toBe(20 + 36.25 + theme.spacing.chromeGap);
+      expect(result.logo!.y).toBe(20);
+    }
+    if (position === 'bottom-right') {
+      expect(result.watermark!.x).toBe(310);
+      expect(result.logo!.y).toBeGreaterThan(
+        result.watermark!.y +
+          result.watermark!.style.fontSize * result.watermark!.style.lineHeight!,
+      );
+    }
+  });
+
+  it.each(['center', 42])('falls back to bottom-right for invalid position %j', (position) => {
+    const input = JSON.parse(JSON.stringify({ ...logo, position }));
+    expect(computeChrome(chrome, resolveTheme({ logo: input }), 680)).toEqual(
+      computeChrome(chrome, resolveTheme({ logo }), 680),
+    );
+  });
+
+  it.each([
+    ['primitive logo', { logo: 42 }],
+    ['invalid width', { logo: { src: 'data:image/svg+xml,<svg/>', height: 20, width: -1 } }],
+  ])('ignores malformed host %s', (_name, config) => {
+    expect(computeChrome(chrome, resolveTheme(JSON.parse(JSON.stringify(config))), 680)).toEqual(
+      computeChrome(chrome, resolveTheme(), 680),
+    );
+  });
+
+  it('omits a non-string alt from host logos', () => {
+    const input = JSON.parse(JSON.stringify({ src, height: 20, alt: 42 }));
+    expect(computeChrome(chrome, resolveTheme({ logo: input }), 680)).toEqual(
+      computeChrome(chrome, resolveTheme({ logo: { src, height: 20 } }), 680),
+    );
+  });
+
+  it('hides a logo for a non-boolean chrome.logo', () => {
+    expect(
+      computeChrome(
+        JSON.parse(JSON.stringify({ ...chrome, logo: 'false' })),
+        resolveTheme({ logo }),
+        680,
+      ),
+    ).toEqual(computeChrome(chrome, resolveTheme(), 680));
+  });
+
+  it('uses authored dimensions when atob throws an Error named InvalidCharacterError', () => {
+    const decode = vi.spyOn(globalThis, 'atob').mockImplementation(() => {
+      throw Object.assign(new Error('Invalid base64'), { name: 'InvalidCharacterError' });
+    });
+    try {
+      const input = { src: 'data:image/svg+xml;base64,%%%', height: 20, width: 60 };
+      const result = computeChrome(
+        {},
+        resolveTheme({ logo: input }),
+        680,
+        undefined,
+        'full',
+        undefined,
+        false,
+      );
+      expect(result).toEqual({
+        topHeight: 0,
+        bottomHeight: 52,
+        attributionLayout: 'inline',
+        logo: { href: input.src, x: 600, y: 12, width: 60, height: 20, position: 'bottom-right' },
+      });
+    } finally {
+      decode.mockRestore();
+    }
   });
 });
