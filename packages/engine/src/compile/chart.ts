@@ -89,8 +89,12 @@ import { resolveYouDrawIt } from './you-draw-it';
 export function resolveCompileTheme(
   specTheme: Parameters<typeof mergeThemeConfig>[0],
   options: CompileOptions,
+  specLocale?: string,
 ): ResolvedTheme {
-  const theme = resolveTheme(mergeThemeConfig(specTheme, options.theme));
+  const config = mergeThemeConfig(specTheme, options.theme);
+  const theme = resolveTheme(
+    specLocale === undefined ? config : mergeThemeConfig(config, { locale: specLocale }),
+  );
   return options.darkMode ? adaptTheme(theme) : theme;
 }
 
@@ -107,7 +111,7 @@ export function compileChartInternal(
     chartSpec = { ...chartSpec, labels: { ...chartSpec.labels, density: 'none' } };
   }
 
-  const theme = resolveCompileTheme(chartSpec.theme, options);
+  const theme = resolveCompileTheme(chartSpec.theme, options, chartSpec.locale);
 
   // Emitted once the layout resolves (facets emit them with their panels).
   const seriesWarnings = seriesIdentificationWarnings(chartSpec);

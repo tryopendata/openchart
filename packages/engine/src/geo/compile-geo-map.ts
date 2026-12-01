@@ -29,14 +29,13 @@ import {
   getHeightClass,
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
-  mergeThemeConfig,
   pickLabelColor,
-  resolveTheme,
 } from '@opendata-ai/openchart-core';
 import { geoArea, geoPath } from 'd3-geo';
 import { feature as topoFeature, mesh as topoMesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { resolveKnockoutColor } from '../charts/utils';
+import { resolveCompileTheme } from '../compile/chart';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -339,8 +338,11 @@ function compileGeoMapImpl(
     rawWatermark !== undefined ? mapSpec.watermark : (options.watermark ?? defaultWatermark);
 
   // 3. Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(mapSpec.theme, options.theme);
-  const lightTheme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  const lightTheme: ResolvedTheme = resolveCompileTheme(
+    mapSpec.theme,
+    { ...options, darkMode: false },
+    mapSpec.locale,
+  );
   let theme: ResolvedTheme = lightTheme;
   if (options.darkMode) {
     theme = adaptTheme(theme);

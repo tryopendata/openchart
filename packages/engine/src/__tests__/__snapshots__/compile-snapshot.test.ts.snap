@@ -1072,6 +1072,8 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       },
     },
     "isDark": false,
+    "locale": "en-US",
+    "logo": null,
     "rule": null,
     "seriesStrategy": "palette",
     "spacing": {
@@ -2011,6 +2013,8 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       },
     },
     "isDark": false,
+    "locale": "en-US",
+    "logo": null,
     "rule": null,
     "seriesStrategy": "palette",
     "spacing": {
@@ -3352,6 +3356,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       },
     },
     "isDark": false,
+    "locale": "en-US",
+    "logo": null,
     "rule": null,
     "seriesStrategy": "palette",
     "spacing": {
@@ -4143,6 +4149,8 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       },
     },
     "isDark": false,
+    "locale": "en-US",
+    "logo": null,
     "rule": null,
     "seriesStrategy": "palette",
     "spacing": {

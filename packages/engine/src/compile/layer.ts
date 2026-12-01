@@ -21,7 +21,6 @@ import {
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
-  resolveTheme,
   TICK_LABEL_OFFSET,
 } from '@opendata-ai/openchart-core';
 import { scaleLinear } from 'd3-scale';
@@ -40,6 +39,7 @@ import { computeScales, resolveTemporalScaleType } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { resolveTemporalInterval } from '../layout/temporal-interval';
 import { scopeTooltipContent } from '../tooltips/metadata';
+import { resolveCompileTheme } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { prepareChartSpec } from './prepare';
 import { buildRenderSpec } from './render-spec';
@@ -221,6 +221,7 @@ export function compileLayer(
     const themedLeaf = {
       ...withSharedDomains(leaf as ChartSpec, sharedDomains),
       theme: mergeThemeConfig(spec.theme, (leaf as ChartSpec).theme),
+      locale: spec.locale ?? leaf.locale,
     };
     const leafLayout = compileChart(themedLeaf as unknown, leafOptions);
 
@@ -362,7 +363,11 @@ function compileLayerIndependent(
   // deep-merged over the layer's (as shared-axis leaf marks do). Root chrome
   // and the shared legend come from leaf 0's compile with the root theme.
   const leafTheme1 = mergeThemeConfig(layerSpec.theme, leaf1.theme);
-  const theme = resolveTheme(mergeThemeConfig(leafTheme1, options.theme));
+  const theme = resolveCompileTheme(
+    leafTheme1,
+    { ...options, darkMode: false },
+    layerSpec.locale ?? leaf1.locale,
+  );
   const axisFontSize = theme.fonts?.sizes?.axisTick ?? 11;
   const measureFn = createMeasureFn(options.measureText);
   const rightAxisWidth = estimateYAxisLabelWidth(
@@ -1311,6 +1316,7 @@ export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): Cha
     legend: layerSpec.legend ?? leaves[0].legend,
     responsive: layerSpec.responsive ?? leaves[0].responsive,
     theme: resolveLayerTheme(layerSpec, leaves[0]),
+    locale: layerSpec.locale ?? leaves[0].locale,
     watermark: layerSpec.watermark ?? leaves[0].watermark,
     hiddenSeries: layerSpec.hiddenSeries ?? leaves[0].hiddenSeries,
     endpointLabels: layerSpec.endpointLabels ?? leaves[0].endpointLabels,

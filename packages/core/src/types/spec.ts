@@ -1103,6 +1103,8 @@ export interface ChromeText {
  * Each element can be a simple string or a ChromeText object with style overrides.
  */
 export interface Chrome {
+  /** Whether to show the theme logo. Set false to hide it for this spec. */
+  logo?: boolean;
   /**
    * Editorial kicker/category label rendered above the title. Typically
    * uppercase, tracked, and tinted with the accent color (e.g.
@@ -1368,10 +1370,36 @@ export type Annotation = TextAnnotation | RangeAnnotation | RefLineAnnotation;
  */
 export type DarkMode = 'auto' | 'force' | 'off';
 
+/** Horizontal alignment of a chrome text element. */
+export type ChromeTextAlign = 'left' | 'center' | 'right';
+
+/** Placement of a theme logo relative to the visualization. */
+export type LogoPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/** Theme logo source, size and placement. */
+export interface ThemeLogo {
+  /** Logo image data URL. */
+  src: string;
+  /** Display height in pixels. */
+  height: number;
+  /** Display width in pixels; omitted to derive it from the source aspect ratio. */
+  width?: number;
+  /** Logo placement. Defaults to bottom-right. */
+  position?: LogoPosition;
+  /** Accessible description of the logo. */
+  alt?: string;
+}
+
 /**
  * Per-element chrome theme typography controls.
  */
 export interface ChromeThemeOverride {
+  /** Font family override for this chrome element. */
+  fontFamily?: string;
+  /** Horizontal alignment of this chrome element. */
+  textAlign?: ChromeTextAlign;
+  /** Text prepended for display while preserving the authored text. */
+  prefix?: string;
   /** Text color. Accepts a TokenValue for light/dark pairs. */
   color?: TokenValue;
   /** Font size in pixels. */
@@ -1387,6 +1415,10 @@ export interface ChromeThemeOverride {
  * All fields are optional. The engine deep-merges these onto the default theme.
  */
 export interface ThemeConfig {
+  /** Theme logo; null clears an inherited logo. */
+  logo?: ThemeLogo | null;
+  /** Number and date formatting locale; defaults to en-US. */
+  locale?: string;
   /**
    * Color palette overrides.
    * Pass a flat string[] as shorthand for categorical colors,
@@ -1405,9 +1437,9 @@ export interface ThemeConfig {
         /** Hairline color for axis lines and separators. Accepts a TokenValue for light/dark pairs. */
         hairline?: TokenValue;
         /** Sequential palettes keyed by name. Each is an array of color stops. */
-        sequential?: Record<string, string[]>;
+        sequential?: Record<string, TokenValue[]>;
         /** Diverging palettes keyed by name. Each is an array of color stops with a neutral midpoint. */
-        diverging?: Record<string, string[]>;
+        diverging?: Record<string, TokenValue[]>;
         /** Background color. Accepts a TokenValue for light/dark pairs. */
         background?: TokenValue;
         /** Default text color. Accepts a TokenValue for light/dark pairs. */
@@ -2303,6 +2335,8 @@ interface BaseChartSpec<TData extends DataRow = DataRow> {
   responsive?: boolean | ResponsiveConfig;
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /**
    * Whether to show the OpenChart watermark. Defaults to true; auto-hides
    * when the container is under 200px tall (the cramped height class) unless
@@ -2532,6 +2566,8 @@ export interface TableSpec {
   chrome?: Chrome;
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
   /** Enable client-side search/filter. */
@@ -2716,6 +2752,8 @@ export interface GraphSpec {
   annotations?: Annotation[];
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /**
    * Motion. On by default: the entrance plays once the visualization scrolls
    * into view, and data updates animate. Set false to turn all motion off, or
@@ -2858,6 +2896,8 @@ export interface LayerSpec<TData extends DataRow = DataRow> {
   responsive?: boolean | ResponsiveConfig;
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
   /** Resolution strategy for shared scales/axes/legends. */
@@ -2953,6 +2993,8 @@ export interface SankeySpec {
   legend?: LegendConfig;
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
   /**
@@ -3043,6 +3085,8 @@ export interface TileMapSpec {
   legend?: LegendConfig;
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
   /**
@@ -3221,6 +3265,8 @@ export interface GeoMapSpec {
   legend?: LegendConfig;
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
   /** Optional point/symbol layer rendered above choropleth features. */
@@ -3272,6 +3318,8 @@ export interface BarListSpec {
   chrome?: Chrome;
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
   /**
@@ -3448,6 +3496,8 @@ export interface RaceSpec {
   chrome?: Chrome;
   /** Theme overrides. Omit to use the default theme. */
   theme?: ThemeConfig;
+  /** Number and date formatting locale; overrides the theme locale. */
+  locale?: string;
   /** Accessibility overrides. Omit to use generated metadata. */
   a11y?: A11yConfig;
   /** Whether to show the OpenChart watermark. Defaults to true. */

@@ -1,4 +1,4 @@
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
 /**
  * Sankey diagram compilation pipeline.
  *
@@ -34,7 +34,6 @@ import {
   computeChrome,
   defaultNumberFormatter,
   estimateTextWidth,
-  resolveTheme,
 } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -266,8 +265,11 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   const watermark = rawWatermark !== undefined ? sankeySpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(sankeySpec.theme, options.theme);
-  const lightTheme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  const lightTheme: ResolvedTheme = resolveCompileTheme(
+    sankeySpec.theme,
+    { ...options, darkMode: false },
+    sankeySpec.locale,
+  );
   let theme: ResolvedTheme = lightTheme;
   if (options.darkMode) {
     theme = adaptTheme(theme);

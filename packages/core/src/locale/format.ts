@@ -86,7 +86,8 @@ function fractionDigits(x: number): number {
   return 4;
 }
 
-export function abbreviateNumber(value: number): string {
+/** Abbreviate a number; locale-aware formatting is pending. */
+export function abbreviateNumber(value: number, _locale?: string): string {
   if (!Number.isFinite(value)) return String(value);
 
   const absValue = Math.abs(value);
@@ -156,8 +157,12 @@ const D3_FORMAT_SUFFIX_RE = /^(.*~?[efgsrdxXobcnp%])(.+)$/;
  * ordinals ("1st", "2nd", "3rd") for rank axes.
  *
  * Returns null if the format string is falsy or unparseable.
+ * @param _locale - Formatting locale; locale-aware formatting is pending.
  */
-export function buildD3Formatter(formatStr: string | undefined): ((v: number) => string) | null {
+export function buildD3Formatter(
+  formatStr: string | undefined,
+  _locale?: string,
+): ((v: number) => string) | null {
   if (!formatStr) return null;
 
   // OpenChart extension: rank-axis ordinals ("1st", "2nd", "3rd").
@@ -202,7 +207,15 @@ export function buildD3Formatter(formatStr: string | undefined): ((v: number) =>
 
 export type NumberFormatter = (value: number) => string;
 
-export function formatPercent(value: number, options?: { fraction?: boolean }): string {
+/** Format a percentage; locale-aware formatting is pending. */
+export function formatPercent(
+  value: number,
+  options?: {
+    fraction?: boolean;
+    /** Formatting locale; behavior pending. */
+    locale?: string;
+  },
+): string {
   const fraction = options?.fraction ?? true;
   // Semantic percentages promise a readable magnitude, not fixed precision.
   // Never turn a small observation into an apparent absence. Keep explicit
@@ -217,7 +230,15 @@ export function formatPercent(value: number, options?: { fraction?: boolean }): 
   return `${FORMAT_PERCENT_RAW(value)}%`;
 }
 
-export function formatCurrency(value: number, options?: { compact?: boolean }): string {
+/** Format a dollar amount; locale-aware formatting is pending. */
+export function formatCurrency(
+  value: number,
+  options?: {
+    compact?: boolean;
+    /** Formatting locale; behavior pending. */
+    locale?: string;
+  },
+): string {
   const compact = options?.compact ?? false;
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
@@ -251,6 +272,8 @@ export function isYearLikeValues(values: readonly number[]): boolean {
 // ---------------------------------------------------------------------------
 
 export interface FieldFormatContext {
+  /** Number and date formatting locale; behavior pending. */
+  locale?: string;
   extent?: [number, number];
   allIntegers?: boolean;
   surface?: 'chart' | 'table';
@@ -390,7 +413,8 @@ function maxAbs(extent: [number, number] | undefined): number {
 // Step-aware compact tick formatter
 // ---------------------------------------------------------------------------
 
-export function buildCompactStepFormatter(step: number): NumberFormatter {
+/** Build a step-aware compact formatter; locale-aware formatting is pending. */
+export function buildCompactStepFormatter(step: number, _locale?: string): NumberFormatter {
   return (v: number) => {
     if (v === 0) return '0';
     if (!Number.isFinite(v)) return String(v);
@@ -511,9 +535,11 @@ function getUtcFormatter(formatStr: string): ReturnType<typeof utcFormat> {
  * Build a formatter for temporal values using a d3-time-format string (e.g. "%Y", "%b %Y").
  * Returns a function that accepts a Date, string, or number and returns the formatted string.
  * Returns null if the format string is falsy.
+ * @param _locale - Formatting locale; locale-aware formatting is pending.
  */
 export function buildTemporalFormatter(
   formatStr: string | undefined,
+  _locale?: string,
 ): ((value: Date | string | number) => string) | null {
   if (!formatStr) return null;
   const fmt = utcFormat(formatStr);

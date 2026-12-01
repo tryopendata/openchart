@@ -25,7 +25,7 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import type { InteractionMode } from './mount-types';
+import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import { attachKeyboardNav } from './table-keyboard';
@@ -94,6 +94,8 @@ export interface TableExportOptions extends PNGExportOptions {
 export interface TableInstance {
   /** Re-compile and re-render with a new spec. */
   update(spec: TableSpec, options?: TableUpdateOptions): void;
+  /** Replace theme overrides and dark mode; in-place re-rendering is pending. */
+  setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   resize(): void;
   /** All filtered and sorted rows as CSV text, not just the current page. */
   export(format: 'csv'): string;
@@ -845,6 +847,8 @@ export function createTable(
 
   return {
     update,
+    /** Stub: storing appearance and re-rendering without entrance animation is pending. */
+    setTheme(_options: Pick<MountOptions, 'theme' | 'darkMode'>): void {},
     resize,
     export: doExport,
     getState,

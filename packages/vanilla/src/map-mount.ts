@@ -70,6 +70,7 @@ import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
 import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
+import type { MountOptions } from './mount-types';
 import { geoMapPlaybackAdapter } from './playback/map-adapters';
 import {
   FEATURE_UNDERLAY_CLASS,
@@ -205,6 +206,8 @@ export interface GeoMapInstance {
   setLabelInventory(options?: LabelInventoryOptions): void;
   /** Re-compile and re-render with a new spec. */
   update(spec: GeoMapSpec): void;
+  /** Replace theme overrides and dark mode; in-place re-rendering is pending. */
+  setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /** Export the map. */
@@ -1385,6 +1388,8 @@ export function createGeoMap(
   }
   const instance: GeoMapInstance = {
     update,
+    /** Stub: storing appearance and re-rendering without entrance animation is pending. */
+    setTheme(_options: Pick<MountOptions, 'theme' | 'darkMode'>): void {},
     resize,
     export: exportChart,
     setLabelInventory(next) {

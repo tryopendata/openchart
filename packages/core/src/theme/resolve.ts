@@ -13,6 +13,7 @@
 import { isOpaqueColor } from '../colors/contrast';
 import { deriveNeutralRamp } from '../colors/neutral';
 import { ACHROMATIC_RAMP } from '../colors/palettes';
+import { matchLocale } from '../locale/supported';
 import { cssTokenDefault } from '../styles/token-definitions';
 import type { ChromeThemeOverride, ThemeConfig } from '../types/spec';
 import type { ChromeDefaults, ResolvedTheme, ThemeBase, TokenValue } from '../types/theme';
@@ -32,6 +33,8 @@ function resolveTokenLight(v: TokenValue): string {
  */
 function themeConfigToPartial(config: ThemeConfig, base: ThemeBase): Partial<ThemeBase> {
   const partial: Partial<ThemeBase> = {};
+  if (config.locale !== undefined) partial.locale = matchLocale(config.locale) ?? 'en-US';
+  if (config.logo !== undefined) partial.logo = config.logo;
 
   if (config.colors) {
     const colors: Partial<ThemeBase['colors']> = {};
@@ -43,8 +46,22 @@ function themeConfigToPartial(config: ThemeConfig, base: ThemeBase): Partial<The
         colors.categorical = config.colors.categorical.map(resolveTokenLight);
       if (config.colors.categoricalFill)
         colors.categoricalFill = config.colors.categoricalFill.map(resolveTokenLight);
-      if (config.colors.sequential) colors.sequential = config.colors.sequential;
-      if (config.colors.diverging) colors.diverging = config.colors.diverging;
+      if (config.colors.sequential) {
+        colors.sequential = Object.fromEntries(
+          Object.entries(config.colors.sequential).map(([name, stops]) => [
+            name,
+            stops.map(resolveTokenLight),
+          ]),
+        );
+      }
+      if (config.colors.diverging) {
+        colors.diverging = Object.fromEntries(
+          Object.entries(config.colors.diverging).map(([name, stops]) => [
+            name,
+            stops.map(resolveTokenLight),
+          ]),
+        );
+      }
       if (config.colors.background) colors.background = resolveTokenLight(config.colors.background);
       if (config.colors.text) colors.text = resolveTokenLight(config.colors.text);
       if (config.colors.gridline) colors.gridline = resolveTokenLight(config.colors.gridline);
@@ -135,6 +152,9 @@ function themeConfigToPartial(config: ThemeConfig, base: ThemeBase): Partial<The
         if (obj.fontSize !== undefined) override.fontSize = obj.fontSize;
         if (obj.fontWeight !== undefined) override.fontWeight = obj.fontWeight;
         if (obj.lineHeight !== undefined) override.lineHeight = obj.lineHeight;
+        if (obj.fontFamily !== undefined) override.fontFamily = obj.fontFamily;
+        if (obj.textAlign !== undefined) override.textAlign = obj.textAlign;
+        if (obj.prefix !== undefined) override.prefix = obj.prefix;
         chrome[element] = override;
       }
     }

@@ -1,4 +1,4 @@
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
 /**
  * TileMap compilation pipeline.
  *
@@ -41,7 +41,6 @@ import {
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   pickLabelColor,
-  resolveTheme,
   SEQUENTIAL_PALETTES,
 } from '@opendata-ai/openchart-core';
 import { interpolateRgb } from 'd3-interpolate';
@@ -186,8 +185,11 @@ export function compileTileMapFrame(
     rawWatermark !== undefined ? tilemapSpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(tilemapSpec.theme, options.theme);
-  const lightTheme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  const lightTheme: ResolvedTheme = resolveCompileTheme(
+    tilemapSpec.theme,
+    { ...options, darkMode: false },
+    tilemapSpec.locale,
+  );
   let theme: ResolvedTheme = lightTheme;
   if (options.darkMode) {
     theme = adaptTheme(theme);

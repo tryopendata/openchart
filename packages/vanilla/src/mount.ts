@@ -1039,6 +1039,8 @@ export function createChart<TData extends DataRow = DataRow>(
     },
     getPlacementTool: () => placement.getTool(),
     update,
+    /** Stub: storing appearance and re-rendering without entrance animation is pending. */
+    setTheme(_options: Pick<MountOptions, 'theme' | 'darkMode'>): void {},
     beginManualUpdate,
     resize,
     replayEntrance,

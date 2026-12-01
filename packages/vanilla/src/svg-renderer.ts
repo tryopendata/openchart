@@ -17,7 +17,7 @@ import type {
   Mark,
   ResolvedFillPattern,
 } from '@opendata-ai/openchart-core';
-import { roleVars } from '@opendata-ai/openchart-core';
+import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
 import { stampAnimationVars } from './animation-vars';
 import { buildGradientDefs } from './gradient-utils';
@@ -30,6 +30,7 @@ import { renderChrome } from './renderers/chrome';
 import { renderEndpointLabels } from './renderers/endpoint-labels';
 import { revealFrom, stackExtents } from './renderers/entrance-geometry';
 import { renderLegend } from './renderers/legend';
+import { renderChromeLogo } from './renderers/logo';
 import { renderMarks } from './renderers/marks';
 import { renderMetrics } from './renderers/metrics';
 import { createSVGElement, SVG_NS, setAttrs } from './renderers/svg-dom';
@@ -401,6 +402,15 @@ export function renderChartSVG(
 
   // Chrome renders on top so titles are never obscured by chart elements
   renderChrome(svg, layout, interactive, ctx);
+  if (!layout.watermark || layout.chrome.brand) {
+    renderChromeLogo(
+      svg,
+      layout.chrome,
+      (layout.chrome.bottomAnchorY ?? layout.area.y + layout.area.height) +
+        (layout.chrome.noteBandHeight ?? computeNoteBandHeight(layout.chrome, layout.theme)),
+      ctx,
+    );
+  }
   renderMetrics(svg, layout, ctx);
 
   // Brand renders as a footer item, right-aligned on the source/footer row.

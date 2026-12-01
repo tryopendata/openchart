@@ -1,4 +1,4 @@
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
 /**
  * Graph compilation pipeline.
  *
@@ -25,12 +25,7 @@ import type {
   TooltipContent,
   TooltipField,
 } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  computeChrome,
-  defaultNumberFormatter,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+import { adaptTheme, computeChrome, defaultNumberFormatter } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { compileKind } from '../compiler/kind';
 import { normalizeGraphSpec } from '../compiler/normalize';
@@ -356,8 +351,11 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
   const watermark = rawWatermark !== undefined ? graphSpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(graphSpec.theme, options.theme);
-  let theme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  let theme: ResolvedTheme = resolveCompileTheme(
+    graphSpec.theme,
+    { ...options, darkMode: false },
+    graphSpec.locale,
+  );
   if (options.darkMode) {
     theme = adaptTheme(theme);
   }

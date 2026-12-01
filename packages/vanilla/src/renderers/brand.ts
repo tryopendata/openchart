@@ -3,6 +3,7 @@ import type { ChartLayout, MeasureTextFn, ResolvedChrome } from '@opendata-ai/op
 import { computeNoteBandHeight } from '@opendata-ai/openchart-core';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { renderChromeElement } from './chrome';
+import { renderChromeLogo } from './logo';
 import { createSVGElement, XLINK_NS } from './svg-dom';
 
 const BRAND_URL = 'https://openchart.steamfield.io';
@@ -16,6 +17,7 @@ export function renderAttributionBrand(
   includeCustom = true,
   ctx: RenderContext = createRenderContext(),
 ): void {
+  renderChromeLogo(parent, chrome, bottomOffset, ctx);
   if (includeCustom && chrome.brand) {
     renderChromeElement(
       parent,

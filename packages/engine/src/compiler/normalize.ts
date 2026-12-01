@@ -71,6 +71,7 @@ function normalizeChromeField(value: string | ChromeText | undefined): ChromeTex
 function normalizeChrome(chrome: Chrome | undefined): NormalizedChrome {
   if (!chrome) return {};
   return {
+    ...(chrome.logo === undefined ? {} : { logo: chrome.logo }),
     eyebrow: normalizeChromeField(chrome.eyebrow),
     title: normalizeChromeField(chrome.title),
     subtitle: normalizeChromeField(chrome.subtitle),
@@ -501,6 +502,7 @@ function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChar
         ? (spec.responsive.autoThin ?? true)
         : (spec.responsive ?? true),
     theme: spec.theme ?? {},
+    locale: spec.locale,
     hiddenSeries: spec.hiddenSeries ?? [],
     seriesStyles: spec.seriesStyles ?? {},
     watermark: spec.watermark ?? true,
@@ -542,6 +544,7 @@ export function normalizeTableSpec(spec: TableSpec, _warnings: string[]): Normal
     a11y: spec.a11y,
     chrome: normalizeChrome(spec.chrome),
     theme: spec.theme ?? {},
+    locale: spec.locale,
     search: spec.search ?? false,
     pagination: spec.pagination ?? false,
     stickyFirstColumn: spec.stickyFirstColumn ?? false,
@@ -570,6 +573,7 @@ export function normalizeSankeySpec(spec: SankeySpec, _warnings: string[]): Norm
     chrome: normalizeChrome(spec.chrome),
     legend: spec.legend,
     theme: spec.theme ?? {},
+    locale: spec.locale,
     animation: spec.animation,
     linkOpacity: spec.linkOpacity,
     other: spec.other,
@@ -618,6 +622,7 @@ export function normalizeGraphSpec(spec: GraphSpec, warnings: string[]): Normali
     chrome: normalizeChrome(spec.chrome),
     annotations: normalizeAnnotations(spec.annotations, warnings),
     theme: spec.theme ?? {},
+    locale: spec.locale,
     watermark: spec.watermark ?? true,
     animation: spec.animation,
     interaction: spec.interaction,
@@ -690,6 +695,7 @@ export function normalizeTileMapSpec(spec: TileMapSpec, warnings: string[]): Nor
     chrome: normalizeChrome(spec.chrome),
     legend: spec.legend,
     theme: spec.theme ?? {},
+    locale: spec.locale,
     watermark: spec.watermark ?? true,
     animation: spec.animation,
     valueFormat: spec.valueFormat,
@@ -719,6 +725,7 @@ export function normalizeGeoMapSpec(spec: GeoMapSpec, _warnings: string[]): Norm
     chrome: normalizeChrome(spec.chrome),
     legend: spec.legend,
     theme: spec.theme ?? {},
+    locale: spec.locale,
     watermark: spec.watermark ?? true,
     animation: spec.animation,
     points: spec.points,
@@ -746,6 +753,7 @@ export function normalizeBarListSpec(
     maxItems: spec.maxItems ?? 20,
     chrome: normalizeChrome(spec.chrome),
     theme: spec.theme ?? {},
+    locale: spec.locale,
     watermark: spec.watermark ?? true,
     animation: spec.animation,
   };

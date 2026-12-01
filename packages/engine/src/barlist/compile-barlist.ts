@@ -1,4 +1,4 @@
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
 /**
  * BarList compilation pipeline.
  *
@@ -24,12 +24,7 @@ import type {
   TooltipContent,
   TooltipField,
 } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  computeChrome,
-  estimateTextWidth,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+import { adaptTheme, computeChrome, estimateTextWidth } from '@opendata-ai/openchart-core';
 import { descriptionForRows, identityForRows } from '../charts/_shared/mark-metadata';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -85,8 +80,11 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
     rawWatermark !== undefined ? barlistSpec.watermark : (options.watermark ?? true);
 
   // Resolve theme
-  const mergedThemeConfig = mergeThemeConfig(barlistSpec.theme, options.theme);
-  const lightTheme: ResolvedTheme = resolveTheme(mergedThemeConfig);
+  const lightTheme: ResolvedTheme = resolveCompileTheme(
+    barlistSpec.theme,
+    { ...options, darkMode: false },
+    barlistSpec.locale,
+  );
   let theme: ResolvedTheme = lightTheme;
   if (options.darkMode) {
     theme = adaptTheme(theme);

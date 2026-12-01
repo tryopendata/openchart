@@ -14,12 +14,23 @@ export type {
   AnnotationPlacementTool,
   ChartLayout,
   ChartSpec,
+  ChromeTextAlign,
   CompileOptions,
+  LogoPosition,
+  ResolvedChromeLogo,
+  SupportedLocale,
   TableLayout,
   TableSpec,
+  ThemeLogo,
   TimeTickInterval,
   TimeTickStep,
   VizSpec,
+} from '@opendata-ai/openchart-engine';
+export {
+  isSafeLogoSource,
+  isSupportedLocale,
+  matchLocale,
+  SUPPORTED_LOCALES,
 } from '@opendata-ai/openchart-engine';
 export type { BarListInstance, BarListMountOptions } from './barlist-mount';
 // BarList mount API

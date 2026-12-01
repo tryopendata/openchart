@@ -23,9 +23,11 @@ import {
 import { validateGeoMapSpec } from './validation/geo-map';
 import { validateGraphSpec } from './validation/graph';
 import { validateLayerSpec } from './validation/layer';
+import { validateLocale } from './validation/locale';
 import { validateRaceSpec } from './validation/race';
 import { validateSankeySpec } from './validation/sankey';
 import { validateTableSpec } from './validation/table';
+import { validateThemeChrome } from './validation/theme-chrome';
 import { validateTileMapSpec } from './validation/tilemap';
 
 // ---------------------------------------------------------------------------
@@ -132,6 +134,8 @@ export function validateCommonSpecFields(
   errors.push(...collectRemovedSpecErrors(obj));
   validateAnnotationLayout(obj, errors);
   validateChromeLinks(obj, errors);
+  validateThemeChrome(obj, errors);
+  validateLocale(obj, errors);
   validateFieldMetadata(obj, errors);
   if (obj.chrome !== undefined) {
     const chrome = obj.chrome;

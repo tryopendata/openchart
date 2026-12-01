@@ -44,6 +44,8 @@ import type { NormalizedTileMapSpec } from '../tilemap/types';
 
 /** Chrome with all string values normalized to ChromeText objects. */
 export interface NormalizedChrome {
+  /** Authored theme-logo visibility override. */
+  logo?: boolean;
   eyebrow?: ChromeText;
   title?: ChromeText;
   subtitle?: ChromeText;
@@ -161,6 +163,8 @@ export interface NormalizedChartSpec {
   autoThin: boolean;
   compactAnnotationLimit?: number | null;
   theme: ThemeConfig;
+  /** Authored formatting locale, resolved at compilation. */
+  locale?: string;
   /** Whether the OpenChart watermark is enabled. */
   watermark: boolean;
   /** Series names to hide from rendering. */
@@ -196,6 +200,8 @@ export interface NormalizedTableSpec {
   a11y?: import('@opendata-ai/openchart-core').A11yDescriptionConfig;
   chrome: NormalizedChrome;
   theme: ThemeConfig;
+  /** Authored formatting locale, resolved at compilation. */
+  locale?: string;
   watermark: boolean;
   search: boolean;
   pagination: boolean | { pageSize: number };
@@ -222,6 +228,8 @@ export interface NormalizedGraphSpec {
   chrome: NormalizedChrome;
   annotations: Annotation[];
   theme: ThemeConfig;
+  /** Authored formatting locale, resolved at compilation. */
+  locale?: string;
   watermark: boolean;
   animation?: GraphAnimationSpec;
   interaction?: GraphInteractionConfig;

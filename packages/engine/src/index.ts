@@ -183,6 +183,7 @@ export type {
   BarListSpec,
   ChartLayout,
   ChartSpec,
+  ChromeTextAlign,
   CompileOptions,
   CompileTableOptions,
   GeoMapLayout,
@@ -190,15 +191,25 @@ export type {
   GraphLayout,
   GraphSpec,
   LayerSpec,
+  LogoPosition,
+  ResolvedChromeLogo,
   SankeyLayout,
   SankeySpec,
+  SupportedLocale,
   TableLayout,
   TableSpec,
+  ThemeLogo,
   TileMapLayout,
   TileMapSpec,
   TimeTickInterval,
   TimeTickStep,
   VizSpec,
+} from '@opendata-ai/openchart-core';
+export {
+  isSafeLogoSource,
+  isSupportedLocale,
+  matchLocale,
+  SUPPORTED_LOCALES,
 } from '@opendata-ai/openchart-core';
 export type { AnnotationEditContext } from './annotations/edit-context';
 export {

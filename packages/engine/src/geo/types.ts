@@ -26,6 +26,8 @@ export interface NormalizedGeoMapSpec {
   chrome: NormalizedChrome;
   legend?: LegendConfig;
   theme: ThemeConfig;
+  /** Authored formatting locale, resolved at compilation. */
+  locale?: string;
   watermark: boolean;
   animation?: AnimationSpec;
   points?: GeoMapPointsLayer;

@@ -90,6 +90,7 @@ export {
   textAscent,
   wrapText,
 } from './layout/index';
+export { isSafeLogoSource } from './layout/logo-source';
 
 // ---------------------------------------------------------------------------
 // Responsive: breakpoints and layout strategies
@@ -185,6 +186,8 @@ export {
   isYearContext,
   resolveNumberFormatter,
 } from './locale/index';
+export type { SupportedLocale } from './locale/supported';
+export { isSupportedLocale, matchLocale, SUPPORTED_LOCALES } from './locale/supported';
 
 // ---------------------------------------------------------------------------
 // Accessibility: alt text and ARIA label generation
