@@ -24,7 +24,7 @@ for (const width of [330, 360, 680]) for (const tick of [12, 14]) {
           data: [{ x: 1, y: 2 }, { x: 2, y: 3 }],
           encoding: { x: { field: 'x', type: 'ordinal' }, y: { field: 'y', type: 'quantitative' } },
           chrome: { title: 'Employment rose through spring', source: 'BLS' },
-          theme: { spacing: { chromeGap: 6 }, fonts: { sizes: { axisTick: tick } }, chrome: { title: { fontFamily: 'Georgia, serif', textAlign: 'center' }, source: { textAlign: 'right', prefix: 'Source: ' } }, logo: { src, height: 24, position: host.dataset.themeChart, alt: 'Publisher' } },
+          theme: { spacing: { chromeGap: 6 }, fonts: { sizes: { axisTick: tick } }, chrome: { title: { fontFamily: 'Georgia, serif', align: 'center' }, source: { align: 'right', prefix: 'Source: ' } }, logo: { src, height: 24, position: host.dataset.themeChart, alt: 'Publisher' } },
         }, { autoResize: false });
       }
       await document.fonts.ready;
@@ -100,7 +100,7 @@ for (const width of [330, 360, 680]) {
     const results = await page.evaluate(async ({ modules, width }) => {
       const { createTable } = await import(modules.table); const { createGraph } = await import(modules.graph);
       const src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20"/></svg>')}`;
-      const theme = { chrome: { title: { textAlign: 'center', fontFamily: 'Georgia, serif' }, subtitle: { textAlign: 'center' } }, logo: { src, height: 20, position: 'top-right' } };
+      const theme = { chrome: { title: { align: 'center', fontFamily: 'Georgia, serif' }, subtitle: { align: 'center' } }, logo: { src, height: 20, position: 'top-right' } };
       const host = () => { const div = document.createElement('div'); div.style.width = `${width}px`; div.style.height = '400px'; document.body.appendChild(div); return div; };
       const th = host(), gh = host();
       const table = createTable(th, { type: 'table', data: [{ name: 'A' }], columns: [{ key: 'name' }], chrome: { title: 'A centred heading', subtitle: 'Supporting context' }, theme }, { autoResize: false });

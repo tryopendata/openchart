@@ -21,8 +21,16 @@ describe('theme logo layout', () => {
     [logo, 60],
     [{ ...logo, src: 'data:image/svg+xml,<svg/>' }, 20],
     [{ ...logo, src: 'data:image/svg+xml,<svg/>', width: 75 }, 75],
-    [{ ...logo, width: 45 }, 60],
-  ])('resolves intrinsic dimensions before explicit width, then square: %j', (input, width) => {
+    [{ ...logo, width: 45 }, 45],
+    [
+      {
+        ...logo,
+        src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAoCAYAAABX9yJ4',
+        width: 90,
+      },
+      90,
+    ],
+  ])('honors explicit width, then intrinsic aspect from height, then square: %j', (input, width) => {
     const theme = resolveTheme({ logo: input });
     const result = computeChrome({}, theme, 680, undefined, 'full', undefined, false);
     expect(result).toEqual({

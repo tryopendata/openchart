@@ -69,9 +69,9 @@ describe('theme chrome frame sweep', () => {
         theme: {
           fonts: { sizes: { axisTick } },
           chrome: {
-            title: { textAlign: 'center', fontFamily: 'Georgia' },
-            subtitle: { textAlign: 'right' },
-            source: { textAlign: 'right', prefix: 'Source: ' },
+            title: { align: 'center', fontFamily: 'Georgia' },
+            subtitle: { align: 'right' },
+            source: { align: 'right', prefix: 'Source: ' },
           },
           logo: {
             src: `data:image/svg+xml,<svg viewBox="0 0 ${wide ? 8 : 3} 1"/>`,

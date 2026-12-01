@@ -82,7 +82,7 @@ describe('theme chrome typography', () => {
 
   it.each([330, 360, 680])('centers title and rule at width %i and respects dx', (width) => {
     const theme = resolveTheme({
-      chrome: { title: { textAlign: 'center' } },
+      chrome: { title: { align: 'center' } },
       rule: { width: 40, thickness: 3, color: '#123456' },
     });
     const actual = computeChrome({ title: { text: 'Title', offset: { dx: 7 } } }, theme, width);
@@ -107,7 +107,7 @@ describe('theme chrome typography', () => {
     'brand',
   ] as const)('stacks a right-aligned source above the %s', (attribution) => {
     const theme = resolveTheme({
-      chrome: { source: { textAlign: 'right' }, title: { textAlign: 'right' } },
+      chrome: { source: { align: 'right' }, title: { align: 'right' } },
       rule: { width: 40 },
     });
     const chrome = {
@@ -181,7 +181,7 @@ describe('theme chrome typography', () => {
 
   it('applies prefix and alignment to every themed element', () => {
     for (const key of ['eyebrow', 'title', 'subtitle', 'source', 'byline', 'footer'] as const) {
-      const theme = resolveTheme({ chrome: { [key]: { prefix: 'Note: ', textAlign: 'center' } } });
+      const theme = resolveTheme({ chrome: { [key]: { prefix: 'Note: ', align: 'center' } } });
       const actual = computeChrome(
         { [key]: 'Text' },
         theme,
@@ -224,7 +224,7 @@ describe('runtime chrome typography and centered regions', () => {
   });
   it.each([false, true])('centers in the available region with top-right logo %s', (withLogo) => {
     const config = {
-      chrome: { title: { textAlign: 'center' as const } },
+      chrome: { title: { align: 'center' as const } },
       ...(withLogo
         ? {
             logo: {

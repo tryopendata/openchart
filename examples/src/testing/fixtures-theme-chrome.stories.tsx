@@ -25,9 +25,9 @@ const logoSrc = `data:image/svg+xml,${encodeURIComponent(
 const logo = { src: logoSrc, height: 24, alt: 'Herald' };
 const theme: ThemeConfig = {
   chrome: {
-    title: { fontFamily: 'Georgia, serif', textAlign: 'center' },
-    subtitle: { textAlign: 'center' },
-    source: { textAlign: 'right', prefix: 'Source: ' },
+    title: { fontFamily: 'Georgia, serif', align: 'center' },
+    subtitle: { align: 'center' },
+    source: { align: 'right', prefix: 'Source: ' },
   },
   logo,
   colors: {
