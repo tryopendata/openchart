@@ -48,6 +48,7 @@ import { getChartRenderer } from '../charts/registry';
 import { collectContrastWarnings, seriesIdentificationWarnings } from '../compiler/a11y-warnings';
 import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
 import type { NormalizedChartSpec } from '../compiler/types';
+import { localeWarnings } from '../compiler/validation/locale';
 import { diagnoseChart, noteCapacityDiagnostic } from '../design/diagnostics';
 import { computeEndpointLabels } from '../endpoint-labels/compute';
 import { computeAxes } from '../layout/axes';
@@ -114,7 +115,10 @@ export function compileChartInternal(
   const theme = resolveCompileTheme(chartSpec.theme, options, chartSpec.locale);
 
   // Emitted once the layout resolves (facets emit them with their panels).
-  const seriesWarnings = seriesIdentificationWarnings(chartSpec);
+  const seriesWarnings = [
+    ...seriesIdentificationWarnings(chartSpec),
+    ...localeWarnings(chartSpec.locale ?? options.theme?.locale ?? chartSpec.theme?.locale),
+  ];
 
   const heightContext = heightContextResolver({
     options,

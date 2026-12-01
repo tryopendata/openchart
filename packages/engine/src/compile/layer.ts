@@ -27,6 +27,7 @@ import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
 import { flattenLayers } from '../compiler/index';
+import { isLocaleWarning } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
 import { placeEndpointEntries } from '../endpoint-labels/placement';
@@ -118,10 +119,15 @@ export function compileLayer(
   compileChart: ChartCompiler,
 ): ChartLayout {
   const onWarn = options.onWarn;
+  const emittedLocaleWarnings = new Set<string>();
   let frameLabelWarning = false;
   options = {
     ...options,
     onWarn: (message) => {
+      if (isLocaleWarning(message)) {
+        if (emittedLocaleWarnings.has(message)) return;
+        emittedLocaleWarnings.add(message);
+      }
       if (message.includes('Y-axis labels were shortened to fit frame.left')) {
         if (frameLabelWarning) return;
         frameLabelWarning = true;
