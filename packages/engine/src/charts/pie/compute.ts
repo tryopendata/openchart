@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Pie / donut chart mark computation.
  *
@@ -182,7 +183,9 @@ export function computePieMarks(
   theme?: ResolvedTheme,
   leftLabelReserve = 0,
   rightLabelReserve = leftLabelReserve,
+  sliceValues?: number[],
 ): ArcMark[] {
+  if (sliceValues) sliceValues.length = 0;
   // Arcs are a fill mark, so slices take the quieter fill palette.
   const palette = theme?.colors.categoricalFill ?? DEFAULT_PALETTE;
   // Slice separator: the canvas color, so the gap between slices reads as
@@ -344,9 +347,10 @@ export function computePieMarks(
       total > 0 ? formatPercent(slice.value / total, { locale: theme?.locale }) : '0%';
 
     const aria: MarkAria = {
-      label: `${slice.label}: ${slice.value} (${percentStr})`,
+      label: `${categoryField && typeof slice.originalRow[categoryField] === 'number' ? formatRawNumber(String(slice.originalRow[categoryField]), theme?.locale) : slice.label}: ${formatRawNumber(slice.value, theme?.locale)} (${percentStr})`,
     };
 
+    sliceValues?.push(slice.value);
     marks.push({
       type: 'arc',
       path,

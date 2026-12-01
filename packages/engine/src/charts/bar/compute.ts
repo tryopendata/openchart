@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Bar chart (horizontal) mark computation.
  *
@@ -310,7 +311,7 @@ function computeStackedBars(
       const barWidth = Math.max(Math.abs(xRight - xLeft), MIN_BAR_WIDTH);
 
       const aria: MarkAria = {
-        label: `${category}, ${groupKey}: ${formatLabelValue(rawValue, { locale: scales.x?.formatContext?.locale })}`,
+        label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.x?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.x?.formatContext?.locale) : groupKey}: ${formatLabelValue(rawValue, { locale: scales.x?.formatContext?.locale })}`,
       };
 
       marks.push({
@@ -407,7 +408,7 @@ function computeGroupedBars(
       const subY = bandY + groupOffset + groupIndex * (subBandHeight + gap);
 
       const aria: MarkAria = {
-        label: `${category}, ${groupKey}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
+        label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.x?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.x?.formatContext?.locale) : groupKey}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
       };
 
       marks.push({
@@ -459,7 +460,7 @@ function computeColoredBars(
     const barWidth = Math.max(Math.abs(xScale(value) - baseline), MIN_BAR_WIDTH);
 
     const aria: MarkAria = {
-      label: `${category}, ${groupKey}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
+      label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.x?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.x?.formatContext?.locale) : groupKey}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
     };
 
     marks.push({
@@ -578,7 +579,7 @@ function computeSimpleBars(
     const barWidth = Math.max(Math.abs(xScale(value) - baseline), MIN_BAR_WIDTH);
 
     const aria: MarkAria = {
-      label: `${category}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
+      label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.x?.formatContext?.locale) : category}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
     };
 
     marks.push({

@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Dot plot / lollipop chart mark computation.
  *
@@ -169,7 +170,7 @@ function computeDumbbellMarks(
     // Connecting bar (rendered first so dots layer on top)
     if (barWidth > 0) {
       const stemAria: MarkAria = {
-        label: `Range for ${category}: ${minVal} to ${maxVal}`,
+        label: `Range for ${typeof rows[0]?.[categoryField] === 'number' ? formatRawNumber(String(rows[0][categoryField]), scales.x?.formatContext?.locale) : category}: ${formatRawNumber(minVal, scales.x?.formatContext?.locale)} to ${formatRawNumber(maxVal, scales.x?.formatContext?.locale)}`,
       };
 
       marks.push({
@@ -194,7 +195,7 @@ function computeDumbbellMarks(
       const color = getColor(scales, colorCategory);
 
       const dotAria: MarkAria = {
-        label: `${category}, ${colorCategory}: ${value}`,
+        label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.x?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.x?.formatContext?.locale) : colorCategory}: ${formatRawNumber(value, scales.x?.formatContext?.locale)}`,
       };
 
       marks.push({
@@ -271,7 +272,7 @@ function computeLollipopMarks(
 
     // Dot
     const dotAria: MarkAria = {
-      label: `${category}: ${value}`,
+      label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.x?.formatContext?.locale) : category}: ${formatRawNumber(value, scales.x?.formatContext?.locale)}`,
     };
 
     marks.push({

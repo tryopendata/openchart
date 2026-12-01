@@ -11,6 +11,8 @@ import type {
   SparklineData,
 } from '@opendata-ai/openchart-core';
 
+import { formatRawNumber } from '@opendata-ai/openchart-core';
+
 export type { SparklineData };
 
 /**
@@ -97,6 +99,12 @@ export function computeSparkline(
 
   const startValue = values[0];
   const endValue = values[values.length - 1];
+  const formatEndValue = (value: number): string =>
+    Math.abs(value) >= 1000
+      ? value.toLocaleString(theme.locale, { maximumFractionDigits: 0 })
+      : formatRawNumber(value.toFixed(Math.abs(value) >= 100 ? 0 : 1), theme.locale);
+  const formattedStartValue = formatEndValue(startValue);
+  const formattedEndValue = formatEndValue(endValue);
 
   if (type === 'line') {
     const points = values.map((v, i) => ({
@@ -112,6 +120,8 @@ export function computeSparkline(
       count: values.length,
       startValue,
       endValue,
+      formattedStartValue,
+      formattedEndValue,
     };
   }
 
@@ -130,6 +140,8 @@ export function computeSparkline(
     count: values.length,
     startValue,
     endValue,
+    formattedStartValue,
+    formattedEndValue,
   };
 }
 

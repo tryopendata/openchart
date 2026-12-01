@@ -28,9 +28,20 @@ function pieMarksWithLabels(
   strategy: LayoutStrategy,
   theme: ResolvedTheme,
 ): ArcMark[] {
-  const options = pieLabelOptions(spec, theme);
+  const sliceValues: number[] = [];
+  const options = { ...pieLabelOptions(spec, theme), values: sliceValues };
   const innerRadius = spec.markDef.innerRadius ?? 0;
-  let marks = computePieMarks(spec, scales, chartArea, strategy, innerRadius, theme);
+  let marks = computePieMarks(
+    spec,
+    scales,
+    chartArea,
+    strategy,
+    innerRadius,
+    theme,
+    0,
+    0,
+    sliceValues,
+  );
   if (spec.labels.density !== 'none') {
     const leftTexts: string[] = [];
     const rightTexts: string[] = [];
@@ -49,6 +60,7 @@ function pieMarksWithLabels(
       theme,
       pieLabelReserve(leftTexts, 11),
       pieLabelReserve(rightTexts, 11),
+      sliceValues,
     );
     if (fitted[0] && fitted[0].outerRadius < 0.15 * Math.min(chartArea.width, chartArea.height)) {
       return marks;
@@ -87,7 +99,7 @@ function pieLabelOptions(spec: NormalizedChartSpec, theme: ResolvedTheme): PieLa
     surfaceFormat: spec.labels.format,
     values: valueField ? spec.data.map((r) => r[valueField]) : [],
   });
-  return { ...options, formatValue: formatter };
+  return { ...options, valueField, formatValue: formatter };
 }
 
 /**

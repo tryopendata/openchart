@@ -29,6 +29,7 @@ import type {
   Encoding,
   Mark,
   MarkAria,
+  MeasureTextFn,
   Rect,
   RectMark,
   ResolvedTheme,
@@ -145,6 +146,7 @@ export function computeCalendarMarks(
   scales: ResolvedScales,
   chartArea: Rect,
   theme: ResolvedTheme,
+  measureText?: MeasureTextFn,
 ): Mark[] {
   const encoding = spec.encoding as Encoding;
   const xEnc = encoding.x;
@@ -185,33 +187,21 @@ export function computeCalendarMarks(
   // -------------------------------------------------------------------------
   // Geometry
   // -------------------------------------------------------------------------
-  const monthLabels =
-    theme.locale === 'en-US'
-      ? MONTH_LABELS
-      : MONTH_LABELS.map(
-          (_, month) =>
-            buildTemporalFormatter('%b', theme.locale)?.(new Date(Date.UTC(2024, month, 1))) ?? '',
-        );
-  const weekdayLabels =
-    theme.locale === 'en-US'
-      ? WEEKDAY_LABELS
-      : WEEKDAY_LABELS.map(({ dow }) => ({
-          dow,
-          label:
-            buildTemporalFormatter('%a', theme.locale)?.(new Date(Date.UTC(2024, 0, dow + 7))) ??
-            '',
-        }));
+  const monthLabels = MONTH_LABELS.map(
+    (_, month) =>
+      buildTemporalFormatter('%b', theme.locale)?.(new Date(Date.UTC(2024, month, 1))) ?? '',
+  );
+  const weekdayLabels = WEEKDAY_LABELS.map(({ dow }) => ({
+    dow,
+    label: buildTemporalFormatter('%a', theme.locale)?.(new Date(Date.UTC(2024, 0, dow + 7))) ?? '',
+  }));
   const labelFont = theme.fonts.sizes.small;
+  const measure = (text: string) =>
+    measureText?.(text, labelFont, theme.fonts.weights.normal).width ??
+    estimateTextWidth(text, labelFont, theme.fonts.weights.normal);
   const gutter =
-    (theme.locale === 'en-US'
-      ? Math.ceil(labelFont * 2.6)
-      : Math.ceil(
-          Math.max(
-            ...weekdayLabels.map(({ label }) =>
-              estimateTextWidth(label, labelFont, theme.fonts.weights.normal),
-            ),
-          ),
-        )) + WEEKDAY_LABEL_GAP;
+    Math.ceil(Math.max(labelFont * 2.6, ...weekdayLabels.map(({ label }) => measure(label)))) +
+    WEEKDAY_LABEL_GAP;
   const monthRow = Math.ceil(labelFont * 1.3) + 2;
   const bands = sortedYears.length;
   const showYearLabels = bands > 1;
@@ -241,14 +231,7 @@ export function computeCalendarMarks(
 
   // Month label thinning: when four week columns can't fit a three-letter
   // label, keep every other month so labels never collide.
-  const monthLabelWidth =
-    theme.locale === 'en-US'
-      ? labelFont * 2.2
-      : Math.max(
-          ...monthLabels.map((label) =>
-            estimateTextWidth(label, labelFont, theme.fonts.weights.normal),
-          ),
-        );
+  const monthLabelWidth = Math.max(labelFont * 2.2, ...monthLabels.map(measure));
   const monthLabelEvery = step * 4.34 < monthLabelWidth + 4 ? 2 : 1;
 
   const labelBaseline = labelFont; // baseline offset from the band top

@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Rect mark renderer (heatmap cells).
  *
@@ -93,7 +94,7 @@ export function computeRectMarks(
           }`
         : '';
     const aria: MarkAria = {
-      label: `${row[xChannel.field]}, ${row[yChannel.field]}${colorLabel}`,
+      label: `${typeof row[xChannel.field] === 'number' ? formatRawNumber(String(row[xChannel.field]), scales.x.formatContext?.locale) : String(row[xChannel.field])}, ${typeof row[yChannel.field] === 'number' ? formatRawNumber(String(row[yChannel.field]), scales.y.formatContext?.locale) : String(row[yChannel.field])}${colorLabel}`,
     };
 
     marks.push({

@@ -120,7 +120,13 @@ export function compileChartInternal(
   // Emitted once the layout resolves (facets emit them with their panels).
   const seriesWarnings = [
     ...seriesIdentificationWarnings(chartSpec),
-    ...localeWarnings(chartSpec.locale ?? options.theme?.locale ?? chartSpec.theme?.locale),
+    ...localeWarnings(
+      chartSpec.locale !== undefined
+        ? chartSpec.locale
+        : options.theme?.locale !== undefined
+          ? options.theme.locale
+          : chartSpec.theme?.locale,
+    ),
   ];
 
   const heightContext = heightContextResolver({

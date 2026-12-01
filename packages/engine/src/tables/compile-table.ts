@@ -1,3 +1,4 @@
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Table compilation pipeline.
  *
@@ -481,6 +482,17 @@ export function compileTableLayout(
   options: CompileTableOptions,
   theme: ResolvedTheme,
 ): TableLayout {
+  emitSpecWarnings(
+    localeWarnings(
+      spec.locale !== undefined
+        ? spec.locale
+        : options.theme?.locale !== undefined
+          ? options.theme.locale
+          : spec.theme?.locale,
+    ),
+    options.onWarn,
+  );
+
   const data = spec.data;
   const darkMode = theme.isDark;
 

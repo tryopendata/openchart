@@ -1686,6 +1686,9 @@ export interface SparklineData {
   startValue: number;
   /** Raw value of the last data point. */
   endValue: number;
+  /** Locale-formatted first and last values, ready for adapters to draw. */
+  formattedStartValue: string;
+  formattedEndValue: string;
 }
 
 /** Cell with an inline sparkline. */

@@ -13,6 +13,7 @@ import type {
   RectMark,
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 import { type ScaleBand, type ScaleLinear, scaleLinear } from 'd3-scale';
 import { dedupeKeys } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
@@ -248,7 +249,7 @@ function buildMirrorRects(
       seriesKey: series,
       data: row as Record<string, unknown>,
       aria: {
-        label: `${category}, ${series}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
+        label: `${typeof row[fields.yField] === 'number' ? formatRawNumber(String(row[fields.yField]), scales.x?.formatContext?.locale) : category}, ${typeof row[fields.colorField] === 'number' ? formatRawNumber(String(row[fields.colorField]), scales.x?.formatContext?.locale) : series}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
       },
       orient: 'horizontal',
       baseline: onLeft ? geometry.left.end : geometry.right.start,

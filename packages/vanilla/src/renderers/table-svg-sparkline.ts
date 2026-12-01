@@ -72,12 +72,10 @@ function drawLineSparkline(
   const labels: Frame = { x: left, y: top + SPARK_PLOT, width, height: SPARK_LABELS };
   const style = { fontSize: 11, fontWeight: 400, fill: ctx.theme.colors.neutral.secondary };
   for (const [value, align] of [
-    [data.startValue, 'left'],
-    [data.endValue, 'right'],
+    [data.formattedStartValue, 'left'],
+    [data.formattedEndValue, 'right'],
   ] as const)
-    plot.appendChild(
-      renderCellTextSVG(endValue(value), { ...labels, paddingX: 0, align }, ctx, style),
-    );
+    plot.appendChild(renderCellTextSVG(value, { ...labels, paddingX: 0, align }, ctx, style));
 }
 
 function drawBarSparkline(
@@ -112,10 +110,4 @@ function drawBarSparkline(
     setAttrs(rect, { class: 'oc-table-sparkline-bar', rx: 1.5, fill: data.color });
     plot.appendChild(rect);
   });
-}
-
-/** The live cell's end-value format: no decimals from 100 up, grouped from 1000, else one decimal. */
-function endValue(value: number): string {
-  if (Math.abs(value) >= 1000) return value.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  return Math.abs(value) >= 100 ? value.toFixed(0) : value.toFixed(1);
 }

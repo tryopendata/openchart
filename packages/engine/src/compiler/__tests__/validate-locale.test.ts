@@ -47,7 +47,9 @@ describe('locale warnings', () => {
     const warnings: string[] = [];
     const chart = compileChart(spec, { ...options, onWarn: (message) => warnings.push(message) });
     expect(chart.theme.locale).toBe('en-US');
-    expect(warnings).toEqual([]);
+    expect(warnings).toEqual([
+      `[INVALID_LOCALE_TYPE] locale must be a string such as "de-DE"; received ${locale}. Using en-US.`,
+    ]);
   });
 
   it('warns once for an unsupported root locale across two layer leaves', () => {

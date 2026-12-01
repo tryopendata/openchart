@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * BarList compilation pipeline.
  *
@@ -24,7 +25,12 @@ import type {
   TooltipContent,
   TooltipField,
 } from '@opendata-ai/openchart-core';
-import { adaptTheme, computeChrome, estimateTextWidth } from '@opendata-ai/openchart-core';
+import {
+  adaptTheme,
+  computeChrome,
+  estimateTextWidth,
+  formatRawNumber,
+} from '@opendata-ai/openchart-core';
 import { descriptionForRows, identityForRows } from '../charts/_shared/mark-metadata';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -78,6 +84,17 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   const rawWatermark = spec.watermark;
   const watermark =
     rawWatermark !== undefined ? barlistSpec.watermark : (options.watermark ?? true);
+
+  emitSpecWarnings(
+    localeWarnings(
+      barlistSpec.locale !== undefined
+        ? barlistSpec.locale
+        : options.theme?.locale !== undefined
+          ? options.theme.locale
+          : barlistSpec.theme?.locale,
+    ),
+    options.onWarn,
+  );
 
   // Resolve theme
   const lightTheme: ResolvedTheme = resolveCompileTheme(
@@ -249,7 +266,10 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   let maxCombinedWidth = 0;
   for (let i = 0; i < validRows.length; i++) {
     const row = validRows[i];
-    const label = String(row[labelField] ?? '');
+    const label =
+      typeof row[labelField] === 'number'
+        ? formatRawNumber(row[labelField], theme.locale)
+        : String(row[labelField] ?? '');
     const labelW = measureText(label, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT).width;
     perRowLabelWidths.set(i, labelW);
     let combined = labelW + 4;
@@ -310,7 +330,10 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   for (let i = 0; i < validRows.length; i++) {
     const row = validRows[i];
     const value = Number(row[valueField]);
-    const labelText = String(row[labelField] ?? '');
+    const labelText =
+      typeof row[labelField] === 'number'
+        ? formatRawNumber(row[labelField], theme.locale)
+        : String(row[labelField] ?? '');
     const formattedValue = formatValue(value);
     const barColor = getColor(row, i);
     const domain = barlistSpec.encoding.value.scale?.domain as number[] | undefined;

@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Line & area chart module.
  *
@@ -108,7 +109,7 @@ export const areaRenderer: ChartRenderer = (spec, scales, chartArea, strategy, t
           strokeWidth: 1.5,
           data: point.datum,
           aria: {
-            label: `${area.seriesKey ?? 'Series'}: ${point.datum[spec.encoding.y?.field ?? '']}`,
+            label: `${area.seriesKey ?? 'Series'}: ${formatRawNumber(String(point.datum[spec.encoding.y?.field ?? '']), theme.locale)}`,
           },
         });
       }
@@ -134,7 +135,7 @@ export const areaRenderer: ChartRenderer = (spec, scales, chartArea, strategy, t
           strokeWidth: area.strokeWidth ?? 1,
           data: point.datum,
           aria: {
-            label: `Interval: ${point.datum[encoding.y?.field ?? '']} to ${point.datum[encoding.y2.field]}`,
+            label: `Interval: ${formatRawNumber(String(point.datum[encoding.y?.field ?? '']), theme.locale)} to ${formatRawNumber(String(point.datum[encoding.y2.field]), theme.locale)}`,
           },
         });
       }
