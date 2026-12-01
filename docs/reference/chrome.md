@@ -123,8 +123,8 @@ The semantic format `percent` displays nonzero magnitudes below 0.1 percent as
 applies to labels, tooltip fields, and table columns using the semantic keyword,
 and to the exported `formatPercent` utility. Fraction-versus-pre-scaled detection
 is unchanged. Explicit d3 formats retain their requested precision: use `.4%`
-for four decimal places or `.1%` for ordinary rounding. Formatting uses the
-library's existing default d3 locale; runtime locale replacement is unsupported.
+for four decimal places or `.1%` for ordinary rounding. Separators and the minus
+sign follow the theme or spec [`locale`](./theme.md#locale).
 
 ```ts
 interface LabelConfig {

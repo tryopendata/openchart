@@ -48,9 +48,11 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   a chart render does covers the deferred path too.
 - Every mount owns one `createEntranceLifecycle` and resizes through `admitResize()`; don't
   hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
-- Theme: on the chart path, changing theme, darkMode, renderer or selectionColor recreates the
-  vanilla instance in every adapter, which passes `suppressEntrance` when the entrance already
-  played. Race changes theme in place with `setTheme`. A theme is resolved as
+- Theme: chart, table, map and race restyle in place with `setTheme({ theme, darkMode })`, which
+  keeps focus, tooltip, camera and a waiting entrance; every adapter calls it instead of
+  recreating. Changing renderer or selectionColor on the chart path still recreates the vanilla
+  instance, passing `suppressEntrance` when the entrance already played, and sankey, tilemap,
+  barlist and graph still recreate on theme changes. A theme is resolved as
   `resolveTheme(mergeThemeConfig(spec.theme, options.theme))`, then dark-adapted, so mount options
   win over the spec per leaf and spec-level overrides still apply.
 - Specs are inputs, never outputs: compile and scale code must not write into the spec. Spec types
@@ -67,7 +69,7 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
 ## Code Review Rules
 
 - A change to one mount, lifecycle method or adapter is checked against its siblings: every
-  other mount type, `update`, `resize`, `destroy`, theme recreation, deferred drag renders and
+  other mount type, `update`, `resize`, `destroy`, `setTheme` and theme recreation, deferred drag renders and
   the three framework wrappers.
 - State a user can see (focus, tooltip, selection, drag, a waiting entrance, camera) survives
   every re-render path the change touches, with a test per path.
