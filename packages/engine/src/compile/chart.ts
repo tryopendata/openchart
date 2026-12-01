@@ -82,7 +82,8 @@ import { type PreparedChart, prepareChartSpec } from './prepare';
 import { buildRenderSpec, desugarRowColumn } from './render-spec';
 import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
-import { emitSpecWarnings } from './spec-sugar';
+import { emitSpecWarnings, THEME_SCHEME } from './spec-sugar';
+import { resolveThemeScheme } from './theme-scheme';
 import { resolveYouDrawIt } from './you-draw-it';
 
 /** Merge the spec theme with host overrides, then adapt for dark mode. */
@@ -112,6 +113,53 @@ export function compileChartInternal(
   }
 
   const theme = resolveCompileTheme(chartSpec.theme, options, chartSpec.locale);
+
+  // Scheme sugar resolves before the theme. Replace its generated range with
+  // the themed ramp while preserving an explicitly authored range.
+  if (spec && typeof spec === 'object' && 'encoding' in spec) {
+    const encoding = spec.encoding;
+    if (encoding && typeof encoding === 'object' && 'color' in encoding) {
+      const color = encoding.color;
+      if (color && typeof color === 'object' && 'scale' in color) {
+        const scale = color.scale;
+        if (scale && typeof scale === 'object') {
+          const metadata = THEME_SCHEME in scale ? scale[THEME_SCHEME] : undefined;
+          const generated =
+            metadata &&
+            typeof metadata === 'object' &&
+            'name' in metadata &&
+            typeof metadata.name === 'string'
+              ? metadata
+              : undefined;
+          const name =
+            generated?.name ??
+            ('scheme' in scale &&
+            typeof scale.scheme === 'string' &&
+            (!('range' in scale) || scale.range == null)
+              ? scale.scheme
+              : undefined);
+          const reverse = generated
+            ? 'reverse' in generated && generated.reverse
+            : 'reverse' in scale && scale.reverse;
+          const stops = typeof name === 'string' ? resolveThemeScheme(name, theme) : undefined;
+          const current = chartSpec.encoding.color;
+          if (stops && current && 'field' in current) {
+            const range = reverse ? [...stops].reverse() : stops;
+            chartSpec = {
+              ...chartSpec,
+              encoding: {
+                ...chartSpec.encoding,
+                color: {
+                  ...current,
+                  scale: { ...current.scale, range },
+                },
+              },
+            };
+          }
+        }
+      }
+    }
+  }
 
   // Emitted once the layout resolves (facets emit them with their panels).
   const seriesWarnings = seriesIdentificationWarnings(chartSpec);

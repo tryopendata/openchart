@@ -292,4 +292,9 @@ export interface ResolvedTheme extends ThemeBase {
    * @internal
    */
   _tokenPairs?: Record<string, { light: string; dark: string }>;
+  /** Original continuous palette pairs, indexed by palette name and stop. @internal */
+  _rampPairs?: {
+    sequential?: Record<string, ReadonlyArray<{ light: string; dark: string } | undefined>>;
+    diverging?: Record<string, ReadonlyArray<{ light: string; dark: string } | undefined>>;
+  };
 }

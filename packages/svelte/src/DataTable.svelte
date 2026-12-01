@@ -61,7 +61,7 @@ onMount(() => {
 
 let prevSpec = '';
 
-// Effect 1: Mount/recreate table on theme/darkMode changes.
+// Effect 1: Mount the table and apply appearance changes.
 $effect(() => {
   const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
   const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
@@ -72,7 +72,10 @@ $effect(() => {
   const currentSearch = untrack(() => search);
   const currentPage = untrack(() => page);
 
-  instance?.destroy();
+  if (instance) {
+    instance.setTheme({ theme: resolvedTheme, darkMode: resolvedDarkMode });
+    return;
+  }
 
   const mountOptions: TableMountOptions = {
     theme: resolvedTheme,

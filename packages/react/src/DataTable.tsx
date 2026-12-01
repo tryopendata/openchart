@@ -69,6 +69,7 @@ export function DataTable({
   const resolvedDarkMode = darkMode ?? contextDarkMode;
   const containerRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<TableInstance | null>(null);
+  const mountedAppearance = useRef({ theme, darkMode: resolvedDarkMode });
 
   // Store event handlers in refs so they don't trigger table recreation.
   const handlersRef = useRef<{
@@ -121,18 +122,27 @@ export function DataTable({
     }
 
     tableRef.current = createTable(container, spec, mountOptions);
+    mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
     prevSpecRef.current = JSON.stringify(spec);
 
     return () => {
       tableRef.current?.destroy();
       tableRef.current = null;
     };
-    // Only recreate on structural option changes (theme, darkMode, onRowClick).
+    // Only recreate on structural option changes.
     // Controlled state updates are handled in Effect 2.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, resolvedDarkMode, isControlled, stableOnRowClick, stableOnStateChange]);
+  }, [isControlled, stableOnRowClick, stableOnStateChange]);
 
   // Effect 2: Sync controlled state without remounting.
+  useEffect(() => {
+    const previous = mountedAppearance.current;
+    if (previous.theme !== theme || previous.darkMode !== resolvedDarkMode) {
+      tableRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
+      mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
+    }
+  }, [theme, resolvedDarkMode]);
+
   useEffect(() => {
     const table = tableRef.current;
     if (!table || !isControlled) return;

@@ -95,7 +95,7 @@ export interface ChartInstance {
   getPlacementTool(): AnnotationPlacementTool | null;
   /** Re-compile and re-render with a new spec. */
   update(spec: ChartSpec | LayerSpec, options?: UpdateOptions): void;
-  /** Replace theme overrides and dark mode; in-place re-rendering is pending. */
+  /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   /**
    * Re-render with a new spec and start a MANUAL update transition the caller

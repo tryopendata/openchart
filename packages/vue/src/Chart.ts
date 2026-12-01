@@ -58,7 +58,7 @@ export interface ChartProps {
   revision?: string | number;
   /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
   interaction?: InteractionMode;
-  /** Selection outline color. Changing it recreates the chart, like theme. */
+  /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
   /** Reports engine changes to the armed placement tool. */
   onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
@@ -302,17 +302,23 @@ export const Chart = /* @__PURE__ */ defineComponent({
 
     watch([() => props.reader, () => props.readerSelection], () => syncReader(), { deep: false });
 
+    watch(
+      [
+        () => props.theme,
+        () => props.darkMode,
+        () => contextTheme?.value,
+        () => contextDarkMode?.value,
+      ],
+      () => instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() }),
+    );
+
     // Recreate chart when mount options change.
     watch(
       [
         () => props.rowHover,
         () => props.autoResize,
-        () => props.theme,
-        () => props.darkMode,
         () => props.renderer,
         () => props.selectionColor,
-        () => contextTheme?.value,
-        () => contextDarkMode?.value,
       ],
       () => {
         if (!containerRef.value) return;

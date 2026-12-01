@@ -88,6 +88,7 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
   const resolvedDarkMode = darkMode ?? contextDarkMode;
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<GeoMapInstance | null>(null);
+  const mountedAppearance = useRef({ theme, darkMode: resolvedDarkMode });
   const specRef = useRef<string>('');
   const readerBinding = useRef<ReturnType<typeof createGeoReaderBinding> | null>(null);
   readerBinding.current ??= createGeoReaderBinding();
@@ -159,6 +160,7 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
     };
 
     instanceRef.current = createGeoMap(container, spec, options);
+    mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
     specRef.current = JSON.stringify(spec);
     syncReader();
 
@@ -167,7 +169,15 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, [theme, resolvedDarkMode, stableOnMarkClick, stableOnMarkHover, stableOnCameraChange]);
+  }, [stableOnMarkClick, stableOnMarkHover, stableOnCameraChange]);
+
+  useEffect(() => {
+    const previous = mountedAppearance.current;
+    if (previous.theme !== theme || previous.darkMode !== resolvedDarkMode) {
+      instanceRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
+      mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
+    }
+  }, [theme, resolvedDarkMode]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: sync reads current reader refs after the committed spec update
   useEffect(() => {

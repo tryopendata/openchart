@@ -46,6 +46,10 @@ import type {
   Transform,
 } from '@opendata-ai/openchart-core';
 import { inferFieldType, resolveSchemeName } from '@opendata-ai/openchart-core';
+
+/** Retains a generated scheme range until the resolved theme is available. */
+export const THEME_SCHEME = Symbol('theme-scheme');
+
 import { computeAggregate } from '../transforms/aggregate';
 
 // ---------------------------------------------------------------------------
@@ -351,7 +355,16 @@ function expandChannelSugar(
       const stops = resolveSchemeName(scale.scheme);
       if (stops) {
         const { scheme: _scheme, ...scaleRest } = scale;
-        updated[channel] = { ...current, scale: { ...scaleRest, range: scale.range ?? stops } };
+        updated[channel] = {
+          ...current,
+          scale: {
+            ...scaleRest,
+            range: scale.range ?? stops,
+            ...(channel === 'color' && scale.range == null
+              ? { [THEME_SCHEME]: { name: scale.scheme, reverse: Boolean(scale.reverse) } }
+              : {}),
+          },
+        };
         changed = true;
       }
     }

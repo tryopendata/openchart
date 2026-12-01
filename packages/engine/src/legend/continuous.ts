@@ -27,10 +27,10 @@ import {
   defaultNumberFormatter,
   estimateTextWidth,
   resolveNumberFormatter,
-  resolveSchemeName,
 } from '@opendata-ai/openchart-core';
 import { tickStep } from 'd3-array';
 import { scaleQuantile } from 'd3-scale';
+import { resolveThemeScheme } from '../compile/theme-scheme';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
 
@@ -216,7 +216,7 @@ function resolveRampColors(channel: EncodingChannel, theme: ResolvedTheme): stri
   const explicitRange = channel.scale?.range as string[] | undefined;
   if (explicitRange?.length) return explicitRange;
   if (channel.scale?.scheme) {
-    const scheme = resolveSchemeName(channel.scale.scheme);
+    const scheme = resolveThemeScheme(channel.scale.scheme, theme);
     if (scheme) return channel.scale.reverse ? [...scheme].reverse() : scheme;
   }
   return Object.values(theme.colors.sequential)[0] ?? theme.colors.categorical;

@@ -158,6 +158,13 @@ export function adaptTheme(theme: ResolvedTheme): ResolvedTheme {
   const categorical = paletteForDark('categorical', CATEGORICAL_PALETTE_DARK);
   const categoricalFill = paletteForDark('categoricalFill', CATEGORICAL_FILL_PALETTE_DARK);
 
+  const rampsForDark = (kind: 'sequential' | 'diverging') =>
+    Object.fromEntries(
+      Object.entries(theme.colors[kind]).map(([name, stops]) => [
+        name,
+        stops.map((color, index) => theme._rampPairs?.[kind]?.[name]?.[index]?.dark ?? color),
+      ]),
+    );
   const neutral = deriveNeutralRamp(darkText, darkBg, true);
   const authoredColors =
     theme._authored?.colors && !Array.isArray(theme._authored.colors) ? theme._authored.colors : {};
@@ -214,6 +221,8 @@ export function adaptTheme(theme: ResolvedTheme): ResolvedTheme {
       mapOutlineBorder: authoredColor('mapOutlineBorder', 'rgba(255,255,255,0.38)'),
       categorical,
       categoricalFill,
+      sequential: rampsForDark('sequential'),
+      diverging: rampsForDark('diverging'),
       hairline: darkHairline,
       positive: pairs?.['colors.positive']
         ? pairs['colors.positive'].dark

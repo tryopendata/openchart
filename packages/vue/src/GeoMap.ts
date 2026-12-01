@@ -184,9 +184,7 @@ export const GeoMap = /* @__PURE__ */ defineComponent({
         () => contextDarkMode?.value,
       ],
       () => {
-        if (!containerRef.value) return;
-        destroyMap();
-        mountMap();
+        instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() });
       },
     );
 

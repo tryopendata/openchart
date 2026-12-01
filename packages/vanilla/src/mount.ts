@@ -127,6 +127,7 @@ export function createChart<TData extends DataRow = DataRow>(
   options?: MountOptions,
 ): ChartInstance {
   let currentSpec: ChartSpec | LayerSpec = spec as ChartSpec | LayerSpec;
+  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
   let interaction = resolveInteractionMode(options);
   let selectable = interaction !== 'read';
   let editing = interaction === 'edit';
@@ -198,7 +199,7 @@ export function createChart<TData extends DataRow = DataRow>(
   function resolveEffectiveFont(candidate = currentSpec): string {
     const theme = isLayerSpec(candidate) ? resolveLayerTheme(candidate) : candidate.theme;
     return (
-      options?.theme?.fonts?.family ??
+      appearance.theme?.fonts?.family ??
       theme?.fonts?.family ??
       readWithoutThemeStamp(container, '--oc-font-family', () => resolveFontFamily(container))
     );
@@ -248,8 +249,8 @@ export function createChart<TData extends DataRow = DataRow>(
     return sizer.compile(
       runtime ? visibility.apply(candidate) : candidate,
       {
-        theme: options?.theme,
-        darkMode: resolveDarkMode(options?.darkMode),
+        theme: appearance.theme,
+        darkMode: resolveDarkMode(appearance.darkMode),
         renderer: options?.renderer,
         watermark: options?.watermark,
         measureText: measure,
@@ -650,7 +651,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     // Apply container classes for CSS variable scoping and dark mode
     container.classList.add('oc-root');
-    const isDark = resolveDarkMode(options?.darkMode);
+    const isDark = resolveDarkMode(appearance.darkMode);
     if (isDark) {
       container.classList.add('oc-dark');
     } else {
@@ -1039,8 +1040,35 @@ export function createChart<TData extends DataRow = DataRow>(
     },
     getPlacementTool: () => placement.getTool(),
     update,
-    /** Stub: storing appearance and re-rendering without entrance animation is pending. */
-    setTheme(_options: Pick<MountOptions, 'theme' | 'darkMode'>): void {},
+    setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
+      if (destroyed) return;
+      const hoveredSeries = svgElement
+        ?.querySelector('.oc-legend-entry--hover')
+        ?.getAttribute('data-legend-label');
+      const hoveredMark = svgElement
+        ?.querySelector('.oc-mark--hover')
+        ?.getAttribute('data-mark-id');
+      appearance = { theme: next.theme, darkMode: next.darkMode };
+      const nextFont = resolveEffectiveFont();
+      const changed = nextFont !== fontFamily;
+      if (changed) {
+        fontFamily = nextFont;
+        measureText = createMeasureText(nextFont);
+      }
+      playback.invalidate();
+      render(true, undefined, true);
+      if (svgElement && (hoveredSeries || hoveredMark)) {
+        const emphasis = createHoverEmphasis(svgElement, currentLayout);
+        if (hoveredSeries) emphasis.setSeries(hoveredSeries);
+        else {
+          const mark = [...svgElement.querySelectorAll('[data-mark-id]')].find(
+            (element) => element.getAttribute('data-mark-id') === hoveredMark,
+          );
+          if (mark) emphasis.setMark(mark);
+        }
+      }
+      if (changed) watchCurrentFont();
+    },
     beginManualUpdate,
     resize,
     replayEntrance,
