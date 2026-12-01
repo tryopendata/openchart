@@ -37,6 +37,7 @@ All types are importable from `@opendata-ai/openchart-core` or from the convenie
 
 ### API
 
+- [Color accessibility helpers](reference/colors.md): color-vision simulation and perceptual palette distinguishability checks.
 - [Vanilla API](reference/vanilla.md): the `create*` mount functions, `MountOptions`, `ChartInstance` and the lifecycle.
 - [React](reference/react.md), [Vue](reference/vue.md) and [Svelte](reference/svelte.md): components, props, hooks or composables, and server rendering.
 - [Events](reference/events.md): every handler and payload, interaction modes and edit persistence.

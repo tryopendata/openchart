@@ -1032,6 +1032,7 @@ All types are importable from `@opendata-ai/openchart-core` or from the convenie
 
 ### API
 
+- [Color accessibility helpers](reference/colors.md): color-vision simulation and perceptual palette distinguishability checks.
 - [Vanilla API](reference/vanilla.md): the `create*` mount functions, `MountOptions`, `ChartInstance` and the lifecycle.
 - [React](reference/react.md), [Vue](reference/vue.md) and [Svelte](reference/svelte.md): components, props, hooks or composables, and server rendering.
 - [Events](reference/events.md): every handler and payload, interaction modes and edit persistence.
@@ -2594,6 +2595,8 @@ createChart(el, spec, { theme: { locale: 'de-DE' } }); // 1234.5 reads 1.234,50
 No top chrome means no rule.
 
 The named presets are `essay`, `wire`, `broadsheet`, and `terminal`. Omit `theme` or pass `{}` for the default; `editorial` is removed. `clarity` is deprecated and contains only its background, axis, and eyebrow colors. `legacyEditorial` retains v8 typography for migration.
+
+The `wire` preset uses 12px axis ticks, meeting the `type.small-axis` diagnostic's editorial target while retaining its compact body text and spacing.
 
 Only authored theme overrides and derived values are stamped inline. Omitted CSS tokens remain overridable by host styles, including `--oc-border-radius`; removing an override restores the host's previous inline value. Export captures live token values.
 

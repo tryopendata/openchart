@@ -9,10 +9,9 @@
  * picker should change the personality of every chart on the page, not just
  * its hues.
  *
- * Every categorical array here was generated in OKLCH and checked with the
- * repo's own Brettel CVD simulator (`checkPaletteDistinguishability`) for
- * deuteranopia and protanopia at minDistance 30, strokes and fills alike; the
- * per-theme comment records the worst simulated pair distance.
+ * Categorical colors are authored in OKLCH. Inspect their simulated colors
+ * with the core Machado utilities and use labels, patterns or dashes for
+ * series identification; hue separation alone is not a guarantee.
  */
 import type { ThemeConfig } from '@opendata-ai/openchart-core';
 
@@ -23,7 +22,6 @@ export const themes: Record<string, ThemeConfig | undefined> = {
   /**
    * Ink — newsprint. Charter/Georgia on warm paper, a 28px bold serif title,
    * square corners, and a palette pulled one step darker than the default set.
-   * Worst CVD pair distance: 37.9.
    */
   Ink: {
     colors: {
@@ -55,7 +53,7 @@ export const themes: Record<string, ThemeConfig | undefined> = {
 
   /**
    * Midnight — a dark product surface. Helvetica Neue, slate canvas, generous
-   * 8px radius, teal-led palette. Worst CVD pair distance: 31.5.
+   * 8px radius, teal-led palette.
    */
   Midnight: {
     colors: {
@@ -87,7 +85,7 @@ export const themes: Record<string, ThemeConfig | undefined> = {
 
   /**
    * Terminal — a monitoring console. JetBrains Mono throughout, near-black
-   * canvas, tight 20px title. Worst CVD pair distance: 32.6.
+   * canvas, tight 20px title.
    */
   Terminal: {
     colors: {
@@ -119,7 +117,7 @@ export const themes: Record<string, ThemeConfig | undefined> = {
 
   /**
    * Field — a field-guide look. Palatino on oatmeal paper, olive/rust/indigo
-   * hues, restrained radius. Worst CVD pair distance: 34.4.
+   * hues, restrained radius.
    */
   Field: {
     colors: {
@@ -152,7 +150,7 @@ export const themes: Record<string, ThemeConfig | undefined> = {
 
   /**
    * Signal — a night-mode consumer app. DM Sans, ink-violet canvas, saturated
-   * hues and a soft 12px radius. Worst CVD pair distance: 31.3.
+   * hues and a soft 12px radius.
    */
   Signal: {
     colors: {

@@ -50,9 +50,8 @@ export const ACHROMATIC_RAMP = {
  * Construction rules (the contract; the hexes below are output, not input):
  *   - Hue order cyan 216 -> ochre 70 -> blue 262 -> rose 350 -> green 155 ->
  *     violet 300, so every adjacent pair including the wrap is >= 80° apart.
- *   - Lightness varies rather than matching: colour-vision deficiency
- *     collapses hue and only lightness survives, so a matched-lightness ramp
- *     fails the repo's own Brettel simulator on ochre/rose and blue/violet.
+ *   - Lightness varies rather than matching: colour-vision deficiency can
+ *     reduce hue separation, while differences in lightness can survive.
  *   - Fills use equal or lower chroma and equal or higher lightness than
  *     strokes (within sRGB rounding), while clearing 3:1 on near-white.
  *     Cyan uses reduced chroma to remain in gamut at its darker lightness.
@@ -63,9 +62,11 @@ export const ACHROMATIC_RAMP = {
  * the dark-mode adapter's hsl-based binary search). Each entry carries its
  * *measured* OKLCH so the ramp can be regenerated; do not edit hexes directly.
  *
- * Every array here clears `checkPaletteDistinguishability` at the default
- * minDistance 30 for deuteranopia and protanopia — see
- * `colors/__tests__/palette-a11y.test.ts`, which is the guard on any change.
+ * With Machado simulation and the heuristic CIE76 threshold of 15, light
+ * strokes pass deuteranopia and dark strokes pass tritanopia; the other
+ * array/deficiency combinations fail. The colors are kept for compatibility.
+ * See docs/design-system.md for every nearest pair and measured distance,
+ * and `colors/__tests__/palette-a11y.test.ts` for the regression checks.
  */
 export const CATEGORICAL_PALETTE = [
   '#0a879e', // cyan   — oklch(0.575 0.100 216)

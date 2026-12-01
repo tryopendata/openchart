@@ -45,7 +45,7 @@ export const wire: ThemeConfig = {
   },
   fonts: {
     family: '"JetBrains Mono", "Fira Code", "Cascadia Code", monospace',
-    sizes: { title: 16, subtitle: 12, body: 11, small: 10, axisTick: 10 },
+    sizes: { title: 16, subtitle: 12, body: 11, small: 10, axisTick: 12 },
     weights: { normal: 400, medium: 500, semibold: 600, bold: 700 },
   },
   spacing: {
@@ -65,9 +65,9 @@ export const wire: ThemeConfig = {
  * Broadsheet preset: newspaper editorial. Warm paper, a red masthead rule and
  * eyebrow, a bold 24px title, and a quiet palette built around one loud hue.
  *
- * Palette (measured OKLCH; checked with the repo's Brettel CVD simulator —
- * deuteranopia and protanopia both pass, nearest simulated pair 48.7 against
- * a threshold of 30):
+ * Palette (measured OKLCH). Machado severity 1.0, CIE76 threshold 15:
+ * light strokes fail deuteranopia (nearest green/gray, 5.75) and protanopia
+ * (green/gray, 8.44); light fills also fail both (5.80 and 7.74).
  *   1 #1d5f8a oklch(0.466 0.095 242)  ink blue
  *   2 #e3120b oklch(0.580 0.232  29)  house red — the one loud hue
  *   3 #7fb0d3 oklch(0.735 0.073 240)  pale blue
@@ -78,9 +78,9 @@ export const wire: ThemeConfig = {
  *
  * Dark mode is the same page after nightfall: the newsprint gives way to an
  * ink-blue ground, with the same hues lifted to hold their contrast on it.
- * Palette (dark; checked with the Brettel simulator, nearest simulated pair
- * 31.6 under deuteranopia against a threshold of 30, every stroke at 5.8:1
- * or better and every fill at 5.3:1 or better on #12181f):
+ * Dark strokes fail deuteranopia (nearest green/gray, 8.55) and pass
+ * protanopia (green/gray, 15.26). Dark fills fail both (nearest green/gray,
+ * 9.22 under deuteranopia; pale blue/gray, 13.98 under protanopia).
  *   1 #5e9fd6 ink blue, lifted      2 #f4655a house red, lifted
  *   3 #93c2e2 pale blue             4 #e0b267 ochre
  *   5 #4fb093 green                 6 #9aa1a8 gray, cooled
@@ -160,7 +160,7 @@ export const terminal: ThemeConfig = /* @__PURE__ */ (() => ({
     family:
       '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     mono: '"JetBrains Mono", "Fira Code", "Cascadia Code", monospace',
-    sizes: { title: 15, subtitle: 12, body: 12, small: 10, axisTick: 10 },
+    sizes: { title: 15, subtitle: 12, body: 12, small: 10, axisTick: 12 },
   },
   spacing: {
     padding: 12,

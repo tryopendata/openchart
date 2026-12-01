@@ -1,14 +1,14 @@
 /**
  * Color blindness simulation and palette distinguishability checks.
  *
- * Uses Brettel, Vienot, and Mollon (1997) simulation matrices for
+ * Uses Machado, Oliveira & Fernandes (2009), severity 1.0, for
  * protanopia, deuteranopia, and tritanopia.
  *
  * These are approximations suitable for checking palette accessibility,
  * not medical-grade simulations.
  */
 
-import { rgb } from 'd3-color';
+import { lab, rgb } from 'd3-color';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -23,7 +23,8 @@ export type ColorBlindnessType = 'protanopia' | 'deuteranopia' | 'tritanopia' | 
 
 // 3x3 color transformation matrices for each deficiency type.
 // Applied in linear RGB space to simulate how colors appear.
-// Source: Brettel, Vienot & Mollon (1997), simplified.
+// Source: Machado, Oliveira & Fernandes (2009), severity 1.0 tables:
+// https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html
 
 type Matrix3x3 = readonly [
   readonly [number, number, number],
@@ -32,21 +33,21 @@ type Matrix3x3 = readonly [
 ];
 
 const PROTAN_MATRIX: Matrix3x3 = [
-  [0.567, 0.433, 0.0],
-  [0.558, 0.442, 0.0],
-  [0.0, 0.242, 0.758],
+  [0.152286, 1.052583, -0.204868],
+  [0.114503, 0.786281, 0.099216],
+  [-0.003882, -0.048116, 1.051998],
 ];
 
 const DEUTAN_MATRIX: Matrix3x3 = [
-  [0.625, 0.375, 0.0],
-  [0.7, 0.3, 0.0],
-  [0.0, 0.3, 0.7],
+  [0.367322, 0.860646, -0.227968],
+  [0.280085, 0.672501, 0.047413],
+  [-0.01182, 0.04294, 0.968881],
 ];
 
 const TRITAN_MATRIX: Matrix3x3 = [
-  [0.95, 0.05, 0.0],
-  [0.0, 0.433, 0.567],
-  [0.0, 0.475, 0.525],
+  [1.255528, -0.076749, -0.178779],
+  [-0.078411, 0.930809, 0.147602],
+  [0.004733, 0.691367, 0.3039],
 ];
 
 // Total color blindness: every channel collapses to Rec. 709 relative
@@ -84,11 +85,13 @@ function delinearize(v: number): number {
 
 /**
  * Simulate how a color appears under a given color blindness type.
- * Returns a hex color string.
+ * Returns a clamped sRGB hex color string. Unresolvable colors (including
+ * transparent) and unsupported types return the input color unchanged.
  */
 export function simulateColorBlindness(color: string, type: ColorBlindnessType): string {
+  if (typeof color !== 'string' || !Object.hasOwn(MATRICES, type)) return color;
   const c = rgb(color);
-  if (c == null) return color;
+  if (![c.r, c.g, c.b].every(Number.isFinite)) return color;
 
   const lin = [linearize(c.r), linearize(c.g), linearize(c.b)];
   const m = MATRICES[type];
@@ -104,26 +107,34 @@ export function simulateColorBlindness(color: string, type: ColorBlindnessType):
  * Check if colors in a palette are distinguishable under a given
  * color blindness type.
  *
- * Uses a minimum perceptual distance threshold in simulated space.
- * Returns true if all pairs of colors are sufficiently different.
+ * Uses CIE76 distance in d3-color's D50 CIELAB after simulation, with a
+ * default minDistance of 15 delta E units as a screening heuristic.
+ * Returns true if every pair has distance >= minDistance (also for empty or
+ * single-color palettes). Unresolvable colors/palettes and unsupported types
+ * return false. Non-finite or negative thresholds fall back to 15.
  */
 export function checkPaletteDistinguishability(
   colors: string[],
   type: ColorBlindnessType,
-  minDistance = 30,
+  minDistance = 15,
 ): boolean {
-  const simulated = colors.map((c) => {
-    const s = rgb(simulateColorBlindness(c, type));
-    return s ? [s.r, s.g, s.b] : [0, 0, 0];
-  });
+  if (!Array.isArray(colors) || !Object.hasOwn(MATRICES, type)) return false;
+  const threshold = Number.isFinite(minDistance) && minDistance >= 0 ? minDistance : 15;
+  const simulated = [];
+  for (const color of colors) {
+    if (typeof color !== 'string') return false;
+    const s = lab(simulateColorBlindness(color, type));
+    if (![s.l, s.a, s.b].every(Number.isFinite)) return false;
+    simulated.push(s);
+  }
 
   for (let i = 0; i < simulated.length; i++) {
     for (let j = i + 1; j < simulated.length; j++) {
-      const dr = simulated[i][0] - simulated[j][0];
-      const dg = simulated[i][1] - simulated[j][1];
-      const db = simulated[i][2] - simulated[j][2];
-      const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-      if (dist < minDistance) return false;
+      const dl = simulated[i].l - simulated[j].l;
+      const da = simulated[i].a - simulated[j].a;
+      const db = simulated[i].b - simulated[j].b;
+      const dist = Math.hypot(dl, da, db);
+      if (dist < threshold) return false;
     }
   }
 

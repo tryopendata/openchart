@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Changed
+
+- `checkPaletteDistinguishability` now measures simulated colors with CIE76 Delta E in Lab and defaults to 15, a screening heuristic for small categorical marks. Explicitly passing `30`, the old `minDistance` default, produces a much stricter check. The library's own palettes now fail combinations that previously passed; callers must retune explicit sRGB-distance thresholds (#162).
+- At the default threshold, light strokes pass deuteranopia and dark strokes pass tritanopia; the remaining array/deficiency combinations fail. Palette colors are unchanged. See the [nearest pairs and calibration evidence](docs/design-system.md#categorical-palette).
+
+
+### Fixed
+
+- Color-blindness simulation uses the Machado, Oliveira & Fernandes (2009) severity-1.0 matrices in linear RGB, correcting red/green simulations. Invalid colors return unchanged; palette checks reject unresolvable colors and unsupported types (#162).
+- The `wire` and `terminal` presets use 12px axis ticks and pass the library's `type.small-axis` diagnostic (#163).
+
 ## [9.7.1] - 2026-12-01
 
 Fixes for pie mark data, priority-table disclosures and reader pins, plus review fixes for the 9.7.0 theme work.

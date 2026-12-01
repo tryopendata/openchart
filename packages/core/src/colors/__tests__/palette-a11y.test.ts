@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { adaptTheme } from '../../theme/dark-mode';
 import { DEFAULT_THEME } from '../../theme/defaults';
 import { resolveTheme } from '../../theme/resolve';
-import { checkPaletteDistinguishability } from '../colorblind';
+import { type ColorBlindnessType, checkPaletteDistinguishability } from '../colorblind';
 import { contrastRatio } from '../contrast';
 import {
   CATEGORICAL_EXTENDED_PALETTE,
@@ -75,17 +75,50 @@ describe('categorical palette accessibility', () => {
     }
   });
 
-  it('every array survives deuteranopia and protanopia', () => {
-    // Check the rendered colors in simulated space rather than imposing a
-    // fixed lightness gap: hue and residual chroma also affect separation.
-    for (const [name, arr] of ALL_ARRAYS) {
-      expect(checkPaletteDistinguishability([...arr], 'deuteranopia'), `${name} deuteranopia`).toBe(
-        true,
-      );
-      expect(checkPaletteDistinguishability([...arr], 'protanopia'), `${name} protanopia`).toBe(
-        true,
-      );
-    }
+  it.each<
+    [
+      string,
+      readonly string[],
+      [boolean, boolean, boolean, boolean],
+      [number, number, number, number],
+    ]
+  >([
+    ['stroke light', CATEGORICAL_PALETTE, [true, false, false, false], [17.92, 10.3, 9.72, 0.39]],
+    ['fill light', CATEGORICAL_FILL_PALETTE, [false, false, false, false], [11.52, 7.86, 8.5, 0.0]],
+    [
+      'stroke dark',
+      CATEGORICAL_PALETTE_DARK,
+      [false, false, true, false],
+      [6.21, 10.63, 16.37, 0.0],
+    ],
+    [
+      'fill dark',
+      CATEGORICAL_FILL_PALETTE_DARK,
+      [false, false, false, false],
+      [6.72, 12.9, 13.19, 1.14],
+    ],
+    [
+      'extended',
+      CATEGORICAL_EXTENDED_PALETTE,
+      [false, false, false, false],
+      [4.25, 14.08, 8.58, 0.37],
+    ],
+  ])('%s preserves its nearest distances and default results', (_name, colors, expected, measured) => {
+    // Order matches the result tuple; nearest pairs/distances are recorded in
+    // docs/design-system.md. Clamp the floor at zero: a negative threshold
+    // requests the API fallback of 15, while distance cannot fall below zero.
+    const types: ColorBlindnessType[] = [
+      'deuteranopia',
+      'protanopia',
+      'tritanopia',
+      'achromatopsia',
+    ];
+    expect({
+      atDefault: types.map((type) => checkPaletteDistinguishability([...colors], type)),
+      atDistanceFloor: types.map((type, index) =>
+        checkPaletteDistinguishability([...colors], type, Math.max(0, measured[index] - 0.5)),
+      ),
+    }).toEqual({ atDefault: expected, atDistanceFloor: [true, true, true, true] });
   });
 
   it('positive and negative clear AA on their own background', () => {
