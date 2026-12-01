@@ -1,5 +1,44 @@
 # Changelog
 
+## [9.8.0](https://github.com/tryopendata/openchart/compare/core-v9.7.1...core-v9.8.0) (2026-12-01)
+
+
+### Features
+
+* colors.defaultSequential picks the default sequential ramp; supplied export fonts accept weight ranges ([c8fe63c](https://github.com/tryopendata/openchart/commit/c8fe63c))
+* rename chrome textAlign to align, honor explicit ThemeLogo.width ([4912daf](https://github.com/tryopendata/openchart/commit/4912daf))
+* spec locale in maps, map playback, races, sankey and graphs ([5e30e9e](https://github.com/tryopendata/openchart/commit/5e30e9e))
+* reload when a chrome font family finishes loading ([1ceb47c](https://github.com/tryopendata/openchart/commit/1ceb47c))
+* continuous ramp light/dark pairs and in-place setTheme for chart, table and map ([e660da7](https://github.com/tryopendata/openchart/commit/e660da7))
+* built-in locale definitions for number, date and alt-text formatting, with unsupported-locale warnings ([dc5d014](https://github.com/tryopendata/openchart/commit/dc5d014))
+* theme title font, header and footer alignment, source prefix and logo placement ([6cff5cf](https://github.com/tryopendata/openchart/commit/6cff5cf))
+
+
+### Bug Fixes
+
+* Machado 2009 colorblind simulation and CIE76 distinguishability (#162); 12px ticks in wire and terminal (#163) ([9a38a02](https://github.com/tryopendata/openchart/commit/9a38a02))
+* check font readiness per weight and warn on rejected loads ([9acbfaa](https://github.com/tryopendata/openchart/commit/9acbfaa))
+* qualify point overlay reader keys with the series (#152) ([41dad4f](https://github.com/tryopendata/openchart/commit/41dad4f))
+* track the hovered map point instead of reading its inline filter ([c87feb8](https://github.com/tryopendata/openchart/commit/c87feb8))
+* keep symbol point hover and tooltip across map setTheme ([4825d58](https://github.com/tryopendata/openchart/commit/4825d58))
+* keep table row disclosures, summary focus and update font measuring correct ([b108067](https://github.com/tryopendata/openchart/commit/b108067))
+* sparkline thousands keep every digit and round halves away from zero; docs review fixes ([24510ba](https://github.com/tryopendata/openchart/commit/24510ba))
+* measure table and graph chrome and re-lay out when fonts load ([32e98c4](https://github.com/tryopendata/openchart/commit/32e98c4))
+* request chrome-only webfonts with fonts.load before re-laying out ([51609ee](https://github.com/tryopendata/openchart/commit/51609ee))
+* compare theme structurally before calling setTheme ([3081e8c](https://github.com/tryopendata/openchart/commit/3081e8c))
+* keep the open map tooltip through setTheme ([48d0b88](https://github.com/tryopendata/openchart/commit/48d0b88))
+* locale minus in raw numbers, library formatter in sparkline labels, bounded tag cache ([ad4af54](https://github.com/tryopendata/openchart/commit/ad4af54))
+* degrade malformed color ramps and validate ramps and layer locales ([d2ffb0a](https://github.com/tryopendata/openchart/commit/d2ffb0a))
+* arc mark data carries the slice aggregate for repeated categories and Other (#160) ([1bf22f5](https://github.com/tryopendata/openchart/commit/1bf22f5))
+* include the series in aggregate reader identities for line points (#152) ([7dfef5c](https://github.com/tryopendata/openchart/commit/7dfef5c))
+* keep open table row disclosures across resizes and re-renders (#158) ([987a735](https://github.com/tryopendata/openchart/commit/987a735))
+* font watch from compiled chrome, one shared watcher per mount, table reports without rebuilding ([d019c3d](https://github.com/tryopendata/openchart/commit/d019c3d))
+* review fixes for heading inheritance, body-family measurement, graph logo band, logo-only footers, xlink, eyebrow and race prefix ([bb0b4f8](https://github.com/tryopendata/openchart/commit/bb0b4f8))
+* paint resolved logo boxes in table and graph headers, center beside a top-right logo, keep host font measurement ([36c1da2](https://github.com/tryopendata/openchart/commit/36c1da2))
+* setTheme keeps waiting entrances, focus, tooltips, drag and search state; themed schemes after normalization; docs ([73ce025](https://github.com/tryopendata/openchart/commit/73ce025))
+* keep en-US precision in localized accessibility text, guard malformed locales, widen locale tests ([3359f95](https://github.com/tryopendata/openchart/commit/3359f95))
+* cap logo size, guard malformed logo and prefix input, and tighten validation and sweep checks ([1ade2c6](https://github.com/tryopendata/openchart/commit/1ade2c6))
+
 ## [9.7.1](https://github.com/tryopendata/openchart/compare/core-v9.7.0...core-v9.7.1) (2026-12-01)
 
 Fixes for pie mark data, priority-table disclosures and reader pins, plus review fixes for the 9.7.0 theme work.
