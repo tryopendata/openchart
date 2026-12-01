@@ -32,10 +32,12 @@ function pointRowAt(series: MapSeries, keyIndex: number, period: number): DataRo
 }
 
 /** A quantitative value in the channel's own format, else the default number format. */
-function formatQuantitative(channel: EncodingChannel, value: unknown): string {
+function formatQuantitative(channel: EncodingChannel, value: unknown, locale: string): string {
   const number = finiteNumber(value);
   if (number === undefined) return 'No data';
-  return (buildD3Formatter(channel.format) ?? formatNumber)(number);
+  return (buildD3Formatter(channel.format, locale) ?? ((value) => formatNumber(value, locale)))(
+    number,
+  );
 }
 
 /** One channel's field, or none for a non-numeric channel without a value. */
@@ -44,29 +46,33 @@ function channelField(
   row: DataRow,
   role: TooltipField['role'],
   source: NonNullable<TooltipField['source']>['channel'],
+  locale: string,
 ): TooltipField | undefined {
   const value = row[channel.field];
   const quantitative = channel.type === 'quantitative';
   if (value == null && !quantitative) return undefined;
   return {
     label: channel.title ?? channel.field,
-    value: quantitative ? formatQuantitative(channel, value) : String(value),
+    value: quantitative ? formatQuantitative(channel, value, locale) : String(value),
     role,
     source: { field: channel.field, channel: source },
   };
 }
 
 /** The fields the static point tooltip lists, read from `row`. */
-function pointFields(points: GeoMapPointsLayer, row: DataRow): TooltipField[] {
+function pointFields(points: GeoMapPointsLayer, row: DataRow, locale: string): TooltipField[] {
   const listed = points.tooltip;
   if (listed) {
     const channels = Array.isArray(listed) ? listed : [listed];
-    return channels.flatMap((channel) => channelField(channel, row, 'value', 'tooltip') ?? []);
+    return channels.flatMap(
+      (channel) => channelField(channel, row, 'value', 'tooltip', locale) ?? [],
+    );
   }
   const fields = [
-    points.key && channelField(points.key, row, 'series', 'key'),
-    points.color && channelField(points.color, row, 'value', 'color'),
-    points.size && channelField({ ...points.size, type: 'quantitative' }, row, 'value', 'size'),
+    points.key && channelField(points.key, row, 'series', 'key', locale),
+    points.color && channelField(points.color, row, 'value', 'color', locale),
+    points.size &&
+      channelField({ ...points.size, type: 'quantitative' }, row, 'value', 'size', locale),
   ];
   return fields.filter((field): field is TooltipField => field !== undefined && field !== null);
 }
@@ -90,6 +96,6 @@ export function pointTooltipAt(
   const estimated = sampler.isPresent(keyIndex, period) && !sampler.isObserved(keyIndex, period);
   return {
     title: `${key}, ${periodLabels[period]}${estimated ? ' (estimated)' : ''}`,
-    fields: pointFields(points, pointRowAt(series, keyIndex, period)),
+    fields: pointFields(points, pointRowAt(series, keyIndex, period), context.locale),
   };
 }

@@ -1,6 +1,6 @@
 /** Display labels for the matrix's periods: the readout under the controls and the big period label. */
 import type { EncodingChannel } from '@opendata-ai/openchart-core';
-import { utcFormat } from 'd3-time-format';
+import { buildTemporalFormatter, computeFieldFormatContext } from '@opendata-ai/openchart-core';
 import { resolveFieldFormatter } from '../format/field-format';
 import type { PlaybackPeriod } from './periods';
 
@@ -17,7 +17,11 @@ function isPlainYear({ value, sortKey }: PlaybackPeriod): boolean {
   );
 }
 
-function formatTemporalLabels(periods: PlaybackPeriod[], format: string | undefined): string[] {
+function formatTemporalLabels(
+  periods: PlaybackPeriod[],
+  format: string | undefined,
+  locale?: string,
+): string[] {
   const dates = periods.map((period) => {
     const year = isPlainYear(period);
     return {
@@ -28,9 +32,10 @@ function formatTemporalLabels(periods: PlaybackPeriod[], format: string | undefi
   });
   const allFirstOfMonth = dates.every(({ date }) => date.getUTCDate() === 1);
   const allJanuary = dates.every(({ date }) => date.getUTCMonth() === 0);
-  const formatDate = utcFormat(
+  const formatDate = buildTemporalFormatter(
     format ?? (allFirstOfMonth ? (allJanuary ? '%Y' : '%b %Y') : '%b %-d, %Y'),
-  );
+    locale,
+  )!;
   return dates.map(({ value, year, date }) =>
     year && format === undefined ? String(value) : formatDate(date),
   );
@@ -42,11 +47,16 @@ function formatTemporalLabels(periods: PlaybackPeriod[], format: string | undefi
  * Automatic labels use years if all dates are January 1, months if all dates are
  * the first of a month, and days otherwise.
  */
-export function formatPeriodLabels(periods: PlaybackPeriod[], time: EncodingChannel): string[] {
-  if (time.type === 'temporal') return formatTemporalLabels(periods, time.format);
+export function formatPeriodLabels(
+  periods: PlaybackPeriod[],
+  time: EncodingChannel,
+  locale?: string,
+): string[] {
+  if (time.type === 'temporal') return formatTemporalLabels(periods, time.format, locale);
 
   if (time.type === 'quantitative' && time.format) {
     const format = resolveFieldFormatter({
+      context: { ...computeFieldFormatContext(periods.map(({ value }) => value)), locale },
       channelFormat: time.format,
       values: periods.map(({ value }) => value),
     });

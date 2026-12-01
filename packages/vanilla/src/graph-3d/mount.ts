@@ -967,7 +967,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
       return;
     }
     renderedTooltip = key;
-    const defaults = buildEdgeTooltip(link.edge);
+    const defaults = buildEdgeTooltip(link.edge, compilation.theme.locale);
     if (!formatter) {
       tm.show(defaults, at.x, at.y);
       return;

@@ -1,4 +1,9 @@
-import { type CompileWarning, resolveTheme } from '@opendata-ai/openchart-core';
+import {
+  type CompileWarning,
+  computeFieldFormatContext,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
+import { resolveCompileTheme } from '../compile/chart';
 import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
 import { compileKind } from '../compiler/kind';
 import { validateRaceSpec } from '../compiler/validation/race';
@@ -110,7 +115,11 @@ function sameInputs(
   );
 }
 
-function prepareRanking({ data, encoding, race, labels }: NormalizedRaceSpec, warn: WarnSink) {
+function prepareRanking(
+  { data, encoding, race, labels }: NormalizedRaceSpec,
+  warn: WarnSink,
+  locale: string,
+) {
   const matrix = buildRaceMatrix(data, encoding, race.gaps, warn);
   const periodCount = matrix.periods.length;
   const durationMs = resolveDurationMs(race, periodCount);
@@ -127,14 +136,19 @@ function prepareRanking({ data, encoding, race, labels }: NormalizedRaceSpec, wa
   }
 
   const periodFormat = race.period === false ? undefined : race.period.format;
-  const periodLabels = formatPeriodLabels(matrix.periods, {
-    ...encoding.time,
-    format: periodFormat ?? encoding.time.format,
-  });
+  const periodLabels = formatPeriodLabels(
+    matrix.periods,
+    {
+      ...encoding.time,
+      format: periodFormat ?? encoding.time.format,
+    },
+    locale,
+  );
   function* values() {
     for (const series of matrix.values) yield* series;
   }
   const formatValue = resolveFieldFormatter({
+    context: { ...computeFieldFormatContext(values()), locale },
     surfaceFormat: labels?.format,
     channelFormat: encoding.value.format,
     values: values(),
@@ -156,7 +170,11 @@ const RACE_KIND = {
  */
 export function prepareRace(
   spec: unknown,
-  options: { onWarn?: (w: CompileWarning) => void; previousModel?: RaceModel },
+  options: {
+    onWarn?: (w: CompileWarning) => void;
+    previousModel?: RaceModel;
+    theme?: import('@opendata-ai/openchart-core').ThemeConfig;
+  },
 ): RaceModel {
   const { spec: normalized, warnings } = compileKind(
     spec,
@@ -166,16 +184,26 @@ export function prepareRace(
 
   const warn = createRaceWarn(warnings, options.onWarn);
   const { encoding, race } = normalized;
+  const locale = resolveCompileTheme(
+    normalized.theme,
+    { width: 0, height: 0, theme: options.theme },
+    normalized.locale,
+  ).locale;
   const inputs = preparationInputs(normalized);
+  inputs.options += locale;
   const { previousModel } = options;
   const previousInputs = previousModel && preparedInputs.get(previousModel);
   const reusable = previousInputs && sameInputs(inputs, previousInputs) ? previousModel : undefined;
   const { matrix, timeline, periodLabels, formatValue } =
     reusable ??
-    prepareRanking(normalized, (message) => {
-      inputs.warnings.push(message);
-      warn(message);
-    });
+    prepareRanking(
+      normalized,
+      (message) => {
+        inputs.warnings.push(message);
+        warn(message);
+      },
+      locale,
+    );
   if (reusable && previousInputs) {
     inputs.warnings = previousInputs.warnings;
     for (const message of inputs.warnings) warn(message);

@@ -162,7 +162,7 @@ export function renderRaceStaticParts(
   ctx: RenderContext,
 ) {
   const { factory } = ctx;
-  const model = prepareRace(spec, { onWarn: () => {} });
+  const model = prepareRace(spec, { onWarn: () => {}, theme: options.theme });
   const width = options.width ?? model.spec.width ?? 640;
   const height = options.height ?? model.spec.height ?? 520;
   const controls = model.playback.controls ? RACE_CONTROLS_HEIGHT : 0;

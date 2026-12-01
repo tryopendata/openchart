@@ -51,6 +51,17 @@ export function renderStaticGeoColorKeys(
     const group = node('g', { 'data-geo-distribution': scope, role: 'img' }, undefined, ctx);
     const line = Math.ceil(layout.theme.fonts.sizes.small * 1.4);
     const noun = scope === 'features' ? 'Regions' : 'Points';
+    const rangeFormat =
+      buildD3Formatter(key.format, layout.theme.locale) ??
+      ((value: number) => formatNumber(value, layout.theme.locale));
+    const bound = (value: number | null | undefined, fallback: string) =>
+      value == null
+        ? fallback
+        : layout.theme.locale === 'en-US'
+          ? String(value)
+          : rangeFormat(value);
+    const count = (value: number) =>
+      layout.theme.locale === 'en-US' ? String(value) : formatNumber(value, layout.theme.locale);
     group.append(
       text(layout, bounds.x, bounds.y + layout.theme.fonts.sizes.small, `${noun} per range`, ctx),
     );
@@ -59,7 +70,7 @@ export function renderStaticGeoColorKeys(
         layout,
         bounds.x,
         bounds.y + line + layout.theme.fonts.sizes.small,
-        `No data: ${key.missing}`,
+        `No data: ${count(key.missing)}`,
         ctx,
       ),
     );
@@ -76,7 +87,7 @@ export function renderStaticGeoColorKeys(
             ...bin,
             x: bounds.x + (index * bounds.width) / Math.max(1, key.classes.length),
             width: bounds.width / Math.max(1, key.classes.length),
-            label: `${bin.lower ?? '−∞'} to ${bin.upper ?? '∞'}`,
+            label: `${bound(bin.lower, '−∞')} to ${bound(bin.upper, '∞')}`,
           }));
     const max = Math.max(1, ...bars.map((bar) => bar.count));
     const chartY = bounds.y + line * 2 + 4;
@@ -94,13 +105,15 @@ export function renderStaticGeoColorKeys(
         undefined,
         ctx,
       );
-      rectangle.append(node('title', {}, `${bar.label}: ${bar.count} ${noun.toLowerCase()}`, ctx));
+      rectangle.append(
+        node('title', {}, `${bar.label}: ${count(bar.count)} ${noun.toLowerCase()}`, ctx),
+      );
       group.append(rectangle);
       const label = text(
         layout,
         bar.x + bar.width / 2,
         chartY + 20 + layout.theme.fonts.sizes.small,
-        String(bar.count),
+        count(bar.count),
         ctx,
       );
       label.setAttribute('text-anchor', 'middle');
@@ -108,7 +121,7 @@ export function renderStaticGeoColorKeys(
     }
     group.setAttribute(
       'aria-label',
-      `${noun} per range. ${bars.map((bar) => `${bar.label}: ${bar.count}`).join('; ')}. No data: ${key.missing}.`,
+      `${noun} per range. ${bars.map((bar) => `${bar.label}: ${count(bar.count)}`).join('; ')}. No data: ${count(key.missing)}.`,
     );
     svg.append(group);
   }
@@ -137,12 +150,12 @@ export function renderActiveGeoColorKeys(
       if (!record || !row) continue;
       const value = record.color?.value;
       const position = geoColorKeyPosition(key, value);
-      const format = key.format ? buildD3Formatter(key.format) : undefined;
+      const format = key.format ? buildD3Formatter(key.format, layout.theme.locale) : undefined;
       const exact =
         typeof value === 'number'
           ? format
             ? format(value)
-            : formatNumber(value)
+            : formatNumber(value, layout.theme.locale)
           : value === ''
             ? '(empty)'
             : String(value ?? 'No data');

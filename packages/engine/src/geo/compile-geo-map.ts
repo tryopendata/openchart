@@ -23,6 +23,8 @@ import {
   adaptTheme,
   buildD3Formatter,
   computeChrome,
+  computeFieldFormatContext,
+  defaultNumberFormatter,
   estimateTextWidth,
   formatNumber,
   getBreakpoint,
@@ -30,6 +32,7 @@ import {
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   pickLabelColor,
+  resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
 import { geoArea, geoPath } from 'd3-geo';
 import { feature as topoFeature, mesh as topoMesh } from 'topojson-client';
@@ -567,6 +570,15 @@ function compileGeoMapImpl(
         classScale ?? undefined,
       );
     }
+    if (continuousContent && theme.locale !== 'en-US') {
+      const context = { ...computeFieldFormatContext(colorValues), locale: theme.locale };
+      const fmt =
+        resolveNumberFormatter(legendChannel.format, context) ?? defaultNumberFormatter(context);
+      continuousContent.ticks = continuousContent.ticks.map((tick) => ({
+        ...tick,
+        label: fmt(tick.value),
+      }));
+    }
     if (continuousContent) {
       const caption = mapLegendCaptionCandidate(colorEncoding, mapFields?.[colorEncoding.field]);
       legendTitle = caption.title || undefined;
@@ -623,11 +635,13 @@ function compileGeoMapImpl(
     showChoroplethLegend && colorEncoding && unit
       ? measureGeoKeyText(unit, keyTextWidth, keyStyle, measureKeyText)
       : undefined;
-  const keyFormat = colorEncoding?.format ? buildD3Formatter(colorEncoding.format) : undefined;
+  const keyFormat = colorEncoding?.format
+    ? buildD3Formatter(colorEncoding.format, theme.locale)
+    : undefined;
   const neutralContext = classScale
     ? mapNeutralClassContext(
         classScale,
-        keyFormat ?? ((value) => formatNumber(value)),
+        keyFormat ?? ((value) => formatNumber(value, theme.locale)),
         Object.values(theme.colors.diverging).map(
           (colors) => colors[Math.floor(colors.length / 2)],
         ),
@@ -686,7 +700,9 @@ function compileGeoMapImpl(
     let lines = 1,
       width = 0;
     if (mapSpec.colorKey?.activeValue && channel) {
-      const format = buildD3Formatter(channel.format) ?? formatNumber;
+      const format =
+        buildD3Formatter(channel.format, theme.locale) ??
+        ((value) => formatNumber(value, theme.locale));
       const domain = channel.scale?.domain;
       const clamp =
         channel.scale?.type !== 'threshold' &&
@@ -759,6 +775,16 @@ function compileGeoMapImpl(
           pointClassScale,
         )
       : null;
+
+  if (pointContinuousContent && pointColorChannel && theme.locale !== 'en-US') {
+    const context = { ...computeFieldFormatContext(pointColorValues), locale: theme.locale };
+    const fmt =
+      resolveNumberFormatter(pointColorChannel.format, context) ?? defaultNumberFormatter(context);
+    pointContinuousContent.ticks = pointContinuousContent.ticks.map((tick) => ({
+      ...tick,
+      label: fmt(tick.value),
+    }));
+  }
 
   const pointCaption = pointColor
     ? mapLegendCaptionCandidate(pointColor, mapFields?.[pointColor.field])
@@ -915,7 +941,9 @@ function compileGeoMapImpl(
       (row) => measureSideText(row.text, row.style.fontSize, row.style.fontWeight).width,
     ),
   );
-  const pointFormatter = buildD3Formatter(pointColor?.format) ?? formatNumber;
+  const pointFormatter =
+    buildD3Formatter(pointColor?.format, theme.locale) ??
+    ((value) => formatNumber(value, theme.locale));
   const sideRangeLabel = (scale: ClassScale, index: number, format: (value: number) => string) => {
     const lo = index ? scale.breaks[index - 1] : undefined;
     const hi = scale.breaks[index];
@@ -964,7 +992,7 @@ function compileGeoMapImpl(
               NO_DATA_LABEL_GAP +
               measureSideText('No data', sideLabelStyle.fontSize).width
           : 0,
-        rangeWidth(classScale, keyFormat ?? formatNumber),
+        rangeWidth(classScale, keyFormat ?? ((value) => formatNumber(value, theme.locale))),
         rangeWidth(pointClassScale, pointFormatter),
         measuredSizeContent?.width ?? 0,
         ...[colorEncoding, pointColor].flatMap((channel) =>
@@ -1182,7 +1210,9 @@ function compileGeoMapImpl(
   const droppedFeatures: string[] = [];
 
   // 13. Build color scale + feature marks
-  const formatter = buildD3Formatter(mapSpec.encoding?.color?.format) ?? formatNumber;
+  const formatter =
+    buildD3Formatter(mapSpec.encoding?.color?.format, theme.locale) ??
+    ((value) => formatNumber(value, theme.locale));
   const formatQuantitative = (value: unknown): string => {
     const number = finiteNumber(value);
     return number === undefined ? 'No data' : formatter(number);
@@ -1191,7 +1221,10 @@ function compileGeoMapImpl(
   const formatPointValue = (channel: { format?: string }, value: unknown): string => {
     const number = finiteNumber(value);
     if (number === undefined) return 'No data';
-    return (buildD3Formatter(channel.format) ?? formatNumber)(number);
+    return (
+      buildD3Formatter(channel.format, theme.locale) ??
+      ((value) => formatNumber(value, theme.locale))
+    )(number);
   };
   // The theme's own neutral ramp, so a warm or cool theme gets a warm or cool
   // "no data" gray instead of an uninvited zinc.
@@ -1869,7 +1902,12 @@ function compileGeoMapImpl(
             label: ch.title ?? ch.field,
             role: 'value',
             source: { field: ch.field, channel: 'tooltip' },
-            value: ch.type === 'quantitative' ? formatQuantitative(val) : String(val),
+            value:
+              ch.type === 'quantitative'
+                ? theme.locale === 'en-US'
+                  ? formatQuantitative(val)
+                  : formatPointValue(ch, val)
+                : String(val),
           });
         }
       }
@@ -1923,7 +1961,12 @@ function compileGeoMapImpl(
               label: ch.title ?? ch.field,
               role: 'value',
               source: { field: ch.field, channel: 'tooltip' },
-              value: ch.type === 'quantitative' ? formatPointValue(ch, val) : String(val),
+              value:
+                ch.type === 'quantitative'
+                  ? theme.locale === 'en-US'
+                    ? formatQuantitative(val)
+                    : formatPointValue(ch, val)
+                  : String(val),
             });
           }
         }
@@ -1977,11 +2020,23 @@ function compileGeoMapImpl(
         .filter((m) => m.data)
         .map((m) => [
           m.name ?? String(m.id),
-          a11yDataField ? String(m.data?.[a11yDataField] ?? '') : '',
+          a11yDataField
+            ? colorEncoding?.type === 'quantitative' &&
+              theme.locale !== 'en-US' &&
+              finiteNumber(m.data?.[a11yDataField]) !== undefined
+              ? formatQuantitative(m.data?.[a11yDataField])
+              : String(m.data?.[a11yDataField] ?? '')
+            : '',
         ]),
       ...pointMarks.map((pm) => [
         pm.key,
-        mapSpec.points?.color ? String(pm.data[mapSpec.points.color.field] ?? '') : '',
+        mapSpec.points?.color
+          ? theme.locale !== 'en-US' &&
+            mapSpec.points.color.type === 'quantitative' &&
+            finiteNumber(pm.data[mapSpec.points.color.field]) !== undefined
+            ? formatPointValue(mapSpec.points.color, pm.data[mapSpec.points.color.field])
+            : String(pm.data[mapSpec.points.color.field] ?? '')
+          : '',
       ]),
     ],
     role: 'img' as const,
@@ -1989,7 +2044,7 @@ function compileGeoMapImpl(
   };
 
   if (!authoredDescription && showChoroplethLegend && classScale) {
-    a11y.altText += `. Color ranges: ${classScale.colors.map((_, index) => classIntervalText(classScale, index, formatter)).join('; ')}.`;
+    a11y.altText += `. Color ranges: ${classScale.colors.map((_, index) => classIntervalText(classScale, index, buildD3Formatter(mapSpec.encoding?.color?.format) ?? formatNumber)).join('; ')}.`;
   }
 
   // 18. Resolve focus

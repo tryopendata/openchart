@@ -32,6 +32,7 @@ import {
   adaptTheme,
   buildD3Formatter,
   computeChrome,
+  computeFieldFormatContext,
   defaultNumberFormatter,
   estimateTextWidth,
 } from '@opendata-ai/openchart-core';
@@ -360,6 +361,10 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   }
   const flowFmt = resolveFieldFormatter({
     surfaceFormat: resolvedValueFormat,
+    context: {
+      ...computeFieldFormatContext(measuredData.map((r) => r[valueField])),
+      locale: theme.locale,
+    },
     values: measuredData.map((r) => r[valueField]),
   });
 
@@ -465,7 +470,7 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   // precision. Formatting each independently drops trailing zeros per node and
   // prints "Transport 28" beside "Industry 32.70" -- the same quantity written
   // two ways, which reads as two different levels of precision in the data.
-  const nodeFmt = resolveNodeValueFormatter(nodes, resolvedValueFormat, flowFmt);
+  const nodeFmt = resolveNodeValueFormatter(nodes, resolvedValueFormat, flowFmt, theme.locale);
 
   // 6b. Reserve label gutters. Outside-left labels on the first column and
   //     outside-right labels on the last need room the layout does not know
@@ -632,7 +637,11 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   // 14. Build a11y metadata
   const a11y = {
     altText: `Sankey diagram with ${nodeMarks.length} nodes and ${linkMarks.length} links`,
-    dataTableFallback: linkMarks.map((l) => [l.sourceId, l.targetId, String(l.value)]),
+    dataTableFallback: linkMarks.map((l) => [
+      l.sourceId,
+      l.targetId,
+      theme.locale === 'en-US' ? String(l.value) : flowFmt(l.value),
+    ]),
     role: 'img',
     keyboardNavigable: nodeMarks.length > 0,
   };
@@ -778,6 +787,7 @@ function resolveNodeValueFormatter(
   nodes: readonly ComputedNode[],
   explicitFormat: string | undefined,
   fallback: NumberFormatter,
+  locale: string,
 ): NumberFormatter {
   if (explicitFormat) return fallback;
 
@@ -791,7 +801,7 @@ function resolveNodeValueFormatter(
     decimals = Math.max(decimals, decimalPlaces(v));
     if (decimals >= MAX_UNIFORM_DECIMALS) break;
   }
-  return buildD3Formatter(`,.${decimals}f`) ?? fallback;
+  return buildD3Formatter(`,.${decimals}f`, locale) ?? fallback;
 }
 
 // ---------------------------------------------------------------------------

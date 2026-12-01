@@ -190,7 +190,8 @@ export function createRace(
   { theme, darkMode, autoResize = true, watermark, onWarn, initialState }: RaceMountOptions = {},
 ): RaceInstance {
   const warn = onWarn && ((warning: CompileWarning) => onWarn(warning.message));
-  let model = prepareRace(spec, { onWarn: warn });
+  let currentSpec = spec;
+  let model = prepareRace(spec, { onWarn: warn, theme });
   const idScope = pageIdScope.next('race');
   const exportLifetime = new AbortController();
   let destroyed = false;
@@ -312,7 +313,12 @@ export function createRace(
     if (destroyed) return;
     const nextAppearance = { theme, darkMode };
     const nextFont = resolveFont(model, font, nextAppearance);
-    const nextLayout = compileLayout(model, nextFont, dimensions(model), nextAppearance);
+    let nextLayout = compileLayout(model, nextFont, dimensions(model), nextAppearance);
+    if (nextLayout.layout.theme.locale !== view?.layout.theme.locale) {
+      model = prepareRace(currentSpec, { onWarn: () => {}, previousModel: model, theme });
+      nextLayout = compileLayout(model, nextFont, dimensions(model), nextAppearance);
+      session.retime(sessionTiming(model), model.periodLabels);
+    }
     appearance = nextAppearance;
     font = nextFont;
     render(nextLayout);
@@ -329,13 +335,18 @@ export function createRace(
 
   function update(nextSpec: RaceSpec) {
     if (destroyed) return;
-    const next = prepareRace(nextSpec, { onWarn: warn, previousModel: model });
+    const next = prepareRace(nextSpec, {
+      onWarn: warn,
+      previousModel: model,
+      theme: appearance.theme,
+    });
     if (destroyed) return;
     const nextFont = resolveFont(next, font);
     const nextLayout = compileLayout(next, nextFont);
     const focus = focusedControl();
     const anchor = playbackTimingChanged(model, next) ? detachViewForRetime() : undefined;
     model = next;
+    currentSpec = nextSpec;
     font = nextFont;
     session.retime(sessionTiming(model), model.periodLabels);
     render(nextLayout, focus, anchor);
