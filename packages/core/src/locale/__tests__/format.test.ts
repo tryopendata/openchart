@@ -661,7 +661,7 @@ describe.each([undefined, 'en-US'])('legacy output (%s)', (locale) => {
 describe('localized formatting', () => {
   it('uses German separators without changing precision', () => {
     expect(formatNumber(1234.5, 'de-DE')).toBe('1.234,50');
-    expect(formatNumber(-1234.5, 'DE-de')).toBe('-1.234,50');
+    expect(formatNumber(-1234.5, 'DE-de')).toBe('−1.234,50');
   });
   it('uses CLDR German month abbreviations', () => {
     expect(formatDate('2024-03-01', 'de-DE', 'month')).toBe('März 2024');

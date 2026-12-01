@@ -5,8 +5,9 @@
  * and a tabular fallback for data access.
  */
 
-import { formatDate, formatNumber } from '../locale/format';
-import { localeTag } from '../locale/format-locale';
+import { LOCALE_DEFINITIONS } from '../locale/definitions';
+import { type DateGranularity, formatDate, inferGranularity } from '../locale/format';
+import { getNumberLocale, localeTag } from '../locale/format-locale';
 import type { ChartSpec, DataRow } from '../types/spec';
 import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/spec';
 
@@ -22,10 +23,10 @@ import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/sp
  *
  * @param spec - The chart spec.
  * @param data - The data array.
+ * @param locale - Localizes only numbers and dates; words stay English.
  */
 export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: string): string {
-  const localized = localeTag(locale) !== 'en-US';
-  const number = (value: number) => (localized ? formatNumber(value, locale) : String(value));
+  const number = getNumberLocale(locale).format('d');
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);
   let chartName = MARK_DISPLAY_NAMES[markType] ?? `${markType} chart`;
@@ -119,11 +120,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
           validDates.sort((a, b) => a.getTime() - b.getTime());
           const first = validDates[0].getUTCFullYear();
           const last = validDates[validDates.length - 1].getUTCFullYear();
-          if (localized) {
-            parts.push(
-              `from ${formatDate(validDates[0], locale, 'day')} to ${formatDate(validDates[validDates.length - 1], locale, 'day')}`,
-            );
-          } else if (first !== last) {
+          if (first !== last) {
             parts.push(`from ${first} to ${last}`);
           }
         }
@@ -172,9 +169,12 @@ export const MAX_SR_TABLE_ROWS = 1000;
  *
  * @param spec - The chart spec.
  * @param data - The data array.
+ * @param locale - Localizes only numbers and dates; words stay English.
  */
 export function generateDataTable(spec: ChartSpec, data: DataRow[], locale?: string): unknown[][] {
-  const localized = localeTag(locale) !== 'en-US';
+  const tag = localeTag(locale);
+  const localized = tag !== 'en-US';
+  const symbols = LOCALE_DEFINITIONS[tag].number;
   // Collect fields from encoding
   const fields: string[] = [];
   const encoding = spec.encoding;
@@ -192,22 +192,50 @@ export function generateDataTable(spec: ChartSpec, data: DataRow[], locale?: str
   // Header row
   const headers = uniqueFields;
 
+  const granularities = new Map<string, DateGranularity>();
+  if (localized) {
+    const precision: DateGranularity[] = [
+      'year',
+      'quarter',
+      'month',
+      'week',
+      'day',
+      'hour',
+      'minute',
+    ];
+    for (const field of uniqueFields) {
+      const temporal = [encoding.x, encoding.y, encoding.color, encoding.size].some(
+        (channel) =>
+          channel && 'field' in channel && channel.field === field && channel.type === 'temporal',
+      );
+      for (const row of data) {
+        const value = row[field];
+        if (value == null || (!temporal && !(value instanceof Date))) continue;
+        const date = value instanceof Date ? value : new Date(String(value));
+        if (Number.isNaN(date.getTime())) continue;
+        const granularity = inferGranularity(date);
+        const current = granularities.get(field);
+        if (!current || precision.indexOf(granularity) > precision.indexOf(current))
+          granularities.set(field, granularity);
+      }
+    }
+  }
+
   // Data rows
   const rows = data.slice(0, MAX_SR_TABLE_ROWS).map((row) =>
     uniqueFields.map((field) => {
       const value = row[field];
       if (!localized || value == null) return value ?? '';
-      const temporal = [encoding.x, encoding.y, encoding.color, encoding.size].some(
-        (channel) =>
-          channel && 'field' in channel && channel.field === field && channel.type === 'temporal',
-      );
-      if (value instanceof Date || temporal)
-        return formatDate(
-          value instanceof Date || typeof value === 'number' ? value : String(value),
-          locale,
-          'day',
-        );
-      return typeof value === 'number' ? formatNumber(value, locale) : value;
+      const granularity = granularities.get(field);
+      if (granularity) {
+        const date = value instanceof Date ? value : new Date(String(value));
+        return Number.isNaN(date.getTime()) ? String(value) : formatDate(date, tag, granularity);
+      }
+      return typeof value === 'number'
+        ? String(value)
+            .replace('.', symbols.decimal)
+            .replace(/^-/, symbols.minus ?? '−')
+        : value;
     }),
   );
 

@@ -1,12 +1,42 @@
 /** Fixed CLDR 48 format-context names and symbols; never reads host ICU data.
  * Source: https://github.com/unicode-org/cldr-json/tree/48.0.0/cldr-json
- * Dollars and compact suffixes follow OpenChart conventions. French percent
- * spacing uses U+202F, matching its grouping separator, by library convention.
+ * All number locales use U+2212 for minus and $ for currency as library conventions.
+ * CLDR minimumGroupingDigits 2 for es-ES and pt-PT is not applied because
+ * d3-format cannot express it. French percent spacing uses U+202F, matching
+ * its grouping separator, by library convention.
  */
 import type { FormatLocaleDefinition } from 'd3-format';
 import type { TimeLocaleDefinition } from 'd3-time-format';
 import type { DateGranularity } from './format';
 import type { SupportedLocale } from './supported';
+
+/** Format strings for each granularity level. */
+export const GRANULARITY_FORMATS: Record<DateGranularity, string> = /* @__PURE__ */ Object.freeze({
+  year: '%Y',
+  quarter: '', // Quarter is handled by formatDate().
+  month: '%b %Y',
+  week: '%b %d',
+  day: '%b %d, %Y',
+  hour: '%b %d %H:%M',
+  minute: '%H:%M',
+});
+
+/**
+ * Compact format strings used by axis ticks when full-format labels overlap.
+ * Month is bare '%b': granularity inference runs per tick, so year-boundary
+ * ticks already render as '2025' and the axis reads "2025 · Feb · Mar".
+ * Year stays '%Y' — abbreviating to "'25" saves too little for the ambiguity.
+ */
+export const GRANULARITY_FORMATS_COMPACT: Record<DateGranularity, string> =
+  /* @__PURE__ */ Object.freeze({
+    year: '%Y',
+    quarter: '', // special-cased below, like GRANULARITY_FORMATS
+    month: '%b',
+    week: '%b %d',
+    day: '%b %d',
+    hour: '%H:%M',
+    minute: '%H:%M',
+  });
 
 interface LocaleDefinition {
   number: FormatLocaleDefinition;
@@ -59,62 +89,67 @@ function definition(
 /** Frozen definitions for every canonical supported tag. */
 export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefinition>> =
   /* @__PURE__ */ Object.freeze({
-    'en-US': /* @__PURE__ */ definition(
-      {
-        decimal: '.',
-        thousands: ',',
-        grouping: [3],
-        currency: ['$', ''],
-        minus: '−',
-        percent: '%',
-      },
-      {
-        dateTime: '%x, %X',
-        date: '%-m/%-d/%y',
-        time: '%-I:%M:%S %p',
-        periods: ['AM', 'PM'],
-        days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-        shortDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-        months: [
-          'January',
-          'February',
-          'March',
-          'April',
-          'May',
-          'June',
-          'July',
-          'August',
-          'September',
-          'October',
-          'November',
-          'December',
-        ],
-        shortMonths: [
-          'Jan',
-          'Feb',
-          'Mar',
-          'Apr',
-          'May',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Oct',
-          'Nov',
-          'Dec',
-        ],
-      },
-      '%b %d, %Y',
-      '%b %d',
-      'Q{q}',
-    ),
+    'en-US': /* @__PURE__ */ (() =>
+      Object.freeze({
+        .../* @__PURE__ */ definition(
+          {
+            decimal: '.',
+            thousands: ',',
+            grouping: [3],
+            currency: ['$', ''],
+            minus: '−',
+            percent: '%',
+          },
+          {
+            dateTime: '%x, %X',
+            date: '%-m/%-d/%Y',
+            time: '%-I:%M:%S %p',
+            periods: ['AM', 'PM'],
+            days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+            shortDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+            months: [
+              'January',
+              'February',
+              'March',
+              'April',
+              'May',
+              'June',
+              'July',
+              'August',
+              'September',
+              'October',
+              'November',
+              'December',
+            ],
+            shortMonths: [
+              'Jan',
+              'Feb',
+              'Mar',
+              'Apr',
+              'May',
+              'Jun',
+              'Jul',
+              'Aug',
+              'Sep',
+              'Oct',
+              'Nov',
+              'Dec',
+            ],
+          },
+          GRANULARITY_FORMATS.day,
+          GRANULARITY_FORMATS.week,
+          'Q{q}',
+        ),
+        formats: GRANULARITY_FORMATS,
+        compactFormats: GRANULARITY_FORMATS_COMPACT,
+      }))(),
     'en-GB': /* @__PURE__ */ definition(
       {
         decimal: '.',
         thousands: ',',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: '%',
       },
       {
@@ -163,7 +198,7 @@ export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefiniti
         thousands: '.',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: ' %',
       },
       {
@@ -212,7 +247,7 @@ export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefiniti
         thousands: ' ',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: ' %',
       },
       {
@@ -261,7 +296,7 @@ export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefiniti
         thousands: '.',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: ' %',
       },
       {
@@ -310,7 +345,7 @@ export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefiniti
         thousands: '.',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: '%',
       },
       {
@@ -367,14 +402,14 @@ export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefiniti
         thousands: ' ',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: '%',
       },
       {
         dateTime: '%x, %X',
         date: '%d/%m/%y',
         time: '%H:%M:%S',
-        periods: ['da manhã', 'da tarde'],
+        periods: ['a.m.', 'p.m.'],
         days: [
           'domingo',
           'segunda-feira',
@@ -424,7 +459,7 @@ export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefiniti
         thousands: '.',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: '%',
       },
       {
@@ -473,7 +508,7 @@ export const LOCALE_DEFINITIONS: Readonly<Record<SupportedLocale, LocaleDefiniti
         thousands: '.',
         grouping: [3],
         currency: ['$', ''],
-        minus: '-',
+        minus: '−',
         percent: '%',
       },
       {

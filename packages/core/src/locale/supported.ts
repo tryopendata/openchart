@@ -21,6 +21,7 @@ export function isSupportedLocale(tag: string): tag is SupportedLocale {
 
 /** Match a supported tag or bare-language alias, ignoring case; no region fallback. */
 export function matchLocale(tag: string): SupportedLocale | null {
+  if (typeof tag !== 'string') return null;
   const lower = tag.toLowerCase();
   const exact = SUPPORTED_LOCALES.find((locale) => locale.toLowerCase() === lower);
   if (exact) return exact;

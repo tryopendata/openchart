@@ -4,6 +4,10 @@ import { isSupportedLocale, matchLocale, SUPPORTED_LOCALES } from '../supported'
 const tags = ['en-US', 'en-GB', 'de-DE', 'fr-FR', 'es-ES', 'pt-BR', 'pt-PT', 'it-IT', 'nl-NL'];
 
 describe('supported locales', () => {
+  it.each([42, null])('rejects the non-string tag %j at runtime', (value) => {
+    expect(Reflect.apply(matchLocale, undefined, [value])).toBeNull();
+  });
+
   it('lists the supported tags in order', () => {
     expect(SUPPORTED_LOCALES).toEqual(tags);
   });

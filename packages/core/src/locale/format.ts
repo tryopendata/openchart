@@ -8,7 +8,14 @@
 import { format as d3Format } from 'd3-format';
 import type { timeFormat, utcFormat } from 'd3-time-format';
 import { LOCALE_DEFINITIONS } from './definitions';
-import { getNumberLocale, getTimeLocale, localeTag, numberFormatter } from './format-locale';
+import {
+  getNumberLocale,
+  getTimeLocale,
+  getTimeLocaleForTag,
+  localeTag,
+  numberFormatter,
+} from './format-locale';
+import type { SupportedLocale } from './supported';
 
 // ---------------------------------------------------------------------------
 // Cached d3-format instances
@@ -450,33 +457,6 @@ export function buildCompactStepFormatter(step: number, locale?: string): Number
 /** Granularity levels for date formatting. */
 export type DateGranularity = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour' | 'minute';
 
-/** Format strings for each granularity level. */
-const GRANULARITY_FORMATS: Record<DateGranularity, string> = {
-  year: '%Y',
-  quarter: '', // Quarter is always special-cased in formatDate() below
-  month: '%b %Y',
-  week: '%b %d',
-  day: '%b %d, %Y',
-  hour: '%b %d %H:%M',
-  minute: '%H:%M',
-};
-
-/**
- * Compact format strings used by axis ticks when full-format labels overlap.
- * Month is bare '%b': granularity inference runs per tick, so year-boundary
- * ticks already render as '2025' and the axis reads "2025 · Feb · Mar".
- * Year stays '%Y' — abbreviating to "'25" saves too little for the ambiguity.
- */
-const GRANULARITY_FORMATS_COMPACT: Record<DateGranularity, string> = {
-  year: '%Y',
-  quarter: '', // special-cased below, like GRANULARITY_FORMATS
-  month: '%b',
-  week: '%b %d',
-  day: '%b %d',
-  hour: '%H:%M',
-  minute: '%H:%M',
-};
-
 /**
  * Format a date value for display.
  *
@@ -521,14 +501,7 @@ export function formatDate(
     return `Q${q} ${year}`;
   }
 
-  const formats =
-    tag === 'en-US'
-      ? compact
-        ? GRANULARITY_FORMATS_COMPACT
-        : GRANULARITY_FORMATS
-      : compact
-        ? definition.compactFormats
-        : definition.formats;
+  const formats = compact ? definition.compactFormats : definition.formats;
   const formatStr = formats[gran];
   if (useUtc) {
     return getUtcFormatter(formatStr, tag)(date);
@@ -540,21 +513,21 @@ export function formatDate(
 const TIME_FORMAT_CACHE = new Map<string, ReturnType<typeof timeFormat>>();
 const UTC_FORMAT_CACHE = new Map<string, ReturnType<typeof utcFormat>>();
 
-function getTimeFormatter(formatStr: string, locale?: string): ReturnType<typeof timeFormat> {
-  const key = `${localeTag(locale)}:${formatStr}`;
+function getTimeFormatter(formatStr: string, tag: SupportedLocale): ReturnType<typeof timeFormat> {
+  const key = `${tag}:${formatStr}`;
   let fmt = TIME_FORMAT_CACHE.get(key);
   if (!fmt) {
-    fmt = getTimeLocale(locale).format(formatStr);
+    fmt = getTimeLocaleForTag(tag).format(formatStr);
     TIME_FORMAT_CACHE.set(key, fmt);
   }
   return fmt;
 }
 
-function getUtcFormatter(formatStr: string, locale?: string): ReturnType<typeof utcFormat> {
-  const key = `${localeTag(locale)}:${formatStr}`;
+function getUtcFormatter(formatStr: string, tag: SupportedLocale): ReturnType<typeof utcFormat> {
+  const key = `${tag}:${formatStr}`;
   let fmt = UTC_FORMAT_CACHE.get(key);
   if (!fmt) {
-    fmt = getTimeLocale(locale).utcFormat(formatStr);
+    fmt = getTimeLocaleForTag(tag).utcFormat(formatStr);
     UTC_FORMAT_CACHE.set(key, fmt);
   }
   return fmt;
@@ -586,7 +559,7 @@ export function buildTemporalFormatter(
  * @param useUtc - When true, inspect UTC fields. When false, inspect local-time
  *   fields. This must match the D3 scale type: scaleUtc -> true, scaleTime -> false.
  */
-function inferGranularity(date: Date, useUtc: boolean = true): DateGranularity {
+export function inferGranularity(date: Date, useUtc: boolean = true): DateGranularity {
   const hours = useUtc ? date.getUTCHours() : date.getHours();
   const minutes = useUtc ? date.getUTCMinutes() : date.getMinutes();
   const day = useUtc ? date.getUTCDate() : date.getDate();

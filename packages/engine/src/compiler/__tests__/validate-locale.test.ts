@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../../compile';
 import { validateSpec } from '../validate';
-import { localeWarnings } from '../validation/locale';
+import { isLocaleWarning, localeWarnings } from '../validation/locale';
 
 const supported = 'en-US, en-GB, de-DE, fr-FR, es-ES, pt-BR, pt-PT, it-IT, nl-NL';
 const spec = {
@@ -13,6 +13,43 @@ const warning = (locale: string): string =>
   `locale "${locale}" is not supported; using en-US. Supported: ${supported}`;
 
 describe('locale warnings', () => {
+  it('identifies locale warnings without treating other warnings as locale warnings', () => {
+    expect([isLocaleWarning(warning('de-CH')), isLocaleWarning('Other warning')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+  it.each([
+    { locale: 42, path: '/locale' },
+    { locale: null, path: '/locale' },
+    { locale: 42, path: '/theme/locale' },
+    { locale: null, path: '/theme/locale' },
+  ])('rejects $locale at $path', ({ locale, path }) => {
+    const authored = path === '/locale' ? { ...spec, locale } : { ...spec, theme: { locale } };
+    expect(validateSpec(authored)).toEqual({
+      valid: false,
+      normalized: null,
+      errors: [
+        {
+          path,
+          code: 'INVALID_TYPE',
+          message: 'locale must be a string such as "de-DE"',
+          suggestion: 'Use a string such as "de-DE".',
+        },
+      ],
+    });
+    expect(() => compileChart(authored, { width: 600, height: 400 })).toThrow(
+      new Error(`Invalid spec:\n${path}: locale must be a string such as "de-DE"`),
+    );
+  });
+  it.each([42, null])('falls back for a non-string host theme locale %j', (locale) => {
+    const options = JSON.parse(JSON.stringify({ width: 600, height: 400, theme: { locale } }));
+    const warnings: string[] = [];
+    const chart = compileChart(spec, { ...options, onWarn: (message) => warnings.push(message) });
+    expect(chart.theme.locale).toBe('en-US');
+    expect(warnings).toEqual([]);
+  });
+
   it('warns once for an unsupported root locale across two layer leaves', () => {
     const warnings: string[] = [];
     const chart = compileLayer(

@@ -6,7 +6,7 @@
  */
 
 import { defaultNumberFormatter, formatDate } from '../locale/format';
-import { localeTag } from '../locale/format-locale';
+import { getNumberLocale, localeTag } from '../locale/format-locale';
 import type { Mark } from '../types/layout';
 
 /**
@@ -16,10 +16,12 @@ import type { Mark } from '../types/layout';
  * descriptive labels like "Data point: US GDP 42 in 2020-01".
  *
  * @param marks - Array of mark objects from the compiled chart layout.
+ * @param locale - Localizes only numbers and dates; words stay English.
  */
 export function generateAriaLabels(marks: Mark[], locale?: string): Map<string, string> {
   const localized = localeTag(locale) !== 'en-US';
   const numberFormatter = localized ? defaultNumberFormatter({ locale }) : ariaNumberFormatter;
+  const countFormatter = getNumberLocale(locale).format('d');
   const labels = new Map<string, string>();
 
   for (let i = 0; i < marks.length; i++) {
@@ -30,10 +32,7 @@ export function generateAriaLabels(marks: Mark[], locale?: string): Map<string, 
       case 'line': {
         const series = mark.seriesKey ?? 'Series';
         const pointCount = mark.points.length;
-        labels.set(
-          key,
-          `Line series: ${series} with ${localized ? numberFormatter(pointCount) : pointCount} points`,
-        );
+        labels.set(key, `Line series: ${series} with ${countFormatter(pointCount)} points`);
         break;
       }
 
