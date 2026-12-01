@@ -303,12 +303,8 @@ export const Chart = /* @__PURE__ */ defineComponent({
     watch([() => props.reader, () => props.readerSelection], () => syncReader(), { deep: false });
 
     watch(
-      [
-        () => props.theme,
-        () => props.darkMode,
-        () => contextTheme?.value,
-        () => contextDarkMode?.value,
-      ],
+      // Structural, so an inline theme object that is re-created each render does not re-apply.
+      [() => JSON.stringify(resolveTheme()), () => resolveDarkMode()],
       () => instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() }),
     );
 

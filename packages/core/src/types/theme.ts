@@ -7,7 +7,7 @@
 
 import type { NeutralRamp } from '../colors/neutral';
 import type { SupportedLocale } from '../locale/supported';
-import type { ChromeTextAlign, ThemeLogo } from './spec';
+import type { ChromeAlign, ThemeLogo } from './spec';
 
 // ---------------------------------------------------------------------------
 // Token value (light/dark pair)
@@ -203,7 +203,7 @@ export interface ChromeDefaults {
   /** Font family override for this chrome element. */
   fontFamily?: string;
   /** Horizontal alignment of this chrome element. */
-  textAlign?: ChromeTextAlign;
+  align?: ChromeAlign;
   /** Display prefix, separate from the authored text. */
   prefix?: string;
   /** Font size in pixels. */

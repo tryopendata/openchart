@@ -70,7 +70,11 @@ export function formatNumber(value: number, locale?: string): string {
 
 /** Preserve String(value)'s precision and grouping while localizing its decimal symbol. */
 export function formatRawNumber(value: number | string, locale?: string): string {
-  return String(value).replace('.', LOCALE_DEFINITIONS[localeTag(locale)].number.decimal);
+  const tag = localeTag(locale);
+  const { decimal, minus } = LOCALE_DEFINITIONS[tag].number;
+  const text = String(value).replace('.', decimal);
+  // en-US keeps the module-level d3 default, which prints an ASCII hyphen.
+  return tag !== 'en-US' && text.startsWith('-') ? minus + text.slice(1) : text;
 }
 
 // ---------------------------------------------------------------------------

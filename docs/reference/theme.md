@@ -38,7 +38,7 @@ Single colors accept `TokenValue` (`string | { light: string; dark: string }`). 
 |---|---|---|
 | `colors.categorical` | Six-hue palette | Nominal-series stroke palette |
 | `colors.categoricalFill` | Default fill palette; inherits an authored categorical palette when omitted | Quieter fill colors for area-filling marks |
-| `colors.sequential` / `diverging` | Named palette maps | Numeric color scales |
+| `colors.sequential` / `diverging` | Named palette maps | Numeric color scales. Each stop is a color string or a `{ light, dark }` pair; dark mode uses the `dark` stop. |
 | `colors.background` | `transparent` | Visualization background; opaque surfaces derive from the neutral surface |
 | `colors.text` | `#09090b` | Main text ink |
 | `colors.gridline` | `rgba(0,0,0,0.08)` | Grid lines |
@@ -67,10 +67,33 @@ Generic `annotationFill` and `annotationText` retain their other uses. See [Them
 | `chrome.title` | 26px, 600, `#09090b`, 1.15 line-height | Title style |
 | `chrome.subtitle` | 14px, 400, `#71717a`, 1.45 line-height | Subtitle style |
 | `chrome.source` / `byline` / `footer` | 12px, 400, `#71717a`, 1.4 line-height | Attribution styles |
+| `chrome.<element>.fontFamily` | Theme `fonts.family` | Font family for one chrome element. Mounts re-lay out once the family finishes loading. |
+| `chrome.<element>.align` | `'left'` | `'left'`, `'center'` or `'right'` for one chrome element |
+| `chrome.<element>.prefix` | none | Text shown before the element's text (for example `'Source: '`) without changing the authored text; works on every chrome element |
 | `spacing.padding` / `chromeGap` | 20 / 6 | Container padding / gap between chrome elements |
 | `spacing.chromeToChart` / `chartToFooter` | 16 / 12 | Gaps above and below the chart |
 | `spacing.axisMargin` | 6 | Axis margin |
 | `borderRadius` | 8 | Containers and tooltips |
+
+### Locale
+
+`locale` sets the number and date format for everything the theme styles: axes, labels, tooltips, tables, legends, readers, maps, playback, races, sankeys and graphs. `spec.locale` overrides it for one spec. Supported tags are `en-US` (default), `en-GB`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`, `pt-PT`, `it-IT` and `nl-NL`; matching ignores case and accepts bare `de`, `en`, `fr`, `es`, `it`, `nl` and `pt` (`pt-BR`). A locale swaps decimal and group separators, the minus sign, percent spacing and month and day names; it never changes which format a field gets. An unsupported or empty locale falls back to en-US with a warning. Formatting never reads the host's ICU data, so output is the same in every runtime. Generated alt text stays English.
+
+```ts
+createChart(el, spec, { theme: { locale: 'de-DE' } }); // 1234.5 reads 1.234,50
+```
+
+### Logo
+
+`logo` paints an image in a corner of the chrome in every renderer, static output and export. `null` clears a logo inherited from a preset or the spec.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `logo.src` | required | A `data:image/png;base64,` or `data:image/svg+xml` URL. In a spec's `theme`, any other value is a validation error and compiling throws; in a mount-option `theme`, the logo is dropped. |
+| `logo.height` | required | Display height in pixels |
+| `logo.width` | from the image's aspect ratio | Display width in pixels. When set, both sizes are used and the image is letterboxed inside them. |
+| `logo.position` | `'bottom-right'` | `'top-left'`, `'top-right'`, `'bottom-left'` or `'bottom-right'` |
+| `logo.alt` | none | Accessible description |
 
 ### The editorial rule
 

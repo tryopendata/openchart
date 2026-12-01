@@ -140,7 +140,7 @@ export function createGraphShell(
         if (element.style.textAnchor === 'middle') heading.style.textAlign = 'center';
         else if (element.style.textAnchor === 'end') heading.style.textAlign = 'right';
         else if (
-          next.theme.chrome[className === 'oc-title' ? 'title' : 'subtitle'].textAlign === 'left'
+          next.theme.chrome[className === 'oc-title' ? 'title' : 'subtitle'].align === 'left'
         )
           heading.style.textAlign = 'left';
         if (topLogo) {

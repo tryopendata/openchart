@@ -1156,6 +1156,13 @@ const additiveBarListRowKey = (diff: StyleDiff, next: Signature | undefined) => 
   return !!match && flatten(next.style)[`${match[1]}.type`] === 'barlist-row';
 };
 
+/** The pooled "Other" pie slice keys on its own row (#160) instead of an empty label. */
+const pooledOtherSliceKey = (diff: StyleDiff, next: Signature | undefined) => {
+  if (diff.v8 !== '' || diff.v9 !== 'Other' || !next) return false;
+  const match = /^(marks\.\d+)\.key$/.exec(diff.path);
+  return !!match && flatten(next.style)[`${match[1]}.type`] === 'arc';
+};
+
 const underPrefix = (path: string, prefix: string) =>
   path === prefix || path.startsWith(`${prefix}.`);
 
@@ -1387,6 +1394,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
               !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
               !additiveEndpointMetadata(diff) &&
               !additiveBarListRowKey(diff, result.v9) &&
+              !pooledOtherSliceKey(diff, result.v9) &&
               !additiveV8ScaffoldingMetadata(
                 diff,
                 result.v9,

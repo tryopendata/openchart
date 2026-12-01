@@ -1371,7 +1371,7 @@ export type Annotation = TextAnnotation | RangeAnnotation | RefLineAnnotation;
 export type DarkMode = 'auto' | 'force' | 'off';
 
 /** Horizontal alignment of a chrome text element. */
-export type ChromeTextAlign = 'left' | 'center' | 'right';
+export type ChromeAlign = 'left' | 'center' | 'right';
 
 /** Placement of a theme logo relative to the visualization. */
 export type LogoPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
@@ -1382,7 +1382,7 @@ export interface ThemeLogo {
   src: string;
   /** Display height in pixels. */
   height: number;
-  /** Display width in pixels; omitted to derive it from the source aspect ratio. */
+  /** Display width in pixels. When set it is used as authored (the image letterboxes inside height x width); omitted, it derives from the source aspect ratio. */
   width?: number;
   /** Logo placement. Defaults to bottom-right. */
   position?: LogoPosition;
@@ -1397,8 +1397,8 @@ export interface ChromeThemeOverride {
   /** Font family override for this chrome element. */
   fontFamily?: string;
   /** Horizontal alignment of this chrome element. */
-  textAlign?: ChromeTextAlign;
-  /** Text prepended for display while preserving the authored text. */
+  align?: ChromeAlign;
+  /** Text prepended for display while preserving the authored text. Applies to any chrome element. */
   prefix?: string;
   /** Text color. Accepts a TokenValue for light/dark pairs. */
   color?: TokenValue;

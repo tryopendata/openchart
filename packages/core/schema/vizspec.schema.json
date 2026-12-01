@@ -5168,7 +5168,7 @@
         },
         "width": {
           "type": "number",
-          "description": "Display width in pixels; omitted to derive it from the source aspect ratio."
+          "description": "Display width in pixels. When set it is used as authored (the image letterboxes inside height x width); omitted, it derives from the source aspect ratio."
         },
         "position": {
           "$ref": "#/definitions/LogoPosition",
@@ -5227,13 +5227,13 @@
           "type": "string",
           "description": "Font family override for this chrome element."
         },
-        "textAlign": {
-          "$ref": "#/definitions/ChromeTextAlign",
+        "align": {
+          "$ref": "#/definitions/ChromeAlign",
           "description": "Horizontal alignment of this chrome element."
         },
         "prefix": {
           "type": "string",
-          "description": "Text prepended for display while preserving the authored text."
+          "description": "Text prepended for display while preserving the authored text. Applies to any chrome element."
         },
         "color": {
           "$ref": "#/definitions/TokenValue",
@@ -5255,7 +5255,7 @@
       "additionalProperties": false,
       "description": "Per-element chrome theme typography controls."
     },
-    "ChromeTextAlign": {
+    "ChromeAlign": {
       "type": "string",
       "enum": [
         "left",

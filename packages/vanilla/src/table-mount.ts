@@ -1,4 +1,4 @@
-import { applyPriorityTable } from './table-responsive';
+import { applyPriorityTable, syncOpenDisclosureRows } from './table-responsive';
 /**
  * Table mount API: the main entry point for vanilla JS table usage.
  *
@@ -15,6 +15,7 @@ import type {
   CompileTableOptions,
   DarkMode,
   ElementRef,
+  MeasureTextFn,
   SortState,
   TableLayout,
   TableSpec,
@@ -25,7 +26,12 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import { createFontWatch, layoutFontFamilies, resolveFontFamily } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
@@ -214,12 +220,19 @@ export function createTable(
   // Playing: resizes defer and replay after it settles; other renders snap.
   const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
   let destroyed = false;
-  function effectiveFont(): string {
+  function effectiveFont(forSpec: TableSpec = currentSpec): string {
     return (
       appearance.theme?.fonts?.family ??
-      currentSpec.theme?.fonts?.family ??
+      forSpec.theme?.fonts?.family ??
       resolveFontFamily(container)
     );
+  }
+  let measured: { family: string; measure: MeasureTextFn } | null = null;
+  /** Canvas measurement for the current font, so chrome wraps at the widths the browser draws. */
+  function measureText(forSpec: TableSpec = currentSpec): MeasureTextFn {
+    const family = effectiveFont(forSpec);
+    if (measured?.family !== family) measured = { family, measure: createMeasureText(family) };
+    return measured.measure;
   }
   // Whether the user has touched sorting. Once they have, a null sort means
   // "explicitly unsorted" and must not fall back to the spec/bar-column default.
@@ -235,6 +248,11 @@ export function createTable(
   // Debounce timers
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Row ids whose "More" disclosure the reader has open. Synced from the DOM
+   * while priority mode is drawn and kept when it is off, so narrowing again reopens them.
+   */
+  const openRows = new Set<string>();
 
   const isControlled = options?.externalState !== undefined;
   const selectMode = options?.interaction === 'select' || options?.interaction === 'edit';
@@ -284,6 +302,7 @@ export function createTable(
       height: 600,
       theme: appearance.theme,
       darkMode,
+      measureText: measureText(candidate),
       watermark: options?.watermark,
       // undefined = "no opinion, apply the spec default"; null = the user
       // cycled sorting off and expects the original row order back. A
@@ -326,6 +345,25 @@ export function createTable(
     }
   }
 
+  /** Row id of the "More" summary holding keyboard focus in `wrapper`, if any. */
+  function focusedDisclosureRowId(wrapper: HTMLElement | null): string | null {
+    const active = document.activeElement;
+    if (!wrapper || !active || !wrapper.contains(active)) return null;
+    return (
+      active.closest('.oc-table-details summary')?.closest('tr')?.getAttribute('data-row-id') ??
+      null
+    );
+  }
+
+  /** Move focus to the summary of row `rowId` when that row is still drawn. */
+  function focusDisclosureSummary(wrapper: HTMLElement | null, rowId: string | null): void {
+    if (rowId == null) return;
+    const row = [...(wrapper?.querySelectorAll<HTMLElement>('tbody tr[data-row-id]') ?? [])].find(
+      (candidate) => candidate.dataset.rowId === rowId,
+    );
+    row?.querySelector<HTMLElement>('.oc-table-details summary')?.focus();
+  }
+
   /**
    * Apply the responsive classes `resolveTablePresentation` picks for the
    * container width. An explicit `density` (or the deprecated `compact`) is
@@ -342,8 +380,11 @@ export function createTable(
     );
 
     wrapperElement.classList.toggle('oc-table--cards', presentation.mode === 'cards');
+    syncOpenDisclosureRows(wrapperElement, openRows);
+    const focusedRowId = focusedDisclosureRowId(wrapperElement);
     if (currentLayout)
-      applyPriorityTable(wrapperElement, currentLayout, presentation.mode === 'priority');
+      applyPriorityTable(wrapperElement, currentLayout, presentation.mode === 'priority', openRows);
+    focusDisclosureSummary(wrapperElement, focusedRowId);
 
     if (currentSpec.density !== undefined) return;
 
@@ -358,6 +399,9 @@ export function createTable(
     () => !destroyed,
     () => {
       container.dataset.ocFontsState = 'ready';
+      // The header's line counts and box height come from measured widths;
+      // resize() defers behind a playing entrance and keeps search focus and state.
+      resize();
     },
   );
 
@@ -387,6 +431,7 @@ export function createTable(
     const pageAction = wrapperElement?.contains(active)
       ? active?.getAttribute('data-page-action')
       : null;
+    const disclosureRowId = focusedDisclosureRowId(wrapperElement);
     currentSpec = candidate;
     // Cancel any in-flight entrance before re-rendering; one still waiting to
     // be seen (resize, sort, search, paging, update) re-arms on the new wrapper.
@@ -398,8 +443,9 @@ export function createTable(
       cleanupKeyboard = null;
     }
 
-    // Clean up previous render
+    // Clean up previous render, recording its open row disclosures first
     if (wrapperElement?.parentNode) {
+      syncOpenDisclosureRows(wrapperElement, openRows);
       wrapperElement.parentNode.removeChild(wrapperElement);
       wrapperElement = null;
     }
@@ -495,6 +541,7 @@ export function createTable(
       });
     }
     if (bodyFocused) wrapperElement?.querySelector<HTMLElement>('tbody')?.focus();
+    else if (disclosureRowId != null) focusDisclosureSummary(wrapperElement, disclosureRowId);
     else if (headerKey) {
       [...(wrapperElement?.querySelectorAll<HTMLElement>('th[data-column]') ?? [])]
         .find((element) => element.dataset.column === headerKey)
@@ -770,6 +817,7 @@ export function createTable(
         height: 600,
         theme: appearance.theme,
         darkMode,
+        measureText: measureText(),
         sort: resolveEffectiveSort(state),
         search: state.search || undefined,
         // No page/pageSize: get all rows
@@ -858,7 +906,13 @@ export function createTable(
 
   // Set up responsive resize with breakpoint detection
   if (options?.autoResize !== false) {
-    disconnectResize = observeResize(container, () => {
+    // A table's height comes from its rows, so only a width change needs a new
+    // layout. Re-rendering on height would replace an open row disclosure as
+    // soon as opening it grows an auto-height container (#158).
+    let lastWidth: number | null = null;
+    disconnectResize = observeResize(container, (width) => {
+      if (lastWidth !== null && width === lastWidth) return;
+      lastWidth = width;
       if (resizeDebounceTimer !== null) {
         clearTimeout(resizeDebounceTimer);
       }

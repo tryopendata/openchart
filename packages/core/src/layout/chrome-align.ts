@@ -1,9 +1,9 @@
 import type { TextStyle } from '../types/layout';
-import type { ChromeTextAlign } from '../types/spec';
+import type { ChromeAlign } from '../types/spec';
 
 /** Resolve the text anchor and x coordinate inside a chrome row. */
 export function alignChromeText(
-  align: ChromeTextAlign | undefined,
+  align: ChromeAlign | undefined,
   width: number,
   padding: number,
   dx = 0,

@@ -15,6 +15,7 @@ import type { MeasureTextFn, ResolvedChrome } from '@opendata-ai/openchart-core'
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 
 const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
+const BODY_WEIGHT = 400;
 export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): MeasureTextFn {
   let canvas: HTMLCanvasElement | null = null;
   let ctx: CanvasRenderingContext2D | null = null;
@@ -86,8 +87,10 @@ export function primaryFontName(fontFamily: string): string {
  * True when the primary font of the resolved stack is not yet loaded and a
  * later document.fonts.ready may change text metrics. False when fonts are
  * ready, unavailable (SSR / no FontFaceSet), or the primary is a generic family.
+ * The check is made at `weight`, since a family's regular face can be loaded
+ * while its bold face is not.
  */
-export function fontsPending(fontFamily: string): boolean {
+export function fontsPending(fontFamily: string, weight: number = BODY_WEIGHT): boolean {
   if (typeof document === 'undefined') return false;
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
   if (!fonts || typeof fonts.check !== 'function') return false;
@@ -106,16 +109,28 @@ export function fontsPending(fontFamily: string): boolean {
   ]);
   if (generics.has(name.toLowerCase())) return false;
   try {
-    return !fonts.check(`12px "${name}"`);
+    return !fonts.check(`${weight === BODY_WEIGHT ? '' : `${weight} `}12px "${name}"`);
   } catch {
     return false;
   }
 }
 
-/** Return the body stack and drawn chrome stacks, once per primary family. */
-export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): string[] {
-  const families = [bodyFamily];
-  const names = new Set([primaryFontName(bodyFamily)]);
+/** A font stack with the weight and size it is drawn at, so its face can be requested exactly. */
+export interface FontRequest {
+  family: string;
+  weight: number;
+  size: number;
+}
+
+const BODY_SIZE = 16;
+
+/**
+ * Return the body stack and drawn chrome stacks with the weight and size each
+ * is drawn at, once per primary family and weight.
+ */
+export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): FontRequest[] {
+  const requests: FontRequest[] = [{ family: bodyFamily, weight: BODY_WEIGHT, size: BODY_SIZE }];
+  const seen = new Set([`${primaryFontName(bodyFamily)}|${BODY_WEIGHT}`]);
   for (const element of [
     chrome.eyebrow,
     chrome.title,
@@ -125,12 +140,18 @@ export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): 
     chrome.footer,
   ]) {
     const family = element?.style.fontFamily;
-    if (family && !names.has(primaryFontName(family))) {
-      names.add(primaryFontName(family));
-      families.push(family);
-    }
+    if (!family) continue;
+    const weight = element.style.fontWeight ?? BODY_WEIGHT;
+    const key = `${primaryFontName(family)}|${weight}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    requests.push({ family, weight, size: element.style.fontSize ?? BODY_SIZE });
   }
-  return families;
+  return requests;
+}
+
+function toRequest(font: string | FontRequest): FontRequest {
+  return typeof font === 'string' ? { family: font, weight: BODY_WEIGHT, size: BODY_SIZE } : font;
 }
 
 /**
@@ -139,17 +160,47 @@ export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): 
  * chart is never re-rendered. Returns the initial pending state so callers can
  * set their `ocFontsState` dataset flag. No-op (returns false) under SSR or
  * when every listed family's primary font is already loaded.
+ *
+ * Each pending face is requested with `document.fonts.load` at its drawn weight.
+ * Waiting on `fonts.ready` alone is not enough: the watch runs before any style
+ * recalc has asked the browser for a chrome-only face, so `ready` may already be
+ * resolved while the face is still unrequested. Without `fonts.load` (a minimal
+ * FontFaceSet) it falls back to `fonts.ready`.
  */
 export function scheduleFontReload(
-  fontFamily: string | readonly string[],
+  fontFamily: string | readonly (string | FontRequest)[],
   isAlive: () => boolean,
   onReady: () => void,
 ): boolean {
-  if (!(typeof fontFamily === 'string' ? fontsPending(fontFamily) : fontFamily.some(fontsPending)))
-    return false;
+  const requests = (typeof fontFamily === 'string' ? [fontFamily] : fontFamily).map(toRequest);
+  const pendingByFace = new Map<string, boolean>();
+  const pending = requests.filter(({ family, weight, size }) => {
+    const face = `${primaryFontName(family)}|${weight}|${size}`;
+    if (!pendingByFace.has(face)) pendingByFace.set(face, fontsPending(family, weight));
+    return pendingByFace.get(face);
+  });
+  if (pending.length === 0) return false;
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
-  if (!fonts?.ready) return false;
-  fonts.ready.then(() => {
+  if (!fonts) return false;
+  const descriptors = pending.map(
+    ({ family, weight, size }) => `${weight} ${size}px "${primaryFontName(family)}"`,
+  );
+  const settled =
+    typeof fonts.load === 'function'
+      ? Promise.allSettled(descriptors.map((descriptor) => fonts.load(descriptor)))
+      : fonts.ready;
+  if (!settled) return false;
+  settled.then((results) => {
+    if (Array.isArray(results)) {
+      results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+          console.warn(
+            `[openchart] Font "${descriptors[i]}" failed to load; laying out with the fallback face.`,
+            result.reason,
+          );
+        }
+      });
+    }
     if (isAlive()) onReady();
   });
   return true;
@@ -163,14 +214,17 @@ export function createFontWatch(
 ) {
   let previous: readonly string[] | undefined;
   let generation = 0;
-  return (families: readonly string[]): void => {
+  const key = (font: string | FontRequest) =>
+    typeof font === 'string' ? font : `${font.family}|${font.weight}|${font.size}`;
+  return (families: readonly (string | FontRequest)[]): void => {
+    const keys = families.map(key);
     if (
       previous &&
-      previous.length === families.length &&
-      previous.every((family, i) => family === families[i])
+      previous.length === keys.length &&
+      previous.every((entry, i) => entry === keys[i])
     )
       return;
-    previous = families;
+    previous = keys;
     const current = ++generation;
     const pending = scheduleFontReload(
       families,

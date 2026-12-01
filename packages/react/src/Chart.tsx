@@ -349,7 +349,10 @@ function ChartInner(
 
   useEffect(() => {
     const previous = mountedAppearance.current;
-    if (previous.theme !== theme || previous.darkMode !== resolvedDarkMode) {
+    if (
+      JSON.stringify(previous.theme) !== JSON.stringify(theme) ||
+      previous.darkMode !== resolvedDarkMode
+    ) {
       chartRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
       mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
     }

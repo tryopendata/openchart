@@ -1,10 +1,32 @@
 import type { TableLayout } from '@opendata-ai/openchart-core';
 
-/** Keep identifying/priority columns comparable; reveal secondary evidence per row. */
+/**
+ * Fold the disclosures drawn in `wrapper` into `open`: an open one adds its row id,
+ * a closed one removes it. Only a priority wrapper has disclosures to read, so
+ * a wider layout leaves `open` as the reader last set it and rows not drawn
+ * (paged away) keep their state.
+ */
+export function syncOpenDisclosureRows(wrapper: HTMLElement, open: Set<string>): void {
+  for (const details of wrapper.querySelectorAll<HTMLDetailsElement>(
+    'tr[data-row-id] .oc-table-details details',
+  )) {
+    const id = details.closest('tr')?.getAttribute('data-row-id');
+    if (id == null) continue;
+    if (details.open) open.add(id);
+    else open.delete(id);
+  }
+}
+
+/**
+ * Keep identifying/priority columns comparable; reveal secondary evidence per row.
+ * Rows listed in `open` (by `data-row-id`) get their disclosure rebuilt open,
+ * so a re-render doesn't close what the reader opened.
+ */
 export function applyPriorityTable(
   wrapper: HTMLElement,
   layout: TableLayout,
   enabled: boolean,
+  open: ReadonlySet<string> = new Set(),
 ): void {
   wrapper.classList.toggle('oc-table--priority', enabled);
   for (const old of wrapper.querySelectorAll('.oc-table-details')) old.remove();
@@ -23,6 +45,8 @@ export function applyPriorityTable(
       cell.setAttribute('scope', 'col');
     } else if (row.parentElement?.tagName === 'TBODY') {
       const details = document.createElement('details');
+      const rowId = row.getAttribute('data-row-id');
+      if (rowId != null && open.has(rowId)) details.open = true;
       const summary = document.createElement('summary');
       summary.textContent = 'More';
       summary.setAttribute('aria-label', `More details for ${cells[0]?.textContent ?? 'row'}`);

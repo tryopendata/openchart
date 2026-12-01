@@ -138,8 +138,8 @@ it('positions graph headings, header canvas and legend around a top logo', async
     chrome: { title: 'Title', subtitle: 'Subtitle' },
     theme: {
       chrome: {
-        title: { textAlign: 'center' as const },
-        subtitle: { textAlign: 'center' as const },
+        title: { align: 'center' as const },
+        subtitle: { align: 'center' as const },
       },
       logo: { src, height: 30, position: 'top-right' as const },
     },
@@ -201,7 +201,7 @@ it('places table headings and its logo canvas using the resolved header geometry
       columns: [{ key: 'name' }],
       chrome: { title: 'Title', subtitle: 'Subtitle' },
       theme: {
-        chrome: { title: { textAlign: 'center' }, subtitle: { textAlign: 'center' } },
+        chrome: { title: { align: 'center' }, subtitle: { align: 'center' } },
         logo: { src, height: 10, position: 'top-right' },
       },
     },

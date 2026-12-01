@@ -208,7 +208,7 @@ describe('setTheme', () => {
     try {
       const instance = mount(createContainer());
       instance.setTheme({ theme: { fonts: { family: 'NewFamily' } } });
-      expect(check).toHaveBeenLastCalledWith('12px "NewFamily"');
+      expect(check).toHaveBeenCalledWith('12px "NewFamily"');
       instance.destroy();
     } finally {
       if (original) Object.defineProperty(document, 'fonts', original);

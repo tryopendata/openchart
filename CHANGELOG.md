@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.7.1] - 2026-12-01
+
+Fixes for pie mark data, priority-table disclosures and reader pins, plus review fixes for the 9.7.0 theme work.
+
+### Changed
+
+- The chrome alignment field is now `align` (`theme.chrome.<element>.align`), and the type is `ChromeAlign`. `textAlign` and `ChromeTextAlign`, added in 9.7.0, are removed with no alias; an authored `textAlign` is ignored. Rename it to `align`.
+- An explicit `ThemeLogo.width` is used as authored, with the image letterboxed inside `width` by `height`. Before, a PNG or SVG source's intrinsic aspect ratio overrode it. Without `width`, the aspect ratio still sets it.
+- Sparkline end labels of 1,000 or more format through the library's locale number format, so they match table cells: negatives use the minus sign `−` in every locale.
+- The single-import budget for `createGraph` is raised for the chrome measurement and font watch the graph mount now uses.
+
+### Fixed
+
+- Pie and donut arc marks carry the slice they draw in `mark.data`: a category spread over several rows gets its summed value, and the pooled Other slice gets an `Other` row and key, where before both held the first source row (#160).
+- An open "More" disclosure in a priority (mobile) table stays open when opening it grows the container, and reopens on the same row after a width change re-renders the table, including after the table widens out of priority mode and narrows again. A reader's close is kept too, and a focused "More" summary keeps focus through the re-render (#158).
+- Reader pins on a folded or multi-series line now identify their series, so pinning the same x on two series makes two pins instead of one. Point overlays and isolated area observations are qualified the same way (#152).
+- Malformed `colors.sequential` and `colors.diverging` ramps (not an array, or a stop that is neither a color nor a `{ light, dark }` pair) no longer throw: specs report a validation error at the stop's path, including inside layers, and mount-option themes drop the bad input with a warning. Valid stops in a ramp are kept; a ramp with none left falls back to the default ramp of that name.
+- `locale` and `theme.locale` inside layer leaves are validated, with `/layer/<i>` paths.
+- `formatRawNumber()` uses the locale's minus sign outside en-US.
+- Chrome-only webfonts (a title font the body never uses) are requested with `document.fonts.load`, so charts re-lay out when they arrive instead of keeping fallback-font line breaks. Readiness is checked per weight, so a loaded regular face no longer hides an unloaded bold title face, and a face that fails to load is reported with `console.warn` before the re-layout.
+- Table and graph headers measure chrome text in the font they draw, and re-lay out when a chrome font loads, so a top logo's header is sized for the real line count.
+- Map `setTheme` keeps an open tooltip and hover on features and symbol points, along with keyboard focus and the zoomed camera.
+- Table `update()` measures chrome text with the updated spec's font family.
+- React and Vue `Chart`, `DataTable` and `GeoMap` compare themes structurally, so an inline theme object re-created on every render no longer calls `setTheme` each time.
+
 ## [9.7.0] - 2026-12-01
 
 Themes can set the chrome title font, alignment, a source prefix and a logo, format numbers and dates in nine locales, pair continuous ramps for dark mode, and change in place with `setTheme`.

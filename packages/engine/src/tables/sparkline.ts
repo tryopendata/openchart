@@ -11,7 +11,7 @@ import type {
   SparklineData,
 } from '@opendata-ai/openchart-core';
 
-import { formatRawNumber } from '@opendata-ai/openchart-core';
+import { buildD3Formatter, formatRawNumber } from '@opendata-ai/openchart-core';
 
 export type { SparklineData };
 
@@ -99,9 +99,11 @@ export function computeSparkline(
 
   const startValue = values[0];
   const endValue = values[values.length - 1];
+  // Fixed notation keeps every integer digit and rounds halves away from zero.
+  const formatThousands = buildD3Formatter(',.0f', theme.locale) ?? String;
   const formatEndValue = (value: number): string =>
     Math.abs(value) >= 1000
-      ? value.toLocaleString(theme.locale, { maximumFractionDigits: 0 })
+      ? formatThousands(value)
       : formatRawNumber(value.toFixed(Math.abs(value) >= 100 ? 0 : 1), theme.locale);
   const formattedStartValue = formatEndValue(startValue);
   const formattedEndValue = formatEndValue(endValue);

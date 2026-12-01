@@ -167,3 +167,22 @@ it.each([
     mounts.mockRestore();
   }
 });
+
+it('leaves the rendered table alone for an equal theme and repaints it for a changed one', async () => {
+  const component = (background: string) => (
+    <DataTable spec={tableSpec} theme={{ colors: { background } }} />
+  );
+  const view = render(component('#ffffff'));
+  const wrapper = () => view.container.querySelector<HTMLElement>('.oc-table-wrapper');
+  await waitFor(() => expect(wrapper()).not.toBeNull());
+  const before = wrapper();
+  expect(before?.style.background).toBe('#ffffff');
+
+  view.rerender(component('#ffffff'));
+  expect(wrapper()).toBe(before);
+
+  view.rerender(component('#fafafa'));
+  await waitFor(() => expect(wrapper()?.style.background).toBe('#fafafa'));
+  expect(view.container.textContent).toContain('People Table');
+  view.unmount();
+});

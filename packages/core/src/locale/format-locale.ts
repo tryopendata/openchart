@@ -15,9 +15,10 @@ export function localeTag(locale?: string): SupportedLocale {
   if (locale === undefined || locale === 'en-US' || typeof locale !== 'string') return 'en-US';
   const cached = LOCALE_TAGS.get(locale);
   if (cached) return cached;
-  const tag = matchLocale(locale) ?? 'en-US';
-  LOCALE_TAGS.set(locale, tag);
-  return tag;
+  const matched = matchLocale(locale);
+  if (!matched) return 'en-US';
+  LOCALE_TAGS.set(locale, matched);
+  return matched;
 }
 
 /** Reuse one d3 number locale per tag, preserving the existing US module defaults. */

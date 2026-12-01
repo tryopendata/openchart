@@ -160,3 +160,26 @@ it.each([
     mounts.mockRestore();
   }
 });
+
+it('leaves the rendered table alone for an equal theme and repaints it for a changed one', async () => {
+  const view = mount(DataTable, {
+    props: { spec: tableSpec, theme: { colors: { background: '#ffffff' } } },
+  });
+  try {
+    await flushPromises();
+    const wrapper = () => view.element.querySelector<HTMLElement>('.oc-table-wrapper');
+    const before = wrapper();
+    expect(before?.style.background).toBe('#ffffff');
+
+    await view.setProps({ theme: { colors: { background: '#ffffff' } } });
+    await flushPromises();
+    expect(wrapper()).toBe(before);
+
+    await view.setProps({ theme: { colors: { background: '#fafafa' } } });
+    await flushPromises();
+    expect(wrapper()?.style.background).toBe('#fafafa');
+    expect(view.text()).toContain('People Table');
+  } finally {
+    view.unmount();
+  }
+});
