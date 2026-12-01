@@ -1,0 +1,80 @@
+# OpenChart agent notes
+
+Instructions for coding agents that load AGENTS.md (Codex and others). Claude Code reads
+`.claude/CLAUDE.md`, which holds the package layout, commands and conventions; read it first.
+Then use `docs/codebase-map.md` to find files and functions instead of exploring, and
+`docs/architecture.md` for the compile pipeline and theme resolution. `CONVENTIONS.md` predates
+the move to Biome and six packages; where it disagrees with `.claude/CLAUDE.md`, the latter wins.
+
+Path-scoped rules live in `.claude/rules/`. Read the ones that cover your change before editing:
+`testing.md` (tests, layout sweeps), `svg-animation.md` (entrances, resize, transitions),
+`error-handling.md`, `spec-grammar.md` (spec field names), `visual-regression.md` and
+`visual-verification.md` (rendering changes), `verification.md`, `frontend/` (adapters).
+
+## Commands
+
+Run from the repo root. `bun install` first in a fresh worktree.
+
+| Command | What it does |
+| --- | --- |
+| `bun run build` | Build every package in dependency order; adapters and examples need it |
+| `bun run test` | Vitest across packages; `bun run test -- <path>` for one file |
+| `bun run lint` | Biome over packages and examples |
+| `bun run typecheck` | Every package (svelte uses svelte-check) and the examples |
+| `bun run check:generated` | Schema, llms, token and motion CSS outputs match their generators |
+| `bun run test:visual` | Playwright screenshot baselines, for rendering changes (see `visual-regression.md`) |
+| `bun run test:invariants` | Playwright layout invariants across viewports |
+
+A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts`, and the Playwright invariant and a11y projects.
+
+## Invariants
+
+- Packages depend one way: core, then engine, then vanilla, then the react, vue and svelte
+  adapters. The engine is headless (spec to layout, no DOM); vanilla is the only package that
+  touches the DOM; adapters hold no rendering logic. Nothing enforces this in lint, so review does.
+- Every mount type is a sibling. Chart (`mount.ts`), table, graph, sankey, tilemap, barlist, geo
+  map and race (`*-mount.ts` in `packages/vanilla/src`) each have their own `update`, `resize`
+  and `destroy`. A behavior change to one mount is checked against all of them, and against the
+  react, vue and svelte wrappers, which create, update and recreate the vanilla instance.
+- `update` compiles the new spec before committing it. A rejected spec keeps the last valid
+  view, and export and resize keep working (`packages/vanilla/src/__tests__/lifecycle-contracts.test.ts`).
+- A re-render keeps interaction state. Sankey, tilemap, barlist and map capture mark focus before
+  `render()` and restore it after (`interactions/mark-navigation.ts`). Table keeps the focused
+  cell, search focus, selection and pending query. Graph keeps its camera, interaction manager
+  and surviving selection. Chart rebuilds its tooltip and interaction wiring each render but keeps
+  series search and you-draw-it controllers and re-arms a waiting entrance.
+- Chart defers renders during a drag (`pendingRender` in `mount.ts`, flushed when the drag ends),
+  and `update`, `setInteraction` and `replayEntrance` cancel a drag first. Code that changes what
+  a chart render does covers the deferred path too.
+- Every mount owns one `createEntranceLifecycle` and resizes through `admitResize()`; don't
+  hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
+- Theme: on the chart path, changing theme, darkMode, renderer or selectionColor recreates the
+  vanilla instance in every adapter, which passes `suppressEntrance` when the entrance already
+  played. Race changes theme in place with `setTheme`. A theme is resolved as
+  `resolveTheme(mergeThemeConfig(spec.theme, options.theme))`, then dark-adapted, so mount options
+  win over the spec per leaf and spec-level overrides still apply.
+- Specs are inputs, never outputs: compile and scale code must not write into the spec. Spec types
+  are permissive and layout types are fully resolved; don't mix them.
+- Invalid specs: `validateSpec` (`packages/engine/src/compiler/validate.ts`) returns errors with
+  a path, code, message and suggestion, and the public compile entry points throw them. Internal
+  passes assume validated input, so a new spec field or enum gets validation at that boundary.
+  Mount options are not validated today: an unknown option value must fall back to a documented
+  default, never throw or render garbage.
+- Generated files (schema, llms, token and motion CSS) are never edited by hand; change the
+  generator and run it.
+- When the codebase map is wrong or missing something you needed, update it in the same change.
+
+## Code Review Rules
+
+- A change to one mount, lifecycle method or adapter is checked against its siblings: every
+  other mount type, `update`, `resize`, `destroy`, theme recreation, deferred drag renders and
+  the three framework wrappers.
+- State a user can see (focus, tooltip, selection, drag, a waiting entrance, camera) survives
+  every re-render path the change touches, with a test per path.
+- Wrong spec or option values a user can pass (unknown enum values, wrong types, empty values)
+  get a validation error or a documented fallback and a test; none crash.
+- Tests assert rendered output or public results, not counts or internal identity, and each new
+  test was seen failing. Layout tests follow the sweeps in `.claude/rules/testing.md`.
+- Errors are never swallowed and keep their context (`.claude/rules/error-handling.md`).
+- Rendering changes were checked visually and, when baselines change, with `test:visual`.
+- Public API changes keep the adapters, types, docs and generated schema in step.
