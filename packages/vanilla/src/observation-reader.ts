@@ -107,20 +107,18 @@ export function createObservationReader(
       layout.facet ? layout.facet.panels.flatMap((panel) => panel.marks) : layout.marks
     ).flatMap((mark) => {
       if ('opacity' in mark && mark.opacity === 0) return [];
+      // Point keys repeat across series (deduped per series, or a bare
+      // encoding.key / x key), so the series keeps aggregate identities
+      // distinct (#152).
+      const series = 'seriesKey' in mark ? mark.seriesKey : undefined;
+      const qualify = (key: string | undefined) =>
+        key !== undefined && series !== undefined ? JSON.stringify([series, key]) : key;
       if (mark.type === 'line' || mark.type === 'area')
-        return (mark.dataPoints ?? []).map((point, index) => {
-          // Point keys are deduped per series, so the same category repeats
-          // across series; the series keeps aggregate identities distinct (#152).
-          const pointKey = mark.pointKeys?.[index];
-          return {
-            datum: point.datum,
-            key:
-              pointKey !== undefined && mark.seriesKey !== undefined
-                ? JSON.stringify([mark.seriesKey, pointKey])
-                : pointKey,
-          };
-        });
-      if ('data' in mark) return [{ datum: mark.data as DataRow, key: mark.key }];
+        return (mark.dataPoints ?? []).map((point, index) => ({
+          datum: point.datum,
+          key: qualify(mark.pointKeys?.[index]),
+        }));
+      if ('data' in mark) return [{ datum: mark.data as DataRow, key: qualify(mark.key) }];
       return [];
     });
     // A line and its point overlay share rows. Distinct duplicate rows must not
