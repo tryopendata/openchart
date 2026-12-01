@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { resolveThemeScheme } from '../compile/theme-scheme';
 /**
  * TileMap compilation pipeline.
  *
@@ -307,7 +308,7 @@ function compileQuantitative(
   const min = values.length > 0 ? Math.min(...values) : 0;
   const max = values.length > 0 ? Math.max(...values) : 100;
 
-  const paletteStops = [...(SEQUENTIAL_PALETTES[tilemapSpec.palette] ?? SEQUENTIAL_PALETTES.blue)];
+  const paletteStops = resolveThemeScheme(tilemapSpec.palette, theme) ?? SEQUENTIAL_PALETTES.blue;
   const baseColor = isDarkMode ? paletteStops[0] : paletteStops[paletteStops.length - 1];
   // Floor the low end high enough that the lightest tile is still a value and
   // not an empty cell. Dark mode needs more of it: a 15%-alpha tile on near

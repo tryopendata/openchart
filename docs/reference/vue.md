@@ -49,7 +49,7 @@ defineProps<{ spec: ChartSpec }>();
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `instance` |
 | `VizThemeProvider` | nothing; provides `theme` and `darkMode` to every component inside it | nothing |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Visualization` emits no events; use the specific component when you need them.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` emits no events; use the specific component when you need them.
 
 ### Chart props and events
 
@@ -73,7 +73,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `@reader-change`. |
 | `class`, `style` | `string`, `string \| CSSProperties` | The wrapper `<div>`. |
 
-Changing `interaction`, or adding or removing an `@edit`, `@select` or `@deselect` listener when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `@edit`, select with `@select` or `@deselect`, otherwise read. Changing `selectionColor` recreates the chart, like changing `theme`.
+Changing `interaction`, or adding or removing an `@edit`, `@select` or `@deselect` listener when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `@edit`, select with `@select` or `@deselect`, otherwise read. Changing `theme` or `darkMode`, including through the provider, calls `setTheme()` in place. Changing `selectionColor` recreates the chart.
 
 Arm [placement tools](./vanilla.md#interaction-and-placement) through the template ref's `instance.setPlacementTool(tool)`. `@placement-tool-change` receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 

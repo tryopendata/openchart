@@ -10,9 +10,21 @@ describe('continuous palette mode pairs', () => {
     const theme = resolveTheme({
       colors: { [kind]: { 'one.two': [{ light: '#eef', dark: '#113' }, '#00f'], one: ['#abc'] } },
     });
-    expect(theme.colors[kind]['one.two']).toEqual(['#eef', '#00f']);
-    expect(adaptTheme(theme).colors[kind]['one.two']).toEqual(['#113', '#00f']);
-    expect(adaptTheme(theme).colors[kind].one).toEqual(['#abc']);
+    const defaults = resolveTheme();
+    const other = kind === 'sequential' ? 'diverging' : 'sequential';
+    const dark = adaptTheme(theme);
+    expect(theme.colors[kind]).toEqual({
+      ...defaults.colors[kind],
+      'one.two': ['#eef', '#00f'],
+      one: ['#abc'],
+    });
+    expect(dark.colors[kind]).toEqual({
+      ...defaults.colors[kind],
+      'one.two': ['#113', '#00f'],
+      one: ['#abc'],
+    });
+    expect(theme.colors[other]).toEqual(defaults.colors[other]);
+    expect(dark.colors[other]).toEqual(defaults.colors[other]);
   });
   it('keeps built-in ramps unchanged in dark mode', () => {
     const theme = resolveTheme();

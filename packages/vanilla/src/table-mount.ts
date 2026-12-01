@@ -383,7 +383,7 @@ export function createTable(
     currentSpec = candidate;
     // Cancel any in-flight entrance before re-rendering; one still waiting to
     // be seen (resize, sort, search, paging, update) re-arms on the new wrapper.
-    entrance.reset();
+    const wasWaiting = entrance.reset();
 
     // Clean up previous keyboard nav
     if (cleanupKeyboard) {
@@ -400,7 +400,7 @@ export function createTable(
     currentLayout = nextLayout;
     const shouldAnimate = entrance.claim(
       currentLayout.rows.length > 0,
-      !!currentLayout.animation?.enter && !suppressEntrance,
+      !!currentLayout.animation?.enter && (!suppressEntrance || wasWaiting),
     );
     wrapperElement = renderTable(currentLayout, container, {
       animate: shouldAnimate,
@@ -648,7 +648,11 @@ export function createTable(
   /**
    * Re-render the table, preserving search input focus across the DOM rebuild.
    */
-  function rerender(candidate = currentSpec, pending?: PendingUpdate): void {
+  function rerender(
+    candidate = currentSpec,
+    pending?: PendingUpdate,
+    suppressEntrance = false,
+  ): void {
     if (destroyed) return;
 
     // Capture current search input state before re-render
@@ -660,7 +664,7 @@ export function createTable(
     const selectionStart = searchInput?.selectionStart ?? 0;
     const selectionEnd = searchInput?.selectionEnd ?? 0;
 
-    render(candidate, pending);
+    render(candidate, pending, suppressEntrance);
 
     // Restore search focus after re-render
     if (hadFocus) {
@@ -865,14 +869,14 @@ export function createTable(
       if (destroyed) return;
       const previousFont = effectiveFont();
       appearance = { theme: next.theme, darkMode: next.darkMode };
-      render(currentSpec, undefined, true);
+      rerender(currentSpec, undefined, true);
       const font = effectiveFont();
       if (font !== previousFont) {
         const generation = ++fontWatchGeneration;
         scheduleFontReload(
           font,
           () => !destroyed && generation === fontWatchGeneration,
-          () => render(currentSpec, undefined, true),
+          () => rerender(currentSpec, undefined, true),
         );
       }
     },

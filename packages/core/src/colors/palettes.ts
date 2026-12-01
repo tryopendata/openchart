@@ -254,6 +254,13 @@ const VL_SCHEME_ALIASES: Record<string, string> = {
   tableau10: 'categorical',
 };
 
+/** Resolve an OpenChart or Vega-Lite scheme alias to its canonical name. */
+export function canonicalSchemeName(name: string): string {
+  return SEQUENTIAL_PALETTES[name] || DIVERGING_PALETTES[name]
+    ? name
+    : (VL_SCHEME_ALIASES[name.toLowerCase()] ?? name.toLowerCase());
+}
+
 /**
  * Resolve a scheme name to its palette stops. Accepts openchart palette names
  * (blue, green, orange, purple, teal, redBlue, brownTeal, categorical) and
@@ -261,10 +268,7 @@ const VL_SCHEME_ALIASES: Record<string, string> = {
  * Case-insensitive. Returns undefined for unknown names.
  */
 export function resolveSchemeName(name: string): string[] | undefined {
-  const canonical =
-    SEQUENTIAL_PALETTES[name] || DIVERGING_PALETTES[name]
-      ? name
-      : (VL_SCHEME_ALIASES[name.toLowerCase()] ?? name.toLowerCase());
+  const canonical = canonicalSchemeName(name);
   if (canonical === 'categorical') return [...CATEGORICAL_PALETTE];
   return SEQUENTIAL_PALETTES[canonical] ?? DIVERGING_PALETTES[canonical];
 }

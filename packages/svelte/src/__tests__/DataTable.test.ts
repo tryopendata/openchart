@@ -1,6 +1,9 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fromStore, writable } from 'svelte/store';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DARK_MODE_KEY } from '../context';
 import DataTable from '../DataTable.svelte';
 
 // ---------------------------------------------------------------------------
@@ -134,4 +137,51 @@ describe('<DataTable /> controlled sort', () => {
       expect(firstCell?.textContent).toBe('Bob');
     });
   });
+});
+
+it.each([
+  'prop',
+  'provider',
+] as const)('updates DataTable appearance in place from %s', async (source) => {
+  const mounts = vi.spyOn(vanilla, 'createTable');
+  const mode = writable<'off' | 'force'>('off');
+  const initialDarkMode: 'off' = 'off';
+  const reactiveMode = fromStore(mode);
+  const view = render(DataTable, {
+    props: { spec: tableSpec, ...(source === 'prop' ? { darkMode: initialDarkMode } : {}) },
+    context: new Map([[DARK_MODE_KEY, () => reactiveMode.current]]),
+  });
+  try {
+    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
+    const instance = mounts.mock.results[0].value;
+    const setTheme = vi.spyOn(instance, 'setTheme');
+    if (source === 'prop') await view.rerender({ darkMode: 'force' });
+    else mode.set('force');
+    await waitFor(() =>
+      expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' }),
+    );
+    expect(mounts).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('.oc-dark')).not.toBeNull();
+  } finally {
+    view.unmount();
+    mounts.mockRestore();
+  }
+});
+
+it('does not redraw for an equivalent theme object', async () => {
+  const mounts = vi.spyOn(vanilla, 'createTable');
+  const view = render(DataTable, {
+    props: { spec: tableSpec, theme: { fonts: { family: 'Inter' } } },
+  });
+  try {
+    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
+    const instance = mounts.mock.results[0].value;
+    const setTheme = vi.spyOn(instance, 'setTheme');
+    await view.rerender({ theme: { fonts: { family: 'Inter' } } });
+    expect(setTheme).not.toHaveBeenCalled();
+    expect(mounts).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    mounts.mockRestore();
+  }
 });

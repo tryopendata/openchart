@@ -945,7 +945,7 @@ export function createGeoMap(
     const focusedMark = captureMarkFocus(svgElement);
     hideTooltip();
     // Cancel the running entrance; one still waiting to be seen re-arms.
-    entrance.reset();
+    const wasWaiting = entrance.reset();
     if (fillTransitionHandle) {
       fillTransitionHandle.cancel();
       fillTransitionHandle = null;
@@ -954,7 +954,7 @@ export function createGeoMap(
       layoutHasContent(currentLayout),
       !!currentLayout.animation?.enter &&
         !playback.isPlaybackSpec(currentSpec) &&
-        !suppressEntrance,
+        (!suppressEntrance || wasWaiting),
     );
 
     // Render new SVG before removing old to avoid a paint gap

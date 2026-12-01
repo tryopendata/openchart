@@ -3,9 +3,10 @@ import { expect, test } from '@playwright/test';
 test('theme changes retain the chart SVG without starting animations', async ({ page }) => {
   await page.goto('/?story=testing--fixtures--theme-chrome&mode=preview');
   const moduleUrl = `/@fs${process.cwd()}/packages/vanilla/src/index.ts`;
-  const result = await page.evaluate(async (url) => {
+  const mount = await page.evaluateHandle(async (url) => {
     const { createChart } = await import(/* @vite-ignore */ url);
     const host = document.createElement('div');
+    host.id = 'theme-invariant';
     host.style.width = '600px';
     host.style.position = 'fixed';
     host.style.top = '0';
@@ -15,7 +16,10 @@ test('theme changes retain the chart SVG without starting animations', async ({ 
       {
         mark: 'bar',
         animation: true,
-        data: [{ x: 'A', y: 2 }, { x: 'B', y: 3 }],
+        data: [
+          { x: 'A', y: 2 },
+          { x: 'B', y: 3 },
+        ],
         encoding: {
           x: { field: 'x', type: 'nominal' },
           y: { field: 'y', type: 'quantitative' },
@@ -23,8 +27,13 @@ test('theme changes retain the chart SVG without starting animations', async ({ 
       },
       { autoResize: false },
     );
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    await Promise.allSettled(host.getAnimations({ subtree: true }).map((animation) => animation.finished));
+    return { host, chart };
+  }, moduleUrl);
+  await page.waitForFunction(() => {
+    const svg = document.querySelector('#theme-invariant svg.oc-chart');
+    return svg && !svg.classList.contains('oc-animate');
+  });
+  const result = await mount.evaluate(async ({ host, chart }) => {
     const svg = host.querySelector('svg.oc-chart');
     const before = host.querySelectorAll('.oc-mark').length;
     let starts = 0;
@@ -43,7 +52,52 @@ test('theme changes retain the chart SVG without starting animations', async ({ 
     chart.destroy();
     host.remove();
     return result;
-  }, moduleUrl);
+  });
   expect(result.before).toBeGreaterThan(0);
-  expect(result).toEqual({ before: result.before, same: true, marks: result.before, starts: 0, dark: true });
+  expect(result).toEqual({
+    before: result.before,
+    same: true,
+    marks: result.before,
+    starts: 0,
+    dark: true,
+  });
+});
+
+test('the theme fixture toggles chart, table and map hosts in place', async ({ page }) => {
+  await page.goto('/?story=testing--fixtures--theme-chrome&mode=preview');
+  const chart = page.locator('[data-theme-chart="top-left"]');
+  const table = page.locator('.oc-table-wrapper').locator('..');
+  const map = page.locator('.oc-map-root');
+  await expect(chart.locator('svg.oc-chart')).toBeVisible();
+  await expect(table.locator('.oc-table-wrapper')).toBeVisible();
+  await expect(map.locator('svg.oc-map')).toBeVisible();
+  const chartHost = await chart.elementHandle();
+  const chartSvg = await chart.locator('svg.oc-chart').elementHandle();
+  const tableHost = await table.elementHandle();
+  const mapHost = await map.elementHandle();
+  if (!chartHost || !chartSvg || !tableHost || !mapHost) throw new Error('Fixture did not mount');
+
+  for (const dark of [true, false]) {
+    await page.getByRole('button', { name: 'Toggle dark' }).click();
+    for (const host of [chart, table, map]) {
+      if (dark) await expect(host).toHaveClass(/\boc-dark\b/);
+      else await expect(host).not.toHaveClass(/\boc-dark\b/);
+    }
+    expect(
+      await chartHost.evaluate((el) => el === document.querySelector('[data-theme-chart="top-left"]')),
+    ).toBe(true);
+    expect(
+      await chartSvg.evaluate(
+        (el) => el === document.querySelector('[data-theme-chart="top-left"] svg.oc-chart'),
+      ),
+    ).toBe(true);
+    expect(
+      await tableHost.evaluate(
+        (el) => el === document.querySelector('.oc-table-wrapper')?.parentElement,
+      ),
+    ).toBe(true);
+    expect(await mapHost.evaluate((el) => el === document.querySelector('.oc-map-root'))).toBe(
+      true,
+    );
+  }
 });

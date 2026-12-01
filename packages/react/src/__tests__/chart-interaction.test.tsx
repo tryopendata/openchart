@@ -246,5 +246,10 @@ describe('Chart interaction props', () => {
     expect(currentChart()).toBe(chart);
     expect(view.container.querySelector('svg')).toBe(svg);
     expect(currentChart().getInteraction()).toBe('select');
+    setTheme.mockClear();
+    await view.rerender({ interaction: 'select', theme, darkMode: 'force' });
+    expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme, darkMode: 'force' });
+    expect(mounts.mock.calls).toHaveLength(mountCount);
+    expect(currentChart()).toBe(chart);
   });
 });

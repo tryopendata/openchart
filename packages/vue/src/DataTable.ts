@@ -155,7 +155,7 @@ export const DataTable = /* @__PURE__ */ defineComponent({
       },
     );
 
-    // Recreate when theme or darkMode change
+    // Apply theme and dark mode changes in place
     watch(
       [
         () => props.theme,

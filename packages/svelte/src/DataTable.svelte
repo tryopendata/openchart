@@ -60,11 +60,15 @@ onMount(() => {
 });
 
 let prevSpec = '';
+let mountedConfig = '';
 
 // Effect 1: Mount the table and apply appearance changes.
 $effect(() => {
   const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
   const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
+  const config = JSON.stringify([resolvedTheme, resolvedDarkMode]);
+  if (instance && config === mountedConfig) return;
+  mountedConfig = config;
   // Read spec and controlled state without tracking
   const currentSpec = untrack(() => spec);
   const currentIsControlled = untrack(() => isControlled);

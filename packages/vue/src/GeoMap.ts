@@ -175,7 +175,7 @@ export const GeoMap = /* @__PURE__ */ defineComponent({
 
     watch([() => props.reader, () => props.readerSelection], () => syncReader(), { deep: false });
 
-    // Recreate map when theme or darkMode change
+    // Apply theme and dark mode changes in place
     watch(
       [
         () => props.theme,

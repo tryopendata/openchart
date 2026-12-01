@@ -134,7 +134,7 @@ export function DataTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isControlled, stableOnRowClick, stableOnStateChange]);
 
-  // Effect 2: Sync controlled state without remounting.
+  // Apply appearance changes to the mounted table.
   useEffect(() => {
     const previous = mountedAppearance.current;
     if (previous.theme !== theme || previous.darkMode !== resolvedDarkMode) {
@@ -143,6 +143,7 @@ export function DataTable({
     }
   }, [theme, resolvedDarkMode]);
 
+  // Effect 2: Sync controlled state without remounting.
   useEffect(() => {
     const table = tableRef.current;
     if (!table || !isControlled) return;

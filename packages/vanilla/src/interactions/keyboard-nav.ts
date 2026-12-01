@@ -20,6 +20,7 @@ export function wireKeyboardNav(
   options: {
     crosshair?: CrosshairController | null;
     onFocus?: (event: MarkFocusEvent) => void;
+    initialMarkId?: string | null;
   } = {},
 ): () => void {
   const { crosshair, onFocus } = options;
@@ -196,6 +197,16 @@ export function wireKeyboardNav(
     const x = bbox.left + bbox.width / 2 - containerRect.left;
     const y = bbox.top - containerRect.top;
     tooltipManager.show(content, x, y);
+  }
+
+  const initialIndex = options.initialMarkId
+    ? markElements.findIndex(
+        (element) => element.getAttribute('data-mark-id') === options.initialMarkId,
+      )
+    : -1;
+  if (initialIndex >= 0) {
+    highlightMark(initialIndex);
+    showTooltipForFocused();
   }
 
   const handleKeyDown = (e: KeyboardEvent) => {

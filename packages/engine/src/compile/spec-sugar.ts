@@ -47,10 +47,10 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { inferFieldType, resolveSchemeName } from '@opendata-ai/openchart-core';
 
+import { computeAggregate } from '../transforms/aggregate';
+
 /** Retains a generated scheme range until the resolved theme is available. */
 export const THEME_SCHEME = Symbol('theme-scheme');
-
-import { computeAggregate } from '../transforms/aggregate';
 
 // ---------------------------------------------------------------------------
 // Helpers

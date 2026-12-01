@@ -1,6 +1,9 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
+import { fromStore, writable } from 'svelte/store';
 import { afterEach, expect, it, vi } from 'vitest';
+import { DARK_MODE_KEY } from '../context';
 import GeoMap from '../GeoMap.svelte';
 
 afterEach(cleanup);
@@ -155,4 +158,33 @@ it('forwards scoped camera metadata through getInstance and cleans up the handle
   expect(changed).toHaveBeenLastCalledWith(camera, { viewId: 'copy' });
   result.unmount();
   expect(result.component.getInstance()).toBeNull();
+});
+
+it.each([
+  'prop',
+  'provider',
+] as const)('updates GeoMap appearance in place from %s', async (source) => {
+  const mounts = vi.spyOn(vanilla, 'createGeoMap');
+  const mode = writable<'off' | 'force'>('off');
+  const initialDarkMode: 'off' = 'off';
+  const reactiveMode = fromStore(mode);
+  const view = render(GeoMap, {
+    props: { spec: readerMapSpec, ...(source === 'prop' ? { darkMode: initialDarkMode } : {}) },
+    context: new Map([[DARK_MODE_KEY, () => reactiveMode.current]]),
+  });
+  try {
+    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
+    const instance = mounts.mock.results[0].value;
+    const setTheme = vi.spyOn(instance, 'setTheme');
+    if (source === 'prop') await view.rerender({ darkMode: 'force' });
+    else mode.set('force');
+    await waitFor(() =>
+      expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' }),
+    );
+    expect(mounts).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('.oc-dark')).not.toBeNull();
+  } finally {
+    view.unmount();
+    mounts.mockRestore();
+  }
 });
