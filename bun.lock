@@ -47,7 +47,7 @@
     },
     "packages/core": {
       "name": "@opendata-ai/openchart-core",
-      "version": "9.0.0",
+      "version": "9.7.1",
       "dependencies": {
         "d3-color": "^3.1.0",
         "d3-format": "^3.1.0",
@@ -63,7 +63,7 @@
     },
     "packages/engine": {
       "name": "@opendata-ai/openchart-engine",
-      "version": "9.0.0",
+      "version": "9.7.1",
       "dependencies": {
         "@opendata-ai/openchart-core": "workspace:*",
         "d3-array": "^3.2.0",
@@ -92,7 +92,7 @@
     },
     "packages/react": {
       "name": "@opendata-ai/openchart-react",
-      "version": "9.0.0",
+      "version": "9.7.1",
       "dependencies": {
         "@opendata-ai/openchart-core": "workspace:*",
         "@opendata-ai/openchart-engine": "workspace:*",
@@ -111,7 +111,7 @@
     },
     "packages/svelte": {
       "name": "@opendata-ai/openchart-svelte",
-      "version": "9.0.0",
+      "version": "9.7.1",
       "dependencies": {
         "@opendata-ai/openchart-core": "workspace:*",
         "@opendata-ai/openchart-engine": "workspace:*",
@@ -130,7 +130,7 @@
     },
     "packages/vanilla": {
       "name": "@opendata-ai/openchart-vanilla",
-      "version": "9.0.0",
+      "version": "9.7.1",
       "dependencies": {
         "@floating-ui/dom": "^1.7.6",
         "@opendata-ai/openchart-core": "workspace:*",
@@ -165,7 +165,7 @@
     },
     "packages/vue": {
       "name": "@opendata-ai/openchart-vue",
-      "version": "9.0.0",
+      "version": "9.7.1",
       "dependencies": {
         "@opendata-ai/openchart-core": "workspace:*",
         "@opendata-ai/openchart-engine": "workspace:*",
@@ -199,7 +199,7 @@
         "@opendata-ai/openchart-react": "workspace:*",
         "@opendata-ai/openchart-vanilla": "workspace:*",
         "@shikijs/transformers": "4.6.0",
-        "@steamfield/ui": "^0.5.0",
+        "@steamfield/ui": "~0.7.0",
         "@tailwindcss/typography": "^0.5.20",
         "@tailwindcss/vite": "^4.3.5",
         "astro": "^7.4.13",
@@ -2436,7 +2436,7 @@
 
     "@opendata-ai/site/@playwright/test": ["@playwright/test@1.65.1", "", { "dependencies": { "playwright": "1.65.1" }, "bin": { "playwright": "cli.js" } }, "sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw=="],
 
-    "@opendata-ai/site/@steamfield/ui": ["@steamfield/ui@0.5.0", "", { "peerDependencies": { "@types/react": "^19.2", "github-slugger": "^2.0.0", "react": "^19.2", "react-dom": "^19.2", "satteri": "^0.10.5", "shiki": "^4.5.0", "vue": "^3.5" }, "optionalPeers": ["@types/react", "github-slugger", "react", "react-dom", "satteri", "shiki", "vue"] }, "sha512-LxP/hSqP+mB9NRF0ey6oi8lwSxQF4wpGXbIX1d6EBVIIVBjWGDF7cOfEB0lEsWSNYbOtXrU+FckUMVxXfd6ptw=="],
+    "@opendata-ai/site/@steamfield/ui": ["@steamfield/ui@0.7.0", "", { "peerDependencies": { "@types/react": "^19.2", "github-slugger": "^2.0.0", "react": "^19.2", "react-dom": "^19.2", "satteri": "^0.10.5", "shiki": "^4.5.0", "vue": "^3.5" }, "optionalPeers": ["@types/react", "github-slugger", "react", "react-dom", "satteri", "shiki", "vue"] }, "sha512-hdz7Cx/Kva6k/W+9tJwv9KmBo0P7GhiiKZ1EGQhMbY5mmtMDyAWrclrdtSkMpT/fFOgHJ+1LoQ8a9d/Yw6Tmxg=="],
 
     "@opendata-ai/site/@testing-library/jest-dom": ["@testing-library/jest-dom@8.0.0", "", { "dependencies": { "@adobe/css-tools": "^4.4.0", "aria-query": "^5.0.0", "css.escape": "^1.5.1", "dom-accessibility-api": "^0.6.3", "picocolors": "^1.1.1", "redent": "^3.0.0" }, "peerDependencies": { "@testing-library/dom": ">=10 <11", "vitest": ">=5 <6" }, "optionalPeers": ["vitest"] }, "sha512-Nu45KEeFgP/ydCMipnisMblq6YHViqEFi3fKN0a40s+zdKDDD7vEPCEavS0i7i4RxmclcEIL8q2o42pu+WgNgg=="],
 
