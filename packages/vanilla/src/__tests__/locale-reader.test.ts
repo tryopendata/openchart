@@ -170,7 +170,7 @@ it.each([1, -1])('preserves tiny reader comparison precision for sign %s', (sign
     {
       id: 'value',
       label: 'B minus A',
-      absolute: `${sign < 0 ? '-' : ''}1e-25`,
+      absolute: `${sign < 0 ? '\u2212' : ''}1e-25`,
       unit: 'USD',
     },
   ]);
@@ -190,7 +190,7 @@ it('uses the locale minus sign for reader relative decreases', () => {
     {
       id: 'value',
       label: 'B minus A',
-      absolute: '-1234,5',
+      absolute: '\u22121234,5',
       unit: 'USD',
       relative: '\u221250\u00a0%',
       explanation: undefined,
