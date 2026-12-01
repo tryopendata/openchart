@@ -92,8 +92,16 @@ interface SliceData {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Group small slices (< threshold) into an "Other" category. */
-function groupSmallSlices(slices: SliceData[], threshold: number): SliceData[] {
+/**
+ * Group small slices (< threshold) into an "Other" category. The pooled slice's
+ * row carries its total under the encoded fields (or `label` without a
+ * category field), so `mark.data` agrees with the drawn slice (#160).
+ */
+function groupSmallSlices(
+  slices: SliceData[],
+  threshold: number,
+  fields: { category?: string; value: string },
+): SliceData[] {
   const total = slices.reduce((sum, s) => sum + s.value, 0);
   if (total === 0) return slices;
 
@@ -112,7 +120,7 @@ function groupSmallSlices(slices: SliceData[], threshold: number): SliceData[] {
     big.push({
       label: 'Other',
       value: otherValue,
-      originalRow: { label: 'Other', value: otherValue },
+      originalRow: { [fields.category ?? 'label']: 'Other', [fields.value]: otherValue },
     });
   }
 
@@ -213,7 +221,7 @@ export function computePieMarks(
   if (categoryField) {
     // Aggregate by category
     const categoryTotals = new Map<string, number>();
-    const categoryRows = new Map<string, DataRow>();
+    const categoryRows = new Map<string, DataRow[]>();
 
     for (const row of spec.data) {
       const cat = String(row[categoryField] ?? '');
@@ -221,19 +229,23 @@ export function computePieMarks(
       if (val === undefined || val < 0) continue;
 
       categoryTotals.set(cat, (categoryTotals.get(cat) ?? 0) + val);
-      if (!categoryRows.has(cat)) {
-        categoryRows.set(cat, row);
-      }
+      const rows = categoryRows.get(cat);
+      if (rows) rows.push(row);
+      else categoryRows.set(cat, [row]);
     }
 
     for (const [label, value] of categoryTotals) {
+      const rows = categoryRows.get(label) ?? [];
+      // A single-row slice keeps its source row (readers match it by
+      // reference). A repeated category's slice is the aggregate, so its row
+      // carries the total under the encoded fields, not the first row (#160).
       slices.push({
         label,
         value,
-        originalRow: categoryRows.get(label) ?? {
-          [categoryField]: label,
-          [valueChannel.field]: value,
-        },
+        originalRow:
+          rows.length === 1
+            ? rows[0]
+            : { [categoryField]: rows[0]?.[categoryField] ?? label, [valueChannel.field]: value },
       });
     }
   } else {
@@ -256,7 +268,10 @@ export function computePieMarks(
   slices.sort((a, b) => b.value - a.value);
 
   // Group small slices into "Other"
-  slices = groupSmallSlices(slices, SMALL_SLICE_THRESHOLD);
+  slices = groupSmallSlices(slices, SMALL_SLICE_THRESHOLD, {
+    category: categoryField,
+    value: valueChannel.field,
+  });
 
   // Compute pie layout
   const pieGenerator = d3Pie<SliceData>()

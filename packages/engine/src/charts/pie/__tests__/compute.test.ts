@@ -842,3 +842,46 @@ describe('donut center text fitting', () => {
     expect(marks).toEqual([]);
   });
 });
+
+describe('arc mark data matches the slice it draws (#160)', () => {
+  const arcs = (data: Record<string, unknown>[]) =>
+    compileChart(
+      {
+        mark: 'arc',
+        data,
+        encoding: {
+          theta: { field: 'amount', type: 'quantitative' },
+          color: { field: 'name', type: 'nominal' },
+        },
+      },
+      { width: 400, height: 300 },
+    ).marks.filter((mark) => mark.type === 'arc');
+
+  it('carries the total for a repeated category', () => {
+    const marks = arcs([
+      { name: 'A', amount: 1 },
+      { name: 'A', amount: 2 },
+      { name: 'B', amount: 4 },
+    ]);
+    const a = marks.find((mark) => mark.aria.label?.startsWith('A:'));
+    expect(a?.aria.label).toBe('A: 3 (42.9%)');
+    expect(a?.data).toEqual({ name: 'A', amount: 3 });
+  });
+
+  it('keeps the source row for a single-row slice', () => {
+    const rows = [
+      { name: 'A', amount: 1, note: 'x' },
+      { name: 'B', amount: 4, note: 'y' },
+    ];
+    const b = arcs(rows).find((mark) => mark.aria.label?.startsWith('B:'));
+    expect(b?.data).toBe(rows[1]);
+  });
+
+  it('carries the pooled total under the encoded fields for Other', () => {
+    const tail = Array.from({ length: 12 }, (_, i) => ({ name: `t${i}`, amount: 0.1 }));
+    const other = arcs([{ name: 'A', amount: 99 }, ...tail]).find((mark) =>
+      mark.aria.label?.startsWith('Other:'),
+    );
+    expect(other?.data).toEqual({ name: 'Other', amount: expect.closeTo(1.2, 10) });
+  });
+});
