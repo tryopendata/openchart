@@ -34,7 +34,7 @@ function interpolatorFromStops(stops: string[]): (t: number) => string {
  *
  * - If palette is an array of color stops, use directly
  * - If palette is a string name, look it up in theme sequential then diverging
- * - If no palette specified, use the first sequential palette from the theme
+ * - If no palette specified, use the default sequential palette from the theme
  */
 function resolvePalette(palette: string | string[] | undefined, theme: ResolvedTheme): string[] {
   if (Array.isArray(palette)) return palette;
@@ -47,9 +47,7 @@ function resolvePalette(palette: string | string[] | undefined, theme: ResolvedT
     if (divPalettes[palette]) return divPalettes[palette];
   }
 
-  // Default: first sequential palette
-  const firstSeqKey = Object.keys(seqPalettes)[0];
-  return firstSeqKey ? seqPalettes[firstSeqKey] : ['#deebf7', '#08519c'];
+  return seqPalettes[theme.colors.defaultSequential] ?? ['#deebf7', '#08519c'];
 }
 
 /**

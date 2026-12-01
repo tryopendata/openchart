@@ -1438,6 +1438,8 @@ export interface ThemeConfig {
         hairline?: TokenValue;
         /** Sequential palettes keyed by name. Each is an array of color stops. */
         sequential?: Record<string, TokenValue[]>;
+        /** Default sequential ramp key. Unknown or omitted names use the first merged ramp. */
+        defaultSequential?: string;
         /** Diverging palettes keyed by name. Each is an array of color stops with a neutral midpoint. */
         diverging?: Record<string, TokenValue[]>;
         /** Background color. Accepts a TokenValue for light/dark pairs. */

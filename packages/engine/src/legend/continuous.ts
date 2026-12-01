@@ -8,10 +8,9 @@
  *
  * Color resolution deliberately mirrors the mark path (`buildSequentialColorScale`
  * / `buildBinnedColorScale` in layout/scales.ts plus `applyColorScaleRange`):
- * an explicit `scale.range` wins, otherwise the theme's first sequential
- * palette applies. Because the sequential/diverging palettes are identical in
- * light and dark themes (only text/axis colors adapt), the legend matches the
- * dark-adapted mark ramp exactly with no extra work.
+ * an explicit `scale.range` wins, otherwise the theme's default sequential
+ * palette applies. The resolved theme already carries mode-specific stops,
+ * so the legend reads the same dark-adapted ramp as the marks.
  */
 
 import type {
@@ -209,7 +208,7 @@ function isDivergingRamp(colors: string[], theme: ResolvedTheme): boolean {
 
 /**
  * Resolve the color list the marks will use, mirroring
- * `applyColorScaleRange`: explicit range wins, otherwise the theme's first
+ * `applyColorScaleRange`: explicit range wins, otherwise the theme's default
  * sequential palette (categorical endpoints as a last resort).
  */
 function resolveRampColors(channel: EncodingChannel, theme: ResolvedTheme): string[] {
@@ -219,7 +218,7 @@ function resolveRampColors(channel: EncodingChannel, theme: ResolvedTheme): stri
     const scheme = resolveThemeScheme(channel.scale.scheme, theme);
     if (scheme) return channel.scale.reverse ? [...scheme].reverse() : scheme;
   }
-  return Object.values(theme.colors.sequential)[0] ?? theme.colors.categorical;
+  return theme.colors.sequential[theme.colors.defaultSequential] ?? theme.colors.categorical;
 }
 
 /** Clamp the bar width into the preferred band without exceeding available space. */

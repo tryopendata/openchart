@@ -43,6 +43,8 @@ function themeConfigToPartial(config: ThemeConfig, base: ThemeBase): Partial<The
     if (Array.isArray(config.colors)) {
       colors.categorical = config.colors;
     } else {
+      const { defaultSequential } = config.colors;
+      if (typeof defaultSequential === 'string') colors.defaultSequential = defaultSequential;
       if (config.colors.categorical)
         colors.categorical = config.colors.categorical.map(resolveTokenLight);
       if (config.colors.categoricalFill)
@@ -419,12 +421,17 @@ export function resolveTheme(
   const authoredColors =
     userTheme?.colors && !Array.isArray(userTheme.colors) ? userTheme.colors : {};
   const rampPairs = userTheme ? collectRampPairs(userTheme) : undefined;
+  const { sequential, defaultSequential } = merged.colors;
   return {
     ...merged,
     _authored: userTheme,
     colors: {
       ...merged.colors,
       neutral,
+      defaultSequential:
+        typeof defaultSequential === 'string' && Object.hasOwn(sequential, defaultSequential)
+          ? defaultSequential
+          : (Object.keys(sequential)[0] ?? ''),
       annotationMarkerFill:
         authoredColors.annotationMarkerFill === undefined
           ? neutral.surface

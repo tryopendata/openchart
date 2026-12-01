@@ -127,7 +127,17 @@ interface StyleDiff {
   v9: unknown;
 }
 function styleDiff(v8: Signature['style'], v9: Signature['style']): StyleDiff[] {
-  const before = flatten(v8);
+  // v8 selected the first sequential ramp; the new key records that same choice.
+  const theme = v8.theme;
+  if (!theme || typeof theme !== 'object' || !('colors' in theme))
+    throw new Error('Fixture theme colors are missing');
+  const colors = theme.colors;
+  if (!colors || typeof colors !== 'object' || !('sequential' in colors))
+    throw new Error('Fixture sequential ramps are missing');
+  const sequential = colors.sequential;
+  if (!sequential || typeof sequential !== 'object' || Array.isArray(sequential))
+    throw new Error('Fixture sequential ramps must be a record');
+  const before = { 'theme.colors.defaultSequential': Object.keys(sequential)[0], ...flatten(v8) };
   const after = flatten(v9);
   const diffs: StyleDiff[] = [];
   for (const [path, value] of Object.entries(before))
@@ -136,6 +146,16 @@ function styleDiff(v8: Signature['style'], v9: Signature['style']): StyleDiff[] 
     if (!(path in before)) diffs.push({ path, v8: undefined, v9: value });
   return diffs;
 }
+
+it('derives additive ramp metadata from the fixture palette order', () => {
+  const sequential = { green: ['#0f0'], blue: ['#00f'] };
+  expect(
+    styleDiff(
+      { theme: { colors: { sequential } } },
+      { theme: { colors: { sequential, defaultSequential: 'green' } } },
+    ),
+  ).toEqual([]);
+});
 
 interface CategoryDelta {
   /** Largest absolute px difference over numeric values present on both sides. */

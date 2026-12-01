@@ -279,6 +279,9 @@ export function compileTileMapFrame(
     isDarkMode,
     watermark,
     chromeLayout,
+    (spec.palette === undefined
+      ? theme.colors.sequential[theme.colors.defaultSequential]
+      : resolveThemeScheme(tilemapSpec.palette, theme)) ?? SEQUENTIAL_PALETTES.blue,
     scope,
   );
 }
@@ -296,6 +299,7 @@ function compileQuantitative(
   isDarkMode: boolean | undefined,
   watermark: boolean,
   chromeLayout: 'subtract' | 'grow' | 'notes',
+  paletteStops: string[],
   scope?: TileMapPlaybackScope,
 ): TileMapLayout {
   const stateField = tilemapSpec.encoding.state.field;
@@ -317,7 +321,6 @@ function compileQuantitative(
   const min = values.length > 0 ? Math.min(...values) : 0;
   const max = values.length > 0 ? Math.max(...values) : 100;
 
-  const paletteStops = resolveThemeScheme(tilemapSpec.palette, theme) ?? SEQUENTIAL_PALETTES.blue;
   const baseColor = isDarkMode ? paletteStops[0] : paletteStops[paletteStops.length - 1];
   // Floor the low end high enough that the lightest tile is still a value and
   // not an empty cell. Dark mode needs more of it: a 15%-alpha tile on near

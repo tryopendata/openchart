@@ -23,6 +23,18 @@ export function validateThemeRamps(
   errors: ValidationError[],
 ): void {
   if (!isObject(theme.colors)) return;
+  if (
+    theme.colors.defaultSequential !== undefined &&
+    typeof theme.colors.defaultSequential !== 'string'
+  ) {
+    errors.push({
+      code: 'INVALID_TYPE',
+      path: `${themePath}${jsonPointer('colors', 'defaultSequential')}`,
+      message: 'theme.colors.defaultSequential must be a string naming a sequential ramp.',
+      suggestion:
+        'Use a ramp key such as "blue", or omit defaultSequential to use the first merged sequential ramp.',
+    });
+  }
   for (const kind of ['sequential', 'diverging'] as const) {
     const ramps = theme.colors[kind];
     if (ramps === undefined) continue;

@@ -145,14 +145,14 @@ export function checkSchemeUnused(
   }
 }
 
-/** Palette names the map compile path actually supports (sequential only). */
+/** Sequential and diverging palette names supported by map compilation. */
 export const MAP_PALETTE_NAMES = /* @__PURE__ */ (() =>
   Object.keys({ ...SEQUENTIAL_PALETTES, ...DIVERGING_PALETTES }).join(', '))();
 
 /**
- * Map color channels resolve scale.scheme against SEQUENTIAL_PALETTES with a
- * silent fallback to blue — a typo'd scheme would render the default palette
- * with no signal. Reject names outside the map's supported set here instead.
+ * Map color channels resolve named schemes against theme palettes, with a
+ * silent fallback to the theme's default sequential ramp (blue unless set).
+ * Reject unsupported names here so a typo cannot silently choose default colors.
  * Categorical channels never read schemes at all (colors come from
  * scale.domain/scale.range), so any scheme there is dead config.
  */
@@ -180,7 +180,7 @@ export function checkMapSchemeName(
       message: `Spec error: ${channelPath.join('.')}.scale.scheme "${scale.scheme}" is not a supported map palette`,
       path: jsonPointer(...channelPath, 'scale', 'scheme'),
       code: 'INVALID_VALUE',
-      suggestion: `Maps support sequential and diverging palettes: ${MAP_PALETTE_NAMES}. The default is "blue".`,
+      suggestion: `Maps support sequential and diverging palettes: ${MAP_PALETTE_NAMES}. The default is the theme's default sequential ramp ("blue" unless colors.defaultSequential is set).`,
     });
   }
 }

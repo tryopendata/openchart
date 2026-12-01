@@ -212,3 +212,182 @@ it('quotes a page data URL so a quote in it cannot break the src rule', async ()
     "@font-face { font-family: 'Quote'; font-weight: 400; font-style: normal; src: url('data:font/woff2;name=a\\'b;base64,AQID') format('woff2'); }",
   );
 });
+
+function weightedSVG(weights: number[], style = 'normal'): SVGElement {
+  const root = svg('Brand', style);
+  root.replaceChildren();
+  for (const weight of weights) {
+    const text = svg('Brand', style).firstChild!;
+    if (!(text instanceof SVGElement)) throw new Error('Expected SVG text');
+    text.setAttribute('font-weight', String(weight));
+    text.textContent = `Weight ${weight}`;
+    root.appendChild(text);
+  }
+  return root;
+}
+
+it('embeds a supplied variable face once for all used weights in its range', async () => {
+  const root = weightedSVG([100, 400, 700, 900]);
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: [{ family: 'Brand', weight: '100 900', data: new Uint8Array([1, 2, 3]) }],
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    "@font-face { font-family: 'Brand'; font-weight: 100 900; font-style: normal; src: url('data:font/woff2;base64,AQID') format('woff2'); }",
+  );
+  expect(warnings).toEqual([]);
+});
+
+it.each([
+  { fonts: [{ family: 'Brand', weight: 400, data: new Uint8Array([1]) }] },
+  { fonts: [{ family: 'Brand', weight: '100 600', data: new Uint8Array([2]) }] },
+])('warns when supplied fonts do not cover the used face (%j)', async ({ fonts }) => {
+  const root = weightedSVG([700]);
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts,
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs')).toBeNull();
+  expect(warnings).toEqual([
+    { family: 'Brand', weight: '700', style: 'normal', reason: 'no-source' },
+  ]);
+});
+
+it.each([
+  false,
+  true,
+])('prefers a single weight over a range regardless of order (%s)', async (reverse) => {
+  const root = weightedSVG([700]);
+  const fonts = [
+    { family: 'Brand', weight: 700, data: new Uint8Array([7]) },
+    { family: 'Brand', weight: '100 900', data: new Uint8Array([1]) },
+  ];
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: reverse ? fonts.reverse() : fonts,
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    "@font-face { font-family: 'Brand'; font-weight: 700; font-style: normal; src: url('data:font/woff2;base64,Bw==') format('woff2'); }",
+  );
+  expect(warnings).toEqual([]);
+});
+
+it.each([
+  'bold-ish',
+  '900 100',
+  '',
+  '100 900 extra',
+])('treats invalid supplied weight %j as 400', async (weight) => {
+  const root = weightedSVG([400, 700]);
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: [{ family: 'Brand', weight, data: new Uint8Array([1]) }],
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    "@font-face { font-family: 'Brand'; font-weight: 400; font-style: normal; src: url('data:font/woff2;base64,AQ==') format('woff2'); }",
+  );
+  expect(warnings).toEqual([
+    { family: 'Brand', weight: '700', style: 'normal', reason: 'no-source' },
+  ]);
+});
+
+it('places a matching single face after an embedded range even when bold text comes first', async () => {
+  const root = weightedSVG([700, 400]);
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: [
+      { family: 'Brand', weight: 700, data: new Uint8Array([7]) },
+      { family: 'Brand', weight: '100 900', data: new Uint8Array([1]) },
+    ],
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    "@font-face { font-family: 'Brand'; font-weight: 100 900; font-style: normal; src: url('data:font/woff2;base64,AQ==') format('woff2'); }\n" +
+      "@font-face { font-family: 'Brand'; font-weight: 700; font-style: normal; src: url('data:font/woff2;base64,Bw==') format('woff2'); }",
+  );
+  expect(warnings).toEqual([]);
+});
+
+it.each([
+  { weight: '1 99', weights: [1, 99] },
+  { weight: '900 1000', weights: [900, 1000] },
+  { weight: '450.5 550.5', weights: [450.5, 550.5] },
+])('matches CSS numeric weight boundaries for range $weight', async ({ weight, weights }) => {
+  const root = weightedSVG(weights);
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: [{ family: 'Brand', weight, data: new Uint8Array([1]) }],
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    `@font-face { font-family: 'Brand'; font-weight: ${weight}; font-style: normal; src: url('data:font/woff2;base64,AQ==') format('woff2'); }`,
+  );
+  expect(warnings).toEqual([]);
+});
+
+it.each([
+  { weights: [400, 700], narrowFirst: false },
+  { weights: [700, 400], narrowFirst: false },
+  { weights: [400, 700], narrowFirst: true },
+  { weights: [700, 400], narrowFirst: true },
+])('selects and emits the narrower overlapping face consistently ($weights, narrow first: $narrowFirst)', async ({
+  weights,
+  narrowFirst,
+}) => {
+  const root = weightedSVG(weights);
+  const fonts = [
+    { family: 'Brand', weight: '100 900', data: new Uint8Array([1]) },
+    { family: 'Brand', weight: '500 800', data: new Uint8Array([2]) },
+  ];
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: narrowFirst ? fonts.reverse() : fonts,
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    "@font-face { font-family: 'Brand'; font-weight: 100 900; font-style: normal; src: url('data:font/woff2;base64,AQ==') format('woff2'); }\n" +
+      "@font-face { font-family: 'Brand'; font-weight: 500 800; font-style: normal; src: url('data:font/woff2;base64,Ag==') format('woff2'); }",
+  );
+  expect(warnings).toEqual([]);
+});
+
+it('treats a range on used text as weight 400', async () => {
+  const root = weightedSVG([400]);
+  root.querySelector('text')!.setAttribute('font-weight', '100 900');
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: [
+      { family: 'Brand', weight: 400, data: new Uint8Array([1]) },
+      { family: 'Brand', weight: '100 900', data: new Uint8Array([2]) },
+    ],
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    "@font-face { font-family: 'Brand'; font-weight: 400; font-style: normal; src: url('data:font/woff2;base64,AQ==') format('woff2'); }",
+  );
+  expect(warnings).toEqual([]);
+});
+
+it.each([
+  { weights: [400, 600] },
+  { weights: [600, 400] },
+])('keeps equal-span range selection and CSS order consistent ($weights)', async ({ weights }) => {
+  const root = weightedSVG(weights);
+  const warnings: unknown[] = [];
+  await embedFonts(root, {
+    fonts: [
+      { family: 'Brand', weight: '100 500', data: new Uint8Array([1]) },
+      { family: 'Brand', weight: '300 700', data: new Uint8Array([2]) },
+    ],
+    onFontWarning: (warning) => warnings.push(warning),
+  });
+  expect(root.querySelector('defs > style')?.textContent).toBe(
+    "@font-face { font-family: 'Brand'; font-weight: 300 700; font-style: normal; src: url('data:font/woff2;base64,Ag==') format('woff2'); }\n" +
+      "@font-face { font-family: 'Brand'; font-weight: 100 500; font-style: normal; src: url('data:font/woff2;base64,AQ==') format('woff2'); }",
+  );
+  expect(warnings).toEqual([]);
+});

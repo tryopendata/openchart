@@ -40,6 +40,19 @@ const csvString = table.export("csv");
 
 Table CSV export respects the current sort and search state but exports all rows (ignores pagination), so you get the full filtered dataset.
 
+### Supplied export fonts
+
+Pass `fonts` to SVG-with-fonts, PNG or JPG export when the font bytes are available to your application. A supplied family, weight and style takes precedence over page stylesheets. `format` defaults to `'woff2'`, `style` to `'normal'`, and `weight` to `400`.
+
+```ts
+const svg = await chart.export('svg-with-fonts', {
+  fonts: [{ family: 'Example Sans', weight: '100 900', data: fontBytes }],
+  onFontWarning: (warning) => console.warn(warning),
+});
+```
+
+A two-number weight string is an inclusive variable-font range (from 1 through 1000, lower bound first). The export embeds it once with that `font-weight` range and uses it for every covered text weight. A matching single weight takes precedence over a range; among overlapping ranges, the narrowest wins. Equal spans use the first supplied match. Faces are emitted widest first and singles last so CSS uses the same precedence. Invalid weights such as `'bold-ish'` or `'900 100'` fall back to a single weight of 400. Text outside the supplied weights still needs a page font source or produces an `onFontWarning` callback.
+
 ### Animated GIF export
 
 GIF export captures a chart's entrance animation as a looping (or play-once) image. It's the format to reach for when you need an animated chart to autoplay inline somewhere that blocks iframes, video players, and animated SVG, like a Substack or newsletter article.
