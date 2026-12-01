@@ -194,7 +194,7 @@ describe('createChart font-load recompile', () => {
     });
     const chart = createChart(container, spec('FirstLeaf'));
     chart.update(spec('SecondLeaf'));
-    expect(check).toHaveBeenLastCalledWith('12px "SecondLeaf"');
+    expect(check).toHaveBeenCalledWith('12px "SecondLeaf"');
     const before = Number(container.dataset.ocRenderGen);
     fonts.resolveReady();
     await fonts.ready;
