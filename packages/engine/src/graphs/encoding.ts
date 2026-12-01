@@ -221,9 +221,7 @@ export function resolveNodeVisuals(
       const colorMin = min(values) ?? 0;
       const colorMax = max(values) ?? 1;
 
-      // Use first sequential palette
-      const seqPalettes = Object.values(theme.colors.sequential);
-      const palette = seqPalettes.length > 0 ? seqPalettes[0] : ['#ccc', '#333'];
+      const palette = theme.colors.sequential[theme.colors.defaultSequential] ?? ['#ccc', '#333'];
 
       const domain =
         scaleConfig?.domain && scaleConfig.domain.length === 2
@@ -413,8 +411,7 @@ export function resolveEdgeVisuals(
       const colorMin = min(values) ?? 0;
       const colorMax = max(values) ?? 1;
 
-      const seqPalettes = Object.values(theme.colors.sequential);
-      const palette = seqPalettes.length > 0 ? seqPalettes[0] : ['#ccc', '#333'];
+      const palette = theme.colors.sequential[theme.colors.defaultSequential] ?? ['#ccc', '#333'];
 
       const domain =
         scaleConfig?.domain && scaleConfig.domain.length === 2

@@ -167,7 +167,8 @@ export function applyColorScaleRange(
   }
 
   if (scales.color.type === 'sequential') {
-    const seqStops = Object.values(theme.colors.sequential)[0] ?? theme.colors.categorical;
+    const seqStops =
+      theme.colors.sequential[theme.colors.defaultSequential] ?? theme.colors.categorical;
     (scales.color.scale as unknown as ScaleLinear<string, string>).range([
       seqStops[0],
       seqStops[seqStops.length - 1],
@@ -180,7 +181,8 @@ export function applyColorScaleRange(
     // Binned color scales: replace the placeholder colors with the theme's
     // sequential ramp, sampled to the class count. Same ramp the gradient
     // legend and continuous marks use.
-    const seqStops = Object.values(theme.colors.sequential)[0] ?? theme.colors.categorical;
+    const seqStops =
+      theme.colors.sequential[theme.colors.defaultSequential] ?? theme.colors.categorical;
     const scale = scales.color.scale as unknown as ScaleQuantile<string>;
     scale.range(sampleRampColors(seqStops, scale.range().length));
   } else {

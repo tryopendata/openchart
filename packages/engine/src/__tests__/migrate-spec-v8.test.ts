@@ -318,7 +318,10 @@ it.each(v8Fixtures)('preserves released v8 styling: $name', ({ source, expected 
   expect(layout.theme.chrome).toEqual(expected.chrome);
   const { gridlineZero, mapInteriorBorder, mapOutlineBorder, muted, ...releasedColors } =
     layout.theme.colors;
-  expect(releasedColors).toEqual(expected.colors);
+  expect(releasedColors).toEqual({
+    ...expected.colors,
+    defaultSequential: Object.keys(expected.colors.sequential)[0],
+  });
   expect(muted).toBe(layout.theme.isDark ? '#52525b' : '#d4d4d8');
   expect(gridlineZero).toBe(layout.theme.colors.gridline);
   // Map roles were introduced after the released capture.

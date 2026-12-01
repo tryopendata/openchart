@@ -100,7 +100,8 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   }
 
   // Map color channels resolve scale.scheme against the sequential palettes
-  // with a silent blue fallback; reject unsupported names here instead.
+  // with a silent fallback to the theme's default sequential ramp (blue unless set);
+  // reject unsupported names here instead.
   const mapEncoding = spec.encoding as Record<string, unknown>;
   if (mapEncoding.color && typeof mapEncoding.color === 'object') {
     checkMapSchemeName(mapEncoding.color as Record<string, unknown>, ['encoding', 'color'], errors);

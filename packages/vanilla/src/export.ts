@@ -22,7 +22,9 @@ import { copyComputedThemeProperties, injectThemeStyleBlock } from './theme-styl
 /** Font bytes to embed in an exported SVG or PNG, instead of finding them in the page's stylesheets. */
 export interface ExportFont {
   family: string;
-  /** CSS weight, e.g. 400 or '400'. Defaults to 400. */
+  /** CSS weight (400, 'bold') or inclusive variable-font range ('100 900').
+   * Defaults to 400; invalid weights and reversed ranges also use 400.
+   * A matching single weight takes precedence; otherwise the narrowest range wins. */
   weight?: number | string;
   /** Defaults to 'normal'. */
   style?: 'normal' | 'italic';

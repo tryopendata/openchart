@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- `theme.colors.defaultSequential` selects a named ramp from the merged sequential palettes for chart scales and legends, geo map choropleths and legends, tile map colors and legends, graph colors and table heatmaps. Unknown names fall back to the first ramp; dark mode keeps the selected key.
+
+### Fixed
+
+- Supplied export fonts accept variable-font weight ranges such as `'100 900'`, embed each used face once with its range, and cover every used weight inside it. Matching single weights take precedence, then narrower overlapping ranges. CSS rules emit widest ranges first and single weights last. Invalid weights fall back to 400.
+
 ## [9.7.1] - 2026-12-01
 
 Fixes for pie mark data, priority-table disclosures and reader pins, plus review fixes for the 9.7.0 theme work.

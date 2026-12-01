@@ -4833,6 +4833,10 @@
                   },
                   "description": "Sequential palettes keyed by name. Each is an array of color stops."
                 },
+                "defaultSequential": {
+                  "type": "string",
+                  "description": "Default sequential ramp key. Unknown or omitted names use the first merged ramp."
+                },
                 "diverging": {
                   "type": "object",
                   "additionalProperties": {

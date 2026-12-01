@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compileChart } from '../../../compile';
 import { validateSpec } from '../../validate';
 
 const leaf = {
@@ -41,5 +42,47 @@ describe('layer leaf locale validation', () => {
     expect(errorsOf({ layer: [leaf, { ...leaf, theme: { locale: {} } }] })).toEqual([
       '/layer/1/theme/locale INVALID_TYPE',
     ]);
+  });
+});
+
+describe('default sequential ramp validation', () => {
+  it.each([
+    null,
+    7,
+    {},
+    [],
+  ])('rejects non-string default %j with a path and suggestion', (defaultSequential) => {
+    expect(validateSpec({ ...leaf, theme: { colors: { defaultSequential } } }).errors).toEqual([
+      {
+        code: 'INVALID_TYPE',
+        path: '/theme/colors/defaultSequential',
+        message: 'theme.colors.defaultSequential must be a string naming a sequential ramp.',
+        suggestion:
+          'Use a ramp key such as "blue", or omit defaultSequential to use the first merged sequential ramp.',
+      },
+    ]);
+  });
+  it('reports invalid defaults inside layer leaves', () => {
+    expect(
+      errorsOf({ layer: [{ ...leaf, theme: { colors: { defaultSequential: false } } }] }),
+    ).toEqual(['/layer/0/theme/colors/defaultSequential INVALID_TYPE']);
+  });
+  it('accepts unknown names without validation errors', () => {
+    expect(
+      validateSpec({ ...leaf, theme: { colors: { defaultSequential: 'unknown' } } }).errors,
+    ).toEqual([]);
+    const warnings: string[] = [];
+    const layout = compileChart(
+      { ...leaf, theme: { colors: { defaultSequential: 'unknown' } } },
+      {
+        width: 600,
+        height: 400,
+        onWarn: (warning) => warnings.push(warning),
+      },
+    );
+    expect(layout.theme.colors.defaultSequential).toBe(
+      Object.keys(layout.theme.colors.sequential)[0],
+    );
+    expect(warnings).toEqual([]);
   });
 });

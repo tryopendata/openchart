@@ -965,6 +965,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "#57a072",
         "#9981c3",
       ],
+      "defaultSequential": "blue",
       "diverging": {
         "brownTeal": [
           "#8c510a",
@@ -1906,6 +1907,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "#57a072",
         "#9981c3",
       ],
+      "defaultSequential": "blue",
       "diverging": {
         "brownTeal": [
           "#8c510a",
@@ -3249,6 +3251,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
         "#57a072",
         "#9981c3",
       ],
+      "defaultSequential": "blue",
       "diverging": {
         "brownTeal": [
           "#8c510a",
@@ -4042,6 +4045,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         "#57a072",
         "#9981c3",
       ],
+      "defaultSequential": "blue",
       "diverging": {
         "brownTeal": [
           "#8c510a",

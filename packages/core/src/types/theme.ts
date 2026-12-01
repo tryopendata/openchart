@@ -60,6 +60,8 @@ export interface ThemeColors {
   hairline: string;
   /** Sequential palettes keyed by name. Each is an array of color stops from light to dark. */
   sequential: Record<string, string[]>;
+  /** Default sequential ramp key; resolved to the first ramp when omitted or unknown. */
+  defaultSequential?: string;
   /** Diverging palettes keyed by name. Each is an array of color stops with a neutral midpoint. */
   diverging: Record<string, string[]>;
   /** Background color for the visualization container. */
@@ -111,6 +113,8 @@ export interface ThemeColors {
  * neutral ramp derived from the theme's own text/background pair.
  */
 export interface ResolvedThemeColors extends ThemeColors {
+  /** Key of the default sequential ramp in the merged palette record. */
+  defaultSequential: string;
   /** Grays derived by mixing `text` toward `background`. */
   neutral: NeutralRamp;
 }

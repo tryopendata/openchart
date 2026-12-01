@@ -19,11 +19,32 @@ function inheritedFontProperty(element: SVGElement, root: SVGElement, property: 
   return '';
 }
 
-function weightOf(value: string): string {
+function weightRangeOf(value: string): string {
   const weight = value.trim().toLowerCase();
   if (weight === 'normal') return '400';
   if (weight === 'bold') return '700';
-  return /^\d{3}$/.test(weight) ? weight : '400';
+  const weights = weight.split(/\s+/).map(Number);
+  const [min, max = min] = weights;
+  return /^\d*\.?\d+(\s+\d*\.?\d+)?$/.test(weight) && min >= 1 && max <= 1000 && min <= max
+    ? weights.join(' ')
+    : '400';
+}
+function weightOf(value: string): string {
+  const weight = weightRangeOf(value);
+  return weight.includes(' ') ? '400' : weight;
+}
+function weightSpan(face: Face): number {
+  const [min, max] = face.weight.split(' ').map(Number);
+  return max === undefined ? -1 : max - min;
+}
+function matchesFace(source: Face, face: Face): boolean {
+  const [min, max = min] = source.weight.split(' ').map(Number);
+  return (
+    source.family === face.family &&
+    source.style === face.style &&
+    Number(face.weight) >= min &&
+    Number(face.weight) <= max
+  );
 }
 function styleOf(value: string): string {
   return value.trim().toLowerCase() === 'italic' ? 'italic' : 'normal';
@@ -82,13 +103,7 @@ function findFontFaceRules(used: Face[]): Map<string, Source[]> {
       const source = sourceOf(rule.style.getPropertyValue('src'));
       if (!source) continue;
       for (const face of used) {
-        const range = rawWeight.trim().split(/\s+/).map(Number);
-        const matches =
-          (range.length === 1 && weightOf(rawWeight) === face.weight) ||
-          (range.length === 2 &&
-            Number(face.weight) >= range[0] &&
-            Number(face.weight) <= range[1]);
-        if (face.family !== family || face.style !== style || !matches) continue;
+        if (!matchesFace({ family, weight: weightRangeOf(rawWeight), style }, face)) continue;
         try {
           const unicodeRange = rule.style.getPropertyValue('unicode-range');
           const entries = found.get(key(face)) ?? [];
@@ -154,23 +169,24 @@ export async function embedFonts(
   const sources = findFontFaceRules(used);
   const explicit = new Map(
     (options?.fonts ?? []).map((font) => {
-      const face = {
-        family: font.family,
-        weight: weightOf(String(font.weight ?? '400')),
-        style: styleOf(font.style ?? 'normal'),
-      };
       const format = font.format ?? 'woff2';
-      return [
-        key(face),
-        { ...face, format, url: `data:font/${format};base64,${base64(font.data)}` },
-      ] as const;
+      const source: Source = {
+        family: font.family,
+        weight: weightRangeOf(String(font.weight ?? '400')),
+        style: styleOf(font.style ?? 'normal'),
+        format,
+        url: `data:font/${format};base64,${base64(font.data)}`,
+      };
+      return [key(source), source] as const;
     }),
   );
-  const embedded: Embedded[] = [];
+  const suppliedFonts = [...explicit.values()].sort((a, b) => weightSpan(a) - weightSpan(b));
+  const embedded = new Set<Embedded>();
   for (const face of used) {
-    const supplied = explicit.get(key(face));
+    const supplied =
+      explicit.get(key(face)) ?? suppliedFonts.find((source) => matchesFace(source, face));
     if (supplied) {
-      embedded.push(supplied);
+      embedded.add(supplied);
       continue;
     }
     const faceSources = sources.get(key(face));
@@ -184,13 +200,13 @@ export async function embedFonts(
     let warned = false;
     for (const source of faceSources) {
       if (source.url.startsWith('data:')) {
-        embedded.push(source);
+        embedded.add(source);
         continue;
       }
       try {
         const response = await fetch(source.url);
         if (!response.ok) throw new Error('Font fetch failed');
-        embedded.push({
+        embedded.add({
           ...source,
           url: `data:font/${source.format};base64,${base64(await response.arrayBuffer())}`,
         });
@@ -203,5 +219,10 @@ export async function embedFonts(
       }
     }
   }
-  injectFontsIntoSVG(svg, embedded);
+  // Later CSS faces win ties: narrower ranges follow wider ones, singles last.
+  // For equal spans the first supplied match must also win in CSS.
+  const fonts = [...embedded].sort(
+    (a, b) => weightSpan(b) - weightSpan(a) || suppliedFonts.indexOf(b) - suppliedFonts.indexOf(a),
+  );
+  injectFontsIntoSVG(svg, fonts);
 }

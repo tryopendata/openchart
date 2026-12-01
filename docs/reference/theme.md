@@ -39,6 +39,7 @@ Single colors accept `TokenValue` (`string | { light: string; dark: string }`). 
 | `colors.categorical` | Six-hue palette | Nominal-series stroke palette |
 | `colors.categoricalFill` | Default fill palette; inherits an authored categorical palette when omitted | Quieter fill colors for area-filling marks |
 | `colors.sequential` / `diverging` | Named palette maps | Numeric color scales. Each stop is a color string or a `{ light, dark }` pair; dark mode uses the `dark` stop. |
+| `colors.defaultSequential` | First merged sequential ramp (`blue`) | Default sequential ramp for numeric chart colors and legends, geo map choropleths and legends, tile map colors and legends, graph node/edge colors and table heatmaps. Omitted, unknown or empty names use the first merged sequential ramp. Non-string names are invalid in specs; option themes fall back. Explicit ranges, schemes, tile map palettes and table palettes take precedence. |
 | `colors.background` | `transparent` | Visualization background; opaque surfaces derive from the neutral surface |
 | `colors.text` | `#09090b` | Main text ink |
 | `colors.gridline` | `rgba(0,0,0,0.08)` | Grid lines |
@@ -52,6 +53,24 @@ Single colors accept `TokenValue` (`string | { light: string; dark: string }`). 
 | `colors.annotationMarkerFill` / `annotationPlate` | Resolved neutral surface | Marker interior and label plate; explicit colors win |
 
 Generic `annotationFill` and `annotationText` retain their other uses. See [Theming tokens](../theming-tokens.md) for the complete token and dark-mode mapping.
+
+Choose a ramp added by your theme without replacing a built-in palette:
+
+```ts
+const theme: ThemeConfig = {
+  colors: {
+    defaultSequential: 'ocean',
+    sequential: {
+      ocean: [
+        { light: '#eeffff', dark: '#112233' },
+        { light: '#003344', dark: '#88ccdd' },
+      ],
+    },
+  },
+};
+```
+
+`resolveTheme()` resolves `colors.defaultSequential` to a key of the merged ramp record. Dark mode keeps that key and selects the ramp's dark stops. Themes that omit it keep the existing first-ramp behavior. Quantitative tile maps use the ramp's high endpoint in light mode or low endpoint in dark mode for their opacity scale; an explicit `palette` wins.
 
 ### Fonts, chrome, and spacing
 
