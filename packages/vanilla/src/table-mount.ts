@@ -1,4 +1,4 @@
-import { applyPriorityTable } from './table-responsive';
+import { applyPriorityTable, openDisclosureRows } from './table-responsive';
 /**
  * Table mount API: the main entry point for vanilla JS table usage.
  *
@@ -235,6 +235,8 @@ export function createTable(
   // Debounce timers
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Open row disclosures read from the wrapper a render is replacing. */
+  let carriedOpenRows: Set<string> | null = null;
 
   const isControlled = options?.externalState !== undefined;
   const selectMode = options?.interaction === 'select' || options?.interaction === 'edit';
@@ -343,7 +345,13 @@ export function createTable(
 
     wrapperElement.classList.toggle('oc-table--cards', presentation.mode === 'cards');
     if (currentLayout)
-      applyPriorityTable(wrapperElement, currentLayout, presentation.mode === 'priority');
+      applyPriorityTable(
+        wrapperElement,
+        currentLayout,
+        presentation.mode === 'priority',
+        carriedOpenRows ?? undefined,
+      );
+    carriedOpenRows = null;
 
     if (currentSpec.density !== undefined) return;
 
@@ -398,8 +406,9 @@ export function createTable(
       cleanupKeyboard = null;
     }
 
-    // Clean up previous render
+    // Clean up previous render, carrying open row disclosures to the new one
     if (wrapperElement?.parentNode) {
+      carriedOpenRows = openDisclosureRows(wrapperElement);
       wrapperElement.parentNode.removeChild(wrapperElement);
       wrapperElement = null;
     }
@@ -858,7 +867,13 @@ export function createTable(
 
   // Set up responsive resize with breakpoint detection
   if (options?.autoResize !== false) {
-    disconnectResize = observeResize(container, () => {
+    // A table's height comes from its rows, so only a width change needs a new
+    // layout. Re-rendering on height would replace an open row disclosure as
+    // soon as opening it grows an auto-height container (#158).
+    let lastWidth: number | null = null;
+    disconnectResize = observeResize(container, (width) => {
+      if (lastWidth !== null && width === lastWidth) return;
+      lastWidth = width;
       if (resizeDebounceTimer !== null) {
         clearTimeout(resizeDebounceTimer);
       }
