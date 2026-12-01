@@ -63,7 +63,7 @@ it.each([
     root: 'svg.oc-map',
     mount: (host: HTMLElement) => createGeoMap(host, map, { autoResize: false }),
   },
-])('$name redraws for the latest font and ignores the superseded load', async ({ mount, root }) => {
+])('$name handles the latest font and ignores the superseded load', async ({ mount, root }) => {
   let resolveA = () => {};
   let resolveB = () => {};
   const readyA = new Promise<void>((resolve) => {
@@ -100,7 +100,7 @@ it.each([
     resolveB();
     await readyB;
     await Promise.resolve();
-    if (root === '.oc-table-wrapper') expect(host.querySelector(root)).not.toBe(rootBefore);
+    if (root === '.oc-table-wrapper') expect(host.querySelector(root)).toBe(rootBefore);
     else expect(Number(host.dataset.ocRenderGen)).toBe(Number(before) + 1);
     const rendered = host.querySelector(root);
     const family =

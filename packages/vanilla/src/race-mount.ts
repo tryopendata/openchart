@@ -19,10 +19,10 @@ import {
 } from '@opendata-ai/openchart-engine';
 import type { GIFExportOptions } from './export-gif';
 import {
+  createFontWatch,
   createMeasureText,
+  layoutFontFamilies,
   resolveFontFamily,
-  scheduleFontReload,
-  themeFontFamilies,
 } from './measure-text';
 import type { PlaybackClockState } from './playback/clock';
 import { createPlaybackSession, type PlaybackSessionTiming } from './playback/session';
@@ -271,6 +271,15 @@ export function createRace(
     return undefined;
   }
 
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      resize();
+      container.dataset.ocFontsState = 'ready';
+    },
+  );
+
   function render(
     { layout, darkMode }: ReturnType<typeof compileLayout>,
     focus = focusedControl(),
@@ -292,24 +301,11 @@ export function createRace(
     if (focus) {
       session.controlsElement?.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     }
+    watchFonts(layoutFontFamilies(font.family, layout.chrome));
   }
 
   function resize() {
     if (!destroyed) render(compileLayout(model));
-  }
-
-  let fontWatchGeneration = 0;
-  function scheduleFontResize(text: typeof font, layout: RaceLayout) {
-    const generation = ++fontWatchGeneration;
-    const pending = scheduleFontReload(
-      themeFontFamilies(text.family, layout.theme),
-      () => !destroyed && generation === fontWatchGeneration,
-      () => {
-        resize();
-        container.dataset.ocFontsState = 'ready';
-      },
-    );
-    container.dataset.ocFontsState = pending ? 'pending' : 'ready';
   }
 
   function setTheme({ theme, darkMode }: Pick<RaceMountOptions, 'theme' | 'darkMode'>) {
@@ -320,7 +316,6 @@ export function createRace(
     appearance = nextAppearance;
     font = nextFont;
     render(nextLayout);
-    scheduleFontResize(font, nextLayout.layout);
   }
 
   /** Remove the view before new timing rebuilds the clock, and return where it stood. */
@@ -345,11 +340,9 @@ export function createRace(
     session.retime(sessionTiming(model), model.periodLabels);
     render(nextLayout, focus, anchor);
     session.syncPeriod();
-    scheduleFontResize(font, nextLayout.layout);
   }
 
   render(initialLayout);
-  scheduleFontResize(font, initialLayout.layout);
   session.start();
 
   let observer: ResizeObserver | undefined;

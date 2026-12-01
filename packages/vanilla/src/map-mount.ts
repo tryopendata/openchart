@@ -69,10 +69,10 @@ import { renderMapSVG } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
 import {
+  createFontWatch,
   createMeasureText,
+  layoutFontFamilies,
   resolveFontFamily,
-  scheduleFontReload,
-  themeFontFamilies,
 } from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
 import type { MountOptions } from './mount-types';
@@ -946,6 +946,15 @@ export function createGeoMap(
   // Render + update
   // ---------------------------------------------------------------------------
 
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      resize();
+    },
+  );
+
   function render(suppressEntrance = false): void {
     const focusedMark = captureMarkFocus(svgElement);
     hideTooltip();
@@ -1063,6 +1072,7 @@ export function createGeoMap(
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
     settleLabels();
     emitReader('layout');
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   function update(newSpec: GeoMapSpec): void {
@@ -1342,22 +1352,6 @@ export function createGeoMap(
   currentLayout = compile();
   render();
 
-  // Recompile once after webfonts load, ignoring superseded font checks.
-  let fontWatchGeneration = 0;
-  function watchCurrentFont(): void {
-    const generation = ++fontWatchGeneration;
-    const fontsPending = scheduleFontReload(
-      themeFontFamilies(fontFamily, currentLayout.theme),
-      () => !destroyed && generation === fontWatchGeneration,
-      () => {
-        fontsReloadPending = true;
-        resize();
-      },
-    );
-    container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
-  }
-  watchCurrentFont();
-
   // Setup responsive resizing
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, () => {
@@ -1403,7 +1397,6 @@ export function createGeoMap(
     update,
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      const previousFamilies = themeFontFamilies(fontFamily, currentLayout.theme);
       appearance = { theme: next.theme, darkMode: next.darkMode };
       const nextFont = resolveEffectiveFont();
       const changed = nextFont !== fontFamily;
@@ -1414,12 +1407,6 @@ export function createGeoMap(
       currentLayout = compile();
       container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
       render(true);
-      if (
-        changed ||
-        JSON.stringify(previousFamilies) !==
-          JSON.stringify(themeFontFamilies(fontFamily, currentLayout.theme))
-      )
-        watchCurrentFont();
     },
     resize,
     export: exportChart,

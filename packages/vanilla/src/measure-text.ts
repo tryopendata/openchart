@@ -1,9 +1,8 @@
 /**
  * Canvas-backed text measurement factory.
  *
- * Shared by mount.ts (charts) and sankey-mount.ts (sankey diagrams) so both
- * pipelines get accurate browser-measured text widths instead of the heuristic
- * fallback. Falls back to the heuristic when canvas isn't available (e.g. SSR).
+ * Shared by the live mounts so browser-measured widths replace heuristic
+ * estimates and late-loading fonts trigger a fresh layout.
  *
  * The font family is passed in (resolved from the container's --oc-font-family
  * or the spec theme) rather than hardcoded, so measurement matches what the SVG
@@ -12,7 +11,7 @@
  * wrong widths and mangles layout.
  */
 
-import type { MeasureTextFn, ResolvedTheme } from '@opendata-ai/openchart-core';
+import type { MeasureTextFn, ResolvedChrome } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 
 const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
@@ -113,20 +112,33 @@ export function fontsPending(fontFamily: string): boolean {
   }
 }
 
-export function themeFontFamilies(bodyFamily: string, theme: ResolvedTheme): string[] {
-  const families = new Set([bodyFamily]);
-  for (const chrome of Object.values(theme.chrome)) {
-    if (chrome.fontFamily) families.add(chrome.fontFamily);
+/** Return the body stack and drawn chrome stacks, once per primary family. */
+export function layoutFontFamilies(bodyFamily: string, chrome: ResolvedChrome): string[] {
+  const families = [bodyFamily];
+  const names = new Set([primaryFontName(bodyFamily)]);
+  for (const element of [
+    chrome.eyebrow,
+    chrome.title,
+    chrome.subtitle,
+    chrome.source,
+    chrome.byline,
+    chrome.footer,
+  ]) {
+    const family = element?.style.fontFamily;
+    if (family && !names.has(primaryFontName(family))) {
+      names.add(primaryFontName(family));
+      families.push(family);
+    }
   }
-  return [...families];
+  return families;
 }
 
 /**
- * Run `onReady` exactly once after webfonts finish loading, if they were
- * pending at call time. `isAlive` is checked before invoking so a destroyed
+ * Run `onReady` exactly once after webfonts finish loading if any listed
+ * family's primary font was pending at call time. `isAlive` is checked before invoking so a destroyed
  * chart is never re-rendered. Returns the initial pending state so callers can
  * set their `ocFontsState` dataset flag. No-op (returns false) under SSR or
- * when the primary font is already loaded.
+ * when every listed family's primary font is already loaded.
  */
 export function scheduleFontReload(
   fontFamily: string | readonly string[],
@@ -141,4 +153,30 @@ export function scheduleFontReload(
     if (isAlive()) onReady();
   });
   return true;
+}
+
+/** Watch the current families once, ignoring a superseded or destroyed mount. */
+export function createFontWatch(
+  container: HTMLElement,
+  isAlive: () => boolean,
+  onReady: () => void,
+) {
+  let previous: readonly string[] | undefined;
+  let generation = 0;
+  return (families: readonly string[]): void => {
+    if (
+      previous &&
+      previous.length === families.length &&
+      previous.every((family, i) => family === families[i])
+    )
+      return;
+    previous = families;
+    const current = ++generation;
+    const pending = scheduleFontReload(
+      families,
+      () => isAlive() && current === generation,
+      onReady,
+    );
+    container.dataset.ocFontsState = pending ? 'pending' : 'ready';
+  };
 }

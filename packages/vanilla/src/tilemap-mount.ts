@@ -36,10 +36,10 @@ import {
   wireMarkNavigation,
 } from './interactions/mark-navigation';
 import {
+  createFontWatch,
   createMeasureText,
+  layoutFontFamilies,
   resolveFontFamily,
-  scheduleFontReload,
-  themeFontFamilies,
 } from './measure-text';
 import {
   type ElementTween,
@@ -453,6 +453,15 @@ export function createTileMap(
   // Render + update
   // ---------------------------------------------------------------------------
 
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      resize();
+    },
+  );
+
   function render(): void {
     const focusedMark = captureMarkFocus(svgElement);
     hideTooltip();
@@ -517,6 +526,7 @@ export function createTileMap(
       container.dataset.ocFontsState = 'ready';
     }
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   function update(newSpec: TileMapSpec): void {
@@ -664,22 +674,6 @@ export function createTileMap(
   currentLayout = compile();
   render();
 
-  // Recompile once after webfonts load so labels aren't stuck measured
-  // against fallback metrics on real devices.
-  const fontsPending = scheduleFontReload(
-    themeFontFamilies(fontFamily, currentLayout.theme),
-    () => !destroyed,
-    () => {
-      // Mark the reload owed, then recompile. render() flips the attribute to
-      // 'ready' once it actually recompiles, including the pendingResize replay
-      // after the entrance animation finishes.
-      fontsReloadPending = true;
-      resize();
-    },
-  );
-  container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
-
-  // Setup responsive resizing
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, () => {
       resize();
