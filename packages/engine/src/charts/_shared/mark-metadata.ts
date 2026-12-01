@@ -45,6 +45,7 @@ export function descriptionForRows(
   rows: DataRow[],
   warnings: string[],
   series?: string,
+  locale?: string,
 ): string | undefined {
   const channel = encoding.description;
   if (!channel) return undefined;
@@ -58,13 +59,14 @@ export function descriptionForRows(
   }
   if (value == null) return undefined;
   if (channel.type === 'temporal' || value instanceof Date) {
-    const format = buildTemporalFormatter(channel.format);
+    const format = buildTemporalFormatter(channel.format, locale);
     return format
       ? format(value as Date | string | number)
-      : formatDate(value as Date | string | number);
+      : formatDate(value as Date | string | number, locale);
   }
   if (typeof value === 'number')
     return resolveFieldFormatter({
+      locale,
       channelFormat: channel.format,
       values: rows.map((row) => row[channel.field]),
     })(value);
@@ -79,6 +81,7 @@ export function attachMarkMetadata(
   encoding: Encoding,
   sourceMarkType: MarkType,
   warnings: string[],
+  locale?: string,
 ): void {
   for (const mark of marks) {
     if (mark.aria.decorative) continue;
@@ -89,6 +92,7 @@ export function attachMarkMetadata(
       rows,
       warnings,
       'seriesKey' in mark ? mark.seriesKey : undefined,
+      locale,
     );
     if (description !== undefined) {
       mark.authoredDescription = description;

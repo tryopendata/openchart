@@ -83,6 +83,7 @@ function pieLabelOptions(spec: NormalizedChartSpec, theme: ResolvedTheme): PieLa
     valueChannel && 'field' in valueChannel ? (valueChannel.field as string) : undefined;
   if (!spec.labels.format) return options;
   const formatter = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: spec.labels.format,
     values: valueField ? spec.data.map((r) => r[valueField]) : [],
   });

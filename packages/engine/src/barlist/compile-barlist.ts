@@ -228,6 +228,7 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
 
   // Value formatter: prefer encoding-level format (v8 canonical), fall back to deprecated valueFormat
   const formatter = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: barlistSpec.labels?.format ?? barlistSpec.encoding.value.format,
     values: validRows.map((r) => r[valueField]),
   });

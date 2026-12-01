@@ -105,6 +105,7 @@ export function computeWaffleMarks(
   scales: ResolvedScales,
   chartArea: Rect,
   _strategy: LayoutStrategy,
+  locale?: string,
 ): RectMark[] {
   const encoding = spec.encoding as Encoding;
 
@@ -167,7 +168,7 @@ export function computeWaffleMarks(
     const category = categories[c];
     const count = cellCounts[c];
     const value = categoryTotals.get(category)!;
-    const percentStr = total > 0 ? formatPercent(value / total) : '0%';
+    const percentStr = total > 0 ? formatPercent(value / total, { locale }) : '0%';
     const row = categoryRows.get(category)!;
     const catKey = serializeKeyValue(category);
     const fill = getColor(scales, category);

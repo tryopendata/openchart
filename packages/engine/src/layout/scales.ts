@@ -949,6 +949,7 @@ export function computeScales(
   spec: NormalizedChartSpec,
   chartArea: Rect,
   data: DataRow[],
+  locale?: string,
 ): ResolvedScales {
   const result: ResolvedScales = {};
   const encoding = withPositionZeroDefaults(spec.markType, spec.encoding as Encoding);
@@ -1302,6 +1303,12 @@ export function computeScales(
         // Categorical color scale for nominal/ordinal grouping
         result.color = buildOrdinalColorScale(encoding.color, data, defaultPalette);
       }
+    }
+  }
+
+  if (locale !== undefined) {
+    for (const scale of [result.x, result.y, result.color]) {
+      if (scale) scale.formatContext = { ...scale.formatContext, locale };
     }
   }
 

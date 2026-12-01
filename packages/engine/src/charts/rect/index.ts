@@ -47,6 +47,7 @@ export function computeRectMarks(
   spec: NormalizedChartSpec,
   scales: ResolvedScales,
   _chartArea: Rect,
+  locale?: string,
 ): RectMark[] {
   const encoding = spec.encoding as Encoding;
   const xChannel = encoding.x;
@@ -88,7 +89,7 @@ export function computeRectMarks(
     const colorLabel =
       colorEnc && colorValue != null
         ? `, ${colorEnc.field}: ${
-            typeof colorValue === 'number' ? formatNumber(colorValue) : String(colorValue)
+            typeof colorValue === 'number' ? formatNumber(colorValue, locale) : String(colorValue)
           }`
         : '';
     const aria: MarkAria = {
@@ -124,5 +125,5 @@ export function computeRectMarks(
 
 /** Rect (heatmap) chart renderer. */
 export const rectRenderer: ChartRenderer = (spec, scales, chartArea, _strategy, _theme) => {
-  return computeRectMarks(spec, scales, chartArea) as Mark[];
+  return computeRectMarks(spec, scales, chartArea, _theme.locale) as Mark[];
 };

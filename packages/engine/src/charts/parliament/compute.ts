@@ -242,7 +242,8 @@ export function computeParliamentMarks(
     const count = partyTotals.get(party) ?? 0;
     if (count <= 0) continue;
     const row = partyRows.get(party)!;
-    const shareStr = totalSeats > 0 ? formatPercent(count / totalSeats) : '0%';
+    const shareStr =
+      totalSeats > 0 ? formatPercent(count / totalSeats, { locale: theme.locale }) : '0%';
     const fill = getColor(scales, party);
     const partyKey = serializeKeyValue(party);
 

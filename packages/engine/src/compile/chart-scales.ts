@@ -15,7 +15,7 @@ export function computeChartScales(
   theme: ResolvedTheme,
   chartSpec: NormalizedChartSpec,
 ): { scales: ResolvedScales; warnings: string[] } {
-  const scales = computeScales(spec, area, spec.data);
+  const scales = computeScales(spec, area, spec.data, theme.locale);
   const warnings = applyColorScaleRange(
     scales,
     spec.encoding,

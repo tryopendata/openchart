@@ -9,7 +9,11 @@ import {
 } from './labels';
 
 /** Outside labels on explicitly composed horizontal ranges must fit the figure. */
-export function rangeLabelReserve(spec: NormalizedChartSpec, measureText?: MeasureTextFn): number {
+export function rangeLabelReserve(
+  spec: NormalizedChartSpec,
+  measureText?: MeasureTextFn,
+  locale?: string,
+): number {
   if (
     spec.markType !== 'range' ||
     spec.labels.content === undefined ||
@@ -21,6 +25,7 @@ export function rangeLabelReserve(spec: NormalizedChartSpec, measureText?: Measu
     end = spec.encoding.x2;
   if (!start || !end) return 0;
   const format = resolveFieldFormatter({
+    locale,
     surfaceFormat: spec.labels.format,
     channelFormat: start.format,
     values: spec.data.flatMap((row) => [row[start.field], row[end.field]]),

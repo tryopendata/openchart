@@ -247,7 +247,9 @@ function buildMirrorRects(
       cornerRadiusSides: valueEndCorners('horizontal', onLeft),
       seriesKey: series,
       data: row as Record<string, unknown>,
-      aria: { label: `${category}, ${series}: ${formatLabelValue(value)}` },
+      aria: {
+        label: `${category}, ${series}: ${formatLabelValue(value, { locale: scales.x?.formatContext?.locale })}`,
+      },
       orient: 'horizontal',
       baseline: onLeft ? geometry.left.end : geometry.right.start,
     });

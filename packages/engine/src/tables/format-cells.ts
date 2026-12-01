@@ -9,11 +9,11 @@
 import type { CellStyle, ColumnConfig, TableCellBase } from '@opendata-ai/openchart-core';
 import {
   buildD3Formatter,
+  buildTemporalFormatter,
   defaultNumberFormatter,
   formatDate,
   resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
-import { utcFormat } from 'd3-time-format';
 
 /** Matches a d3-time-format directive such as `%b` or `%-d`. */
 const TIME_DIRECTIVE = /%/;
@@ -71,13 +71,17 @@ function toDate(value: unknown): Date | undefined {
  * `%` directive, and the value is a Date or an ISO 8601 string. Returns undefined
  * otherwise so the caller keeps its automatic formatting.
  */
-function formatTemporalValue(value: unknown, column: ColumnConfig): string | undefined {
+function formatTemporalValue(
+  value: unknown,
+  column: ColumnConfig,
+  locale?: string,
+): string | undefined {
   if (column.type !== 'temporal' || !column.format || !TIME_DIRECTIVE.test(column.format)) {
     return undefined;
   }
   const date = toDate(value);
   if (!date) return undefined;
-  return utcFormat(column.format)(date);
+  return buildTemporalFormatter(column.format, locale)?.(date);
 }
 
 /**
@@ -90,7 +94,7 @@ function formatTemporalValue(value: unknown, column: ColumnConfig): string | und
  * 4. Auto-format: numbers via formatNumber, dates via formatDate
  * 5. Fallback: String(value)
  */
-export function formatCell(value: unknown, column: ColumnConfig): TableCellBase {
+export function formatCell(value: unknown, column: ColumnConfig, locale?: string): TableCellBase {
   const style: CellStyle = {};
 
   // Null/undefined -> empty
@@ -105,8 +109,8 @@ export function formatCell(value: unknown, column: ColumnConfig): TableCellBase 
   // If column has a format string and value is numeric
   if (column.format && isNumericValue(value)) {
     const formatter =
-      resolveNumberFormatter(column.format, { surface: 'table' }) ??
-      buildD3Formatter(column.format);
+      resolveNumberFormatter(column.format, { surface: 'table', locale }) ??
+      buildD3Formatter(column.format, locale);
     if (formatter) {
       return {
         value,
@@ -116,7 +120,7 @@ export function formatCell(value: unknown, column: ColumnConfig): TableCellBase 
     }
   }
 
-  const temporal = formatTemporalValue(value, column);
+  const temporal = formatTemporalValue(value, column, locale);
   if (temporal !== undefined) {
     return { value, formattedValue: temporal, style };
   }
@@ -125,7 +129,7 @@ export function formatCell(value: unknown, column: ColumnConfig): TableCellBase 
   if (isNumericValue(value)) {
     return {
       value,
-      formattedValue: defaultNumberFormatter({ surface: 'table' })(value),
+      formattedValue: defaultNumberFormatter({ surface: 'table', locale })(value),
       style,
     };
   }
@@ -134,7 +138,7 @@ export function formatCell(value: unknown, column: ColumnConfig): TableCellBase 
   if (isDateValue(value)) {
     return {
       value,
-      formattedValue: formatDate(value as Date),
+      formattedValue: formatDate(value as Date, locale),
       style,
     };
   }
@@ -152,21 +156,25 @@ export function formatCell(value: unknown, column: ColumnConfig): TableCellBase 
  * Uses d3-format for numbers and d3-time-format for explicit temporal columns,
  * otherwise String().
  */
-export function formatValueForSearch(value: unknown, column: ColumnConfig): string {
+export function formatValueForSearch(
+  value: unknown,
+  column: ColumnConfig,
+  locale?: string,
+): string {
   if (value == null) return '';
 
   if (column.format && isNumericValue(value)) {
     const formatter =
-      resolveNumberFormatter(column.format, { surface: 'table' }) ??
-      buildD3Formatter(column.format);
+      resolveNumberFormatter(column.format, { surface: 'table', locale }) ??
+      buildD3Formatter(column.format, locale);
     if (formatter) {
       return formatter(value);
     }
   }
 
   if (isNumericValue(value)) {
-    return defaultNumberFormatter({ surface: 'table' })(value);
+    return defaultNumberFormatter({ surface: 'table', locale })(value);
   }
 
-  return formatTemporalValue(value, column) ?? String(value);
+  return formatTemporalValue(value, column, locale) ?? String(value);
 }

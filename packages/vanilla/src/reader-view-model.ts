@@ -4,7 +4,14 @@ import type {
   ReaderSlice,
   ReaderSliceSelection,
 } from '@opendata-ai/openchart-core';
-import { buildD3Formatter, formatNumber } from '@opendata-ai/openchart-core';
+import {
+  buildD3Formatter,
+  buildTemporalFormatter,
+  formatDate,
+  formatNumber,
+  mergeThemeConfig,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import { compareReaderValues, normalizeSpec } from '@opendata-ai/openchart-engine';
 import type { ReaderPresentationOptions } from './reader-options';
 import type { ReaderPanelRecord, ReaderPanelViewModel } from './reader-panel';
@@ -34,22 +41,84 @@ function observationEncoding(spec: ChartSpec | null) {
   }
   return cached.normalized;
 }
+function comparisonValue(value: number, locale: string): string | number {
+  return locale === 'en-US'
+    ? value
+    : value.toLocaleString(locale, { maximumSignificantDigits: 21 }).replace('-', '\u2212');
+}
+function relativeValue(value: number, locale: string): string {
+  const formatted = (value * 100).toLocaleString(locale, { maximumFractionDigits: 2 });
+  return `${locale === 'en-US' ? formatted : formatted.replace('-', '\u2212')}%`;
+}
 export function observationPanelModel(
   state: ReaderSelection,
   spec: ChartSpec | null,
   options: ReaderPresentationOptions,
+  resolvedLocale?: string,
 ): ReaderPanelViewModel {
+  const locale =
+    resolvedLocale ??
+    resolveTheme(
+      spec?.locale === undefined
+        ? spec?.theme
+        : mergeThemeConfig(spec.theme, { locale: spec.locale }),
+    ).locale;
+  const localized = locale !== 'en-US';
   const encoding = observationEncoding(spec);
   const horizontal = encoding?.x?.type === 'quantitative' && encoding?.y?.type !== 'quantitative';
   const category = horizontal ? encoding?.y : encoding?.x;
   const valueChannel = encoding?.y?.type === 'quantitative' ? encoding.y : encoding?.x;
+  const formatField = (label: string, raw: unknown): string => {
+    if (!localized || raw == null) return string(raw);
+    const channel = [
+      encoding?.x,
+      encoding?.y,
+      encoding?.color,
+      encoding?.size,
+      encoding?.detail,
+      ...(Array.isArray(encoding?.tooltip)
+        ? encoding.tooltip
+        : encoding?.tooltip
+          ? [encoding.tooltip]
+          : []),
+    ].find((channel) => channel && 'field' in channel && channel.field === label);
+    const format =
+      channel && 'field' in channel
+        ? channel.format ||
+          (typeof channel.axis === 'object' && channel.axis !== null
+            ? channel.axis.format
+            : undefined)
+        : undefined;
+    if ((channel && 'field' in channel && channel.type === 'temporal') || raw instanceof Date) {
+      const formatter = buildTemporalFormatter(format, locale);
+      return formatter
+        ? formatter(
+            raw instanceof Date || typeof raw === 'string' || typeof raw === 'number'
+              ? raw
+              : String(raw),
+          )
+        : formatDate(
+            raw instanceof Date || typeof raw === 'string' || typeof raw === 'number'
+              ? raw
+              : String(raw),
+            locale,
+          );
+    }
+    if (typeof raw === 'number') {
+      const formatter = buildD3Formatter(format, locale);
+      return formatter ? formatter(raw) : String(comparisonValue(raw, locale));
+    }
+    return string(raw);
+  };
   const record = (observation: ReaderSelection['pinned'][number]): ReaderPanelRecord => {
     const data = observation.datum;
     const value = valueChannel;
     return {
       id: observation.observation,
       name:
-        category && 'field' in category ? string(data[category.field]) : observation.observation,
+        category && 'field' in category
+          ? formatField(category.field, data[category.field])
+          : observation.observation,
       valueLabel:
         value && 'field' in value
           ? (() => {
@@ -60,13 +129,18 @@ export function observationPanelModel(
                 (typeof value.axis === 'object' && value.axis !== null
                   ? value.axis.format
                   : undefined);
-              const formatter = buildD3Formatter(explicit) || formatNumber;
+              const formatter =
+                buildD3Formatter(explicit, locale) ||
+                ((value: number) => formatNumber(value, locale));
               return Number.isFinite(numeric) ? formatter(numeric) : string(raw);
             })()
           : '',
       unit: value && 'field' in value ? spec?.fields?.[value.field]?.unit : undefined,
       state: observation.state,
-      fields: Object.entries(data).map(([label, value]) => ({ label, value: string(value) })),
+      fields: Object.entries(data).map(([label, value]) => ({
+        label,
+        value: formatField(label, value),
+      })),
     };
   };
   const comparisons: NonNullable<ReaderPanelViewModel['comparisons']> = [];
@@ -109,14 +183,12 @@ export function observationPanelModel(
       comparisons.push({
         id: field,
         label: 'B minus A',
-        absolute: result.absolute,
+        absolute: comparisonValue(result.absolute, locale),
         unit: result.unit,
         ...(options.comparison === 'relative'
           ? {
               relative:
-                result.relative === undefined
-                  ? undefined
-                  : `${(result.relative * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`,
+                result.relative === undefined ? undefined : relativeValue(result.relative, locale),
               explanation: result.relativeUnavailable
                 ? `Relative change unavailable: ${result.relativeUnavailable.replaceAll('-', ' ')}.`
                 : undefined,
@@ -166,6 +238,7 @@ function sliceRecord(slice: ReaderSlice): ReaderPanelRecord {
 export function slicePanelModel(
   state: ReaderSliceSelection,
   options: ReaderPresentationOptions,
+  locale = 'en-US',
 ): ReaderPanelViewModel {
   const pair =
     state.pinned.length === 2
@@ -221,14 +294,14 @@ export function slicePanelModel(
         comparisons.push({
           id: member.series.key,
           label: `${member.series.label}: B minus A`,
-          absolute: result.absolute,
+          absolute: comparisonValue(result.absolute, locale),
           unit: result.unit,
           ...(options.comparison === 'relative'
             ? {
                 relative:
                   result.relative === undefined
                     ? undefined
-                    : `${(result.relative * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`,
+                    : relativeValue(result.relative, locale),
                 explanation: result.relativeUnavailable
                   ? `Relative change unavailable: ${result.relativeUnavailable.replaceAll('-', ' ')}.`
                   : undefined,

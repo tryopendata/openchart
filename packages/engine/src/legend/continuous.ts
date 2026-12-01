@@ -423,7 +423,7 @@ export function computeContinuousLegendContentForChannel(
   const scaleType = channel.scale?.type;
   const rampColors = resolveRampColors(channel, theme);
   const formatStr = channel.format;
-  const ctx = computeFieldFormatContext(values);
+  const ctx = { ...computeFieldFormatContext(values), locale: theme.locale };
 
   if (scaleType && BINNED_SCALE_TYPES.has(scaleType)) {
     // The marks' scale when the caller has one (maps build it first so the

@@ -281,7 +281,7 @@ function computeSimpleColumns(
     const y = value >= 0 ? yPos : baseline;
 
     const aria: MarkAria = {
-      label: `${category}: ${formatLabelValue(value)}`,
+      label: `${category}: ${formatLabelValue(value, { locale: scales.y?.formatContext?.locale })}`,
     };
 
     marks.push({
@@ -333,7 +333,7 @@ function computeColoredColumns(
     const y = value >= 0 ? yPos : baseline;
 
     const aria: MarkAria = {
-      label: `${category}, ${groupKey}: ${formatLabelValue(value)}`,
+      label: `${category}, ${groupKey}: ${formatLabelValue(value, { locale: scales.y?.formatContext?.locale })}`,
     };
 
     marks.push({
@@ -403,7 +403,7 @@ function computeGroupedColumns(
       const subX = bandX + groupIndex * (subBandWidth + gap);
 
       const aria: MarkAria = {
-        label: `${category}, ${groupKey}: ${formatLabelValue(value)}`,
+        label: `${category}, ${groupKey}: ${formatLabelValue(value, { locale: scales.y?.formatContext?.locale })}`,
       };
 
       marks.push({
@@ -474,7 +474,7 @@ function computeStackedColumns(
       const columnHeight = Math.max(Math.abs(yBottom - yTop), MIN_COLUMN_HEIGHT);
 
       const aria: MarkAria = {
-        label: `${category}, ${groupKey}: ${formatLabelValue(rawValue)}`,
+        label: `${category}, ${groupKey}: ${formatLabelValue(rawValue, { locale: scales.y?.formatContext?.locale })}`,
       };
 
       marks.push({

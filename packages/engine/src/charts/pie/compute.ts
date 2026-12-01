@@ -340,7 +340,8 @@ export function computePieMarks(
     // Compute centroid (for label positioning), offset to chart center
     const centroidResult = arcGenerator.centroid(arcDatum);
 
-    const percentStr = total > 0 ? formatPercent(slice.value / total) : '0%';
+    const percentStr =
+      total > 0 ? formatPercent(slice.value / total, { locale: theme?.locale }) : '0%';
 
     const aria: MarkAria = {
       label: `${slice.label}: ${slice.value} (${percentStr})`,

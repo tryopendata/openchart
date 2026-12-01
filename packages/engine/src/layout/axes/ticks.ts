@@ -151,10 +151,14 @@ export function formatTickLabel(
 
   if (TEMPORAL_SCALE_TYPES.has(resolvedScale.type)) {
     // Explicit user axis.format always wins, compact or not.
-    const temporalFmt = buildTemporalFormatter(formatStr);
+    const temporalFmt = buildTemporalFormatter(formatStr, resolvedScale.formatContext?.locale);
     if (temporalFmt) return prefix + temporalFmt(value as Date) + suffix;
     const useUtc = resolvedScale.type === 'utc';
-    return prefix + formatDate(value as Date, undefined, undefined, useUtc, compact) + suffix;
+    return (
+      prefix +
+      formatDate(value as Date, resolvedScale.formatContext?.locale, undefined, useUtc, compact) +
+      suffix
+    );
   }
 
   if (NUMERIC_SCALE_TYPES.has(resolvedScale.type)) {

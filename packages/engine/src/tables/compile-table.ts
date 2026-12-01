@@ -292,8 +292,9 @@ function buildCell(
     | { barPercent: number; barOffset: number; barColor: string; isNegative: boolean }
     | undefined,
   sparklineData: SparklineData | null,
+  locale?: string,
 ): TableCell {
-  const base = formatCell(value, column);
+  const base = formatCell(value, column, locale);
 
   // Apply font variant for number columns
   if (typeof value === 'number') {
@@ -421,6 +422,7 @@ function buildTotalRow(
   columns: ColumnConfig[],
   resolvedColumns: ResolvedColumn[],
   rows: Record<string, unknown>[],
+  locale?: string,
 ): TableTotalRow {
   const SUMMABLE = new Set<ResolvedColumn['cellType']>(['text', 'bar', 'heatmap']);
 
@@ -447,7 +449,7 @@ function buildTotalRow(
     }
     if (!seen) return blank;
 
-    const base = formatCell(sum, columns[i]);
+    const base = formatCell(sum, columns[i], locale);
     return {
       ...base,
       style: { ...base.style, fontVariant: 'tabular-nums' },
@@ -501,7 +503,7 @@ export function compileTableLayout(
 
   // 2. Build search index (over full dataset, using original indices)
   const searchIndex = spec.search
-    ? buildSearchIndex(data, spec.columns)
+    ? buildSearchIndex(data, spec.columns, theme.locale)
     : new Map<number, string>();
 
   // 3. Track original indices through the pipeline
@@ -629,7 +631,16 @@ export function compileTableLayout(
         );
       }
 
-      return buildCell(value, col, resolved, heatmapStyle, categoryStyle, barData, sparklineData);
+      return buildCell(
+        value,
+        col,
+        resolved,
+        heatmapStyle,
+        categoryStyle,
+        barData,
+        sparklineData,
+        theme.locale,
+      );
     });
 
     return { id: rowId, cells, data: row };
@@ -668,7 +679,13 @@ export function compileTableLayout(
     density: spec.density,
     striped: spec.striped,
     totalRow: spec.totalRow
-      ? buildTotalRow(spec.totalRow.label, spec.columns, resolvedColumns, filteredData)
+      ? buildTotalRow(
+          spec.totalRow.label,
+          spec.columns,
+          resolvedColumns,
+          filteredData,
+          theme.locale,
+        )
       : undefined,
     a11y: {
       caption,
