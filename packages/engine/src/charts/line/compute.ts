@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Line chart mark computation.
  *
@@ -361,7 +362,7 @@ export function computeLineMarks(
           fillOpacity: isTransparent && !isolated ? 0 : 1,
           data: p.row,
           aria: {
-            label: `Data point: ${xChannel.field}=${String(p.row[xChannel.field])}, ${yChannel.field}=${String(p.row[yChannel.field])}`,
+            label: `Data point: ${xChannel.field}=${typeof p.row[xChannel.field] === 'number' ? formatRawNumber(String(p.row[xChannel.field]), theme?.locale) : String(p.row[xChannel.field])}, ${yChannel.field}=${formatRawNumber(String(p.row[yChannel.field]), theme?.locale)}`,
           },
         };
         bucket.push(pointMark);

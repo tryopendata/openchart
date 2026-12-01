@@ -38,6 +38,7 @@ export const barRenderer: ChartRenderer = (
       ? stackTotals(marks, valueField)
       : undefined;
   const labelFormatter = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: spec.labels.format || spec.encoding.x?.format || (totals ? '.0%' : undefined),
     channelFormat:
       spec.encoding?.x && 'format' in spec.encoding.x ? spec.encoding.x.format : undefined,

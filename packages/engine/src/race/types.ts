@@ -4,6 +4,7 @@ import type {
   RaceMarkDef,
   RacePlayback,
   RaceSpec,
+  SupportedLocale,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import type { NormalizedChrome } from '../compiler/types';
@@ -108,6 +109,8 @@ export interface RaceColorAssignment {
 }
 
 export interface RaceModel {
+  /** Locale resolved during preparation for all model formatting. */
+  locale: SupportedLocale;
   spec: NormalizedRaceSpec;
   /** Authored watermark setting, before normalization supplies a default. */
   specWatermark?: boolean;

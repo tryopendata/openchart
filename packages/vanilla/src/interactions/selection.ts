@@ -385,7 +385,7 @@ export function createScreenReaderTable(
   const totalRows = layout.a11y.totalRows;
   if (totalRows != null) {
     const caption = document.createElement('caption');
-    caption.textContent = `Showing first ${(data.length - 1).toLocaleString()} of ${totalRows.toLocaleString()} rows; full data via CSV export`;
+    caption.textContent = `Showing first ${(data.length - 1).toLocaleString('en-US')} of ${totalRows.toLocaleString('en-US')} rows; full data via CSV export`;
     table.appendChild(caption);
   }
 

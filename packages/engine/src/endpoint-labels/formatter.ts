@@ -9,6 +9,7 @@ import { endpointPrecisionStep } from './precision';
 export function endpointFormatter(
   spec: NormalizedChartSpec,
   displayedValues: Iterable<unknown>,
+  locale?: string,
 ): NumberFormatter {
   const config = typeof spec.endpointLabels === 'object' ? spec.endpointLabels : undefined;
   const valueField = config?.valueField ?? spec.encoding.y?.field;
@@ -34,6 +35,7 @@ export function endpointFormatter(
       ? `,.${Math.round(-Math.log10(step))}f`
       : undefined;
   const formatter = resolveFieldFormatter({
+    locale,
     surfaceFormat: config?.format || axisFormat || fallbackFormat,
     channelFormat: spec.encoding.y?.format,
     values: valueField ? spec.data.map((row) => row[valueField]) : [],

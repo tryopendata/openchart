@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Graph compilation pipeline.
  *
@@ -43,10 +44,12 @@ import type {
 } from './types';
 import { MAX_3D_NODES } from './types';
 
-const graphNumberFormatter = /* @__PURE__ */ defaultNumberFormatter({
-  allIntegers: false,
-  surface: 'chart',
-});
+const graphNumberFormatter = (locale?: string) =>
+  defaultNumberFormatter({
+    allIntegers: false,
+    surface: 'chart',
+    locale,
+  });
 
 /**
  * Layer node overrides lowest-precedence first, skipping keys whose value is
@@ -231,7 +234,10 @@ function buildEdgeLegend(
  *
  * Keyed by node id. Shows all data fields, label, and community.
  */
-function buildGraphTooltips(nodes: CompiledGraphNode[]): Map<string, TooltipContent> {
+function buildGraphTooltips(
+  nodes: CompiledGraphNode[],
+  locale?: string,
+): Map<string, TooltipContent> {
   const descriptors = new Map<string, TooltipContent>();
 
   for (const node of nodes) {
@@ -253,7 +259,7 @@ function buildGraphTooltips(nodes: CompiledGraphNode[]): Map<string, TooltipCont
 
       fields.push({
         label: key,
-        value: typeof value === 'number' ? graphNumberFormatter(value) : String(value),
+        value: typeof value === 'number' ? graphNumberFormatter(locale)(value) : String(value),
       });
     }
 
@@ -274,14 +280,14 @@ function buildGraphTooltips(nodes: CompiledGraphNode[]): Map<string, TooltipCont
  * compile (including graph updates) would be pure bloat. Shows source → target
  * and all non-structural data fields.
  */
-export function buildEdgeTooltip(edge: CompiledGraphEdge): TooltipContent {
+export function buildEdgeTooltip(edge: CompiledGraphEdge, locale?: string): TooltipContent {
   const fields: TooltipField[] = [];
   for (const [key, value] of Object.entries(edge.data)) {
     if (key === 'source' || key === 'target') continue;
     if (value == null) continue;
     fields.push({
       label: key,
-      value: typeof value === 'number' ? graphNumberFormatter(value) : String(value),
+      value: typeof value === 'number' ? graphNumberFormatter(locale)(value) : String(value),
     });
   }
   return {
@@ -329,7 +335,13 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
     GRAPH_KIND,
     'compileGraph received a non-graph spec. Use compileChart or compileTable instead.',
   );
-  emitSpecWarnings(warnings, options.onWarn);
+  emitSpecWarnings(
+    [
+      ...warnings,
+      ...localeWarnings(graphSpec.locale ?? options.theme?.locale ?? graphSpec.theme?.locale),
+    ],
+    options.onWarn,
+  );
 
   const numDimensions = resolveNumDimensions(graphSpec, options.onWarn);
 
@@ -444,7 +456,7 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
   }
 
   // 8. Build tooltips
-  const tooltipDescriptors = buildGraphTooltips(compiledNodes);
+  const tooltipDescriptors = buildGraphTooltips(compiledNodes, theme.locale);
 
   // 9. Build a11y metadata
   const communityCount = communityColorMap.size;

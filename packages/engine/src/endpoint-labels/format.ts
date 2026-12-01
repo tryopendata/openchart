@@ -19,6 +19,7 @@ const defaultFmt = /* @__PURE__ */ defaultNumberFormatter();
 export function formatEndpointValue(
   value: number | string | null,
   formatter?: NumberFormatter | null,
+  locale?: string,
 ): string {
   if (value == null) return '';
   if (typeof value === 'string') {
@@ -26,7 +27,7 @@ export function formatEndpointValue(
     return formatter && number !== undefined ? formatter(number) : value;
   }
   if (formatter) return formatter(value);
-  return defaultFmt(value);
+  return (locale ? defaultNumberFormatter({ locale }) : defaultFmt)(value);
 }
 
 /**

@@ -506,13 +506,19 @@ function capTickCount(ticks: AxisTick[], max: number): AxisTick[] {
  * @param dataContext - Optional data context for labelField subtitle support.
  */
 export function computeAxes(
-  scales: ResolvedScales,
+  inputScales: ResolvedScales,
   chartArea: Rect,
   strategy: LayoutStrategy,
   theme: ResolvedTheme,
   measureText?: MeasureTextFn,
   dataContext?: AxesDataContext,
 ): AxesResult {
+  const scales = { ...inputScales };
+  for (const axis of ['x', 'y'] as const) {
+    const scale = scales[axis];
+    if (scale)
+      scales[axis] = { ...scale, formatContext: { ...scale.formatContext, locale: theme.locale } };
+  }
   const result: AxesResult = {};
   const baseDensity = strategy.axisLabelDensity;
 

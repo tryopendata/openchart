@@ -1,11 +1,12 @@
 import { matchLocale, SUPPORTED_LOCALES } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 
+const INVALID_LOCALE_TYPE = '[INVALID_LOCALE_TYPE]';
 const LOCALE_WARNING_PREFIX = 'locale "';
 
 /** Identify messages emitted by localeWarnings. */
 export function isLocaleWarning(message: string): boolean {
-  return message.startsWith(LOCALE_WARNING_PREFIX);
+  return message.startsWith(LOCALE_WARNING_PREFIX) || message.startsWith(INVALID_LOCALE_TYPE);
 }
 
 /** Reject non-string authored locale values; unsupported strings remain warnings. */
@@ -26,8 +27,22 @@ export function validateLocale(spec: Record<string, unknown>, errors: Validation
 }
 
 /** Warn about unsupported effective locale tags; formatting falls back to en-US. */
-export function localeWarnings(locale: string | undefined): string[] {
-  if (typeof locale !== 'string' || matchLocale(locale)) return [];
+export function localeWarnings(locale: unknown): string[] {
+  if (locale === undefined) return [];
+  if (typeof locale !== 'string') {
+    const received =
+      locale === null
+        ? 'null'
+        : typeof locale === 'object'
+          ? 'an object'
+          : typeof locale === 'function'
+            ? 'a function'
+            : String(locale);
+    return [
+      `${INVALID_LOCALE_TYPE} locale must be a string such as "de-DE"; received ${received}. Using en-US.`,
+    ];
+  }
+  if (matchLocale(locale)) return [];
   return [
     `${LOCALE_WARNING_PREFIX}${locale}" is not supported; using en-US. Supported: ${SUPPORTED_LOCALES.join(', ')}`,
   ];

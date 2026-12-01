@@ -1,5 +1,5 @@
 import type { Mark, Rect, RuleMarkLayout, TickMarkLayout } from '@opendata-ai/openchart-core';
-import { getRepresentativeColor } from '@opendata-ai/openchart-core';
+import { formatRawNumber, getRepresentativeColor } from '@opendata-ai/openchart-core';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
@@ -58,7 +58,9 @@ export function computeErrorbarMarks(
       x2: horizontal ? upper : center,
       y1: horizontal ? center : lower,
       y2: horizontal ? center : upper,
-      aria: { label: `${row[categoryField]}: ${row[valueField]} to ${row[bound.field]}` },
+      aria: {
+        label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), axis.formatContext?.locale) : String(row[categoryField])}: ${formatRawNumber(String(row[valueField]), axis.formatContext?.locale)} to ${formatRawNumber(String(row[bound.field]), axis.formatContext?.locale)}`,
+      },
     };
     marks.push(whisker);
     if (spec.markDef.ticks)

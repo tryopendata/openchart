@@ -335,6 +335,7 @@ export function createGraph(
       legendController = createGraphLegend(legendEl, legendViewData(), {
         interactive: cfg.interactive,
         counts: cfg.counts,
+        locale: () => compilation.theme.locale,
         onToggle: (value) => toggleLegendCategory(value),
         onHover: (value) => {
           const field = compilation.legendField;

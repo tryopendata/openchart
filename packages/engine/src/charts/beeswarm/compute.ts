@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Beeswarm chart mark computation.
  *
@@ -160,12 +161,16 @@ export function computeBeeswarmMarks(
       color = getColor(scales, '__default__');
     }
 
-    const labelParts = [`${valueChannel.field}=${dot.row[valueChannel.field]}`];
+    const labelParts = [
+      `${valueChannel.field}=${formatRawNumber(String(dot.row[valueChannel.field]), theme?.locale)}`,
+    ];
     if (laneChannel && dot.lane !== '__default__') {
-      labelParts.push(`${laneChannel.field}=${dot.lane}`);
+      labelParts.push(
+        `${laneChannel.field}=${typeof dot.row[laneChannel.field] === 'number' ? formatRawNumber(String(dot.row[laneChannel.field]), theme?.locale) : dot.lane}`,
+      );
     }
     if (sizeField && dot.row[sizeField] != null) {
-      labelParts.push(`${sizeField}=${dot.row[sizeField]}`);
+      labelParts.push(`${sizeField}=${formatRawNumber(String(dot.row[sizeField]), theme?.locale)}`);
     }
 
     const aria: MarkAria = {

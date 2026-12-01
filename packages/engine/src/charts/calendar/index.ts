@@ -21,8 +21,17 @@ import { computeCalendarMarks } from './compute';
  * Produces one rect per day of each calendar year in the data, plus text
  * marks for the month/weekday/year labels.
  */
-export const calendarRenderer: ChartRenderer = (spec, scales, chartArea, _strategy, theme) => {
-  return computeCalendarMarks(spec, scales, chartArea, theme);
+export const calendarRenderer: ChartRenderer = (
+  spec,
+  scales,
+  chartArea,
+  _strategy,
+  theme,
+  _containerWidth,
+  _labelPlan,
+  measureText,
+) => {
+  return computeCalendarMarks(spec, scales, chartArea, theme, measureText);
 };
 
 // ---------------------------------------------------------------------------

@@ -120,7 +120,13 @@ export function compileChartInternal(
   // Emitted once the layout resolves (facets emit them with their panels).
   const seriesWarnings = [
     ...seriesIdentificationWarnings(chartSpec),
-    ...localeWarnings(chartSpec.locale ?? options.theme?.locale ?? chartSpec.theme?.locale),
+    ...localeWarnings(
+      chartSpec.locale !== undefined
+        ? chartSpec.locale
+        : options.theme?.locale !== undefined
+          ? options.theme.locale
+          : chartSpec.theme?.locale,
+    ),
   ];
 
   const heightContext = heightContextResolver({
@@ -240,7 +246,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const referenceX: ReferenceXResolver | undefined =
     reserves.reference.labels.length > 0
       ? (area) => {
-          const xScale = computeScales(renderSpec, area, renderSpec.data).x;
+          const xScale = computeScales(renderSpec, area, renderSpec.data, theme.locale).x;
           return (index) => {
             const annotation = chartSpec.annotations[index];
             return annotation?.type === 'refline' && annotation.x !== undefined
@@ -637,8 +643,8 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       : [];
 
   // Compute tooltip descriptors from marks and encoding
-  const tooltipDescriptors = computeTooltipDescriptors(chartSpec, marks);
-  const a11y = buildChartA11y(chartSpec, marks);
+  const tooltipDescriptors = computeTooltipDescriptors(chartSpec, marks, theme.locale);
+  const a11y = buildChartA11y(chartSpec, marks, undefined, theme.locale);
 
   // Assign animationIndex for stagger ordering when animation is enabled
   assignAnimationIndices(marks, prepared.resolvedAnimation);
@@ -744,6 +750,7 @@ function computeChartMarks(
     renderSpec.encoding,
     renderSpec.sourceMarkType ?? renderSpec.markType,
     metadataWarnings,
+    theme.locale,
   );
   emitSpecWarnings([...markWarnings, ...metadataWarnings], options.onWarn);
 

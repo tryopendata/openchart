@@ -214,6 +214,7 @@ export function buildReaderSliceIndex(
   }
   const metadata = source.fields?.[valueField];
   const valueFormatter = resolveFieldFormatter({
+    locale: layout.theme.locale,
     surfaceFormat: encoding.y.format || (encoding.y.axis ? encoding.y.axis.format : undefined),
     values: data.map((row) => row[valueField]),
   });

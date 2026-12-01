@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Range chart mark computation (dumbbell / arrow / range bar).
  *
@@ -154,7 +155,7 @@ export function computeRangeMarks(
     const accentStroke = getRepresentativeColor(accent);
 
     const spanAria: MarkAria = {
-      label: `${category}: ${startVal} to ${endVal}`,
+      label: `${typeof row[catChannel.field] === 'number' ? formatRawNumber(String(row[catChannel.field]), theme.locale) : category}: ${formatRawNumber(startVal, theme.locale)} to ${formatRawNumber(endVal, theme.locale)}`,
     };
 
     // Pixel endpoints in x/y space
@@ -263,7 +264,9 @@ export function computeRangeMarks(
         stroke: knockout,
         strokeWidth: 2,
         data: row as Record<string, unknown>,
-        aria: { label: `${category}, start: ${startVal}` },
+        aria: {
+          label: `${typeof row[catChannel.field] === 'number' ? formatRawNumber(String(row[catChannel.field]), theme.locale) : category}, start: ${formatRawNumber(startVal, theme.locale)}`,
+        },
         key: `${catKey}|start`,
       },
       {
@@ -275,7 +278,9 @@ export function computeRangeMarks(
         stroke: knockout,
         strokeWidth: 2,
         data: row as Record<string, unknown>,
-        aria: { label: `${category}, end: ${endVal}` },
+        aria: {
+          label: `${typeof row[catChannel.field] === 'number' ? formatRawNumber(String(row[catChannel.field]), theme.locale) : category}, end: ${formatRawNumber(endVal, theme.locale)}`,
+        },
         key: `${catKey}|end`,
       },
     );

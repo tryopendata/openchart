@@ -967,7 +967,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
       return;
     }
     renderedTooltip = key;
-    const defaults = buildEdgeTooltip(link.edge);
+    const defaults = buildEdgeTooltip(link.edge, compilation.theme.locale);
     if (!formatter) {
       tm.show(defaults, at.x, at.y);
       return;
@@ -1037,6 +1037,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
       legendController = createGraphLegend(shell.legendEl, view, {
         interactive: cfg.interactive,
         counts: cfg.counts,
+        locale: () => compilation.theme.locale,
         onToggle: (value) => toggleLegendCategory(value),
         onHover: (value) => {
           const field = compilation.legendField;

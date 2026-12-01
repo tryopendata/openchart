@@ -69,7 +69,9 @@ export function createGraphTooltips(ctx: GraphTooltipContext): GraphTooltips {
     },
     showEdge(edgeId, data, x, y) {
       const edge = ctx.compilation().edges.find((e) => `${e.source}->${e.target}` === edgeId);
-      const defaults = edge ? buildEdgeTooltip(edge) : { title: edgeId, fields: [] };
+      const defaults = edge
+        ? buildEdgeTooltip(edge, ctx.compilation().theme.locale)
+        : { title: edgeId, fields: [] };
       show('edge', defaults, data, x, y);
     },
   };

@@ -957,6 +957,13 @@ export function createGeoMap(
 
   function render(suppressEntrance = false): void {
     const focusedMark = captureMarkFocus(svgElement);
+    const active = container.ownerDocument.activeElement;
+    const focusedPlayback =
+      active instanceof HTMLElement &&
+      container.contains(active) &&
+      active.closest('.oc-playback-controls')
+        ? active.localName
+        : undefined;
     hideTooltip();
     // Cancel the running entrance; one still waiting to be seen re-arms.
     const wasWaiting = entrance.reset();
@@ -1002,6 +1009,11 @@ export function createGeoMap(
       newSvg.removeAttribute('aria-describedby');
       labelDesc.remove();
     }
+
+    if (focusedPlayback)
+      container
+        .querySelector<HTMLElement>(`.oc-playback-controls ${focusedPlayback}`)
+        ?.focus({ preventScroll: true });
 
     // Wire interactions
     cleanupTooltipEvents = readerOwned ? null : wireTooltipAndInteraction(newSvg, currentLayout);

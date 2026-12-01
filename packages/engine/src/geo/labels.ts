@@ -8,8 +8,11 @@ import type {
   ResolvedTheme,
   TextStyle,
 } from '@opendata-ai/openchart-core';
-import { formatDate } from '@opendata-ai/openchart-core';
-import { utcFormat } from 'd3-time-format';
+import {
+  buildTemporalFormatter,
+  computeFieldFormatContext,
+  formatDate,
+} from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
 import { captureGeoLabelGeometries } from './label-geometry';
@@ -65,12 +68,13 @@ function textBlock(
 function fieldText(
   channel: EncodingChannel,
   rows: Record<string, unknown>[],
+  locale: string,
 ): (row: Record<string, unknown>) => string | undefined {
   const format =
     channel.type === 'quantitative'
       ? resolveFieldFormatter({
+          context: { ...computeFieldFormatContext(rows.map((row) => row[channel.field])), locale },
           channelFormat: channel.format,
-          values: rows.map((row) => row[channel.field]),
         })
       : undefined;
   return (row) => {
@@ -83,7 +87,9 @@ function fieldText(
     if (channel.type === 'temporal') {
       const date = value instanceof Date ? value : new Date(value as string | number);
       if (!Number.isFinite(date.getTime())) return undefined;
-      return channel.format ? utcFormat(channel.format)(date) : formatDate(date);
+      return channel.format
+        ? buildTemporalFormatter(channel.format, locale)!(date)
+        : formatDate(date, locale);
     }
     const text = String(value);
     return text.trim() ? text : undefined;
@@ -117,7 +123,7 @@ export function prepareGeoLabels(
       ...feature.properties,
       ...joined.get(feature.id as string | number),
     }));
-    const format = fieldText(spec.encoding.text, contexts);
+    const format = fieldText(spec.encoding.text, contexts, theme.locale);
     for (const [index, feature] of features.entries()) {
       const text = format(contexts[index]);
       if (text === undefined) continue;
@@ -137,7 +143,7 @@ export function prepareGeoLabels(
   }
   if (spec.points?.text) {
     const points = spec.points;
-    const format = fieldText(points.text!, points.data);
+    const format = fieldText(points.text!, points.data, theme.locale);
     for (const row of points.data) {
       const text = format(row);
       if (text === undefined) continue;

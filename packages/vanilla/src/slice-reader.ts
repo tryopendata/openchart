@@ -151,7 +151,7 @@ export function createSliceReader(
   );
   const paint = () => {
     panel.setTheme(instance.layout.theme);
-    panel.update(slicePanelModel(state, options));
+    panel.update(slicePanelModel(state, options, instance.layout.theme.locale));
     guides();
   };
   const emit = (reason: ReaderChangeMeta['reason']) => {

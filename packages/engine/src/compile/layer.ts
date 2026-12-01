@@ -271,6 +271,7 @@ function estimateYAxisLabelWidth(
   encoding: Encoding | undefined,
   baseFontSize: number,
   measure?: MeasureFn,
+  locale?: string,
 ): number {
   if (!encoding?.y) return 40;
   const yEnc = encoding.y;
@@ -308,7 +309,7 @@ function estimateYAxisLabelWidth(
     const mag = 10 ** (Math.floor(Math.log10(maxAbsVal)) - 1);
     maxAbsVal = Math.ceil(maxAbsVal / mag) * mag;
   }
-  const ctx = computeFieldFormatContext(data.map((r) => r[yField]));
+  const ctx = { ...computeFieldFormatContext(data.map((r) => r[yField])), locale };
   let sampleLabel: string;
   if (yAxisFormat) {
     const fmt = resolveNumberFormatter(yAxisFormat, ctx);
@@ -381,6 +382,7 @@ function compileLayerIndependent(
     leaf1.encoding,
     axisFontSize,
     measureFn,
+    theme.locale,
   );
   const yAxisConfig = leaf1.encoding?.y?.axis || undefined;
   const rightHeader = isYAxisHeader(leaf1.encoding?.y);

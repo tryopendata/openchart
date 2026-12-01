@@ -204,7 +204,7 @@ export function frameMargins(
 
   left = Math.max(left, measures.leftGutter) + (measures.valueLabelPlan?.reserveLeft ?? 0);
   right += measures.valueLabelPlan?.reserveRight ?? 0;
-  const rangeReserve = rangeLabelReserve(spec, options.measureText);
+  const rangeReserve = rangeLabelReserve(spec, options.measureText, theme.locale);
   left = Math.max(left, rangeReserve);
   right = Math.max(right, rangeReserve);
 

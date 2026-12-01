@@ -68,6 +68,11 @@ export function formatNumber(value: number, locale?: string): string {
   return numberFormatter(FORMAT_DECIMAL, ',.2f', locale)(value);
 }
 
+/** Preserve String(value)'s precision and grouping while localizing its decimal symbol. */
+export function formatRawNumber(value: number | string, locale?: string): string {
+  return String(value).replace('.', LOCALE_DEFINITIONS[localeTag(locale)].number.decimal);
+}
+
 // ---------------------------------------------------------------------------
 // Number abbreviation
 // ---------------------------------------------------------------------------

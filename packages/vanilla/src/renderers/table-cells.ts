@@ -203,20 +203,6 @@ export function renderBarCell(cell: BarTableCell): HTMLTableCellElement {
   return td;
 }
 
-/**
- * Format a sparkline endpoint value for display.
- * Keeps it compact: no decimals for values >= 100, one decimal otherwise.
- */
-function formatSparklineValue(v: number): string {
-  if (Math.abs(v) >= 1000) {
-    return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  }
-  if (Math.abs(v) >= 100) {
-    return v.toFixed(0);
-  }
-  return v.toFixed(1);
-}
-
 /** Render a cell with an inline sparkline SVG. */
 export function renderSparklineCell(cell: SparklineTableCell): HTMLTableCellElement {
   const td = document.createElement('td');
@@ -311,11 +297,11 @@ export function renderSparklineCell(cell: SparklineTableCell): HTMLTableCellElem
     labelsRow.className = 'oc-table-sparkline-labels';
 
     const startLabel = document.createElement('span');
-    startLabel.textContent = formatSparklineValue(sparklineData.startValue);
+    startLabel.textContent = sparklineData.formattedStartValue;
     labelsRow.appendChild(startLabel);
 
     const endLabel = document.createElement('span');
-    endLabel.textContent = formatSparklineValue(sparklineData.endValue);
+    endLabel.textContent = sparklineData.formattedEndValue;
     labelsRow.appendChild(endLabel);
 
     wrapper.appendChild(labelsRow);

@@ -64,6 +64,7 @@ export function planBarLabels(
     .map((row) => finiteNumber(row[field]))
     .filter((value): value is number => value !== undefined);
   const format = resolveFieldFormatter({
+    locale: theme.locale,
     surfaceFormat: spec.labels.format,
     channelFormat: 'format' in channel ? channel.format : undefined,
     values: spec.data.map((row) => row[field]),

@@ -8,7 +8,11 @@ import type {
   GeoMapSpec,
   GeoReaderObservation,
 } from '@opendata-ai/openchart-core';
-import { buildD3Formatter } from '@opendata-ai/openchart-core';
+import {
+  buildD3Formatter,
+  computeFieldFormatContext,
+  formatRawNumber,
+} from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
 import { joinDataToFeatures } from './join';
@@ -46,10 +50,15 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
     let format = formatters.get(key);
     if (!format) {
       format = resolveFieldFormatter({
+        context: {
+          ...computeFieldFormatContext(
+            (kind === 'feature' ? spec.data : (spec.points?.data ?? [])).map(
+              (row) => row[channel.field],
+            ),
+          ),
+          locale: layout.theme.locale,
+        },
         channelFormat: channel.format,
-        values: (kind === 'feature' ? spec.data : (spec.points?.data ?? [])).map(
-          (row) => row[channel.field],
-        ),
       });
       formatters.set(key, format);
     }
@@ -170,7 +179,9 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
       (field: EncodingChannel) => {
         const raw = datum?.[field.field];
         const numeric = finiteNumber(raw);
-        const format = field.format ? buildD3Formatter(field.format) : undefined;
+        const format = field.format
+          ? buildD3Formatter(field.format, layout.theme.locale)
+          : undefined;
         return {
           label: field.title ?? spec.fields?.[field.field]?.label ?? field.field,
           value:
@@ -181,7 +192,7 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
                   ? 'No data'
                   : format
                     ? format(numeric)
-                    : String(numeric)
+                    : formatRawNumber(numeric, layout.theme.locale)
                 : String(raw),
         };
       },

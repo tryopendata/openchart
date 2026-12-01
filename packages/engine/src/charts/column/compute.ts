@@ -1,3 +1,4 @@
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Column chart (vertical bars) mark computation.
  *
@@ -281,7 +282,7 @@ function computeSimpleColumns(
     const y = value >= 0 ? yPos : baseline;
 
     const aria: MarkAria = {
-      label: `${category}: ${formatLabelValue(value)}`,
+      label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.y?.formatContext?.locale) : category}: ${formatLabelValue(value, { locale: scales.y?.formatContext?.locale })}`,
     };
 
     marks.push({
@@ -333,7 +334,7 @@ function computeColoredColumns(
     const y = value >= 0 ? yPos : baseline;
 
     const aria: MarkAria = {
-      label: `${category}, ${groupKey}: ${formatLabelValue(value)}`,
+      label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.y?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.y?.formatContext?.locale) : groupKey}: ${formatLabelValue(value, { locale: scales.y?.formatContext?.locale })}`,
     };
 
     marks.push({
@@ -403,7 +404,7 @@ function computeGroupedColumns(
       const subX = bandX + groupIndex * (subBandWidth + gap);
 
       const aria: MarkAria = {
-        label: `${category}, ${groupKey}: ${formatLabelValue(value)}`,
+        label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.y?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.y?.formatContext?.locale) : groupKey}: ${formatLabelValue(value, { locale: scales.y?.formatContext?.locale })}`,
       };
 
       marks.push({
@@ -474,7 +475,7 @@ function computeStackedColumns(
       const columnHeight = Math.max(Math.abs(yBottom - yTop), MIN_COLUMN_HEIGHT);
 
       const aria: MarkAria = {
-        label: `${category}, ${groupKey}: ${formatLabelValue(rawValue)}`,
+        label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.y?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.y?.formatContext?.locale) : groupKey}: ${formatLabelValue(rawValue, { locale: scales.y?.formatContext?.locale })}`,
       };
 
       marks.push({
