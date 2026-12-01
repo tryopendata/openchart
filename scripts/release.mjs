@@ -73,7 +73,9 @@ function updatePackageVersions(version, dryRun) {
 }
 
 function verifyCleanWorktree() {
-  const status = run('git status --porcelain');
+  // Untracked files never reach the release commit (it stages named files), so
+  // only changes to tracked files block a release.
+  const status = run('git status --porcelain --untracked-files=no');
   if (status) {
     console.error('Working tree is not clean. Commit or stash changes first.');
     console.error(status);
@@ -85,6 +87,17 @@ function verifyOnMain() {
   const branch = run('git branch --show-current');
   if (branch !== 'main') {
     console.error(`Must be on main branch (currently on ${branch})`);
+    process.exit(1);
+  }
+}
+
+function verifyUpToDateWithOrigin() {
+  // A release commit that isn't on top of origin/main can't be pushed, and the
+  // tags would point at a commit main never contains.
+  run('git fetch origin main');
+  const behind = run('git rev-list --count HEAD..origin/main');
+  if (behind !== '0') {
+    console.error(`main is ${behind} commit(s) behind origin/main. Pull first.`);
     process.exit(1);
   }
 }
@@ -210,6 +223,7 @@ const isCI = process.env.CI === 'true';
 if (!isCI) {
   verifyCleanWorktree();
   verifyOnMain();
+  verifyUpToDateWithOrigin();
 }
 
 const currentVersion = getCurrentVersion();
@@ -237,7 +251,7 @@ if (dryRun) {
   console.log(`\nDry run - no files written, no commit created.`);
   console.log(`Would commit: release: openchart v${newVersion}`);
   console.log(
-    `Would create tags: ${PACKAGES.map(p => `${p}-v${newVersion}`).join(', ')}, then push main`,
+    `Would create tags: ${PACKAGES.map(p => `${p}-v${newVersion}`).join(', ')} (core-v${newVersion} starts the Release workflow), then push main`,
   );
   console.log(`\nDone! Dry run for openchart v${newVersion} (working tree untouched)`);
   process.exit(0);
@@ -254,10 +268,9 @@ console.log('Created release commit');
 
 // 4. Create tags, then push.
 //
-// Order matters: the push is what triggers the Release workflow, whose final
-// step runs `gh release create --verify-tag`. Tagging after the push lets the
-// workflow reach that step before the tags exist and fail *after* npm publish
-// already succeeded (this happened on v8.0.0).
+// Creating the core-vX.Y.Z tag is what triggers the Release workflow, which
+// checks out that tag and publishes from it, so publishing never depends on
+// which commit ends up at the head of main.
 //
 // Tags are created via the GitHub API so they get verified signatures. The
 // API can only tag objects GitHub already has, and the release commit is
@@ -282,9 +295,8 @@ for (const pkg of PACKAGES) {
 }
 console.log(`Created ${created} verified tags via GitHub API (${PACKAGES.length} total)`);
 
-// Push last: this triggers the Release workflow, and every tag already exists.
 run('git push origin main');
-console.log('Pushed commit to origin - Release workflow will start');
+console.log('Pushed commit to origin - the core tag started the Release workflow');
 run('git push origin --delete release-staging');
 
 console.log(`\nDone! Released openchart v${newVersion}`);

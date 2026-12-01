@@ -311,7 +311,7 @@ node scripts/release.mjs minor --dry-run  # preview, writes nothing
 
 The script bumps every `packages/*/package.json`, copies the reviewed version entry from the root changelog (or generates notes from conventional commits when no entry exists), commits as `release: openchart vX.Y.Z`, creates per-package tags (`core-vX.Y.Z`, ...) via the GitHub API, and pushes.
 
-Don't edit `package.json` versions by hand and don't create release tags yourself. Pushing the `release:` commit triggers the Release workflow, which builds, tests, rewrites `workspace:*` dependencies to real versions, and publishes all six packages to npm. Prerelease versions (anything with a `-`) publish under the `next` dist-tag, so they never take `latest`.
+Don't edit `package.json` versions by hand and don't create release tags yourself. The `core-vX.Y.Z` tag triggers the Release workflow, which checks out the tagged release commit, builds, tests, rewrites `workspace:*` dependencies to real versions, and publishes all six packages to npm. Prerelease versions (anything with a `-`) publish under the `next` dist-tag, so they never take `latest`.
 
 See [`.claude/rules/releasing.md`](.claude/rules/releasing.md) for the full process.
 

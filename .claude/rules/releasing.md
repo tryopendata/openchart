@@ -18,12 +18,14 @@ The script:
 4. Creates per-package git tags via GitHub API (`core-vX.Y.Z`, `engine-vX.Y.Z`, etc.) so they get verified signatures
 5. Pushes the commit to origin
 
-Tags are created **before** the push on purpose. The push is what triggers the
-Release workflow, and its final step (`gh release create --verify-tag`) needs the
-tags to already exist. Tagging afterwards races that step, which is how v8.0.0
-ended up publishing to npm and then failing the workflow.
+Before it starts, the script refuses to run if tracked files are modified, if
+you're not on `main`, or if `main` is behind `origin/main`. Untracked files are
+ignored, since the release commit stages only the files it writes.
 
-The `release:` commit prefix triggers the Release workflow, which builds, tests, publishes to npm, and creates a GitHub release.
+The `core-vX.Y.Z` tag triggers the Release workflow, which checks out that tag,
+builds, tests, publishes to npm, and creates a GitHub release. Because it runs
+from the tag, a commit pushed to `main` after the release commit can't skip the
+publish.
 
 ## Prerelease versions
 
@@ -51,7 +53,7 @@ working tree is unchanged.
 
 - Don't edit `package.json` versions by hand
 - Don't create release tags manually
-- Don't push tags without the release commit
+- Don't push a `core-v*` tag yourself: it publishes whatever commit it points at
 
 ## CI on release commits
 

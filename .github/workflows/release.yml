@@ -1,16 +1,17 @@
 name: Release
 
+# scripts/release.mjs creates core-vX.Y.Z (with the other package tags) on the
+# release commit. Publishing from the tag means a commit landing on main after
+# the release commit can't skip the publish.
 on:
   push:
-    branches: [main]
+    tags: ['core-v*']
 
 permissions: {}
 
 jobs:
   publish:
     name: Publish to npm
-    # Only run on release commits created by scripts/release.mjs
-    if: "startsWith(github.event.head_commit.message, 'release: openchart v')"
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -41,10 +42,15 @@ jobs:
           bun run test:static
           bun run test:scripts
 
-      - name: Extract version from commit message
+      - name: Read version from tag
         id: version
         run: |
-          VERSION=$(echo "${{ github.event.head_commit.message }}" | sed 's/release: openchart v//')
+          VERSION="${GITHUB_REF_NAME#core-v}"
+          PACKAGE_VERSION=$(node -p "require('./packages/core/package.json').version")
+          if [ "$VERSION" != "$PACKAGE_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match packages/core version $PACKAGE_VERSION"
+            exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Rewrite workspace dependencies to real versions
