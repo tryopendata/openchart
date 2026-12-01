@@ -11,6 +11,7 @@
 @import "tailwindcss";
 @import "./demo.css";
 @import "@steamfield/ui/consent/styles.css";
+@import "@steamfield/ui/github-star/styles.css";
 @import "@steamfield/ui/reveal/styles.css";
 @plugin "@tailwindcss/typography";
 
@@ -97,6 +98,11 @@
     --sf-radius: var(--radius-xs);
     --sf-consent-accent-foreground: var(--color-accent-ink);
     --sf-consent-radius: 0;
+    --sf-github-star-fg: var(--color-ink-2);
+    --sf-github-star-border: var(--color-line);
+    --sf-github-star-hover-bg: transparent;
+    --sf-github-star-count-bg: transparent;
+    --sf-github-star-radius: var(--radius-xs);
   }
 
   html {

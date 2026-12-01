@@ -106,6 +106,7 @@ const pageTitle = path === "/" ? `${site.name}: ${title}` : `${title} | ${site.n
     {/* Demos: closes code blocks and holds back entering charts before paint; lifts if scripts never arrive. */}
     <script is:inline set:html={demoGateScript} />
     <script>
+      import { enhanceStarButtons } from "@steamfield/ui/github-star";
       import { initReveal } from "@steamfield/ui/reveal";
       import { initAnalytics } from "../lib/analytics";
       import { createSiteConsent, showConsentBanner } from "../lib/consent";
@@ -115,6 +116,9 @@ const pageTitle = path === "/" ? `${site.name}: ${title}` : `${title} | ${site.n
 
       // [data-reveal] containers animate in once, the first time they are seen.
       initReveal();
+
+      // Star counts were fetched at build time; refresh them on idle (6 hour cache).
+      enhanceStarButtons(document);
 
       // A build without a key ships no analytics and asks for no consent: this
       // branch is dropped while PUBLIC_POSTHOG_KEY is empty (dev, tests and CI).

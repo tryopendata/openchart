@@ -9,11 +9,12 @@
  * The tests that handle the chart run with reduced motion, so the
  * self-demonstration never moves the callout under the pointer.
  */
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { startOffset } from "../src/components/landing/edit/edit-spec";
 import { offsetLine } from "../src/components/landing/edit/edit-state";
 import { LIVE_UNAVAILABLE_TEXT, NO_SCRIPT_TEXT } from "../src/components/shared/StillNote";
 import { landingCopy } from "../src/landing/copy";
+import { test } from "./test";
 
 const START_LINE = offsetLine(startOffset);
 /** Longer than the self-demonstration (1.6s), so a second run would show inside it. */

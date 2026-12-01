@@ -1,10 +1,14 @@
 ---
 /**
  * The site footer: an axis rule, the wordmark and tagline, the link columns from
- * `site.footer`, then the license, the Steamfield credit and the privacy link.
+ * `site.footer` (the GitHub link there becomes the split star button), then the license, the Steamfield credit and the privacy link.
  */
+import { GitHubStarButton } from "@steamfield/ui/react/github-star";
 import { site } from "../config";
+import { starCount } from "../lib/stars";
 import BrandMark from "./BrandMark.astro";
+
+const stars = await starCount(site.repoName);
 ---
 
 <footer class="mt-24 text-sm">
@@ -24,14 +28,23 @@ import BrandMark from "./BrandMark.astro";
           class="flex flex-col gap-2 sm:col-span-3 lg:col-span-2"
         >
           <span class="text-ink font-semibold">{column.title}</span>
-          {column.links.map((link) => (
-            <a
-              href={link.href}
-              class="text-ink-2 hover:text-ink w-fit no-underline transition-colors duration-150 hover:underline"
-            >
-              {link.label}
-            </a>
-          ))}
+          {column.links.map((link) =>
+            link.href === site.repo ? (
+              <GitHubStarButton
+                variant="split"
+                repo={site.repoName}
+                stars={stars}
+                className="w-fit"
+              />
+            ) : (
+              <a
+                href={link.href}
+                class="text-ink-2 hover:text-ink w-fit no-underline transition-colors duration-150 hover:underline"
+              >
+                {link.label}
+              </a>
+            ),
+          )}
         </nav>
       ))}
     </div>

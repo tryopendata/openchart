@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 import { galleryEntries } from "../src/lib/gallery";
 import { SEARCH_AREAS, SEARCH_UNAVAILABLE } from "../src/lib/search-index";
 import { pageViolations } from "./axe";
+import { test } from "./test";
 
 const BAR = "/docs/comparison/bar/";
 const DATA_TABLE = "/docs/tables/data-table/";

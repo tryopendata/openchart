@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { catalogPages } from "../tests/catalog-pages";
 import { pageViolations } from "./axe";
+import { test } from "./test";
 
 // The first page of each section stands in for the section.
 const pages = Object.entries(catalogPages).map(

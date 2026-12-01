@@ -1,5 +1,6 @@
 /** The landing page's length budget: new sections must not make the page longer than it was. */
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./test";
 
 /**
  * The cap at 1440x900. Its commit (95937bfb, scaffold phase 2) recorded no

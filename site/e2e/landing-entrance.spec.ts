@@ -2,8 +2,9 @@
  * The page's entrance: the headline's words rise in sequence without ever being
  * hidden, and each section's rule draws in from the left as it arrives.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { landingCopy } from "../src/landing/copy";
+import { test } from "./test";
 
 const headline = (page: Page) => page.getByRole("heading", { level: 1 });
 const words = (page: Page) => headline(page).locator(".hero-word");

@@ -6,10 +6,11 @@
  * contract comments of src/components/gallery/GalleryTile.astro and
  * GalleryFilter.astro.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { inflationReference } from "../src/demos/gallery/composition";
 import { pageViolations } from "./axe";
 import { sidewaysOverflow } from "./layout";
+import { test } from "./test";
 
 const WALL = "/examples/";
 const tiles = (page: Page) => page.locator("[data-gallery-tile]");

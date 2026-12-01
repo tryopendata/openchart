@@ -4,7 +4,7 @@
 
 | Path | Owns |
 | --- | --- |
-| `src/config.ts` | Product name, tagline, URL, install commands, demo lines, features, logos, links, license, the header `nav` and `footer` columns, the docs areas and sections (`docsAreas`), the blog's tags (`blogTags`) and the `islands` list |
+| `src/config.ts` | Product name, tagline, URL, install commands, demo lines, features, logos, links, license, the header `nav`, the `footer` columns, `repoName`, the docs areas and sections (`docsAreas`), the blog's tags (`blogTags`) and the `islands` list |
 | `src/content/docs/` | Site docs pages, one MDX or Markdown file each, validated by `src/content/schema.ts` |
 | `../docs/` | The repository's docs; a file with a `section` in its frontmatter is a page (see "Repository docs") |
 | `src/lib/repo-link-targets.ts` | Where links in repository docs go when the target is not a published page: aliases and the Ladle story map |
@@ -74,7 +74,7 @@ The inline head script adds `dark` or `light` to `<html>` before paint, from `lo
 
 ## Header and layout
 
-The header's mark is `BrandMarkAnimated`: on each page load its shapes drop in and bounce into the logo, from the keyframes in `src/styles/brand-mark-motion.css`, which `node brand/source/build.mjs` generates (still under reduced motion); the footer keeps the static `BrandMark`. The header lists Docs, then `site.nav` (Examples, Blog), then `site.social` (GitHub), then the search trigger and the theme toggle. Every entry in `site.nav` renders, so add one only when its page exists. The link whose path the current route starts with gets `aria-current="page"`. To fit a 360px screen, the social links hide under 640px (the footer keeps them) and the wordmark text is visually hidden under 480px; the home link keeps its name, "OpenChart home". The search trigger and the theme toggle keep their boxes while hidden (`visibility: hidden` until their scripts set `data-search-ready` and `data-theme-ready`), so wiring them never moves the links.
+The header's mark is `BrandMarkAnimated`: on each page load its shapes drop in and bounce into the logo, from the keyframes in `src/styles/brand-mark-motion.css`, which `node brand/source/build.mjs` generates (still under reduced motion); the footer keeps the static `BrandMark`. The header lists Docs, then `site.nav` (Examples, Blog), then the GitHub star button (`GitHubStarButton` from `@steamfield/ui`, compact; the footer's GitHub link is the split one), then the search trigger and the theme toggle. Every entry in `site.nav` renders, so add one only when its page exists. The link whose path the current route starts with gets `aria-current="page"`. To fit a 360px screen, the star button hides under 640px (the footer keeps one) and the wordmark text is visually hidden under 480px; the home link keeps its name, "OpenChart home". The search trigger and the theme toggle keep their boxes while hidden (`visibility: hidden` until their scripts set `data-search-ready` and `data-theme-ready`), so wiring them never moves the links.
 
 `BaseLayout` takes `ogType` (`"article"` for a post), `robots` (`"noindex, follow"` for a thin page whose links should still count; `noindex` is shorthand for `"noindex, nofollow"`) and a named `head` slot for JSON-LD and article meta. Every page links the RSS feed as an alternate.
 
