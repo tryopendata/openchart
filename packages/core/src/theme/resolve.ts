@@ -21,6 +21,7 @@ import type { ChromeDefaults, ResolvedTheme, ThemeBase, TokenValue } from '../ty
 import { DEFAULT_THEME } from './defaults';
 
 import { mergeThemeObjects } from './merge';
+import { sanitizeRamps } from './ramps';
 
 /** Extract the light-mode string from a TokenValue. */
 function resolveTokenLight(v: TokenValue): string {
@@ -46,21 +47,16 @@ function themeConfigToPartial(config: ThemeConfig, base: ThemeBase): Partial<The
         colors.categorical = config.colors.categorical.map(resolveTokenLight);
       if (config.colors.categoricalFill)
         colors.categoricalFill = config.colors.categoricalFill.map(resolveTokenLight);
-      if (config.colors.sequential) {
-        colors.sequential = Object.fromEntries(
-          Object.entries(config.colors.sequential).map(([name, stops]) => [
-            name,
-            stops.map(resolveTokenLight),
-          ]),
-        );
-      }
-      if (config.colors.diverging) {
-        colors.diverging = Object.fromEntries(
-          Object.entries(config.colors.diverging).map(([name, stops]) => [
-            name,
-            stops.map(resolveTokenLight),
-          ]),
-        );
+      for (const kind of ['sequential', 'diverging'] as const) {
+        const authored = config.colors[kind];
+        if (authored && typeof authored === 'object') {
+          colors[kind] = Object.fromEntries(
+            Object.entries(sanitizeRamps(kind, authored, true)).map(([name, stops]) => [
+              name,
+              stops.map(resolveTokenLight),
+            ]),
+          );
+        }
       }
       if (config.colors.background) colors.background = resolveTokenLight(config.colors.background);
       if (config.colors.text) colors.text = resolveTokenLight(config.colors.text);
@@ -256,9 +252,9 @@ function collectRampPairs(config: ThemeConfig): ResolvedTheme['_rampPairs'] {
   const result: NonNullable<ResolvedTheme['_rampPairs']> = {};
   for (const kind of ['sequential', 'diverging'] as const) {
     const ramps = config.colors[kind];
-    if (ramps) {
+    if (ramps && typeof ramps === 'object') {
       result[kind] = Object.fromEntries(
-        Object.entries(ramps).map(([name, stops]) => [
+        Object.entries(sanitizeRamps(kind, ramps, false)).map(([name, stops]) => [
           name,
           stops.map((stop) => (typeof stop === 'string' ? undefined : stop)),
         ]),

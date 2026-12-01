@@ -1,5 +1,6 @@
 import { isSafeLogoSource, jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
+import { validateThemeRamps } from './theme-ramps';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -24,6 +25,7 @@ export function validateThemeChrome(
       });
     const theme = current.theme;
     if (isObject(theme)) {
+      validateThemeRamps(theme, `${prefix}/theme`, errors);
       if (theme.logo !== undefined && theme.logo !== null && !isObject(theme.logo))
         errors.push({
           code: 'INVALID_VALUE',

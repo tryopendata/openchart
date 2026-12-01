@@ -11,7 +11,7 @@ import type {
   SparklineData,
 } from '@opendata-ai/openchart-core';
 
-import { formatRawNumber } from '@opendata-ai/openchart-core';
+import { formatNumber, formatRawNumber } from '@opendata-ai/openchart-core';
 
 export type { SparklineData };
 
@@ -101,7 +101,7 @@ export function computeSparkline(
   const endValue = values[values.length - 1];
   const formatEndValue = (value: number): string =>
     Math.abs(value) >= 1000
-      ? value.toLocaleString(theme.locale, { maximumFractionDigits: 0 })
+      ? formatNumber(Math.round(value), theme.locale)
       : formatRawNumber(value.toFixed(Math.abs(value) >= 100 ? 0 : 1), theme.locale);
   const formattedStartValue = formatEndValue(startValue);
   const formattedEndValue = formatEndValue(endValue);
