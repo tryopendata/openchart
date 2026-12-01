@@ -38,16 +38,18 @@ function fireResize(element: Element, width: number, height: number): void {
   }
 }
 
-/** Fixed 320px width; the height is whatever the test says it is. */
-function narrowContainer(size: { height: number }): HTMLDivElement {
+/** Width defaults to 320px (priority layout); the test moves either through `size`. */
+function narrowContainer(size: { height: number; width?: number }): HTMLDivElement {
   const container = document.createElement('div');
   Object.defineProperty(container, 'getBoundingClientRect', {
     value: () => ({
-      width: 320,
+      get width() {
+        return size.width ?? 320;
+      },
       height: size.height,
       top: 0,
       left: 0,
-      right: 320,
+      right: size.width ?? 320,
       bottom: size.height,
       x: 0,
       y: 0,
@@ -129,6 +131,175 @@ describe('priority table row disclosures', () => {
     expect(rows[1].querySelector<HTMLDetailsElement>('.oc-table-details details')?.open).toBe(
       false,
     );
+    table.destroy();
+  });
+
+  it('reopens after the container widens out of priority mode and narrows again', () => {
+    const size = { height: 200, width: 320 };
+    const container = narrowContainer(size);
+    const table = createTable(container, spec);
+    fireResize(container, 320, 200);
+    vi.advanceTimersByTime(200);
+    openFirstDisclosure(container);
+
+    size.width = 1000;
+    fireResize(container, 1000, 200);
+    vi.advanceTimersByTime(200);
+    expect(container.querySelector('.oc-table-details')).toBeNull();
+
+    size.width = 320;
+    fireResize(container, 320, 200);
+    vi.advanceTimersByTime(200);
+
+    const rows = container.querySelectorAll('tbody tr');
+    expect(rows[0].querySelector<HTMLDetailsElement>('.oc-table-details details')?.open).toBe(true);
+    expect(rows[1].querySelector<HTMLDetailsElement>('.oc-table-details details')?.open).toBe(
+      false,
+    );
+    table.destroy();
+  });
+
+  it('stays closed after the reader closes it, across a round trip', () => {
+    const size = { height: 200, width: 320 };
+    const container = narrowContainer(size);
+    const table = createTable(container, spec);
+    fireResize(container, 320, 200);
+    vi.advanceTimersByTime(200);
+    const details = openFirstDisclosure(container);
+    size.width = 330;
+    fireResize(container, 330, 200);
+    vi.advanceTimersByTime(200);
+    const reopened = container.querySelector<HTMLDetailsElement>('tbody .oc-table-details details');
+    expect(reopened?.open).toBe(true);
+    expect(details.isConnected).toBe(false);
+    if (reopened) reopened.open = false;
+
+    size.width = 1000;
+    fireResize(container, 1000, 200);
+    vi.advanceTimersByTime(200);
+    size.width = 320;
+    fireResize(container, 320, 200);
+    vi.advanceTimersByTime(200);
+
+    const rows = container.querySelectorAll('tbody tr');
+    expect(rows[0].querySelector<HTMLDetailsElement>('.oc-table-details details')?.open).toBe(
+      false,
+    );
+    table.destroy();
+  });
+
+  it('keeps focus on the row summary through a width-change re-render', () => {
+    const size = { height: 200, width: 320 };
+    const container = narrowContainer(size);
+    const table = createTable(container, spec);
+    fireResize(container, 320, 200);
+    vi.advanceTimersByTime(200);
+    const rowSummary = (id: number) =>
+      container.querySelectorAll<HTMLElement>('tbody .oc-table-details summary')[id];
+    rowSummary(1).focus();
+    expect(document.activeElement).toBe(rowSummary(1));
+
+    size.width = 330;
+    fireResize(container, 330, 200);
+    vi.advanceTimersByTime(200);
+
+    expect(document.activeElement).toBe(rowSummary(1));
+    table.destroy();
+  });
+});
+
+describe('priority table summary focus through a late font load', () => {
+  const fontsDescriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
+  const canvasDescriptor = Object.getOwnPropertyDescriptor(
+    HTMLCanvasElement.prototype,
+    'getContext',
+  );
+  let originalRO: typeof globalThis.ResizeObserver;
+
+  beforeEach(() => {
+    originalRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+  });
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalRO;
+    if (fontsDescriptor) Object.defineProperty(document, 'fonts', fontsDescriptor);
+    else Object.defineProperty(document, 'fonts', { configurable: true, value: undefined });
+    if (canvasDescriptor)
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', canvasDescriptor);
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+  });
+
+  const title = 'one two three four five six seven eight nine ten';
+
+  /** Glyph width follows the family the canvas font was last set to. */
+  function stubCanvas(widthFor: (font: string) => number): void {
+    const ctx = {
+      font: '',
+      measureText(text: string) {
+        return { width: text.length * widthFor(this.font) };
+      },
+    };
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value: () => ctx,
+    });
+  }
+
+  const headerHeight = (host: HTMLElement) =>
+    Number.parseFloat(host.querySelector<HTMLElement>('.oc-chrome')?.style.height ?? '0');
+
+  it('returns focus to the same row summary when the font-ready re-render replaces it', async () => {
+    let loaded = false;
+    stubCanvas(() => 3);
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: {
+        check: (font: string) => loaded || !font.includes('WideFace'),
+        load: vi.fn(async () => {
+          await Promise.resolve();
+          loaded = true;
+          return [];
+        }),
+        ready: Promise.resolve(),
+      },
+    });
+    const container = narrowContainer({ height: 200 });
+    const table = createTable(
+      container,
+      { ...spec, chrome: { title }, theme: { chrome: { title: { fontFamily: 'WideFace' } } } },
+      { autoResize: false },
+    );
+    const summaries = () =>
+      container.querySelectorAll<HTMLElement>('tbody .oc-table-details summary');
+    summaries()[1].focus();
+    const before = summaries()[1];
+    expect(document.activeElement).toBe(before);
+
+    await vi.waitFor(() => expect(container.dataset.ocFontsState).toBe('ready'));
+
+    expect(before.isConnected).toBe(false);
+    expect(document.activeElement).toBe(summaries()[1]);
+    table.destroy();
+  });
+
+  it('measures chrome with the family of an updated spec', () => {
+    stubCanvas((font) => (font.includes('WideFace') ? 40 : 3));
+    const container = narrowContainer({ height: 200 });
+    const logo = {
+      src: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10"></svg>')}`,
+      width: 30,
+      height: 10,
+      position: 'top-right' as const,
+    };
+    const base = { ...spec, chrome: { title }, theme: { logo } };
+    const table = createTable(container, base, { autoResize: false });
+    const narrow = headerHeight(container);
+
+    table.update({ ...base, theme: { logo, fonts: { family: 'WideFace' } } });
+
+    expect(headerHeight(container)).toBeGreaterThan(narrow);
     table.destroy();
   });
 });

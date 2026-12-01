@@ -1,15 +1,20 @@
 import type { TableLayout } from '@opendata-ai/openchart-core';
 
-/** Ids of the rows whose "More" disclosure is open in `wrapper`. */
-export function openDisclosureRows(wrapper: HTMLElement): Set<string> {
-  const open = new Set<string>();
+/**
+ * Fold the disclosures drawn in `wrapper` into `open`: an open one adds its row id,
+ * a closed one removes it. Only a priority wrapper has disclosures to read, so
+ * a wider layout leaves `open` as the reader last set it and rows not drawn
+ * (paged away) keep their state.
+ */
+export function syncOpenDisclosureRows(wrapper: HTMLElement, open: Set<string>): void {
   for (const details of wrapper.querySelectorAll<HTMLDetailsElement>(
-    'tr[data-row-id] .oc-table-details details[open]',
+    'tr[data-row-id] .oc-table-details details',
   )) {
     const id = details.closest('tr')?.getAttribute('data-row-id');
-    if (id != null) open.add(id);
+    if (id == null) continue;
+    if (details.open) open.add(id);
+    else open.delete(id);
   }
-  return open;
 }
 
 /**
@@ -21,7 +26,7 @@ export function applyPriorityTable(
   wrapper: HTMLElement,
   layout: TableLayout,
   enabled: boolean,
-  open: ReadonlySet<string> = openDisclosureRows(wrapper),
+  open: ReadonlySet<string> = new Set(),
 ): void {
   wrapper.classList.toggle('oc-table--priority', enabled);
   for (const old of wrapper.querySelectorAll('.oc-table-details')) old.remove();
