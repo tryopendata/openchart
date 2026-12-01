@@ -33,7 +33,12 @@ import {
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import {
   currentOffset,
   type ElementTween,
@@ -710,6 +715,15 @@ export function createSankey(
    * A render while the entrance still waits to be seen (resize, font reload,
    * update) re-arms it on the new SVG.
    */
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      resize();
+    },
+  );
+
   function render(prepared?: SankeyLayout): void {
     if (destroyed) return;
     const nextLayout = prepared ?? compile();
@@ -774,6 +788,7 @@ export function createSankey(
       container.dataset.ocFontsState = 'ready';
     }
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   // ---------------------------------------------------------------------------
@@ -905,54 +920,12 @@ export function createSankey(
   // ---------------------------------------------------------------------------
 
   try {
-    currentLayout = compile();
-
-    // Determine if we should animate
-    const shouldAnimate = claimEntrance(currentLayout);
-
-    // Render
-    const animation = shouldAnimate ? currentLayout.animation : undefined;
-    svgElement = renderSankeySVG(currentLayout, animation);
-    container.appendChild(svgElement);
-
-    // Dark mode class on container
-    const isDark = resolveDarkMode(options?.darkMode);
-    if (isDark) {
-      container.classList.add('oc-dark');
-    } else {
-      container.classList.remove('oc-dark');
-    }
-
-    // Wire tooltip + interaction events
-    if (options?.tooltip !== false && svgElement) {
-      tooltipManager = createTooltipManager(container);
-    }
-    cleanupTooltipEvents = wireTooltipAndInteraction(svgElement, currentLayout);
-
-    if (shouldAnimate && svgElement) armEntrance(svgElement);
-
-    renderGen += 1;
-    container.dataset.ocRenderGen = String(renderGen);
+    render();
   } catch (err) {
     console.error('[viz] Sankey mount failed:', err);
     // Re-throw so callers can handle the error rather than silently returning a broken instance
     throw err;
   }
-
-  // Recompile once after webfonts load so late-swapping fonts don't leave
-  // node labels measured against fallback metrics.
-  const fontsPending = scheduleFontReload(
-    fontFamily,
-    () => !destroyed,
-    () => {
-      // Mark the reload owed, then recompile. render() flips the attribute to
-      // 'ready' once it actually recompiles, including the pendingResize replay
-      // after the entrance animation finishes.
-      fontsReloadPending = true;
-      resize();
-    },
-  );
-  container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
 
   // Responsive resize
   if (options?.autoResize !== false) {

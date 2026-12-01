@@ -25,7 +25,7 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import { resolveFontFamily, scheduleFontReload } from './measure-text';
+import { createFontWatch, layoutFontFamilies, resolveFontFamily } from './measure-text';
 import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
@@ -214,7 +214,6 @@ export function createTable(
   // Playing: resizes defer and replay after it settles; other renders snap.
   const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
   let destroyed = false;
-  let fontWatchGeneration = 0;
   function effectiveFont(): string {
     return (
       appearance.theme?.fonts?.family ??
@@ -353,6 +352,14 @@ export function createTable(
     wrapperElement.classList.toggle('oc-table--compact', condensed);
     wrapperElement.classList.toggle('oc-table--regular', !condensed);
   }
+
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      container.dataset.ocFontsState = 'ready';
+    },
+  );
 
   function render(
     candidate = currentSpec,
@@ -502,6 +509,7 @@ export function createTable(
         wrapperElement?.querySelector<HTMLElement>('tbody')
       )?.focus();
     }
+    watchFonts(layoutFontFamilies(effectiveFont(), currentLayout.chrome));
   }
 
   function wireEvents(): void {
@@ -867,18 +875,8 @@ export function createTable(
     update,
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      const previousFont = effectiveFont();
       appearance = { theme: next.theme, darkMode: next.darkMode };
       rerender(currentSpec, undefined, true);
-      const font = effectiveFont();
-      if (font !== previousFont) {
-        const generation = ++fontWatchGeneration;
-        scheduleFontReload(
-          font,
-          () => !destroyed && generation === fontWatchGeneration,
-          () => rerender(currentSpec, undefined, true),
-        );
-      }
     },
     resize,
     export: doExport,

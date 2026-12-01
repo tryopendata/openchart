@@ -68,7 +68,12 @@ import {
 import { renderMapSVG } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
 import type { MountOptions } from './mount-types';
 import { geoMapPlaybackAdapter } from './playback/map-adapters';
@@ -941,6 +946,15 @@ export function createGeoMap(
   // Render + update
   // ---------------------------------------------------------------------------
 
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      resize();
+    },
+  );
+
   function render(suppressEntrance = false): void {
     const focusedMark = captureMarkFocus(svgElement);
     hideTooltip();
@@ -1058,6 +1072,7 @@ export function createGeoMap(
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
     settleLabels();
     emitReader('layout');
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   function update(newSpec: GeoMapSpec): void {
@@ -1337,22 +1352,6 @@ export function createGeoMap(
   currentLayout = compile();
   render();
 
-  // Recompile once after webfonts load, ignoring superseded font checks.
-  let fontWatchGeneration = 0;
-  function watchCurrentFont(): void {
-    const generation = ++fontWatchGeneration;
-    const fontsPending = scheduleFontReload(
-      fontFamily,
-      () => !destroyed && generation === fontWatchGeneration,
-      () => {
-        fontsReloadPending = true;
-        resize();
-      },
-    );
-    container.dataset.ocFontsState = fontsPending ? 'pending' : 'ready';
-  }
-  watchCurrentFont();
-
   // Setup responsive resizing
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, () => {
@@ -1408,7 +1407,6 @@ export function createGeoMap(
       currentLayout = compile();
       container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
       render(true);
-      if (changed) watchCurrentFont();
     },
     resize,
     export: exportChart,

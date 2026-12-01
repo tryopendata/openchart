@@ -18,7 +18,12 @@ import {
   raceGeometryAt,
 } from '@opendata-ai/openchart-engine';
 import type { GIFExportOptions } from './export-gif';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import type { PlaybackClockState } from './playback/clock';
 import { createPlaybackSession, type PlaybackSessionTiming } from './playback/session';
 import { createRaceA11y } from './race/a11y-dom';
@@ -266,6 +271,15 @@ export function createRace(
     return undefined;
   }
 
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      resize();
+      container.dataset.ocFontsState = 'ready';
+    },
+  );
+
   function render(
     { layout, darkMode }: ReturnType<typeof compileLayout>,
     focus = focusedControl(),
@@ -287,14 +301,11 @@ export function createRace(
     if (focus) {
       session.controlsElement?.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     }
+    watchFonts(layoutFontFamilies(font.family, layout.chrome));
   }
 
   function resize() {
     if (!destroyed) render(compileLayout(model));
-  }
-
-  function scheduleFontResize(text: typeof font) {
-    scheduleFontReload(text.family, () => !destroyed && font === text, resize);
   }
 
   function setTheme({ theme, darkMode }: Pick<RaceMountOptions, 'theme' | 'darkMode'>) {
@@ -302,11 +313,9 @@ export function createRace(
     const nextAppearance = { theme, darkMode };
     const nextFont = resolveFont(model, font, nextAppearance);
     const nextLayout = compileLayout(model, nextFont, dimensions(model), nextAppearance);
-    const fontChanged = nextFont !== font;
     appearance = nextAppearance;
     font = nextFont;
     render(nextLayout);
-    if (fontChanged) scheduleFontResize(font);
   }
 
   /** Remove the view before new timing rebuilds the clock, and return where it stood. */
@@ -324,7 +333,6 @@ export function createRace(
     if (destroyed) return;
     const nextFont = resolveFont(next, font);
     const nextLayout = compileLayout(next, nextFont);
-    const fontChanged = nextFont !== font;
     const focus = focusedControl();
     const anchor = playbackTimingChanged(model, next) ? detachViewForRetime() : undefined;
     model = next;
@@ -332,11 +340,9 @@ export function createRace(
     session.retime(sessionTiming(model), model.periodLabels);
     render(nextLayout, focus, anchor);
     session.syncPeriod();
-    if (fontChanged) scheduleFontResize(font);
   }
 
   render(initialLayout);
-  scheduleFontResize(font);
   session.start();
 
   let observer: ResizeObserver | undefined;

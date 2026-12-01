@@ -46,7 +46,12 @@ import {
   wireTooltipEvents,
   wireVoronoiTooltipEvents,
 } from './interactions';
-import { createMeasureText, resolveFontFamily, scheduleFontReload } from './measure-text';
+import {
+  createFontWatch,
+  createMeasureText,
+  layoutFontFamilies,
+  resolveFontFamily,
+} from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
 import {
   type ChartInstance,
@@ -208,7 +213,6 @@ export function createChart<TData extends DataRow = DataRow>(
   let fontFamily = resolveEffectiveFont();
   let measureText = createMeasureText(fontFamily);
   let renderGen = 0;
-  let fontWatchGeneration = 0;
 
   // Teardown for everything one render wires up. render() runs it before
   // rebuilding and destroy() runs it on the way out, newest first.
@@ -297,6 +301,16 @@ export function createChart<TData extends DataRow = DataRow>(
   // ---------------------------------------------------------------------------
   // Render cycle
   // ---------------------------------------------------------------------------
+
+  const watchFonts = createFontWatch(
+    container,
+    () => !destroyed,
+    () => {
+      fontsReloadPending = true;
+      playback.invalidate();
+      resize();
+    },
+  );
 
   function render(
     retainScene = false,
@@ -721,6 +735,7 @@ export function createChart<TData extends DataRow = DataRow>(
       fontsReloadPending = false;
       container.dataset.ocFontsState = 'ready';
     }
+    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
   }
 
   // ---------------------------------------------------------------------------
@@ -843,7 +858,6 @@ export function createChart<TData extends DataRow = DataRow>(
     // new data (the common "mount empty, update when the fetch resolves"
     // case); one while it plays snaps.
     render(canTransitionSpecShape(prevSpec, newSpec), nextLayout);
-    if (fontChanged) watchCurrentFont();
 
     // After render, check if we can run a smooth transition instead of the
     // instant swap that render() already performed.
@@ -1017,25 +1031,6 @@ export function createChart<TData extends DataRow = DataRow>(
   // Initial render
   render();
 
-  // Track the effective font after initial mount and spec updates. A delayed
-  // promise for a superseded font must not recompile the current chart.
-  function watchCurrentFont(): void {
-    const generation = ++fontWatchGeneration;
-    const pending = scheduleFontReload(
-      fontFamily,
-      () => !destroyed && generation === fontWatchGeneration,
-      () => {
-        // render() marks ready only after the new metrics actually compile,
-        // including deferred resize work during an entrance animation.
-        fontsReloadPending = true;
-        playback.invalidate();
-        resize();
-      },
-    );
-    container.dataset.ocFontsState = pending ? 'pending' : 'ready';
-  }
-  watchCurrentFont();
-
   // Set up responsive resize
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, (width, height) => {
@@ -1095,7 +1090,6 @@ export function createChart<TData extends DataRow = DataRow>(
           );
         }
       }
-      if (changed) watchCurrentFont();
     },
     beginManualUpdate,
     resize,
