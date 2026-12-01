@@ -319,6 +319,8 @@ export function createGeoMap(
   let refreshHoveredTooltip: (() => void) | null = null;
   // Where the open tooltip is anchored, relative to the SVG; setTheme re-shows it there.
   let tooltipAnchor: { x: number; y: number } | null = null;
+  // The symbol point under the pointer; points carry no hover class to query for.
+  let hoveredPoint: Element | null = null;
   // A time spec's motion is the playback itself: no entrance, no update tween.
   const playback = createMapPlaybackHost(container, geoMapPlaybackAdapter, {
     onPeriodChange: () => refreshHoveredTooltip?.(),
@@ -536,6 +538,7 @@ export function createGeoMap(
   function hideTooltip(): void {
     refreshHoveredTooltip = null;
     tooltipAnchor = null;
+    hoveredPoint = null;
     tooltipManager?.hide();
   }
 
@@ -544,12 +547,8 @@ export function createGeoMap(
     if (!svgElement || !tooltipAnchor || !refreshHoveredTooltip) return null;
     const feature = svgElement.querySelector('.oc-map-feature--hover');
     const featureId = feature?.getAttribute('data-feature-id');
-    // Point hover has no class; wireTooltipAndInteraction marks it with an inline brightness filter.
-    const point = featureId
-      ? null
-      : [...svgElement.querySelectorAll<SVGElement>('.oc-map-point')].find(
-          (el) => el.style.filter !== '',
-        );
+    const point =
+      !featureId && hoveredPoint && svgElement.contains(hoveredPoint) ? hoveredPoint : null;
     const hovered = featureId ? feature : point;
     const key = featureId ?? point?.getAttribute('data-point-key');
     if (!hovered || !key) return null;
@@ -711,6 +710,7 @@ export function createGeoMap(
       const handlePointMouseEnter = (e: Event) => {
         activeLeave?.();
         activeLeave = handlePointMouseLeave;
+        hoveredPoint = el;
         const mouseEvent = e as MouseEvent;
         (el as SVGElement & ElementCSSInlineStyle).style.setProperty('cursor', 'pointer');
         (el as SVGElement & ElementCSSInlineStyle).style.setProperty('filter', 'brightness(1.15)');
