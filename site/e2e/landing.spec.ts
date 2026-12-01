@@ -5,12 +5,13 @@
  * the hero and the agent session run on Playwright's clock, so no test sleeps.
  */
 import { validateSpec } from "@opendata-ai/openchart-engine";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { LIVE_UNAVAILABLE_TEXT, NO_SCRIPT_TEXT } from "../src/components/shared/StillNote";
 import { agentSession } from "../src/landing/agents";
 import { LANDING_SECTION_IDS } from "../src/landing/copy";
 import { pageViolations } from "./axe";
 import { sidewaysOverflow } from "./layout";
+import { test } from "./test";
 
 const BAR = "/docs/comparison/bar/";
 const PRESETS = ["essay", "wire", "broadsheet", "terminal"] as const;

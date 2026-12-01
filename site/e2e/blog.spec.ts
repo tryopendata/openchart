@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { pageViolations } from "./axe";
 import { sidewaysOverflow } from "./layout";
+import { test } from "./test";
 
 const POST = "/blog/how-to-chart-a-temperature-anomaly/";
 const TAG = "/blog/tags/climate/";

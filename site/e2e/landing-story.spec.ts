@@ -1,5 +1,6 @@
 /** The scroll story's larger chart and its scroll-filled rail. */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./test";
 
 const section = (page: Page) => page.locator("#story");
 const railProgress = (page: Page) =>

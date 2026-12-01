@@ -2,9 +2,10 @@
  * The motion section's playback figure: it leads the section, plays when seen,
  * and its controls work. Runs on the desktop and mobile projects.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { LIVE_UNAVAILABLE_TEXT, NO_SCRIPT_TEXT } from "../src/components/shared/StillNote";
 import { sidewaysOverflow } from "./layout";
+import { test } from "./test";
 
 const section = (page: Page) => page.locator("#motion");
 const figure = (page: Page) => section(page).locator("[data-playback-figure]");

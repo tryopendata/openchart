@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { pageViolations } from "./axe";
 import { sidewaysOverflow } from "./layout";
+import { test } from "./test";
 
 const BAR = "/docs/comparison/bar/";
 const GUIDE = "/docs/get-started/getting-started/";
@@ -267,7 +268,7 @@ test("the area switcher moves from Visualizations to Guides", async ({ page, isM
 });
 
 // The header holds four links, search and the theme toggle; on a phone it drops
-// GitHub (under 640px) and the wordmark text (under 480px) to fit.
+// the GitHub star button (under 640px) and the wordmark text (under 480px) to fit.
 for (const width of [360, 390]) {
   test(`at ${width}px the header fits and no page scrolls sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -276,7 +277,7 @@ for (const width of [360, 390]) {
       const header = page.locator("body > header");
       const nav = header.getByRole("navigation", { name: "Main" });
       await expect(nav.getByRole("link", { name: "Blog" })).toBeVisible();
-      await expect(nav.getByRole("link", { name: "GitHub" })).toBeHidden();
+      await expect(nav.locator('[data-part="github-star"]')).toBeHidden();
       await expect(header.getByRole("link", { name: "OpenChart home" })).toBeVisible();
       // `scrollbar-gutter: stable` reserves the bar's space, so the document's
       // scrollWidth can be smaller than its clientWidth (negative here, on Linux).

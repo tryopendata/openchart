@@ -4,7 +4,8 @@
  * without an input event). A reload keeps the reader's own position, and a
  * malformed hash is harmless.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./test";
 
 const sectionTop = (page: Page, id: string) =>
   page.locator(`#${id}`).evaluate((section) => Math.round(section.getBoundingClientRect().top));

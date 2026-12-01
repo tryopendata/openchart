@@ -1,5 +1,6 @@
 /** The publish section: the chart at article width, what a screen reader reads, and the exports. */
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
+import { test } from "./test";
 
 const section = (page: Page) => page.locator("#publish");
 const exportGroup = (page: Page) => section(page).getByRole("group", { name: "Export this chart" });
