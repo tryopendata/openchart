@@ -81,7 +81,7 @@ import {
   estimateBandStep,
   estimateBandwidth,
 } from './scales';
-import { chromeToInput, fieldIterable, scalePadding } from './shared';
+import { fieldIterable, scalePadding } from './shared';
 import { scaleAreaFor } from './stack';
 
 // ---------------------------------------------------------------------------
@@ -312,7 +312,7 @@ export function resolveLayoutPlan(
         ? legendContent.height + legendGap(width)
         : 0;
     const chrome = computeChrome(
-      chromeToInput(renderSpec.chrome),
+      renderSpec.chrome,
       theme,
       width,
       options.measureText,
@@ -556,7 +556,7 @@ export function resolveLayoutPlan(
         ? legendContent.height + legendGap(width)
         : 0;
     let chrome = computeChrome(
-      chromeToInput(renderSpec.chrome),
+      renderSpec.chrome,
       theme,
       width,
       options.measureText,
@@ -877,7 +877,7 @@ export function resolveLayoutPlan(
             ? legendContent.height + legendGap(width)
             : 0;
         chrome = computeChrome(
-          chromeToInput(renderSpec.chrome),
+          renderSpec.chrome,
           theme,
           width,
           options.measureText,

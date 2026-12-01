@@ -1376,7 +1376,21 @@ export type ChromeAlign = 'left' | 'center' | 'right';
 /** Placement of a theme logo relative to the visualization. */
 export type LogoPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
-/** Theme logo source, size and placement. */
+/**
+ * Theme logo source, size and placement.
+ *
+ * @remarks
+ * Set `chrome.logo: false` to hide it per spec. Logos require full chrome and
+ * a total visualization width of at least 120 px.
+ * Charts, including fixed-size charts, use compact chrome at heights from 100
+ * through 350 px and hidden chrome below 100 px. They also reduce chrome when
+ * full chrome would squeeze the plot. Compact and hidden chrome omit the logo.
+ * `display: 'sparkline'` hides chrome by default; explicit spec chrome can keep it.
+ * Geo maps reduce chrome from full to compact to hidden when it would leave the
+ * map area below MIN_GEO_MAP_HEIGHT (40 px), unless chrome grows outside the
+ * height budget. Other spec kinds keep full chrome regardless of height.
+ * Fixed spec width/height override the container size before these rules apply.
+ */
 export interface ThemeLogo {
   /** Logo image data URL. */
   src: string;

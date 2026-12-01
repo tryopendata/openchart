@@ -35,7 +35,7 @@ import { hasLegendContent } from '../legend/compute';
 import { legendGap } from '../legend/wrap';
 import { type BudgetReserves, createFrame, type FramePlacement, MIN_CHART_WIDTH } from './frame';
 import { createMeasureFn, type LayoutPlan } from './plan';
-import { type ChromeLayoutMode, chromeToInput } from './shared';
+import type { ChromeLayoutMode } from './shared';
 import {
   annotationMeasureFn,
   headerBands,
@@ -515,7 +515,7 @@ export function resolveFigureBudget(
   ) {
     const fallbackMode = chromeMode === 'full' ? 'compact' : 'hidden';
     const fallbackChrome = computeChrome(
-      chromeToInput(spec.chrome),
+      spec.chrome,
       theme,
       width,
       options.measureText,
