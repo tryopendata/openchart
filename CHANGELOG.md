@@ -15,6 +15,7 @@ Fixes for pie mark data, priority-table disclosures and reader pins, plus review
 - The chrome alignment field is now `align` (`theme.chrome.<element>.align`), and the type is `ChromeAlign`. `textAlign` and `ChromeTextAlign`, added in 9.7.0, are removed with no alias; an authored `textAlign` is ignored. Rename it to `align`.
 - An explicit `ThemeLogo.width` is used as authored, with the image letterboxed inside `width` by `height`. Before, a PNG or SVG source's intrinsic aspect ratio overrode it. Without `width`, the aspect ratio still sets it.
 - Sparkline end labels of 1,000 or more format through the library's locale formatter, so they match table cells: negatives use the minus sign `−` in every locale, and `.5` rounds up.
+- The single-import budget for `createGraph` is raised for the chrome measurement and font watch the graph mount now uses.
 
 ### Fixed
 
