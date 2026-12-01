@@ -14,7 +14,7 @@ Fixes for pie mark data, priority-table disclosures and reader pins, plus review
 
 - The chrome alignment field is now `align` (`theme.chrome.<element>.align`), and the type is `ChromeAlign`. `textAlign` and `ChromeTextAlign`, added in 9.7.0, are removed with no alias; an authored `textAlign` is ignored. Rename it to `align`.
 - An explicit `ThemeLogo.width` is used as authored, with the image letterboxed inside `width` by `height`. Before, a PNG or SVG source's intrinsic aspect ratio overrode it. Without `width`, the aspect ratio still sets it.
-- Sparkline end labels of 1,000 or more format through the library's locale formatter, so they match table cells: negatives use the minus sign `−` in every locale, and `.5` rounds up.
+- Sparkline end labels of 1,000 or more format through the library's locale number format, so they match table cells: negatives use the minus sign `−` in every locale.
 - The single-import budget for `createGraph` is raised for the chrome measurement and font watch the graph mount now uses.
 
 ### Fixed
@@ -22,7 +22,7 @@ Fixes for pie mark data, priority-table disclosures and reader pins, plus review
 - Pie and donut arc marks carry the slice they draw in `mark.data`: a category spread over several rows gets its summed value, and the pooled Other slice gets an `Other` row and key, where before both held the first source row (#160).
 - An open "More" disclosure in a priority (mobile) table stays open when opening it grows the container, and reopens on the same row after a width change re-renders the table (#158).
 - Reader pins on a folded or multi-series line now identify their series, so pinning the same x on two series makes two pins instead of one (#152).
-- Malformed `colors.sequential` and `colors.diverging` ramps (not an array, or a stop that is neither a color nor a `{ light, dark }` pair) no longer throw: specs report a validation error at the stop's path, including inside layers, and mount-option themes drop the bad input with a warning and keep the default ramp.
+- Malformed `colors.sequential` and `colors.diverging` ramps (not an array, or a stop that is neither a color nor a `{ light, dark }` pair) no longer throw: specs report a validation error at the stop's path, including inside layers, and mount-option themes drop the bad input with a warning. Valid stops in a ramp are kept; a ramp with none left falls back to the default ramp of that name.
 - `locale` and `theme.locale` inside layer leaves are validated, with `/layer/<i>` paths.
 - `formatRawNumber()` uses the locale's minus sign outside en-US.
 - Chrome-only webfonts (a title font the body never uses) are requested with `document.fonts.load`, so charts re-lay out when they arrive instead of keeping fallback-font line breaks.

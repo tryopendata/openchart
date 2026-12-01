@@ -27,4 +27,12 @@ describe('sparkline end labels use the library locale formatter', () => {
     expect(endLabels([1234, 5678])).toEqual(['1,234', '5,678']);
     expect(endLabels([-1234, 5678])[0]).toBe(formatNumber(-1234, 'en-US'));
   });
+
+  it('keeps every digit of integers past 12 significant digits', () => {
+    expect(endLabels([1, 1234567890123], 'de-DE')[1]).toBe('1.234.567.890.123');
+  });
+
+  it('rounds half values away from zero', () => {
+    expect(endLabels([-1234.5, 1234.5], 'de-DE')).toEqual(['−1.235', '1.235']);
+  });
 });

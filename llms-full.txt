@@ -2575,7 +2575,7 @@ createChart(el, spec, { theme: { locale: 'de-DE' } }); // 1234.5 reads 1.234,50
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `logo.src` | required | A `data:image/png;base64,` or `data:image/svg+xml` URL. Anything else is ignored. |
+| `logo.src` | required | A `data:image/png;base64,` or `data:image/svg+xml` URL. In a spec's `theme`, any other value is a validation error and compiling throws; in a mount-option `theme`, the logo is dropped. |
 | `logo.height` | required | Display height in pixels |
 | `logo.width` | from the image's aspect ratio | Display width in pixels. When set, both sizes are used and the image is letterboxed inside them. |
 | `logo.position` | `'bottom-right'` | `'top-left'`, `'top-right'`, `'bottom-left'` or `'bottom-right'` |
