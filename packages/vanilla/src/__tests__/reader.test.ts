@@ -306,4 +306,61 @@ describe('aggregate identities on transformed series (#152)', () => {
     expect(new Set(pinned.map(({ datum }) => datum.Series))).toEqual(new Set(['Sales', 'Margin']));
     expect(new Set(pinned.map(({ datum }) => datum.year))).toEqual(new Set(['2024']));
   });
+
+  it('keeps pins on the same category in different series when point overlays carry bare encoding keys', () => {
+    const keyed: ChartSpec = {
+      mark: { type: 'line', point: true },
+      animation: false,
+      data: [
+        { year: 2024, Sales: 10, Margin: 3 },
+        { year: 2025, Sales: 20, Margin: 5 },
+      ],
+      transform: [
+        { fold: ['Sales', 'Margin'], as: ['Series', 'Value'] },
+        { calculate: { op: '+', field: 'year', value: 0 }, as: 'category' },
+      ],
+      encoding: {
+        key: { field: 'category', type: 'quantitative' },
+        x: { field: 'year', type: 'ordinal' },
+        y: { field: 'Value', type: 'quantitative' },
+        color: { field: 'Series', type: 'nominal' },
+      },
+    };
+    const { container, reader } = mount(keyed);
+    const press = (key: string) =>
+      container.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const seen = new Set<string>();
+    for (let i = 0; i < 8 && reader.selection.pinned.length < 2; i++) {
+      press('ArrowRight');
+      const preview = reader.selection.preview;
+      if (preview && preview.datum.year === 2024 && !seen.has(String(preview.datum.Series))) {
+        seen.add(String(preview.datum.Series));
+        press('Enter');
+      }
+    }
+    const pinned = reader.selection.pinned;
+    expect(pinned).toHaveLength(2);
+    expect(new Set(pinned.map(({ datum }) => datum.Series))).toEqual(new Set(['Sales', 'Margin']));
+  });
+
+  it('keeps pins on the same category in different series for isolated area observations', () => {
+    const area: ChartSpec = {
+      mark: 'area',
+      animation: false,
+      data: [{ year: '2024', Sales: 10, Margin: 3 }],
+      transform: [{ fold: ['Sales', 'Margin'], as: ['Series', 'Value'] }],
+      encoding: {
+        x: { field: 'year', type: 'ordinal' },
+        y: { field: 'Value', type: 'quantitative' },
+        color: { field: 'Series', type: 'nominal' },
+      },
+    };
+    const { chart, reader } = mount(area);
+    const isolated = chart.layout.marks.filter((mark) => mark.type === 'point');
+    expect(isolated.map((mark) => mark.seriesKey).sort()).toEqual(['Margin', 'Sales']);
+    for (const mark of isolated) reader.pin(mark.data);
+    const pinned = reader.selection.pinned;
+    expect(pinned).toHaveLength(2);
+    expect(new Set(pinned.map(({ datum }) => datum.Series))).toEqual(new Set(['Sales', 'Margin']));
+  });
 });
