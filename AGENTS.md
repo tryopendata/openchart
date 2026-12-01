@@ -25,7 +25,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | `bun run test:visual` | Playwright screenshot baselines, for rendering changes (see `visual-regression.md`) |
 | `bun run test:invariants` | Playwright layout invariants across viewports |
 
-A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`).
+A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts`, and the Playwright invariant and a11y projects.
 
 ## Invariants
 
