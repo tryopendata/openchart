@@ -71,6 +71,11 @@ export interface JPGExportOptions extends PNGExportOptions {
   quality?: number;
 }
 
+export interface WEBPExportOptions extends PNGExportOptions {
+  /** WebP quality from 0 to 1. Defaults to 0.92. */
+  quality?: number;
+}
+
 // ---------------------------------------------------------------------------
 // Dimension parsing
 // ---------------------------------------------------------------------------
@@ -385,6 +390,46 @@ export async function exportJPG(svgElement: SVGElement, options?: JPGExportOptio
         }
       },
       'image/jpeg',
+      quality,
+    );
+  });
+}
+
+/**
+ * Render an SVG element to a WebP Blob via a canvas.
+ *
+ * Same pipeline as exportPNG, so a transparent background stays transparent,
+ * with lossy quality like exportJPG. Some browsers (Safari) cannot encode WebP
+ * and hand back a PNG from `toBlob`; that rejects instead of returning a file
+ * whose type does not match its name.
+ *
+ * @param svgElement - The rendered SVG element.
+ * @param options - Optional DPI scaling, WebP quality, and font embedding.
+ * @returns A Promise resolving to the WebP Blob.
+ */
+export async function exportWEBP(
+  svgElement: SVGElement,
+  options?: WEBPExportOptions,
+): Promise<Blob> {
+  const dpi = options?.dpi ?? 2;
+  const quality = options?.quality ?? 0.92;
+  const shouldEmbed = options?.embedFonts ?? true;
+  const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
+  const canvas = await rasterizeSVGToCanvas(svgString, width, height, dpi);
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (result) => {
+        if (!result) reject(new Error('Canvas toBlob returned null'));
+        else if (result.type !== 'image/webp')
+          reject(
+            new Error(
+              `This browser cannot encode WebP: canvas.toBlob returned ${result.type || 'an untyped blob'}. Export PNG instead.`,
+            ),
+          );
+        else resolve(result);
+      },
+      'image/webp',
       quality,
     );
   });

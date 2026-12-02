@@ -119,10 +119,11 @@ export interface ChartInstance {
   export(format: 'svg-with-fonts', options?: SVGExportOptions): Promise<string>;
   export(format: 'png', options?: ExportOptions): Promise<Blob>;
   export(format: 'jpg', options?: ExportOptions): Promise<Blob>;
+  export(format: 'webp', options?: ExportOptions): Promise<Blob>;
   export(format: 'gif', options?: GIFExportOptions): Promise<Blob>;
   export(format: 'csv'): string;
   export(
-    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'gif' | 'csv',
+    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif' | 'csv',
     options?: ExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string>;
   /** Remove all DOM elements and disconnect observers. */

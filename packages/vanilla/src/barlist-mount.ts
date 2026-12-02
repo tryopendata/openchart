@@ -23,6 +23,7 @@ import {
   exportPNG,
   exportSVG,
   exportSVGWithFonts,
+  exportWEBP,
   type JPGExportOptions,
   type SVGExportOptions,
 } from './export';
@@ -74,7 +75,7 @@ export interface BarListInstance {
   update(spec: BarListSpec): void;
   resize(): void;
   export(
-    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'gif',
+    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string>;
   destroy(): void;
@@ -423,7 +424,7 @@ export function createBarList(
   }
 
   function exportChart(
-    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'gif',
+    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options_?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
     if (!svgElement) return '';
@@ -448,6 +449,8 @@ export function createBarList(
         return exportPNG(terminalSvg, resolvedOptions);
       case 'jpg':
         return exportJPG(terminalSvg, resolvedOptions);
+      case 'webp':
+        return exportWEBP(terminalSvg, resolvedOptions);
       case 'gif':
         return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
       default:

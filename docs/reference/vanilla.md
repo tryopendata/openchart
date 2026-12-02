@@ -66,7 +66,7 @@ What `createChart` returns.
 | `resize` | `() => void` | Recompile at the container's current size. `autoResize` usually calls it for you. |
 | `setTheme` | `(options: { theme?: ThemeConfig, darkMode?: DarkMode }) => void` | Restyle in place with a new theme and dark mode, keeping selection, focus, an open tooltip and a waiting entrance. Both fields replace the current values, so pass the current `darkMode` when only the theme changes. |
 | `replayEntrance` | `() => void` | Play the current chart's entrance again in any interaction mode, keeping selection and the armed placement tool. Does nothing without a resolved entrance, for playback specs or after destroy. Settles immediately under reduced motion. |
-| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'` and `'gif'` a promise of a `Blob`. See [Export API](./export.md). |
+| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'`, `'webp'` and `'gif'` a promise of a `Blob`. See [Export API](./export.md). |
 | `destroy` | `() => void` | Remove the chart's DOM and disconnect its observers. |
 | `layout` | `ChartLayout` (read-only) | The current compiled layout: dimensions, scales and marks. |
 | `sampleLayout` | `() => ChartLayout` | The geometry on screen right now, including mid-transition, for hit testing. |

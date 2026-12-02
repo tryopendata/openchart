@@ -1,13 +1,13 @@
 ---
 title: "Export API"
-description: "Export charts as SVG, PNG, JPG, CSV or an animated GIF, from a chart instance, a standalone function or a framework component."
+description: "Export charts as SVG, PNG, JPG, WebP, CSV or an animated GIF, from a chart instance, a standalone function or a framework component."
 section: api
 order: 6
 ---
 
 # Export API
 
-Every mounted chart can export itself as SVG, PNG, JPG, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all six.
+Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all six.
 
 See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
@@ -15,7 +15,7 @@ See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
 ### Vanilla API
 
-`chart.export()` on the `ChartInstance` returned by `createChart` takes `'svg'`, `'svg-with-fonts'`, `'png'`, `'jpg'`, `'gif'` or `'csv'`. The common ones:
+`chart.export()` on the `ChartInstance` returned by `createChart` takes `'svg'`, `'svg-with-fonts'`, `'png'`, `'jpg'`, `'webp'`, `'gif'` or `'csv'`. The common ones:
 
 ```ts
 const chart = createChart(container, spec);
@@ -26,6 +26,10 @@ const svgString = chart.export("svg");
 // PNG: async, returns a Blob. Optional DPI scaling (default: 2x for retina).
 const pngBlob = await chart.export("png");
 const hiResPng = await chart.export("png", { dpi: 3 });
+
+// WebP: async, returns a Blob. Keeps transparency like PNG; quality 0 to 1 (default 0.92).
+// Rejects in browsers whose canvas cannot encode WebP (Safari returns a PNG instead).
+const webpBlob = await chart.export("webp", { quality: 0.8 });
 
 // CSV: synchronous, returns the data as comma-separated text
 const csvString = chart.export("csv");
@@ -42,7 +46,7 @@ Table CSV export respects the current sort and search state but exports all rows
 
 ### Supplied export fonts
 
-Pass `fonts` to SVG-with-fonts, PNG or JPG export when the font bytes are available to your application. A supplied family, weight and style takes precedence over page stylesheets. `format` defaults to `'woff2'`, `style` to `'normal'`, and `weight` to `400`.
+Pass `fonts` to SVG-with-fonts, PNG, JPG or WebP export when the font bytes are available to your application. A supplied family, weight and style takes precedence over page stylesheets. `format` defaults to `'woff2'`, `style` to `'normal'`, and `weight` to `400`.
 
 ```ts
 const svg = await chart.export('svg-with-fonts', {

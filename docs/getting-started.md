@@ -640,7 +640,7 @@ chart.destroy();
 | ---------------- | ------------------------------------------ |
 | `update(spec)`   | Re-compile and re-render with a new spec   |
 | `resize()`       | Re-compile at current container dimensions |
-| `export(format)` | Export as `'svg'`, `'png'`, `'jpg'`, `'gif'` (animated, needs the optional `gifenc` peer), or `'csv'` |
+| `export(format)` | Export as `'svg'`, `'png'`, `'jpg'`, `'webp'`, `'gif'` (animated, needs the optional `gifenc` peer), or `'csv'` |
 | `destroy()`      | Remove DOM elements, disconnect observers  |
 
 `autoResize` (enabled by default) uses `ResizeObserver` so charts resize with their container. The spec `responsive` field controls layout adaptation, not observation. For transaction-based editing and changed defaults, see [Migrating to v9](migrating-v9.md).

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createBarList } from '../barlist-mount';
 import { createGeoMap } from '../map-mount';
+import { createChart } from '../mount';
 import { createSankey } from '../sankey-mount';
 import { type CanvasStub, stubCanvas2D } from '../scatter-canvas/__tests__/canvas-stub';
 import { createTileMap } from '../tilemap-mount';
@@ -115,7 +116,7 @@ const families = [
       ),
   },
 ];
-const formats = ['svg', 'svg-with-fonts', 'png', 'jpg'] as const;
+const formats = ['svg', 'svg-with-fonts', 'png', 'jpg', 'webp'] as const;
 let canvas: CanvasStub;
 let rasterSources: Blob[];
 const cleanup: Array<() => void> = [];
@@ -228,3 +229,56 @@ for (const family of families) {
     });
   });
 }
+
+const webpFamilies = [
+  ...families,
+  {
+    name: 'chart',
+    mount: (container: HTMLElement) =>
+      createChart(
+        container,
+        {
+          mark: 'line',
+          data: [
+            { year: '2020', value: 1 },
+            { year: '2021', value: 2 },
+          ],
+          chrome,
+          animation: false,
+          encoding: {
+            x: { field: 'year', type: 'temporal' },
+            y: { field: 'value', type: 'quantitative' },
+          },
+        },
+        { width: 400, height: 300, autoResize: false },
+      ),
+  },
+];
+
+describe('WebP export', () => {
+  it.each(webpFamilies)('$name resolves a WebP blob with its transparency kept', async (family) => {
+    const container = createContainer();
+    const instance = family.mount(container);
+    cleanup.push(() => instance.destroy());
+    const blob = (await instance.export('webp', { embedFonts: false, quality: 0.8 })) as Blob;
+    expect(blob.type).toBe('image/webp');
+    expect(vi.mocked(HTMLCanvasElement.prototype.toBlob).mock.calls.at(-1)?.slice(1)).toEqual([
+      'image/webp',
+      0.8,
+    ]);
+    // Unlike JPG, nothing paints an opaque background before the figure.
+    expect(canvas.callsTo('fillRect')).toEqual([]);
+  });
+
+  it('refuses when the browser encodes PNG instead of WebP', async () => {
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
+      callback(new Blob(['rasterized'], { type: 'image/png' }));
+    });
+    const container = createContainer();
+    const instance = families[0].mount(container);
+    cleanup.push(() => instance.destroy());
+    await expect(instance.export('webp', { embedFonts: false })).rejects.toThrow(
+      'This browser cannot encode WebP: canvas.toBlob returned image/png. Export PNG instead.',
+    );
+  });
+});

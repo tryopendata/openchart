@@ -44,6 +44,7 @@ import {
   exportPNG,
   exportSVG,
   exportSVGWithFonts,
+  exportWEBP,
   type JPGExportOptions,
   type SVGExportOptions,
 } from './export';
@@ -217,7 +218,7 @@ export interface GeoMapInstance {
   resize(): void;
   /** Export the map. */
   export(
-    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'gif',
+    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string>;
   /** Remove all DOM elements and disconnect observers. */
@@ -1246,7 +1247,7 @@ export function createGeoMap(
   // ---------------------------------------------------------------------------
 
   function exportChart(
-    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'gif',
+    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options_?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
     if (!svgElement) return '';
@@ -1331,6 +1332,8 @@ export function createGeoMap(
         return exportPNG(terminalSvg, resolvedOptions);
       case 'jpg':
         return exportJPG(terminalSvg, resolvedOptions);
+      case 'webp':
+        return exportWEBP(terminalSvg, resolvedOptions);
       case 'gif':
         return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
       default:

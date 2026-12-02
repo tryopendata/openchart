@@ -8,6 +8,7 @@ import {
   exportPNG,
   exportSVG,
   exportSVGWithFonts,
+  exportWEBP,
   type SVGExportOptions,
 } from './export';
 import { materializeCanvasModeSVG } from './export-canvas';
@@ -54,10 +55,11 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
   function doExport(format: 'svg-with-fonts', exportOptions?: SVGExportOptions): Promise<string>;
   function doExport(format: 'png', exportOptions?: ExportOptions): Promise<Blob>;
   function doExport(format: 'jpg', exportOptions?: ExportOptions): Promise<Blob>;
+  function doExport(format: 'webp', exportOptions?: ExportOptions): Promise<Blob>;
   function doExport(format: 'gif', exportOptions?: GIFExportOptions): Promise<Blob>;
   function doExport(format: 'csv'): string;
   function doExport(
-    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'gif' | 'csv',
+    format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif' | 'csv',
     exportOptions?: ExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
     const { svgElement, canvasLayer, currentLayout, currentSpec, playback } = state();
@@ -87,7 +89,8 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
     const svg =
       canvasLayer && currentLayout.markRenderMode === 'canvas'
         ? materializeCanvasModeSVG(currentLayout, {
-            forceVector: format === 'png' || format === 'jpg' || format === 'gif',
+            forceVector:
+              format === 'png' || format === 'jpg' || format === 'webp' || format === 'gif',
             animate,
           })
         : renderChartSVG(currentLayout, document.createElement('div'), { animate });
@@ -116,6 +119,8 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
         return exportPNG(svg, withTheme(exportOptions as ExportOptions | undefined));
       case 'jpg':
         return exportJPG(svg, withTheme(exportOptions as ExportOptions | undefined));
+      case 'webp':
+        return exportWEBP(svg, withTheme(exportOptions as ExportOptions | undefined));
       case 'gif':
         return exportEntranceGIF(
           svg,

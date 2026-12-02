@@ -945,7 +945,7 @@ chart.destroy();
 | ---------------- | ------------------------------------------ |
 | `update(spec)`   | Re-compile and re-render with a new spec   |
 | `resize()`       | Re-compile at current container dimensions |
-| `export(format)` | Export as `'svg'`, `'png'`, `'jpg'`, `'gif'` (animated, needs the optional `gifenc` peer), or `'csv'` |
+| `export(format)` | Export as `'svg'`, `'png'`, `'jpg'`, `'webp'`, `'gif'` (animated, needs the optional `gifenc` peer), or `'csv'` |
 | `destroy()`      | Remove DOM elements, disconnect observers  |
 
 `autoResize` (enabled by default) uses `ResizeObserver` so charts resize with their container. The spec `responsive` field controls layout adaptation, not observation. For transaction-based editing and changed defaults, see [Migrating to v9](migrating-v9.md).
@@ -3582,7 +3582,7 @@ What `createChart` returns.
 | `resize` | `() => void` | Recompile at the container's current size. `autoResize` usually calls it for you. |
 | `setTheme` | `(options: { theme?: ThemeConfig, darkMode?: DarkMode }) => void` | Restyle in place with a new theme and dark mode, keeping selection, focus, an open tooltip and a waiting entrance. Both fields replace the current values, so pass the current `darkMode` when only the theme changes. |
 | `replayEntrance` | `() => void` | Play the current chart's entrance again in any interaction mode, keeping selection and the armed placement tool. Does nothing without a resolved entrance, for playback specs or after destroy. Settles immediately under reduced motion. |
-| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'` and `'gif'` a promise of a `Blob`. See [Export API](./export.md). |
+| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'`, `'webp'` and `'gif'` a promise of a `Blob`. See [Export API](./export.md). |
 | `destroy` | `() => void` | Remove the chart's DOM and disconnect its observers. |
 | `layout` | `ChartLayout` (read-only) | The current compiled layout: dimensions, scales and marks. |
 | `sampleLayout` | `() => ChartLayout` | The geometry on screen right now, including mid-transition, for hit testing. |
@@ -4364,7 +4364,7 @@ A click triggers a full recompile through the engine's `hiddenSeries` filter. Th
 
 # Export API
 
-Every mounted chart can export itself as SVG, PNG, JPG, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all six.
+Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all six.
 
 See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
@@ -4372,7 +4372,7 @@ See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
 ### Vanilla API
 
-`chart.export()` on the `ChartInstance` returned by `createChart` takes `'svg'`, `'svg-with-fonts'`, `'png'`, `'jpg'`, `'gif'` or `'csv'`. The common ones:
+`chart.export()` on the `ChartInstance` returned by `createChart` takes `'svg'`, `'svg-with-fonts'`, `'png'`, `'jpg'`, `'webp'`, `'gif'` or `'csv'`. The common ones:
 
 ```ts
 const chart = createChart(container, spec);
@@ -4383,6 +4383,10 @@ const svgString = chart.export("svg");
 // PNG: async, returns a Blob. Optional DPI scaling (default: 2x for retina).
 const pngBlob = await chart.export("png");
 const hiResPng = await chart.export("png", { dpi: 3 });
+
+// WebP: async, returns a Blob. Keeps transparency like PNG; quality 0 to 1 (default 0.92).
+// Rejects in browsers whose canvas cannot encode WebP (Safari returns a PNG instead).
+const webpBlob = await chart.export("webp", { quality: 0.8 });
 
 // CSV: synchronous, returns the data as comma-separated text
 const csvString = chart.export("csv");
@@ -4399,7 +4403,7 @@ Table CSV export respects the current sort and search state but exports all rows
 
 ### Supplied export fonts
 
-Pass `fonts` to SVG-with-fonts, PNG or JPG export when the font bytes are available to your application. A supplied family, weight and style takes precedence over page stylesheets. `format` defaults to `'woff2'`, `style` to `'normal'`, and `weight` to `400`.
+Pass `fonts` to SVG-with-fonts, PNG, JPG or WebP export when the font bytes are available to your application. A supplied family, weight and style takes precedence over page stylesheets. `format` defaults to `'woff2'`, `style` to `'normal'`, and `weight` to `400`.
 
 ```ts
 const svg = await chart.export('svg-with-fonts', {
