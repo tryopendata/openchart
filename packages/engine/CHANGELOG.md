@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.9.0](https://github.com/tryopendata/openchart/compare/core-v9.8.1...core-v9.9.0) (2026-12-02)
+
+
+### Features
+
+* add the GitHub star button to the nav and footer (#165) ([7606ec7](https://github.com/tryopendata/openchart/commit/7606ec7))
+
 ## [9.8.1](https://github.com/tryopendata/openchart/compare/core-v9.8.0...core-v9.8.1) (2026-12-01)
 
 
