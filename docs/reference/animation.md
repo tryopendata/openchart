@@ -72,7 +72,7 @@ Play-when-seen uses one shared `IntersectionObserver` per page on the chart's
 container. It applies to charts, tables, bar lists, tile maps, geo maps and
 sankeys and graphs. Without an `IntersectionObserver` or
 a layout engine (server rendering, jsdom/happy-dom) the entrance plays at once,
-and under `prefers-reduced-motion` nothing waits. Export (SVG, PNG, JPG, GIF)
+and under `prefers-reduced-motion` nothing waits. Export (SVG, PNG, JPG, WebP, GIF)
 never animates and is never gated. Resizes and the webfont reload re-render a
 waiting chart immediately and keep it waiting. An `.update()` while the
 entrance is still waiting keeps it armed: it plays on the updated data once the

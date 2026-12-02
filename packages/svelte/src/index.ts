@@ -16,27 +16,32 @@
 export * from '@opendata-ai/openchart-core';
 
 // ---------------------------------------------------------------------------
-// Vanilla: export utilities (SVG/PNG/JPG/CSV)
+// Vanilla: export utilities (SVG/PNG/JPG/WebP/CSV)
 // ---------------------------------------------------------------------------
 
 export type {
   GeoMapCameraChangeMeta,
   InteractionMode,
   JPGExportOptions,
+  LossyExportOptions,
   PlaybackController,
   PlaybackPeriod,
   PlaybackState,
   PNGExportOptions,
+  RasterFormat,
   SpecSequenceOptions,
   SVGExportOptions,
+  WEBPExportOptions,
 } from '@opendata-ai/openchart-vanilla';
 export {
+  ExportFormatUnsupportedError,
   exportCSV,
   exportJPG,
   exportPNG,
   exportSpecSequence,
   exportSVG,
   exportSVGWithFonts,
+  exportWEBP,
 } from '@opendata-ai/openchart-vanilla';
 
 // ---------------------------------------------------------------------------

@@ -73,7 +73,7 @@ The fixed-height wrapper is optional. Without one, the chart sizes itself: a 400
 | A11y        | Auto-generated alt text, ARIA labels, keyboard navigation, screen reader tables     |
 | Responsive  | Breakpoint-aware layout with adaptive label density, legend position, and placement |
 | Rendering   | SVG by default, automatic canvas promotion for dense scatter                        |
-| Export      | SVG, PNG, JPG, CSV, and GIF (via the optional `gifenc` peer)                        |
+| Export      | SVG, PNG, JPG, WebP, CSV, and GIF (via the optional `gifenc` peer)                  |
 
 Tables are a first-class visualization type with heatmaps, sparklines, inline bars, and more.
 

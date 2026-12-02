@@ -2,6 +2,8 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createBarList } from '../barlist-mount';
+import { ExportFormatUnsupportedError } from '../export';
+import { VECTOR_EXPORT_MAX_POINTS } from '../export-canvas';
 import { createGeoMap } from '../map-mount';
 import { createChart } from '../mount';
 import { createSankey } from '../sankey-mount';
@@ -140,8 +142,9 @@ beforeEach(() => {
       }
     },
   );
-  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback, type) => {
-    callback(new Blob(['rasterized'], { type }));
+  // The returned blob carries the encoder input, so tests read it from the public result.
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback, type, quality) => {
+    callback(new Blob([`${type};${quality}`], { type }));
   });
 });
 afterEach(() => {
@@ -261,24 +264,84 @@ describe('WebP export', () => {
     const instance = family.mount(container);
     cleanup.push(() => instance.destroy());
     const blob = (await instance.export('webp', { embedFonts: false, quality: 0.8 })) as Blob;
-    expect(blob.type).toBe('image/webp');
-    expect(vi.mocked(HTMLCanvasElement.prototype.toBlob).mock.calls.at(-1)?.slice(1)).toEqual([
-      'image/webp',
-      0.8,
-    ]);
+    expect({ type: blob.type, encoded: await blob.text() }).toEqual({
+      type: 'image/webp',
+      encoded: 'image/webp;0.8',
+    });
     // Unlike JPG, nothing paints an opaque background before the figure.
     expect(canvas.callsTo('fillRect')).toEqual([]);
   });
 
-  it('refuses when the browser encodes PNG instead of WebP', async () => {
+  it('folds canvas-mode marks back in as vectors before rasterizing', async () => {
+    const points = VECTOR_EXPORT_MAX_POINTS + 1;
+    // happy-dom has no toDataURL; without one every export bails to vectors and this passes
+    // on the wrong path. A 1x1 PNG lets the raster-marks path run, as it does in a browser.
+    const proto = HTMLCanvasElement.prototype as unknown as { toDataURL?: () => string };
+    const original = proto.toDataURL;
+    proto.toDataURL = () =>
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    cleanup.push(() => {
+      if (original) proto.toDataURL = original;
+      else delete proto.toDataURL;
+    });
+    const container = createContainer();
+    const chart = createChart(
+      container,
+      {
+        mark: 'point',
+        data: Array.from({ length: points }, (_, i) => ({ id: `p${i}`, x: i, y: (i * 7) % 100 })),
+        encoding: {
+          x: { field: 'x', type: 'quantitative' },
+          y: { field: 'y', type: 'quantitative' },
+          key: { field: 'id', type: 'nominal' },
+        },
+      },
+      { width: 600, height: 400, renderer: 'canvas', autoResize: false },
+    );
+    cleanup.push(() => chart.destroy());
+    // The SVG export of the same chart takes the raster-marks path, so the WebP result below
+    // is vector only because WebP asks for it.
+    expect(chart.export('svg')).toContain('<image');
+    await chart.export('webp', { embedFonts: false });
+    const svg = new DOMParser().parseFromString(
+      await rasterSources.at(-1)!.text(),
+      'image/svg+xml',
+    ).documentElement;
+    expect({
+      images: svg.querySelectorAll('image').length,
+      points: svg.querySelectorAll('circle.oc-mark-point').length,
+    }).toEqual({ images: 0, points });
+  });
+
+  it.each([
+    ['a PNG', new Blob(['png'], { type: 'image/png' }), 'image/png'],
+    ['an untyped blob', new Blob(['raw']), ''],
+  ])('refuses with a typed error when the browser hands back %s', async (_, result, received) => {
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
-      callback(new Blob(['rasterized'], { type: 'image/png' }));
+      callback(result);
     });
     const container = createContainer();
     const instance = families[0].mount(container);
     cleanup.push(() => instance.destroy());
-    await expect(instance.export('webp', { embedFonts: false })).rejects.toThrow(
-      'This browser cannot encode WebP: canvas.toBlob returned image/png. Export PNG instead.',
-    );
+    const refusal = await instance.export('webp', { embedFonts: false }).catch((error) => error);
+    expect(refusal).toBeInstanceOf(ExportFormatUnsupportedError);
+    expect({ ...refusal, message: refusal.message }).toEqual({
+      name: 'ExportFormatUnsupportedError',
+      format: 'webp',
+      received,
+      message: `This browser cannot encode WebP: canvas.toBlob returned ${received || 'an untyped blob'}. Export PNG instead.`,
+    });
+  });
+
+  it('rejects when the browser returns no blob', async () => {
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
+      callback(null);
+    });
+    const container = createContainer();
+    const instance = families[0].mount(container);
+    cleanup.push(() => instance.destroy());
+    const refusal = await instance.export('webp', { embedFonts: false }).catch((error) => error);
+    expect(refusal).not.toBeInstanceOf(ExportFormatUnsupportedError);
+    expect(refusal).toEqual(new Error('Canvas toBlob returned null'));
   });
 });

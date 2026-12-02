@@ -66,14 +66,40 @@ export interface PNGExportOptions extends SVGExportOptions {
   dpi?: number;
 }
 
-export interface JPGExportOptions extends PNGExportOptions {
-  /** JPEG quality from 0 to 1. Defaults to 0.92. */
+/** Options for the lossy raster formats. */
+export interface LossyExportOptions extends PNGExportOptions {
+  /** Encoder quality from 0 to 1 for JPG and WebP; PNG ignores it. Defaults to 0.92. */
   quality?: number;
 }
 
-export interface WEBPExportOptions extends PNGExportOptions {
-  /** WebP quality from 0 to 1. Defaults to 0.92. */
-  quality?: number;
+export type JPGExportOptions = LossyExportOptions;
+
+export type WEBPExportOptions = LossyExportOptions;
+
+/** The raster formats `toBlob` encodes, with the MIME type each asks for. */
+const RASTER_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' } as const;
+
+/** A raster format the canvas encodes. */
+export type RasterFormat = keyof typeof RASTER_MIME;
+
+const RASTER_NAMES: Record<RasterFormat, string> = { png: 'PNG', jpg: 'JPEG', webp: 'WebP' };
+
+/**
+ * The browser's canvas cannot encode `format`: `toBlob` handed back `received` instead (Safari
+ * returns a PNG for WebP). Thrown so callers can hide the format or fall back without matching
+ * message text.
+ */
+export class ExportFormatUnsupportedError extends Error {
+  override readonly name = 'ExportFormatUnsupportedError';
+
+  constructor(
+    readonly format: RasterFormat,
+    readonly received: string,
+  ) {
+    super(
+      `This browser cannot encode ${RASTER_NAMES[format]}: canvas.toBlob returned ${received || 'an untyped blob'}.${format === 'png' ? '' : ' Export PNG instead.'}`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -201,14 +227,14 @@ export async function exportSVGWithFonts(
 }
 
 // ---------------------------------------------------------------------------
-// Raster export (PNG / JPG)
+// Raster export (PNG / JPG / WebP)
 // ---------------------------------------------------------------------------
 
 /**
  * Cache the one-time probe for Display P3 canvas support. Rendering raster
  * exports into a display-p3 canvas makes toBlob embed a wide-gamut color profile
  * (verified: an sRGB PNG has no iCCP chunk; a display-p3 PNG does — and JPEG
- * upgrades from an sRGB to a P3 profile), so the export matches the on-screen
+ * upgrades from an sRGB to a P3 profile; WebP's profile is not verified), so the export matches the on-screen
  * chart instead of reading as an untagged/sRGB image that looks washed out on
  * P3 displays.
  */
@@ -247,10 +273,10 @@ function getExportContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 /**
  * Draw a serialized SVG string onto a canvas at DPI scaling.
  *
- * Shared by PNG/JPG export and per-frame GIF rendering: loads the SVG string
+ * Shared by PNG, JPG and WebP export and per-frame GIF rendering: loads the SVG string
  * as an Image via an object URL, draws it into a `width*dpi × height*dpi`
  * canvas, and hands the canvas back once painted. The caller decides how to
- * read the result (toBlob for PNG/JPG, getImageData for GIF frames).
+ * read the result (toBlob for PNG, JPG and WebP, getImageData for GIF frames).
  *
  * An optional `prepare` hook runs before drawing the image, used by JPG export
  * to fill an opaque background so transparency doesn't render as black.
@@ -329,6 +355,44 @@ async function prepareRasterSVG(
 }
 
 /**
+ * Encode a painted canvas as `format`. Rejects when `toBlob` returns nothing, and with
+ * {@link ExportFormatUnsupportedError} when the browser hands back another type.
+ */
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  format: RasterFormat,
+  quality?: number,
+): Promise<Blob> {
+  const mime = RASTER_MIME[format];
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (result) => {
+        if (!result) reject(new Error('Canvas toBlob returned null'));
+        else if (result.type !== mime)
+          reject(new ExportFormatUnsupportedError(format, result.type));
+        else resolve(result);
+      },
+      mime,
+      quality,
+    );
+  });
+}
+
+/** Prepare, rasterize and encode an SVG element: the one pipeline behind every raster format. */
+async function exportRaster(
+  svgElement: SVGElement,
+  format: RasterFormat,
+  options: LossyExportOptions | undefined,
+  prepare?: (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => void,
+): Promise<Blob> {
+  const dpi = options?.dpi ?? 2;
+  const shouldEmbed = options?.embedFonts ?? true;
+  const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
+  const canvas = await rasterizeSVGToCanvas(svgString, width, height, dpi, prepare);
+  return canvasToBlob(canvas, format, format === 'png' ? undefined : (options?.quality ?? 0.92));
+}
+
+/**
  * Render an SVG element to a PNG Blob via a canvas.
  *
  * Embeds fonts by default so the exported image matches on-screen rendering.
@@ -339,20 +403,7 @@ async function prepareRasterSVG(
  * @returns A Promise resolving to the PNG Blob.
  */
 export async function exportPNG(svgElement: SVGElement, options?: PNGExportOptions): Promise<Blob> {
-  const dpi = options?.dpi ?? 2;
-  const shouldEmbed = options?.embedFonts ?? true;
-  const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
-  const canvas = await rasterizeSVGToCanvas(svgString, width, height, dpi);
-
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((result) => {
-      if (result) {
-        resolve(result);
-      } else {
-        reject(new Error('Canvas toBlob returned null'));
-      }
-    }, 'image/png');
-  });
+  return exportRaster(svgElement, 'png', options);
 }
 
 /**
@@ -367,31 +418,12 @@ export async function exportPNG(svgElement: SVGElement, options?: PNGExportOptio
  * @returns A Promise resolving to the JPEG Blob.
  */
 export async function exportJPG(svgElement: SVGElement, options?: JPGExportOptions): Promise<Blob> {
-  const dpi = options?.dpi ?? 2;
-  const quality = options?.quality ?? 0.92;
-  const shouldEmbed = options?.embedFonts ?? true;
   const backgroundColor = getSVGBackgroundColor(svgElement);
-  const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
-
   // Fill an opaque background before drawing so transparency doesn't render
   // as black in the JPEG. Runs before ctx.scale, so use the raw canvas size.
-  const canvas = await rasterizeSVGToCanvas(svgString, width, height, dpi, (ctx, cv) => {
+  return exportRaster(svgElement, 'jpg', options, (ctx, cv) => {
     ctx.fillStyle = backgroundColor;
     ctx.fillRect(0, 0, cv.width, cv.height);
-  });
-
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (result) => {
-        if (result) {
-          resolve(result);
-        } else {
-          reject(new Error('Canvas toBlob returned null'));
-        }
-      },
-      'image/jpeg',
-      quality,
-    );
   });
 }
 
@@ -399,9 +431,8 @@ export async function exportJPG(svgElement: SVGElement, options?: JPGExportOptio
  * Render an SVG element to a WebP Blob via a canvas.
  *
  * Same pipeline as exportPNG, so a transparent background stays transparent,
- * with lossy quality like exportJPG. Some browsers (Safari) cannot encode WebP
- * and hand back a PNG from `toBlob`; that rejects instead of returning a file
- * whose type does not match its name.
+ * with lossy quality like exportJPG. Rejects with
+ * {@link ExportFormatUnsupportedError} in browsers that cannot encode WebP (Safari).
  *
  * @param svgElement - The rendered SVG element.
  * @param options - Optional DPI scaling, WebP quality, and font embedding.
@@ -411,28 +442,7 @@ export async function exportWEBP(
   svgElement: SVGElement,
   options?: WEBPExportOptions,
 ): Promise<Blob> {
-  const dpi = options?.dpi ?? 2;
-  const quality = options?.quality ?? 0.92;
-  const shouldEmbed = options?.embedFonts ?? true;
-  const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
-  const canvas = await rasterizeSVGToCanvas(svgString, width, height, dpi);
-
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (result) => {
-        if (!result) reject(new Error('Canvas toBlob returned null'));
-        else if (result.type !== 'image/webp')
-          reject(
-            new Error(
-              `This browser cannot encode WebP: canvas.toBlob returned ${result.type || 'an untyped blob'}. Export PNG instead.`,
-            ),
-          );
-        else resolve(result);
-      },
-      'image/webp',
-      quality,
-    );
-  });
+  return exportRaster(svgElement, 'webp', options);
 }
 
 // ---------------------------------------------------------------------------

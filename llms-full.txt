@@ -1877,7 +1877,7 @@ background all come back as vector.
 | Format | Behavior |
 | ------ | -------- |
 | `svg`, `svg-with-fonts` | Vector at or below 5,000 points -- byte-identical to exporting the SVG-mode twin. Above that, vector everything with the dot cloud inlined as one raster `<image>`, so gridlines and text stay crisp without shipping 50,000 `<circle>` elements. |
-| `png`, `jpg`, `gif` | Always full vector before rasterizing, so output is pixel-identical to SVG mode. |
+| `png`, `jpg`, `webp`, `gif` | Always full vector before rasterizing, so output is pixel-identical to SVG mode. |
 | `csv` | Unchanged. |
 
 ### encoding.key channel
@@ -2403,7 +2403,7 @@ Play-when-seen uses one shared `IntersectionObserver` per page on the chart's
 container. It applies to charts, tables, bar lists, tile maps, geo maps and
 sankeys and graphs. Without an `IntersectionObserver` or
 a layout engine (server rendering, jsdom/happy-dom) the entrance plays at once,
-and under `prefers-reduced-motion` nothing waits. Export (SVG, PNG, JPG, GIF)
+and under `prefers-reduced-motion` nothing waits. Export (SVG, PNG, JPG, WebP, GIF)
 never animates and is never gated. Resizes and the webfont reload re-render a
 waiting chart immediately and keep it waiting. An `.update()` while the
 entrance is still waiting keeps it armed: it plays on the updated data once the
@@ -4364,7 +4364,7 @@ A click triggers a full recompile through the engine's `hiddenSeries` filter. Th
 
 # Export API
 
-Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all six.
+Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all of them, along with `ExportFormatUnsupportedError`, which WebP export rejects with in browsers whose canvas cannot encode it.
 
 See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
@@ -4385,7 +4385,7 @@ const pngBlob = await chart.export("png");
 const hiResPng = await chart.export("png", { dpi: 3 });
 
 // WebP: async, returns a Blob. Keeps transparency like PNG; quality 0 to 1 (default 0.92).
-// Rejects in browsers whose canvas cannot encode WebP (Safari returns a PNG instead).
+// Rejects with ExportFormatUnsupportedError where the canvas cannot encode WebP (Safari returns a PNG).
 const webpBlob = await chart.export("webp", { quality: 0.8 });
 
 // CSV: synchronous, returns the data as comma-separated text

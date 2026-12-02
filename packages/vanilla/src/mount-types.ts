@@ -10,7 +10,7 @@ import type {
   LayerSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import type { JPGExportOptions, SVGExportOptions } from './export';
+import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
 import type { PlaybackController } from './playback/types';
 import type { TransitionHandle } from './transition';
@@ -80,9 +80,8 @@ export interface UpdateOptions {
   selectedElement?: ElementRef;
 }
 
-export interface ExportOptions extends JPGExportOptions {
-  // Extensible for future formats (extends JPGExportOptions which extends PNGExportOptions)
-}
+/** Options for `chart.export()`: DPI, fonts and theme for every format, and quality for JPG and WebP. */
+export interface ExportOptions extends LossyExportOptions {}
 
 export interface ChartInstance {
   /** Switches read, select or edit mode in place: no remount, no entrance replay, reader state kept. */

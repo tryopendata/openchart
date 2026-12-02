@@ -39,12 +39,15 @@ export type {
   ExportFont,
   FontEmbedWarning,
   JPGExportOptions,
+  LossyExportOptions,
   PNGExportOptions,
+  RasterFormat,
   SVGExportOptions,
   WEBPExportOptions,
 } from './export';
 // Export utilities
 export {
+  ExportFormatUnsupportedError,
   exportCSV,
   exportJPG,
   exportPNG,

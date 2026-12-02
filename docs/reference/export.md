@@ -7,7 +7,7 @@ order: 6
 
 # Export API
 
-Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all six.
+Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all of them, along with `ExportFormatUnsupportedError`, which WebP export rejects with in browsers whose canvas cannot encode it.
 
 See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
@@ -28,7 +28,7 @@ const pngBlob = await chart.export("png");
 const hiResPng = await chart.export("png", { dpi: 3 });
 
 // WebP: async, returns a Blob. Keeps transparency like PNG; quality 0 to 1 (default 0.92).
-// Rejects in browsers whose canvas cannot encode WebP (Safari returns a PNG instead).
+// Rejects with ExportFormatUnsupportedError where the canvas cannot encode WebP (Safari returns a PNG).
 const webpBlob = await chart.export("webp", { quality: 0.8 });
 
 // CSV: synchronous, returns the data as comma-separated text

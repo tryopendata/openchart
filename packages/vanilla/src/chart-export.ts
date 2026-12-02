@@ -50,6 +50,9 @@ function exportPlaybackChartGIF(
   );
 }
 
+/** Formats that become pixels anyway, so canvas-mode marks fold back in as vectors first. */
+const VECTOR_FIRST_FORMATS: ReadonlySet<string> = new Set(['png', 'jpg', 'webp', 'gif']);
+
 export function createChartExporter(state: () => ExportState): ChartInstance['export'] {
   function doExport(format: 'svg'): string;
   function doExport(format: 'svg-with-fonts', exportOptions?: SVGExportOptions): Promise<string>;
@@ -89,8 +92,7 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
     const svg =
       canvasLayer && currentLayout.markRenderMode === 'canvas'
         ? materializeCanvasModeSVG(currentLayout, {
-            forceVector:
-              format === 'png' || format === 'jpg' || format === 'webp' || format === 'gif',
+            forceVector: VECTOR_FIRST_FORMATS.has(format),
             animate,
           })
         : renderChartSVG(currentLayout, document.createElement('div'), { animate });

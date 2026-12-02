@@ -45,7 +45,7 @@ import {
   exportSVG,
   exportSVGWithFonts,
   exportWEBP,
-  type JPGExportOptions,
+  type LossyExportOptions,
   type SVGExportOptions,
 } from './export';
 import type { GIFExportOptions } from './export-gif';
@@ -219,7 +219,7 @@ export interface GeoMapInstance {
   /** Export the map. */
   export(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
-    options?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
+    options?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string>;
   /** Remove all DOM elements and disconnect observers. */
   destroy(): void;
@@ -1248,7 +1248,7 @@ export function createGeoMap(
 
   function exportChart(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
-    options_?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
+    options_?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
     if (!svgElement) return '';
     const playbackGIF =

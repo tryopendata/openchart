@@ -319,7 +319,7 @@ background all come back as vector.
 | Format | Behavior |
 | ------ | -------- |
 | `svg`, `svg-with-fonts` | Vector at or below 5,000 points -- byte-identical to exporting the SVG-mode twin. Above that, vector everything with the dot cloud inlined as one raster `<image>`, so gridlines and text stay crisp without shipping 50,000 `<circle>` elements. |
-| `png`, `jpg`, `gif` | Always full vector before rasterizing, so output is pixel-identical to SVG mode. |
+| `png`, `jpg`, `webp`, `gif` | Always full vector before rasterizing, so output is pixel-identical to SVG mode. |
 | `csv` | Unchanged. |
 
 ### encoding.key channel

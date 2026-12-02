@@ -25,7 +25,7 @@ import {
   exportSVG,
   exportSVGWithFonts,
   exportWEBP,
-  type JPGExportOptions,
+  type LossyExportOptions,
   type SVGExportOptions,
 } from './export';
 import type { GIFExportOptions } from './export-gif';
@@ -125,7 +125,7 @@ export interface TileMapInstance {
   /** Export the tilemap. */
   export(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
-    options?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
+    options?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string>;
   /** Remove all DOM elements and disconnect observers. */
   destroy(): void;
@@ -578,7 +578,7 @@ export function createTileMap(
 
   function exportChart(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
-    options_?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
+    options_?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
     if (!svgElement) return '';
     const playbackGIF =

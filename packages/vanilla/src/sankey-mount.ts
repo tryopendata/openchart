@@ -23,7 +23,7 @@ import {
   exportSVG,
   exportSVGWithFonts,
   exportWEBP,
-  type JPGExportOptions,
+  type LossyExportOptions,
   type SVGExportOptions,
 } from './export';
 import type { GIFExportOptions } from './export-gif';
@@ -87,7 +87,7 @@ export interface SankeyInstance {
   /** Export the sankey diagram. */
   export(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
-    options?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
+    options?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string>;
   /** Remove all DOM elements and disconnect observers. */
   destroy(): void;
@@ -837,7 +837,7 @@ export function createSankey(
 
   function doExport(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
-    exportOptions?: JPGExportOptions | SVGExportOptions | GIFExportOptions,
+    exportOptions?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
     if (!svgElement) {
       throw new Error('Sankey is not rendered yet');
