@@ -1,5 +1,11 @@
 # Changelog
 
+## [9.10.0](https://github.com/tryopendata/openchart/compare/core-v9.9.0...core-v9.10.0) (2026-12-02)
+
+### Added
+
+- Browser-free `renderStaticPNG` and font-backed `createFontMeasure` in the opt-in `@opendata-ai/openchart-vanilla/static-png` entry, using supplied WOFF2, WOFF, TTF or OTF bytes, including variable weights. Install its optional peers for WASM PNG rendering of charts, tables and geo maps; the SVG-only `./static` entry needs none of them. Missing peers produce typed errors with install commands.
+
 ## [9.9.0](https://github.com/tryopendata/openchart/compare/core-v9.8.1...core-v9.9.0) (2026-12-02)
 
 
