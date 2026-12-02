@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Browser-free `renderStaticPNG` and font-backed `createFontMeasure` in the opt-in `@opendata-ai/openchart-vanilla/static-png` entry, using supplied WOFF2, WOFF, TTF or OTF bytes, including variable weights. Install its optional peers for WASM PNG rendering of charts, tables and geo maps; the SVG-only `./static` entry needs none of them. Missing peers produce typed errors with install commands.
 - WebP export: `chart.export('webp')` on chart, bar list, geo map, sankey and tile map instances, and a standalone `exportWEBP`. It keeps transparency like PNG and takes `quality` from 0 to 1 (default 0.92). In browsers whose canvas cannot encode WebP, such as Safari, it rejects with the exported `ExportFormatUnsupportedError` (`format`, `received`) instead of returning a PNG labeled as WebP; PNG and JPG export check the returned type the same way. `LossyExportOptions` holds the `quality` option that `JPGExportOptions` and `WEBPExportOptions` now alias.
 - `theme.colors.defaultSequential` selects a named ramp from the merged sequential palettes for chart scales and legends, geo map choropleths and legends, tile map colors and legends, graph colors and table heatmaps. Unknown names fall back to the first ramp; dark mode keeps the selected key.
 

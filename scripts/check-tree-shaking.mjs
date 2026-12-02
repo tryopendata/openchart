@@ -22,6 +22,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { forbidStaticPNGPeers, STATIC_PNG_PEERS } from './static-png-peers.mjs';
 
 const require = createRequire(import.meta.resolve('tsup'));
 const { build } = require('esbuild');
@@ -30,6 +31,7 @@ const SCOPE = '@opendata-ai/openchart-';
 
 /** Peers and host frameworks a consumer supplies; never part of our weight. */
 const EXTERNAL = [
+  ...STATIC_PNG_PEERS,
   'gifenc',
   'happy-dom',
   'three',
@@ -50,6 +52,9 @@ const RESIDUE_ENTRIES = [
   ['engine', `${SCOPE}engine`],
   ['vanilla', `${SCOPE}vanilla`],
   ['vanilla', `${SCOPE}vanilla/static`],
+  // Awaiting optional ESM peers preserves a synchronous Node 18 measurer and
+  // typed missing-peer failures. Only this opt-in entry gets a larger residue budget.
+  ['vanilla', `${SCOPE}vanilla/static-png`, 1280],
   ['vanilla', `${SCOPE}vanilla/story`],
   ['react', `${SCOPE}react`],
   ['vue', `${SCOPE}vue`],
@@ -94,6 +99,34 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
  * chart renderer, and its validator is the generic one that knows every type.
  */
 const IMPORT_BUDGETS = [
+  {
+    pkg: 'vanilla',
+    specifier: `${SCOPE}vanilla/static`,
+    name: 'renderStaticSVG',
+    maxBytes: kB(944),
+    forbid: [
+      'loadStaticFonts',
+      'outlineText',
+      'createFontMeasure',
+      'renderStaticPNG',
+      'StaticFontError',
+      'StaticPNGError',
+    ],
+  },
+  {
+    pkg: 'vanilla',
+    specifier: `${SCOPE}vanilla/static-png`,
+    name: 'renderStaticPNG',
+    maxBytes: kB(954),
+    forbid: [],
+  },
+  {
+    pkg: 'vanilla',
+    specifier: `${SCOPE}vanilla/static-png`,
+    name: 'createFontMeasure',
+    maxBytes: kB(4.5),
+    forbid: ['compileChart', 'renderChartSVG', 'outlineText'],
+  },
   vanilla('createSankey', kB(214), [...CHART_ONLY, ...allBut('sankey')]),
   vanilla('createTable', kB(201), [...CHART_ONLY, ...allBut('table')]),
   vanilla('createBarList', kB(209), [...CHART_ONLY, ...allBut('barlist')]),
@@ -178,7 +211,11 @@ async function residue(pkg, specifier) {
   const result = await build({
     ...BUNDLE,
     stdin: { contents: `import '${specifier}';`, resolveDir: resolve('packages', pkg) },
-    plugins: [lazyImportsExternal, forceSideEffects(pkg)],
+    plugins: [
+      ...(specifier.endsWith('/static-png') ? [] : [forbidStaticPNGPeers]),
+      lazyImportsExternal,
+      forceSideEffects(pkg),
+    ],
   });
   const pulled = {};
   const output = Object.values(result.metafile.outputs)[0];
@@ -202,7 +239,10 @@ async function singleImport({ pkg, specifier, name }, minify) {
       contents: `import { ${name} } from '${specifier}'; console.log(${name});`,
       resolveDir: resolve('packages', pkg),
     },
-    plugins: [lazyImportsExternal],
+    plugins: [
+      ...(specifier.endsWith('/static-png') ? [] : [forbidStaticPNGPeers]),
+      lazyImportsExternal,
+    ],
   });
   return result.outputFiles[0];
 }
@@ -227,8 +267,10 @@ const show = args.includes('--show');
 const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
 const failures = [];
 
-console.log(`Residue of a bare import (budget ${RESIDUE_BUDGET} bytes of own code per entry)`);
-for (const [pkg, specifier] of RESIDUE_ENTRIES) {
+console.log(
+  `Residue of a bare import (budget ${RESIDUE_BUDGET} bytes of own code per entry unless noted)`,
+);
+for (const [pkg, specifier, maxResidue = RESIDUE_BUDGET] of RESIDUE_ENTRIES) {
   if (only && pkg !== only) continue;
   const { own, pulled, code } = await residue(pkg, specifier);
   const others = Object.entries(pulled)
@@ -237,11 +279,14 @@ for (const [pkg, specifier] of RESIDUE_ENTRIES) {
     .slice(0, 5)
     .map(([key, bytes]) => `${key} ${kb(bytes)}`)
     .join(', ');
-  const ok = own <= RESIDUE_BUDGET;
+  const ok = own <= maxResidue;
   console.log(
-    `  ${ok ? 'ok  ' : 'FAIL'} ${specifier.padEnd(40)} own ${String(own).padStart(8)} bytes${others ? `  (pulls in: ${others})` : ''}`,
+    `  ${ok ? 'ok  ' : 'FAIL'} ${specifier.padEnd(40)} own ${String(own).padStart(8)} bytes${maxResidue === RESIDUE_BUDGET ? '' : ` (budget ${maxResidue})`}${others ? `  (pulls in: ${others})` : ''}`,
   );
-  if (!ok) failures.push(`${specifier}: ${own} bytes of ${pkg} survive a bare import`);
+  if (!ok)
+    failures.push(
+      `${specifier}: ${own} bytes of ${pkg} survive a bare import, budget ${maxResidue}`,
+    );
   if (show && code) console.log(code.replace(/^(.{160}).+$/gm, '$1…'));
 }
 
@@ -261,6 +306,8 @@ if (!only) {
 }
 
 if (failures.length > 0) {
-  console.error(`\n${failures.length} tree-shaking failure(s):\n${failures.map((f) => `  - ${f}`).join('\n')}`);
+  console.error(
+    `\n${failures.length} tree-shaking failure(s):\n${failures.map((f) => `  - ${f}`).join('\n')}`,
+  );
   process.exit(1);
 }

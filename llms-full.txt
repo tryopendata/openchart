@@ -5864,7 +5864,7 @@ OpenChart never computes confidence intervals, standard errors or quartiles: agg
 
 # Static rendering
 
-Import `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static` for server builds, reports and framework server components. It returns a standalone SVG string without `window`, `document`, `happy-dom`, animation, or a shared render lock. Supported specs are chart, layer, barlist, tilemap and geomap; table, Sankey and graph are not supported.
+Import `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static` for server builds, reports and framework server components. It returns a standalone SVG string without `window`, `document`, `happy-dom`, animation, or a shared render lock. Supported specs are chart, layer, barlist, tilemap, geomap, race and table. Sankey and graph are not supported.
 
 ```ts
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
@@ -5947,6 +5947,54 @@ Use `a11y.description` for the figure's finding. Use `encoding.description: { fi
 Primary data shapes carry `data-mark`. Identity attributes such as `data-agent` or `data-day` come from non-quantitative position channels, color, detail and key fields; a series path includes only identities shared by every observation. Identity field names are normalized for attributes; reserved names receive `field-` prefixes. Errorbar caps carry no duplicate identity. Dumbbell heads and lollipop stems retain live labels and keyboard navigation, while provenance attributes belong to their primary connector or point. Isolated published observations in line and ordinary area series render as points; an ungrouped `y`/`y2` area band instead renders an isolated observation as a rule spanning its interval. Missing observations remain gaps.
 
 For a decorative cell inside a host table, use `display: 'sparkline'` and `a11y: { hidden: true }`. Supply the value and interval text in the table itself. Layered sparkline cells share the compact display defaults and reserve space for errorbar caps and point radii.
+
+## PNG rendering and font measurement
+
+Import PNG rendering and font measurement from `@opendata-ai/openchart-vanilla/static-png`. The SVG-only `./static` entry loads none of the PNG/font packages. Install the optional peers in a host that needs PNG or real font measurement:
+
+```sh
+npm install @cf-wasm/resvg@^0.4.0 fontkit@^3.0.0 bidi-js@^1.1.0 unicode-properties@^2.0.2 buffer@^6.0.3
+```
+
+`renderStaticPNG` returns `Promise<Uint8Array>` in Node and Bun. Supply font bytes to use the same faces for compile-time measurement and drawing. It uses the existing static SVG renderers, then shapes text into outlines and rasterizes with WASM resvg. It needs no DOM, installed fonts, network access or native addon. The WASM bytes are inlined by its dependency, including when bundling into a single-file Bun executable. `createFontMeasure` stays synchronous; the opt-in module awaits its ESM peers during initialization. Missing measurement peers produce `StaticFontError` on use; a missing rasterizer produces `StaticPNGError`. Both name the package and its install command and preserve the loading error as `cause`. The entry can still be imported to access its error classes when peers are missing.
+
+For a single-file Bun executable using `./static-png`, build with `bun build --compile --conditions=browser entry.ts`. The browser condition embeds Fontkit's Unicode database; without it, that dependency tries to read `data.trie` beside the executable. Normal Node and Bun execution reads the database from the installed package. SVG-only `./static` executables do not need that condition or any PNG peers.
+
+```ts
+import { readFile, writeFile } from 'node:fs/promises';
+import {
+  createFontMeasure,
+  renderStaticPNG,
+  type StaticFont,
+} from '@opendata-ai/openchart-vanilla/static-png';
+
+const fonts: StaticFont[] = [{
+  family: 'Inter',
+  weight: [100, 900],
+  data: await readFile('InterVariable.woff2'),
+}];
+const png = await renderStaticPNG(spec, {
+  width: 680,
+  height: 320,
+  scale: 2,
+  darkMode: 'off',
+  fonts,
+});
+await writeFile('chart.png', png);
+
+const measureText = createFontMeasure(fonts);
+const { width, height } = measureText('Monthly observations', 16, 700, 'Inter, sans-serif');
+```
+
+`StaticFont` accepts WOFF2, WOFF, TTF and OTF bytes as `Uint8Array`. `family` is the CSS family name to match; `weight` is a number (default 400) or an inclusive `[min, max]` range for a file with a `wght` axis. `style` is `'normal'` (default) or `'italic'`. Supply the faces used by your theme, including separate title and monospace families.
+
+Both functions choose the first supplied family in the requested CSS stack, comparing names without case or surrounding quotes. If none match, they use the first font's family. Within that family, drawing prefers the requested style; measurement prefers normal, using italic if no normal face exists. Weight matching follows CSS's 400–500 preference rules; exact weights win over overlapping ranges, then narrower ranges win. Variable faces use the requested `wght` and automatic `opsz` at the text size, clamped to the font's axes. Other axes retain their defaults. Supply real bold and italic faces when needed; the renderer does not synthesize them.
+
+The measurer returns shaped advance width and the font's ascent/descent/line-gap height in CSS pixels. It segments mixed scripts and applies Unicode bidirectional ordering within the SVG's default left-to-right paragraph. Newlines return the widest line and the summed line heights. A missing glyph uses the selected font's `.notdef` advance and outline, so unsupported text does not silently measure as zero. Empty text has zero width. Invalid measurement arguments, empty `fonts`, invalid descriptors and unreadable bytes throw `StaticFontError`, whose `family` identifies the failing face and whose `cause` preserves decoding details. PNG compilation binds measurements without a family override to the resolved body family; standalone `createFontMeasure` uses the first supplied font by default.
+
+PNG options include the SVG options except `measureText`, which is derived from `fonts`. `width` and `height` are required positive finite numbers. `scale` defaults to 2, as browser PNG export does; pixel dimensions are rounded `width * scale` by `height * scale`. Tables keep their natural row geometry within that viewport; content beyond it is clipped. Invalid dimensions or scale, a rounded dimension below one or above 32,768 pixels, or more than 67,108,864 total pixels throw `StaticPNGError`. Compiler errors propagate unchanged. Dark mode uses the existing `'force'`, `'off'` and `'auto'` values; `'auto'` resolves to light without a browser.
+
+Rasterization is sRGB. Edge antialiasing differs slightly from browser canvas export. The committed browser comparisons cover charts, tables, maps and all six theme presets in light and dark mode. Regenerate them with `bun packages/vanilla/src/__test-fixtures__/static-png/capture.mjs` after building; this uses Playwright and the browser's existing `exportPNG` function.
 
 ## Aligned figures
 

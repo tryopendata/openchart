@@ -1,0 +1,136 @@
+{
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+  "metrics": [
+    {
+      "text": "AVATAR Toffee office",
+      "weight": 400,
+      "size": 16,
+      "width": 158.4082489013672,
+      "height": 19.2
+    },
+    {
+      "text": "AVATAR Toffee office",
+      "weight": 550,
+      "size": 16,
+      "width": 161.81349182128906,
+      "height": 19.2
+    },
+    {
+      "text": "AVATAR Toffee office",
+      "weight": 700,
+      "size": 16,
+      "width": 165.21958923339844,
+      "height": 19.2
+    },
+    {
+      "text": "Monthly observations",
+      "weight": 400,
+      "size": 16,
+      "width": 162.0098114013672,
+      "height": 19.2
+    },
+    {
+      "text": "Monthly observations",
+      "weight": 550,
+      "size": 16,
+      "width": 166.08370971679688,
+      "height": 19.2
+    },
+    {
+      "text": "Monthly observations",
+      "weight": 700,
+      "size": 16,
+      "width": 170.15863037109375,
+      "height": 19.2
+    },
+    {
+      "text": "1,234.56 −78%",
+      "weight": 400,
+      "size": 16,
+      "width": 112.42205810546875,
+      "height": 19.2
+    },
+    {
+      "text": "1,234.56 −78%",
+      "weight": 550,
+      "size": 16,
+      "width": 114.952880859375,
+      "height": 19.2
+    },
+    {
+      "text": "1,234.56 −78%",
+      "weight": 700,
+      "size": 16,
+      "width": 117.48435974121094,
+      "height": 19.2
+    },
+    {
+      "text": "Été, Straße, café",
+      "weight": 400,
+      "size": 16,
+      "width": 123.726806640625,
+      "height": 19.2
+    },
+    {
+      "text": "Été, Straße, café",
+      "weight": 550,
+      "size": 16,
+      "width": 126.23860168457031,
+      "height": 19.2
+    },
+    {
+      "text": "Été, Straße, café",
+      "weight": 700,
+      "size": 16,
+      "width": 128.7510223388672,
+      "height": 19.2
+    },
+    {
+      "text": "Hello Ω world",
+      "weight": 400,
+      "size": 16,
+      "width": 101.19203186035156,
+      "height": 19.2
+    },
+    {
+      "text": "Hello Ω world",
+      "weight": 550,
+      "size": 16,
+      "width": 102.4683837890625,
+      "height": 19.2
+    },
+    {
+      "text": "Hello Ω world",
+      "weight": 700,
+      "size": 16,
+      "width": 103.7451171875,
+      "height": 19.2
+    }
+  ],
+  "otf": {
+    "text": "Monthly observations",
+    "size": 16,
+    "width": 155.10385131835938,
+    "height": 19.2
+  },
+  "mixed": [
+    {
+      "text": "Office مرحبا 123",
+      "size": 24,
+      "width": 170.66387939453125,
+      "height": 28.799999999999997
+    },
+    {
+      "text": "مرحبا Office 123",
+      "size": 24,
+      "width": 170.66387939453125,
+      "height": 28.799999999999997
+    },
+    {
+      "text": "AVATAR (الإيرادات) 45",
+      "size": 24,
+      "width": 220.19989013671875,
+      "height": 28.799999999999997
+    }
+  ]
+}

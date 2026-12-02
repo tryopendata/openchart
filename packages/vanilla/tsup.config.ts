@@ -6,6 +6,7 @@ export default defineConfig({
   entry: [
     'src/index.ts',
     'src/static.ts',
+    'src/static-png-entry.ts',
     'src/story/index.ts',
     'src/export-gif.ts',
     'src/graph-3d/index.ts',
@@ -18,6 +19,12 @@ export default defineConfig({
     '@opendata-ai/openchart-engine',
     '@opendata-ai/openchart-core',
     'gifenc',
+    // Optional server-side PNG peers remain runtime dependencies of that entry only.
+    '@cf-wasm/resvg',
+    'fontkit',
+    'bidi-js',
+    'unicode-properties',
+    'buffer',
     // Optional 3D peers: they must never be pulled into the default bundle.
     'three',
     '3d-force-graph',
