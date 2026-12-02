@@ -8,7 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- Browser-free `renderStaticPNG` and font-backed `createFontMeasure` in the opt-in `@opendata-ai/openchart-vanilla/static-png` entry, using supplied WOFF2, WOFF, TTF or OTF bytes, including variable weights. Install its optional peers for WASM PNG rendering of charts, tables and geo maps; the SVG-only `./static` entry needs none of them. Missing peers produce typed errors with install commands.
 - WebP export: `chart.export('webp')` on chart, bar list, geo map, sankey and tile map instances, and a standalone `exportWEBP`. It keeps transparency like PNG and takes `quality` from 0 to 1 (default 0.92). In browsers whose canvas cannot encode WebP, such as Safari, it rejects with the exported `ExportFormatUnsupportedError` (`format`, `received`) instead of returning a PNG labeled as WebP; PNG and JPG export check the returned type the same way. `LossyExportOptions` holds the `quality` option that `JPGExportOptions` and `WEBPExportOptions` now alias.
 - `theme.colors.defaultSequential` selects a named ramp from the merged sequential palettes for chart scales and legends, geo map choropleths and legends, tile map colors and legends, graph colors and table heatmaps. Unknown names fall back to the first ramp; dark mode keeps the selected key.
 
@@ -22,6 +21,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Color-blindness simulation uses the Machado, Oliveira & Fernandes (2009) severity-1.0 matrices in linear RGB, correcting red/green simulations. Invalid colors return unchanged; palette checks reject unresolvable colors and unsupported types (#162).
 - The `wire` and `terminal` presets use 12px axis ticks and pass the library's `type.small-axis` diagnostic (#163).
 - Supplied export fonts accept variable-font weight ranges such as `'100 900'`, embed each used face once with its range, and cover every used weight inside it. Matching single weights take precedence, then narrower overlapping ranges. CSS rules emit widest ranges first and single weights last. Invalid weights fall back to 400.
+
+## [9.10.0] - 2026-12-02
+
+### Added
+
+- Browser-free `renderStaticPNG` and font-backed `createFontMeasure` in the opt-in `@opendata-ai/openchart-vanilla/static-png` entry, using supplied WOFF2, WOFF, TTF or OTF bytes, including variable weights. Install its optional peers for WASM PNG rendering of charts, tables and geo maps; the SVG-only `./static` entry needs none of them. Missing peers produce typed errors with install commands.
 
 ## [9.7.1] - 2026-12-01
 
