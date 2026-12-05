@@ -32,8 +32,12 @@ export function markShapeElement(el: SVGElement, attr: 'fill' | 'stroke'): SVGEl
 }
 
 /** Gradient fills are `url(#id)` refs and cannot be interpolated numerically. */
+export function isPaintReference(value: string): boolean {
+  return /^\s*url\(/i.test(value);
+}
+
 export function isInterpolableColor(v: unknown): v is string {
-  return typeof v === 'string' && v !== '' && v !== 'none' && !v.startsWith('url(');
+  return typeof v === 'string' && v !== '' && v !== 'none' && !isPaintReference(v);
 }
 
 /**

@@ -16,6 +16,7 @@ import { buildPatternDefs } from '../pattern-utils';
 import { createRenderContext } from '../render-context';
 import { renderSingleMark } from '../renderers/marks';
 import { resolveLineElement } from './apply';
+import { isPaintReference } from './chrome-tweens';
 import type { MarkDomIndex } from './dom-index';
 import {
   geomFromMark,
@@ -444,6 +445,11 @@ function areaMidpoint(mark: AreaMark, index: number): number {
   return (mark.bottomPoints[index].y + mark.topPoints[index].y) / 2;
 }
 
+function areaFillKind(fill: AreaMark['fill']): 'gradient' | 'reference' | 'color' {
+  if (typeof fill !== 'string') return 'gradient';
+  return isPaintReference(fill) ? 'reference' : 'color';
+}
+
 /** The area renderer also emits a copy of each top stroke and optional dots. */
 function areaOverlays(marks: ChartLayout['marks'], stack: AreaMark[]) {
   const tops = new Set(stack.map((mark) => mark.topPoints));
@@ -488,21 +494,7 @@ export function buildAreaTweens(
 
   const reordered = hasStackReorder(prevByKey, nextByKey);
   const fading = new Set<string>();
-  const ghostContext = createRenderContext();
-  ghostContext.marks.gradientMap = ghostGradientMap;
-  const oldStack = reordered ? [...prevByKey.values()].filter((mark) => mark.stacked) : [];
-  if (reordered && defs) {
-    for (const [key, id] of buildGradientDefs(oldStack, defs)) {
-      ghostContext.marks.gradientMap.set(key, id);
-    }
-    ghostContext.marks.patternMap = buildPatternDefs(oldStack, defs);
-  }
-
-  let oldStackFade: AreaTween | undefined;
-  let newStackFade: AreaTween | undefined;
-  // Draw ghosts in the prior paint order. Interpolating reordered boundaries
-  // by series would make two bands pass through each other.
-  for (const [key, prev] of prevByKey) {
+  const outgoing = [...prevByKey].flatMap(([key, prev]) => {
     const next = nextByKey.get(key);
     const snap = fromSnapshot?.get(key);
     const reorder = reordered && prev.stacked === true;
@@ -514,9 +506,29 @@ export function buildAreaTweens(
           (next.path.match(/M/g)?.length ?? 0) > 1 ||
           !areaPointsSurvive(prev, next)));
 
-    if (next && !crossfade) continue;
+    if (next && !crossfade) return [];
     if (next) fading.add(key);
+    return [{ prev, snap, reorder, crossfade }];
+  });
 
+  const ghostContext = createRenderContext();
+  ghostContext.marks.gradientMap = ghostGradientMap;
+  const oldStack = reordered ? [...prevByKey.values()].filter((mark) => mark.stacked) : [];
+  if (defs) {
+    // A surviving gradient can also be ghosted when its path morph is interrupted.
+    const crossfadeMarks = outgoing.flatMap(({ prev, crossfade }) => (crossfade ? [prev] : []));
+    ghostContext.marks.gradientMap = new Map([
+      ...ghostGradientMap,
+      ...buildGradientDefs(crossfadeMarks, defs),
+    ]);
+    if (reordered) ghostContext.marks.patternMap = buildPatternDefs(oldStack, defs);
+  }
+
+  let oldStackFade: AreaTween | undefined;
+  let newStackFade: AreaTween | undefined;
+  // Draw ghosts in the prior paint order. Interpolating reordered boundaries
+  // by series would make two bands pass through each other.
+  for (const { prev, snap, reorder, crossfade } of outgoing) {
     const frozen =
       snap?.type === 'area' ? { ...prev, path: snap.d, topPath: snap.topD ?? '' } : prev;
     const ghost = renderSingleMark(frozen, 0, ghostContext);
@@ -603,7 +615,10 @@ export function buildAreaTweens(
       nextPKs,
     );
 
-    const fillOpacityChanged = prev.fillOpacity !== next.fillOpacity;
+    // The path already has the destination paint. Applying a gradient's old
+    // opacity to a translucent solid fill would briefly wash out the plot.
+    const tweenFillOpacity =
+      prev.fillOpacity !== next.fillOpacity && areaFillKind(prev.fill) === areaFillKind(next.fill);
     const prevStrokeW = prev.strokeWidth ?? 1;
     const nextStrokeW = next.strokeWidth ?? 1;
     const strokeWidthChanged = prevStrokeW !== nextStrokeW;
@@ -621,7 +636,7 @@ export function buildAreaTweens(
       finalBottomPoints: next.bottomPoints,
       interpolate: next.interpolate,
       hasStroke: !!next.stroke && !!next.topPath,
-      ...(fillOpacityChanged
+      ...(tweenFillOpacity
         ? { fromFillOpacity: prev.fillOpacity, toFillOpacity: next.fillOpacity }
         : {}),
       ...(strokeWidthChanged ? { fromStrokeWidth: prevStrokeW, toStrokeWidth: nextStrokeW } : {}),
