@@ -540,6 +540,21 @@
       border-bottom: 1px solid var(--oc-border);
     }
 
+    /* Keep one full-width rule with the sticky totals footer. */
+    & tbody:has(+ tfoot.oc-table-total) > tr:last-child {
+      border-bottom: none;
+    }
+
+    & tfoot.oc-table-total {
+      & tr {
+        border-top: 1px solid var(--oc-border);
+      }
+
+      & td {
+        border-top: none;
+      }
+    }
+
     & td {
       display: block;
       width: auto;

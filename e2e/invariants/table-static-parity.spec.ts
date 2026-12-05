@@ -80,9 +80,15 @@ async function measureTables(page: Page, spec: TableSpec, width: number) {
           const box = th.getBoundingClientRect();
           return [box.left - origin.left, box.width];
         }),
-        rows: [...table.querySelectorAll('tr')].map(
-          (tr) => tr.getBoundingClientRect().top - origin.top,
-        ),
+        rows: Array.from(table.rows, (row) => {
+          const top = row.getBoundingClientRect().top - origin.top;
+          const totalsCell = row.parentElement === table.tFoot ? row.cells[0] : undefined;
+          // The SVG totals box starts below the rule, which the live footer owns.
+          const borderTop = totalsCell
+            ? Number.parseFloat(getComputedStyle(totalsCell).borderTopWidth)
+            : 0;
+          return top + borderTop;
+        }),
         tableWidth: origin.width,
         tableHeight: origin.height,
         classes: host.firstElementChild?.className ?? '',
@@ -170,6 +176,36 @@ test('the live and static tables reserve one rule above the totals', async ({ pa
   const measured = await measureTables(page, { ...parityFixture, totalRow: true }, 680);
   expect(measured.live.tableHeight).toBe(measured.fixed.totalsBottom);
   expect(worstOffset(measured, 680)).toBeLessThanOrEqual(1);
+});
+
+test('cards show a single full-width rule above the totals', async ({ page }) => {
+  await page.evaluate(
+    async ({ mount, spec }) => {
+      const { createTable } = await import(mount);
+      const host = document.createElement('div');
+      host.style.width = '360px';
+      document.body.replaceChildren(host);
+      createTable(host, spec, { autoResize: false });
+    },
+    { mount: modules.mount, spec: { ...parityFixture, totalRow: true, mobileLayout: 'cards' } },
+  );
+
+  const rules = await page.locator('.oc-table--cards table').evaluate((table) => ({
+    bodyRows: [...table.querySelectorAll('tbody tr')].map(
+      (row) => getComputedStyle(row).borderBottomWidth,
+    ),
+    totalsRow: [...table.querySelectorAll('tfoot tr')].map(
+      (row) => getComputedStyle(row).borderTopWidth,
+    ),
+    totalsCells: [...table.querySelectorAll('tfoot td')].map(
+      (cell) => getComputedStyle(cell).borderTopWidth,
+    ),
+  }));
+  expect(rules).toEqual({
+    bodyRows: ['1px', '1px', '1px', '1px', '0px'],
+    totalsRow: ['1px'],
+    totalsCells: ['0px', '0px', '0px', '0px'],
+  });
 });
 
 /** Mounts `spec` at 680 px, exports a PNG, and reads back its size, colors and the SVG it rasterized. */
