@@ -11,6 +11,7 @@ import type {
   CellStyle,
   ColumnConfig,
   CompileTableOptions,
+  FieldFormatContext,
   PaginationState,
   ResolvedColumn,
   ResolvedTheme,
@@ -21,7 +22,11 @@ import type {
   TableRow,
   TableTotalRow,
 } from '@opendata-ai/openchart-core';
-import { computeChrome, estimateTextWidth } from '@opendata-ai/openchart-core';
+import {
+  computeChrome,
+  computeFieldFormatContext,
+  estimateTextWidth,
+} from '@opendata-ai/openchart-core';
 
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -294,8 +299,9 @@ function buildCell(
     | undefined,
   sparklineData: SparklineData | null,
   locale?: string,
+  context?: FieldFormatContext,
 ): TableCell {
-  const base = formatCell(value, column, locale);
+  const base = formatCell(value, column, locale, context);
 
   // Apply font variant for number columns
   if (typeof value === 'number') {
@@ -397,8 +403,8 @@ function buildCell(
  * Resolve the sort to compile with.
  *
  * Precedence: caller state (`options.sort`) > `spec.sort` > the first inline-bar
- * column, descending. `null` is the caller saying "the user cycled sorting off",
- * which suppresses the defaults; `undefined` means "no opinion".
+ * column, descending. `null` requests the original row order;
+ * `undefined` lets the default apply.
  */
 function resolveSort(
   spec: NormalizedTableSpec,
@@ -510,12 +516,21 @@ export function compileTableLayout(
 
   // 1b. Resolve the sort: caller state wins, then the spec, then the first
   // inline-bar column descending (a bar column is a ranking by construction).
-  // `options.sort === null` means the user cycled sorting off, so no default.
+  // An explicit `options.sort === null` preserves the original row order.
   const sort = resolveSort(spec, resolvedColumns, options.sort);
+
+  // Only year-named columns use the field context to suppress grouping.
+  const yearName = /year/i;
+  const formatContexts = new Map<string, FieldFormatContext>();
+  for (const col of spec.columns) {
+    if (col.format || (!yearName.test(col.key) && !yearName.test(col.label ?? ''))) continue;
+    const values = data.map((row) => row[col.key]).filter((value) => typeof value === 'number');
+    formatContexts.set(col.key, computeFieldFormatContext(values));
+  }
 
   // 2. Build search index (over full dataset, using original indices)
   const searchIndex = spec.search
-    ? buildSearchIndex(data, spec.columns, theme.locale)
+    ? buildSearchIndex(data, spec.columns, theme.locale, formatContexts)
     : new Map<number, string>();
 
   // 3. Track original indices through the pipeline
@@ -652,6 +667,7 @@ export function compileTableLayout(
         barData,
         sparklineData,
         theme.locale,
+        formatContexts.get(col.key),
       );
     });
 

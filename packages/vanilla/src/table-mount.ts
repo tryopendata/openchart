@@ -138,19 +138,19 @@ function csvEscape(value: string): string {
 // Sort cycling
 // ---------------------------------------------------------------------------
 
-/**
- * Cycle sort state: clicking same column cycles none -> asc -> desc -> none.
- * Clicking a different column resets to asc.
- */
-function cycleSort(current: SortState | null, column: string): SortState | null {
-  if (!current || current.column !== column) {
+/** Cycle the drawn sort, returning to the default after descending on a different column. */
+function cycleSort(
+  current: TableLayout['sort'],
+  column: string,
+  defaultSort: SortState | null,
+): SortState | null {
+  if (current?.column !== column) {
     return { column, direction: 'asc' };
   }
   if (current.direction === 'asc') {
     return { column, direction: 'desc' };
   }
-  // desc -> none
-  return null;
+  return defaultSort?.column === column ? { column, direction: 'asc' } : defaultSort;
 }
 
 // ---------------------------------------------------------------------------
@@ -304,10 +304,8 @@ export function createTable(
       darkMode,
       measureText: measureText(candidate),
       watermark: options?.watermark,
-      // undefined = "no opinion, apply the spec default"; null = the user
-      // cycled sorting off and expects the original row order back. A
-      // controlled caller's natural initial `sort: null` means "no opinion"
-      // until the user has actually touched sorting.
+      // undefined lets the compiler apply the default. null requests the
+      // original row order. Initial controlled `sort: null` defers to the default.
       sort: pending ? pending.sort : resolveEffectiveSort(state),
       search: state.search || undefined,
       page: state.page,
@@ -508,23 +506,7 @@ export function createTable(
               if (row) options.onRowClick?.(row.data);
             }
           : undefined,
-        onSort: (columnKey: string) => {
-          const state = getState();
-          const newSort = cycleSort(state.sort, columnKey);
-          updateState({ sort: newSort, page: 0 });
-
-          // Announce sort change
-          if (newSort) {
-            const dir = newSort.direction === 'asc' ? 'ascending' : 'descending';
-            announce(`Sorted by ${columnKey} ${dir}`);
-          } else {
-            announce('Sort cleared');
-          }
-
-          if (!isControlled) {
-            rerender();
-          }
-        },
+        onSort: sortColumn,
         onClearSearch: () => {
           if (searchDebounceTimer !== null) clearTimeout(searchDebounceTimer);
           searchDebounceTimer = null;
@@ -602,23 +584,33 @@ export function createTable(
   function handleSortClick(e: Event): void {
     const btn = e.currentTarget as HTMLElement;
     const column = btn.getAttribute('data-sort-column');
-    if (!column) return;
+    if (column) sortColumn(column);
+  }
 
-    const state = getState();
-    const newSort = cycleSort(state.sort, column);
+  function resolveDefaultSort(): SortState | null {
+    if (currentSpec.sort) return currentSpec.sort;
+    // Match the table compiler: the first sortable inline-bar column is a ranking.
+    const barColumn = currentLayout.columns.find((col) => col.cellType === 'bar' && col.sortable);
+    return barColumn ? { column: barColumn.key, direction: 'desc' } : null;
+  }
 
+  function sortColumn(column: string): void {
+    const target = currentLayout.columns.find((col) => col.key === column);
+    if (destroyed || !target) return;
+
+    const label = target.label ?? column;
+    const newSort = cycleSort(currentLayout.sort, column, resolveDefaultSort());
     updateState({ sort: newSort, page: 0 });
+    if (!isControlled) rerender();
 
-    // Announce sort change for screen readers
-    if (newSort) {
-      const dir = newSort.direction === 'asc' ? 'ascending' : 'descending';
-      announce(`Sorted by ${column} ${dir}`);
+    // The render replaces the live region, so announce on the current wrapper.
+    if (!newSort) {
+      announce(`Sort cleared for ${label}`);
+    } else if (newSort.column !== column) {
+      announce('Default order');
     } else {
-      announce('Sort cleared');
-    }
-
-    if (!isControlled) {
-      rerender();
+      const dir = newSort.direction === 'asc' ? 'ascending' : 'descending';
+      announce(`Sorted by ${label} ${dir}`);
     }
   }
 
