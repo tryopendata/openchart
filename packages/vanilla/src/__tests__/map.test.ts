@@ -525,11 +525,11 @@ describe('createGeoMap', () => {
     const instance = createGeoMap(container, chromeSpec, { autoResize: false });
 
     const svg = container.querySelector('svg')!;
-    const kids = [...svg.children];
-    const mapGroupIdx = kids.findIndex((k) => k.classList.contains('oc-map-group'));
-    const chromeIdx = kids.findIndex((k) => k.classList.contains('oc-chrome'));
-    expect(mapGroupIdx).toBeGreaterThanOrEqual(0);
-    expect(chromeIdx).toBeGreaterThan(mapGroupIdx);
+    const camera = svg.querySelector('[data-oc-map-camera]');
+    const title = svg.querySelector('.oc-graphic .oc-chrome .oc-title');
+    expect(camera).not.toBeNull();
+    expect(title).not.toBeNull();
+    expect(camera!.compareDocumentPosition(title!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     instance.destroy();
   });

@@ -53,9 +53,10 @@ it('keeps map text constant size and exports final placement independently of ca
 });
 it('preserves accessible association across update and a rejected compile', () => {
   const { container, instance } = mount();
-  const id = container.querySelector('svg')?.getAttribute('aria-describedby');
+  const id = container.querySelector('.oc-graphic')?.getAttribute('aria-describedby');
+  expect(id).toBeTruthy();
   instance.update({ ...geoLabelSpec, data: [{ id: 'a', name: 'Replacement name', value: 6 }] });
-  expect(container.querySelector('svg')?.getAttribute('aria-describedby')).toBe(id);
+  expect(container.querySelector('.oc-graphic')?.getAttribute('aria-describedby')).toBe(id);
   expect(container.querySelector('.oc-map-label-inventory')?.textContent).toContain(
     'Replacement name',
   );

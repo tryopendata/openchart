@@ -11,11 +11,17 @@ function identity(element: Element, index: number): string {
 /** Uses engine-produced attributes; never measures the DOM during a frame. */
 export function reconcileSVG(current: Element, next: Element): void {
   for (const attribute of Array.from(current.attributes)) {
-    if (!next.hasAttribute(attribute.name)) current.removeAttribute(attribute.name);
+    if (!next.hasAttribute(attribute.name)) {
+      if (attribute.name === 'style')
+        (current as unknown as ElementCSSInlineStyle).style.cssText = '';
+      else current.removeAttribute(attribute.name);
+    }
   }
   for (const attribute of Array.from(next.attributes)) {
     if (current.getAttribute(attribute.name) !== attribute.value) {
-      current.setAttribute(attribute.name, attribute.value);
+      if (attribute.name === 'style')
+        (current as unknown as ElementCSSInlineStyle).style.cssText = attribute.value;
+      else current.setAttribute(attribute.name, attribute.value);
     }
   }
   // SVG text switches between text nodes and tspans when wrapping changes.

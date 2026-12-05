@@ -120,7 +120,9 @@ export function renderStaticParts(
   }
   finishStaticRoot(svg, theme, options);
   if (map || tilemap) {
-    let defs: SVGElement | null = svg.querySelector('defs');
+    let defs = Array.from(svg.children).find((child) => child.tagName === 'defs') as
+      | SVGElement
+      | undefined;
     if (!defs) {
       defs = factory.svg('defs');
       svg.insertBefore(defs, svg.firstChild);

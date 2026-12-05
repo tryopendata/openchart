@@ -166,7 +166,12 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
     const className = root.getAttribute('class')!;
     root.removeAttribute('class');
     root.setAttribute('class', className);
+    const description = graphic.getAttribute('aria-describedby');
+    if (description) root.setAttribute('aria-describedby', description);
     graphic.replaceWith(...graphic.childNodes);
+    // The map inventory followed the brand link before links were hoisted.
+    const inventory = root.querySelector(':scope > desc[data-geo-label-inventory]');
+    if (inventory) root.appendChild(inventory);
     // In the legacy tree the clip definitions immediately followed the backdrop.
     if (defs && root.firstElementChild?.localName === 'rect') {
       root.insertBefore(defs, root.firstElementChild.nextSibling);
