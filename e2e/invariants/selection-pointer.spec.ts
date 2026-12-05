@@ -25,7 +25,7 @@ async function mountCanvas(page: Page) {
       mark: 'point', animation: false, data: [{ x: 1, y: 2 }, { x: 2, y: 4 }],
       encoding: { x: { field: 'x', type: 'quantitative' }, y: { field: 'y', type: 'quantitative' } },
     }, { interaction: 'select', renderer: 'canvas', autoResize: false,
-      onSelect: (ref: unknown) => { host.dataset.selected = JSON.stringify(ref); },
+      onSelect: (ref: unknown) => { host.dataset.selection = JSON.stringify(ref); },
     });
   }, `/@fs${process.cwd()}/packages/vanilla/src/mount.ts`);
 }
@@ -104,7 +104,7 @@ test('selects a canvas chart axis with a real pointer', async ({ page }) => {
     const box = await tick.evaluate(nativeBox);
     if (!box) throw new Error('Missing canvas chart axis');
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.locator('[data-selected]')).toHaveAttribute('data-selected',
+    await expect(page.locator('[data-selection]')).toHaveAttribute('data-selection',
       JSON.stringify({ type: 'axis', axis: 'y', path: '/encoding/y/axis' }));
   } finally { await mounted.evaluate((chart) => chart.destroy()); }
 });
@@ -135,7 +135,7 @@ test.describe('touch selection', () => {
     try {
       const box = await page.locator('[data-axis="y"] .oc-axis-tick').first().evaluate(nativeBox);
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-      await expect(page.locator('[data-selected]')).toHaveAttribute('data-selected',
+      await expect(page.locator('[data-selection]')).toHaveAttribute('data-selection',
         JSON.stringify({ type: 'axis', axis: 'y', path: '/encoding/y/axis' }));
     } finally { await mounted.evaluate((chart) => chart.destroy()); }
   });
