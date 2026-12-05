@@ -5,52 +5,132 @@
  */
 
 import type { DataRow, TimeUnit, TimeUnitTransform } from '@opendata-ai/openchart-core';
+import { readUtcDate } from './utc-date';
 
-/**
- * Extract a time unit value from a Date object.
- */
-function extractTimeUnit(date: Date, unit: TimeUnit): number | string {
+/** Project calendar components into UTC for DST-independent ISO-week arithmetic. */
+function calendarDate(year: number, month: number, day: number): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  return date;
+}
+
+function isoWeek(year: number, month: number, day: number): { year: number; week: number } {
+  const thursday = calendarDate(year, month, day);
+  thursday.setUTCDate(day + 3 - ((thursday.getUTCDay() + 6) % 7));
+  const isoYear = thursday.getUTCFullYear();
+  const yearStart = calendarDate(isoYear, 0, 1);
+  return {
+    year: isoYear,
+    week: Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86400000 + 1) / 7),
+  };
+}
+
+/** Preserve the existing local-week calculation, including its DST behavior. */
+function legacyLocalWeek(date: Date): number {
+  const d = new Date(date.getTime());
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+  const yearStart = new Date(d.getFullYear(), 0, 1);
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+/** Preserve the existing elapsed-day calculation in local time. */
+function legacyLocalDayOfYear(date: Date): number {
+  const start = new Date(date.getFullYear(), 0, 0);
+  return Math.floor((date.getTime() - start.getTime()) / 86400000);
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatDay(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${pad(month + 1)}-${pad(day)}`;
+}
+
+/** Return a period-start date, or undefined for a non-truncating unit. */
+function periodStart(unit: TimeUnit, year: number, month: number, day: number): string | undefined {
   switch (unit) {
     case 'year':
-      return date.getFullYear();
-    case 'quarter':
-      return Math.floor(date.getMonth() / 3) + 1;
-    case 'month':
-      return date.getMonth(); // 0-indexed like JS Date
-    case 'week': {
-      // ISO week number
-      const d = new Date(date.getTime());
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
-      const yearStart = new Date(d.getFullYear(), 0, 1);
-      return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-    }
-    case 'day':
-      return date.getDay(); // 0 = Sunday
-    case 'dayofyear': {
-      const start = new Date(date.getFullYear(), 0, 0);
-      const diff = date.getTime() - start.getTime();
-      return Math.floor(diff / 86400000);
-    }
-    case 'date':
-      return date.getDate(); // 1-31
-    case 'hours':
-      return date.getHours();
-    case 'minutes':
-      return date.getMinutes();
-    case 'seconds':
-      return date.getSeconds();
-    case 'milliseconds':
-      return date.getMilliseconds();
-    // Compound units
+      return formatDay(year, 0, 1);
+    case 'yearquarter':
+      return formatDay(year, Math.floor(month / 3) * 3, 1);
     case 'yearmonth':
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      return formatDay(year, month, 1);
     case 'yearmonthdate':
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      return formatDay(year, month, day);
+    case 'yearweek': {
+      const calendar = calendarDate(year, month, day);
+      calendar.setUTCDate(day - ((calendar.getUTCDay() + 6) % 7));
+      return formatDay(calendar.getUTCFullYear(), calendar.getUTCMonth(), calendar.getUTCDate());
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Extract a time unit using UTC components when utc is true, or local components
+ * otherwise. When start is true, truncating units return the period's first date;
+ * non-truncating units keep their value form.
+ */
+function extractTimeUnit(
+  date: Date,
+  unit: TimeUnit,
+  utc: boolean,
+  start: boolean,
+): number | string {
+  const year = utc ? date.getUTCFullYear() : date.getFullYear();
+  const month = utc ? date.getUTCMonth() : date.getMonth();
+  const day = utc ? date.getUTCDate() : date.getDate();
+  const weekday = utc ? date.getUTCDay() : date.getDay();
+  const hours = utc ? date.getUTCHours() : date.getHours();
+  const minutes = utc ? date.getUTCMinutes() : date.getMinutes();
+  const seconds = utc ? date.getUTCSeconds() : date.getSeconds();
+  const milliseconds = utc ? date.getUTCMilliseconds() : date.getMilliseconds();
+  if (start) {
+    const period = periodStart(unit, year, month, day);
+    if (period !== undefined) return period;
+  }
+  switch (unit) {
+    case 'year':
+      return year;
+    case 'quarter':
+      return Math.floor(month / 3) + 1;
+    case 'month':
+      return month; // 0-indexed like JS Date
+    case 'yearquarter':
+      return `${year}-Q${Math.floor(month / 3) + 1}`;
+    case 'yearweek': {
+      const { year: isoYear, week } = isoWeek(year, month, day);
+      return `${isoYear}-W${pad(week)}`;
+    }
+    case 'week':
+      return utc ? isoWeek(year, month, day).week : legacyLocalWeek(date);
+    case 'day':
+      return weekday; // 0 = Sunday
+    case 'dayofyear':
+      return utc
+        ? Math.floor((date.getTime() - calendarDate(year, 0, 0).getTime()) / 86400000)
+        : legacyLocalDayOfYear(date);
+    case 'date':
+      return day; // 1-31
+    case 'hours':
+      return hours;
+    case 'minutes':
+      return minutes;
+    case 'seconds':
+      return seconds;
+    case 'milliseconds':
+      return milliseconds;
+    case 'yearmonth':
+      return `${year}-${pad(month + 1)}`;
+    case 'yearmonthdate':
+      return `${year}-${pad(month + 1)}-${pad(day)}`;
     case 'monthdate':
-      return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      return `${pad(month + 1)}-${pad(day)}`;
     case 'hoursminutes':
-      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+      return `${pad(hours)}:${pad(minutes)}`;
   }
 }
 
@@ -79,10 +159,13 @@ function toDate(value: unknown): Date | null {
  */
 export function runTimeUnit(data: DataRow[], transform: TimeUnitTransform): DataRow[] {
   return data.map((row) => {
-    const date = toDate(row[transform.field]);
+    const utc = transform.utc === true;
+    const date = utc ? readUtcDate(row[transform.field]) : toDate(row[transform.field]);
     return {
       ...row,
-      [transform.as]: date ? extractTimeUnit(date, transform.timeUnit) : null,
+      [transform.as]: date
+        ? extractTimeUnit(date, transform.timeUnit, utc, transform.output === 'start')
+        : null,
     };
   });
 }

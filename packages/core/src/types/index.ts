@@ -194,6 +194,7 @@ export type {
   DensityTransform,
   DescriptionEncoding,
   Display,
+  DownsampleTransform,
   Encoding,
   EncodingChannel,
   EndpointLabelContent,

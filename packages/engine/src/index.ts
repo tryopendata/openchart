@@ -167,6 +167,7 @@ export {
   resolveConditionalValue,
   runBin,
   runCalculate,
+  runDownsample,
   runFilter,
   runTimeUnit,
   runTransforms,

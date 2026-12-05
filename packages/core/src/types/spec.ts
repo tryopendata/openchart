@@ -3700,6 +3700,8 @@ export type TimeUnit =
   | 'minutes'
   | 'seconds'
   | 'milliseconds'
+  | 'yearquarter'
+  | 'yearweek'
   | 'yearmonth'
   | 'yearmonthdate'
   | 'monthdate'
@@ -3728,6 +3730,21 @@ export interface TimeUnitTransform {
   timeUnit: TimeUnit;
   field: string;
   as: string;
+  /** Read offset-less ISO text as UTC and use UTC components. Default false. */
+  utc?: boolean;
+  /** Return a period-start ISO date for truncating units. Default 'value'. */
+  output?: 'value' | 'start';
+}
+
+/** Thin each series with Largest-Triangle-Three-Buckets, preserving input row order. */
+export interface DownsampleTransform {
+  downsample: {
+    /** Maximum candidates retained per series; an integer of at least 3. */
+    points: number;
+    x: string;
+    y: string | string[];
+    groupby?: string[];
+  };
 }
 
 /**
@@ -3824,6 +3841,7 @@ export type Transform =
   | BinTransform
   | CalculateTransform
   | TimeUnitTransform
+  | DownsampleTransform
   | AggregateTransform
   | JoinAggregateTransform
   | DensityTransform
