@@ -101,6 +101,7 @@ export interface FrameMeasures {
   xAxisExtent: number;
   inlineYLabelInset: number;
   endpointLabelsDemoted?: boolean;
+  endpointNamesOnlyWidth?: number;
 }
 
 /** Spacing derived from the container and theme alone. */
@@ -146,6 +147,7 @@ export function frameReference(
   ctx: FrameContext,
   spacing: FrameSpacing,
   endpointLabelsDemoted?: boolean,
+  endpointNamesOnlyWidth?: number,
 ): ReferenceReserve {
   const reference = chromeInsetReference(
     ctx.reserves.reference,
@@ -165,7 +167,8 @@ export function frameReference(
     endpointLabelsDemoted,
   });
   const endpointWidth = suppression.showEndpointLabels
-    ? predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText)
+    ? (endpointNamesOnlyWidth ??
+      predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText))
     : 0;
   const endpointReserve = endpointWidth + ctx.theme.spacing.endpointColumnGap;
   const available =
@@ -197,7 +200,9 @@ export function frameMargins(
   });
   // The policy accounts for compact demotion and explicit author opt-ins.
   if (sup.showEndpointLabels) {
-    const endpointWidth = predictEndpointLabelsWidth(spec, theme, options.measureText);
+    const endpointWidth =
+      measures.endpointNamesOnlyWidth ??
+      predictEndpointLabelsWidth(spec, theme, options.measureText);
     if (endpointWidth > 0) {
       // The theme gap is reserved for each enabled endpoint column.
       right = Math.max(right, hPad) + endpointWidth + theme.spacing.endpointColumnGap;
@@ -280,7 +285,12 @@ export function createFrame(
   const { width, height } = options;
   const spacing = frameSpacing(ctx);
   const { padding, hPad, axisMargin, topPad, isRadial, chromeMode, chromeLayout } = spacing;
-  const reference = frameReference(ctx, spacing, measures.endpointLabelsDemoted);
+  const reference = frameReference(
+    ctx,
+    spacing,
+    measures.endpointLabelsDemoted,
+    measures.endpointNamesOnlyWidth,
+  );
   const noteBand = Math.max(
     ctx.reserves.noteBand,
     measures.endpointLabelsDemoted ? (ctx.reserves.endpointSummaryBand ?? 0) : 0,

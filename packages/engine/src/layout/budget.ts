@@ -375,6 +375,7 @@ export function resolveFigureBudget(
       xAxisExtent: plan.xAxisExtent,
       inlineYLabelInset: plan.inlineYLabelInset,
       endpointLabelsDemoted: plan.endpointLabelsDemoted,
+      endpointNamesOnlyWidth: plan.endpointNamesOnlyWidth,
       valueLabelPlan: plan.valueLabelPlan,
       axisTitleHeader: plan.axisTitleHeader,
     },

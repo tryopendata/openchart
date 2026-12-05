@@ -126,6 +126,7 @@ export function computeEndpointLabels(
   endpointLabelsDemoted?: boolean,
   measureText?: MeasureTextFn,
   xScaleType?: ResolvedScaleType,
+  forceNamesOnly = false,
 ): EndpointLabelsLayout {
   // Compact strategy: drop the column entirely. The traditional legend takes
   // over series identification at the compact breakpoint. Explicit user
@@ -209,7 +210,9 @@ export function computeEndpointLabels(
   const lineOrAreaMarks = Array.from(bySeriesKey.values()).filter(
     (mark) => !isMuted(mark.seriesKey!) || nameMuted,
   );
-  if (lineOrAreaMarks.length < 2 && !highlightActive) return emptyLayout(theme);
+  // An admitted stack can retain a single visible band after a series toggle.
+  const allowSingleEntry = stackedArea || highlightActive;
+  if (lineOrAreaMarks.length < 2 && !allowSingleEntry) return emptyLayout(theme);
 
   const config = typeof spec.endpointLabels === 'object' ? spec.endpointLabels : undefined;
   const wrapWidth = config?.width ?? ENDPOINT_WRAP_WIDTH_DEFAULT;
@@ -246,9 +249,9 @@ export function computeEndpointLabels(
   // Opaque by default: the marker sits on the line's last point and its fill
   // covers the line end, so the ring isn't pierced.
   const markerFill = config?.markerStyle?.fill ?? resolveKnockoutColor(theme);
-  const namesOnly = endpointNamesOnly(spec);
+  const namesOnly = forceNamesOnly || endpointNamesOnly(spec);
   const trailingContent = namesOnly ? 'label' : resolveEndpointContent(config?.content, 'trailing');
-  const leadingContent = resolveEndpointContent(config?.content, 'leading');
+  const leadingContent = namesOnly ? 'label' : resolveEndpointContent(config?.content, 'leading');
 
   // Resolve the styles once.
   const labelStyle: TextStyle = {
@@ -368,7 +371,7 @@ export function computeEndpointLabels(
   }
 
   if (provisional.length === 0) return emptyLayout(theme);
-  if (provisional.length < 2 && !highlightActive) return emptyLayout(theme);
+  if (provisional.length < 2 && !allowSingleEntry) return emptyLayout(theme);
 
   // Bidirectional collision sweep. Each entry's natural top is `dataY - labelFontSize/2`
   // so the label's first-line baseline-center aligns with the line's last data point.
@@ -469,7 +472,10 @@ export function computeEndpointLabels(
       if (!first) continue;
 
       const rawValue = first.datum[valueField ?? ''];
-      const date = qualifyLeading ? dateFor(first.datum[spec.encoding.x?.field ?? '']) : undefined;
+      const date =
+        !namesOnly && qualifyLeading
+          ? dateFor(first.datum[spec.encoding.x?.field ?? ''])
+          : undefined;
       const formatted = formatEndpointValue(
         typeof rawValue === 'number' || typeof rawValue === 'string' ? rawValue : null,
         endpointFormatter,
@@ -507,7 +513,7 @@ export function computeEndpointLabels(
       });
     }
 
-    if (leadingProvisional.length >= 2 || (leadingProvisional.length === 1 && highlightActive)) {
+    if (leadingProvisional.length >= 2 || (leadingProvisional.length === 1 && allowSingleEntry)) {
       const leadingSweepInput = leadingProvisional.map((p) => ({
         naturalTop: p.dataY - theme.fonts.sizes.endpointLabel / 2,
         height: p.height + theme.spacing.endpointEntryGap,

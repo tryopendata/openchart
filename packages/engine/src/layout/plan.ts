@@ -127,6 +127,8 @@ export interface LayoutPlan {
   inlineYLabelInset: number;
   /** True when the endpoint column yielded to the identification fallback. */
   endpointLabelsDemoted?: boolean;
+  /** Width reserved when stacked endpoints need the name-only fallback. */
+  endpointNamesOnlyWidth?: number;
   /**
    * The plot the y ticks were planned for: the figure frame (./frame.ts) built
    * from this plan's own measurements and the same reserves the budget gets, so
@@ -489,6 +491,7 @@ export function resolveLayoutPlan(
   // Endpoint-label fit check: when autoThin is on, demote endpoint labels to
   // legend if the column would consume more than 30% of the total width.
   const endpointSize = predictEndpointLabelsSize(chartSpec, theme, options.measureText);
+  let endpointNamesOnlyWidth: number | undefined;
   const stackedEndpoints =
     stackedArea &&
     resolveSuppression(chartSpec, {
@@ -497,7 +500,7 @@ export function resolveLayoutPlan(
     }).showEndpointLabels;
   let endpointLabelsDemoted =
     endpointLabelsTooWide(chartSpec, theme, width, endpointSize.width) ||
-    (stackedEndpoints && endpointSize.width === 0);
+    (stackedEndpoints && !endpointSize.hasVisibleEntries);
 
   // Size legend: keys a quantitative `size` channel with graduated circles.
   // Independent of the color legend -- a bubble chart keys BOTH continent
@@ -549,6 +552,7 @@ export function resolveLayoutPlan(
         xAxisExtent,
         inlineYLabelInset,
         endpointLabelsDemoted,
+        endpointNamesOnlyWidth,
         valueLabelPlan,
         axisTitleHeader,
       },
@@ -879,12 +883,18 @@ export function resolveLayoutPlan(
       // Freeze the authored mode against the final category/title gutter before
       // placement. No reserve is discovered after this planning stage.
       const finalFrameMargins = () =>
-        frameMargins(frameCtx, spacing, frameReference(frameCtx, spacing, endpointLabelsDemoted), {
-          legendContent,
-          sizeLegendContent,
-          leftGutter: gutterWithTitle,
-          endpointLabelsDemoted,
-        });
+        frameMargins(
+          frameCtx,
+          spacing,
+          frameReference(frameCtx, spacing, endpointLabelsDemoted, endpointNamesOnlyWidth),
+          {
+            legendContent,
+            sizeLegendContent,
+            leftGutter: gutterWithTitle,
+            endpointLabelsDemoted,
+            endpointNamesOnlyWidth,
+          },
+        );
       const placeFinalPlot = (margins: { left: number; right: number }) => {
         valueLabelPlan = selectValueLabelPlan(gutterWithTitle, inlineYLabelInset);
         axisTitleHeader = measureYAxisHeader(
@@ -910,8 +920,32 @@ export function resolveLayoutPlan(
           : { area, extent: xAxisExtent };
       };
 
-      const finalMargins = finalFrameMargins();
+      let finalEndpointSize = endpointSize;
+      let finalMargins = finalFrameMargins();
       let plot = placeFinalPlot(finalMargins);
+      // Interior placement decides which names need the column after band geometry
+      // exists. Keep its authored fallback instead of testing every name as an endpoint.
+      const interior =
+        typeof chartSpec.endpointLabels === 'object' &&
+        chartSpec.endpointLabels?.placement === 'interior';
+      if (
+        !endpointLabelsDemoted &&
+        stackedEndpoints &&
+        chartSpec.endpointLabels !== undefined &&
+        !interior &&
+        endpointSize.height > plot.area.height
+      ) {
+        finalEndpointSize = predictEndpointLabelsSize(
+          chartSpec,
+          theme,
+          options.measureText,
+          undefined,
+          true,
+        );
+        endpointNamesOnlyWidth = finalEndpointSize.width;
+        finalMargins = finalFrameMargins();
+        plot = placeFinalPlot(finalMargins);
+      }
       // Select the identification mode before scales or marks exist. Stacked
       // bands need the column to fit even when every name is a primary label.
       const fallbackAvailable =
@@ -920,20 +954,19 @@ export function resolveLayoutPlan(
         chartSpec.autoThin &&
         !endpointLabelsExplicitlyOn(chartSpec) &&
         fallbackAvailable &&
-        endpointSize.width > 0 &&
+        finalEndpointSize.width > 0 &&
         !hasUsablePlotWidth(width, finalMargins, inlineYLabelInset);
       const columnRight =
-        plot.area.x + plot.area.width + theme.spacing.endpointColumnGap + endpointSize.width;
-      // Interior placement decides which names need the column after band geometry
-      // exists. Keep its authored fallback instead of testing every name as an endpoint.
-      const interior =
-        typeof chartSpec.endpointLabels === 'object' &&
-        chartSpec.endpointLabels?.placement === 'interior';
+        plot.area.x + plot.area.width + theme.spacing.endpointColumnGap + finalEndpointSize.width;
       const stackedColumnDoesNotFit =
         stackedEndpoints &&
-        (columnRight > width || (!interior && endpointSize.height > plot.area.height));
+        (columnRight > width ||
+          (!interior && finalEndpointSize.height > plot.area.height) ||
+          (endpointNamesOnlyWidth !== undefined &&
+            endpointLabelsTooWide(chartSpec, theme, width, endpointNamesOnlyWidth)));
       if (!endpointLabelsDemoted && (endpointsCrowdPlot || stackedColumnDoesNotFit)) {
         endpointLabelsDemoted = true;
+        endpointNamesOnlyWidth = undefined;
         legendContent = measureFigureLegend(
           chartSpec,
           strategy,
@@ -981,6 +1014,7 @@ export function resolveLayoutPlan(
         converged: prev === null || converged,
         inlineYLabelInset,
         endpointLabelsDemoted,
+        endpointNamesOnlyWidth,
         plotArea,
         ...(valueLabelPlan ? { valueLabelPlan } : {}),
         ...(axisTitleHeader ? { axisTitleHeader } : {}),

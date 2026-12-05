@@ -13,11 +13,9 @@ export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataR
   const groups = new Map<string, DataRow[]>();
   if (!field || !x || !y) return groups;
   const stacked = isStackedArea(spec);
-  const visibleData =
-    stacked && spec.hiddenSeries?.length
-      ? spec.data.filter((row) => !spec.hiddenSeries.includes(String(row[field])))
-      : spec.data;
-  const data = filterClippedDomains(visibleData, spec.encoding);
+  // Measure identification against every series so a legend toggle cannot
+  // remove the only control for restoring a hidden band.
+  const data = filterClippedDomains(spec.data, spec.encoding);
   const gaps = new Set<string>();
   if (stacked) {
     for (const row of data) {

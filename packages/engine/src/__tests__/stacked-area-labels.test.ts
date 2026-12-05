@@ -231,6 +231,124 @@ describe('stacked area endpoint labels', () => {
     expectColumn(compile(spec, 1050), names);
   });
 
+  it.each([
+    {
+      constraint: 'width',
+      names: ['Oil', 'Natural Gas', 'Coal', 'Renewable energy sources'],
+      hiddenCount: 1,
+      width: 450,
+      height: 400,
+    },
+    {
+      constraint: 'height',
+      names: Array.from({ length: 8 }, (_, index) => `Region ${index + 1}\nRenewables`),
+      hiddenCount: 3,
+      width: 720,
+      height: 300,
+    },
+  ])('keeps the $constraint-limited legend when a reader hides series', ({
+    names,
+    hiddenCount,
+    width,
+    height,
+  }) => {
+    const spec = { ...stacked(names), watermark: false };
+    const hidden = names.slice(-hiddenCount);
+    for (const hiddenSeries of [[], hidden, []]) {
+      const layout = compile({ ...spec, hiddenSeries }, width, height);
+      expect(layout.endpointLabels).toBeUndefined();
+      expect(layout.legend.entries.map(({ label, active }) => [label, active])).toEqual(
+        names.map((name) => [name, !hiddenSeries.includes(name)]),
+      );
+      expect(
+        layout.marks.filter((mark) => mark.type === 'area').map((mark) => mark.seriesKey),
+      ).toEqual(names.filter((name) => !hiddenSeries.includes(name)));
+    }
+  });
+
+  it('keeps the direct-label column and omits hidden names when only one band is visible', () => {
+    const spec = stacked(['Oil', 'Natural Gas', 'Coal', 'Renewable energy sources']);
+    const visible = compile(spec, 680, 400);
+    const hidden = compile(
+      { ...spec, hiddenSeries: ['Natural Gas', 'Coal', 'Renewable energy sources'] },
+      680,
+      400,
+    );
+    expectColumn(visible, ['Oil', 'Natural Gas', 'Coal', 'Renewable energy sources']);
+    expectColumn(hidden, ['Oil']);
+    expect(hidden.area.x + hidden.area.width).toBeCloseTo(visible.area.x + visible.area.width);
+    expect(legendNames(hidden)).toEqual([]);
+  });
+
+  describe('authored value labels under height pressure', () => {
+    const names = ['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear', 'Hydro'];
+    const spec = { ...stacked(names), endpointLabels: true };
+
+    it.each([260, 300, 340])('tries names alone before using the legend at %ipx', (height) => {
+      const layout = compile(spec, 600, height);
+      expectColumn(layout, names);
+      expect(legendNames(layout)).toEqual([]);
+      expect(
+        layout.endpointLabels?.entries.map(({ labelLines, value, date }) => [
+          labelLines,
+          value,
+          date,
+        ]),
+      ).toEqual(names.map((name) => [[name], '', undefined]));
+    });
+
+    it('resizes both columns and drops values and dates when authored labels are too tall', () => {
+      const endpointLabels = { ends: 'both', anchor: 'boundary', valueField: 'reading' } as const;
+      const data = spec.data
+        .filter(
+          ({ source, year }) => source !== 'Oil' || (year !== years[0] && year !== years.at(-1)),
+        )
+        .map((row) => ({ ...row, reading: 'Final verified reading from the petroleum survey' }));
+      const layout = compile({ ...spec, data, endpointLabels }, 600, 300);
+      expectColumn(layout, names);
+      expect(legendNames(layout)).toEqual([]);
+      const expected = [...names].sort().map((name) => [name, [name], '', undefined]);
+      for (const entries of [layout.endpointLabels?.entries, layout.endpointLabels?.leading]) {
+        const ordered = [...(entries ?? [])].sort((a, b) => a.seriesKey.localeCompare(b.seriesKey));
+        expect(
+          ordered.map(({ seriesKey, labelLines, value, date }) => [
+            seriesKey,
+            labelLines,
+            value,
+            date,
+          ]),
+        ).toEqual(expected);
+      }
+      const leading = layout.endpointLabels?.leadingBounds;
+      expect(leading?.x).toBeGreaterThanOrEqual(0);
+      const equalDates = compile(
+        {
+          ...spec,
+          endpointLabels: { ...endpointLabels, content: 'label' },
+        },
+        600,
+        300,
+      );
+      expect(layout.area).toEqual(equalDates.area);
+    });
+
+    it('keeps authored values when they fit and uses the legend when even names do not fit', () => {
+      const roomy = compile(spec, 600, 440);
+      expectColumn(roomy, names);
+      expect(roomy.endpointLabels?.entries.map(({ value }) => value)).toEqual([
+        '10',
+        '15',
+        '20',
+        '25',
+        '30',
+        '35',
+      ]);
+      const short = compile(spec, 600, 230);
+      expect(short.endpointLabels).toBeUndefined();
+      expect(legendNames(short)).toEqual(names);
+    });
+  });
+
   it('falls back to the legend when the highlighted band is hidden', () => {
     const spec = stacked(sources, 'Renewables');
     const layout = compile({ ...spec, hiddenSeries: ['Renewables'] });

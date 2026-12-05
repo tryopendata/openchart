@@ -43,8 +43,9 @@ export function predictEndpointLabelsSize(
   theme: ResolvedTheme,
   measureText?: MeasureTextFn,
   xScaleType?: ResolvedScaleType,
-): { width: number; height: number } {
-  const empty = { width: 0, height: 0 };
+  forceNamesOnly = false,
+): { width: number; height: number; hasVisibleEntries: boolean } {
+  const empty = { width: 0, height: 0, hasVisibleEntries: false };
   if (
     spec.markType !== 'line' &&
     spec.markType !== 'area' &&
@@ -60,13 +61,13 @@ export function predictEndpointLabelsSize(
     xScaleType =
       spec.encoding.x.scale?.type ?? resolveTemporalScaleType(spec.encoding.x, spec.data);
 
+  const namesOnly = forceNamesOnly || endpointNamesOnly(spec);
   const config = typeof spec.endpointLabels === 'object' ? spec.endpointLabels : undefined;
   const wrapWidth = config?.width ?? ENDPOINT_WRAP_WIDTH_DEFAULT;
 
   const valueField = config?.valueField ?? spec.encoding.y?.field;
   const groups = endpointSourceRows(spec);
   if (isStackedArea(spec) && groups.size < (spec.highlight?.length ? 1 : 2)) return empty;
-  const namesOnly = endpointNamesOnly(spec);
   const sideRows = (side: 'leading' | 'trailing') =>
     Array.from(groups, ([name, rows]) => ({
       name,
@@ -126,6 +127,8 @@ export function predictEndpointLabelsSize(
       32,
     ),
     height: Math.max(trailing.height, leading.height),
+    // A fully hidden set still needs the legend, even if its measured column fits.
+    hasVisibleEntries: [...groups.keys()].some((name) => !spec.hiddenSeries?.includes(name)),
   };
 }
 
