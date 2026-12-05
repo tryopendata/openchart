@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.1.4/shared/scripts/plan_graph.py
-Started: 2026-12-04. Timebox: none. Landing branch: deliver/issues-dec-2026.
+Started: 2026-12-04. Done: 2026-12-05. Timebox: none. Landing branch: deliver/issues-dec-2026.
 Gate: `bun run lint && bun run typecheck && bun run test && bun run build && bun run check:generated` (49s). Filtered tests: `bunx vitest run <paths>`. Typecheck: `bun run --filter '<pkg>' typecheck`.
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile && bun run build` (passed to foreman `--setup`).
@@ -149,7 +149,7 @@ Depends on: phase 2, phase 3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | CHANGELOG.md, docs/, site/src/content/docs/, llms.txt, llms-full.txt, examples/src/testing/fixtures-lines.stories.tsx, e2e/visual/__screenshots__/ | | | terra | pending | foreman/issues-4a | `bun run generate` clean, `bun run test:visual` green |
+| a | M | CHANGELOG.md, docs/, site/src/content/docs/, llms.txt, llms-full.txt, examples/src/testing/fixtures-lines.stories.tsx, e2e/visual/__screenshots__/ | | | terra | merged | foreman/issues-4a | `bun run generate` clean, `bun run test:visual` green |
 
 Scope: `[Unreleased]` entries per item with issue numbers; Changed entries name each opt-out (`endpointLabels: false` for stacked labels, `markDef.fillOpacity` for overlap fills and that per-series overlap gradients are gone, the root `role="group"` + `.oc-graphic[role="img"]` structure for anyone querying `getByRole('img')`, timeUnit `utc: false`); `docs/reference/transforms.md` timeUnit default; `docs/reference/encoding.md` `order` and `stack` rows; `docs/migrating-v9.md:382` and `docs/migrating-v8.md:124-161` (order is back for areas, still stripped by `migrateSpecV8`); `docs/design-system.md:272-280,515`; `docs/chart-types.md:75,146`; `docs/codebase-map.md` rows 73, 93, 97, 245 and the new a11y module; site `area.mdx`, `stacked-area.mdx`; overlap fixture subtitle (:306-380). Baselines: regenerate only after the orchestrator has looked at the new PNGs; every stacked-area story and site demo changes, not only `multi-series-area-{overlap,stacked}`. Baselines are darwin-only, so `test:visual` is a macOS check. Then `bun run generate` last. Openchart skill sync at `~/Projects/skills/plugins/openchart/skills/openchart/` (`references/area.md`, `gradients.md`, `encoding-channels.md`, `design-review.md`, `SKILL.md`, timeUnit note) is a separate terra foreman run in that repo, left uncommitted until the user asks.
 
