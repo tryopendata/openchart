@@ -201,7 +201,7 @@ export function renderRaceStaticParts(
   });
   const defs = factory.svg('defs');
   const style = factory.svg('style');
-  style.textContent = `${buildThemeStyleBlock(layout.theme, id)}
+  style.textContent = `${buildThemeStyleBlock(layout.theme, id, { proportionalRoot: true })}
 ${[
   ['.oc-race-axis line', 'stroke: var(--oc-gridline)'],
   ['.oc-race-axis text, .oc-race-summary, .oc-race-line-value', 'fill: var(--oc-text-muted)'],

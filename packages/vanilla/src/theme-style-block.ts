@@ -23,8 +23,16 @@ import { PROPORTIONAL_CHROME_ROLES, SVG_NS } from './renderers/svg-dom';
  * Build the theme `<style>` block CSS text for a resolved theme. Sets the
  * `--oc-*` custom properties on each supported SVG root and defines every class-based
  * chrome rule against them.
+ *
+ * `proportionalRoot` marks a block for a root that already draws proportional
+ * figures (a race frame), where the per-role proportional rule is redundant and,
+ * scoped per role, costs about 650 bytes in every frame.
  */
-export function buildThemeStyleBlock(theme: ResolvedTheme, rootId?: string): string {
+export function buildThemeStyleBlock(
+  theme: ResolvedTheme,
+  rootId?: string,
+  { proportionalRoot = false }: { proportionalRoot?: boolean } = {},
+): string {
   const accent = theme.colors.categorical[0] ?? cssTokenDefault('--oc-accent', 'light');
   const bg = theme.colors.neutral.surface;
 
@@ -65,7 +73,11 @@ export function buildThemeStyleBlock(theme: ResolvedTheme, rootId?: string): str
     // Tabular figures keep ticks, values and legend entries aligned.
     `svg.oc-chart, svg.oc-map, svg.oc-tilemap, svg.oc-barlist, svg.oc-race { ${props.join('; ')}; font-variant-numeric: tabular-nums; }`,
     `svg.oc-race { font-variant-numeric: normal; direction: ltr; }`,
-    `${PROPORTIONAL_CHROME_ROLES.map((role) => `.${role}`).join(', ')} { font-variant-numeric: normal; }`,
+    ...(proportionalRoot
+      ? []
+      : [
+          `${PROPORTIONAL_CHROME_ROLES.map((role) => `.${role}`).join(', ')} { font-variant-numeric: normal; }`,
+        ]),
     `.oc-chrome { font-family: var(--oc-font-family); }`,
     `.oc-eyebrow { font-size: var(--oc-eyebrow-size); font-weight: var(--oc-eyebrow-weight); letter-spacing: var(--oc-eyebrow-tracking); text-transform: uppercase; fill: var(--oc-accent); }`,
     `.oc-title { font-size: var(--oc-title-size); font-weight: var(--oc-title-weight); letter-spacing: var(--oc-title-tracking); fill: var(--oc-text); }`,
