@@ -48,6 +48,7 @@ import {
 import { isBinnedBarEncoding } from '../charts/post-process';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAreaStack } from '../data/area-stack';
+import { resolveAreaStackOrder } from '../data/area-stack-order';
 import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, sampleRampColors } from '../legend/continuous';
 import { completeColorDomain } from './color-domain';
@@ -139,7 +140,7 @@ const DATE_ONLY_ISO = /^\d{4}(-\d{2}(-\d{2})?)?$/;
  * would tick local midnights, shifted off the data by the host's offset, and
  * drop the first or last date depending on the machine's timezone.
  */
-function isDateOnlyField(data: DataRow[], field: string): boolean {
+export function isDateOnlyField(data: DataRow[], field: string): boolean {
   let any = false;
   for (const d of data) {
     const v = d[field];
@@ -1155,6 +1156,7 @@ export function computeScales(
         encoding.x.type,
         stackProp,
         spec.areaStackCache,
+        resolveAreaStackOrder(spec.encoding, spec.highlight, data),
       );
       const lower = stackExtent[0];
       let upper = stackExtent[1];

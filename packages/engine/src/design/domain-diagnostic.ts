@@ -6,6 +6,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { columnStackMode } from '../charts/column/compute';
 import { computeAreaStack } from '../data/area-stack';
+import { highlightOf, resolveAreaStackOrder } from '../data/area-stack-order';
 import { finiteNumber } from '../data/finite-number';
 
 function zeroStack(spec: ChartSpec, channel: EncodingChannel): boolean {
@@ -43,6 +44,8 @@ function areaValues(spec: ChartSpec, channel: EncodingChannel): number[] {
     color.field,
     x.type,
     channel.stack,
+    undefined,
+    resolveAreaStackOrder(spec.encoding, highlightOf(spec.encoding.color), spec.data),
   );
   const groups = new Map<string, [number, number]>();
   for (const layer of geometry.stackedData) {

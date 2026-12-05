@@ -90,3 +90,35 @@ it.each([
   expect(freshScales.y!.scale.domain()).toEqual(scales.y!.scale.domain());
   expect(computeAreaMarks(uncached, freshScales, area)).toEqual(cachedMarks);
 });
+
+it('keeps cached geometry separate for distinct series orders', () => {
+  const cache = createAreaStackCache();
+  const forward = computeAreaStack(data, 'x', 'value', 'series', 'quantitative', 'zero', cache, {
+    key: 'forward',
+    fn: (keys) => keys,
+  });
+  const reverse = computeAreaStack(data, 'x', 'value', 'series', 'quantitative', 'zero', cache, {
+    key: 'reverse',
+    fn: (keys) => [...keys].reverse(),
+  });
+  expect(forward.stackedData.map((layer) => layer.key)).toEqual(['A', 'B']);
+  expect(reverse.stackedData.map((layer) => layer.key)).toEqual(['B', 'A']);
+  expect(reverse.stackedData.map((layer) => [...layer[0]])).toEqual([
+    [0, -20],
+    [-20, -10],
+  ]);
+});
+
+it('normalizes duplicate, unknown and missing series in an order', () => {
+  const rows = [...data, { x: 1, series: 'C', value: 5 }];
+  const result = computeAreaStack(rows, 'x', 'value', 'series', 'quantitative', 'zero', undefined, {
+    key: 'partial',
+    fn: () => ['B', 'unknown', 'B'],
+  });
+  expect(result.stackedData.map((layer) => layer.key)).toEqual(['B', 'A', 'C']);
+  expect(result.stackedData.map((layer) => [...layer[0]])).toEqual([
+    [0, -20],
+    [-20, -10],
+    [-10, -5],
+  ]);
+});
