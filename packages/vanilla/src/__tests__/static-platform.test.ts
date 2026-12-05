@@ -21,6 +21,12 @@ describe('static output contract', () => {
         ).toMatchFileSnapshot(`./__snapshots__/static/${name}-${darkMode}.svg`);
       });
     }
+  it.each(['map', 'tilemap'] as const)('%s places the theme style in root defs', (name) => {
+    const root = parse(renderStaticSVG(staticPlatformSpecs[name])).documentElement;
+    const defs = Array.from(root.children).find((child) => child.tagName === 'defs');
+    const style = Array.from(defs?.children ?? []).find((child) => child.tagName === 'style');
+    expect(style?.textContent).toContain('--oc-font-family:');
+  });
   it('keeps note markers without interactive affordances', () => {
     const doc = parse(renderStaticSVG(legendNotesSpec, { width: 330 }));
     expect(doc.querySelectorAll('[tabindex], [role="button"], .oc-animate, animate')).toHaveLength(
