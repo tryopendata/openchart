@@ -31,16 +31,9 @@ import {
 import { createAnnotationNudges } from './interactions/annotation-nudges';
 import { annotationSource, editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
+import { findSelectionTargets } from './interactions/selection';
 import type { MountOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
-
-const EDITABLE_HOVER_CSS = /* @__PURE__ */ (() => `
-.oc-editable-hover:not([data-axis]) {
-  outline: 1.5px solid var(--oc-editable-hover, ${cssTokenDefault('--oc-editable-hover', 'light')});
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-`)();
 
 function makeEditable(svg: SVGElement): void {
   svg.setAttribute('tabindex', '0');
@@ -48,10 +41,29 @@ function makeEditable(svg: SVGElement): void {
   for (const axis of svg.querySelectorAll<SVGElement>('[data-axis]')) {
     axis.style.pointerEvents = 'auto';
   }
+}
 
-  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  style.textContent = EDITABLE_HOVER_CSS;
-  svg.insertBefore(style, svg.firstChild);
+function selectionLabel(ref: ElementRef, spec: ChartSpec | LayerSpec): string {
+  switch (ref.type) {
+    case 'chrome':
+      return ref.key.charAt(0).toUpperCase() + ref.key.slice(1);
+    case 'annotation': {
+      const text = getElementText(ref, spec)?.trim();
+      if (!text) return `Annotation ${ref.index + 1}`;
+      const characters = [...text];
+      return `Annotation: ${characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : text}`;
+    }
+    case 'series':
+      return ref.series ? `Series: ${ref.series}` : 'Series';
+    case 'legend':
+      return 'Legend';
+    case 'legend-entry':
+      return `Legend entry: ${ref.series}`;
+    case 'axis':
+      return { x: 'X axis', y: 'Y axis', y2: 'Right Y axis' }[ref.axis];
+    case 'column':
+      return ref.key;
+  }
 }
 
 /** Live mount state the session reads. Getters, because renders and updates replace it. */
@@ -100,6 +112,12 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       ? withElementPath(options.selectedElement, ctx.spec())
       : null;
   let overlayElement: SVGGElement | null = null;
+  let stampedElements: SVGElement[] = [];
+  let hadSelectionBeforeAttach = false;
+  let liveRegion: HTMLDivElement | null = null;
+  let firstAnnouncement: number | undefined;
+  let pendingAnnouncement = '';
+  let disposed = false;
   let isTextEditingActive = false;
   let textEditCleanup: (() => void) | null = null;
   let cleanupSelection: (() => void) | null = null;
@@ -147,27 +165,78 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     }
   }
 
+  function announceSelection(message: string): void {
+    if (disposed) return;
+    if (!liveRegion) {
+      const region = document.createElement('div');
+      region.className = 'oc-sr-only';
+      region.setAttribute('aria-live', 'polite');
+      region.setAttribute('aria-atomic', 'true');
+      container.append(region);
+      liveRegion = region;
+      // Give assistive technology a chance to register the empty live region.
+      firstAnnouncement = window.setTimeout(() => {
+        firstAnnouncement = undefined;
+        region.textContent = pendingAnnouncement;
+      }, 0);
+    }
+    if (firstAnnouncement === undefined) liveRegion.textContent = message;
+    else pendingAnnouncement = message;
+  }
+
+  function clearSelectionPresentation(): void {
+    for (const element of stampedElements) element.removeAttribute('data-selected');
+    stampedElements = [];
+    overlayElement?.remove();
+    overlayElement = null;
+  }
+
+  function showSelection(svg: SVGElement, ref: ElementRef, targets: SVGElement[]): void {
+    clearSelectionPresentation();
+    for (const element of targets) element.setAttribute('data-selected', 'true');
+    stampedElements = targets;
+    overlayElement = renderSelectionOverlay(
+      svg,
+      ref,
+      ctx.layout(),
+      options?.selectionColor,
+      targets,
+    );
+  }
+
   function selectElement(target: ElementRef): void {
     annotationNudges.flush();
-    const svgElement = ctx.svg();
-    if (!selectable || !svgElement) return;
+    let svgElement = ctx.svg();
+    if (!selectable || disposed || !svgElement || !target || typeof target !== 'object') return;
+
+    let targets = findSelectionTargets(svgElement, target);
+    if (!targets.length) return;
     const ref = withElementPath(target, ctx.spec());
+    const changed = !refsEqual(selectedElement, ref);
 
-    if (!findElementByRef(svgElement, ref)) return;
-
-    if (selectedElement && !refsEqual(selectedElement, ref)) {
-      deselectElement();
+    if (selectedElement && changed) {
+      deselectElement(false);
+      if (options?.onDeselect) {
+        // A controlled host can replace the SVG or end the session in this callback.
+        svgElement = ctx.svg();
+        if (disposed) return;
+        targets = svgElement ? findSelectionTargets(svgElement, ref) : [];
+        if (!svgElement || !targets.length) {
+          if (!selectedElement) announceSelection('Selection cleared');
+          return;
+        }
+      }
     }
 
     selectedElement = ref;
-    overlayElement?.remove();
-    overlayElement = renderSelectionOverlay(svgElement, ref, ctx.layout(), options?.selectionColor);
+    showSelection(svgElement, ref, targets);
+    if (changed) announceSelection(`Selected ${selectionLabel(ref, ctx.spec())}`);
     options?.onSelect?.(ref);
 
     (svgElement as SVGSVGElement).focus();
   }
 
-  function deselectElement(): void {
+  function deselectElement(announce = true): void {
     annotationNudges.flush();
     if (!selectedElement) return;
 
@@ -175,12 +244,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
     const prev = selectedElement;
     selectedElement = null;
-
-    if (overlayElement?.parentNode) {
-      overlayElement.parentNode.removeChild(overlayElement);
-    }
-    overlayElement = null;
-
+    clearSelectionPresentation();
+    if (announce) announceSelection('Selection cleared');
     options?.onDeselect?.(prev);
   }
 
@@ -523,17 +588,12 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     cleanupKeyboardEdit = wireKeyboardEditEvents(svg);
 
     if (selectedElement) {
-      const target = findElementByRef(svg, selectedElement);
-      if (target) {
-        overlayElement = renderSelectionOverlay(
-          svg,
-          selectedElement,
-          ctx.layout(),
-          options?.selectionColor,
-        );
+      const targets = findSelectionTargets(svg, selectedElement);
+      if (targets.length) {
+        showSelection(svg, selectedElement, targets);
       } else {
         selectedElement = null;
-        overlayElement = null;
+        if (hadSelectionBeforeAttach) announceSelection('Selection cleared');
       }
     }
   }
@@ -544,7 +604,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     cleanupKeyboardEdit?.();
     cleanupKeyboardEdit = null;
     closeTextEditor();
-    overlayElement = null;
+    hadSelectionBeforeAttach = stampedElements.length > 0;
+    clearSelectionPresentation();
   }
 
   return {
@@ -574,8 +635,12 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     attach,
     detach,
     destroy() {
+      disposed = true;
       detach();
       selectedElement = null;
+      window.clearTimeout(firstAnnouncement);
+      liveRegion?.remove();
+      liveRegion = null;
     },
   };
 }

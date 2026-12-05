@@ -79,7 +79,7 @@
    * Editable hover feedback
    * --------------------------------------------------------------------------- */
 
-  .oc-editable-hover {
+  .oc-editable-hover:not([data-axis]) {
     outline: 1.5px solid var(--oc-editable-hover);
     outline-offset: 2px;
     border-radius: var(--oc-radius-sm);
