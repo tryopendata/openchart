@@ -113,6 +113,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       : null;
   let overlayElement: SVGGElement | null = null;
   let stampedElements: SVGElement[] = [];
+  let hadSelectionBeforeAttach = false;
   let liveRegion: HTMLDivElement | null = null;
   let firstAnnouncement: number | undefined;
   let pendingAnnouncement = '';
@@ -165,6 +166,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
   }
 
   function announceSelection(message: string): void {
+    if (disposed) return;
     if (!liveRegion) {
       const region = document.createElement('div');
       region.className = 'oc-sr-only';
@@ -217,9 +219,12 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       if (options?.onDeselect) {
         // A controlled host can replace the SVG or end the session in this callback.
         svgElement = ctx.svg();
-        if (disposed || !svgElement) return;
-        targets = findSelectionTargets(svgElement, ref);
-        if (!targets.length) return;
+        if (disposed) return;
+        targets = svgElement ? findSelectionTargets(svgElement, ref) : [];
+        if (!svgElement || !targets.length) {
+          if (!selectedElement) announceSelection('Selection cleared');
+          return;
+        }
       }
     }
 
@@ -584,8 +589,12 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
     if (selectedElement) {
       const targets = findSelectionTargets(svg, selectedElement);
-      if (targets.length) showSelection(svg, selectedElement, targets);
-      else selectedElement = null;
+      if (targets.length) {
+        showSelection(svg, selectedElement, targets);
+      } else {
+        selectedElement = null;
+        if (hadSelectionBeforeAttach) announceSelection('Selection cleared');
+      }
     }
   }
 
@@ -595,6 +604,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     cleanupKeyboardEdit?.();
     cleanupKeyboardEdit = null;
     closeTextEditor();
+    hadSelectionBeforeAttach = stampedElements.length > 0;
     clearSelectionPresentation();
   }
 

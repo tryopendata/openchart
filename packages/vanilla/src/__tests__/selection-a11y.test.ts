@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type ChartSpec, elementRef, type LayerSpec } from '@opendata-ai/openchart-core';
+import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer, createMouseEvent } from '../__test-fixtures__/dom';
 import { type ChartInstance, createChart, type MountOptions } from '../mount';
@@ -351,6 +352,59 @@ describe('accessible edit selection', () => {
     expectStamped(subtitle);
   });
 
+  it('announces a clear when onDeselect removes the target of a selection switch', async () => {
+    const { chart, container, click, expectAnnouncement, expectStamped, liveTexts } = mount(spec, {
+      onDeselect() {
+        chart.update({ ...spec, chrome: { title: 'Growth' } });
+      },
+    });
+    click(title);
+    await expectAnnouncement('Selected Title');
+
+    click(subtitle);
+
+    expect(container.querySelector(subtitle)).toBeNull();
+    expect(chart.getSelectedElement()).toBeNull();
+    expectStamped();
+    expect(liveTexts()).toEqual(['Selection cleared']);
+  });
+
+  it('keeps the selection made by onDeselect when the original switch target disappears', async () => {
+    const { chart, click, expectAnnouncement, expectStamped, liveTexts } = mount(spec, {
+      onDeselect() {
+        chart.update({ ...spec, chrome: { title: 'Growth', source: 'World Bank' } });
+        chart.select(elementRef.chrome('source'));
+      },
+    });
+    click(title);
+    await expectAnnouncement('Selected Title');
+
+    click(subtitle);
+
+    expect(chart.getSelectedElement()).toEqual(elementRef.chrome('source', '/chrome/source'));
+    expectStamped('[data-chrome-key="source"]');
+    expect(liveTexts()).toEqual(['Selected Source']);
+  });
+
+  it('announces a clear when an update removes the selected element', async () => {
+    const { chart, container, click, expectAnnouncement, expectStamped, liveTexts } = mount(
+      { ...spec, chrome: { title: 'Growth' } },
+      { selectedElement: elementRef.chrome('subtitle') },
+    );
+    expect(chart.getSelectedElement()).toBeNull();
+    expectStamped();
+    expect(liveTexts()).toEqual([]);
+    click(title);
+    await expectAnnouncement('Selected Title');
+
+    chart.update({ ...spec, chrome: { subtitle: 'By country' } });
+
+    expect(container.querySelector(title)).toBeNull();
+    expect(chart.getSelectedElement()).toBeNull();
+    expectStamped();
+    expect(liveTexts()).toEqual(['Selection cleared']);
+  });
+
   it('does not recreate a live region when onDeselect ends the session during a switch', async () => {
     const { chart, click, expectAnnouncement, expectStamped, liveTexts } = mount(spec, {
       onDeselect() {
@@ -368,6 +422,7 @@ describe('accessible edit selection', () => {
     const { chart, element, expectAnnouncement, expectStamped, liveTexts } = mount();
     for (const ref of [
       elementRef.series('missing'),
+      elementRef.column('country', 0),
       undefined,
       { type: 'unknown' },
       { type: 'axis', axis: 'unknown' },
@@ -386,6 +441,25 @@ describe('accessible edit selection', () => {
     expectStamped(title);
     expect(liveTexts()).toEqual(['Selected Title']);
     expect(announcements.takeRecords()).toEqual([]);
+  });
+
+  it('requires an explicit lookup case for each ElementRef kind', () => {
+    const path = resolve(import.meta.dirname, '../interactions/selection.ts');
+    const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest);
+    const lookup = source.statements
+      .filter(ts.isFunctionDeclaration)
+      .find((statement) => statement.name?.text === 'findElementByRef');
+    const branches = lookup?.body?.statements.find(ts.isSwitchStatement)?.caseBlock.clauses;
+    if (!branches) throw new Error('Missing findElementByRef switch');
+
+    expect(branches.some(ts.isDefaultClause)).toBe(false);
+    expect(
+      branches
+        .filter(ts.isCaseClause)
+        .some(
+          (clause) => ts.isStringLiteral(clause.expression) && clause.expression.text === 'column',
+        ),
+    ).toBe(true);
   });
 
   it('removes the live region when its edit session is replaced', async () => {

@@ -51,7 +51,7 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
     case 'series':
       return seriesElements(svg, ref.series)[0] ?? null;
     // Column refs come from tables; a chart's SVG has no column to find.
-    default:
+    case 'column':
       return null;
   }
 }
