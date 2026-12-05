@@ -2,7 +2,6 @@ import type {
   ArcMark,
   AreaMark,
   ChartLayout,
-  DataRow,
   GradientDef,
   LineMark,
   PointMark,
@@ -11,11 +10,10 @@ import type {
   TextMarkLayout,
   TickMarkLayout,
 } from '@opendata-ai/openchart-core';
-import { buildGradientDefs, resolveMarkFill } from '../gradient-utils';
-import { buildPatternDefs } from '../pattern-utils';
-import { createRenderContext } from '../render-context';
+import { resolveMarkFill } from '../gradient-utils';
 import { renderSingleMark } from '../renderers/marks';
 import { resolveLineElement } from './apply';
+import { areaOverlayPeers, buildAreaGhostTweens, hasStackReorder } from './area-reorder';
 import { isPaintReference } from './chrome-tweens';
 import type { MarkDomIndex } from './dom-index';
 import {
@@ -24,7 +22,7 @@ import {
   normalizePointArrays,
   resolveRectShapeElement,
 } from './interpolate';
-import type { ArcGeom, AreaTween, GeometrySnapshot, RectGeom, Tween } from './types';
+import type { ArcGeom, GeometrySnapshot, RectGeom, Tween } from './types';
 
 /**
  * Reused-scratch object for the partial-corner-radius rect path rebuild
@@ -409,80 +407,37 @@ export function buildLineTweens(
 // Area tween building
 // ---------------------------------------------------------------------------
 
-/**
- * The compiler may raise highlighted marks in paint order. Compare the bands'
- * geometry at the same observations to find a change in actual stack order.
- */
-function hasStackReorder(
-  prevByKey: Map<string, AreaMark>,
-  nextByKey: Map<string, AreaMark>,
-): boolean {
-  const boundaries = new Map<string, { from: number; to: number }[]>();
-  for (const [key, next] of nextByKey) {
-    const prev = prevByKey.get(key);
-    if (!prev?.stacked || !next.stacked || !prev.pointKeys || !next.pointKeys) continue;
-    const previousY = new Map(
-      prev.pointKeys.map((point, index) => [point, areaMidpoint(prev, index)]),
-    );
-    next.pointKeys.forEach((point, index) => {
-      const from = previousY.get(point);
-      if (from === undefined) return;
-      const values = boundaries.get(point) ?? [];
-      values.push({ from, to: areaMidpoint(next, index) });
-      boundaries.set(point, values);
-    });
-  }
-  for (const values of boundaries.values()) {
-    // The band centers distinguish a zero-height band from its neighbor when
-    // they share a baseline. Two coincident centers do not imply a swap.
-    values.sort((a, b) => a.from - b.from || a.to - b.to);
-    if (values.some(({ to }, index) => index > 0 && values[index - 1].to > to)) return true;
-  }
-  return false;
-}
-
-function areaMidpoint(mark: AreaMark, index: number): number {
-  return (mark.bottomPoints[index].y + mark.topPoints[index].y) / 2;
-}
-
 function areaFillKind(fill: AreaMark['fill']): 'gradient' | 'reference' | 'color' {
   if (typeof fill !== 'string') return 'gradient';
   return isPaintReference(fill) ? 'reference' : 'color';
 }
 
-/** The area renderer also emits a copy of each top stroke and optional dots. */
-function areaOverlays(marks: ChartLayout['marks'], stack: AreaMark[]) {
-  const tops = new Set(stack.map((mark) => mark.topPoints));
-  const positions = new Map<DataRow, Set<string>>();
-  for (const area of stack) {
-    for (const { datum, x, y } of area.dataPoints ?? []) {
-      const coords = positions.get(datum) ?? new Set<string>();
-      coords.add(`${x},${y}`);
-      positions.set(datum, coords);
-    }
-  }
-  return marks.flatMap((mark, index) => {
-    const attached =
-      (mark.type === 'line' && tops.has(mark.points)) ||
-      (mark.type === 'point' &&
-        mark.aria.decorative &&
-        positions.get(mark.data)?.has(`${mark.cx},${mark.cy}`));
-    return attached ? [{ mark, index }] : [];
-  });
-}
-
-export function buildAreaTweens(
-  prevMarks: ChartLayout['marks'],
-  nextMarks: ChartLayout['marks'],
-  marksContainer: SVGElement,
-  dom: MarkDomIndex,
-  tweens: Tween[],
-  ghosts: SVGElement[],
-  defs: SVGElement | null,
-  ghostGradientMap: Map<string, string>,
-  markIndexOffset: number,
-  fromSnapshot?: GeometrySnapshot,
-): void {
+export function buildAreaTweens(args: {
+  prevMarks: ChartLayout['marks'];
+  nextMarks: ChartLayout['marks'];
+  marksContainer: SVGElement;
+  dom: MarkDomIndex;
+  tweens: Tween[];
+  ghosts: SVGElement[];
+  defs: SVGElement | null;
+  ghostGradientMap: Map<string, string>;
+  markIndexOffset: number;
+  fromSnapshot?: GeometrySnapshot;
+  facetKey?: string;
+}): void {
+  const {
+    prevMarks,
+    nextMarks,
+    marksContainer,
+    dom,
+    tweens,
+    ghosts,
+    defs,
+    ghostGradientMap,
+    markIndexOffset,
+    fromSnapshot,
+    facetKey,
+  } = args;
   const prevByKey = new Map<string, AreaMark>();
   for (const mark of prevMarks) {
     if (mark.type === 'area' && mark.key) prevByKey.set(mark.key, mark);
@@ -493,170 +448,108 @@ export function buildAreaTweens(
   }
 
   const reordered = hasStackReorder(prevByKey, nextByKey);
+  const snapshots = facetKey === undefined ? fromSnapshot : fromSnapshot?.facetAreas?.get(facetKey);
   const fading = new Set<string>();
-  const outgoing = [...prevByKey].flatMap(([key, prev]) => {
+  const stackFades = new Set<string>();
+  const outgoing = [...prevByKey].flatMap(([key, previous]) => {
     const next = nextByKey.get(key);
-    const snap = fromSnapshot?.get(key);
-    const reorder = reordered && prev.stacked === true;
+    const sampled = snapshots?.get(key);
+    const snap = sampled?.type === 'area' ? sampled : undefined;
+    const stackFade = previous.stacked === true && (reordered || snap?.stackFade === true);
     const crossfade =
-      reorder ||
+      stackFade ||
       (next !== undefined &&
-        (snap?.type === 'area' ||
-          (prev.path.match(/M/g)?.length ?? 0) > 1 ||
+        (snap !== undefined ||
+          (previous.path.match(/M/g)?.length ?? 0) > 1 ||
           (next.path.match(/M/g)?.length ?? 0) > 1 ||
-          !areaPointsSurvive(prev, next)));
+          !areaPointsSurvive(previous, next)));
 
     if (next && !crossfade) return [];
     if (next) fading.add(key);
-    return [{ prev, snap, reorder, crossfade }];
+    if (stackFade) stackFades.add(key);
+    const mark = snap ? { ...previous, path: snap.d, topPath: snap.topD ?? '' } : previous;
+    return [{ previous, mark, opacity: snap?.opacity ?? 1, crossfade, stackFade }];
   });
+  const exits = buildAreaGhostTweens({
+    prevMarks,
+    outgoing,
+    carried: fromSnapshot?.areaGhosts?.get(facetKey) ?? [],
+    container: marksContainer,
+    defs,
+    ghostGradientMap,
+    facetKey,
+  });
+  tweens.push(...exits);
+  ghosts.push(...exits.map(({ el }) => el));
 
-  const ghostContext = createRenderContext();
-  ghostContext.marks.gradientMap = ghostGradientMap;
-  const oldStack = reordered ? [...prevByKey.values()].filter((mark) => mark.stacked) : [];
-  if (defs) {
-    // A surviving gradient can also be ghosted when its path morph is interrupted.
-    const crossfadeMarks = outgoing.flatMap(({ prev, crossfade }) => (crossfade ? [prev] : []));
-    ghostContext.marks.gradientMap = new Map([
-      ...ghostGradientMap,
-      ...buildGradientDefs(crossfadeMarks, defs),
-    ]);
-    if (reordered) ghostContext.marks.patternMap = buildPatternDefs(oldStack, defs);
-  }
-
-  let oldStackFade: AreaTween | undefined;
-  let newStackFade: AreaTween | undefined;
-  // Draw ghosts in the prior paint order. Interpolating reordered boundaries
-  // by series would make two bands pass through each other.
-  for (const { prev, snap, reorder, crossfade } of outgoing) {
-    const frozen =
-      snap?.type === 'area' ? { ...prev, path: snap.d, topPath: snap.topD ?? '' } : prev;
-    const ghost = renderSingleMark(frozen, 0, ghostContext);
-    if (!ghost) continue;
-    ghost.classList.add('oc-ghost');
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.setAttribute('pointer-events', 'none');
-    ghost.removeAttribute('data-key');
-    ghost.removeAttribute('data-mark-id');
-    if (prev.seriesKey) ghost.setAttribute('data-series', prev.seriesKey);
-    marksContainer.appendChild(ghost);
-    ghosts.push(ghost);
-    const tween: AreaTween = {
-      tweenType: 'area',
-      kind: 'exit',
-      el: ghost,
-      fromTop: prev.topPoints,
-      toTop: prev.topPoints,
-      fromBottom: prev.bottomPoints,
-      toBottom: prev.bottomPoints,
-      finalTopPoints: prev.topPoints,
-      finalBottomPoints: prev.bottomPoints,
-      interpolate: prev.interpolate,
-      hasStroke: !!prev.stroke && !!prev.topPath,
-      ghost,
-      crossfade,
-      fromOpacity: 1,
-      toOpacity: 0,
-      ...resolveAreaPathEls(ghost),
-    };
-    if (reorder) oldStackFade ??= tween;
-    tweens.push(tween);
-  }
-
-  if (oldStackFade) {
-    oldStackFade.opacityPeers = [];
-    for (const { mark } of areaOverlays(prevMarks, oldStack)) {
-      const ghost = renderSingleMark(mark, 0, ghostContext);
-      if (!ghost) continue;
-      ghost.classList.add('oc-ghost');
-      ghost.setAttribute('aria-hidden', 'true');
-      ghost.setAttribute('pointer-events', 'none');
-      ghost.removeAttribute('data-key');
-      ghost.removeAttribute('data-mark-id');
-      marksContainer.appendChild(ghost);
-      ghosts.push(ghost);
-      oldStackFade.opacityPeers.push(ghost);
-    }
-  }
-
+  const enteringStack = [...nextByKey].flatMap(([key, next]) =>
+    next.stacked && (reordered || stackFades.has(key)) ? [next] : [],
+  );
+  const peers = areaOverlayPeers(nextMarks, enteringStack, marksContainer, markIndexOffset);
   for (const [key, next] of nextByKey) {
     const el = dom.any(key);
     if (!el) continue;
-    const prev = prevByKey.get(key);
-    if (!prev || fading.has(key)) {
-      const tween: AreaTween = {
-        tweenType: 'area',
-        kind: 'enter',
-        el,
-        fromTop: next.topPoints,
-        toTop: next.topPoints,
-        fromBottom: next.bottomPoints,
-        toBottom: next.bottomPoints,
-        finalTopPoints: next.topPoints,
-        finalBottomPoints: next.bottomPoints,
-        interpolate: next.interpolate,
-        hasStroke: !!next.stroke && !!next.topPath,
-        fromOpacity: 0,
-        toOpacity: 1,
-        ...resolveAreaPathEls(el),
-      };
-      if (reordered && next.stacked) newStackFade ??= tween;
-      tweens.push(tween);
-      continue;
-    }
-
-    const prevPKs = prev.pointKeys ?? prev.topPoints.map((_, i) => `${i}`);
-    const nextPKs = next.pointKeys ?? next.topPoints.map((_, i) => `${i}`);
-    const [fromTop, toTop] = normalizePointArrays(prev.topPoints, next.topPoints, prevPKs, nextPKs);
-    const [fromBottom, toBottom] = normalizePointArrays(
-      prev.bottomPoints,
-      next.bottomPoints,
-      prevPKs,
-      nextPKs,
-    );
-
-    // The path already has the destination paint. Applying a gradient's old
-    // opacity to a translucent solid fill would briefly wash out the plot.
-    const tweenFillOpacity =
-      prev.fillOpacity !== next.fillOpacity && areaFillKind(prev.fill) === areaFillKind(next.fill);
-    const prevStrokeW = prev.strokeWidth ?? 1;
-    const nextStrokeW = next.strokeWidth ?? 1;
-    const strokeWidthChanged = prevStrokeW !== nextStrokeW;
-
-    tweens.push({
-      tweenType: 'area',
-      pointKeys: mergeKeyOrder(prevPKs, nextPKs),
-      kind: 'update',
+    const previous = prevByKey.get(key);
+    const destination = {
+      tweenType: 'area' as const,
       el,
-      fromTop,
-      toTop,
-      fromBottom,
-      toBottom,
+      facetKey,
       finalTopPoints: next.topPoints,
       finalBottomPoints: next.bottomPoints,
       interpolate: next.interpolate,
       hasStroke: !!next.stroke && !!next.topPath,
-      ...(tweenFillOpacity
-        ? { fromFillOpacity: prev.fillOpacity, toFillOpacity: next.fillOpacity }
-        : {}),
-      ...(strokeWidthChanged ? { fromStrokeWidth: prevStrokeW, toStrokeWidth: nextStrokeW } : {}),
       ...resolveAreaPathEls(el),
-    });
+    };
+    if (!previous || fading.has(key)) {
+      tweens.push({
+        ...destination,
+        kind: 'enter',
+        fromTop: next.topPoints,
+        toTop: next.topPoints,
+        fromBottom: next.bottomPoints,
+        toBottom: next.bottomPoints,
+        fromOpacity: 0,
+        toOpacity: 1,
+        stackFade: next.stacked === true && (reordered || stackFades.has(key)),
+        opacityPeers: peers.get(next),
+      });
+    } else {
+      tweens.push({ ...destination, ...areaMorph(previous, next) });
+    }
   }
+}
 
-  if (newStackFade) {
-    const newStack = [...nextByKey.values()].filter((mark) => mark.stacked);
-    const byId = new Map(
-      Array.from(
-        marksContainer.querySelectorAll<SVGElement>('[data-mark-id]:not(.oc-ghost)'),
-        (el) => [el.getAttribute('data-mark-id'), el],
-      ),
-    );
-    newStackFade.opacityPeers = areaOverlays(nextMarks, newStack).flatMap(({ mark, index }) => {
-      const el = byId.get(`${mark.type}-${index + markIndexOffset}`);
-      return el && el.getAttribute('opacity') !== '0' ? [el] : [];
-    });
-  }
+function areaMorph(prev: AreaMark, next: AreaMark) {
+  const prevPKs = prev.pointKeys ?? prev.topPoints.map((_, i) => `${i}`);
+  const nextPKs = next.pointKeys ?? next.topPoints.map((_, i) => `${i}`);
+  const [fromTop, toTop] = normalizePointArrays(prev.topPoints, next.topPoints, prevPKs, nextPKs);
+  const [fromBottom, toBottom] = normalizePointArrays(
+    prev.bottomPoints,
+    next.bottomPoints,
+    prevPKs,
+    nextPKs,
+  );
+  // The path already has the destination paint. Applying a gradient's old
+  // opacity to a translucent solid fill would briefly wash out the plot.
+  const tweenFillOpacity =
+    prev.fillOpacity !== next.fillOpacity && areaFillKind(prev.fill) === areaFillKind(next.fill);
+  const prevStrokeW = prev.strokeWidth ?? 1;
+  const nextStrokeW = next.strokeWidth ?? 1;
+
+  return {
+    kind: 'update' as const,
+    pointKeys: mergeKeyOrder(prevPKs, nextPKs),
+    fromTop,
+    toTop,
+    fromBottom,
+    toBottom,
+    ...(tweenFillOpacity
+      ? { fromFillOpacity: prev.fillOpacity, toFillOpacity: next.fillOpacity }
+      : {}),
+    ...(prevStrokeW !== nextStrokeW
+      ? { fromStrokeWidth: prevStrokeW, toStrokeWidth: nextStrokeW }
+      : {}),
+  };
 }
 
 function areaPointsSurvive(prev: AreaMark, next: AreaMark): boolean {

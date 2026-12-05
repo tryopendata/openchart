@@ -26,13 +26,10 @@ export function resolveAreaStackOrder(
     const selected = new Set(highlight);
     return {
       key: JSON.stringify(['highlight', [...selected].sort(), stack]),
-      fn: (firstSeen) => {
-        const inDataOrder = [...new Set(rows.map((row) => String(row[colorField])))];
-        const promoted = inDataOrder.filter((series) => selected.has(series));
-        return promoted.length
-          ? [...promoted, ...inDataOrder.filter((series) => !selected.has(series))]
-          : firstSeen;
-      },
+      fn: (firstSeen) => [
+        ...firstSeen.filter((series) => selected.has(series)),
+        ...firstSeen.filter((series) => !selected.has(series)),
+      ],
     };
   }
 
@@ -40,9 +37,9 @@ export function resolveAreaStackOrder(
   const direction = sort === 'descending' ? -1 : 1;
   return {
     key: JSON.stringify(['order', field, sort, type, stack]),
-    fn: () => {
-      // Map iteration preserves each series' first occurrence; a later row at
-      // the same x wins, as it does when the stack pivots multiple observations.
+    fn: (firstSeen) => {
+      // A later row at the same x wins, as it does when the stack pivots
+      // multiple observations.
       const lastRows = new Map<string, { row: DataRow; x: number | undefined }>();
       for (const row of rows) {
         const series = String(row[colorField]);
@@ -59,15 +56,22 @@ export function resolveAreaStackOrder(
         lastRows.set(series, { row, x: position });
       }
 
-      const values = [...lastRows].map(([series, { row }]) => ({
+      const values = firstSeen.map((series) => ({
         series,
-        value: field === colorField ? series : orderValue(row[field], type),
+        value: field === colorField ? series : orderValue(lastRows.get(series)?.row[field], type),
       }));
+      const compareAsText = values.some(({ value }) => typeof value === 'string');
       const ranked = values
         .filter(
           (entry): entry is { series: string; value: string | number } => entry.value !== undefined,
         )
-        .sort((a, b) => direction * compareOrderValues(a.value, b.value));
+        .sort((a, b) => {
+          const comparison =
+            !compareAsText && typeof a.value === 'number' && typeof b.value === 'number'
+              ? a.value - b.value
+              : String(a.value).localeCompare(String(b.value));
+          return direction * comparison;
+        });
       // Missing values keep their first-seen slots without blocking the sort.
       let next = 0;
       return values.map(({ series, value }) =>
@@ -84,16 +88,11 @@ function timestamp(value: unknown): number | undefined {
 }
 
 function orderValue(value: unknown, type: OrderEncoding['type']): string | number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (type === 'quantitative') return finiteNumber(value);
   if (type === 'temporal') return timestamp(value);
   if (typeof value === 'string') return value;
-  if (typeof value === 'number' && Number.isFinite(value)) return type ? String(value) : value;
   return undefined;
-}
-
-function compareOrderValues(a: string | number, b: string | number): number {
-  if (typeof a === 'number') return typeof b === 'number' ? a - b : -1;
-  return typeof b === 'number' ? 1 : a.localeCompare(b);
 }
 
 /** Read the authored color channel's highlight values. */

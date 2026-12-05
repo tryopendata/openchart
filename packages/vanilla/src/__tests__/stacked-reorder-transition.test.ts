@@ -173,3 +173,102 @@ it('uses first-seen stack order when search chips are added in reverse order', (
       .map(({ series }) => series),
   ).toEqual(['B', 'C', 'A']);
 });
+
+it('carries both visible stacks and their overlays through an interrupted reorder transition', () => {
+  const highlight = {
+    ...spec,
+    encoding: {
+      ...spec.encoding,
+      color: { field: 'series', type: 'nominal', highlight: 'B' },
+    },
+  } satisfies ChartSpec;
+  const { chart, container } = mount(spec);
+  const first = chart.beginManualUpdate(highlight);
+  expect(first?.step(200)).toBe(true);
+  const visibleBands = [...bands(container), ...bands(container, true)];
+  const visibleOverlays = [...overlays(container), ...overlays(container, true)];
+  expect(visibleBands.every(({ opacity }) => opacity > 0 && opacity < 1)).toBe(true);
+
+  const reverse = chart.beginManualUpdate(spec);
+  expect(reverse?.running).toBe(true);
+  expect(bands(container, true)).toEqual(visibleBands);
+  expect(overlays(container, true)).toEqual(visibleOverlays);
+  const destination = mount(spec).container;
+  expect(bands(container)).toEqual(bands(destination).map((band) => ({ ...band, opacity: 0 })));
+  expect(reverse?.step(200)).toBe(true);
+  const midGhosts = bands(container, true);
+  const fractionLeft = 1 - bands(container)[0].opacity;
+  expect(midGhosts.map(({ path }) => path)).toEqual(visibleBands.map(({ path }) => path));
+  for (const [i, { opacity }] of midGhosts.entries()) {
+    expect(opacity).toBeCloseTo(visibleBands[i].opacity * fractionLeft);
+  }
+  reverse?.step(400);
+  expect(bands(container, true)).toEqual([]);
+  expect(overlays(container, true)).toEqual([]);
+  expect(bands(container)).toEqual(bands(destination));
+  expect(overlays(container)).toEqual(overlays(destination));
+});
+
+it('morphs a signed area update when the stack order stays the same', () => {
+  const signed = {
+    ...spec,
+    data: data.map((row) => ({ ...row, y: row.series === 'A' ? -row.y : row.y })),
+  };
+  const { chart, container } = mount(spec);
+  const before = bands(container);
+  const after = bands(mount(signed).container);
+  const transition = chart.beginManualUpdate(signed);
+  expect(transition?.step(200)).toBe(true);
+  expect(bands(container, true)).toEqual([]);
+  const mid = bands(container);
+  expect(mid.map(({ series }) => series)).toEqual(['A', 'B']);
+  expect(mid.map(({ path }) => path)).not.toEqual(before.map(({ path }) => path));
+  expect(mid.map(({ path }) => path)).not.toEqual(after.map(({ path }) => path));
+  transition?.step(400);
+  expect(bands(container)).toEqual(after);
+});
+
+it('crossfades only the area facet that reorders while the other facet morphs', () => {
+  const initial = {
+    ...spec,
+    data: ['East', 'West'].flatMap((region) =>
+      data.map((row) => ({
+        ...row,
+        region,
+        rank: (row.series === 'A') === (region === 'West') ? 1 : 2,
+      })),
+    ),
+    encoding: {
+      ...spec.encoding,
+      facet: { field: 'region', type: 'nominal', columns: 2 },
+    },
+  } satisfies ChartSpec;
+  const target = {
+    ...initial,
+    data: initial.data.map((row) =>
+      row.region === 'West' && row.series === 'A' ? { ...row, y: -row.y } : row,
+    ),
+    encoding: {
+      ...initial.encoding,
+      color: { field: 'series', type: 'nominal', highlight: 'A' },
+      order: { field: 'rank', sort: 'ascending' },
+    },
+  } satisfies ChartSpec;
+  const { chart, container } = mount(initial);
+  const east = container.querySelector('[data-facet="East"]')!;
+  const west = container.querySelector('[data-facet="West"]')!;
+  const eastBefore = bands(east);
+  const westBefore = bands(west).map(({ path }) => path);
+  const westDestination = mount(target).container.querySelector('[data-facet="West"]')!;
+  const transition = chart.beginManualUpdate(target);
+  expect(transition?.step(200)).toBe(true);
+  expect(
+    bands(container.querySelector('[data-facet="East"]')!, true).map(({ path }) => path),
+  ).toEqual(eastBefore.map(({ path }) => path));
+  const westAtMidpoint = container.querySelector('[data-facet="West"]')!;
+  expect(bands(westAtMidpoint, true)).toEqual([]);
+  expect(bands(westAtMidpoint).map(({ path }) => path)).not.toEqual(westBefore);
+  expect(bands(westAtMidpoint).map(({ path }) => path)).not.toEqual(
+    bands(westDestination).map(({ path }) => path),
+  );
+});

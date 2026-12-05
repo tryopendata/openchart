@@ -444,6 +444,7 @@ function computeStackedArea(
       strokeWidth,
       seriesKey,
       stacked: true,
+      stackIndex: layer.index,
       stackNormalized: stackProp === 'normalize',
       data: validPoints.map((point) => point.datum),
       dataPoints: validPoints.map((point) => ({

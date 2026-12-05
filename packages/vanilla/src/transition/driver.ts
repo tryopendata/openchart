@@ -57,6 +57,7 @@ import {
   buildTickTweens,
 } from './svg-tweens';
 import type {
+  AreaSnapshot,
   CanvasLayerLike,
   GeometrySnapshot,
   SnapshotGeometry,
@@ -199,19 +200,21 @@ export function runTransition(args: {
       container: SVGElement,
       index: typeof dom,
       markIndexOffset: number,
+      facetKey?: string,
     ) => {
-      buildAreaTweens(
-        previous,
-        next,
-        container,
-        index,
+      buildAreaTweens({
+        prevMarks: previous,
+        nextMarks: next,
+        marksContainer: container,
+        dom: index,
         tweens,
         ghosts,
         defs,
         ghostGradientMap,
         markIndexOffset,
         fromSnapshot,
-      );
+        facetKey,
+      });
       for (const mark of next) {
         if (mark.type !== 'area' || !mark.key) continue;
         const el = index.any(mark.key);
@@ -237,6 +240,7 @@ export function runTransition(args: {
             group,
             buildMarkDomIndex(group),
             markIndexOffset,
+            panel.key,
           );
         }
         markIndexOffset += panel.marks.length;
@@ -440,6 +444,16 @@ export function runTransition(args: {
   function captureSnapshot(): GeometrySnapshot {
     const snap: GeometrySnapshot = new Map();
     for (const tw of tweens) {
+      if (tw.tweenType === 'areaGhost') {
+        const opacity = Number(tw.el.style.opacity);
+        if (tw.crossfade && opacity > 0) {
+          const stacks = (snap.areaGhosts ??= new Map());
+          const stack = stacks.get(tw.facetKey) ?? [];
+          stack.push({ mark: tw.mark, opacity });
+          stacks.set(tw.facetKey, stack);
+        }
+        continue;
+      }
       const easedUpdate =
         tw.kind === 'enter'
           ? sampleMotion(enterMotionPhase(update, clock.enterMs), lastElapsed - clock.enterDelayMs)
@@ -525,14 +539,23 @@ export function runTransition(args: {
                 ? buildLinePath(top, tw.interpolate)
                 : (tw.topPathEl?.getAttribute('d') ?? '');
           }
-          snap.set(key, {
+          const area: AreaSnapshot = {
             type: 'area',
             d,
             topD,
             points: top,
             bottomPoints: bottom,
             pointKeys: tw.pointKeys,
-          });
+            opacity: Number(tw.el.style.opacity || 1),
+            stackFade: tw.stackFade,
+          };
+          snap.set(key, area);
+          if (tw.facetKey !== undefined) {
+            const panels = (snap.facetAreas ??= new Map());
+            const panel = panels.get(tw.facetKey) ?? new Map<string, AreaSnapshot>();
+            panel.set(key, area);
+            panels.set(tw.facetKey, panel);
+          }
           break;
         }
         case 'arc': {
@@ -616,8 +639,9 @@ function isRemovalExit(tw: Tween): boolean {
     case 'canvasPoints':
       return tw.exitState !== null;
     case 'line':
-    case 'area':
       return tw.kind === 'exit' && tw.crossfade !== true;
+    case 'areaGhost':
+      return !tw.crossfade;
     case 'rect':
     case 'arc':
     case 'point':

@@ -128,6 +128,8 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
       }
       break;
     }
+    case 'areaGhost':
+      break;
     case 'area': {
       if (tw.kind !== 'update') break;
       tw.topBuffer = interpolatePoints(tw.fromTop, tw.toTop, eased, tw.topBuffer);
@@ -279,6 +281,8 @@ export function snapTweenToFinal(tw: Tween): void {
       if (tw.toStrokeWidth !== undefined && tw.pathEl) {
         tw.pathEl.setAttribute('stroke-width', String(tw.toStrokeWidth));
       }
+      break;
+    case 'areaGhost':
       break;
     case 'area':
       if (tw.kind !== 'update') break;

@@ -53,7 +53,7 @@ it('uses each series’s last-seen row on an ordinal x axis', () => {
   expect(seriesOrder(compileChart(input, options))).toEqual(['A', 'C', 'B']);
 });
 
-it('compares strings lexically, with an explicit type selecting the comparison', () => {
+it('compares strings lexically and parses them numerically when explicitly quantitative', () => {
   const stringRanks = data.map((row) => ({ ...row, rank: String(row.rank) }));
   expect(
     seriesOrder(compileChart({ ...ordered({ field: 'rank' }), data: stringRanks }, options)),
@@ -66,11 +66,46 @@ it('compares strings lexically, with an explicit type selecting the comparison',
       ),
     ),
   ).toEqual(['C', 'A', 'B']);
-  expect(seriesOrder(compileChart(ordered({ field: 'rank', type: 'ordinal' }), options))).toEqual([
-    'B',
-    'C',
-    'A',
-  ]);
+});
+
+it.each(['ordinal', 'nominal'])('keeps numeric ranks numeric with an explicit %s type', (type) => {
+  const ranked = data.map((row) => ({
+    ...row,
+    rank: row.series === 'C' ? 2 : row.series === 'A' ? 9 : 10,
+  }));
+  expect(
+    seriesOrder(compileChart({ ...ordered({ field: 'rank', type }), data: ranked }, options)),
+  ).toEqual(['C', 'A', 'B']);
+});
+
+it('compares a mix of numeric and string ranks as strings', () => {
+  const mixed = data.map((row) => ({ ...row, rank: row.series === 'C' ? '9' : row.rank }));
+  expect(
+    seriesOrder(compileChart({ ...ordered({ field: 'rank' }), data: mixed }, options)),
+  ).toEqual(['B', 'C', 'A']);
+});
+
+const unsorted = [
+  { x: 2, y: 1, series: 'B', rank: 1 },
+  { x: 2, y: 2, series: 'A', rank: 1 },
+  { x: 2, y: 3, series: 'C', rank: 1 },
+  { x: 1, y: 2, series: 'A', rank: 1 },
+  { x: 1, y: 3, series: 'C', rank: 1 },
+  { x: 1, y: 1, series: 'B', rank: 1 },
+];
+
+it('promotes highlighted series in the stack’s first-seen order when rows are unsorted', () => {
+  const color = { ...encoding.color, highlight: ['A', 'B'] };
+  expect(
+    seriesOrder(
+      compileChart({ ...spec, data: unsorted, encoding: { ...encoding, color } }, options),
+    ),
+  ).toEqual(['A', 'B', 'C']);
+});
+
+it('keeps ties in the stack’s first-seen order when rows are unsorted', () => {
+  const input = { ...ordered({ field: 'rank', sort: 'descending' }), data: unsorted };
+  expect(seriesOrder(compileChart(input, options))).toEqual(['A', 'C', 'B']);
 });
 
 it('orders by series name when the order field is the color field', () => {
