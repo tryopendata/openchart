@@ -1432,6 +1432,13 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
               !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
               !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
               !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
+              // Text annotations no longer resolve an unset opacity to 1 (#173);
+              // unset and 1 render identically.
+              !(
+                /^annotations\.[^.]+\.opacity$/.test(diff.path) &&
+                diff.v8 === 1 &&
+                diff.v9 == null
+              ) &&
               !additiveEndpointMetadata(diff) &&
               !additiveBarListRowKey(diff, result.v9) &&
               !pooledOtherSliceKey(diff, result.v9) &&
