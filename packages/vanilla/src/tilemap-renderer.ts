@@ -1,3 +1,4 @@
+import { wrapSvgGraphic } from './interactions/mark-navigation';
 import { createRenderContext, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
@@ -106,7 +107,7 @@ function renderTiles(
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-tilemap-tiles');
-  g.setAttribute('role', 'list');
+  if (tiles.length) g.setAttribute('role', 'list');
 
   // Per-tile delays with jitter for organic feel (see tilemapTileDelays).
   const tileDelays = animation?.enter
@@ -344,10 +345,6 @@ export function renderTileMapSVG(
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('role', 'img');
-  if (a11y.altText) {
-    svg.setAttribute('aria-label', a11y.altText);
-  }
 
   const classes = animate ? 'oc-tilemap oc-animate' : 'oc-tilemap';
   svg.setAttribute('class', classes);
@@ -393,5 +390,12 @@ export function renderTileMapSVG(
     ctx,
   );
 
+  wrapSvgGraphic(
+    svg,
+    ctx.factory,
+    a11y.altText,
+    ctx.interactive ? '.oc-chrome' : '.oc-tilemap-tiles',
+    ctx.interactive && tiles.length ? '.oc-tilemap-tiles' : undefined,
+  );
   return svg;
 }

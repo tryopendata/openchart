@@ -1,3 +1,4 @@
+import { wrapSvgGraphic } from './interactions/mark-navigation';
 import { cameraForTarget } from './map-camera';
 import { renderStaticGeoColorKeys } from './map-color-key';
 import {
@@ -202,7 +203,7 @@ function renderFeatures(
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-map-features');
-  g.setAttribute('role', 'list');
+  if (features.length) g.setAttribute('role', 'list');
 
   const bulk = features.length > BULK_ANIMATION_THRESHOLD;
 
@@ -348,10 +349,6 @@ export function renderMapSVG(
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('role', 'img');
-  if (a11y.altText) {
-    svg.setAttribute('aria-label', a11y.altText);
-  }
 
   const classes = animate ? 'oc-map oc-animate' : 'oc-map';
   svg.setAttribute('class', classes);
@@ -582,5 +579,19 @@ export function renderMapSVG(
     }
   }
   renderStaticGeoColorKeys(svg, layout, ctx);
+  const graphic = wrapSvgGraphic(
+    svg,
+    ctx.factory,
+    a11y.altText,
+    ctx.interactive ? '.oc-chrome' : '.oc-map-group, [data-geo-view-id]',
+    ctx.interactive ? '.oc-map-group, [data-geo-view-id]' : undefined,
+  );
+  const description = svg.getAttribute('aria-describedby');
+  if (description) {
+    graphic.setAttribute('aria-describedby', description);
+    svg.removeAttribute('aria-describedby');
+    const inventory = svg.querySelector('desc[data-geo-label-inventory]');
+    if (inventory) graphic.appendChild(inventory);
+  }
   return svg;
 }

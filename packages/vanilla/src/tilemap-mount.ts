@@ -441,7 +441,7 @@ export function createTileMap(
       });
     }
 
-    cleanups.push(wireMarkNavigation(svg, navigation));
+    cleanups.push(wireMarkNavigation(navigation));
     return () => {
       activeLeave?.();
       for (const cleanup of cleanups) {
@@ -594,7 +594,7 @@ export function createTileMap(
     // `oc-animate` so nothing plays on the detached copy.
     const animate = format === 'gif';
     const terminalSvg = renderTileMapSVG(currentLayout, {
-      context: createRenderContext({ ids: pageIdScope }),
+      context: createRenderContext({ ids: pageIdScope, interactive: false }),
       animate,
     });
     if (animate) cancelAnimations(terminalSvg);

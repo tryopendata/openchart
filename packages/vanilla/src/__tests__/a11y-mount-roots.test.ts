@@ -1,0 +1,409 @@
+import type {
+  BarListSpec,
+  GeoMapSpec,
+  SankeySpec,
+  TableSpec,
+  ThemeConfig,
+  TileMapSpec,
+} from '@opendata-ai/openchart-core';
+import { compileSankey } from '@opendata-ai/openchart-engine';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createContainer } from '../__test-fixtures__/dom';
+import { geoLabelSpec } from '../__test-fixtures__/geo-label-spec';
+import { hasFocusableDescendant } from '../a11y/focusable';
+import { createBarList } from '../barlist-mount';
+import { createGeoMap } from '../map-mount';
+import { createSankey } from '../sankey-mount';
+import { renderSankeySVG } from '../sankey-renderer';
+import { renderStaticSVG } from '../static';
+import { createTable } from '../table-mount';
+import { createTileMap } from '../tilemap-mount';
+
+const source = { text: 'Data archive', href: 'https://example.org/data' };
+const chrome = { title: 'Test figure', source };
+const options = { watermark: true, autoResize: false, tooltip: false };
+const staticOptions = { watermark: true, width: 600, height: 400 };
+const emptySearch = 'no matching names';
+
+const table: TableSpec = {
+  type: 'table',
+  animation: false,
+  data: [{ name: 'Beta' }, { name: 'Alpha' }],
+  columns: [{ key: 'name' }],
+  search: true,
+  chrome,
+  a11y: { description: 'Names in the data archive' },
+};
+const sankey: SankeySpec = {
+  type: 'sankey',
+  animation: false,
+  data: [{ from: 'Alpha', to: 'Beta', value: 4 }],
+  encoding: { source: { field: 'from' }, target: { field: 'to' }, value: { field: 'value' } },
+  chrome,
+};
+const tilemap: TileMapSpec = {
+  type: 'tilemap',
+  animation: false,
+  data: { AK: 4, AL: 8 },
+  chrome,
+};
+const map: GeoMapSpec = {
+  type: 'map',
+  animation: false,
+  data: [
+    { id: 'a', kind: 'Alpha' },
+    { id: 'b', kind: 'Beta' },
+  ],
+  geo: {
+    projection: 'identity',
+    zoom: true,
+    features: {
+      type: 'Topology',
+      objects: {
+        regions: {
+          type: 'GeometryCollection',
+          geometries: [
+            { type: 'Polygon', id: 'a', properties: { name: 'Alpha' }, arcs: [[0]] },
+            { type: 'Polygon', id: 'b', properties: { name: 'Beta' }, arcs: [[1]] },
+          ],
+        },
+      },
+      arcs: [
+        [
+          [0, 0],
+          [40, 0],
+          [40, 40],
+          [0, 40],
+          [0, 0],
+        ],
+        [
+          [50, 0],
+          [90, 0],
+          [90, 40],
+          [50, 40],
+          [50, 0],
+        ],
+      ],
+    },
+  },
+  encoding: { key: { field: 'id' }, color: { field: 'kind', type: 'nominal' } },
+  chrome,
+  a11y: { description: 'Two regions in the data archive' },
+};
+const barlist: BarListSpec = {
+  type: 'barlist',
+  animation: false,
+  data: [
+    { name: 'Alpha', value: 8 },
+    { name: 'Beta', value: 4 },
+  ],
+  encoding: { label: { field: 'name' }, value: { field: 'value' } },
+  chrome,
+  a11y: { description: 'Ranked values in the data archive' },
+};
+
+const cleanup: Array<() => void> = [];
+afterEach(() => {
+  for (const run of cleanup.splice(0)) run();
+  document.body.replaceChildren();
+});
+
+const parseSVG = (markup: string) =>
+  new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+
+function expectInvariant(root: ParentNode, phase: string) {
+  const protectedElements = [...root.querySelectorAll('[role="img"], [aria-hidden="true"]')];
+  if (root instanceof Element && root.matches('[role="img"], [aria-hidden="true"]')) {
+    protectedElements.unshift(root);
+  }
+  expect(
+    protectedElements
+      .filter(hasFocusableDescendant)
+      .map((element) => element.getAttribute('class')),
+    phase,
+  ).toEqual([]);
+}
+
+function expectGraphic(svg: Element, alt: string, phase: string) {
+  expectInvariant(svg, phase);
+  expect(svg.getAttribute('role'), phase).toBe('group');
+  expect(svg.getAttribute('aria-label'), phase).toBeNull();
+  const graphics = [...svg.children].filter((child) => child.matches('.oc-graphic[role="img"]'));
+  expect(
+    graphics.map((graphic) => graphic.getAttribute('aria-label')),
+    phase,
+  ).toEqual([alt]);
+  return graphics[0];
+}
+
+function expectLinks(root: Element, linkedSource = true) {
+  const links = [...root.querySelectorAll('a.oc-chrome-link, a.oc-chrome-ref')];
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    ...(linkedSource ? [source.href] : []),
+    'https://openchart.steamfield.io',
+  ]);
+  if (root.tagName === 'svg')
+    expect(links.map((link) => link.parentElement?.tagName)).toEqual(
+      linkedSource ? ['svg', 'svg'] : ['svg'],
+    );
+}
+
+function describeMarkRoot<Spec extends { theme?: ThemeConfig }>(fixture: {
+  name: string;
+  spec: Spec;
+  empty: Spec;
+  alt: string;
+  emptyAlt: string;
+  marks: string;
+  staticSvg: (spec: Spec) => Element;
+  mount: (
+    host: HTMLElement,
+    spec: Spec,
+  ) => {
+    resize(): void;
+    update(spec: Spec): void;
+    setTheme?(options: { darkMode: 'force' }): void;
+    destroy(): void;
+  };
+}) {
+  describe(fixture.name, () => {
+    it('keeps links and keyboard marks reachable through navigation and renders', () => {
+      const host = createContainer();
+      const instance = fixture.mount(host, fixture.spec);
+      cleanup.push(() => instance.destroy());
+      const svg = () => host.querySelector('svg')!;
+      const check = (phase: string, linkedSource = true) => {
+        const graphic = expectGraphic(svg(), fixture.alt, phase);
+        expectLinks(svg(), linkedSource);
+        if (fixture.name === 'geo map') {
+          expect(graphic.querySelector('.oc-title')).not.toBeNull();
+          expect(svg().querySelector('.oc-map-group')?.compareDocumentPosition(graphic)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          );
+          expect(
+            [...svg().querySelectorAll('.oc-legend-entry[role="button"]')].map((entry) =>
+              entry.getAttribute('data-legend-label'),
+            ),
+          ).toEqual(['Alpha', 'Beta']);
+        }
+        expect(
+          [...svg().querySelectorAll(fixture.marks)]
+            .map((mark) => mark.hasAttribute('data-navigation-key'))
+            .every(Boolean),
+          phase,
+        ).toBe(true);
+        if (fixture.name === 'bar list') {
+          expect(
+            [...svg().querySelectorAll('[role="list"] > [role="listitem"]')].map((row) =>
+              row.getAttribute('aria-label'),
+            ),
+          ).toEqual(['Alpha: 8', 'Beta: 4']);
+        }
+      };
+      check('after mount');
+      const [first, second] = svg().querySelectorAll<SVGElement>(fixture.marks);
+      const nextKey = second.getAttribute('data-navigation-key');
+      first.focus();
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      const checkFocus = () => {
+        expect(document.activeElement?.getAttribute('data-navigation-key')).toBe(nextKey);
+        expect(
+          [...svg().querySelectorAll('[data-navigation-key][tabindex="0"]')].map((mark) =>
+            mark.getAttribute('data-navigation-key'),
+          ),
+        ).toEqual([nextKey]);
+      };
+      expect(nextKey).toBeTruthy();
+      checkFocus();
+      check('after ArrowRight');
+      instance.resize();
+      checkFocus();
+      check('after resize and focus restoration');
+      const updated = { ...fixture.spec, chrome: { title: 'Updated figure' } };
+      instance.update(updated);
+      expect(svg().querySelector('.oc-title')?.textContent).toBe('Updated figure');
+      checkFocus();
+      check('after update', false);
+      if (instance.setTheme) {
+        instance.setTheme({ darkMode: 'force' });
+        expect(host.classList.contains('oc-dark')).toBe(true);
+        checkFocus();
+        check('after setTheme', false);
+      } else {
+        instance.update({ ...updated, theme: { fonts: { family: 'serif' } } });
+        expect(svg().querySelector('.oc-title')).not.toBeNull();
+        checkFocus();
+        check('after spec theme update', false);
+      }
+      instance.update(fixture.empty);
+      expectGraphic(svg(), fixture.emptyAlt, 'after removing the focused mark');
+      expect(document.activeElement?.getAttribute('role')).toBe('group');
+      expect(document.activeElement?.getAttribute('tabindex')).toMatch(/^(-1|0)$/);
+      expect(svg().querySelector('[data-navigation-key]')).toBeNull();
+      instance.destroy();
+      expect(host.querySelector('svg')).toBeNull();
+    });
+
+    it('puts static marks in the named graphic and leaves both links reachable', () => {
+      const svg = fixture.staticSvg(fixture.spec);
+      const graphic = expectGraphic(svg, fixture.alt, 'static');
+      expect(graphic.querySelector(fixture.marks)).not.toBeNull();
+      expect(svg.querySelector('[data-navigation-key], [tabindex]')).toBeNull();
+      expectLinks(svg);
+    });
+
+    it('keeps a named graphic with empty data in the mount and the static render', () => {
+      const host = createContainer();
+      const instance = fixture.mount(host, fixture.empty);
+      cleanup.push(() => instance.destroy());
+      const svg = host.querySelector('svg')!;
+      expectGraphic(svg, fixture.emptyAlt, 'empty mount');
+      expect(svg.querySelector(fixture.marks)).toBeNull();
+      const staticSvg = fixture.staticSvg(fixture.empty);
+      expectGraphic(staticSvg, fixture.emptyAlt, 'empty static render');
+      expect(staticSvg.querySelector(fixture.marks)).toBeNull();
+    });
+  });
+}
+
+describeMarkRoot({
+  name: 'Sankey',
+  spec: sankey,
+  empty: { ...sankey, data: [{ from: 'Alpha', to: 'Beta', value: 0 }] },
+  alt: 'Sankey diagram with 2 nodes and 1 links',
+  emptyAlt: 'Empty sankey diagram',
+  marks: '.oc-sankey-node',
+  staticSvg: (spec) => renderSankeySVG(compileSankey(spec, staticOptions)),
+  mount: (host, spec) => createSankey(host, spec, options),
+});
+
+describeMarkRoot({
+  name: 'tile map',
+  spec: tilemap,
+  empty: { ...tilemap, theme: { spacing: { padding: 400 } } },
+  alt: 'Tile map of US states showing values from 4 to 8',
+  emptyAlt: 'Empty tile map',
+  marks: '.oc-tilemap-tile',
+  staticSvg: (spec) => parseSVG(renderStaticSVG(spec, staticOptions)),
+  mount: (host, spec) => createTileMap(host, spec, options),
+});
+
+describeMarkRoot({
+  name: 'geo map',
+  spec: map,
+  empty: {
+    ...map,
+    data: [],
+    geo: {
+      projection: 'identity',
+      features: {
+        type: 'Topology',
+        objects: { regions: { type: 'GeometryCollection', geometries: [] } },
+        arcs: [],
+      },
+    },
+  },
+  alt: 'Two regions in the data archive',
+  emptyAlt: 'Two regions in the data archive',
+  marks: '.oc-map-feature',
+  staticSvg: (spec) => parseSVG(renderStaticSVG(spec, staticOptions)),
+  mount: (host, spec) => createGeoMap(host, spec, options),
+});
+
+describeMarkRoot({
+  name: 'bar list',
+  spec: barlist,
+  empty: { ...barlist, data: [{ name: 'Missing', value: null }] },
+  alt: 'Ranked values in the data archive',
+  emptyAlt: 'Ranked values in the data archive',
+  marks: '.oc-barlist-row',
+  staticSvg: (spec) => parseSVG(renderStaticSVG(spec, staticOptions)),
+  mount: (host, spec) => createBarList(host, spec, options),
+});
+
+it('associates geo map label inventory with the graphic through zoom and static export', () => {
+  const host = createContainer();
+  const instance = createGeoMap(host, { ...geoLabelSpec, a11y: map.a11y }, options);
+  cleanup.push(() => instance.destroy());
+  const svg = host.querySelector('svg')!;
+  const checkMount = () => {
+    const graphic = expectGraphic(svg, 'Two regions in the data archive', 'labelled map mount');
+    expect(svg.hasAttribute('aria-describedby')).toBe(false);
+    const id = graphic.getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id!)?.textContent).toContain('Authored coordinate text');
+  };
+  checkMount();
+  instance.setCamera({ ...instance.getCamera(), k: 2 });
+  checkMount();
+  for (const markup of [
+    instance.export('svg'),
+    renderStaticSVG({ ...geoLabelSpec, a11y: map.a11y }, staticOptions),
+  ]) {
+    expect(typeof markup).toBe('string');
+    if (typeof markup !== 'string') throw new Error('Expected an SVG string');
+    const root = parseSVG(markup);
+    const graphic = expectGraphic(root, 'Two regions in the data archive', 'labelled static map');
+    const description = graphic.querySelector('desc[data-geo-label-inventory]');
+    expect(description?.id).toBeTruthy();
+    expect(graphic.getAttribute('aria-describedby')).toBe(description?.id);
+    expect(description?.textContent).toContain('Authored coordinate text');
+  }
+});
+
+it('keeps a hidden bar list graphic from hiding its watermark or exposing keyboard marks', () => {
+  const spec: BarListSpec = { ...barlist, a11y: { ...barlist.a11y, hidden: true } };
+  const host = createContainer();
+  const instance = createBarList(host, spec, options);
+  cleanup.push(() => instance.destroy());
+  for (const svg of [host.querySelector('svg')!, parseSVG(renderStaticSVG(spec, staticOptions))]) {
+    const graphic = expectGraphic(svg, 'Ranked values in the data archive', 'hidden bar list');
+    expect(graphic.getAttribute('aria-hidden')).toBe('true');
+    expect(graphic.querySelector('.oc-barlist-row')).not.toBeNull();
+    expect(svg.querySelector('[tabindex], [data-navigation-key], [role="listitem"]')).toBeNull();
+    expectLinks(svg);
+  }
+});
+
+it('keeps table links reachable in the HTML mount and each SVG export', async () => {
+  const host = createContainer();
+  const instance = createTable(host, table, options);
+  cleanup.push(() => instance.destroy());
+  const check = async (phase: string, names: string[]) => {
+    expectInvariant(host, phase);
+    expectLinks(host);
+    const svg = parseSVG(await instance.export('svg'));
+    const graphic = expectGraphic(svg, 'Names in the data archive', phase);
+    expectLinks(svg);
+    expect(
+      [...graphic.querySelectorAll('.oc-table-body text')].map((text) => text.textContent),
+    ).toEqual(names);
+  };
+
+  await check('table mount and export', ['Beta', 'Alpha']);
+  host
+    .querySelector('[data-sort-column="name"]')
+    ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await check('table sort', ['Alpha', 'Beta']);
+  instance.resize();
+  await check('table resize', ['Alpha', 'Beta']);
+  instance.setTheme({ darkMode: 'force' });
+  await check('table theme change', ['Alpha', 'Beta']);
+  instance.update({ ...table, data: [{ name: 'Gamma' }] });
+  await check('table update', ['Gamma']);
+  instance.setState({ search: emptySearch });
+  await check('empty table search', []);
+  instance.destroy();
+  expect(host.querySelector('table')).toBeNull();
+});
+
+it('keeps both links outside the named graphic in static table SVGs with and without rows', () => {
+  for (const search of ['', emptySearch]) {
+    const svg = parseSVG(renderStaticSVG(table, { ...staticOptions, table: { search } }));
+    const graphic = expectGraphic(svg, 'Names in the data archive', 'static table');
+    expectLinks(svg);
+    expect(
+      [...graphic.querySelectorAll('.oc-table-body text')].map((text) => text.textContent),
+    ).toEqual(search ? [] : ['Beta', 'Alpha']);
+  }
+});

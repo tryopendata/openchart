@@ -1,3 +1,4 @@
+import { wrapSvgGraphic } from './interactions/mark-navigation';
 import { createRenderContext, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
@@ -72,18 +73,19 @@ function renderChrome(
 function renderRows(
   parent: SVGElement,
   layout: BarListLayout,
-  animation?: ResolvedAnimation,
-  ctx: RenderContext = createRenderContext(),
+  animation: ResolvedAnimation | undefined,
+  ctx: RenderContext,
+  navigable: boolean,
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-barlist-rows');
-  if (ctx.interactive) g.setAttribute('role', 'list');
+  if (navigable) g.setAttribute('role', 'list');
 
   for (const row of layout.rows) {
     const rowGroup = createSVGElement('g', ctx.factory);
     rowGroup.setAttribute('class', 'oc-barlist-row');
     rowGroup.setAttribute('data-row-index', String(row.index));
-    if (ctx.interactive) rowGroup.setAttribute('role', 'listitem');
+    if (navigable) rowGroup.setAttribute('role', 'listitem');
     // Update tweens match rows across renders by key (live mounts only, so
     // static output is unchanged).
     if (ctx.interactive) rowGroup.setAttribute('data-key', row.key);
@@ -211,18 +213,14 @@ export function renderBarListSVG(
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, a11y, animation } = layout;
-  const animate = ctx.interactive && opts?.animate && !!animation?.enter;
+  const animate = opts?.animate && !!animation?.enter;
+  const navigable = ctx.interactive && !a11y.hidden && layout.rows.length > 0;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  if (a11y.hidden) svg.setAttribute('aria-hidden', 'true');
-  else svg.setAttribute('role', ctx.interactive ? 'list' : 'img');
   // No explicit width attribute — CSS width:100% on .oc-barlist-root handles it.
   // Explicit pixel height via inline style avoids iOS Safari's height:100% quirk.
   svg.style.height = `${height}px`;
-  if (!a11y.hidden && a11y.altText) {
-    svg.setAttribute('aria-label', a11y.altText);
-  }
 
   const classes = animate ? 'oc-barlist oc-animate' : 'oc-barlist';
   svg.setAttribute('class', classes);
@@ -265,7 +263,7 @@ export function renderBarListSVG(
     label.textContent = group.label.text;
     svg.appendChild(label);
   }
-  renderRows(svg, layout, animate ? animation : undefined, ctx);
+  renderRows(svg, layout, animate ? animation : undefined, ctx, navigable);
   for (const reference of layout.referenceLines ?? []) {
     const line = createSVGElement('line', ctx.factory);
     setAttrs(line, {
@@ -304,5 +302,13 @@ export function renderBarListSVG(
     ctx,
   );
 
+  const graphic = wrapSvgGraphic(
+    svg,
+    ctx.factory,
+    a11y.altText,
+    navigable ? '.oc-barlist-group-label, .oc-chrome' : '.oc-barlist-rows',
+    navigable ? '.oc-barlist-rows' : undefined,
+  );
+  if (a11y.hidden) graphic.setAttribute('aria-hidden', 'true');
   return svg;
 }

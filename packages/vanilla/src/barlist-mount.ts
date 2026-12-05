@@ -316,7 +316,7 @@ export function createBarList(
       });
     }
 
-    if (!layout.a11y.hidden) cleanups.push(wireMarkNavigation(svg, navigation));
+    if (!layout.a11y.hidden) cleanups.push(wireMarkNavigation(navigation));
     return () => {
       activeLeave?.();
       for (const cleanup of cleanups) cleanup();
@@ -433,7 +433,7 @@ export function createBarList(
     // `oc-animate` so nothing plays on the detached copy.
     const animate = format === 'gif';
     const terminalSvg = renderBarListSVG(currentLayout, {
-      context: createRenderContext({ ids: pageIdScope }),
+      context: createRenderContext({ ids: pageIdScope, interactive: false }),
       animate,
     });
     if (animate) cancelAnimations(terminalSvg);
