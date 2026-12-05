@@ -12,8 +12,6 @@ type Violation = Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"][number
 const LIBRARY_DEFECTS: Record<string, RegExp> = {
   // Marks and mark groups carry aria-label with no role.
   "aria-prohibited-attr": /^<(g|circle|line|rect|path)\b[^>]*\b(class="oc-mark\b|aria-label=)/,
-  // Legend entries are buttons inside an svg with role="img".
-  "nested-interactive": /^<svg\b[^>]*\brole="img"/,
   // A bar list is role="list" with a row group between it and its rows.
   "aria-required-children": /^<(svg|g)\b[^>]*\brole="list"[^>]*>|^<svg\b[^>]*\bclass="oc-barlist"/,
   // Legend entries and the table pager label differently from their visible text.

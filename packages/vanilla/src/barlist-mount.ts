@@ -316,7 +316,7 @@ export function createBarList(
       });
     }
 
-    if (!layout.a11y.hidden) cleanups.push(wireMarkNavigation(svg, navigation));
+    if (!layout.a11y.hidden) cleanups.push(wireMarkNavigation(navigation));
     return () => {
       activeLeave?.();
       for (const cleanup of cleanups) cleanup();
@@ -349,6 +349,7 @@ export function createBarList(
     }
 
     const newSvg = renderBarListSVG(currentLayout, {
+      navigable: true,
       context: createRenderContext({ ids: pageIdScope }),
       animate,
     });
@@ -439,6 +440,8 @@ export function createBarList(
     if (animate) cancelAnimations(terminalSvg);
     const resolvedOptions = { theme: currentLayout.theme, ...options_ };
     prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
+    // The detached SVG has no host color for the tracks' currentColor to inherit.
+    if (options_?.theme) terminalSvg.style.color = 'var(--oc-text)';
 
     switch (format) {
       case 'svg':

@@ -1,3 +1,4 @@
+import { wrapSvgGraphic } from './interactions/mark-navigation';
 import { createRenderContext, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
@@ -16,7 +17,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import type { PlaybackOverlayLayout } from '@opendata-ai/openchart-engine';
 import { stampAnimationVars } from './animation-vars';
-import { renderMapOverlays } from './playback/map-overlays';
+import { MAP_OVERLAY_CLASS, renderMapOverlays } from './playback/map-overlays';
 import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement } from './renderers/chrome';
 import { renderLegend } from './renderers/legend';
@@ -106,7 +107,7 @@ function renderTiles(
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-tilemap-tiles');
-  g.setAttribute('role', 'list');
+  if (tiles.length) g.setAttribute('role', 'list');
 
   // Per-tile delays with jitter for organic feel (see tilemapTileDelays).
   const tileDelays = animation?.enter
@@ -335,7 +336,7 @@ function renderGradientLegend(
  */
 export function renderTileMapSVG(
   layout: TileMapLayout,
-  opts?: { animate?: boolean; context?: RenderContext },
+  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
@@ -344,10 +345,6 @@ export function renderTileMapSVG(
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('role', 'img');
-  if (a11y.altText) {
-    svg.setAttribute('aria-label', a11y.altText);
-  }
 
   const classes = animate ? 'oc-tilemap oc-animate' : 'oc-tilemap';
   svg.setAttribute('class', classes);
@@ -393,5 +390,15 @@ export function renderTileMapSVG(
     ctx,
   );
 
+  const navigable = opts?.navigable && tiles.length > 0;
+  if (navigable) {
+    // An authored period position can cross the tiles, so leave it above them.
+    const period = svg.querySelector(`.${MAP_OVERLAY_CLASS}`);
+    period?.setAttribute('role', 'img');
+    period?.setAttribute('aria-label', 'Playback period');
+  }
+  wrapSvgGraphic(svg, ctx.factory, a11y.altText, {
+    keepOutside: navigable ? `.oc-tilemap-tiles, .${MAP_OVERLAY_CLASS}` : undefined,
+  });
   return svg;
 }

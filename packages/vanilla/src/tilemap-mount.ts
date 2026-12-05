@@ -441,7 +441,7 @@ export function createTileMap(
       });
     }
 
-    cleanups.push(wireMarkNavigation(svg, navigation));
+    cleanups.push(wireMarkNavigation(navigation));
     return () => {
       activeLeave?.();
       for (const cleanup of cleanups) {
@@ -487,6 +487,7 @@ export function createTileMap(
 
     // Render new SVG
     const newSvg = renderTileMapSVG(currentLayout, {
+      navigable: true,
       context: createRenderContext({ ids: pageIdScope }),
       animate,
     });

@@ -1,3 +1,4 @@
+import { wrapSvgGraphic } from './interactions/mark-navigation';
 import { cameraForTarget } from './map-camera';
 import { renderStaticGeoColorKeys } from './map-color-key';
 import {
@@ -202,7 +203,7 @@ function renderFeatures(
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-map-features');
-  g.setAttribute('role', 'list');
+  if (features.length) g.setAttribute('role', 'list');
 
   const bulk = features.length > BULK_ANIMATION_THRESHOLD;
 
@@ -339,7 +340,7 @@ function renderPointMarks(
  */
 export function renderMapSVG(
   layout: GeoMapLayout,
-  opts?: { animate?: boolean; context?: RenderContext },
+  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
@@ -348,10 +349,6 @@ export function renderMapSVG(
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('role', 'img');
-  if (a11y.altText) {
-    svg.setAttribute('aria-label', a11y.altText);
-  }
 
   const classes = animate ? 'oc-map oc-animate' : 'oc-map';
   svg.setAttribute('class', classes);
@@ -582,5 +579,23 @@ export function renderMapSVG(
     }
   }
   renderStaticGeoColorKeys(svg, layout, ctx);
+  const navigable =
+    opts?.navigable && (layout.views || features.length || layout.pointMarks.length);
+  // The surface stays below the live camera, and chrome stays above it.
+  const graphic = wrapSvgGraphic(
+    svg,
+    ctx.factory,
+    a11y.altText,
+    navigable
+      ? { keepOutside: '.oc-map-group, [data-geo-view-id]', backdrop: background }
+      : undefined,
+  );
+  const description = svg.getAttribute('aria-describedby');
+  if (description) {
+    graphic.setAttribute('aria-describedby', description);
+    svg.removeAttribute('aria-describedby');
+    const inventory = svg.querySelector('desc[data-geo-label-inventory]');
+    if (inventory) graphic.appendChild(inventory);
+  }
   return svg;
 }

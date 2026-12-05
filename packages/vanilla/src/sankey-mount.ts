@@ -48,6 +48,7 @@ import {
   numAttr,
   runElementTweens,
 } from './motion/element-tween';
+import { createRenderContext } from './render-context';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import { renderSankeySVG } from './sankey-renderer';
@@ -589,7 +590,7 @@ export function createSankey(
       });
     }
 
-    cleanups.push(wireMarkNavigation(svg, navigation));
+    cleanups.push(wireMarkNavigation(navigation));
     return () => {
       activeLeave?.();
       for (const cleanup of cleanups) {
@@ -757,7 +758,9 @@ export function createSankey(
 
     // Render
     const animation = shouldAnimate ? currentLayout.animation : undefined;
-    svgElement = renderSankeySVG(currentLayout, animation);
+    svgElement = renderSankeySVG(currentLayout, animation, createRenderContext(), {
+      navigable: true,
+    });
     container.appendChild(svgElement);
 
     // Dark mode class on container

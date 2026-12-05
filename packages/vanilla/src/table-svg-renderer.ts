@@ -9,6 +9,7 @@
 
 import type { ResolvedColumn, TableCell, TableLayout } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { wrapSvgGraphic } from './interactions/mark-navigation';
 import type { RenderContext } from './render-context';
 import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement, renderChromeRuleAndEyebrow } from './renderers/chrome';
@@ -91,6 +92,7 @@ export function renderTableSVG(
   svg.appendChild(drawTopChrome(layout, options.context));
   svg.appendChild(table);
   drawBottomChrome(svg, layout, y, options.context);
+  wrapSvgGraphic(svg, options.context.factory, layout.a11y.description ?? layout.a11y.caption);
   return svg;
 }
 
@@ -153,7 +155,6 @@ function renderCellSVG(cell: TableCell, box: TableCellBox, ctx: TableCellSVGCont
 function createRoot(layout: TableLayout, width: number, height: number, render: RenderContext) {
   const svg = render.factory.svg('svg');
   setAttrs(svg, { width, height, viewBox: `0 0 ${width} ${height}`, class: 'oc-table-svg' });
-  setAttrs(svg, { role: 'img', 'aria-label': layout.a11y.description ?? layout.a11y.caption });
   const background = render.factory.svg('rect');
   setAttrs(background, { class: 'oc-table-background', x: 0, y: 0, width, height });
   // The opaque canvas the live table paints on, even when the theme background is transparent.

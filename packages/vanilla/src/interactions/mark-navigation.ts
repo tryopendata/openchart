@@ -1,3 +1,42 @@
+import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from '../a11y/focusable';
+import type { ElementFactory } from '../renderers/svg-dom';
+
+/**
+ * Group decorative layers, leaving controls and the layers that must paint
+ * separately at root level. Chrome links occupy reserved space in the figure.
+ */
+export function wrapSvgGraphic(
+  svg: SVGElement,
+  factory: ElementFactory,
+  altText: string,
+  options?: { keepOutside?: string; backdrop?: SVGElement },
+): SVGElement {
+  svg.setAttribute('role', 'group');
+  const links = [...svg.querySelectorAll('a.oc-chrome-link[href], a.oc-chrome-ref[href]')];
+  for (const link of links) link.remove();
+
+  const graphic = factory.svg('g');
+  graphic.setAttribute('class', 'oc-graphic');
+  graphic.setAttribute('role', 'img');
+  if (altText) graphic.setAttribute('aria-label', altText);
+
+  for (const layer of [...svg.children]) {
+    if (
+      layer !== options?.backdrop &&
+      !layer.matches('defs') &&
+      !(options?.keepOutside && layer.matches(options.keepOutside)) &&
+      !layer.matches(FOCUSABLE_SELECTOR) &&
+      !hasFocusableDescendant(layer)
+    ) {
+      if (!graphic.parentNode) svg.insertBefore(graphic, layer);
+      graphic.appendChild(layer);
+    }
+  }
+  if (!graphic.parentNode) svg.appendChild(graphic);
+  for (const link of links) svg.appendChild(link);
+  return graphic;
+}
+
 /** Keyboard access to the same evidence and actions as pointer inspection. */
 export interface NavigableMark {
   element: Element;
@@ -29,10 +68,8 @@ export function restoreMarkFocus(svg: SVGSVGElement, key: string | null): void {
  * One tab stop per chart; arrows traverse marks, Enter/Space activate, Escape
  * dismisses inspection. Tab always retains its native page-navigation behavior.
  */
-export function wireMarkNavigation(svg: SVGSVGElement, marks: NavigableMark[]): () => void {
+export function wireMarkNavigation(marks: NavigableMark[]): () => void {
   const cleanups: Array<() => void> = [];
-  // An image is atomic to assistive technology; a group exposes its focusable marks.
-  if (svg.getAttribute('role') === 'img') svg.setAttribute('role', 'group');
   marks.forEach((mark, index) => {
     const element = mark.element as SVGElement;
     element.setAttribute('tabindex', index === 0 ? '0' : '-1');
