@@ -349,6 +349,7 @@ export function createBarList(
     }
 
     const newSvg = renderBarListSVG(currentLayout, {
+      navigable: true,
       context: createRenderContext({ ids: pageIdScope }),
       animate,
     });
@@ -433,12 +434,14 @@ export function createBarList(
     // `oc-animate` so nothing plays on the detached copy.
     const animate = format === 'gif';
     const terminalSvg = renderBarListSVG(currentLayout, {
-      context: createRenderContext({ ids: pageIdScope, interactive: false }),
+      context: createRenderContext({ ids: pageIdScope }),
       animate,
     });
     if (animate) cancelAnimations(terminalSvg);
     const resolvedOptions = { theme: currentLayout.theme, ...options_ };
     prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
+    // The detached SVG has no host color for the tracks' currentColor to inherit.
+    if (options_?.theme) terminalSvg.style.color = 'var(--oc-text)';
 
     switch (format) {
       case 'svg':

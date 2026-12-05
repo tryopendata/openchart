@@ -340,7 +340,7 @@ function renderPointMarks(
  */
 export function renderMapSVG(
   layout: GeoMapLayout,
-  opts?: { animate?: boolean; context?: RenderContext },
+  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
@@ -579,12 +579,16 @@ export function renderMapSVG(
     }
   }
   renderStaticGeoColorKeys(svg, layout, ctx);
+  const navigable =
+    opts?.navigable && (layout.views || features.length || layout.pointMarks.length);
+  // The surface stays below the live camera, and chrome stays above it.
   const graphic = wrapSvgGraphic(
     svg,
     ctx.factory,
     a11y.altText,
-    ctx.interactive ? '.oc-chrome' : '.oc-map-group, [data-geo-view-id]',
-    ctx.interactive ? '.oc-map-group, [data-geo-view-id]' : undefined,
+    navigable
+      ? { keepOutside: '.oc-map-group, [data-geo-view-id]', backdrop: background }
+      : undefined,
   );
   const description = svg.getAttribute('aria-describedby');
   if (description) {

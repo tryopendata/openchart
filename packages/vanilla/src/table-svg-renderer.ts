@@ -92,12 +92,7 @@ export function renderTableSVG(
   svg.appendChild(drawTopChrome(layout, options.context));
   svg.appendChild(table);
   drawBottomChrome(svg, layout, y, options.context);
-  wrapSvgGraphic(
-    svg,
-    options.context.factory,
-    layout.a11y.description ?? layout.a11y.caption,
-    '.oc-table',
-  );
+  wrapSvgGraphic(svg, options.context.factory, layout.a11y.description ?? layout.a11y.caption);
   return svg;
 }
 

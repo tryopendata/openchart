@@ -1,3 +1,4 @@
+import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from './a11y/focusable';
 import { wrapSvgGraphic } from './interactions/mark-navigation';
 import { createRenderContext, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
@@ -208,13 +209,13 @@ function renderRows(
 
 export function renderBarListSVG(
   layout: BarListLayout,
-  opts?: { animate?: boolean; context?: RenderContext },
+  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, a11y, animation } = layout;
-  const animate = opts?.animate && !!animation?.enter;
-  const navigable = ctx.interactive && !a11y.hidden && layout.rows.length > 0;
+  const animate = ctx.interactive && opts?.animate && !!animation?.enter;
+  const navigable = opts?.navigable === true && !a11y.hidden && layout.rows.length > 0;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -265,6 +266,18 @@ export function renderBarListSVG(
   }
   renderRows(svg, layout, animate ? animation : undefined, ctx, navigable);
   for (const reference of layout.referenceLines ?? []) {
+    let layer: SVGElement = svg;
+    if (navigable) {
+      // Keep the reference above the bars it crosses.
+      layer = createSVGElement('g', ctx.factory);
+      layer.setAttribute('class', 'oc-barlist-reference');
+      layer.setAttribute('role', 'img');
+      layer.setAttribute(
+        'aria-label',
+        reference.label ? `Reference line: ${reference.label.text}` : 'Reference line',
+      );
+      svg.appendChild(layer);
+    }
     const line = createSVGElement('line', ctx.factory);
     setAttrs(line, {
       x1: reference.x,
@@ -276,7 +289,7 @@ export function renderBarListSVG(
     });
     if (reference.strokeDasharray) line.setAttribute('stroke-dasharray', reference.strokeDasharray);
     line.setAttribute('class', 'oc-barlist-refline');
-    svg.appendChild(line);
+    layer.appendChild(line);
     if (reference.label) {
       const label = createSVGElement('text', ctx.factory);
       setAttrs(label, {
@@ -289,7 +302,7 @@ export function renderBarListSVG(
         fill: reference.label.style.fill,
       });
       label.textContent = reference.label.text;
-      svg.appendChild(label);
+      layer.appendChild(label);
     }
   }
 
@@ -302,13 +315,15 @@ export function renderBarListSVG(
     ctx,
   );
 
-  const graphic = wrapSvgGraphic(
-    svg,
-    ctx.factory,
-    a11y.altText,
-    navigable ? '.oc-barlist-group-label, .oc-chrome' : '.oc-barlist-rows',
-    navigable ? '.oc-barlist-rows' : undefined,
-  );
-  if (a11y.hidden) graphic.setAttribute('aria-hidden', 'true');
+  wrapSvgGraphic(svg, ctx.factory, a11y.altText, {
+    keepOutside: navigable ? '.oc-barlist-rows, .oc-barlist-reference' : undefined,
+  });
+  if (a11y.hidden) {
+    for (const layer of svg.children) {
+      if (!layer.matches(FOCUSABLE_SELECTOR) && !hasFocusableDescendant(layer)) {
+        layer.setAttribute('aria-hidden', 'true');
+      }
+    }
+  }
   return svg;
 }

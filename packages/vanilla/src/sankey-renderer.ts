@@ -508,7 +508,8 @@ function renderLabels(
 export function renderSankeySVG(
   layout: SankeyLayout,
   animation?: ResolvedAnimation,
-  ctx = createRenderContext({ interactive: false }),
+  ctx = createRenderContext(),
+  opts?: { navigable?: boolean },
 ): SVGSVGElement {
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
@@ -588,12 +589,13 @@ export function renderSankeySVG(
     layout.measureText,
   );
 
+  const navigable = opts?.navigable && layout.nodes.length > 0;
+  // The surface paints below the flows, and labels paint above them.
   wrapSvgGraphic(
     svg,
     ctx.factory,
     layout.a11y.altText,
-    '.oc-sankey-labels',
-    ctx.interactive ? '.oc-sankey-links, .oc-sankey-nodes' : undefined,
+    navigable ? { keepOutside: '.oc-sankey-links, .oc-sankey-nodes', backdrop: bg } : undefined,
   );
   return svg;
 }

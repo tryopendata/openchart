@@ -17,7 +17,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import type { PlaybackOverlayLayout } from '@opendata-ai/openchart-engine';
 import { stampAnimationVars } from './animation-vars';
-import { renderMapOverlays } from './playback/map-overlays';
+import { MAP_OVERLAY_CLASS, renderMapOverlays } from './playback/map-overlays';
 import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement } from './renderers/chrome';
 import { renderLegend } from './renderers/legend';
@@ -336,7 +336,7 @@ function renderGradientLegend(
  */
 export function renderTileMapSVG(
   layout: TileMapLayout,
-  opts?: { animate?: boolean; context?: RenderContext },
+  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
@@ -390,12 +390,15 @@ export function renderTileMapSVG(
     ctx,
   );
 
-  wrapSvgGraphic(
-    svg,
-    ctx.factory,
-    a11y.altText,
-    ctx.interactive ? '.oc-chrome' : '.oc-tilemap-tiles',
-    ctx.interactive && tiles.length ? '.oc-tilemap-tiles' : undefined,
-  );
+  const navigable = opts?.navigable && tiles.length > 0;
+  if (navigable) {
+    // An authored period position can cross the tiles, so leave it above them.
+    const period = svg.querySelector(`.${MAP_OVERLAY_CLASS}`);
+    period?.setAttribute('role', 'img');
+    period?.setAttribute('aria-label', 'Playback period');
+  }
+  wrapSvgGraphic(svg, ctx.factory, a11y.altText, {
+    keepOutside: navigable ? `.oc-tilemap-tiles, .${MAP_OVERLAY_CLASS}` : undefined,
+  });
   return svg;
 }

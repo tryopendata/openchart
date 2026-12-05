@@ -257,6 +257,17 @@ function mapGraphic(svg: SVGElement): SVGElement {
   return svg.querySelector<SVGElement>('.oc-graphic')!;
 }
 
+function renderMapLabels(svg: SVGElement, layout: GeoMapLayout, overlay: GeoLabelOverlay): void {
+  renderGeoLabelOverlay(svg, layout, overlay);
+  // The live camera sits outside the graphic. Keep the overlays above the
+  // camera and before the chrome, including when a zoom replaces them.
+  const graphic = mapGraphic(svg);
+  const before = graphic.firstChild;
+  for (const layer of [...svg.children]) {
+    if (layer.matches('.oc-map-labels, .oc-map-label-notes')) graphic.insertBefore(layer, before);
+  }
+}
+
 /**
  * Create a map instance from a spec and mount it into a container.
  */
@@ -294,7 +305,7 @@ export function createGeoMap(
     }
     acceptedOverlay = resolveMapLabelOverlay(currentLayout, currentCamera);
     acceptedAffine = mapLabelAffine(currentCamera, currentLayout);
-    if (acceptedOverlay) renderGeoLabelOverlay(svgElement, currentLayout, acceptedOverlay);
+    if (acceptedOverlay) renderMapLabels(svgElement, currentLayout, acceptedOverlay);
     labelInventory.update(
       mapGraphic(svgElement),
       acceptedOverlay?.inventory ?? [],
@@ -389,7 +400,7 @@ export function createGeoMap(
   function refreshViewInventory() {
     if (svgElement && currentLayout.views)
       renderGeoViewNotes(
-        svgElement,
+        mapGraphic(svgElement),
         currentLayout,
         new Map([...viewOverlays].map(([id, value]) => [id, value.overlay])),
       );
@@ -836,7 +847,7 @@ export function createGeoMap(
       }
     }
     if (svgElement && !currentLayout.views && acceptedOverlay && currentLayout.labels) {
-      renderGeoLabelOverlay(
+      renderMapLabels(
         svgElement,
         currentLayout,
         projectAcceptedGeoOverlay(
@@ -1040,6 +1051,7 @@ export function createGeoMap(
     viewCameras.update(currentLayout.views ?? []);
     for (const id of viewOverlays.keys()) if (!viewCameras.has(id)) viewOverlays.delete(id);
     const newSvg = renderMapSVG(currentLayout, {
+      navigable: true,
       context: createRenderContext({ ids: pageIdScope }),
       animate,
     });
@@ -1273,7 +1285,7 @@ export function createGeoMap(
     // `oc-animate` so nothing plays on the detached copy.
     const animate = format === 'gif';
     const terminalSvg = renderMapSVG(currentLayout, {
-      context: createRenderContext({ ids: pageIdScope, interactive: false }),
+      context: createRenderContext({ ids: pageIdScope }),
       animate,
     });
     if (animate) cancelAnimations(terminalSvg);
@@ -1296,7 +1308,7 @@ export function createGeoMap(
           inventory.push(...overlay.inventory);
         }
       }
-      renderGeoViewNotes(terminalSvg, currentLayout, overlays);
+      renderGeoViewNotes(mapGraphic(terminalSvg), currentLayout, overlays);
       describeGeoLabelInventory(mapGraphic(terminalSvg), {
         labels: [],
         leaders: [],

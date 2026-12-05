@@ -758,7 +758,9 @@ export function createSankey(
 
     // Render
     const animation = shouldAnimate ? currentLayout.animation : undefined;
-    svgElement = renderSankeySVG(currentLayout, animation, createRenderContext());
+    svgElement = renderSankeySVG(currentLayout, animation, createRenderContext(), {
+      navigable: true,
+    });
     container.appendChild(svgElement);
 
     // Dark mode class on container

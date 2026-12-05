@@ -2,60 +2,38 @@ import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from '../a11y/focusable';
 import type { ElementFactory } from '../renderers/svg-dom';
 
 /**
- * Give the SVG an atomic graphic without changing its stacking order. Visual
- * layers across a control or a navigable mark layer stay at their paint position.
+ * Group decorative layers, leaving controls and the layers that must paint
+ * separately at root level. Chrome links occupy reserved space in the figure.
  */
 export function wrapSvgGraphic(
   svg: SVGElement,
   factory: ElementFactory,
   altText: string,
-  anchorSelector: string,
-  navigableSelector?: string,
+  options?: { keepOutside?: string; backdrop?: SVGElement },
 ): SVGElement {
   svg.setAttribute('role', 'group');
-  // A chrome group may contain several links interleaved with plain text.
-  // Keep the plain runs styled as chrome and expose each link at root level.
-  for (const chrome of [...svg.children].filter((layer) => layer.matches('.oc-chrome'))) {
-    if (!hasFocusableDescendant(chrome)) continue;
-    let run: SVGElement | undefined;
-    for (const child of [...chrome.children]) {
-      if (child.matches(FOCUSABLE_SELECTOR)) {
-        svg.insertBefore(child, chrome);
-        run = undefined;
-      } else {
-        if (!run) {
-          run = factory.svg('g');
-          run.setAttribute('class', chrome.getAttribute('class') ?? 'oc-chrome');
-          svg.insertBefore(run, chrome);
-        }
-        run.appendChild(child);
-      }
-    }
-    chrome.remove();
-  }
-
-  const layers = [...svg.children];
-  const canWrap = (layer: Element) =>
-    !(navigableSelector && layer.matches(navigableSelector)) &&
-    !layer.matches(FOCUSABLE_SELECTOR) &&
-    !hasFocusableDescendant(layer);
-  const eligible = layers.map(canWrap);
-  let start = layers.findIndex((layer, index) => eligible[index] && layer.matches(anchorSelector));
-  if (start < 0) start = eligible.indexOf(true);
+  const links = [...svg.querySelectorAll('a.oc-chrome-link[href], a.oc-chrome-ref[href]')];
+  for (const link of links) link.remove();
 
   const graphic = factory.svg('g');
   graphic.setAttribute('class', 'oc-graphic');
   graphic.setAttribute('role', 'img');
   if (altText) graphic.setAttribute('aria-label', altText);
-  if (start < 0) {
-    svg.appendChild(graphic);
-  } else {
-    let end = start + 1;
-    while (eligible[start - 1]) start--;
-    while (eligible[end]) end++;
-    svg.insertBefore(graphic, layers[start]);
-    for (const layer of layers.slice(start, end)) graphic.appendChild(layer);
+
+  for (const layer of [...svg.children]) {
+    if (
+      layer !== options?.backdrop &&
+      !layer.matches('defs') &&
+      !(options?.keepOutside && layer.matches(options.keepOutside)) &&
+      !layer.matches(FOCUSABLE_SELECTOR) &&
+      !hasFocusableDescendant(layer)
+    ) {
+      if (!graphic.parentNode) svg.insertBefore(graphic, layer);
+      graphic.appendChild(layer);
+    }
   }
+  if (!graphic.parentNode) svg.appendChild(graphic);
+  for (const link of links) svg.appendChild(link);
   return graphic;
 }
 
