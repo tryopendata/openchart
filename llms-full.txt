@@ -1271,9 +1271,9 @@ fill: {
 | `x1`, `y1` | `number`      | `0`, `0` | Start point in [0,1] normalized space.        |
 | `x2`, `y2` | `number`      | `0`, `1` | End point. Default is top-to-bottom.           |
 
-**Area chart fill behavior:** Multi-series area charts default to **stacked** mode (`stack: 'zero'`), Vega-Lite aligned, with a higher-opacity per-layer gradient (top stop ~0.65 opacity) since each layer sits on solid ground. Single-series area charts apply a default `fillOpacity` of 0.15.
+**Area chart fill behavior:** Multi-series areas stack by default with flat band fills. They label bands by name at the last x, falling back to a legend when the labels cannot fit; set `endpointLabels: false` to turn them off.
 
-Opting out with `stack: null` (or `false`) switches to overlap mode: a translucent per-series gradient fill (top stop ~0.04 opacity, fading to 0) layered on a shared baseline, comparison-first rather than composition-first. The gradient stop `opacity` values multiply with the per-series default, so a stop at `opacity: 1` with the overlap mode produces an effective opacity of ~0.04. Design gradient stops accordingly, or use a LayerSpec with separate line and area marks for full control.
+Set `stack: null` or `false` to overlap series without `y2`. One series has a gradient, two have flat 0.12 fills, and three or more draw lines only. With highlights, muted series have no fill; one highlighted series has a gradient and two or more have flat 0.12 fills. Set `markDef.fill` or `markDef.fillOpacity` to override the defaults. Interval bands with `y2` keep their fills.
 
 ---
 
@@ -1401,6 +1401,7 @@ interface Encoding {
   size?: EncodingChannel;
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
+  order?: OrderEncoding; // area stack order only
   description?: DescriptionEncoding;
   facet?: FacetChannel;   // small multiples -- see Faceting
   row?: FacetChannel;     // vertical facet stack -- see Faceting
@@ -1421,11 +1422,15 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
 | `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
-| `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| null` | `'zero'` for bar/column/area (Vega-Lite aligned) | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped/dodged bars, or overlap gradients for area). `'normalize'` for 100% stacked. `'center'` for streamgraph. |
+| `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| null` | `'zero'` for bar/column/area (Vega-Lite aligned) | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped/dodged bars, or overlapping areas). `'normalize'` for 100% stacked. `'center'` for streamgraph. |
 
 `interval` is accepted only on temporal position channels (`x`, `y`, `x2` or `y2`) of `bar` marks; rect, errorbar and other channel/mark combinations are rejected. A numeric interval must be finite, positive milliseconds. Temporal bars use the interval to size bands around timestamps on a continuous time scale.
 
 Omission first looks for a calendar cadence (year, quarter, month, week, then day) whose smallest observed gap is one unit and whose other gaps are whole units. This preserves weekly cadence across daylight-saving changes and month-end runs. Otherwise it uses the smallest positive millisecond difference. With fewer than two distinct dates, it falls back to one day and warns. Dates whose spacing is not aligned with the chosen interval produce a warning. Calendar intervals follow the scale's local-time or UTC interpretation; month-based offsets clamp to the target month's last day. Numeric intervals are fixed durations.
+
+### Area stack order
+
+`encoding.order` takes `{ field, type?, sort? }` on area marks. It sorts series by the field value at each series' last x (for quantitative or temporal x); `sort` is `'ascending'` by default or `'descending'`. Without an order channel, highlighted series stack first in their first-seen order, except with `stack: 'center'`; otherwise first-seen order is retained. An explicit order takes precedence over highlight ordering. Direct use on other marks fails validation; an order inherited from a layer parent is ignored by non-area children. `migrateSpecV8` strips the channel, so add it after migration if needed.
 
 ### Sort order
 
@@ -2148,6 +2153,8 @@ See it: [Transforms](https://openchart.steamfield.io/docs/the-spec/transforms/),
 | `fold` | `{ fold: [fields], as }` | Wide to long: one row per (row, field) pair. |
 | `window` | `{ window: [{ op, field, as }], groupby, sort, frame }` | Running/ordered computations over a moving frame. |
 | `density` | `{ density, groupby?, bandwidth?, extent?, cumulative?, counts?, steps?, as? }` | Gaussian kernel density estimate. Replaces the rows with one row per evaluation point per group, defaulting to fields `value` and `density`. Groups share one extent so the curves are comparable. |
+
+For `timeUnit`, an unset `utc` defaults to true when every usable value of the field is date-only ISO text (`2024`, `2024-03`, or `2024-03-15`), matching the temporal axis. Null, blank and unparseable text values are ignored for this test. Datetimes, Date objects and numbers use local time by default. Set `utc: false` for local time or `utc: true` for UTC explicitly.
 
 A histogram is a bin plus a count aggregate, which is what `mark: 'histogram'` desugars to:
 
@@ -5072,7 +5079,7 @@ const spec = {
 };
 ```
 
-Add a `color` encoding to split into series. Multi-series area charts default to **stacked** composition (`stack: 'zero'`), Vega-Lite aligned. Pass `encoding.y.stack: null` (or `false`) to opt into overlap mode instead — translucent gradient fills layered on a shared baseline, so each series's curve stays readable, comparison-first rather than composition-first.
+Add a `color` encoding to split into series. Multi-series areas stack by default (`stack: 'zero'`) and label bands by name at the last x, falling back to a legend when the labels do not fit. Set `endpointLabels: false` to opt out. With `stack: null` or `false`, series overlap: one has a gradient, two have flat 0.12 fills, and three or more draw lines only. With highlights, muted series have no fill, one highlighted series has a gradient and two or more have flat 0.12 fills. Set `markDef.fill` or `markDef.fillOpacity` to override these defaults. Interval bands with `y2` are unchanged.
 
 Area paths follow the same missing-value gap rule as lines. An isolated published observation renders as a point instead of a degenerate filled path; for an ungrouped interval band with `y` and `y2`, it renders as a vertical rule spanning both bounds rather than a point on the lower bound. Null observations stay missing. An area path describes its series or band, so use constant series text and a point layer for per-observation descriptions.
 
@@ -5143,7 +5150,7 @@ With `stack: 'normalize'`, segment value labels show each segment's share of the
 
 When a bar or column chart has a `color` encoding, values are **stacked by default** (one segment per series, stacked from zero). Control this with the `stack` property on the quantitative encoding channel.
 
-> **Area charts follow the same default.** Multi-series area also stacks by default (`stack: 'zero'`). Set `stack: null` to opt into overlap mode instead — translucent gradients per series on a shared zero baseline, comparison-first rather than composition-first. The `stack` property and its values otherwise behave the same way for area charts.
+> **Area charts follow the same default.** Multi-series areas stack by default (`stack: 'zero'`). Set `stack: null` for overlap; fill depends on series count and highlight, as described in [Area](#area).
 
 ### Grouped (side-by-side) bars
 

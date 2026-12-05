@@ -10,6 +10,10 @@
 
 | Looking for... | File |
 |---|---|
+| SVG graphic and accessible controls | `packages/vanilla/src/a11y/graphic-root.ts` → `wrapGraphic()` separates the named graphic from focusable controls. |
+| Area stack order | `packages/engine/src/data/area-stack-order.ts` → `resolveAreaStackOrder()`; reorder crossfades in `packages/vanilla/src/transition/area-reorder.ts`. |
+| Flat stacked-area diagnostic | `packages/engine/src/design/stacked-area-diagnostic.ts` → `stackedAreaDiagnostics()`. |
+| Date-only UTC inference | `packages/engine/src/data/date-only.ts` → `isDateOnlyField()`, shared by temporal scales and timeUnit. |
 | Measured bar value modes and common facet value columns | `packages/engine/src/charts/bar/label-plan.ts`; frame ownership in `layout/frame.ts`, validation in `compiler/validation/label-placement.ts`. |
 | Endpoint observation provenance, shared precision and interior area labels | `packages/engine/src/endpoint-labels/{observations,source,precision,formatter,interior}.ts`; `predict.ts` and `compute.ts` share formatting and host measurement. |
 | Measured horizontal axis title headers and authored angle footprint | `packages/engine/src/layout/axis-title-plan.ts`; reserved by frame/plan, positioned by `layout/axes.ts`. |
@@ -242,7 +246,7 @@
 | v9 migration guide | `docs/migrating-v9.md` (default changes, edit transactions, theme merging, removed forms, and styling migration modes) |
 | v8 migration guide | `docs/migrating-v8.md` (breaking changes, before/after specs, jq codemods). Keep in sync with the deprecation warnings. |
 | Dashboard usage guide (tile sizing, sparkline KPI cards, metrics vs HTML stat cards, chrome economy, watermark auto-hide rules, grid composition, BarList/DataTable in tiles) | `docs/dashboards.md` |
-| VL-idiom sugar + deprecation warnings | `packages/engine/src/compile/spec-sugar.ts` (`expandSpecSugar`, `emitSpecWarnings`) — stack default, theta→y mirroring (theta is the only authored arc/waffle/parliament value channel; the engine still reads `y` internally), `$schema`. Retired v8 forms (dead channels `radius`/`shape`/`href`/`order`, authored `y` on theta marks, annotation `type: 'rule'`, spec `darkMode`, `mark.render`, etc.) are rejected before sugar by `compiler/removed-spec-fields.ts` → `collectRemovedSpecErrors`. All of these run pre-validation so canonical form is all `compiler/normalize.ts`/`validate.ts` ever see. Tests: `engine/src/__tests__/spec-sugar.test.ts`, `compiler/__tests__/v9-removed-fields.test.ts`. |
+| VL-idiom sugar + deprecation warnings | `packages/engine/src/compile/spec-sugar.ts` (`expandSpecSugar`, `emitSpecWarnings`) — stack default, theta→y mirroring (theta is the only authored arc/waffle/parliament value channel; the engine still reads `y` internally), `$schema`. Retired v8 forms (dead channels `radius`/`shape`/`href`, authored `y` on theta marks, annotation `type: 'rule'`, spec `darkMode`, `mark.render`, etc.) are rejected before sugar by `compiler/removed-spec-fields.ts` → `collectRemovedSpecErrors`. All of these run pre-validation so canonical form is all `compiler/normalize.ts`/`validate.ts` ever see. Tests: `engine/src/__tests__/spec-sugar.test.ts`, `compiler/__tests__/v9-removed-fields.test.ts`. |
 
 ## Package responsibilities (one-liner each)
 

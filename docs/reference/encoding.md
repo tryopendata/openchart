@@ -23,6 +23,7 @@ interface Encoding {
   size?: EncodingChannel;
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
+  order?: OrderEncoding; // area stack order only
   description?: DescriptionEncoding;
   facet?: FacetChannel;   // small multiples -- see Faceting
   row?: FacetChannel;     // vertical facet stack -- see Faceting
@@ -43,11 +44,15 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
 | `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
-| `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| null` | `'zero'` for bar/column/area (Vega-Lite aligned) | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped/dodged bars, or overlap gradients for area). `'normalize'` for 100% stacked. `'center'` for streamgraph. |
+| `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| null` | `'zero'` for bar/column/area (Vega-Lite aligned) | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped/dodged bars, or overlapping areas). `'normalize'` for 100% stacked. `'center'` for streamgraph. |
 
 `interval` is accepted only on temporal position channels (`x`, `y`, `x2` or `y2`) of `bar` marks; rect, errorbar and other channel/mark combinations are rejected. A numeric interval must be finite, positive milliseconds. Temporal bars use the interval to size bands around timestamps on a continuous time scale.
 
 Omission first looks for a calendar cadence (year, quarter, month, week, then day) whose smallest observed gap is one unit and whose other gaps are whole units. This preserves weekly cadence across daylight-saving changes and month-end runs. Otherwise it uses the smallest positive millisecond difference. With fewer than two distinct dates, it falls back to one day and warns. Dates whose spacing is not aligned with the chosen interval produce a warning. Calendar intervals follow the scale's local-time or UTC interpretation; month-based offsets clamp to the target month's last day. Numeric intervals are fixed durations.
+
+### Area stack order
+
+`encoding.order` takes `{ field, type?, sort? }` on area marks. It sorts series by the field value at each series' last x (for quantitative or temporal x); `sort` is `'ascending'` by default or `'descending'`. Without an order channel, highlighted series stack first in their first-seen order, except with `stack: 'center'`; otherwise first-seen order is retained. An explicit order takes precedence over highlight ordering. Direct use on other marks fails validation; an order inherited from a layer parent is ignored by non-area children. `migrateSpecV8` strips the channel, so add it after migration if needed.
 
 ### Sort order
 
