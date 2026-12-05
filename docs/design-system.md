@@ -269,9 +269,12 @@ one-third gap-to-bar-width ratio.
 A slot-1 (cyan) line stroke on a light canvas is darkened through
 `adaptForLightLineStroke` (see Color above).
 
-**Areas.** Solo-series gradient stops fade 20% → 0% opacity top to bottom;
-overlapping multi-series areas use a lighter 14% → 0% (a heavier wash
-competes with the lines drawn over it). Stacked areas render flat at 92%
+**Areas.** Solo-series gradient stops fade 20% → 0% opacity top to bottom.
+For overlapping areas without `y2`, two series use flat 0.12 fills and three
+or more draw lines only. With highlights, muted series have no fill; one
+highlight keeps the solo gradient and two or more use flat 0.12 fills. Authors
+can override the fill with `markDef.fill` or `markDef.fillOpacity`. Interval
+bands with `y2` keep their gradients. Stacked areas render flat at 92%
 fill opacity with no gradient, because a vertical gradient inside a stacked band
 reads as a value change within the band, so every editorial reference
 stacks flat. (Stacked areas do not get the 1px background seam bars use:
@@ -512,7 +515,7 @@ break; each is a value a spec can still override.
 | `borderRadius` | 2 (marks and containers) | 8 for containers and tooltips; marks use a fixed 2px on the value end only |
 | Gridline alpha | 0.10 light / 0.05 dark | 0.08 / 0.06; `--oc-axis` is now a 0.14 hairline |
 | Bar band padding | 0.35 | 0.25 |
-| Area gradient | 0.35 to 0 | 0.20 to 0 solo, 0.14 overlapping, stacked areas flat |
+| Area fill | 0.35 to 0 gradient | 0.20 to 0 solo gradient; two overlapping series at 0.12, three or more lines only; stacked areas flat |
 | Line stroke | 1.5px, 3.5px endpoint dot | 2px, 4px dot, round joins |
 | Scatter | 0.7 opacity, 1px stroke | 0.85 under 200 points (0.6 above), 1.5px knockout stroke |
 | Pie labels | name only, 10px | name and percent, 11px, theme font |

@@ -90,7 +90,7 @@ Pass `{ rowHover: true }` to `createChart` or the `rowHover` prop on any Chart w
 
 ### Stacked-area identification
 
-Stacked areas now anchor endpoints at the band midpoint. Interior series names remain opt-in:
+Stacked areas now label bands by name at the last x by default, with a legend fallback when the column cannot fit. Highlighted stacks label only highlighted series. Set `endpointLabels: false` to opt out. Migrated v8 specs get this default too. Endpoints anchor at the band midpoint; interior series names remain opt-in:
 
 ```ts
 endpointLabels: { anchor: 'band', placement: 'interior' }
@@ -379,7 +379,8 @@ Retired spec forms are now validation errors, and removed imports stop compiling
 | `theme.chrome.title: '#333'` and other theme chrome strings | `theme.chrome.title: { color: '#333' }` |
 | Spec `darkMode` | Mount/component `darkMode` option |
 | `mark.render` | Mount/component `renderer` option |
-| `encoding.radius`, `shape`, `href`, `order` | Remove them; these channels had no renderer |
+| `encoding.radius`, `shape`, `href` | Remove them; these channels had no renderer |
+| `encoding.order` | Now supported on area marks for stack order; `migrateSpecV8` still strips it. Add it after migration to use it. Other marks reject a directly authored order. |
 | `animation: 'legacy'` / `animation.preset: 'legacy'` | Use `true` / omit `preset`; omitting animation itself still disables it |
 | `labels.offsets` and legacy line-end series labels (`labels.density` no longer draws anything on line or area marks) | `endpointLabels` |
 | `TOP_PAD_NARROW_MAX`, `LABEL_GAP_NARROW_MAX` imports | `NARROW_VIEWPORT_MAX` |

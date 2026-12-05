@@ -123,14 +123,16 @@ and all other properties.
 
 ## 3. Remove dead encoding channels: `shape`, `radius`, `href`, `order`
 
+This section describes the v8 change. `encoding.order` is now supported on area marks for stack order, but `migrateSpecV8` still strips it to preserve v8 behavior. Add it after migration if you want to reorder an area stack; directly authored order on other marks is rejected.
+
 **What changed:** These four encoding channels were removed from the
 `Encoding` TypeScript interface. They were never implemented. Setting them
 in v7 compiled but had no effect on rendering.
 
-**Runtime behavior:** The engine strips them silently and logs a warning per
+**Runtime behavior in v8:** The engine stripped them and logged a warning per
 channel, e.g.: `[openchart] encoding.shape was removed in v8.`
 
-**TypeScript behavior:** Build fails if your code references
+**TypeScript behavior in v8:** The build failed if your code referenced
 `encoding.shape`, `encoding.radius`, `encoding.href`, or `encoding.order`.
 
 **Search for:** Any of these strings in spec objects:
@@ -139,7 +141,7 @@ channel, e.g.: `[openchart] encoding.shape was removed in v8.`
 - `encoding.href` or `href:` inside an encoding object
 - `encoding.order` or `order:` inside an encoding object
 
-**Fix:** Delete the property. These channels never did anything, so removing
+**Fix for v8:** Delete the property. These channels never did anything in v8, so removing
 them is safe. If you were trying to achieve something with them:
 - `radius` -> use `mark.innerRadius` / `mark.outerRadius` for donut sizing
 - `shape` -> use `encoding.color` or `encoding.strokeDash` to differentiate
