@@ -98,7 +98,7 @@ it.each([
   { annotations: [{ type: 'rule', y: 2 }] },
   { annotations: [{ type: 'text', x: 1, y: 2, text: 'Peak', label: 'Peak' }] },
   { theme: { chrome: { title: '#000000' } } },
-  ...['radius', 'shape', 'href', 'order'].map((key) => ({
+  ...['radius', 'shape', 'href'].map((key) => ({
     encoding: { ...base.encoding, [key]: { field: 'x' } },
   })),
 ])('rejects retired forms and accepts their migrated result: %j', (patch) => {
@@ -157,4 +157,62 @@ it('scopes annotation label to range and refline annotations', () => {
     reason: 'Removed: label had no effect on text annotations.',
   });
   expect(validateSpec(migrated.spec).valid).toBe(true);
+});
+
+const order = { field: 'x' };
+const area = { ...base, mark: 'area', encoding: { ...base.encoding, order } };
+const orderError = { path: '/encoding/order', message: 'encoding.order applies to area marks' };
+const orderErrors = (spec: unknown) =>
+  validateSpec(spec).errors.map(({ path, message }) => ({ path, message }));
+
+it('accepts order on area and rejects it when authored on other marks', () => {
+  expect(orderErrors(area)).toEqual([]);
+  for (const mark of ['bar', { type: 'line' }, 'point']) {
+    const nonArea = {
+      ...area,
+      mark,
+      encoding: { ...area.encoding, x: { field: 'x', type: 'ordinal' } },
+    };
+    expect(orderErrors(nonArea)).toEqual([orderError]);
+    expect(() => compileChart(nonArea, { width: 680, height: 400 })).toThrow(orderError.message);
+  }
+});
+
+it('ignores parent order on a line layer but rejects order authored on that child', () => {
+  const layered = {
+    data: area.data,
+    encoding: { ...area.encoding, x: { field: 'x', type: 'ordinal' }, order: { field: 'rank' } },
+    layer: [{ mark: 'area', data: [{ x: 1, y: 2, rank: 1 }] }, { mark: 'line' }],
+  };
+  expect(orderErrors(layered)).toEqual([]);
+  const authored = { ...layered, layer: [layered.layer[0], { mark: 'line', encoding: { order } }] };
+  expect(orderErrors(authored)).toEqual([{ ...orderError, path: '/layer/1/encoding/order' }]);
+});
+
+it('validates the shape of shared order only on area leaves that inherit it', () => {
+  const layered = {
+    data: base.data,
+    encoding: { ...base.encoding, x: { field: 'x', type: 'ordinal' }, order: 'x' },
+  };
+  expect(orderErrors({ ...layered, layer: [{ mark: 'line' }] })).toEqual([]);
+  expect(orderErrors({ ...layered, layer: [{ mark: 'area' }, { mark: 'line' }] })).toEqual([
+    { path: '/encoding/order', message: 'encoding.order must be an object.' },
+  ]);
+});
+
+it.each([
+  [{ field: 'unknown' }, '/encoding/order/field', 'DATA_FIELD_MISSING'],
+  [{ field: 'x', sort: 'sideways' }, '/encoding/order/sort', 'INVALID_VALUE'],
+  [{ field: 'x', type: 'date' }, '/encoding/order/type', 'INVALID_VALUE'],
+  [{}, '/encoding/order/field', 'MISSING_FIELD'],
+  [null, '/encoding/order', 'INVALID_TYPE'],
+  ['x', '/encoding/order', 'INVALID_TYPE'],
+])('validates the order channel %j', (input, path, code) => {
+  const spec = { ...area, encoding: { ...area.encoding, order: input } };
+  expect(validateSpec(spec).errors.map(({ path, code }) => [path, code])).toEqual([[path, code]]);
+});
+
+it('rejects order authored in a non-area breakpoint override', () => {
+  const point = { ...base, overrides: { full: { encoding: { order } } } };
+  expect(orderErrors(point)).toEqual([{ ...orderError, path: '/overrides/full/encoding/order' }]);
 });

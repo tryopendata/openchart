@@ -1,5 +1,6 @@
 import { encodePointerToken } from '@opendata-ai/openchart-core';
 import type { ValidationError } from './types';
+import { VALID_FIELD_TYPES } from './validation/helpers';
 
 type Node = Record<string, unknown>;
 const node = (value: unknown): Node | undefined =>
@@ -7,8 +8,49 @@ const node = (value: unknown): Node | undefined =>
     ? (value as Node)
     : undefined;
 
+/** Check the options shared by authored channels and breakpoint patches. */
+export function validateAreaOrderShape(
+  value: unknown,
+  errors: ValidationError[],
+  path = '/encoding/order',
+): void {
+  const order = node(value);
+  if (!order) {
+    errors.push({
+      code: 'INVALID_TYPE',
+      path,
+      message: 'encoding.order must be an object.',
+      suggestion: 'Use encoding.order: { field: "column" }.',
+    });
+    return;
+  }
+  if (order.sort !== undefined && order.sort !== 'ascending' && order.sort !== 'descending') {
+    errors.push({
+      code: 'INVALID_VALUE',
+      path: `${path}/sort`,
+      message: 'encoding.order.sort must be "ascending" or "descending".',
+      suggestion: 'Use "ascending" or "descending".',
+    });
+  }
+  if (
+    order.type !== undefined &&
+    (typeof order.type !== 'string' || !VALID_FIELD_TYPES.has(order.type))
+  ) {
+    errors.push({
+      code: 'INVALID_VALUE',
+      path: `${path}/type`,
+      message: 'encoding.order.type must be a field type.',
+      suggestion: `Use one of: ${[...VALID_FIELD_TYPES].join(', ')}.`,
+    });
+  }
+}
+
 /** Reject retired authoring forms before sugar can hide them. Migration accepts raw v8 input. */
-export function collectRemovedSpecErrors(value: unknown, prefix = ''): ValidationError[] {
+export function collectRemovedSpecErrors(
+  value: unknown,
+  prefix = '',
+  inheritedMark?: unknown,
+): ValidationError[] {
   const spec = node(value);
   if (!spec) return [];
   const errors: ValidationError[] = [];
@@ -32,9 +74,28 @@ export function collectRemovedSpecErrors(value: unknown, prefix = ''): Validatio
   const mark = node(spec.mark);
   if (mark && 'render' in mark) reject('mark/render', 'Use the renderer mount option.');
   const encoding = node(spec.encoding);
-  for (const key of ['radius', 'shape', 'href', 'order'])
+  for (const key of ['radius', 'shape', 'href'])
     if (encoding && key in encoding) reject(`encoding/${key}`, 'This channel has no renderer.');
   const markType = typeof spec.mark === 'string' ? spec.mark : mark?.type;
+  const orderMark = markType ?? inheritedMark;
+  if (encoding?.order !== undefined) {
+    const path = `${prefix}/encoding/order`;
+    if (
+      orderMark !== 'area' &&
+      !Array.isArray(spec.layer) &&
+      (orderMark !== undefined || spec.type)
+    ) {
+      errors.push({
+        code: 'INVALID_VALUE',
+        path,
+        message: 'encoding.order applies to area marks',
+        suggestion: 'Remove encoding.order from this mark.',
+      });
+    } else if (inheritedMark === 'area') {
+      // Breakpoint patches do not go through the regular chart channel walk.
+      validateAreaOrderShape(encoding.order, errors, path);
+    }
+  }
   // Sugar mirrors theta into y, so only a y that disagrees with theta is authored.
   if (
     ['arc', 'waffle', 'parliament'].includes(String(markType)) &&
@@ -70,6 +131,7 @@ export function collectRemovedSpecErrors(value: unknown, prefix = ''): Validatio
       ...collectRemovedSpecErrors(
         override,
         `${prefix}/overrides/${encodePointerToken(breakpoint)}`,
+        orderMark,
       ),
     );
   return errors;

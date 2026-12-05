@@ -164,6 +164,8 @@ export interface AreaTween {
   crossfade?: boolean;
   fromOpacity?: number;
   toOpacity?: number;
+  /** Top strokes and dots that fade with a reordered stack's bands. */
+  opacityPeers?: SVGElement[];
   /** Fill opacity endpoints when a highlight/mute transition changes band opacity. */
   fromFillOpacity?: number;
   toFillOpacity?: number;

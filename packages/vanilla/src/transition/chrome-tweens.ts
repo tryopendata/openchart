@@ -51,6 +51,12 @@ export function buildColorTweens(
   tweens: Tween[],
 ): void {
   type Colored = { key?: string; fill?: unknown; stroke?: unknown };
+  // Crossfading areas already show the two endpoint paints on their own paths.
+  const fadingAreas = new Set(
+    tweens.flatMap((tween) =>
+      tween.tweenType === 'area' && tween.kind === 'enter' ? [tween.el] : [],
+    ),
+  );
   const prevByKey = new Map<string, Colored>();
   for (const m of prevLayout.marks as Colored[]) {
     if (m.key) prevByKey.set(m.key, m);
@@ -62,7 +68,7 @@ export function buildColorTweens(
     if (!prev) continue;
 
     const group = dom.any(next.key);
-    if (!group) continue;
+    if (!group || fadingAreas.has(group)) continue;
 
     for (const attr of ['fill', 'stroke'] as const) {
       const from = prev[attr];
