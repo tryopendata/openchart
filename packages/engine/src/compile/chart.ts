@@ -210,7 +210,15 @@ export function compileChartInternal(
       data: chartSpec.data,
       encoding: chartSpec.encoding,
     } as ChartSpec;
+    // The shared-axis frame combines rows from all layers. Stacked-area
+    // warnings belong to its leaf compiles, which use the frozen plot.
+    // Independent-axis compiles use leaf data and carry a right-axis reserve.
+    const isSharedLayerFrame =
+      options.layered &&
+      options.frozenBudget === undefined &&
+      options.rightAxisReserve === undefined;
     for (const diagnostic of diagnoseChart(diagnosticSpec, layout)) {
+      if (isSharedLayerFrame && diagnostic.code === 'area.stacked-flat') continue;
       if (diagnostic.fix) diagnostic.fix.precondition = JSON.stringify(spec);
       options.onDiagnostic(diagnostic);
     }
