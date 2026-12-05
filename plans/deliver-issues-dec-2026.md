@@ -103,6 +103,7 @@ Apply the shared contract to `table-svg-renderer.ts:156`, `sankey-renderer.ts:52
 Demo: render `plans/requests/area-charts/stacked-energy.spec.json` and `overlap-revenue.spec.json` with and without `color.highlight`, light and dark, at 720 and 375 wide; labels inside the viewBox, Renewables on the baseline when highlighted, overlap chart reads as lines. `TZ=America/New_York` run of the #174 repro matches `TZ=UTC`.
 Depends on: phase 1
 Scaffold: 7b485dca536db3d05cb97844219bdbce97dd9544
+Tag: deliver-issues-dec-2026-phase-2
 
 Test cases (lanes write them first):
 - Order: `encoding.order: { field: 'source' }` sorts series by that field; `sort: 'descending'` reverses; numeric order fields compare each series' last-x row value; ties keep first-seen order; `type` accepted.
@@ -133,8 +134,8 @@ Scaffold: bf972a4a824447ffc0f907dcee9d1eb1520f44ec (no contracts; lanes branch f
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | packages/engine/src/annotations/resolve-refline.ts, packages/vanilla/src/renderers/annotations.ts, packages/engine/src/annotations/__tests__/annotation-opacity.test.ts, packages/vanilla/src/__tests__/annotation-opacity.test.ts, packages/engine/src/compiler/__tests__/normalize.test.ts, packages/engine/src/__tests__/__snapshots__/compile-snapshot.test.ts.snap, packages/engine/src/compiler/normalize.ts | packages/engine/src/annotations/resolve-range.ts | | terra | running | foreman/issues-3a | opacity tests pass |
-| b | M | packages/vanilla/src/table-svg-renderer.ts, packages/core/src/styles/table.css, e2e/invariants/table-static-parity.spec.ts | packages/engine/src/tables/compile-table.ts | | sol | running | foreman/issues-3b | parity spec green on webkit-mobile and the three chromium projects |
+| a | S | packages/engine/src/annotations/resolve-refline.ts, packages/vanilla/src/renderers/annotations.ts, packages/engine/src/annotations/__tests__/annotation-opacity.test.ts, packages/vanilla/src/__tests__/annotation-opacity.test.ts, packages/engine/src/compiler/__tests__/normalize.test.ts, packages/engine/src/__tests__/__snapshots__/compile-snapshot.test.ts.snap, packages/engine/src/compiler/normalize.ts | packages/engine/src/annotations/resolve-range.ts | | terra | merged | foreman/issues-3a | opacity tests pass |
+| b | M | packages/vanilla/src/table-svg-renderer.ts, packages/core/src/styles/table.css, e2e/invariants/table-static-parity.spec.ts | packages/engine/src/tables/compile-table.ts | | sol | merged | foreman/issues-3b | parity spec green on webkit-mobile and the three chromium projects |
 | c | M | packages/vanilla/src/static-png.ts, packages/vanilla/src/static-measure.ts, packages/vanilla/src/__tests__/static-png-hyphen.test.ts | packages/vanilla/src/__tests__/static-measure.test.ts | | sol | running | foreman/issues-3c | hyphen test passes; existing static-png tests pass |
 
 - Lane a (#173): `resolveRefLineAnnotation` returns `opacity: annotation.opacity` (return at ~171-180). In `renderAnnotation` (`annotations.ts:132`), when opacity is set, wrap all of the annotation's children (rule, label, text, subtitle, dot, connector via `renderCurvedConnector` :262, arrowhead :300, background plate :368-378, halo :380) in one inner `<g opacity>` inside `.oc-annotation`, so it composites as one piece and the entrance animation on the outer group can't override it. Range keeps its rect `fill-opacity` (no double application). Grep for child selectors on `.oc-annotation` and for `updateAnnotationGeometry` (:430-470) lookups that assume direct children. Mutations: opacity on the outer `<g>`; per-child opacity (dot over connector darkens); range gets both; drag path loses the wrapper.
