@@ -1,8 +1,34 @@
 import type { ChartLayout } from '@opendata-ai/openchart-core';
+import { makeGhost } from '../motion/element-tween';
+import { createSVGElement } from '../renderers/svg-dom';
 import type { GeometrySnapshot } from './types';
 
 /** A waiting label's fade once its mark has landed; the entrance's label fade. */
 export const LABEL_FADE_MS = 260;
+
+/** Capture the painted departures while the old SVG still holds their positions. */
+export function captureEndpointExits(svg: SVGElement, next: ChartLayout): SVGElement | undefined {
+  let layer: SVGElement | undefined;
+  const labels = next.endpointLabels;
+  for (const element of svg.querySelectorAll<SVGElement>('[data-endpoint-key]')) {
+    const side = element.getAttribute('data-endpoint-side');
+    const entries =
+      side === 'leading'
+        ? labels?.leading
+        : side === 'trailing'
+          ? labels?.entries
+          : labels?.interior;
+    const key = element.getAttribute('data-endpoint-key');
+    if (entries?.some((entry) => entry.seriesKey === key)) continue;
+    if (!layer) {
+      layer = createSVGElement('g');
+      layer.setAttribute('class', 'oc-endpoint-labels');
+      layer.setAttribute('aria-hidden', 'true');
+    }
+    makeGhost(element, layer).removeAttribute('data-endpoint-key');
+  }
+  return layer;
+}
 
 /**
  * Attached text and endpoint markers follow the same sampled progress as marks.
@@ -15,7 +41,12 @@ export function buildLabelMotion(
   previous: ChartLayout,
   next: ChartLayout,
   snapshot?: GeometrySnapshot,
+  endpointExits?: SVGElement,
 ) {
+  const departing = Array.from(endpointExits?.children ?? [], (element) => {
+    const ghost = element as SVGElement;
+    return { ghost, opacity: Number(ghost.style.opacity || 1) };
+  });
   const attributes: Array<{
     element: Element;
     name: string;
@@ -131,6 +162,8 @@ export function buildLabelMotion(
       }
       for (const item of attributes)
         item.element.setAttribute(item.name, String(item.from + (item.to - item.from) * value));
+      for (const { ghost, opacity } of departing)
+        ghost.style.opacity = String(opacity * (1 - value));
       for (const group of enteringGroups) {
         if (value >= 1) {
           group.style.removeProperty('opacity');

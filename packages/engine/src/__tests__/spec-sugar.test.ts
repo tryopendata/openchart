@@ -655,7 +655,8 @@ describe('removed fields and retained warnings', () => {
       ...base,
       encoding: { ...base.encoding, order: { field: 'value', type: 'quantitative' } },
     };
-    const message = /^Invalid spec:\nencoding.order applies to area marks$/;
+    const message =
+      /^Invalid spec:\nSpec error: encoding\.order applies to area marks, not "bar"\. Remove it or use mark: "area"\.$/;
     const warnings: string[] = [];
     expect(() => compileChart(spec, OPTIONS)).toThrow(message);
     expect(() => expandSpecSugar(spec, warnings)).toThrow(message);

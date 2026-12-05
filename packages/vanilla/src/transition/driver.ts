@@ -81,6 +81,8 @@ export function runTransition(args: {
   onComplete: () => void;
   /** Snapshot from a cancelled in-flight transition for retargeting. */
   fromSnapshot?: GeometrySnapshot;
+  /** Detached endpoint ghosts captured before the destination SVG was reconciled. */
+  endpointExits?: SVGElement;
   /**
    * Suppress the internal rAF loop; the caller drives the transition via
    * `handle.step(elapsedMs)`. Used by headless frame capture. `onComplete` is
@@ -327,8 +329,12 @@ export function runTransition(args: {
   // ones hold steady instead of blinking.
   buildAnnotationTweens(svg, prevLayout, nextLayout, tweens, args.settledAnnotations);
 
-  // Surviving labels follow the same sampled geometry as their marks.
-  const labelMotion = buildLabelMotion(svg, prevLayout, nextLayout, fromSnapshot);
+  const { endpointExits } = args;
+  if (endpointExits) {
+    (svg.querySelector('.oc-graphic') ?? svg).appendChild(endpointExits);
+    ghosts.push(endpointExits);
+  }
+  const labelMotion = buildLabelMotion(svg, prevLayout, nextLayout, fromSnapshot, endpointExits);
   labelMotion.apply(0);
 
   // Exits first: when marks are removed, survivors hold until the ghosts have

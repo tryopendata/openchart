@@ -92,7 +92,9 @@ describe('area.stacked-flat', () => {
         onDiagnostic: (report) => reports.push(report),
       },
     );
-    expect(reports.filter((report) => report.code === warning.code)).toEqual([warning]);
+    expect(reports.filter((report) => report.code === warning.code)).toEqual([
+      { ...warning, path: '/layer/1/encoding/y/stack' },
+    ]);
   });
 
   it('reports a primary stacked area once when it shares an axis with a line layer', () => {
@@ -102,7 +104,22 @@ describe('area.stacked-flat', () => {
       { layer: [input, { ...input, mark: 'line' }] },
       { ...dimensions, onDiagnostic: (report) => reports.push(report) },
     );
-    expect(reports.filter((report) => report.code === warning.code)).toEqual([warning]);
+    expect(reports.filter((report) => report.code === warning.code)).toEqual([
+      { ...warning, path: '/layer/0/encoding/y/stack' },
+    ]);
+  });
+
+  it('reports a nested area at its authored path even when it is the only leaf', () => {
+    const input = area({ A: [60, 61], B: [39, 39] }, 'zero');
+    const reports: DesignDiagnostic[] = [];
+    compileLayer(
+      { layer: [{ layer: [input] }] },
+      { ...dimensions, onDiagnostic: (report) => reports.push(report) },
+    );
+    expect(reports.filter((report) => report.code === warning.code)).toEqual([
+      { ...warning, path: '/layer/0/layer/0/encoding/y/stack' },
+    ]);
+    expect(callbacks(input)).toEqual([warning]);
   });
 
   it('does not diagnose flat line data as part of the primary stacked area', () => {
@@ -131,7 +148,10 @@ describe('area.stacked-flat', () => {
       },
       { ...dimensions, onDiagnostic: (report) => reports.push(report) },
     );
-    expect(reports.filter((report) => report.code === warning.code)).toEqual([warning, warning]);
+    expect(reports.filter((report) => report.code === warning.code)).toEqual([
+      { ...warning, path: '/layer/0/encoding/y/stack' },
+      { ...warning, path: '/layer/1/encoding/y/stack' },
+    ]);
   });
 
   it('stays silent when one series moves 30% of the axis', () => {

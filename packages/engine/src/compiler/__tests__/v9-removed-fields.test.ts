@@ -161,7 +161,10 @@ it('scopes annotation label to range and refline annotations', () => {
 
 const order = { field: 'x' };
 const area = { ...base, mark: 'area', encoding: { ...base.encoding, order } };
-const orderError = { path: '/encoding/order', message: 'encoding.order applies to area marks' };
+const orderError = (mark: string, path = '/encoding/order') => ({
+  path,
+  message: `Spec error: encoding.order applies to area marks, not "${mark}". Remove it or use mark: "area".`,
+});
 const orderErrors = (spec: unknown) =>
   validateSpec(spec).errors.map(({ path, message }) => ({ path, message }));
 
@@ -173,8 +176,9 @@ it('accepts order on area and rejects it when authored on other marks', () => {
       mark,
       encoding: { ...area.encoding, x: { field: 'x', type: 'ordinal' } },
     };
-    expect(orderErrors(nonArea)).toEqual([orderError]);
-    expect(() => compileChart(nonArea, { width: 680, height: 400 })).toThrow(orderError.message);
+    const error = orderError(typeof mark === 'string' ? mark : mark.type);
+    expect(orderErrors(nonArea)).toEqual([error]);
+    expect(() => compileChart(nonArea, { width: 680, height: 400 })).toThrow(error.message);
   }
 });
 
@@ -186,7 +190,7 @@ it('ignores parent order on a line layer but rejects order authored on that chil
   };
   expect(orderErrors(layered)).toEqual([]);
   const authored = { ...layered, layer: [layered.layer[0], { mark: 'line', encoding: { order } }] };
-  expect(orderErrors(authored)).toEqual([{ ...orderError, path: '/layer/1/encoding/order' }]);
+  expect(orderErrors(authored)).toEqual([orderError('line', '/layer/1/encoding/order')]);
 });
 
 it('validates the shape of shared order only on area leaves that inherit it', () => {
@@ -214,5 +218,13 @@ it.each([
 
 it('rejects order authored in a non-area breakpoint override', () => {
   const point = { ...base, overrides: { full: { encoding: { order } } } };
-  expect(orderErrors(point)).toEqual([{ ...orderError, path: '/overrides/full/encoding/order' }]);
+  expect(orderErrors(point)).toEqual([orderError('point', '/overrides/full/encoding/order')]);
+});
+
+it('validates order on an authored density mark before sugar expansion', () => {
+  const spec = { ...base, mark: 'density' };
+  expect(orderErrors({ ...spec, encoding: { ...spec.encoding, order } })).toEqual([]);
+  expect(orderErrors({ ...spec, encoding: { ...spec.encoding, order: 'x' } })).toEqual([
+    { path: '/encoding/order', message: 'encoding.order must be an object.' },
+  ]);
 });
