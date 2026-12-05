@@ -142,7 +142,11 @@ export function frameSpacing(ctx: FrameContext): FrameSpacing {
 }
 
 /** The figure's outside reference reserve, its right lane inset to the chrome padding. */
-export function frameReference(ctx: FrameContext, spacing: FrameSpacing): ReferenceReserve {
+export function frameReference(
+  ctx: FrameContext,
+  spacing: FrameSpacing,
+  endpointLabelsDemoted?: boolean,
+): ReferenceReserve {
   const reference = chromeInsetReference(
     ctx.reserves.reference,
     ctx.spec.annotations,
@@ -158,13 +162,14 @@ export function frameReference(ctx: FrameContext, spacing: FrameSpacing): Refere
   const suppression = resolveSuppression(ctx.spec, {
     seriesCount: countColorSeries(ctx.spec),
     labelsHiddenByStrategy: ctx.strategy?.labelMode === 'none',
+    endpointLabelsDemoted,
   });
-  const endpointWidth = predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText);
+  const endpointWidth = suppression.showEndpointLabels
+    ? predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText)
+    : 0;
   const endpointReserve = endpointWidth + ctx.theme.spacing.endpointColumnGap;
   const available =
-    suppression.showEndpointLabels && endpointWidth > 0 && endpointReserve <= fixedRight
-      ? fixedRight - endpointReserve
-      : fixedRight;
+    endpointWidth > 0 && endpointReserve <= fixedRight ? fixedRight - endpointReserve : fixedRight;
   return reference.right > available ? { ...reference, right: 0 } : reference;
 }
 
@@ -275,7 +280,7 @@ export function createFrame(
   const { width, height } = options;
   const spacing = frameSpacing(ctx);
   const { padding, hPad, axisMargin, topPad, isRadial, chromeMode, chromeLayout } = spacing;
-  const reference = frameReference(ctx, spacing);
+  const reference = frameReference(ctx, spacing, measures.endpointLabelsDemoted);
   const noteBand = Math.max(
     ctx.reserves.noteBand,
     measures.endpointLabelsDemoted ? (ctx.reserves.endpointSummaryBand ?? 0) : 0,

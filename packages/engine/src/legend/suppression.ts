@@ -1,7 +1,5 @@
 /** Series identification uses two independent surfaces: legend and endpoint column. */
 
-import type { Encoding } from '@opendata-ai/openchart-core';
-
 import type { NormalizedChartSpec } from '../compiler/types';
 
 /** Result of the suppression resolution. */
@@ -18,7 +16,7 @@ export interface SuppressionContext {
   seriesCount: number;
   /** True when responsive strategy strips inline labels (compact breakpoint). */
   labelsHiddenByStrategy: boolean;
-  /** When true, endpoint labels are demoted because they don't fit at the current width. */
+  /** When true, endpoint labels are demoted because they don't fit in the frame. */
   endpointLabelsDemoted?: boolean;
 }
 
@@ -87,6 +85,12 @@ export function isStackedColumn(spec: NormalizedChartSpec): boolean {
   );
 }
 
+/** Areas with a quantitative y stack, including the implicit zero stack. */
+export function isStackedArea(spec: NormalizedChartSpec): boolean {
+  const y = spec.encoding.y;
+  return spec.markType === 'area' && !!y && y.stack !== null && y.stack !== false;
+}
+
 /**
  * Resolve legend and endpoint visibility from spec + context.
  *
@@ -109,7 +113,9 @@ export function resolveSuppression(
   // author who wrote endpointLabels config keeps the column at 320px.
   //
   const strategyHidesEndpoint = ctx.labelsHiddenByStrategy && !endpointLabelsExplicitlyOn(spec);
-  if (!isMultiSeries || strategyHidesEndpoint) {
+  const stackedArea = isStackedArea(spec);
+  // Sparkline frames do not reserve an endpoint column.
+  if (!isMultiSeries || strategyHidesEndpoint || (stackedArea && spec.display === 'sparkline')) {
     return {
       // Defer the legend's own show/hide rules to computeLegend; this helper
       // doesn't override the existing legend behavior for non-multi-series.
@@ -118,50 +124,24 @@ export function resolveSuppression(
     };
   }
 
-  // Stacked-area branch: gradient fills overlap, so endpoint labels at the
-  // last data point would land on top of each other. Don't auto-enable the
-  // column for stacked areas. Users can still force it with `endpointLabels: true`.
-  const isArea = spec.markType === 'area';
-  const quantChannel = (
-    spec.encoding.y?.type === 'quantitative' ? spec.encoding.y : spec.encoding.x
-  ) as Encoding[keyof Encoding] | undefined;
-  const stackValue = quantChannel && 'stack' in quantChannel ? quantChannel.stack : undefined;
-  // v8 VL-aligned default: area stacks unless stack is explicitly null/false.
-  const isStacked = isArea ? stackValue !== null && stackValue !== false : false;
-
-  // Stacked area: revert to the pre-v6 behavior — show legend, no endpoint column.
-  if (isStacked) {
-    // Allow explicit user opt-in via endpointLabels: true even on stacked areas.
-    const explicitOn = endpointLabelsExplicitlyOn(spec);
-    return {
-      showTraditionalLegend: !legendHiddenExplicitly(spec),
-      showEndpointLabels:
-        explicitOn &&
-        !(
-          (spec.frame?.right !== undefined || spec.frame?.left !== undefined) &&
-          ctx.endpointLabelsDemoted
-        ),
-    };
-  }
-
   // Series-count cutoff: above maxSeries (default 8), treat as if endpoint
   // labels are off so a legend shows instead. Explicit user opt-in overrides.
   const exceedsCutoff = !endpointLabelsExplicitlyOn(spec) && ctx.seriesCount > getMaxSeries(spec);
 
-  // Auto-thinning demotion: endpoint labels don't fit at the current width.
+  // Preserve explicit opt-ins outside fixed lanes, except for stacked-area fit.
   const demoted =
     !!ctx.endpointLabelsDemoted &&
-    (spec.frame?.right !== undefined ||
+    (stackedArea ||
+      spec.frame?.right !== undefined ||
       spec.frame?.left !== undefined ||
       !endpointLabelsExplicitlyOn(spec));
 
-  // The eight-cell truth table for ≥2-series overlap line/area charts.
+  // The eight-cell truth table for ≥2-series line/area charts.
   const epExplicitOff = endpointLabelsExplicitlyOff(spec) || exceedsCutoff || demoted;
   const legShown = legendShownExplicitly(spec);
   const legHidden = legendHiddenExplicitly(spec);
 
-  // Endpoint column: on by default; only `endpointLabels: false` (or
-  // `{ show: false }`) or series-count cutoff turns it off.
+  // Endpoint column: on by default, subject to opt-out and fit.
   const showEndpointLabels = !epExplicitOff;
 
   // Traditional legend:

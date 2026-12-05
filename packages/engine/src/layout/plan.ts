@@ -36,7 +36,11 @@ import { type BarLabelPlan, planBarLabels } from '../charts/bar/label-plan';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import type { InternalCompileOptions } from '../compile/internal-options';
 import type { NormalizedChartSpec } from '../compiler/types';
-import { isEndsBoth, predictEndpointLabelsWidth } from '../endpoint-labels/predict';
+import {
+  isEndsBoth,
+  predictEndpointLabelsSize,
+  predictEndpointLabelsWidth,
+} from '../endpoint-labels/predict';
 import {
   computeLegendContent,
   hasLegendContent,
@@ -48,7 +52,12 @@ import {
   type SizeLegendContent,
   sizeLegendScaleFor,
 } from '../legend/size';
-import { endpointLabelsExplicitlyOn } from '../legend/suppression';
+import {
+  countColorSeries,
+  endpointLabelsExplicitlyOn,
+  isStackedArea,
+  resolveSuppression,
+} from '../legend/suppression';
 import { legendGap } from '../legend/wrap';
 import { yTickPositionIsInline } from './axes';
 import { resolveBandTickAngle } from './axes/rotation';
@@ -116,7 +125,7 @@ export interface LayoutPlan {
   yTickCount: number;
   converged: boolean;
   inlineYLabelInset: number;
-  /** True when endpoint labels were demoted by auto-thinning (don't fit at current width). */
+  /** True when the endpoint column yielded to the identification fallback. */
   endpointLabelsDemoted?: boolean;
   /**
    * The plot the y ticks were planned for: the figure frame (./frame.ts) built
@@ -173,9 +182,22 @@ export function endpointLabelsDemotedAt(
   width: number,
   measureText?: MeasureTextFn,
 ): boolean {
+  return endpointLabelsTooWide(
+    chartSpec,
+    theme,
+    width,
+    predictEndpointLabelsWidth(chartSpec, theme, measureText),
+  );
+}
+
+function endpointLabelsTooWide(
+  chartSpec: NormalizedChartSpec,
+  theme: ResolvedTheme,
+  width: number,
+  measuredWidth: number,
+): boolean {
   const fixedRight = chartSpec.frame?.right;
   const fixedLeft = isEndsBoth(chartSpec) ? chartSpec.frame?.left : undefined;
-  const measuredWidth = predictEndpointLabelsWidth(chartSpec, theme, measureText);
   const required = measuredWidth + theme.spacing.endpointColumnGap;
   if (
     measuredWidth > 0 &&
@@ -189,11 +211,9 @@ export function endpointLabelsDemotedAt(
     endpointLabelsExplicitlyOn(chartSpec)
   )
     return false;
-  const epWidth = predictEndpointLabelsWidth(chartSpec, theme, measureText);
   return (
-    epWidth > 0 &&
-    ((epWidth + theme.spacing.endpointColumnGap) * (isEndsBoth(chartSpec) ? 2 : 1)) / width >
-      MAX_ENDPOINT_FRACTION
+    measuredWidth > 0 &&
+    (required * (isEndsBoth(chartSpec) ? 2 : 1)) / width > MAX_ENDPOINT_FRACTION
   );
 }
 
@@ -229,6 +249,12 @@ export function resolveLayoutPlan(
   reserves?: BudgetReserves,
 ): LayoutPlan {
   const { width, height } = options;
+  const stackedArea = isStackedArea(chartSpec);
+  // An endpoint name can wrap across explicit line breaks. SVG legend text
+  // collapses those breaks to spaces, so measure the line the legend draws.
+  const legendMeasure: MeasureFn = stackedArea
+    ? (text, size, weight) => measure(text.replace(/[\t\r\n ]+/g, ' '), size, weight)
+    : measure;
   const measureFigureLegend: typeof computeLegendContent = (...args) => {
     const merged = options.categoricalLegend;
     if (merged)
@@ -305,7 +331,7 @@ export function resolveLayoutPlan(
       width,
       height,
       watermark,
-      measure,
+      legendMeasure,
     );
     const bottomLegendReservation =
       hasLegendContent(legendContent) && legendContent.position === 'bottom'
@@ -462,7 +488,16 @@ export function resolveLayoutPlan(
 
   // Endpoint-label fit check: when autoThin is on, demote endpoint labels to
   // legend if the column would consume more than 30% of the total width.
-  let endpointLabelsDemoted = endpointLabelsDemotedAt(chartSpec, theme, width, options.measureText);
+  const endpointSize = predictEndpointLabelsSize(chartSpec, theme, options.measureText);
+  const stackedEndpoints =
+    stackedArea &&
+    resolveSuppression(chartSpec, {
+      seriesCount: countColorSeries(chartSpec),
+      labelsHiddenByStrategy: strategy.labelMode === 'none',
+    }).showEndpointLabels;
+  let endpointLabelsDemoted =
+    endpointLabelsTooWide(chartSpec, theme, width, endpointSize.width) ||
+    (stackedEndpoints && endpointSize.width === 0);
 
   // Size legend: keys a quantitative `size` channel with graduated circles.
   // Independent of the color legend -- a bubble chart keys BOTH continent
@@ -495,7 +530,7 @@ export function resolveLayoutPlan(
     reserves: reserves ?? { noteBand: 0, reference: NO_REFERENCE_RESERVE },
   };
   const spacing = frameSpacing(frameCtx);
-  const frameRef = frameReference(frameCtx, spacing);
+  const frameRef = frameReference(frameCtx, spacing, endpointLabelsDemoted);
   let valueLabelPlan: BarLabelPlan | undefined;
   let axisTitleHeader: AxisTitleHeader | undefined;
   const planFrame = (
@@ -546,7 +581,7 @@ export function resolveLayoutPlan(
       legendAvailWidth,
       height,
       watermark,
-      measure,
+      legendMeasure,
       endpointLabelsDemoted,
     );
 
@@ -843,24 +878,61 @@ export function resolveLayoutPlan(
       // (the inset can repack the reference lane), plan the ticks again for it.
       // Freeze the authored mode against the final category/title gutter before
       // placement. No reserve is discovered after this planning stage.
-      let finalMargins = frameMargins(frameCtx, spacing, frameRef, {
-        legendContent,
-        sizeLegendContent,
-        leftGutter: gutterWithTitle,
-        endpointLabelsDemoted,
-      });
-      // Select the identification mode from the final measured frame, before
-      // scale placement. Explicit endpoint/suppression choices remain authored.
+      const finalFrameMargins = () =>
+        frameMargins(frameCtx, spacing, frameReference(frameCtx, spacing, endpointLabelsDemoted), {
+          legendContent,
+          sizeLegendContent,
+          leftGutter: gutterWithTitle,
+          endpointLabelsDemoted,
+        });
+      const placeFinalPlot = (margins: { left: number; right: number }) => {
+        valueLabelPlan = selectValueLabelPlan(gutterWithTitle, inlineYLabelInset);
+        axisTitleHeader = measureYAxisHeader(
+          encoding.y,
+          theme,
+          Math.max(
+            0,
+            width -
+              margins.left -
+              margins.right -
+              (valueLabelPlan?.reserveLeft ?? 0) -
+              (valueLabelPlan?.reserveRight ?? 0),
+          ) * (options.axisHeaderWidthFraction ?? 1),
+          options.measureText,
+        );
+        const place = (extent: number) =>
+          planFrame(legendContent, chrome, gutterWithTitle, extent, inlineYLabelInset);
+        const area = place(xAxisExtent);
+        // Re-measure the x-axis against the width used to draw its ticks.
+        const extent = xAxisExtentFor(scaleAreaFor(area, inlineYLabelInset).width);
+        return Math.abs(extent - xAxisExtent) > 0.5
+          ? { area: place(extent), extent }
+          : { area, extent: xAxisExtent };
+      };
+
+      const finalMargins = finalFrameMargins();
+      let plot = placeFinalPlot(finalMargins);
+      // Select the identification mode before scales or marks exist. Stacked
+      // bands need the column to fit even when every name is a primary label.
       const fallbackAvailable =
         chartSpec.legend?.show !== false || (reserves?.endpointSummaryBand ?? 0) > 0;
-      if (
-        !endpointLabelsDemoted &&
+      const endpointsCrowdPlot =
         chartSpec.autoThin &&
         !endpointLabelsExplicitlyOn(chartSpec) &&
         fallbackAvailable &&
-        predictEndpointLabelsWidth(chartSpec, theme, options.measureText) > 0 &&
-        !hasUsablePlotWidth(width, finalMargins, inlineYLabelInset)
-      ) {
+        endpointSize.width > 0 &&
+        !hasUsablePlotWidth(width, finalMargins, inlineYLabelInset);
+      const columnRight =
+        plot.area.x + plot.area.width + theme.spacing.endpointColumnGap + endpointSize.width;
+      // Interior placement decides which names need the column after band geometry
+      // exists. Keep its authored fallback instead of testing every name as an endpoint.
+      const interior =
+        typeof chartSpec.endpointLabels === 'object' &&
+        chartSpec.endpointLabels?.placement === 'interior';
+      const stackedColumnDoesNotFit =
+        stackedEndpoints &&
+        (columnRight > width || (!interior && endpointSize.height > plot.area.height));
+      if (!endpointLabelsDemoted && (endpointsCrowdPlot || stackedColumnDoesNotFit)) {
         endpointLabelsDemoted = true;
         legendContent = measureFigureLegend(
           chartSpec,
@@ -869,7 +941,7 @@ export function resolveLayoutPlan(
           width - padding - gutterWithTitle,
           height,
           watermark,
-          measure,
+          legendMeasure,
           true,
         );
         const bottomReserve =
@@ -887,49 +959,9 @@ export function resolveLayoutPlan(
           bottomReserve,
           crampedTitle,
         );
-        finalMargins = frameMargins(frameCtx, spacing, frameRef, {
-          legendContent,
-          sizeLegendContent,
-          leftGutter: gutterWithTitle,
-          endpointLabelsDemoted,
-        });
+        plot = placeFinalPlot(finalFrameMargins());
       }
-      valueLabelPlan = selectValueLabelPlan(gutterWithTitle, inlineYLabelInset);
-      axisTitleHeader = measureYAxisHeader(
-        encoding.y,
-        theme,
-        Math.max(
-          0,
-          width -
-            finalMargins.left -
-            finalMargins.right -
-            (valueLabelPlan?.reserveLeft ?? 0) -
-            (valueLabelPlan?.reserveRight ?? 0),
-        ) * (options.axisHeaderWidthFraction ?? 1),
-        options.measureText,
-      );
-      let finalXAxisExtent = xAxisExtent;
-      let plotArea = planFrame(
-        legendContent,
-        chrome,
-        gutterWithTitle,
-        finalXAxisExtent,
-        inlineYLabelInset,
-      );
-      // A wider gutter or an inline y-label inset narrows the bands the label
-      // angle was chosen against; resolve it again at the plot computeAxes
-      // will draw on.
-      const settledExtent = xAxisExtentFor(scaleAreaFor(plotArea, inlineYLabelInset).width);
-      if (Math.abs(settledExtent - finalXAxisExtent) > 0.5) {
-        finalXAxisExtent = settledExtent;
-        plotArea = planFrame(
-          legendContent,
-          chrome,
-          gutterWithTitle,
-          finalXAxisExtent,
-          inlineYLabelInset,
-        );
-      }
+      const { area: plotArea, extent: finalXAxisExtent } = plot;
       if (yTicksPlanned && Math.abs(plotArea.height - finalArea.height) > 0.5) {
         const ticks = yTicksFor(plotArea);
         if (ticks) {

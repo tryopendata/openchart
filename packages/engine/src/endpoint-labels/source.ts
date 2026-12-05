@@ -1,9 +1,9 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
-import { sortByField } from '../charts/utils';
+import { groupByField, sortByField } from '../charts/utils';
 import { filterClippedDomains } from '../compile/data-clip';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
-import { seriesField } from '../legend/suppression';
+import { isStackedArea, seriesField } from '../legend/suppression';
 
 /** Source rows eligible for endpoint display before geometry exists. */
 export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataRow[]> {
@@ -12,25 +12,42 @@ export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataR
   const y = spec.encoding.y;
   const groups = new Map<string, DataRow[]>();
   if (!field || !x || !y) return groups;
-  const data = filterClippedDomains(spec.data, spec.encoding);
-  const stacked = spec.markType === 'area' && y.stack !== null && y.stack !== false;
+  const stacked = isStackedArea(spec);
+  const visibleData =
+    stacked && spec.hiddenSeries?.length
+      ? spec.data.filter((row) => !spec.hiddenSeries.includes(String(row[field])))
+      : spec.data;
+  const data = filterClippedDomains(visibleData, spec.encoding);
   const gaps = new Set<string>();
   if (stacked) {
     for (const row of data) {
       if (finiteNumber(row[y.field]) === undefined) gaps.add(String(row[x.field]));
     }
   }
-  const rows = x.type === 'nominal' || x.type === 'ordinal' ? data : sortByField(data, x.field);
+  const ordered = x.type === 'nominal' || x.type === 'ordinal' ? data : sortByField(data, x.field);
+  // Stacks share one x order, and the last row at each x supplies the series observation.
+  const rows = stacked
+    ? Array.from(groupByField(ordered, x.field).values()).flatMap((atX) =>
+        Array.from(new Map(atX.map((row) => [String(row[field]), row])).values()),
+      )
+    : ordered;
+  const positionalType = x.scale?.type;
+  const temporal =
+    positionalType === 'time' ||
+    positionalType === 'utc' ||
+    (!positionalType && x.type === 'temporal');
+  const numeric = positionalType
+    ? !['time', 'utc', 'point', 'band', 'ordinal'].includes(positionalType)
+    : x.type === 'quantitative';
+  // A point or band scale has no position for categories outside its domain,
+  // even when scale.clip is unset.
+  const categories =
+    stacked && !temporal && !numeric && Array.isArray(x.scale?.domain)
+      ? new Set<unknown>(x.scale.domain)
+      : undefined;
   for (const row of rows) {
     const xValue = row[x.field];
-    const positionalType = x.scale?.type;
-    const temporal =
-      positionalType === 'time' ||
-      positionalType === 'utc' ||
-      (!positionalType && x.type === 'temporal');
-    const numeric = positionalType
-      ? !['time', 'utc', 'point', 'band', 'ordinal'].includes(positionalType)
-      : x.type === 'quantitative';
+    if (categories && !categories.has(String(xValue))) continue;
     if (
       temporal &&
       Number.isNaN((xValue instanceof Date ? xValue : new Date(String(xValue))).getTime())
@@ -38,7 +55,11 @@ export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataR
       continue;
     if (numeric && finiteNumber(xValue) === undefined) continue;
     const name = String(row[field]);
-    if (spec.labels?.highlightedOnly && spec.highlight?.length && !spec.highlight.includes(name))
+    if (
+      (stacked || spec.labels?.highlightedOnly) &&
+      spec.highlight?.length &&
+      !spec.highlight.includes(name)
+    )
       continue;
     if (
       row[x.field] == null ||
