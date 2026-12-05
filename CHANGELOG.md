@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Added
 
 - WebP export: `chart.export('webp')` on chart, bar list, geo map, sankey and tile map instances, and a standalone `exportWEBP`. It keeps transparency like PNG and takes `quality` from 0 to 1 (default 0.92). In browsers whose canvas cannot encode WebP, such as Safari, it rejects with the exported `ExportFormatUnsupportedError` (`format`, `received`) instead of returning a PNG labeled as WebP; PNG and JPG export check the returned type the same way. `LossyExportOptions` holds the `quality` option that `JPGExportOptions` and `WEBPExportOptions` now alias.
+- `timeUnit` transforms take `utc: true` to read offset-less ISO text as UTC and take components with UTC getters, so a date like `2024-01-01` no longer shifts a period in negative-offset time zones (#174). `output: 'start'` returns the period's first day as ISO date text for truncating units, and the new units `yearquarter` and `yearweek` group by quarter and by week. Defaults are unchanged.
+- A `downsample` transform (`{ downsample: { points, x, y, groupby? } }`) thins each series to `points` rows with Largest-Triangle-Three-Buckets, keeping the first, last and peak points, per group and per `y` field, in input order.
+- The `window` transform takes `frame: [before, after]` (rows; `null` is unbounded; default `[null, 0]`) and the frame aggregates `mean`, `sum`, `min`, `max` and `count`.
 - `theme.colors.defaultSequential` selects a named ramp from the merged sequential palettes for chart scales and legends, geo map choropleths and legends, tile map colors and legends, graph colors and table heatmaps. Unknown names fall back to the first ramp; dark mode keeps the selected key.
 
 ### Changed
@@ -18,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Window transforms parse sort keys once per row and look up rank ties in a map, so a 20,000-row partitioned window runs in about 19 ms instead of 185 ms, with identical output.
 - Color-blindness simulation uses the Machado, Oliveira & Fernandes (2009) severity-1.0 matrices in linear RGB, correcting red/green simulations. Invalid colors return unchanged; palette checks reject unresolvable colors and unsupported types (#162).
 - The `wire` and `terminal` presets use 12px axis ticks and pass the library's `type.small-axis` diagnostic (#163).
 - Supplied export fonts accept variable-font weight ranges such as `'100 900'`, embed each used face once with its range, and cover every used weight inside it. Matching single weights take precedence, then narrower overlapping ranges. CSS rules emit widest ranges first and single weights last. Invalid weights fall back to 400.
