@@ -18,6 +18,7 @@ import {
   computeNoteBandHeight,
   defaultNumberFormatter,
   estimateTextWidth,
+  isLayerSpec,
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
@@ -47,6 +48,27 @@ import { buildRenderSpec } from './render-spec';
 import { emitSpecWarnings } from './spec-sugar';
 
 type ChartCompiler = (spec: unknown, options: InternalCompileOptions) => ChartLayout;
+
+/** Match flattenLayers' depth-first leaf order before sorting leaves for paint. */
+function layerLeafPaths(spec: LayerSpec, prefix = ''): string[] {
+  return spec.layer.flatMap((child, index) => {
+    const path = `${prefix}/layer/${index}`;
+    return isLayerSpec(child) ? layerLeafPaths(child, path) : [path];
+  });
+}
+
+function withLeafDiagnosticPath(
+  options: InternalCompileOptions,
+  path: string | undefined,
+): InternalCompileOptions {
+  const { onDiagnostic } = options;
+  return onDiagnostic && path !== undefined
+    ? {
+        ...options,
+        onDiagnostic: (report) => onDiagnostic({ ...report, path: path + report.path }),
+      }
+    : options;
+}
 
 /**
  * Hold a measure-pass compile's warnings and diagnostics. A leaf whose measure
@@ -136,6 +158,7 @@ export function compileLayer(
     },
   };
   const leaves = flattenLayers(spec);
+  const leafPaths = options.onDiagnostic ? layerLeafPaths(spec) : [];
 
   if (leaves.length === 0) {
     throw new Error('LayerSpec has no leaf chart specs after flattening');
@@ -143,7 +166,7 @@ export function compileLayer(
 
   if (leaves.length === 1) {
     const singleSpec = buildPrimarySpec(leaves, spec);
-    const layout = compileChart(singleSpec, options);
+    const layout = compileChart(singleSpec, withLeafDiagnosticPath(options, leafPaths[0]));
     const marks: Mark[] = [];
     const tooltipDescriptors: ChartLayout['tooltipDescriptors'] = new Map();
     appendLayerMarks(layout, 0, marks, tooltipDescriptors);
@@ -181,13 +204,26 @@ export function compileLayer(
   };
 
   if (spec.resolve?.scale?.y === 'independent') {
-    return compileLayerIndependent(leaves, spec, layerOptions, compileChart);
+    return compileLayerIndependent(leaves, leafPaths, spec, layerOptions, compileChart);
   }
 
   const sharedDomains = computeSharedDomains(leaves, layerOptions);
   const primarySpec = withSharedDomains(buildPrimarySpec(leaves, spec), sharedDomains);
   const primaryContext: LeafContext = {};
-  const primaryLayout = compileChart(primarySpec, { ...layerOptions, leafContext: primaryContext });
+  const { onDiagnostic } = layerOptions;
+  const primaryLayout = compileChart(primarySpec, {
+    ...layerOptions,
+    leafContext: primaryContext,
+    onDiagnostic: onDiagnostic
+      ? (report) => {
+          // The shared frame combines rows from all leaves. These checks need
+          // each leaf's own observations and the plot it will actually use.
+          if (report.code !== 'area.stacked-flat' && report.code !== 'data.outside-domain') {
+            onDiagnostic(report);
+          }
+        }
+      : undefined,
+  });
 
   const allMarks: Mark[] = [];
   const tooltipDescriptors: ChartLayout['tooltipDescriptors'] = new Map();
@@ -229,7 +265,10 @@ export function compileLayer(
       theme: mergeThemeConfig(spec.theme, (leaf as ChartSpec).theme),
       locale: spec.locale ?? leaf.locale,
     };
-    const leafLayout = compileChart(themedLeaf as unknown, leafOptions);
+    const leafLayout = compileChart(
+      themedLeaf,
+      withLeafDiagnosticPath(leafOptions, leafPaths[leafIndex]),
+    );
 
     appendLayerMarks(leafLayout, leafIndex, allMarks, tooltipDescriptors);
 
@@ -326,6 +365,7 @@ function estimateYAxisLabelWidth(
 
 function compileLayerIndependent(
   leaves: ChartSpec[],
+  leafPaths: string[],
   layerSpec: LayerSpec,
   options: InternalCompileOptions,
   compileChart: ChartCompiler,
@@ -410,6 +450,8 @@ function compileLayerIndependent(
     rightAxisReserve: rightReserve,
     ...(rightHeader && isYAxisHeader(leaf0.encoding?.y) ? { axisHeaderWidthFraction: 0.45 } : {}),
   };
+  const options0 = withLeafDiagnosticPath(optionsWithReserve, leafPaths[0]);
+  const options1 = withLeafDiagnosticPath(optionsWithReserve, leafPaths[1]);
 
   const xField0 = leaf0.encoding?.x?.field;
   const xField1 = leaf1.encoding?.x?.field;
@@ -428,10 +470,10 @@ function compileLayerIndependent(
   // endpoint column and reserves the assembly sizes against. The primary
   // leaf's budget carries the figure's authored reserves.
   const primary0 = endpointIdentification(buildPrimarySpec([leaf0WithUnionX], layerSpec), 0);
-  const measure0 = holdReports(options);
+  const measure0 = holdReports(options0);
   const leaf0Budget: LeafContext = {};
   let layout0 = compileChart(primary0, {
-    ...optionsWithReserve,
+    ...options0,
     ...measure0.sinks,
     leafContext: leaf0Budget,
   });
@@ -445,10 +487,10 @@ function compileLayerIndependent(
       y: { ...primary1.encoding.y, axis: { ...(primary1.encoding.y.axis || {}), orient: 'right' } },
     };
   }
-  const measure1 = holdReports(options);
+  const measure1 = holdReports(options1);
   const leaf1Legend: LeafContext = {};
   let layout1 = compileChart(primary1, {
-    ...optionsWithReserve,
+    ...options1,
     ...measure1.sinks,
     leafContext: leaf1Legend,
   });
@@ -469,13 +511,13 @@ function compileLayerIndependent(
     });
   const primaryOptions: InternalCompileOptions = eligible.length
     ? {
-        ...optionsWithReserve,
+        ...options0,
         categoricalLegend: {
           entries: completeLegendEntries,
           config: eligible[0].config,
         },
       }
-    : optionsWithReserve;
+    : options0;
   if (eligible.length) {
     // Still the measure phase: the complete legend now participates in the
     // primary frame's rows, right gutter and chrome before shared geometry freezes.
@@ -546,7 +588,7 @@ function compileLayerIndependent(
     };
     layout0 = compileChart(primary0, { ...primaryOptions, frozenBudget });
     layout1 = compileChart(primary1, {
-      ...optionsWithReserve,
+      ...options1,
       frozenBudget: { ...frozenBudget, inlineYLabelInset: primaryInlineInset },
     });
     // The compiler places right legends next to the plot. In this assembly
@@ -577,7 +619,7 @@ function compileLayerIndependent(
     };
     layout0 = compileChart(primary0, { ...primaryOptions, frozenBudget });
     layout1 = compileChart(primary1, {
-      ...optionsWithReserve,
+      ...options1,
       frozenBudget: { ...frozenBudget, inlineYLabelInset: primaryInlineInset },
     });
     layout0 = moveRightLegends(layout0, rightReserve);
@@ -587,7 +629,7 @@ function compileLayerIndependent(
     // The secondary leaf's own y-axis ticks size its plot differently; draw
     // it into the primary's plot so both leaves place x identically.
     layout1 = compileChart(primary1, {
-      ...optionsWithReserve,
+      ...options1,
       frozenBudget: {
         chartArea: layout0.area,
         noteReserve: noteReserve(layout0),

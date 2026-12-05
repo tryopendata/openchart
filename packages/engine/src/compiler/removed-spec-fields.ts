@@ -8,6 +8,11 @@ const node = (value: unknown): Node | undefined =>
     ? (value as Node)
     : undefined;
 
+/** Density sugar compiles to an area and can use the same stack ordering. */
+export function isAreaOrderMark(mark: unknown): boolean {
+  return mark === 'area' || mark === 'density';
+}
+
 /** Check the options shared by authored channels and breakpoint patches. */
 export function validateAreaOrderShape(
   value: unknown,
@@ -80,18 +85,17 @@ export function collectRemovedSpecErrors(
   const orderMark = markType ?? inheritedMark;
   if (encoding?.order !== undefined) {
     const path = `${prefix}/encoding/order`;
-    if (
-      orderMark !== 'area' &&
-      !Array.isArray(spec.layer) &&
-      (orderMark !== undefined || spec.type)
-    ) {
+    const applies = isAreaOrderMark(orderMark);
+    if (!applies && !Array.isArray(spec.layer) && (orderMark !== undefined || spec.type)) {
+      const name = typeof orderMark === 'string' ? orderMark : spec.type;
+      const markDetail = typeof name === 'string' ? `, not ${JSON.stringify(name)}` : '';
       errors.push({
         code: 'INVALID_VALUE',
         path,
-        message: 'encoding.order applies to area marks',
+        message: `Spec error: encoding.order applies to area marks${markDetail}. Remove it or use mark: "area".`,
         suggestion: 'Remove encoding.order from this mark.',
       });
-    } else if (inheritedMark === 'area') {
+    } else if (applies && inheritedMark !== undefined) {
       // Breakpoint patches do not go through the regular chart channel walk.
       validateAreaOrderShape(encoding.order, errors, path);
     }

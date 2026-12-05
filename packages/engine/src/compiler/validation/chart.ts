@@ -9,7 +9,7 @@ import {
 import { hasTimeEncoding } from '../../playback/time-spec';
 import { downsampleErrors } from '../../transforms/downsample';
 import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
-import { validateAreaOrderShape } from '../removed-spec-fields';
+import { isAreaOrderMark, validateAreaOrderShape } from '../removed-spec-fields';
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
 import { validateFrame } from './frame';
@@ -347,13 +347,14 @@ export function validateChartSpec(
     }
   }
 
-  if (markType === 'area' && encoding.order !== undefined) {
+  const supportsOrder = isAreaOrderMark(markType);
+  if (supportsOrder && encoding.order !== undefined) {
     validateAreaOrderShape(encoding.order, errors);
   }
   // Validate provided channels
   for (const [channel, channelSpec] of Object.entries(encoding)) {
     // Authored non-area orders are already rejected before layer inheritance.
-    if (channel === 'order' && markType !== 'area') continue;
+    if (channel === 'order' && !supportsOrder) continue;
     if (!channelSpec || typeof channelSpec !== 'object') continue;
     if (channel === 'order' && Array.isArray(channelSpec)) continue;
 

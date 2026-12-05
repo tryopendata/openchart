@@ -48,6 +48,7 @@ import { normalizeRaceSpec } from '../race/normalize';
 import type { NormalizedSankeySpec } from '../sankey/types';
 import { STATE_CODE_SET } from '../tilemap/layout';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
+import { isAreaOrderMark } from './removed-spec-fields';
 import type {
   NormalizedChartSpec,
   NormalizedChrome,
@@ -887,7 +888,7 @@ export function flattenLayers(
         mergedEncoding &&
         'order' in mergedEncoding &&
         !Object.hasOwn(child.encoding ?? {}, 'order') &&
-        resolveMarkType(child.mark) !== 'area'
+        !isAreaOrderMark(resolveMarkType(child.mark))
       ) {
         delete mergedEncoding.order;
       }

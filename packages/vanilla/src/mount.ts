@@ -4,6 +4,7 @@ import { type ReaderHostEvent, registerReaderHost } from './interactions/reader-
 import { wireRowHover } from './interactions/row-hover';
 import { createRenderContext, pageIdScope } from './render-context';
 import { canTransitionSpecShape } from './transition/gate';
+import { captureEndpointExits } from './transition/labels';
 import { reconcileSVG } from './transition/reconcile';
 import { sampleLayout } from './transition/scene';
 /**
@@ -857,7 +858,12 @@ export function createChart<TData extends DataRow = DataRow>(
     // An update while the entrance still waits to be seen re-arms it on the
     // new data (the common "mount empty, update when the fetch resolves"
     // case); one while it plays snaps.
-    render(canTransitionSpecShape(prevSpec, newSpec), nextLayout);
+    const retainScene = canTransitionSpecShape(prevSpec, newSpec);
+    const endpointExits =
+      retainScene && !layoutOnly && nextLayout.animation?.update && svgElement
+        ? captureEndpointExits(svgElement, nextLayout)
+        : undefined;
+    render(retainScene, nextLayout);
 
     // After render, check if we can run a smooth transition instead of the
     // instant swap that render() already performed.
@@ -883,6 +889,7 @@ export function createChart<TData extends DataRow = DataRow>(
         nextLayout: currentLayout,
         animation: currentLayout.animation!,
         fromSnapshot: snapshot,
+        endpointExits,
         settledAnnotations,
         manual,
         // render() above already rebuilt the layer for the NEXT layout, so this

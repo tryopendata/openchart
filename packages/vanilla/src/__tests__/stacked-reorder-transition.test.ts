@@ -66,6 +66,21 @@ function overlays(container: Element, ghost = false) {
   );
 }
 
+function controlFrames() {
+  const queued = new Map<number, FrameRequestCallback>();
+  let id = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    queued.set(++id, callback);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => queued.delete(id));
+  return (time: number) => {
+    const pending = [...queued.values()];
+    queued.clear();
+    for (const callback of pending) callback(time);
+  };
+}
+
 it.each([
   {
     name: 'story step toggling highlight',
@@ -87,18 +102,7 @@ it.each([
   },
 ] as const)('crossfades two complete stacks during a $name', (scenario) => {
   const facet = 'facet' in scenario ? scenario.facet : undefined;
-  const queued = new Map<number, FrameRequestCallback>();
-  let id = 0;
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    queued.set(++id, callback);
-    return id;
-  });
-  vi.stubGlobal('cancelAnimationFrame', (id: number) => queued.delete(id));
-  const frame = (time: number) => {
-    const pending = [...queued.values()];
-    queued.clear();
-    for (const callback of pending) callback(time);
-  };
+  const frame = controlFrames();
 
   const initial: ChartSpec = facet
     ? {
@@ -145,6 +149,58 @@ it.each([
   expect(bands(container)).toEqual(after);
   expect(overlays(container, true)).toEqual([]);
   expect(overlays(container)).toEqual(afterOverlays);
+});
+
+it.each([
+  'completion',
+  'interruption',
+] as const)('fades departing stacked-area labels and removes their ghosts on %s', (end) => {
+  const frame = controlFrames();
+  const initial: ChartSpec = {
+    ...spec,
+    data: [...data, { x: 1, y: 2, series: 'C' }, { x: 2, y: 3, series: 'C' }],
+  };
+  const highlight: ChartSpec = {
+    ...initial,
+    encoding: {
+      ...initial.encoding,
+      color: { field: 'series', type: 'nominal', highlight: 'B' },
+    },
+  };
+  const { chart, container } = mount(initial);
+  const liveLabels = () =>
+    Array.from(container.querySelectorAll('[data-endpoint-key]'), (label) =>
+      label.getAttribute('data-endpoint-key'),
+    ).sort();
+  expect(liveLabels()).toEqual(['A', 'B', 'C']);
+
+  chart.update(highlight);
+  frame(0);
+  frame(200);
+  const ghosts = Array.from(
+    container.querySelectorAll<SVGElement>('.oc-endpoint-label-entry.oc-ghost'),
+  );
+  expect(
+    ghosts.map((ghost) => ghost.querySelector('.oc-endpoint-label')?.textContent).sort(),
+  ).toEqual(['A', 'C']);
+  expect(liveLabels()).toEqual(['B']);
+  for (const ghost of ghosts) {
+    expect(Number(ghost.style.opacity)).toBeGreaterThan(0);
+    expect(Number(ghost.style.opacity)).toBeLessThan(1);
+    expect(ghost.getAttribute('aria-hidden')).toBe('true');
+    expect(ghost.getAttribute('pointer-events')).toBe('none');
+  }
+
+  if (end === 'interruption') {
+    chart.update(initial);
+    expect(container.querySelector('.oc-endpoint-label-entry.oc-ghost')).toBeNull();
+    frame(200);
+    frame(600);
+  } else {
+    frame(400);
+  }
+  expect(container.querySelector('.oc-ghost')).toBeNull();
+  expect(liveLabels()).toEqual(end === 'interruption' ? ['A', 'B', 'C'] : ['B']);
 });
 
 it('uses first-seen stack order when search chips are added in reverse order', () => {
