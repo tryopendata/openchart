@@ -249,3 +249,94 @@ describe('scale.scheme on map specs', () => {
     expect(error?.message).toContain('"magma" is not a supported map palette');
   });
 });
+
+describe('window frame validation', () => {
+  it.each([
+    { frame: null },
+    { frame: [] },
+    { frame: [0] },
+    { frame: [0, 1, 2] },
+    { frame: [0.5, 1] },
+    { frame: ['0', 1] },
+    { frame: [2, 1] },
+  ])('rejects invalid frame $frame', ({ frame }) => {
+    const result = validateSpec({
+      mark: 'bar',
+      data,
+      encoding,
+      transform: [{ window: [{ op: 'sum', field: 'value', as: 'total' }], sort: [], frame }],
+    });
+    expect(result.errors).toEqual([
+      {
+        message: `Spec error: transform[0].frame must be [start, end] with each item an integer or null and start <= end; got ${JSON.stringify(frame)}`,
+        path: '/transform/0/frame',
+        code: 'INVALID_TYPE',
+        suggestion: 'Use [start, end] row offsets, with null for an unbounded edge.',
+      },
+    ]);
+  });
+  it('reports a cyclic frame with the validation path', () => {
+    const frame: unknown[] = [];
+    frame.push(frame);
+    expect(
+      validateSpec({
+        mark: 'bar',
+        data,
+        encoding,
+        transform: [{ window: [{ op: 'sum', field: 'value', as: 'total' }], sort: [], frame }],
+      }).errors,
+    ).toEqual([
+      {
+        message:
+          'Spec error: transform[0].frame must be [start, end] with each item an integer or null and start <= end; got ["[Circular]"]',
+        path: '/transform/0/frame',
+        code: 'INVALID_TYPE',
+        suggestion: 'Use [start, end] row offsets, with null for an unbounded edge.',
+      },
+    ]);
+  });
+  it('reports a non-JSON frame with the validation path', () => {
+    expect(
+      validateSpec({
+        mark: 'bar',
+        data,
+        encoding,
+        transform: [
+          { window: [{ op: 'sum', field: 'value', as: 'total' }], sort: [], frame: [1n, 0] },
+        ],
+      }).errors,
+    ).toEqual([
+      {
+        message:
+          'Spec error: transform[0].frame must be [start, end] with each item an integer or null and start <= end; got ["1n",0]',
+        path: '/transform/0/frame',
+        code: 'INVALID_TYPE',
+        suggestion: 'Use [start, end] row offsets, with null for an unbounded edge.',
+      },
+    ]);
+  });
+  it('treats an undefined optional frame as omitted', () => {
+    expect(
+      validateSpec({
+        mark: 'bar',
+        data,
+        encoding,
+        transform: [
+          { window: [{ op: 'sum', field: 'value', as: 'total' }], sort: [], frame: undefined },
+        ],
+      }).errors,
+    ).toEqual([]);
+  });
+  it('accepts equal bounds and unbounded edges', () => {
+    const result = validateSpec({
+      mark: 'bar',
+      data,
+      encoding,
+      transform: [
+        { window: [{ op: 'sum', field: 'value', as: 'total' }], sort: [], frame: [0, 0] },
+        { window: [{ op: 'sum', field: 'value', as: 'total2' }], sort: [], frame: [null, null] },
+      ],
+    });
+    expect(result.errors).toEqual([]);
+  });
+});

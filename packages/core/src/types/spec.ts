@@ -3792,7 +3792,19 @@ export interface FoldTransform {
 }
 
 /** Window operation types for computing values relative to other rows. */
-export type WindowOp = 'lag' | 'lead' | 'diff' | 'pct_change' | 'cumsum' | 'rank' | 'first_value';
+export type WindowOp =
+  | 'lag'
+  | 'lead'
+  | 'diff'
+  | 'pct_change'
+  | 'cumsum'
+  | 'rank'
+  | 'first_value'
+  | 'mean'
+  | 'sum'
+  | 'min'
+  | 'max'
+  | 'count';
 
 /** Sort field definition for window transforms. */
 export interface WindowSortField {
@@ -3816,6 +3828,8 @@ export interface WindowTransform {
   sort: WindowSortField[];
   /** Fields to partition (group) by. Each group is windowed independently. */
   groupby?: string[];
+  /** Row offsets within the partition for aggregate ops; null is unbounded. Defaults to [null, 0]. Other ops ignore this frame. */
+  frame?: [number | null, number | null];
 }
 
 /** Discriminated union of all transform types. */
