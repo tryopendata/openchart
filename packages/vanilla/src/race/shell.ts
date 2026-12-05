@@ -1,4 +1,5 @@
 import { type RaceLayout, type RaceMarkType, wrapText } from '@opendata-ai/openchart-core';
+import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from '../a11y/focusable';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { renderAttributionBrand } from '../renderers/brand';
 import { chromeText, renderChromeElement, renderChromeRuleAndEyebrow } from '../renderers/chrome';
@@ -13,6 +14,7 @@ export type RaceMarkHost<TMark extends RaceMarkType> = TMark extends 'table'
 export interface RaceShell<TMark extends RaceMarkType = RaceMarkType> {
   root: HTMLElement;
   svg: SVGSVGElement;
+  graphic: SVGElement;
   markHost: RaceMarkHost<TMark>;
   controlsSlot: HTMLElement;
   /** Removes only the shell's root. Safe to call repeatedly. */
@@ -53,6 +55,37 @@ export function renderRaceChrome(svg: SVGElement, layout: RaceLayout, ctx: Rende
   if (layout.a11y.hidden) svg.querySelector('.oc-chrome-ref')?.setAttribute('tabindex', '-1');
 }
 
+/** Start the graphic after the last interactive chrome layer, before the marks paint. */
+export function appendRaceGraphic(
+  svg: SVGElement,
+  name: string,
+  hidden: boolean | undefined,
+  ctx: RenderContext,
+): SVGElement {
+  svg.setAttribute('role', 'group');
+  const graphic = ctx.factory.svg('g');
+  setAttrs(graphic, { class: 'oc-graphic', role: 'img', 'aria-label': name });
+  if (hidden) graphic.setAttribute('aria-hidden', 'true');
+
+  // The race paints its chrome before its marks. Carry the trailing static
+  // layers into the graphic, leaving the previous layers in paint order.
+  const layers = Array.from(svg.children);
+  let start = layers.length;
+  while (start > 0) {
+    const layer = layers[start - 1];
+    if (
+      layer.tagName === 'defs' ||
+      layer.matches(FOCUSABLE_SELECTOR) ||
+      hasFocusableDescendant(layer)
+    )
+      break;
+    start--;
+  }
+  graphic.append(...layers.slice(start));
+  svg.append(graphic);
+  return graphic;
+}
+
 /** Measure from the last footer item, including wrapped lines and stacked branding. */
 export function controlsLift(layout: RaceLayout): number {
   const { area, chrome, height, measureText, watermark } = layout;
@@ -79,7 +112,7 @@ export function controlsLift(layout: RaceLayout): number {
   return Math.max(0, height - contentBottom - 8);
 }
 
-function createMarkHost(root: HTMLElement, svg: SVGSVGElement, layout: RaceLayout) {
+function createMarkHost(root: HTMLElement, graphic: SVGElement, layout: RaceLayout) {
   const doc = root.ownerDocument;
   let markHost: RaceMarkHost<RaceMarkType>;
   if (layout.mark === 'table') {
@@ -100,7 +133,7 @@ function createMarkHost(root: HTMLElement, svg: SVGSVGElement, layout: RaceLayou
   } else {
     markHost = doc.createElementNS(SVG_NS, 'g');
     markHost.setAttribute('class', 'oc-race-mark');
-    svg.append(markHost);
+    graphic.append(markHost);
   }
 
   const controlsSlot = doc.createElement('div');
@@ -140,16 +173,19 @@ export function createRaceShell(
   svg.style.height = `${height}px`;
   svg.style.fontFamily = 'var(--oc-font-family)';
   svg.style.fontWeight = String(theme.fonts.weights.normal);
-  if (a11y.hidden) svg.setAttribute('aria-hidden', 'true');
-  else {
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', a11y.altText.trim() ? a11y.altText : 'Race chart');
-  }
   stampThemeProperties(svg, theme);
   root.append(svg);
 
-  renderRaceChrome(svg, layout, createRenderContext({ bodyFamily: theme.fonts.family }));
-  const { markHost, controlsSlot } = createMarkHost(root, svg, layout);
+  const ctx = createRenderContext({ bodyFamily: theme.fonts.family });
+  renderRaceChrome(svg, layout, ctx);
+  const { altText, hidden } = a11y;
+  const graphic = appendRaceGraphic(
+    svg,
+    typeof altText === 'string' && altText.trim() ? altText : 'Race chart',
+    hidden,
+    ctx,
+  );
+  const { markHost, controlsSlot } = createMarkHost(root, graphic, layout);
   controlsSlot.style.setProperty('--oc-race-padding', `${theme.spacing.padding}px`);
   if (layout.chrome.source) {
     controlsSlot.style.setProperty('--oc-source-size', `${layout.chrome.source.style.fontSize}px`);
@@ -165,6 +201,7 @@ export function createRaceShell(
   return {
     root,
     svg,
+    graphic,
     markHost,
     controlsSlot,
     destroy() {

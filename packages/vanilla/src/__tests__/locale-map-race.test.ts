@@ -96,7 +96,9 @@ it('renders the final race frame in the export theme locale', () => {
     '2.345,6',
     'März',
   ]);
-  expect(doc.documentElement.getAttribute('aria-label')).toBe('Race chart (March)');
+  expect(doc.querySelector('svg > .oc-graphic')?.getAttribute('aria-label')).toBe(
+    'Race chart (March)',
+  );
 });
 
 it('formats the active color-key marker and its range description', () => {

@@ -19,6 +19,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
+import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from './a11y/focusable';
 import { stampAnimationVars } from './animation-vars';
 import { buildGradientDefs } from './gradient-utils';
 import { MIRROR_HALF_KEY_PREFIX } from './mirror-half-key';
@@ -76,6 +77,7 @@ export function renderChartSVG(
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
   const interactive = ctx.interactive && opts?.interactive !== false;
+  const interactiveNotes = interactive && !layout.a11y.hidden;
   // Entrance stamps (`--oc-*` timing vars, mark indexes, stack reveals) only
   // on a render that plays the entrance: re-renders, exports and resizes of an
   // interactive chart carry none of them.
@@ -100,14 +102,7 @@ export function renderChartSVG(
   // height:100% when the ancestor chain uses minHeight instead of height,
   // causing the top of the chart (title) to clip on real mobile devices.
   svg.style.height = `${height}px`;
-  // Author opt-out (a11y.hidden) hides the chart from assistive technology;
-  // mount.ts also skips the screen-reader table and keyboard nav wiring.
-  if (layout.a11y.hidden) {
-    svg.setAttribute('aria-hidden', 'true');
-  } else {
-    svg.setAttribute('role', layout.a11y.role);
-    svg.setAttribute('aria-label', layout.a11y.altText);
-  }
+  svg.setAttribute('role', 'group');
 
   // Sparkline display mode: stamp a data attribute so consumers can target
   // sparkline-specific styles. Only set the attribute in sparkline mode so
@@ -159,7 +154,8 @@ export function renderChartSVG(
   // where no canvas exists) omits the option and therefore always emits a
   // complete SVG -- background, gridlines, and point marks included.
   const canvasMarks = opts?.canvasMarks === true;
-  if (layout.display !== 'sparkline' && !canvasMarks) {
+  const hasBackground = layout.display !== 'sparkline' && !canvasMarks;
+  if (hasBackground) {
     const bg = createSVGElement('rect', ctx.factory);
     setAttrs(bg, {
       x: 0,
@@ -218,7 +214,7 @@ export function renderChartSVG(
   });
   if (layout.facet) {
     // Faceted rendering: per-panel axes, marks, annotations
-    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactive, ctx);
+    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveNotes, ctx);
   } else {
     // Standard (non-faceted) rendering
     // Axes render outside clip (labels extend beyond chart area).
@@ -319,7 +315,7 @@ export function renderChartSVG(
     // Annotations go under the data-label overlay so a refline or range
     // passes behind a label's knockout halo instead of over it; auto
     // placement already keeps annotation text clear of data labels.
-    renderAnnotations(svg, layout, interactive, ctx);
+    renderAnnotations(svg, layout, interactiveNotes, ctx);
 
     if (markLabelsOverlay) {
       svg.appendChild(markLabelsOverlay);
@@ -402,7 +398,7 @@ export function renderChartSVG(
   }
 
   // Chrome renders on top so titles are never obscured by chart elements
-  renderChrome(svg, layout, interactive, ctx);
+  renderChrome(svg, layout, interactiveNotes, ctx);
   if (!layout.watermark || layout.chrome.brand) {
     renderChromeLogo(
       svg,
@@ -436,7 +432,26 @@ export function renderChartSVG(
     svg.style.position = 'relative';
   }
 
-  if (interactive) wireAnnotationNotes(svg);
+  // A group paints as one contiguous layer. End it at the first control layer
+  // so annotations, their overlaid mark labels, legends and chrome keep their
+  // paint order. Keep each layer intact for animation and delegated events.
+  const graphic = createSVGElement('g', ctx.factory);
+  const { altText, hidden } = layout.a11y;
+  setAttrs(graphic, {
+    class: 'oc-graphic',
+    role: 'img',
+    'aria-label': typeof altText === 'string' && altText.trim() ? altText : 'Chart',
+  });
+  if (hidden) graphic.setAttribute('aria-hidden', 'true');
+  // Exporters read the backdrop from the root's direct rect.
+  const layers = Array.from(svg.children).slice(hasBackground ? 1 : 0);
+  svg.insertBefore(graphic, layers[0] ?? null);
+  for (const layer of layers) {
+    if (layer.matches(FOCUSABLE_SELECTOR) || hasFocusableDescendant(layer)) break;
+    graphic.appendChild(layer);
+  }
+
+  if (interactiveNotes) wireAnnotationNotes(svg);
   container.appendChild(svg);
   return svg;
 }

@@ -147,6 +147,10 @@ function svg() {
   return host.querySelector('svg.oc-race')!;
 }
 
+function graphic() {
+  return svg().querySelector('.oc-graphic[role="img"]')!;
+}
+
 function liveRegion() {
   return host.querySelector('[aria-live="polite"]');
 }
@@ -177,8 +181,9 @@ function barFills() {
 describe('createRace', () => {
   it('renders chrome, the visible rows and working controls with fallback dimensions', () => {
     const chart = mount();
-    expect(svg().getAttribute('role')).toBe('img');
-    expect(svg().getAttribute('aria-label')).toBe('Annual standings');
+    expect(svg().getAttribute('role')).toBe('group');
+    expect(svg().getAttribute('aria-label')).toBeNull();
+    expect(graphic().getAttribute('aria-label')).toBe('Annual standings');
     expect(svg().getAttribute('viewBox')).toBe('0 0 640 476');
     expect(host.querySelector('.oc-race-period')?.textContent).toBe('2020');
     expect(rowKeys()).toEqual(['A', 'B']);
@@ -577,12 +582,12 @@ describe('createRace', () => {
     chart.seek(1);
     const table = host.querySelector('table');
     const live = liveRegion();
-    const description = svg().getAttribute('aria-describedby') ?? '';
+    const description = graphic().getAttribute('aria-describedby') ?? '';
     width = 420;
     chart.resize();
     expect(svg().getAttribute('viewBox')).toBe('0 0 420 476');
-    expect(svg().getAttribute('aria-label')).toBe('Annual standings');
-    expect(svg().getAttribute('aria-describedby')).toBe(description);
+    expect(graphic().getAttribute('aria-label')).toBe('Annual standings');
+    expect(graphic().getAttribute('aria-describedby')).toBe(description);
     expect(document.getElementById(description)?.textContent).toContain('2020 to 2022');
     expect(table).toBeTruthy();
     expect(host.querySelector('table')).toBe(table);
@@ -674,7 +679,7 @@ describe('createRace', () => {
     expect(liveRegion()?.textContent).toBe('2022: B, A lead');
 
     chart.update({ ...spec, mark, a11y: { hidden: true } });
-    expect(svg().getAttribute('aria-hidden')).toBe('true');
+    expect(graphic().getAttribute('aria-hidden')).toBe('true');
     expect(table?.isConnected).toBe(false);
     expect(liveRegion()).toBeNull();
     if (mark === 'table') {

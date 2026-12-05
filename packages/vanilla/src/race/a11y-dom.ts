@@ -114,18 +114,21 @@ export function createRaceA11y(shell: RaceShell, model: RaceModel): RaceA11y {
     currentShell = nextShell;
     if (metadata.hidden) return true;
 
-    const { root, svg } = nextShell;
+    const { root, graphic } = nextShell;
     detachDescription?.();
-    const label = svg.getAttribute('aria-label');
-    const describedBy = svg.getAttribute('aria-describedby');
-    svg.setAttribute('aria-label', name);
-    svg.setAttribute('aria-describedby', [describedBy, description.id].filter(Boolean).join(' '));
+    const label = graphic.getAttribute('aria-label');
+    const describedBy = graphic.getAttribute('aria-describedby');
+    graphic.setAttribute('aria-label', name);
+    graphic.setAttribute(
+      'aria-describedby',
+      [describedBy, description.id].filter(Boolean).join(' '),
+    );
     root.append(wrapper);
     detachDescription = () => {
-      if (label === null) svg.removeAttribute('aria-label');
-      else svg.setAttribute('aria-label', label);
-      if (describedBy === null) svg.removeAttribute('aria-describedby');
-      else svg.setAttribute('aria-describedby', describedBy);
+      if (label === null) graphic.removeAttribute('aria-label');
+      else graphic.setAttribute('aria-label', label);
+      if (describedBy === null) graphic.removeAttribute('aria-describedby');
+      else graphic.setAttribute('aria-describedby', describedBy);
     };
     return true;
   }

@@ -18,7 +18,7 @@ import type { StaticRenderOptions } from '../static-render';
 import { buildThemeStyleBlock } from '../theme-style-block';
 import { createRaceBarRenderer } from './render-bar';
 import { createRaceLineRenderer } from './render-line';
-import { controlsLift, renderRaceChrome } from './shell';
+import { appendRaceGraphic, controlsLift, renderRaceChrome } from './shell';
 import { RACE_CONTROLS_HEIGHT } from './size';
 import { setNumbers } from './svg-attrs';
 
@@ -220,8 +220,14 @@ ${[
   defs.append(style);
   svg.append(defs);
 
-  if (layout.a11y.hidden) svg.setAttribute('aria-hidden', 'true');
-  else {
+  renderRaceChrome(svg, layout, ctx);
+  const graphic = appendRaceGraphic(
+    svg,
+    `${layout.chrome.title?.text || 'Race chart'} (${englishPeriod})`,
+    layout.a11y.hidden,
+    ctx,
+  );
+  if (!layout.a11y.hidden) {
     const description = factory.svg('desc');
     const descriptionId = ctx.ids.next('rankings');
     description.setAttribute('id', descriptionId);
@@ -237,15 +243,10 @@ ${[
     ]
       .filter(Boolean)
       .join(' ');
-    setAttrs(svg, {
-      role: 'img',
-      'aria-label': `${layout.chrome.title?.text || 'Race chart'} (${englishPeriod})`,
-      'aria-describedby': descriptionId,
-    });
-    svg.append(description);
+    graphic.setAttribute('aria-describedby', descriptionId);
+    graphic.insertBefore(description, graphic.firstChild);
   }
 
-  renderRaceChrome(svg, layout, ctx);
   const host = factory.svg('g') as SVGGElement;
   host.setAttribute('class', 'oc-race-mark');
   const idScope = ctx.ids.next('race');
@@ -256,7 +257,7 @@ ${[
   } else if (layout.mark === 'table' && geometry.mark === 'table') {
     drawTable(host, layout, geometry, idScope, ctx);
   }
-  svg.append(host);
+  graphic.append(host);
 
   if (controls) {
     const readout = factory.svg('text');
@@ -270,7 +271,7 @@ ${[
       fill: 'var(--oc-text-muted)',
     });
     readout.textContent = period;
-    svg.append(readout);
+    graphic.append(readout);
   }
   return svg;
 }

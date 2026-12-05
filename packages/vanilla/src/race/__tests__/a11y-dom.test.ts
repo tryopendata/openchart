@@ -43,12 +43,12 @@ describe('createRaceA11y', () => {
   it('gives the figure its title and a unique description, and exposes a visually hidden table', () => {
     const { shell } = setup();
     const other = setup();
-    const description = shell.svg.getAttribute('aria-describedby') ?? '';
-    expect(shell.svg.getAttribute('aria-label')).toBe('Gross domestic product');
+    const description = shell.graphic.getAttribute('aria-describedby') ?? '';
+    expect(shell.graphic.getAttribute('aria-label')).toBe('Gross domestic product');
     expect(document.getElementById(description)?.textContent).toBe(
       '1994 to 1996. United States leads in 1994. No ranked entries in 1996.',
     );
-    expect(other.shell.svg.getAttribute('aria-describedby')).not.toBe(description);
+    expect(other.shell.graphic.getAttribute('aria-describedby')).not.toBe(description);
 
     const table = shell.root.querySelector('table');
     expect(table?.querySelector('tbody tr > th[scope="row"]:first-child')?.textContent).toBe(
@@ -112,7 +112,7 @@ describe('createRaceA11y', () => {
     );
     const layout = layoutRace(changed, { width: 400, height: 400 });
     expect(layout.a11y.altText).toBe(
-      document.getElementById(next.svg.getAttribute('aria-describedby') ?? '')?.textContent,
+      document.getElementById(next.graphic.getAttribute('aria-describedby') ?? '')?.textContent,
     );
     const updated = createRaceShell(host, layout, 'updated');
     expect(a11y.attach(updated, changed)).toBe(false);
@@ -152,8 +152,8 @@ describe('createRaceA11y', () => {
       a11y: { description: 'Authored description', table: false },
       race: { top: 1 },
     });
-    expect(shell.svg.getAttribute('aria-label')).toBe('Race chart');
-    const description = shell.svg.getAttribute('aria-describedby') ?? '';
+    expect(shell.graphic.getAttribute('aria-label')).toBe('Race chart');
+    const description = shell.graphic.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(description)?.textContent).toBe('Authored description');
     expect(shell.root.querySelector('table')).toBeNull();
     a11y.announce(raceFrameAt(model, 0));
@@ -163,22 +163,22 @@ describe('createRaceA11y', () => {
   it('keeps a decorative figure hidden and omits the hidden table and live region', () => {
     const { model, shell, a11y } = setup({ ...spec, a11y: { hidden: true } });
     a11y.announce(raceFrameAt(model, 0));
-    expect(shell.svg.getAttribute('aria-hidden')).toBe('true');
-    expect(shell.svg.getAttribute('aria-describedby')).toBeNull();
+    expect(shell.graphic.getAttribute('aria-hidden')).toBe('true');
+    expect(shell.graphic.getAttribute('aria-describedby')).toBeNull();
     expect(shell.root.querySelector('table, [aria-live]')).toBeNull();
   });
 
   it('removes its table, announcements and description association on destroy', () => {
     const { model, shell, a11y } = setup();
     const live = shell.root.querySelector('[aria-live]');
-    const description = shell.svg.getAttribute('aria-describedby') ?? '';
+    const description = shell.graphic.getAttribute('aria-describedby') ?? '';
     a11y.destroy();
     a11y.destroy();
     a11y.announce(raceFrameAt(model, 1));
     expect(live?.textContent).toBe('');
     expect(shell.root.querySelector('table, [aria-live]')).toBeNull();
     expect(document.getElementById(description)).toBeNull();
-    expect(shell.svg.getAttribute('aria-describedby')).toBeNull();
+    expect(shell.graphic.getAttribute('aria-describedby')).toBeNull();
     expect(host.contains(shell.svg)).toBe(true);
     expect(host.contains(shell.controlsSlot)).toBe(true);
   });

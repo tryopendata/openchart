@@ -672,10 +672,11 @@ describe('SVG root structure', () => {
     expect(viewBox).toBe('0 0 600 400');
   });
 
-  it('SVG has accessibility role and aria-label', () => {
+  it('SVG groups the named graphic', () => {
     const { svg } = renderSpec(lineSpec);
-    expect(svg.getAttribute('role')).toBe('img');
-    const ariaLabel = svg.getAttribute('aria-label');
+    expect(svg.getAttribute('role')).toBe('group');
+    expect(svg.getAttribute('aria-label')).toBeNull();
+    const ariaLabel = svg.querySelector('.oc-graphic[role="img"]')?.getAttribute('aria-label');
     expect(ariaLabel).not.toBeNull();
     expect(ariaLabel!.length).toBeGreaterThan(0);
   });
@@ -685,7 +686,7 @@ describe('SVG root structure', () => {
     expect(svg.getAttribute('class')).toBe('oc-chart');
   });
 
-  it('SVG has a background rect as first child', () => {
+  it('paints the background rect first', () => {
     const { svg } = renderSpec(lineSpec);
     const firstChild = svg.children[0];
     expect(firstChild.tagName.toLowerCase()).toBe('rect');

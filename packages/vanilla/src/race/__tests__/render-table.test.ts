@@ -433,12 +433,12 @@ describe('race table renderer', () => {
     expect(Array.from(first?.cells ?? [], (cell) => cell.textContent)).toEqual(['100', '1']);
   });
 
-  it('hides the table as well as the SVG when accessibility metadata requests it', () => {
+  it('hides the table and graphic when accessibility metadata requests it', () => {
     const { shell, draw } = setup(spec, true);
     draw(0);
     expect(shell.markHost.querySelector('table')).toBeTruthy();
     expect(shell.markHost.getAttribute('aria-hidden')).toBe('true');
-    expect(shell.svg.getAttribute('aria-hidden')).toBe('true');
+    expect(shell.graphic.getAttribute('aria-hidden')).toBe('true');
     expect(shell.controlsSlot.closest('[aria-hidden="true"]')).toBeNull();
   });
 
