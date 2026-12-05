@@ -884,6 +884,15 @@ export function flattenLayers(
       const mergedEncoding = resolvedEncoding
         ? { ...resolvedEncoding, ...child.encoding }
         : child.encoding;
+      if (
+        resolvedEncoding &&
+        mergedEncoding &&
+        'order' in mergedEncoding &&
+        !Object.hasOwn(child.encoding ?? {}, 'order') &&
+        resolveMarkType(child.mark) !== 'area'
+      ) {
+        delete mergedEncoding.order;
+      }
       const mergedTransforms = [...resolvedTransforms, ...(child.transform ?? [])];
 
       leaves.push({

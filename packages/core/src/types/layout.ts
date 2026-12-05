@@ -393,6 +393,8 @@ export interface AreaMark extends MarkMetadata {
   seriesKey?: string;
   /** True when this band is one layer of a stacked area. */
   stacked?: boolean;
+  /** Position in the resolved stack, starting at the baseline, independent of paint order. */
+  stackIndex?: number;
   /** True when the stack is normalized (100%), where a total row is meaningless. */
   stackNormalized?: boolean;
   /** Original data rows. */

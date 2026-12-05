@@ -9,6 +9,7 @@ import {
 import { hasTimeEncoding } from '../../playback/time-spec';
 import { downsampleErrors } from '../../transforms/downsample';
 import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
+import { validateAreaOrderShape } from '../removed-spec-fields';
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
 import { validateFrame } from './frame';
@@ -346,9 +347,15 @@ export function validateChartSpec(
     }
   }
 
+  if (markType === 'area' && encoding.order !== undefined) {
+    validateAreaOrderShape(encoding.order, errors);
+  }
   // Validate provided channels
   for (const [channel, channelSpec] of Object.entries(encoding)) {
+    // Authored non-area orders are already rejected before layer inheritance.
+    if (channel === 'order' && markType !== 'area') continue;
     if (!channelSpec || typeof channelSpec !== 'object') continue;
+    if (channel === 'order' && Array.isArray(channelSpec)) continue;
 
     // Tooltip can be an array of encoding channels
     if (channel === 'tooltip' && Array.isArray(channelSpec)) {
@@ -410,7 +417,7 @@ export function validateChartSpec(
     }
 
     // Skip ConditionalValueDef channels (they have 'condition' instead of 'field')
-    if ('condition' in channelObj) continue;
+    if (channel !== 'order' && 'condition' in channelObj) continue;
 
     // Check field exists
     if (!channelObj.field || typeof channelObj.field !== 'string') {
@@ -424,7 +431,12 @@ export function validateChartSpec(
     }
 
     // Check field references a column in data (or will be created by a transform)
-    if (!dataColumns.has(channelObj.field) && !transformFields.has(channelObj.field)) {
+    const field = channelObj.field;
+    const existsInData =
+      dataColumns.has(field) ||
+      (channel === 'order' &&
+        spec.data.some((row) => row && typeof row === 'object' && Object.hasOwn(row, field)));
+    if (!existsInData && !transformFields.has(field)) {
       errors.push({
         message: `Spec error: encoding.${channel}.field "${channelObj.field}" does not exist in data. Available columns: ${availableColumns}`,
         path: jsonPointer('encoding', channel, 'field'),
@@ -434,7 +446,11 @@ export function validateChartSpec(
     }
 
     // Check field type is valid
-    if (channelObj.type && !VALID_FIELD_TYPES.has(channelObj.type as string)) {
+    if (
+      channel !== 'order' &&
+      channelObj.type &&
+      !VALID_FIELD_TYPES.has(channelObj.type as string)
+    ) {
       errors.push({
         message: `Spec error: encoding.${channel}.type "${channelObj.type}" is not valid. Must be one of: ${[...VALID_FIELD_TYPES].join(', ')}`,
         path: jsonPointer('encoding', channel, 'type'),
@@ -461,9 +477,9 @@ export function validateChartSpec(
     }
 
     // Check field values match declared type
-    if (channelObj.type && channelObj.field && dataColumns.has(channelObj.field as string)) {
+    if (channel !== 'order' && channelObj.type && dataColumns.has(field)) {
       const data = spec.data as Record<string, unknown>[];
-      const fieldName = channelObj.field as string;
+      const fieldName = field;
       const fieldType = channelObj.type as string;
       // Sample up to 5 values for type checking
       const sampleSize = Math.min(5, data.length);

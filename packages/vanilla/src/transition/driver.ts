@@ -57,6 +57,7 @@ import {
   buildTickTweens,
 } from './svg-tweens';
 import type {
+  AreaSnapshot,
   CanvasLayerLike,
   GeometrySnapshot,
   SnapshotGeometry,
@@ -191,18 +192,82 @@ export function runTransition(args: {
       fromSnapshot,
     );
   }
-  if (hasLines) {
-    buildLineTweens(prevLayout, nextLayout, marksContainer, dom, tweens, ghosts, fromSnapshot);
-  }
+  const nextAreaPaths: { mark: AreaMark; el: SVGElement }[] = [];
   if (hasAreas) {
-    buildAreaTweens(
+    const addAreaTweens = (
+      previous: ChartLayout['marks'],
+      next: ChartLayout['marks'],
+      container: SVGElement,
+      index: typeof dom,
+      markIndexOffset: number,
+      facetKey?: string,
+    ) => {
+      buildAreaTweens({
+        prevMarks: previous,
+        nextMarks: next,
+        marksContainer: container,
+        dom: index,
+        tweens,
+        ghosts,
+        defs,
+        ghostGradientMap,
+        markIndexOffset,
+        fromSnapshot,
+        facetKey,
+      });
+      for (const mark of next) {
+        if (mark.type !== 'area' || !mark.key) continue;
+        const el = index.any(mark.key);
+        if (el) nextAreaPaths.push({ mark, el });
+      }
+    };
+    if (nextLayout.facet) {
+      const previousPanels = new Map(prevLayout.facet?.panels.map((panel) => [panel.key, panel]));
+      const panelGroups = new Map(
+        Array.from(svg.querySelectorAll<SVGElement>('.oc-facet-panel'), (panel) => [
+          panel.getAttribute('data-facet'),
+          panel.querySelector<SVGElement>('.oc-marks'),
+        ]),
+      );
+      // Each panel can use the same series keys. Keep both paints inside its clip.
+      let markIndexOffset = 0;
+      for (const panel of nextLayout.facet.panels) {
+        const group = panelGroups.get(panel.key);
+        if (group) {
+          addAreaTweens(
+            previousPanels.get(panel.key)?.marks ?? [],
+            panel.marks,
+            group,
+            buildMarkDomIndex(group),
+            markIndexOffset,
+            panel.key,
+          );
+        }
+        markIndexOffset += panel.marks.length;
+      }
+    } else {
+      addAreaTweens(prevLayout.marks, nextLayout.marks, marksContainer, dom, 0);
+    }
+  }
+  const areaPeers = new Set(
+    tweens.flatMap((tw) =>
+      tw.tweenType === 'area' && tw.kind === 'enter' ? (tw.opacityPeers ?? []) : [],
+    ),
+  );
+  const excludeAreaPeer = (el: SVGElement | null) => (el && areaPeers.has(el) ? null : el);
+  const otherMarks = {
+    ...dom,
+    any: (key: string) => excludeAreaPeer(dom.any(key)),
+    point: (key: string) => excludeAreaPeer(dom.point(key)),
+  };
+  if (hasLines) {
+    buildLineTweens(
       prevLayout,
       nextLayout,
       marksContainer,
-      dom,
+      otherMarks,
       tweens,
       ghosts,
-      ghostGradientMap,
       fromSnapshot,
     );
   }
@@ -229,7 +294,7 @@ export function runTransition(args: {
         prevLayout,
         nextLayout,
         marksContainer,
-        dom,
+        otherMarks,
         tweens,
         ghosts,
         ghostGradientMap,
@@ -256,7 +321,7 @@ export function runTransition(args: {
   }
 
   // Mark fill/stroke (a highlight mute recolors marks that never move)
-  buildColorTweens(prevLayout, nextLayout, dom, tweens);
+  buildColorTweens(prevLayout, nextLayout, otherMarks, tweens);
 
   // Annotations: keyed diff, so only NEW annotations fade in and surviving
   // ones hold steady instead of blinking.
@@ -307,7 +372,6 @@ export function runTransition(args: {
 
   // Track line/area marks that need final path snapping
   const nextLineMarks = nextLayout.marks.filter((m): m is LineMark => m.type === 'line');
-  const nextAreaMarks = nextLayout.marks.filter((m): m is AreaMark => m.type === 'area');
 
   function tick(now: number): void {
     if (!running) return;
@@ -366,11 +430,7 @@ export function runTransition(args: {
       const el = dom.any(mark.key);
       if (el) applyFinalLinePath(el, mark);
     }
-    for (const mark of nextAreaMarks) {
-      if (!mark.key) continue;
-      const el = dom.any(mark.key);
-      if (el) applyFinalAreaPaths(el, mark);
-    }
+    for (const { mark, el } of nextAreaPaths) applyFinalAreaPaths(el, mark);
   }
 
   function removeGhosts(): void {
@@ -384,6 +444,16 @@ export function runTransition(args: {
   function captureSnapshot(): GeometrySnapshot {
     const snap: GeometrySnapshot = new Map();
     for (const tw of tweens) {
+      if (tw.tweenType === 'areaGhost') {
+        const opacity = Number(tw.el.style.opacity);
+        if (tw.crossfade && opacity > 0) {
+          const stacks = (snap.areaGhosts ??= new Map());
+          const stack = stacks.get(tw.facetKey) ?? [];
+          stack.push({ mark: tw.mark, opacity });
+          stacks.set(tw.facetKey, stack);
+        }
+        continue;
+      }
       const easedUpdate =
         tw.kind === 'enter'
           ? sampleMotion(enterMotionPhase(update, clock.enterMs), lastElapsed - clock.enterDelayMs)
@@ -469,14 +539,23 @@ export function runTransition(args: {
                 ? buildLinePath(top, tw.interpolate)
                 : (tw.topPathEl?.getAttribute('d') ?? '');
           }
-          snap.set(key, {
+          const area: AreaSnapshot = {
             type: 'area',
             d,
             topD,
             points: top,
             bottomPoints: bottom,
             pointKeys: tw.pointKeys,
-          });
+            opacity: Number(tw.el.style.opacity || 1),
+            stackFade: tw.stackFade,
+          };
+          snap.set(key, area);
+          if (tw.facetKey !== undefined) {
+            const panels = (snap.facetAreas ??= new Map());
+            const panel = panels.get(tw.facetKey) ?? new Map<string, AreaSnapshot>();
+            panel.set(key, area);
+            panels.set(tw.facetKey, panel);
+          }
           break;
         }
         case 'arc': {
@@ -560,8 +639,9 @@ function isRemovalExit(tw: Tween): boolean {
     case 'canvasPoints':
       return tw.exitState !== null;
     case 'line':
-    case 'area':
       return tw.kind === 'exit' && tw.crossfade !== true;
+    case 'areaGhost':
+      return !tw.crossfade;
     case 'rect':
     case 'arc':
     case 'point':

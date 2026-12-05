@@ -1,5 +1,6 @@
 import type {
   ArcMark,
+  Mark,
   MotionPhase,
   Point,
   RectMark,
@@ -14,9 +15,29 @@ import type {
 /**
  * Snapshot of in-flight tween geometry, keyed by mark key.
  * Used for interruption retargeting: the next transition starts from
- * whatever position the previous transition had reached.
+ * whatever position the previous transition had reached. Area crossfades
+ * also carry their visible outgoing paints into the next fade.
  */
-export type GeometrySnapshot = Map<string, SnapshotGeometry>;
+export type GeometrySnapshot = Map<string, SnapshotGeometry> & {
+  facetAreas?: Map<string, Map<string, AreaSnapshot>>;
+  areaGhosts?: Map<string | undefined, AreaGhostPaint[]>;
+};
+
+export interface AreaSnapshot {
+  type: 'area';
+  d: string;
+  topD?: string;
+  points?: Point[];
+  bottomPoints?: Point[];
+  pointKeys?: string[];
+  opacity?: number;
+  stackFade?: boolean;
+}
+
+export interface AreaGhostPaint {
+  mark: Mark;
+  opacity: number;
+}
 
 export type SnapshotGeometry =
   | { type: 'attribute'; value: number }
@@ -26,14 +47,7 @@ export type SnapshotGeometry =
   | { type: 'tick'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'textMark'; x: number; y: number }
   | { type: 'line'; d: string; points?: Point[]; pointKeys?: string[] }
-  | {
-      type: 'area';
-      d: string;
-      topD?: string;
-      points?: Point[];
-      bottomPoints?: Point[];
-      pointKeys?: string[];
-    }
+  | AreaSnapshot
   | {
       type: 'arc';
       startAngle: number;
@@ -142,7 +156,7 @@ export interface LineTween {
 export interface AreaTween {
   pointKeys?: string[];
   tweenType: 'area';
-  kind: 'update' | 'enter' | 'exit';
+  kind: 'update' | 'enter';
   el: SVGElement;
   fromTop: Point[];
   toTop: Point[];
@@ -154,16 +168,12 @@ export interface AreaTween {
   interpolate?: string;
   /** Whether to also write the topPath stroke element. */
   hasStroke: boolean;
-  ghost?: SVGElement;
-  /**
-   * Set on an exit ghost that is crossfading into its own replacement (a
-   * frozen interrupted path, or a path redrawn instead of morphed). It fades
-   * out on the replacement's enter clock, so the two cross over instead of
-   * leaving a gap; it is not a removal and does not hold survivors.
-   */
-  crossfade?: boolean;
   fromOpacity?: number;
   toOpacity?: number;
+  facetKey?: string;
+  stackFade?: boolean;
+  /** Top strokes and dots that fade with a reordered stack's bands. */
+  opacityPeers?: SVGElement[];
   /** Fill opacity endpoints when a highlight/mute transition changes band opacity. */
   fromFillOpacity?: number;
   toFillOpacity?: number;
@@ -176,6 +186,19 @@ export interface AreaTween {
   /** Reused per-frame interpolation buffers for top/bottom point arrays. */
   topBuffer?: Point[];
   bottomBuffer?: Point[];
+}
+
+/** A frozen area or overlay that fades without changing its path or paint. */
+export interface AreaGhostTween {
+  tweenType: 'areaGhost';
+  kind: 'exit';
+  el: SVGElement;
+  mark: Mark;
+  facetKey?: string;
+  /** Crossfade ghosts use the enter clock and never delay surviving marks. */
+  crossfade: boolean;
+  fromOpacity: number;
+  toOpacity: number;
 }
 
 /** Angle/radius geometry for an arc slice, interpolated per frame and
@@ -452,6 +475,7 @@ export type Tween =
   | RectTween
   | LineTween
   | AreaTween
+  | AreaGhostTween
   | ArcTween
   | PointTween
   | RuleTween
