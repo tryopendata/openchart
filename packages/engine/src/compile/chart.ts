@@ -506,6 +506,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     plan.endpointLabelsDemoted,
     options.measureText,
     scales.x?.type,
+    plan.endpointNamesOnlyWidth !== undefined,
   );
   // Inline ticks occupy scale space inside the chart rect. The public geometry
   // diagnostic cannot infer that private inset from the outer rect alone.

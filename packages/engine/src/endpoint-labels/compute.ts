@@ -28,19 +28,14 @@ import type {
   ResolvedTheme,
   TextStyle,
 } from '@opendata-ai/openchart-core';
-import {
-  estimateTextWidth,
-  formatDate,
-  getRepresentativeColor,
-  pickLabelColor,
-  wrapText,
-} from '@opendata-ai/openchart-core';
+import { formatDate, getRepresentativeColor, pickLabelColor } from '@opendata-ai/openchart-core';
 import { resolveKnockoutColor } from '../charts/utils';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { ResolvedScaleType } from '../layout/scales';
 import {
   countColorSeries,
   endpointLabelsExplicitlyOn,
+  isStackedArea,
   isStackedColumn,
   resolveSuppression,
 } from '../legend/suppression';
@@ -56,7 +51,13 @@ import {
   ENDPOINT_WRAP_WIDTH_DEFAULT,
   endpointTrailingPadding,
 } from './constants';
-import { composeEndpointText, formatEndpointValue, resolveEndpointContent } from './format';
+import {
+  composeEndpointText,
+  endpointNamesOnly,
+  formatEndpointValue,
+  measureEndpointText,
+  resolveEndpointContent,
+} from './format';
 import { endpointFormatter as resolveEndpointFormatter } from './formatter';
 import { fitInteriorLabel } from './interior';
 import { endpointObservation } from './observations';
@@ -125,6 +126,7 @@ export function computeEndpointLabels(
   endpointLabelsDemoted?: boolean,
   measureText?: MeasureTextFn,
   xScaleType?: ResolvedScaleType,
+  forceNamesOnly = false,
 ): EndpointLabelsLayout {
   // Compact strategy: drop the column entirely. The traditional legend takes
   // over series identification at the compact breakpoint. Explicit user
@@ -146,12 +148,15 @@ export function computeEndpointLabels(
     labelsHiddenByStrategy: false,
     endpointLabelsDemoted,
   });
-  const nameMuted = highlightActive && sup.showEndpointLabels && !spec.labels.highlightedOnly;
+  const stackedArea = isStackedArea(spec);
+  const nameMuted =
+    !stackedArea && highlightActive && sup.showEndpointLabels && !spec.labels.highlightedOnly;
   const isMuted = (key: string) => highlightActive && !highlight.includes(key);
   const epExplicitlyOff =
     spec.endpointLabels === false ||
     (typeof spec.endpointLabels === 'object' && spec.endpointLabels?.show === false);
-  if (!sup.showEndpointLabels && !(highlightActive && !epExplicitlyOff)) return emptyLayout(theme);
+  if (!sup.showEndpointLabels && (stackedArea || !highlightActive || epExplicitlyOff))
+    return emptyLayout(theme);
 
   // Dedupe by seriesKey: for area charts, the engine emits BOTH an AreaMark
   // and a derived LineMark per series (see `linesFromAreas` in
@@ -205,7 +210,9 @@ export function computeEndpointLabels(
   const lineOrAreaMarks = Array.from(bySeriesKey.values()).filter(
     (mark) => !isMuted(mark.seriesKey!) || nameMuted,
   );
-  if (lineOrAreaMarks.length < 2 && !highlightActive) return emptyLayout(theme);
+  // An admitted stack can retain a single visible band after a series toggle.
+  const allowSingleEntry = stackedArea || highlightActive;
+  if (lineOrAreaMarks.length < 2 && !allowSingleEntry) return emptyLayout(theme);
 
   const config = typeof spec.endpointLabels === 'object' ? spec.endpointLabels : undefined;
   const wrapWidth = config?.width ?? ENDPOINT_WRAP_WIDTH_DEFAULT;
@@ -218,8 +225,6 @@ export function computeEndpointLabels(
       : [trailing];
   });
   const endpointFormatter = resolveEndpointFormatter(spec, endpointValues, theme.locale);
-  const measure = (text: string, size: number, weight?: number) =>
-    measureText?.(text, size, weight).width ?? estimateTextWidth(text, size, weight);
   const dateFor = (value: unknown): string | undefined => {
     if (spec.encoding.x?.type !== 'temporal') return value == null ? undefined : String(value);
     if (!xScaleType) return undefined;
@@ -244,8 +249,9 @@ export function computeEndpointLabels(
   // Opaque by default: the marker sits on the line's last point and its fill
   // covers the line end, so the ring isn't pierced.
   const markerFill = config?.markerStyle?.fill ?? resolveKnockoutColor(theme);
-  const trailingContent = resolveEndpointContent(config?.content, 'trailing');
-  const leadingContent = resolveEndpointContent(config?.content, 'leading');
+  const namesOnly = forceNamesOnly || endpointNamesOnly(spec);
+  const trailingContent = namesOnly ? 'label' : resolveEndpointContent(config?.content, 'trailing');
+  const leadingContent = namesOnly ? 'label' : resolveEndpointContent(config?.content, 'leading');
 
   // Resolve the styles once.
   const labelStyle: TextStyle = {
@@ -315,8 +321,6 @@ export function computeEndpointLabels(
     width: number;
   };
   const provisional: Provisional[] = [];
-  const labelLineHeight = theme.fonts.sizes.endpointLabel * ENDPOINT_LINE_HEIGHT;
-  const valueLineHeight = theme.fonts.sizes.endpointValue * ENDPOINT_LINE_HEIGHT;
 
   for (const mark of lineOrAreaMarks) {
     const seriesKey = mark.seriesKey;
@@ -326,7 +330,8 @@ export function computeEndpointLabels(
     if (!last) continue;
 
     const rawValue = last.datum[valueField ?? ''];
-    const date = qualifyTrailing ? dateFor(last.datum[spec.encoding.x?.field ?? '']) : undefined;
+    const date =
+      !namesOnly && qualifyTrailing ? dateFor(last.datum[spec.encoding.x?.field ?? '']) : undefined;
     const formatted = formatEndpointValue(
       typeof rawValue === 'number' || typeof rawValue === 'string' ? rawValue : null,
       endpointFormatter,
@@ -340,37 +345,7 @@ export function computeEndpointLabels(
       ? composeEndpointText(effectiveContent, seriesKey, formatted)
       : seriesKey;
     const value = effectiveContent ? '' : formatted;
-    const labelLines = wrapText(
-      labelText,
-      theme.fonts.sizes.endpointLabel,
-      ENDPOINT_LABEL_FONT_WEIGHT,
-      wrapWidth,
-      measureText,
-    );
-
-    // Width of the widest line in this entry (used to size the column).
-    let entryWidth = 0;
-    for (const line of labelLines) {
-      const w = measure(line, theme.fonts.sizes.endpointLabel, ENDPOINT_LABEL_FONT_WEIGHT);
-      if (w > entryWidth) entryWidth = w;
-    }
-    const valueWidth = value
-      ? measure(value, theme.fonts.sizes.endpointValue, ENDPOINT_VALUE_FONT_WEIGHT)
-      : 0;
-    if (valueWidth > entryWidth) entryWidth = valueWidth;
-    if (date)
-      entryWidth = Math.max(
-        entryWidth,
-        measure(date, theme.fonts.sizes.endpointValue, ENDPOINT_VALUE_FONT_WEIGHT),
-      );
-
-    const labelHeight = labelLines.length * labelLineHeight;
-    const valueHeight = value ? valueLineHeight : 0;
-    const entryHeight =
-      labelHeight +
-      (value ? theme.spacing.endpointValueGap : 0) +
-      valueHeight +
-      (date ? valueLineHeight + theme.spacing.endpointValueGap : 0);
+    const text = measureEndpointText(labelText, value, date, wrapWidth, theme, measureText);
 
     // Determine the line stroke color. AreaMark may have a string fill; prefer
     // mark.stroke for visual continuity with the line drawn on top of the area.
@@ -383,7 +358,7 @@ export function computeEndpointLabels(
     provisional.push({
       muted: isMuted(seriesKey),
       seriesKey,
-      labelLines,
+      ...text,
       value,
       color,
       strokeDasharray: mark.type === 'line' ? mark.strokeDasharray : undefined,
@@ -392,13 +367,11 @@ export function computeEndpointLabels(
       band: last.band,
       dataX: last.x,
       dataY: last.y,
-      height: entryHeight,
-      width: entryWidth,
     });
   }
 
   if (provisional.length === 0) return emptyLayout(theme);
-  if (provisional.length < 2 && !highlightActive) return emptyLayout(theme);
+  if (provisional.length < 2 && !allowSingleEntry) return emptyLayout(theme);
 
   // Bidirectional collision sweep. Each entry's natural top is `dataY - labelFontSize/2`
   // so the label's first-line baseline-center aligns with the line's last data point.
@@ -499,7 +472,10 @@ export function computeEndpointLabels(
       if (!first) continue;
 
       const rawValue = first.datum[valueField ?? ''];
-      const date = qualifyLeading ? dateFor(first.datum[spec.encoding.x?.field ?? '']) : undefined;
+      const date =
+        !namesOnly && qualifyLeading
+          ? dateFor(first.datum[spec.encoding.x?.field ?? ''])
+          : undefined;
       const formatted = formatEndpointValue(
         typeof rawValue === 'number' || typeof rawValue === 'string' ? rawValue : null,
         endpointFormatter,
@@ -510,36 +486,7 @@ export function computeEndpointLabels(
         ? composeEndpointText(effectiveContent, seriesKey, formatted)
         : seriesKey;
       const value = effectiveContent ? '' : formatted;
-      const labelLines = wrapText(
-        labelText,
-        theme.fonts.sizes.endpointLabel,
-        ENDPOINT_LABEL_FONT_WEIGHT,
-        wrapWidth,
-        measureText,
-      );
-
-      let entryWidth = 0;
-      for (const line of labelLines) {
-        const w = measure(line, theme.fonts.sizes.endpointLabel, ENDPOINT_LABEL_FONT_WEIGHT);
-        if (w > entryWidth) entryWidth = w;
-      }
-      const valueWidth = value
-        ? measure(value, theme.fonts.sizes.endpointValue, ENDPOINT_VALUE_FONT_WEIGHT)
-        : 0;
-      if (valueWidth > entryWidth) entryWidth = valueWidth;
-      if (date)
-        entryWidth = Math.max(
-          entryWidth,
-          measure(date, theme.fonts.sizes.endpointValue, ENDPOINT_VALUE_FONT_WEIGHT),
-        );
-
-      const labelHeight = labelLines.length * labelLineHeight;
-      const valueHeight = value ? valueLineHeight : 0;
-      const entryHeight =
-        labelHeight +
-        (value ? theme.spacing.endpointValueGap : 0) +
-        valueHeight +
-        (date ? valueLineHeight + theme.spacing.endpointValueGap : 0);
+      const text = measureEndpointText(labelText, value, date, wrapWidth, theme, measureText);
 
       const color =
         mark.type === 'line'
@@ -550,7 +497,7 @@ export function computeEndpointLabels(
       leadingProvisional.push({
         muted: isMuted(seriesKey),
         seriesKey,
-        labelLines,
+        ...text,
         value,
         color,
         strokeDasharray: mark.type === 'line' ? mark.strokeDasharray : undefined,
@@ -563,12 +510,10 @@ export function computeEndpointLabels(
         band: first.band,
         dataX: first.x,
         dataY: first.y,
-        height: entryHeight,
-        width: entryWidth,
       });
     }
 
-    if (leadingProvisional.length >= 2 || (leadingProvisional.length === 1 && highlightActive)) {
+    if (leadingProvisional.length >= 2 || (leadingProvisional.length === 1 && allowSingleEntry)) {
       const leadingSweepInput = leadingProvisional.map((p) => ({
         naturalTop: p.dataY - theme.fonts.sizes.endpointLabel / 2,
         height: p.height + theme.spacing.endpointEntryGap,
