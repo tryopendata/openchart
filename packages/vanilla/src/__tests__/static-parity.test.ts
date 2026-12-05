@@ -173,9 +173,8 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
     const inventory = root.querySelector(':scope > desc[data-geo-label-inventory]');
     if (inventory) root.appendChild(inventory);
     // In the legacy tree the clip definitions immediately followed the backdrop.
-    if (defs && root.firstElementChild?.localName === 'rect') {
-      root.insertBefore(defs, root.firstElementChild.nextSibling);
-    }
+    const backdrop = Array.from(root.children).find((el) => el.localName === 'rect');
+    if (defs && backdrop) root.insertBefore(defs, backdrop.nextSibling);
   }
   root.removeAttribute('data-theme'); // R2
   root.removeAttribute('id'); // R2

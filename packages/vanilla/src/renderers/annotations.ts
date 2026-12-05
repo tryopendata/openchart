@@ -1,3 +1,4 @@
+import { syncNoteTargetGeometry } from '../a11y/graphic-root';
 import { createRenderContext, type RenderContext } from '../render-context';
 /**
  * Annotation rendering: range rects, reference lines, labels with connectors.
@@ -467,4 +468,5 @@ export function updateAnnotationGeometry(
   for (const old of previous) if (!used.has(old)) old.remove();
   for (const handle of [...group.querySelectorAll('.oc-connector-handle, .oc-anchor-handle')])
     group.appendChild(handle);
+  syncNoteTargetGeometry(group);
 }

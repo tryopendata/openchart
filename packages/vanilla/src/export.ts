@@ -154,7 +154,7 @@ const isOpaquePaint = (paint: string | null | undefined): paint is string =>
   !!paint && !/^(none|transparent|currentcolor|url\()/i.test(paint.trim());
 
 /**
- * Read the backdrop rect directly in the SVG or its named graphic. Falls back to
+ * Read the backdrop rect directly in the SVG. Falls back to
  * `fallback`, then white, when the chart has no opaque background, which
  * matters for formats that can't carry alpha (JPEG, GIF).
  *
@@ -165,8 +165,7 @@ const isOpaquePaint = (paint: string | null | undefined): paint is string =>
  */
 export function getSVGBackgroundColor(svgElement: SVGElement, fallback?: string): string {
   const rect = Array.from(svgElement.children).find((el) => el.tagName.toLowerCase() === 'rect');
-  const backdrop = rect ?? svgElement.querySelector(':scope > .oc-graphic > rect');
-  const fill = backdrop?.getAttribute('fill');
+  const fill = rect?.getAttribute('fill');
   if (isOpaquePaint(fill)) return fill;
   return isOpaquePaint(fallback) ? fallback : '#ffffff';
 }

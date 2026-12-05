@@ -100,7 +100,9 @@ function expectGraphic(svg: Element, name: string, scope: ParentNode = svg) {
 function expectArtwork(svg: Element, artwork: string[], controls: string[]) {
   const graphic = svg.querySelector('.oc-graphic')!;
   expect(artwork.filter((selector) => !graphic.querySelector(selector))).toEqual([]);
-  const outside = Array.from(svg.children).filter((el) => !el.matches('.oc-graphic, defs, style'));
+  const outside = Array.from(svg.children).filter(
+    (el) => !el.matches('.oc-graphic, defs, style, rect:not(.oc-placement-surface)'),
+  );
   expect(
     outside.map((layer) => {
       for (const selector of [
@@ -136,13 +138,13 @@ function expectChartControls(svg: Element, interactive: boolean) {
     ['oc-chrome-link', source.href],
     ['oc-chrome-ref', 'https://openchart.steamfield.io'],
   ]);
-  expect(svg.querySelector('[data-note-marker-index]')?.textContent).toBe('1');
+  expect(svg.querySelector('.oc-annotation-footnote-number')?.textContent).toBe('1');
   expect(svg.querySelector('.oc-footnotes')?.getAttribute('aria-label')).toBe(`1. ${text}`);
   expect(Boolean(svg.querySelector('.oc-legend-entry[role="button"][tabindex="0"]'))).toBe(
     interactive,
   );
-  expect(svg.querySelector('[data-note-marker-index]')?.getAttribute('tabindex')).toBe(
-    interactive ? '0' : null,
+  expect(svg.querySelector('[data-note-marker-index][tabindex]')?.getAttribute('tabindex')).toBe(
+    interactive ? '0' : undefined,
   );
   expect(svg.querySelector('.oc-footnotes')?.getAttribute('tabindex')).toBe(
     interactive ? '0' : null,
@@ -248,7 +250,7 @@ it.each([
     host.remove();
   });
   expectGraphic(liveRoot(host), description, host);
-  expectArtwork(liveRoot(host), [...seriesArtwork, ...chrome, 'rect[fill]'], [...controls]);
+  expectArtwork(liveRoot(host), [...seriesArtwork, ...chrome], [...controls]);
 });
 
 it('keeps non-marker annotations and bar labels in the graphic beside the note controls', () => {
@@ -270,9 +272,17 @@ it('keeps non-marker annotations and bar labels in the graphic beside the note c
     [...seriesArtwork, '.oc-mark-labels text', '.oc-annotation-line'],
     [marker, notes, linkedSource, watermark],
   );
-  const control = svg.querySelector('.oc-annotation[tabindex]')!;
-  const paint = svg.querySelector(`.oc-graphic use[href="#${control.id}"]`);
+  const control = svg.querySelector('[data-note-marker-index][tabindex]')!;
+  const paint = svg.querySelector('.oc-graphic .oc-annotation-footnote-marker');
   expect(paint?.closest('.oc-annotations')).toBeTruthy();
+  expect(paint?.closest('[opacity="0"]')).toBeNull();
+  const hit = control.querySelector('.oc-note-hit')!;
+  expect(hit.getAttribute('fill')).toBe('transparent');
+  expect(hit.getAttribute('pointer-events')).toBe('all');
+  for (const key of ['cx', 'cy', 'r']) {
+    expect(hit.getAttribute(key)).toBe(paint?.getAttribute(key));
+  }
+  expect(svg.querySelector('use[href^="#oc-note-paint"]')).toBeNull();
   expect(
     (paint?.compareDocumentPosition(svg.querySelector('.oc-mark-labels')!) ?? 0) &
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -305,14 +315,11 @@ it('keeps both facet panels and navigates between moved markers and their shared
     ],
     [marker, marker, notes, linkedSource, watermark],
   );
-  const markers = Array.from(svg.querySelectorAll<SVGElement>(marker));
+  const markers = Array.from(svg.querySelectorAll<SVGElement>(`${marker}[tabindex]`));
   expect(markers.map((el) => el.getAttribute('data-facet-instance'))).toEqual(['One', 'Two']);
   expect(
-    markers.map((el) =>
-      svg
-        .querySelector(`.oc-graphic use[href="#${el.id}"]`)
-        ?.closest('[data-facet]')
-        ?.getAttribute('data-facet'),
+    [...svg.querySelectorAll('.oc-graphic .oc-annotation-footnote-marker')].map((paint) =>
+      paint.closest('[data-facet]')?.getAttribute('data-facet'),
     ),
   ).toEqual(['One', 'Two']);
   const enter = (el: SVGElement) =>
@@ -350,9 +357,19 @@ it('keeps hidden artwork and legend buttons out of the accessibility tree while 
   );
   expect(
     [...svg.querySelectorAll('text')]
-      .filter((el) => !el.closest('.oc-graphic'))
-      .map((el) => el.textContent),
-  ).toEqual(['Original survey', 'OpenChart']);
+      .filter((text) => !text.closest('[aria-hidden="true"], a[href]'))
+      .map((text) => text.textContent),
+  ).toEqual([]);
+  expect(
+    [...svg.querySelectorAll('a[href]')].map((link) => [
+      link.textContent,
+      link.getAttribute('tabindex'),
+      link.closest('[aria-hidden="true"]') !== null,
+    ]),
+  ).toEqual([
+    ['Original survey', null, false],
+    ['OpenChart', null, false],
+  ]);
   svg
     .querySelector('.oc-legend-entry[data-legend-label="X"]')
     ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -363,13 +380,14 @@ it('keeps hidden artwork and legend buttons out of the accessibility tree while 
   ).toBe('false');
 });
 
-it('keeps the grouped background available for opaque image exports', () => {
+it('keeps the direct backdrop available for opaque image exports', () => {
   const layout = compileChart(lineSpec, {
     ...initialSize,
     theme: { colors: { background: '#102030' } },
   });
   const svg = renderChartSVG(layout, document.createElement('div'));
-  expect(svg.querySelector('.oc-graphic > rect')?.getAttribute('fill')).toBe('#102030');
+  expect(svg.querySelector(':scope > rect')?.getAttribute('fill')).toBe('#102030');
+  expect([...svg.children].slice(0, 3).map((el) => el.tagName)).toEqual(['defs', 'rect', 'g']);
   expect(getSVGBackgroundColor(svg, '#f0f1f2')).toBe('#102030');
 });
 
@@ -500,4 +518,35 @@ it('keeps the live race name, description and links after resize, update and the
   race.setTheme({ darkMode: 'force' });
   expect(host.querySelector('.oc-race-root')?.classList.contains('oc-dark')).toBe(true);
   check('Updated standings', updated);
+});
+
+it.each([
+  'live',
+  'static',
+] as const)('keeps only reachable link names exposed by a hidden %s race SVG', (kind) => {
+  const spec = { ...raceSpec, a11y: { ...raceSpec.a11y, hidden: true } };
+  const host = createContainer(initialSize.width, initialSize.height);
+  const race = kind === 'live' ? createRace(host, spec, { autoResize: false }) : undefined;
+  onTestFinished(() => {
+    race?.destroy();
+    host.remove();
+  });
+  const svg = race
+    ? liveRoot(host, 'svg.oc-race')
+    : parsedRoot(renderRaceStaticSVG(spec, initialSize));
+  expect(
+    [...svg.querySelectorAll('text')]
+      .filter((text) => !text.closest('[aria-hidden="true"], a[href]'))
+      .map((text) => text.textContent),
+  ).toEqual([]);
+  expect(
+    [...svg.querySelectorAll('a[href]')].map((link) => [
+      link.textContent,
+      link.getAttribute('tabindex'),
+      link.closest('[aria-hidden="true"]') !== null,
+    ]),
+  ).toEqual([
+    ['Original survey', null, false],
+    ['OpenChart', null, false],
+  ]);
 });

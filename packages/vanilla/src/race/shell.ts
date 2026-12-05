@@ -1,12 +1,8 @@
 import { type RaceLayout, type RaceMarkType, wrapText } from '@opendata-ai/openchart-core';
+import { wrapGraphic } from '../a11y/graphic-root';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { renderAttributionBrand } from '../renderers/brand';
-import {
-  chromeText,
-  liftSVGControls,
-  renderChromeElement,
-  renderChromeRuleAndEyebrow,
-} from '../renderers/chrome';
+import { chromeText, renderChromeElement, renderChromeRuleAndEyebrow } from '../renderers/chrome';
 import { SVG_NS, setAttrs } from '../renderers/svg-dom';
 import { stampThemeProperties } from '../theme-tokens';
 
@@ -56,27 +52,6 @@ export function renderRaceChrome(svg: SVGElement, layout: RaceLayout, ctx: Rende
     true,
     ctx,
   );
-  if (layout.a11y.hidden) svg.querySelector('.oc-chrome-ref')?.setAttribute('tabindex', '-1');
-}
-
-/** Group the race artwork and lift its linked chrome. */
-export function appendRaceGraphic(
-  svg: SVGElement,
-  name: string,
-  hidden: boolean | undefined,
-  ctx: RenderContext,
-): SVGElement {
-  svg.setAttribute('role', 'group');
-  const graphic = ctx.factory.svg('g');
-  setAttrs(graphic, { class: 'oc-graphic', role: 'img', 'aria-label': name });
-  if (hidden) graphic.setAttribute('aria-hidden', 'true');
-
-  for (const layer of Array.from(svg.children)) {
-    if (layer.tagName !== 'defs') graphic.appendChild(layer);
-  }
-  svg.append(graphic);
-  liftSVGControls(svg, graphic, ctx);
-  return graphic;
 }
 
 /** Measure from the last footer item, including wrapped lines and stacked branding. */
@@ -172,12 +147,10 @@ export function createRaceShell(
   const ctx = createRenderContext({ bodyFamily: theme.fonts.family });
   renderRaceChrome(svg, layout, ctx);
   const { altText, hidden } = a11y;
-  const graphic = appendRaceGraphic(
-    svg,
-    typeof altText === 'string' && altText.trim() ? altText : 'Race chart',
+  const graphic = wrapGraphic(svg, ctx, {
+    label: typeof altText === 'string' && altText.trim() ? altText : 'Race chart',
     hidden,
-    ctx,
-  );
+  });
   const { markHost, controlsSlot } = createMarkHost(root, graphic, layout);
   controlsSlot.style.setProperty('--oc-race-padding', `${theme.spacing.padding}px`);
   if (layout.chrome.source) {

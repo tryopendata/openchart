@@ -12,13 +12,14 @@ import {
   prepareRace,
   raceGeometryAt,
 } from '@opendata-ai/openchart-engine';
+import { wrapGraphic } from '../a11y/graphic-root';
 import type { RenderContext } from '../render-context';
 import { setAttrs } from '../renderers/svg-dom';
 import type { StaticRenderOptions } from '../static-render';
 import { buildThemeStyleBlock } from '../theme-style-block';
 import { createRaceBarRenderer } from './render-bar';
 import { createRaceLineRenderer } from './render-line';
-import { appendRaceGraphic, controlsLift, renderRaceChrome } from './shell';
+import { controlsLift, renderRaceChrome } from './shell';
 import { RACE_CONTROLS_HEIGHT } from './size';
 import { setNumbers } from './svg-attrs';
 
@@ -221,12 +222,10 @@ ${[
   svg.append(defs);
 
   renderRaceChrome(svg, layout, ctx);
-  const graphic = appendRaceGraphic(
-    svg,
-    `${layout.chrome.title?.text || 'Race chart'} (${englishPeriod})`,
-    layout.a11y.hidden,
-    ctx,
-  );
+  const graphic = wrapGraphic(svg, ctx, {
+    label: `${layout.chrome.title?.text || 'Race chart'} (${englishPeriod})`,
+    hidden: layout.a11y.hidden,
+  });
   if (!layout.a11y.hidden) {
     const description = factory.svg('desc');
     const descriptionId = ctx.ids.next('rankings');

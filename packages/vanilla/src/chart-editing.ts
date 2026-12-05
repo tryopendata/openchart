@@ -1,3 +1,4 @@
+import { findNoteTarget } from './a11y/graphic-root';
 /**
  * Select and edit interaction for chart mounts: element selection with its
  * overlay, inline text editing, keyboard nudges, and translating gestures into
@@ -540,8 +541,11 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       if (ctx.destroyed() || !ref || !svgElement || ctx.layout() === previousLayout) return;
       const group = findElementByRef(svgElement, ref);
       if (!group) return;
+      const handleHost = role?.classList.contains('oc-anchor-handle')
+        ? (findNoteTarget(group) ?? group)
+        : group;
       const replacement = roleClass
-        ? ([...group.querySelectorAll('*')].find(
+        ? ([...handleHost.querySelectorAll('*')].find(
             (el) =>
               el.getAttribute('class') === roleClass &&
               el.getAttribute('data-endpoint') === endpoint,

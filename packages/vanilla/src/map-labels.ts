@@ -143,6 +143,7 @@ export function renderGeoLabelOverlay(
   layout: GeoMapLayout,
   overlay: GeoLabelOverlay,
   ctx: RenderContext = createRenderContext(),
+  insert?: (layer: SVGElement) => void,
 ): void {
   svg.querySelector('.oc-map-labels')?.remove();
   svg.querySelector('.oc-map-label-notes')?.remove();
@@ -231,8 +232,8 @@ export function renderGeoLabelOverlay(
     item.appendChild(number);
     viewport.appendChild(item);
   }
-  const mapGroup = svg.querySelector('.oc-map-group');
-  mapGroup?.insertAdjacentElement('afterend', group);
+  if (insert) insert(group);
+  else svg.querySelector('.oc-map-group')?.insertAdjacentElement('afterend', group);
   renderGeoLabelNotes(svg, layout, overlay.notes, group, ctx);
 }
 /** Measured fallback notes can be shared by several map views. */

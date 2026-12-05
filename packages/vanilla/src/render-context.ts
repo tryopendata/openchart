@@ -16,6 +16,7 @@ export interface RenderContext {
   ids: IdScope;
   marks: MarkRenderState;
   interactive: boolean;
+  navigable?: boolean;
   precision: number | null;
   bodyFamily?: string;
 }
@@ -24,6 +25,7 @@ export function createRenderContext(
     factory?: ElementFactory;
     ids?: IdScope;
     interactive?: boolean;
+    navigable?: boolean;
     precision?: number | null;
     bodyFamily?: string;
   } = {},
@@ -34,6 +36,7 @@ export function createRenderContext(
     ids: opts.ids ?? pageIdScope,
     marks: { gradientMap: new Map(), patternMap: new Map(), surface: '' },
     interactive: opts.interactive ?? true,
+    navigable: opts.navigable,
     precision: opts.precision === undefined ? 3 : opts.precision,
   };
 }

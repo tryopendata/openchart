@@ -53,7 +53,8 @@ export function wireRowHover(
   outline.setAttribute('stroke-width', '1');
   group.append(background, outline);
   // Paint below axes and marks; no overlay can obscure authored annotations.
-  svg.insertBefore(group, svg.querySelector(':scope > g'));
+  const graphic = svg.querySelector(':scope > .oc-graphic');
+  graphic?.insertBefore(group, graphic.firstChild);
   const clear = () => group.setAttribute('display', 'none');
   clear();
   const show = (mark: RectMark) => {

@@ -1,5 +1,6 @@
 import { sampleMotion } from '@opendata-ai/openchart-core';
 import { buildArcPath, interpolateAnnotationGeometry } from '@opendata-ai/openchart-engine';
+import { syncNoteTargetGeometry } from '../a11y/graphic-root';
 import { updateAnnotationGeometry } from '../renderers/annotations';
 
 import {
@@ -231,6 +232,7 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
         } else {
           tw.el.removeAttribute('transform');
         }
+        syncNoteTargetGeometry(tw.el);
       }
       break;
     }
@@ -343,8 +345,9 @@ export function snapTweenToFinal(tw: Tween): void {
       tw.el.setAttribute(tw.attr, tw.to);
       break;
     case 'annotation':
-      if (tw.after) updateAnnotationGeometry(tw.el, tw.after, tw.background);
       tw.el.removeAttribute('transform');
+      if (tw.after) updateAnnotationGeometry(tw.el, tw.after, tw.background);
+      else syncNoteTargetGeometry(tw.el);
       break;
     default:
       tw satisfies never;
