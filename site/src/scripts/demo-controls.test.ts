@@ -88,7 +88,9 @@ const stageOf = (id: string) => {
 
 /** The live chart's accessible name, which states its title and how many data points it draws. */
 const chartLabel = (id: string) =>
-  demoElement(id).querySelector(".demo-live svg.oc-chart")?.getAttribute("aria-label") ?? "";
+  demoElement(id)
+    .querySelector(".demo-live svg.oc-chart .oc-graphic")
+    ?.getAttribute("aria-label") ?? "";
 
 const pointsIn = (label: string) => Number(/\((\d+) data points\)/.exec(label)?.[1]);
 
@@ -140,7 +142,7 @@ afterEach(() => {
 describe("state buttons", () => {
   it("show once the stage is live, with the demo's own state pressed", async () => {
     await livePage([statesFixture]);
-    const group = demoElement(STATES).querySelector<HTMLElement>('[role="group"]');
+    const group = demoElement(STATES).querySelector<HTMLElement>('.demo-states[role="group"]');
     expect(group?.hidden).toBe(false);
     expect(button(STATES, "2019 to 2024").getAttribute("aria-pressed")).toBe("true");
     expect(pointsIn(chartLabel(STATES))).toBe(allRows);
