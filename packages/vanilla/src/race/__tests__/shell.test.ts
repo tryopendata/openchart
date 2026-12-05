@@ -120,7 +120,7 @@ describe('race shell', () => {
     expect(svg.getAttribute('role')).toBe('group');
     expect(svg.hasAttribute('aria-label')).toBe(false);
     expect(svg.querySelector('.oc-title')?.textContent).toBe(chromeContent.title);
-    expect(svg.querySelector('.oc-chrome-ref')?.getAttribute('tabindex')).toBe('-1');
+    expect(svg.querySelector('.oc-chrome-ref')?.getAttribute('tabindex')).toBeNull();
   });
 
   it('uses the current layout dimensions and accessible label', () => {

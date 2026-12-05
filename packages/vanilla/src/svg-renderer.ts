@@ -19,6 +19,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
+import { prepareNoteTargets, wrapGraphic } from './a11y/graphic-root';
 import { stampAnimationVars } from './animation-vars';
 import { buildGradientDefs } from './gradient-utils';
 import { MIRROR_HALF_KEY_PREFIX } from './mirror-half-key';
@@ -26,7 +27,7 @@ import { buildPatternDefs } from './pattern-utils';
 import { renderAnnotations } from './renderers/annotations';
 import { renderAxes } from './renderers/axes';
 import { renderBrand } from './renderers/brand';
-import { liftSVGControls, renderChrome } from './renderers/chrome';
+import { renderChrome } from './renderers/chrome';
 import { renderEndpointLabels } from './renderers/endpoint-labels';
 import { revealFrom, stackExtents } from './renderers/entrance-geometry';
 import { renderLegend } from './renderers/legend';
@@ -153,16 +154,17 @@ export function renderChartSVG(
   // where no canvas exists) omits the option and therefore always emits a
   // complete SVG -- background, gridlines, and point marks included.
   const canvasMarks = opts?.canvasMarks === true;
+  let backdrop: SVGElement | undefined;
   if (layout.display !== 'sparkline' && !canvasMarks) {
-    const bg = createSVGElement('rect', ctx.factory);
-    setAttrs(bg, {
+    backdrop = createSVGElement('rect', ctx.factory);
+    setAttrs(backdrop, {
       x: 0,
       y: 0,
       width,
       height,
       fill: layout.theme.colors.background,
     });
-    svg.appendChild(bg);
+    svg.appendChild(backdrop);
   }
 
   // Clip path to prevent marks (especially area fills) from overflowing
@@ -415,19 +417,13 @@ export function renderChartSVG(
     renderBrand(svg, layout, ctx);
   }
 
-  const graphic = createSVGElement('g', ctx.factory);
   const { altText, hidden } = layout.a11y;
-  setAttrs(graphic, {
-    class: 'oc-graphic',
-    role: 'img',
-    'aria-label': typeof altText === 'string' && altText.trim() ? altText : 'Chart',
+  if (interactiveControls) prepareNoteTargets(svg, ctx);
+  wrapGraphic(svg, ctx, {
+    label: typeof altText === 'string' && altText.trim() ? altText : 'Chart',
+    hidden,
+    backdrop,
   });
-  if (hidden) graphic.setAttribute('aria-hidden', 'true');
-  for (const layer of Array.from(svg.children)) {
-    if (layer.tagName !== 'defs') graphic.appendChild(layer);
-  }
-  svg.insertBefore(graphic, svg.firstChild);
-  liftSVGControls(svg, graphic, ctx);
 
   if (canvasMarks) {
     // Pointer events fall through the SVG to the canvas beneath, which owns

@@ -90,7 +90,8 @@ export function buildColorTweens(
  * Build keyed enter/update/exit tweens for annotations.
  *
  * Look up source indices on the SVG: annotation controls can be lifted out of
- * the graphic, so DOM order can differ from the compiled drawing order.
+ * the graphic, so DOM order can differ from the compiled drawing order. Tween the paint
+ * for a split marker; its geometry updater also moves the separate hit target.
  *
  * Surviving annotations sample label and data-anchor geometry independently.
  * Entering ones fade in. See the note at the bottom for why
@@ -112,7 +113,7 @@ export function buildAnnotationTweens(
   const byIndex = new Map(
     Array.from(
       svg.querySelectorAll<SVGElement>(
-        '.oc-annotation[data-annotation-index]:not([data-facet-instance])',
+        '.oc-annotation[data-annotation-index]:not([data-facet-instance], .oc-note-target)',
       ),
       (el) => [el.getAttribute('data-annotation-index'), el],
     ),

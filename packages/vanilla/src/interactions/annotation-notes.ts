@@ -13,8 +13,18 @@ export function wireAnnotationNotes(svg: SVGSVGElement): void {
     event.target instanceof Element
       ? event.target.closest<SVGElement>(FOCUSABLE_NOTE_SELECTOR)
       : null;
+  const peerOf = (element: Element) => {
+    const isNote = element.hasAttribute('data-note-spec-index');
+    return linked().find(
+      (candidate) =>
+        key(candidate) === key(element) &&
+        candidate.hasAttribute('data-note-spec-index') !== isNote,
+    );
+  };
   const emphasize = (index: string | null) => {
-    for (const element of linked()) {
+    for (const element of svg.querySelectorAll(
+      `${FOCUSABLE_NOTE_SELECTOR}, [data-note-target-id]`,
+    )) {
       element.classList.toggle('oc-note-active', index !== null && key(element) === index);
     }
   };
@@ -27,7 +37,9 @@ export function wireAnnotationNotes(svg: SVGSVGElement): void {
   });
   svg.addEventListener('click', (event) => {
     const element = target(event);
-    if (element) emphasize(key(element));
+    if (!element) return;
+    if (element.hasAttribute('data-note-marker-index')) peerOf(element)?.focus();
+    emphasize(key(element));
   });
   svg.addEventListener('keydown', (event) => {
     const element = target(event);
@@ -41,13 +53,7 @@ export function wireAnnotationNotes(svg: SVGSVGElement): void {
     event.preventDefault();
     // Activation belongs to note navigation, even when its marker is selected.
     event.stopImmediatePropagation();
-    const isNote = element.hasAttribute('data-note-spec-index');
-    const peer = linked().find(
-      (candidate) =>
-        key(candidate) === key(element) &&
-        candidate.hasAttribute('data-note-spec-index') !== isNote,
-    );
-    peer?.focus();
+    peerOf(element)?.focus();
     emphasize(key(element));
   });
 }

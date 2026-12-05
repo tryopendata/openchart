@@ -1,4 +1,4 @@
-import { wrapSvgGraphic } from './interactions/mark-navigation';
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { cameraForTarget } from './map-camera';
 import { renderStaticGeoColorKeys } from './map-color-key';
 import {
@@ -340,8 +340,15 @@ function renderPointMarks(
  */
 export function renderMapSVG(
   layout: GeoMapLayout,
-  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
+  opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
+  return renderMapGraphic(layout, opts).svg;
+}
+
+export function renderMapGraphic(
+  layout: GeoMapLayout,
+  opts?: { animate?: boolean; context?: RenderContext },
+): { svg: SVGSVGElement; graphic: SVGElement } {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, features, borders, a11y, animation } = layout;
@@ -571,31 +578,22 @@ export function renderMapSVG(
     ctx,
   );
 
-  if (layout.labels && !layout.views) {
-    const overlay = resolveMapLabelOverlay(layout, cameraForTarget(layout, layout.focus?.target));
-    if (overlay) {
-      renderGeoLabelOverlay(svg, layout, overlay, ctx);
-      describeGeoLabelInventory(svg, overlay, ctx);
-    }
-  }
+  const overlay =
+    layout.labels && !layout.views
+      ? resolveMapLabelOverlay(layout, cameraForTarget(layout, layout.focus?.target))
+      : undefined;
+  if (overlay) renderGeoLabelOverlay(svg, layout, overlay, ctx);
   renderStaticGeoColorKeys(svg, layout, ctx);
   const navigable =
-    opts?.navigable && (layout.views || features.length || layout.pointMarks.length);
-  // The surface stays below the live camera, and chrome stays above it.
-  const graphic = wrapSvgGraphic(
-    svg,
-    ctx.factory,
-    a11y.altText,
-    navigable
-      ? { keepOutside: '.oc-map-group, [data-geo-view-id]', backdrop: background }
-      : undefined,
-  );
-  const description = svg.getAttribute('aria-describedby');
-  if (description) {
-    graphic.setAttribute('aria-describedby', description);
-    svg.removeAttribute('aria-describedby');
-    const inventory = svg.querySelector('desc[data-geo-label-inventory]');
-    if (inventory) graphic.appendChild(inventory);
-  }
-  return svg;
+    isGraphicNavigable(ctx, a11y.hidden) &&
+    (layout.views || features.length || layout.pointMarks.length);
+  // Keep the chrome above the camera, including during zoom.
+  const graphic = wrapGraphic(svg, ctx, {
+    label: a11y.altText,
+    hidden: a11y.hidden,
+    backdrop: background,
+    keepOutside: navigable ? { before: '.oc-map-group, [data-geo-view-id]' } : undefined,
+  });
+  if (overlay) describeGeoLabelInventory(graphic, overlay, ctx);
+  return { svg, graphic };
 }

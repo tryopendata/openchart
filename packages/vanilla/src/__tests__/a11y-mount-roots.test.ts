@@ -7,18 +7,27 @@ import type {
   TileMapSpec,
 } from '@opendata-ai/openchart-core';
 import { resolveTheme } from '@opendata-ai/openchart-core';
-import { compileSankey } from '@opendata-ai/openchart-engine';
+import {
+  compileBarList,
+  compileGeoMap,
+  compileSankey,
+  compileTileMap,
+} from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { geoLabelSpec } from '../__test-fixtures__/geo-label-spec';
 import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from '../a11y/focusable';
 import { createBarList } from '../barlist-mount';
+import { renderBarListSVG } from '../barlist-renderer';
 import { createGeoMap } from '../map-mount';
+import { renderMapSVG } from '../map-renderer';
+import { createRenderContext, type RenderContext } from '../render-context';
 import { createSankey } from '../sankey-mount';
 import { renderSankeySVG } from '../sankey-renderer';
 import { renderStaticSVG } from '../static';
 import { createTable } from '../table-mount';
 import { createTileMap } from '../tilemap-mount';
+import { renderTileMapSVG } from '../tilemap-renderer';
 
 const source = { text: 'Data archive', href: 'https://example.org/data' };
 const chrome = { title: 'Test figure', subtitle: 'Measured values', source };
@@ -156,6 +165,7 @@ function expectGraphic(
           layer !== graphic &&
           !layer.matches('defs') &&
           !layer.matches(FOCUSABLE_SELECTOR) &&
+          !layer.matches('.oc-chrome:has(a[href])') &&
           !(marks && layer.querySelector(marks)) &&
           !(layer.matches('.oc-legend') && hasFocusableDescendant(layer)) &&
           !(layer.getAttribute('role') === 'img' && layer.getAttribute('aria-label')?.trim()) &&
@@ -174,10 +184,12 @@ function expectLinks(root: Element, linkedSource = true) {
     ...(linkedSource ? [source.href] : []),
     'https://openchart.steamfield.io',
   ]);
-  if (root.tagName === 'svg')
-    expect(links.map((link) => link.parentElement?.tagName)).toEqual(
-      linkedSource ? ['svg', 'svg'] : ['svg'],
+  if (root.tagName === 'svg') {
+    const graphic = root.querySelector('.oc-graphic')!;
+    expect(links.map((link) => graphic.compareDocumentPosition(link))).toEqual(
+      links.map(() => Node.DOCUMENT_POSITION_FOLLOWING),
     );
+  }
 }
 
 function describeMarkRoot<
@@ -402,9 +414,19 @@ it('keeps a hidden bar list graphic from hiding its watermark or exposing keyboa
   for (const svg of [host.querySelector('svg')!, parseSVG(renderStaticSVG(spec, staticOptions))]) {
     expect(
       [...svg.querySelectorAll('text')]
-        .filter((text) => !text.closest('[aria-hidden="true"]'))
+        .filter((text) => !text.closest('[aria-hidden="true"], a[href]'))
         .map((text) => text.textContent?.trim()),
-    ).toEqual(['Data archive', 'OpenChart']);
+    ).toEqual([]);
+    expect(
+      [...svg.querySelectorAll('a[href]')].map((link) => [
+        link.textContent,
+        link.getAttribute('tabindex'),
+        link.closest('[aria-hidden="true"]') !== null,
+      ]),
+    ).toEqual([
+      ['Data archive', null, false],
+      ['OpenChart', null, false],
+    ]);
     const graphic = expectGraphic(svg, 'Ranked values in the data archive', 'hidden bar list', {
       title: chrome.title,
     });
@@ -460,6 +482,61 @@ it('keeps both links outside the named graphic in static table SVGs with and wit
   }
 });
 
+it.each([
+  ['table', () => parseSVG(renderStaticSVG(table, staticOptions)), '.oc-table-background'],
+  ['Sankey', () => renderSankeySVG(compileSankey(sankey, staticOptions)), '.oc-background'],
+  ['geo map', () => parseSVG(renderStaticSVG(map, staticOptions)), 'rect[aria-hidden="true"]'],
+] as const)('keeps the %s backdrop and root defs before the graphic', (_name, render, selector) => {
+  const svg = render();
+  const [backdrop, graphic] = [...svg.children].filter((el) => !el.matches('defs'));
+  expect(backdrop.matches(selector)).toBe(true);
+  expect(graphic.matches('.oc-graphic[role="img"]')).toBe(true);
+  expect(
+    [...svg.children]
+      .filter((el) => el.matches('defs'))
+      .every((defs) =>
+        Boolean(defs.compareDocumentPosition(backdrop) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ),
+  ).toBe(true);
+});
+
+it.each([
+  [
+    'bar list',
+    (context: RenderContext) =>
+      renderBarListSVG(compileBarList(barlist, staticOptions), { context }),
+    '.oc-barlist-rows',
+  ],
+  [
+    'geo map',
+    (context: RenderContext) => renderMapSVG(compileGeoMap(map, staticOptions), { context }),
+    '.oc-map-group',
+  ],
+  [
+    'Sankey',
+    (context: RenderContext) =>
+      renderSankeySVG(compileSankey(sankey, staticOptions), undefined, context),
+    '.oc-sankey-nodes',
+  ],
+  [
+    'tile map',
+    (context: RenderContext) =>
+      renderTileMapSVG(compileTileMap(tilemap, staticOptions), { context }),
+    '.oc-tilemap-tiles',
+  ],
+] as const)('moves the %s mark layer out only when the render context opts into navigation', (_name, render, layer) => {
+  const parents = [undefined, true, 'true'].map((navigable) => {
+    const context = createRenderContext({
+      navigable: typeof navigable === 'boolean' ? navigable : undefined,
+    });
+    if (typeof navigable === 'string') Reflect.set(context, 'navigable', navigable);
+    const svg = render(context);
+    const marks = svg.querySelector(layer)!;
+    return marks.parentElement === svg ? 'root' : marks.parentElement?.getAttribute('class');
+  });
+  expect(parents).toEqual(['oc-graphic', 'root', 'oc-graphic']);
+});
+
 it('puts linked tile-map chrome and the gradient key in the graphic on screen and in static SVG', () => {
   const host = createContainer();
   const instance = createTileMap(host, tilemap, options);
@@ -475,9 +552,7 @@ it('puts linked tile-map chrome and the gradient key in the graphic on screen an
       ),
     ).toEqual(['Test figure', 'Measured values', '4', '8', 'No data']);
     expect(
-      [...svg.children]
-        .filter((child) => child.matches('a[href]'))
-        .map((link) => graphic.compareDocumentPosition(link)),
+      [...svg.querySelectorAll('a[href]')].map((link) => graphic.compareDocumentPosition(link)),
     ).toEqual([Node.DOCUMENT_POSITION_FOLLOWING, Node.DOCUMENT_POSITION_FOLLOWING]);
   }
 });

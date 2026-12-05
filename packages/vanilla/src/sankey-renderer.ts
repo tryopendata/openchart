@@ -1,4 +1,4 @@
-import { wrapSvgGraphic } from './interactions/mark-navigation';
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { createRenderContext } from './render-context';
 /**
  * Sankey SVG renderer: converts a SankeyLayout into SVG DOM elements.
@@ -509,7 +509,6 @@ export function renderSankeySVG(
   layout: SankeyLayout,
   animation?: ResolvedAnimation,
   ctx = createRenderContext(),
-  opts?: { navigable?: boolean },
 ): SVGSVGElement {
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
@@ -589,13 +588,13 @@ export function renderSankeySVG(
     layout.measureText,
   );
 
-  const navigable = opts?.navigable && layout.nodes.length > 0;
+  const navigable = isGraphicNavigable(ctx, layout.a11y.hidden) && layout.nodes.length > 0;
   // The surface paints below the flows, and labels paint above them.
-  wrapSvgGraphic(
-    svg,
-    ctx.factory,
-    layout.a11y.altText,
-    navigable ? { keepOutside: '.oc-sankey-links, .oc-sankey-nodes', backdrop: bg } : undefined,
-  );
+  wrapGraphic(svg, ctx, {
+    label: layout.a11y.altText,
+    hidden: layout.a11y.hidden,
+    backdrop: bg,
+    keepOutside: navigable ? { before: '.oc-sankey-links, .oc-sankey-nodes' } : undefined,
+  });
   return svg;
 }

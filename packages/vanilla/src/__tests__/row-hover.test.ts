@@ -40,6 +40,19 @@ it('keyboard inspection paints the same logical bar and Escape clears it', () =>
   container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   expect(paint.getAttribute('display')).toBe('none');
 });
+it('paints active row hover above the backdrop and below the marks', () => {
+  const { container } = mount(true);
+  container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  const svg = container.querySelector('svg')!;
+  const band = svg.querySelector('.oc-row-hover')!;
+  const backdrop = svg.querySelector('.oc-graphic > rect, :scope > rect')!;
+  const marks = svg.querySelector('.oc-marks')!;
+  const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+  expect(band.getAttribute('display')).toBeNull();
+  expect(backdrop.compareDocumentPosition(band) & follows).toBe(follows);
+  expect(band.compareDocumentPosition(marks) & follows).toBe(follows);
+});
+
 it('replaces its passive paint on update and removes it on destruction', () => {
   const { container, chart } = mount(true);
   expect(container.querySelectorAll('.oc-row-hover')).toHaveLength(1);

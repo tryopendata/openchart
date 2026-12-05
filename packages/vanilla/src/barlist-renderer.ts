@@ -1,5 +1,4 @@
-import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from './a11y/focusable';
-import { wrapSvgGraphic } from './interactions/mark-navigation';
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { createRenderContext, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
@@ -87,8 +86,7 @@ function renderRows(
     rowGroup.setAttribute('class', 'oc-barlist-row');
     rowGroup.setAttribute('data-row-index', String(row.index));
     if (navigable) rowGroup.setAttribute('role', 'listitem');
-    // Update tweens match rows across renders by key (live mounts only, so
-    // static output is unchanged).
+    // Retain row keys for updates even when keyboard navigation is disabled.
     if (ctx.interactive) rowGroup.setAttribute('data-key', row.key);
     if (ctx.interactive && row.aria?.label) {
       rowGroup.setAttribute('aria-label', row.aria.label);
@@ -209,13 +207,13 @@ function renderRows(
 
 export function renderBarListSVG(
   layout: BarListLayout,
-  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
+  opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, a11y, animation } = layout;
   const animate = ctx.interactive && opts?.animate && !!animation?.enter;
-  const navigable = opts?.navigable === true && !a11y.hidden && layout.rows.length > 0;
+  const navigable = isGraphicNavigable(ctx, a11y.hidden) && layout.rows.length > 0;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -315,15 +313,10 @@ export function renderBarListSVG(
     ctx,
   );
 
-  wrapSvgGraphic(svg, ctx.factory, a11y.altText, {
-    keepOutside: navigable ? '.oc-barlist-rows, .oc-barlist-reference' : undefined,
+  wrapGraphic(svg, ctx, {
+    label: a11y.altText,
+    hidden: a11y.hidden,
+    keepOutside: navigable ? { after: '.oc-barlist-rows, .oc-barlist-reference' } : undefined,
   });
-  if (a11y.hidden) {
-    for (const layer of svg.children) {
-      if (!layer.matches(FOCUSABLE_SELECTOR) && !hasFocusableDescendant(layer)) {
-        layer.setAttribute('aria-hidden', 'true');
-      }
-    }
-  }
   return svg;
 }

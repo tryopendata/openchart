@@ -1,4 +1,4 @@
-import { wrapSvgGraphic } from './interactions/mark-navigation';
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { createRenderContext, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
@@ -336,7 +336,7 @@ function renderGradientLegend(
  */
 export function renderTileMapSVG(
   layout: TileMapLayout,
-  opts?: { animate?: boolean; context?: RenderContext; navigable?: boolean },
+  opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
@@ -390,15 +390,16 @@ export function renderTileMapSVG(
     ctx,
   );
 
-  const navigable = opts?.navigable && tiles.length > 0;
+  const navigable = isGraphicNavigable(ctx, a11y.hidden) && tiles.length > 0;
   if (navigable) {
     // An authored period position can cross the tiles, so leave it above them.
-    const period = svg.querySelector(`.${MAP_OVERLAY_CLASS}`);
-    period?.setAttribute('role', 'img');
-    period?.setAttribute('aria-label', 'Playback period');
+    const period = svg.querySelector<SVGElement>(`.${MAP_OVERLAY_CLASS}`);
+    if (period) setAttrs(period, { role: 'img', 'aria-label': 'Playback period' });
   }
-  wrapSvgGraphic(svg, ctx.factory, a11y.altText, {
-    keepOutside: navigable ? `.oc-tilemap-tiles, .${MAP_OVERLAY_CLASS}` : undefined,
+  wrapGraphic(svg, ctx, {
+    label: a11y.altText,
+    hidden: a11y.hidden,
+    keepOutside: navigable ? { after: `.oc-tilemap-tiles, .${MAP_OVERLAY_CLASS}` } : undefined,
   });
   return svg;
 }

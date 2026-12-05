@@ -487,8 +487,7 @@ export function createTileMap(
 
     // Render new SVG
     const newSvg = renderTileMapSVG(currentLayout, {
-      navigable: true,
-      context: createRenderContext({ ids: pageIdScope }),
+      context: createRenderContext({ ids: pageIdScope, navigable: true }),
       animate,
     });
     container.appendChild(newSvg);
