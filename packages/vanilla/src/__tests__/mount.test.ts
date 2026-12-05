@@ -8,6 +8,7 @@ import {
   longChromeLineSpec,
   singleSeriesLineSpec,
 } from '../__test-fixtures__/specs';
+import { hasFocusableDescendant } from '../a11y/focusable';
 import { createChart } from '../mount';
 
 // ---------------------------------------------------------------------------
@@ -94,35 +95,44 @@ describe('createChart', () => {
     expect(tooltip).toBeNull();
   });
 
-  it('has accessible ARIA attributes on the SVG', () => {
+  it('names the SVG graphic inside the chart group', () => {
     const chart = createChart(container, lineSpec);
 
     const svg = container.querySelector('svg');
-    expect(svg?.getAttribute('role')).toBe('img');
-    expect(svg?.getAttribute('aria-label')).toContain('Line chart');
+    expect(svg?.getAttribute('role')).toBe('group');
+    expect(svg?.getAttribute('aria-label')).toBeNull();
+    expect(svg?.querySelector('.oc-graphic[role="img"]')?.getAttribute('aria-label')).toContain(
+      'Line chart',
+    );
 
     chart.destroy();
   });
 
-  it('a11y.description overrides the SVG aria-label', () => {
+  it('a11y.description overrides the graphic name', () => {
     const chart = createChart(container, {
       ...lineSpec,
       a11y: { description: 'GDP growth for US and UK.' },
     });
 
     const svg = container.querySelector('svg');
-    expect(svg?.getAttribute('aria-label')).toBe('GDP growth for US and UK.');
+    expect(svg?.querySelector('.oc-graphic')?.getAttribute('aria-label')).toBe(
+      'GDP growth for US and UK.',
+    );
 
     chart.destroy();
   });
 
-  it('a11y.hidden removes the chart from the accessibility tree', () => {
+  it('a11y.hidden hides the graphic and omits navigation and the screen-reader table', () => {
     const chart = createChart(container, { ...lineSpec, a11y: { hidden: true } });
 
     const svg = container.querySelector('svg');
-    expect(svg?.getAttribute('aria-hidden')).toBe('true');
-    expect(svg?.getAttribute('role')).toBeNull();
+    expect(svg?.querySelector('.oc-graphic')?.getAttribute('aria-hidden')).toBe('true');
+    expect(svg?.getAttribute('aria-hidden')).toBeNull();
+    expect(svg?.getAttribute('role')).toBe('group');
     expect(svg?.getAttribute('aria-label')).toBeNull();
+    expect(
+      Array.from(container.querySelectorAll('[aria-hidden="true"]')).filter(hasFocusableDescendant),
+    ).toEqual([]);
     // No screen-reader table, no keyboard tab stop
     expect(container.querySelector('.oc-sr-only')).toBeNull();
     expect(container.getAttribute('tabindex')).toBeNull();

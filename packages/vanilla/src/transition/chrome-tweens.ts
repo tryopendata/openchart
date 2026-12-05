@@ -89,10 +89,8 @@ export function buildColorTweens(
 /**
  * Build keyed enter/update/exit tweens for annotations.
  *
- * Follows the `buildAxisTweens` pattern rather than the mark builders': the
- * annotation group is a SIBLING of the clipped marks group, so it must be
- * queried from the `svg` root. A `marksContainer.querySelector` would never
- * find it.
+ * Look up source indices on the SVG: annotation controls can be lifted out of
+ * the graphic, so DOM order can differ from the compiled drawing order.
  *
  * Surviving annotations sample label and data-anchor geometry independently.
  * Entering ones fade in. See the note at the bottom for why
@@ -109,17 +107,19 @@ export function buildAnnotationTweens(
   const next = nextLayout.annotations ?? [];
   if (prev.length === 0 && next.length === 0) return;
 
-  const container = svg.querySelector('.oc-annotations');
-  if (!container) return;
-
   const prevByKey = new Map(keyAnnotations(prev).map((k, i) => [k, prev[i]]));
   const nextKeys = keyAnnotations(next);
-
-  // The rendered DOM matches nextLayout, so index i is nextKeys[i].
-  const els = container.querySelectorAll('.oc-annotation');
+  const byIndex = new Map(
+    Array.from(
+      svg.querySelectorAll<SVGElement>(
+        '.oc-annotation[data-annotation-index]:not([data-facet-instance])',
+      ),
+      (el) => [el.getAttribute('data-annotation-index'), el],
+    ),
+  );
 
   for (let i = 0; i < next.length; i++) {
-    const el = els[i] as SVGElement | undefined;
+    const el = byIndex.get(String(next[i].specIndex ?? i));
     if (!el) continue;
     const before = prevByKey.get(nextKeys[i]);
 

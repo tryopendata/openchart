@@ -10,6 +10,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { barGeometry, computeBarStatic } from '../../../../engine/src/race/layout-bar';
+import { hasFocusableDescendant } from '../../a11y/focusable';
 import { SVG_NS } from '../../renderers/svg-dom';
 import { RACE_RENDERERS } from '../renderers';
 import { createRaceShell } from '../shell';
@@ -75,7 +76,11 @@ describe('race shell', () => {
   it('appends a sized, accessible SVG with chrome, then a mark host and controls slot', () => {
     const container = document.createElement('div');
     const layout = barLayout();
-    const { root, svg, markHost, controlsSlot } = createRaceShell(container, layout, 'bar');
+    const { root, svg, graphic, markHost, controlsSlot } = createRaceShell(
+      container,
+      layout,
+      'bar',
+    );
 
     expect(container.firstElementChild).toBe(root);
     expect(root.localName).toBe('div');
@@ -89,8 +94,10 @@ describe('race shell', () => {
     expect(svg.classList.contains('oc-race')).toBe(true);
     expect(svg.getAttribute('viewBox')).toBe('0 0 640 360');
     expect(svg.style.height).toBe('360px');
-    expect(svg.getAttribute('role')).toBe('img');
-    expect(svg.getAttribute('aria-label')).toBe('Regional output ranked by year');
+    expect(svg.getAttribute('role')).toBe('group');
+    expect(svg.getAttribute('aria-label')).toBeNull();
+    expect(graphic.getAttribute('role')).toBe('img');
+    expect(graphic.getAttribute('aria-label')).toBe('Regional output ranked by year');
     expect(svg.hasAttribute('aria-hidden')).toBe(false);
     const chrome = svg.querySelector('.oc-chrome');
     expect([...(chrome?.children ?? [])].map((element) => element.textContent)).toEqual(
@@ -99,16 +106,18 @@ describe('race shell', () => {
     expect(markHost.localName).toBe('g');
     expect(markHost.namespaceURI).toBe(SVG_NS);
     expect(markHost.classList.contains('oc-race-mark')).toBe(true);
-    expect(svg.lastElementChild).toBe(markHost);
+    expect(svg.firstElementChild).toBe(graphic);
+    expect(graphic.lastElementChild).toBe(markHost);
   });
 
-  it('hides the SVG from assistive technology when requested', () => {
+  it('hides the graphic from assistive technology when requested', () => {
     const layout = barLayout();
     layout.a11y.hidden = true;
-    const { svg } = createRaceShell(document.createElement('div'), layout, 'hidden');
+    const { svg, graphic } = createRaceShell(document.createElement('div'), layout, 'hidden');
 
-    expect(svg.getAttribute('aria-hidden')).toBe('true');
-    expect(svg.hasAttribute('role')).toBe(false);
+    expect(graphic.getAttribute('aria-hidden')).toBe('true');
+    expect(hasFocusableDescendant(graphic)).toBe(false);
+    expect(svg.getAttribute('role')).toBe('group');
     expect(svg.hasAttribute('aria-label')).toBe(false);
     expect(svg.querySelector('.oc-title')?.textContent).toBe(chromeContent.title);
     expect(svg.querySelector('.oc-chrome-ref')?.getAttribute('tabindex')).toBe('-1');
@@ -121,11 +130,11 @@ describe('race shell', () => {
       { width: 360, height: 420 },
     );
     layout.a11y.altText = 'Seasonal revenue ranked by region';
-    const { svg } = createRaceShell(document.createElement('div'), layout, 'narrow');
+    const { svg, graphic } = createRaceShell(document.createElement('div'), layout, 'narrow');
 
     expect(svg.getAttribute('viewBox')).toBe('0 0 360 420');
     expect(svg.style.height).toBe('420px');
-    expect(svg.getAttribute('aria-label')).toBe('Seasonal revenue ranked by region');
+    expect(graphic.getAttribute('aria-label')).toBe('Seasonal revenue ranked by region');
   });
 
   it('matches the controls slot to the chart padding and resolved source size', () => {
@@ -166,12 +175,12 @@ describe('race shell', () => {
     expect(disabled.controlsSlot.style.getPropertyValue('--oc-race-controls-lift')).toBe('');
   });
 
-  it.each(['', '   '])('names the SVG when the layout label is blank (%j)', (altText) => {
+  it.each(['', '   '])('names the graphic when the layout label is blank (%j)', (altText) => {
     const layout = barLayout();
     layout.a11y.altText = altText;
-    const { svg } = createRaceShell(document.createElement('div'), layout, 'unnamed');
+    const { graphic } = createRaceShell(document.createElement('div'), layout, 'unnamed');
 
-    expect(svg.getAttribute('aria-label')).toBe('Race chart');
+    expect(graphic.getAttribute('aria-label')).toBe('Race chart');
   });
 
   it.each([true, false])('respects the watermark flag %s', (watermark) => {
@@ -303,7 +312,7 @@ describe('race shell', () => {
 
   it('uses an SVG group for a line mark', () => {
     const layout = barLayout();
-    const { svg, markHost } = createRaceShell(
+    const { svg, graphic, markHost } = createRaceShell(
       document.createElement('div'),
       {
         ...layout,
@@ -322,7 +331,8 @@ describe('race shell', () => {
     expect(markHost.localName).toBe('g');
     expect(markHost.namespaceURI).toBe(SVG_NS);
     expect(markHost.classList.contains('oc-race-mark')).toBe(true);
-    expect(svg.lastElementChild).toBe(markHost);
+    expect(svg.firstElementChild).toBe(graphic);
+    expect(graphic.lastElementChild).toBe(markHost);
   });
 
   it('puts the HTML table host after the SVG and before the controls slot', () => {

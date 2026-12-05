@@ -78,7 +78,7 @@ describe('source-linked annotation notes', () => {
       ),
     ).toEqual(['0', '1']);
     expect(m.svg.getAttribute('role')).toBe('group');
-    expect(m.svg.getAttribute('aria-label')).toBe(
+    expect(m.svg.querySelector('.oc-graphic[role="img"]')?.getAttribute('aria-label')).toBe(
       'Bar chart showing Updated Chart (3 data points)',
     );
     expect(m.note(0).getAttribute('role')).toBe('listitem');

@@ -116,7 +116,7 @@ describe('canvas mark mode DOM contract', () => {
     chart.destroy();
   });
 
-  it('keeps the chart accessible: SVG retains role and label, canvas is hidden', () => {
+  it('names the graphic in the SVG while the canvas is hidden', () => {
     const container = createContainer();
     const chart = createChart(container, scatterSpec(20), {
       width: 600,
@@ -125,8 +125,10 @@ describe('canvas mark mode DOM contract', () => {
     });
 
     const svg = container.querySelector('svg') as SVGElement;
-    expect(svg.getAttribute('role')).toBe('img');
-    expect(svg.getAttribute('aria-label')).toBe('Scatter plot (20 data points)');
+    expect(svg.getAttribute('role')).toBe('group');
+    expect(svg.querySelector('.oc-graphic[role="img"]')?.getAttribute('aria-label')).toBe(
+      'Scatter plot (20 data points)',
+    );
 
     chart.destroy();
   });

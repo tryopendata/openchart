@@ -26,7 +26,7 @@ import { buildPatternDefs } from './pattern-utils';
 import { renderAnnotations } from './renderers/annotations';
 import { renderAxes } from './renderers/axes';
 import { renderBrand } from './renderers/brand';
-import { renderChrome } from './renderers/chrome';
+import { liftSVGControls, renderChrome } from './renderers/chrome';
 import { renderEndpointLabels } from './renderers/endpoint-labels';
 import { revealFrom, stackExtents } from './renderers/entrance-geometry';
 import { renderLegend } from './renderers/legend';
@@ -76,6 +76,7 @@ export function renderChartSVG(
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
   const interactive = ctx.interactive && opts?.interactive !== false;
+  const interactiveControls = interactive && !layout.a11y.hidden;
   // Entrance stamps (`--oc-*` timing vars, mark indexes, stack reveals) only
   // on a render that plays the entrance: re-renders, exports and resizes of an
   // interactive chart carry none of them.
@@ -100,14 +101,7 @@ export function renderChartSVG(
   // height:100% when the ancestor chain uses minHeight instead of height,
   // causing the top of the chart (title) to clip on real mobile devices.
   svg.style.height = `${height}px`;
-  // Author opt-out (a11y.hidden) hides the chart from assistive technology;
-  // mount.ts also skips the screen-reader table and keyboard nav wiring.
-  if (layout.a11y.hidden) {
-    svg.setAttribute('aria-hidden', 'true');
-  } else {
-    svg.setAttribute('role', layout.a11y.role);
-    svg.setAttribute('aria-label', layout.a11y.altText);
-  }
+  svg.setAttribute('role', 'group');
 
   // Sparkline display mode: stamp a data attribute so consumers can target
   // sparkline-specific styles. Only set the attribute in sparkline mode so
@@ -218,7 +212,7 @@ export function renderChartSVG(
   });
   if (layout.facet) {
     // Faceted rendering: per-panel axes, marks, annotations
-    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactive, ctx);
+    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveControls, ctx);
   } else {
     // Standard (non-faceted) rendering
     // Axes render outside clip (labels extend beyond chart area).
@@ -319,7 +313,7 @@ export function renderChartSVG(
     // Annotations go under the data-label overlay so a refline or range
     // passes behind a label's knockout halo instead of over it; auto
     // placement already keeps annotation text clear of data labels.
-    renderAnnotations(svg, layout, interactive, ctx);
+    renderAnnotations(svg, layout, interactiveControls, ctx);
 
     if (markLabelsOverlay) {
       svg.appendChild(markLabelsOverlay);
@@ -398,11 +392,11 @@ export function renderChartSVG(
   // AND a size legend. Falls back to the singular slot for layouts built by
   // paths that don't populate `legends` (graph, sankey).
   for (const legend of layout.legends ?? [layout.legend]) {
-    renderLegend(svg, legend, interactive, ctx);
+    renderLegend(svg, legend, interactiveControls, ctx);
   }
 
   // Chrome renders on top so titles are never obscured by chart elements
-  renderChrome(svg, layout, interactive, ctx);
+  renderChrome(svg, layout, interactiveControls, ctx);
   if (!layout.watermark || layout.chrome.brand) {
     renderChromeLogo(
       svg,
@@ -420,6 +414,20 @@ export function renderChartSVG(
   if (layout.watermark && !layout.chrome.brand) {
     renderBrand(svg, layout, ctx);
   }
+
+  const graphic = createSVGElement('g', ctx.factory);
+  const { altText, hidden } = layout.a11y;
+  setAttrs(graphic, {
+    class: 'oc-graphic',
+    role: 'img',
+    'aria-label': typeof altText === 'string' && altText.trim() ? altText : 'Chart',
+  });
+  if (hidden) graphic.setAttribute('aria-hidden', 'true');
+  for (const layer of Array.from(svg.children)) {
+    if (layer.tagName !== 'defs') graphic.appendChild(layer);
+  }
+  svg.insertBefore(graphic, svg.firstChild);
+  liftSVGControls(svg, graphic, ctx);
 
   if (canvasMarks) {
     // Pointer events fall through the SVG to the canvas beneath, which owns

@@ -18,7 +18,60 @@ import {
   truncateToWidth,
   wrapText,
 } from '@opendata-ai/openchart-core';
+import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from '../a11y/focusable';
 import { applyTextStyle, createSVGElement, setAttrs, XLINK_NS } from './svg-dom';
+
+/** Lift controls in paint order, retaining the SVG context their artwork needs. */
+export function liftSVGControls(svg: SVGElement, graphic: SVGElement, ctx: RenderContext): void {
+  function lift(layer: Element, parents: Element[]): void {
+    const hasControls = hasFocusableDescendant(layer);
+    if (
+      layer.matches(FOCUSABLE_SELECTOR) ||
+      (hasControls && layer.matches('.oc-legend, g[role="list"]'))
+    ) {
+      let parent = svg;
+      for (const ancestor of parents) {
+        const className = ['oc-chrome', 'oc-annotations'].find((name) =>
+          ancestor.classList.contains(name),
+        );
+        const transform = ancestor.getAttribute('transform');
+        const clip = ancestor.getAttribute('clip-path');
+        if (!className && !transform && !clip) continue;
+        const wrapper = createSVGElement('g', ctx.factory);
+        if (className) wrapper.setAttribute('class', className);
+        if (transform) wrapper.setAttribute('transform', transform);
+        if (clip) wrapper.setAttribute('clip-path', clip);
+        parent.appendChild(wrapper);
+        parent = wrapper;
+      }
+      const panel = parents.find((ancestor) => ancestor.classList.contains('oc-facet-panel'));
+      if (
+        parent !== svg &&
+        layer.matches('.oc-annotation[tabindex]') &&
+        (panel ?? graphic).querySelector('.oc-mark-labels text')
+      ) {
+        // A value label can cover the marker. Draw the same geometry at its
+        // original depth and keep the live, hit-testable button in its wrapper.
+        // Referencing the button also preserves tween and note-emphasis updates.
+        const id = ctx.ids.next('oc-note-paint');
+        layer.setAttribute('id', id);
+        const paint = createSVGElement('use', ctx.factory);
+        setAttrs(paint, {
+          href: `#${id}`,
+          'aria-hidden': 'true',
+          'pointer-events': 'none',
+        });
+        layer.parentNode?.insertBefore(paint, layer);
+        parent.setAttribute('opacity', '0');
+      }
+      parent.appendChild(layer);
+    } else if (hasControls) {
+      for (const child of Array.from(layer.children)) lift(child, [...parents, layer]);
+    }
+  }
+
+  for (const layer of Array.from(graphic.children)) lift(layer, []);
+}
 
 /** Return the authored chrome text with its resolved display prefix. */
 export function chromeText(element: ResolvedChromeElement): string {
