@@ -27,6 +27,7 @@ import {
   offsetValueLabelAxes,
   planBarLabels,
 } from '../charts/bar/label-plan';
+import { countOverlapFillSeries } from '../charts/line/area';
 import { assignAnimationIndices, resolveRendererKey } from '../charts/post-process';
 import { getChartRenderer } from '../charts/registry';
 import { groupByField } from '../charts/utils';
@@ -250,6 +251,8 @@ export function compileFaceted(
 
   // Compute shared scale domains from the full dataset (when shared)
   const fullScales = computeScales(panelSpec, chartArea, renderSpec.data, theme.locale);
+  const overlapFillSeriesCount =
+    renderSpec.markType === 'area' ? countOverlapFillSeries(panelSpec, fullScales) : undefined;
   const sharedXDomain =
     xResolve === 'shared' && fullScales.x
       ? panelEncoding.x?.type === 'quantitative'
@@ -309,7 +312,7 @@ export function compileFaceted(
 
   for (const gridPanel of grid.panels) {
     const panelData = groups.get(gridPanel.key) ?? [];
-    const panelSpecLocal = { ...panelSpec, data: panelData };
+    const panelSpecLocal = { ...panelSpec, data: panelData, overlapFillSeriesCount };
 
     // Inject shared domains via scale.domain on the encoding channels
     let panelEnc = { ...panelEncoding } as Record<string, unknown>;

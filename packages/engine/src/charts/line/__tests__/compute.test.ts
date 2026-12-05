@@ -542,21 +542,23 @@ describe('computeAreaMarks', () => {
     expect(baselines.size).toBe(1);
   });
 
-  it('overlap (stack: null): each series uses a translucent gradient fill', () => {
+  it('overlap (stack: null): both series use their flat color at 12% opacity', () => {
     const spec = makeMultiSeriesSpec();
     spec.encoding.y!.stack = null;
+    spec.encoding.color = {
+      field: 'country',
+      type: 'nominal',
+      scale: { range: ['#146f86', '#9c3c26'] },
+    };
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeAreaMarks(spec, scales, chartArea);
 
-    expect(marks.length).toBeGreaterThan(0);
-    for (const mark of marks) {
-      expect(typeof mark.fill).toBe('object');
-      const fill = mark.fill as { gradient: string; stops: { opacity?: number }[] };
-      expect(fill.gradient).toBe('linear');
-      // Overlap stops are calibrated lower than solo stops so layered bands stay legible.
-      expect(fill.stops[0].opacity).toBe(0.14);
-      expect(fill.stops[fill.stops.length - 1].opacity).toBe(0);
-    }
+    expect(marks.map(({ seriesKey, fill, fillOpacity }) => [seriesKey, fill, fillOpacity])).toEqual(
+      [
+        ['US', '#146f86', 0.12],
+        ['UK', '#9c3c26', 0.12],
+      ],
+    );
   });
 
   it('stack: false opts into overlap rendering, same as stack: null', () => {
