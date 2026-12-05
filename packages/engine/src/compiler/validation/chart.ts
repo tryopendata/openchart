@@ -7,6 +7,7 @@ import {
   type MarkType,
 } from '@opendata-ai/openchart-core';
 import { hasTimeEncoding } from '../../playback/time-spec';
+import { downsampleErrors } from '../../transforms/downsample';
 import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
@@ -257,6 +258,46 @@ export function validateChartSpec(
           code: 'INVALID_TYPE',
           suggestion: 'Use [start, end] row offsets, with null for an unbounded edge.',
         });
+      }
+      if (t && typeof t === 'object' && 'timeUnit' in t) {
+        if (t.utc !== undefined && typeof t.utc !== 'boolean') {
+          errors.push({
+            message: `Spec error: transform[${i}].utc must be a boolean`,
+            path: jsonPointer('transform', i, 'utc'),
+            code: 'INVALID_TYPE',
+            suggestion: 'Set utc to true or false.',
+          });
+        }
+        if (t.output !== undefined && t.output !== 'value' && t.output !== 'start') {
+          errors.push({
+            message: `Spec error: transform[${i}].output must be "value" or "start"`,
+            path: jsonPointer('transform', i, 'output'),
+            code: 'INVALID_VALUE',
+            suggestion: 'Set output to "value" or "start".',
+          });
+        } else if (
+          t.output === 'start' &&
+          !['year', 'yearquarter', 'yearmonth', 'yearweek', 'yearmonthdate'].includes(
+            String(t.timeUnit),
+          )
+        ) {
+          errors.push({
+            message: `Spec error: transform[${i}].output "start" needs a truncating timeUnit (year, yearquarter, yearmonth, yearweek or yearmonthdate)`,
+            path: jsonPointer('transform', i, 'output'),
+            code: 'INVALID_VALUE',
+            suggestion: 'Use a truncating timeUnit or set output to "value".',
+          });
+        }
+      }
+      if (t && typeof t === 'object' && 'downsample' in t) {
+        for (const error of downsampleErrors(t.downsample)) {
+          errors.push({
+            message: `Spec error: transform[${i}].downsample.${error.message}`,
+            path: jsonPointer('transform', i, 'downsample', error.field),
+            code: 'INVALID_VALUE',
+            suggestion: error.suggestion,
+          });
+        }
       }
       // Near-miss: calculate accepts a structured expression, not a VL string expression.
       if (t && typeof t === 'object' && typeof t.calculate === 'string') {

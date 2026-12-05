@@ -193,9 +193,10 @@ For a quantitative \`color\` field with a sequential/diverging \`scale.scheme\`,
 - \`{ filter: FieldPredicate | LogicalExpr }\` - keep matching rows.
 - \`{ bin: true | { maxbins, step, ... }, field, as }\` - bucket a quantitative field.
 - \`{ calculate: { op, field, field2?, value? }, as }\` - derive a field.
-- \`{ timeUnit, field, as }\` - truncate a temporal field (year, month, yearmonth, ...).
+- \`{ timeUnit, field, as, utc?, output? }\` - extract temporal components (including yearquarter and ISO yearweek); utc defaults false, output: "start" returns period-start dates for year, yearquarter, yearmonth, yearweek and yearmonthdate.
 - \`{ aggregate: [{ op, field, as }], groupby }\` - group and summarize (sum, mean, count, median, ...).
 - \`{ joinaggregate: [{ op, field, as }], groupby }\` - same ops, joined back onto every row (group totals, shares).
+- \`{ downsample: { points, x, y, groupby? } }\` - LTTB thinning per series (y is a field or field list; points is an integer >= 3); keeps endpoints and unreadable rows in input order.
 - \`{ fold: [fields], as? }\` - wide to long.
 - \`{ window: [...], sort, groupby?, frame? }\` - lag, lead, cumsum, rank, pct_change, and frame aggregates mean, sum, min, max, count
 - \`{ density: field, groupby?, bandwidth?, extent?, cumulative?, counts?, steps?, as? }\` - kernel density estimate; replaces rows with one per evaluation point (fields \`value\` and \`density\`).

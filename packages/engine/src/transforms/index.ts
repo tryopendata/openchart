@@ -11,6 +11,7 @@ import { runAggregate } from './aggregate';
 import { runBin } from './bin';
 import { runCalculate } from './calculate';
 import { runDensity } from './density';
+import { runDownsample } from './downsample';
 import { runFilter } from './filter';
 import { runFold } from './fold';
 import { runJoinAggregate } from './joinaggregate';
@@ -22,6 +23,7 @@ export { runBin } from './bin';
 export { runCalculate } from './calculate';
 export { isConditionalValueDef, resolveConditionalValue } from './conditional';
 export { runDensity, silvermanBandwidth } from './density';
+export { runDownsample } from './downsample';
 export { runFilter } from './filter';
 export { runFold } from './fold';
 export { runJoinAggregate } from './joinaggregate';
@@ -59,6 +61,8 @@ export function runTransforms(data: DataRow[], transforms: Transform[]): DataRow
       result = runDensity(result, transform);
     } else if ('fold' in transform) {
       result = runFold(result, transform);
+    } else if ('downsample' in transform) {
+      result = runDownsample(result, transform);
     } else if ('window' in transform) {
       result = runWindow(result, transform);
     }

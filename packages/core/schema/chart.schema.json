@@ -3000,6 +3000,8 @@
         "minutes",
         "seconds",
         "milliseconds",
+        "yearquarter",
+        "yearweek",
         "yearmonth",
         "yearmonthdate",
         "monthdate",
@@ -3527,6 +3529,9 @@
           "$ref": "#/definitions/TimeUnitTransform"
         },
         {
+          "$ref": "#/definitions/DownsampleTransform"
+        },
+        {
           "$ref": "#/definitions/AggregateTransform"
         },
         {
@@ -3665,6 +3670,18 @@
         },
         "as": {
           "type": "string"
+        },
+        "utc": {
+          "type": "boolean",
+          "description": "Read offset-less ISO text as UTC and use UTC components. Default false."
+        },
+        "output": {
+          "type": "string",
+          "enum": [
+            "value",
+            "start"
+          ],
+          "description": "Return a period-start ISO date for truncating units. Default 'value'."
         }
       },
       "required": [
@@ -3674,6 +3691,53 @@
       ],
       "additionalProperties": false,
       "description": "Time unit transform: extracts a time unit from a temporal field."
+    },
+    "DownsampleTransform": {
+      "type": "object",
+      "properties": {
+        "downsample": {
+          "type": "object",
+          "properties": {
+            "points": {
+              "type": "number",
+              "description": "Maximum candidates retained per series; an integer of at least 3."
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "groupby": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "points",
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "downsample"
+      ],
+      "additionalProperties": false,
+      "description": "Thin each series with Largest-Triangle-Three-Buckets, preserving input row order."
     },
     "AggregateTransform": {
       "type": "object",
