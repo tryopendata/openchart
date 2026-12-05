@@ -72,6 +72,19 @@ function resolveTweenLineElement(tw: RuleTween | TickTween): SVGElement {
   return tw.lineEl ?? resolveLineElement(tw.el);
 }
 
+/** Sample the shared phase used by marks and their attached labels. */
+export function transitionProgress(
+  phase: 'enter' | 'exit' | 'update',
+  elapsed: number,
+  clock: TransitionClock,
+): number {
+  if (phase === 'exit') return sampleMotion(clock.exit, elapsed).position;
+  if (phase === 'enter')
+    return sampleMotion(enterMotionPhase(clock.update, clock.enterMs), elapsed - clock.enterDelayMs)
+      .position;
+  return sampleMotion(clock.update, elapsed - clock.updateDelayMs).position;
+}
+
 export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClock): void {
   // Canvas points carry all three phases in one record and have no element for
   // the shared geometry/opacity steps below to write to, so they short-circuit.
@@ -89,19 +102,8 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
   // Removal ghosts run on the exit clock from 0; survivors wait out the exit
   // (`clock.updateDelayMs`); enters and crossfading ghosts share the enter
   // window, so a crossfade's two paths cross over with no gap between them.
-  const { update, exit } = clock;
-  const onEnterClock = tw.kind === 'enter' || ('crossfade' in tw && tw.crossfade === true);
-  const phase = onEnterClock
-    ? enterMotionPhase(update, clock.enterMs)
-    : tw.kind === 'exit'
-      ? exit
-      : update;
-  const elapsedMs = onEnterClock
-    ? elapsed - clock.enterDelayMs
-    : tw.kind === 'exit'
-      ? elapsed
-      : elapsed - clock.updateDelayMs;
-  const eased = sampleMotion(phase, elapsedMs).position;
+  const phase = 'crossfade' in tw && tw.crossfade ? 'enter' : tw.kind;
+  const eased = transitionProgress(phase, elapsed, clock);
 
   switch (tw.tweenType) {
     case 'rect': {

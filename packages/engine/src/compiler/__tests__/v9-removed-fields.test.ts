@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { compileChart } from '../../compile';
+import { compileChart, compileLayer } from '../../compile';
 import { migrateSpecV8 } from '../../migration/v8';
 import { validateSpec } from '../validate';
 
@@ -163,7 +163,7 @@ const order = { field: 'x' };
 const area = { ...base, mark: 'area', encoding: { ...base.encoding, order } };
 const orderError = (mark: string, path = '/encoding/order') => ({
   path,
-  message: `Spec error: encoding.order applies to area marks, not "${mark}". Remove it or use mark: "area".`,
+  message: `Spec error: encoding.order applies to area or density marks, not "${mark}". Remove it or use mark: "area".`,
 });
 const orderErrors = (spec: unknown) =>
   validateSpec(spec).errors.map(({ path, message }) => ({ path, message }));
@@ -191,6 +191,10 @@ it('ignores parent order on a line layer but rejects order authored on that chil
   expect(orderErrors(layered)).toEqual([]);
   const authored = { ...layered, layer: [layered.layer[0], { mark: 'line', encoding: { order } }] };
   expect(orderErrors(authored)).toEqual([orderError('line', '/layer/1/encoding/order')]);
+  const error = orderError('line', '/layer/1/encoding/order');
+  expect(() =>
+    compileLayer(authored as Parameters<typeof compileLayer>[0], { width: 680, height: 400 }),
+  ).toThrow(new Error(`Invalid spec:\n${error.path}: ${error.message}`));
 });
 
 it('validates the shape of shared order only on area leaves that inherit it', () => {
@@ -218,13 +222,39 @@ it.each([
 
 it('rejects order authored in a non-area breakpoint override', () => {
   const point = { ...base, overrides: { full: { encoding: { order } } } };
-  expect(orderErrors(point)).toEqual([orderError('point', '/overrides/full/encoding/order')]);
+  const error = orderError('point', '/overrides/full/encoding/order');
+  expect(orderErrors(point)).toEqual([error]);
+  expect(() => compileChart(point, { width: 680, height: 400 })).toThrow(
+    new Error(`Invalid spec:\n${error.path}: ${error.message}`),
+  );
 });
 
 it('validates order on an authored density mark before sugar expansion', () => {
-  const spec = { ...base, mark: 'density' };
-  expect(orderErrors({ ...spec, encoding: { ...spec.encoding, order } })).toEqual([]);
+  const spec = {
+    ...base,
+    mark: 'density',
+    data: [{ x: 1, y: 2, category: 'A', region: 'East' }],
+    encoding: {
+      ...base.encoding,
+      color: { field: 'category', type: 'nominal' },
+      detail: { field: 'region', type: 'nominal' },
+    },
+  };
+  for (const field of ['category', 'region'])
+    expect(orderErrors({ ...spec, encoding: { ...spec.encoding, order: { field } } })).toEqual([]);
   expect(orderErrors({ ...spec, encoding: { ...spec.encoding, order: 'x' } })).toEqual([
     { path: '/encoding/order', message: 'encoding.order must be an object.' },
   ]);
+  const invalid = { ...spec, encoding: { ...spec.encoding, order: { field: 'x' } } };
+  const message =
+    'Spec error: encoding.order.field "x" must name a density grouping field: "category", "region".';
+  const path = '/encoding/order/field';
+  expect(orderErrors(invalid)).toEqual([{ path, message }]);
+  expect(() => compileChart(invalid, { width: 680, height: 400 })).toThrow(
+    new Error(`Invalid spec:\n${path}: ${message}`),
+  );
+  const breakpoint = { ...spec, overrides: { full: { encoding: { order } } } };
+  expect(() => compileChart(breakpoint, { width: 680, height: 400 })).toThrow(
+    new Error(`Invalid spec:\n/overrides/full${path}: ${message}`),
+  );
 });

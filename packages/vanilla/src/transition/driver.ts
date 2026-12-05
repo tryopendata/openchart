@@ -1,4 +1,4 @@
-import { buildLabelMotion } from './labels';
+import { buildEndpointExitMotion, buildLabelMotion } from './labels';
 /**
  * Data-update transition driver for bar/column, line, area, scatter/dot,
  * rule, tick, and text charts. Also transitions axis ticks, tick labels,
@@ -334,7 +334,7 @@ export function runTransition(args: {
     (svg.querySelector('.oc-graphic') ?? svg).appendChild(endpointExits);
     ghosts.push(endpointExits);
   }
-  const labelMotion = buildLabelMotion(svg, prevLayout, nextLayout, fromSnapshot, endpointExits);
+  const labelMotion = buildLabelMotion(svg, prevLayout, nextLayout, fromSnapshot);
   labelMotion.apply(0);
 
   // Exits first: when marks are removed, survivors hold until the ghosts have
@@ -345,6 +345,8 @@ export function runTransition(args: {
     exit,
     ...updateTimeline(update, exit, tweens.some(isRemovalExit)),
   };
+  const applyEndpointExits = endpointExits && buildEndpointExitMotion(endpointExits, tweens, clock);
+  applyEndpointExits?.(0);
   // Labels of entering marks fade in after the marks land, so they extend the run.
   const totalMs = clock.totalMs + labelMotion.tailMs;
   /** Survivors' eased progress at `elapsed` (labels and snapshots ride it). */
@@ -393,6 +395,7 @@ export function runTransition(args: {
 
     // Attached labels share the marks' update clock.
     labelMotion.apply(updateProgress(elapsed), labelFade(elapsed));
+    applyEndpointExits?.(elapsed);
 
     // One paint per frame, after every tween has written its state.
     canvas?.repaint();
@@ -618,6 +621,7 @@ export function runTransition(args: {
         applyTweenState(tw, elapsedMs, clock);
       }
       labelMotion.apply(updateProgress(elapsedMs), labelFade(elapsedMs));
+      applyEndpointExits?.(elapsedMs);
       if (elapsedMs >= totalMs) {
         // Snap to exact final geometry (paths, ghosts removed) so the last frame
         // is pixel-correct, but do NOT flip `running` — the caller decides when

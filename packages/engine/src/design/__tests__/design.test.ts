@@ -1,7 +1,12 @@
-import type { ChartSpec, ReaderSelection } from '@opendata-ai/openchart-core';
+import type {
+  ChartSpec,
+  DesignDiagnostic,
+  LayerSpec,
+  ReaderSelection,
+} from '@opendata-ai/openchart-core';
 import { broadsheet, essay, FLUID_SPRING, terminal, wire } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { compileChart } from '../../compile';
+import { compileChart, compileLayer } from '../../compile';
 import { resolveAnimation } from '../../compiler/animation';
 import { validateSpec } from '../../compiler/validate';
 import { diagnoseChart } from '../diagnostics';
@@ -28,6 +33,43 @@ const spec: ChartSpec = {
   },
 };
 describe('design contracts', () => {
+  it.each([
+    'single leaf',
+    'shared',
+    'independent',
+  ] as const)('reports the root axis theme once and fixes the authored layer document with %s', (mode) => {
+    const authored: LayerSpec = {
+      theme: { fonts: { sizes: { axisTick: 9 } } },
+      layer: mode === 'single leaf' ? [spec] : [spec, spec],
+      ...(mode === 'single leaf' ? {} : { resolve: { scale: { y: mode } } }),
+    };
+    const reports: DesignDiagnostic[] = [];
+    const layout = compileLayer(authored, {
+      width: 680,
+      height: 400,
+      onDiagnostic: (report) => reports.push(report),
+    });
+    const path = '/theme/fonts/sizes/axisTick';
+    expect(reports.filter(({ code }) => code === 'type.small-axis')).toEqual([
+      {
+        code: 'type.small-axis',
+        severity: 'info',
+        status: 'failed',
+        origin: 'author',
+        viewport: layout.dimensions,
+        path,
+        message: 'Axis labels are smaller than the 12px editorial target.',
+        fix: {
+          label: 'Use 12px axis labels',
+          precondition: JSON.stringify(authored),
+          changes: [{ op: 'set', path, value: 12 }],
+        },
+      },
+    ]);
+    expect(
+      applySpecPatch(authored, reports.find(({ code }) => code === 'type.small-axis')!.fix!).spec,
+    ).toEqual({ ...authored, theme: { fonts: { sizes: { axisTick: 12 } } } });
+  });
   it.each([
     { name: 'essay', theme: essay },
     { name: 'wire', theme: wire },

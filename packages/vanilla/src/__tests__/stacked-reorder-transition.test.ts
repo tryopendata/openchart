@@ -176,6 +176,9 @@ it.each([
 
   chart.update(highlight);
   frame(0);
+  frame(120);
+  for (const ghost of container.querySelectorAll<SVGElement>('.oc-endpoint-label-entry.oc-ghost'))
+    expect(Number(ghost.style.opacity)).toBe(1);
   frame(200);
   const ghosts = Array.from(
     container.querySelectorAll<SVGElement>('.oc-endpoint-label-entry.oc-ghost'),
@@ -185,6 +188,10 @@ it.each([
   ).toEqual(['A', 'C']);
   expect(liveLabels()).toEqual(['B']);
   for (const ghost of ghosts) {
+    const name = ghost.querySelector('.oc-endpoint-label')?.textContent;
+    expect(Number(ghost.style.opacity)).toBe(
+      bands(container, true).find((band) => band.series === name)?.opacity,
+    );
     expect(Number(ghost.style.opacity)).toBeGreaterThan(0);
     expect(Number(ghost.style.opacity)).toBeLessThan(1);
     expect(ghost.getAttribute('aria-hidden')).toBe('true');
@@ -193,7 +200,12 @@ it.each([
 
   if (end === 'interruption') {
     chart.update(initial);
-    expect(container.querySelector('.oc-endpoint-label-entry.oc-ghost')).toBeNull();
+    expect(
+      Array.from(
+        container.querySelectorAll<SVGElement>('.oc-endpoint-label-entry.oc-ghost'),
+        (ghost) => ghost.style.opacity,
+      ),
+    ).toEqual(ghosts.map((ghost) => ghost.style.opacity));
     frame(200);
     frame(600);
   } else {
@@ -201,6 +213,63 @@ it.each([
   }
   expect(container.querySelector('.oc-ghost')).toBeNull();
   expect(liveLabels()).toEqual(end === 'interruption' ? ['A', 'B', 'C'] : ['B']);
+});
+
+const threeLines: ChartSpec = {
+  ...spec,
+  mark: 'line',
+  data: [...data, { x: 1, y: 2, series: 'C' }, { x: 2, y: 3, series: 'C' }],
+  encoding: {
+    ...spec.encoding,
+    x: { field: 'x', type: 'ordinal' },
+    y: { field: 'y', type: 'quantitative' },
+  },
+};
+
+function withoutSeries(input: ChartSpec, ...series: string[]): ChartSpec {
+  return { ...input, data: input.data.filter((row) => !series.includes(String(row.series))) };
+}
+
+function labelGhostOpacity(container: Element, series: string) {
+  const ghost = Array.from(
+    container.querySelectorAll<SVGElement>('.oc-endpoint-label-entry.oc-ghost'),
+  ).find((node) => node.querySelector('.oc-endpoint-label')?.textContent === series);
+  return ghost ? Number(ghost.style.opacity) : undefined;
+}
+
+it('fades a departing line label on the same exit clock as its line', () => {
+  const frame = controlFrames();
+  const { chart, container } = mount(threeLines);
+  chart.update(withoutSeries(threeLines, 'C'));
+  const line = container.querySelector<SVGElement>('.oc-mark-line.oc-ghost')!;
+
+  for (const time of [0, 60, 120, 300]) {
+    frame(time);
+    expect(labelGhostOpacity(container, 'C')).toBe(Number(line.style.opacity));
+  }
+  expect(Number(line.style.opacity)).toBe(0);
+  frame(520);
+  expect(container.querySelector('.oc-ghost')).toBeNull();
+});
+
+it('continues fading a removed label from its drawn opacity through a second removal', () => {
+  const initial: ChartSpec = {
+    ...threeLines,
+    animation: { enter: false, update: { duration: 400 }, exit: { duration: 600 } },
+  };
+  const { chart, container } = mount(initial);
+  const first = chart.beginManualUpdate(withoutSeries(initial, 'C'))!;
+  first.step(300);
+  const opacity = labelGhostOpacity(container, 'C')!;
+  expect(opacity).toBeGreaterThan(0);
+
+  const second = chart.beginManualUpdate(withoutSeries(initial, 'B', 'C'))!;
+  expect(labelGhostOpacity(container, 'C')).toBe(opacity);
+  second.step(300);
+  expect(labelGhostOpacity(container, 'C')).toBeGreaterThan(0);
+  expect(labelGhostOpacity(container, 'C')).toBeLessThan(opacity);
+  second.step(second.totalMs);
+  expect(container.querySelector('.oc-ghost')).toBeNull();
 });
 
 it('uses first-seen stack order when search chips are added in reverse order', () => {

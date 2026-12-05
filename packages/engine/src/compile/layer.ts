@@ -18,7 +18,6 @@ import {
   computeNoteBandHeight,
   defaultNumberFormatter,
   estimateTextWidth,
-  isLayerSpec,
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
@@ -43,32 +42,12 @@ import { resolveTemporalInterval } from '../layout/temporal-interval';
 import { scopeTooltipContent } from '../tooltips/metadata';
 import { resolveCompileTheme } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
+import { type DomainSources, layerDiagnosticRouter } from './layer-diagnostics';
 import { prepareChartSpec } from './prepare';
 import { buildRenderSpec } from './render-spec';
 import { emitSpecWarnings } from './spec-sugar';
 
 type ChartCompiler = (spec: unknown, options: InternalCompileOptions) => ChartLayout;
-
-/** Match flattenLayers' depth-first leaf order before sorting leaves for paint. */
-function layerLeafPaths(spec: LayerSpec, prefix = ''): string[] {
-  return spec.layer.flatMap((child, index) => {
-    const path = `${prefix}/layer/${index}`;
-    return isLayerSpec(child) ? layerLeafPaths(child, path) : [path];
-  });
-}
-
-function withLeafDiagnosticPath(
-  options: InternalCompileOptions,
-  path: string | undefined,
-): InternalCompileOptions {
-  const { onDiagnostic } = options;
-  return onDiagnostic && path !== undefined
-    ? {
-        ...options,
-        onDiagnostic: (report) => onDiagnostic({ ...report, path: path + report.path }),
-      }
-    : options;
-}
 
 /**
  * Hold a measure-pass compile's warnings and diagnostics. A leaf whose measure
@@ -139,6 +118,7 @@ export function compileLayer(
   spec: LayerSpec,
   options: CompileOptions,
   compileChart: ChartCompiler,
+  authored: LayerSpec,
 ): ChartLayout {
   const onWarn = options.onWarn;
   const emittedLocaleWarnings = new Set<string>();
@@ -158,7 +138,7 @@ export function compileLayer(
     },
   };
   const leaves = flattenLayers(spec);
-  const leafPaths = options.onDiagnostic ? layerLeafPaths(spec) : [];
+  const diagnostics = layerDiagnosticRouter(authored, options.onDiagnostic);
 
   if (leaves.length === 0) {
     throw new Error('LayerSpec has no leaf chart specs after flattening');
@@ -166,7 +146,7 @@ export function compileLayer(
 
   if (leaves.length === 1) {
     const singleSpec = buildPrimarySpec(leaves, spec);
-    const layout = compileChart(singleSpec, withLeafDiagnosticPath(options, leafPaths[0]));
+    const layout = compileChart(singleSpec, { ...options, onDiagnostic: diagnostics?.(0, 'both') });
     const marks: Mark[] = [];
     const tooltipDescriptors: ChartLayout['tooltipDescriptors'] = new Map();
     appendLayerMarks(layout, 0, marks, tooltipDescriptors);
@@ -204,25 +184,16 @@ export function compileLayer(
   };
 
   if (spec.resolve?.scale?.y === 'independent') {
-    return compileLayerIndependent(leaves, leafPaths, spec, layerOptions, compileChart);
+    return compileLayerIndependent(leaves, spec, layerOptions, compileChart, diagnostics);
   }
 
   const sharedDomains = computeSharedDomains(leaves, layerOptions);
   const primarySpec = withSharedDomains(buildPrimarySpec(leaves, spec), sharedDomains);
   const primaryContext: LeafContext = {};
-  const { onDiagnostic } = layerOptions;
   const primaryLayout = compileChart(primarySpec, {
     ...layerOptions,
     leafContext: primaryContext,
-    onDiagnostic: onDiagnostic
-      ? (report) => {
-          // The shared frame combines rows from all leaves. These checks need
-          // each leaf's own observations and the plot it will actually use.
-          if (report.code !== 'area.stacked-flat' && report.code !== 'data.outside-domain') {
-            onDiagnostic(report);
-          }
-        }
-      : undefined,
+    onDiagnostic: diagnostics?.(0, 'figure'),
   });
 
   const allMarks: Mark[] = [];
@@ -265,10 +236,10 @@ export function compileLayer(
       theme: mergeThemeConfig(spec.theme, (leaf as ChartSpec).theme),
       locale: spec.locale ?? leaf.locale,
     };
-    const leafLayout = compileChart(
-      themedLeaf,
-      withLeafDiagnosticPath(leafOptions, leafPaths[leafIndex]),
-    );
+    const leafLayout = compileChart(themedLeaf, {
+      ...leafOptions,
+      onDiagnostic: diagnostics?.(leafIndex, 'leaf', sharedDomains.sources),
+    });
 
     appendLayerMarks(leafLayout, leafIndex, allMarks, tooltipDescriptors);
 
@@ -365,10 +336,10 @@ function estimateYAxisLabelWidth(
 
 function compileLayerIndependent(
   leaves: ChartSpec[],
-  leafPaths: string[],
   layerSpec: LayerSpec,
   options: InternalCompileOptions,
   compileChart: ChartCompiler,
+  diagnostics: ReturnType<typeof layerDiagnosticRouter>,
 ): ChartLayout {
   if (leaves.length > 2) {
     throw new Error(
@@ -450,13 +421,13 @@ function compileLayerIndependent(
     rightAxisReserve: rightReserve,
     ...(rightHeader && isYAxisHeader(leaf0.encoding?.y) ? { axisHeaderWidthFraction: 0.45 } : {}),
   };
-  const options0 = withLeafDiagnosticPath(optionsWithReserve, leafPaths[0]);
-  const options1 = withLeafDiagnosticPath(optionsWithReserve, leafPaths[1]);
-
   const xField0 = leaf0.encoding?.x?.field;
   const xField1 = leaf1.encoding?.x?.field;
 
   const union = withUnionXDomain(leaf0, leaf1);
+  const domainSources = { x: union.source };
+  const options0 = { ...optionsWithReserve, onDiagnostic: diagnostics?.(0, 'both', domainSources) };
+  const options1 = { ...optionsWithReserve, onDiagnostic: diagnostics?.(1, 'leaf', domainSources) };
   let leaf0WithUnionX = union.leaf0;
   let leaf1WithUnionX = union.leaf1;
 
@@ -1040,7 +1011,7 @@ function withXDomain(leaf: ChartSpec, domain: number[] | string[]): ChartSpec {
 function withUnionXDomain(
   leaf0: ChartSpec,
   leaf1: ChartSpec,
-): { leaf0: ChartSpec; leaf1: ChartSpec } {
+): { leaf0: ChartSpec; leaf1: ChartSpec; source?: number } {
   const xEnc0 = leaf0.encoding?.x;
   const xEnc1 = leaf1.encoding?.x;
   const xField0 = xEnc0?.field;
@@ -1060,6 +1031,7 @@ function withUnionXDomain(
   if (allValues.length === 0) return { leaf0, leaf1 };
 
   let domain: number[] | string[] | undefined;
+  let source: number | undefined;
 
   if (xType === 'temporal') {
     let minMs = Number.POSITIVE_INFINITY;
@@ -1100,10 +1072,12 @@ function withUnionXDomain(
       if (n > max) max = n;
     }
     if (min <= max) {
-      const authored = [xEnc0?.scale, xEnc1?.scale].find(
+      const scales = [xEnc0?.scale, xEnc1?.scale];
+      const index = scales.findIndex(
         (scale) => scale?.domainMin !== undefined || scale?.domainMax !== undefined,
       );
-      domain = applyDomainEnds([min, max], authored);
+      if (index >= 0) source = index;
+      domain = applyDomainEnds([min, max], scales[index]);
     }
   } else {
     // Discrete x (nominal/ordinal): ordered union of category labels. leaf0's
@@ -1127,6 +1101,7 @@ function withUnionXDomain(
   return {
     leaf0: pinned0 ? leaf0 : withXDomain(leaf0, domain),
     leaf1: pinned1 ? leaf1 : withXDomain(leaf1, domain),
+    source,
   };
 }
 
@@ -1240,7 +1215,7 @@ function withYDomain(leaf: ChartSpec, domain: [number, number]): ChartSpec {
   } as ChartSpec;
 }
 
-type SharedDomains = { x?: number[] | string[]; y?: number[] | string[] };
+type SharedDomains = { x?: number[] | string[]; y?: number[] | string[]; sources: DomainSources };
 
 /**
  * Union the quantitative x/y extents across every leaf.
@@ -1251,7 +1226,7 @@ type SharedDomains = { x?: number[] | string[]; y?: number[] | string[] };
  * Each explicitly authored domain remains exact, even if leaves disagree.
  */
 function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptions): SharedDomains {
-  const shared: SharedDomains = {};
+  const shared: SharedDomains = { sources: {} };
   // Use the same transformed observations and domain rules as the leaf
   // compiles. Raw extents cannot represent stacked or normalized marks.
   const prepared = leaves.map((leaf) =>
@@ -1271,6 +1246,7 @@ function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptio
       )
     ) {
       shared[channel] = explicit.scale.domain;
+      shared.sources[channel] = explicitIndex;
       continue;
     }
     // A temporal bar leaf pads its domain by half an interval so edge columns
@@ -1295,11 +1271,13 @@ function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptio
       .flatMap((scales) => (scales[channel]?.scale.domain() ?? []).map(Number))
       .filter(Number.isFinite);
     if (values.length) {
-      const authored = leaves.find((leaf) => {
+      const index = leaves.findIndex((leaf) => {
         const scale = leaf.encoding[channel]?.scale;
         return scale?.domainMin !== undefined || scale?.domainMax !== undefined;
-      })?.encoding[channel]?.scale;
+      });
+      const authored = leaves[index]?.encoding[channel]?.scale;
       shared[channel] = applyDomainEnds([Math.min(...values), Math.max(...values)], authored);
+      if (index >= 0) shared.sources[channel] = index;
     }
   }
   return shared;

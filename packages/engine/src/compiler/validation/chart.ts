@@ -6,10 +6,15 @@ import {
   MARK_ENCODING_RULES,
   type MarkType,
 } from '@opendata-ai/openchart-core';
+import { SOURCE_MARK_TYPE, type SourceMarkSpec } from '../../compile/source-mark';
 import { hasTimeEncoding } from '../../playback/time-spec';
 import { downsampleErrors } from '../../transforms/downsample';
 import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
-import { isAreaOrderMark, validateAreaOrderShape } from '../removed-spec-fields';
+import {
+  densityOrderFieldError,
+  isAreaOrderMark,
+  validateAreaOrderShape,
+} from '../removed-spec-fields';
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
 import { validateFrame } from './frame';
@@ -433,6 +438,16 @@ export function validateChartSpec(
 
     // Check field references a column in data (or will be created by a transform)
     const field = channelObj.field;
+    if (
+      channel === 'order' &&
+      ((spec as SourceMarkSpec)[SOURCE_MARK_TYPE] ?? markType) === 'density'
+    ) {
+      const error = densityOrderFieldError(encoding);
+      if (error) {
+        errors.push(error);
+        continue;
+      }
+    }
     const existsInData =
       dataColumns.has(field) ||
       (channel === 'order' &&
