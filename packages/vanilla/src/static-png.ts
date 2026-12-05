@@ -1,7 +1,6 @@
 import {
   adaptTheme,
   isLayerSpec,
-  isRaceSpec,
   mergeThemeConfig,
   type ResolvedTheme,
   resolveTheme,
@@ -72,7 +71,6 @@ export async function renderStaticPNG(
     );
   const { fonts: suppliedFonts, scale: _scale, ...renderOptions } = options;
   const fonts = loadStaticFonts(suppliedFonts);
-  const defaultNumeric = isRaceSpec(spec) ? 'normal' : 'tabular-nums';
   let resolvedTheme: ResolvedTheme | undefined;
   const getTheme = () => {
     if (!resolvedTheme) {
@@ -85,7 +83,7 @@ export async function renderStaticPNG(
   };
   const { svg } = renderStaticParts(spec, {
     ...renderOptions,
-    measureText: (text, size, weight, family, numeric = defaultNumeric) =>
+    measureText: (text, size, weight, family, numeric) =>
       fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric),
   });
   const root = svg as unknown as StaticElement;

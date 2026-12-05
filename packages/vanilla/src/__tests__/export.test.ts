@@ -536,6 +536,7 @@ it('keeps themed chrome geometry and content across live, static, and SVG export
         selector === '.oc-chrome-logo'
           ? {}
           : {
+              style: `${mounted.attrs.style} font-variant-numeric: normal;`,
               'font-size': String(style!.fontSize),
               'font-weight': String(style!.fontWeight),
               fill: style!.fill,

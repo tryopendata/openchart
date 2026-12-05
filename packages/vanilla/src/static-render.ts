@@ -70,9 +70,20 @@ export function renderStaticParts(
     throw new Error(
       `renderStaticSVG does not render "${type}"; supported: chart, layer, barlist, tilemap, geomap, race, table`,
     );
+  const race = isRaceSpec(spec);
+  const { measureText } = options;
+  if (measureText) {
+    // Match the numeric variant inherited from the rendered SVG root.
+    const defaultNumeric = race ? 'normal' : 'tabular-nums';
+    options = {
+      ...options,
+      measureText: (text, size, weight, family, numeric = defaultNumeric) =>
+        measureText(text, size, weight, family, numeric),
+    };
+  }
   if (isTableSpec(spec)) return renderStaticTableParts(spec, options, factory);
   const ctx = staticRenderContext(spec, options, factory, precision);
-  if (isRaceSpec(spec)) {
+  if (race) {
     const svg = renderRaceStaticParts(spec, options, ctx);
     return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
   }

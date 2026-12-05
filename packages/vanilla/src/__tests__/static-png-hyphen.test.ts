@@ -38,6 +38,7 @@ function lineSpec(weight: number): ChartSpec {
     data: [
       { x: '-12', y: 1 },
       { x: '12 34', y: 2 },
+      { x: 'COVID-19', y: 3 },
     ],
     encoding: { x: { field: 'x', type: 'ordinal' }, y: { field: 'y', type: 'quantitative' } },
     chrome: { title },
@@ -48,12 +49,12 @@ function lineSpec(weight: number): ChartSpec {
   };
 }
 
-async function outlinedSVG(spec: ChartSpec) {
+async function outlinedSVG(spec: ChartSpec, height = 200) {
   // Inspect the geometry sent to the real rasterizer, before pixel rounding.
   const rasterize = vi.spyOn(Resvg, 'async');
   let svg: string | Uint8Array | undefined;
   try {
-    await renderStaticPNG(spec, { width: 400, height: 200, scale: 2, fonts });
+    await renderStaticPNG(spec, { width: 400, height, scale: 2, fonts });
     svg = rasterize.mock.lastCall?.[0];
   } finally {
     rasterize.mockRestore();
@@ -114,6 +115,7 @@ it.each([
 it.each([
   { text: '-12', tabularAdvance: 3984 },
   { text: '12 34', tabularAdvance: 5862 },
+  { text: 'COVID-19', tabularAdvance: 10418 },
 ])('draws and measures axis tick "$text" with tabular advances', async ({
   text,
   tabularAdvance,
@@ -132,19 +134,30 @@ it.each([
   );
 });
 
-it('fits a numeric title proportionally and leaves room for a tabular axis label', async () => {
-  const heading = '-12 -12 -12 -12 -12 -12 -12 -12';
-  const label = '-12 -12 -12';
-  const outlined = await outlinedSVG({
+const numericAxisLabel = '-12 -12 -12';
+const numericTitle = '-12 -12 -12 -12 -12 -12 -12 -12';
+function numericBarSpec(): ChartSpec {
+  return {
     ...lineSpec(600),
     mark: 'bar',
     data: [
-      { x: 1, y: label },
+      { x: 1, y: numericAxisLabel },
       { x: 2, y: '-12' },
     ],
     encoding: { x: { field: 'x', type: 'quantitative' }, y: { field: 'y', type: 'ordinal' } },
-    chrome: { title: heading },
-  });
+    chrome: { title: numericTitle },
+  };
+}
+
+it('reserves one title line and leaves room for a tabular axis label in PNG', async () => {
+  const spec = numericBarSpec();
+  const outlined = await outlinedSVG(spec);
+  const shortTitle = await outlinedSVG({ ...spec, chrome: { title: '-12' } });
+  const plotTop = (root: Awaited<ReturnType<typeof outlinedSVG>>) =>
+    Number(root.querySelector('clipPath[id*="oc-clip"] rect')?.getAttribute('y'));
+  expect(plotTop(shortTitle)).toBeGreaterThan(0);
+  expect(plotTop(outlined)).toBe(plotTop(shortTitle));
+
   const titlePaths = Array.from(outlined.querySelectorAll('.oc-title path'));
   const baselines = new Set(
     titlePaths.map(
@@ -152,7 +165,41 @@ it('fits a numeric title proportionally and leaves room for a tabular axis label
     ),
   );
   expect(baselines.size).toBe(1);
-  const tick = outlined.querySelector(`.oc-axis-tick[data-tick-key="${label}"] > g`);
+  const tick = outlined.querySelector(`.oc-axis-tick[data-tick-key="${numericAxisLabel}"] > g`);
   const leftEdge = translationX(tick) + translationX(tick?.querySelector('path') ?? null);
   expect(leftEdge).toBeGreaterThanOrEqual(0);
+});
+
+it('leaves room for a tabular axis label in standalone SVG with createFontMeasure', () => {
+  const measureText = createFontMeasure(fonts);
+  const svg = renderStaticSVG(numericBarSpec(), { width: 400, height: 200, measureText });
+  const { DOMParser } = new Window();
+  const standalone = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const tick = standalone.querySelector(`.oc-axis-tick[data-tick-key="${numericAxisLabel}"]`);
+  expect(tick?.textContent).toBe(numericAxisLabel);
+  expect(tick?.getAttribute('text-anchor')).toBe('end');
+  const drawnWidth = measureText(numericAxisLabel, 12, 400, 'Inter', 'tabular-nums').width;
+  expect(Number(tick?.getAttribute('x')) - drawnWidth).toBeGreaterThanOrEqual(0);
+});
+
+it('positions the accent dot beside a right-aligned numeric eyebrow', async () => {
+  const text = '-12 -12';
+  const spec = lineSpec(600);
+  const outlined = await outlinedSVG(
+    {
+      ...spec,
+      chrome: { ...spec.chrome, eyebrow: { text, style: { fontSize: 11, fontWeight: 500 } } },
+      theme: {
+        ...spec.theme,
+        chrome: { ...spec.theme?.chrome, eyebrow: { align: 'right' } },
+      },
+    },
+    400,
+  );
+  const dot = outlined.querySelector('.oc-eyebrow-dot');
+  const rightEdge = Number(dot?.getAttribute('cx')) + Number(dot?.getAttribute('r'));
+  const eyebrow = outlined.querySelector('.oc-eyebrow');
+  const anchor = Number(eyebrow?.getAttribute('x'));
+  const width = createFontMeasure(fonts)(text, 11, 500, 'Inter', 'normal').width;
+  expect(rightEdge).toBeCloseTo(anchor - width - 8, 2);
 });
