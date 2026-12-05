@@ -132,7 +132,10 @@ export function buildSeriesSummary(
   theme: ResolvedTheme,
   measureText: MeasureTextFn | undefined,
 ): SeriesSummaryEntry[] {
-  const measure = createMeasureFn(measureText);
+  const measureSummary: MeasureTextFn | undefined = measureText
+    ? (text, size, weight) => measureText(text, size, weight, undefined, 'normal')
+    : undefined;
+  const measure = createMeasureFn(measureSummary);
   const max = Math.max(1, width - 2 * theme.spacing.padding);
   return entries.map((entry) => ({
     key: entry.seriesKey,
@@ -142,7 +145,7 @@ export function buildSeriesSummary(
       theme.fonts.sizes.small,
       500,
       max,
-      measureText,
+      measureSummary,
     ).flatMap((line) => {
       const chunks: string[] = [];
       let chunk = '';
@@ -375,6 +378,7 @@ export function resolveFigureBudget(
       xAxisExtent: plan.xAxisExtent,
       inlineYLabelInset: plan.inlineYLabelInset,
       endpointLabelsDemoted: plan.endpointLabelsDemoted,
+      endpointNamesOnlyWidth: plan.endpointNamesOnlyWidth,
       valueLabelPlan: plan.valueLabelPlan,
       axisTitleHeader: plan.axisTitleHeader,
     },

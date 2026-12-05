@@ -29,10 +29,8 @@ export function restoreMarkFocus(svg: SVGSVGElement, key: string | null): void {
  * One tab stop per chart; arrows traverse marks, Enter/Space activate, Escape
  * dismisses inspection. Tab always retains its native page-navigation behavior.
  */
-export function wireMarkNavigation(svg: SVGSVGElement, marks: NavigableMark[]): () => void {
+export function wireMarkNavigation(marks: NavigableMark[]): () => void {
   const cleanups: Array<() => void> = [];
-  // An image is atomic to assistive technology; a group exposes its focusable marks.
-  if (svg.getAttribute('role') === 'img') svg.setAttribute('role', 'group');
   marks.forEach((mark, index) => {
     const element = mark.element as SVGElement;
     element.setAttribute('tabindex', index === 0 ? '0' : '-1');

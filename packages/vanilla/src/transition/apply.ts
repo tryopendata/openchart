@@ -1,5 +1,6 @@
 import { sampleMotion } from '@opendata-ai/openchart-core';
 import { buildArcPath, interpolateAnnotationGeometry } from '@opendata-ai/openchart-engine';
+import { syncNoteTargetGeometry } from '../a11y/graphic-root';
 import { updateAnnotationGeometry } from '../renderers/annotations';
 
 import {
@@ -71,6 +72,19 @@ function resolveTweenLineElement(tw: RuleTween | TickTween): SVGElement {
   return tw.lineEl ?? resolveLineElement(tw.el);
 }
 
+/** Sample the shared phase used by marks and their attached labels. */
+export function transitionProgress(
+  phase: 'enter' | 'exit' | 'update',
+  elapsed: number,
+  clock: TransitionClock,
+): number {
+  if (phase === 'exit') return sampleMotion(clock.exit, elapsed).position;
+  if (phase === 'enter')
+    return sampleMotion(enterMotionPhase(clock.update, clock.enterMs), elapsed - clock.enterDelayMs)
+      .position;
+  return sampleMotion(clock.update, elapsed - clock.updateDelayMs).position;
+}
+
 export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClock): void {
   // Canvas points carry all three phases in one record and have no element for
   // the shared geometry/opacity steps below to write to, so they short-circuit.
@@ -88,19 +102,8 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
   // Removal ghosts run on the exit clock from 0; survivors wait out the exit
   // (`clock.updateDelayMs`); enters and crossfading ghosts share the enter
   // window, so a crossfade's two paths cross over with no gap between them.
-  const { update, exit } = clock;
-  const onEnterClock = tw.kind === 'enter' || ('crossfade' in tw && tw.crossfade === true);
-  const phase = onEnterClock
-    ? enterMotionPhase(update, clock.enterMs)
-    : tw.kind === 'exit'
-      ? exit
-      : update;
-  const elapsedMs = onEnterClock
-    ? elapsed - clock.enterDelayMs
-    : tw.kind === 'exit'
-      ? elapsed
-      : elapsed - clock.updateDelayMs;
-  const eased = sampleMotion(phase, elapsedMs).position;
+  const phase = 'crossfade' in tw && tw.crossfade ? 'enter' : tw.kind;
+  const eased = transitionProgress(phase, elapsed, clock);
 
   switch (tw.tweenType) {
     case 'rect': {
@@ -127,6 +130,8 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
       }
       break;
     }
+    case 'areaGhost':
+      break;
     case 'area': {
       if (tw.kind !== 'update') break;
       tw.topBuffer = interpolatePoints(tw.fromTop, tw.toTop, eased, tw.topBuffer);
@@ -231,6 +236,7 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
         } else {
           tw.el.removeAttribute('transform');
         }
+        syncNoteTargetGeometry(tw.el);
       }
       break;
     }
@@ -240,8 +246,11 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
 
   // Apply opacity interpolation if defined
   if (tw.fromOpacity !== undefined && tw.toOpacity !== undefined) {
-    const opacity = tw.fromOpacity + (tw.toOpacity - tw.fromOpacity) * eased;
-    tw.el.style.opacity = String(opacity);
+    const opacity = String(tw.fromOpacity + (tw.toOpacity - tw.fromOpacity) * eased);
+    tw.el.style.opacity = opacity;
+    if (tw.tweenType === 'area' && tw.opacityPeers) {
+      for (const el of tw.opacityPeers) el.style.opacity = opacity;
+    }
   }
 }
 
@@ -274,6 +283,8 @@ export function snapTweenToFinal(tw: Tween): void {
       if (tw.toStrokeWidth !== undefined && tw.pathEl) {
         tw.pathEl.setAttribute('stroke-width', String(tw.toStrokeWidth));
       }
+      break;
+    case 'areaGhost':
       break;
     case 'area':
       if (tw.kind !== 'update') break;
@@ -343,8 +354,9 @@ export function snapTweenToFinal(tw: Tween): void {
       tw.el.setAttribute(tw.attr, tw.to);
       break;
     case 'annotation':
-      if (tw.after) updateAnnotationGeometry(tw.el, tw.after, tw.background);
       tw.el.removeAttribute('transform');
+      if (tw.after) updateAnnotationGeometry(tw.el, tw.after, tw.background);
+      else syncNoteTargetGeometry(tw.el);
       break;
     default:
       tw satisfies never;
@@ -352,6 +364,9 @@ export function snapTweenToFinal(tw: Tween): void {
 
   if (tw.toOpacity !== undefined) {
     tw.el.style.opacity = String(tw.toOpacity);
+    if (tw.tweenType === 'area' && tw.opacityPeers) {
+      for (const el of tw.opacityPeers) el.style.opacity = '';
+    }
   }
 
   // Restore suppressed-point opacity

@@ -113,6 +113,7 @@ export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLay
         : undefined,
     },
     compileChartInternal,
+    spec,
   );
   const diagnostic = noteCapacityDiagnostic(layout) ?? noteOverflow;
   if (diagnostic) options.onDiagnostic?.(diagnostic);

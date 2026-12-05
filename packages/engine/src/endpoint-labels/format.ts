@@ -4,9 +4,21 @@
  * predicted column width matches the eventual rendered text.
  */
 
-import type { EndpointLabelContent, NumberFormatter } from '@opendata-ai/openchart-core';
-import { defaultNumberFormatter } from '@opendata-ai/openchart-core';
+import type {
+  EndpointLabelContent,
+  MeasureTextFn,
+  NumberFormatter,
+  ResolvedTheme,
+} from '@opendata-ai/openchart-core';
+import { defaultNumberFormatter, estimateTextWidth, wrapText } from '@opendata-ai/openchart-core';
+import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
+import { isStackedArea } from '../legend/suppression';
+import {
+  ENDPOINT_LABEL_FONT_WEIGHT,
+  ENDPOINT_LINE_HEIGHT,
+  ENDPOINT_VALUE_FONT_WEIGHT,
+} from './constants';
 
 const defaultFmt = /* @__PURE__ */ defaultNumberFormatter();
 
@@ -62,4 +74,40 @@ export function resolveEndpointContent(
   if (content == null) return undefined;
   if (typeof content === 'string') return content;
   return content[side];
+}
+
+/** Implicit stacked-band labels identify the band without a value or date qualifier. */
+export function endpointNamesOnly(spec: NormalizedChartSpec): boolean {
+  return isStackedArea(spec) && spec.endpointLabels === undefined;
+}
+
+/** Measure the same wrapped text and vertical spacing in prediction and placement. */
+export function measureEndpointText(
+  label: string,
+  value: string,
+  date: string | undefined,
+  wrapWidth: number,
+  theme: ResolvedTheme,
+  measureText?: MeasureTextFn,
+): { labelLines: string[]; width: number; height: number } {
+  const { endpointLabel, endpointValue } = theme.fonts.sizes;
+  const measure = (text: string, size: number, weight: number) =>
+    measureText?.(text, size, weight).width ?? estimateTextWidth(text, size, weight);
+  const labelLines = wrapText(
+    label,
+    endpointLabel,
+    ENDPOINT_LABEL_FONT_WEIGHT,
+    wrapWidth,
+    measureText,
+  );
+  const valueLines = [value, date].filter((line): line is string => !!line);
+  let width = 0;
+  for (const line of labelLines)
+    width = Math.max(width, measure(line, endpointLabel, ENDPOINT_LABEL_FONT_WEIGHT));
+  for (const line of valueLines)
+    width = Math.max(width, measure(line, endpointValue, ENDPOINT_VALUE_FONT_WEIGHT));
+  const height =
+    labelLines.length * endpointLabel * ENDPOINT_LINE_HEIGHT +
+    valueLines.length * (endpointValue * ENDPOINT_LINE_HEIGHT + theme.spacing.endpointValueGap);
+  return { labelLines, width, height };
 }

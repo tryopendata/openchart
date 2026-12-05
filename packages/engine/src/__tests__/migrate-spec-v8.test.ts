@@ -621,7 +621,7 @@ it.each([
   expect(migrateSpecV8(result.spec).repairs).toEqual([]);
 });
 
-it('preserves inherited area endpoint visibility and boundary geometry', () => {
+it('uses v9 area endpoint defaults and preserves authored visibility and boundary anchors', () => {
   const area = {
     mark: 'area',
     data: [
@@ -632,10 +632,24 @@ it('preserves inherited area endpoint visibility and boundary geometry', () => {
     ],
     encoding: { ...chart.encoding, color: { field: 's', type: 'nominal' } },
   };
-  for (const endpointLabels of [undefined, false, { show: false }]) {
+  const options = { width: 800, height: 500 };
+  const defaults = migrateSpecV8(area);
+  expect(defaults.spec).not.toHaveProperty('endpointLabels');
+  expect(compileChart(defaults.spec, options)).toMatchObject({
+    legend: { entries: [] },
+    endpointLabels: {
+      entries: [
+        { seriesKey: 'A', labelLines: ['A'], value: '' },
+        { seriesKey: 'B', labelLines: ['B'], value: '' },
+      ],
+    },
+  });
+  for (const endpointLabels of [false, { show: false }]) {
     const result = migrateSpecV8({ ...area, endpointLabels });
     expect(result.spec.endpointLabels).toEqual(endpointLabels);
-    expect(compileChart(result.spec, { width: 800, height: 500 }).endpointLabels).toBeUndefined();
+    const layout = compileChart(result.spec, options);
+    expect(layout.endpointLabels).toBeUndefined();
+    expect(layout.legend.entries.map(({ label }) => label)).toEqual(['A', 'B']);
   }
   for (const independent of [false, true]) {
     const source = {
@@ -645,7 +659,7 @@ it('preserves inherited area endpoint visibility and boundary geometry', () => {
     };
     const result = migrateSpecV8(source);
     expect(result.spec.endpointLabels).toEqual({ ends: 'both', anchor: 'boundary' });
-    const layout = compileLayer(result.spec as never, { width: 800, height: 500 });
+    const layout = compileLayer(result.spec as never, options);
     expect(layout.endpointLabels?.entries).toHaveLength(2);
     for (const entry of layout.endpointLabels!.entries) {
       const mark = layout.marks.find(

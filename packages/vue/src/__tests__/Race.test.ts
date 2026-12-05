@@ -82,13 +82,13 @@ it('replays from the start after a completed race remounts', async () => {
 it('reuses the chart and controls for an equal inline spec', async () => {
   const { getInstance, setProps, wrapper } = renderRace({ spec });
   const update = vi.spyOn(getInstance(), 'update');
-  const chart = wrapper.get('svg[role="img"]').element;
+  const chart = wrapper.get('svg[role="group"]').element;
   const play = wrapper.get('button[aria-label="Play"]').element;
 
   await setProps({ spec: structuredClone(spec) });
 
   expect(update).not.toHaveBeenCalled();
-  expect(wrapper.get('svg[role="img"]').element).toBe(chart);
+  expect(wrapper.get('svg[role="group"]').element).toBe(chart);
   expect(wrapper.get('button[aria-label="Play"]').element).toBe(play);
 });
 
@@ -200,8 +200,8 @@ it('mounts a playable race and forwards the wrapper props', () => {
     watermark: false,
   });
 
-  expect(wrapper.get('svg[role="img"]').text()).toContain('Annual leaders');
-  expect(wrapper.get('svg[role="img"]').text()).toContain('Alpha');
+  expect(wrapper.get('svg[role="group"]').text()).toContain('Annual leaders');
+  expect(wrapper.get('svg[role="group"]').text()).toContain('Alpha');
   expect(wrapper.get('input[type="range"]').attributes('aria-valuetext')).toBe('2020');
   expect(wrapper.classes()).toContain('reader-race');
   expect(wrapper.attributes('style')).toContain('width: 420px');
@@ -216,7 +216,10 @@ it('updates the chart on the same instance and keeps the fractional playhead', a
 
   await setProps({ spec: updated });
 
-  expect(wrapper.get('svg[role="img"]').text()).toContain('Updated leaders');
+  expect(wrapper.get('svg[role="group"] > .oc-graphic[role="img"]').attributes('aria-label')).toBe(
+    'Updated leaders',
+  );
+  expect(wrapper.get('.oc-title').text()).toBe('Updated leaders');
   expect(getInstance()).toBe(instance);
   expect(instance.getState()).toMatchObject({ t: 1.25, playing: false });
 });
@@ -361,7 +364,7 @@ it('routes race specs through Visualization', () => {
   expect(wrapper.classes()).toContain('routed-race');
   expect(wrapper.attributes('style')).toContain('width: 420px');
   expect(wrapper.find('.oc-dark').exists()).toBe(true);
-  expect(wrapper.get('svg[role="img"]').text()).toContain('Annual leaders');
+  expect(wrapper.get('svg[role="group"]').text()).toContain('Annual leaders');
   expect(wrapper.get('.oc-title').attributes('style')).toContain('font-size: 32px');
   expect(wrapper.text()).toContain('OpenChart');
   expect(wrapper.get('button').attributes('aria-label')).toBe('Play');

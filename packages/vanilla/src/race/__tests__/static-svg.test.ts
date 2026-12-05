@@ -2,6 +2,7 @@ import type { RaceSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { createMeasureText } from '../../measure-text';
 import { createRace } from '../../race-mount';
+import { PROPORTIONAL_CHROME_ROLES } from '../../renderers/svg-dom';
 import { renderRaceStaticSVG, renderStaticSVG } from '../../static';
 
 const size = { width: 640, height: 280 };
@@ -113,5 +114,27 @@ describe('static race final frame', () => {
       expect(Number(rect?.getAttribute('rx'))).toBeCloseTo(2 * factor, 2);
       expect(Number(rect?.getAttribute('ry'))).toBe(2);
     }
+  });
+
+  it('draws chrome figures proportional through the root, without the per-role rule', () => {
+    const { staticSvg } = frames('bar');
+    const css = staticSvg.querySelector('style')?.textContent ?? '';
+    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selectors, body]) => ({
+      selectors: (selectors ?? '').trim(),
+      body: body ?? '',
+    }));
+    const tabular = rules.filter(({ body }) => body.includes('tabular-nums'));
+    // No rule asks a chrome role for tabular figures, and the race root overrides the roots'.
+    expect(tabular.length).toBeGreaterThan(0);
+    for (const { selectors } of tabular)
+      for (const role of PROPORTIONAL_CHROME_ROLES)
+        expect(selectors).not.toMatch(new RegExp(`\\.${role}(?![\\w-])`));
+    expect(
+      rules.some(
+        ({ selectors, body }) =>
+          /^svg\.oc-race#/.test(selectors) && body.includes('font-variant-numeric: normal'),
+      ),
+    ).toBe(true);
+    expect(rules.some(({ selectors }) => selectors.includes('.oc-title,'))).toBe(false);
   });
 });

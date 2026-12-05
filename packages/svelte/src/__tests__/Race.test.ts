@@ -170,7 +170,8 @@ it('updates the chart on the same instance and keeps the fractional playhead', a
 
   await rerender({ spec: updated });
 
-  expect(within(screen.getByRole('img')).getByText('Updated leaders')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Updated leaders' })).toBeInTheDocument();
+  expect(screen.getByText('Updated leaders')).toBeInTheDocument();
   expect(component.getInstance()).toBe(instance);
   expect(instance?.getState()).toMatchObject({ t: 1.25, playing: false });
 });
@@ -317,10 +318,11 @@ it('routes race specs through Visualization', () => {
     },
   });
 
-  const chart = screen.getByRole('img');
+  const graphic = screen.getByRole('img', { name: 'Annual leaders' });
+  const chart = graphic.closest('svg[role="group"]')!;
   expect(chart.closest('.routed-race')).toHaveStyle({ width: '420px' });
   expect(chart.closest('.oc-dark')).toBeInTheDocument();
   expect(within(chart).getByText('Annual leaders').style.fontSize).toBe('32px');
-  expect(within(chart).getByText('OpenChart')).toBeInTheDocument();
+  expect(within(chart).getByRole('link', { name: 'OpenChart' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
 });

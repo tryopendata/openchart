@@ -49,7 +49,7 @@ describe('table descriptions', () => {
   ])('uses description %j for static SVG naming and retains fallback behavior', (description) => {
     const authored = { ...spec, a11y: { description } };
     const svg = new DOMParser().parseFromString(renderStaticSVG(authored), 'image/svg+xml');
-    expect(svg.documentElement.getAttribute('aria-label')).toBe(
+    expect(svg.querySelector('.oc-graphic')?.getAttribute('aria-label')).toBe(
       description?.trim() || 'Table: State rates',
     );
     const host = createContainer();

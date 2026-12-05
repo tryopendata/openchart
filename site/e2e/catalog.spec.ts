@@ -154,7 +154,10 @@ test.describe("the race page without JavaScript", () => {
       for (const suffix of RACE_SUFFIXES) {
         const demo = raceDemo(page, suffix);
         const frame = demo.getByRole("img", { name: /\(2024\)$/ });
-        await expect(frame).toHaveAttribute("data-theme", colorScheme);
+        await expect(frame.locator("xpath=ancestor::*[local-name()='svg'][1]")).toHaveAttribute(
+          "data-theme",
+          colorScheme,
+        );
         await expect(frame.getByText("2024", { exact: true }).first()).toBeVisible();
         await expect(demo.getByRole("slider", { name: "Time" })).toHaveCount(0);
       }

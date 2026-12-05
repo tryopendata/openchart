@@ -51,11 +51,30 @@ it('keeps map text constant size and exports final placement independently of ca
   expect(second).toContain('Authored coordinate text');
   expect(second).toContain('data-geo-label-inventory');
 });
+it('paints refreshed labels over the camera and beneath the chrome without root-level overlays', () => {
+  const { container, instance } = mount();
+  const svg = container.querySelector('svg')!;
+  const observer = new MutationObserver(() => {});
+  observer.observe(svg, { childList: true });
+  instance.setCamera({ ...instance.getCamera(), k: 2 });
+  const rootInsertions = observer.takeRecords().flatMap((record) => [...record.addedNodes]);
+  observer.disconnect();
+  const graphic = svg.querySelector('.oc-graphic')!;
+  const labels = graphic.querySelector('.oc-map-labels')!;
+  const camera = svg.querySelector('.oc-map-camera')!;
+  expect(rootInsertions.map((node) => (node as Element).getAttribute('class'))).toEqual([]);
+  expect(graphic.firstElementChild).toBe(labels);
+  expect(camera.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
 it('preserves accessible association across update and a rejected compile', () => {
   const { container, instance } = mount();
-  const id = container.querySelector('svg')?.getAttribute('aria-describedby');
+  const id = container.querySelector('.oc-graphic')?.getAttribute('aria-describedby');
+  expect(id).toBeTruthy();
   instance.update({ ...geoLabelSpec, data: [{ id: 'a', name: 'Replacement name', value: 6 }] });
-  expect(container.querySelector('svg')?.getAttribute('aria-describedby')).toBe(id);
+  expect(container.querySelector('.oc-graphic')?.getAttribute('aria-describedby')).toBe(id);
   expect(container.querySelector('.oc-map-label-inventory')?.textContent).toContain(
     'Replacement name',
   );

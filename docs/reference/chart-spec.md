@@ -149,9 +149,9 @@ fill: {
 | `x1`, `y1` | `number`      | `0`, `0` | Start point in [0,1] normalized space.        |
 | `x2`, `y2` | `number`      | `0`, `1` | End point. Default is top-to-bottom.           |
 
-**Area chart fill behavior:** Multi-series area charts default to **stacked** mode (`stack: 'zero'`), Vega-Lite aligned, with a higher-opacity per-layer gradient (top stop ~0.65 opacity) since each layer sits on solid ground. Single-series area charts apply a default `fillOpacity` of 0.15.
+**Area chart fill behavior:** Multi-series areas stack by default with flat band fills. They label bands by name at the last x, falling back to a legend when the labels cannot fit; set `endpointLabels: false` to turn them off.
 
-Opting out with `stack: null` (or `false`) switches to overlap mode: a translucent per-series gradient fill (top stop ~0.04 opacity, fading to 0) layered on a shared baseline, comparison-first rather than composition-first. The gradient stop `opacity` values multiply with the per-series default, so a stop at `opacity: 1` with the overlap mode produces an effective opacity of ~0.04. Design gradient stops accordingly, or use a LayerSpec with separate line and area marks for full control.
+Set `stack: null` or `false` to overlap series without `y2`. One series has a gradient, two have flat 0.12 fills, and three or more draw lines only. With highlights, muted series have no fill; one highlighted series has a gradient and two or more have flat 0.12 fills. Set `markDef.fill` or `markDef.fillOpacity` to override the defaults. Interval bands with `y2` keep their fills.
 
 ---
 

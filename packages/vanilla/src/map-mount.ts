@@ -66,7 +66,7 @@ import {
   type GeoMapCameraOptions,
   resolveMapZoom,
 } from './map-camera';
-import { renderMapSVG } from './map-renderer';
+import { renderMapGraphic } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
 import {
@@ -253,6 +253,17 @@ const USER_ZOOM_MS = 250;
 // Main API
 // ---------------------------------------------------------------------------
 
+function renderMapLabels(
+  graphic: SVGElement,
+  layout: GeoMapLayout,
+  overlay: GeoLabelOverlay,
+): void {
+  // The live camera paints below the graphic. Keep labels below its chrome.
+  renderGeoLabelOverlay(graphic, layout, overlay, undefined, (layer) =>
+    graphic.insertBefore(layer, graphic.firstChild),
+  );
+}
+
 /**
  * Create a map instance from a spec and mount it into a container.
  */
@@ -282,7 +293,7 @@ export function createGeoMap(
   }
   function settleLabels() {
     cancelLabelSettle();
-    if (destroyed || !svgElement) return;
+    if (destroyed || !graphicElement) return;
     if (currentLayout.views) {
       for (const view of currentLayout.views) settleViewLabels(view.viewId);
       refreshViewInventory();
@@ -290,8 +301,8 @@ export function createGeoMap(
     }
     acceptedOverlay = resolveMapLabelOverlay(currentLayout, currentCamera);
     acceptedAffine = mapLabelAffine(currentCamera, currentLayout);
-    if (acceptedOverlay) renderGeoLabelOverlay(svgElement, currentLayout, acceptedOverlay);
-    labelInventory.update(svgElement, acceptedOverlay?.inventory ?? [], currentLayout.theme);
+    if (acceptedOverlay) renderMapLabels(graphicElement, currentLayout, acceptedOverlay);
+    labelInventory.update(graphicElement, acceptedOverlay?.inventory ?? [], currentLayout.theme);
   }
   function scheduleLabelSettle() {
     if (!currentLayout.labels || labelGesture || cameraTween || labelSettleFrame !== null) return;
@@ -303,6 +314,7 @@ export function createGeoMap(
 
   // DOM
   let svgElement: SVGSVGElement | null = null;
+  let graphicElement: SVGElement | null = null;
 
   // Subsystems
   let tooltipManager: TooltipManager | null = null;
@@ -379,15 +391,15 @@ export function createGeoMap(
     if (scene) renderGeoLabelOverlay(scene, frame, { ...overlay, notes: [] });
   }
   function refreshViewInventory() {
-    if (svgElement && currentLayout.views)
+    if (graphicElement && currentLayout.views)
       renderGeoViewNotes(
-        svgElement,
+        graphicElement,
         currentLayout,
         new Map([...viewOverlays].map(([id, value]) => [id, value.overlay])),
       );
-    if (svgElement)
+    if (graphicElement)
       labelInventory.update(
-        svgElement,
+        graphicElement,
         mergeGeoLabelInventory(
           [...viewOverlays.values()].flatMap((value) => value.overlay.inventory),
         ),
@@ -770,7 +782,7 @@ export function createGeoMap(
       });
     }
 
-    cleanups.push(wireMarkNavigation(svg, navigation));
+    cleanups.push(wireMarkNavigation(navigation));
     return () => {
       activeLeave?.();
       for (const cleanup of cleanups) {
@@ -827,9 +839,9 @@ export function createGeoMap(
         }
       }
     }
-    if (svgElement && !currentLayout.views && acceptedOverlay && currentLayout.labels) {
-      renderGeoLabelOverlay(
-        svgElement,
+    if (graphicElement && !currentLayout.views && acceptedOverlay && currentLayout.labels) {
+      renderMapLabels(
+        graphicElement,
         currentLayout,
         projectAcceptedGeoOverlay(
           acceptedOverlay,
@@ -1031,8 +1043,8 @@ export function createGeoMap(
     const oldSvgHadFocus = !!oldSvg && document.activeElement === oldSvg;
     viewCameras.update(currentLayout.views ?? []);
     for (const id of viewOverlays.keys()) if (!viewCameras.has(id)) viewOverlays.delete(id);
-    const newSvg = renderMapSVG(currentLayout, {
-      context: createRenderContext({ ids: pageIdScope }),
+    const { svg: newSvg, graphic } = renderMapGraphic(currentLayout, {
+      context: createRenderContext({ ids: pageIdScope, navigable: true }),
       animate,
     });
 
@@ -1046,15 +1058,16 @@ export function createGeoMap(
       container.appendChild(newSvg);
     }
     svgElement = newSvg;
+    graphicElement = graphic;
     playback.render({
       svg: newSvg,
       layout: currentLayout,
       spec: currentSpec,
       darkMode: resolveDarkMode(appearance.darkMode),
     });
-    const labelDesc = newSvg.querySelector('desc[data-geo-label-inventory]');
+    const labelDesc = graphic.querySelector('desc[data-geo-label-inventory]');
     if (labelDesc) {
-      newSvg.removeAttribute('aria-describedby');
+      graphic.removeAttribute('aria-describedby');
       labelDesc.remove();
     }
 
@@ -1263,7 +1276,7 @@ export function createGeoMap(
     // Only the GIF keeps the entrance stamps its frame sampler reads; it drops
     // `oc-animate` so nothing plays on the detached copy.
     const animate = format === 'gif';
-    const terminalSvg = renderMapSVG(currentLayout, {
+    const { svg: terminalSvg, graphic } = renderMapGraphic(currentLayout, {
       context: createRenderContext({ ids: pageIdScope }),
       animate,
     });
@@ -1287,8 +1300,8 @@ export function createGeoMap(
           inventory.push(...overlay.inventory);
         }
       }
-      renderGeoViewNotes(terminalSvg, currentLayout, overlays);
-      describeGeoLabelInventory(terminalSvg, {
+      renderGeoViewNotes(graphic, currentLayout, overlays);
+      describeGeoLabelInventory(graphic, {
         labels: [],
         leaders: [],
         markers: [],
@@ -1299,8 +1312,8 @@ export function createGeoMap(
       applyMapCamera(terminalSvg, currentCamera, currentLayout);
       const exportOverlay = resolveMapLabelOverlay(currentLayout, currentCamera);
       if (exportOverlay) {
-        renderGeoLabelOverlay(terminalSvg, currentLayout, exportOverlay);
-        describeGeoLabelInventory(terminalSvg, exportOverlay);
+        renderGeoLabelOverlay(graphic, currentLayout, exportOverlay);
+        describeGeoLabelInventory(graphic, exportOverlay);
       }
       const clip = svgElement.querySelector('.oc-map-group')?.getAttribute('clip-path');
       if (clip) {
@@ -1380,6 +1393,7 @@ export function createGeoMap(
     if (svgElement) {
       svgElement.remove();
       svgElement = null;
+      graphicElement = null;
     }
 
     // Remove a11y live region

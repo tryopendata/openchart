@@ -133,13 +133,15 @@ describe('consuming site contract (RFC §5.2 and §8)', () => {
           }
         }
   });
-  it('assertFigures: layered and barlist root names equal the finding [U7/U9]', () => {
+  it('assertFigures: layered and barlist graphic names equal the finding [U7/U9]', () => {
     for (const spec of [siteSpecs.history, siteSpecs.byAgent, siteSpecs.stepFailures]) {
       const host = figure(spec, []);
-      const roots = host.querySelectorAll('svg[role="img"]');
-      expect(roots).toHaveLength(2);
-      for (const root of roots)
-        expect(root.getAttribute('aria-label')).toBe(host.querySelector('figcaption')?.textContent);
+      const graphics = host.querySelectorAll('svg[role="img"], svg > .oc-graphic[role="img"]');
+      expect(graphics).toHaveLength(2);
+      for (const graphic of graphics)
+        expect(graphic.getAttribute('aria-label')).toBe(
+          host.querySelector('figcaption')?.textContent,
+        );
     }
   });
   it('[4.2f#14] static pages add no scripts or interactive affordances [U1/U9]', () => {
@@ -304,7 +306,7 @@ describe('consuming site contract (RFC §5.2 and §8)', () => {
     expect(doc.querySelector('tag')).toBeNull();
     expect([...doc.querySelectorAll('text')].some((el) => el.textContent === name)).toBe(true);
     expect(doc.querySelector('[data-mark] > title')?.textContent).toBe(name);
-    expect(doc.documentElement.getAttribute('aria-label')).toBe(name);
+    expect(doc.querySelector('svg > .oc-graphic')?.getAttribute('aria-label')).toBe(name);
   });
   it('[4.2f#25] static light/dark SVGs carry their theme [U1]', () => {
     for (const [i, svg] of pair(siteSpecs.countCell, 'theme').entries())

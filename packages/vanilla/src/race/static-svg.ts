@@ -12,6 +12,7 @@ import {
   prepareRace,
   raceGeometryAt,
 } from '@opendata-ai/openchart-engine';
+import { wrapGraphic } from '../a11y/graphic-root';
 import type { RenderContext } from '../render-context';
 import { setAttrs } from '../renderers/svg-dom';
 import type { StaticRenderOptions } from '../static-render';
@@ -200,7 +201,7 @@ export function renderRaceStaticParts(
   });
   const defs = factory.svg('defs');
   const style = factory.svg('style');
-  style.textContent = `${buildThemeStyleBlock(layout.theme, id)}
+  style.textContent = `${buildThemeStyleBlock(layout.theme, id, { proportionalRoot: true })}
 ${[
   ['.oc-race-axis line', 'stroke: var(--oc-gridline)'],
   ['.oc-race-axis text, .oc-race-summary, .oc-race-line-value', 'fill: var(--oc-text-muted)'],
@@ -220,8 +221,12 @@ ${[
   defs.append(style);
   svg.append(defs);
 
-  if (layout.a11y.hidden) svg.setAttribute('aria-hidden', 'true');
-  else {
+  renderRaceChrome(svg, layout, ctx);
+  const graphic = wrapGraphic(svg, ctx, {
+    label: `${layout.chrome.title?.text || 'Race chart'} (${englishPeriod})`,
+    hidden: layout.a11y.hidden,
+  });
+  if (!layout.a11y.hidden) {
     const description = factory.svg('desc');
     const descriptionId = ctx.ids.next('rankings');
     description.setAttribute('id', descriptionId);
@@ -237,15 +242,10 @@ ${[
     ]
       .filter(Boolean)
       .join(' ');
-    setAttrs(svg, {
-      role: 'img',
-      'aria-label': `${layout.chrome.title?.text || 'Race chart'} (${englishPeriod})`,
-      'aria-describedby': descriptionId,
-    });
-    svg.append(description);
+    graphic.setAttribute('aria-describedby', descriptionId);
+    graphic.insertBefore(description, graphic.firstChild);
   }
 
-  renderRaceChrome(svg, layout, ctx);
   const host = factory.svg('g') as SVGGElement;
   host.setAttribute('class', 'oc-race-mark');
   const idScope = ctx.ids.next('race');
@@ -256,7 +256,7 @@ ${[
   } else if (layout.mark === 'table' && geometry.mark === 'table') {
     drawTable(host, layout, geometry, idScope, ctx);
   }
-  svg.append(host);
+  graphic.append(host);
 
   if (controls) {
     const readout = factory.svg('text');
@@ -270,7 +270,7 @@ ${[
       fill: 'var(--oc-text-muted)',
     });
     readout.textContent = period;
-    svg.append(readout);
+    graphic.append(readout);
   }
   return svg;
 }

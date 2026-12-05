@@ -20,6 +20,9 @@ function collectErrors(page: Page) {
 
 const demo = (page: Page, id: string) => page.locator(`.demo[data-demo="${id}"]`);
 const liveChart = (page: Page, id: string) => demo(page, id).locator(".demo-live svg.oc-chart");
+/** The live chart's graphic, which carries its accessible name (title and data point count). */
+const liveGraphic = (page: Page, id: string) =>
+  liveChart(page, id).locator('.oc-graphic[role="img"]');
 
 /** Scrolls the demo into view and waits for its live chart. */
 async function goLive(page: Page, id: string) {
@@ -36,14 +39,15 @@ for (const motion of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion: motion });
     await page.goto(FIXTURE);
     await goLive(page, "fixtures/states");
-    const before = await liveChart(page, "fixtures/states").getAttribute("aria-label");
+    const before = await liveGraphic(page, "fixtures/states").getAttribute("aria-label");
+    expect(before).toBeTruthy();
     const second = demo(page, "fixtures/states").getByRole("button", { name: "2019 to 2021" });
     await second.click();
     await expect(second).toHaveAttribute("aria-pressed", "true");
     await expect(
       demo(page, "fixtures/states").getByRole("button", { name: "2019 to 2024" }),
     ).toHaveAttribute("aria-pressed", "false");
-    await expect(liveChart(page, "fixtures/states")).not.toHaveAttribute(
+    await expect(liveGraphic(page, "fixtures/states")).not.toHaveAttribute(
       "aria-label",
       before ?? "",
     );
@@ -55,14 +59,15 @@ test("the chosen state survives a switch of the site theme @controls", async ({ 
   await page.goto(FIXTURE);
   await goLive(page, "fixtures/states");
   await demo(page, "fixtures/states").getByRole("button", { name: "2019 to 2021" }).click();
-  const chosen = await liveChart(page, "fixtures/states").getAttribute("aria-label");
+  const chosen = await liveGraphic(page, "fixtures/states").getAttribute("aria-label");
+  expect(chosen).toBeTruthy();
   const themeBefore = await liveChart(page, "fixtures/states").getAttribute("data-theme");
   await page.locator("[data-theme-toggle]").click();
   await expect(liveChart(page, "fixtures/states")).not.toHaveAttribute(
     "data-theme",
     themeBefore ?? "",
   );
-  await expect(liveChart(page, "fixtures/states")).toHaveAttribute("aria-label", chosen ?? "");
+  await expect(liveGraphic(page, "fixtures/states")).toHaveAttribute("aria-label", chosen ?? "");
   await expect(
     demo(page, "fixtures/states").getByRole("button", { name: "2019 to 2021" }),
   ).toHaveAttribute("aria-pressed", "true");

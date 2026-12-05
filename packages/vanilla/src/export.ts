@@ -154,8 +154,7 @@ const isOpaquePaint = (paint: string | null | undefined): paint is string =>
   !!paint && !/^(none|transparent|currentcolor|url\()/i.test(paint.trim());
 
 /**
- * Read the chart's background color from its background rect (the root's
- * first child rect; a nested rect is a mark, a track or a tile). Falls back to
+ * Read the backdrop rect directly in the SVG. Falls back to
  * `fallback`, then white, when the chart has no opaque background, which
  * matters for formats that can't carry alpha (JPEG, GIF).
  *

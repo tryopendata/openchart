@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createBarList } from '../barlist-mount';
@@ -8,21 +10,35 @@ const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+x
 describe('static grouped bar lists', () => {
   for (const name of ['stepFailures', 'keptAttach', 'lift'] as const)
     for (const darkMode of ['off', 'force'] as const)
-      it(`${name} ${darkMode}`, async () => {
+      it(`${name} ${darkMode}`, () => {
         const spec = siteSpecs[name];
         const svg = renderStaticSVG(spec, { idPrefix: name, darkMode });
         const doc = parse(svg);
-        expect(doc.documentElement.getAttribute('role')).toBe('img');
-        expect(doc.documentElement.getAttribute('aria-label')).toBe(
+        expect(doc.documentElement.getAttribute('role')).toBe('group');
+        expect(doc.documentElement.hasAttribute('aria-label')).toBe(false);
+        expect(doc.querySelector('.oc-graphic[role="img"]')?.getAttribute('aria-label')).toBe(
           'Published rates carry their interval and effective sample.',
         );
         expect(doc.querySelector('[role="list"], [role="listitem"], [tabindex]')).toBeNull();
         expect(svg).not.toContain('currentColor');
         expect(svg).not.toContain('--oc-');
         expect(doc.querySelectorAll('rect[data-mark="bar"] title').length).toBeGreaterThan(0);
-        await expect(svg).toMatchFileSnapshot(
-          `./__snapshots__/static/barlist-${name}-${darkMode}.svg`,
+        // Apply only the role change to the earlier byte baseline, keeping all
+        // geometry, style, text and paint-order comparisons exact.
+        const baseline = readFileSync(
+          join(
+            dirname(expect.getState().testPath!),
+            `__snapshots__/static/barlist-${name}-${darkMode}.svg`,
+          ),
+          'utf8',
         );
+        const expected = baseline
+          .replace(
+            /^(<svg[^>]+) role="img"([^>]+) aria-label="([^"]+)"([^>]+)( data-theme=[^>]+>)/,
+            '$1$2$4 role="group"$5<g class="oc-graphic" role="img" aria-label="$3">',
+          )
+          .replace(/<\/svg>$/, '</g></svg>');
+        expect(svg).toBe(expected);
       });
   it('retains the full label tooltip while rendering an ellipsis and dashed value refline', () => {
     const svg = renderStaticSVG(
@@ -48,8 +64,8 @@ describe('static grouped bar lists', () => {
     const svg = renderStaticSVG(barlistSpec(data, { a11y: { hidden: true } }));
     const doc = parse(svg);
     expect(doc.querySelectorAll('rect[data-mark="bar"]')).toHaveLength(14);
-    expect(doc.documentElement.getAttribute('aria-hidden')).toBe('true');
-    expect(doc.documentElement.hasAttribute('role')).toBe(false);
+    expect(doc.querySelector('.oc-graphic')?.getAttribute('aria-hidden')).toBe('true');
+    expect(doc.documentElement.getAttribute('role')).toBe('group');
     expect(doc.documentElement.hasAttribute('aria-label')).toBe(false);
   });
   it('gives rows without authored descriptions a native fallback title', () => {
@@ -71,7 +87,7 @@ describe('static grouped bar lists', () => {
     );
     try {
       expect(container.querySelector('[tabindex]')).toBeNull();
-      expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      expect(container.querySelector('.oc-graphic')?.getAttribute('aria-hidden')).toBe('true');
     } finally {
       instance.destroy();
       container.remove();
@@ -83,8 +99,8 @@ describe('static grouped bar lists', () => {
       autoResize: false,
     });
     try {
-      expect(container.querySelector('svg')?.getAttribute('role')).toBe('list');
-      expect(container.querySelector('[role="listitem"]')).not.toBeNull();
+      expect(container.querySelector('svg')?.getAttribute('role')).toBe('group');
+      expect(container.querySelector('svg > [role="list"] > [role="listitem"]')).not.toBeNull();
     } finally {
       instance.destroy();
       container.remove();

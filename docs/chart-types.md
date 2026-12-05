@@ -72,7 +72,7 @@ const spec = {
 };
 ```
 
-Add a `color` encoding to split into series. Multi-series area charts default to **stacked** composition (`stack: 'zero'`), Vega-Lite aligned. Pass `encoding.y.stack: null` (or `false`) to opt into overlap mode instead — translucent gradient fills layered on a shared baseline, so each series's curve stays readable, comparison-first rather than composition-first.
+Add a `color` encoding to split into series. Multi-series areas stack by default (`stack: 'zero'`) and label bands by name at the last x, falling back to a legend when the labels do not fit. Set `endpointLabels: false` to opt out. With `stack: null` or `false`, series overlap: one has a gradient, two have flat 0.12 fills, and three or more draw lines only. With highlights, muted series have no fill, one highlighted series has a gradient and two or more have flat 0.12 fills. Set `markDef.fill` or `markDef.fillOpacity` to override these defaults. Interval bands with `y2` are unchanged.
 
 Area paths follow the same missing-value gap rule as lines. An isolated published observation renders as a point instead of a degenerate filled path; for an ungrouped interval band with `y` and `y2`, it renders as a vertical rule spanning both bounds rather than a point on the lower bound. Null observations stay missing. An area path describes its series or band, so use constant series text and a point layer for per-observation descriptions.
 
@@ -143,7 +143,7 @@ With `stack: 'normalize'`, segment value labels show each segment's share of the
 
 When a bar or column chart has a `color` encoding, values are **stacked by default** (one segment per series, stacked from zero). Control this with the `stack` property on the quantitative encoding channel.
 
-> **Area charts follow the same default.** Multi-series area also stacks by default (`stack: 'zero'`). Set `stack: null` to opt into overlap mode instead — translucent gradients per series on a shared zero baseline, comparison-first rather than composition-first. The `stack` property and its values otherwise behave the same way for area charts.
+> **Area charts follow the same default.** Multi-series areas stack by default (`stack: 'zero'`). Set `stack: null` for overlap; fill depends on series count and highlight, as described in [Area](#area).
 
 ### Grouped (side-by-side) bars
 

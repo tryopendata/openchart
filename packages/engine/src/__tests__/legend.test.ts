@@ -1,4 +1,4 @@
-import type { LayoutStrategy, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
+import type { ChartSpec, LayoutStrategy, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
 import { resolveTheme } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
@@ -406,31 +406,33 @@ describe('computeLegend', () => {
       expect(legend.entries).toHaveLength(3);
     });
 
-    it('preserves legend for explicitly stacked area chart (stack: "zero")', () => {
-      const areaSpec: NormalizedChartSpec = {
-        ...lineWithLabels,
-        markType: 'area',
-        markDef: { type: 'area' },
+    it.each([
+      { mode: 'explicit', stack: 'zero' },
+      { mode: 'implicit', stack: undefined },
+    ] as const)('uses the legend for an $mode stack when endpoint labels are disabled', ({
+      stack,
+    }) => {
+      const areaSpec: ChartSpec = {
+        mark: 'area',
+        data: lineWithLabels.data,
         encoding: {
           x: { field: 'date', type: 'temporal' },
-          y: { field: 'value', type: 'quantitative', stack: 'zero' },
+          y: { field: 'value', type: 'quantitative', ...(stack ? { stack } : {}) },
           color: { field: 'country', type: 'nominal' },
         },
       };
-      const legend = computeLegend(areaSpec, fullStrategy, theme, chartArea);
-      expect(legend.entries).toHaveLength(3);
-    });
+      const options = { width: 600, height: 400 };
+      const names = ['US', 'UK', 'Germany'];
+      const optedOut = compileChart({ ...areaSpec, endpointLabels: false }, options);
+      expect(optedOut.legend.entries.map(({ label }) => label)).toEqual(names);
+      expect(optedOut.endpointLabels).toBeUndefined();
 
-    it('preserves legend for default (stacked) area chart', () => {
-      // v8: area stacks by default (Vega-Lite aligned). Stacked areas keep
-      // the traditional legend rather than auto-suppressing for endpoint labels.
-      const areaSpec: NormalizedChartSpec = {
-        ...lineWithLabels,
-        markType: 'area',
-        markDef: { type: 'area' },
-      };
-      const legend = computeLegend(areaSpec, fullStrategy, theme, chartArea);
-      expect(legend.entries).toHaveLength(3);
+      expect(compileChart(areaSpec, options)).toMatchObject({
+        legend: { entries: [] },
+        endpointLabels: {
+          entries: names.map((seriesKey) => ({ seriesKey, labelLines: [seriesKey], value: '' })),
+        },
+      });
     });
 
     it('suppresses legend for explicit overlap area chart (stack: null)', () => {

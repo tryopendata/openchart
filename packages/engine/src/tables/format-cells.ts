@@ -6,7 +6,12 @@
  * base style for each cell.
  */
 
-import type { CellStyle, ColumnConfig, TableCellBase } from '@opendata-ai/openchart-core';
+import type {
+  CellStyle,
+  ColumnConfig,
+  FieldFormatContext,
+  TableCellBase,
+} from '@opendata-ai/openchart-core';
 import {
   buildD3Formatter,
   buildTemporalFormatter,
@@ -91,10 +96,15 @@ function formatTemporalValue(
  * 1. null/undefined -> ""
  * 2. column.format (d3-format string) for numbers
  * 3. column.format (d3-time-format string) for dates in an explicit temporal column
- * 4. Auto-format: numbers via formatNumber, dates via formatDate
+ * 4. Auto-format: numbers via defaultNumberFormatter, dates via formatDate
  * 5. Fallback: String(value)
  */
-export function formatCell(value: unknown, column: ColumnConfig, locale?: string): TableCellBase {
+export function formatCell(
+  value: unknown,
+  column: ColumnConfig,
+  locale?: string,
+  context?: FieldFormatContext,
+): TableCellBase {
   const style: CellStyle = {};
 
   // Null/undefined -> empty
@@ -129,7 +139,11 @@ export function formatCell(value: unknown, column: ColumnConfig, locale?: string
   if (isNumericValue(value)) {
     return {
       value,
-      formattedValue: defaultNumberFormatter({ surface: 'table', locale })(value),
+      formattedValue: defaultNumberFormatter({
+        ...(column.format ? undefined : context),
+        surface: 'table',
+        locale,
+      })(value),
       style,
     };
   }
@@ -160,6 +174,7 @@ export function formatValueForSearch(
   value: unknown,
   column: ColumnConfig,
   locale?: string,
+  context?: FieldFormatContext,
 ): string {
   if (value == null) return '';
 
@@ -173,7 +188,11 @@ export function formatValueForSearch(
   }
 
   if (isNumericValue(value)) {
-    return defaultNumberFormatter({ surface: 'table', locale })(value);
+    return defaultNumberFormatter({
+      ...(column.format ? undefined : context),
+      surface: 'table',
+      locale,
+    })(value);
   }
 
   return formatTemporalValue(value, column, locale) ?? String(value);

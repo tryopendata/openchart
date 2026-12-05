@@ -16,6 +16,7 @@ import {
   previewAnnotationMove,
   previewConnectorOffset,
 } from '@opendata-ai/openchart-engine';
+import { findNoteTarget } from '../a11y/graphic-root';
 import { updateAnnotationGeometry } from '../renderers/annotations';
 import { createDragHandler } from './drag-handler';
 import type { GestureEdit } from './gesture-edit';
@@ -458,7 +459,8 @@ export function wireAnchorDrag(
     handleEl.setAttribute('fill', 'currentColor');
     handleEl.setAttribute('stroke', 'currentColor');
     handleEl.style.cursor = 'grab';
-    annotationG.appendChild(handleEl);
+    const handleHost = findNoteTarget(annotationG) ?? annotationG;
+    handleHost.appendChild(handleEl);
 
     const stopProp = (e: Event) => {
       e.stopPropagation();
@@ -513,11 +515,11 @@ export function wireAnchorDrag(
       handleEl.setAttribute('opacity', '0');
     };
 
-    annotationG.addEventListener('mouseenter', showHandle);
-    annotationG.addEventListener('mouseleave', hideHandle);
+    handleHost.addEventListener('mouseenter', showHandle);
+    handleHost.addEventListener('mouseleave', hideHandle);
     cleanups.push(() => {
-      annotationG.removeEventListener('mouseenter', showHandle);
-      annotationG.removeEventListener('mouseleave', hideHandle);
+      handleHost.removeEventListener('mouseenter', showHandle);
+      handleHost.removeEventListener('mouseleave', hideHandle);
       handleEl.remove();
     });
   }

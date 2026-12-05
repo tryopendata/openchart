@@ -359,7 +359,7 @@ export function renderLegend(
       // toggled-off entry (it already carries opacity 0.3 as an attribute).
       entryG.setAttribute('data-legend-active', String(visible));
       entryG.setAttribute('aria-label', `${entry.label}: ${visible ? 'visible' : 'hidden'}`);
-      if (interactive) entryG.setAttribute('style', 'cursor: pointer');
+      if (interactive) entryG.style.cursor = 'pointer';
 
       // Apply dimming for inactive entries
       if (!visible) {

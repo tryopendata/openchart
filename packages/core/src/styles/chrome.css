@@ -7,6 +7,24 @@
     font-family: var(--oc-font-family);
   }
 
+  .oc-eyebrow,
+  .oc-title,
+  .oc-subtitle,
+  .oc-source,
+  .oc-byline,
+  .oc-footer,
+  .oc-brand,
+  .oc-watermark,
+  .oc-footnotes,
+  .oc-series-summary,
+  .oc-metric-label,
+  .oc-table-title,
+  .oc-table-subtitle,
+  .oc-table-source,
+  .oc-table-footer-text {
+    font-variant-numeric: normal;
+  }
+
   .oc-chrome-link {
     cursor: pointer;
     text-decoration: none;

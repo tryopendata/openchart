@@ -72,9 +72,11 @@ describe("staticSvg", () => {
     "draws the final $mark frame with the final ranking and escaped labels",
     ({ mark, shape, label }) => {
       const svg = readRace({ ...salesRace, mark }, true);
-      expect(svg.getAttribute("aria-label")).toBe("Sales (2002)");
+      const graphic = svg.querySelector('.oc-graphic[role="img"]');
+      expect(graphic?.getAttribute("aria-label")).toBe("Sales (2002)");
       expect(
-        svg.ownerDocument.getElementById(svg.getAttribute("aria-describedby") ?? "")?.textContent,
+        svg.ownerDocument.getElementById(graphic?.getAttribute("aria-describedby") ?? "")
+          ?.textContent,
       ).toBe("1. Last & <leader>, $20.");
       expect(svg.querySelectorAll(`.oc-race-mark ${shape}`)).toHaveLength(1);
       const labels = [...svg.querySelectorAll("text")].map((el) => el.textContent);
@@ -170,7 +172,9 @@ describe("staticSvg", () => {
       race: { top: 1, autoplay: false, controls: false },
     });
 
-    expect(svg.getAttribute("aria-label")).toBe("Sales (2002)");
+    expect(svg.querySelector('.oc-graphic[role="img"]')?.getAttribute("aria-label")).toBe(
+      "Sales (2002)",
+    );
     expect([...svg.querySelectorAll("text")].map((label) => label.textContent)).not.toContain(
       "2002",
     );

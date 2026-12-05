@@ -296,13 +296,15 @@ export function createBarList(
         }
       };
 
-      navigation.push({
-        element: el,
-        key: row?.label.text ?? indexStr,
-        enter: handleMouseEnter,
-        leave: handleMouseLeave,
-        activate: handleClick,
-      });
+      if (el.matches('[role="listitem"]')) {
+        navigation.push({
+          element: el,
+          key: row?.label.text ?? indexStr,
+          enter: handleMouseEnter,
+          leave: handleMouseLeave,
+          activate: handleClick,
+        });
+      }
       el.addEventListener('mouseenter', handleMouseEnter);
       el.addEventListener('mousemove', handleMouseMove);
       el.addEventListener('mouseleave', handleMouseLeave);
@@ -316,7 +318,7 @@ export function createBarList(
       });
     }
 
-    if (!layout.a11y.hidden) cleanups.push(wireMarkNavigation(svg, navigation));
+    cleanups.push(wireMarkNavigation(navigation));
     return () => {
       activeLeave?.();
       for (const cleanup of cleanups) cleanup();
@@ -349,7 +351,7 @@ export function createBarList(
     }
 
     const newSvg = renderBarListSVG(currentLayout, {
-      context: createRenderContext({ ids: pageIdScope }),
+      context: createRenderContext({ ids: pageIdScope, navigable: true }),
       animate,
     });
     container.appendChild(newSvg);
@@ -439,6 +441,8 @@ export function createBarList(
     if (animate) cancelAnimations(terminalSvg);
     const resolvedOptions = { theme: currentLayout.theme, ...options_ };
     prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
+    // The detached SVG has no host color for the tracks' currentColor to inherit.
+    if (options_?.theme) terminalSvg.style.color = 'var(--oc-text)';
 
     switch (format) {
       case 'svg':

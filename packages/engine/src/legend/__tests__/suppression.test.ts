@@ -217,7 +217,7 @@ describe('resolveSuppression - special cases', () => {
     expect(result.showEndpointLabels).toBe(true);
   });
 
-  it('stacked area: legend shown by default, column off', () => {
+  it('stacked area: endpoint column shown by default, legend hidden', () => {
     const spec = makeMultiSeriesLineSpec({
       markType: 'area',
       markDef: { type: 'area' },
@@ -228,8 +228,8 @@ describe('resolveSuppression - special cases', () => {
       },
     });
     const result = resolveSuppression(spec, baseCtx);
-    expect(result.showTraditionalLegend).toBe(true);
-    expect(result.showEndpointLabels).toBe(false);
+    expect(result.showTraditionalLegend).toBe(false);
+    expect(result.showEndpointLabels).toBe(true);
   });
 
   it('stacked area with explicit endpointLabels: true: column shown', () => {
@@ -263,14 +263,14 @@ describe('resolveSuppression - special cases', () => {
     expect(result.showEndpointLabels).toBe(true);
   });
 
-  it('area with no explicit stack: stacks by default (v8), legend shown, column off', () => {
+  it('area with no explicit stack: stacks and shows the endpoint column by default', () => {
     const spec = makeMultiSeriesLineSpec({
       markType: 'area',
       markDef: { type: 'area' },
     });
     const result = resolveSuppression(spec, baseCtx);
-    expect(result.showTraditionalLegend).toBe(true);
-    expect(result.showEndpointLabels).toBe(false);
+    expect(result.showTraditionalLegend).toBe(false);
+    expect(result.showEndpointLabels).toBe(true);
   });
 
   it('endpointLabels: { show: false } counts as explicit off', () => {

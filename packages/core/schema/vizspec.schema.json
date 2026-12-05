@@ -6764,6 +6764,10 @@
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+        },
+        "order": {
+          "$ref": "#/definitions/OrderEncoding",
+          "description": "Stack order for stacked areas: series sort by this field (each series' value at its last x). Highlighted series stack first when unset."
         }
       },
       "required": [
@@ -6772,6 +6776,29 @@
       ],
       "additionalProperties": false,
       "description": "Encoding for area marks.\n- `x`: required (temporal or ordinal)\n- `y`: required (quantitative)"
+    },
+    "OrderEncoding": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/definitions/FieldType"
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "ascending",
+            "descending"
+          ]
+        }
+      },
+      "required": [
+        "field"
+      ],
+      "additionalProperties": false,
+      "description": "Stack order for area marks (Vega-Lite `order` channel shape)."
     },
     "TrendlineConfig": {
       "type": "object",

@@ -8,15 +8,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `encoding.order` sets area stack order with `{ field, type?, sort? }`. Direct use on other marks fails validation at `/encoding/order`; an order inherited by a non-area layer child is ignored. `migrateSpecV8` still strips it.
+- With no explicit `encoding.order`, `color.highlight` puts highlighted stacked-area series first at the baseline in first-seen order, except for `stack: 'center'`. Highlight and order changes crossfade the stack.
+- The `area.stacked-flat` design diagnostic warns when every series and the total vary by less than 10% of the y-axis extent.
+- Live charts announce edit-mode selections through a polite live region, including “Selected Title” and “Selection cleared”, and mark the selected element with `data-selected="true"`, as table cells already are (#157).
+
 - WebP export: `chart.export('webp')` on chart, bar list, geo map, sankey and tile map instances, and a standalone `exportWEBP`. It keeps transparency like PNG and takes `quality` from 0 to 1 (default 0.92). In browsers whose canvas cannot encode WebP, such as Safari, it rejects with the exported `ExportFormatUnsupportedError` (`format`, `received`) instead of returning a PNG labeled as WebP; PNG and JPG export check the returned type the same way. `LossyExportOptions` holds the `quality` option that `JPGExportOptions` and `WEBPExportOptions` now alias.
 - `theme.colors.defaultSequential` selects a named ramp from the merged sequential palettes for chart scales and legends, geo map choropleths and legends, tile map colors and legends, graph colors and table heatmaps. Unknown names fall back to the first ramp; dark mode keeps the selected key.
 
 ### Changed
 
+- Multi-series stacked areas label bands by name at the last x by default, falling back to a legend when the label column is too wide or tall. Highlighted stacks label only highlighted series. Set `endpointLabels: false` to opt out; migrated v8 specs also get the new default (#171).
+- Overlapping areas (`stack: false` or `null`, without `y2`) draw lines only for three or more series, a flat 0.12 fill for two and a gradient for one. With highlights, muted series have no fill, one highlighted series keeps a gradient and two or more get flat 0.12 fills. Per-series overlap gradients are gone; set `markDef.fill` or `markDef.fillOpacity` to override the defaults. `y2` interval bands are unchanged.
+- SVG roots use an unlabeled `role="group"` and an artwork group, `.oc-graphic[role="img"][aria-label]`, with links and interactive controls outside it. Tests querying the root SVG with `getByRole('img')` should target `.oc-graphic` (#172).
+- When `timeUnit.utc` is unset, it defaults to UTC if every usable field value is date-only ISO text such as `2024`, `2024-03` or `2024-03-15`, matching the axis. Datetimes, Date objects and numbers stay local. Set `utc: false` to use local time (#164, #174).
+- Unset refline and text annotation `opacity` no longer resolves to 0.8 and 1 respectively. Authored opacity applies once to the whole annotation (#173).
+- Chart chrome uses proportional figures (`font-variant-numeric: normal`); numeric text such as ticks, value labels, legends, table cells and metric values keeps tabular figures. Custom `MeasureTextFn` implementations can accept an optional fifth numeric-variant argument (#167).
+- Live tables use `border-collapse: separate`, so row rules fade and slide with their rows during entrance animation.
+
 - `checkPaletteDistinguishability` now measures simulated colors with CIE76 Delta E in Lab and defaults to 15, a screening heuristic for small categorical marks. Explicitly passing `30`, the old `minDistance` default, produces a much stricter check. The library's own palettes now fail combinations that previously passed; callers must retune explicit sRGB-distance thresholds (#162).
 - At the default threshold, light strokes pass deuteranopia and dark strokes pass tritanopia; the remaining array/deficiency combinations fail. Palette colors are unchanged. See the [nearest pairs and calibration evidence](docs/design-system.md#categorical-palette).
 
 ### Fixed
+
+- Refline and text annotations honor authored `opacity` (#173).
+- SVG graphics contain no focusable elements, including after keyboard navigation is wired on charts, races, tables, sankeys, maps, tile maps and bar lists (#172).
+- Clicking the table column shown as sorted flips its direction. With a default sort, the cycle returns to “Default order” without an unsorted state, and announcements use the column label (#170).
+- Integer year columns whose name or label matches `/year/i` render `2015` instead of `2,015` (#168).
+- Editable charts emit no `<style>` element or inline `style` attributes (#169).
+- Static SVG tables match live tables within 1px on WebKit, including totals rows; cards with totals draw one rule (#155).
+- Static PNGs draw Inter hyphens in titles at proportional width and measure numeric text as drawn (#167).
+- Stacked-area endpoint labels stay inside the viewBox (#171).
 
 - Color-blindness simulation uses the Machado, Oliveira & Fernandes (2009) severity-1.0 matrices in linear RGB, correcting red/green simulations. Invalid colors return unchanged; palette checks reject unresolvable colors and unsupported types (#162).
 - The `wire` and `terminal` presets use 12px axis ticks and pass the library's `type.small-axis` diagnostic (#163).

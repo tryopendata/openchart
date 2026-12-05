@@ -372,7 +372,7 @@ const multiSeriesAreaOverlapSpec: ChartSpec = {
   chrome: {
     title: 'The lead changes hands every other year',
     subtitle:
-      "Overlapping multi-series areas use lower fill opacity (12%) and lines stay full-strength to preserve each series' shape.",
+      'Overlapping areas with four series draw lines without fills to keep each series visible.',
     source: 'Source: OpenData · Streaming Subscriber Panel',
     byline: 'tryOpenData.ai',
   },

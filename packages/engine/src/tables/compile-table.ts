@@ -11,6 +11,7 @@ import type {
   CellStyle,
   ColumnConfig,
   CompileTableOptions,
+  FieldFormatContext,
   PaginationState,
   ResolvedColumn,
   ResolvedTheme,
@@ -19,9 +20,14 @@ import type {
   TableDensity,
   TableLayout,
   TableRow,
+  TableSpec,
   TableTotalRow,
 } from '@opendata-ai/openchart-core';
-import { computeChrome, estimateTextWidth } from '@opendata-ai/openchart-core';
+import {
+  computeChrome,
+  computeFieldFormatContext,
+  estimateTextWidth,
+} from '@opendata-ai/openchart-core';
 
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -294,8 +300,9 @@ function buildCell(
     | undefined,
   sparklineData: SparklineData | null,
   locale?: string,
+  context?: FieldFormatContext,
 ): TableCell {
-  const base = formatCell(value, column, locale);
+  const base = formatCell(value, column, locale, context);
 
   // Apply font variant for number columns
   if (typeof value === 'number') {
@@ -393,13 +400,18 @@ function buildCell(
 // Sort and totals
 // ---------------------------------------------------------------------------
 
-/**
- * Resolve the sort to compile with.
- *
- * Precedence: caller state (`options.sort`) > `spec.sort` > the first inline-bar
- * column, descending. `null` is the caller saying "the user cycled sorting off",
- * which suppresses the defaults; `undefined` means "no opinion".
- */
+/** Resolve the authored sort or the first sortable inline-bar column, descending. */
+export function resolveDefaultTableSort(
+  spec: Pick<TableSpec, 'sort'>,
+  columns: readonly ResolvedColumn[],
+): SortState | null {
+  if (spec.sort) return spec.sort;
+
+  const barColumn = columns.find((column) => column.cellType === 'bar' && column.sortable);
+  return barColumn ? { column: barColumn.key, direction: 'desc' } : null;
+}
+
+/** Apply the caller's sort, with null requesting original row order. */
 function resolveSort(
   spec: NormalizedTableSpec,
   columns: ResolvedColumn[],
@@ -407,10 +419,7 @@ function resolveSort(
 ): SortState | undefined {
   if (optionsSort) return optionsSort;
   if (optionsSort === null) return undefined;
-  if (spec.sort) return spec.sort;
-
-  const barColumn = columns.find((c) => c.cellType === 'bar' && c.sortable);
-  return barColumn ? { column: barColumn.key, direction: 'desc' } : undefined;
+  return resolveDefaultTableSort(spec, columns) ?? undefined;
 }
 
 /**
@@ -508,14 +517,21 @@ export function compileTableLayout(
   );
   emitSpecWarnings(columnWarnings, options.onWarn);
 
-  // 1b. Resolve the sort: caller state wins, then the spec, then the first
-  // inline-bar column descending (a bar column is a ranking by construction).
-  // `options.sort === null` means the user cycled sorting off, so no default.
+  // 1b. Resolve the caller's sort or the table default.
   const sort = resolveSort(spec, resolvedColumns, options.sort);
+
+  // Only year-named columns use the field context to suppress grouping.
+  const yearName = /year/i;
+  const formatContexts = new Map<string, FieldFormatContext>();
+  for (const col of spec.columns) {
+    if (col.format || (!yearName.test(col.key) && !yearName.test(col.label ?? ''))) continue;
+    const values = data.map((row) => row[col.key]).filter((value) => typeof value === 'number');
+    formatContexts.set(col.key, computeFieldFormatContext(values));
+  }
 
   // 2. Build search index (over full dataset, using original indices)
   const searchIndex = spec.search
-    ? buildSearchIndex(data, spec.columns, theme.locale)
+    ? buildSearchIndex(data, spec.columns, theme.locale, formatContexts)
     : new Map<number, string>();
 
   // 3. Track original indices through the pipeline
@@ -652,6 +668,7 @@ export function compileTableLayout(
         barData,
         sparklineData,
         theme.locale,
+        formatContexts.get(col.key),
       );
     });
 

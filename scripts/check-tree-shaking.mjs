@@ -131,7 +131,7 @@ const IMPORT_BUDGETS = [
   vanilla('createTable', kB(201), [...CHART_ONLY, ...allBut('table')]),
   vanilla('createBarList', kB(209), [...CHART_ONLY, ...allBut('barlist')]),
   vanilla('createGraph', kB(236), [...CHART_ONLY, ...allBut('graph')]),
-  vanilla('createTileMap', kB(252), [...CHART_ONLY, ...allBut('tilemap')]),
+  vanilla('createTileMap', kB(255), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(440), [...CHART_ONLY, ...allBut('map')]),
   vanilla('createChart', kB(866), []),
   wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),

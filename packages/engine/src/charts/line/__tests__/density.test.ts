@@ -1,6 +1,6 @@
 import type { AreaMark, ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { compileChart } from '../../../compile';
+import { compileChart, compileLayer } from '../../../compile';
 
 function rng(seed: number): () => number {
   let s = seed;
@@ -25,8 +25,42 @@ function areasOf(spec: ChartSpec): AreaMark[] {
 }
 
 const base = { data: donations(), width: 600, height: 400 } as const;
+const stackedEncoding = {
+  x: { field: 'amount', type: 'quantitative' },
+  y: { field: 'density', type: 'quantitative', stack: 'zero' },
+  color: { field: 'who', type: 'nominal' },
+  order: { field: 'who', sort: 'ascending' },
+} as const;
 
 describe('mark: density', () => {
+  it('orders a stacked density plot by the authored order channel', () => {
+    const areas = areasOf({
+      ...base,
+      mark: 'density',
+      encoding: stackedEncoding,
+    });
+
+    expect(areas.map(({ seriesKey, stackIndex }) => [seriesKey, stackIndex])).toEqual([
+      ['Large', 0],
+      ['Small', 1],
+    ]);
+  });
+
+  it('orders a density stack when the leaf inherits its encoding', () => {
+    const layout = compileLayer(
+      { data: base.data, encoding: stackedEncoding, layer: [{ mark: 'density' }] },
+      { width: base.width, height: base.height },
+    );
+    expect(
+      layout.marks.flatMap((mark) =>
+        mark.type === 'area' ? [[mark.seriesKey, mark.stackIndex]] : [],
+      ),
+    ).toEqual([
+      ['Large', 0],
+      ['Small', 1],
+    ]);
+  });
+
   it('renders one overlapping translucent curve per color group', () => {
     const areas = areasOf({
       ...base,

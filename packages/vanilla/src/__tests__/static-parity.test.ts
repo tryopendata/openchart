@@ -78,6 +78,8 @@ describe('static element tree serialization parity', () => {
  * - R14: the default watermark reads "OpenChart" and links to
  *   openchart.steamfield.io; rc.2 read "OpenData" and linked to tryopendata.ai.
  *   Only the text and link are rewritten here; the position is unchanged.
+ * - #172: unwrap the named graphic and restore its semantics to the root.
+ * - #167: chrome uses proportional figures.
  */
 const RC2_LIGHT_PALETTES = {
   categorical: ['#06b6d4', '#e29e47', '#4170cb', '#b2417f', '#3ca368', '#a584dc'],
@@ -101,6 +103,9 @@ const ROLE_CLASSES = new Set([
   'oc-byline',
   'oc-footer',
   'oc-brand',
+  'oc-watermark',
+  'oc-footnotes',
+  'oc-series-summary',
   'oc-eyebrow-dot',
   'oc-metrics',
   'oc-metric-label',
@@ -156,6 +161,25 @@ function normalizeLegacy(root: Element, chart: boolean, name: string): void {
   }
 }
 function normalizeActual(root: Element, legacyRoot: Element, name: string): void {
+  const graphic = Array.from(root.children).find((el) => el.classList.contains('oc-graphic'));
+  if (graphic) {
+    const defs = Array.from(root.children).find((el) => el.localName === 'defs');
+    root.setAttribute('role', graphic.getAttribute('role')!);
+    root.setAttribute('aria-label', graphic.getAttribute('aria-label')!);
+    // The old renderer wrote class after aria-label.
+    const className = root.getAttribute('class')!;
+    root.removeAttribute('class');
+    root.setAttribute('class', className);
+    const description = graphic.getAttribute('aria-describedby');
+    if (description) root.setAttribute('aria-describedby', description);
+    graphic.replaceWith(...graphic.childNodes);
+    // The map inventory followed the brand link before links were hoisted.
+    const inventory = root.querySelector(':scope > desc[data-geo-label-inventory]');
+    if (inventory) root.appendChild(inventory);
+    // In the legacy tree the clip definitions immediately followed the backdrop.
+    const backdrop = Array.from(root.children).find((el) => el.localName === 'rect');
+    if (defs && backdrop) root.insertBefore(defs, backdrop.nextSibling);
+  }
   root.removeAttribute('data-theme'); // R2
   root.removeAttribute('id'); // R2
   root.removeAttribute('xmlns:xlink'); // R13
@@ -172,7 +196,8 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
     // The race selector has no effect on the map fixtures.
     style.textContent = style.textContent
       .replace(', svg.oc-race {', ' {')
-      .replace(/svg\.oc-race \{[^}]*\}\n/, '');
+      .replace(/svg\.oc-race \{[^}]*\}\n/, '')
+      .replace(/^\.oc-eyebrow, \.oc-title, [^{]+\{ font-variant-numeric: normal;\}\n/m, '');
   }
   const legacyNodes = [legacyRoot, ...legacyRoot.querySelectorAll('*')];
   [root, ...root.querySelectorAll('*')].forEach((el, i) => {

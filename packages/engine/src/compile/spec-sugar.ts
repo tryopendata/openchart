@@ -1,5 +1,6 @@
 import { assertMarkOptions } from '../compiler/mark-options';
-import { collectRemovedSpecErrors } from '../compiler/removed-spec-fields';
+import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/removed-spec-fields';
+import { invalidSpecError } from '../compiler/validate';
 import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
 /**
@@ -686,21 +687,6 @@ function expandHistogramMark(spec: Record<string, unknown>): Record<string, unkn
 /** Fill opacity for overlapping density curves. */
 const DENSITY_OVERLAP_FILL_OPACITY = 0.4;
 
-/**
- * Fields that partition a distribution into independent curves or bars.
- *
- * `color` is the usual one, but `detail` groups without a visual encoding and
- * has to count too: otherwise two detail groups get pooled into one estimate.
- */
-function distributionGroupFields(encoding: Record<string, unknown>): string[] {
-  const fields: string[] = [];
-  for (const channel of ['color', 'detail'] as const) {
-    const ch = encoding[channel] as Record<string, unknown> | undefined;
-    if (typeof ch?.field === 'string' && !fields.includes(ch.field)) fields.push(ch.field);
-  }
-  return fields;
-}
-
 /** Output fields the density transform writes, and the encoding then reads. */
 const DENSITY_VALUE_FIELD = 'value';
 const DENSITY_OUTPUT_FIELD = 'density';
@@ -909,6 +895,12 @@ function expandLayerSugar(
       return expandLayerSugar(childObj, warnings, layerData, mergedEncoding);
     }
     if ('mark' in childObj) {
+      if (mergedEncoding && markTypeOf(childObj) === 'density') {
+        // Density fixes its groupby at expansion time. Include inherited
+        // channels even when the child author supplied its own x field.
+        const encoding = { ...mergedEncoding, ...(childObj.encoding as object | undefined) };
+        return expandChartSugar({ ...childObj, encoding }, warnings, layerData);
+      }
       return expandChartSugar(childObj, warnings, layerData);
     }
     return child;
@@ -962,8 +954,7 @@ function expandValueFormatSugar(
 
 function checkSugarInput(spec: Record<string, unknown>, checkMarkOptions: boolean): void {
   const removed = collectRemovedSpecErrors(spec);
-  if (removed.length)
-    throw new Error(`Invalid spec:\n${removed.map((error) => error.message).join('\n')}`);
+  if (removed.length) throw invalidSpecError(removed);
   if (checkMarkOptions) assertMarkOptions(spec);
 }
 

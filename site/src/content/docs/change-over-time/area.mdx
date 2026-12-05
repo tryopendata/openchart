@@ -25,7 +25,7 @@ A `refline` annotation draws a horizontal rule at a value in data units, and its
 
 ## Overlapping series
 
-Multi-series areas stack by default. Setting `stack: null` on the y channel draws each series from the same zero baseline instead, with translucent fills, so you can compare the series with each other. The mode is for comparison rather than composition.
+Multi-series areas stack by default. Set `stack: null` or `false` on the y channel to overlap series on the same baseline. Without highlights, one series has a gradient, two have flat 0.12 fills and three or more draw lines only. With highlights, muted series have no fill; one highlighted series has a gradient and two or more have flat 0.12 fills. Set `markDef.fill` or `markDef.fillOpacity` to override the defaults. Interval bands with `y2` keep their fills.
 
 <Demo id="change-over-time/area-overlap" />
 

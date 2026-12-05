@@ -84,7 +84,6 @@ it('renders the final race frame in the export theme locale', () => {
   const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
   const texts = [...doc.querySelectorAll('text')].map((text) => text.textContent);
   expect(texts).toEqual([
-    'OpenChart',
     '0,0',
     '500,0',
     '1.000,0',
@@ -95,8 +94,11 @@ it('renders the final race frame in the export theme locale', () => {
     'A',
     '2.345,6',
     'März',
+    'OpenChart',
   ]);
-  expect(doc.documentElement.getAttribute('aria-label')).toBe('Race chart (March)');
+  expect(doc.querySelector('svg > .oc-graphic')?.getAttribute('aria-label')).toBe(
+    'Race chart (March)',
+  );
 });
 
 it('formats the active color-key marker and its range description', () => {
@@ -141,7 +143,6 @@ it('updates the race locale without moving the playhead', async () => {
   expect(instance.getState().t).toBe(before);
   const texts = [...container.querySelectorAll('svg text')].map((text) => text.textContent);
   expect(texts).toEqual([
-    'OpenChart',
     '0,0',
     '500,0',
     '1.000,0',
@@ -151,6 +152,7 @@ it('updates the race locale without moving the playhead', async () => {
     '',
     'A',
     '2.345,6',
+    'OpenChart',
   ]);
   instance.destroy();
 });
@@ -350,7 +352,6 @@ it('keeps the previous race model if the new locale layout fails', async () => {
   instance.resize();
   instance.seek(0);
   expect([...container.querySelectorAll('svg text')].map((node) => node.textContent)).toEqual([
-    'OpenChart',
     '0.0',
     '100.0',
     '200.0',
@@ -368,6 +369,7 @@ it('keeps the previous race model if the new locale layout fails', async () => {
     '',
     'A',
     '1,234.5',
+    'OpenChart',
   ]);
   instance.destroy();
 });

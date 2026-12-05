@@ -59,8 +59,8 @@ const fixedWidthFixture: TableSpec = {
 
 /**
  * Mounts `spec` live at `width` and renders it statically, and returns the
- * live `th` spans and `tr` tops beside the SVG's header boxes, row tops and
- * rule length, all relative to each table's top left.
+ * live `th` spans, `tr` tops and table height beside the SVG's header boxes,
+ * row tops, rule length and totals bottom, all relative to each table's top left.
  */
 async function measureTables(page: Page, spec: TableSpec, width: number) {
   return page.evaluate(
@@ -80,10 +80,17 @@ async function measureTables(page: Page, spec: TableSpec, width: number) {
           const box = th.getBoundingClientRect();
           return [box.left - origin.left, box.width];
         }),
-        rows: [...table.querySelectorAll('tr')].map(
-          (tr) => tr.getBoundingClientRect().top - origin.top,
-        ),
+        rows: Array.from(table.rows, (row) => {
+          const top = row.getBoundingClientRect().top - origin.top;
+          const totalsCell = row.parentElement === table.tFoot ? row.cells[0] : undefined;
+          // The SVG totals box starts below the rule, which the live footer owns.
+          const borderTop = totalsCell
+            ? Number.parseFloat(getComputedStyle(totalsCell).borderTopWidth)
+            : 0;
+          return top + borderTop;
+        }),
         tableWidth: origin.width,
+        tableHeight: origin.height,
         classes: host.firstElementChild?.className ?? '',
       };
       const svg: SVGElement = renderStaticParts(spec, { width }).svg;
@@ -91,6 +98,7 @@ async function measureTables(page: Page, spec: TableSpec, width: number) {
       const body = [...svg.querySelectorAll('.oc-table-body .oc-table-row')].map((row) =>
         row.querySelector('.oc-table-cell-box'),
       );
+      const total = svg.querySelector('.oc-table-total .oc-table-cell-box');
       const top = Number(header[0].getAttribute('y'));
       const rule = svg.querySelector('.oc-table-rule');
       const fixed = {
@@ -98,9 +106,14 @@ async function measureTables(page: Page, spec: TableSpec, width: number) {
           Number(box.getAttribute('x')),
           Number(box.getAttribute('width')),
         ]),
-        rows: [header[0], ...body].map((box) => Number(box?.getAttribute('y')) - top),
+        rows: [header[0], ...body, ...(total ? [total] : [])].map(
+          (box) => Number(box?.getAttribute('y')) - top,
+        ),
         ruleLength: Number(rule?.getAttribute('x2')) - Number(rule?.getAttribute('x1')),
         bodyRowHeight: Number(body[0]?.getAttribute('height')),
+        totalsBottom: total
+          ? Number(total.getAttribute('y')) + Number(total.getAttribute('height')) - top
+          : null,
       };
       return {
         live,
@@ -116,17 +129,23 @@ async function measureTables(page: Page, spec: TableSpec, width: number) {
 function worstOffset(measured: Awaited<ReturnType<typeof measureTables>>, width: number): number {
   expect(measured.fixed.columns).toHaveLength(measured.live.columns.length);
   expect(measured.fixed.rows).toHaveLength(measured.live.rows.length);
-  const offsets = [
+  const measurements = [
     ...measured.live.columns.flatMap(([x, w], i) => [
-      x - measured.fixed.columns[i][0],
-      w - measured.fixed.columns[i][1],
+      { label: `column ${i} x`, live: x, fixed: measured.fixed.columns[i][0] },
+      { label: `column ${i} width`, live: w, fixed: measured.fixed.columns[i][1] },
     ]),
-    ...measured.live.rows.map((y, i) => y - measured.fixed.rows[i]),
-  ].map(Math.abs);
-  const worst = Math.max(...offsets);
-  test.info().annotations.push({ type: 'worst offset', description: `${worst} px at ${width}` });
-  console.log(`table-static-parity worst offset at ${width}: ${worst} px`);
-  return worst;
+    ...measured.live.rows.map((top, i) => ({
+      label: `row ${i} top`,
+      live: top,
+      fixed: measured.fixed.rows[i],
+    })),
+  ];
+  const withOffsets = measurements.map((m) => ({ ...m, offset: Math.abs(m.live - m.fixed) }));
+  const worst = withOffsets.reduce((max, m) => (m.offset > max.offset ? m : max));
+  const description = `${worst.offset} px at ${width} on ${worst.label} (live ${worst.live}, static ${worst.fixed})`;
+  test.info().annotations.push({ type: 'worst offset', description });
+  console.log(`table-static-parity worst offset: ${description}`);
+  return worst.offset;
 }
 
 for (const { width, density } of [
@@ -148,10 +167,45 @@ test('fixed columns narrower in total than the width spread across it, live and 
   page,
 }) => {
   const measured = await measureTables(page, fixedWidthFixture, 640);
-  console.log(`live fixed-width columns at 640: ${JSON.stringify(measured.live.columns)}`);
   expect(measured.live.tableWidth).toBe(640);
   expect(measured.fixed.ruleLength).toBe(640);
   expect(worstOffset(measured, 640)).toBeLessThanOrEqual(1);
+});
+
+test('the live and static tables reserve one rule above the totals', async ({ page }) => {
+  const measured = await measureTables(page, { ...parityFixture, totalRow: true }, 680);
+  expect(measured.live.tableHeight).toBe(measured.fixed.totalsBottom);
+  expect(worstOffset(measured, 680)).toBeLessThanOrEqual(1);
+});
+
+test('cards show a single full-width rule above the totals', async ({ page }) => {
+  await page.evaluate(
+    async ({ mount, spec }) => {
+      const { createTable } = await import(mount);
+      const host = document.createElement('div');
+      host.style.width = '360px';
+      document.body.replaceChildren(host);
+      createTable(host, spec, { autoResize: false });
+    },
+    { mount: modules.mount, spec: { ...parityFixture, totalRow: true, mobileLayout: 'cards' } },
+  );
+
+  const rules = await page.locator('.oc-table--cards table').evaluate((table) => ({
+    bodyRows: [...table.querySelectorAll('tbody tr')].map(
+      (row) => getComputedStyle(row).borderBottomWidth,
+    ),
+    totalsRow: [...table.querySelectorAll('tfoot tr')].map(
+      (row) => getComputedStyle(row).borderTopWidth,
+    ),
+    totalsCells: [...table.querySelectorAll('tfoot td')].map(
+      (cell) => getComputedStyle(cell).borderTopWidth,
+    ),
+  }));
+  expect(rules).toEqual({
+    bodyRows: ['1px', '1px', '1px', '1px', '0px'],
+    totalsRow: ['1px'],
+    totalsCells: ['0px', '0px', '0px', '0px'],
+  });
 });
 
 /** Mounts `spec` at 680 px, exports a PNG, and reads back its size, colors and the SVG it rasterized. */

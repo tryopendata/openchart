@@ -48,6 +48,7 @@ import { normalizeRaceSpec } from '../race/normalize';
 import type { NormalizedSankeySpec } from '../sankey/types';
 import { STATE_CODE_SET } from '../tilemap/layout';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
+import { isAreaOrderMark } from './removed-spec-fields';
 import type {
   NormalizedChartSpec,
   NormalizedChrome,
@@ -148,7 +149,6 @@ export function normalizeAnnotations(
         // distinguishable from theme/default choices.
         return {
           ...ann,
-          opacity: ann.opacity ?? 1,
         };
       // Omitted ink resolves through theme tokens; authored ink stays intact.
       case 'range':
@@ -163,7 +163,6 @@ export function normalizeAnnotations(
             ann.labelPlacement ?? (ann.labelAnchor === undefined ? 'auto' : undefined),
           style: ann.style ?? 'dashed',
           strokeWidth: ann.strokeWidth ?? 1,
-          opacity: ann.opacity ?? 0.8,
         };
       default:
         return ann;
@@ -884,6 +883,15 @@ export function flattenLayers(
       const mergedEncoding = resolvedEncoding
         ? { ...resolvedEncoding, ...child.encoding }
         : child.encoding;
+      if (
+        resolvedEncoding &&
+        mergedEncoding &&
+        'order' in mergedEncoding &&
+        !Object.hasOwn(child.encoding ?? {}, 'order') &&
+        !isAreaOrderMark(resolveMarkType(child.mark))
+      ) {
+        delete mergedEncoding.order;
+      }
       const mergedTransforms = [...resolvedTransforms, ...(child.transform ?? [])];
 
       leaves.push({

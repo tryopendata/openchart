@@ -5,7 +5,7 @@
  * substring matching works across all columns.
  */
 
-import type { ColumnConfig } from '@opendata-ai/openchart-core';
+import type { ColumnConfig, FieldFormatContext } from '@opendata-ai/openchart-core';
 import { formatValueForSearch } from './format-cells';
 
 /**
@@ -17,6 +17,7 @@ export function buildSearchIndex(
   data: Record<string, unknown>[],
   columns: ColumnConfig[],
   locale?: string,
+  contexts?: ReadonlyMap<string, FieldFormatContext>,
 ): Map<number, string> {
   const index = new Map<number, string>();
 
@@ -25,7 +26,7 @@ export function buildSearchIndex(
     const parts: string[] = [];
 
     for (const col of columns) {
-      parts.push(formatValueForSearch(row[col.key], col, locale));
+      parts.push(formatValueForSearch(row[col.key], col, locale, contexts?.get(col.key)));
     }
 
     index.set(i, parts.join(' ').toLowerCase());

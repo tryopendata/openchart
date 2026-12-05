@@ -1,4 +1,4 @@
-import { buildLabelMotion } from './labels';
+import { buildEndpointExitMotion, buildLabelMotion } from './labels';
 /**
  * Data-update transition driver for bar/column, line, area, scatter/dot,
  * rule, tick, and text charts. Also transitions axis ticks, tick labels,
@@ -57,6 +57,7 @@ import {
   buildTickTweens,
 } from './svg-tweens';
 import type {
+  AreaSnapshot,
   CanvasLayerLike,
   GeometrySnapshot,
   SnapshotGeometry,
@@ -80,6 +81,8 @@ export function runTransition(args: {
   onComplete: () => void;
   /** Snapshot from a cancelled in-flight transition for retargeting. */
   fromSnapshot?: GeometrySnapshot;
+  /** Detached endpoint ghosts captured before the destination SVG was reconciled. */
+  endpointExits?: SVGElement;
   /**
    * Suppress the internal rAF loop; the caller drives the transition via
    * `handle.step(elapsedMs)`. Used by headless frame capture. `onComplete` is
@@ -191,18 +194,82 @@ export function runTransition(args: {
       fromSnapshot,
     );
   }
-  if (hasLines) {
-    buildLineTweens(prevLayout, nextLayout, marksContainer, dom, tweens, ghosts, fromSnapshot);
-  }
+  const nextAreaPaths: { mark: AreaMark; el: SVGElement }[] = [];
   if (hasAreas) {
-    buildAreaTweens(
+    const addAreaTweens = (
+      previous: ChartLayout['marks'],
+      next: ChartLayout['marks'],
+      container: SVGElement,
+      index: typeof dom,
+      markIndexOffset: number,
+      facetKey?: string,
+    ) => {
+      buildAreaTweens({
+        prevMarks: previous,
+        nextMarks: next,
+        marksContainer: container,
+        dom: index,
+        tweens,
+        ghosts,
+        defs,
+        ghostGradientMap,
+        markIndexOffset,
+        fromSnapshot,
+        facetKey,
+      });
+      for (const mark of next) {
+        if (mark.type !== 'area' || !mark.key) continue;
+        const el = index.any(mark.key);
+        if (el) nextAreaPaths.push({ mark, el });
+      }
+    };
+    if (nextLayout.facet) {
+      const previousPanels = new Map(prevLayout.facet?.panels.map((panel) => [panel.key, panel]));
+      const panelGroups = new Map(
+        Array.from(svg.querySelectorAll<SVGElement>('.oc-facet-panel'), (panel) => [
+          panel.getAttribute('data-facet'),
+          panel.querySelector<SVGElement>('.oc-marks'),
+        ]),
+      );
+      // Each panel can use the same series keys. Keep both paints inside its clip.
+      let markIndexOffset = 0;
+      for (const panel of nextLayout.facet.panels) {
+        const group = panelGroups.get(panel.key);
+        if (group) {
+          addAreaTweens(
+            previousPanels.get(panel.key)?.marks ?? [],
+            panel.marks,
+            group,
+            buildMarkDomIndex(group),
+            markIndexOffset,
+            panel.key,
+          );
+        }
+        markIndexOffset += panel.marks.length;
+      }
+    } else {
+      addAreaTweens(prevLayout.marks, nextLayout.marks, marksContainer, dom, 0);
+    }
+  }
+  const areaPeers = new Set(
+    tweens.flatMap((tw) =>
+      tw.tweenType === 'area' && tw.kind === 'enter' ? (tw.opacityPeers ?? []) : [],
+    ),
+  );
+  const excludeAreaPeer = (el: SVGElement | null) => (el && areaPeers.has(el) ? null : el);
+  const otherMarks = {
+    ...dom,
+    any: (key: string) => excludeAreaPeer(dom.any(key)),
+    point: (key: string) => excludeAreaPeer(dom.point(key)),
+  };
+  if (hasLines) {
+    buildLineTweens(
       prevLayout,
       nextLayout,
       marksContainer,
-      dom,
+      otherMarks,
       tweens,
       ghosts,
-      ghostGradientMap,
       fromSnapshot,
     );
   }
@@ -229,7 +296,7 @@ export function runTransition(args: {
         prevLayout,
         nextLayout,
         marksContainer,
-        dom,
+        otherMarks,
         tweens,
         ghosts,
         ghostGradientMap,
@@ -256,13 +323,17 @@ export function runTransition(args: {
   }
 
   // Mark fill/stroke (a highlight mute recolors marks that never move)
-  buildColorTweens(prevLayout, nextLayout, dom, tweens);
+  buildColorTweens(prevLayout, nextLayout, otherMarks, tweens);
 
   // Annotations: keyed diff, so only NEW annotations fade in and surviving
   // ones hold steady instead of blinking.
   buildAnnotationTweens(svg, prevLayout, nextLayout, tweens, args.settledAnnotations);
 
-  // Surviving labels follow the same sampled geometry as their marks.
+  const { endpointExits } = args;
+  if (endpointExits) {
+    (svg.querySelector('.oc-graphic') ?? svg).appendChild(endpointExits);
+    ghosts.push(endpointExits);
+  }
   const labelMotion = buildLabelMotion(svg, prevLayout, nextLayout, fromSnapshot);
   labelMotion.apply(0);
 
@@ -274,6 +345,8 @@ export function runTransition(args: {
     exit,
     ...updateTimeline(update, exit, tweens.some(isRemovalExit)),
   };
+  const applyEndpointExits = endpointExits && buildEndpointExitMotion(endpointExits, tweens, clock);
+  applyEndpointExits?.(0);
   // Labels of entering marks fade in after the marks land, so they extend the run.
   const totalMs = clock.totalMs + labelMotion.tailMs;
   /** Survivors' eased progress at `elapsed` (labels and snapshots ride it). */
@@ -307,7 +380,6 @@ export function runTransition(args: {
 
   // Track line/area marks that need final path snapping
   const nextLineMarks = nextLayout.marks.filter((m): m is LineMark => m.type === 'line');
-  const nextAreaMarks = nextLayout.marks.filter((m): m is AreaMark => m.type === 'area');
 
   function tick(now: number): void {
     if (!running) return;
@@ -323,6 +395,7 @@ export function runTransition(args: {
 
     // Attached labels share the marks' update clock.
     labelMotion.apply(updateProgress(elapsed), labelFade(elapsed));
+    applyEndpointExits?.(elapsed);
 
     // One paint per frame, after every tween has written its state.
     canvas?.repaint();
@@ -366,11 +439,7 @@ export function runTransition(args: {
       const el = dom.any(mark.key);
       if (el) applyFinalLinePath(el, mark);
     }
-    for (const mark of nextAreaMarks) {
-      if (!mark.key) continue;
-      const el = dom.any(mark.key);
-      if (el) applyFinalAreaPaths(el, mark);
-    }
+    for (const { mark, el } of nextAreaPaths) applyFinalAreaPaths(el, mark);
   }
 
   function removeGhosts(): void {
@@ -384,6 +453,16 @@ export function runTransition(args: {
   function captureSnapshot(): GeometrySnapshot {
     const snap: GeometrySnapshot = new Map();
     for (const tw of tweens) {
+      if (tw.tweenType === 'areaGhost') {
+        const opacity = Number(tw.el.style.opacity);
+        if (tw.crossfade && opacity > 0) {
+          const stacks = (snap.areaGhosts ??= new Map());
+          const stack = stacks.get(tw.facetKey) ?? [];
+          stack.push({ mark: tw.mark, opacity });
+          stacks.set(tw.facetKey, stack);
+        }
+        continue;
+      }
       const easedUpdate =
         tw.kind === 'enter'
           ? sampleMotion(enterMotionPhase(update, clock.enterMs), lastElapsed - clock.enterDelayMs)
@@ -469,14 +548,23 @@ export function runTransition(args: {
                 ? buildLinePath(top, tw.interpolate)
                 : (tw.topPathEl?.getAttribute('d') ?? '');
           }
-          snap.set(key, {
+          const area: AreaSnapshot = {
             type: 'area',
             d,
             topD,
             points: top,
             bottomPoints: bottom,
             pointKeys: tw.pointKeys,
-          });
+            opacity: Number(tw.el.style.opacity || 1),
+            stackFade: tw.stackFade,
+          };
+          snap.set(key, area);
+          if (tw.facetKey !== undefined) {
+            const panels = (snap.facetAreas ??= new Map());
+            const panel = panels.get(tw.facetKey) ?? new Map<string, AreaSnapshot>();
+            panel.set(key, area);
+            panels.set(tw.facetKey, panel);
+          }
           break;
         }
         case 'arc': {
@@ -533,6 +621,7 @@ export function runTransition(args: {
         applyTweenState(tw, elapsedMs, clock);
       }
       labelMotion.apply(updateProgress(elapsedMs), labelFade(elapsedMs));
+      applyEndpointExits?.(elapsedMs);
       if (elapsedMs >= totalMs) {
         // Snap to exact final geometry (paths, ghosts removed) so the last frame
         // is pixel-correct, but do NOT flip `running` — the caller decides when
@@ -560,8 +649,9 @@ function isRemovalExit(tw: Tween): boolean {
     case 'canvasPoints':
       return tw.exitState !== null;
     case 'line':
-    case 'area':
       return tw.kind === 'exit' && tw.crossfade !== true;
+    case 'areaGhost':
+      return !tw.crossfade;
     case 'rect':
     case 'arc':
     case 'point':

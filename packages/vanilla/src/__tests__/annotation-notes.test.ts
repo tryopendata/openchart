@@ -1,9 +1,11 @@
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { applyEditTransaction, type ChartSpec } from '@opendata-ai/openchart-core';
+import { createAnnotationEditContext, previewAnnotationMove } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { barSpec } from '../__test-fixtures__/specs';
 import { exportSVG, exportSVGWithFonts } from '../export';
 import { createChart } from '../mount';
+import { updateAnnotationGeometry } from '../renderers/annotations';
 
 const spec: ChartSpec = {
   ...barSpec,
@@ -42,7 +44,7 @@ function mount(nextSpec = spec) {
   const note = (index: number) =>
     svg.querySelector<SVGElement>(`[data-note-spec-index="${index}"]`)!;
   const markers = (index: number) => [
-    ...svg.querySelectorAll<SVGElement>(`[data-note-marker-index="${index}"]`),
+    ...svg.querySelectorAll<SVGElement>(`[data-note-marker-index="${index}"][tabindex]`),
   ];
   return { container, chart, svg, onEdit, note, markers };
 }
@@ -59,9 +61,9 @@ describe('source-linked annotation notes', () => {
       m.chart.update({ ...spec, a11y: { hidden: nextHidden } });
       const svg = m.container.querySelector('svg')!;
       const note = svg.querySelector<SVGElement>('[data-note-spec-index]')!;
-      const marker = svg.querySelector<SVGElement>('[data-note-marker-index]')!;
+      const marker = svg.querySelector<SVGElement>('[data-note-marker-index][tabindex]');
+      expect(marker?.getAttribute('tabindex')).toBe(nextHidden ? undefined : '0');
       expect(note.getAttribute('tabindex')).toBe(nextHidden ? null : '0');
-      expect(marker.getAttribute('tabindex')).toBe(nextHidden ? null : '0');
       const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
       note.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(!nextHidden);
@@ -78,7 +80,7 @@ describe('source-linked annotation notes', () => {
       ),
     ).toEqual(['0', '1']);
     expect(m.svg.getAttribute('role')).toBe('group');
-    expect(m.svg.getAttribute('aria-label')).toBe(
+    expect(m.svg.querySelector('.oc-graphic[role="img"]')?.getAttribute('aria-label')).toBe(
       'Bar chart showing Updated Chart (3 data points)',
     );
     expect(m.note(0).getAttribute('role')).toBe('listitem');
@@ -91,7 +93,9 @@ describe('source-linked annotation notes', () => {
     expect(m.markers(0)).toHaveLength(1);
     expect(m.markers(0)[0].getAttribute('role')).toBe('button');
     expect(m.markers(0)[0].getAttribute('tabindex')).toBe('0');
-    const number = m.markers(0)[0].querySelector('.oc-annotation-footnote-number')!;
+    const number = m.svg.querySelector(
+      '[data-annotation-index="0"] .oc-annotation-footnote-number',
+    )!;
     expect(number.getAttribute('text-anchor')).toBe('middle');
     expect(number.getAttribute('dominant-baseline')).toBe('central');
   });
@@ -139,7 +143,7 @@ describe('source-linked annotation notes', () => {
     chart.resize();
     expect(container.querySelector('svg')).toBe(originalSVG);
     const note = container.querySelector<SVGElement>('[data-note-spec-index="0"]')!;
-    const marker = container.querySelector<SVGElement>('[data-note-marker-index="0"]')!;
+    const marker = container.querySelector<SVGElement>('[data-note-marker-index="0"][tabindex]')!;
     note.focus();
     expect(marker.classList.contains('oc-note-active')).toBe(true);
     press(note, 'Enter');
@@ -148,7 +152,9 @@ describe('source-linked annotation notes', () => {
     expect(document.activeElement).toBe(note);
     for (let i = 0; i < 3; i++) chart.update(spec);
     const latestNote = container.querySelector<SVGElement>('[data-note-spec-index="0"]')!;
-    const latestMarker = container.querySelector<SVGElement>('[data-note-marker-index="0"]')!;
+    const latestMarker = container.querySelector<SVGElement>(
+      '[data-note-marker-index="0"][tabindex]',
+    )!;
     const focus = vi.spyOn(latestMarker, 'focus');
     press(latestNote, 'Enter');
     expect(focus).toHaveBeenCalledTimes(1);
@@ -196,4 +202,130 @@ describe('source-linked annotation notes', () => {
     expect(m.svg.querySelector('.oc-note-active')).not.toBeNull();
     expect(m.onEdit).not.toHaveBeenCalled();
   });
+});
+
+const overlapSpec: ChartSpec = {
+  ...spec,
+  labels: { density: 'all' },
+  annotations: [{ type: 'text', id: 'first', x: 10, y: 'A', text: 'A finding' }],
+};
+
+function noteGeometry(svg: SVGElement, index: number) {
+  const paint = svg.querySelector<SVGElement>(`.oc-graphic [data-annotation-index="${index}"]`)!;
+  const target = svg.querySelector<SVGElement>(`[data-note-marker-index="${index}"][tabindex]`)!;
+  return { paint, target, circle: paint?.querySelector('circle') };
+}
+
+function circleGeometry(circle?: Element | null) {
+  return ['cx', 'cy', 'r'].map((attribute) => circle?.getAttribute(attribute));
+}
+
+it('opens a note by pressing Enter or clicking the transparent marker target', () => {
+  const { svg, note } = mount(overlapSpec);
+  const { paint, target, circle } = noteGeometry(svg, 0);
+  expect(target.getAttribute('tabindex')).toBe('0');
+  expect(target.getAttribute('aria-label')).toBe(
+    'Annotation 1: A finding. Activate to read the note.',
+  );
+  expect(circleGeometry(target.querySelector('.oc-note-hit'))).toEqual(circleGeometry(circle));
+  expect(target.closest('[opacity="0"]')).toBeNull();
+  target.focus();
+  press(target, 'Enter');
+  expect(document.activeElement).toBe(note(0));
+  expect(paint.classList.contains('oc-note-active')).toBe(true);
+
+  note(0).blur();
+  target.querySelector('.oc-note-hit')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(document.activeElement).toBe(note(0));
+  expect(paint.classList.contains('oc-note-active')).toBe(true);
+});
+
+it('keeps a moving note target on its painted marker at intermediate and final update frames', () => {
+  const animated: ChartSpec = { ...overlapSpec, animation: { enter: false, update: true } };
+  const { chart, container } = mount(animated);
+  const { circle } = noteGeometry(container.querySelector('svg')!, 0);
+  const start = circleGeometry(circle);
+  const handle = chart.beginManualUpdate({
+    ...animated,
+    annotations: [{ ...animated.annotations![0], x: 18, y: 'B' }],
+  })!;
+  handle.step(handle.totalMs / 2);
+  const mid = noteGeometry(container.querySelector('svg')!, 0);
+  const middle = circleGeometry(mid.circle);
+  expect(middle).not.toEqual(start);
+  expect(circleGeometry(mid.target.querySelector('.oc-note-hit'))).toEqual(middle);
+  handle.step(handle.totalMs);
+  const final = noteGeometry(container.querySelector('svg')!, 0);
+  expect(circleGeometry(final.circle)).not.toEqual(middle);
+  expect(circleGeometry(final.target.querySelector('.oc-note-hit'))).toEqual(
+    circleGeometry(final.circle),
+  );
+});
+
+it('moves the target with an editor preview and restores it when the preview is cancelled', () => {
+  const editable: ChartSpec = {
+    ...overlapSpec,
+    annotations: [{ ...overlapSpec.annotations![0], connector: false, dot: false }],
+  };
+  const { chart, svg } = mount(editable);
+  const { paint, target, circle } = noteGeometry(svg, 0);
+  const initial = circleGeometry(circle);
+  const context = createAnnotationEditContext(chart.layout, editable);
+  const preview = previewAnnotationMove(
+    context,
+    { type: 'annotation', index: 0 },
+    { dx: 10, dy: 8 },
+  );
+  updateAnnotationGeometry(paint, preview, chart.layout.theme.colors.neutral.surface);
+  const moved = circleGeometry(paint.querySelector('circle'));
+  expect(moved).not.toEqual(initial);
+  expect(circleGeometry(target.querySelector('.oc-note-hit'))).toEqual(moved);
+
+  updateAnnotationGeometry(
+    paint,
+    chart.layout.annotations[0],
+    chart.layout.theme.colors.neutral.surface,
+  );
+  expect(circleGeometry(target.querySelector('.oc-note-hit'))).toEqual(initial);
+  expect(circleGeometry(paint.querySelector('circle'))).toEqual(initial);
+});
+
+it('tracks the settle transform of a newly entering note marker and clears it at completion', () => {
+  const animated: ChartSpec = { ...overlapSpec, animation: { enter: false, update: true } };
+  const { chart, container } = mount({ ...animated, annotations: [] });
+  const handle = chart.beginManualUpdate(animated)!;
+  const { paint, target } = noteGeometry(container.querySelector('svg')!, 0);
+  handle.step(handle.totalMs / 3);
+  expect(paint.getAttribute('transform')).toMatch(/^translate\(0,/);
+  expect(target.getAttribute('transform')).toBe(paint.getAttribute('transform'));
+  handle.step(handle.totalMs);
+  expect(paint.getAttribute('transform')).toBeNull();
+  expect(target.getAttribute('transform')).toBeNull();
+});
+
+it('lets the editor drag a note anchor above the value label and redraws the moved note', () => {
+  const container = createContainer(390, 400);
+  const chart = createChart(container, overlapSpec, {
+    autoResize: false,
+    interaction: 'edit',
+    onEdit: (tx) => {
+      const result = applyEditTransaction(overlapSpec, tx);
+      if (!result.ok) throw new Error('Expected an applicable anchor edit');
+      chart.update(result.spec);
+    },
+  });
+  cleanups.push(() => chart.destroy());
+  const { target, circle } = noteGeometry(container.querySelector('svg')!, 0);
+  const start = circleGeometry(circle);
+  const anchor = target.querySelector('.oc-anchor-handle')!;
+  expect(anchor).not.toBeNull();
+  const x = Number(anchor.getAttribute('cx'));
+  const y = Number(anchor.getAttribute('cy'));
+  anchor.dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, bubbles: true }));
+  document.dispatchEvent(new MouseEvent('mouseup', { clientX: x + 24, clientY: y, bubbles: true }));
+  const moved = noteGeometry(container.querySelector('svg')!, 0);
+  expect(Number(moved.circle?.getAttribute('cx'))).toBeCloseTo(Number(start[0]) + 24);
+  expect(circleGeometry(moved.target.querySelector('.oc-note-hit'))).toEqual(
+    circleGeometry(moved.circle),
+  );
 });

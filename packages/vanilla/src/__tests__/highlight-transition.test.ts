@@ -38,6 +38,7 @@ describe('highlight update transitions', () => {
       encoding: {
         x: { field: 'year', type: 'temporal' },
         y: { field: 'share', type: 'quantitative', stack: 'normalize' },
+        order: { field: 'source' },
         color: { field: 'source', type: 'nominal', highlight: [highlight] },
       },
       animation: SPRING_UPDATE,

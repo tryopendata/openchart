@@ -191,7 +191,7 @@ describe('muted endpoint names', () => {
     }
   });
 
-  it('keeps interior area names highlighted-only', () => {
+  it('keeps interior and endpoint names highlighted-only on stacked areas', () => {
     const layout = compileChart(
       {
         ...lines(),
@@ -201,6 +201,6 @@ describe('muted endpoint names', () => {
       { width: 680, height: 500 },
     );
     expect(layout.endpointLabels!.interior?.map((entry) => entry.seriesKey)).toEqual(['Germany']);
-    expect(layout.endpointLabels!.entries.some((entry) => entry.muted)).toBe(true);
+    expect(keys(layout.endpointLabels!.entries)).toEqual([['Germany', false]]);
   });
 });

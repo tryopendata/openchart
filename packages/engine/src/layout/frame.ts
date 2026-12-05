@@ -101,6 +101,7 @@ export interface FrameMeasures {
   xAxisExtent: number;
   inlineYLabelInset: number;
   endpointLabelsDemoted?: boolean;
+  endpointNamesOnlyWidth?: number;
 }
 
 /** Spacing derived from the container and theme alone. */
@@ -142,7 +143,12 @@ export function frameSpacing(ctx: FrameContext): FrameSpacing {
 }
 
 /** The figure's outside reference reserve, its right lane inset to the chrome padding. */
-export function frameReference(ctx: FrameContext, spacing: FrameSpacing): ReferenceReserve {
+export function frameReference(
+  ctx: FrameContext,
+  spacing: FrameSpacing,
+  endpointLabelsDemoted?: boolean,
+  endpointNamesOnlyWidth?: number,
+): ReferenceReserve {
   const reference = chromeInsetReference(
     ctx.reserves.reference,
     ctx.spec.annotations,
@@ -158,13 +164,15 @@ export function frameReference(ctx: FrameContext, spacing: FrameSpacing): Refere
   const suppression = resolveSuppression(ctx.spec, {
     seriesCount: countColorSeries(ctx.spec),
     labelsHiddenByStrategy: ctx.strategy?.labelMode === 'none',
+    endpointLabelsDemoted,
   });
-  const endpointWidth = predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText);
+  const endpointWidth = suppression.showEndpointLabels
+    ? (endpointNamesOnlyWidth ??
+      predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText))
+    : 0;
   const endpointReserve = endpointWidth + ctx.theme.spacing.endpointColumnGap;
   const available =
-    suppression.showEndpointLabels && endpointWidth > 0 && endpointReserve <= fixedRight
-      ? fixedRight - endpointReserve
-      : fixedRight;
+    endpointWidth > 0 && endpointReserve <= fixedRight ? fixedRight - endpointReserve : fixedRight;
   return reference.right > available ? { ...reference, right: 0 } : reference;
 }
 
@@ -192,7 +200,9 @@ export function frameMargins(
   });
   // The policy accounts for compact demotion and explicit author opt-ins.
   if (sup.showEndpointLabels) {
-    const endpointWidth = predictEndpointLabelsWidth(spec, theme, options.measureText);
+    const endpointWidth =
+      measures.endpointNamesOnlyWidth ??
+      predictEndpointLabelsWidth(spec, theme, options.measureText);
     if (endpointWidth > 0) {
       // The theme gap is reserved for each enabled endpoint column.
       right = Math.max(right, hPad) + endpointWidth + theme.spacing.endpointColumnGap;
@@ -275,7 +285,12 @@ export function createFrame(
   const { width, height } = options;
   const spacing = frameSpacing(ctx);
   const { padding, hPad, axisMargin, topPad, isRadial, chromeMode, chromeLayout } = spacing;
-  const reference = frameReference(ctx, spacing);
+  const reference = frameReference(
+    ctx,
+    spacing,
+    measures.endpointLabelsDemoted,
+    measures.endpointNamesOnlyWidth,
+  );
   const noteBand = Math.max(
     ctx.reserves.noteBand,
     measures.endpointLabelsDemoted ? (ctx.reserves.endpointSummaryBand ?? 0) : 0,

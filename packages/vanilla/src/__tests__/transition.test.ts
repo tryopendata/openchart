@@ -1173,6 +1173,110 @@ describe('area chart round-trip invariant', () => {
   });
 });
 
+describe('area fill opacity transitions', () => {
+  const flat = '#637282';
+  const paintRef = 'url(#area-test-gradient)';
+  const overlap = (data: typeof LINE_DATA_A, fill?: string, fillOpacity?: number): ChartSpec => ({
+    mark: { type: 'area', fill, fillOpacity },
+    data,
+    encoding: {
+      x: { field: 'month', type: 'ordinal' },
+      y: { field: 'value', type: 'quantitative', stack: false },
+    },
+    animation: { enter: false, update: { duration: 400, ease: 'smooth' } },
+  });
+
+  const fillPath = (container: Element) => container.querySelector('.oc-mark-area[data-key] path');
+  const opacityOf = (path: Element | null) => Number(path?.getAttribute('fill-opacity') ?? NaN);
+
+  it.each([
+    { name: 'gradient to translucent color', from: undefined, to: flat, opacity: 0.12 },
+    { name: 'gradient to transparent color', from: undefined, to: flat, opacity: 0 },
+    { name: 'paint URL to translucent color', from: paintRef, to: flat, opacity: 0.12 },
+    { name: 'translucent color to gradient', from: flat, to: undefined, opacity: 1 },
+    { name: 'gradient to translucent paint URL', from: undefined, to: paintRef, opacity: 0.12 },
+  ])('uses the destination opacity throughout a $name transition', ({ from, to, opacity }) => {
+    const container = createContainer();
+    const chart = createChart(
+      container,
+      overlap(LINE_DATA_A, from, from === flat ? 0.12 : from === paintRef ? 1 : undefined),
+      { autoResize: false },
+    );
+    try {
+      const initialOpacity = from === flat ? 0.12 : 1;
+      expect(fillPath(container)?.getAttribute('fill')).toMatch(from ?? /^url\(#.+\)$/);
+      expect(opacityOf(fillPath(container))).toBe(initialOpacity);
+      const transition = chart.beginManualUpdate(
+        overlap(LINE_DATA_B, to, to === undefined ? undefined : opacity),
+      );
+      expect(transition?.running).toBe(true);
+      for (const elapsed of [0, 40, 100, 200, 300, 399, 400]) {
+        transition?.step(elapsed);
+        const path = fillPath(container);
+        expect(path?.getAttribute('fill')).toMatch(to ?? /^url\(#.+\)$/);
+        expect(opacityOf(path), `opacity at ${elapsed}ms`).toBe(opacity);
+      }
+    } finally {
+      chart.destroy();
+    }
+  });
+
+  it('continues to tween a flat area fill from translucent to transparent', () => {
+    const container = createContainer();
+    const chart = createChart(container, overlap(LINE_DATA_A, flat, 0.12), {
+      autoResize: false,
+    });
+    try {
+      chart.update(overlap(LINE_DATA_B, flat, 0));
+      expect(opacityOf(fillPath(container))).toBe(0.12);
+      pumpRaf(0);
+      pumpRaf(100);
+      const early = opacityOf(fillPath(container));
+      pumpRaf(300);
+      const late = opacityOf(fillPath(container));
+      expect(early).toBeLessThan(0.12);
+      expect(early).toBeGreaterThan(late);
+      expect(late).toBeGreaterThan(0);
+      pumpRaf(400);
+      expect(opacityOf(fillPath(container))).toBe(0);
+    } finally {
+      chart.destroy();
+    }
+  });
+
+  it('keeps the interrupted area gradient intact while the transparent destination fades in', () => {
+    const container = createContainer();
+    const chart = createChart(container, overlap(LINE_DATA_A), { autoResize: false });
+    try {
+      const initial = chart.beginManualUpdate(overlap(LINE_DATA_B));
+      expect(initial?.running).toBe(true);
+      initial?.step(200);
+      const visiblePath = fillPath(container)?.getAttribute('d');
+
+      const retarget = chart.beginManualUpdate(overlap(LINE_DATA_A, flat, 0));
+      expect(retarget?.running).toBe(true);
+      for (const elapsed of [0, 100, 200, 300, 399]) {
+        retarget?.step(elapsed);
+        const ghost = container.querySelector('.oc-mark-area.oc-ghost path');
+        expect(ghost?.getAttribute('d')).toBe(visiblePath);
+        const gradientId = /^url\(#(.+)\)$/.exec(ghost?.getAttribute('fill') ?? '')?.[1];
+        const gradient =
+          gradientId && container.querySelector(`linearGradient[id="${gradientId}"]`);
+        expect(gradient).toBeTruthy();
+        expect(opacityOf(ghost)).toBe(1);
+        expect([fillPath(container)?.getAttribute('fill'), opacityOf(fillPath(container))]).toEqual(
+          [flat, 0],
+        );
+      }
+      retarget?.step(400);
+      expect(container.querySelector('.oc-mark-area.oc-ghost')).toBeNull();
+      expect(opacityOf(fillPath(container))).toBe(0);
+    } finally {
+      chart.destroy();
+    }
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Line/area canTransition gate integration
 // ---------------------------------------------------------------------------

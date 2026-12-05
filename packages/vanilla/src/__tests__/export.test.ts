@@ -414,7 +414,7 @@ describe('getSVGBackgroundColor', () => {
     const container = createContainer();
     const chart = createChart(container, scatterSpec(), { width: 600, height: 400 });
     const svg = container.querySelector('svg') as SVGElement;
-    expect(svg.querySelector('rect')?.getAttribute('fill')).toBe('#101418');
+    expect(svg.querySelector(':scope > rect')?.getAttribute('fill')).toBe('#101418');
     expect(getSVGBackgroundColor(svg)).toBe('#101418');
     expect(getSVGBackgroundColor(svg, '#123456')).toBe('#101418');
     chart.destroy();
@@ -536,6 +536,7 @@ it('keeps themed chrome geometry and content across live, static, and SVG export
         selector === '.oc-chrome-logo'
           ? {}
           : {
+              style: `${mounted.attrs.style} font-variant-numeric: normal;`,
               'font-size': String(style!.fontSize),
               'font-weight': String(style!.fontWeight),
               fill: style!.fill,

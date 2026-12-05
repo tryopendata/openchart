@@ -83,8 +83,8 @@ export async function renderStaticPNG(
   };
   const { svg } = renderStaticParts(spec, {
     ...renderOptions,
-    measureText: (text, size, weight, family) =>
-      fonts.measure(text, size, weight, family ?? getTheme().fonts.family),
+    measureText: (text, size, weight, family, numeric) =>
+      fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric),
   });
   const root = svg as unknown as StaticElement;
   // Maps use the same CSS theme block as browser exports. Resolve its roles

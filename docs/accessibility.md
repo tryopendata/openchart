@@ -72,7 +72,7 @@ A screen reader announces this chart by the `description` sentence in its spec, 
 
 Live chart mounts get these without configuration, in the vanilla adapter and all framework components (React, Vue, Svelte). Standalone SVG follows the [static output](#static-output) contract below:
 
-- **Alt text**: a generated description of the chart (mark type, title, data range, series, point count) set as `aria-label` on the SVG with `role="img"`.
+- **Alt text**: a generated description of the chart (mark type, title, data range, series, point count) set as `aria-label` on the SVG’s `.oc-graphic` group with `role="img"`. The SVG root has `role="group"`; links and focusable controls sit outside the graphic.
 - **Screen reader data table**: a visually hidden HTML `<table>` with the chart's data rendered alongside the SVG, so screen reader users can read the actual values.
 - **Per-mark ARIA labels**: each bar, slice, and point carries a descriptive label for assistive technology.
 - **Keyboard navigation**: the chart container is focusable; arrow keys move between marks, Enter/Space shows the tooltip, Escape dismisses it. In edit mode (`interaction: 'edit'`, or an `onEdit` handler) arrows nudge the selected annotation instead, so reader navigation is off; `'read'` and `'select'` keep it. Focus indicators use the `--oc-focus` token, which has distinct light and dark values so the ring is visible in both modes.
@@ -279,7 +279,7 @@ Sonification and VPAT paperwork are out of scope for the library itself.
 
 ## Static output
 
-`renderStaticSVG` returns SVG only. It never generates an HTML data table or keyboard mark navigation. The root uses `role="img"` and `aria-label` from the figure description. Because an image's children are presentational to assistive technology, authored mark descriptions become native `<title>` pointer tooltips instead of per-mark ARIA labels. Static legends, footnotes and note markers have no button roles or tab stops. The host supplies its own finding sentence, caption and accessible HTML table, including row links or details disclosures.
+`renderStaticSVG` returns SVG only. It never generates an HTML data table or keyboard mark navigation. The SVG root uses `role="group"`; its `.oc-graphic` group uses `role="img"` and an `aria-label` from the figure description. Because an image's children are presentational to assistive technology, authored mark descriptions become native `<title>` pointer tooltips instead of per-mark ARIA labels. Static legends, footnotes and note markers have no button roles or tab stops. The host supplies its own finding sentence, caption and accessible HTML table, including row links or details disclosures.
 
 Set `encoding.description: { field: 'rowText' }` for an individual mark, or `{ value: 'Published green rate' }` for constant series text. Strings are preserved; numeric and temporal fields can use `format`. A line/area path represents a series and requires constant description text across that series. Mixed field values warn and omit the path description; add a point layer for per-observation descriptions. Figure text belongs in `a11y.description`, independently of mark descriptions. Authored mark text does not replace generated series metadata or rename series in the figure summary.
 

@@ -1,4 +1,5 @@
 import { type RaceLayout, type RaceMarkType, wrapText } from '@opendata-ai/openchart-core';
+import { wrapGraphic } from '../a11y/graphic-root';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { renderAttributionBrand } from '../renderers/brand';
 import { chromeText, renderChromeElement, renderChromeRuleAndEyebrow } from '../renderers/chrome';
@@ -13,6 +14,7 @@ export type RaceMarkHost<TMark extends RaceMarkType> = TMark extends 'table'
 export interface RaceShell<TMark extends RaceMarkType = RaceMarkType> {
   root: HTMLElement;
   svg: SVGSVGElement;
+  graphic: SVGElement;
   markHost: RaceMarkHost<TMark>;
   controlsSlot: HTMLElement;
   /** Removes only the shell's root. Safe to call repeatedly. */
@@ -50,7 +52,6 @@ export function renderRaceChrome(svg: SVGElement, layout: RaceLayout, ctx: Rende
     true,
     ctx,
   );
-  if (layout.a11y.hidden) svg.querySelector('.oc-chrome-ref')?.setAttribute('tabindex', '-1');
 }
 
 /** Measure from the last footer item, including wrapped lines and stacked branding. */
@@ -79,7 +80,7 @@ export function controlsLift(layout: RaceLayout): number {
   return Math.max(0, height - contentBottom - 8);
 }
 
-function createMarkHost(root: HTMLElement, svg: SVGSVGElement, layout: RaceLayout) {
+function createMarkHost(root: HTMLElement, graphic: SVGElement, layout: RaceLayout) {
   const doc = root.ownerDocument;
   let markHost: RaceMarkHost<RaceMarkType>;
   if (layout.mark === 'table') {
@@ -100,7 +101,7 @@ function createMarkHost(root: HTMLElement, svg: SVGSVGElement, layout: RaceLayou
   } else {
     markHost = doc.createElementNS(SVG_NS, 'g');
     markHost.setAttribute('class', 'oc-race-mark');
-    svg.append(markHost);
+    graphic.append(markHost);
   }
 
   const controlsSlot = doc.createElement('div');
@@ -140,16 +141,17 @@ export function createRaceShell(
   svg.style.height = `${height}px`;
   svg.style.fontFamily = 'var(--oc-font-family)';
   svg.style.fontWeight = String(theme.fonts.weights.normal);
-  if (a11y.hidden) svg.setAttribute('aria-hidden', 'true');
-  else {
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', a11y.altText.trim() ? a11y.altText : 'Race chart');
-  }
   stampThemeProperties(svg, theme);
   root.append(svg);
 
-  renderRaceChrome(svg, layout, createRenderContext({ bodyFamily: theme.fonts.family }));
-  const { markHost, controlsSlot } = createMarkHost(root, svg, layout);
+  const ctx = createRenderContext({ bodyFamily: theme.fonts.family });
+  renderRaceChrome(svg, layout, ctx);
+  const { altText, hidden } = a11y;
+  const graphic = wrapGraphic(svg, ctx, {
+    label: typeof altText === 'string' && altText.trim() ? altText : 'Race chart',
+    hidden,
+  });
+  const { markHost, controlsSlot } = createMarkHost(root, graphic, layout);
   controlsSlot.style.setProperty('--oc-race-padding', `${theme.spacing.padding}px`);
   if (layout.chrome.source) {
     controlsSlot.style.setProperty('--oc-source-size', `${layout.chrome.source.style.fontSize}px`);
@@ -165,6 +167,7 @@ export function createRaceShell(
   return {
     root,
     svg,
+    graphic,
     markHost,
     controlsSlot,
     destroy() {

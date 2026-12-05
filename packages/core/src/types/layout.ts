@@ -393,6 +393,8 @@ export interface AreaMark extends MarkMetadata {
   seriesKey?: string;
   /** True when this band is one layer of a stacked area. */
   stacked?: boolean;
+  /** Position in the resolved stack, starting at the baseline, independent of paint order. */
+  stackIndex?: number;
   /** True when the stack is normalized (100%), where a total row is meaningless. */
   stackNormalized?: boolean;
   /** Original data rows. */
@@ -2355,6 +2357,8 @@ export type MeasureTextFn = (
   fontWeight?: number,
   /** Font family override for this measurement. */
   fontFamily?: string,
+  /** Numeric variant to measure. Static rendering fills omitted values with the SVG root's variant. */
+  fontVariantNumeric?: 'normal' | 'tabular-nums',
 ) => { width: number; height: number };
 
 /**

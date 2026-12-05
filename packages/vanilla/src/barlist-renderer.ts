@@ -1,3 +1,4 @@
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { createRenderContext, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
@@ -72,20 +73,20 @@ function renderChrome(
 function renderRows(
   parent: SVGElement,
   layout: BarListLayout,
-  animation?: ResolvedAnimation,
-  ctx: RenderContext = createRenderContext(),
+  animation: ResolvedAnimation | undefined,
+  ctx: RenderContext,
+  navigable: boolean,
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-barlist-rows');
-  if (ctx.interactive) g.setAttribute('role', 'list');
+  if (navigable) g.setAttribute('role', 'list');
 
   for (const row of layout.rows) {
     const rowGroup = createSVGElement('g', ctx.factory);
     rowGroup.setAttribute('class', 'oc-barlist-row');
     rowGroup.setAttribute('data-row-index', String(row.index));
-    if (ctx.interactive) rowGroup.setAttribute('role', 'listitem');
-    // Update tweens match rows across renders by key (live mounts only, so
-    // static output is unchanged).
+    if (navigable) rowGroup.setAttribute('role', 'listitem');
+    // Retain row keys for updates even when keyboard navigation is disabled.
     if (ctx.interactive) rowGroup.setAttribute('data-key', row.key);
     if (ctx.interactive && row.aria?.label) {
       rowGroup.setAttribute('aria-label', row.aria.label);
@@ -212,17 +213,13 @@ export function renderBarListSVG(
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, a11y, animation } = layout;
   const animate = ctx.interactive && opts?.animate && !!animation?.enter;
+  const navigable = isGraphicNavigable(ctx, a11y.hidden) && layout.rows.length > 0;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  if (a11y.hidden) svg.setAttribute('aria-hidden', 'true');
-  else svg.setAttribute('role', ctx.interactive ? 'list' : 'img');
   // No explicit width attribute — CSS width:100% on .oc-barlist-root handles it.
   // Explicit pixel height via inline style avoids iOS Safari's height:100% quirk.
   svg.style.height = `${height}px`;
-  if (!a11y.hidden && a11y.altText) {
-    svg.setAttribute('aria-label', a11y.altText);
-  }
 
   const classes = animate ? 'oc-barlist oc-animate' : 'oc-barlist';
   svg.setAttribute('class', classes);
@@ -265,8 +262,20 @@ export function renderBarListSVG(
     label.textContent = group.label.text;
     svg.appendChild(label);
   }
-  renderRows(svg, layout, animate ? animation : undefined, ctx);
+  renderRows(svg, layout, animate ? animation : undefined, ctx, navigable);
   for (const reference of layout.referenceLines ?? []) {
+    let layer: SVGElement = svg;
+    if (navigable) {
+      // Keep the reference above the bars it crosses.
+      layer = createSVGElement('g', ctx.factory);
+      layer.setAttribute('class', 'oc-barlist-reference');
+      layer.setAttribute('role', 'img');
+      layer.setAttribute(
+        'aria-label',
+        reference.label ? `Reference line: ${reference.label.text}` : 'Reference line',
+      );
+      svg.appendChild(layer);
+    }
     const line = createSVGElement('line', ctx.factory);
     setAttrs(line, {
       x1: reference.x,
@@ -278,7 +287,7 @@ export function renderBarListSVG(
     });
     if (reference.strokeDasharray) line.setAttribute('stroke-dasharray', reference.strokeDasharray);
     line.setAttribute('class', 'oc-barlist-refline');
-    svg.appendChild(line);
+    layer.appendChild(line);
     if (reference.label) {
       const label = createSVGElement('text', ctx.factory);
       setAttrs(label, {
@@ -291,7 +300,7 @@ export function renderBarListSVG(
         fill: reference.label.style.fill,
       });
       label.textContent = reference.label.text;
-      svg.appendChild(label);
+      layer.appendChild(label);
     }
   }
 
@@ -304,5 +313,10 @@ export function renderBarListSVG(
     ctx,
   );
 
+  wrapGraphic(svg, ctx, {
+    label: a11y.altText,
+    hidden: a11y.hidden,
+    keepOutside: navigable ? { after: '.oc-barlist-rows, .oc-barlist-reference' } : undefined,
+  });
   return svg;
 }

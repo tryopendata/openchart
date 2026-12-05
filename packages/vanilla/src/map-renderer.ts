@@ -1,3 +1,4 @@
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { cameraForTarget } from './map-camera';
 import { renderStaticGeoColorKeys } from './map-color-key';
 import {
@@ -202,7 +203,7 @@ function renderFeatures(
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-map-features');
-  g.setAttribute('role', 'list');
+  if (features.length) g.setAttribute('role', 'list');
 
   const bulk = features.length > BULK_ANIMATION_THRESHOLD;
 
@@ -341,6 +342,13 @@ export function renderMapSVG(
   layout: GeoMapLayout,
   opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
+  return renderMapGraphic(layout, opts).svg;
+}
+
+export function renderMapGraphic(
+  layout: GeoMapLayout,
+  opts?: { animate?: boolean; context?: RenderContext },
+): { svg: SVGSVGElement; graphic: SVGElement } {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, features, borders, a11y, animation } = layout;
@@ -348,10 +356,6 @@ export function renderMapSVG(
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('role', 'img');
-  if (a11y.altText) {
-    svg.setAttribute('aria-label', a11y.altText);
-  }
 
   const classes = animate ? 'oc-map oc-animate' : 'oc-map';
   svg.setAttribute('class', classes);
@@ -574,13 +578,22 @@ export function renderMapSVG(
     ctx,
   );
 
-  if (layout.labels && !layout.views) {
-    const overlay = resolveMapLabelOverlay(layout, cameraForTarget(layout, layout.focus?.target));
-    if (overlay) {
-      renderGeoLabelOverlay(svg, layout, overlay, ctx);
-      describeGeoLabelInventory(svg, overlay, ctx);
-    }
-  }
+  const overlay =
+    layout.labels && !layout.views
+      ? resolveMapLabelOverlay(layout, cameraForTarget(layout, layout.focus?.target))
+      : undefined;
+  if (overlay) renderGeoLabelOverlay(svg, layout, overlay, ctx);
   renderStaticGeoColorKeys(svg, layout, ctx);
-  return svg;
+  const navigable =
+    isGraphicNavigable(ctx, a11y.hidden) &&
+    (layout.views || features.length || layout.pointMarks.length);
+  // Keep the chrome above the camera, including during zoom.
+  const graphic = wrapGraphic(svg, ctx, {
+    label: a11y.altText,
+    hidden: a11y.hidden,
+    backdrop: background,
+    keepOutside: navigable ? { before: '.oc-map-group, [data-geo-view-id]' } : undefined,
+  });
+  if (overlay) describeGeoLabelInventory(graphic, overlay, ctx);
+  return { svg, graphic };
 }

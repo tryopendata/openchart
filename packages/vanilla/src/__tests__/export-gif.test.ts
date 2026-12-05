@@ -554,7 +554,7 @@ describe('GIF frame background', () => {
 
   it('still reads the background rect in SVG mode, in preference to the theme', async () => {
     const { svg, theme, destroy } = mountForExport(scatterSpec());
-    const rect = svg.querySelector('rect') as SVGElement;
+    const rect = svg.querySelector(':scope > rect') as SVGElement;
     expect(rect.getAttribute('fill')).toBe(DARK_BG);
     // Repaint the rect so it no longer matches the theme: the rect must win,
     // which is the pre-existing behavior the theme fallback must not disturb.

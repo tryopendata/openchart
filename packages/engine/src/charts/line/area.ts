@@ -7,7 +7,7 @@
  * Multi-series behavior (v8: VL-aligned defaults):
  * - Default for multi-series with `color` is **stacked** from a zero baseline.
  * - Overlap rendering is opt-out via `encoding.y.stack: null | false`.
- * - Single series always renders one gradient-filled area.
+ * - Overlap fills depend on the series count and highlight.
  */
 
 import type {
@@ -24,8 +24,9 @@ import { area, line } from 'd3-shape';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { computeAreaStack } from '../../data/area-stack';
+import { resolveAreaStackOrder } from '../../data/area-stack-order';
 import type { ResolvedScales } from '../../layout/scales';
-import { getColor, resolveSeriesStroke, scaleValue, sortByField } from '../utils';
+import { getColor, groupByField, resolveSeriesStroke, scaleValue, sortByField } from '../utils';
 import { LINE_STROKE_WIDTH } from './compute';
 import { resolveCurve } from './curves';
 
@@ -46,16 +47,18 @@ function isStacked(stackProp: unknown): boolean {
   return stackProp !== null && stackProp !== false;
 }
 
-// Gradient stops calibrated by series count. Solo areas can carry a slightly
-// richer fill because there's no overlap to manage; multi-series overlap needs
-// lighter stops so layered bands stay legible. Both fade to zero, in the
-// 12-20% product-chart band -- a heavier wash competes with the line itself.
+// Solo areas and sole highlights fade to the baseline. Two unhighlighted
+// series or multiple highlights use flat translucent fills. Three or more
+// unhighlighted series and all muted series draw as lines.
 const SOLO_GRADIENT_STOPS = [
   { offset: 0, opacity: 0.2 },
   { offset: 1, opacity: 0 },
 ];
 
-const OVERLAP_GRADIENT_STOPS = [
+const OVERLAP_FILL_OPACITY = 0.12;
+
+// Multi-series interval bands retain their lighter fade between y and y2.
+const INTERVAL_GRADIENT_STOPS = [
   { offset: 0, opacity: 0.14 },
   { offset: 1, opacity: 0 },
 ];
@@ -97,15 +100,45 @@ function buildGradientFill(
 // Single / overlap area (non-stacked)
 // ---------------------------------------------------------------------------
 
-/**
- * Compute area marks for non-stacked rendering.
- *
- * - With no `color` field: emits a single area with the solo gradient.
- * - With a `color` field (overlap mode): emits one area per series, each
- *   anchored at the y-domain baseline and using the lighter overlap gradient.
- */
-function computeSingleArea(
+type AreaGeometrySpec = NormalizedChartSpec & { overlapFillSeriesCount?: number };
+
+/** Count observed series eligible for a default fill over the full figure. */
+export function countOverlapFillSeries(
   spec: NormalizedChartSpec,
+  scales: ResolvedScales,
+): number | undefined {
+  const { x, y, color, y2 } = spec.encoding;
+  if (
+    !x ||
+    !y ||
+    isStacked(y.stack) ||
+    y2 ||
+    !color ||
+    !('field' in color) ||
+    !scales.x ||
+    !scales.y ||
+    spec.markDef.fill != null ||
+    spec.markDef.fillOpacity != null
+  )
+    return undefined;
+
+  const highlight = new Set(spec.highlight);
+  const series = new Set<string>();
+  for (const row of spec.data) {
+    const key = String(row[color.field] ?? '__default__');
+    if (series.has(key) || (highlight.size && !highlight.has(key))) continue;
+    if (
+      scaleValue(scales.x.scale, scales.x.type, row[x.field]) !== null &&
+      scaleValue(scales.y.scale, scales.y.type, row[y.field]) !== null
+    )
+      series.add(key);
+  }
+  return series.size;
+}
+
+/** Compute one baseline area or interval band per series. */
+function computeSingleArea(
+  spec: AreaGeometrySpec,
   scales: ResolvedScales,
   _chartArea: Rect,
   theme?: ResolvedTheme,
@@ -122,26 +155,11 @@ function computeSingleArea(
   const domain = yScale.domain();
   const baselineY = yScale(Math.min(domain[0], domain[1]));
 
-  // Group by color field
   const colorField = encoding.color && 'field' in encoding.color ? encoding.color.field : undefined;
-  const groups = new Map<string, DataRow[]>();
-
-  if (!colorField) {
-    groups.set('__default__', spec.data);
-  } else {
-    for (const row of spec.data) {
-      const key = String(row[colorField] ?? '__default__');
-      const existing = groups.get(key);
-      if (existing) {
-        existing.push(row);
-      } else {
-        groups.set(key, [row]);
-      }
-    }
-  }
-
-  const isMultiSeries = colorField !== undefined && groups.size > 1;
-  const defaultGradientStops = isMultiSeries ? OVERLAP_GRADIENT_STOPS : SOLO_GRADIENT_STOPS;
+  const groups = groupByField(spec.data, colorField);
+  const y2Channel = encoding.y2;
+  const highlight = new Set(spec.highlight);
+  const fillSeriesCount = spec.overlapFillSeriesCount ?? countOverlapFillSeries(spec, scales) ?? 1;
 
   const marks: AreaMark[] = [];
 
@@ -164,9 +182,6 @@ function computeSingleArea(
       segment: number;
     }[] = [];
     const segments: (typeof validPoints)[] = [[]];
-
-    // Check for y2 channel (band between y and y2)
-    const y2Channel = (encoding as Encoding & { y2?: { field: string; type: string } }).y2;
 
     for (const row of sortedRows) {
       const xVal = scaleValue(scales.x.scale, scales.x.type, row[xChannel.field]);
@@ -215,11 +230,8 @@ function computeSingleArea(
 
     const aria: MarkAria = { label: ariaLabel };
 
-    // Allow markDef.fill to override color with a gradient.
-    // When a gradient is provided, set fillOpacity=1 so gradient stop-opacity controls the fade.
-    // When no fill is provided, auto-generate a top-to-bottom fade gradient
-    // tuned to series count (lighter for overlap).
     const markFill = spec.markDef.fill;
+    const colorStr = getRepresentativeColor(color);
     let fillValue: string | import('@opendata-ai/openchart-core').GradientDef;
     let fillOpacity: number;
 
@@ -231,15 +243,25 @@ function computeSingleArea(
           spec.markDef.opacity ??
           (y2Channel ? 0.25 : DEFAULT_FILL_OPACITY));
     } else if (spec.markDef.fillOpacity != null) {
-      // An explicit fillOpacity means the author wants a flat translucent
-      // fill in the series color. Gradients and overlapping fills are
-      // mutually exclusive: two stacked fades read as mud, which is exactly
-      // the case overlapping density curves need to get right.
-      fillValue = getRepresentativeColor(color);
+      fillValue = colorStr;
       fillOpacity = spec.markDef.fillOpacity;
+    } else if (y2Channel) {
+      fillValue = buildGradientFill(
+        colorStr,
+        groups.size > 1 ? INTERVAL_GRADIENT_STOPS : SOLO_GRADIENT_STOPS,
+      );
+      fillOpacity = 1;
+    } else if (
+      (colorField && highlight.size > 0 && !highlight.has(seriesKey)) ||
+      (highlight.size === 0 && fillSeriesCount > 2)
+    ) {
+      fillValue = colorStr;
+      fillOpacity = 0;
+    } else if (fillSeriesCount > 1) {
+      fillValue = colorStr;
+      fillOpacity = OVERLAP_FILL_OPACITY;
     } else {
-      const colorStr = getRepresentativeColor(color);
-      fillValue = buildGradientFill(colorStr, defaultGradientStops);
+      fillValue = buildGradientFill(colorStr, SOLO_GRADIENT_STOPS);
       fillOpacity = 1;
     }
 
@@ -306,6 +328,7 @@ function computeStackedArea(
     xChannel.type,
     yChannel.stack,
     spec.areaStackCache,
+    resolveAreaStackOrder(spec.encoding, spec.highlight, spec.data),
   );
   const yScale = scales.y.scale as ScaleLinear<number, number>;
   const highlightSet = spec.highlight && spec.highlight.length > 0 ? new Set(spec.highlight) : null;
@@ -421,6 +444,7 @@ function computeStackedArea(
       strokeWidth,
       seriesKey,
       stacked: true,
+      stackIndex: layer.index,
       stackNormalized: stackProp === 'normalize',
       data: validPoints.map((point) => point.datum),
       dataPoints: validPoints.map((point) => ({
@@ -449,11 +473,10 @@ function computeStackedArea(
  * - `undefined | true | 'zero' | 'normalize' | 'center'` -> stacked (default for multi-series)
  * - `null | false` -> overlap
  *
- * Single-series specs always render one gradient-filled area; the `stack`
- * branch only matters when a `color` encoding is present.
+ * Without a `color` field, the stacked branch falls back to single-area geometry.
  */
 export function computeAreaGeometry(
-  spec: NormalizedChartSpec,
+  spec: AreaGeometrySpec,
   scales: ResolvedScales,
   chartArea: Rect,
   theme?: ResolvedTheme,

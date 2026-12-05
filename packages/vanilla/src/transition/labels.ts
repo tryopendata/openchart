@@ -1,8 +1,79 @@
 import type { ChartLayout } from '@opendata-ai/openchart-core';
-import type { GeometrySnapshot } from './types';
+import { makeGhost } from '../motion/element-tween';
+import { createSVGElement } from '../renderers/svg-dom';
+import { transitionProgress } from './apply';
+import type { GeometrySnapshot, TransitionClock, Tween } from './types';
 
 /** A waiting label's fade once its mark has landed; the entrance's label fade. */
 export const LABEL_FADE_MS = 260;
+
+type ExitPhase = Parameters<typeof transitionProgress>[0];
+const endpointGhosts = new WeakMap<Element, { key: string; phase?: ExitPhase }>();
+
+/** Capture the painted departures while the old SVG still holds their positions. */
+export function captureEndpointExits(svg: SVGElement, next: ChartLayout): SVGElement | undefined {
+  let layer: SVGElement | undefined;
+  const capture = (element: SVGElement, key: string, phase?: ExitPhase) => {
+    if (Number(element.style.opacity || 1) <= 0) return;
+    if (!layer) {
+      layer = createSVGElement('g');
+      layer.setAttribute('class', 'oc-endpoint-labels oc-ghost');
+      layer.setAttribute('aria-hidden', 'true');
+      layer.setAttribute('pointer-events', 'none');
+    }
+    const ghost = makeGhost(element, layer);
+    ghost.removeAttribute('data-endpoint-key');
+    endpointGhosts.set(ghost, { key, phase });
+  };
+  const labels = next.endpointLabels;
+  for (const element of svg.querySelectorAll<SVGElement>('[data-endpoint-key]')) {
+    const side = element.getAttribute('data-endpoint-side');
+    const entries =
+      side === 'leading'
+        ? labels?.leading
+        : side === 'trailing'
+          ? labels?.entries
+          : labels?.interior;
+    const key = element.getAttribute('data-endpoint-key');
+    if (key !== null && !entries?.some((entry) => entry.seriesKey === key)) capture(element, key);
+  }
+  for (const element of svg.querySelectorAll<SVGElement>('.oc-endpoint-labels.oc-ghost > *')) {
+    const departure = endpointGhosts.get(element);
+    if (departure) capture(element, departure.key, departure.phase);
+  }
+  return layer;
+}
+
+/** Departures use the same fade window as the outgoing line or area. */
+export function buildEndpointExitMotion(
+  layer: SVGElement,
+  tweens: Tween[],
+  clock: TransitionClock,
+) {
+  const phases = new Map<string, ExitPhase>();
+  for (const tween of tweens) {
+    const key =
+      tween.tweenType === 'line' && tween.kind === 'exit'
+        ? tween.seriesKey
+        : tween.tweenType === 'areaGhost' && tween.mark.type === 'area'
+          ? tween.mark.seriesKey
+          : undefined;
+    if (key === undefined) continue;
+    const phase = 'crossfade' in tween && tween.crossfade ? 'enter' : 'exit';
+    if (phase === 'exit' || !phases.has(key)) phases.set(key, phase);
+  }
+  const departures = Array.from(layer.children, (element) => {
+    const ghost = element as SVGElement;
+    const source = endpointGhosts.get(ghost)!;
+    const phase = source.phase ?? phases.get(source.key) ?? 'update';
+    source.phase = phase;
+    return { ghost, phase, opacity: Number(ghost.style.opacity || 1) };
+  });
+  return (elapsed: number) => {
+    for (const { ghost, phase, opacity } of departures)
+      ghost.style.opacity = String(opacity * (1 - transitionProgress(phase, elapsed, clock)));
+  };
+}
 
 /**
  * Attached text and endpoint markers follow the same sampled progress as marks.

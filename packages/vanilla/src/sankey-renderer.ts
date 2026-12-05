@@ -1,3 +1,4 @@
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { createRenderContext } from './render-context';
 /**
  * Sankey SVG renderer: converts a SankeyLayout into SVG DOM elements.
@@ -159,7 +160,7 @@ function renderLegend(parent: SVGElement, legendLayout: LegendLayout): void {
         'aria-label',
         `${entry.label}: ${entry.active !== false ? 'visible' : 'hidden'}`,
       );
-      entryG.setAttribute('style', 'cursor: pointer');
+      entryG.style.cursor = 'pointer';
       if (entry.active === false) {
         entryG.setAttribute('opacity', '0.3');
       }
@@ -519,8 +520,6 @@ export function renderSankeySVG(
     overflow: 'visible',
   });
   svg.style.height = `${height}px`;
-  svg.setAttribute('role', layout.a11y.role);
-  svg.setAttribute('aria-label', layout.a11y.altText);
 
   // Classes: oc-chart oc-sankey, plus oc-animate if animated
   const enterPhase = animation?.enter;
@@ -589,5 +588,13 @@ export function renderSankeySVG(
     layout.measureText,
   );
 
+  const navigable = isGraphicNavigable(ctx, layout.a11y.hidden) && layout.nodes.length > 0;
+  // The surface paints below the flows, and labels paint above them.
+  wrapGraphic(svg, ctx, {
+    label: layout.a11y.altText,
+    hidden: layout.a11y.hidden,
+    backdrop: bg,
+    keepOutside: navigable ? { before: '.oc-sankey-links, .oc-sankey-nodes' } : undefined,
+  });
   return svg;
 }

@@ -8,6 +8,7 @@ import {
   stackOffsetSilhouette,
   stackOrderNone,
 } from 'd3-shape';
+import type { AreaStackOrder } from './area-stack-order';
 import { finiteNumber } from './finite-number';
 import { sortByField } from './sort-by-field';
 
@@ -23,6 +24,19 @@ export function createAreaStackCache(): AreaStackCache {
   return new WeakMap();
 }
 
+function normalizeOrder(order: string[], keys: string[]): string[] {
+  const available = new Set(keys);
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const key of [...order, ...keys]) {
+    if (available.has(key) && !seen.has(key)) {
+      seen.add(key);
+      normalized.push(key);
+    }
+  }
+  return normalized;
+}
+
 export function computeAreaStack(
   data: DataRow[],
   xField: string,
@@ -31,8 +45,11 @@ export function computeAreaStack(
   xType: string,
   offset: unknown,
   cache?: AreaStackCache,
+  order?: AreaStackOrder,
 ): AreaStackGeometry {
-  const key = cache ? JSON.stringify([xField, yField, colorField, xType, offset]) : '';
+  const key = cache
+    ? JSON.stringify([xField, yField, colorField, xType, offset, order?.key ?? null])
+    : '';
   const cached = cache?.get(data)?.get(key);
   if (cached) return cached;
   const sortedData = xType === 'nominal' || xType === 'ordinal' ? data : sortByField(data, xField);
@@ -48,7 +65,8 @@ export function computeAreaStack(
     rows.push(row);
     rowsByX.set(xKey, rows);
   }
-  const keys = [...seriesKeys];
+  const firstSeen = [...seriesKeys];
+  const keys = order ? normalizeOrder(order.fn([...firstSeen]), firstSeen) : firstSeen;
   const missingBoundaries = new Set<string>();
   const pivotData = [...rowsByX].map(([xKey, rows]) => {
     const pivot: Record<string, unknown> = { __x__: xKey };

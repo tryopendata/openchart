@@ -2042,6 +2042,13 @@ export interface BarEncoding<TData extends DataRow = DataRow> extends Encoding<T
   time?: EncodingChannel<TData>;
 }
 
+/** Stack order for area marks (Vega-Lite `order` channel shape). */
+export interface OrderEncoding {
+  field: string;
+  type?: FieldType;
+  sort?: 'ascending' | 'descending';
+}
+
 /**
  * Encoding for area marks.
  * - `x`: required (temporal or ordinal)
@@ -2050,6 +2057,8 @@ export interface BarEncoding<TData extends DataRow = DataRow> extends Encoding<T
 export interface AreaEncoding<TData extends DataRow = DataRow> extends Encoding<TData> {
   x: EncodingChannel<TData>;
   y: EncodingChannel<TData>;
+  /** Stack order for stacked areas: series sort by this field (each series' value at its last x). Highlighted series stack first when unset. */
+  order?: OrderEncoding;
 }
 
 /**

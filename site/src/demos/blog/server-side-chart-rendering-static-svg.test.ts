@@ -72,9 +72,9 @@ describe("the server-side rendering post's figures", () => {
     expect(gzipped).toBeGreaterThan(1_500);
     expect(gzipped).toBeLessThan(2_500);
     expect(svg).not.toContain("<script");
-    expect(svg).toContain('role="img"');
+    expect(svg).toMatch(/^<svg\b[^>]*\brole="group"/);
     expect(svg).toContain(
-      'aria-label="Bar chart showing House prices rose 85.9% in Maine from 2019 to 2026 and 14.6% in DC (10 data points)"',
+      '<g class="oc-graphic" role="img" aria-label="Bar chart showing House prices rose 85.9% in Maine from 2019 to 2026 and 14.6% in DC (10 data points)">',
     );
     expect(renderStaticSVG(spec, { ...options, idPrefix: "hpi-dark", darkMode: "force" })).not.toBe(
       svg,

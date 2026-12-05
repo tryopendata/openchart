@@ -17,22 +17,23 @@ import { annotationSource } from './edit-transactions';
 export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement | null {
   switch (ref.type) {
     case 'annotation': {
-      const matches = [...svg.querySelectorAll<SVGElement>('[data-annotation-index]')].filter(
-        (el) =>
-          Number(el.getAttribute('data-annotation-index')) === ref.index &&
-          (ref.id === undefined || el.getAttribute('data-annotation-id') === ref.id) &&
-          (ref.path === undefined ||
-            ref.path === (el.getAttribute('data-annotation-path') ?? `/annotations/${ref.index}`) ||
-            ref.path.startsWith(
-              `${el.getAttribute('data-annotation-path') ?? `/annotations/${ref.index}`}/`,
-            )) &&
-          (ref.facetInstance === undefined ||
-            el.getAttribute('data-facet-instance') === ref.facetInstance),
+      return (
+        [...svg.querySelectorAll<SVGElement>('[data-annotation-index]')].find((el) => {
+          const path = el.getAttribute('data-annotation-path') ?? `/annotations/${ref.index}`;
+          return (
+            Number(el.getAttribute('data-annotation-index')) === ref.index &&
+            (ref.id === undefined || el.getAttribute('data-annotation-id') === ref.id) &&
+            (ref.path === undefined ||
+              (typeof ref.path === 'string' &&
+                (ref.path === path || ref.path.startsWith(`${path}/`)))) &&
+            (ref.facetInstance === undefined ||
+              el.getAttribute('data-facet-instance') === ref.facetInstance)
+          );
+        }) ?? null
       );
-      return matches[0] ?? null;
     }
     case 'chrome':
-      return svg.querySelector(`[data-chrome-key="${ref.key}"]`) as SVGElement | null;
+      return findByAttribute(svg, 'data-chrome-key', ref.key);
     // The editable legend is the color legend. Excluding the size legend
     // explicitly rather than relying on it rendering second: `querySelector`
     // takes the first match, so a bare `.oc-legend` would silently retarget
@@ -40,17 +41,34 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
     case 'legend':
       return svg.querySelector('.oc-legend:not(.oc-legend--size)') as SVGElement | null;
     case 'legend-entry':
-      return svg.querySelector(
-        `.oc-legend:not(.oc-legend--size) [data-legend-index="${ref.index}"]`,
-      ) as SVGElement | null;
+      return (
+        Array.from(
+          svg.querySelectorAll<SVGElement>('.oc-legend:not(.oc-legend--size) [data-legend-index]'),
+        ).find((el) => Number(el.getAttribute('data-legend-index')) === ref.index) ?? null
+      );
     case 'axis':
-      return svg.querySelector(`[data-axis="${ref.axis}"]`);
+      return findByAttribute(svg, 'data-axis', ref.axis);
     case 'series':
       return seriesElements(svg, ref.series)[0] ?? null;
     // Column refs come from tables; a chart's SVG has no column to find.
     case 'column':
       return null;
   }
+}
+
+function findByAttribute(svg: SVGElement, attribute: string, value: string): SVGElement | null {
+  return (
+    Array.from(svg.querySelectorAll<SVGElement>(`[${attribute}]`)).find(
+      (el) => el.getAttribute(attribute) === value,
+    ) ?? null
+  );
+}
+
+/** Find every mark for a series ref or the single element for other chart refs. */
+export function findSelectionTargets(svg: SVGElement, ref: ElementRef): SVGElement[] {
+  if (ref.type === 'series') return seriesElements(svg, ref.series);
+  const element = findElementByRef(svg, ref);
+  return element ? [element] : [];
 }
 
 /**
@@ -316,18 +334,15 @@ export function renderSelectionOverlay(
   ref: ElementRef,
   layout: ChartLayout,
   selectionColor?: string,
+  targets = findSelectionTargets(svg, ref),
 ): SVGGElement | null {
-  const targets =
-    ref.type === 'series'
-      ? seriesElements(svg, ref.series).slice(0, 200)
-      : [findElementByRef(svg, ref)].filter((el) => el !== null);
   if (!targets.length) return null;
   const accentColor = selectionColor ?? layout.theme.colors.categorical[0];
 
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   g.setAttribute('class', 'oc-selection-overlay');
 
-  for (const target of targets) {
+  for (const target of targets.slice(0, 200)) {
     const bbox = rootBounds(
       svg,
       target,

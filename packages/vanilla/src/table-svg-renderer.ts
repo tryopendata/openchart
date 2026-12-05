@@ -9,6 +9,7 @@
 
 import type { ResolvedColumn, TableCell, TableLayout } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { wrapGraphic } from './a11y/graphic-root';
 import type { RenderContext } from './render-context';
 import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement, renderChromeRuleAndEyebrow } from './renderers/chrome';
@@ -87,10 +88,14 @@ export function renderTableSVG(
   y = drawBody(table, draw, y);
   if (layout.totalRow) y = drawTotal(table, draw, y);
   const width = Math.max(layout.width ?? 0, draw.width);
-  const svg = createRoot(layout, width, y + chrome.bottomHeight, options.context);
+  const { svg, backdrop } = createRoot(layout, width, y + chrome.bottomHeight, options.context);
   svg.appendChild(drawTopChrome(layout, options.context));
   svg.appendChild(table);
   drawBottomChrome(svg, layout, y, options.context);
+  wrapGraphic(svg, options.context, {
+    label: layout.a11y.description ?? layout.a11y.caption,
+    backdrop,
+  });
   return svg;
 }
 
@@ -153,13 +158,11 @@ function renderCellSVG(cell: TableCell, box: TableCellBox, ctx: TableCellSVGCont
 function createRoot(layout: TableLayout, width: number, height: number, render: RenderContext) {
   const svg = render.factory.svg('svg');
   setAttrs(svg, { width, height, viewBox: `0 0 ${width} ${height}`, class: 'oc-table-svg' });
-  setAttrs(svg, { role: 'img', 'aria-label': layout.a11y.description ?? layout.a11y.caption });
   const background = render.factory.svg('rect');
   setAttrs(background, { class: 'oc-table-background', x: 0, y: 0, width, height });
   // The opaque canvas the live table paints on, even when the theme background is transparent.
   background.setAttribute('fill', layout.theme.colors.neutral.surface);
-  svg.appendChild(background);
-  return svg;
+  return { svg, backdrop: background };
 }
 
 function cellBox(frame: ColumnFrame, y: number, height: number, draw: TableDraw): TableCellBox {

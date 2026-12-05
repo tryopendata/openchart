@@ -640,7 +640,6 @@ describe('removed fields and retained warnings', () => {
     'radius',
     'shape',
     'href',
-    'order',
   ] as const)('rejects the removed %s channel before sugar strips it', (channel) => {
     const spec = {
       ...base,
@@ -648,6 +647,20 @@ describe('removed fields and retained warnings', () => {
     };
     expect(() => compileChart(spec, OPTIONS)).toThrow(`/encoding/${channel} was removed in v9`);
     expect(() => expandSpecSugar(spec)).toThrow(`/encoding/${channel} was removed in v9`);
+    expect(warned()).toEqual([]);
+  });
+
+  it('rejects order on a non-area mark before sugar expansion', () => {
+    const spec = {
+      ...base,
+      encoding: { ...base.encoding, order: { field: 'value', type: 'quantitative' } },
+    };
+    const message =
+      /^Invalid spec:\n\/encoding\/order: Spec error: encoding\.order applies to area or density marks, not "bar"\. Remove it or use mark: "area"\.$/;
+    const warnings: string[] = [];
+    expect(() => compileChart(spec, OPTIONS)).toThrow(message);
+    expect(() => expandSpecSugar(spec, warnings)).toThrow(message);
+    expect(warnings).toEqual([]);
     expect(warned()).toEqual([]);
   });
 

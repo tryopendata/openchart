@@ -32,8 +32,12 @@ export function markShapeElement(el: SVGElement, attr: 'fill' | 'stroke'): SVGEl
 }
 
 /** Gradient fills are `url(#id)` refs and cannot be interpolated numerically. */
+export function isPaintReference(value: string): boolean {
+  return /^\s*url\(/i.test(value);
+}
+
 export function isInterpolableColor(v: unknown): v is string {
-  return typeof v === 'string' && v !== '' && v !== 'none' && !v.startsWith('url(');
+  return typeof v === 'string' && v !== '' && v !== 'none' && !isPaintReference(v);
 }
 
 /**
@@ -51,6 +55,12 @@ export function buildColorTweens(
   tweens: Tween[],
 ): void {
   type Colored = { key?: string; fill?: unknown; stroke?: unknown };
+  // Crossfading areas already show the two endpoint paints on their own paths.
+  const fadingAreas = new Set(
+    tweens.flatMap((tween) =>
+      tween.tweenType === 'area' && tween.kind === 'enter' ? [tween.el] : [],
+    ),
+  );
   const prevByKey = new Map<string, Colored>();
   for (const m of prevLayout.marks as Colored[]) {
     if (m.key) prevByKey.set(m.key, m);
@@ -62,7 +72,7 @@ export function buildColorTweens(
     if (!prev) continue;
 
     const group = dom.any(next.key);
-    if (!group) continue;
+    if (!group || fadingAreas.has(group)) continue;
 
     for (const attr of ['fill', 'stroke'] as const) {
       const from = prev[attr];
@@ -89,10 +99,9 @@ export function buildColorTweens(
 /**
  * Build keyed enter/update/exit tweens for annotations.
  *
- * Follows the `buildAxisTweens` pattern rather than the mark builders': the
- * annotation group is a SIBLING of the clipped marks group, so it must be
- * queried from the `svg` root. A `marksContainer.querySelector` would never
- * find it.
+ * Look up source indices on the SVG: annotation controls can be lifted out of
+ * the graphic, so DOM order can differ from the compiled drawing order. Tween the paint
+ * for a split marker; its geometry updater also moves the separate hit target.
  *
  * Surviving annotations sample label and data-anchor geometry independently.
  * Entering ones fade in. See the note at the bottom for why
@@ -109,17 +118,19 @@ export function buildAnnotationTweens(
   const next = nextLayout.annotations ?? [];
   if (prev.length === 0 && next.length === 0) return;
 
-  const container = svg.querySelector('.oc-annotations');
-  if (!container) return;
-
   const prevByKey = new Map(keyAnnotations(prev).map((k, i) => [k, prev[i]]));
   const nextKeys = keyAnnotations(next);
-
-  // The rendered DOM matches nextLayout, so index i is nextKeys[i].
-  const els = container.querySelectorAll('.oc-annotation');
+  const byIndex = new Map(
+    Array.from(
+      svg.querySelectorAll<SVGElement>(
+        '.oc-annotation[data-annotation-index]:not([data-facet-instance], .oc-note-target)',
+      ),
+      (el) => [el.getAttribute('data-annotation-index'), el],
+    ),
+  );
 
   for (let i = 0; i < next.length; i++) {
-    const el = els[i] as SVGElement | undefined;
+    const el = byIndex.get(String(next[i].specIndex ?? i));
     if (!el) continue;
     const before = prevByKey.get(nextKeys[i]);
 
