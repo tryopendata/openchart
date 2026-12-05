@@ -154,6 +154,20 @@ function renderAnnotation(
     g.setAttribute('data-annotation-id', annotation.id);
   }
 
+  // Keep authored opacity separate from the outer entrance animation, and
+  // composite the annotation's overlapping paint as a single unit.
+  let paint = g;
+  if (
+    annotation.type !== 'range' &&
+    typeof annotation.opacity === 'number' &&
+    Number.isFinite(annotation.opacity)
+  ) {
+    paint = createSVGElement('g', ctx.factory);
+    paint.setAttribute('class', 'oc-annotation-opacity');
+    paint.setAttribute('opacity', String(annotation.opacity));
+    g.appendChild(paint);
+  }
+
   // Range rect
   if (annotation.rect) {
     const rect = createSVGElement('rect', ctx.factory);
@@ -173,7 +187,7 @@ function renderAnnotation(
     if (annotation.opacity !== undefined) {
       rect.setAttribute('fill-opacity', String(annotation.opacity));
     }
-    g.appendChild(rect);
+    paint.appendChild(rect);
   }
 
   // Reference line
@@ -191,7 +205,7 @@ function renderAnnotation(
     if (annotation.strokeDasharray) {
       line.setAttribute('stroke-dasharray', annotation.strokeDasharray);
     }
-    g.appendChild(line);
+    paint.appendChild(line);
   }
 
   // Footnote marker: annotation was demoted by auto-thinning. Render a numbered
@@ -231,7 +245,7 @@ function renderAnnotation(
       stroke: annotation.label.style.fill ?? '#666',
       'stroke-width': 1.5,
     });
-    g.appendChild(circle);
+    paint.appendChild(circle);
 
     const num = createSVGElement('text', ctx.factory);
     num.setAttribute('class', 'oc-annotation-footnote-number');
@@ -249,7 +263,7 @@ function renderAnnotation(
       dominantBaseline: 'central',
     });
     num.textContent = String(annotation.footnoteIndex);
-    g.appendChild(num);
+    paint.appendChild(num);
     parent.appendChild(g);
     return;
   }
@@ -260,7 +274,7 @@ function renderAnnotation(
     if (annotation.label.connector) {
       const c = annotation.label.connector;
       if (c.style === 'curve') {
-        renderCurvedConnector(g, c.from, c.to, c.stroke, c.arrow, c.exit, c.control, ctx);
+        renderCurvedConnector(paint, c.from, c.to, c.stroke, c.arrow, c.exit, c.control, ctx);
       } else if (c.style === 'drop-line') {
         // Quiet voice: hairline, slightly recessed, snapped to the pixel grid.
         const connector = createSVGElement('line', ctx.factory);
@@ -275,7 +289,7 @@ function renderAnnotation(
           'stroke-opacity': 0.7,
           'shape-rendering': 'crispEdges',
         });
-        g.appendChild(connector);
+        paint.appendChild(connector);
       } else if (c.arrow) {
         const dx = c.to.x - c.from.x;
         const dy = c.to.y - c.from.y;
@@ -296,9 +310,9 @@ function renderAnnotation(
           'stroke-width': CONNECTOR_STROKE_WIDTH,
           'stroke-linecap': 'round',
         });
-        g.appendChild(connector);
+        paint.appendChild(connector);
 
-        renderArrowhead(g, c.to.x, c.to.y, dx, dy, c.stroke, ctx);
+        renderArrowhead(paint, c.to.x, c.to.y, dx, dy, c.stroke, ctx);
       } else {
         const connector = createSVGElement('line', ctx.factory);
         connector.setAttribute('class', 'oc-annotation-connector');
@@ -311,7 +325,7 @@ function renderAnnotation(
           'stroke-width': CONNECTOR_STROKE_WIDTH,
           'stroke-linecap': 'round',
         });
-        g.appendChild(connector);
+        paint.appendChild(connector);
       }
     }
 
@@ -330,7 +344,7 @@ function renderAnnotation(
         stroke: annotation.dot.stroke,
         'stroke-width': annotation.dot.strokeWidth,
       });
-      g.appendChild(dot);
+      paint.appendChild(dot);
     }
 
     const text = createSVGElement('text', ctx.factory);
@@ -376,12 +390,12 @@ function renderAnnotation(
         fill: annotation.label.background,
         rx: 2,
       });
-      g.appendChild(bgRect);
+      paint.appendChild(bgRect);
     } else if (bgColor && annotation.label.halo !== false) {
       applyKnockoutHalo(text, bgColor, fontSize);
     }
 
-    g.appendChild(text);
+    paint.appendChild(text);
 
     // Optional muted subtitle, positioned by the engine below the primary label.
     if (annotation.subtitle) {
@@ -399,7 +413,7 @@ function renderAnnotation(
         subLineHeight,
         ctx,
       );
-      g.appendChild(sub);
+      paint.appendChild(sub);
     }
   }
 
