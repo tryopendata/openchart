@@ -12,19 +12,26 @@ export function stackedAreaDiagnostics(spec: ChartSpec, layout: ChartLayout): De
   const stack = y.stack;
   if (stack === false || stack === null) return [];
 
+  const colorField = color.field;
+  let data = spec.data;
+  if (spec.hiddenSeries?.length) {
+    const hidden = new Set(spec.hiddenSeries);
+    data = data.filter((row) => !hidden.has(String(row[colorField])));
+  }
+
   const {
     stackedData,
     missingBoundaries,
     extent: stackExtent,
   } = computeAreaStack(
-    spec.data,
+    data,
     x.field,
     y.field,
-    color.field,
+    colorField,
     x.type,
     stack,
     undefined,
-    resolveAreaStackOrder(spec.encoding, highlightOf(color), spec.data),
+    resolveAreaStackOrder(spec.encoding, highlightOf(color), data),
   );
   const axisExtent = layout.yInvert
     ? Math.abs(layout.yInvert.topData - layout.yInvert.bottomData)

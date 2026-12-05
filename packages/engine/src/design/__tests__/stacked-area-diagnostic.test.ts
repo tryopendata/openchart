@@ -138,6 +138,35 @@ describe('area.stacked-flat', () => {
     expect(callbacks(area({ A: [10, 40], B: [90, 60] }, 'zero'))).toEqual([]);
   });
 
+  it('stays silent when hiding a series reveals a large change in the visible stack', () => {
+    // B's missing observation causes a gap in the full stack, hiding A's peak.
+    const input = area({ A: [20, 80, 20], B: [900, null, 900] }, 'zero');
+    expect(callbacks(input)).toEqual([warning]);
+    const reports: DesignDiagnostic[] = [];
+    compileChart(
+      { ...input, hiddenSeries: ['B'] },
+      { ...dimensions, onDiagnostic: (report) => reports.push(report) },
+    );
+    expect(reports.filter(({ code }) => code === warning.code || code === 'data.missing')).toEqual([
+      {
+        code: 'data.missing',
+        severity: 'warning',
+        status: 'failed',
+        origin: 'author',
+        viewport: dimensions,
+        path: '/data',
+        message:
+          '1 observations have no value. Missing values are not zero; explain omissions or gaps in the methodology.',
+      },
+    ]);
+  });
+
+  it('still warns when the visible stack is flat after hiding a series', () => {
+    const input = area({ A: [40, 41, 40], B: [400, 430, 400] }, 'zero');
+    expect(callbacks(input)).toEqual([warning]);
+    expect(callbacks({ ...input, hiddenSeries: ['B'] })).toEqual([warning]);
+  });
+
   it('stays silent when a series spikes and returns to its first value', () => {
     expect(callbacks(area({ A: [10, 40, 10], B: [90, 60, 90] }, 'zero'))).toEqual([]);
   });

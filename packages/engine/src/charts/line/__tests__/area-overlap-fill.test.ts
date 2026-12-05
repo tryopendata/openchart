@@ -108,6 +108,16 @@ describe('overlap area fills', () => {
     ]);
   });
 
+  it('keeps flat fills when three of four series are highlighted', () => {
+    const input = overlap(rows(['A', 'B', 'C', 'D']), ['A', 'B', 'C']);
+    expect(fills(compileChart(input, dimensions).marks)).toEqual([
+      ['D', MUTED, 0],
+      ['A', A, 0.12],
+      ['B', B, 0.12],
+      ['C', C, 0.12],
+    ]);
+  });
+
   it('counts series across the figure even when each facet resolves its own color scale', () => {
     const input = overlap([
       ...rows(['A']),
