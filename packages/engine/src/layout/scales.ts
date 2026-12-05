@@ -49,6 +49,7 @@ import { isBinnedBarEncoding } from '../charts/post-process';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAreaStack } from '../data/area-stack';
 import { resolveAreaStackOrder } from '../data/area-stack-order';
+import { isDateOnlyField } from '../data/date-only';
 import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, sampleRampColors } from '../legend/continuous';
 import { completeColorDomain } from './color-domain';
@@ -129,26 +130,6 @@ function numericFieldValues(data: DataRow[], field: string): number[] {
     if (value !== undefined) result.push(value);
   }
   return result;
-}
-
-/** ISO date forms JavaScript parses as UTC midnight: YYYY, YYYY-MM, YYYY-MM-DD. */
-const DATE_ONLY_ISO = /^\d{4}(-\d{2}(-\d{2})?)?$/;
-
-/**
- * Whether every value of a temporal field is a date-only ISO string. Those
- * parse as UTC midnight, so their axis is built in UTC: a local-time scale
- * would tick local midnights, shifted off the data by the host's offset, and
- * drop the first or last date depending on the machine's timezone.
- */
-export function isDateOnlyField(data: DataRow[], field: string): boolean {
-  let any = false;
-  for (const d of data) {
-    const v = d[field];
-    if (v == null) continue;
-    if (typeof v !== 'string' || !DATE_ONLY_ISO.test(v)) return false;
-    any = true;
-  }
-  return any;
 }
 
 /** One temporal interpretation shared by axes and pre-layout value labels. */

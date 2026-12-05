@@ -5,6 +5,7 @@
  */
 
 import type { DataRow, TimeUnit, TimeUnitTransform } from '@opendata-ai/openchart-core';
+import { isDateOnlyField } from '../data/date-only';
 import { readUtcDate } from './utc-date';
 
 /** Project calendar components into UTC for DST-independent ISO-week arithmetic. */
@@ -158,8 +159,9 @@ function toDate(value: unknown): Date | null {
  * @returns New rows with the time unit field added.
  */
 export function runTimeUnit(data: DataRow[], transform: TimeUnitTransform): DataRow[] {
+  // A later filter removing valid datetimes can leave the axis UTC while this used local time.
+  const utc = transform.utc ?? isDateOnlyField(data, transform.field);
   return data.map((row) => {
-    const utc = transform.utc === true;
     const date = utc ? readUtcDate(row[transform.field]) : toDate(row[transform.field]);
     return {
       ...row,

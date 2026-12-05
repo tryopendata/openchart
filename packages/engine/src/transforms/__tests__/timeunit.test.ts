@@ -266,7 +266,19 @@ describe.each([
       ]);
     }));
 
-  it('keeps legacy local results when options are omitted or explicitly defaulted', () =>
+  it('defaults date-only fields to UTC', () =>
+    inZone(() => {
+      const rows = [{ ts: '2021-01-01' }];
+      const transforms = [
+        { timeUnit: 'year', field: 'ts', as: 'year' },
+        { timeUnit: 'yearmonth', field: 'ts', as: 'yearmonth' },
+      ] satisfies TimeUnitTransform[];
+      expect(runTransforms(rows, transforms)).toEqual([
+        { ts: '2021-01-01', year: 2021, yearmonth: '2021-01' },
+      ]);
+    }));
+
+  it('keeps legacy local results when explicitly selected', () =>
     inZone(() => {
       const rows = [{ ts: '2021-01-01' }];
       const expected =
@@ -277,7 +289,6 @@ describe.each([
         { timeUnit: 'year', field: 'ts', as: 'year' },
         { timeUnit: 'yearmonth', field: 'ts', as: 'yearmonth' },
       ] satisfies TimeUnitTransform[];
-      expect(runTransforms(rows, transforms)).toEqual(expected);
       expect(
         runTransforms(
           rows,
