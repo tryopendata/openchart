@@ -6,13 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.12.0] - 2026-12-05
+
 ### Added
 
 - `encoding.order` sets area stack order with `{ field, type?, sort? }`. Direct use on other marks fails validation at `/encoding/order`; an order inherited by a non-area layer child is ignored. `migrateSpecV8` still strips it.
 - With no explicit `encoding.order`, `color.highlight` puts highlighted stacked-area series first at the baseline in first-seen order, except for `stack: 'center'`. Highlight and order changes crossfade the stack.
 - The `area.stacked-flat` design diagnostic warns when every series and the total vary by less than 10% of the y-axis extent.
 - Live charts announce edit-mode selections through a polite live region, including “Selected Title” and “Selection cleared”, and mark the selected element with `data-selected="true"`, as table cells already are (#157).
-
 - WebP export: `chart.export('webp')` on chart, bar list, geo map, sankey and tile map instances, and a standalone `exportWEBP`. It keeps transparency like PNG and takes `quality` from 0 to 1 (default 0.92). In browsers whose canvas cannot encode WebP, such as Safari, it rejects with the exported `ExportFormatUnsupportedError` (`format`, `received`) instead of returning a PNG labeled as WebP; PNG and JPG export check the returned type the same way. `LossyExportOptions` holds the `quality` option that `JPGExportOptions` and `WEBPExportOptions` now alias.
 - `theme.colors.defaultSequential` selects a named ramp from the merged sequential palettes for chart scales and legends, geo map choropleths and legends, tile map colors and legends, graph colors and table heatmaps. Unknown names fall back to the first ramp; dark mode keeps the selected key.
 
@@ -25,7 +26,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Unset refline and text annotation `opacity` no longer resolves to 0.8 and 1 respectively. Authored opacity applies once to the whole annotation (#173).
 - Chart chrome uses proportional figures (`font-variant-numeric: normal`); numeric text such as ticks, value labels, legends, table cells and metric values keeps tabular figures. Custom `MeasureTextFn` implementations can accept an optional fifth numeric-variant argument (#167).
 - Live tables use `border-collapse: separate`, so row rules fade and slide with their rows during entrance animation.
-
 - `checkPaletteDistinguishability` now measures simulated colors with CIE76 Delta E in Lab and defaults to 15, a screening heuristic for small categorical marks. Explicitly passing `30`, the old `minDistance` default, produces a much stricter check. The library's own palettes now fail combinations that previously passed; callers must retune explicit sRGB-distance thresholds (#162).
 - At the default threshold, light strokes pass deuteranopia and dark strokes pass tritanopia; the remaining array/deficiency combinations fail. Palette colors are unchanged. See the [nearest pairs and calibration evidence](docs/design-system.md#categorical-palette).
 
@@ -39,7 +39,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Static SVG tables match live tables within 1px on WebKit, including totals rows; cards with totals draw one rule (#155).
 - Static PNGs draw Inter hyphens in titles at proportional width and measure numeric text as drawn (#167).
 - Stacked-area endpoint labels stay inside the viewBox (#171).
-
 - Color-blindness simulation uses the Machado, Oliveira & Fernandes (2009) severity-1.0 matrices in linear RGB, correcting red/green simulations. Invalid colors return unchanged; palette checks reject unresolvable colors and unsupported types (#162).
 - The `wire` and `terminal` presets use 12px axis ticks and pass the library's `type.small-axis` diagnostic (#163).
 - Supplied export fonts accept variable-font weight ranges such as `'100 900'`, embed each used face once with its range, and cover every used weight inside it. Matching single weights take precedence, then narrower overlapping ranges. CSS rules emit widest ranges first and single weights last. Invalid weights fall back to 400.
