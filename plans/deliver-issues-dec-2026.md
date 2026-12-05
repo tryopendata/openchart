@@ -102,6 +102,7 @@ Apply the shared contract to `table-svg-renderer.ts:156`, `sankey-renderer.ts:52
 
 Demo: render `plans/requests/area-charts/stacked-energy.spec.json` and `overlap-revenue.spec.json` with and without `color.highlight`, light and dark, at 720 and 375 wide; labels inside the viewBox, Renewables on the baseline when highlighted, overlap chart reads as lines. `TZ=America/New_York` run of the #174 repro matches `TZ=UTC`.
 Depends on: phase 1
+Scaffold: 7b485dca536db3d05cb97844219bdbce97dd9544
 
 Test cases (lanes write them first):
 - Order: `encoding.order: { field: 'source' }` sorts series by that field; `sort: 'descending'` reverses; numeric order fields compare each series' last-x row value; ties keep first-seen order; `type` accepted.
