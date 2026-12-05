@@ -4,6 +4,7 @@ import { MIN_CHART_WIDTH } from '../layout/frame';
 import { unplacedAnnotationDiagnostics } from './annotation-diagnostic';
 import { outsideDomainDiagnostics } from './domain-diagnostic';
 import { resolveObservationIdentities } from './identity';
+import { stackedAreaDiagnostics } from './stacked-area-diagnostic';
 
 /** A fixed figure budget may be exhausted by the stable source-note capacity. */
 export function noteCapacityDiagnostic(layout: ChartLayout): DesignDiagnostic | undefined {
@@ -178,6 +179,7 @@ export function diagnoseChart(spec: ChartSpec, layout: ChartLayout): DesignDiagn
   }
   diagnostics.push(
     ...outsideDomainDiagnostics(spec, layout),
+    ...stackedAreaDiagnostics(spec, layout),
     ...unplacedAnnotationDiagnostics(spec, layout),
   );
   return diagnostics;

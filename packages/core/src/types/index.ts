@@ -250,6 +250,7 @@ export type {
   MarkType,
   Metric,
   NodeOverride,
+  OrderEncoding,
   ParliamentEncoding,
   PlaybackConfig,
   PlaybackPeriodPosition,

@@ -24,6 +24,7 @@ import { area, line } from 'd3-shape';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { computeAreaStack } from '../../data/area-stack';
+import { resolveAreaStackOrder } from '../../data/area-stack-order';
 import type { ResolvedScales } from '../../layout/scales';
 import { getColor, resolveSeriesStroke, scaleValue, sortByField } from '../utils';
 import { LINE_STROKE_WIDTH } from './compute';
@@ -306,6 +307,7 @@ function computeStackedArea(
     xChannel.type,
     yChannel.stack,
     spec.areaStackCache,
+    resolveAreaStackOrder(spec.encoding, spec.highlight, spec.data),
   );
   const yScale = scales.y.scale as ScaleLinear<number, number>;
   const highlightSet = spec.highlight && spec.highlight.length > 0 ? new Set(spec.highlight) : null;
