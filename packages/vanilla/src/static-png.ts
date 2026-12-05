@@ -255,7 +255,11 @@ function outlineText(root: StaticElement, fonts: ReturnType<typeof loadStaticFon
           try {
             const spacing = length(inherited(el, 'letter-spacing', '0'), size);
             const features = {
-              tnum: inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
+              // Inter's tabular figures include a wide hyphen for numbers.
+              // Use proportional shaping for word hyphens, as measurement does.
+              tnum:
+                !/\p{L}\p{M}*-|-\p{L}/u.test(node.data) &&
+                inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
               ...(spacing ? { liga: false, clig: false, dlig: false, hlig: false } : {}),
             };
             const run = shapeStaticText(font, node.data, features);
