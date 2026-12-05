@@ -55,6 +55,7 @@ Phase 2 scaffold (terra run, reviewed before dispatch):
 ### Phase 1: a11y, edit mode and tables (MVP)
 
 Scaffold: 5bffb4e8a8d62a35d4d1270236f8c2266d171ac6
+Tag: deliver-issues-dec-2026-phase-1
 
 Demo: build, then `bun run dev`; on a default line chart, sankey and geo map, Tab reaches the watermark, legend and marks, and VoiceOver reads the chart as one graphic with its alt text; table story: first click on the sorted column flips it, and the year column reads 2015; an edit-mode story announces selections.
 
@@ -168,3 +169,8 @@ Scope: `[Unreleased]` entries per item with issue numbers; Changed entries name 
 - Lane 1b review: fixed via followup (1) default-sort rule moved into the engine, (2) controlled-mode announcements survive the host re-render, (3) returning to default clears the reader sort so a moved default is re-resolved.
 - Lane 1c QA found more CSP-blocked inline style writes: `transition/reconcile.ts:18` copies the `style` attribute with `setAttribute` on every re-render (switch to `style.cssText`). Legend and sankey cursor writes are in lanes d and e. Reconcile fix goes in the phase 1 boundary fixes, with a test asserting no `setAttribute('style', ...)` on a live interactive chart.
 - Lane 1c review: fixed via followup (silent clear when onDeselect/update removes the target now announces; restored exhaustive ElementRef switch).
+- Phase 1 lane reviews: 1b (default-sort rule duplicated in vanilla, announcement lost on controlled redraw, moved default bar kept stale sort) fixed; 1c (missing "Selection cleared" on re-render/onDeselect, exhaustive switch lost) fixed; 1d (cut-at-first-control left titles, labels and faceted artwork outside the graphic; race chrome outside; a11y.hidden exposed legend and chrome; no empty-graphic test) fixed; 1e (same contiguous-run problem, empty-graphic tests, hidden bar list exposed text, exports switched to interactive:false changed bar-list export) fixed.
+- Phase 1 integration: static goldens regenerated after structure-only check; integration found and fixed the static map/tilemap theme stylesheet landing in nested defs; reconcile.ts copies style via CSSOM (#169).
+- Phase 1 boundary review: row hover painted under the backdrop (live regression), two #172 implementations with different rules, three hidden-root rules, navigable vs interactive inconsistency, note markers lifted via <use> + opacity 0. All fixed in one module `packages/vanilla/src/a11y/graphic-root.ts` (`wrapGraphic`), backdrop and defs outside the graphic, `navigable` on RenderContext, covered note markers keep paint in the graphic and lift a transparent target synced in renderers/annotations.ts and transition/apply.ts. Lane 3a must build on that.
+- Visual baselines: 35 stories fail on main itself (stale since the OpenChart watermark rebrand); phase 1 output is pixel-identical to main on all 158. Phase 4 regenerates baselines.
+- Site gallery and landing specs pass with `nested-interactive` removed from the axe allowlist.
