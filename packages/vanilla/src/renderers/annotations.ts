@@ -459,27 +459,31 @@ export function updateAnnotationGeometry(
     ctx,
   );
   const fresh = scratch.firstElementChild!;
-  const previous = [...group.children].filter((child) =>
-    [...child.classList].some((name) => name.startsWith('oc-annotation-')),
-  );
-  const used = new Set<Element>();
-  for (const child of [...fresh.children]) {
-    const target = previous.find(
-      (old) =>
-        !used.has(old) &&
-        old.tagName === child.tagName &&
-        old.getAttribute('class') === child.getAttribute('class'),
+  const reconcile = (parent: Element, freshParent: Element): void => {
+    const previous = [...parent.children].filter((child) =>
+      [...child.classList].some((name) => name.startsWith('oc-annotation-')),
     );
-    if (target) {
-      used.add(target);
-      for (const attr of [...target.attributes])
-        if (!child.hasAttribute(attr.name)) target.removeAttribute(attr.name);
-      for (const attr of [...child.attributes]) target.setAttribute(attr.name, attr.value);
-      target.replaceChildren(...child.childNodes);
-      group.appendChild(target);
-    } else group.appendChild(child);
-  }
-  for (const old of previous) if (!used.has(old)) old.remove();
+    const used = new Set<Element>();
+    for (const child of [...freshParent.children]) {
+      const target = previous.find(
+        (old) =>
+          !used.has(old) &&
+          old.tagName === child.tagName &&
+          old.getAttribute('class') === child.getAttribute('class'),
+      );
+      if (target) {
+        used.add(target);
+        for (const attr of [...target.attributes])
+          if (!child.hasAttribute(attr.name)) target.removeAttribute(attr.name);
+        for (const attr of [...child.attributes]) target.setAttribute(attr.name, attr.value);
+        if (target.classList.contains('oc-annotation-opacity')) reconcile(target, child);
+        else target.replaceChildren(...child.childNodes);
+        parent.appendChild(target);
+      } else parent.appendChild(child);
+    }
+    for (const old of previous) if (!used.has(old)) old.remove();
+  };
+  reconcile(group, fresh);
   for (const handle of [...group.querySelectorAll('.oc-connector-handle, .oc-anchor-handle')])
     group.appendChild(handle);
   syncNoteTargetGeometry(group);

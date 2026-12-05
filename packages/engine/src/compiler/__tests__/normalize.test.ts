@@ -203,7 +203,7 @@ describe('normalizeSpec', () => {
       const text = result.annotations[1] as TextAnnotation;
       expect(text.fontSize).toBeUndefined();
       expect(text.fontWeight).toBeUndefined();
-      expect(text.opacity).toBe(1);
+      expect(text.opacity).toBeUndefined();
 
       const range = result.annotations[2] as RangeAnnotation;
       expect(range.opacity).toBe(0.1);

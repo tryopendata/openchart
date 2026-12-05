@@ -1,5 +1,9 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { createAnnotationEditContext, previewAnnotationMove } from '@opendata-ai/openchart-engine';
+import {
+  createAnnotationEditContext,
+  previewAnnotationMove,
+  previewConnectorOffset,
+} from '@opendata-ai/openchart-engine';
 import { afterEach, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { barSpec } from '../__test-fixtures__/specs';
@@ -174,5 +178,81 @@ it('retains composited annotations during a manual update transition', () => {
   check(container);
   handle.step(handle.totalMs);
   check(container);
+  chart.destroy();
+});
+
+it('renders annotations with omitted opacity without a paint wrapper on a mounted chart', () => {
+  const noOpacity: ChartSpec = {
+    ...spec,
+    annotations: [
+      { type: 'refline', y: 15, label: 'Rule' },
+      { type: 'text', x: '2020-02-01', y: 30, text: 'Peak' },
+    ],
+  };
+  const container = createContainer(600, 400);
+  const chart = createChart(container, noOpacity, { autoResize: false });
+  for (const type of ['refline', 'text']) {
+    const group = container.querySelector(`.oc-annotation-${type}`)!;
+    expect(group.querySelector('.oc-annotation-opacity')).toBeNull();
+    expect(group.querySelector('.oc-annotation-label')).not.toBeNull();
+  }
+  chart.destroy();
+});
+
+it.each([
+  0.5,
+  undefined,
+])('retains annotation nodes and updates their geometry during previews with opacity %s', (opacity) => {
+  const next: ChartSpec = {
+    ...spec,
+    annotations: [
+      {
+        type: 'text',
+        x: '2020-02-01',
+        y: 30,
+        text: 'Peak',
+        opacity,
+        connector: { type: 'curve', arrow: true },
+        dot: true,
+        background: '#fff',
+        offset: { dx: 60, dy: -50 },
+      },
+    ],
+  };
+  const container = createContainer(600, 400);
+  const chart = createChart(container, next, { autoResize: false });
+  const group = container.querySelector<SVGElement>('.oc-annotation-text')!;
+  const selectors = [
+    '.oc-annotation-label',
+    '.oc-annotation-bg',
+    '.oc-annotation-dot',
+    'path.oc-annotation-connector',
+  ];
+  const nodes = selectors.map((selector) => group.querySelector(selector)!);
+  expect(nodes.every(Boolean)).toBe(true);
+  const attrs = [['x', 'y'], ['x', 'y'], ['cx', 'cy'], ['d']];
+  const geometry = () => nodes.map((node, i) => attrs[i].map((name) => node.getAttribute(name)));
+  const before = geometry();
+  const context = createAnnotationEditContext(chart.layout, next);
+  const ref = { type: 'annotation' as const, index: 0 };
+  updateAnnotationGeometry(
+    group,
+    previewAnnotationMove(context, ref, { dx: 20, dy: 15 }),
+    chart.layout.theme.colors.neutral.surface,
+  );
+  for (const [i, selector] of selectors.entries())
+    expect(group.querySelector(selector)).toBe(nodes[i]);
+  const moved = geometry();
+  expect(moved[0]).not.toEqual(before[0]);
+  expect(moved[1]).not.toEqual(before[1]);
+  expect(moved[3]).not.toEqual(before[3]);
+  updateAnnotationGeometry(
+    group,
+    previewConnectorOffset(context, ref, 'to', { dx: 12, dy: 8 }),
+    chart.layout.theme.colors.neutral.surface,
+  );
+  for (const [i, selector] of selectors.entries())
+    expect(group.querySelector(selector)).toBe(nodes[i]);
+  expect(geometry()[2]).not.toEqual(before[2]);
   chart.destroy();
 });
