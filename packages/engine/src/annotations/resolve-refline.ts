@@ -176,6 +176,7 @@ export function resolveRefLineAnnotation(
     stroke: annotation.stroke ?? defaultStroke,
     strokeDasharray,
     strokeWidth: annotation.strokeWidth ?? 1,
+    opacity: annotation.opacity,
     zIndex: annotation.zIndex,
   };
 

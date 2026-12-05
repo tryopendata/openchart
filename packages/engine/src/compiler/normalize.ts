@@ -148,7 +148,6 @@ export function normalizeAnnotations(
         // distinguishable from theme/default choices.
         return {
           ...ann,
-          opacity: ann.opacity ?? 1,
         };
       // Omitted ink resolves through theme tokens; authored ink stays intact.
       case 'range':
@@ -163,7 +162,6 @@ export function normalizeAnnotations(
             ann.labelPlacement ?? (ann.labelAnchor === undefined ? 'auto' : undefined),
           style: ann.style ?? 'dashed',
           strokeWidth: ann.strokeWidth ?? 1,
-          opacity: ann.opacity ?? 0.8,
         };
       default:
         return ann;
