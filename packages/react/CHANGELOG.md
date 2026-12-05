@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.11.0](https://github.com/tryopendata/openchart/compare/core-v9.10.0...core-v9.11.0) (2026-12-05)
+
+### Added
+
+- `timeUnit` transforms take `utc: true` to read offset-less ISO text as UTC and take components with UTC getters, so a date like `2024-01-01` no longer shifts a period in negative-offset time zones (#174). `output: 'start'` returns the period's first day as ISO date text for truncating units, and the new units `yearquarter` and `yearweek` group by quarter and by week. Defaults are unchanged.
+- A `downsample` transform (`{ downsample: { points, x, y, groupby? } }`) thins each series to `points` rows with Largest-Triangle-Three-Buckets, keeping the first, last and peak points, per group and per `y` field, in input order.
+- The `window` transform takes `frame: [before, after]` (rows; `null` is unbounded; default `[null, 0]`) and the frame aggregates `mean`, `sum`, `min`, `max` and `count`.
+
+### Fixed
+
+- Window transforms parse sort keys once per row and look up rank ties in a map, so a 20,000-row partitioned window runs in about 19 ms instead of 185 ms, with identical output.
+
 ## [9.10.0](https://github.com/tryopendata/openchart/compare/core-v9.9.0...core-v9.10.0) (2026-12-02)
 
 ### Added
