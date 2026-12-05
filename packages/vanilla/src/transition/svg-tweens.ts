@@ -244,6 +244,7 @@ export function buildLineTweens(
       tweens.push({
         tweenType: 'line',
         kind: 'exit',
+        seriesKey: prev.seriesKey,
         el: ghost,
         fromPts: next.points, // placeholder, not used for path
         toPts: next.points,
@@ -300,6 +301,7 @@ export function buildLineTweens(
         tweens.push({
           tweenType: 'line',
           kind: 'exit',
+          seriesKey: prev.seriesKey,
           el: ghost,
           fromPts: prev.points,
           toPts: prev.points,
@@ -390,6 +392,7 @@ export function buildLineTweens(
     tweens.push({
       tweenType: 'line',
       kind: 'exit',
+      seriesKey: prev.seriesKey,
       el: ghost,
       fromPts: prev.points,
       toPts: prev.points,

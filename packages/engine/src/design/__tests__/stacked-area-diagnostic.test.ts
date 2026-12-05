@@ -109,6 +109,26 @@ describe('area.stacked-flat', () => {
     ]);
   });
 
+  it.each([
+    'shared',
+    'independent',
+  ] as const)('reports an inherited stack once on %s y axes', (y) => {
+    const input = area({ A: [60, 61], B: [39, 39] }, 'zero');
+    const reports: DesignDiagnostic[] = [];
+    compileLayer(
+      {
+        data: input.data,
+        encoding: input.encoding,
+        layer: [{ mark: 'area' }, { mark: 'area' }],
+        resolve: { scale: { y } },
+        endpointLabels: false,
+        legend: { show: false },
+      },
+      { ...dimensions, onDiagnostic: (report) => reports.push(report) },
+    );
+    expect(reports.filter((report) => report.code === warning.code)).toEqual([warning]);
+  });
+
   it('reports a nested area at its authored path even when it is the only leaf', () => {
     const input = area({ A: [60, 61], B: [39, 39] }, 'zero');
     const reports: DesignDiagnostic[] = [];

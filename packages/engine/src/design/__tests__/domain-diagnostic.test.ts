@@ -1,4 +1,9 @@
-import type { ChartSpec, DesignDiagnostic, ScaleConfig } from '@opendata-ai/openchart-core';
+import type {
+  ChartSpec,
+  DesignDiagnostic,
+  LayerSpec,
+  ScaleConfig,
+} from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer, diagnoseChart } from '../../index';
 
@@ -21,6 +26,58 @@ function diagnostics(input: ChartSpec) {
 }
 
 describe('authored domains hiding observations', () => {
+  const domain = spec({ domain: [0, 500] }, [10, 501]);
+  const inside = spec(undefined, [10, 20]);
+  const outside = spec(undefined, [10, 501]);
+  const inherited = { mark: 'bar' } as const;
+  it.each([
+    {
+      name: 'root',
+      input: {
+        encoding: domain.encoding,
+        layer: [outside, outside].map(({ data }) => ({ ...inherited, data })),
+      },
+      path: '/encoding/y/scale',
+    },
+    {
+      name: 'sibling leaf',
+      input: { layer: [outside, { ...inside, encoding: domain.encoding }] },
+      path: '/layer/1/encoding/y/scale',
+    },
+    {
+      name: 'intermediate layer',
+      input: {
+        layer: [
+          inside,
+          { encoding: domain.encoding, data: outside.data, layer: [inherited, inherited] },
+        ],
+      },
+      path: '/layer/1/encoding/y/scale',
+    },
+  ] satisfies {
+    name: string;
+    input: LayerSpec;
+    path: string;
+  }[])('reports a domain from the $name once at its authored path', ({ input, path }) => {
+    const reports: DesignDiagnostic[] = [];
+    const layout = compileLayer(input, {
+      width: 680,
+      height: 400,
+      onDiagnostic: (report) => reports.push(report),
+    });
+    expect(reports.filter(({ code }) => code === 'data.outside-domain')).toEqual([
+      {
+        code: 'data.outside-domain',
+        path,
+        severity: 'warning',
+        status: 'failed',
+        origin: 'author',
+        viewport: layout.dimensions,
+        message: '1 observation falls outside the y axis domain (0 to 500).',
+      },
+    ]);
+  });
+
   it('reports out-of-domain observations at the nested leaf that contains them', () => {
     const input = spec({ domain: [0, 500] }, [10, 501]);
     const reports: DesignDiagnostic[] = [];

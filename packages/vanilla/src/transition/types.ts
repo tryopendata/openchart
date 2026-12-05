@@ -126,6 +126,8 @@ export interface RectTween {
 
 export interface LineTween {
   pointKeys?: string[];
+  /** Label series carried by an outgoing line, whose DOM key is stripped. */
+  seriesKey?: string;
   tweenType: 'line';
   kind: 'update' | 'enter' | 'exit';
   el: SVGElement;
