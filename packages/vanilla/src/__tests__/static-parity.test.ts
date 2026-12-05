@@ -79,6 +79,7 @@ describe('static element tree serialization parity', () => {
  *   openchart.steamfield.io; rc.2 read "OpenData" and linked to tryopendata.ai.
  *   Only the text and link are rewritten here; the position is unchanged.
  * - #172: unwrap the named graphic and restore its semantics to the root.
+ * - #167: chrome uses proportional figures.
  */
 const RC2_LIGHT_PALETTES = {
   categorical: ['#06b6d4', '#e29e47', '#4170cb', '#b2417f', '#3ca368', '#a584dc'],
@@ -102,6 +103,9 @@ const ROLE_CLASSES = new Set([
   'oc-byline',
   'oc-footer',
   'oc-brand',
+  'oc-watermark',
+  'oc-footnotes',
+  'oc-series-summary',
   'oc-eyebrow-dot',
   'oc-metrics',
   'oc-metric-label',
@@ -192,7 +196,8 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
     // The race selector has no effect on the map fixtures.
     style.textContent = style.textContent
       .replace(', svg.oc-race {', ' {')
-      .replace(/svg\.oc-race \{[^}]*\}\n/, '');
+      .replace(/svg\.oc-race \{[^}]*\}\n/, '')
+      .replace(/^\.oc-eyebrow, \.oc-title, [^{]+\{ font-variant-numeric: normal;\}\n/m, '');
   }
   const legacyNodes = [legacyRoot, ...legacyRoot.querySelectorAll('*')];
   [root, ...root.querySelectorAll('*')].forEach((el, i) => {

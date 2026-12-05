@@ -221,7 +221,7 @@ export function loadStaticFonts(fonts: StaticFont[]) {
     return variation;
   }
 
-  const measure: MeasureTextFn = (text, fontSize, weight, family) => {
+  const measure: MeasureTextFn = (text, fontSize, weight, family, numeric) => {
     if (typeof text !== 'string' || !Number.isFinite(fontSize) || fontSize <= 0)
       throw new StaticFontError(
         '(measurement)',
@@ -230,9 +230,11 @@ export function loadStaticFonts(fonts: StaticFont[]) {
     try {
       const font = select(family, weight, 'normal', fontSize);
       const lines = text.split('\n');
+      const features = { tnum: numeric === 'tabular-nums' };
       return {
         width:
-          (Math.max(...lines.map((line) => shapeStaticText(font, line).advanceWidth)) * fontSize) /
+          (Math.max(...lines.map((line) => shapeStaticText(font, line, features).advanceWidth)) *
+            fontSize) /
           font.unitsPerEm,
         height:
           (((font.ascent - font.descent + font.lineGap) * fontSize) / font.unitsPerEm) *
@@ -252,6 +254,7 @@ export function loadStaticFonts(fonts: StaticFont[]) {
 /**
  * Measure shaped advance widths in supplied fonts, including variable wght.
  * Uses the first supplied family in the CSS stack, else the first font's family.
+ * Pass `tabular-nums` as the fifth argument for tabular figures.
  * Missing glyphs retain the font's .notdef advance rather than reporting zero.
  * @throws StaticFontError for empty fonts, invalid descriptors or corrupt bytes.
  */

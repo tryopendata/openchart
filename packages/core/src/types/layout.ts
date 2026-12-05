@@ -2357,6 +2357,8 @@ export type MeasureTextFn = (
   fontWeight?: number,
   /** Font family override for this measurement. */
   fontFamily?: string,
+  /** Numeric variant to measure. Static rendering fills omitted values with the SVG root's variant. */
+  fontVariantNumeric?: 'normal' | 'tabular-nums',
 ) => { width: number; height: number };
 
 /**

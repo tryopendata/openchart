@@ -72,6 +72,21 @@ export function applyTextStyle(el: SVGElement, style: TextStyle): void {
 }
 
 type RoleStyles = Record<string, Record<string, string | number>>;
+/** SVG prose roles from chrome.css, shared by standalone SVG and exports. */
+export const PROPORTIONAL_CHROME_ROLES = [
+  'oc-eyebrow',
+  'oc-title',
+  'oc-subtitle',
+  'oc-source',
+  'oc-byline',
+  'oc-footer',
+  'oc-brand',
+  'oc-watermark',
+  'oc-footnotes',
+  'oc-series-summary',
+  'oc-metric-label',
+];
+
 function roleStyles(theme: ResolvedTheme): RoleStyles {
   const { colors, fonts, chrome } = theme;
   const muted = colors.axis;
@@ -139,6 +154,8 @@ function roleStyles(theme: ResolvedTheme): RoleStyles {
   };
   roles['oc-byline'] = roles['oc-source'];
   roles['oc-footer'] = roles['oc-source'];
+  for (const role of PROPORTIONAL_CHROME_ROLES)
+    roles[role] = { ...roles[role], 'font-variant-numeric': 'normal' };
   return roles;
 }
 /** Resolve class defaults while keeping engine-authored attributes and inline styles. */

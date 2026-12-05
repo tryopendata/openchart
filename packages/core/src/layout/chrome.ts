@@ -254,17 +254,22 @@ function measuredWatermark(
 }
 
 /**
- * Wraps a measurer so text in the theme's body family is measured with no explicit family,
- * letting the adapter use the host's font as it did before chrome families existed. An element
- * that explicitly sets the body family is treated the same way, so a host CSS family wins for it.
+ * Measure chrome with proportional figures. For the theme's body family, let
+ * the adapter resolve the effective font from the host.
  */
-function inheritBodyFamily(
+function measureProportionalChrome(
   measureText: MeasureTextFn | undefined,
   bodyFamily: string,
 ): MeasureTextFn | undefined {
   return measureText
     ? (text, fontSize, fontWeight, fontFamily) =>
-        measureText(text, fontSize, fontWeight, fontFamily === bodyFamily ? undefined : fontFamily)
+        measureText(
+          text,
+          fontSize,
+          fontWeight,
+          fontFamily === bodyFamily ? undefined : fontFamily,
+          'normal',
+        )
     : undefined;
 }
 
@@ -303,7 +308,7 @@ export function computeChrome(
   bottomLegendHeight: number = 0,
   crampedTitle: boolean = false,
 ): ResolvedChrome {
-  const measureText = inheritBodyFamily(measureTextFn, theme.fonts.family);
+  const measureText = measureProportionalChrome(measureTextFn, theme.fonts.family);
   const logo =
     chromeMode === 'full' &&
     width >= BRAND_MIN_WIDTH &&

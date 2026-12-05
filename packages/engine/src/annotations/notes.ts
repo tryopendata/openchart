@@ -19,8 +19,8 @@ export function wrapAnnotationNotes(
   const weight = theme.fonts.weights.normal;
   const maxWidth = Math.max(1, width - 2 * theme.spacing.padding);
   const measure = (text: string, style: { fontSize: number; fontWeight?: number | string }) =>
-    measureText?.(text, style.fontSize, Number(style.fontWeight) || weight).width ??
-    estimateTextWidth(text, style.fontSize, Number(style.fontWeight) || weight);
+    measureText?.(text, style.fontSize, Number(style.fontWeight) || weight, undefined, 'normal')
+      .width ?? estimateTextWidth(text, style.fontSize, Number(style.fontWeight) || weight);
   return notes.map((note) => {
     const lines = wrapAnnotationText(
       `${note.index}. ${note.text}${note.subtitle ? `\n${note.subtitle}` : ''}`,
@@ -61,7 +61,8 @@ export function annotationNoteCapacity(
   const size = theme.fonts.sizes.small;
   const weight = theme.fonts.weights.normal;
   const measure = (text: string) =>
-    measureText?.(text, size, weight).width ?? estimateTextWidth(text, size, weight);
+    measureText?.(text, size, weight, undefined, 'normal').width ??
+    estimateTextWidth(text, size, weight);
   let widestIndex = 1;
   for (let index = 2; index <= texts.length; index++) {
     if (measure(`${index}. `) > measure(`${widestIndex}. `)) widestIndex = index;

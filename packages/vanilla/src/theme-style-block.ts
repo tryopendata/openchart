@@ -17,7 +17,7 @@
 
 import type { ResolvedTheme } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, CSS_TOKENS, cssTokenDefault } from '@opendata-ai/openchart-core';
-import { SVG_NS } from './renderers/svg-dom';
+import { PROPORTIONAL_CHROME_ROLES, SVG_NS } from './renderers/svg-dom';
 
 /**
  * Build the theme `<style>` block CSS text for a resolved theme. Sets the
@@ -62,10 +62,10 @@ export function buildThemeStyleBlock(theme: ResolvedTheme, rootId?: string): str
   ];
 
   const rules = [
-    // Tabular figures everywhere in the chart's own text: axis ticks, value
-    // labels and legend entries all line up column-wise.
+    // Tabular figures keep ticks, values and legend entries aligned.
     `svg.oc-chart, svg.oc-map, svg.oc-tilemap, svg.oc-barlist, svg.oc-race { ${props.join('; ')}; font-variant-numeric: tabular-nums; }`,
     `svg.oc-race { font-variant-numeric: normal; direction: ltr; }`,
+    `${PROPORTIONAL_CHROME_ROLES.map((role) => `.${role}`).join(', ')} { font-variant-numeric: normal; }`,
     `.oc-chrome { font-family: var(--oc-font-family); }`,
     `.oc-eyebrow { font-size: var(--oc-eyebrow-size); font-weight: var(--oc-eyebrow-weight); letter-spacing: var(--oc-eyebrow-tracking); text-transform: uppercase; fill: var(--oc-accent); }`,
     `.oc-title { font-size: var(--oc-title-size); font-weight: var(--oc-title-weight); letter-spacing: var(--oc-title-tracking); fill: var(--oc-text); }`,

@@ -50,7 +50,7 @@ export function renderChromeElement(
   const renderedText = uppercase ? content.toUpperCase() : content;
   const family = element.style.fontFamily === ctx.bodyFamily ? undefined : element.style.fontFamily;
   const measureChromeText: MeasureTextFn | undefined = measureText
-    ? (text, size, weight) => measureText(text, size, weight, family)
+    ? (text, size, weight) => measureText(text, size, weight, family, 'normal')
     : undefined;
 
   const lines = wrapText(
@@ -68,9 +68,9 @@ export function renderChromeElement(
     truncated = true;
     lines.length = element.maxLines;
     const lastIndex = element.maxLines - 1;
-    const measure = measureText
+    const measure = measureChromeText
       ? (text: string, fontSize: number, fontWeight?: number) =>
-          measureText(text, fontSize, fontWeight, family).width
+          measureChromeText(text, fontSize, fontWeight).width
       : undefined;
     // Content was dropped, so the last kept line always gets an ellipsis.
     // Append it first, then shrink to fit maxWidth if the combined string
@@ -151,7 +151,7 @@ export function renderChromeRuleAndEyebrow(
       eyebrow.style.fontFamily === ctx.bodyFamily ? undefined : eyebrow.style.fontFamily;
     const text = chromeText(eyebrow).toUpperCase();
     const measure: MeasureTextFn | undefined = measureText
-      ? (value, size, weight) => measureText(value, size, weight, family)
+      ? (value, size, weight) => measureText(value, size, weight, family, 'normal')
       : undefined;
     const lines = wrapText(
       text,
