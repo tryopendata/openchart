@@ -3889,6 +3889,18 @@
             "type": "string"
           },
           "description": "Fields to partition (group) by. Each group is windowed independently."
+        },
+        "frame": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Row offsets within the partition for aggregate ops; null is unbounded. Defaults to [null, 0]. Other ops ignore this frame."
         }
       },
       "required": [
@@ -3932,7 +3944,12 @@
         "pct_change",
         "cumsum",
         "rank",
-        "first_value"
+        "first_value",
+        "mean",
+        "sum",
+        "min",
+        "max",
+        "count"
       ],
       "description": "Window operation types for computing values relative to other rows."
     },

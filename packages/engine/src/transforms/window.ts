@@ -1,6 +1,7 @@
 /**
  * Window transform: computes values relative to other rows in sort order
- * within a partition (lag, lead, diff, pct_change, cumsum, rank, first_value).
+ * within a partition (lag, lead, diff, pct_change, cumsum, rank, first_value,
+ * mean, sum, min, max, count).
  *
  * Follows the same grouping pattern as aggregate.ts, but preserves all
  * input rows and appends computed fields rather than collapsing groups.
@@ -9,6 +10,7 @@
 import type { DataRow, WindowTransform } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { groupKey } from './aggregate';
+import { frameAggregate, isWindowFrame, windowFrameErrorDetail } from './window-frame';
 
 /**
  * Try to parse a value as a date, returning its timestamp if valid.
@@ -31,25 +33,15 @@ function tryParseDate(val: unknown): number {
  * 2. If both are numeric, compare as numbers
  * 3. Otherwise lexicographic string comparison
  */
-function compareValues(a: unknown, b: unknown, order: 'ascending' | 'descending'): number {
+function compareValues(
+  a: { date: number; number: number; text: string },
+  b: { date: number; number: number; text: string },
+  order: 'ascending' | 'descending',
+): number {
   const dir = order === 'descending' ? -1 : 1;
-
-  // Try dates first
-  const dateA = tryParseDate(a);
-  const dateB = tryParseDate(b);
-  if (!Number.isNaN(dateA) && !Number.isNaN(dateB)) {
-    return dir * (dateA - dateB);
-  }
-
-  // Try numeric comparison
-  const numA = Number(a);
-  const numB = Number(b);
-  if (Number.isFinite(numA) && Number.isFinite(numB)) {
-    return dir * (numA - numB);
-  }
-
-  // Fallback to string comparison
-  return dir * String(a ?? '').localeCompare(String(b ?? ''));
+  if (!Number.isNaN(a.date) && !Number.isNaN(b.date)) return dir * (a.date - b.date);
+  if (Number.isFinite(a.number) && Number.isFinite(b.number)) return dir * (a.number - b.number);
+  return dir * a.text.localeCompare(b.text);
 }
 
 /**
@@ -62,17 +54,28 @@ function compareValues(a: unknown, b: unknown, order: 'ascending' | 'descending'
  * @param data - Input rows.
  * @param transform - Window transform definition.
  * @returns Rows with computed window fields appended.
+ * @throws {TypeError} If the frame is invalid.
  */
 export function runWindow(data: DataRow[], transform: WindowTransform): DataRow[] {
+  if (transform.frame !== undefined && !isWindowFrame(transform.frame))
+    throw new TypeError(`Window frame ${windowFrameErrorDetail(transform.frame)}`);
   if (data.length === 0) return [];
 
   const { window: windowDefs, sort, groupby = [] } = transform;
+  const hasRank = windowDefs.some((def) => def.op === 'rank');
 
   // Track original indices so we can restore input order
-  const indexed = data.map((row, i) => ({ row, originalIndex: i }));
+  const indexed = data.map((row, i) => ({
+    row,
+    originalIndex: i,
+    keys: sort.map((s) => {
+      const value = row[s.field];
+      return { date: tryParseDate(value), number: Number(value), text: String(value ?? '') };
+    }),
+  }));
 
   // Group rows by groupby fields
-  const groups = new Map<string, { row: DataRow; originalIndex: number }[]>();
+  const groups = new Map<string, typeof indexed>();
   for (const entry of indexed) {
     const key = groupby.length > 0 ? groupKey(entry.row, groupby) : '';
     const existing = groups.get(key);
@@ -89,19 +92,36 @@ export function runWindow(data: DataRow[], transform: WindowTransform): DataRow[
   for (const groupEntries of groups.values()) {
     // Sort the group entries by the sort fields
     const sorted = [...groupEntries].sort((a, b) => {
-      for (const s of sort) {
-        const cmp = compareValues(a.row[s.field], b.row[s.field], s.order ?? 'ascending');
+      for (let k = 0; k < sort.length; k++) {
+        const cmp = compareValues(a.keys[k], b.keys[k], sort[k].order ?? 'ascending');
         if (cmp !== 0) return cmp;
       }
       return 0;
     });
 
+    const aggregates = windowDefs.map((def) =>
+      ['mean', 'sum', 'min', 'max', 'count'].includes(def.op)
+        ? frameAggregate(
+            sorted.map((entry) => entry.row),
+            def,
+            transform.frame ?? [null, 0],
+          )
+        : undefined,
+    );
+
+    // Rank copies the rank of the first earlier row whose sort values are all String-equal.
+    const firstTie = new Map<string, number>();
+
     // Compute window operations for each row in sorted order
     for (let i = 0; i < sorted.length; i++) {
       const entry = sorted[i];
       const outRow: DataRow = { ...entry.row };
+      const tieKey = hasRank
+        ? JSON.stringify(sort.map((s) => String(entry.row[s.field])))
+        : undefined;
+      const firstIndex = tieKey === undefined ? undefined : firstTie.get(tieKey);
 
-      for (const def of windowDefs) {
+      for (const [defIndex, def] of windowDefs.entries()) {
         const offset = def.offset ?? 1;
         let computed: unknown = null;
 
@@ -150,17 +170,15 @@ export function runWindow(data: DataRow[], transform: WindowTransform): DataRow[
             break;
           }
           case 'rank': {
-            let rank = i + 1;
-            for (let j = 0; j < i; j++) {
-              const isTie = sort.every(
-                (s) => String(sorted[j].row[s.field]) === String(entry.row[s.field]),
-              );
-              if (isTie) {
-                rank = result[sorted[j].originalIndex]?.[def.as] as number;
-                break;
-              }
-            }
-            computed = rank;
+            computed = firstIndex === undefined ? i + 1 : result[firstIndex]?.[def.as];
+            break;
+          }
+          case 'mean':
+          case 'sum':
+          case 'min':
+          case 'max':
+          case 'count': {
+            computed = aggregates[defIndex]?.[i];
             break;
           }
           case 'first_value': {
@@ -175,6 +193,8 @@ export function runWindow(data: DataRow[], transform: WindowTransform): DataRow[
       }
 
       result[entry.originalIndex] = outRow;
+      if (tieKey !== undefined && firstIndex === undefined)
+        firstTie.set(tieKey, entry.originalIndex);
     }
   }
 

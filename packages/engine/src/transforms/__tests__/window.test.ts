@@ -333,3 +333,102 @@ describe('window comparisons require measured values', () => {
     ]);
   });
 });
+
+describe('window sorting compatibility', () => {
+  it('preserves mixed date, numeric, text and null sort precedence', () => {
+    expect(
+      runTransforms(
+        [
+          { key: '2024-01-01' },
+          { key: 10 },
+          { key: 'text' },
+          { key: null },
+          { key: '9' },
+          { key: '2023-01-01' },
+        ],
+        [{ window: [{ op: 'lag', field: 'key', as: 'prev' }], sort: [{ field: 'key' }] }],
+      ),
+    ).toEqual([
+      { key: '2024-01-01', prev: '2023-01-01' },
+      { key: 10, prev: null },
+      { key: 'text', prev: '9' },
+      { key: null, prev: null },
+      { key: '9', prev: '2024-01-01' },
+      { key: '2023-01-01', prev: 10 },
+    ]);
+  });
+  it('assigns the same competition rank to three ties after a different row', () => {
+    expect(
+      runTransforms(
+        [{ key: 1 }, { key: 2 }, { key: 2 }, { key: 2 }, { key: 3 }],
+        [{ window: [{ op: 'rank', field: 'key', as: 'rank' }], sort: [{ field: 'key' }] }],
+      ),
+    ).toEqual([
+      { key: 1, rank: 1 },
+      { key: 2, rank: 2 },
+      { key: 2, rank: 2 },
+      { key: 2, rank: 2 },
+      { key: 3, rank: 5 },
+    ]);
+  });
+});
+
+describe('window rank and date ordering compatibility', () => {
+  it('ranks nonadjacent string-equal nulls as the original scan does', () => {
+    expect(
+      runTransforms(
+        [{ key: null }, { key: null }, { key: 0 }, { key: null }],
+        [{ window: [{ op: 'rank', field: 'key', as: 'rank' }], sort: [{ field: 'key' }] }],
+      ),
+    ).toEqual([
+      { key: null, rank: 1 },
+      { key: null, rank: 1 },
+      { key: 0, rank: 3 },
+      { key: null, rank: 1 },
+    ]);
+  });
+  it('ranks nonadjacent ties among mixed null, number and string values', () => {
+    expect(
+      runTransforms(
+        [{ key: null }, { key: 0 }, { key: null }, { key: '0' }, { key: null }],
+        [{ window: [{ op: 'rank', field: 'key', as: 'rank' }], sort: [{ field: 'key' }] }],
+      ),
+    ).toEqual([
+      { key: null, rank: 1 },
+      { key: 0, rank: 2 },
+      { key: null, rank: 1 },
+      { key: '0', rank: 2 },
+      { key: null, rank: 1 },
+    ]);
+  });
+  it('does not confuse separators inside distinct multi-field tie keys', () => {
+    expect(
+      runTransforms(
+        [
+          { a: 'x,y', b: 'z' },
+          { a: 'x', b: 'y,z' },
+        ],
+        [
+          {
+            window: [{ op: 'rank', field: 'a', as: 'rank' }],
+            sort: [{ field: 'a' }, { field: 'b' }],
+          },
+        ],
+      ),
+    ).toEqual([
+      { a: 'x,y', b: 'z', rank: 2 },
+      { a: 'x', b: 'y,z', rank: 1 },
+    ]);
+  });
+  it('sorts parseable dates by date when their text order disagrees', () => {
+    expect(
+      runTransforms(
+        [{ date: '2020-10-01' }, { date: '2020-9-01' }],
+        [{ window: [{ op: 'rank', field: 'date', as: 'rank' }], sort: [{ field: 'date' }] }],
+      ),
+    ).toEqual([
+      { date: '2020-10-01', rank: 2 },
+      { date: '2020-9-01', rank: 1 },
+    ]);
+  });
+});

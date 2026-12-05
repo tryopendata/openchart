@@ -7,6 +7,7 @@ import {
   type MarkType,
 } from '@opendata-ai/openchart-core';
 import { hasTimeEncoding } from '../../playback/time-spec';
+import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
 import { validateFrame } from './frame';
@@ -239,13 +240,25 @@ export function validateChartSpec(
   // radius conversion, before they render as chart-swallowing discs.
   validatePointSize(spec, errors);
 
-  // Near-miss: VL's string expression form of calculate. A restricted string
-  // grammar is deliberately not supported (decision: structured form only);
-  // point authors at the structured equivalent instead.
   if (Array.isArray(spec.transform)) {
     const transforms = spec.transform as Record<string, unknown>[];
     for (let i = 0; i < transforms.length; i++) {
       const t = transforms[i];
+      if (
+        t &&
+        typeof t === 'object' &&
+        'window' in t &&
+        t.frame !== undefined &&
+        !isWindowFrame(t.frame)
+      ) {
+        errors.push({
+          message: `Spec error: transform[${i}].frame ${windowFrameErrorDetail(t.frame)}`,
+          path: jsonPointer('transform', i, 'frame'),
+          code: 'INVALID_TYPE',
+          suggestion: 'Use [start, end] row offsets, with null for an unbounded edge.',
+        });
+      }
+      // Near-miss: calculate accepts a structured expression, not a VL string expression.
       if (t && typeof t === 'object' && typeof t.calculate === 'string') {
         errors.push({
           message: `Spec error: transform[${i}].calculate must be a structured expression object, not a string`,
