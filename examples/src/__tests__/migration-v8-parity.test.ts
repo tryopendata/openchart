@@ -1034,6 +1034,9 @@ const RETIRED_LABELS =
   'RFC 8.1 "End-of-line labels": v9 retires per-mark line-end labels and migration ' +
   'rewrites them to a label-only endpoint column, which has no per-label font settings ' +
   'and reserves its own column beside the plot';
+const STACKED_BAND_LABELS =
+  'Stacked areas label their bands at the last x by default (v8 used a legend); the ' +
+  'label column takes room beside the plot. endpointLabels: false restores the legend';
 
 const SANKEY_ON_FLOW =
   'v9 sankey phone layout (CHANGELOG Unreleased): when outside label gutters would leave ' +
@@ -1097,6 +1100,23 @@ const STYLE_ALLOWLIST: Record<string, { reason: string; style: string[]; geometr
   '../gallery/showcase.stories.tsx.sankeySpec': sankeyOnFlow(14, [6, 7, 8]),
   '../testing/fixtures-misc.stories.tsx.energyFlowSpec': sankeyOnFlow(14, [6, 7, 8]),
   '../testing/fixtures-misc.stories.tsx.compactSpec': sankeyOnFlow(14, [6, 7, 8]),
+  '../gallery/charts-line-area.stories.tsx.stackedAreaSpec': {
+    reason: STACKED_BAND_LABELS,
+    style: ['endpointLabels'],
+    geometry: ['area', 'axes', 'endpointLabels', 'marks'],
+  },
+  '../gallery/showcase.stories.tsx.stackedAreaSpec': {
+    reason: STACKED_BAND_LABELS,
+    style: ['endpointLabels', 'legends'],
+    geometry: ['annotations', 'area', 'axes', 'endpointLabels', 'legend', 'marks'],
+  },
+  '../testing/fixtures-lines.stories.tsx.multiSeriesAreaOverlapSpec': {
+    reason:
+      'Overlapping areas with 3+ series and no highlight draw lines only: the per-series ' +
+      'gradient fills that muddied each other are gone (markDef.fillOpacity restores a fill)',
+    style: [0, 1, 2, 3].flatMap((i) => [`marks.${i}.fill`, `marks.${i}.fillOpacity`]),
+    geometry: [],
+  },
 };
 /**
  * Style paths allowed to differ in every fixture, each with its reason. Endpoint
