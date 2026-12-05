@@ -1,6 +1,7 @@
 import {
   adaptTheme,
   isLayerSpec,
+  isRaceSpec,
   mergeThemeConfig,
   type ResolvedTheme,
   resolveTheme,
@@ -71,6 +72,7 @@ export async function renderStaticPNG(
     );
   const { fonts: suppliedFonts, scale: _scale, ...renderOptions } = options;
   const fonts = loadStaticFonts(suppliedFonts);
+  const defaultNumeric = isRaceSpec(spec) ? 'normal' : 'tabular-nums';
   let resolvedTheme: ResolvedTheme | undefined;
   const getTheme = () => {
     if (!resolvedTheme) {
@@ -83,8 +85,8 @@ export async function renderStaticPNG(
   };
   const { svg } = renderStaticParts(spec, {
     ...renderOptions,
-    measureText: (text, size, weight, family) =>
-      fonts.measure(text, size, weight, family ?? getTheme().fonts.family),
+    measureText: (text, size, weight, family, numeric = defaultNumeric) =>
+      fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric),
   });
   const root = svg as unknown as StaticElement;
   // Maps use the same CSS theme block as browser exports. Resolve its roles
@@ -255,11 +257,7 @@ function outlineText(root: StaticElement, fonts: ReturnType<typeof loadStaticFon
           try {
             const spacing = length(inherited(el, 'letter-spacing', '0'), size);
             const features = {
-              // Inter's tabular figures include a wide hyphen for numbers.
-              // Use proportional shaping for word hyphens, as measurement does.
-              tnum:
-                !/\p{L}\p{M}*-|-\p{L}/u.test(node.data) &&
-                inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
+              tnum: inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
               ...(spacing ? { liga: false, clig: false, dlig: false, hlig: false } : {}),
             };
             const run = shapeStaticText(font, node.data, features);

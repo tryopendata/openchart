@@ -4,6 +4,7 @@ import { Resvg } from '@cf-wasm/resvg/node';
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type Element, Window } from 'happy-dom';
 import { expect, it, vi } from 'vitest';
+import { renderStaticSVG } from '../static';
 import { createFontMeasure, renderStaticPNG, type StaticFont } from '../static-png-entry';
 
 const title = 'Year-over-year e-mail';
@@ -31,23 +32,12 @@ function translationX(element: Element | null) {
   return Number(element?.getAttribute('transform')?.match(/translate\(([^ ]+) /)?.[1]);
 }
 
-// Side bearings in raw font units from FontTools static instances of the fixture
-// at opsz 23 and each weight, shaped by HarfBuzz with proportional punctuation.
-// The browser advances are Chromium canvas measurements with the same font bytes.
-it.each([
-  { weight: 400, left: 129, right: [128, 118, 128], browserWidth: 227.76513671875 },
-  { weight: 600, left: 129, right: [129, 112, 129], browserWidth: 235.9759063720703 },
-])('draws proportional title hyphens at weight $weight', async ({
-  weight,
-  left,
-  right,
-  browserWidth,
-}) => {
-  const spec: ChartSpec = {
+function lineSpec(weight: number): ChartSpec {
+  return {
     mark: 'line',
     data: [
-      { x: 'a', y: 1 },
-      { x: 'b', y: 2 },
+      { x: '-12', y: 1 },
+      { x: '12 34', y: 2 },
     ],
     encoding: { x: { field: 'x', type: 'ordinal' }, y: { field: 'y', type: 'quantitative' } },
     chrome: { title },
@@ -56,7 +46,9 @@ it.each([
       chrome: { title: { fontWeight: weight, align: 'center' } },
     },
   };
+}
 
+async function outlinedSVG(spec: ChartSpec) {
   // Inspect the geometry sent to the real rasterizer, before pixel rounding.
   const rasterize = vi.spyOn(Resvg, 'async');
   let svg: string | Uint8Array | undefined;
@@ -68,7 +60,28 @@ it.each([
   }
   expect(typeof svg).toBe('string');
   const { DOMParser } = new Window();
-  const outlined = new DOMParser().parseFromString(String(svg), 'image/svg+xml');
+  return new DOMParser().parseFromString(String(svg), 'image/svg+xml');
+}
+
+// FontTools static instances at opsz 23, shaped by HarfBuzz with proportional
+// punctuation. The live SVG is covered separately in chrome-numerals.spec.ts.
+it.each([
+  { weight: 400, left: 129, right: [128, 118, 128], proportionalWidth: 227.798828125 },
+  { weight: 600, left: 129, right: [129, 112, 129], proportionalWidth: 235.98583984375 },
+])('draws proportional title hyphens at weight $weight', async ({
+  weight,
+  left,
+  right,
+  proportionalWidth,
+}) => {
+  const spec = lineSpec(weight);
+  const { DOMParser } = new Window();
+  const svg = renderStaticSVG(spec, { width: 400, height: 200 });
+  const standalone = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  expect(standalone.querySelector('.oc-title')?.getAttribute('style')).toContain(
+    'font-variant-numeric: normal',
+  );
+  const outlined = await outlinedSVG(spec);
   const paths = outlined.querySelectorAll('[data-chrome-key="title"] path');
   const tracking = Number(
     outlined
@@ -95,5 +108,51 @@ it.each([
     -2 * translationX(paths[0].parentElement) - tracking * titleSize * title.length;
   const measuredWidth = createFontMeasure(fonts)(title, titleSize, weight).width;
   expect(Math.abs(drawnWidth - measuredWidth)).toBeLessThan(tolerance * factor);
-  expect(Math.abs(drawnWidth - browserWidth)).toBeLessThan(1);
+  expect(Math.abs(drawnWidth - proportionalWidth)).toBeLessThan(1);
+});
+
+it.each([
+  { text: '-12', tabularAdvance: 3984 },
+  { text: '12 34', tabularAdvance: 5862 },
+])('draws and measures axis tick "$text" with tabular advances', async ({
+  text,
+  tabularAdvance,
+}) => {
+  const outlined = await outlinedSVG(lineSpec(600));
+  const paths = outlined.querySelectorAll(`.oc-axis-tick[data-tick-key="${text}"] path`);
+  const size = 12;
+  const drawnWidth = -2 * translationX(paths[0].parentElement);
+  const measure = createFontMeasure(fonts);
+  const measured = measure(text, size, 400, 'Inter', 'tabular-nums');
+  const expectedWidth = (tabularAdvance * size) / unitsPerEm;
+  expect(drawnWidth).toBeCloseTo(expectedWidth, 5);
+  expect(measured.width).toBeCloseTo(drawnWidth, 5);
+  expect(Reflect.apply(measure, undefined, [text, size, 400, 'Inter', 'invalid'])).toEqual(
+    measure(text, size, 400, 'Inter'),
+  );
+});
+
+it('fits a numeric title proportionally and leaves room for a tabular axis label', async () => {
+  const heading = '-12 -12 -12 -12 -12 -12 -12 -12';
+  const label = '-12 -12 -12';
+  const outlined = await outlinedSVG({
+    ...lineSpec(600),
+    mark: 'bar',
+    data: [
+      { x: 1, y: label },
+      { x: 2, y: '-12' },
+    ],
+    encoding: { x: { field: 'x', type: 'quantitative' }, y: { field: 'y', type: 'ordinal' } },
+    chrome: { title: heading },
+  });
+  const titlePaths = Array.from(outlined.querySelectorAll('.oc-title path'));
+  const baselines = new Set(
+    titlePaths.map(
+      (path) => path.getAttribute('transform')?.match(/translate\([^ ]+ ([^)]+)/)?.[1],
+    ),
+  );
+  expect(baselines.size).toBe(1);
+  const tick = outlined.querySelector(`.oc-axis-tick[data-tick-key="${label}"] > g`);
+  const leftEdge = translationX(tick) + translationX(tick?.querySelector('path') ?? null);
+  expect(leftEdge).toBeGreaterThanOrEqual(0);
 });

@@ -2355,6 +2355,8 @@ export type MeasureTextFn = (
   fontWeight?: number,
   /** Font family override for this measurement. */
   fontFamily?: string,
+  /** Explicit numeric variant, when text uses a different style from its context. */
+  fontVariantNumeric?: 'normal' | 'tabular-nums',
 ) => { width: number; height: number };
 
 /**
