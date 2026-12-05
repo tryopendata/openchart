@@ -20,6 +20,7 @@ import type {
   TableDensity,
   TableLayout,
   TableRow,
+  TableSpec,
   TableTotalRow,
 } from '@opendata-ai/openchart-core';
 import {
@@ -399,13 +400,18 @@ function buildCell(
 // Sort and totals
 // ---------------------------------------------------------------------------
 
-/**
- * Resolve the sort to compile with.
- *
- * Precedence: caller state (`options.sort`) > `spec.sort` > the first inline-bar
- * column, descending. `null` requests the original row order;
- * `undefined` lets the default apply.
- */
+/** Resolve the authored sort or the first sortable inline-bar column, descending. */
+export function resolveDefaultTableSort(
+  spec: Pick<TableSpec, 'sort'>,
+  columns: readonly ResolvedColumn[],
+): SortState | null {
+  if (spec.sort) return spec.sort;
+
+  const barColumn = columns.find((column) => column.cellType === 'bar' && column.sortable);
+  return barColumn ? { column: barColumn.key, direction: 'desc' } : null;
+}
+
+/** Apply the caller's sort, with null requesting original row order. */
 function resolveSort(
   spec: NormalizedTableSpec,
   columns: ResolvedColumn[],
@@ -413,10 +419,7 @@ function resolveSort(
 ): SortState | undefined {
   if (optionsSort) return optionsSort;
   if (optionsSort === null) return undefined;
-  if (spec.sort) return spec.sort;
-
-  const barColumn = columns.find((c) => c.cellType === 'bar' && c.sortable);
-  return barColumn ? { column: barColumn.key, direction: 'desc' } : undefined;
+  return resolveDefaultTableSort(spec, columns) ?? undefined;
 }
 
 /**
@@ -514,9 +517,7 @@ export function compileTableLayout(
   );
   emitSpecWarnings(columnWarnings, options.onWarn);
 
-  // 1b. Resolve the sort: caller state wins, then the spec, then the first
-  // inline-bar column descending (a bar column is a ranking by construction).
-  // An explicit `options.sort === null` preserves the original row order.
+  // 1b. Resolve the caller's sort or the table default.
   const sort = resolveSort(spec, resolvedColumns, options.sort);
 
   // Only year-named columns use the field context to suppress grouping.

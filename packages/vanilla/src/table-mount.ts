@@ -22,7 +22,7 @@ import type {
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import { elementRef } from '@opendata-ai/openchart-core';
-import { compileTable } from '@opendata-ai/openchart-engine';
+import { compileTable, resolveDefaultTableSort } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
@@ -237,6 +237,7 @@ export function createTable(
   // Whether the user has touched sorting. Once they have, a null sort means
   // "explicitly unsorted" and must not fall back to the spec/bar-column default.
   let sortTouched = false;
+  let pendingSortAnnouncement: { sort: SortState | null; message: string } | null = null;
 
   // Internal state (used in uncontrolled mode)
   const internalState: TableState = {
@@ -278,7 +279,6 @@ export function createTable(
         search: partial.search !== undefined ? partial.search : current.search,
         page: partial.page !== undefined ? partial.page : current.page,
       };
-      if (partial.sort !== undefined) sortTouched = true;
       options?.onStateChange?.(next);
     } else {
       // In uncontrolled mode, update internal state
@@ -314,12 +314,12 @@ export function createTable(
     return compileTable(candidate, compileOpts);
   }
 
-  /** The sort once the user has touched it, otherwise defer to the spec. */
   function sameSort(a: SortState | null, b: SortState | null): boolean {
     if (a === null || b === null) return a === b;
     return a.column === b.column && a.direction === b.direction;
   }
 
+  /** The reader's sort, or undefined to let the compiler pick the default. */
   function resolveEffectiveSort(state: TableState): SortState | null | undefined {
     return sortTouched ? state.sort : (state.sort ?? undefined);
   }
@@ -458,6 +458,14 @@ export function createTable(
       selectColumns: selectMode,
       selectionColor: options?.selectionColor,
     });
+    // An unrelated redraw can happen before a controlled host applies the requested sort.
+    if (
+      pendingSortAnnouncement &&
+      sameSort(currentLayout.sort ?? null, pendingSortAnnouncement.sort)
+    ) {
+      announce(pendingSortAnnouncement.message);
+      pendingSortAnnouncement = null;
+    }
 
     // Set up the entrance on first animated render. It holds paused until the
     // table scrolls into view; the cleanup only starts once it plays.
@@ -587,31 +595,32 @@ export function createTable(
     if (column) sortColumn(column);
   }
 
-  function resolveDefaultSort(): SortState | null {
-    if (currentSpec.sort) return currentSpec.sort;
-    // Match the table compiler: the first sortable inline-bar column is a ranking.
-    const barColumn = currentLayout.columns.find((col) => col.cellType === 'bar' && col.sortable);
-    return barColumn ? { column: barColumn.key, direction: 'desc' } : null;
-  }
-
   function sortColumn(column: string): void {
     const target = currentLayout.columns.find((col) => col.key === column);
     if (destroyed || !target) return;
 
     const label = target.label ?? column;
-    const newSort = cycleSort(currentLayout.sort, column, resolveDefaultSort());
-    updateState({ sort: newSort, page: 0 });
-    if (!isControlled) rerender();
-
-    // The render replaces the live region, so announce on the current wrapper.
+    const defaultSort = resolveDefaultTableSort(currentSpec, currentLayout.columns);
+    const newSort = cycleSort(currentLayout.sort, column, defaultSort);
+    let message: string;
     if (!newSort) {
-      announce(`Sort cleared for ${label}`);
+      message = `Sort cleared for ${label}`;
     } else if (newSort.column !== column) {
-      announce('Default order');
+      message = 'Default order';
     } else {
       const dir = newSort.direction === 'asc' ? 'ascending' : 'descending';
-      announce(`Sorted by ${label} ${dir}`);
+      message = `Sorted by ${label} ${dir}`;
     }
+    // Queue before notifying the host, which may render the new sort synchronously.
+    pendingSortAnnouncement = { sort: newSort, message };
+
+    if (!isControlled && defaultSort && sameSort(newSort, defaultSort)) {
+      dropReaderSort(null);
+      updateState({ page: 0 });
+    } else {
+      updateState({ sort: newSort, page: 0 });
+    }
+    if (!isControlled) rerender();
   }
 
   function handleColumnSelectClick(e: Event): void {
@@ -747,9 +756,9 @@ export function createTable(
   }
 
   /**
-   * Hand sorting back to the spec after the spec's own sort changed, so a
-   * new default is drawn even when the reader sorted by a header earlier.
-   * A controlled host's state takes the spec sort; it is told after the draw.
+   * Hand sorting back to the spec when its sort changes or an uncontrolled
+   * reader returns to the default. For a spec change, update() tells the
+   * controlled host after drawing the new sort.
    */
   function dropReaderSort(specSort: SortState | null): void {
     sortTouched = false;
@@ -868,6 +877,7 @@ export function createTable(
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
+    pendingSortAnnouncement = null;
 
     entrance.destroy();
     if (cleanupKeyboard) {
