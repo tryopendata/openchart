@@ -133,7 +133,7 @@ Scaffold: bf972a4a824447ffc0f907dcee9d1eb1520f44ec (no contracts; lanes branch f
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | packages/engine/src/annotations/resolve-refline.ts, packages/vanilla/src/renderers/annotations.ts, packages/engine/src/annotations/__tests__/annotation-opacity.test.ts, packages/vanilla/src/__tests__/annotation-opacity.test.ts | packages/engine/src/annotations/resolve-range.ts | | terra | running | foreman/issues-3a | opacity tests pass |
+| a | S | packages/engine/src/annotations/resolve-refline.ts, packages/vanilla/src/renderers/annotations.ts, packages/engine/src/annotations/__tests__/annotation-opacity.test.ts, packages/vanilla/src/__tests__/annotation-opacity.test.ts, packages/engine/src/compiler/__tests__/normalize.test.ts, packages/engine/src/__tests__/__snapshots__/compile-snapshot.test.ts.snap | packages/engine/src/annotations/resolve-range.ts | | terra | running | foreman/issues-3a | opacity tests pass |
 | b | M | packages/vanilla/src/table-svg-renderer.ts, packages/core/src/styles/table.css, e2e/invariants/table-static-parity.spec.ts | packages/engine/src/tables/compile-table.ts | | sol | pending | | parity spec green on webkit-mobile and the three chromium projects |
 | c | M | packages/vanilla/src/static-png.ts, packages/vanilla/src/static-measure.ts, packages/vanilla/src/__tests__/static-png-hyphen.test.ts | packages/vanilla/src/__tests__/static-measure.test.ts | | sol | pending | | hyphen test passes; existing static-png tests pass |
 
@@ -176,3 +176,4 @@ Scope: `[Unreleased]` entries per item with issue numbers; Changed entries name 
 - Phase 1 boundary review: row hover painted under the backdrop (live regression), two #172 implementations with different rules, three hidden-root rules, navigable vs interactive inconsistency, note markers lifted via <use> + opacity 0. All fixed in one module `packages/vanilla/src/a11y/graphic-root.ts` (`wrapGraphic`), backdrop and defs outside the graphic, `navigable` on RenderContext, covered note markers keep paint in the graphic and lift a transparent target synced in renderers/annotations.ts and transition/apply.ts. Lane 3a must build on that.
 - Visual baselines: 35 stories fail on main itself (stale since the OpenChart watermark rebrand); phase 1 output is pixel-identical to main on all 158. Phase 4 regenerates baselines.
 - Site gallery and landing specs pass with `nested-interactive` removed from the axe allowlist.
+- Lane 3a edits two annotation-default lines in packages/engine/src/compiler/normalize.ts (owned by 2a, which edits flattenLayers). Accepted exception: 2a merges first, then 3a, and the overlap is checked at merge.
