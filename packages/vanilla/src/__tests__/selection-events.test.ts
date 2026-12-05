@@ -101,16 +101,17 @@ describe('selection events', () => {
         ['area', 'UK'],
       ] as const)('selects the %s endpoint label for %s exactly like its mark', (mark, series) => {
         const onSelect = vi.fn();
+        // Stacked areas label the highlighted band. Lines also label muted series.
+        const highlight = mark === 'area' ? series : 'US';
         const chart = createChart(
           container,
           {
             ...lineSpec,
             mark,
             animation: false,
-            endpointLabels: { enabled: true },
             encoding: {
               ...lineSpec.encoding,
-              color: { field: 'country', type: 'nominal', highlight: 'US' },
+              color: { field: 'country', type: 'nominal', highlight },
             },
           },
           { interaction, onSelect, onEdit: vi.fn(), autoResize: false },
