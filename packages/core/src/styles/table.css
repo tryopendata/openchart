@@ -19,7 +19,9 @@
 
     & table {
       width: 100%;
-      border-collapse: collapse;
+      /* Each row keeps its full 1px rule, which WebKit rounds down when borders collapse. */
+      border-collapse: separate;
+      border-spacing: 0;
     }
 
     & th,
@@ -480,6 +482,11 @@
   /* ---------------------------------------------------------------------------
    * Totals footer
    * --------------------------------------------------------------------------- */
+
+  /* The shared rule follows the sticky footer. */
+  tbody:has(+ tfoot.oc-table-total) > tr:last-child > td {
+    border-bottom: none;
+  }
 
   tfoot.oc-table-total {
     position: sticky;
