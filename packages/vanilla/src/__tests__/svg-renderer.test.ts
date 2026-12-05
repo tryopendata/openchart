@@ -686,9 +686,9 @@ describe('SVG root structure', () => {
     expect(svg.getAttribute('class')).toBe('oc-chart');
   });
 
-  it('paints the background rect first', () => {
+  it('paints the background rect first inside the graphic', () => {
     const { svg } = renderSpec(lineSpec);
-    const firstChild = svg.children[0];
+    const firstChild = svg.querySelector('.oc-graphic')!.children[0];
     expect(firstChild.tagName.toLowerCase()).toBe('rect');
     expect(Number(firstChild.getAttribute('width'))).toBe(600);
     expect(Number(firstChild.getAttribute('height'))).toBe(400);

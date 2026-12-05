@@ -106,7 +106,7 @@ describe('race shell', () => {
     expect(markHost.localName).toBe('g');
     expect(markHost.namespaceURI).toBe(SVG_NS);
     expect(markHost.classList.contains('oc-race-mark')).toBe(true);
-    expect(svg.lastElementChild).toBe(graphic);
+    expect(svg.firstElementChild).toBe(graphic);
     expect(graphic.lastElementChild).toBe(markHost);
   });
 
@@ -331,7 +331,7 @@ describe('race shell', () => {
     expect(markHost.localName).toBe('g');
     expect(markHost.namespaceURI).toBe(SVG_NS);
     expect(markHost.classList.contains('oc-race-mark')).toBe(true);
-    expect(svg.lastElementChild).toBe(graphic);
+    expect(svg.firstElementChild).toBe(graphic);
     expect(graphic.lastElementChild).toBe(markHost);
   });
 

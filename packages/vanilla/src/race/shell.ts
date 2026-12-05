@@ -1,8 +1,12 @@
 import { type RaceLayout, type RaceMarkType, wrapText } from '@opendata-ai/openchart-core';
-import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from '../a11y/focusable';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { renderAttributionBrand } from '../renderers/brand';
-import { chromeText, renderChromeElement, renderChromeRuleAndEyebrow } from '../renderers/chrome';
+import {
+  chromeText,
+  liftSVGControls,
+  renderChromeElement,
+  renderChromeRuleAndEyebrow,
+} from '../renderers/chrome';
 import { SVG_NS, setAttrs } from '../renderers/svg-dom';
 import { stampThemeProperties } from '../theme-tokens';
 
@@ -55,7 +59,7 @@ export function renderRaceChrome(svg: SVGElement, layout: RaceLayout, ctx: Rende
   if (layout.a11y.hidden) svg.querySelector('.oc-chrome-ref')?.setAttribute('tabindex', '-1');
 }
 
-/** Start the graphic after the last interactive chrome layer, before the marks paint. */
+/** Group the race artwork and lift its linked chrome. */
 export function appendRaceGraphic(
   svg: SVGElement,
   name: string,
@@ -67,22 +71,11 @@ export function appendRaceGraphic(
   setAttrs(graphic, { class: 'oc-graphic', role: 'img', 'aria-label': name });
   if (hidden) graphic.setAttribute('aria-hidden', 'true');
 
-  // The race paints its chrome before its marks. Carry the trailing static
-  // layers into the graphic, leaving the previous layers in paint order.
-  const layers = Array.from(svg.children);
-  let start = layers.length;
-  while (start > 0) {
-    const layer = layers[start - 1];
-    if (
-      layer.tagName === 'defs' ||
-      layer.matches(FOCUSABLE_SELECTOR) ||
-      hasFocusableDescendant(layer)
-    )
-      break;
-    start--;
+  for (const layer of Array.from(svg.children)) {
+    if (layer.tagName !== 'defs') graphic.appendChild(layer);
   }
-  graphic.append(...layers.slice(start));
   svg.append(graphic);
+  liftSVGControls(svg, graphic, ctx);
   return graphic;
 }
 

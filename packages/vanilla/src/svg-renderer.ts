@@ -19,7 +19,6 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
-import { FOCUSABLE_SELECTOR, hasFocusableDescendant } from './a11y/focusable';
 import { stampAnimationVars } from './animation-vars';
 import { buildGradientDefs } from './gradient-utils';
 import { MIRROR_HALF_KEY_PREFIX } from './mirror-half-key';
@@ -27,7 +26,7 @@ import { buildPatternDefs } from './pattern-utils';
 import { renderAnnotations } from './renderers/annotations';
 import { renderAxes } from './renderers/axes';
 import { renderBrand } from './renderers/brand';
-import { renderChrome } from './renderers/chrome';
+import { liftSVGControls, renderChrome } from './renderers/chrome';
 import { renderEndpointLabels } from './renderers/endpoint-labels';
 import { revealFrom, stackExtents } from './renderers/entrance-geometry';
 import { renderLegend } from './renderers/legend';
@@ -77,7 +76,7 @@ export function renderChartSVG(
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
   const interactive = ctx.interactive && opts?.interactive !== false;
-  const interactiveNotes = interactive && !layout.a11y.hidden;
+  const interactiveControls = interactive && !layout.a11y.hidden;
   // Entrance stamps (`--oc-*` timing vars, mark indexes, stack reveals) only
   // on a render that plays the entrance: re-renders, exports and resizes of an
   // interactive chart carry none of them.
@@ -154,8 +153,7 @@ export function renderChartSVG(
   // where no canvas exists) omits the option and therefore always emits a
   // complete SVG -- background, gridlines, and point marks included.
   const canvasMarks = opts?.canvasMarks === true;
-  const hasBackground = layout.display !== 'sparkline' && !canvasMarks;
-  if (hasBackground) {
+  if (layout.display !== 'sparkline' && !canvasMarks) {
     const bg = createSVGElement('rect', ctx.factory);
     setAttrs(bg, {
       x: 0,
@@ -214,7 +212,7 @@ export function renderChartSVG(
   });
   if (layout.facet) {
     // Faceted rendering: per-panel axes, marks, annotations
-    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveNotes, ctx);
+    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveControls, ctx);
   } else {
     // Standard (non-faceted) rendering
     // Axes render outside clip (labels extend beyond chart area).
@@ -315,7 +313,7 @@ export function renderChartSVG(
     // Annotations go under the data-label overlay so a refline or range
     // passes behind a label's knockout halo instead of over it; auto
     // placement already keeps annotation text clear of data labels.
-    renderAnnotations(svg, layout, interactiveNotes, ctx);
+    renderAnnotations(svg, layout, interactiveControls, ctx);
 
     if (markLabelsOverlay) {
       svg.appendChild(markLabelsOverlay);
@@ -394,11 +392,11 @@ export function renderChartSVG(
   // AND a size legend. Falls back to the singular slot for layouts built by
   // paths that don't populate `legends` (graph, sankey).
   for (const legend of layout.legends ?? [layout.legend]) {
-    renderLegend(svg, legend, interactive, ctx);
+    renderLegend(svg, legend, interactiveControls, ctx);
   }
 
   // Chrome renders on top so titles are never obscured by chart elements
-  renderChrome(svg, layout, interactiveNotes, ctx);
+  renderChrome(svg, layout, interactiveControls, ctx);
   if (!layout.watermark || layout.chrome.brand) {
     renderChromeLogo(
       svg,
@@ -417,6 +415,20 @@ export function renderChartSVG(
     renderBrand(svg, layout, ctx);
   }
 
+  const graphic = createSVGElement('g', ctx.factory);
+  const { altText, hidden } = layout.a11y;
+  setAttrs(graphic, {
+    class: 'oc-graphic',
+    role: 'img',
+    'aria-label': typeof altText === 'string' && altText.trim() ? altText : 'Chart',
+  });
+  if (hidden) graphic.setAttribute('aria-hidden', 'true');
+  for (const layer of Array.from(svg.children)) {
+    if (layer.tagName !== 'defs') graphic.appendChild(layer);
+  }
+  svg.insertBefore(graphic, svg.firstChild);
+  liftSVGControls(svg, graphic, ctx);
+
   if (canvasMarks) {
     // Pointer events fall through the SVG to the canvas beneath, which owns
     // quadtree hit-testing for point marks. Interactive chrome that still
@@ -432,26 +444,7 @@ export function renderChartSVG(
     svg.style.position = 'relative';
   }
 
-  // A group paints as one contiguous layer. End it at the first control layer
-  // so annotations, their overlaid mark labels, legends and chrome keep their
-  // paint order. Keep each layer intact for animation and delegated events.
-  const graphic = createSVGElement('g', ctx.factory);
-  const { altText, hidden } = layout.a11y;
-  setAttrs(graphic, {
-    class: 'oc-graphic',
-    role: 'img',
-    'aria-label': typeof altText === 'string' && altText.trim() ? altText : 'Chart',
-  });
-  if (hidden) graphic.setAttribute('aria-hidden', 'true');
-  // Exporters read the backdrop from the root's direct rect.
-  const layers = Array.from(svg.children).slice(hasBackground ? 1 : 0);
-  svg.insertBefore(graphic, layers[0] ?? null);
-  for (const layer of layers) {
-    if (layer.matches(FOCUSABLE_SELECTOR) || hasFocusableDescendant(layer)) break;
-    graphic.appendChild(layer);
-  }
-
-  if (interactiveNotes) wireAnnotationNotes(svg);
+  if (interactive) wireAnnotationNotes(svg);
   container.appendChild(svg);
   return svg;
 }
