@@ -2,6 +2,7 @@ import type { AxisLayout, AxisTick, ChartLayout, Gridline } from '@opendata-ai/o
 import { serializeKeyValue } from '@opendata-ai/openchart-engine';
 import { interpolateLab } from 'd3-interpolate';
 
+import { applyAxisTickLabel, axisTickLabelAttrs } from '../renderers/axis-label-geometry';
 import type { MarkDomIndex } from './dom-index';
 import { keyAnnotations } from './keys';
 import type { Tween } from './types';
@@ -190,8 +191,26 @@ export function buildAxisTweens(
   ghosts: SVGElement[],
 ): void {
   // Process each axis orientation
-  buildSingleAxisTweens(svg, prevLayout.axes.x, nextLayout.axes.x, 'x', nextLayout, tweens, ghosts);
-  buildSingleAxisTweens(svg, prevLayout.axes.y, nextLayout.axes.y, 'y', nextLayout, tweens, ghosts);
+  buildSingleAxisTweens(
+    svg,
+    prevLayout.axes.x,
+    nextLayout.axes.x,
+    'x',
+    nextLayout,
+    tweens,
+    ghosts,
+    prevLayout,
+  );
+  buildSingleAxisTweens(
+    svg,
+    prevLayout.axes.y,
+    nextLayout.axes.y,
+    'y',
+    nextLayout,
+    tweens,
+    ghosts,
+    prevLayout,
+  );
 }
 
 /**
@@ -242,6 +261,7 @@ export function buildSingleAxisTweens(
   layout: ChartLayout,
   tweens: Tween[],
   ghosts: SVGElement[],
+  prevLayout: ChartLayout,
 ): void {
   if (!prevAxis || !nextAxis) return;
 
@@ -251,20 +271,23 @@ export function buildSingleAxisTweens(
 
   const isRotated = !!(nextAxis.tickAngle && Math.abs(nextAxis.tickAngle) > 10);
 
-  // Build tick value -> position maps from layouts (NOT from DOM). Labels
-  // nudged inward off the container edge carry their own `labelPosition`;
-  // tween to that or the label snaps back over the edge mid-transition.
+  // The driven coordinate includes the renderer's inline offset and x-label
+  // edge nudges. Resolve each endpoint with its own axis and layout.
+  const posAttr = orientation === 'x' ? 'x' : 'y';
   const prevTickMap = new Map<string, number>();
   for (const tick of prevAxis.ticks) {
-    prevTickMap.set(serializeKeyValue(tick.value), tick.labelPosition ?? tick.position);
+    prevTickMap.set(
+      serializeKeyValue(tick.value),
+      axisTickLabelAttrs(prevAxis, tick, orientation, prevLayout)[posAttr],
+    );
   }
   const nextTickMap = new Map<string, number>();
   for (const tick of nextAxis.ticks) {
-    nextTickMap.set(serializeKeyValue(tick.value), tick.labelPosition ?? tick.position);
+    nextTickMap.set(
+      serializeKeyValue(tick.value),
+      axisTickLabelAttrs(nextAxis, tick, orientation, layout)[posAttr],
+    );
   }
-
-  // Position attribute: 'x' for x-axis tick labels, 'y' for y-axis tick labels
-  const posAttr = orientation === 'x' ? 'x' : 'y';
 
   // Tick labels
   const tickLabels = axisGroup.querySelectorAll('.oc-axis-tick[data-tick-key]');
@@ -331,25 +354,11 @@ export function buildSingleAxisTweens(
     if (!prevTick) continue;
 
     const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    ghost.setAttribute('class', 'oc-axis-tick oc-ghost');
+    applyAxisTickLabel(ghost, prevAxis, prevTick, orientation, prevLayout);
+    ghost.classList.add('oc-ghost');
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.textContent = prevTick.label;
-    // Copy positioning from prevAxis ticks
-    const area = layout.area;
-    if (orientation === 'x') {
-      ghost.setAttribute('x', String(prevPos));
-      const xLabelPad = nextAxis.labelPadding ?? layout.theme.spacing.xAxisLabelPadding;
-      const fontSize = nextAxis.tickLabelStyle.fontSize;
-      ghost.setAttribute('y', String(area.y + area.height + xLabelPad + fontSize * 0.8));
-      ghost.setAttribute('text-anchor', 'middle');
-    } else {
-      const TICK_LABEL_OFFSET = 8;
-      ghost.setAttribute('x', String(area.x - TICK_LABEL_OFFSET));
-      ghost.setAttribute('y', String(prevPos));
-      ghost.setAttribute('text-anchor', 'end');
-      ghost.setAttribute('dominant-baseline', 'central');
-    }
     axisGroup.appendChild(ghost);
     ghosts.push(ghost);
 

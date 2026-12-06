@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Inline y-axis tick labels keep their 6px gridline offset through animated updates, including entering and exiting ticks (#178).
+
 ## [9.12.0] - 2026-12-05
 
 ### Added

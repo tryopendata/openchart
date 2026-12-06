@@ -28,12 +28,6 @@ export function bottomMargin(bottomHeight: number, padding: number, xAxisHeight:
 }
 
 /**
- * Vertical breathing room added to the inline-tick label height so the
- * topmost tick has clearance from chrome.
- */
-export const INLINE_TICK_OVERHANG_PAD = 6;
-
-/**
  * Resolve the effective chrome-layout mode for a spec.
  *
  * `'notes'` (internal default): only notes grow. `'subtract'`: chrome occupies the height budget, shrinking

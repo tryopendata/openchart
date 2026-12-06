@@ -50,6 +50,13 @@ export const HPAD_COMPACT_MIN = 4;
  */
 export const TICK_LABEL_OFFSET = 6;
 
+/**
+ * Vertical gap between an inline y-tick label's baseline and its gridline.
+ * The engine reserves this above the plot in addition to the label height;
+ * the renderer subtracts it from the tick position. Both must agree.
+ */
+export const INLINE_Y_TICK_OFFSET = 6;
+
 // ---------------------------------------------------------------------------
 // Axis title trailing padding
 // ---------------------------------------------------------------------------

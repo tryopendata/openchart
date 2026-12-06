@@ -1,9 +1,8 @@
 import type { ChartSpec, LayoutStrategy, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
-import { resolveTheme } from '@opendata-ai/openchart-core';
+import { INLINE_Y_TICK_OFFSET, resolveTheme } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';
-import { INLINE_TICK_OVERHANG_PAD } from '../layout/shared';
 import { computeLegend } from '../legend/compute';
 
 const specWithColor: NormalizedChartSpec = {
@@ -541,7 +540,7 @@ describe('computeLegend', () => {
       expect(layout.legend.position).toBe('top');
       expect(layout.legend.entries.length).toBeGreaterThan(0);
 
-      const inlineTickOverhang = layout.theme.fonts.sizes.axisTick + INLINE_TICK_OVERHANG_PAD;
+      const inlineTickOverhang = layout.theme.fonts.sizes.axisTick + INLINE_Y_TICK_OFFSET;
       const legendBottom = layout.legend.bounds.y + layout.legend.bounds.height;
       expect(legendBottom).toBeLessThanOrEqual(layout.area.y - inlineTickOverhang + 1e-6);
 
