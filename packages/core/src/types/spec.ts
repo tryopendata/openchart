@@ -1623,7 +1623,8 @@ export interface LabelConfig {
   /** Literal string appended to each formatted label value (e.g. "%" or "x"). Applies to bar, column and arc (pie, donut) labels. */
   suffix?: string;
   /** Label only the series or values named in `encoding.color.highlight`: bar and column value labels, and the
-   * endpoint labels of line and area charts, which otherwise also name muted series in a quieter ink. */
+   * endpoint labels of line and area charts, which otherwise also name muted series in a quieter ink.
+   * Under a highlight, the responsive series summary always lists only the highlighted series, whether or not this is set. */
   highlightedOnly?: boolean;
   /** Fixed CSS color for all labels. Overrides the default fill-derived color. */
   color?: string;
@@ -1843,7 +1844,8 @@ export interface ResponsiveConfig {
   compactAnnotationLimit?: number | null;
   /** Preserve the final temporal boundary before thinning interior ticks. */
   preserveEnd?: boolean;
-  /** Move direct series labels into a keyed list when the inline column cannot fit. */
+  /** Move direct series labels into a keyed list when the inline column cannot fit.
+   * Under `encoding.color.highlight`, the list includes only the highlighted series. */
   labelSummary?: boolean;
   /**
    * Automatic annotation thinning at narrow widths. When true (default),

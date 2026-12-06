@@ -8,8 +8,9 @@ import { computeChartScales } from './chart-scales';
 
 /**
  * Series-summary preview for the up-front note reserve. The summary text is a
- * series key and its last value, which no plot geometry changes, so marks
- * computed against the container rect yield the same entries the final marks do.
+ * series key and its last value. buildSeriesSummary excludes opportunistically
+ * placed muted names, so marks computed against the container rect yield the
+ * same summary entries the final marks do.
  */
 export function previewSeriesSummary(
   chartSpec: NormalizedChartSpec,
