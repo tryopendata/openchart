@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.13.0](https://github.com/tryopendata/openchart/compare/core-v9.12.0...core-v9.13.0) (2026-12-06)
+
+### Added
+
+- `select(ref, { focus: false })` selects a chart element without moving focus, on the vanilla chart and the React, Vue and Svelte handles. Controlled `selectedElement` updates in the adapters use it, so they no longer take focus from the host page (#177).
+
+### Fixed
+
+- Under a color highlight, the responsive series summary now lists only the highlighted series; muted series stay identified by the legend. The summary reserves only the space its rows use, returning unused height to the plot (#176).
+- Programmatic `chart.select(ref)` focuses the chart without scrolling the page (#177).
+- Inline y-axis tick labels keep their 6px gridline offset through animated updates, including entering and exiting ticks (#178).
+
 ## [9.12.0](https://github.com/tryopendata/openchart/compare/core-v9.11.0...core-v9.12.0) (2026-12-05)
 
 ### Added
