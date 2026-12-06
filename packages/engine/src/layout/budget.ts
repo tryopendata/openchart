@@ -122,9 +122,11 @@ export function measureAuthoredReserves(
 export type SeriesSummaryEntry = NonNullable<ResolvedChrome['seriesSummary']>[number];
 
 /**
- * Responsive series summary: one "series · value" note per endpoint entry,
- * wrapped to the figure width. Unspaced identifiers (URLs, codes) are broken
- * per character too, so no line overflows.
+ * Responsive series summary: one "series · value" note per primary endpoint
+ * entry, wrapped to the figure width. Muted endpoint names fit opportunistically
+ * beside the plot; including them here would make the up-front reserve depend
+ * on the final plot height. Unspaced identifiers (URLs, codes) are broken per
+ * character too, so no line overflows.
  */
 export function buildSeriesSummary(
   entries: EndpointLabelEntry[],
@@ -137,7 +139,8 @@ export function buildSeriesSummary(
     : undefined;
   const measure = createMeasureFn(measureSummary);
   const max = Math.max(1, width - 2 * theme.spacing.padding);
-  return entries.map((entry) => ({
+  const primaryEntries = entries.filter((entry) => !entry.muted);
+  return primaryEntries.map((entry) => ({
     key: entry.seriesKey,
     text: `${entry.seriesKey} · ${entry.value}`,
     lines: wrapText(

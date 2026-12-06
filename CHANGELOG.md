@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Under a color highlight, the responsive series summary now lists only the highlighted series; muted series stay identified by the legend. The summary reserves only the space its rows use, returning unused height to the plot (#176).
+
 ## [9.12.0] - 2026-12-05
 
 ### Added

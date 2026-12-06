@@ -4724,7 +4724,7 @@
         },
         "highlightedOnly": {
           "type": "boolean",
-          "description": "Label only the series or values named in `encoding.color.highlight`: bar and column value labels, and the endpoint labels of line and area charts, which otherwise also name muted series in a quieter ink."
+          "description": "Label only the series or values named in `encoding.color.highlight`: bar and column value labels, and the endpoint labels of line and area charts, which otherwise also name muted series in a quieter ink. Under a highlight, the responsive series summary always lists only the highlighted series, whether or not this is set."
         },
         "color": {
           "type": "string",
@@ -4879,7 +4879,7 @@
         },
         "labelSummary": {
           "type": "boolean",
-          "description": "Move direct series labels into a keyed list when the inline column cannot fit."
+          "description": "Move direct series labels into a keyed list when the inline column cannot fit. Under `encoding.color.highlight`, the list includes only the highlighted series."
         },
         "autoThin": {
           "type": "boolean",
