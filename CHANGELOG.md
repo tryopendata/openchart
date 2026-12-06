@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Programmatic `chart.select(ref)` now focuses without scrolling the page. `select(ref, { focus: false })` preserves the current focus while selecting, including through React, Vue and Svelte handles; controlled selection prop updates also preserve focus (#177).
+
 ## [9.12.0] - 2026-12-05
 
 ### Added

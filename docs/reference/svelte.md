@@ -36,7 +36,7 @@ let { spec }: { spec: ChartSpec } = $props();
 
 | Component | Renders | Exported methods (through `bind:this`) |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref)`, `deselect()`, `getInstance()` |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `getInstance()` |
 | `DataTable` | `TableSpec` | none |
 | `Graph` | `GraphSpec` | search, selection, highlight and camera methods, and `update(spec)` |
 | `Sankey` | `SankeySpec` | none |
@@ -48,6 +48,8 @@ let { spec }: { spec: ChartSpec } = $props();
 | `VizThemeProvider` | its `children` snippet, with `theme` and `darkMode` set for every component inside | none |
 
 Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` and `class` but no `theme`, `darkMode` or `style`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` takes no callbacks; use the specific component when you need them.
+
+`select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
 ### Chart props
 
@@ -66,7 +68,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
 | `revision` | `string \| number` | Stamped on emitted edit transactions. |
-| `selectedElement` | `ElementRef` | Controlled selection. |
+| `selectedElement` | `ElementRef` | Controlled selection; prop updates preserve focus. |
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `onreaderchange`. |
 | `class`, `style` | `string` | The wrapper `<div>`. |

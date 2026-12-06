@@ -63,14 +63,16 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `classNam
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
 | `revision` | `string \| number` | Stamped on emitted edit transactions. |
-| `selectedElement` | `ElementRef` | Controlled selection. |
+| `selectedElement` | `ElementRef` | Controlled selection; prop updates preserve focus. |
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection`, `onReaderChange` | see `ChartReaderProps` | Reader pinning through `createReader`; `reader: { mode: 'slices' }` pins slices. |
 | `className`, `style` | `string`, `CSSProperties` | The wrapper `<div>`. |
 
 A change to `theme` (its own or the provider's) or `darkMode` calls `setTheme()` in place. Changing `renderer`, `selectionColor`, `rowHover` or `autoResize` recreates the chart. Changes to `interaction` switch modes in place, preserving reader state without replaying the entrance. With `interaction` omitted, adding or removing an `onEdit`, `onSelect` or `onDeselect` handler updates the inferred mode in place: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`. Other handler changes don't recreate the chart.
 
-`ChartHandle`, from a `ref` on `<Chart>`, has `getSelectedElement()`, `select(ref)`, `deselect()` and `instance`, the underlying `ChartInstance` (`null` until mounted).
+`ChartHandle`, from a `ref` on `<Chart>`, has `getSelectedElement()`, `select(ref, options?)`, `deselect()` and `instance`, the underlying `ChartInstance` (`null` until mounted).
+
+`select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
 Arm [placement tools](./vanilla.md#interaction-and-placement) through `ref.current?.instance?.setPlacementTool(tool)`. The `onPlacementToolChange` prop receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 

@@ -112,6 +112,7 @@ export type {
   ExportOptions,
   InteractionMode,
   MountOptions,
+  SelectOptions,
   UpdateOptions,
 } from './mount';
 // Main mount API

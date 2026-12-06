@@ -29,6 +29,7 @@ import {
   type MountOptions,
   type ReaderPresentationOptions,
   resolveInteractionMode,
+  type SelectOptions,
 } from '@opendata-ai/openchart-vanilla';
 import {
   type CSSProperties,
@@ -225,8 +226,8 @@ export const Chart = /* @__PURE__ */ defineComponent({
       getSelectedElement(): ElementRef | null {
         return instance?.getSelectedElement() ?? null;
       },
-      select(elementRef: ElementRef): void {
-        instance?.select(elementRef);
+      select(elementRef: ElementRef, options?: SelectOptions): void {
+        instance?.select(elementRef, options);
       },
       deselect(): void {
         instance?.deselect();
@@ -284,7 +285,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
       ([newVal], [oldVal]) => {
         if (!instance) return;
         if (newVal) {
-          instance.select(newVal);
+          instance.select(newVal, { focus: false });
         } else if (oldVal) {
           instance.deselect();
         }

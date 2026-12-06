@@ -72,7 +72,7 @@ What `createChart` returns.
 | `sampleLayout` | `() => ChartLayout` | The geometry on screen right now, including mid-transition, for hit testing. |
 | `beginManualUpdate` | `(spec) => TransitionHandle \| null` | Render a new spec and return a transition you step yourself with `handle.step(elapsedMs)`, for frame capture. `null` when no transition applies. |
 | `getSelectedElement` | `() => ElementRef \| null` | The selected element. |
-| `select` | `(ref: ElementRef) => void` | Select an element. Does nothing if it isn't found. |
+| `select` | `(ref: ElementRef, options?: SelectOptions) => void` | Select an element without scrolling. Does nothing if it isn't found. |
 | `deselect` | `() => void` | Clear the selection. |
 | `setInteraction` | `(mode: InteractionMode) => void` | Switch `'read'`, `'select'` or `'edit'` in place, keeping the SVG root, reader state and highlight without replaying the entrance. |
 | `getInteraction` | `() => InteractionMode` | The current interaction mode. |
@@ -90,6 +90,8 @@ Every other instance has `update`, `resize` and `destroy`, and all but `GraphIns
 Switching between select and edit keeps the selection. Entering read clears it without firing `onDeselect`. Leaving edit also disarms any placement tool and calls `onPlacementToolChange(null)`. Setting the current mode again, or calling `setInteraction` after `destroy`, does nothing.
 
 `chart.replayEntrance()` cancels any running update transition or entrance and renders one fresh entrance. It redraws the chart's SVG, so hosts holding the SVG element should re-query it after replay. It keeps the current interaction mode, selection and armed placement tool, including in edit mode. Ordinary updates still skip the entrance.
+
+`chart.select(ref)` focuses the SVG without scrolling the page. Pass `chart.select(ref, { focus: false })` to keep focus in your input or toolbar while updating the selection, outline, live announcement and `onSelect`. `SelectOptions` is `{ focus?: boolean }`; omitted options, `{}` and any runtime value other than literal `false` for `focus` keep the default focus behavior. Click and keyboard selection still focus the SVG. Selection restored by an update, theme change or re-render leaves focus where it is.
 
 In select and edit modes, clicking a line or area endpoint label selects the same series as clicking its mark, including muted series.
 

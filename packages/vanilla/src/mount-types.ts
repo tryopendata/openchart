@@ -80,6 +80,12 @@ export interface UpdateOptions {
   selectedElement?: ElementRef;
 }
 
+/** Options for programmatic element selection. */
+export interface SelectOptions {
+  /** Focus the SVG without scrolling. Defaults to true; only false opts out at runtime. */
+  focus?: boolean;
+}
+
 /** Options for `chart.export()`: DPI, fonts and theme for every format, and quality for JPG and WebP. */
 export interface ExportOptions extends LossyExportOptions {}
 
@@ -134,7 +140,7 @@ export interface ChartInstance {
   /** Get the currently selected element, or null if none. */
   getSelectedElement(): ElementRef | null;
   /** Programmatically select an element. Silent no-op if element not found. */
-  select(ref: ElementRef): void;
+  select(ref: ElementRef, options?: SelectOptions): void;
   /** Deselect the current element. */
   deselect(): void;
   /** Whether inline text editing (the annotation/chrome text overlay) is active. */
