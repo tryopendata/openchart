@@ -1,11 +1,15 @@
 import type { LayoutStrategy, LegendLayout } from '@opendata-ai/openchart-core';
-import { adaptTheme, getLayoutStrategy, resolveTheme } from '@opendata-ai/openchart-core';
+import {
+  adaptTheme,
+  getLayoutStrategy,
+  INLINE_Y_TICK_OFFSET,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeDimensions as computePlannedDimensions } from '../layout/dimensions';
 import { createMeasureFn, resolveLayoutPlan } from '../layout/plan';
-import { INLINE_TICK_OVERHANG_PAD } from '../layout/shared';
 import { legendGap } from '../legend/wrap';
 
 // Tests supply a real measured plan; mocked legend dimensions isolate reservation assertions.
@@ -648,7 +652,7 @@ describe('computeDimensions', () => {
   });
 
   it('returns effectiveAxisGap on the primary return path', () => {
-    const overhang = lightTheme.fonts.sizes.axisTick + INLINE_TICK_OVERHANG_PAD;
+    const overhang = lightTheme.fonts.sizes.axisTick + INLINE_Y_TICK_OFFSET;
 
     // With a top legend only the inline-tick overhang separates legend and
     // chart area (placeLegend consumes this to lift the legend above it).
@@ -688,7 +692,7 @@ describe('computeDimensions', () => {
     );
     // Prove the guardrail fired: compact chrome drops the subtitle.
     expect(dims.chrome.subtitle).toBeUndefined();
-    expect(dims.effectiveAxisGap).toBe(lightTheme.fonts.sizes.axisTick + INLINE_TICK_OVERHANG_PAD);
+    expect(dims.effectiveAxisGap).toBe(lightTheme.fonts.sizes.axisTick + INLINE_Y_TICK_OFFSET);
   });
 
   // A chrome block that eats too much of a fixed-height plot budget trips the

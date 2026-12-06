@@ -24,6 +24,7 @@ import {
   BREAKPOINT_COMPACT_MAX,
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
+  INLINE_Y_TICK_OFFSET,
   isAxislessMark,
   NARROW_VIEWPORT_MAX,
   TOP_PAD_EXTRA_NARROW,
@@ -39,13 +40,7 @@ import { countColorSeries, resolveSuppression } from '../legend/suppression';
 import { legendGap, TOP_LEGEND_GAP_ABOVE } from '../legend/wrap';
 import { yTickPositionIsInline } from './axes';
 import { computeMetricBar } from './metrics';
-import {
-  bottomMargin,
-  type ChromeLayoutMode,
-  INLINE_TICK_OVERHANG_PAD,
-  resolveChromeLayout,
-  scalePadding,
-} from './shared';
+import { bottomMargin, type ChromeLayoutMode, resolveChromeLayout, scalePadding } from './shared';
 import {
   chromeInsetReference,
   fitReferenceLane,
@@ -305,13 +300,13 @@ export function createFrame(
   const horizontal = frameMargins(ctx, spacing, reference, measures);
 
   // Inline y-tick labels render above their gridline inside the chart area;
-  // the topmost tick text extends roughly (tickFontSize + INLINE_TICK_OVERHANG_PAD)
+  // the topmost tick text extends roughly (tickFontSize + INLINE_Y_TICK_OFFSET)
   // pixels above area.y, which would otherwise crowd the chrome→chart gap.
   // Inline y-tick placement must match computeAxes exactly (shared predicate),
   // or the reserved left margin won't line up with where the title is drawn.
   const encoding = spec.encoding as Encoding;
   const inlineTickOverhang = yTickPositionIsInline(encoding.y, spec.markType)
-    ? theme.fonts.sizes.axisTick + INLINE_TICK_OVERHANG_PAD
+    ? theme.fonts.sizes.axisTick + INLINE_Y_TICK_OFFSET
     : 0;
 
   // Tentative metric-bar reservation. The bar's final inclusion is decided by

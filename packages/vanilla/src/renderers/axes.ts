@@ -4,13 +4,9 @@ import { createRenderContext, type RenderContext } from '../render-context';
  */
 
 import type { AxisLayout, ChartLayout } from '@opendata-ai/openchart-core';
-import {
-  axisTitleOffset,
-  estimateTextWidth,
-  TICK_LABEL_OFFSET,
-  textAscent,
-} from '@opendata-ai/openchart-core';
+import { axisTitleOffset, estimateTextWidth, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core';
 import { serializeKeyValue } from '@opendata-ai/openchart-engine';
+import { applyAxisTickLabel } from './axis-label-geometry';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
 function appendCompoundLabel(
@@ -79,36 +75,9 @@ function renderAxis(
     if (orientation === 'x') {
       // Label (no tick marks -- gridlines provide sufficient reference)
       const label = createSVGElement('text', ctx.factory);
-      label.setAttribute('class', 'oc-axis-tick');
-      label.setAttribute('data-tick-key', tickKey);
 
-      if (axis.tickAngle && Math.abs(axis.tickAngle) > 10) {
-        // Rotated labels: anchor at the rotation pivot point
-        const labelX = tick.labelPosition ?? tick.position;
-        const xLabelPad = axis.labelPadding ?? layout.theme.spacing.xAxisLabelPadding;
-        const labelY = axis.start.y + xLabelPad;
-        setAttrs(label, {
-          x: labelX,
-          y: labelY,
-          'text-anchor': axis.tickAngle < 0 ? 'end' : 'start',
-          'dominant-baseline': 'central',
-          transform: `rotate(${axis.tickAngle}, ${labelX}, ${labelY})`,
-        });
-      } else {
-        const xLabelPad = axis.labelPadding ?? layout.theme.spacing.xAxisLabelPadding;
-        // xLabelPad is the literal gap between the axis line and the TOP of
-        // the label regardless of font size, so shift down by the ascent to
-        // land on the alphabetic baseline. (dominant-baseline:hanging would
-        // express this directly, but WebKit positions hanging from different
-        // font metrics than Blink, drifting labels on iOS Safari.)
-        setAttrs(label, {
-          x: tick.labelPosition ?? tick.position,
-          y: axis.start.y + xLabelPad + textAscent(axis.tickLabelStyle.fontSize),
-          'text-anchor': 'middle',
-        });
-      }
+      applyAxisTickLabel(label, axis, tick, orientation, layout, tickKey);
 
-      applyTextStyle(label, axis.tickLabelStyle);
       label.textContent = tick.label;
       // The engine ellipsizes rotated labels that would overflow the reserved
       // band and stashes the original in `fullLabel`. Expose it as a <title> so
@@ -124,27 +93,12 @@ function renderAxis(
       // Inline y-tick: label sits above its gridline at the chart-area left
       // edge, no gutter reserved. The gridline itself is the visual axis.
       const label = createSVGElement('text', ctx.factory);
-      label.setAttribute('class', 'oc-axis-tick oc-axis-tick-inline');
-      label.setAttribute('data-tick-key', tickKey);
-      setAttrs(label, {
-        x: area.x,
-        y: tick.position - 6,
-        'text-anchor': 'start',
-      });
-      applyTextStyle(label, axis.tickLabelStyle);
+      applyAxisTickLabel(label, axis, tick, orientation, layout, tickKey);
       label.textContent = tick.label;
       g.appendChild(label);
     } else {
       const label = createSVGElement('text', ctx.factory);
-      label.setAttribute('class', 'oc-axis-tick');
-      label.setAttribute('data-tick-key', tickKey);
-      setAttrs(label, {
-        x: isRight ? axis.start.x + TICK_LABEL_OFFSET : axis.start.x - TICK_LABEL_OFFSET,
-        y: tick.position,
-        'text-anchor': isRight ? 'start' : 'end',
-        'dominant-baseline': 'central',
-      });
-      applyTextStyle(label, axis.tickLabelStyle);
+      applyAxisTickLabel(label, axis, tick, orientation, layout, tickKey);
       if (!isRight) {
         // Truncate categorical left y-axis labels that exceed available space
         const availableWidth = axis.start.x - TICK_LABEL_OFFSET;
