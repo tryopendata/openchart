@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.13.0] - 2026-12-06
+
+### Added
+
+- `select(ref, { focus: false })` selects a chart element without moving focus, on the vanilla chart and the React, Vue and Svelte handles. Controlled `selectedElement` updates in the adapters use it, so they no longer take focus from the host page (#177).
+
 ### Fixed
 
 - Under a color highlight, the responsive series summary now lists only the highlighted series; muted series stay identified by the legend. The summary reserves only the space its rows use, returning unused height to the plot (#176).
-- Programmatic `chart.select(ref)` now focuses without scrolling the page. `select(ref, { focus: false })` preserves the current focus while selecting, including through React, Vue and Svelte handles; controlled selection prop updates also preserve focus (#177).
+- Programmatic `chart.select(ref)` focuses the chart without scrolling the page (#177).
 - Inline y-axis tick labels keep their 6px gridline offset through animated updates, including entering and exiting ticks (#178).
 
 ## [9.12.0] - 2026-12-05
