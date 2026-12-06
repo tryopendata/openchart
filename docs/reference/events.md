@@ -50,7 +50,7 @@ type SeriesRef = { type: 'series'; series: string | null; path?: string };
 
 An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 has no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
 
-Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref)`. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
+Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref, options?)`. Selection focuses the SVG without scrolling by default; `{ focus: false }` preserves the current focus. Only literal `false` opts out at runtime. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
 
 ### MarkEvent
 

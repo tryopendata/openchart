@@ -33,7 +33,7 @@ import { createAnnotationNudges } from './interactions/annotation-nudges';
 import { annotationSource, editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
 import { findSelectionTargets } from './interactions/selection';
-import type { MountOptions } from './mount-types';
+import type { MountOptions, SelectOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
 
 function makeEditable(svg: SVGElement): void {
@@ -86,7 +86,7 @@ export interface EditSession {
   emit(edit: GestureEdit): void;
   /** The current spec's annotations, as edit gestures index them. */
   annotations(): Annotation[];
-  select(target: ElementRef): void;
+  select(target: ElementRef, options?: SelectOptions): void;
   deselect(): void;
   /** Commit any keyboard nudge in progress. */
   flush(): void;
@@ -205,7 +205,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     );
   }
 
-  function selectElement(target: ElementRef): void {
+  function selectElement(target: ElementRef, selectOptions?: SelectOptions): void {
     annotationNudges.flush();
     let svgElement = ctx.svg();
     if (!selectable || disposed || !svgElement || !target || typeof target !== 'object') return;
@@ -234,7 +234,9 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     if (changed) announceSelection(`Selected ${selectionLabel(ref, ctx.spec())}`);
     options?.onSelect?.(ref);
 
-    (svgElement as SVGSVGElement).focus();
+    if (selectOptions?.focus !== false) {
+      (svgElement as SVGSVGElement).focus({ preventScroll: true });
+    }
   }
 
   function deselectElement(announce = true): void {

@@ -3596,7 +3596,7 @@ What `createChart` returns.
 | `sampleLayout` | `() => ChartLayout` | The geometry on screen right now, including mid-transition, for hit testing. |
 | `beginManualUpdate` | `(spec) => TransitionHandle \| null` | Render a new spec and return a transition you step yourself with `handle.step(elapsedMs)`, for frame capture. `null` when no transition applies. |
 | `getSelectedElement` | `() => ElementRef \| null` | The selected element. |
-| `select` | `(ref: ElementRef) => void` | Select an element. Does nothing if it isn't found. |
+| `select` | `(ref: ElementRef, options?: SelectOptions) => void` | Select an element without scrolling. Does nothing if it isn't found. |
 | `deselect` | `() => void` | Clear the selection. |
 | `setInteraction` | `(mode: InteractionMode) => void` | Switch `'read'`, `'select'` or `'edit'` in place, keeping the SVG root, reader state and highlight without replaying the entrance. |
 | `getInteraction` | `() => InteractionMode` | The current interaction mode. |
@@ -3614,6 +3614,8 @@ Every other instance has `update`, `resize` and `destroy`, and all but `GraphIns
 Switching between select and edit keeps the selection. Entering read clears it without firing `onDeselect`. Leaving edit also disarms any placement tool and calls `onPlacementToolChange(null)`. Setting the current mode again, or calling `setInteraction` after `destroy`, does nothing.
 
 `chart.replayEntrance()` cancels any running update transition or entrance and renders one fresh entrance. It redraws the chart's SVG, so hosts holding the SVG element should re-query it after replay. It keeps the current interaction mode, selection and armed placement tool, including in edit mode. Ordinary updates still skip the entrance.
+
+`chart.select(ref)` focuses the SVG without scrolling the page. Pass `chart.select(ref, { focus: false })` to keep focus in your input or toolbar while updating the selection, outline, live announcement and `onSelect`. `SelectOptions` is `{ focus?: boolean }`; omitted options, `{}` and any runtime value other than literal `false` for `focus` keep the default focus behavior. Click and keyboard selection still focus the SVG. Selection restored by an update, theme change or re-render leaves focus where it is.
 
 In select and edit modes, clicking a line or area endpoint label selects the same series as clicking its mark, including muted series.
 
@@ -3811,14 +3813,16 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `classNam
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
 | `revision` | `string \| number` | Stamped on emitted edit transactions. |
-| `selectedElement` | `ElementRef` | Controlled selection. |
+| `selectedElement` | `ElementRef` | Controlled selection; prop updates preserve focus. |
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection`, `onReaderChange` | see `ChartReaderProps` | Reader pinning through `createReader`; `reader: { mode: 'slices' }` pins slices. |
 | `className`, `style` | `string`, `CSSProperties` | The wrapper `<div>`. |
 
 A change to `theme` (its own or the provider's) or `darkMode` calls `setTheme()` in place. Changing `renderer`, `selectionColor`, `rowHover` or `autoResize` recreates the chart. Changes to `interaction` switch modes in place, preserving reader state without replaying the entrance. With `interaction` omitted, adding or removing an `onEdit`, `onSelect` or `onDeselect` handler updates the inferred mode in place: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`. Other handler changes don't recreate the chart.
 
-`ChartHandle`, from a `ref` on `<Chart>`, has `getSelectedElement()`, `select(ref)`, `deselect()` and `instance`, the underlying `ChartInstance` (`null` until mounted).
+`ChartHandle`, from a `ref` on `<Chart>`, has `getSelectedElement()`, `select(ref, options?)`, `deselect()` and `instance`, the underlying `ChartInstance` (`null` until mounted).
+
+`select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
 Arm [placement tools](./vanilla.md#interaction-and-placement) through `ref.current?.instance?.setPlacementTool(tool)`. The `onPlacementToolChange` prop receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
@@ -3899,7 +3903,7 @@ defineProps<{ spec: ChartSpec }>();
 
 | Component | Renders | Exposed through a template ref |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref)`, `deselect()`, `instance` |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `instance` |
 | `DataTable` | `TableSpec` | nothing |
 | `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `instance` |
 | `Sankey` | `SankeySpec` | `instance` |
@@ -3911,6 +3915,8 @@ defineProps<{ spec: ChartSpec }>();
 | `VizThemeProvider` | nothing; provides `theme` and `darkMode` to every component inside it | nothing |
 
 Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` emits no events; use the specific component when you need them.
+
+`select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
 ### Chart props and events
 
@@ -3929,7 +3935,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
 | `revision` | `string \| number` | Stamped on emitted edit transactions. |
-| `selectedElement` | `ElementRef` | Controlled selection. |
+| `selectedElement` | `ElementRef` | Controlled selection; prop updates preserve focus. |
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `@reader-change`. |
 | `class`, `style` | `string`, `string \| CSSProperties` | The wrapper `<div>`. |
@@ -4011,7 +4017,7 @@ let { spec }: { spec: ChartSpec } = $props();
 
 | Component | Renders | Exported methods (through `bind:this`) |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref)`, `deselect()`, `getInstance()` |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `getInstance()` |
 | `DataTable` | `TableSpec` | none |
 | `Graph` | `GraphSpec` | search, selection, highlight and camera methods, and `update(spec)` |
 | `Sankey` | `SankeySpec` | none |
@@ -4023,6 +4029,8 @@ let { spec }: { spec: ChartSpec } = $props();
 | `VizThemeProvider` | its `children` snippet, with `theme` and `darkMode` set for every component inside | none |
 
 Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` and `class` but no `theme`, `darkMode` or `style`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` takes no callbacks; use the specific component when you need them.
+
+`select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
 ### Chart props
 
@@ -4041,7 +4049,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
 | `revision` | `string \| number` | Stamped on emitted edit transactions. |
-| `selectedElement` | `ElementRef` | Controlled selection. |
+| `selectedElement` | `ElementRef` | Controlled selection; prop updates preserve focus. |
 | `highlight` | `string[] \| null` | `chart.setHighlight()`. |
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `onreaderchange`. |
 | `class`, `style` | `string` | The wrapper `<div>`. |
@@ -4150,7 +4158,7 @@ type SeriesRef = { type: 'series'; series: string | null; path?: string };
 
 An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 has no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
 
-Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref)`. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
+Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref, options?)`. Selection focuses the SVG without scrolling by default; `{ focus: false }` preserves the current focus. Only literal `false` opts out at runtime. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
 
 ### MarkEvent
 

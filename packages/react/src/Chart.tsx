@@ -28,6 +28,7 @@ import {
   type InteractionMode,
   type MountOptions,
   resolveInteractionMode,
+  type SelectOptions,
 } from '@opendata-ai/openchart-vanilla';
 import {
   type CSSProperties,
@@ -44,7 +45,7 @@ export interface ChartHandle {
   /** Get the currently selected element, or null if none. */
   getSelectedElement(): ElementRef | null;
   /** Programmatically select an element. */
-  select(ref: ElementRef): void;
+  select(ref: ElementRef, options?: SelectOptions): void;
   /** Deselect the current element. */
   deselect(): void;
   /** The underlying chart instance (null until mounted). */
@@ -272,8 +273,8 @@ function ChartInner(
       getSelectedElement() {
         return chartRef.current?.getSelectedElement() ?? null;
       },
-      select(elementRef: ElementRef) {
-        chartRef.current?.select(elementRef);
+      select(elementRef: ElementRef, options?: SelectOptions) {
+        chartRef.current?.select(elementRef, options);
       },
       deselect() {
         chartRef.current?.deselect();
@@ -400,7 +401,7 @@ function ChartInner(
     if (!chart || !chart.select) return;
 
     if (selectedElementProp) {
-      if (mode !== 'read') chart.select(selectedElementProp);
+      if (mode !== 'read') chart.select(selectedElementProp, { focus: false });
     } else if (previousSelectedElement.current && chart.getSelectedElement?.()) {
       chart.deselect();
     }

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Fixed
 
 - Under a color highlight, the responsive series summary now lists only the highlighted series; muted series stay identified by the legend. The summary reserves only the space its rows use, returning unused height to the plot (#176).
+- Programmatic `chart.select(ref)` now focuses without scrolling the page. `select(ref, { focus: false })` preserves the current focus while selecting, including through React, Vue and Svelte handles; controlled selection prop updates also preserve focus (#177).
 
 ## [9.12.0] - 2026-12-05
 

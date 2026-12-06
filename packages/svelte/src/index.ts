@@ -29,6 +29,7 @@ export type {
   PlaybackState,
   PNGExportOptions,
   RasterFormat,
+  SelectOptions,
   SpecSequenceOptions,
   SVGExportOptions,
   WEBPExportOptions,

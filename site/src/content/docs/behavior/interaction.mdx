@@ -40,6 +40,8 @@ createChart(container, spec, {
 });
 ```
 
+`chart.select(ref)` selects an element and focuses the SVG without scrolling the page. Use `chart.select(ref, { focus: false })` when driving selection from an input or toolbar: focus stays there, and the selection outline, live announcement and `onSelect` still update. Only literal `false` opts out of focusing; omitted options, `{}` and non-boolean `focus` values keep the default. The React, Vue and Svelte chart handles accept the same option, and controlled `selectedElement` prop updates preserve focus.
+
 Leave `interaction` out and the library infers it once, at mount: an `onEdit` handler means edit mode, `onSelect` or `onDeselect` means select mode, and anything else means read mode. Set it explicitly when the handlers you attach should not decide it. This page's event log attaches `onSelect` to every chart it logs, so the page mounts the legend demo with `interaction: "read"` to keep selection off.
 
 ## Fields that matter

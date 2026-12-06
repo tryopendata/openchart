@@ -59,6 +59,7 @@ import {
   type InteractionMode,
   type MountOptions,
   resolveInteractionMode,
+  type SelectOptions,
   type UpdateOptions,
 } from './mount-types';
 import {
@@ -85,6 +86,7 @@ export {
   type InteractionMode,
   type MountOptions,
   resolveInteractionMode,
+  type SelectOptions,
   type UpdateOptions,
 } from './mount-types';
 
@@ -1118,9 +1120,9 @@ export function createChart<TData extends DataRow = DataRow>(
     getSelectedElement(): ElementRef | null {
       return edits.selected;
     },
-    select(ref: ElementRef): void {
+    select(ref: ElementRef, options?: SelectOptions): void {
       if (destroyed) return;
-      edits.select(ref);
+      edits.select(ref, options);
     },
     deselect(): void {
       if (destroyed) return;

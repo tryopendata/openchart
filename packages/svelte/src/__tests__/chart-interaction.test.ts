@@ -58,6 +58,56 @@ function click(container: HTMLElement, selector: string) {
 }
 
 describe('Chart interaction props', () => {
+  it('applies controlled selection without taking external focus', async () => {
+    const selections: unknown[] = [];
+    const onSelect = (value: unknown) => selections.push(value);
+    const view = await renderChart({ interaction: 'select', onSelect });
+    const input = document.createElement('input');
+    document.body.append(input);
+    try {
+      input.focus();
+      await view.rerender({
+        interaction: 'select',
+        onSelect,
+        selectedElement: { type: 'chrome', key: 'title' },
+      });
+      expect(document.activeElement).toBe(input);
+      expect(currentChart().getSelectedElement()).toEqual({
+        type: 'chrome',
+        key: 'title',
+        path: '/chrome/title',
+      });
+      expect(view.container.querySelector('.oc-title')?.getAttribute('data-selected')).toBe('true');
+      expect(view.container.querySelector('.oc-selection-overlay rect')).not.toBeNull();
+      expect(selections).toEqual([{ type: 'chrome', key: 'title', path: '/chrome/title' }]);
+    } finally {
+      input.remove();
+    }
+  });
+
+  it('passes selection focus options through its handle', async () => {
+    const selections: unknown[] = [];
+    const view = render(Chart, {
+      props: props({ interaction: 'select', onSelect: (value) => selections.push(value) }),
+    });
+    await waitFor(() => expect(view.container.querySelector('svg')).not.toBeNull());
+    const input = document.createElement('input');
+    view.container.append(input);
+    input.focus();
+    view.component.select({ type: 'chrome', key: 'title' }, { focus: false });
+    expect(document.activeElement).toBe(input);
+    expect(view.component.getSelectedElement()).toEqual({
+      type: 'chrome',
+      key: 'title',
+      path: '/chrome/title',
+    });
+    expect(view.container.querySelector('.oc-title')?.getAttribute('data-selected')).toBe('true');
+    expect(view.container.querySelector('.oc-selection-overlay rect')).not.toBeNull();
+    expect(selections).toEqual([{ type: 'chrome', key: 'title', path: '/chrome/title' }]);
+    view.component.select({ type: 'chrome', key: 'title' });
+    expect(document.activeElement).toBe(view.container.querySelector('svg'));
+  });
+
   it('switches explicit modes on the same instance and SVG', async () => {
     const onSelect = vi.fn(),
       onEdit = vi.fn();

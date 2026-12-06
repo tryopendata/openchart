@@ -29,6 +29,7 @@ import {
   type MountOptions,
   type ReaderPresentationOptions,
   resolveInteractionMode,
+  type SelectOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { onMount, untrack } from 'svelte';
 import { getVizDarkMode, getVizTheme } from './context.js';
@@ -255,7 +256,7 @@ $effect(() => {
   if (!inst) return;
 
   if (sel) {
-    inst.select(sel);
+    inst.select(sel, { focus: false });
   } else if (previousSelectedElement) {
     inst.deselect();
   }
@@ -276,8 +277,8 @@ export function getSelectedElement(): ElementRef | null {
   return instance?.getSelectedElement() ?? null;
 }
 
-export function select(ref: ElementRef): void {
-  instance?.select(ref);
+export function select(ref: ElementRef, options?: SelectOptions): void {
+  instance?.select(ref, options);
 }
 
 export function deselect(): void {
