@@ -76,6 +76,16 @@
     transition: transform 120ms linear;
   }
 
+  .agent-controls[data-ready="false"] {
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .agent-controls[data-ready="false"] {
+      display: none;
+    }
+  }
+
   .agent-clock {
     @apply text-muted font-mono text-xs tabular-nums;
   }
