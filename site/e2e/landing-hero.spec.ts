@@ -58,8 +58,7 @@ test("picking a fuel while the picker is above the viewport scrolls only the chi
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 });
 
-const excerpt = (page: Page) =>
-  desk(page).getByRole("group", { name: "Spec lines these controls change" });
+const excerpt = (page: Page) => desk(page).locator("[data-spec-excerpt]");
 const excerptRows = (page: Page) => excerpt(page).locator(".hero-spec-line");
 const lineCoal = [
   "{",
