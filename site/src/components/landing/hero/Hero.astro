@@ -3,8 +3,9 @@
  * The hero includes the page's h1 and lede, the two links and the install
  * command, and an interactive newsroom figure rendering one US electricity
  * generation dataset (2016–2023) across four editorial forms. The JSON spec for
- * the active view sits in a disclosure below the chart. From 1100px the text
- * block takes 4 of the 12 columns and the figure takes 8. Below 1100px the
+ * the active view has a short desktop excerpt and a full disclosure below the
+ * chart. From 1100px the text block takes 4 of the 12 columns and the figure
+ * takes 8. Below 1100px the
  * shorter lede and tighter spacing bring the chart into view sooner. The install
  * command follows the figure in the DOM, so reading and focus order match what
  * narrow screens show; from 1100px the grid places it under the text. A ticked
@@ -26,7 +27,10 @@
  *   `aria-pressed` (`All`, `Coal`, `Gas`, `Nuclear`, `Wind`, `Solar`, `Hydro`).
  * - Clicking a fuel row in `Data table` toggles that fuel's spotlight (and
  *   clicking the active fuel resets to `All`).
- * - The spec pane sits in a `<details>` (`SpecDisclosure`) under the stage,
+ * - At 700px and wider, five or six spec lines sit under the stage, derived
+ *   from its spec and marked against the previous selection. CSS hides the
+ *   server-rendered excerpt below 700px.
+ * - The full spec pane sits in a `<details>` (`SpecDisclosure`) under the stage,
  *   closed by default; its text is in the HTML either way. Under 700px, when
  *   hydrated and the active view has added lines, the pane collapses to added
  *   lines with a button named "Show full spec".

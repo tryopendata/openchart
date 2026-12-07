@@ -1,7 +1,8 @@
 /**
  * The HeroDesk island: editorial form tabs, fuel spotlight focus strip, the
- * live chart/table stage at full width, and the spec closed in a disclosure
- * underneath, wired to the pure desk reducer. The server renders the default
+ * live chart/table stage at full width, a short excerpt of the active spec under
+ * it at 700px and wider, and the full spec closed in a disclosure underneath,
+ * wired to the pure desk reducer. The server renders the default
  * view (`Line` + `Coal`) with the static SVG pair (passed as children), plain
  * non-interactive lists for the controls, and the spec closed. There is no
  * autoplay timer: once the chart library mounts, the controls upgrade to full
@@ -29,7 +30,9 @@ import { deskReducer, INITIAL_DESK_STATE } from "./desk-state";
 import { FormTabs } from "./FormTabs";
 import { HeroStage } from "./HeroStage";
 import { SpecDisclosure } from "./SpecDisclosure";
+import { SpecExcerpt } from "./SpecExcerpt";
 import { SpotlightPicker } from "./SpotlightPicker";
+import { heroSpecExcerpt } from "./spec-excerpt";
 import { revealAddedLines } from "./spec-reveal";
 
 /** Props for `HeroDesk`. */
@@ -53,6 +56,15 @@ export default function HeroDesk({ children }: HeroDeskProps) {
     () => heroSpecDiff(state.form, state.spotlight),
     [state.form, state.spotlight],
   );
+
+  const [excerpt, setExcerpt] = useState(() => ({
+    spec: diff.spec,
+    lines: heroSpecExcerpt(diff.spec),
+  }));
+  // Compare during render so consecutive selections use the previous selection.
+  if (excerpt.spec !== diff.spec) {
+    setExcerpt({ spec: diff.spec, lines: heroSpecExcerpt(diff.spec, excerpt.spec) });
+  }
 
   const tools = useMotionTools("the hero desk");
   const pane = useRef<HTMLElement>(null);
@@ -114,6 +126,7 @@ export default function HeroDesk({ children }: HeroDeskProps) {
       >
         {children}
       </HeroStage>
+      <SpecExcerpt lines={excerpt.lines} />
       <SpecDisclosure ref={pane} diff={diff} hydrated={hydrated} onToggle={onSpecToggle} />
     </div>
   );
