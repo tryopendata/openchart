@@ -6,6 +6,8 @@
  * search.ts does. To fit a 360px screen: under 640px the star button hides (the
  * footer keeps one) and the nav gap tightens to 12px; under 480px the wordmark
  * text is visually hidden and the home link keeps its name from `aria-label`.
+ * A link to another site (OpenStudio) hides under 1024px; the footer carries it
+ * at every width.
  */
 import { GitHubStarButton } from "@steamfield/ui/react/github-star";
 import Search from "../components/search/Search.astro";
@@ -46,7 +48,10 @@ const isCurrent = (href: string) => href.startsWith("/") && path.startsWith(href
         <a
           href={link.href}
           aria-current={isCurrent(link.href) ? "page" : undefined}
-          class="text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:decoration-accent no-underline transition-colors duration-150 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]"
+          class:list={[
+            "text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:decoration-accent no-underline transition-colors duration-150 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]",
+            { "max-lg:hidden": !link.href.startsWith("/") },
+          ]}
         >
           {link.label}
         </a>

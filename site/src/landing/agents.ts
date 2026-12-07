@@ -1,8 +1,8 @@
 /**
- * The scripted agent session on the landing page: what the reporter asks for, the
- * spec the agent writes first (with one mistake) and the spec it writes after
- * reading the validator's error. The error text is never written here: it comes
- * from calling `validateSpec` on `firstSpec` (components/landing/agents/session-script.ts).
+ * The landing page's scripted session starts with a developer's request and a
+ * spec containing one invalid field. The agent corrects the spec after reading
+ * the error that `validateSpec` returns for `firstSpec` in
+ * components/landing/agents/session-script.ts.
  */
 import { usPayrolls } from "@datasets/us-payrolls";
 import type { ChartSpec, VizSpec } from "@opendata-ai/openchart-core";
@@ -34,7 +34,7 @@ export const agentSkillLines = [
 export const agentSource = sourceOf(usPayrolls);
 
 /**
- * The column chart the reporter asked for, measuring `valueField` on the y axis.
+ * The column chart the developer asked for, measuring `valueField` on the y axis.
  * The agent's one mistake is the field name: it guesses `payrolls` from the file
  * name, while the data's column is `jobs`.
  */
@@ -74,4 +74,11 @@ export const agentSession: AgentSession = {
   // assigned to Record<string, unknown> directly, but a fresh object literal can.
   firstSpec: { ...payrollsChart("payrolls") },
   fixedSpec: agentChart,
+};
+
+/** The OpenStudio link and its surrounding text. */
+export const agentBridge = {
+  before: "Want a person to finish what the agent drew?",
+  label: "OpenStudio",
+  after: " opens the same JSON.",
 };

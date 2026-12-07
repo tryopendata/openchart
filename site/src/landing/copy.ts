@@ -36,19 +36,19 @@ export type LandingCopy = {
 /** The landing copy every section and the build test read. */
 export const landingCopy: LandingCopy = {
   headline: "Publish-ready charts, maps and tables from JSON.",
-  lede: "OpenChart draws the headline, source line, annotations, legend and a responsive layout for you, in your house style and with animation. It runs in React, Vue, Svelte or plain JavaScript.",
+  lede: "OpenChart is a TypeScript charting library. You write a JSON spec and it draws the headline, source line, annotations, legend and a responsive layout, in your house style and with animation. It runs in React, Vue, Svelte or plain JavaScript.",
   ledeShort:
-    "OpenChart draws the headline, source line, annotations and responsive layout for you, in React, Vue, Svelte or plain JavaScript.",
+    "OpenChart is a TypeScript charting library. You write a JSON spec and it draws the headline, source line, annotations and responsive layout, in React, Vue, Svelte or plain JavaScript.",
   headings: {
     desk: "Show the same data in four forms",
-    edit: "Drag a callout to reposition it",
+    edit: "Charts report every edit to your code",
     story: "Update the chart as the reader scrolls",
     motion: "Animate the chart when the data changes",
     styles: "Use a built-in theme or define your own",
-    responsive: "Resize the chart from phone to full width",
-    publish: "Export the chart and its screen-reader text",
+    responsive: "One spec lays out at every width",
+    publish: "Render to SVG, PNG or GIF, with alt text and a data table",
     vocabulary: "Browse the chart types by purpose",
-    agents: "Use a coding agent to write specs",
-    start: "Install it for React, Vue, Svelte or plain JavaScript",
+    agents: "A spec an agent can write and a validator can check",
+    start: "Install it and pass it a spec",
   },
 };
