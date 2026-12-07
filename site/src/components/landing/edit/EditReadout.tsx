@@ -9,6 +9,7 @@ export type EditReadoutProps = {
   state: EditState;
   resettable: boolean;
   busy: boolean;
+  storageAvailable: boolean;
   demoControl?: ReactNode;
   onReset: () => void;
   onUndo: () => void;
@@ -30,6 +31,7 @@ export function EditReadout({
   state,
   resettable,
   busy,
+  storageAvailable,
   onReset,
   onUndo,
   demoControl,
@@ -96,7 +98,10 @@ export function EditReadout({
           </code>
         </pre>
       </details>
-      <p className="edit-saved">
+      <p
+        className="edit-saved"
+        data-edit-saved={state.saved !== null && storageAvailable ? "" : undefined}
+      >
         Saved to this tab's session storage by the handler above. Reload to see it kept.
       </p>
       <p className="edit-how-to">{howTo}</p>

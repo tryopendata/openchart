@@ -13,14 +13,16 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { watchReaderInput } from "../../../demo/player/reader-input";
 import { loadChartLibrary, Mounted, useChartModule } from "../../shared/LiveChart";
 import { usePageChartTheme } from "../../shared/page-theme";
 import { StillNote } from "../../shared/StillNote";
 import { useLoadFailed } from "../../shared/use-load-failed";
 import { CALLOUT_INDEX, type Offset, specWithOffset } from "./callout-offset";
 import { EditReadout, type EditReadoutProps } from "./EditReadout";
-import { editSpec, startOffset } from "./edit-spec";
-import type { EditState } from "./edit-state";
+import { startOffset } from "./edit-spec";
+import type { EditAction, EditState } from "./edit-state";
+import { initialEditState } from "./initial-edit-state";
 import { useEditTools } from "./use-edit-tools";
 import { usePlotTop } from "./use-plot-top";
 
@@ -52,15 +54,8 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
   const stage = useRef<HTMLDivElement>(null);
   const readerInput = useRef(false);
   const handle = useRef<ChartHandle>(null);
-  const [state, setState] = useState<EditState>({
-    spec: editSpec,
-    undo: [],
-    log: [],
-    sequence: 0,
-    status: "",
-    ran: null,
-    saved: null,
-  });
+  const [state, setState] = useState<EditState>(initialEditState);
+  const [storageAvailable, setStorageAvailable] = useState(true);
   const [live, setLive] = useState(false);
   const [restored, setRestored] = useState(false);
   const [dragTransaction, setDragTransaction] = useState<EditTransaction | null>(null);
@@ -75,7 +70,7 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
   const stateRef = useRef(state);
   stateRef.current = state;
   const dispatch = useCallback(
-    (action: import("./edit-state").EditAction) => {
+    (action: EditAction) => {
       if (!tools) return;
       const previous = stateRef.current;
       const next = tools.reduceEdit(previous, action, acceptsTitle);
@@ -85,7 +80,9 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
       try {
         if (next.saved === null) sessionStorage.removeItem(tools.STORAGE_KEY);
         else sessionStorage.setItem(tools.STORAGE_KEY, next.saved);
+        setStorageAvailable(true);
       } catch (error) {
+        setStorageAvailable(false);
         console.warn("Edit section: session storage is unavailable; edits stay in memory.", error);
         setState((current) => ({
           ...current,
@@ -101,10 +98,15 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
     document.fonts.ready.then(() => {
       if (!active) return;
       try {
-        setState(tools.restoreEditState(sessionStorage.getItem(tools.STORAGE_KEY), acceptsTitle));
+        const saved = sessionStorage.getItem(tools.STORAGE_KEY);
+        const restored = tools.restoreEditState(saved, acceptsTitle);
+        setState(restored);
+        if (saved !== null && restored.saved === null) sessionStorage.removeItem(tools.STORAGE_KEY);
+        setStorageAvailable(true);
       } catch (error) {
+        setStorageAvailable(false);
         console.warn(
-          "Edit section: saved edits could not be read; using the starting chart.",
+          "Edit section: saved edits could not be restored; using the starting chart.",
           error,
         );
       }
@@ -139,23 +141,26 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
   useEffect(() => {
     const figure = root.current?.closest("figure");
     if (!figure) return;
-    const input = (event: Event) => {
-      if (!event.isTrusted) return;
-      if (
-        event instanceof PointerEvent &&
-        event.pointerType === "touch" &&
-        !(
-          event.target instanceof Element &&
-          event.target.closest(".oc-annotation-text, .edit-reset")
-        )
-      )
-        return;
+    const latch = () => {
       readerInput.current = true;
     };
-    const events = ["pointerdown", "click", "keydown"] as const;
-    for (const type of events) figure.addEventListener(type, input, true);
+    const stop = watchReaderInput(figure, latch);
+    // A callout touch starts an edit; a touch on the plot may scroll.
+    const pointer = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-demo-control]")) return;
+      if (!event.isTrusted || (event.pointerType !== "touch" && event.pointerType !== "pen"))
+        return;
+      if (
+        event.pointerType === "pen" ||
+        (event.target instanceof Element &&
+          event.target.closest(".oc-annotation-text, .edit-reset"))
+      )
+        latch();
+    };
+    figure.addEventListener("pointerdown", pointer, true);
     return () => {
-      for (const type of events) figure.removeEventListener(type, input, true);
+      stop();
+      figure.removeEventListener("pointerdown", pointer, true);
     };
   }, []);
 
@@ -246,8 +251,9 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
             : null
         }
         state={state}
-        resettable={state.saved !== null || state.log.length > 0}
+        resettable={state.saved !== null}
         busy={demoRunning}
+        storageAvailable={storageAvailable}
         demoControl={
           live && restored ? (
             <Suspense fallback={null}>

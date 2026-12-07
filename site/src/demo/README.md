@@ -1,8 +1,8 @@
 # Demo player
 
 This directory holds the landing demo player copied from the OpenStudio site at
-commit `e0c47fd8`. `react/use-demo.ts` connects an island's controls and state handlers
-to `player/controller.ts`. Scripts name controls by role and accessible name.
+commit `e0c47fd8`. `react/use-demo.ts` connects the hero, motion and edit islands
+to `player/controller.ts`. Their scripts use `wait`, `click` and `drag`.
 
 ## Copied files
 
@@ -12,49 +12,50 @@ to `player/controller.ts`. Scripts name controls by role and accessible name.
 - `player/run-script.ts`
 - `player/script.ts`
 - `player/cursor.ts`
-- `player/caption.ts`
-- `player/perform-step.ts`
 - `player/resolve-target.ts`
 - `player/script.test.ts`
-- `player/caption.test.ts`
 - `react/use-demo.ts`
 - `react/DemoControl.tsx`
 - `react/DemoPointer.tsx`
-- `react/report-demo.ts`
 - `styles/demo-pointer.css`
 
 ## Local differences
 
 - The site's formatter changes quotes and line wrapping.
-- `player/script.ts` uses an opaque local `OperationCall` type because this site
-  has no studio operation interpreter. Checkpoints remain in the API.
-- `react/use-demo.ts` imports the existing shared `useMotionTools`. That hook takes
-  a label alone and reports load failures through `withMotion`, so the player's
-  `unavailable` value stays false. A failed load keeps the player in `still`.
-- `player/controller.ts` guards chapter and first-step lookups with a `RangeError`
-  carrying the demo label and index. This site's stricter indexed access checks
-  require those guards.
-- `react/DemoControl.tsx` names its button `demo-player-control` (OpenStudio: `btn-sm
-  demo-control`), because this site's docs demos already style `.demo-control` and
-  have no `btn-sm`.
-- `player/reader-input.ts` holds `watchReaderInput` and `CONTROL_ATTRIBUTE`, which the
-  controller re-exports, so islands outside the lazily loaded player can share them.
-- `DemoPlaybar` was not copied; no island here docks.
-- `styles/demo-pointer.css` uses `border-line` and `h-11` for this site's border
-  and 44px touch target tokens. Its `@reference` path already matches this site.
+- `react/use-demo.ts` uses the site's `useMotionTools` hook. A failed motion load
+  leaves the player in `still`.
+- `react/DemoControl.tsx` uses `demo-player-control` because the site's docs demos
+  already style `.demo-control`.
+- `player/reader-input.ts` holds the dependency-free trusted-input watcher and
+  `CONTROL_ATTRIBUTE`. Eager islands share this input rule with the lazy player.
+  Removed the controller re-exports; consumers import this module directly.
+- Removed `react/report-demo.ts`, the `id` option and controller event reporting.
+  No island supplied an id. Delegated landing analytics records trusted reader input.
+- Removed `player/caption.ts`, its tests, step captions and `caption`/`onCaption`
+  state and callbacks. No island rendered a caption or playbar.
+- Removed the unused `chapter`, `paste`, `dropFile`, `hover`, `scrollWithin`,
+  `move`, `type` and `settle` builders and their runner branches. Removed tests
+  for those deleted steps and kept timing tests for `wait`, `click` and `drag`.
+- Removed the unused target `proxy` metadata.
+- Removed checkpoints, `seek`, `applyCheckpoint`, chapter indices and chapter
+  timing. Every script on this site is a flat list that replays from its start.
+- Removed `perform`, `player/perform-step.ts` and standalone reader-step handling.
+  The islands handle reader gestures through their charts and controls.
+- Removed `DemoDock.wholeIsland`, the docked-true branch and the missing-stage
+  warning. Existing hero and motion callers pass `docked: null` until ready and
+  `false` afterward. The `stageRef` field remains compatible with those callers.
+  `DemoPlaybar` was never copied.
+- Removed the unused coarse-pointer query export and constant `unavailable` flag.
+- Removed the control's unused custom labels, extra class and optional-Replay branches.
+  Every island uses the shared labels and supplies Replay.
+- Removed cursor placement for seeking and carried-file state, markup and CSS.
+  The edit island still renders `DemoPointer`; the hero and motion use the silent cursor.
+- `player/resolve-target.ts` also accepts a `testId` for a decorative drag target.
+  The edit proxy has `aria-hidden` and no image role. Role targets still exclude
+  elements hidden from assistive technology.
+- `styles/demo-pointer.css` uses this site's border tokens and 44px touch targets.
 
-`player/stage.ts` reads the site's existing `[data-reveal]`, `data-revealed` and
-`data-motion-ready` markers without changes. The hero figure opts out of reveal
-and disables its initial chart entrance. Its entrance gate resolves immediately;
-`HeroDesk` loads `HeroDemo` lazily after hydration to keep the player outside the
-landing page's eager script budget. The chart renders independently.
-`HeroDemo` holds player creation until the live chart mounts. `HeroDesk` records
-reader input while the chunk loads; that input disables self-play and leaves
-Replay available once the player is live. Visibility still
-holds the clock while the desk is offscreen or the tab is hidden.
-
-The hero renders no `DemoPointer`, so the player uses its silent cursor. Its one
-step clicks Gas after starting on Line + Coal. Reduced motion keeps Line + Coal.
-The hero omits the reporting id because delegated landing analytics records only
-trusted reader input. Playback events from `report-demo.ts` are available to
-future callers that supply an id.
+The player waits for the section's reveal and holds its clock while the island
+is offscreen or the tab is hidden. Reader input stops self-play; Replay resets
+and plays the script again. The edit island previews drag frames and commits the drop through its
+`onEdit` handler. It settles a preview before a reader takes over.

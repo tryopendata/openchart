@@ -7,16 +7,11 @@
  */
 import type { gsap as Gsap } from "gsap";
 import { abortError, type PausableClock } from "./pausable-clock";
-import type { DemoFile } from "./script";
 
 /** Moves the pointer for the player. Every promise rejects with an AbortError when `signal` aborts. */
 export type CursorMover = {
   /** Shows the cursor at its resting place in the island, before the first step. */
   appear(): void;
-  /** Positions without travel; the next appear() keeps this position. */
-  place(element: HTMLElement): void;
-  /** Shows a carried file chip; null hides it. */
-  carry(file: DemoFile | null): void;
   /** Travels to `element` over `ms`. */
   travelTo(element: HTMLElement, ms: number, signal: AbortSignal): Promise<void>;
   /** Presses down and back up over `ms`, then releases. */
@@ -66,8 +61,6 @@ export function gsapCursor(
   { gsap }: { gsap: typeof Gsap },
 ): CursorMover {
   let current: gsap.core.Animation | null = null;
-  let placed = false;
-  const chip = cursor.querySelector<HTMLElement>("[data-demo-file]");
   let grip = { x: 0, y: 0 };
 
   /** Where the arrow's tip is now, in the containing block's coordinates. */
@@ -102,26 +95,7 @@ export function gsapCursor(
     });
 
   return {
-    place(element) {
-      placed = true;
-      gsap.set(cursor, {
-        ...pointIn(cursor, aimFor(element).getBoundingClientRect(), AIM),
-        scale: 1,
-        autoAlpha: 1,
-      });
-    },
-    carry(file) {
-      if (chip) {
-        chip.textContent = file?.name ?? "";
-        chip.hidden = file === null;
-      }
-      if (file) gsap.set(cursor, { x: -40, y: island.clientHeight * 0.5, autoAlpha: 1 });
-    },
     appear() {
-      if (placed) {
-        placed = false;
-        return;
-      }
       const rest = pointIn(cursor, island.getBoundingClientRect(), REST);
       gsap.set(cursor, { ...rest, scale: 1, autoAlpha: 1 });
     },
@@ -150,10 +124,6 @@ export function gsapCursor(
       current?.resume();
     },
     hide() {
-      if (chip) {
-        chip.hidden = true;
-        chip.textContent = "";
-      }
       current?.kill();
       current = null;
       gsap.set(cursor, { autoAlpha: 0 });
@@ -165,8 +135,6 @@ export function gsapCursor(
 export function silentCursor(clock: PausableClock): CursorMover {
   return {
     appear() {},
-    place() {},
-    carry() {},
     travelTo: (_element, ms, signal) => clock.delay(ms, signal),
     press: (ms, signal) => clock.delay(ms, signal),
     pressDown: (ms, signal) => clock.delay(ms, signal),

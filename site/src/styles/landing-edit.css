@@ -28,7 +28,7 @@
     @apply lg:col-span-8;
   }
   .edit-readout {
-    @apply border-line relative z-10 mt-2 min-w-0 border-t pt-2 lg:col-span-4 lg:mt-0 lg:min-h-[600px] lg:border-t-0;
+    @apply border-line relative z-10 mt-2 min-w-0 border-t pt-2 lg:col-span-4 lg:mt-0 lg:min-h-[600px] lg:max-xl:min-h-[608px] lg:border-t-0;
     @apply lg:max-xl:pt-[var(--edit-plot-top,var(--edit-plot-top-lg))] xl:pt-[var(--edit-plot-top,var(--edit-plot-top-xl))];
   }
   .edit-column-head {
@@ -58,6 +58,9 @@
   .edit-spec code > span[data-edit-ran] {
     @apply bg-accent/10 text-ink;
   }
+  .edit-saved:not([data-edit-saved]) {
+    visibility: hidden;
+  }
   .edit-saved {
     @apply text-muted my-2 text-xs leading-4;
   }
@@ -83,7 +86,7 @@
     @apply text-muted mt-2 mb-0 text-xs leading-4;
   }
   .edit-callbacks {
-    @apply text-muted mt-3 mb-0 max-w-[52rem] text-sm leading-5;
+    @apply text-muted mt-3 mb-0 max-w-[60rem] text-sm leading-5;
   }
   .edit-callbacks a {
     @apply underline underline-offset-2;
@@ -111,6 +114,9 @@
     }
     #edit .section-head {
       @apply gap-3;
+    }
+    #edit .edit-saved {
+      @apply mb-1;
     }
     #edit .edit-how-to {
       @apply mt-1;

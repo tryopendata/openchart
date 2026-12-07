@@ -12,7 +12,7 @@ const END = { dx: 150, dy: 84 };
 const SCRIPT = [
   wait(500),
   drag(
-    { role: "img", name: "Peak of 8.5%" },
+    { testId: "edit-callout" },
     { x: END.dx - startOffset.dx, y: END.dy - startOffset.dy },
     1350,
   ),
@@ -57,6 +57,7 @@ export default function EditDemo({
     const element = figure.current;
     if (!element) return;
     const input = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-demo-control]")) return;
       if (
         !event.isTrusted ||
         (event.pointerType !== "touch" && event.pointerType !== "pen") ||
@@ -138,7 +139,12 @@ export default function EditDemo({
       />
       {stage.current &&
         createPortal(
-          <span ref={target} role="img" aria-label="Peak of 8.5%" className="edit-demo-target" />,
+          <span
+            ref={target}
+            data-testid="edit-callout"
+            aria-hidden="true"
+            className="edit-demo-target"
+          />,
           stage.current,
         )}
       {figure.current && createPortal(<DemoPointer player={player} />, figure.current)}

@@ -1,5 +1,18 @@
 ---
-/** Renders the chart and callback example for the edit section. */
+/**
+ * Renders the chart and callback example for the edit section.
+ *
+ * Contract (e2e/landing-edit.spec.ts and tests/build.test.ts):
+ * - `#edit[data-landing-section]` has one h2, `#edit-title` (landingCopy.headings.edit).
+ * - `[data-edit-chart]` holds the static SVGs or the live chart.
+ * - `.edit-column-head` contains "Transactions", the demo slot, Undo and Reset.
+ * - `.edit-log` is named "Edit transactions"; its empty row says "Edits appear here".
+ * - `[data-edit-preview]` shows a pending transaction; `[data-edit-ran]` marks handler lines.
+ * - `.edit-status`, `.edit-handler`, `.edit-saved` and `.edit-how-to` keep their order.
+ * - `.edit-how-to` renders HOW_TO verbatim, including Tab, arrow keys and Enter.
+ * - `.edit-callbacks` names the callbacks and links "Interaction" and "Edit mode".
+ * - The figure has a "Source:" caption and retains its still fallback.
+ */
 import { staticSvgSet } from "../../../lib/demo/static-svg";
 import PublishedFigure from "../../shared/PublishedFigure.astro";
 import SectionHead from "../../shared/SectionHead.astro";
@@ -18,7 +31,7 @@ const statics = staticSvgSet(
 );
 /** Tab selects the callout, then the title (edit-guard.ts). */
 const HOW_TO =
-  "Drag the callout, or select it and press the arrow keys. Double-click the title to rewrite it.";
+  "Drag the callout, or tab to it and use the arrow keys. Double-click the title, or tab to it and press Enter, to rewrite it.";
 const staticPlotTops = {
   lg: staticPlotTop(editSpec, STATIC_LAYOUTS.lg),
   xl: staticPlotTop(editSpec, STATIC_LAYOUTS.xl),
@@ -38,9 +51,10 @@ const staticPlotTops = {
       </EditDesk>
     </PublishedFigure>
     <p class="edit-callbacks">
-      Charts also <a href="/docs/behavior/interaction/">report</a> clicks, hovers and legend toggles
-      through <code>onMarkClick</code>, <code>onMarkHover</code> and <code>onLegendToggle</code>.{" "}
-      <a href="/docs/behavior/edit-mode/">Edit mode</a>
+      Charts also report clicks, hovers and legend toggles through <code>onMarkClick</code>,{" "}
+      <code>onMarkHover</code> and <code>onLegendToggle</code>; see{" "}
+      <a href="/docs/behavior/interaction/">Interaction</a> and{" "}
+      <a href="/docs/behavior/edit-mode/">Edit mode</a>.
     </p>
   </div>
 </section>

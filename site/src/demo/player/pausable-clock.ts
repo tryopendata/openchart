@@ -1,10 +1,4 @@
-/**
- * The player's clock: delays that hold while the demo is paused and pick up
- * with the time they had left. A paused clock also holds `whenRunning`, which
- * the player awaits between steps, so a pause during a settle takes effect
- * before the next step. Every wait rejects with an AbortError once its signal
- * aborts, which is how a stopped script unwinds.
- */
+/** Delays playback while paused and rejects pending waits when the run aborts. */
 
 /** A clock the player can pause and resume. */
 export type PausableClock = {

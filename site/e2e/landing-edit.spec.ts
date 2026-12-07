@@ -162,9 +162,37 @@ test.describe("handling the chart", () => {
     await expect(headings).toHaveText(landingCopy.headings.edit);
   });
 
+  test("the keyboard instructions move the callout and edit the title", async ({ page }) => {
+    await goLive(page);
+    await expect(section(page).locator(".edit-how-to")).toHaveText(
+      "Drag the callout, or tab to it and use the arrow keys. Double-click the title, or tab to it and press Enter, to rewrite it.",
+    );
+    await page
+      .locator("#motion")
+      .getByRole("link", { name: "Bureau of Labor Statistics", exact: true })
+      .focus();
+    await page.keyboard.press("Tab");
+    await expect(liveChart(page)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expectNudge(page, startOffset.dy + 1);
+    await page.keyboard.press("Tab");
+    await expect(liveChart(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(editor(page)).toBeVisible();
+    await editor(page).fill("Prices");
+    await editor(page).press("Enter");
+    await expect.poll(() => renderedTitle(page)).toBe("Prices");
+    await expect(logRows(page).first()).toHaveText('set /chrome/title {"text":"Prices"}');
+  });
+
   test("the chart shows the callout and an empty transaction log", async ({ page }) => {
     await goLive(page);
     await expect(callout(page)).toContainText("Peak of 8.5%");
+    await expect(figure(page).getByTestId("edit-callout")).toBeAttached();
+    await expect(figure(page).getByRole("img", { name: "Peak of 8.5%", exact: true })).toHaveCount(
+      0,
+    );
+    await expect(section(page).locator(".edit-saved")).toBeHidden();
     await expect(readout(page)).toHaveText(START_LINE);
   });
 
@@ -290,6 +318,7 @@ test.describe("handling the chart", () => {
     await expect(provisional).toHaveCount(0);
     await expect(logRows(page)).toHaveText([liveRow ?? ""]);
     await expect(logRows(page)).toHaveText([/^set \/annotations\/0\/offset \{.*\} \+2 more$/]);
+    await expect(section(page).locator(".edit-saved")).toBeVisible();
     const saved = await page.evaluate(
       (key) => JSON.parse(sessionStorage.getItem(key) ?? "null"),
       STORAGE_KEY,
@@ -314,6 +343,14 @@ test.describe("handling the chart", () => {
       `set /annotations/0/offset ${displayOffset(saved.offset)} +2 more`,
     ]);
     await expect(undoButton(page)).toBeDisabled();
+    await expect(resetButton(page)).toBeDisabled();
+    await expect(section(page).locator(".edit-saved")).toBeHidden();
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+    await page.reload();
+    await expect(readout(page)).toHaveText(START_LINE);
+    await expect(section(page).locator(".edit-status")).not.toHaveText(
+      "Restored this tab's saved edits.",
+    );
   });
 
   test("reload keeps both edited fields and Reset clears the saved chart", async ({ page }) => {
@@ -374,6 +411,7 @@ test.describe("handling the chart", () => {
     await expect.poll(() => calloutGeometry(page)).toEqual(original);
     await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -40, y: 50 });
     await expect(logRows(page)).toHaveText([/set \/annotations\/0\/offset .* \+2 more/]);
+    await expect(section(page).locator(".edit-saved")).toBeHidden();
     await expect(section(page).locator(".edit-status")).toContainText(
       "Session storage is unavailable",
     );
@@ -707,6 +745,9 @@ test.describe("the self-demonstration", () => {
     await expect(logRows(page).first()).toHaveText(
       `Undo: set /annotations/0/offset ${displayOffset(startOffset)} +2 more`,
     );
+    await expect(resetButton(page)).toBeDisabled();
+    await page.keyboard.press("ArrowDown");
+    await expectNudge(page, startOffset.dy + 1);
     await resetButton(page).click();
     await page.clock.runFor(DEMO_WINDOW_MS);
     await expect(readout(page)).toHaveText(START_LINE);
@@ -1128,7 +1169,7 @@ test("the column keeps its order and reserves the status line", async ({ page })
     );
   }
   await expect(section(page).locator(".edit-how-to")).toHaveText(
-    "Drag the callout, or select it and press the arrow keys. Double-click the title to rewrite it.",
+    "Drag the callout, or tab to it and use the arrow keys. Double-click the title, or tab to it and press Enter, to rewrite it.",
   );
 });
 
