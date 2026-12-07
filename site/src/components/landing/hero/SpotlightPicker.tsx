@@ -4,13 +4,15 @@
  * active item marked via `data-active`. Once live, they upgrade to toggle
  * buttons inside a labelled group (`aria-pressed`).
  */
-import { useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { HERO_SPOTLIGHTS, type HeroSpotlight } from "../../../landing/hero";
 
 /** Props for `SpotlightPicker`. */
 export type SpotlightPickerProps = {
   /** False until the live stage is mounted: items render as plain text with no controls. */
   interactive: boolean;
+  /** Playback control in a reserved space beside the fuel row. */
+  control?: ReactNode;
   /** Currently spotlighted fuel, or `"all"` for the full mix. */
   current: HeroSpotlight;
   /** Called when the reader chooses a spotlight option. */
@@ -33,7 +35,7 @@ function scrollChipIntoRow(row: HTMLElement, chip: HTMLElement) {
 }
 
 /** Focus strip letting the reader spotlight a single fuel or view all six together. */
-export function SpotlightPicker({ interactive, current, onSelect }: SpotlightPickerProps) {
+export function SpotlightPicker({ interactive, current, onSelect, control }: SpotlightPickerProps) {
   const labelId = useId();
   const group = useRef<HTMLFieldSetElement>(null);
 
@@ -75,6 +77,7 @@ export function SpotlightPicker({ interactive, current, onSelect }: SpotlightPic
           ))}
         </ul>
       )}
+      <span className="hero-demo-control">{control}</span>
     </div>
   );
 }

@@ -37,6 +37,7 @@ src/config.ts          product name, URL, version, install commands, landing isl
 src/landing/           landing copy (headline and section headings) and each section's data
 src/content/docs/      catalog pages, one .mdx per chart type, grouped by section
 src/content.config.ts  collections: catalog pages plus the repository's docs Markdown (docs/ and docs/reference/) that declares a `section`
+src/demo/              copied landing demo player, React hook and playback control
 src/demos/             demo specs per section, found by registry.ts; fixtures/ for tests
 src/content/blog/      blog posts, one .md or .mdx each; the file name is the slug
 src/lib/               GitHub star count at build time (stars.ts), docs navigation and exports, Markdown plugins, demo rendering, gallery entries, blog posts, search index attributes, analytics, consent

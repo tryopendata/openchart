@@ -142,17 +142,88 @@ test.describe("hero desk", () => {
     }
   }
 
-  test("opens immediately on Line + Coal and never auto-advances", async ({ page }) => {
+  test("opens on Line + Coal, changes once after the entrance, and never advances again", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.clock.install();
     await page.goto("/");
     await hydrated(desk(page));
     await expect(formTabs(page)).toBeVisible();
     await expect(formTab(page, "Line")).toHaveAttribute("aria-selected", "true");
     await expect(spotlightButton(page, "Coal")).toHaveAttribute("aria-pressed", "true");
+    await expect(desk(page).getByRole("button", { name: "Pause demo", exact: true })).toBeVisible();
+    const figureBox = await desk(page).locator(".hero-figure").boundingBox();
+    await desk(page).evaluate((root) => {
+      root.dataset.demoClicks = "0";
+      root.addEventListener("click", (event) => {
+        if (
+          !event.isTrusted &&
+          event.target instanceof Element &&
+          event.target.textContent === "Gas"
+        ) {
+          root.dataset.demoClicks = String(Number(root.dataset.demoClicks) + 1);
+        }
+      });
+    });
+    await page.clock.runFor(5_000);
+    await expect(spotlightButton(page, "Gas")).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      desk(page).getByRole("button", { name: "Replay demo", exact: true }),
+    ).toBeVisible();
+    await expect(desk(page).locator("[data-hero-chart]")).toContainText("Natural gas climbed");
+    await expect(desk(page).locator(".hero-spec-excerpt [data-spec-added]")).toHaveText([
+      '"encoding": { …, "color": { …, "highlight": [ "Gas" ] } }',
+    ]);
+    await expect(desk(page)).toHaveAttribute("data-demo-clicks", "1");
+    expect(await desk(page).locator(".hero-figure").boundingBox()).toEqual(figureBox);
 
     await page.clock.runFor(10_000);
     await expect(formTab(page, "Line")).toHaveAttribute("aria-selected", "true");
+    await expect(spotlightButton(page, "Gas")).toHaveAttribute("aria-pressed", "true");
+    await expect(desk(page)).toHaveAttribute("data-demo-clicks", "1");
+  });
+
+  for (const control of ["form", "fuel", "spec"] as const) {
+    test(`a ${control} control click before the change cancels playback for good`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await page.goto("/");
+      await hydrated(desk(page));
+      await expect(formTabs(page)).toBeVisible();
+      if (control === "form") await formTab(page, "Line").click();
+      else if (control === "fuel") await spotlightButton(page, "Coal").click();
+      else await desk(page).locator(".hero-spec-summary").click();
+      await page.clock.runFor(10_000);
+      await expect(formTab(page, "Line")).toHaveAttribute("aria-selected", "true");
+      await expect(spotlightButton(page, "Coal")).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        desk(page).getByRole("button", { name: "Replay demo", exact: true }),
+      ).toBeVisible();
+      await spotlightButton(page, "Wind").click();
+      await expect(spotlightButton(page, "Wind")).toHaveAttribute("aria-pressed", "true");
+    });
+  }
+
+  test("Pause holds the change, Play continues it, and Replay resets to Coal", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await hydrated(desk(page));
+    await desk(page).getByRole("button", { name: "Pause demo", exact: true }).click();
+    await page.clock.runFor(10_000);
     await expect(spotlightButton(page, "Coal")).toHaveAttribute("aria-pressed", "true");
+    await desk(page).getByRole("button", { name: "Play demo", exact: true }).click();
+    await page.clock.runFor(5_000);
+    await expect(spotlightButton(page, "Gas")).toHaveAttribute("aria-pressed", "true");
+    await desk(page).getByRole("button", { name: "Replay demo", exact: true }).click();
+    await expect(spotlightButton(page, "Coal")).toHaveAttribute("aria-pressed", "true");
+    await page.clock.runFor(5_000);
+    await expect(formTab(page, "Line")).toHaveAttribute("aria-selected", "true");
+    await expect(spotlightButton(page, "Gas")).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      desk(page).getByRole("button", { name: "Replay demo", exact: true }),
+    ).toBeVisible();
   });
 
   test("switches all four editorial forms and updates the visualization and spec", async ({

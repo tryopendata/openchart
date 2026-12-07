@@ -4,15 +4,21 @@
  * it at 700px and wider, and the full spec closed in a disclosure underneath,
  * wired to the pure desk reducer. The server renders the default
  * view (`Line` + `Coal`) with the static SVG pair (passed as children), plain
- * non-interactive lists for the controls, and the spec closed. There is no
- * autoplay timer: once the chart library mounts, the controls upgrade to full
- * interactive tabs and toggle buttons.
+ * non-interactive lists for the controls, and the spec closed. The
+ * landing demo plays once when it enters view after hydration. The reader's
+ * first pointer, key or mouse input stops it for good and leaves the controls
+ * live. Pause holds playback; Replay resets to Line + Coal and plays again.
+ * Reduced motion keeps Line + Coal without playback. The server renders a
+ * script state at the live size, so playback starts without a layout shift.
  */
 import {
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -35,6 +41,8 @@ import { SpotlightPicker } from "./SpotlightPicker";
 import { heroSpecExcerpt } from "./spec-excerpt";
 import { revealAddedLines } from "./spec-reveal";
 
+const HeroDemo = lazy(() => import("./HeroDemo"));
+
 /** Props for `HeroDesk`. */
 export type HeroDeskProps = {
   /** The static SVGs of the default view, shown until the live stage has drawn. */
@@ -48,6 +56,38 @@ export default function HeroDesk({ children }: HeroDeskProps) {
   const [animateEnter, setAnimateEnter] = useState(false);
   const [specOpen, setSpecOpen] = useState(false);
   const hydrated = useHydrated();
+  const root = useRef<HTMLDivElement>(null);
+  const [playerMounted, setPlayerMounted] = useState(false);
+  const [readerAlreadyInput, setReaderAlreadyInput] = useState(false);
+  const onPlayerMounted = useCallback(() => setPlayerMounted(true), []);
+  useLayoutEffect(() => {
+    const desk = root.current;
+    if (!desk || playerMounted) return;
+    const input = (event: Event) => {
+      if (!event.isTrusted) return;
+      if (
+        event instanceof PointerEvent &&
+        event.type === "pointerdown" &&
+        (event.pointerType === "touch" || event.pointerType === "pen")
+      )
+        return;
+      setReaderAlreadyInput(true);
+    };
+    const events = ["pointerdown", "click", "keydown"] as const;
+    for (const type of events) desk.addEventListener(type, input, { capture: true });
+    return () => {
+      for (const type of events) desk.removeEventListener(type, input, { capture: true });
+    };
+  }, [playerMounted]);
+  const resetDemo = useCallback(() => {
+    setAnimateEnter(false);
+    dispatch({ type: "set-form", form: "line" });
+    dispatch({ type: "set-spotlight", spotlight: "Coal" });
+  }, []);
+  const showDemoEnd = useCallback(() => {
+    dispatch({ type: "set-form", form: "line" });
+    dispatch({ type: "set-spotlight", spotlight: "Gas" });
+  }, []);
   const baseId = useId();
   const panelId = `${baseId}-panel`;
   const tabId = (form: HeroFormId) => `${baseId}-tab-${form}`;
@@ -101,7 +141,7 @@ export default function HeroDesk({ children }: HeroDeskProps) {
   );
 
   return (
-    <div className="hero-desk">
+    <div ref={root} className="hero-desk">
       <FormTabs
         interactive={mounted}
         current={state.form}
@@ -113,6 +153,20 @@ export default function HeroDesk({ children }: HeroDeskProps) {
         interactive={mounted}
         current={state.spotlight}
         onSelect={onSelectSpotlight}
+        control={
+          hydrated ? (
+            <Suspense fallback={null}>
+              <HeroDemo
+                root={root}
+                mounted={mounted}
+                readerAlreadyInput={readerAlreadyInput}
+                reset={resetDemo}
+                showEnd={showDemoEnd}
+                onMounted={onPlayerMounted}
+              />
+            </Suspense>
+          ) : null
+        }
       />
       <HeroStage
         form={state.form}

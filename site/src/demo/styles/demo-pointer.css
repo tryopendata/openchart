@@ -1,0 +1,34 @@
+/*
+ * The demo pointer and its control. The cursor is an ink arrow with a paper
+ * outline, moved only by GSAP while motion is available.
+ * The control is 44px tall on a coarse pointer.
+ */
+@reference "../../styles/global.css";
+
+@layer components {
+  /* Shown by the player when the script starts, so it never sits still on the island before.
+     The arrow's tip is the point it aims with. */
+  .demo-pointer {
+    @apply pointer-events-none invisible absolute top-0 left-0 z-2 origin-[1px_1px];
+  }
+
+  .demo-pointer svg {
+    @apply block overflow-visible;
+  }
+
+  .demo-pointer path {
+    @apply fill-ink stroke-canvas stroke-[1.25px];
+    stroke-linejoin: round;
+  }
+
+  .demo-pointer-file {
+    @apply border-line bg-canvas text-ink absolute top-5 left-3 whitespace-nowrap rounded-xs border px-2 py-1 text-xs;
+  }
+
+  /* Playback uses the Site's small button size, with 44px touch targets. */
+  @media (pointer: coarse) {
+    .btn.demo-control {
+      @apply h-11;
+    }
+  }
+}
