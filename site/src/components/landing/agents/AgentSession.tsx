@@ -1,19 +1,17 @@
 /**
- * The AgentSession island (client:visible): the chart the agent's spec renders,
- * large, beside a condensed two-column transcript of the session that made it. Built on
- * `useAgentDemo` from @steamfield/ui for the clock, visibility and motion gating,
- * drawn in the site's own markup. The server, and the page before Play, show the
- * finished transcript with the static chart; Play replays it from the start, the
- * stage waits for the render step and the chart arrives live, with the library's
- * own entrance.
+ * The agent session plays once when it enters view, then keeps the finished
+ * transcript and live chart. The reader's first trusted input outside
+ * the playback button ends self-play; Replay remains available. Reduced motion
+ * shows the finished session. The transcript holds its height throughout playback.
  */
 
 import { useAgentDemo } from "@steamfield/ui/react/agent-demo";
-import type { DemoView, Timing } from "@steamfield/ui/sequencer";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type DemoView, finalState, type Timing } from "@steamfield/ui/sequencer";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { agentChart, agentSource } from "../../../landing/agents";
 import { FigureFrame } from "../../shared/FigureFrame";
 import { LiveChart, loadChartLibrary } from "../../shared/LiveChart";
+import { useFirstInput } from "../../shared/use-first-input";
 import type { SessionData, SessionScript } from "./session-script";
 import { TranscriptEntry } from "./TranscriptEntry";
 
@@ -59,14 +57,34 @@ export function AgentSession({ script, chart }: AgentSessionProps) {
   const demo = useAgentDemo(script, {
     scriptKey: script.id,
     timing: TIMING,
-    autoStart: false,
+    autoStart: true,
     beforeStart: "final",
   });
   const list = useRef<HTMLOListElement>(null);
-  // Held at the finished transcript's height while it replays, so the page below never
-  // jumps. Measured at each start and cleared at the end, so a resize never leaves it stale.
   const [minHeight, setMinHeight] = useState<number | undefined>(undefined);
-  const live = demo.animating;
+  const [hasPlayed, setHasPlayed] = useState(false);
+  // The gate sets started before visibility allows its clock to play.
+  const live = demo.animating && (hasPlayed || demo.playing);
+
+  useLayoutEffect(() => {
+    if (demo.playing) setHasPlayed(true);
+  }, [demo.playing]);
+
+  useLayoutEffect(() => {
+    if (live || !list.current) return;
+    const transcript = list.current;
+    const measure = () => setMinHeight(transcript.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(transcript);
+    return () => observer.disconnect();
+  }, [live]);
+
+  useFirstInput(demo.ref, () => {
+    setHasPlayed(true);
+    demo.controls.pause();
+    demo.controls.cancel();
+  });
   // Reduced motion shows the finished transcript without playing it; the chart is
   // still the live one, for its data table and keyboard navigation.
   const liveChart = live || (demo.ready && demo.reduced);
@@ -81,21 +99,21 @@ export function AgentSession({ script, chart }: AgentSessionProps) {
   }, [demo.complete]);
 
   const onPlay = () => {
-    const starting = !demo.started || demo.complete;
+    const starting = !hasPlayed || demo.complete;
     if (starting && list.current) setMinHeight(list.current.offsetHeight);
     if (demo.complete) demo.controls.replay();
+    else if (!hasPlayed) demo.controls.play();
     else demo.controls.toggle();
   };
 
-  const { view } = demo;
-  // While a replay runs, the chart waits for the render step, then mounts and plays the
-  // library's entrance. Otherwise (server, before Play, reduced motion) it is already there.
+  const view = live ? demo.view : finalState(demo.timeline);
+  // During playback the chart waits for the render step before mounting.
   const rendered = view.entries.some(
     (entry) =>
       entry.step.kind === "tool-call" && entry.step.body?.kind === "custom" && entry.bodyVisible,
   );
   const chartShown = !live || rendered;
-  const showControls = demo.ready && !demo.reduced;
+  const showControls = !demo.reduced;
 
   return (
     <div
@@ -126,8 +144,8 @@ export function AgentSession({ script, chart }: AgentSessionProps) {
       </FigureFrame>
       <div className="agent-log">
         {showControls ? (
-          <div className="agent-controls">
-            <button type="button" className="btn agent-play" onClick={onPlay}>
+          <div className="agent-controls" data-ready={demo.ready}>
+            <button type="button" className="btn agent-play" data-demo-control onClick={onPlay}>
               {playLabel(demo)}
             </button>
             <ProgressAxis view={view} steps={demo.timeline.steps.map((step) => step.start)} />
