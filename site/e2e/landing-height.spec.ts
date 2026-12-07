@@ -2,12 +2,11 @@
 import { expect } from "@playwright/test";
 import { test } from "./test";
 
-/**
- * The cap at 1440x900. Its commit (95937bfb, scaffold phase 2) recorded no
- * source height; the page measured 16,026 px at that commit, so the cap left
- * room for the sections still to come. Measured 18,497 px on 2026-11-26.
- */
-const MAX_PAGE_HEIGHT_PX = 19_100;
+/** Measured 18,695 px at 1440x900 on 2026-12-07; the cap allows 125 px. */
+const MAX_PAGE_HEIGHT_PX = 18_820;
+
+/** Measured 21,804 px at 375x812 on 2026-12-07; the cap allows 126 px. */
+const MAX_PHONE_PAGE_HEIGHT_PX = 21_930;
 
 test("at 1440x900 the landing page is no taller than its budget", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "sets its own viewport");
@@ -16,4 +15,12 @@ test("at 1440x900 the landing page is no taller than its budget", async ({ page 
   await page.evaluate(() => document.fonts.ready);
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(height).toBeLessThanOrEqual(MAX_PAGE_HEIGHT_PX);
+});
+
+test("at 375x812 the landing page is no taller than its budget", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(height).toBeLessThanOrEqual(MAX_PHONE_PAGE_HEIGHT_PX);
 });

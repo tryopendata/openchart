@@ -1,21 +1,22 @@
 /**
  * The landing page's words that more than one file needs: the headline, the lede,
- * the short lede and the ten section headings. Each section component takes its h2 from here, and
+ * the short lede and the section headings. Each section component takes its h2 from here, and
  * the build test checks the page against it, so a heading changes in one place.
  */
 
 /** The landing sections' ids, in page order. Each is a `<section>` id and the prefix of its heading id. */
 export const LANDING_SECTION_IDS = [
   "desk",
-  "edit",
+  "start",
+  "agents",
   "story",
-  "motion",
-  "styles",
   "responsive",
   "publish",
+  "styles",
+  "motion",
+  "edit",
   "vocabulary",
-  "agents",
-  "start",
+  "install",
 ] as const;
 
 /** One landing section id. */
@@ -50,5 +51,6 @@ export const landingCopy: LandingCopy = {
     vocabulary: "Browse the chart types by purpose",
     agents: "A spec an agent can write and a validator can check",
     start: "Install it and pass it a spec",
+    install: "Install OpenChart",
   },
 };

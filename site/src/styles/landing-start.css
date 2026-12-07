@@ -1,11 +1,35 @@
-/*
- * Styles for the start section (#start): a tabbed code bench beside the chart it
- * draws, followed by a ruled facts table and the links to the docs and GitHub.
- * Rules, type and the one accent do the work; color comes only from the charts.
- */
+/* The framework bench pairs tabbed code with its chart. The install band closes the page. */
 @reference "./global.css";
 
 @layer components {
+  .landing-close {
+    @apply bg-panel pb-16 sm:pb-20 lg:pb-28;
+  }
+
+  .landing-close-grid {
+    @apply grid items-center gap-8 lg:grid-cols-2 lg:gap-16;
+  }
+
+  .landing-close-lede {
+    @apply text-ink-2 mt-6 max-w-[30rem] text-lg leading-relaxed;
+  }
+
+  .landing-close-actions {
+    @apply min-w-0;
+  }
+
+  .landing-close-docs {
+    @apply text-ink-2 hover:text-ink mt-6 inline-block underline;
+  }
+
+  .landing-close-facts {
+    @apply text-muted mt-6 text-xs leading-relaxed sm:text-sm;
+  }
+
+  .landing-close-facts a {
+    @apply hover:text-ink underline;
+  }
+
   /* Start: the bench in seven columns, the chart beside it in five. */
 
   .start-bench {
@@ -72,67 +96,6 @@
 
   .install-tab-panel {
     @apply pt-6;
-  }
-
-  /* Start, after the bench: the facts table and the links in the last eight
-     columns, under the code. */
-  .start-close {
-    @apply mt-16 grid gap-y-10 lg:mt-20 lg:grid-cols-12 lg:gap-x-8;
-  }
-
-  .start-table-wrap,
-  .start-next {
-    @apply min-w-0 lg:col-span-8 lg:col-start-5;
-  }
-
-  .start-table {
-    @apply border-line-strong w-full border-collapse border-t-2 border-b text-left;
-  }
-
-  .start-table thead th {
-    @apply border-line-strong text-muted border-b py-2 pr-6 font-mono text-xs font-normal;
-  }
-
-  .start-table tbody tr + tr {
-    @apply border-line border-t;
-  }
-
-  .start-table tbody th {
-    @apply text-ink w-36 py-4 pr-6 align-top text-[15px] font-semibold;
-  }
-
-  .start-table td {
-    @apply text-ink-2 py-4 pr-6 align-top text-[15px] leading-relaxed;
-  }
-
-  .start-table td.start-backed {
-    @apply pr-0 font-mono text-[12.5px] whitespace-nowrap;
-  }
-
-  .start-backed a {
-    @apply text-accent block;
-    transition: color 150ms ease-out;
-  }
-
-  /* On a phone the facts table stacks: topic, fact, then the files behind it. */
-  @media (width < 40rem) {
-    .start-table thead {
-      @apply sr-only;
-    }
-
-    .start-table tbody tr {
-      @apply grid gap-1 py-4;
-    }
-
-    .start-table tbody th,
-    .start-table td,
-    .start-table td.start-backed {
-      @apply w-auto p-0;
-    }
-  }
-
-  .start-links {
-    @apply flex flex-wrap gap-3;
   }
 
   /* The shared Copy button, sized down where it sits in a one-line row. */

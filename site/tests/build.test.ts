@@ -784,18 +784,19 @@ describe("the landing page", () => {
   const sections = () => [...home().querySelectorAll("main > section[data-landing-section]")];
   const textOf = (node: Element | null | undefined) => (node?.textContent ?? "").trim();
 
-  it("has one h1 and the ten sections in order, each labelled by its one h2 from copy.ts", () => {
+  it("has one h1 and the eleven sections in order, each labelled by its one h2 from copy.ts", () => {
     expect([...LANDING_SECTION_IDS]).toEqual([
       "desk",
-      "edit",
+      "start",
+      "agents",
       "story",
-      "motion",
-      "styles",
       "responsive",
       "publish",
+      "styles",
+      "motion",
+      "edit",
       "vocabulary",
-      "agents",
-      "start",
+      "install",
     ]);
     expect(home().querySelectorAll("h1").length).toBe(1);
     expect(textOf(home().querySelector("h1"))).toBe(landingCopy.headline);
@@ -865,7 +866,7 @@ describe("the landing page", () => {
     expect(unsourced).toEqual([]);
   });
 
-  it("without JavaScript already shows the hero chart, the finished spec, the one package-manager install command and every framework's", () => {
+  it("without JavaScript already shows the hero chart, the finished spec, both package-manager install commands and every framework's", () => {
     const hero = home().querySelector("#desk");
     expect(hero?.querySelector("[data-hero-chart] svg"), "a chart SVG in the hero").not.toBeNull();
     const defaultSpec = buildHeroSpec(DEFAULT_HERO_FORM, DEFAULT_HERO_SPOTLIGHT);
@@ -877,9 +878,10 @@ describe("the landing page", () => {
     ].filter((token) => !pane.includes(token));
     expect(missing).toEqual([]);
     const installs = [...home().querySelectorAll("[data-install-command]")];
-    expect(installs.map((install) => install.closest("section")?.id)).toEqual(["desk"]);
-    const heroInstall = textOf(installs[0]);
-    for (const { command } of site.install) expect(heroInstall).toContain(command);
+    expect(installs.map((install) => install.closest("section")?.id)).toEqual(["desk", "install"]);
+    for (const install of installs) {
+      for (const { command } of site.install) expect(textOf(install)).toContain(command);
+    }
     const text = home().body.textContent ?? "";
     for (const framework of ["react", "vue", "svelte", "vanilla"]) {
       expect(text).toContain(`npm install @opendata-ai/openchart-${framework}`);
@@ -967,7 +969,7 @@ describe("the landing page", () => {
     }
   });
 
-  it("#start holds the framework tabs, each with its own install command, the bench chart, the bundle and license facts and the docs and GitHub links", () => {
+  it("#start holds the framework tabs with install and usage code beside the bench chart, without a facts table", () => {
     const start = home().querySelector("#start");
     const bench = start?.querySelector("[data-framework-bench]");
     if (!start || !bench) throw new Error("#start is missing its framework bench.");
@@ -987,15 +989,36 @@ describe("the landing page", () => {
       expect(textOf(panel.querySelector("pre code")), panel.id).toMatch(/@opendata-ai\/openchart-/);
     }
     expect(start.querySelectorAll("[data-framework-bench] figure svg").length).toBe(2);
-    expect([...start.querySelectorAll("table tbody th")].map(textOf)).toEqual([
-      "Bundle",
-      "License",
-    ]);
-    // A package-manager install command here would be React's whatever tab is picked.
+    expect(start.querySelector("table")).toBeNull();
     expect(start.querySelector("[data-install-command]")).toBeNull();
-    const links = [...start.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
-    expect(links).toContain(DOCS_HOME);
-    expect(links).toContain(site.repo);
+  });
+
+  it("#install closes with its heading, lede, one install command, docs link and linked package facts", () => {
+    const install = home().querySelector("#install");
+    expect(textOf(install?.querySelector("h2"))).toBe("Install OpenChart");
+    expect(textOf(install?.querySelector(".landing-close-lede"))).toBe(
+      "Packages for React, Vue, Svelte and plain JavaScript.",
+    );
+    const commands = [...(install?.querySelectorAll("[data-install-command]") ?? [])];
+    expect(commands).toHaveLength(1);
+    expect([...(commands[0]?.querySelectorAll("code") ?? [])].map(textOf)).toEqual(
+      site.install.map(({ command }) => command),
+    );
+    expect(
+      [...(install?.querySelectorAll("a[href]") ?? [])]
+        .filter((link) => !link.closest("[data-install-command]"))
+        .map((link) => ({ text: textOf(link), href: link.getAttribute("href") })),
+    ).toEqual([
+      { text: "Read the docs", href: DOCS_HOME },
+      {
+        text: "ESM-only packages built on d3 modules",
+        href: `${site.repo}/blob/main/packages/vanilla/package.json`,
+      },
+      { text: "Apache-2.0", href: `${site.repo}/blob/main/LICENSE` },
+    ]);
+    expect(textOf(install?.querySelector(".landing-close-facts"))).toBe(
+      "ESM-only packages built on d3 modules · Apache-2.0",
+    );
   });
 
   it("pins the house styles for two viewport heights and reserves the same in its CSS", () => {

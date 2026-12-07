@@ -787,7 +787,7 @@ test.describe("agent session", () => {
   const button = (page: Page) => agents(page).locator(".agent-play");
   const nextTop = (page: Page) =>
     page
-      .locator("#start")
+      .locator("#story")
       .evaluate((section) => section.getBoundingClientRect().top + window.scrollY);
 
   async function open(page: Page) {
@@ -920,11 +920,11 @@ test.describe("agent session", () => {
   });
 });
 
-test("the hero holds the page's one package-manager install command; #start offers a copyable command per framework", async ({
+test("the hero and closing band each hold one package-manager install command; #start offers a copyable command per framework", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("tablist", { name: "Package manager" })).toHaveCount(1);
+  await expect(page.getByRole("tablist", { name: "Package manager" })).toHaveCount(2);
   const hero = page.locator("#desk [data-install-command]");
   await expect(hero).toHaveCount(1);
   await hero
@@ -932,6 +932,11 @@ test("the hero holds the page's one package-manager install command; #start offe
     .getByRole("tab", { name: "pnpm" })
     .click();
   await expect(hero.getByRole("tabpanel")).toContainText("pnpm add @opendata-ai/openchart-react");
+
+  const closing = page.locator("#install [data-install-command]");
+  await expect(closing).toHaveCount(1);
+  await closing.getByRole("tab", { name: "bun", exact: true }).click();
+  await expect(closing.getByRole("tabpanel")).toContainText("bun add @opendata-ai/openchart-react");
 
   const start = await hydrated(page.locator("#start"));
   await expect(start.locator("[data-install-command]")).toHaveCount(0);
@@ -950,7 +955,6 @@ test("framework tabs switch the install and usage code and share the choice with
   page,
 }) => {
   await page.goto("/");
-  // The framework bench only, not the facts table or the links below it.
   const bench = (section: Locator) => section.locator("[data-framework-bench]");
   let frameworks = bench(await hydrated(page.locator("#start")));
   const panelText = async () =>
@@ -995,7 +999,7 @@ test("framework tabs switch the install and usage code and share the choice with
 /** The tallest gap a section may leave between its last content and the next rule. */
 const MAX_EMPTY_BAND_PX = 120;
 
-test("at 1440x900 no empty band over 120px sits after the wall, the featured figures or the start section", async ({
+test("at 1440x900 no empty band over 120px sits after the wall, the featured figures or the install band", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1009,18 +1013,20 @@ test("at 1440x900 no empty band over 120px sits after the wall, the featured fig
     const gap = (above: string, below: string) =>
       (box(below)?.top ?? Number.NaN) - (box(above)?.bottom ?? Number.NaN);
     return {
-      "wall to featured figures": gap("#vocabulary .wall-grid", "#vocabulary [data-featured]"),
-      "featured figures to the agents rule": gap(
-        "#vocabulary [data-featured]",
+      "start bench to the agents rule": gap(
+        "#start [data-framework-bench]",
         "#agents .landing-rule",
       ),
-      "start to the footer rule": gap("#start .start-close", "footer .rule-axis"),
+      "wall to featured figures": gap("#vocabulary .wall-grid", "#vocabulary [data-featured]"),
+      "featured figures to the install band": gap("#vocabulary [data-featured]", "#install"),
+      "install band to the footer rule": gap("#install", "footer .rule-axis"),
     };
   });
   for (const [where, height] of Object.entries(bands)) {
     expect(height, where).toBeGreaterThanOrEqual(0);
     expect(height, where).toBeLessThanOrEqual(MAX_EMPTY_BAND_PX);
   }
+  expect(bands["install band to the footer rule"]).toBe(0);
 });
 
 test("at 1440x900 every section boundary is one top padding, never two stacked", async ({
@@ -1040,7 +1046,7 @@ test("at 1440x900 every section boundary is one top padding, never two stacked",
   );
   expect(paddings.length).toBeGreaterThan(1);
   for (const { id, top, bottom } of paddings) {
-    expect(bottom, `${id} bottom padding`).toBe(0);
+    expect(bottom, `${id} bottom padding`).toBe(id === "install" ? top : 0);
     expect(top, `${id} top padding`).toBeLessThanOrEqual(MAX_EMPTY_BAND_PX);
   }
 });
