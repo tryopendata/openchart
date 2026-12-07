@@ -1,14 +1,7 @@
-/**
- * Everything the edit section needs only once its chart is live, as one lazy
- * chunk: the rule deciding which edits apply (it carries the chart library's
- * core), the guard that narrows the library's edit gestures, the touch relay
- * and the self-demonstration. None of it does anything before the live chart
- * exists, so none of it rides in the page's up-front JavaScript.
- */
+/** Loads edit validation, title measurement and touch handling with the live chart. */
 import type { MeasureTextFn, ResolvedChromeElement } from "@opendata-ai/openchart-core";
 import { titleFitsLines } from "./title-layout";
 
-export { playCalloutDemo } from "./callout-demo";
 export { guardEdits } from "./edit-guard";
 export {
   moveTransaction,

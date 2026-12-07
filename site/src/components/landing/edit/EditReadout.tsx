@@ -1,5 +1,6 @@
 /** Renders the transactions received by the page and the handler code. */
 
+import type { ReactNode } from "react";
 import type { EditState } from "./edit-state";
 
 export type EditReadoutProps = {
@@ -8,6 +9,7 @@ export type EditReadoutProps = {
   state: EditState;
   resettable: boolean;
   busy: boolean;
+  demoControl?: ReactNode;
   onReset: () => void;
   onUndo: () => void;
 };
@@ -30,12 +32,14 @@ export function EditReadout({
   busy,
   onReset,
   onUndo,
+  demoControl,
 }: EditReadoutProps) {
   return (
     <div className="edit-readout">
       <div className="edit-column-head">
         <p className="edit-spec-label">Transactions</p>
         <div className="edit-controls">
+          <span className="edit-demo-slot">{demoControl}</span>
           <button
             type="button"
             className="btn edit-undo"

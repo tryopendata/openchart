@@ -15,8 +15,8 @@ const displayOffset = (offset: { dx: number; dy: number }) =>
   JSON.stringify({ dx: Number(offset.dx.toFixed(1)), dy: Number(offset.dy.toFixed(1)) });
 const offsetLine = (offset: { dx: number; dy: number }) =>
   `set /annotations/0/offset ${displayOffset(offset)} +2 more`;
-/** Longer than the self-demonstration (1.6s), so a second run would show inside it. */
-const DEMO_WINDOW_MS = 2500;
+/** Longer than the self-demonstration (2.73s), so a second run would show inside it. */
+const DEMO_WINDOW_MS = 4000;
 
 const section = (page: Page) => page.locator("#edit");
 const figure = (page: Page) => section(page).locator("figure");
@@ -60,11 +60,17 @@ async function expectNudge(page: Page, dy: number) {
 
 /** Scrolls the figure to the middle of the screen and waits for the live chart. */
 async function goLive(page: Page) {
-  await page.goto("/");
-  await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+  if (new URL(page.url()).hash === "#edit") await page.reload();
+  else await page.goto("/#edit");
+  await figure(page).evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
   await expect(callout(page)).toBeVisible();
   // A font swap re-renders the chart; let it land before handling the callout.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await figure(page).evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
 }
 
 /** The centre of an element on screen. */
@@ -145,12 +151,12 @@ const runsIn = (values: string[]) =>
 test.describe("handling the chart", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("#edit follows #desk with one h2", async ({ page }) => {
+  test("#edit follows #motion with one h2", async ({ page }) => {
     await page.goto("/");
     const ids = await page
       .locator("[data-landing-section]")
       .evaluateAll((sections) => sections.map((element) => element.id));
-    expect(ids.slice(0, 2)).toEqual(["desk", "edit"]);
+    expect(ids.slice(ids.indexOf("edit") - 1, ids.indexOf("edit") + 1)).toEqual(["motion", "edit"]);
     const headings = section(page).locator("h2");
     await expect(headings).toHaveCount(1);
     await expect(headings).toHaveText(landingCopy.headings.edit);
@@ -325,14 +331,18 @@ test.describe("handling the chart", () => {
       }));
     const moved = await geometry();
     await page.reload();
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await expect(title(page)).toHaveText("Prices are easing");
     await expect.poll(geometry).toEqual(moved);
     await expect(readout(page)).toHaveText(START_LINE);
     await expect(undoButton(page)).toBeDisabled();
     await resetButton(page).click();
     await page.reload();
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await expect(readout(page)).toHaveText(START_LINE);
     await expect.poll(() => renderedTitle(page)).toBe("US inflation is most of the way back down");
     await expect(logRows(page)).toHaveText(["Edits appear here"]);
@@ -422,7 +432,9 @@ test.describe("handling the chart", () => {
     );
     await page.route(/\/edit-tools\.[\w-]+\.js$/, (route) => route.abort());
     await page.goto("/");
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await ruleLoadFailed;
     // The chart library loads in parallel; give it the chance to (wrongly) mount.
     await page.waitForLoadState("networkidle");
@@ -439,7 +451,9 @@ test.describe("handling the chart", () => {
     );
     await page.route(/\/_astro\/chunk-[^/]+\.js$/, (route) => route.abort());
     await page.goto("/");
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await libraryFailed;
     await expect(stillNote(page)).toBeVisible();
     await expect(stillNote(page)).toHaveText(LIVE_UNAVAILABLE_TEXT);
@@ -495,7 +509,9 @@ test.describe("the transaction log beside the chart at 1440x900", () => {
 
   test("the readout is on screen whenever the chart is", async ({ page }) => {
     await goLive(page);
-    await liveChart(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await liveChart(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     const viewport = page.viewportSize() ?? { width: 0, height: 0 };
     for (const box of [await liveChart(page).boundingBox(), await readout(page).boundingBox()]) {
       expect(box).not.toBeNull();
@@ -664,16 +680,20 @@ test.describe("the self-demonstration", () => {
   test("runs once when first seen, commits through the handler and can be undone", async ({
     page,
   }) => {
-    await page.goto("/");
+    await goLive(page);
     await recordReadout(page);
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await moveStarted(page);
-    await expect(section(page).locator(".edit-demo-cursor")).toBeVisible();
+    await expect(section(page).locator(".demo-pointer")).toBeVisible();
     await expect.poll(async () => runsIn(await readoutValues(page))).toBe(1);
     await expect(readout(page)).toHaveText(offsetLine(DEMO_FAR_POINT));
     // Scroll away and back: it does not run again.
     await page.evaluate(() => window.scrollTo(0, 0));
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await page.clock.runFor(DEMO_WINDOW_MS);
     const values = await readoutValues(page);
     expect(runsIn(values)).toBe(1);
@@ -694,17 +714,183 @@ test.describe("the self-demonstration", () => {
     await expect(undoButton(page)).toBeDisabled();
   });
 
-  for (const press of ["pointer", "key"] as const) {
+  test("Pause holds the drag, Play continues it and Replay adds one transaction", async ({
+    page,
+  }) => {
+    await goLive(page);
+    await moveStarted(page);
+    await section(page).getByRole("button", { name: "Pause demo", exact: true }).click();
+    const held = await readout(page).textContent();
+    const drawing = await calloutGeometry(page);
+    expect(held).not.toBe(offsetLine(DEMO_FAR_POINT));
+    await page.clock.runFor(DEMO_WINDOW_MS);
+    await expect(readout(page)).toHaveText(held ?? "");
+    expect(await calloutGeometry(page)).toEqual(drawing);
+    await section(page).getByRole("button", { name: "Play demo", exact: true }).click();
+    await expect(
+      section(page).getByRole("button", { name: "Replay demo", exact: true }),
+    ).toBeVisible();
+    await expect(logRows(page)).toHaveText([offsetLine(DEMO_FAR_POINT)]);
+    await section(page).getByRole("button", { name: "Replay demo", exact: true }).click();
+    await expect(readout(page)).toHaveText(offsetLine(startOffset));
+    await expect(
+      section(page).getByRole("button", { name: "Replay demo", exact: true }),
+    ).toBeVisible();
+    await expect(logRows(page)).toHaveText([offsetLine(DEMO_FAR_POINT)]);
+    await undoButton(page).click();
+    await expect(readout(page)).toHaveText(`Undo: ${offsetLine(startOffset)}`);
+  });
+
+  test("a touch takes over a held drag and the relay finishes the reader's move", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: "no-preference",
+    });
+    const page = await context.newPage();
+    await page.clock.install();
+    await goLive(page);
+    await moveStarted(page);
+    await section(page).getByRole("button", { name: "Pause demo", exact: true }).click();
+    const grabbed = offsetIn(await readout(page).textContent());
+    const from = await centreOf(calloutLabel(page));
+    const client = await context.newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+    await expect(
+      section(page).getByRole("button", { name: "Replay demo", exact: true }),
+    ).toBeVisible();
+    for (let step = 1; step <= 8; step++) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: from.x - step * 4, y: from.y + step * 5 }],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(readout(page)).not.toHaveText(offsetLine(grabbed));
+    const dropped = offsetIn(await readout(page).textContent());
+    const box = await calloutLabel(page).boundingBox();
+    if (!box) throw new Error("The dragged callout has no box.");
+    expect(Math.abs(box.x + box.width / 2 - (from.x - 32))).toBeLessThanOrEqual(3);
+    expect(Math.abs(box.y + box.height / 2 - (from.y + 40))).toBeLessThanOrEqual(3);
+    await expect(calloutLabel(page)).toHaveText("Peak of 8.5%in summer 2022");
+    await page.clock.runFor(DEMO_WINDOW_MS);
+    await expect(logRows(page)).toHaveText([offsetLine(dropped), offsetLine(grabbed)]);
+    await context.close();
+  });
+
+  test("the Transactions header keeps its box when the player control loads", async ({ page }) => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requested = page.waitForRequest(/\/EditDemo\.[\w-]+\.js$/);
+    await page.route(/\/EditDemo\.[\w-]+\.js$/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await goLive(page);
+    await requested;
+    const head = section(page).locator(".edit-column-head");
+    const before = await head.boundingBox();
+    const undo = await undoButton(page).boundingBox();
+    const reset = await resetButton(page).boundingBox();
+    const controls = await head.locator(".edit-controls").boundingBox();
+    await expect(head).toHaveText("TransactionsUndoReset");
+    release();
+    await expect(head.getByRole("button", { name: "Pause demo", exact: true })).toBeVisible();
+    expect(await head.boundingBox()).toEqual(before);
+    expect(await undoButton(page).boundingBox()).toEqual(undo);
+    expect(await resetButton(page).boundingBox()).toEqual(reset);
+    expect(await head.locator(".edit-controls").boundingBox()).toEqual(controls);
+  });
+
+  test("saved edits keep the callout still with motion allowed", async ({ page }) => {
+    const savedTitle = "US inflation is most of the way back down";
+    const offset = { dx: 90, dy: 30 };
+    await page.addInitScript(
+      ({ key, offset, title }) => {
+        sessionStorage.setItem(key, JSON.stringify({ offset, title }));
+      },
+      { key: STORAGE_KEY, offset, title: savedTitle },
+    );
+    await goLive(page);
+    await expect(section(page).locator(".edit-status")).toHaveText(
+      "Restored this tab's saved edits.",
+    );
+    await expect(
+      section(page).getByRole("button", { name: "Replay demo", exact: true }),
+    ).toBeVisible();
+    await recordReadout(page);
+    await page.clock.runFor(DEMO_WINDOW_MS);
+    expect(await readoutValues(page)).toEqual([START_LINE]);
+    const before = await calloutGeometry(page);
+    await page.clock.runFor(DEMO_WINDOW_MS);
+    expect(await calloutGeometry(page)).toEqual(before);
+    await expect(logRows(page)).toHaveText([START_LINE]);
+    expect(
+      await page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? "null"), STORAGE_KEY),
+    ).toEqual({ offset, title: savedTitle });
+  });
+
+  test("input before the player loads prevents self-play", async ({ page }) => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requested = page.waitForRequest(/\/EditDemo\.[\w-]+\.js$/);
+    await page.route(/\/EditDemo\.[\w-]+\.js$/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await goLive(page);
+    await requested;
+    await clickCentre(page, calloutLabel(page));
+    release();
+    await expect(
+      section(page).getByRole("button", { name: "Replay demo", exact: true }),
+    ).toBeVisible();
+    await recordReadout(page);
+    await page.clock.runFor(DEMO_WINDOW_MS);
+    expect(await readoutValues(page)).toEqual([START_LINE]);
+    await expect(logRows(page)).toHaveText([START_LINE]);
+  });
+
+  for (const press of ["pointer", "pen", "key"] as const) {
     test(`stops for good at the first ${press} press inside the figure`, async ({ page }) => {
-      await page.goto("/");
+      await goLive(page);
       await recordReadout(page);
-      await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await figure(page).evaluate((element) =>
+        element.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
       await moveStarted(page);
       if (press === "pointer") {
         const at = await centreOf(readout(page));
         await page.mouse.move(at.x, at.y);
         await page.mouse.down();
         await page.mouse.up();
+      } else if (press === "pen") {
+        const at = await centreOf(readout(page));
+        const client = await page.context().newCDPSession(page);
+        await client.send("Input.dispatchMouseEvent", {
+          type: "mousePressed",
+          ...at,
+          button: "left",
+          buttons: 1,
+          clickCount: 1,
+          pointerType: "pen",
+        });
+        await page.clock.runFor(DEMO_WINDOW_MS);
+        await client.send("Input.dispatchMouseEvent", {
+          type: "mouseReleased",
+          ...at,
+          button: "left",
+          buttons: 0,
+          clickCount: 1,
+          pointerType: "pen",
+        });
       } else {
         // Focus alone is not a press; the key that follows is.
         await figure(page).locator("figcaption a").focus();
@@ -724,10 +910,11 @@ test.describe("the self-demonstration", () => {
 
   test("a grab of the callout mid-run drags it on from where it is", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "a mouse drag");
-    await page.goto("/");
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
-    // The run's pause at its far point, far from where the spec puts the callout: still long
-    // enough for the press to find the label where it was measured.
+    await goLive(page);
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    // The completed drop gives the mouse a stable label to grab.
     await page.waitForFunction(
       (far) => document.querySelector("#edit .edit-log li:first-child")?.textContent === far,
       offsetLine(DEMO_FAR_POINT),
@@ -753,9 +940,11 @@ test.describe("the self-demonstration", () => {
 
   test("a touch that scrolls past the chart leaves the run playing", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "touch runs on the mobile project");
-    await page.goto("/");
+    await goLive(page);
     await recordReadout(page);
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await moveStarted(page);
     const chart = await liveChart(page).boundingBox();
     if (!chart) throw new Error("The live chart has no box.");
@@ -781,8 +970,10 @@ test.describe("the self-demonstration", () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "a mouse drag");
-    await page.goto("/");
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await goLive(page);
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await moveStarted(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(readout(page)).toHaveText(START_LINE);
@@ -800,9 +991,11 @@ test.describe("the self-demonstration", () => {
   });
 
   test("the status announces the committed gesture after self-play", async ({ page }) => {
-    await page.goto("/");
+    await goLive(page);
     await recordReadout(page);
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await moveStarted(page);
     await expect(section(page).locator(".edit-status")).toHaveAttribute("aria-busy", "true");
     await expect.poll(async () => runsIn(await readoutValues(page))).toBe(1);
@@ -813,7 +1006,7 @@ test.describe("the self-demonstration", () => {
   });
 });
 
-/** Where the self-demonstration takes the callout before bringing it back (EditDesk's DEMO_OFFSET). */
+/** The offset committed when the player drops the callout. */
 const DEMO_FAR_POINT = { dx: 150, dy: 84 };
 
 /** The offset a readout line shows. */
@@ -862,7 +1055,9 @@ test("saved fields apply after hydration without moving the figure or readout", 
       .locator("svg.demo-static:visible .oc-title tspan")
       .count();
     release();
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await expect.poll(() => renderedTitle(page)).toBe("US inflation is most of the way back down.");
     expect(await boxes()).toEqual(before);
     expect(Math.max(1, await title(page).locator("tspan").count())).toBeLessThanOrEqual(
@@ -956,7 +1151,9 @@ test("restoring at another width keeps the saved value and applies only a title 
     const saved = await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY);
     await page.setViewportSize({ width, height: 900 });
     await page.reload();
-    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await figure(page).evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await expect
       .poll(() => renderedTitle(page))
       .toBe(width === 1440 ? wideTitle : "US inflation is most of the way back down");

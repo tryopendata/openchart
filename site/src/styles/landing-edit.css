@@ -3,7 +3,7 @@
 
 @layer components {
   .edit-figure {
-    @apply min-w-0;
+    @apply relative min-w-0;
   }
   .edit-desk {
     @apply lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-8;
@@ -15,9 +15,11 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
-  .edit-demo-cursor {
-    @apply pointer-events-none invisible absolute top-0 left-0 fill-ink stroke-canvas;
-    stroke-width: 1.5;
+  .edit-demo-target {
+    @apply pointer-events-none absolute;
+  }
+  .edit-demo-slot {
+    @apply inline-flex h-8 w-[68px] shrink-0 items-center justify-end;
   }
   .edit-live {
     @apply h-full w-full;
@@ -26,7 +28,7 @@
     @apply lg:col-span-8;
   }
   .edit-readout {
-    @apply border-line relative z-10 mt-2 min-w-0 border-t pt-2 lg:col-span-4 lg:mt-0 lg:min-h-[660px] lg:border-t-0;
+    @apply border-line relative z-10 mt-2 min-w-0 border-t pt-2 lg:col-span-4 lg:mt-0 lg:min-h-[600px] lg:border-t-0;
     @apply lg:max-xl:pt-[var(--edit-plot-top,var(--edit-plot-top-lg))] xl:pt-[var(--edit-plot-top,var(--edit-plot-top-xl))];
   }
   .edit-column-head {
@@ -60,13 +62,14 @@
     @apply text-muted my-2 text-xs leading-4;
   }
   .edit-controls {
-    @apply flex flex-wrap items-center gap-2;
+    @apply flex items-center gap-2;
   }
   .edit-controls .btn {
-    @apply h-8 shrink-0 cursor-pointer px-3 text-xs;
+    @apply h-8 shrink-0 cursor-pointer px-2 text-xs;
   }
   @media (pointer: coarse) {
-    .edit-controls .btn {
+    .edit-controls .btn,
+    .edit-demo-slot {
       @apply h-11;
     }
   }
