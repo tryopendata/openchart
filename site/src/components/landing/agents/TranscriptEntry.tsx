@@ -118,7 +118,7 @@ function ToolCallRow({ entry, step }: { entry: Entry; step: ToolCall }) {
 export function TranscriptEntry({ entry }: { entry: Entry }) {
   const { step } = entry;
   if (step.kind === "user" || step.kind === "agent-text") {
-    const who = step.kind === "user" ? "Reporter" : "Agent";
+    const who = step.kind === "user" ? "Developer" : "Agent";
     return (
       <li className="agent-row" data-kind={step.kind}>
         <div className="agent-role">{who}</div>

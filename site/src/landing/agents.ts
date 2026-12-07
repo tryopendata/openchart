@@ -69,7 +69,7 @@ export const agentChart: ChartSpec = payrollsChart("jobs");
 
 export const agentSession: AgentSession = {
   request:
-    "Filing the jobs story at 4. I need a column chart of 2024 monthly payroll gains from the BLS numbers in payrolls-2024.json, with October flagged.",
+    "I need a column chart of 2024 monthly payroll gains from the BLS numbers in payrolls-2024.json, with October flagged.",
   // The spread is a type conversion: ChartSpec has no index signature, so it can't be
   // assigned to Record<string, unknown> directly, but a fresh object literal can.
   firstSpec: { ...payrollsChart("payrolls") },
