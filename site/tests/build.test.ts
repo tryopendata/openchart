@@ -908,7 +908,7 @@ describe("the landing page", () => {
     expect(hidden).toEqual([]);
   });
 
-  it("keeps the page's own JavaScript and CSS under 170 KB gzipped before lazy chunks", () => {
+  it("keeps the page's own JavaScript and CSS under 172 KB gzipped before lazy chunks", () => {
     const { total, report } = upFrontWeight(HOME);
     expect(total, report).toBeLessThan(MAX_OWN_ASSET_GZIP_BYTES);
   });
@@ -1123,8 +1123,11 @@ const MAX_MOTION_SECTION_BYTES = 220_000;
  * catches a chart or GSAP chunk imported statically by mistake (115 KB when it happened).
  * Raised from 160 KB when the edit section, the scroll-driven frame and the
  * landing events arrived together at 162 KB; their live-only code is already lazy.
+ * Raised from 170 KB on 2026-12-07 when the edit section's transaction log, handler
+ * and title editing, the agents' self-play and the closing band arrived at 171.6 KB;
+ * the demo player itself loads lazily in every section that uses it.
  */
-const MAX_OWN_ASSET_GZIP_BYTES = 170_000;
+const MAX_OWN_ASSET_GZIP_BYTES = 172_000;
 
 /** The gzipped size of a page's up-front assets plus its inline code, with a per-file report. */
 function upFrontWeight(file: string): { total: number; report: string } {
