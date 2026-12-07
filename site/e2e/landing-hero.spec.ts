@@ -59,7 +59,7 @@ test("picking a fuel while the picker is above the viewport scrolls only the chi
 });
 
 const excerpt = (page: Page) =>
-  desk(page).getByRole("figure", { name: "Spec lines these controls change" });
+  desk(page).getByRole("group", { name: "Spec lines these controls change" });
 const excerptRows = (page: Page) => excerpt(page).locator(".hero-spec-line");
 const lineCoal = [
   "{",

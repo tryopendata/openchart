@@ -1,4 +1,4 @@
-/** Renders the desktop spec excerpt as a named figure, so it adds no landmark. */
+/** Renders the desktop spec excerpt as a named group, so it adds no landmark. */
 import type { MarkedSpecLine, SpecToken } from "../../../landing/spec-lines";
 
 function Tokens({ tokens }: { tokens: SpecToken[] }) {
@@ -17,7 +17,7 @@ function Tokens({ tokens }: { tokens: SpecToken[] }) {
 /** Shows syntax colors and change markers on the excerpt's lines. */
 export function SpecExcerpt({ lines }: { lines: MarkedSpecLine[] }) {
   return (
-    <figure className="hero-spec-excerpt" aria-label="Spec lines these controls change">
+    <div className="hero-spec-excerpt" role="group" aria-label="Spec lines these controls change">
       <pre>
         <code>
           {lines.map((line) => (
@@ -33,6 +33,6 @@ export function SpecExcerpt({ lines }: { lines: MarkedSpecLine[] }) {
           ))}
         </code>
       </pre>
-    </figure>
+    </div>
   );
 }
