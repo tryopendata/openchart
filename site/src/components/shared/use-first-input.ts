@@ -1,4 +1,9 @@
-/** Calls an island's takeover callback once for trusted reader input outside its own controls. */
+/**
+ * Calls an island's takeover callback once for the reader's first input outside its own
+ * controls, for an island that runs on its own clock instead of the demo player's. The
+ * watcher repeats `watchReaderInput` from src/demo/player/controller.ts: importing the
+ * controller here would put the player in the page's non-lazy JavaScript, over its budget.
+ */
 import { type RefObject, useEffect, useRef } from "react";
 
 const CONTROL_ATTRIBUTE = "data-demo-control";
