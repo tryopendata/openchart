@@ -6,6 +6,14 @@
 @reference "./global.css";
 
 @layer components {
+  .agents-bridge {
+    @apply text-ink-2 mt-8 text-base leading-relaxed;
+  }
+
+  .agents-bridge a {
+    @apply text-ink underline underline-offset-2;
+  }
+
   /* Agents: at 1100px and up the chart takes seven columns and the condensed
      transcript five; the facts close the section as one row. */
   .agents-stage {
@@ -105,7 +113,7 @@
     @apply text-ink-2 m-0 text-base leading-relaxed;
   }
 
-  /* The reporter's request reads as a quotation, in the headline face. */
+  /* The developer's request reads as a quotation, in the headline face. */
   .agent-row[data-kind="user"] .agent-message {
     @apply text-ink font-display text-lg leading-snug;
   }

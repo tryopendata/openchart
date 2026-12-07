@@ -813,6 +813,41 @@ describe("the landing page", () => {
     expect(headings.filter((text, index) => headings.indexOf(text) !== index)).toEqual([]);
   });
 
+  it("describes OpenChart as a library in the default metadata", () => {
+    expect(site.description).toContain("library");
+    for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {
+      expect(home().querySelector(selector)?.getAttribute("content")).toBe(site.description);
+    }
+  });
+
+  it("offers OpenStudio for editing the agent's JSON spec", () => {
+    const bridge = home().querySelector("#agents .agents-bridge");
+    expect(textOf(bridge).replace(/\s+/g, " ")).toBe(
+      "Want a person to finish what the agent drew? OpenStudio opens the same JSON.",
+    );
+    expect(
+      [...(bridge?.querySelectorAll("a") ?? [])].map((link) => ({
+        text: textOf(link),
+        href: link.getAttribute("href"),
+      })),
+    ).toEqual([{ text: "OpenStudio", href: "https://studio.steamfield.io" }]);
+  });
+
+  it("links server and CI rendering from the publish lede to a built guide", () => {
+    const lede = home().querySelector("#publish .section-head-lede");
+    expect(textOf(lede).replace(/\s+/g, " ")).toBe(
+      "The spec that draws this chart also exports it as SVG, PNG, CSV or an animated GIF, and writes the alt text and data table a screen reader reads. The same spec renders to SVG or PNG on a server or in CI, with no browser.",
+    );
+    const links = [...(lede?.querySelectorAll("a") ?? [])].map((link) => ({
+      text: textOf(link),
+      href: link.getAttribute("href"),
+    }));
+    expect(links).toEqual([
+      { text: "on a server or in CI", href: "/docs/get-started/static-rendering/" },
+    ]);
+    expect(existsSync(join("dist", links[0]?.href ?? "", "index.html"))).toBe(true);
+  });
+
   it("declares the cascade layer order before its first stylesheet", () => {
     const html = read("dist", HOME);
     const order = html.indexOf("@layer theme, base, sf, components, utilities;");
@@ -1280,7 +1315,7 @@ function rssFeed(window: Window): Document {
 }
 
 describe("the header and footer", () => {
-  it("every page's main nav lists Docs, Examples, Blog and the GitHub star button, marks the current one, and the header has one search trigger", async () => {
+  it("every page's main nav lists Docs, Examples, Blog, OpenStudio and the GitHub star button, marks the current one, and the header has one search trigger", async () => {
     const window = new Window();
     const problems: string[] = [];
     try {
@@ -1290,7 +1325,7 @@ describe("the header and footer", () => {
           ...header.querySelectorAll('nav[aria-label="Main"] a:not([data-part="github-star"])'),
         ];
         const labels = links.map((link) => link.textContent?.trim()).join(", ");
-        if (labels !== "Docs, Examples, Blog") problems.push(`${file}: ${labels}`);
+        if (labels !== "Docs, Examples, Blog, OpenStudio") problems.push(`${file}: ${labels}`);
         const stars = [
           ...header.querySelectorAll('nav[aria-label="Main"] [data-part="github-star"]'),
         ];
@@ -1309,6 +1344,17 @@ describe("the header and footer", () => {
           .map((link) => link.getAttribute("href"))
           .join();
         if (current !== (expected ?? "")) problems.push(`${file}: current is "${current}"`);
+        const expectedLinks = [
+          { label: "Docs", href: "/docs/" },
+          { label: "Examples", href: "/examples/" },
+          { label: "Blog", href: "/blog/" },
+          { label: "OpenStudio", href: "https://studio.steamfield.io" },
+        ];
+        const routes = links.map((link) => ({
+          label: link.textContent?.trim(),
+          href: link.getAttribute("href"),
+        }));
+        expect(routes, file).toEqual(expectedLinks);
         const triggers = header.querySelectorAll('[data-search-trigger][aria-haspopup="dialog"]');
         if (triggers.length !== 1) problems.push(`${file}: ${triggers.length} search triggers`);
       }
@@ -1316,6 +1362,16 @@ describe("the header and footer", () => {
       await window.happyDOM.close();
     }
     expect(problems).toEqual([]);
+  });
+
+  it("every page's footer links to OpenStudio", async () => {
+    for await (const { file, doc } of builtPages("dist")) {
+      const links = [...doc.querySelectorAll('footer a[href="https://studio.steamfield.io"]')];
+      expect(
+        links.map((link) => link.textContent?.trim()),
+        file,
+      ).toEqual(["OpenStudio"]);
+    }
   });
 
   it("the footer links the examples, the blog and the RSS feed", () => {

@@ -53,8 +53,16 @@ const statics = staticSvgSet(publishSpec, [
 <section id="publish" aria-labelledby="publish-title" data-landing-section class="landing-section">
   <div class="landing-container">
     <SectionHead id="publish">
-      The spec that draws this chart also exports it as SVG, PNG, CSV or an animated GIF, and
-      generates the alt text and data table a screen reader reads.
+      The spec that draws this chart also exports it as SVG, PNG, CSV or an animated GIF, and writes
+      the alt text and data table a screen reader reads. The same spec renders to SVG or PNG
+      {[
+        <a
+          href="/docs/get-started/static-rendering/"
+          class="underline"
+          set:text="on a server or in CI"
+        />,
+        ", with no browser.",
+      ]}
     </SectionHead>
     <div class="publish-layout">
       <div class="publish-article" data-publish-article>

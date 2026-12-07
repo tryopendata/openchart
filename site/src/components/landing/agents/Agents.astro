@@ -18,7 +18,12 @@
  */
 import { CopyCommand } from "@steamfield/ui/react/copy";
 import { site } from "../../../config";
-import { AGENT_SPEC_FILE, agentSession, agentSkillLines } from "../../../landing/agents";
+import {
+  AGENT_SPEC_FILE,
+  agentSession,
+  agentSkillLines,
+  agentBridge,
+} from "../../../landing/agents";
 import { allPages } from "../../../lib/collection";
 import { staticSvgSet } from "../../../lib/demo/static-svg";
 import { llmsIndex } from "../../../lib/docs";
@@ -48,15 +53,19 @@ const schemaUrl = `${site.repo}/blob/main/packages/core/schema/vizspec.schema.js
 <section id="agents" aria-labelledby="agents-title" data-landing-section class="landing-section">
   <div class="landing-container">
     <SectionHead id="agents" layout="feature">
-      In this scripted session a reporter asks an agent for a chart. The validator rejects one field
-      in the agent's spec and lists the data's columns, and the agent fixes the field. Every
-      validator message shown is the library's real output.
+      An agent writes a JSON spec that the library validates. In this scripted session the validator
+      rejects one field, lists the data's columns, and the agent fixes the field. Every validator
+      message shown is the library's real output.
     </SectionHead>
     <div class="agents-stage">
       <AgentSession client:visible script={script}>
         <Fragment slot="chart" set:html={chartSvgs} />
       </AgentSession>
     </div>
+    <p class="agents-bridge">
+      {agentBridge.before} <a href={site.openstudioUrl}>{agentBridge.label}</a>
+      {agentBridge.after}
+    </p>
     <dl class="agents-facts" data-reveal="quiet">
       <div class="agents-fact" data-motion-part>
         <dt>llms.txt</dt>

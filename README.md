@@ -101,7 +101,7 @@ Read the full documentation at [openchart.steamfield.io/docs](https://openchart.
 
 | Doc | What's in it |
 | --- | ------------ |
-| [OpenStudio](https://github.com/tryopendata/openstudio) | Separate browser authoring app and GitHub Pages demo |
+| [OpenStudio](https://github.com/steamfield/openstudio) | Browser editor built on OpenChart. [OpenStudio site](https://studio.steamfield.io) |
 | [Getting started](docs/getting-started.md) | Hands-on tutorial from first chart to custom themes, tables, and graphs |
 | [Chart types](docs/chart-types.md) | Catalog of every mark and spec type, with when to reach for each |
 | [Spec reference](docs/spec-reference.md) | Field-by-field type reference for ChartSpec, TableSpec, and GraphSpec |

@@ -7,6 +7,7 @@ import type { DocsArea } from "./lib/docs-types";
 export type Link = { label: string; href: string };
 export type InstallOption = { label: string; command: string };
 
+const openstudioUrl = "https://studio.steamfield.io";
 const repo = "https://github.com/tryopendata/openchart";
 
 /** Where "Read the docs" links go: the first page a new reader needs. */
@@ -16,10 +17,11 @@ export const site = {
   name: "OpenChart",
   tagline: "Charts, tables and maps from a JSON spec.",
   description:
-    "OpenChart renders charts, tables, graphs and maps from a declarative JSON spec, with wrappers for React, Vue and Svelte.",
+    "OpenChart is a TypeScript charting library that renders charts, tables, graphs and maps from a JSON spec, in React, Vue, Svelte or plain JavaScript.",
   /** Absolute production URL: canonicals, the sitemap, OG images and llms.txt use it. */
   url: "https://openchart.steamfield.io",
   repo,
+  openstudioUrl,
   /** The repository as "owner/name", for the star button and its count. */
   repoName: new URL(repo).pathname.slice(1),
   /** Current release, shown in the header: the core package's version, which every package shares. */
@@ -29,10 +31,11 @@ export const site = {
     { label: "bun", command: "bun add @opendata-ai/openchart-react" },
     { label: "pnpm", command: "pnpm add @opendata-ai/openchart-react" },
   ] as InstallOption[],
-  /** Header links after Docs, in order (the GitHub star button follows them). Every entry renders, so list built pages only. */
+  /** Header links after Docs, in order (the GitHub star button follows them). Every entry renders; internal links must point to built pages. */
   nav: [
     { label: "Examples", href: "/examples/" },
     { label: "Blog", href: "/blog/" },
+    { label: "OpenStudio", href: openstudioUrl },
   ] as Link[],
   /** Footer link columns. */
   footer: [
@@ -56,6 +59,7 @@ export const site = {
       links: [
         { label: "GitHub", href: repo },
         { label: "Releases", href: `${repo}/releases` },
+        { label: "OpenStudio", href: openstudioUrl },
       ],
     },
   ] as { title: string; links: Link[] }[],
