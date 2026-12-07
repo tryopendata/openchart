@@ -6,7 +6,7 @@
  * it says so (StillNote; the same line shows without JavaScript).
  */
 import type { ChartSpec } from "@opendata-ai/openchart-core";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LiveChart, loadChartLibrary } from "../../shared/LiveChart";
 import { StillNote } from "../../shared/StillNote";
 
@@ -20,13 +20,22 @@ export type PlaybackFigureProps = {
 export function PlaybackFigure({ children }: PlaybackFigureProps) {
   const [spec, setSpec] = useState<ChartSpec | null>(null);
   const [failed, setFailed] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
+    let stop: (() => void) | undefined;
     // The rows and the library are separate chunks; fetch them together.
-    Promise.all([import("../../../demos/landing/playback"), loadChartLibrary()])
-      .then(([{ landingPlaybackSpec }]) => {
-        if (active) setSpec(landingPlaybackSpec);
+    Promise.all([
+      import("../../../demos/landing/playback"),
+      loadChartLibrary(),
+      import("./playback-state"),
+    ])
+      .then(([{ landingPlaybackSpec }, , { watchPlaybackState }]) => {
+        if (active && root.current) {
+          stop = watchPlaybackState(root.current);
+          setSpec(landingPlaybackSpec);
+        }
       })
       .catch((error: unknown) => {
         if (active) {
@@ -39,12 +48,13 @@ export function PlaybackFigure({ children }: PlaybackFigureProps) {
       });
     return () => {
       active = false;
+      stop?.();
     };
   }, []);
 
   return (
     <>
-      <div data-playback-figure>
+      <div ref={root} data-playback-figure data-playback-state={failed ? "stopped" : "waiting"}>
         {spec ? (
           <LiveChart spec={spec} className="h-full">
             {children}
