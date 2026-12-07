@@ -1,25 +1,4 @@
-/**
- * Narrows the library's edit mode to the one thing the edit section lets the
- * reader do: move the callout.
- *
- * The library has no option to limit which elements are editable: edit mode
- * makes the title, subtitle and every annotation selectable, opens a text
- * editor on double-click or Enter, deletes on Delete, adds a note on a
- * double-click in the plot, and steps through every element on Tab. The page
- * refuses all of those edits anyway (edit-state.ts), so offering them would
- * only promise what never happens. These capture-phase listeners on the chart's
- * box stop those gestures before the library sees them:
- *
- * - double-clicks, Enter, Delete and Backspace never reach the chart;
- * - presses on anything editable but the callout's label, and on the callout's
- *   connector and anchor handles, are dropped, so nothing else gets selected or
- *   dragged;
- * - Tab selects the callout, and the next Tab leaves the chart, so the callout
- *   is the chart's only stop; arriving on the chart from the keyboard selects it.
- *
- * The hover outlines and handles the library draws on the other elements are
- * hidden in landing-edit.css.
- */
+/** Limits edit gestures to moving the callout and editing the title text. */
 
 /** What the guard needs from the chart. */
 export type EditGuardChart = {
@@ -27,18 +6,21 @@ export type EditGuardChart = {
   selectCallout: () => void;
   /** Clears the selection. */
   deselect: () => void;
+  selectTitle: () => void;
+  titleSelected: () => boolean;
   /** True while the callout is selected. */
   calloutSelected: () => boolean;
 };
 
-/** The callout's label and the rest of its group: the only things a press may land on. */
+/** The callout group whose label can be dragged. */
 const CALLOUT_SELECTOR = '[data-annotation-index="0"]';
 /** Everything the library makes editable or draggable. */
 const EDITABLE_SELECTOR =
   "[data-annotation-index], [data-chrome-key], .oc-legend, [data-legend-index], .oc-connector-handle, .oc-anchor-handle";
 /** Parts of the callout that edit something other than its position. */
 const CALLOUT_HANDLE_SELECTOR = ".oc-connector-handle, .oc-anchor-handle";
-const BLOCKED_KEYS = new Set(["Enter", "Delete", "Backspace"]);
+const BLOCKED_KEYS = new Set(["Delete", "Backspace"]);
+const TITLE_SELECTOR = '[data-chrome-key="title"]';
 const PRESS_EVENTS = ["mousedown", "touchstart", "click"] as const;
 
 /** True when a press on `target` would select or drag something other than the callout. */
@@ -62,14 +44,25 @@ export function guardEdits(stage: HTMLElement, chart: EditGuardChart): () => voi
     event.stopPropagation();
   };
   const onPress = (event: Event) => {
+    if (event.target instanceof Element && event.target.closest(TITLE_SELECTOR)) {
+      // Mouse and touch presses start a title drag in the library.
+      if (event.type !== "click") event.stopPropagation();
+      return;
+    }
     if (pressesSomethingElse(event.target)) event.stopPropagation();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isChartSvg(event.target)) return;
+    if (event.key === "Enter" && !chart.titleSelected()) return swallow(event);
     if (BLOCKED_KEYS.has(event.key)) return swallow(event);
     if (event.key !== "Tab") return;
     event.stopPropagation();
-    if (!event.shiftKey && !chart.calloutSelected()) {
+    if (!event.shiftKey && chart.calloutSelected()) {
+      event.preventDefault();
+      chart.selectTitle();
+      return;
+    }
+    if (event.shiftKey && chart.titleSelected()) {
       event.preventDefault();
       chart.selectCallout();
       return;
@@ -84,12 +77,15 @@ export function guardEdits(stage: HTMLElement, chart: EditGuardChart): () => voi
     }
   };
 
-  stage.addEventListener("dblclick", swallow, true);
+  const onDoubleClick = (event: Event) => {
+    if (!(event.target instanceof Element && event.target.closest(TITLE_SELECTOR))) swallow(event);
+  };
+  stage.addEventListener("dblclick", onDoubleClick, true);
   stage.addEventListener("keydown", onKeyDown, true);
   stage.addEventListener("focusin", onFocusIn);
   for (const type of PRESS_EVENTS) stage.addEventListener(type, onPress, true);
   return () => {
-    stage.removeEventListener("dblclick", swallow, true);
+    stage.removeEventListener("dblclick", onDoubleClick, true);
     stage.removeEventListener("keydown", onKeyDown, true);
     stage.removeEventListener("focusin", onFocusIn);
     for (const type of PRESS_EVENTS) stage.removeEventListener(type, onPress, true);

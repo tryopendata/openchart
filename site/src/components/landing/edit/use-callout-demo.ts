@@ -1,19 +1,8 @@
 /**
- * When the edit section's self-demonstration runs, and when it stops for good.
- *
- * It plays once, the first time the figure is 60% visible with the live chart
- * mounted. The reader taking over ends it for the rest of the page view: a key
- * press in the figure, a mouse or pen press, or a touch that lands on the
- * callout or Reset. A touch anywhere else counts only once it ends as a tap; a
- * touch that turns into a scroll (the browser cancels it) leaves the
- * demonstration playing, so a phone reader scrolling past still sees it.
- *
- * Each step of the run is committed synchronously, so the chart always draws
- * the offset the island holds. Taking over then only stops the timeline: the
- * callout stays where it is and the reader's press acts on it, so a grab of the
- * moving callout drags it from there.
+ * Plays the callout demonstration once when the figure is visible. Reader
+ * input commits the current preview through the handler and stops the player.
  */
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../../../scripts/motion";
 import type { playCalloutDemo } from "./callout-demo";
@@ -35,7 +24,9 @@ export type CalloutDemoSetup = {
   from: Offset;
   to: Offset;
   /** Sets the callout's offset. */
-  setOffset: (offset: Offset) => void;
+  setOffset: (offset: Offset | null) => void;
+  commit: (offset: Offset) => void;
+  restored: boolean;
 };
 
 /** True when a press should end the demonstration now rather than wait to see if it is a tap. */
@@ -52,18 +43,24 @@ export function useCalloutDemo({
   from,
   to,
   setOffset,
+  commit,
+  restored,
 }: CalloutDemoSetup): boolean {
   const [running, setRunning] = useState(false);
+  const consumed = useRef(false);
 
   useEffect(() => {
     const element = root.current;
-    if (!live || !play || !element || prefersReducedMotion()) return;
+    if (restored) consumed.current = true;
+    if (!live || !play || !element || consumed.current || prefersReducedMotion()) return;
     const figure = element.closest("figure") ?? element;
     let stop: (() => void) | null = null;
     let finished = false;
     let pendingTap = false;
+    let lastOffset = from;
 
     const finish = () => {
+      consumed.current = true;
       finished = true;
       observer.disconnect();
       figure.removeEventListener("pointerdown", onPointerDown, true);
@@ -77,7 +74,11 @@ export function useCalloutDemo({
       stop = null;
       finish();
       // Synchronous, so the press that took over already sees the settled readout and Reset.
-      if (wasRunning) flushSync(() => setRunning(false));
+      if (wasRunning)
+        flushSync(() => {
+          commit(lastOffset);
+          setRunning(false);
+        });
     };
     const onPointerDown = (event: PointerEvent) => {
       if (takesOverAtOnce(event)) takeOver();
@@ -96,20 +97,21 @@ export function useCalloutDemo({
         to,
         onOffset: (offset) =>
           flushSync(() => {
+            lastOffset = offset;
             setRunning(true);
             setOffset(offset);
           }),
         onComplete: () => {
           stop = null;
           finish();
-          setOffset(from);
+          commit(to);
           setRunning(false);
         },
         onStop: () => {
           // Reduced motion turned on mid-run: put the callout back where the spec has it.
           stop = null;
           finish();
-          setOffset(from);
+          setOffset(null);
           setRunning(false);
         },
       });
@@ -130,7 +132,7 @@ export function useCalloutDemo({
       stop?.();
       if (!finished) finish();
     };
-  }, [root, live, play, from, to, setOffset]);
+  }, [root, live, play, from, to, setOffset, commit, restored]);
 
   return running;
 }
