@@ -1,93 +1,100 @@
-/**
- * What the edit section's spec says about the callout, and Reset.
- *
- * From 1024px this sits beside the chart: a muted excerpt of the spec's
- * `annotations` (spec-excerpt.ts) with the callout's offset as the one line in
- * ink. Under 1024px the CSS hides everything but that offset line, which sits
- * under the chart with Reset beside it. Either way the offset line is the one
- * `[data-edit-readout]` element and the only live region, so a screen reader
- * hears the reader's move and nothing else; it is silent while the callout
- * moves by itself. Reset and the how-to are in the server HTML holding their
- * space, and the CSS shows them once the island is live (`data-live`), since
- * neither does anything before.
- */
-import type { CSSProperties } from "react";
-import { type Offset, offsetLineParts } from "./callout-offset";
-import type { ExcerptLine } from "./spec-excerpt";
+/** Renders the transactions received by the page and the handler code. */
+
+import type { EditState } from "./edit-state";
 
 export type EditReadoutProps = {
-  /** The spec's lines around the callout's offset (spec-excerpt.ts), worked out at build time. */
-  excerpt: ExcerptLine[];
-  /** How to move the callout. */
   howTo: string;
-  offset: Offset;
-  /** True once the reader has moved the callout from where the spec put it; Reset is off otherwise. */
+  liveRow: string | null;
+  state: EditState;
   resettable: boolean;
-  /** True while the callout moves by itself; the offset line is not announced then. */
   busy: boolean;
   onReset: () => void;
+  onUndo: () => void;
 };
-
-/** A line's nesting depth, for the indent the CSS draws. */
-const depthStyle = (depth: number) => ({ "--depth": depth }) as CSSProperties;
-
-/** The offset line: JSON muted, the two numbers in ink, each in a fixed-width cell. */
-function OffsetLine({ offset, busy, depth }: { offset: Offset; busy: boolean; depth: number }) {
-  return (
-    <span
-      className="edit-spec-line edit-spec-offset"
-      style={depthStyle(depth)}
-      data-edit-readout
-      aria-live={busy ? "off" : "polite"}
-    >
-      {offsetLineParts(offset).map((part, index) =>
-        part.number ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the line always has the same five runs in the same order.
-          <span key={index} className="edit-readout-number">
-            {part.text}
-          </span>
-        ) : (
-          part.text
-        ),
-      )}
-    </span>
-  );
-}
-
-/** The spec excerpt with the live offset line, and Reset. */
+const HANDLER = [
+  { text: "onEdit(transaction) {", run: null },
+  { text: "  if (!accept(transaction)) return;", run: "guard" },
+  { text: "  const result = applyEditTransaction(spec, transaction);", run: "apply" },
+  { text: "  if (!result.ok) return;", run: "apply" },
+  { text: "  spec = result.spec;", run: "accepted" },
+  { text: "  undoStack.push(result.inverse);", run: "inverse" },
+  { text: "  chart.update(spec);", run: "accepted" },
+  { text: "  save(spec);", run: "accepted" },
+  { text: "}", run: null },
+];
 export function EditReadout({
-  excerpt,
   howTo,
-  offset,
+  liveRow,
+  state,
   resettable,
   busy,
   onReset,
+  onUndo,
 }: EditReadoutProps) {
   return (
     <div className="edit-readout">
-      <p className="edit-spec-label">What the spec says</p>
-      <pre className="edit-spec">
-        <code>
-          {excerpt.map((line, index) =>
-            "offset" in line ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the excerpt is fixed at build time.
-              <OffsetLine key={index} offset={offset} busy={busy} depth={line.depth} />
-            ) : (
+      <div className="edit-column-head">
+        <p className="edit-spec-label">Transactions</p>
+        <div className="edit-controls">
+          <button
+            type="button"
+            className="btn edit-undo"
+            disabled={busy || !state.undo.length}
+            onClick={onUndo}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            className="btn edit-reset"
+            disabled={!resettable || busy}
+            onClick={onReset}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+      <ol className="edit-log" aria-label="Edit transactions">
+        {liveRow && (
+          <li key="live" data-edit-preview>
+            {liveRow}
+          </li>
+        )}
+        {state.log.slice(0, liveRow ? 3 : 4).map((row) => (
+          <li key={row.id}>{row.text}</li>
+        ))}
+        {!liveRow && !state.log.length && <li className="text-muted">Edits appear here</li>}
+      </ol>
+      <p className="edit-status" aria-live="polite" aria-busy={busy}>
+        {busy ? "Moving the callout…" : state.status}
+      </p>
+      <details className="edit-handler">
+        <summary>View the onEdit handler</summary>
+        <pre className="edit-spec" key={state.sequence}>
+          <code>
+            {HANDLER.map((line) => (
               <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: the excerpt is fixed at build time.
-                key={index}
-                className="edit-spec-line edit-spec-context"
-                style={depthStyle(line.depth)}
+                key={line.text}
+                data-edit-ran={
+                  state.ran &&
+                  line.run &&
+                  ((line.run === "guard" && state.ran !== "undo") ||
+                    state.ran === "accepted" ||
+                    (state.ran === "undo" && line.run !== "guard" && line.run !== "inverse"))
+                    ? ""
+                    : undefined
+                }
               >
                 {line.text}
+                {"\n"}
               </span>
-            ),
-          )}
-        </code>
-      </pre>
-      <button type="button" className="btn edit-reset" disabled={!resettable} onClick={onReset}>
-        Reset
-      </button>
+            ))}
+          </code>
+        </pre>
+      </details>
+      <p className="edit-saved">
+        Saved to this tab's session storage by the handler above. Reload to see it kept.
+      </p>
       <p className="edit-how-to">{howTo}</p>
     </div>
   );

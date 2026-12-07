@@ -29,7 +29,7 @@ export type StaticLayout = { width: number; height: number };
  * at 1024, so the `lg` drawing is 616 wide and never shrinks.
  */
 export const STATIC_LAYOUTS: Readonly<Record<StaticSize, StaticLayout>> = {
-  phone: { width: 360, height: 440 },
+  phone: { width: 360, height: 360 },
   tablet: { width: 880, height: 480 },
   lg: { width: 616, height: 480 },
   xl: { width: 800, height: 480 },

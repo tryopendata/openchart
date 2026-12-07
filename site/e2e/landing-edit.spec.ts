@@ -1,22 +1,20 @@
-/**
- * The edit section: a chart in the library's edit mode whose one callout the
- * reader can drag or nudge, the spec line the move writes, and Reset. Every
- * other edit (a delete, a double-click add, a title edit) is refused, and the
- * gestures that would start one never open an editor, so the chart stays as
- * authored. The callout also moves once by itself the first time the figure is
- * seen, unless the reader prefers reduced motion.
- *
- * The tests that handle the chart run with reduced motion, so the
- * self-demonstration never moves the callout under the pointer.
- */
+/** Exercises the edit section through chart gestures and reloads. */
 import { expect, type Locator, type Page } from "@playwright/test";
 import { startOffset } from "../src/components/landing/edit/edit-spec";
-import { offsetLine } from "../src/components/landing/edit/edit-state";
+import { STORAGE_KEY } from "../src/components/landing/edit/edit-state";
 import { LIVE_UNAVAILABLE_TEXT, NO_SCRIPT_TEXT } from "../src/components/shared/StillNote";
 import { landingCopy } from "../src/landing/copy";
 import { test } from "./test";
 
-const START_LINE = offsetLine(startOffset);
+test.beforeEach(async ({ page }) => {
+  await page.clock.install();
+});
+
+const START_LINE = "Edits appear here";
+const displayOffset = (offset: { dx: number; dy: number }) =>
+  JSON.stringify({ dx: Number(offset.dx.toFixed(1)), dy: Number(offset.dy.toFixed(1)) });
+const offsetLine = (offset: { dx: number; dy: number }) =>
+  `set /annotations/0/offset ${displayOffset(offset)} +2 more`;
 /** Longer than the self-demonstration (1.6s), so a second run would show inside it. */
 const DEMO_WINDOW_MS = 2500;
 
@@ -26,12 +24,39 @@ const liveChart = (page: Page) => section(page).locator("[data-edit-chart] .oc-c
 const callout = (page: Page) => liveChart(page).locator(".oc-annotation-text");
 /** The callout's text, the part to grab: the group's box also spans its connector line. */
 const calloutLabel = (page: Page) => callout(page).locator(".oc-annotation-label");
-const readout = (page: Page) => section(page).locator("[data-edit-readout]");
+const readout = (page: Page) => section(page).locator(".edit-log li").first();
 const resetButton = (page: Page) => section(page).getByRole("button", { name: "Reset" });
 /** The line that corrects the lede when the chart stays a still. */
 const stillNote = (page: Page) => section(page).locator("[data-still-note]");
-/** The library's text editor, which the section never lets open. */
+/** The transaction rows, newest first. */
+const logRows = (page: Page) => section(page).locator(".edit-log li");
+const undoButton = (page: Page) => section(page).getByRole("button", { name: "Undo", exact: true });
+const title = (page: Page) => liveChart(page).locator(".oc-title");
+const renderedTitle = (page: Page) =>
+  title(page).evaluate((element) => {
+    const lines = [...element.querySelectorAll("tspan")];
+    return lines.length
+      ? lines.map((line) => line.textContent).join(" ")
+      : (element.textContent ?? "");
+  });
 const editor = (page: Page) => section(page).locator("textarea");
+
+const calloutGeometry = (page: Page) =>
+  calloutLabel(page).evaluate((label) => ({
+    x: label.getAttribute("x"),
+    y: label.getAttribute("y"),
+    text: label.textContent,
+  }));
+async function expectNudge(page: Page, dy: number) {
+  await expect(readout(page)).toHaveText(/^set \/annotations\/0\/offset /);
+  await expect.poll(async () => offsetIn(await readout(page).textContent()).dy).toBe(dy);
+  const saved = await page.evaluate(
+    (key) => JSON.parse(sessionStorage.getItem(key) ?? "null"),
+    STORAGE_KEY,
+  );
+  expect(Number(saved.offset.dy.toFixed(1))).toBe(dy);
+  await expect(readout(page)).toHaveText(offsetLine({ dx: saved.offset.dx, dy }));
+}
 
 /** Scrolls the figure to the middle of the screen and waits for the live chart. */
 async function goLive(page: Page) {
@@ -78,7 +103,7 @@ async function recordReadout(page: Page) {
     (window as unknown as { readoutValues: string[] }).readoutValues = seen;
     let last = "";
     const record = () => {
-      const text = document.querySelector("#edit [data-edit-readout]")?.textContent ?? "";
+      const text = document.querySelector("#edit .edit-log li:first-child")?.textContent ?? "";
       if (!text || text === last) return;
       last = text;
       seen.push(text);
@@ -102,15 +127,18 @@ async function recordReadout(page: Page) {
 /** Resolves on the first frame the readout leaves the starting offset, early in the run. */
 const moveStarted = (page: Page) =>
   page.waitForFunction(
-    (start) => document.querySelector("#edit [data-edit-readout]")?.textContent !== start,
-    START_LINE,
+    ({ empty, start }) => {
+      const text = document.querySelector("#edit .edit-log li:first-child")?.textContent;
+      return text && text !== empty && text !== start;
+    },
+    { empty: START_LINE, start: offsetLine(startOffset) },
     { polling: "raf" },
   );
 
 const readoutValues = (page: Page) =>
   page.evaluate(() => [...(window as unknown as { readoutValues: string[] }).readoutValues]);
 
-/** How many times the readout left the starting offset. */
+/** Counts runs that begin after the empty log. */
 const runsIn = (values: string[]) =>
   values.filter((value, index) => value !== START_LINE && values[index - 1] === START_LINE).length;
 
@@ -128,7 +156,7 @@ test.describe("handling the chart", () => {
     await expect(headings).toHaveText(landingCopy.headings.edit);
   });
 
-  test("the chart shows the callout and the readout its starting offset", async ({ page }) => {
+  test("the chart shows the callout and an empty transaction log", async ({ page }) => {
     await goLive(page);
     await expect(callout(page)).toContainText("Peak of 8.5%");
     await expect(readout(page)).toHaveText(START_LINE);
@@ -148,18 +176,20 @@ test.describe("handling the chart", () => {
     const before = await calloutLabel(page).boundingBox();
     await clickCentre(page, calloutLabel(page));
     for (let press = 0; press < 3; press++) await page.keyboard.press("ArrowDown");
-    await expect(readout(page)).toHaveText(new RegExp(`"dy": ${startOffset.dy + 3} `));
+    await expectNudge(page, startOffset.dy + 3);
     const after = await calloutLabel(page).boundingBox();
     expect(after?.y).toBeCloseTo((before?.y ?? 0) + 3, 0);
   });
 
   test("Reset is off at the start, on after a move, and restores the offset", async ({ page }) => {
     await goLive(page);
+    const original = await calloutGeometry(page);
     await expect(resetButton(page)).toBeDisabled();
     await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -40, y: 50 });
     await expect(resetButton(page)).toBeEnabled();
     await resetButton(page).click();
     await expect(readout(page)).toHaveText(START_LINE);
+    await expect.poll(() => calloutGeometry(page)).toEqual(original);
     await expect(resetButton(page)).toBeDisabled();
   });
 
@@ -182,7 +212,7 @@ test.describe("handling the chart", () => {
     await expect(readout(page)).toHaveText(START_LINE);
     await expect(liveChart(page)).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(readout(page)).toHaveText(new RegExp(`"dy": ${startOffset.dy + 1} `));
+    await expectNudge(page, startOffset.dy + 1);
   });
 
   test("a double-click on the plot opens no editor and adds no annotation", async ({ page }) => {
@@ -195,10 +225,148 @@ test.describe("handling the chart", () => {
     await expect(liveChart(page).locator("[data-annotation-index]")).toHaveCount(2);
   });
 
-  test("a double-click on the title opens no editor", async ({ page }) => {
+  test("title editing commits on Enter, cancels on Escape and refuses invalid titles", async ({
+    page,
+  }) => {
     await goLive(page);
-    await liveChart(page).locator(".oc-title").dblclick();
-    await expect(editor(page)).toHaveCount(0);
+    const original = await renderedTitle(page);
+    const edited = `${original}.`;
+    await title(page).dblclick();
+    await expect(editor(page)).toBeVisible();
+    await editor(page).fill(edited);
+    await editor(page).press("Enter");
+    await expect.poll(() => renderedTitle(page)).toBe(edited);
+    await expect(logRows(page)).toHaveText([
+      `set /chrome/title ${JSON.stringify({ text: edited })}`,
+    ]);
+    await title(page).dblclick();
+    await editor(page).fill("Cancelled");
+    await editor(page).press("Escape");
+    await expect.poll(() => renderedTitle(page)).toBe(edited);
+    await expect(logRows(page)).toHaveText([
+      `set /chrome/title ${JSON.stringify({ text: edited })}`,
+    ]);
+    for (const [text, reason] of [
+      ["", "empty title"],
+      ["W".repeat(61), "title exceeds 60 characters"],
+      [
+        "WWWWW WWWWW WWWWW WWWWW WWWWW WWWWW WWWWW WWWWW WWWWW WWWWW",
+        "title adds a line at this width",
+      ],
+    ]) {
+      await title(page).dblclick();
+      await editor(page).fill(text ?? "");
+      await editor(page).press("Enter");
+      await expect(logRows(page).first()).toHaveText(`Refused: ${reason}`);
+      await expect.poll(() => renderedTitle(page)).toBe(edited);
+    }
+    await undoButton(page).click();
+    await expect.poll(() => renderedTitle(page)).toBe(original);
+    await expect(undoButton(page)).toBeDisabled();
+  });
+
+  test("a drag reports one transaction, marks the handler and Undo restores the exact position", async ({
+    page,
+  }) => {
+    await goLive(page);
+    await expect(undoButton(page)).toBeDisabled();
+    const before = await calloutLabel(page).boundingBox();
+    const from = await centreOf(calloutLabel(page));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 40, from.y + 50, { steps: 8 });
+    const provisional = section(page).locator("[data-edit-preview]");
+    await expect(provisional).toHaveText(/^set \/annotations\/0\/offset \{.*\} \+2 more$/);
+    const liveRow = await provisional.textContent();
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+    await expect(undoButton(page)).toBeDisabled();
+    await page.mouse.up();
+    await expect(provisional).toHaveCount(0);
+    await expect(logRows(page)).toHaveText([liveRow ?? ""]);
+    await expect(logRows(page)).toHaveText([/^set \/annotations\/0\/offset \{.*\} \+2 more$/]);
+    const saved = await page.evaluate(
+      (key) => JSON.parse(sessionStorage.getItem(key) ?? "null"),
+      STORAGE_KEY,
+    );
+    await expect(logRows(page)).toHaveText([
+      `set /annotations/0/offset ${displayOffset(saved.offset)} +2 more`,
+    ]);
+    await expect(section(page).locator("[data-edit-ran]")).toHaveText([
+      "  if (!accept(transaction)) return;\n",
+      "  const result = applyEditTransaction(spec, transaction);\n",
+      "  if (!result.ok) return;\n",
+      "  spec = result.spec;\n",
+      "  undoStack.push(result.inverse);\n",
+      "  chart.update(spec);\n",
+      "  save(spec);\n",
+    ]);
+    await undoButton(page).click();
+    await expect(readout(page)).toHaveText(`Undo: ${offsetLine(startOffset)}`);
+    expect(await calloutLabel(page).boundingBox()).toEqual(before);
+    await expect(logRows(page)).toHaveText([
+      `Undo: set /annotations/0/offset ${displayOffset(startOffset)} +2 more`,
+      `set /annotations/0/offset ${displayOffset(saved.offset)} +2 more`,
+    ]);
+    await expect(undoButton(page)).toBeDisabled();
+  });
+
+  test("reload keeps both edited fields and Reset clears the saved chart", async ({ page }) => {
+    await goLive(page);
+    await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -40, y: 50 });
+
+    await title(page).dblclick();
+    await editor(page).fill("Prices are easing");
+    await editor(page).press("Enter");
+    const geometry = () =>
+      calloutLabel(page).evaluate((label) => ({
+        x: label.getAttribute("x"),
+        y: label.getAttribute("y"),
+        text: label.textContent,
+      }));
+    const moved = await geometry();
+    await page.reload();
+    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect(title(page)).toHaveText("Prices are easing");
+    await expect.poll(geometry).toEqual(moved);
+    await expect(readout(page)).toHaveText(START_LINE);
+    await expect(undoButton(page)).toBeDisabled();
+    await resetButton(page).click();
+    await page.reload();
+    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect(readout(page)).toHaveText(START_LINE);
+    await expect.poll(() => renderedTitle(page)).toBe("US inflation is most of the way back down");
+    await expect(logRows(page)).toHaveText(["Edits appear here"]);
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  });
+
+  test("malformed or unavailable session storage leaves a usable starting chart", async ({
+    page,
+  }) => {
+    await goLive(page);
+    const original = await calloutGeometry(page);
+    await page.addInitScript(
+      (key) => sessionStorage.setItem(key, '{"offset":{"dx":999,"dy":0},"title":"Prices"}'),
+      STORAGE_KEY,
+    );
+    await goLive(page);
+    await expect(readout(page)).toHaveText(START_LINE);
+    await expect.poll(() => calloutGeometry(page)).toEqual(original);
+    await expect.poll(() => renderedTitle(page)).toBe("US inflation is most of the way back down");
+    await page.addInitScript(() =>
+      Object.defineProperty(window, "sessionStorage", {
+        get() {
+          throw new Error("Storage blocked");
+        },
+      }),
+    );
+    await goLive(page);
+    await expect(readout(page)).toHaveText(START_LINE);
+    await expect.poll(() => calloutGeometry(page)).toEqual(original);
+    await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -40, y: 50 });
+    await expect(logRows(page)).toHaveText([/set \/annotations\/0\/offset .* \+2 more/]);
+    await expect(section(page).locator(".edit-status")).toContainText(
+      "Session storage is unavailable",
+    );
   });
 
   test("Enter on the selected callout opens no editor", async ({ page }) => {
@@ -209,7 +377,7 @@ test.describe("handling the chart", () => {
     await expect(callout(page)).toContainText("Peak of 8.5%");
   });
 
-  test("only the callout shows an edit outline under the pointer", async ({ page }, testInfo) => {
+  test("the callout and title show edit outlines under the pointer", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "hover needs a mouse");
     await goLive(page);
     const outlineOfHovered = () =>
@@ -217,12 +385,14 @@ test.describe("handling the chart", () => {
         .locator(".oc-editable-hover")
         .evaluate((element) => getComputedStyle(element).outlineStyle);
     await liveChart(page).locator(".oc-title").hover();
+    expect(await outlineOfHovered()).not.toBe("none");
+    await liveChart(page).locator(".oc-subtitle").hover();
     expect(await outlineOfHovered()).toBe("none");
     await calloutLabel(page).hover();
     expect(await outlineOfHovered()).not.toBe("none");
   });
 
-  test("the keyboard reaches the callout in one Tab stop and leaves on the next", async ({
+  test("the keyboard reaches the callout and title, then leaves the chart", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "a keyboard journey");
@@ -232,13 +402,18 @@ test.describe("handling the chart", () => {
     await liveChart(page).focus();
     await expect(stage).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("ArrowDown");
-    await expect(readout(page)).toHaveText(new RegExp(`"dy": ${startOffset.dy + 1} `));
+    await expectNudge(page, startOffset.dy + 1);
+    await page.keyboard.press("Tab");
+    await expect(liveChart(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(editor(page)).toBeVisible();
+    await editor(page).press("Escape");
     await page.keyboard.press("Tab");
     await expect(liveChart(page)).not.toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(liveChart(page)).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(readout(page)).toHaveText(new RegExp(`"dy": ${startOffset.dy + 2} `));
+    await expectNudge(page, startOffset.dy + 2);
   });
 
   test("without its edit rules the chart stays static", async ({ page }) => {
@@ -281,11 +456,13 @@ test.describe("handling the chart", () => {
     await goLive(page);
     await recordReadout(page);
     // Nothing to wait on: this checks that no run starts within the demonstration's length.
-    await page.waitForTimeout(DEMO_WINDOW_MS);
+    await page.clock.runFor(DEMO_WINDOW_MS);
     expect(await readoutValues(page)).toEqual([START_LINE]);
   });
 
-  test("a touch drag moves the callout", async ({ page }, testInfo) => {
+  test("a touch drag moves the callout and a double tap edits the title", async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "touch runs on the mobile project");
     await goLive(page);
     const from = await centreOf(calloutLabel(page));
@@ -301,14 +478,20 @@ test.describe("handling the chart", () => {
     await touch("touchEnd", []);
     await expect(readout(page)).not.toHaveText(START_LINE);
     await expect(resetButton(page)).toBeEnabled();
+    await title(page).tap();
+    await title(page).tap();
+    await expect(editor(page)).toBeVisible();
+    await editor(page).fill("Prices");
+    await editor(page).press("Enter");
+    await expect(title(page)).toHaveText("Prices");
   });
 });
 
-test.describe("the spec beside the chart at 1440x900", () => {
+test.describe("the transaction log beside the chart at 1440x900", () => {
   test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
   test.skip(({ isMobile }) => isMobile, "a desktop layout");
 
-  const specBlock = (page: Page) => section(page).locator(".edit-spec");
+  const specBlock = (page: Page) => section(page).locator(".edit-log");
 
   test("the readout is on screen whenever the chart is", async ({ page }) => {
     await goLive(page);
@@ -327,13 +510,27 @@ test.describe("the spec beside the chart at 1440x900", () => {
     );
   });
 
-  test("the spec block keeps its size while the numbers change", async ({ page }) => {
+  test("the transaction log keeps four rows while values change", async ({ page }) => {
     await goLive(page);
-    await expect(specBlock(page)).toContainText('"type": "text"');
+    await expect(specBlock(page)).toHaveText("Edits appear here");
     const before = await specBlock(page).boundingBox();
     // Far left and down: dx goes negative and dy reaches three digits.
     await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -260, y: 110 });
-    await expect(readout(page)).toHaveText(/"dx": -\d+, "dy": \d{3} \}/);
+    await expect(readout(page)).toHaveText(/"dx":-\d+(?:\.\d)?,"dy":\d{3}(?:\.\d)?\}/);
+    const rows: string[] = [];
+    for (let move = 0; move < 4; move++) {
+      if (move > 0) {
+        await clickCentre(page, calloutLabel(page));
+        await page.keyboard.press("ArrowDown");
+        await resetButton(page).focus();
+      }
+      const offset = await page.evaluate(
+        (key) => JSON.parse(sessionStorage.getItem(key) ?? "null").offset,
+        STORAGE_KEY,
+      );
+      rows.unshift(`set /annotations/0/offset ${displayOffset(offset)} +2 more`);
+      await expect(logRows(page)).toHaveText(rows);
+    }
     const after = await specBlock(page).boundingBox();
     expect(after?.width).toBe(before?.width);
     expect(after?.height).toBe(before?.height);
@@ -354,15 +551,16 @@ const columnAbovePlot = (page: Page) =>
     const gridTops = [...shown.querySelectorAll(".oc-gridline")].map(
       (line) => line.getBoundingClientRect().top,
     );
-    const label = element.querySelector(".edit-spec-label");
-    if (!label || gridTops.length === 0) throw new Error("No spec label or gridlines to compare.");
+    const label = element.querySelector(".edit-column-head");
+    if (!label || gridTops.length === 0)
+      throw new Error("No transaction header or gridlines to compare.");
     return Math.min(...gridTops) - label.getBoundingClientRect().top;
   });
 
 /** How close counts as level: the static drawing rounds its coordinates, the live chart does not. */
 const ALIGNED_PX = 3;
 
-test.describe("the spec column beside the plot", () => {
+test.describe("the column beside the plot", () => {
   test.use({ reducedMotion: "reduce" });
   test.skip(({ isMobile }) => isMobile, "a desktop layout");
 
@@ -435,7 +633,7 @@ test("Reset and the how-to wait for the live chart without moving anything when 
   await livePage.context().close();
 });
 
-test.describe("the spec line on a small phone", () => {
+test.describe("the transaction log on a small phone", () => {
   test.use({ reducedMotion: "reduce" });
   test.skip(({ isMobile }) => isMobile, "sets its own small viewport");
 
@@ -447,14 +645,14 @@ test.describe("the spec line on a small phone", () => {
       await goLive(page);
       const fits = () =>
         section(page).evaluate((element) =>
-          [".edit-spec", "[data-edit-readout]"].every((selector) => {
+          [".edit-log"].every((selector) => {
             const box = element.querySelector(selector);
-            return box !== null && box.scrollWidth <= box.clientWidth;
+            return box !== null && box.getBoundingClientRect().right <= innerWidth;
           }),
         );
       expect(await fits()).toBe(true);
       await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -240, y: 110 });
-      await expect(readout(page)).toHaveText(/"dx": -\d{3}, "dy": \d{3} \}/);
+      await expect(readout(page)).toHaveText(/"dx":-\d{3}(?:\.\d)?,"dy":\d{3}(?:\.\d)?\}/);
       expect(await fits()).toBe(true);
     });
   }
@@ -463,21 +661,37 @@ test.describe("the spec line on a small phone", () => {
 test.describe("the self-demonstration", () => {
   test.use({ reducedMotion: "no-preference" });
 
-  test("runs once when the figure is first seen and ends on the starting offset", async ({
+  test("runs once when first seen, commits through the handler and can be undone", async ({
     page,
   }) => {
     await page.goto("/");
     await recordReadout(page);
     await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await moveStarted(page);
+    await expect(section(page).locator(".edit-demo-cursor")).toBeVisible();
     await expect.poll(async () => runsIn(await readoutValues(page))).toBe(1);
-    await expect(readout(page)).toHaveText(START_LINE);
+    await expect(readout(page)).toHaveText(offsetLine(DEMO_FAR_POINT));
     // Scroll away and back: it does not run again.
     await page.evaluate(() => window.scrollTo(0, 0));
     await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(DEMO_WINDOW_MS);
+    await page.clock.runFor(DEMO_WINDOW_MS);
     const values = await readoutValues(page);
     expect(runsIn(values)).toBe(1);
-    expect(values.at(-1)).toBe(START_LINE);
+    expect(values.at(-1)).toBe(offsetLine(DEMO_FAR_POINT));
+    await expect(logRows(page)).toHaveText([
+      `set /annotations/0/offset ${displayOffset(DEMO_FAR_POINT)} +2 more`,
+    ]);
+    await expect(section(page).locator("[data-edit-ran]")).not.toHaveCount(0);
+    await undoButton(page).click();
+    await expect(readout(page)).toHaveText(`Undo: ${offsetLine(startOffset)}`);
+    await expect(logRows(page).first()).toHaveText(
+      `Undo: set /annotations/0/offset ${displayOffset(startOffset)} +2 more`,
+    );
+    await resetButton(page).click();
+    await page.clock.runFor(DEMO_WINDOW_MS);
+    await expect(readout(page)).toHaveText(START_LINE);
+    await expect(logRows(page)).toHaveText(["Edits appear here"]);
+    await expect(undoButton(page)).toBeDisabled();
   });
 
   for (const press of ["pointer", "key"] as const) {
@@ -497,7 +711,7 @@ test.describe("the self-demonstration", () => {
         await page.keyboard.press("Shift");
       }
       // Nothing to wait on: this checks the rest of the run never plays.
-      await page.waitForTimeout(DEMO_WINDOW_MS);
+      await page.clock.runFor(DEMO_WINDOW_MS);
       const values = await readoutValues(page);
       const beforePress = values.slice(0, values.indexOf(PRESS));
       expect(beforePress.at(-1), "the press came while the callout was moving").not.toBe(
@@ -515,7 +729,7 @@ test.describe("the self-demonstration", () => {
     // The run's pause at its far point, far from where the spec puts the callout: still long
     // enough for the press to find the label where it was measured.
     await page.waitForFunction(
-      (far) => document.querySelector("#edit [data-edit-readout]")?.textContent === far,
+      (far) => document.querySelector("#edit .edit-log li:first-child")?.textContent === far,
       offsetLine(DEMO_FAR_POINT),
       { polling: "raf" },
     );
@@ -557,7 +771,7 @@ test.describe("the self-demonstration", () => {
     }
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect.poll(async () => runsIn(await readoutValues(page))).toBe(1);
-    await expect(readout(page)).toHaveText(START_LINE);
+    await expect(readout(page)).toHaveText(offsetLine(DEMO_FAR_POINT));
     expect(await readoutValues(page), "the run reached its far point").toContain(
       offsetLine(DEMO_FAR_POINT),
     );
@@ -573,29 +787,29 @@ test.describe("the self-demonstration", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(readout(page)).toHaveText(START_LINE);
     // Over before any press: the line is announced again.
-    await expect(readout(page)).toHaveAttribute("aria-live", "polite");
+    await expect(section(page).locator(".edit-status")).toHaveAttribute("aria-live", "polite");
     // Motion back on does not replay the run.
     await recordReadout(page);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     // Nothing to wait on: this checks that no run starts within the demonstration's length.
-    await page.waitForTimeout(DEMO_WINDOW_MS);
+    await page.clock.runFor(DEMO_WINDOW_MS);
     expect(await readoutValues(page)).toEqual([START_LINE]);
     await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -40, y: 50 });
     await expect(readout(page)).not.toHaveText(START_LINE);
     await expect(resetButton(page)).toBeEnabled();
   });
 
-  test("the offset line is announced only once the callout stops moving by itself", async ({
-    page,
-  }) => {
+  test("the status announces the committed gesture after self-play", async ({ page }) => {
     await page.goto("/");
     await recordReadout(page);
     await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
     await moveStarted(page);
-    await expect(readout(page)).toHaveAttribute("aria-live", "off");
+    await expect(section(page).locator(".edit-status")).toHaveAttribute("aria-busy", "true");
     await expect.poll(async () => runsIn(await readoutValues(page))).toBe(1);
-    await expect(readout(page)).toHaveText(START_LINE);
-    await expect(readout(page)).toHaveAttribute("aria-live", "polite");
+    await expect(readout(page)).toHaveText(offsetLine(DEMO_FAR_POINT));
+    await expect(section(page).locator(".edit-status")).toHaveText("Moved the callout.");
+    await expect(section(page).locator(".edit-status")).toHaveAttribute("aria-live", "polite");
+    await expect(section(page).locator(".edit-status")).toHaveAttribute("aria-busy", "false");
   });
 });
 
@@ -604,7 +818,154 @@ const DEMO_FAR_POINT = { dx: 150, dy: 84 };
 
 /** The offset a readout line shows. */
 function offsetIn(line: string | null): { dx: number; dy: number } {
-  const match = /"dx": (-?\d+), "dy": (-?\d+)/.exec(line ?? "");
+  const match = /"dx":(-?\d+(?:\.\d)?),"dy":(-?\d+(?:\.\d)?)/.exec(line ?? "");
   if (!match) throw new Error(`The readout shows no offset: ${line}`);
   return { dx: Number(match[1]), dy: Number(match[2]) };
 }
+
+/** The saved state must fit the same server frame before and after the island loads. */
+test("saved fields apply after hydration without moving the figure or readout", async ({
+  browser,
+}) => {
+  for (const width of [375, 768, 1024, 1440]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      reducedMotion: "reduce",
+    });
+    await context.addInitScript(
+      ({ key, title }) =>
+        sessionStorage.setItem(key, JSON.stringify({ offset: { dx: 90, dy: 30 }, title })),
+      { key: STORAGE_KEY, title: "US inflation is most of the way back down." },
+    );
+    const page = await context.newPage();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/EditDesk\.[\w-]+\.js$/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const boxes = () =>
+      section(page).evaluate((element) =>
+        [element, element.querySelector("figure"), element.querySelector(".edit-readout")].map(
+          (node) => {
+            const box = node?.getBoundingClientRect();
+            return { height: box?.height, width: box?.width };
+          },
+        ),
+      );
+    const before = await boxes();
+    const startingLines = await section(page)
+      .locator("svg.demo-static:visible .oc-title tspan")
+      .count();
+    release();
+    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect.poll(() => renderedTitle(page)).toBe("US inflation is most of the way back down.");
+    expect(await boxes()).toEqual(before);
+    expect(Math.max(1, await title(page).locator("tspan").count())).toBeLessThanOrEqual(
+      Math.max(1, startingLines),
+    );
+    if (width === 375)
+      expect((await section(page).boundingBox())?.height).toBeLessThanOrEqual(1013.94);
+    await context.close();
+  }
+});
+
+test("the column keeps its order and reserves the status line", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await goLive(page);
+  const column = section(page).locator(".edit-readout");
+  const order = await column.evaluate((element) =>
+    [...element.children].map((child) => child.className),
+  );
+  expect(order).toEqual([
+    "edit-column-head",
+    "edit-log",
+    "edit-status",
+    "edit-handler",
+    "edit-saved",
+    "edit-how-to",
+  ]);
+  const head = section(page).locator(".edit-column-head");
+  await expect(head).toHaveText("TransactionsUndoReset");
+  const header = await head.boundingBox();
+  const label = await head.locator(".edit-spec-label").boundingBox();
+  const undo = await undoButton(page).boundingBox();
+  const reset = await resetButton(page).boundingBox();
+  expect(label?.x).toBe(header?.x);
+  expect(undo?.x).toBeGreaterThan((label?.x ?? 0) + (label?.width ?? 0));
+  expect(reset?.y).toBe(undo?.y);
+  expect((reset?.x ?? 0) + (reset?.width ?? 0)).toBeCloseTo(
+    (header?.x ?? 0) + (header?.width ?? 0),
+    0,
+  );
+  const log = section(page).locator(".edit-log");
+  const status = section(page).locator(".edit-status");
+  const before = await status.boundingBox();
+  expect(before?.height).toBe(16);
+  const style = await log.evaluate((element) => ({
+    height: element.clientHeight,
+    line: Number.parseFloat(getComputedStyle(element).lineHeight),
+    surface: getComputedStyle(element).backgroundColor,
+  }));
+  expect(style.height).toBe(style.line * 4);
+  expect(style.surface).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(section(page).locator("[data-edit-readout]")).toHaveCount(0);
+  const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+  for (const button of [undoButton(page), resetButton(page)])
+    expect((await button.boundingBox())?.height).toBe(coarse ? 44 : 32);
+  await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -40, y: 50 });
+  await expect(status).toHaveText("Moved the callout.");
+  if (coarse) {
+    await page.setViewportSize({ width: 375, height: 900 });
+    expect((await section(page).boundingBox())?.height).toBeLessThanOrEqual(1013.94);
+  }
+  expect((await status.boundingBox())?.height).toBe(before?.height);
+  const logBox = await log.boundingBox();
+  for (const row of await logRows(page).all()) {
+    const box = await row.boundingBox();
+    expect(box?.x).toBe(logBox?.x);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+      (logBox?.x ?? 0) + (logBox?.width ?? 0),
+    );
+  }
+  await expect(section(page).locator(".edit-how-to")).toHaveText(
+    "Drag the callout, or select it and press the arrow keys. Double-click the title to rewrite it.",
+  );
+});
+
+test("restoring at another width keeps the saved value and applies only a title that fits", async ({
+  browser,
+}) => {
+  const wideTitle = "WWWW WWWW WWWW WWWW WWWW WWWW WWWW";
+  for (const width of [375, 768, 1024, 1440]) {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await goLive(page);
+    await mouseDrag(page, await centreOf(calloutLabel(page)), { x: -40, y: 50 });
+    await title(page).dblclick();
+    await editor(page).fill(wideTitle);
+    await editor(page).press("Enter");
+    await expect.poll(() => renderedTitle(page)).toBe(wideTitle);
+    const saved = await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY);
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    await figure(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect
+      .poll(() => renderedTitle(page))
+      .toBe(width === 1440 ? wideTitle : "US inflation is most of the way back down");
+    await expect(section(page).locator(".edit-status")).toHaveText(
+      width === 1440 ? "Restored this tab's saved edits." : "Saved title does not fit this width.",
+    );
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBe(saved);
+    await expect(logRows(page)).toHaveText(["Edits appear here"]);
+    await expect(undoButton(page)).toBeDisabled();
+    await context.close();
+  }
+});

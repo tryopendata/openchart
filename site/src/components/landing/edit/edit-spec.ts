@@ -3,10 +3,8 @@
  * one callout the reader can move and a dashed line at the Fed's 2% target.
  * Rows come from the us-inflation dataset the edit mode docs page already uses.
  *
- * The callout is the spec's first annotation, which is the only thing
- * `acceptedOffset` lets an edit change. It sets `anchor` and `responsive`
- * explicitly because a move from the library writes both: matching values make
- * those writes no-ops, so a plain move is accepted as only an offset change.
+ * The first annotation is the movable callout. Its explicit anchor and
+ * responsive values match the companion operations emitted by a drag.
  */
 import { usInflation } from "@datasets/us-inflation";
 import type { ChartSpec, TextAnnotation } from "@opendata-ai/openchart-core";

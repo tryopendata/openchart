@@ -849,6 +849,19 @@ describe("the landing page", () => {
     expect(existsSync(join("dist", links[0]?.href ?? "", "index.html"))).toBe(true);
   });
 
+  it("the edit section names its callback and links the interaction and edit docs", () => {
+    const edit = home().querySelector("#edit");
+    expect(textOf(edit?.querySelector("h2"))).toBe(landingCopy.headings.edit);
+    expect(textOf(edit?.querySelector(".edit-callbacks")).replace(/\s+/g, " ")).toBe(
+      "Charts also report clicks, hovers and legend toggles through onMarkClick, onMarkHover and onLegendToggle. Edit mode",
+    );
+    expect(
+      [...(edit?.querySelectorAll(".edit-callbacks a") ?? [])].map((link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual(["/docs/behavior/interaction/", "/docs/behavior/edit-mode/"]);
+  });
+
   it("declares the cascade layer order before its first stylesheet", () => {
     const html = read("dist", HOME);
     const order = html.indexOf("@layer theme, base, sf, components, utilities;");

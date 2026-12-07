@@ -1,123 +1,302 @@
-/**
- * Which edits the edit section accepts. The transactions are the ones the
- * library really emits for the section's chart (recorded in a browser from a
- * mouse drag, an arrow-key nudge and a Delete), plus the shapes its other
- * gestures produce: a double-click add, a title edit, a refline label drag and
- * a connector handle drag.
- */
-import type { EditOp, EditTransaction } from "@opendata-ai/openchart-core";
+/** Exercises the edit policy through the reducer and saved-field reader. */
+import { type EditTransaction, heuristicMeasure } from "@opendata-ai/openchart-core";
+import { compileChart } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
+import { chartTheme } from "../../../lib/demo/chart-theme";
 import { specWithOffset } from "./callout-offset";
 import { editSpec, startOffset } from "./edit-spec";
-import { acceptedOffset, offsetLine } from "./edit-state";
+import {
+  currentOffset,
+  initialEditState,
+  moveTransaction,
+  reduceEdit,
+  restoreEditState,
+  transactionLine,
+} from "./edit-state";
+import { titleFitsLines } from "./title-layout";
 
-const callout = { type: "text", text: "Peak of 8.5%\nin summer 2022" } as const;
-const target = { type: "refline", text: "Fed's 2% target" } as const;
+const title = (text: string): EditTransaction => ({
+  ops: [{ op: "set", path: "/chrome/title", value: { text } }],
+});
+const edit = (transaction: EditTransaction) =>
+  reduceEdit(initialEditState(), { type: "edit", transaction });
 
-/** What a drag or a nudge of the callout emits: anchor, offset and responsive together. */
-function move(offset: { dx: number; dy: number }, anchor = "right"): EditOp[] {
-  return [
-    { op: "set", path: "/annotations/0/anchor", value: anchor, expect: callout },
-    { op: "set", path: "/annotations/0/offset", value: offset, expect: callout },
-    { op: "set", path: "/annotations/0/responsive", value: false, expect: callout },
-  ];
-}
-
-const tx = (...ops: EditOp[]): EditTransaction => ({ ops });
-
-describe("acceptedOffset", () => {
-  it("accepts a mouse drag of the callout and returns its new offset in whole pixels", () => {
-    const drag = tx(...move({ dx: 132, dy: 38.0007286012 }));
-    expect(acceptedOffset(editSpec, drag)).toEqual({ dx: 132, dy: 38 });
+describe("the edit handler", () => {
+  it("accepts the library's three-op move as one row and saves the exact offset", () => {
+    const transaction = moveTransaction({ dx: -40.5, dy: 38.0007286012 });
+    const state = edit(transaction);
+    expect(currentOffset(state.spec)).toEqual({ dx: -40.5, dy: 38.0007286012 });
+    expect(state.log).toEqual([
+      { id: 1, text: 'set /annotations/0/offset {"dx":-40.5,"dy":38} +2 more' },
+    ]);
+    expect(state.status).toBe("Moved the callout.");
+    expect(restoreEditState(state.saved).spec).toEqual(state.spec);
+    expect(editSpec.annotations?.[0]).toMatchObject({ offset: startOffset });
   });
-
-  it("rounds a fractional move the way the readout prints it, never to -0", () => {
-    const drag = tx(...move({ dx: -40.5, dy: -0.3 }));
-    expect(acceptedOffset(editSpec, drag)).toEqual({ dx: -40, dy: 0 });
-    expect(Object.is(acceptedOffset(editSpec, drag)?.dy, -0)).toBe(false);
+  it("accepts a title set and saves it alongside the callout", () => {
+    const state = edit(title("Prices are easing"));
+    expect(state.spec).toEqual({
+      ...editSpec,
+      chrome: { ...editSpec.chrome, title: { text: "Prices are easing" } },
+    });
+    expect(state.log).toEqual([{ id: 1, text: 'set /chrome/title {"text":"Prices are easing"}' }]);
+    expect(state.status).toBe("Renamed the title.");
+    expect(restoreEditState(state.saved).spec).toEqual(state.spec);
   });
-
-  it("accepts a nudge from a callout already moved", () => {
-    const moved = specWithOffset(editSpec, { dx: 132, dy: 38 });
-    expect(acceptedOffset(moved, tx(...move({ dx: 134, dy: 38 })))).toEqual({ dx: 134, dy: 38 });
-  });
-
-  it("accepts a bare offset op", () => {
-    const bare = tx({ op: "set", path: "/annotations/0/offset", value: { dx: 4, dy: -6 } });
-    expect(acceptedOffset(editSpec, bare)).toEqual({ dx: 4, dy: -6 });
-  });
-
   it.each([
-    ["a delete of the callout", tx({ op: "remove", path: "/annotations/0", expect: callout })],
+    ["another path", { ops: [{ op: "set", path: "/chrome/subtitle", value: "Other" }] }],
     [
-      "a double-click add",
-      tx({
-        op: "add",
-        path: "/annotations/-",
-        value: { type: "text", x: "2020-04-01", y: 0.3, text: "New note" },
-      }),
-    ],
-    ["a title edit", tx({ op: "set", path: "/chrome/title", value: { text: "Prices" } })],
-    [
-      "a drag of the target line's label",
-      tx({
-        op: "set",
-        path: "/annotations/1/labelOffset",
-        value: { dx: -40, dy: 0 },
-        expect: target,
-      }),
+      "a forbidden path mixed into a move",
+      {
+        ops: [
+          ...moveTransaction({ dx: 0, dy: 20 }).ops,
+          { op: "set", path: "/encoding/y/axis/title", value: "Other" },
+        ],
+      },
     ],
     [
-      "a drag of the callout's connector handle",
-      tx({
-        op: "set",
-        path: "/annotations/0/connectorOffset",
-        value: { to: { dx: 6, dy: 4 } },
-        expect: callout,
-      }),
+      "a title drag",
+      { ops: [{ op: "set", path: "/chrome/title", value: { text: "Prices", offset: { dx: 5 } } }] },
     ],
-    ["a move that flips the callout's side", tx(...move({ dx: -20, dy: 0 }, "left"))],
-    ["a text edit of the callout", tx({ op: "set", path: "/annotations/0/text", value: "Peak" })],
+    ["deleting", { ops: [{ op: "remove", path: "/annotations/0" }] }],
     [
-      "a move mixed with a title edit",
-      tx(...move({ dx: 40, dy: 0 }), { op: "set", path: "/chrome/title", value: { text: "x" } }),
+      "adding",
+      { ops: [{ op: "add", path: "/annotations/-", value: { type: "text", text: "Other" } }] },
     ],
+    ["callout text", { ops: [{ op: "set", path: "/annotations/0/text", value: "Other" }] }],
     [
-      "a move whose precondition no longer matches",
-      tx({
-        op: "set",
-        path: "/annotations/0/offset",
-        value: { dx: 40, dy: 0 },
-        expect: { type: "text", text: "Another note" },
-      }),
+      "callout anchor",
+      {
+        ops: [
+          { op: "set", path: "/annotations/0/anchor", value: "left" },
+          ...moveTransaction({ dx: 1, dy: 1 }).ops.slice(1),
+        ],
+      },
     ],
+    ["an out-of-range offset", moveTransaction({ dx: 301, dy: 0 })],
     [
-      "an offset that is not a pair of numbers",
-      tx({ op: "set", path: "/annotations/0/offset", value: { dx: "40", dy: 0 } }),
+      "an invalid offset",
+      { ops: [{ op: "set", path: "/annotations/0/offset", value: { dx: "1", dy: 0 } }] },
     ],
-    ["an empty transaction", tx()],
-  ])("refuses %s", (_name, transaction) => {
-    expect(acceptedOffset(editSpec, transaction)).toBeNull();
+    ["an empty transaction", { ops: [] }],
+  ] satisfies [string, EditTransaction][])(
+    "refuses %s with the spec and history unchanged",
+    (_name, transaction) => {
+      const state = edit(transaction);
+      expect(state.spec).toEqual(editSpec);
+      expect(state.undo).toEqual([]);
+      expect(state.saved).toBeNull();
+      expect(state.log.map((row) => row.text)).toEqual([expect.stringMatching(/^Refused:/)]);
+      expect(state.ran).toBe("refused");
+    },
+  );
+  it.each([
+    ["", "empty title"],
+    ["   ", "empty title"],
+    ["W".repeat(61), "title exceeds 60 characters"],
+  ])("refuses title %j with a reason row", (text, reason) => {
+    expect(edit(title(text))).toEqual({
+      ...initialEditState(),
+      sequence: 1,
+      log: [{ id: 1, text: `Refused: ${reason}` }],
+      status: `Refused: ${reason}`,
+      ran: "refused",
+    });
   });
-
-  it("leaves the spec it is given unchanged", () => {
-    const before = JSON.stringify(editSpec);
-    acceptedOffset(editSpec, tx(...move({ dx: 1, dy: 2 })));
-    expect(JSON.stringify(editSpec)).toBe(before);
+  it("refuses a stale precondition without committing any part of the move", () => {
+    const transaction: EditTransaction = {
+      ops: [
+        {
+          op: "set",
+          path: "/annotations/0/offset",
+          value: { dx: 1, dy: 2 },
+          expect: { type: "text", text: "Other note" },
+        },
+      ],
+    };
+    const state = edit(transaction);
+    expect(state.spec).toEqual(editSpec);
+    expect(state.undo).toEqual([]);
+    expect(state.status).toBe("Refused a stale or invalid edit.");
+  });
+  it("Undo restores each exact prior spec, logs the inverse and pops the stack", () => {
+    const moved = edit(moveTransaction({ dx: -40.5, dy: 32.002 }));
+    const renamed = reduceEdit(moved, { type: "edit", transaction: title("Prices") });
+    const undoTitle = reduceEdit(renamed, { type: "undo" });
+    expect(undoTitle.spec).toEqual(moved.spec);
+    expect(undoTitle.undo).toEqual(moved.undo);
+    expect(undoTitle.log[0]).toEqual({
+      id: 3,
+      text: `Undo: set /chrome/title ${JSON.stringify(editSpec.chrome?.title)}`,
+    });
+    expect(undoTitle.status).toBe("Undid the title change.");
+    const undoMove = reduceEdit(undoTitle, { type: "undo" });
+    expect(undoMove.spec).toEqual(editSpec);
+    expect(undoMove.undo).toEqual([]);
+    expect(undoMove.status).toBe("Undid the move.");
+    expect(undoMove.log[0]?.text).toBe(
+      `Undo: ${transactionLine(moved.undo[0]?.transaction ?? { ops: [] })}`,
+    );
+    expect(restoreEditState(undoMove.saved).spec).toEqual(editSpec);
+  });
+  it("empty Undo does nothing and Reset clears spec, stack, rows and saved fields", () => {
+    expect(reduceEdit(initialEditState(), { type: "undo" })).toEqual(initialEditState());
+    const changed = edit(title("Prices"));
+    expect(reduceEdit(changed, { type: "reset" })).toEqual({
+      ...initialEditState(),
+      status: "Reset to the starting chart.",
+    });
+  });
+  it("keeps only the four newest transaction rows", () => {
+    let state = initialEditState();
+    for (let dx = 1; dx <= 5; dx++)
+      state = reduceEdit(state, { type: "edit", transaction: moveTransaction({ dx, dy: 0 }) });
+    expect(state.log).toEqual(
+      [5, 4, 3, 2].map((dx) => ({
+        id: dx,
+        text: `set /annotations/0/offset {"dx":${dx},"dy":0} +2 more`,
+      })),
+    );
   });
 });
 
-describe("offsetLine", () => {
-  it("writes the spec's offset line", () => {
-    expect(offsetLine({ dx: 16, dy: 0 })).toBe('"offset": { "dx": 16, "dy": 0 }');
+describe("saved edits", () => {
+  it.each([
+    null,
+    "{",
+    "null",
+    "[]",
+    "{}",
+    '{"offset":{"dx":1,"dy":0}}',
+    '{"offset":{"dx":301,"dy":0},"title":"Prices"}',
+    '{"offset":{"dx":1,"dy":0},"title":""}',
+    JSON.stringify({ offset: startOffset, title: "W".repeat(61) }),
+    '{"offset":{"dx":"1","dy":0},"title":"Prices"}',
+  ])("ignores malformed saved fields %s", (saved) => {
+    expect(restoreEditState(saved)).toEqual(initialEditState());
   });
-
-  it("rounds to whole pixels and never writes -0", () => {
-    expect(offsetLine({ dx: 131.6, dy: -0.2 })).toBe('"offset": { "dx": 132, "dy": 0 }');
-    expect(offsetLine({ dx: -12.5, dy: 38.0007286012 })).toBe('"offset": { "dx": -12, "dy": 38 }');
+  it("restores both fields without inventing an Undo history or a transaction", () => {
+    const saved = JSON.stringify({ offset: { dx: -20, dy: 90 }, title: "Prices" });
+    expect(restoreEditState(saved)).toEqual({
+      ...initialEditState(),
+      spec: {
+        ...editSpec,
+        annotations: editSpec.annotations?.map((annotation, index) =>
+          index === 0 ? { ...annotation, offset: { dx: -20, dy: 90 } } : annotation,
+        ),
+        chrome: { ...editSpec.chrome, title: { text: "Prices" } },
+      },
+      saved,
+      status: "Restored this tab's saved edits.",
+    });
   });
+});
 
-  it("starts at the spec's own offset", () => {
-    expect(offsetLine(startOffset)).toBe('"offset": { "dx": 112, "dy": 8 }');
+const wideTitle = "WWWW WWWW WWWW WWWW WWWW WWWW WWWW";
+const titleRule = (width: number) => {
+  const stageWidth = width >= 1024 ? (2 * (width - 64) - 32) / 3 : width - (width >= 640 ? 48 : 40);
+  const layout = compileChart(
+    { ...structuredClone(editSpec), watermark: false },
+    {
+      width: stageWidth,
+      height: width < 640 ? 360 : 480,
+      theme: chartTheme(false),
+      measureText: heuristicMeasure,
+    },
+  );
+  const title = layout.chrome.title;
+  if (!title) throw new Error("The edit chart has no title geometry.");
+  return (text: string) => titleFitsLines(text, title, heuristicMeasure);
+};
+
+describe("displayed transactions", () => {
+  it("rounds nested numbers only for display and leaves the transaction unchanged", () => {
+    const transaction = moveTransaction({ dx: 72.06, dy: 58.0012143353 });
+    expect(transactionLine(transaction)).toBe(
+      'set /annotations/0/offset {"dx":72.1,"dy":58} +2 more',
+    );
+    expect(transaction).toEqual(moveTransaction({ dx: 72.06, dy: 58.0012143353 }));
+    expect(transactionLine(moveTransaction({ dx: -0.04, dy: -12.36 }))).toBe(
+      'set /annotations/0/offset {"dx":0,"dy":-12.4} +2 more',
+    );
+  });
+});
+
+describe("title wrapping at the current width", () => {
+  it.each([375, 768, 1024, 1440])(
+    "accepts a title as long as the starting title at %dpx",
+    (width) => {
+      const fits = titleRule(width);
+      const text = `${editSpec.chrome?.title}.`;
+      const state = reduceEdit(
+        initialEditState(),
+        { type: "edit", transaction: title(text) },
+        fits,
+      );
+      expect(state.spec).toEqual({ ...editSpec, chrome: { ...editSpec.chrome, title: { text } } });
+      expect(state.log).toEqual([{ id: 1, text: `set /chrome/title ${JSON.stringify({ text })}` }]);
+      expect(restoreEditState(state.saved, fits).spec).toEqual(state.spec);
+    },
+  );
+  it.each([375, 768, 1024, 1440])(
+    "accepts or refuses the same title according to its line count at %dpx",
+    (width) => {
+      const fits = titleRule(width);
+      const state = reduceEdit(
+        initialEditState(),
+        { type: "edit", transaction: title(wideTitle) },
+        fits,
+      );
+      if (width === 1440) {
+        expect(state.spec.chrome?.title).toEqual({ text: wideTitle });
+        expect(state.log).toEqual([
+          { id: 1, text: `set /chrome/title ${JSON.stringify({ text: wideTitle })}` },
+        ]);
+      } else {
+        expect(state).toEqual({
+          ...initialEditState(),
+          sequence: 1,
+          status: "Refused: title adds a line at this width",
+          ran: "refused",
+          log: [{ id: 1, text: "Refused: title adds a line at this width" }],
+        });
+      }
+      const offset = { dx: 72.01, dy: 58.002 };
+      const saved = JSON.stringify({ offset, title: wideTitle });
+      const restored = restoreEditState(saved, fits);
+      const spec = specWithOffset(editSpec, offset);
+      expect(restored).toEqual({
+        ...initialEditState(),
+        spec:
+          width === 1440
+            ? { ...spec, chrome: { ...spec.chrome, title: { text: wideTitle } } }
+            : spec,
+        saved,
+        status:
+          width === 1440
+            ? "Restored this tab's saved edits."
+            : "Saved title does not fit this width.",
+      });
+    },
+  );
+  it("accepts a 60-character title and explicit breaks when they fit", () => {
+    const text = "i".repeat(60);
+    expect(
+      reduceEdit(initialEditState(), { type: "edit", transaction: title(text) }, titleRule(375))
+        .spec.chrome?.title,
+    ).toEqual({ text });
+    const broken = reduceEdit(
+      initialEditState(),
+      { type: "edit", transaction: title("Prices\nare easing") },
+      titleRule(375),
+    );
+    expect(broken.spec.chrome?.title).toEqual({ text: "Prices\nare easing" });
+    expect(
+      reduceEdit(
+        initialEditState(),
+        { type: "edit", transaction: title("Prices\nare easing") },
+        titleRule(1440),
+      ).status,
+    ).toBe("Refused: title adds a line at this width");
   });
 });
