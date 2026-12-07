@@ -15,7 +15,6 @@ export function DemoPointer({ player }: { player: DemoPlayer }) {
   if (!player.cursor) return null;
   return (
     <div ref={player.cursorRef} className="demo-pointer" aria-hidden="true">
-      <span data-demo-file hidden className="demo-pointer-file" />
       {/* Named so a test can find it among hidden elements; aria-hidden above keeps it from readers. */}
       <svg role="img" aria-label="Demo pointer" viewBox="0 0 16 22" width="16" height="22">
         <path d={ARROW_PATH} />

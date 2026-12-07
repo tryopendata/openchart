@@ -6,11 +6,11 @@
  * button. Pressing it never counts as the reader taking over the demo.
  */
 import "../styles/demo-pointer.css";
-import { CONTROL_ATTRIBUTE, type DemoStatus } from "../player/controller";
+import type { DemoStatus } from "../player/controller";
+import { CONTROL_ATTRIBUTE } from "../player/reader-input";
 import type { DemoPlayer } from "./use-demo";
 
-type ControlPlayer = Pick<DemoPlayer, "status" | "play" | "pause"> &
-  Partial<Pick<DemoPlayer, "replay">>;
+type ControlPlayer = Pick<DemoPlayer, "status" | "play" | "pause" | "replay">;
 type ControlFace = {
   text: "Play" | "Pause" | "Replay";
   name: string;
@@ -22,7 +22,7 @@ const PAUSE: ControlFace = { text: "Pause", name: "Pause demo", act: (player) =>
 const REPLAY: ControlFace = {
   text: "Replay",
   name: "Replay demo",
-  act: (player) => player.replay?.(),
+  act: (player) => player.replay(),
 };
 
 /** What the control says and does in each status. */
@@ -35,22 +35,14 @@ const FACES: Record<Exclude<DemoStatus, "still">, ControlFace> = {
 };
 
 /** The Pause and Play button for `player`, with Replay when the player supplies it. */
-export function DemoControl({
-  player,
-  className,
-  labels,
-}: {
-  player: ControlPlayer;
-  className?: string;
-  labels?: { Play?: string; Pause?: string; Replay?: string };
-}) {
-  if (player.status === "still" || (player.status === "done" && !player.replay)) return null;
+export function DemoControl({ player }: { player: ControlPlayer }) {
+  if (player.status === "still") return null;
   const face = FACES[player.status];
   return (
     <button
       type="button"
-      className={className ? `btn demo-player-control ${className}` : "btn demo-player-control"}
-      aria-label={labels?.[face.text] ?? face.name}
+      className="btn demo-player-control"
+      aria-label={face.name}
       onClick={() => face.act(player)}
       {...{ [CONTROL_ATTRIBUTE]: "" }}
     >

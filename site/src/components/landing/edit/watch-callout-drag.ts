@@ -21,12 +21,12 @@ export function watchCalloutDrag(
     )
       return;
     if (event instanceof MouseEvent && event.button !== 0) return;
-    if (event instanceof TouchEvent && event.touches.length !== 1) return;
+    if ("touches" in event && event.touches.length !== 1) return;
     const source = read();
     const svg = stage.querySelector(".oc-chart-root svg");
     if (!source || !(svg instanceof SVGSVGElement)) return;
     stop?.();
-    const point = event instanceof MouseEvent ? event : event.touches[0];
+    const point = "touches" in event ? event.touches[0] : event;
     if (!point) return;
     const from = { x: point.clientX, y: point.clientY };
     const box = svg.getBoundingClientRect();
@@ -34,7 +34,7 @@ export function watchCalloutDrag(
     const scaleY = svg.viewBox.baseVal.height / box.height;
     const context = createAnnotationEditContext(source.layout, source.spec);
     const move = (event: MouseEvent | TouchEvent) => {
-      const point = event instanceof MouseEvent ? event : event.touches[0];
+      const point = "touches" in event ? event.touches[0] : event;
       if (!point) return;
       const delta = {
         dx: (point.clientX - from.x) * scaleX,

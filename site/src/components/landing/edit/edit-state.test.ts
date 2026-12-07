@@ -137,7 +137,8 @@ describe("the edit handler", () => {
     expect(undoMove.log[0]?.text).toBe(
       `Undo: ${transactionLine(moved.undo[0]?.transaction ?? { ops: [] })}`,
     );
-    expect(restoreEditState(undoMove.saved).spec).toEqual(editSpec);
+    expect(undoMove.saved).toBeNull();
+    expect(restoreEditState(undoMove.saved)).toEqual(initialEditState());
   });
   it("empty Undo does nothing and Reset clears spec, stack, rows and saved fields", () => {
     expect(reduceEdit(initialEditState(), { type: "undo" })).toEqual(initialEditState());
@@ -272,6 +273,7 @@ describe("title wrapping at the current width", () => {
             ? { ...spec, chrome: { ...spec.chrome, title: { text: wideTitle } } }
             : spec,
         saved,
+        retainedTitle: width === 1440 ? null : wideTitle,
         status:
           width === 1440
             ? "Restored this tab's saved edits."
@@ -279,6 +281,42 @@ describe("title wrapping at the current width", () => {
       });
     },
   );
+  it("keeps a restored title during moves until the reader edits the title", () => {
+    const offset = { dx: 72, dy: 58 };
+    const saved = JSON.stringify({ offset, title: wideTitle });
+    const restored = restoreEditState(saved, titleRule(375));
+    const moved = reduceEdit(
+      restored,
+      {
+        type: "edit",
+        transaction: moveTransaction({ dx: 90, dy: 80 }),
+      },
+      titleRule(375),
+    );
+    expect(moved.saved).toBe(JSON.stringify({ offset: { dx: 90, dy: 80 }, title: wideTitle }));
+    expect(restoreEditState(moved.saved, titleRule(1440)).spec).toEqual({
+      ...specWithOffset(editSpec, { dx: 90, dy: 80 }),
+      chrome: { ...editSpec.chrome, title: { text: wideTitle } },
+    });
+    const undone = reduceEdit(moved, { type: "undo" }, titleRule(375));
+    expect(undone.saved).toBe(saved);
+    const renamed = reduceEdit(
+      moved,
+      { type: "edit", transaction: title("Prices") },
+      titleRule(375),
+    );
+    expect(renamed.saved).toBe(JSON.stringify({ offset: { dx: 90, dy: 80 }, title: "Prices" }));
+    expect(restoreEditState(renamed.saved, titleRule(1440)).spec.chrome?.title).toEqual({
+      text: "Prices",
+    });
+    const undoRename = reduceEdit(renamed, { type: "undo" }, titleRule(375));
+    expect(undoRename.spec).toEqual(moved.spec);
+    expect(undoRename.saved).toBe(moved.saved);
+    expect(restoreEditState(undoRename.saved, titleRule(1440)).spec.chrome?.title).toEqual({
+      text: wideTitle,
+    });
+  });
+
   it("accepts a 60-character title and explicit breaks when they fit", () => {
     const text = "i".repeat(60);
     expect(

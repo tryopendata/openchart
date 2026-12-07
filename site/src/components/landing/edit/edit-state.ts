@@ -5,6 +5,10 @@ import {
   type EditTransaction,
 } from "@opendata-ai/openchart-core";
 import { type Offset, specWithOffset } from "./callout-offset";
+import { initialEditState } from "./initial-edit-state";
+
+export { initialEditState } from "./initial-edit-state";
+
 import { editSpec, startOffset } from "./edit-spec";
 
 export const MAX_TITLE_LENGTH = 60;
@@ -16,29 +20,18 @@ const START_TITLE = editSpec.chrome?.title;
 
 export type EditState = {
   spec: ChartSpec;
-  undo: { transaction: EditTransaction; kind: "move" | "title" }[];
+  undo: { transaction: EditTransaction; kind: "move" | "title"; retainedTitle: string | null }[];
   log: { id: number; text: string }[];
   sequence: number;
   status: string;
   ran: "accepted" | "refused" | "undo" | null;
   saved: string | null;
+  retainedTitle: string | null;
 };
 export type EditAction =
   | { type: "edit"; transaction: EditTransaction }
   | { type: "undo" }
   | { type: "reset" };
-
-export function initialEditState(): EditState {
-  return {
-    spec: editSpec,
-    undo: [],
-    log: [],
-    sequence: 0,
-    status: "",
-    ran: null,
-    saved: null,
-  };
-}
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -122,12 +115,13 @@ function addRow(state: EditState, text: string, status: string, ran: EditState["
     ran,
   };
 }
-function savedFields(spec: ChartSpec): string {
+function savedFields(spec: ChartSpec, retainedTitle: string | null): string | null {
   const title = spec.chrome?.title;
-  return JSON.stringify({
-    offset: currentOffset(spec),
-    title: typeof title === "string" ? title : title?.text,
-  });
+  const text = retainedTitle ?? (typeof title === "string" ? title : title?.text);
+  const offset = currentOffset(spec);
+  if (text === START_TITLE && offset.dx === startOffset.dx && offset.dy === startOffset.dy)
+    return null;
+  return JSON.stringify({ offset, title: text });
 }
 
 export function reduceEdit(
@@ -165,17 +159,28 @@ export function reduceEdit(
       : kind === "title"
         ? "Renamed the title."
         : "Moved the callout.";
+  const retainedTitle =
+    action.type === "undo"
+      ? (entry?.retainedTitle ?? null)
+      : kind === "title"
+        ? null
+        : state.retainedTitle;
   return addRow(
     {
       ...state,
       spec: result.spec,
-      saved: savedFields(result.spec),
+      retainedTitle,
+      saved: savedFields(result.spec, retainedTitle),
       undo:
         action.type === "undo"
           ? state.undo.slice(0, -1)
           : [
               ...state.undo,
-              { transaction: result.inverse, kind: kind === "title" ? "title" : "move" },
+              {
+                transaction: result.inverse,
+                kind: kind === "title" ? "title" : "move",
+                retainedTitle: state.retainedTitle,
+              },
             ],
     },
     `${action.type === "undo" ? "Undo: " : ""}${transactionLine(transaction)}`,
@@ -203,6 +208,7 @@ export function restoreEditState(saved: string | null, fitsTitle = acceptsTitle)
     return initial;
   const spec = specWithOffset(editSpec, value.offset);
   const fits = fitsTitle(String(value.title));
+  if (savedFields(spec, String(value.title)) === null) return initial;
   return {
     ...initial,
     spec: {
@@ -213,6 +219,7 @@ export function restoreEditState(saved: string | null, fitsTitle = acceptsTitle)
       },
     },
     saved,
+    retainedTitle: fits ? null : String(value.title),
     status: fits ? "Restored this tab's saved edits." : "Saved title does not fit this width.",
   };
 }

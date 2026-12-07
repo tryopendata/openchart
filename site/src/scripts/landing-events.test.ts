@@ -232,7 +232,6 @@ it("ignores the player's self-played click and untrusted presses, then counts re
       clock,
       cursor: silentCursor(clock),
       signal: new AbortController().signal,
-      caption: () => {},
       island: {},
     },
   );

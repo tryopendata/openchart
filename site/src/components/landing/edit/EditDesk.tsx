@@ -3,7 +3,9 @@ import type { EditTransaction } from "@opendata-ai/openchart-core";
 import type { ChartHandle } from "@opendata-ai/openchart-react";
 import {
   type CSSProperties,
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -11,23 +13,24 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { watchReaderInput } from "../../../demo/player/reader-input";
 import { loadChartLibrary, Mounted, useChartModule } from "../../shared/LiveChart";
 import { usePageChartTheme } from "../../shared/page-theme";
 import { StillNote } from "../../shared/StillNote";
 import { useLoadFailed } from "../../shared/use-load-failed";
 import { CALLOUT_INDEX, type Offset, specWithOffset } from "./callout-offset";
 import { EditReadout, type EditReadoutProps } from "./EditReadout";
-import { editSpec, startOffset } from "./edit-spec";
-import type { EditState } from "./edit-state";
-import { useCalloutDemo } from "./use-callout-demo";
+import { startOffset } from "./edit-spec";
+import type { EditAction, EditState } from "./edit-state";
+import { initialEditState } from "./initial-edit-state";
 import { useEditTools } from "./use-edit-tools";
 import { usePlotTop } from "./use-plot-top";
 
 /** Everything the live chart waits for; if any of it fails, the chart stays a still. */
 const loadLiveCode = () => Promise.all([loadChartLibrary(), import("./edit-tools")]);
 
-/** Where the self-demonstration takes the callout: further down and right, still clear of the line. */
-const DEMO_OFFSET: Offset = { dx: 150, dy: 84 };
+const EditDemo = lazy(() => import("./EditDemo"));
+
 const CALLOUT_REF = {
   type: "annotation",
   index: CALLOUT_INDEX,
@@ -49,17 +52,10 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
   const { theme, darkMode } = usePageChartTheme();
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const demoCursor = useRef<SVGSVGElement>(null);
+  const readerInput = useRef(false);
   const handle = useRef<ChartHandle>(null);
-  const [state, setState] = useState<EditState>({
-    spec: editSpec,
-    undo: [],
-    log: [],
-    sequence: 0,
-    status: "",
-    ran: null,
-    saved: null,
-  });
+  const [state, setState] = useState<EditState>(initialEditState);
+  const [storageAvailable, setStorageAvailable] = useState(true);
   const [live, setLive] = useState(false);
   const [restored, setRestored] = useState(false);
   const [dragTransaction, setDragTransaction] = useState<EditTransaction | null>(null);
@@ -74,7 +70,7 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
   const stateRef = useRef(state);
   stateRef.current = state;
   const dispatch = useCallback(
-    (action: import("./edit-state").EditAction) => {
+    (action: EditAction) => {
       if (!tools) return;
       const previous = stateRef.current;
       const next = tools.reduceEdit(previous, action, acceptsTitle);
@@ -84,7 +80,9 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
       try {
         if (next.saved === null) sessionStorage.removeItem(tools.STORAGE_KEY);
         else sessionStorage.setItem(tools.STORAGE_KEY, next.saved);
+        setStorageAvailable(true);
       } catch (error) {
+        setStorageAvailable(false);
         console.warn("Edit section: session storage is unavailable; edits stay in memory.", error);
         setState((current) => ({
           ...current,
@@ -100,10 +98,15 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
     document.fonts.ready.then(() => {
       if (!active) return;
       try {
-        setState(tools.restoreEditState(sessionStorage.getItem(tools.STORAGE_KEY), acceptsTitle));
+        const saved = sessionStorage.getItem(tools.STORAGE_KEY);
+        const restored = tools.restoreEditState(saved, acceptsTitle);
+        setState(restored);
+        if (saved !== null && restored.saved === null) sessionStorage.removeItem(tools.STORAGE_KEY);
+        setStorageAvailable(true);
       } catch (error) {
+        setStorageAvailable(false);
         console.warn(
-          "Edit section: saved edits could not be read; using the starting chart.",
+          "Edit section: saved edits could not be restored; using the starting chart.",
           error,
         );
       }
@@ -113,13 +116,6 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
       active = false;
     };
   }, [tools, live, acceptsTitle]);
-  const commitDemo = useCallback(
-    (value: Offset) => {
-      if (tools) dispatch({ type: "edit", transaction: tools.moveTransaction(value) });
-      setPreview(null);
-    },
-    [tools, dispatch],
-  );
   const markLive = useCallback(() => setLive(true), []);
   const title = state.spec.chrome?.title;
   const plotTop = usePlotTop({
@@ -128,16 +124,7 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
     live,
     title: typeof title === "string" ? title : (title?.text ?? ""),
   });
-  const demoRunning = useCalloutDemo({
-    root,
-    live: live && restored,
-    play: tools?.playCalloutDemo ?? null,
-    from: startOffset,
-    to: DEMO_OFFSET,
-    setOffset: setPreview,
-    commit: commitDemo,
-    restored: state.saved !== null,
-  });
+  const [demoRunning, setDemoRunning] = useState(false);
 
   useEffect(() => {
     if (!tools || !live || !stage.current) return;
@@ -152,27 +139,35 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
   }, [tools, live]);
 
   useEffect(() => {
-    const element = stage.current;
-    const cursor = demoCursor.current;
-    if (!demoRunning || !element || !cursor) return;
-    const followCallout = () => {
-      const label = element.querySelector(".oc-annotation-label");
-      if (!label) return;
-      const box = label.getBoundingClientRect();
-      const frame = element.getBoundingClientRect();
-      cursor.style.transform = `translate(${box.x - frame.x + box.width / 2}px, ${box.y - frame.y + box.height / 2}px)`;
-      cursor.style.visibility = "visible";
+    const figure = root.current?.closest("figure");
+    if (!figure) return;
+    const latch = () => {
+      readerInput.current = true;
     };
-    const redraws = new MutationObserver(followCallout);
-    followCallout();
-    redraws.observe(element, { childList: true, subtree: true });
-    return () => redraws.disconnect();
-  }, [demoRunning]);
+    const stop = watchReaderInput(figure, latch);
+    // A callout touch starts an edit; a touch on the plot may scroll.
+    const pointer = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-demo-control]")) return;
+      if (!event.isTrusted || (event.pointerType !== "touch" && event.pointerType !== "pen"))
+        return;
+      if (
+        event.pointerType === "pen" ||
+        (event.target instanceof Element &&
+          event.target.closest(".oc-annotation-text, .edit-reset"))
+      )
+        latch();
+    };
+    figure.addEventListener("pointerdown", pointer, true);
+    return () => {
+      stop();
+      figure.removeEventListener("pointerdown", pointer, true);
+    };
+  }, []);
 
   // A refused gesture redraws the accepted spec to clear the library's drag preview.
   const liveSpec = useMemo(() => {
     const spec = preview ? specWithOffset(state.spec, preview) : state.spec;
-    return { ...structuredClone(spec), watermark: false };
+    return { ...structuredClone(spec), ...(preview ? { animation: false } : {}), watermark: false };
   }, [state, preview]);
   const applyEdit = useCallback(
     (transaction: EditTransaction) => {
@@ -181,6 +176,14 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
     },
     [dispatch],
   );
+  const commitDemo = useCallback(
+    (value: Offset) => {
+      if (tools) applyEdit(tools.moveTransaction(value));
+      setPreview(null);
+    },
+    [applyEdit, tools],
+  );
+  const resetDemo = useCallback(() => dispatch({ type: "reset" }), [dispatch]);
   const reset = useCallback(() => {
     flushSync(() => dispatch({ type: "reset" }));
     handle.current?.select(CALLOUT_REF);
@@ -237,18 +240,6 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
         ) : (
           children
         )}
-        {demoRunning && (
-          <svg
-            ref={demoCursor}
-            className="edit-demo-cursor"
-            width="18"
-            height="24"
-            viewBox="0 0 18 24"
-            aria-hidden="true"
-          >
-            <path d="M1 1v18l5-5 4 8 3-2-4-7h7z" />
-          </svg>
-        )}
       </div>
       <EditReadout
         howTo={howTo}
@@ -260,8 +251,25 @@ export function EditDesk({ howTo, staticPlotTops, children }: EditDeskProps) {
             : null
         }
         state={state}
-        resettable={state.saved !== null || state.log.length > 0}
+        resettable={state.saved !== null}
         busy={demoRunning}
+        storageAvailable={storageAvailable}
+        demoControl={
+          live && restored ? (
+            <Suspense fallback={null}>
+              <EditDemo
+                root={root}
+                stage={stage}
+                readerInput={readerInput}
+                reset={resetDemo}
+                saved={state.saved !== null}
+                setOffset={setPreview}
+                commit={commitDemo}
+                onPlaying={setDemoRunning}
+              />
+            </Suspense>
+          ) : null
+        }
         onReset={reset}
         onUndo={undo}
       />

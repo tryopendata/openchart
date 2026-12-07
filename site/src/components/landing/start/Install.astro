@@ -1,5 +1,14 @@
 ---
-/** The closing band holds the install command, docs link and linked package facts. */
+/**
+ * Renders the closing install command and package links.
+ *
+ * Contract (tests/build.test.ts and e2e/landing.spec.ts):
+ * - `#install[data-landing-section]` has one h2, `#install-title`, saying "Install OpenChart".
+ * - `.landing-close-lede` says "Packages for React, Vue, Svelte and plain JavaScript."
+ * - `[data-install-command]` holds the commands in `closing-install-*` panels.
+ * - `.landing-close-docs` links "Read the docs" to DOCS_HOME.
+ * - `.landing-close-facts` renders every linked installFacts entry in order.
+ */
 import { DOCS_HOME, site } from "../../../config";
 import { landingCopy } from "../../../landing/copy";
 import InstallCommand from "../../shared/InstallCommand.astro";

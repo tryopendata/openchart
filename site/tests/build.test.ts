@@ -853,13 +853,19 @@ describe("the landing page", () => {
     const edit = home().querySelector("#edit");
     expect(textOf(edit?.querySelector("h2"))).toBe(landingCopy.headings.edit);
     expect(textOf(edit?.querySelector(".edit-callbacks")).replace(/\s+/g, " ")).toBe(
-      "Charts also report clicks, hovers and legend toggles through onMarkClick, onMarkHover and onLegendToggle. Edit mode",
+      "Charts also report clicks, hovers and legend toggles through onMarkClick, onMarkHover and onLegendToggle; see Interaction and Edit mode.",
     );
     expect(
-      [...(edit?.querySelectorAll(".edit-callbacks a") ?? [])].map((link) =>
-        link.getAttribute("href"),
-      ),
-    ).toEqual(["/docs/behavior/interaction/", "/docs/behavior/edit-mode/"]);
+      [...(edit?.querySelectorAll(".edit-callbacks a") ?? [])].map((link) => ({
+        text: textOf(link),
+        href: link.getAttribute("href"),
+      })),
+    ).toEqual([
+      { text: "Interaction", href: "/docs/behavior/interaction/" },
+      { text: "Edit mode", href: "/docs/behavior/edit-mode/" },
+    ]);
+    for (const href of ["/docs/behavior/interaction/", "/docs/behavior/edit-mode/"])
+      expect(existsSync(join("dist", href, "index.html"))).toBe(true);
   });
 
   it("declares the cascade layer order before its first stylesheet", () => {

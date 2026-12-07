@@ -1,5 +1,6 @@
 /** Renders the transactions received by the page and the handler code. */
 
+import type { ReactNode } from "react";
 import type { EditState } from "./edit-state";
 
 export type EditReadoutProps = {
@@ -8,6 +9,8 @@ export type EditReadoutProps = {
   state: EditState;
   resettable: boolean;
   busy: boolean;
+  storageAvailable: boolean;
+  demoControl?: ReactNode;
   onReset: () => void;
   onUndo: () => void;
 };
@@ -28,14 +31,17 @@ export function EditReadout({
   state,
   resettable,
   busy,
+  storageAvailable,
   onReset,
   onUndo,
+  demoControl,
 }: EditReadoutProps) {
   return (
     <div className="edit-readout">
       <div className="edit-column-head">
         <p className="edit-spec-label">Transactions</p>
         <div className="edit-controls">
+          <span className="edit-demo-slot">{demoControl}</span>
           <button
             type="button"
             className="btn edit-undo"
@@ -92,7 +98,10 @@ export function EditReadout({
           </code>
         </pre>
       </details>
-      <p className="edit-saved">
+      <p
+        className="edit-saved"
+        data-edit-saved={state.saved !== null && storageAvailable ? "" : undefined}
+      >
         Saved to this tab's session storage by the handler above. Reload to see it kept.
       </p>
       <p className="edit-how-to">{howTo}</p>

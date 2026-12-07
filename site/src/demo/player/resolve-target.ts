@@ -1,11 +1,6 @@
 /**
- * Finds a script's target inside an island by role and accessible name, the
- * way Testing Library's `getByRole` does: an explicit `role` or the element's
- * implicit one, a name from `aria-labelledby`, `aria-label`, a `<label>`, `alt`,
- * the element's text, or `title`, and only elements a reader can perceive. It
- * covers the HTML the landing islands use rather than the whole accname spec,
- * and it fails loudly: no match, or more than one, throws a `DemoTargetError`
- * that names the role and the name.
+ * Finds a script target by test id or a visible control by role and name.
+ * Test ids let decorative drag targets stay hidden from assistive technology.
  */
 import { type DemoTarget, describeTarget } from "./script";
 
@@ -82,7 +77,7 @@ const TAG_ROLES: Record<string, string> = {
 };
 
 /** The element's role: its explicit `role` attribute's first token, else the one HTML implies. */
-export function roleOf(element: Element): string | null {
+function roleOf(element: Element): string | null {
   const explicit = element.getAttribute("role")?.trim().split(/\s+/)[0];
   if (explicit) return explicit;
   const tag = element.localName;
@@ -160,11 +155,6 @@ function nameOf(element: Element, role: string): string {
   return normalize(element.getAttribute("title") ?? "");
 }
 
-/** The accessible name a caption and a script target share. */
-export function accessibleName(element: Element): string {
-  return nameOf(element, roleOf(element) ?? "");
-}
-
 /** True when `name` is the target's name: equal to its string, or matching its pattern. */
 function nameMatches(name: string, wanted: string | RegExp): boolean {
   if (typeof wanted === "string") return name === normalize(wanted);
@@ -173,7 +163,10 @@ function nameMatches(name: string, wanted: string | RegExp): boolean {
 }
 
 /** Every element in `root` (root included) with the target's role and name that a reader can perceive. */
-function queryAllTargets(root: Element, target: DemoTarget): HTMLElement[] {
+function queryAllTargets(
+  root: Element,
+  target: Extract<DemoTarget, { role: string }>,
+): HTMLElement[] {
   const candidates = [root, ...root.querySelectorAll("*")];
   return candidates.filter((element): element is HTMLElement => {
     if (!(element instanceof HTMLElement)) return false;
@@ -189,7 +182,13 @@ function queryAllTargets(root: Element, target: DemoTarget): HTMLElement[] {
  * @throws {DemoTargetError} The target is missing or ambiguous.
  */
 export function resolveTarget(root: Element, target: DemoTarget): HTMLElement {
-  const found = queryAllTargets(target.within ? resolveTarget(root, target.within) : root, target);
+  const found =
+    "testId" in target
+      ? [root, ...root.querySelectorAll("[data-testid]")].filter(
+          (element): element is HTMLElement =>
+            element instanceof HTMLElement && element.dataset.testid === target.testId,
+        )
+      : queryAllTargets(target.within ? resolveTarget(root, target.within) : root, target);
   const [only] = found;
   if (found.length === 1 && only) return only;
   const what = describeTarget(target);

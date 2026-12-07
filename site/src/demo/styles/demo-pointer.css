@@ -21,10 +21,6 @@
     stroke-linejoin: round;
   }
 
-  .demo-pointer-file {
-    @apply border-line bg-canvas text-ink absolute top-5 left-3 whitespace-nowrap rounded-xs border px-2 py-1 text-xs;
-  }
-
   /* Playback uses the Site's small button size, with 44px touch targets. */
   @media (pointer: coarse) {
     .btn.demo-player-control {
