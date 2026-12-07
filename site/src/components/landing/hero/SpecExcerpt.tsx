@@ -1,4 +1,4 @@
-/** Renders a named region for the desktop spec excerpt. */
+/** Renders the desktop spec excerpt unnamed, so it adds no landmark beside the full spec disclosure. */
 import type { MarkedSpecLine, SpecToken } from "../../../landing/spec-lines";
 
 function Tokens({ tokens }: { tokens: SpecToken[] }) {
@@ -17,7 +17,7 @@ function Tokens({ tokens }: { tokens: SpecToken[] }) {
 /** Shows syntax colors and change markers on the excerpt's lines. */
 export function SpecExcerpt({ lines }: { lines: MarkedSpecLine[] }) {
   return (
-    <section className="hero-spec-excerpt" aria-label="Spec lines these controls change">
+    <div className="hero-spec-excerpt" data-spec-excerpt>
       <pre>
         <code>
           {lines.map((line) => (
@@ -33,6 +33,6 @@ export function SpecExcerpt({ lines }: { lines: MarkedSpecLine[] }) {
           ))}
         </code>
       </pre>
-    </section>
+    </div>
   );
 }

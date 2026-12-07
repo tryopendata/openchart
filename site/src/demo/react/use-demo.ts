@@ -8,9 +8,8 @@
  * and the island keeps its server render or the reader's own changes. On
  * a coarse pointer it plays with the same travelling arrow.
  *
- * A docked island renders `<DemoPlaybar player={player} />` as the last child
- * of the stage's block and its panel's `<DemoControl>` only while
- * `!player.docked`. `stageRef` points at an element mounted with the root and
+ * No island on this site docks, and the playbar was not copied (see the README).
+ * `stageRef` points at an element mounted with the root and
  * kept for the island's life, because the player reads it once when it starts.
  * `docked: null` holds the player until the island knows its layout.
  * A change to `docked` restarts the player, like motion availability.

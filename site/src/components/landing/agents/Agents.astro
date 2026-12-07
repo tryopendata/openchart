@@ -5,12 +5,15 @@
  * `validateSpec` error and fixes it; then the three agent-facing facts (llms.txt,
  * the JSON Schema, the skill install lines) as a compact row. The
  * script is built here at build time, so every line the validator says in it is
- * the engine's own output; the AgentSession island (client:visible) plays it.
+ * the engine's own output; the AgentSession island (client:visible) plays it once.
  *
  * Contract (e2e/landing.spec.ts relies on it):
  * - `<section id="agents" aria-labelledby="agents-title" data-landing-section>`
  *   with one h2, id `agents-title` (`landingCopy.headings.agents`).
- * - A button named "Play" starts the session. At the failing step the transcript
+ * - The session plays once by itself when it comes into view and stops for good on the
+ *   reader's first input; its one button reads "Pause" while it plays, "Play" while
+ *   paused and "Replay" after. Under reduced motion it shows the finished transcript.
+ *   At the failing step the transcript
  *   shows, as text, the `message` of the first error `validateSpec` returns for
  *   `agentSession.firstSpec`.
  * - `data-agent-chart` on the element holding the chart the session ends with.

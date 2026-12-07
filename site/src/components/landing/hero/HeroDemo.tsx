@@ -35,7 +35,9 @@ export default function HeroDemo({
       dock: { stageRef: root, docked: mounted ? false : null },
     },
   );
-  useLayoutEffect(onMounted, [onMounted]);
+  useLayoutEffect(() => {
+    onMounted();
+  }, [onMounted]);
   return (
     <DemoControl
       player={{ ...player, status: player.status === "ready" ? "done" : player.status }}

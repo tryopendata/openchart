@@ -1,4 +1,11 @@
-/** Exposes the library playback control state to the following demo without a duration timer. */
+/**
+ * Publishes whether the story's playback figure is waiting, playing or stopped as
+ * `data-playback-state` on the figure, read off the library's own play toggle. The
+ * motion section's demo (MotionReplayDemo) reads the attribute and holds until the
+ * figure stops, so the two never move at once and neither needs a duration timer.
+ */
+
+/** Keeps `data-playback-state` on `figure` current until the returned cleanup runs. */
 export function watchPlaybackState(figure: HTMLDivElement): () => void {
   let started = false;
   let readerInput = false;

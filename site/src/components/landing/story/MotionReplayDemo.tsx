@@ -21,7 +21,12 @@ export default function MotionReplayDemo({ root, mounted, readerInput, reset, sh
   const [released, setReleased] = useState(false);
   useLayoutEffect(() => {
     const figure = root.current?.closest("#motion")?.querySelector("[data-playback-figure]");
-    if (!figure) return;
+    if (!figure) {
+      // No playback figure above: nothing to wait for.
+      setPlaybackState("stopped");
+      setReleased(true);
+      return;
+    }
     const report = () => {
       const state = figure.getAttribute("data-playback-state") ?? "waiting";
       setPlaybackState(state);
@@ -46,18 +51,11 @@ export default function MotionReplayDemo({ root, mounted, readerInput, reset, sh
   useLayoutEffect(() => {
     if (playbackState === "playing" && status === "playing") pause();
   }, [playbackState, pause, status]);
+  // While the figure above plays, this demo holds, so it offers no control that would do nothing.
+  if (playbackState !== "stopped") return null;
   return (
     <DemoControl
-      player={{
-        ...player,
-        status: player.status === "ready" ? "done" : player.status,
-        play: () => {
-          if (playbackState === "stopped") player.play();
-        },
-        replay: () => {
-          if (playbackState === "stopped") player.replay();
-        },
-      }}
+      player={{ ...player, status: player.status === "ready" ? "done" : player.status }}
     />
   );
 }

@@ -27,7 +27,7 @@
 
   /* Playback uses the Site's small button size, with 44px touch targets. */
   @media (pointer: coarse) {
-    .btn.demo-control {
+    .btn.demo-player-control {
       @apply h-11;
     }
   }
