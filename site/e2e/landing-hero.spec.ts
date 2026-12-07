@@ -1,7 +1,6 @@
 /**
- * Browser tests for the hero desk's fuel spotlight on a phone, where the fuels
- * scroll sideways on one row. A fuel picked while the picker is off screen must
- * bring its chip into view in the row without moving the page.
+ * Browser checks for the hero's spec excerpt and fuel controls.
+ * Fuel selection scrolls the phone's chip row without moving the page.
  */
 import { expect, type Page } from "@playwright/test";
 import { HERO_SPOTLIGHTS } from "../src/landing/hero";
@@ -58,3 +57,116 @@ test("picking a fuel while the picker is above the viewport scrolls only the chi
   await expect.poll(async () => (await chipInRow(page, last)).inView).toBe(true);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 });
+
+const excerpt = (page: Page) =>
+  desk(page).getByRole("region", { name: "Spec lines these controls change" });
+const excerptRows = (page: Page) => excerpt(page).locator(".hero-spec-line");
+const lineCoal = [
+  "{",
+  '"mark": { "type": "line", "strokeWidth": 2 },',
+  "…",
+  '"encoding": { …, "color": { …, "highlight": [ "Coal" ] } }',
+  "}",
+];
+const lineGas = [
+  "{",
+  '"mark": { "type": "line", "strokeWidth": 2 },',
+  "…",
+  '"encoding": { …, "color": { …, "highlight": [ "Gas" ] } }',
+  "}",
+];
+const areaGas = [
+  "{",
+  '"mark": "area",',
+  "…",
+  '"encoding": { …, "color": { …, "highlight": [ "Gas" ] } }',
+  "}",
+];
+
+test("the desktop excerpt shows the active spec and marks only the last control change", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(excerpt(page)).toBeVisible();
+  await expect(excerptRows(page)).toHaveText(lineCoal);
+  const disclosure = desk(page).locator("details.hero-spec-details");
+  await expect(disclosure).not.toHaveAttribute("open");
+
+  await spotlightGroup(page).getByRole("button", { name: "Gas", exact: true }).click();
+  await expect(excerptRows(page)).toHaveText(lineGas);
+  await expect(excerpt(page).locator("[data-spec-added]")).toHaveText([lineGas[3] ?? ""]);
+  await expect(desk(page).locator("[data-hero-chart]")).toContainText("Natural gas climbed");
+
+  await desk(page).getByRole("tab", { name: "Stacked area", exact: true }).click();
+  await expect(excerptRows(page)).toHaveText(areaGas);
+  await expect(excerpt(page).locator("[data-spec-added]")).toHaveText(['"mark": "area",']);
+  await expect(desk(page).locator("[data-hero-chart]")).toHaveAttribute("data-hero-kind", "area");
+  await expect(disclosure).not.toHaveAttribute("open");
+  await expect(excerpt(page).getByRole("button")).toHaveCount(0);
+});
+
+test("at 375 the excerpt stays hidden and the full spec stays closed", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await expect(spotlightGroup(page)).toBeVisible();
+  await expect(desk(page).locator(".hero-spec-excerpt")).toBeHidden();
+  await expect(desk(page).locator("details.hero-spec-details")).not.toHaveAttribute("open");
+});
+
+test("without JavaScript the default excerpt reads on desktop and is hidden on a phone", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(excerpt(page)).toBeVisible();
+    await expect(excerptRows(page)).toHaveText(lineCoal);
+    await expect(desk(page).locator("details.hero-spec-details")).not.toHaveAttribute("open");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(desk(page).locator(".hero-spec-excerpt")).toBeHidden();
+    await expect(desk(page).locator("details.hero-spec-details")).not.toHaveAttribute("open");
+  } finally {
+    await context.close();
+  }
+});
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 375, height: 812 },
+]) {
+  test(`at ${viewport.width} the hero figure keeps its box through hydration`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/HeroDesk\.[^/]+\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => document.fonts.ready);
+      const island = desk(page).locator("astro-island[component-export='default']");
+      await expect(island).toHaveAttribute("ssr", "");
+      const figure = desk(page).locator(".hero-figure");
+      const chart = desk(page).locator("[data-hero-chart]");
+      const before = { figure: await figure.boundingBox(), chart: await chart.boundingBox() };
+      expect(before.figure).not.toBeNull();
+      release();
+      await expect(spotlightGroup(page)).toBeVisible();
+      await expect(island).not.toHaveAttribute("ssr");
+      expect({ figure: await figure.boundingBox(), chart: await chart.boundingBox() }).toEqual(
+        before,
+      );
+    } finally {
+      release();
+    }
+  });
+}

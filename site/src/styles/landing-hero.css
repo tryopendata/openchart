@@ -3,8 +3,9 @@
  * columns and the figure 8. Below 1100px the short lede and tighter spacing
  * bring the chart up, and the install command appears below the figure. Inside the
  * figure the chart takes the full width, with four editorial form tabs and a
- * sharp fuel spotlight strip above it and the spec closed in a disclosure under
- * it. The page stays ink on paper: the accent marks only the active editorial
+ * sharp fuel spotlight strip above it, a short spec excerpt under it at 700px and
+ * wider, and the full spec closed in a disclosure below that. The page stays ink
+ * on paper: the accent marks only the active editorial
  * form underline and the lines a form or spotlight added; the active fuel uses
  * inverted ink, and color otherwise comes from the chart. Under 700px, once
  * hydrated and when diff lines exist, the open spec collapses to the added
@@ -203,6 +204,11 @@
     @apply m-0 flex list-none flex-wrap items-center gap-1 border-0 p-0;
   }
 
+  /* Flex list items remove the server-rendered spans' 0.25px baseline gap. */
+  .hero-spotlight > li {
+    display: flex;
+  }
+
   .hero-spotlight-item {
     @apply border-line text-ink-2 inline-flex h-7 items-center rounded-xs border px-2 text-[12.5px] leading-none tabular-nums;
     transition:
@@ -291,6 +297,20 @@
     height: 100%;
   }
 
+  .hero-spec-excerpt {
+    @apply mt-4 hidden py-2 font-mono text-[12px] leading-[1.6];
+  }
+
+  @media (min-width: 700px) {
+    .hero-spec-excerpt {
+      display: block;
+    }
+  }
+
+  .hero-spec-excerpt pre {
+    @apply m-0 bg-transparent p-0 font-mono;
+  }
+
   /* The spec, closed under the chart: a quiet summary line with a one-line teaser. */
   .hero-spec-details {
     @apply border-line mt-4 border-t;
@@ -367,6 +387,12 @@
     text-indent: -2ch;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .hero-spec-excerpt .hero-spec-line {
+    @apply px-3;
+    text-indent: 0;
+    white-space: pre-wrap;
   }
 
   .hero-spec-line[hidden] {

@@ -1,5 +1,6 @@
 /**
- * The hero's first screen at phone and tablet sizes: the chart has to be in it.
+ * The hero's first screen at phone, tablet and desktop sizes: the chart has to be
+ * in it, and at 1440 the first line of the spec excerpt too.
  * Each test sets its own viewport, so the file runs on the desktop project only.
  */
 import { expect } from "@playwright/test";
@@ -42,4 +43,22 @@ test("at 1440x900 the hero keeps the full lede and its heading order", async ({ 
   await expect(page.locator("#desk .hero-lede:visible")).toContainText("with animation");
   const firstHeading = page.getByRole("heading").first();
   await expect(firstHeading).toHaveJSProperty("tagName", "H1");
+});
+
+test("at 1440x900 the chart and the excerpt's first line fit in the first screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("#desk astro-island[ssr]")).toHaveCount(0);
+  for (const element of [
+    page.locator("#desk [data-hero-chart]"),
+    page.locator("#desk .hero-spec-excerpt .hero-spec-line").first(),
+  ]) {
+    await expect(element).toBeVisible();
+    const box = await element.boundingBox();
+    if (!box) throw new Error("The hero chart or first excerpt line has no visible box.");
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+  }
 });
