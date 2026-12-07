@@ -144,3 +144,8 @@
      gate, a long settle, no overshoot (close to GSAP's expo.out). */
   --landing-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* The closing band meets the footer without the footer's usual top margin. */
+main:has(> .landing-close:last-child) + footer {
+  margin-top: 0;
+}

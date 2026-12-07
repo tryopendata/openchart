@@ -74,12 +74,12 @@ test("a reload keeps the reader where they had scrolled, not on the linked secti
   // layout shift during hydration can stop that animation part-way, whatever the hash holder does.
   // Reduced motion restores in one jump, so this checks only that the holder leaves it alone.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await landOn(page, "motion");
-  await page.locator("#publish").evaluate((section) => {
+  await landOn(page, "publish");
+  await page.locator("#motion").evaluate((section) => {
     section.scrollIntoView({ block: "start", behavior: "instant" });
   });
   await page.waitForLoadState("networkidle");
-  const before = await sectionTop(page, "publish");
+  const before = await sectionTop(page, "motion");
 
   await page.reload();
   await page.waitForLoadState("networkidle");
@@ -88,10 +88,10 @@ test("a reload keeps the reader where they had scrolled, not on the linked secti
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   // The browser restores the offset. Islands above hydrate to different heights on the reload,
-  // which can leave #publish some hundreds of px off; a holder that took over would put it
-  // thousands of px below, with #motion back at the top.
-  expect(Math.abs((await sectionTop(page, "publish")) - before)).toBeLessThan(1200);
-  expect(await sectionTop(page, "motion")).toBeLessThan(-500);
+  // which can leave #motion some hundreds of px off; a holder that took over would put it
+  // thousands of px below, with #publish back at the top.
+  expect(Math.abs((await sectionTop(page, "motion")) - before)).toBeLessThan(1200);
+  expect(await sectionTop(page, "publish")).toBeLessThan(-500);
 });
 
 test("a hash that is not valid percent-encoding loads the page without a script error", async ({

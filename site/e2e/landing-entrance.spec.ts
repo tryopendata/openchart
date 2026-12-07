@@ -84,16 +84,16 @@ async function ruleDrawn(page: Page, id: string): Promise<number> {
   });
 }
 
-const RULED = ["edit", "story", "motion", "publish", "start"];
+const RULED = ["start", "story", "publish", "motion", "edit"];
 
 test("each section's rule is drawn in full once the section is in view", async ({ page }) => {
   await page.goto("/");
-  const last = page.locator("#start .landing-rule");
+  const last = page.locator("#edit .landing-rule");
   await expect(last).not.toBeInViewport();
   expect(await last.evaluate((rule) => getComputedStyle(rule).animationName)).toBe(
     "landing-rule-draw",
   );
-  expect(await ruleDrawn(page, "start")).toBeLessThan(0.02);
+  expect(await ruleDrawn(page, "edit")).toBeLessThan(0.02);
   for (const id of RULED) {
     await page
       .locator(`#${id} .landing-rule`)
@@ -112,7 +112,7 @@ test("a rule already on screen when the page loads is whole", async ({ page }, t
     // The draw runs in the bottom 15% of the screen; above that a rule is finished.
     if (top < 1400 * 0.8) expect(await ruleDrawn(page, id), id).toBeGreaterThan(0.98);
   }
-  expect(await ruleDrawn(page, "edit")).toBeGreaterThan(0.98);
+  expect(await ruleDrawn(page, "start")).toBeGreaterThan(0.98);
 });
 
 test("a printed page has every rule", async ({ page }) => {

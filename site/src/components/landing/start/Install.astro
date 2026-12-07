@@ -1,0 +1,38 @@
+---
+/** The closing band holds the install command, docs link and linked package facts. */
+import { DOCS_HOME, site } from "../../../config";
+import { landingCopy } from "../../../landing/copy";
+import InstallCommand from "../../shared/InstallCommand.astro";
+import { installFacts } from "./facts";
+import "../../../styles/landing-start.css";
+---
+
+<section
+  id="install"
+  aria-labelledby="install-title"
+  data-landing-section
+  class="landing-section landing-close"
+>
+  <div class="landing-container landing-close-grid">
+    <div>
+      <h2 id="install-title" class="landing-heading">
+        {landingCopy.headings.install}
+      </h2>
+      <p class="landing-close-lede">Packages for React, Vue, Svelte and plain JavaScript.</p>
+    </div>
+    <div class="landing-close-actions">
+      <InstallCommand id="closing-install" commands={site.install} />
+      <a class="landing-close-docs" href={DOCS_HOME}>
+        Read the docs
+      </a>
+      <p class="landing-close-facts">
+        {installFacts.map(({ label, href }, index) => (
+          <>
+            {index > 0 && " · "}
+            <a href={href}>{label}</a>
+          </>
+        ))}
+      </p>
+    </div>
+  </div>
+</section>

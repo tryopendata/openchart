@@ -1,6 +1,6 @@
 ---
 /**
- * The landing page: ten sections in the order of `LANDING_SECTION_IDS` in
+ * The landing page: eleven sections in the order of `LANDING_SECTION_IDS` in
  * src/landing/copy.ts, which tests/build.test.ts enforces, each its own
  * component. Sections sit directly in `<main>` with no wrapper
  * or spacer, so the page is exactly as tall as its sections. The shared rhythm is
@@ -11,6 +11,7 @@ import Edit from "../components/landing/edit/Edit.astro";
 import Hero from "../components/landing/hero/Hero.astro";
 import Publish from "../components/landing/publish/Publish.astro";
 import Responsive from "../components/landing/responsive/Responsive.astro";
+import Install from "../components/landing/start/Install.astro";
 import Start from "../components/landing/start/Start.astro";
 import Motion from "../components/landing/story/Motion.astro";
 import Story from "../components/landing/story/Story.astro";
@@ -23,15 +24,16 @@ import "../styles/landing.css";
 
 <BaseLayout title={site.tagline} path="/">
   <Hero />
-  <Edit />
+  <Start />
+  <Agents />
   <Story />
-  <Motion />
-  <Styles />
   <Responsive />
   <Publish />
+  <Styles />
+  <Motion />
+  <Edit />
   <Vocabulary />
-  <Agents />
-  <Start />
+  <Install />
 </BaseLayout>
 
 <script>
