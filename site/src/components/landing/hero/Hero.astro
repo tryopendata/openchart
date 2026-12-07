@@ -18,7 +18,11 @@
  *   the page's only h1 (`landingCopy.headline`) and one h2 with id `desk-title`
  *   (`landingCopy.headings.desk`).
  * - The desk opens immediately on the hands-on default (`Line` + `Coal`), with
- *   zero autoplay or transport timers. Before mount (and without JavaScript),
+ *   one play when it enters view after hydration. The reader's first pointer,
+ *   key or mouse input stops it for good and leaves the controls live. Pause
+ *   holds playback and Replay starts it again. Reduced motion never starts it.
+ *   The server renders a script state at the live size, so playback shifts
+ *   nothing. Before mount (and without JavaScript),
  *   the four editorial forms and the fuel focus strip render as plain lists.
  * - Once mounted, the four editorial forms (`Line`, `Small multiples`,
  *   `Stacked area`, `Data table`) render as a WAI-ARIA `tablist` named

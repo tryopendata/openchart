@@ -1,6 +1,9 @@
 /**
  * Pure reducer for the hands-on hero desk state: tracks the active editorial
- * form and fuel spotlight with no autoplay or timer state. Switching forms
+ * form and fuel spotlight. The demo player owns the one play in view, Pause
+ * and Replay. First reader input stops playback and leaves these controls live.
+ * Reduced motion keeps the server's Line + Coal state at the live size.
+ * Switching forms
  * preserves the spotlight, switching spotlights preserves the form, and
  * toggling the active fuel returns to the all-sources overview.
  */

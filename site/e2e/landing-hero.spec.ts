@@ -139,34 +139,76 @@ for (const viewport of [
   { width: 1440, height: 900 },
   { width: 375, height: 812 },
 ]) {
-  test(`at ${viewport.width} the hero figure keeps its box through hydration`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    test(`at ${viewport.width} the hero figure keeps its box through hydration with ${reducedMotion}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(/\/HeroDesk\.[^/]+\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      try {
+        await page.goto("/", { waitUntil: "domcontentloaded" });
+        await page.evaluate(() => document.fonts.ready);
+        const island = desk(page).locator("astro-island[component-export='default']");
+        await expect(island).toHaveAttribute("ssr", "");
+        const figure = desk(page).locator(".hero-figure");
+        const chart = desk(page).locator("[data-hero-chart]");
+        const before = { figure: await figure.boundingBox(), chart: await chart.boundingBox() };
+        expect(before.figure).not.toBeNull();
+        release();
+        await expect(spotlightGroup(page)).toBeVisible();
+        await expect(island).not.toHaveAttribute("ssr");
+        if (reducedMotion === "no-preference") {
+          await expect(desk(page).locator("[data-demo-control]")).toBeVisible();
+        } else {
+          await expect(desk(page).locator("[data-demo-control]")).toHaveCount(0);
+        }
+        expect({ figure: await figure.boundingBox(), chart: await chart.boundingBox() }).toEqual(
+          before,
+        );
+      } finally {
+        release();
+      }
     });
-    await page.route(/\/HeroDesk\.[^/]+\.js$/, async (route) => {
-      await held;
-      await route.continue();
-    });
-    try {
-      await page.goto("/", { waitUntil: "domcontentloaded" });
-      await page.evaluate(() => document.fonts.ready);
-      const island = desk(page).locator("astro-island[component-export='default']");
-      await expect(island).toHaveAttribute("ssr", "");
-      const figure = desk(page).locator(".hero-figure");
-      const chart = desk(page).locator("[data-hero-chart]");
-      const before = { figure: await figure.boundingBox(), chart: await chart.boundingBox() };
-      expect(before.figure).not.toBeNull();
-      release();
-      await expect(spotlightGroup(page)).toBeVisible();
-      await expect(island).not.toHaveAttribute("ssr");
-      expect({ figure: await figure.boundingBox(), chart: await chart.boundingBox() }).toEqual(
-        before,
-      );
-    } finally {
-      release();
-    }
-  });
+  }
 }
+
+test("reader input before the player chunk loads cancels self-play and keeps Replay live", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/HeroDemo\.[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const coal = spotlightGroup(page).getByRole("button", { name: "Coal", exact: true });
+    await coal.click();
+    await expect(desk(page).locator("[data-demo-control]")).toHaveCount(0);
+    release();
+    const replay = desk(page).getByRole("button", { name: "Replay demo", exact: true });
+    await expect(replay).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(coal).toHaveAttribute("aria-pressed", "true");
+    await replay.click();
+    await page.clock.runFor(2_000);
+    await expect(
+      spotlightGroup(page).getByRole("button", { name: "Gas", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(replay).toBeVisible();
+  } finally {
+    release();
+  }
+});

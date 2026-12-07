@@ -64,6 +64,8 @@ Astro's default processor is Sätteri, which doesn't run remark or rehype plugin
 
 Landing sections are Astro components, each `<section id aria-labelledby data-landing-section>` with one h2 from `src/landing/copy.ts`; a section hydrates a React island only for interaction a demo figure can't do. Only components named in `site.islands` may take a `client:` directive, and only on the landing page; the build test compares the hydrated islands with that list and fails on an island on any other page. Prefer `client:visible`. Interactive behaviour shared by every page (theme, copy buttons, TOC) goes in `src/scripts/site.ts` as plain DOM code that does nothing when its markup is absent.
 
+The landing demo player lives in `src/demo/`; its README records the copy from the OpenStudio site and the local differences. `useDemo` plays an island's script once in view and holds its clock offscreen or in a hidden tab. Reader input stops playback; `DemoControl` supplies Pause, Play and Replay.
+
 ## Theme
 
 The inline head script adds `dark` or `light` to `<html>` before paint, from `localStorage.theme` or the system preference. Without JavaScript neither class is set and a `prefers-color-scheme` media query supplies the dark tokens. Components use the token utilities (`bg-canvas`, `text-ink`, `text-muted`, `border-line`, `bg-panel`, `text-accent`), so both paths style the same markup. New colors become tokens in both theme blocks of `global.css`; the browser step runs axe against both themes.

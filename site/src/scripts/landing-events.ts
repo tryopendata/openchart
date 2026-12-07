@@ -58,7 +58,7 @@ export function watchLandingEvents(root: Document, send: typeof track): () => vo
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (event.button !== 0 || !(event.target instanceof Element)) return;
+    if (!event.isTrusted || event.button !== 0 || !(event.target instanceof Element)) return;
     const props = demoInteractedProps(event.target);
     if (!props) return;
     // A finger may be starting a scroll: wait to see whether the browser takes the gesture.
@@ -67,6 +67,7 @@ export function watchLandingEvents(root: Document, send: typeof track): () => vo
   }
 
   function onPointerUp(event: PointerEvent) {
+    if (!event.isTrusted) return;
     const props = touches.get(event.pointerId);
     touches.delete(event.pointerId);
     if (props) countDemo(props);
@@ -77,7 +78,7 @@ export function watchLandingEvents(root: Document, send: typeof track): () => vo
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!(event.target instanceof Element) || isPassingKey(event)) return;
+    if (!event.isTrusted || !(event.target instanceof Element) || isPassingKey(event)) return;
     const props = demoInteractedProps(event.target);
     if (props) countDemo(props);
   }

@@ -5,6 +5,10 @@
  * the vocabulary wall and a playback figure.
  */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { silentCursor } from "../demo/player/cursor";
+import { createPausableClock } from "../demo/player/pausable-clock";
+import { runScript } from "../demo/player/run-script";
+import { compileScript, click as demoClick } from "../demo/player/script";
 import { watchLandingEvents } from "./landing-events";
 
 const send = vi.fn();
@@ -74,6 +78,7 @@ afterEach(() => {
 function dispatch(selector: string, event: Event) {
   const target = document.querySelector(selector);
   if (!target) throw new Error(`Missing test target ${selector}`);
+  Object.defineProperty(event, "isTrusted", { value: true });
   target.dispatchEvent(event);
 }
 
@@ -212,4 +217,29 @@ it("sends nothing after teardown", () => {
   expect(send.mock.calls).toEqual([
     ["install_copied", { section: "start", manager: "npm", framework: "svelte" }],
   ]);
+});
+
+it("ignores the player's self-played click and untrusted presses, then counts reader input", async () => {
+  const root = document.querySelector<HTMLElement>("[data-landing-demo]");
+  const button = document.querySelector<HTMLButtonElement>("#hero-tab");
+  if (!root || !button) throw new Error("The hero analytics fixture has no control.");
+  button.addEventListener("click", () => button.setAttribute("aria-selected", "true"));
+  const clock = createPausableClock();
+  await runScript(
+    compileScript([demoClick({ role: "tab", name: "Line" })], { moveMs: 0, pressMs: 0 }),
+    {
+      root,
+      clock,
+      cursor: silentCursor(clock),
+      signal: new AbortController().signal,
+      caption: () => {},
+      island: {},
+    },
+  );
+  button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  expect(button).toHaveAttribute("aria-selected", "true");
+  expect(send.mock.calls).toEqual([]);
+  pointer("pointerdown", "#hero-tab");
+  expect(send.mock.calls).toEqual([["demo_interacted", { section: "desk" }]]);
 });

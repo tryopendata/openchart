@@ -193,7 +193,26 @@
 
   /* Fuel spotlight focus strip: sharp editorial geometry with inverted ink for the active fuel. */
   .hero-spotlight-bar {
-    @apply mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5;
+    @apply relative mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pr-20;
+  }
+
+  /* Reserve the control's width before hydration and across every label. */
+  .hero-demo-control {
+    @apply absolute top-1/2 right-0 flex w-[4.5rem] -translate-y-1/2 justify-end;
+  }
+
+  .hero-demo-control .demo-control {
+    @apply border-line text-muted h-7 w-full rounded-xs border text-[12px];
+  }
+
+  .hero-demo-control .demo-control:hover {
+    @apply text-ink border-line-strong;
+  }
+
+  @media (pointer: coarse) {
+    .hero-demo-control .demo-control {
+      @apply h-11;
+    }
   }
 
   .hero-spotlight-label {
