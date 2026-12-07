@@ -25,6 +25,7 @@ import type { DemoCaption } from "./caption";
 import type { CursorMover } from "./cursor";
 import { abortError, createPausableClock, isAbort, type PausableClock } from "./pausable-clock";
 import { type PerformedStep, performStep } from "./perform-step";
+import { CONTROL_ATTRIBUTE, watchReaderInput } from "./reader-input";
 import { DemoTargetError, resolveTarget } from "./resolve-target";
 import { type RunIsland, runScript } from "./run-script";
 import type { DemoCheckpoint, DemoStep, DemoTarget, DemoTimeline } from "./script";
@@ -49,14 +50,7 @@ export type DemoHandlers = RunIsland & {
   showEnd: () => void;
 };
 
-/** Marks the demo's own control, whose presses don't count as the reader taking over. */
-export const CONTROL_ATTRIBUTE = "data-demo-control";
-
-/** Events by which the reader takes over a demo. */
-const TAKEOVER_EVENTS = ["pointerdown", "click", "keydown"] as const;
-
-/** Pointers whose press may begin a scroll rather than a press of the island. */
-const TOUCHLIKE = new Set(["touch", "pen"]);
+export { CONTROL_ATTRIBUTE, watchReaderInput };
 
 export type DemoEvent =
   | { kind: "play" | "pause" | "replay" | "done" | "takeover" }
@@ -64,25 +58,6 @@ export type DemoEvent =
   | { kind: "error"; message: string };
 
 const liveControllers = new Set<{ active: () => boolean; pause: () => void }>();
-/** Watches trusted reader input, excluding demo controls and the start of a touch scroll. */
-export function watchReaderInput(root: HTMLElement, onInput: (event: Event) => void): () => void {
-  const input = (event: Event) => {
-    if (!event.isTrusted) return;
-    if (
-      event instanceof PointerEvent &&
-      event.type === "pointerdown" &&
-      TOUCHLIKE.has(event.pointerType)
-    )
-      return;
-    if (event.target instanceof Element && event.target.closest(`[${CONTROL_ATTRIBUTE}]`)) return;
-    onInput(event);
-  };
-  for (const type of TAKEOVER_EVENTS) root.addEventListener(type, input, { capture: true });
-  return () => {
-    for (const type of TAKEOVER_EVENTS) root.removeEventListener(type, input, { capture: true });
-  };
-}
-
 /** What a controller is built from. */
 export type ControllerOptions = {
   root: HTMLElement;

@@ -201,16 +201,16 @@
     @apply absolute top-1/2 right-0 flex w-[4.5rem] -translate-y-1/2 justify-end;
   }
 
-  .hero-demo-control .demo-control {
+  .hero-demo-control .demo-player-control {
     @apply border-line text-muted h-7 w-full rounded-xs border text-[12px];
   }
 
-  .hero-demo-control .demo-control:hover {
+  .hero-demo-control .demo-player-control:hover {
     @apply text-ink border-line-strong;
   }
 
   @media (pointer: coarse) {
-    .hero-demo-control .demo-control {
+    .hero-demo-control .demo-player-control {
       @apply h-11;
     }
   }

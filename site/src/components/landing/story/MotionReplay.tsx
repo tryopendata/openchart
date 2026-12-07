@@ -16,7 +16,6 @@ import {
   lazy,
   type ReactNode,
   Suspense,
-  type SyntheticEvent,
   useCallback,
   useId,
   useMemo,
@@ -24,6 +23,7 @@ import {
   useState,
 } from "react";
 import { LiveChart } from "../../shared/LiveChart";
+import { useFirstInput } from "../../shared/use-first-input";
 import { useHydrated } from "../../shared/use-hydrated";
 import { useMediaQuery } from "../../shared/use-media-query";
 import {
@@ -63,17 +63,9 @@ export function MotionReplay({ children }: MotionReplayProps) {
   const [mounted, setMounted] = useState(false);
   const readerInput = useRef(false);
   const onMounted = useCallback(() => setMounted(true), []);
-  const rememberInput = (event: SyntheticEvent) => {
-    if (!event.isTrusted) return;
-    const native = event.nativeEvent;
-    if (
-      native instanceof PointerEvent &&
-      native.type === "pointerdown" &&
-      (native.pointerType === "touch" || native.pointerType === "pen")
-    )
-      return;
+  useFirstInput(root, () => {
     readerInput.current = true;
-  };
+  });
   const resetDemo = () => {
     setMonths(FIRST_MONTHS);
     setLastChange(null);
@@ -90,13 +82,7 @@ export function MotionReplay({ children }: MotionReplayProps) {
   const blocked = replayBlockedReason(choice, reducedMotion);
 
   return (
-    <div
-      ref={root}
-      className="motion-bench-layout"
-      onPointerDownCapture={rememberInput}
-      onClickCapture={rememberInput}
-      onKeyDownCapture={rememberInput}
-    >
+    <div ref={root} className="motion-bench-layout">
       <div className="motion-controls">
         <div className="motion-buttons">
           <button

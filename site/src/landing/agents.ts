@@ -78,7 +78,7 @@ export const agentSession: AgentSession = {
 
 /** The OpenStudio link and its surrounding text. */
 export const agentBridge = {
-  before: "Want a person to finish what the agent drew?",
+  before: "",
   label: "OpenStudio",
-  after: " opens the same JSON.",
+  after: " opens the same JSON, so a person can finish what the agent drew.",
 };

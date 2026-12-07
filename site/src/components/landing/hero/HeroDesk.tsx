@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { watchReaderInput } from "../../../demo/player/reader-input";
 import {
   type HeroFormId,
   type HeroFuel,
@@ -63,21 +64,7 @@ export default function HeroDesk({ children }: HeroDeskProps) {
   useLayoutEffect(() => {
     const desk = root.current;
     if (!desk || playerMounted) return;
-    const input = (event: Event) => {
-      if (!event.isTrusted) return;
-      if (
-        event instanceof PointerEvent &&
-        event.type === "pointerdown" &&
-        (event.pointerType === "touch" || event.pointerType === "pen")
-      )
-        return;
-      setReaderAlreadyInput(true);
-    };
-    const events = ["pointerdown", "click", "keydown"] as const;
-    for (const type of events) desk.addEventListener(type, input, { capture: true });
-    return () => {
-      for (const type of events) desk.removeEventListener(type, input, { capture: true });
-    };
+    return watchReaderInput(desk, () => setReaderAlreadyInput(true));
   }, [playerMounted]);
   const resetDemo = useCallback(() => {
     setAnimateEnter(false);

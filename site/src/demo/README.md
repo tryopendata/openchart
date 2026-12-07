@@ -34,6 +34,12 @@ to `player/controller.ts`. Scripts name controls by role and accessible name.
 - `player/controller.ts` guards chapter and first-step lookups with a `RangeError`
   carrying the demo label and index. This site's stricter indexed access checks
   require those guards.
+- `react/DemoControl.tsx` names its button `demo-player-control` (OpenStudio: `btn-sm
+  demo-control`), because this site's docs demos already style `.demo-control` and
+  have no `btn-sm`.
+- `player/reader-input.ts` holds `watchReaderInput` and `CONTROL_ATTRIBUTE`, which the
+  controller re-exports, so islands outside the lazily loaded player can share them.
+- `DemoPlaybar` was not copied; no island here docks.
 - `styles/demo-pointer.css` uses `border-line` and `h-11` for this site's border
   and 44px touch target tokens. Its `@reference` path already matches this site.
 

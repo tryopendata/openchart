@@ -49,7 +49,7 @@ export function DemoControl({
   return (
     <button
       type="button"
-      className={className ? `btn btn-sm demo-control ${className}` : "btn btn-sm demo-control"}
+      className={className ? `btn demo-player-control ${className}` : "btn demo-player-control"}
       aria-label={labels?.[face.text] ?? face.name}
       onClick={() => face.act(player)}
       {...{ [CONTROL_ATTRIBUTE]: "" }}

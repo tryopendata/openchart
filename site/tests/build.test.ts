@@ -824,7 +824,7 @@ describe("the landing page", () => {
   it("offers OpenStudio for editing the agent's JSON spec", () => {
     const bridge = home().querySelector("#agents .agents-bridge");
     expect(textOf(bridge).replace(/\s+/g, " ")).toBe(
-      "Want a person to finish what the agent drew? OpenStudio opens the same JSON.",
+      "OpenStudio opens the same JSON, so a person can finish what the agent drew.",
     );
     expect(
       [...(bridge?.querySelectorAll("a") ?? [])].map((link) => ({
