@@ -33,6 +33,8 @@ export interface ChartProps {
   darkMode?: DarkMode;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
+  onWarn?: (message: string) => void;
   onmarkclick?: (event: MarkEvent) => void;
   onmarkhover?: (event: MarkEvent) => void;
   onmarkleave?: () => void;

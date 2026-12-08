@@ -72,6 +72,8 @@ export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEv
    * option). `'auto'` (default) promotes dense scatters to canvas.
    */
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
+  onWarn?: (message: string) => void;
   /** Quiet row inspection for simple horizontal bars. */
   rowHover?: boolean;
   /** Observe container resizes. */
@@ -124,6 +126,7 @@ function ChartInner(
     theme: themeProp,
     darkMode,
     renderer,
+    onWarn,
     rowHover,
     autoResize,
     revision,
@@ -179,6 +182,14 @@ function ChartInner(
     }
   };
   const revisionRef = useRef(revision);
+  // Read through a ref so a new function identity never recreates the chart.
+  // The wrapper is stable per component, so vanilla dedupes warnings per mount.
+  const onWarnRef = useRef(onWarn);
+  onWarnRef.current = onWarn;
+  const stableOnWarn = useCallback((message: string) => {
+    if (onWarnRef.current) onWarnRef.current(message);
+    else console.warn(message);
+  }, []);
 
   // Store event handlers in refs so they don't trigger chart recreation.
   // Inline arrow functions create new references every render, which would
@@ -297,6 +308,7 @@ function ChartInner(
       theme,
       darkMode: resolvedDarkMode,
       renderer,
+      onWarn: stableOnWarn,
       selectionColor,
       onMarkClick: stableOnMarkClick,
       onMarkHover: stableOnMarkHover,
@@ -331,6 +343,7 @@ function ChartInner(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     renderer,
+    stableOnWarn,
     selectionColor,
     stableOnAnnotationClick,
     stableOnEdit,

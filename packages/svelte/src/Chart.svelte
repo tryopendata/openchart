@@ -42,6 +42,7 @@ let {
   theme,
   darkMode,
   renderer,
+  onWarn,
   rowHover,
   autoResize,
   revision,
@@ -71,6 +72,8 @@ let {
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
+  onWarn?: (message: string) => void;
   /** Quiet row inspection for simple horizontal bars. */
   rowHover?: boolean;
   autoResize?: boolean;
@@ -157,6 +160,12 @@ let prevRevision: string | number | undefined;
 let previousSelectedElement: ElementRef | undefined;
 let mountedAppearance = '';
 
+// Stable per component; reads the prop at call time so a new function never remounts the chart.
+const stableOnWarn = (message: string) => {
+  if (onWarn) onWarn(message);
+  else console.warn(message);
+};
+
 // Effect 1: Mount/recreate chart when mount options change.
 // Reads spec via untrack() so spec changes don't trigger full recreate.
 $effect(() => {
@@ -179,6 +188,7 @@ $effect(() => {
     theme: resolvedTheme,
     darkMode: resolvedDarkMode,
     renderer: resolvedRenderer,
+    onWarn: stableOnWarn,
     selectionColor,
     rowHover,
     autoResize,
