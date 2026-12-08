@@ -72,3 +72,5 @@ export const gdpGrowth = {
 This table lists notable modules, not the full pool — the barrel in `index.ts`
 has grown well past the 20-30 cap stated above, which is due for a pruning
 pass.
+| `county-population.ts` | `countyPopulation` | US Census Bureau county population estimates, 2020 and 2024 (MCP-verified, `census/county-population`) |
+| `usgs-earthquakes-2026-01.ts` | `usgsEarthquakes202601` | USGS earthquake catalog, magnitude 5.5+, January 2026 (MCP-verified, `usgs/earthquakes`) |
