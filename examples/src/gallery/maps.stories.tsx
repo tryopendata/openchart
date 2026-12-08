@@ -103,6 +103,61 @@ const worldMercatorSpec: GeoMapSpec = {
   animation: true,
 };
 
+function selectCountries(countryIds: readonly string[]) {
+  const { countries } = worldTopo.objects;
+  return {
+    ...worldTopo,
+    objects: {
+      countries: {
+        ...countries,
+        geometries: countries.geometries.filter(
+          ({ id }) => id !== undefined && countryIds.includes(id),
+        ),
+      },
+    },
+  };
+}
+
+const europeEqualAreaSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: selectCountries(['528', '276', '616']), projection: 'conicEqualArea' },
+  data: [
+    { id: '528', gdp: 57025 },
+    { id: '276', gdp: 51384 },
+    { id: '616', gdp: 18321 },
+  ],
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'gdp', type: 'quantitative', title: 'GDP per person', format: '$,.0f' },
+  },
+  chrome: {
+    title: 'Dutch GDP per person is more than triple Poland’s',
+    subtitle: 'GDP per person in current US dollars, 2023',
+    source: worldGdp.source,
+  },
+};
+
+const germanyConformalSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: selectCountries(['276']), projection: 'conicConformal' },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { city: 'Hamburg', longitude: 9.99, latitude: 53.55 },
+      { city: 'Munich', longitude: 11.58, latitude: 48.14 },
+    ],
+    longitude: { field: 'longitude', type: 'quantitative' },
+    latitude: { field: 'latitude', type: 'quantitative' },
+    key: { field: 'city', type: 'nominal' },
+    text: { field: 'city', type: 'nominal' },
+  },
+  chrome: {
+    title: 'Hamburg is more than five degrees north of Munich',
+    subtitle: 'City locations in Germany',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // 5. Interactive choropleth — hover readout
 // ---------------------------------------------------------------------------
@@ -489,6 +544,20 @@ export const Maps = () => (
         description="Mercator inflates polar regions but preserves local angles. Same data, same encoding, different projection."
         spec={worldMercatorSpec}
         height={600}
+      />
+      <Demo
+        id="europe-conic-equal-area"
+        title="An equal-area projection keeps country sizes comparable"
+        description="The topology retains its world bounds, so this map sets conicEqualArea explicitly. Its rotation and parallels come from the selected countries."
+        spec={europeEqualAreaSpec}
+        height={450}
+      />
+      <Demo
+        id="germany-conic-conformal"
+        title="A conformal projection preserves local angles"
+        description="This map sets conicConformal and derives its rotation and parallels from Germany’s outline."
+        spec={germanyConformalSpec}
+        height={500}
       />
     </Section>
 
