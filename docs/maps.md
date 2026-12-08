@@ -332,6 +332,8 @@ Set `points.feature` to the field holding the region id in each point row.
 OpenChart matches that value using `geo.idField`, just as it does for a
 choropleth join. Each matched row draws a symbol at the same interior point
 a centered label uses, inside the largest projected part of a multipart region.
+When several regions share an id, the point sits on the region with the largest geographic area.
+During playback, a point keeps the position of its last observed row.
 
 `points.feature` replaces `longitude` and `latitude`, which must be omitted
 when you set it. OpenChart reports `UNMATCHED_POINT_KEYS` for region ids that

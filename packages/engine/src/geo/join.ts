@@ -18,7 +18,7 @@ function detectKeyFormat(keys: string[]): string | null {
   return null;
 }
 
-function suggestNormalization(unmatchedKeys: string[], featureIds: string[]): string | null {
+export function suggestNormalization(unmatchedKeys: string[], featureIds: string[]): string | null {
   const dataFormat = detectKeyFormat(unmatchedKeys);
   const featureFormat = detectKeyFormat(featureIds);
 

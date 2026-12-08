@@ -106,7 +106,7 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 | `data`      | `DataRow[]`                            | (required)  | Tabular point data.                                                               |
 | `longitude` | `EncodingChannel`                      | required unless `feature` is set | Field holding longitude (x coordinate).                       |
 | `latitude`  | `EncodingChannel`                      | required unless `feature` is set | Field holding latitude (y coordinate).                        |
-| `feature`   | `EncodingChannel`                      | `undefined` | Field holding a region id matched using `geo.idField`. The point uses the region's interior anchor. |
+| `feature`   | `EncodingChannel`                      | `undefined` | Field holding a region id matched using `geo.idField`. The point uses the region's interior anchor. When several regions share an id, the point sits on the region with the largest geographic area. |
 | `size`      | `EncodingChannel`                      | `undefined` | Quantitative encoding for area or spike height. Circle radii default to a range of 3-20px. The size key shows how the value maps to symbol size. |
 | `color`     | `EncodingChannel`                      | `undefined` | Nominal or quantitative. Uses the color settings above and resolves its own scale independently of feature color. |
 | `shape`     | `GeoMapPointShape \| EncodingChannel`  | `'circle'`  | One shape for all points or a shape per category. See [Point shapes](../maps.md#point-shapes). |
