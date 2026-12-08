@@ -209,21 +209,20 @@ describe('compileGeoMap', () => {
     ).toThrow(/features/);
   });
 
-  it('throws when geo.features is not valid TopoJSON', () => {
-    expect(() =>
-      compileGeoMap(
-        {
-          type: 'map',
-          geo: { features: { type: 'FeatureCollection', features: [] } },
-          data: [],
-          encoding: {
-            key: { field: 'fips', type: 'nominal' },
-            color: { field: 'value', type: 'quantitative' },
-          },
+  it('compiles an empty GeoJSON collection with no region marks or borders', () => {
+    const { features, borders } = compileGeoMap(
+      {
+        type: 'map',
+        geo: { features: { type: 'FeatureCollection', features: [] } },
+        data: [],
+        encoding: {
+          key: { field: 'fips', type: 'nominal' },
+          color: { field: 'value', type: 'quantitative' },
         },
-        DEFAULT_OPTIONS,
-      ),
-    ).toThrow(/Topology/);
+      },
+      DEFAULT_OPTIONS,
+    );
+    expect([features, borders.interiorPath, borders.outlinePath]).toEqual([[], '', '']);
   });
 
   it('uses mercator projection and produces valid SVG paths', () => {

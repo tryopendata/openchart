@@ -33,8 +33,8 @@ import {
   pickLabelColor,
 } from '@opendata-ai/openchart-core';
 import { geoArea, geoPath } from 'd3-geo';
-import { feature as topoFeature, mesh as topoMesh } from 'topojson-client';
-import type { GeometryCollection, Topology } from 'topojson-specification';
+import { mesh as topoMesh } from 'topojson-client';
+import type { GeometryCollection } from 'topojson-specification';
 import { resolveKnockoutColor } from '../charts/utils';
 import { resolveCompileTheme } from '../compile/chart';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
@@ -58,6 +58,7 @@ import { compileGeoMapAtPlayhead, hasMapTimeEncoding } from '../playback/map-pla
 import type { GeoMapFrozenScales, GeoMapPlaybackScope } from '../playback/map-types';
 import { playbackWithoutTimeWarning } from '../playback/time-spec';
 import { buildGeoColorKey, geoColorKeyReserve } from './color-key';
+import { resolveMapTopology } from './feature-source';
 import { joinDataToFeatures } from './join';
 import { compilePreparedGeoLabels, hasGeoLabels, prepareGeoLabels } from './labels';
 import {
@@ -87,6 +88,7 @@ import {
 import type { NormalizedGeoMapSpec } from './types';
 import {
   decodeGeoViewSource,
+  decodeTopologyViewSource,
   GeoViewGeometryError,
   planGeoInsetViewports,
   projectGeoDetailLayers,
@@ -210,44 +212,21 @@ function legendTitleFor(colorEncoding: EncodingChannel): string | undefined {
   return base;
 }
 
-function validateGeoFeatures(geo: NormalizedGeoMapSpec['geo']): Topology {
-  if (!geo.features) {
-    throw new Error(
-      'Map spec error: geo.features is required but missing.\n\n' +
-        'The map needs a TopoJSON topology object as geo.features. ' +
-        'Install a standard atlas package and import it:\n\n' +
-        '  npm i us-atlas\n' +
-        '  import us from "us-atlas/states-albers-10m.json";\n\n' +
-        '  // or for world maps:\n' +
-        '  npm i world-atlas\n' +
-        '  import world from "world-atlas/countries-110m.json";\n\n' +
-        'Then pass it as geo.features:\n\n' +
-        '  { type: "map", geo: { features: us }, data: [...], encoding: { ... } }',
-    );
-  }
+function hasRegionGeometry(geometry: GeoJSON.Geometry | null): boolean {
+  return (
+    geometry?.type === 'Polygon' ||
+    geometry?.type === 'MultiPolygon' ||
+    (geometry?.type === 'GeometryCollection' && geometry.geometries.some(hasRegionGeometry))
+  );
+}
 
-  const topo = geo.features as Record<string, unknown>;
-  if (typeof topo !== 'object' || topo === null || topo.type !== 'Topology' || !topo.objects) {
-    throw new Error(
-      'Map spec error: geo.features must be a valid TopoJSON Topology ' +
-        '(expected an object with type: "Topology" and an "objects" property).\n\n' +
-        'Make sure you are passing the full TopoJSON file, not a GeoJSON FeatureCollection. ' +
-        'Atlas packages like us-atlas and world-atlas export TopoJSON by default:\n\n' +
-        '  npm i us-atlas\n' +
-        '  import us from "us-atlas/states-albers-10m.json";\n' +
-        '  { type: "map", geo: { features: us }, ... }',
-    );
-  }
-
-  const objects = topo.objects as Record<string, unknown>;
-  if (Object.keys(objects).length === 0) {
-    throw new Error(
-      'Map spec error: geo.features.objects is empty (no geometry collections found). ' +
-        'The TopoJSON file must contain at least one named geometry collection.',
-    );
-  }
-
-  return topo as unknown as Topology;
+function windingRepairWarning(rewound: Array<string | number>): CompileWarning {
+  const featureIds = rewound.slice(0, 5);
+  return {
+    code: 'WINDING_REPAIRED',
+    message: `Repaired ring winding for ${rewound.length} feature(s): ${featureIds.join(', ')}.`,
+    context: { featureIds, count: rewound.length },
+  };
 }
 
 export const GEO_MAP_KIND = {
@@ -338,8 +317,10 @@ function compileGeoMapImpl(
     options.onWarn,
   );
 
-  // 2. Validate geo features
-  const topology = validateGeoFeatures(mapSpec.geo);
+  // 2. Infer from the authored extent before conversion can change the measured bounds.
+  const projectionSpec = mapSpec.geo.projection ?? resolveDefaultProjection(mapSpec.geo.features);
+  const { topology, rewound } = resolveMapTopology(mapSpec.geo.features, mapSpec.geo);
+  const compileWarnings = options.dev && rewound.length ? [windingRepairWarning(rewound)] : [];
 
   // Resolve watermark. Like a chart's, the default brand band auto-hides on
   // containers under 200px tall (compile/display-defaults.ts watermarkResolver):
@@ -424,22 +405,26 @@ function compileGeoMapImpl(
       'GEO_INSET_SPACE',
       'No positive geographic frame is available for the authored insets.',
     );
-  // 6. Parse TopoJSON -> GeoJSON
+  // 6. Decode the resolved topology for the main view and its optional fit object.
   const viewsEnabled =
     mapSpec.geo.objectKey !== undefined ||
     mapSpec.geo.fitObjectKey !== undefined ||
     mapSpec.geo.sourcePlane !== undefined ||
     !!mapSpec.geo.detailLayers?.length ||
     !!mapSpec.geo.insets?.length;
-  const viewSources = viewsEnabled ? resolveGeoViewSources(mapSpec.geo) : undefined;
-  const objectKey = viewSources?.primary.objectKey ?? Object.keys(topology.objects)[0];
-  const geoCollection =
-    viewSources?.primary.collection ??
-    topoFeature(topology, topology.objects[objectKey] as GeometryCollection);
-  const insetSelection = viewSources
-    ? selectGeoInsetFeatures(geoCollection.features, mapSpec.geo.insets ?? [])
+  const primary = decodeTopologyViewSource(topology, mapSpec.geo.objectKey);
+  const viewSources = viewsEnabled
+    ? resolveGeoViewSources(
+        { ...mapSpec.geo, features: topology, projection: projectionSpec },
+        primary,
+      )
     : undefined;
-  const geoFeatures = geoCollection.features;
+  const objectKey = primary.objectKey;
+  const geoCollection = primary.collection;
+  const geoFeatures = geoCollection.features.filter(({ geometry }) => hasRegionGeometry(geometry));
+  const insetSelection = viewSources
+    ? selectGeoInsetFeatures(geoFeatures, mapSpec.geo.insets ?? [])
+    : undefined;
   // Nothing drawable still has data to describe: the alt text names it.
   const description =
     spec.a11y &&
@@ -453,11 +438,8 @@ function compileGeoMapImpl(
     authoredDescription ??
     describeGeoMap(geoFeatures.length, mapSpec.encoding.color, mapSpec.points?.data.length ?? 0);
   if ((fullArea.width <= 0 || fullArea.height <= 0) && !hasGeoLabels(mapSpec)) {
-    return emptyLayout(chrome, theme, options, watermark, emptyAltText);
+    return emptyLayout(chrome, theme, options, watermark, emptyAltText, compileWarnings);
   }
-
-  // 7. Compile warnings
-  const compileWarnings: CompileWarning[] = [];
 
   // Join before measuring keys; missingness does not depend on projection.
   // Join data to features (skip when no key channel, e.g. basemap-only mode)
@@ -512,7 +494,7 @@ function compileGeoMapImpl(
       viewport: { width: options.width, height: options.height },
     });
   const emptyWithLabels = () => {
-    const empty = emptyLayout(chrome, theme, options, watermark, emptyAltText);
+    const empty = emptyLayout(chrome, theme, options, watermark, emptyAltText, compileWarnings);
     if (preparedLabels) {
       labelDiagnostic(
         'MAP_LABEL_FRAME_UNFIT',
@@ -1080,7 +1062,6 @@ function compileGeoMapImpl(
   // 9. Projection + path generator
   // When points are present, inset the projection by the max point radius so
   // circles at the geographic edges don't get clipped by the viewBox.
-  const projectionSpec = mapSpec.geo.projection ?? resolveDefaultProjection(topology);
   const projectionType = projectionName(projectionSpec);
   // Dev-only: identity is the only correct answer for a pre-projected atlas, so
   // the inference is a note about what happened, not a problem to fix. Warning
@@ -1089,7 +1070,7 @@ function compileGeoMapImpl(
     compileWarnings.push({
       code: 'PROJECTION_INFERRED',
       message:
-        'No geo.projection was given and the topology looks pre-projected (its bounding box is ' +
+        'No geo.projection was given and the boundary source looks pre-projected (its bounding box is ' +
         'outside longitude/latitude range), so projection: "identity" was inferred. ' +
         'Set geo.projection explicitly to silence this.',
       context: { projection: projectionType },
@@ -1188,7 +1169,7 @@ function compileGeoMapImpl(
 
   // 10. Check winding order (skip for identity: geoArea uses spherical math
   // and gives false positives on planar pre-projected coordinates)
-  if (projectionType !== 'identity') {
+  if (mapSpec.geo.rewind === false && projectionType !== 'identity') {
     for (const feat of geoFeatures) {
       const area = geoArea(feat);
       if (area > 2 * Math.PI) {
@@ -1200,8 +1181,8 @@ function compileGeoMapImpl(
           code: 'INVERTED_WINDING',
           message:
             `Feature "${name}" has inverted winding order (geoArea > 2π). ` +
-            'This usually means the exterior ring is wound clockwise (RFC 7946) instead of ' +
-            'counter-clockwise (d3-geo convention). Fix with: npx topojson-rewind your-file.json',
+            'For regions smaller than a hemisphere, d3-geo expects a clockwise exterior ring. ' +
+            'Enable geo.rewind to repair it.',
           context: { featureId: feat.id, featureName: name },
         });
       }
@@ -2231,6 +2212,7 @@ function compileGeoMapImpl(
           mapSpec.geo.detailLayers ?? [],
           projection,
           viewSources.context,
+          { rewind: mapSpec.geo.rewind },
         ),
         projectionContext: viewSources.context,
       },
@@ -2431,7 +2413,9 @@ function compileGeoMapImpl(
     return [
       ...features,
       ...(mapSpec.geo.detailLayers ?? []).flatMap((layer) => {
-        const decoded = decodeGeoViewSource(layer.features, layer.objectKey).collection.features;
+        const decoded = decodeGeoViewSource(layer.features, layer.objectKey, {
+          rewind: mapSpec.geo.rewind,
+        }).collection.features;
         const counts = new Map<string, number>();
         for (const feature of decoded)
           if (feature.id !== undefined)
@@ -3070,7 +3054,9 @@ function emptyLayout(
   options: CompileOptions,
   watermark: boolean,
   altText: string,
+  warnings: CompileWarning[],
 ): GeoMapLayout {
+  for (const warning of warnings) options.onWarn?.(warning.message);
   return {
     area: { x: 0, y: 0, width: 0, height: 0 },
     chrome,
@@ -3104,7 +3090,7 @@ function emptyLayout(
     measureText:
       options.measureText ??
       ((text, fontSize) => ({ width: estimateTextWidth(text, fontSize), height: fontSize })),
-    warnings: [],
+    warnings,
     mapSize: { width: 0, height: 0 },
     focus: null,
   };

@@ -1,9 +1,16 @@
-/**
- * Turns the boundaries a map spec carries, TopoJSON or GeoJSON, into the topology
- * the compiler draws, with ring winding repaired for d3-geo.
- */
-
-import type { Topology } from 'topojson-specification';
+import { geoArea } from 'd3-geo';
+import type {
+  Feature,
+  FeatureCollection,
+  GeoJsonProperties,
+  Geometry,
+  Polygon,
+  Position,
+} from 'geojson';
+import { feature as topoFeature } from 'topojson-client';
+import { topology as buildTopology } from 'topojson-server';
+import type { GeometryObject, Topology } from 'topojson-specification';
+import { resolveDefaultProjection } from './projections';
 
 /** How a boundary source is read. */
 export interface MapTopologyOptions {
@@ -28,18 +35,285 @@ export interface ResolvedMapTopology {
   rewound: Array<string | number>;
 }
 
+type GeoJSONSource = FeatureCollection | Feature | Geometry;
+type BoundarySource = Topology | GeoJSONSource;
+
+const HEMISPHERE_AREA = 2 * Math.PI;
+let topologyCache: WeakMap<object, Map<string, ResolvedMapTopology>> | undefined;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function positions(value: unknown, depth: number): boolean {
+  if (!Array.isArray(value)) return false;
+  if (depth === 0) return value.length >= 2 && value.every(Number.isFinite);
+  return value.every((child) => positions(child, depth - 1));
+}
+
+function validArcIndexes(value: unknown, depth: number, arcCount: number): boolean {
+  if (!Array.isArray(value)) return false;
+  if (depth > 0) return value.every((child) => validArcIndexes(child, depth - 1, arcCount));
+  return (
+    value.length > 0 &&
+    value.every((index) => Number.isInteger(index) && index >= -arcCount && index < arcCount)
+  );
+}
+
+function positionLists(value: unknown, depth: number, minimum: number): boolean {
+  if (!Array.isArray(value)) return false;
+  if (depth > 0) return value.every((child) => positionLists(child, depth - 1, minimum));
+  return value.length >= minimum && positions(value, 1);
+}
+
+function validGeometry(value: unknown, arcCount?: number): boolean {
+  if (!isRecord(value)) return false;
+  switch (value.type) {
+    case 'GeometryCollection':
+      return (
+        Array.isArray(value.geometries) &&
+        value.geometries.every((geometry) => validGeometry(geometry, arcCount))
+      );
+    case 'Point':
+      return positions(value.coordinates, 0);
+    case 'MultiPoint':
+      return positions(value.coordinates, 1);
+    case 'LineString':
+      return arcCount === undefined
+        ? positionLists(value.coordinates, 0, 2)
+        : validArcIndexes(value.arcs, 0, arcCount);
+    case 'MultiLineString':
+      return arcCount === undefined
+        ? positionLists(value.coordinates, 1, 2)
+        : validArcIndexes(value.arcs, 1, arcCount);
+    case 'Polygon':
+      return arcCount === undefined
+        ? positionLists(value.coordinates, 1, 4)
+        : validArcIndexes(value.arcs, 1, arcCount);
+    case 'MultiPolygon':
+      return arcCount === undefined
+        ? positionLists(value.coordinates, 2, 4)
+        : validArcIndexes(value.arcs, 2, arcCount);
+    default:
+      return arcCount !== undefined && value.type === null;
+  }
+}
+
+function isGeoJSONFeature(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    value.type === 'Feature' &&
+    (value.geometry === null || validGeometry(value.geometry))
+  );
+}
+
+/** Check that a boundary source has the geometry structure needed to decode it. */
+export function isMapBoundarySource(source: unknown): source is BoundarySource {
+  if (!isRecord(source)) return false;
+  if (source.type === 'FeatureCollection')
+    return Array.isArray(source.features) && source.features.every(isGeoJSONFeature);
+  if (source.type === 'Feature') return isGeoJSONFeature(source);
+  if (source.type !== 'Topology') return validGeometry(source);
+
+  const { arcs, objects, transform } = source;
+  if (!Array.isArray(arcs) || !isRecord(objects)) return false;
+  if (
+    transform != null &&
+    (!isRecord(transform) || !positions(transform.scale, 0) || !positions(transform.translate, 0))
+  )
+    return false;
+  const geometries = Object.values(objects);
+  return (
+    geometries.length > 0 &&
+    geometries.every((geometry) => validGeometry(geometry, arcs.length)) &&
+    arcs.every((arc) => Array.isArray(arc) && arc.length > 0 && positions(arc, 1))
+  );
+}
+
+function isFeatureId(value: unknown): value is string | number {
+  return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+}
+
+/** Read the canonical id for a GeoJSON feature or its position when no id is supplied. */
+export function geoJSONFeatureId(
+  feature: { id?: unknown; properties?: unknown },
+  idField: string,
+  index: number,
+): string | number {
+  if (isFeatureId(feature.id)) return feature.id;
+  const propertyId = isRecord(feature.properties) ? feature.properties[idField] : undefined;
+  return isFeatureId(propertyId) ? propertyId : String(index);
+}
+
+function rewindPolygon(rings: Position[][]): Position[][] {
+  const repaired = rings.map((ring, index) => {
+    const polygon: Polygon = { type: 'Polygon', coordinates: [ring] };
+    const area = geoArea(polygon);
+    return (index === 0 ? area > HEMISPHERE_AREA : area < HEMISPHERE_AREA)
+      ? [...ring].reverse()
+      : ring;
+  });
+  return repaired.some((ring, i) => ring !== rings[i]) ? repaired : rings;
+}
+
+function rewindGeometry(geometry: Geometry | null): Geometry | null {
+  if (!geometry) return geometry;
+  switch (geometry.type) {
+    case 'Polygon': {
+      const coordinates = rewindPolygon(geometry.coordinates);
+      return coordinates === geometry.coordinates ? geometry : { ...geometry, coordinates };
+    }
+    case 'MultiPolygon': {
+      const coordinates = geometry.coordinates.map(rewindPolygon);
+      return coordinates.some((polygon, i) => polygon !== geometry.coordinates[i])
+        ? { ...geometry, coordinates }
+        : geometry;
+    }
+    case 'GeometryCollection': {
+      const geometries = geometry.geometries.map((member) => rewindGeometry(member) ?? member);
+      return geometries.some((member, i) => member !== geometry.geometries[i])
+        ? { ...geometry, geometries }
+        : geometry;
+    }
+    default:
+      return geometry;
+  }
+}
+
+function repairFeature(
+  feature: Feature<Geometry | null>,
+  id: string | number,
+  rewound: ResolvedMapTopology['rewound'],
+): Feature<Geometry | null> {
+  const geometry = rewindGeometry(feature.geometry);
+  if (geometry === feature.geometry) return feature;
+  rewound.push(id);
+  return { ...feature, geometry };
+}
+
+function convertGeoJSON(
+  source: GeoJSONSource,
+  idField: string,
+  rewound: ResolvedMapTopology['rewound'] | undefined,
+): Topology {
+  const features =
+    source.type === 'FeatureCollection'
+      ? source.features
+      : source.type === 'Feature'
+        ? [source]
+        : [{ type: 'Feature', geometry: source, properties: {} } satisfies Feature];
+  const collection: FeatureCollection<Geometry | null> = {
+    type: 'FeatureCollection',
+    features: features.map((feature, index) => {
+      const id = geoJSONFeatureId(feature, idField, index);
+      const repaired = rewound ? repairFeature(feature, id, rewound) : feature;
+      return { ...repaired, id };
+    }),
+  };
+  const topology = buildTopology({ features: collection });
+  return source.bbox ? { ...topology, bbox: source.bbox } : topology;
+}
+
+function restoreTopologyMetadata(
+  original: GeometryObject<GeoJsonProperties>,
+  rebuilt: GeometryObject<GeoJsonProperties>,
+): GeometryObject<GeoJsonProperties> {
+  if (original.type === null || rebuilt.type === null) return original;
+  const shape = { ...original, ...rebuilt };
+  if (original.type === 'GeometryCollection' && rebuilt.type === 'GeometryCollection') {
+    return {
+      ...shape,
+      type: 'GeometryCollection',
+      geometries: rebuilt.geometries.map((geometry, i) =>
+        restoreTopologyMetadata(original.geometries[i], geometry),
+      ),
+    };
+  }
+  return shape;
+}
+
+function repairTopology(
+  source: Topology,
+  idField: string,
+  rewound: ResolvedMapTopology['rewound'],
+): Topology {
+  const objects = Object.entries(source.objects);
+  const inputs = objects.map(([, object]) => {
+    const decoded = topoFeature(source, object);
+    const repair = (feature: Feature, index: number) =>
+      repairFeature(feature, geoJSONFeatureId(feature, idField, index), rewound);
+    return decoded.type === 'FeatureCollection'
+      ? { ...decoded, features: decoded.features.map(repair) }
+      : repair(decoded, 0);
+  });
+  if (!rewound.length) return source;
+  // Numeric input keys let the converter handle any authored object name.
+  const rebuilt = buildTopology(Object.fromEntries(inputs.map((input, index) => [index, input])));
+  return {
+    ...rebuilt,
+    ...(source.bbox ? { bbox: source.bbox } : {}),
+    objects: Object.fromEntries(
+      objects.map(([key, original], index) => [
+        key,
+        restoreTopologyMetadata(original, rebuilt.objects[index]),
+      ]),
+    ),
+  };
+}
+
+function resolveSource(
+  source: BoundarySource,
+  idField: string,
+  rewind: boolean,
+): ResolvedMapTopology {
+  const rewound: ResolvedMapTopology['rewound'] = [];
+  const repair = rewind && resolveDefaultProjection(source) !== 'identity';
+  try {
+    const topology =
+      source.type === 'Topology'
+        ? repair
+          ? repairTopology(source, idField, rewound)
+          : source
+        : convertGeoJSON(source, idField, repair ? rewound : undefined);
+    return { topology, rewound };
+  } catch (cause) {
+    throw new Error('Map spec error: geo.features contains geometry that could not be converted.', {
+      cause,
+    });
+  }
+}
+
 /**
- * Resolve a map's boundary source for the compiler. The result is remembered per
- * source object and options, so a map that re-renders converts its boundaries once.
- *
- * @throws {Error} When the source is not a TopoJSON Topology with at least one object,
- * or a GeoJSON FeatureCollection, Feature or geometry.
+ * Resolve boundaries into a topology, reusing the result for the same source and options.
+ * @throws Error when the boundary source is invalid, conversion fails, or rewind is not boolean.
  */
 export function resolveMapTopology(
-  _features: unknown,
-  _options: MapTopologyOptions = {},
+  features: unknown,
+  options: MapTopologyOptions = {},
 ): ResolvedMapTopology {
-  throw new Error('not implemented');
+  if (!isRecord(options) || (options.rewind !== undefined && typeof options.rewind !== 'boolean'))
+    throw new Error('Map spec error: geo.features conversion requires a boolean rewind option.');
+
+  const idField = typeof options.idField === 'string' ? options.idField : 'id';
+  const rewind = options.rewind !== false;
+  const key = `${rewind ? '+' : '-'}${idField}`;
+  if (isRecord(features)) {
+    // A cache entry is only created for an already validated boundary source.
+    const cached = topologyCache?.get(features)?.get(key);
+    if (cached) return cached;
+  }
+  if (!isMapBoundarySource(features)) {
+    throw new Error(
+      'Map spec error: geo.features must be a valid TopoJSON Topology with at least one object or a GeoJSON FeatureCollection, Feature, or geometry.',
+    );
+  }
+
+  const resolved = resolveSource(features, idField, rewind);
+  topologyCache ??= new WeakMap();
+  const variants = topologyCache.get(features);
+  if (variants) variants.set(key, resolved);
+  else topologyCache.set(features, new Map([[key, resolved]]));
+  return resolved;
 }
 
 /**
@@ -47,8 +321,7 @@ export function resolveMapTopology(
  * whose shared borders are single arcs, and wrong-way rings are reversed. Pass the
  * result as `geo.features` to convert once for many renders.
  *
- * @throws {Error} When the source is not a TopoJSON Topology with at least one object,
- * or a GeoJSON FeatureCollection, Feature or geometry.
+ * @throws Error when the boundary source is invalid, conversion fails, or rewind is not boolean.
  */
 export function toMapTopology(features: unknown, options: MapTopologyOptions = {}): Topology {
   return resolveMapTopology(features, options).topology;
