@@ -1,15 +1,22 @@
 /**
- * Demos for the symbol map page (docs/maps/symbol-map). Each point joins
- * a data row to a region in the map's geography.
+ * Demos for the symbol map page (docs/maps/symbol-map). Points use the
+ * coordinates of an event or join a data row to a region in the geography.
  */
+import { countyPopulation } from "@datasets/county-population";
 import { populationByCountry } from "@datasets/population";
 import { stateEconomies } from "@datasets/state-economies";
-import { stateMedianHouseholdIncome } from "@datasets/state-median-household-income";
 import { statePopulationChange } from "@datasets/state-population-change";
 import { usStateUnemployment } from "@datasets/us-state-unemployment";
+import { usgsEarthquakes202601 } from "@datasets/usgs-earthquakes-2026-01";
 import { sourceOf } from "../source";
 import { defineDemo } from "../types";
-import { SOUTHEAST, southeastStates, usStatesBasemap, worldCountries } from "./geography";
+import {
+  SOUTHEAST,
+  southeastStates,
+  usCounties,
+  usStatesBasemap,
+  worldCountries,
+} from "./geography";
 import { sourceWithGeography } from "./sources";
 import { FIPS_BY_STATE, rowsByFips } from "./state-fips";
 
@@ -58,6 +65,55 @@ export const basicSymbolMap = defineDemo({
     chrome: {
       title: "California's economy is half again the size of Texas's",
       subtitle: "GDP of the ten largest state economies, 2023 ($ trillions)",
+    },
+  },
+});
+
+const BASE_MAGNITUDE = 5.5;
+const earthquakePoints = usgsEarthquakes202601.data.map((quake) => ({
+  ...quake,
+  amplitudeRatio: 10 ** (quake.mag - BASE_MAGNITUDE),
+}));
+const largestMagnitude = Math.max(...earthquakePoints.map(({ mag }) => mag));
+
+/**
+ * Places January 2026 earthquakes by their epicenter coordinates.
+ *
+ * @throws {TypeError} If the demo id or width is invalid.
+ */
+export const earthquakeSymbolMap = defineDemo({
+  id: "maps/symbol-earthquakes",
+  title: "Earthquakes worldwide in January 2026",
+  source: sourceWithGeography(usgsEarthquakes202601, "world"),
+  height: 395,
+  phoneHeight: 435,
+  static: false,
+  spec: {
+    type: "map",
+    geo: { features: worldCountries, projection: "equalEarth", objectKey: "countries" },
+    data: [],
+    encoding: {},
+    points: {
+      data: earthquakePoints,
+      longitude: { field: "lon", type: "quantitative" },
+      latitude: { field: "lat", type: "quantitative" },
+      key: { field: "id", type: "nominal" },
+      size: {
+        field: "amplitudeRatio",
+        type: "quantitative",
+        title: "Relative wave amplitude",
+        format: ".1f",
+        scale: { domain: [0, 10 ** (largestMagnitude - BASE_MAGNITUDE)], range: [0, 16] },
+      },
+      tooltip: [
+        { field: "place", type: "nominal", title: "Location" },
+        { field: "mag", type: "quantitative", title: "Magnitude", format: ".1f" },
+        { field: "date", type: "nominal", title: "Date" },
+      ],
+    },
+    chrome: {
+      title: `The largest earthquake shown was magnitude ${largestMagnitude}`,
+      subtitle: `Earthquakes of magnitude ${BASE_MAGNITUDE} and above, January 2026`,
     },
   },
 });
@@ -156,47 +212,52 @@ export const symbolsOverChoropleth = defineDemo({
   },
 });
 
-const incomeRows = stateMedianHouseholdIncome.data;
-const southeastIncome = incomeRows.filter(({ state_name }) => SOUTHEAST.includes(state_name));
-const highestSoutheastIncome = southeastIncome.toSorted((a, b) => b.income_2024 - a.income_2024)[0];
-if (!highestSoutheastIncome) throw new Error("The income dataset contains no Southeast states.");
-const stateName = { field: "state_name", type: "nominal", title: "State" } as const;
-const income = {
-  field: "income_2024",
-  type: "quantitative",
-  title: "Median household income",
-  format: "$,.0f",
-} as const;
-const incomeSize = { ...income, title: "Income ($)", format: ",.0f" } as const;
-const incomeSubtitle = "Median household income in 2024 (US dollars)";
+const southeastTotals = new Map<string, number>();
+for (const { state, pop2024 } of countyPopulation.data) {
+  if (SOUTHEAST.includes(state)) {
+    southeastTotals.set(state, (southeastTotals.get(state) ?? 0) + pop2024);
+  }
+}
+const southeastPopulation = Array.from(southeastTotals, ([state, pop2024]) => ({ state, pop2024 }));
+const largestSoutheastState = southeastPopulation.reduce((largest, row) =>
+  row.pop2024 > largest.pop2024 ? row : largest,
+);
+const stateNameKey = { field: "state", type: "nominal", title: "State" } as const;
+const residents = { field: "pop2024", type: "quantitative", title: "Residents" } as const;
 
-/** Fixed squares sized by median household income in the Southeast. */
+/**
+ * Draws squares sized by the sum of county population estimates in each Southeast state shown.
+ *
+ * @throws {TypeError} If the demo id or width is invalid.
+ */
 export const squareSymbolMap = defineDemo({
   id: "maps/symbol-square",
-  title: "Median household income in the Southeast",
-  source: sourceWithGeography(stateMedianHouseholdIncome, "us"),
+  title: "Population totals in the Southeast",
+  source: sourceWithGeography(countyPopulation, "us"),
   width: 530,
   height: 390,
+  static: false,
   spec: {
     type: "map",
     geo: { features: southeastStates, idField: "name", projection: "conicEqualArea" },
     data: [],
     encoding: {},
     points: {
-      data: southeastIncome,
-      feature: stateName,
-      key: stateName,
+      data: southeastPopulation,
+      feature: stateNameKey,
+      key: stateNameKey,
       shape: "square",
       size: {
-        ...incomeSize,
-        scale: { domain: [0, highestSoutheastIncome.income_2024], range: [0, 16] },
+        ...residents,
+        format: ".2s",
+        scale: { domain: [0, largestSoutheastState.pop2024], range: [0, 16] },
       },
-      tooltip: [stateName, income],
+      tooltip: [stateNameKey, { ...residents, format: ",d" }],
     },
     legend: { position: "bottom-right" },
     chrome: {
-      title: `${highestSoutheastIncome.state_name} led these ${southeastIncome.length} states in median household income`,
-      subtitle: incomeSubtitle,
+      title: `${largestSoutheastState.state} was the most populous state shown`,
+      subtitle: "Total residents by state, July 2024",
     },
   },
 });
@@ -206,7 +267,6 @@ const populationChangePoints = statePopulationChange.data.map((row) => ({
   direction: row.change < 0 ? "Decline" : "Growth",
 }));
 const statesWithDeclines = statePopulationChange.data.filter(({ change }) => change < 0);
-const stateNameKey = { field: "state", type: "nominal", title: "State" } as const;
 
 /** A shape channel distinguishes states with population growth from states with a decline. */
 export const categoricalSymbolMap = defineDemo({
@@ -214,6 +274,7 @@ export const categoricalSymbolMap = defineDemo({
   title: "Population growth and decline by state",
   source: sourceWithGeography(statePopulationChange, "us"),
   height: 410,
+  static: false,
   spec: {
     type: "map",
     geo: { features: usStatesBasemap, idField: "name", projection: "albersUsa" },
@@ -241,35 +302,53 @@ export const categoricalSymbolMap = defineDemo({
   },
 });
 
-const highestIncome = Math.max(...incomeRows.map(({ income_2024 }) => income_2024));
-const incomeThreshold = 100_000;
-const aboveThreshold = incomeRows.filter(
-  ({ state_name, income_2024 }) =>
-    state_name !== "District of Columbia" && income_2024 > incomeThreshold,
+const countyShapes = usCounties.objects.counties;
+if (countyShapes?.type !== "GeometryCollection") {
+  throw new Error('The county spike map needs a "counties" geometry collection.');
+}
+const countyIds = new Set(countyShapes.geometries.map(({ id }) => id));
+const countyPoints = countyPopulation.data
+  .filter(({ fips }) => countyIds.has(fips))
+  .map(({ fips, county, pop2024 }) => ({ fips, county, pop2024 }));
+const largestCounty = countyPoints.reduce((largest, row) =>
+  row.pop2024 > largest.pop2024 ? row : largest,
 );
+const countyKey = { field: "fips", type: "nominal" } as const;
 
-/** Spike heights show median household income for the 50 states and DC. */
+/**
+ * Sizes spikes by the population of every county with a matching atlas shape.
+ *
+ * @throws {TypeError} If the demo id or width is invalid.
+ */
 export const spikeSymbolMap = defineDemo({
   id: "maps/symbol-spikes",
-  title: "Median household income by state",
-  source: sourceWithGeography(stateMedianHouseholdIncome, "us"),
-  height: 500,
+  title: "Population totals by US county",
+  source: sourceWithGeography(countyPopulation, "us"),
+  caption:
+    "The estimates use newer boundaries than the map for Connecticut and two Alaska census areas. Those areas have no spikes.",
+  height: 505,
+  phoneHeight: 435,
+  static: false,
+  entrance: false,
   spec: {
     type: "map",
-    geo: { features: usStatesBasemap, idField: "name", projection: "albersUsa" },
+    geo: { features: usCounties, objectKey: "counties", projection: "albersUsa", zoom: true },
     data: [],
     encoding: {},
     points: {
-      data: [...incomeRows],
-      feature: stateName,
-      key: stateName,
+      data: countyPoints,
+      feature: countyKey,
+      key: countyKey,
       shape: "spike",
-      size: { ...incomeSize, scale: { domain: [0, highestIncome], range: [0, 60] } },
-      tooltip: [stateName, income],
+      size: { ...residents, format: ".2s", scale: { domain: [0, largestCounty.pop2024] } },
+      tooltip: [
+        { field: "county", type: "nominal", title: "County" },
+        { ...residents, format: ",d" },
+      ],
     },
     chrome: {
-      title: `Median household income topped $${incomeThreshold.toLocaleString("en-US")} in ${aboveThreshold.length} states and DC`,
-      subtitle: incomeSubtitle,
+      title: `${largestCounty.county} had the most residents`,
+      subtitle: "Total residents by county, July 2024",
     },
   },
 });

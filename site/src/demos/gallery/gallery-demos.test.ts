@@ -146,6 +146,9 @@ describe("the gallery's new maps", () => {
         layout.pointMarks.map(({ data, shape }) => [data.state, [data.gain, shape]]),
       ),
     ).toEqual(Object.fromEntries(gains.map((row) => [row.state, [row.net_2022_23, "circle"]])));
+    expect(layout.pointMarks.filter(({ r }) => r < 3).map(({ key, r }) => ({ key, r }))).toEqual(
+      [],
+    );
   });
 });
 

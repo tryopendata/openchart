@@ -2,7 +2,7 @@
 title: Find and load map boundaries
 description: Find a boundary file, match its shapes to the places in your table, and draw an OpenChart map.
 section: maps
-order: 6
+order: 1
 ---
 
 import Demo from "../../../components/demo/Demo.astro";
@@ -249,6 +249,8 @@ To see engine warnings while debugging, import `compileGeoMap` from `@opendata-a
 | The page is slow | The boundary file has more detail than the map can show. Check its size in the browser's Network panel. | Keep only the areas you need and simplify the outlines before serving the file. |
 
 ## Where to go next
+
+The [County and city maps](/docs/maps/county-map/) guide shows how to use the county file for a state or metro area.
 
 - [Choropleth](/docs/maps/choropleth/) shows how to color areas by a value.
 - [Symbol map](/docs/maps/symbol-map/) places points on top of the boundaries.
