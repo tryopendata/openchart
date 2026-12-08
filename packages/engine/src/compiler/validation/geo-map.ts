@@ -1,5 +1,5 @@
 /** Geographic map spec validation. */
-import { jsonPointer } from '@opendata-ai/openchart-core';
+import { DIVERGING_PALETTES, jsonPointer } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../../data/finite-number';
 import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
 import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
@@ -60,17 +60,49 @@ function checkMapColorFields(
     });
 }
 
+function mapMidpointProblem(
+  scale: Record<string, unknown>,
+  channelType: unknown,
+): string | undefined {
+  const { domainMid, range, scheme, type } = scale;
+  if (domainMid === undefined) return undefined;
+  if (typeof domainMid !== 'number' || !Number.isFinite(domainMid))
+    return 'domainMid must be a finite number.';
+  if (channelType !== 'quantitative') return 'domainMid requires a quantitative color channel.';
+  if (type === 'threshold') return 'domainMid cannot be combined with authored threshold breaks.';
+  if (type === 'log' && domainMid <= 0) return 'domainMid must be positive on a log scale.';
+  const domain = mapColorDomain(scale.domain);
+  if (domain && (domainMid <= domain[0] || domainMid >= domain[1]))
+    return 'domainMid must lie strictly inside the authored domain.';
+  const divergingScheme = typeof scheme === 'string' && Object.hasOwn(DIVERGING_PALETTES, scheme);
+  if (!divergingScheme && (scheme !== undefined || !Array.isArray(range) || !range.length))
+    return 'domainMid requires a diverging scheme or an explicit color range.';
+  return undefined;
+}
+
 function checkMapColorScale(
   channel: Record<string, unknown>,
   rows: unknown,
   channelPath: string[],
   errors: ValidationError[],
 ) {
-  checkMapSchemeName(channel, channelPath, errors);
   const scale = object(channel.scale);
-  if (!scale || channel.type !== 'quantitative' || typeof channel.field !== 'string') return;
-  const { type } = scale;
+  if (!scale) return;
   const path = jsonPointer(...channelPath, 'scale');
+  const midpointProblem = mapMidpointProblem(scale, channel.type);
+  if (midpointProblem) {
+    const { domainMid } = scale;
+    errors.push({
+      path: `${path}/domainMid`,
+      code: typeof domainMid === 'number' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: midpointProblem,
+      suggestion: 'Correct or omit domainMid.',
+    });
+    return;
+  }
+  checkMapSchemeName(channel, channelPath, errors);
+  if (channel.type !== 'quantitative' || typeof channel.field !== 'string') return;
+  const { type } = scale;
   if (
     type !== undefined &&
     type !== 'quantize' &&

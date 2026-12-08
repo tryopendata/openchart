@@ -734,9 +734,11 @@ function compileGeoMapImpl(
           ...pointColor,
           scale: {
             ...pointColor.scale,
-            type: isContinuousScaleType(pointColor.scale?.type)
-              ? pointColor.scale.type
-              : 'quantile',
+            type:
+              pointColor.scale?.domainMid !== undefined ||
+              isContinuousScaleType(pointColor.scale?.type)
+                ? pointColor.scale?.type
+                : 'quantile',
           },
         }
       : undefined;
