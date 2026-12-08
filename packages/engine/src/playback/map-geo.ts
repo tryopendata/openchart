@@ -11,6 +11,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { GEO_MAP_KIND, GEO_MAP_WRONG_TYPE } from '../geo/compile-geo-map';
 import { isPointFeatureKey } from '../geo/point-anchors';
+import { pointShapeDomain } from '../geo/point-shapes';
 import type { NormalizedGeoMapSpec } from '../geo/types';
 import { type PreparedMapSpec, prepareMapSpec, seriesTime } from './map-run';
 import {
@@ -47,6 +48,8 @@ export interface GeoPlaybackContext {
   names: Map<string, string>;
   /** Data key per feature id, the reverse of `scales.featureIds`. */
   keys: Map<string, string>;
+  /** Point keys rendered as spikes by the base layout, including inset views. */
+  spikeKeys: ReadonlySet<string>;
 }
 
 function pointChannels(points: GeoMapPointsLayer): PlaybackChannel[] {
@@ -183,8 +186,19 @@ export function geoFrameSpec(plan: GeoPlan, t: number, holdPoints: boolean): unk
   const frame: Record<string, unknown> = { ...expanded };
   if (plan.features) frame.data = rowsAtPlayhead(plan.features, t, true);
   if (plan.points) {
+    const authored = expanded.points as GeoMapPointsLayer;
+    const points = plan.prepared.normalized.points;
+    const shape = points?.shape;
     frame.points = {
-      ...(expanded.points as GeoMapPointsLayer),
+      ...authored,
+      ...(points && shape && typeof shape === 'object'
+        ? {
+            shape: {
+              ...shape,
+              scale: { ...shape.scale, domain: pointShapeDomain(shape, points.data) },
+            },
+          }
+        : {}),
       data: rowsAtPlayhead(plan.points, t, !holdPoints),
     };
   }
@@ -206,5 +220,9 @@ export function geoPlaybackContext(
     if (mark.name) names.set(String(mark.id), mark.name);
   }
   const keys = new Map([...scales.featureIds].map(([key, id]) => [String(id), key]));
-  return { plan, scales, periodLabels, names, keys, locale: layout.theme.locale };
+  const pointMarks = layout.views?.flatMap((view) => view.pointMarks) ?? layout.pointMarks;
+  const spikeKeys = new Set(
+    pointMarks.filter(({ shape }) => shape === 'spike').map(({ key }) => key),
+  );
+  return { plan, scales, periodLabels, names, keys, spikeKeys, locale: layout.theme.locale };
 }

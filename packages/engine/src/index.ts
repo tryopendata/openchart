@@ -247,6 +247,8 @@ export { geoColorKeyPosition } from './geo/color-key';
 export type { MapTopologyOptions } from './geo/feature-source';
 export { toMapTopology } from './geo/feature-source';
 export { resolveGeoOverlay } from './geo/overlay-layout';
+/** Point symbol geometry in map-local coordinates. */
+export { pointShapeBounds, pointShapeContains, pointShapePath } from './geo/point-shapes';
 export type { GeoReaderIndex, GeoReaderRecord } from './geo/reader-index';
 export { buildGeoReaderIndex, queryGeoReaderRecords } from './geo/reader-index';
 export type { SpecRepair } from './migration/v8';

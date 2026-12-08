@@ -3,6 +3,7 @@ import type {
   EncodingChannel,
   GeoCalloutNoteSlot,
   GeoLabelCandidate,
+  GeoMapPointMark,
   GeoTextBlock,
   MeasureTextFn,
   ResolvedTheme,
@@ -20,8 +21,10 @@ import { measureGeoKeyText } from './layout';
 import {
   GEO_CALLOUT_CANDIDATE_LIMIT,
   GEO_TEXT_CANDIDATE_LIMIT,
+  type GeoSymbolObstacle,
   resolveGeoOverlay,
 } from './overlay-layout';
+import { pointMarkBounds } from './point-shapes';
 import type { NormalizedGeoMapSpec } from './types';
 
 export interface PreparedGeoLabels {
@@ -218,12 +221,25 @@ export function prepareGeoLabels(
   };
 }
 
+function pointLabelObstacle(point: GeoMapPointMark): GeoSymbolObstacle {
+  const center = { x: point.cx, y: point.cy };
+  if (point.shape === 'circle') return { center, radius: point.r };
+  const { width, height, y } = pointMarkBounds(point);
+  return {
+    center,
+    radius: Math.hypot(width, height) / 2,
+    ...(point.shape === 'spike' || point.shape === 'triangle'
+      ? { offsetY: y - point.cy + height / 2 }
+      : {}),
+  };
+}
+
 /** Bind prepared text to the single fitted projection and resolve its base view. */
 export function compilePreparedGeoLabels(
   prepared: PreparedGeoLabels,
   features: GeoJSON.Feature[],
   projection: import('./label-geometry').LabelProjection | undefined,
-  points: import('@opendata-ai/openchart-core').GeoMapPointMark[],
+  points: GeoMapPointMark[],
   area: import('@opendata-ai/openchart-core').Rect,
   obstacles: import('@opendata-ai/openchart-core').Rect[],
   noteY: number,
@@ -231,7 +247,11 @@ export function compilePreparedGeoLabels(
   viewId = 'root',
   layerIds: ReadonlySet<string> = new Set(),
 ): import('@opendata-ai/openchart-core').GeoLabelsBundle {
-  const pointById = new Map(points.map((point) => [String(point.key), point]));
+  const pointObstacles = points.map((point) => ({
+    point,
+    obstacle: pointLabelObstacle(point),
+  }));
+  const pointById = new Map(pointObstacles.map((entry) => [String(entry.point.key), entry]));
   const candidates = prepared.candidates.map((candidate) => {
     if (
       (candidate.anchor.viewId && candidate.anchor.viewId !== viewId) ||
@@ -239,10 +259,12 @@ export function compilePreparedGeoLabels(
     )
       return { ...candidate, geometryId: undefined, resolvedAnchor: undefined };
     if (candidate.anchor.kind === 'point') {
-      const point = pointById.get(String(candidate.anchor.id));
+      const entry = pointById.get(String(candidate.anchor.id));
+      if (!entry) return candidate;
       return {
         ...candidate,
-        ...(point ? { resolvedAnchor: { x: point.cx, y: point.cy }, anchorRadius: point.r } : {}),
+        resolvedAnchor: { x: entry.point.cx, y: entry.point.cy },
+        anchorRadius: entry.obstacle.radius,
       };
     }
     if (candidate.anchor.kind === 'coordinate' && projection) {
@@ -290,10 +312,7 @@ export function compilePreparedGeoLabels(
     markerRadius: prepared.markerRadius,
     ...(points.length
       ? {
-          symbolObstacles: points.map((point) => ({
-            center: { x: point.cx, y: point.cy },
-            radius: point.r,
-          })),
+          symbolObstacles: pointObstacles.map(({ obstacle }) => obstacle),
         }
       : {}),
     viewport: { x: 0, y: 0, width: Math.max(0, area.width), height: Math.max(0, area.height) },
