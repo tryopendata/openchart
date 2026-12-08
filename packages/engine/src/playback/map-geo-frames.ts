@@ -1,9 +1,10 @@
 /**
- * Geo map frames at a playhead: each joined feature's fill (stepped class colors, with the
- * RFC 3.5 crossfade to and from no data) and each point's radius, fill and fade, read back
+ * Geo map frames at a playhead: each joined feature's fill (with the crossfade to and
+ * from no data) and each point's radius, fill and fade, read back
  * from the frozen scales. Accessible labels carry the values of the nearest period.
  */
 import type { GeoMapPointsLayer } from '@opendata-ai/openchart-core';
+import { mapColorPaint } from '../geo/color-scale';
 import type { GeoPlaybackContext } from './map-geo';
 import { contextRow, type MapSeries, SHOWN_PRESENCE } from './map-series';
 import type { GeoMapFrozenScales, MapFillFrame, MapPointFrame } from './map-types';
@@ -26,9 +27,7 @@ export function geoValueText(
 }
 
 /**
- * One feature's paint for a value at a presence. Class colors step (a blend would show a
- * color the legend doesn't have), so a feature entering or leaving keeps its held class
- * color and fades it over the no-data treatment instead.
+ * One feature's paint for a value at a presence, with its held color fading over no data.
  */
 function featurePaint(
   scales: GeoMapFrozenScales,
@@ -39,16 +38,18 @@ function featurePaint(
   const noData = { fill: scales.neutralFill, noData: true };
   if (!classScale || !Number.isFinite(value) || presence <= 0) return noData;
   const shown = presence >= SHOWN_PRESENCE;
-  const classed = {
-    fill: classScale.color(value),
+  const paint = {
+    fill: mapColorPaint(classScale)(value),
     noData: !shown,
-    ...(shown ? { binIndex: classScale.binIndex(value) } : {}),
+    ...(shown && classScale.kind === 'classed'
+      ? { binIndex: classScale.classes.binIndex(value) }
+      : {}),
   };
-  if (presence >= 1) return classed;
-  return { ...classed, fade: { opacity: presence, noDataFill: scales.neutralFill } };
+  if (presence >= 1) return paint;
+  return { ...paint, fade: { opacity: presence, noDataFill: scales.neutralFill } };
 }
 
-/** Each joined feature's fill at `t`: its class while shown, the no-data fill otherwise. */
+/** Each joined feature's fill at `t` from the frozen color scale. */
 export function geoFillsAt(context: GeoPlaybackContext, t: number): MapFillFrame[] {
   const { plan, scales, names } = context;
   const series = plan.features;

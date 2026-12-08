@@ -39,6 +39,7 @@
       },
       "devDependencies": {
         "@ladle/react": "^5.1.1",
+        "@types/geojson": "^7946.0.16",
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "us-atlas": "^3.0.1",
@@ -66,6 +67,7 @@
       "version": "9.13.0",
       "dependencies": {
         "@opendata-ai/openchart-core": "workspace:*",
+        "@types/topojson-specification": "^1.0.5",
         "d3-array": "^3.2.0",
         "d3-format": "^3.1.2",
         "d3-geo": "^3.1.0",
@@ -89,7 +91,6 @@
         "@types/d3-time": "^3.0.4",
         "@types/topojson-client": "^3.1.0",
         "@types/topojson-server": "^3.0.4",
-        "@types/topojson-specification": "^1.0.5",
       },
     },
     "packages/react": {

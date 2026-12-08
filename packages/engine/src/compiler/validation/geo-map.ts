@@ -1,5 +1,7 @@
 /** Geographic map spec validation. */
 import { jsonPointer } from '@opendata-ai/openchart-core';
+import { finiteNumber } from '../../data/finite-number';
+import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
 import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
@@ -14,6 +16,82 @@ function object(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+}
+
+function hasNonpositiveLogValue(scale: Record<string, unknown>, rows: unknown, field: string) {
+  const bounds = [...(mapColorDomain(scale.domain) ?? []), scale.domainMin, scale.domainMax];
+  return (
+    bounds.some((value) => typeof value === 'number' && value <= 0) ||
+    (Array.isArray(rows) && rows.some((row) => (finiteNumber(object(row)?.[field]) ?? 1) <= 0))
+  );
+}
+
+function checkMapColorFields(
+  scale: Record<string, unknown>,
+  path: string,
+  errors: ValidationError[],
+) {
+  const { type, domainMin, domainMax, range, exponent } = scale;
+  const invalid = (key: string, message: string) =>
+    errors.push({
+      path: path + key,
+      code: 'INVALID_TYPE',
+      message,
+      suggestion: 'Correct or omit this scale setting.',
+    });
+  if (
+    range !== undefined &&
+    (!Array.isArray(range) || range.some((color) => typeof color !== 'string'))
+  )
+    invalid('/range', 'Use an array of color strings for range.');
+  if (type === 'pow' && exponent !== undefined && !Number.isFinite(exponent))
+    invalid('/exponent', 'Use a finite numeric power exponent.');
+  if ([domainMin, domainMax].some((end) => end !== undefined && !Number.isFinite(end))) {
+    invalid('', 'Use finite numbers for domainMin and domainMax.');
+    return;
+  }
+  const domain = isContinuousScaleType(type) ? mapColorDomain(scale.domain) : undefined;
+  if (Number(domainMin) >= Number(domainMax) || (domain && domain[0] > domain[1]))
+    errors.push({
+      path,
+      code: 'INVALID_VALUE',
+      message: 'Color bounds are out of order.',
+      suggestion: 'Put the lower bound first.',
+    });
+}
+
+function checkMapColorScale(
+  channel: Record<string, unknown>,
+  rows: unknown,
+  channelPath: string[],
+  errors: ValidationError[],
+) {
+  checkMapSchemeName(channel, channelPath, errors);
+  const scale = object(channel.scale);
+  if (!scale || channel.type !== 'quantitative' || typeof channel.field !== 'string') return;
+  const { type } = scale;
+  const path = jsonPointer(...channelPath, 'scale');
+  if (
+    type !== undefined &&
+    type !== 'quantize' &&
+    type !== 'quantile' &&
+    type !== 'threshold' &&
+    !isContinuousScaleType(type)
+  ) {
+    errors.push({
+      path: `${path}/type`,
+      code: typeof type === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: 'Unsupported quantitative map color scale.',
+      suggestion: 'Use quantize, quantile, threshold, linear, log, sqrt or pow.',
+    });
+  } else if (type === 'log' && hasNonpositiveLogValue(scale, rows, channel.field)) {
+    errors.push({
+      path: `${path}/type`,
+      code: 'INVALID_VALUE',
+      message: `Log color scale for "${channel.field}" requires positive values and bounds.`,
+      suggestion: 'Use positive values and bounds, or another scale type.',
+    });
+  } else checkMapColorFields(scale, path, errors);
 }
 
 function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {
@@ -236,16 +314,11 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   // Map color channels resolve scale.scheme against the sequential palettes
   // with a silent fallback to the theme's default sequential ramp (blue unless set);
   // reject unsupported names here instead.
-  const mapEncoding = spec.encoding as Record<string, unknown>;
-  if (mapEncoding.color && typeof mapEncoding.color === 'object') {
-    checkMapSchemeName(mapEncoding.color as Record<string, unknown>, ['encoding', 'color'], errors);
-  }
-  if (spec.points && typeof spec.points === 'object') {
-    const pointsLayer = spec.points as Record<string, unknown>;
-    if (pointsLayer.color && typeof pointsLayer.color === 'object') {
-      checkMapSchemeName(pointsLayer.color as Record<string, unknown>, ['points', 'color'], errors);
-    }
-  }
+  const pointsLayer = object(spec.points);
+  const featureColor = object(object(spec.encoding)?.color);
+  const pointColor = object(pointsLayer?.color);
+  if (featureColor) checkMapColorScale(featureColor, spec.data, ['encoding', 'color'], errors);
+  if (pointColor) checkMapColorScale(pointColor, pointsLayer?.data, ['points', 'color'], errors);
 
   // Validate geo.focus if present
   if ('focus' in geo && geo.focus !== undefined && geo.focus !== null) {
@@ -674,9 +747,16 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
       if (key === 'detailLayers') {
         if (!entry.features)
           fail(`${path}/features`, 'A detail layer requires an explicit geometry source.');
+        else if (!isMapBoundarySource(entry.features))
+          fail(
+            `${path}/features`,
+            'A detail layer source must be a TopoJSON Topology with at least one object, or a GeoJSON FeatureCollection, Feature, or geometry.',
+          );
         for (const name of ['objectKey', 'sourcePlane'])
           if (entry[name] !== undefined && !string(entry[name]))
             fail(`${path}/${name}`, `${name} must be a nonempty string.`);
+        if (string(entry.objectKey) && object(entry.features)?.type !== 'Topology')
+          fail(`${path}/objectKey`, 'objectKey can only select a named TopoJSON object.');
         if (!finite(entry.minZoom) || entry.minZoom < 1)
           fail(`${path}/minZoom`, 'minZoom must be finite and at least 1.');
         if (

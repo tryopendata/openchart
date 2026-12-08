@@ -1,4 +1,128 @@
-import type { ClassScale } from '../legend/continuous';
+import {
+  type ContinuousLegendTick,
+  computeFieldFormatContext,
+  defaultNumberFormatter,
+  type EncodingChannel,
+  estimateTextWidth,
+  type ResolvedTheme,
+  resolveNumberFormatter,
+} from '@opendata-ai/openchart-core';
+import {
+  type ClassScale,
+  CONTINUOUS_BAR_HEIGHT,
+  CONTINUOUS_BINNED_BAR_HEIGHT,
+  type ContinuousLegendContent,
+} from '../legend/continuous';
+import type { MapColorScale } from './color-scale';
+
+/** Builds a map legend from the scale that paints its marks. */
+export function mapColorLegendContent(
+  values: number[],
+  channel: EncodingChannel,
+  scale: MapColorScale | undefined,
+  theme: ResolvedTheme,
+  availableWidth: number,
+): ContinuousLegendContent | null {
+  const preferred = Math.min(220, Math.max(160, Math.round(availableWidth * 0.4)));
+  const barWidth = Math.min(preferred, Math.floor(availableWidth));
+  if (!scale || barWidth <= 0) return null;
+  const context = { ...computeFieldFormatContext(values), locale: theme.locale };
+  const format = resolveNumberFormatter(channel.format, context) ?? defaultNumberFormatter(context);
+  if (scale.kind === 'continuous') {
+    const { ramp } = scale;
+    return {
+      mode: 'gradient',
+      barWidth,
+      barHeight: CONTINUOUS_BAR_HEIGHT,
+      colorStops: ramp.stops,
+      bins: [],
+      ...mapLegendLabels(
+        clearRampTicks(ramp.ticks, (value) => ramp.position(value) * barWidth, format, theme),
+        (value) => ramp.position(value) * barWidth,
+        format,
+        theme,
+        barWidth,
+      ),
+    };
+  }
+  const { classes } = scale;
+  const width = barWidth / classes.colors.length;
+  return {
+    mode: 'binned',
+    barWidth,
+    barHeight: CONTINUOUS_BINNED_BAR_HEIGHT,
+    colorStops: [],
+    bins: classes.colors.map((color, index) => ({ x: index * width, width, color })),
+    ...mapLegendLabels(classes.breaks, (_, index) => (index + 1) * width, format, theme, barWidth),
+  };
+}
+
+const RAMP_LABEL_GAP = 6;
+
+/**
+ * The ramp ticks whose labels fit on one row: both domain ends always, and each
+ * interior value only when its label clears its kept neighbor and the high end.
+ */
+function clearRampTicks(
+  values: number[],
+  position: (value: number) => number,
+  format: (value: number) => string,
+  theme: ResolvedTheme,
+): number[] {
+  if (values.length < 3) return values;
+  const fontSize = theme.fonts.sizes.small;
+  const widthOf = (value: number) =>
+    estimateTextWidth(format(value), fontSize, theme.fonts.weights.normal);
+  const last = values[values.length - 1];
+  const lastLeft = position(last) - widthOf(last);
+  const kept = [values[0]];
+  let keptRight = position(values[0]) + widthOf(values[0]);
+  for (const value of values.slice(1, -1)) {
+    const half = widthOf(value) / 2;
+    const center = position(value);
+    if (center - half < keptRight + RAMP_LABEL_GAP) continue;
+    if (center + half > lastLeft - RAMP_LABEL_GAP) continue;
+    kept.push(value);
+    keptRight = center + half;
+  }
+  return [...kept, last];
+}
+
+function mapLegendLabels(
+  values: number[],
+  position: (value: number, index: number) => number,
+  format: (value: number) => string,
+  theme: ResolvedTheme,
+  barWidth: number,
+) {
+  const fontSize = theme.fonts.sizes.small;
+  const rowHeight = Math.ceil(fontSize * 1.3);
+  const rowEnds: number[] = [];
+  const ticks = values.map((value, index): ContinuousLegendTick => {
+    const label = format(value);
+    const x = position(value, index);
+    const width = estimateTextWidth(label, fontSize, theme.fonts.weights.normal);
+    const anchor = x - width / 2 < 0 ? 'start' : x + width / 2 > barWidth ? 'end' : 'middle';
+    const left = x - (anchor === 'middle' ? width / 2 : anchor === 'end' ? width : 0);
+    let row = rowEnds.findIndex((end) => end + 6 <= left);
+    if (row < 0) row = rowEnds.length;
+    rowEnds[row] = left + width;
+    return { value, label, x, anchor, ...(row > 0 ? { offsetY: row * rowHeight } : {}) };
+  });
+  return { ticks, labelRows: Math.max(1, rowEnds.length) };
+}
+
+/** Describes the ramp extent or the full set of class intervals for map alt text. */
+export function mapColorScaleDescription(
+  scale: MapColorScale,
+  format: (value: number) => string,
+): string {
+  if (scale.kind === 'continuous') {
+    const [lo, hi] = scale.ramp.domain;
+    return `Color ramp from ${format(lo)} to ${format(hi)}`;
+  }
+  return `Color ranges: ${scale.classes.colors.map((_, index) => classIntervalText(scale.classes, index, format)).join('; ')}`;
+}
 
 /** d3 threshold classes include their lower edge and exclude their upper edge. */
 export function classIntervalText(

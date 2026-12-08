@@ -1,8 +1,9 @@
 # Maps
 
 Choropleth and point (bubble) maps compiled from TopoJSON or GeoJSON boundaries.
-This page covers boundary sources, projection inference, the shared class scale
-between fills and the legend, legend anatomy, hover semantics, and point layers.
+This page covers boundary sources, projection inference, the class scale shared
+between fills and the legend, continuous ramps, legend anatomy, hover semantics,
+and point layers.
 For US state tile grids (not geographic projections), see the tilemap
 section at the end of this page.
 
@@ -145,12 +146,31 @@ than arbitrary quantile cutoffs. Default class count is 5
 only apply when authored explicitly (`scale: { type: 'quantile' }`) — quantile
 redistributes colors based on the data's own distribution, which is the
 right call for skewed data but not a sensible default, since it moves class
-boundaries every time the data changes.
+boundaries every time the data changes. A quantitative `points.color` with no
+`scale.type` is the exception and classes by `quantile`.
 
 A diverging color scheme over a domain that straddles zero is classed
 symmetrically around zero: bin count is forced odd and centered so the
 middle class always represents "near zero," with that middle break labeled
 explicitly.
+
+## Continuous ramps
+
+Set `scale.type` to `linear`, `log`, `sqrt` or `pow` on quantitative
+`encoding.color` or `points.color` to get a continuous ramp and a gradient key.
+For `pow`, set `scale.exponent` to control the curve. The default exponent is 1.
+
+Use classes when readers need to look up a value range in the key, or a continuous
+ramp when you want to show gradual variation across the map. Use `log` for
+positive values that span orders of magnitude.
+
+Set `scale.domain` to `[min, max]` to fix both ends of the ramp. If you omit it,
+`scale.domainMin` and `scale.domainMax` can fix either end, and the data supplies
+each remaining bound. Values outside the domain take the nearest end color.
+Both the values and the domain bounds must be positive for `log`.
+
+The fills and the key read one scale (`resolveMapColorScale`,
+`packages/engine/src/geo/color-scale.ts`), as the class scale does.
 
 ## Legend anatomy
 
@@ -164,6 +184,12 @@ The continuous/binned legend carries:
 - A **"No data"** swatch, detached to the side of the color bar, shown
   whenever any joined feature lacks a value for the encoded field. Its fill
   is the neutral fill (see below), not part of the color ramp.
+- For a continuous ramp, a gradient bar in place of the swatches, labeled at
+  both ends of the domain and at round values in between.
+
+On a gradient key, `colorKey.activeValue` marks the hovered or pinned value
+when a map reader is enabled. `colorKey.distribution` shows how many values
+fall in each part of the ramp.
 
 ## Fills and borders
 

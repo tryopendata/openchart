@@ -15,6 +15,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
+import { mapTopologyOptions } from './feature-source';
 import { joinDataToFeatures } from './join';
 import { decodeGeoViewSource } from './view-geometry';
 export interface GeoReaderRecord {
@@ -105,10 +106,11 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
     : [...layout.features];
   // Projection clipping affects representation, never the source-place inventory.
   // Decoded with the compiler's options, so GeoJSON features carry the ids the marks carry.
-  const sourceFeatures = decodeGeoViewSource(spec.geo.features, spec.geo.objectKey, {
-    idField: spec.geo.idField,
-    rewind: spec.geo.rewind,
-  }).collection.features;
+  const sourceFeatures = decodeGeoViewSource(
+    spec.geo.features,
+    spec.geo.objectKey,
+    mapTopologyOptions(spec.geo),
+  ).collection.features;
   const sourceCounts = new Map<string, number>();
   for (const feature of sourceFeatures) {
     if (validId(feature.id))

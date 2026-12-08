@@ -37,6 +37,7 @@ const text = (
     value,
     ctx,
   );
+/** Draws the distribution from the map's portable color key descriptor. */
 export function renderStaticGeoColorKeys(
   svg: SVGSVGElement,
   layout: GeoMapLayout,
@@ -66,21 +67,22 @@ export function renderStaticGeoColorKeys(
         ctx,
       ),
     );
-    const bars =
-      key.kind === 'categorical'
-        ? key.categories.map((category, index) => ({
-            count: category.count,
-            color: category.color,
-            label: category.value,
-            x: bounds.x + (index * bounds.width) / Math.max(1, key.categories.length),
-            width: bounds.width / Math.max(1, key.categories.length),
-          }))
-        : key.classes.map((bin, index) => ({
-            ...bin,
-            x: bounds.x + (index * bounds.width) / Math.max(1, key.classes.length),
-            width: bounds.width / Math.max(1, key.classes.length),
-            label: `${bound(bin.lower, '−∞')} to ${bound(bin.upper, '∞')}`,
-          }));
+    const gradient = key.kind === 'gradient';
+    const entries = key.kind === 'categorical' ? key.categories : key.classes;
+    const width = bounds.width / entries.length;
+    const bars = entries.map((entry, index) => {
+      const bin = 'value' in entry ? undefined : entry;
+      return {
+        count: entry.count,
+        color: entry.color,
+        label:
+          'value' in entry
+            ? entry.value
+            : `${bound(entry.lower, '−∞')} to ${bound(entry.upper, '∞')}`,
+        x: gradient && bin ? bin.x : bounds.x + index * width,
+        width: gradient && bin ? bin.width : width,
+      };
+    });
     const max = Math.max(1, ...bars.map((bar) => bar.count));
     const chartY = bounds.y + line * 2 + 4;
     for (const bar of bars) {
@@ -90,7 +92,7 @@ export function renderStaticGeoColorKeys(
         {
           x: bar.x,
           y: chartY + 20 - height,
-          width: Math.max(1, bar.width - 2),
+          width: gradient ? bar.width * 0.92 : Math.max(1, bar.width - 2),
           height,
           fill: bar.color,
         },
@@ -101,6 +103,7 @@ export function renderStaticGeoColorKeys(
         node('title', {}, `${bar.label}: ${count(bar.count)} ${noun.toLowerCase()}`, ctx),
       );
       group.append(rectangle);
+      if (gradient) continue;
       const label = text(
         layout,
         bar.x + bar.width / 2,
@@ -118,6 +121,7 @@ export function renderStaticGeoColorKeys(
     svg.append(group);
   }
 }
+/** Draws selected observations at the marker positions resolved from the color key. */
 export function renderActiveGeoColorKeys(
   parent: SVGElement,
   layout: GeoMapLayout,
