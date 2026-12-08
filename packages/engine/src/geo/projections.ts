@@ -1,4 +1,4 @@
-import type { GeoMapProjection } from '@opendata-ai/openchart-core';
+import type { GeoMapProjection, GeoMapProjectionSpec } from '@opendata-ai/openchart-core';
 import type { GeoIdentityTransform, GeoPermissibleObjects, GeoProjection } from 'd3-geo';
 import { geoAlbersUsa, geoBounds, geoEqualEarth, geoIdentity, geoMercator } from 'd3-geo';
 
@@ -7,13 +7,38 @@ import { geoAlbersUsa, geoBounds, geoEqualEarth, geoIdentity, geoMercator } from
 // empty ocean. Exclude them from the fit; they still render if in view.
 const MERCATOR_FIT_MIN_LAT = -60;
 
+/** The projection name of a spec value, whichever form it takes. */
+export function projectionName(spec: GeoMapProjectionSpec): GeoMapProjection {
+  return typeof spec === 'string' ? spec : spec.type;
+}
+
+/** Projection parameters in the form d3-geo takes them. */
+export interface ProjectionParams {
+  rotate?: [number, number, number];
+  parallels?: [number, number];
+  center?: [number, number];
+}
+
+/**
+ * The parameters a projection is built with: the authored ones, plus the ones
+ * derived from the bounds of the geometry it will be fitted to.
+ */
+export function resolveProjectionParams(
+  _spec: GeoMapProjectionSpec,
+  _geojson: GeoPermissibleObjects,
+): ProjectionParams {
+  throw new Error('not implemented');
+}
+
+/** Build a projection from a spec value and fit it to the geometry inside the frame. */
 export function createProjection(
-  type: GeoMapProjection,
+  spec: GeoMapProjectionSpec,
   width: number,
   height: number,
   geojson: GeoPermissibleObjects,
   inset = 0,
 ): GeoProjection | GeoIdentityTransform {
+  const type = projectionName(spec);
   if (type === 'identity') {
     if (inset > 0) {
       return geoIdentity().fitExtent(

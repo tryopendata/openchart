@@ -11,7 +11,7 @@ import { geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { feature as topoFeature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
-import { resolveDefaultProjection } from './projections';
+import { projectionName, resolveDefaultProjection } from './projections';
 
 export class GeoViewGeometryError extends Error {
   constructor(
@@ -87,7 +87,9 @@ export function resolveGeoViewSources(geo: GeoMapGeo): {
   const primary = decodeGeoViewSource(geo.features, geo.objectKey);
   const fit =
     geo.fitObjectKey === undefined ? primary : decodeGeoViewSource(geo.features, geo.fitObjectKey);
-  const projection = geo.projection ?? resolveDefaultProjection(geo.features);
+  const projection = geo.projection
+    ? projectionName(geo.projection)
+    : resolveDefaultProjection(geo.features);
   if (projection !== 'identity' && geo.sourcePlane !== undefined)
     fail('GEO_SOURCE_PLANE', 'sourcePlane applies only to identity source-space views.');
   return {
@@ -182,7 +184,7 @@ export function resolveGeoInsetProjection(
   inset: GeoInset,
   context: GeoProjectionContext,
 ): GeoProjectionContext {
-  const projection = inset.projection ?? context.projection;
+  const projection = inset.projection ? projectionName(inset.projection) : context.projection;
   if ((context.space === 'source') !== (projection === 'identity'))
     fail(
       'GEO_INSET_PROJECTION',

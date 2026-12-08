@@ -78,7 +78,7 @@ import {
   mapLegendCaptionCandidate,
   mapNeutralClassContext,
 } from './legend-semantics';
-import { createProjection, resolveDefaultProjection } from './projections';
+import { createProjection, projectionName, resolveDefaultProjection } from './projections';
 import type { NormalizedGeoMapSpec } from './types';
 import {
   decodeGeoViewSource,
@@ -1075,7 +1075,9 @@ function compileGeoMapImpl(
   // 9. Projection + path generator
   // When points are present, inset the projection by the max point radius so
   // circles at the geographic edges don't get clipped by the viewBox.
-  const projectionType = mapSpec.geo.projection ?? resolveDefaultProjection(topology);
+  const projectionType = mapSpec.geo.projection
+    ? projectionName(mapSpec.geo.projection)
+    : resolveDefaultProjection(topology);
   // Dev-only: identity is the only correct answer for a pre-projected atlas, so
   // the inference is a note about what happened, not a problem to fix. Warning
   // on every production compile would train authors to ignore the channel.

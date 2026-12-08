@@ -16570,8 +16570,8 @@
           "description": "Field in the TopoJSON feature properties to use as the join key. Defaults to 'id'."
         },
         "projection": {
-          "$ref": "#/definitions/GeoMapProjection",
-          "description": "Map projection. Inferred from the topology when omitted: pre-projected coordinates get 'identity', a near-global longitude span gets the equal-area 'equalEarth', anything else gets 'albersUsa'."
+          "$ref": "#/definitions/GeoMapProjectionSpec",
+          "description": "Map projection, by name or with parameters. Inferred from the topology when omitted: pre-projected coordinates get 'identity', a near-global longitude span gets the equal-area 'equalEarth', a region inside the area 'albersUsa' draws gets 'albersUsa', and any other region gets 'conicEqualArea'."
         },
         "focus": {
           "anyOf": [
@@ -16661,7 +16661,8 @@
           "type": "number"
         },
         "projection": {
-          "$ref": "#/definitions/GeoMapProjection"
+          "$ref": "#/definitions/GeoMapProjectionSpec",
+          "description": "Defaults to the main projection's type, with parameters derived from the inset's features."
         },
         "removeFromMain": {
           "type": "boolean",
@@ -16687,15 +16688,83 @@
       ],
       "additionalProperties": false
     },
+    "GeoMapProjectionSpec": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/GeoMapProjection"
+        },
+        {
+          "$ref": "#/definitions/GeoMapProjectionConfig"
+        }
+      ],
+      "description": "A projection by name, or with its parameters."
+    },
     "GeoMapProjection": {
       "type": "string",
       "enum": [
         "albersUsa",
         "mercator",
         "equalEarth",
-        "identity"
+        "identity",
+        "conicEqualArea",
+        "conicConformal",
+        "azimuthalEqualArea",
+        "naturalEarth1"
       ],
-      "description": "Supported map projections."
+      "description": "Supported map projections. `identity` draws pre-projected coordinates as they are; `albersUsa` is the United States composite; the conics suit a country or region, `azimuthalEqualArea` a continent, `equalEarth` and `naturalEarth1` the world."
+    },
+    "GeoMapProjectionConfig": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/GeoMapProjection",
+          "description": "Projection name."
+        },
+        "rotate": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ],
+          "description": "Rotation in degrees: [lambda, phi] or [lambda, phi, gamma]."
+        },
+        "parallels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "The two standard parallels in degrees. Conic projections only."
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Projection center as [longitude, latitude] in degrees."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "A projection with its parameters. Anything left out is derived from the geometry the map is fitted to. `identity` and `albersUsa` take no parameters."
     },
     "GeoMapFocus": {
       "anyOf": [

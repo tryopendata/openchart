@@ -5,7 +5,7 @@ import type {
   GeoMapEncoding,
   GeoMapGeo,
   GeoMapPointsLayer,
-  GeoMapProjection,
+  GeoMapProjectionSpec,
   LegendConfig,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
@@ -18,7 +18,7 @@ export interface NormalizedGeoMapSpec {
   // interaction; compilation reads only its portable control obstacle.
   geo: Required<Pick<GeoMapGeo, 'features' | 'idField' | 'focus'>> &
     Omit<GeoMapGeo, 'features' | 'idField' | 'focus'> & {
-      projection?: GeoMapProjection;
+      projection?: GeoMapProjectionSpec;
       zoom?: GeoMapGeo['zoom'];
     };
   data: Record<string, unknown>[];

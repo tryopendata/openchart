@@ -3136,8 +3136,38 @@ export interface TileMapSpec {
 // Map spec (choropleth / symbol maps)
 // ---------------------------------------------------------------------------
 
-/** Supported map projections. */
-export type GeoMapProjection = 'albersUsa' | 'mercator' | 'equalEarth' | 'identity';
+/**
+ * Supported map projections. `identity` draws pre-projected coordinates as they are;
+ * `albersUsa` is the United States composite; the conics suit a country or region,
+ * `azimuthalEqualArea` a continent, `equalEarth` and `naturalEarth1` the world.
+ */
+export type GeoMapProjection =
+  | 'albersUsa'
+  | 'mercator'
+  | 'equalEarth'
+  | 'identity'
+  | 'conicEqualArea'
+  | 'conicConformal'
+  | 'azimuthalEqualArea'
+  | 'naturalEarth1';
+
+/**
+ * A projection with its parameters. Anything left out is derived from the geometry
+ * the map is fitted to. `identity` and `albersUsa` take no parameters.
+ */
+export interface GeoMapProjectionConfig {
+  /** Projection name. */
+  type: GeoMapProjection;
+  /** Rotation in degrees: [lambda, phi] or [lambda, phi, gamma]. */
+  rotate?: [number, number] | [number, number, number];
+  /** The two standard parallels in degrees. Conic projections only. */
+  parallels?: [number, number];
+  /** Projection center as [longitude, latitude] in degrees. */
+  center?: [number, number];
+}
+
+/** A projection by name, or with its parameters. */
+export type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
 
 /** Focus target for map camera: feature id(s) to zoom/pan to. */
 /**
@@ -3183,11 +3213,12 @@ export interface GeoMapGeo {
   /** Field in the TopoJSON feature properties to use as the join key. Defaults to 'id'. */
   idField?: string;
   /**
-   * Map projection. Inferred from the topology when omitted: pre-projected
-   * coordinates get 'identity', a near-global longitude span gets the
-   * equal-area 'equalEarth', anything else gets 'albersUsa'.
+   * Map projection, by name or with parameters. Inferred from the topology when
+   * omitted: pre-projected coordinates get 'identity', a near-global longitude
+   * span gets the equal-area 'equalEarth', a region inside the area 'albersUsa'
+   * draws gets 'albersUsa', and any other region gets 'conicEqualArea'.
    */
-  projection?: GeoMapProjection;
+  projection?: GeoMapProjectionSpec;
   /**
    * Focus the camera. A feature id (or array) fits those features; `{ features, padding }`
    * adds breathing room; `{ points: true, padding }` fits the points layer's cluster

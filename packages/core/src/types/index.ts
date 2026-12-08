@@ -215,6 +215,8 @@ export type {
   GeoMapGeo,
   GeoMapPointsLayer,
   GeoMapProjection,
+  GeoMapProjectionConfig,
+  GeoMapProjectionSpec,
   GeoMapSpec,
   GeoMapSpecWithoutData,
   GeoMapZoomConfig,
