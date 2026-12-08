@@ -44,7 +44,7 @@ export interface GeoPlaybackContext {
 
 function pointChannels(points: GeoMapPointsLayer): PlaybackChannel[] {
   // Latitude is always there for a drawn point, so it decides when a point is present.
-  const channels: PlaybackChannel[] = [{ name: 'lat', field: points.latitude.field }];
+  const channels: PlaybackChannel[] = [{ name: 'lat', field: points.latitude?.field ?? '' }];
   if (points.size?.type === 'quantitative')
     channels.push({ name: 'size', field: points.size.field });
   if (points.color?.type === 'quantitative') {

@@ -1489,8 +1489,8 @@ function compileGeoMapImpl(
 
   if (mapSpec.points) {
     const pts = mapSpec.points;
-    const lonField = pts.longitude.field;
-    const latField = pts.latitude.field;
+    const lonField = pts.longitude?.field ?? '';
+    const latField = pts.latitude?.field ?? '';
     const keyChannel = pts.key;
 
     // Size scale
@@ -2274,8 +2274,8 @@ function compileGeoMapImpl(
         .map((mark) => {
           const row = mark.data;
           const center = fitted([
-            Number(row[mapSpec.points!.longitude.field]),
-            Number(row[mapSpec.points!.latitude.field]),
+            Number(row[mapSpec.points!.longitude?.field ?? '']),
+            Number(row[mapSpec.points!.latitude?.field ?? '']),
           ]);
           if (!center || !center.every(Number.isFinite))
             throw new GeoViewGeometryError(

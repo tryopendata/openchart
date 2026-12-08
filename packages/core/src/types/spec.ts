@@ -3294,10 +3294,17 @@ export interface GeoMapEncoding {
 export interface GeoMapPointsLayer {
   /** Tabular data for the points. Independent of the choropleth data join. */
   data: DataRow[];
-  /** Field holding longitude (x coordinate). */
-  longitude: EncodingChannel;
-  /** Field holding latitude (y coordinate). */
-  latitude: EncodingChannel;
+  /** Field holding longitude (x coordinate). Required unless `feature` places the points. */
+  longitude?: EncodingChannel;
+  /** Field holding latitude (y coordinate). Required unless `feature` places the points. */
+  latitude?: EncodingChannel;
+  /**
+   * Field holding a region id. Each row is drawn at the interior anchor of the
+   * feature it matches (by `geo.idField`, the way the choropleth join matches),
+   * so region-level data needs no coordinates. Use instead of `longitude` and
+   * `latitude`, never with them.
+   */
+  feature?: EncodingChannel;
   /** Optional quantitative size encoding. Area-proportional: r proportional to sqrt(value). A proportional size key explains the resolved radius scale. */
   size?: EncodingChannel;
   /** Optional color encoding (nominal or quantitative). Independent scale from choropleth. */
