@@ -283,15 +283,30 @@ test("the dark toggle changes how the stage is drawn", async ({ page }) => {
 test("?src= to a same-origin fixture renders it and says where it was loaded from", async ({
   page,
 }) => {
-  await page.goto(`${PLAYGROUND}?src=/fixtures/playground/line.json`);
+  await page.clock.install();
+  await page.goto(`${PLAYGROUND}?src=/fixtures/playground/line.json&theme=site`);
   await expect(stage(page)).toContainText("Fixture source line");
   await expect(editor(page)).toHaveValue(/Fixture source line/);
   const source = page.locator("[data-playground-source]");
   await expect(source).toContainText("Loaded from");
   await expect(source).toContainText("127.0.0.1");
-  // The page then owns the address bar: the source is replaced by the spec itself.
-  await waitForSpecFragment(page);
-  expect(new URL(page.url()).search).toBe("");
+
+  // Untouched, the link stays as it came, so a reload fetches the source again.
+  await page.clock.runFor(2_000);
+  expect(new URL(page.url()).searchParams.get("src")).toBe("/fixtures/playground/line.json");
+  expect(new URL(page.url()).hash).toBe("");
+
+  // The first edit makes the spec the reader's: the address carries it and drops only src.
+  await editor(page).fill(
+    (await editor(page).inputValue()).replace("Fixture source line", "Edited"),
+  );
+  await page.clock.runFor(2_000);
+  // The rewrite awaits a real compression stream after the debounce, so wait for the hash.
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#spec=/);
+  const edited = new URL(page.url());
+  expect(edited.searchParams.has("src")).toBe(false);
+  expect(edited.searchParams.get("theme")).toBe("site");
+  expect(edited.hash).toMatch(/^#spec=[A-Za-z0-9_-]+$/);
 });
 
 test("?src= with an http URL is refused without a request, and the page still opens", async ({
@@ -306,12 +321,15 @@ test("?src= with an http URL is refused without a request, and the page still op
 });
 
 test("a ?src= response over 5 MB is refused", async ({ page }) => {
-  await page.route("**/fixtures/playground/big.json", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: Buffer.alloc(6 * 1024 * 1024, "x"),
-    }),
+  // Match the path only: a glob would also match the page URL, whose query names this file.
+  await page.route(
+    (url) => url.pathname === "/fixtures/playground/big.json",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: Buffer.alloc(6 * 1024 * 1024, "x"),
+      }),
   );
   await page.goto(`${PLAYGROUND}?src=/fixtures/playground/big.json`);
   await expect(problem(page, "SOURCE_FETCH")).toBeVisible();

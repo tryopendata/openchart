@@ -351,6 +351,10 @@ function wire(page: Playground): void {
   // The address is left alone until the reader edits or picks a template, so an
   // untouched `?src=` link keeps its query and a reload fetches it again.
   steps.checker.flush();
+  // The page ships the editor read-only: text typed before the first source loaded
+  // would be replaced by it, and before this point no edit reaches the checker.
+  page.parts.editor.readOnly = false;
+  page.parts.editor.removeAttribute("aria-busy");
 }
 
 /** Loads the modules and the first text, then wires the page. */
