@@ -232,7 +232,11 @@ type GeoMapPointShape = "circle" | "square" | "diamond" | "triangle" | "spike";
 
 `geo.features` takes a TopoJSON topology or a GeoJSON `FeatureCollection`, `Feature` or geometry. `objectKey` and `fitObjectKey` apply only to TopoJSON. For GeoJSON, `feature.id` takes precedence over a string or number in `properties[idField]`. A feature with neither uses its zero-based position as a string.
 
-OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use `toMapTopology(geojson, { idField })` from `@opendata-ai/openchart-engine` to convert at load time and pass the result as `geo.features`. TopoJSON is the smaller file to ship.
+OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use `toMapTopology(geojson, { idField })` to convert at load time and pass the result as `geo.features`. Import `toMapTopology` and its `MapTopologyOptions` type from the package you render with. TopoJSON is the smaller file to ship.
+
+```ts
+import { toMapTopology, type MapTopologyOptions } from '@opendata-ai/openchart-vanilla';
+```
 
 OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set `geo.rewind: false` for a polygon that covers more than a hemisphere. In dev mode (`dev: true`), `WINDING_REPAIRED` identifies features with reversed rings. See [Boundary sources](./docs/maps.md#boundary-sources).
 
@@ -252,7 +256,7 @@ The size key draws the fixed shape in use. With a shape channel, the size key us
 
 Quantitative `encoding.color` and `points.color` accept `quantize`, `quantile` and `threshold` for classes. Omit `scale.type` to use `quantize` for features and `quantile` for points. Set `scale.type` to `linear`, `log`, `sqrt` or `pow` for a continuous ramp with a gradient key. `pow` reads `scale.exponent`, which defaults to 1. The exponent must be finite and above zero.
 
-A continuous ramp uses `scale.domain` when set to `[min, max]`. Otherwise `scale.domainMin` and `scale.domainMax` override the corresponding data bounds. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated; `quantile` and `threshold` scales ignore them. Values outside the domain take the nearest end color. For `log`, validation reports a zero or negative field value or domain bound at `/encoding/color/scale/type` or `/points/color/scale/type`.
+A continuous ramp uses `scale.domain` when set to `[min, max]`. Otherwise `scale.domainMin` and `scale.domainMax` override the corresponding data bounds. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated; `quantile` and `threshold` scales ignore them. Values outside the domain take the nearest end color. `scale.clamp` has no effect on map color. For `log`, validation reports a zero or negative field value or domain bound at `/encoding/color/scale/type` or `/points/color/scale/type`.
 
 Use classes to make value ranges easy to look up in the key, or a ramp to show gradual variation. Use `log` for positive values that span orders of magnitude.
 
@@ -1542,6 +1546,10 @@ Applied to the field values before encoding. Useful when your data has multiple 
 | Field    | Type                                                                      | Default                 | Description                             |
 | -------- | ------------------------------------------------------------------------- | ----------------------- | --------------------------------------- |
 | `domain` | `[number, number]` or `string[]`                                          | auto from data          | Explicit domain override.               |
+| `domainMin` | `number` | auto from data | Fixed lower bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domainMax` | `number` | auto from data | Fixed upper bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domainMid` | `number` | `undefined` | Center value for a quantitative map color scale with a diverging `scheme` or an explicit `range`. |
+| `exponent` | `number` | `1` | Exponent for a `pow` chart axis or map color ramp. Map color requires a finite exponent above zero. |
 | `type`   | `'linear'` \| `'log'` \| `'time'` \| `'band'` \| `'point'` \| `'ordinal'` | inferred from FieldType | Scale type override.                    |
 | `nice`   | `boolean`                                                                 | `true`                  | Round domain to clean tick values.      |
 | `zero`   | `boolean`                                                                 | `true` (quantitative)   | Whether the domain should include zero. |
@@ -1550,7 +1558,7 @@ Applied to the field values before encoding. Useful when your data has multiple 
 | `scheme` | `string`                                                                  | palette default         | Named color ramp (Vega-Lite aligned): sequential `blue`/`green`/`orange`/`purple`/`teal`, diverging `redBlue`/`brownTeal`; common VL aliases (`blues`, `category10`, ...) accepted. |
 
 `scheme` is only meaningful where the compile path reads it: chart color
-channels and quantitative map color (maps accept the sequential names only).
+channels and quantitative map color. Maps accept sequential and diverging names.
 Sankey, tilemap, bar list, graph, and categorical map channels never read it,
 and validation rejects it there with the mechanism that family actually uses
 (`theme.colors.categorical` for sankey, top-level `palette` for tilemap,
@@ -3362,6 +3370,12 @@ a11y: { description: 'County unemployment rates in 2024; darker counties have hi
 | `zoom`       | `boolean \| { maxZoom?, controls? }` | `undefined` (off) | Let readers zoom and pan. See [Reader zoom](#reader-zoom).                   |
 | `insets`     | `GeoInset[]`        | `undefined`   | Separate views for selected features. See [Inset projection](#inset-projection). |
 
+To convert GeoJSON at load time, call `toMapTopology(geojson, { idField })` and pass the result as `geo.features`. Import `toMapTopology` and its `MapTopologyOptions` type from the package you render with.
+
+```ts
+import { toMapTopology, type MapTopologyOptions } from '@opendata-ai/openchart-vanilla';
+```
+
 In dev mode (`dev: true`), `WINDING_REPAIRED` reports the number of features with reversed rings and lists up to five feature ids.
 
 ### Projection
@@ -3400,9 +3414,9 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 | `scale.exponent` | finite `number` above zero | `1` | Exponent for `pow`. |
 | `scale.domainMid` | finite `number` | `undefined` | Centers a diverging scale on this value, classed or continuous. Needs a diverging `scheme` or an authored `range`. An error on `threshold`, at or outside an authored `domain`, and at or below zero on `log`. |
 
-For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`.
+For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`. Values outside the domain take the nearest end color. `scale.clamp` has no effect on map color.
 
-A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated; `quantile` and `threshold` scales ignore them.
+A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. On a continuous scale, setting `scale.domainMin` greater than or equal to `scale.domainMax` is a validation error. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated. An out-of-order or equal pair is ignored with a `SCALE_BOUND_IGNORED` warning. `quantile` and `threshold` scales ignore these bounds.
 
 **Nominal color** assigns categorical fills. Colors come from `scale.range` (with `scale.domain` for category order), falling back to the theme categorical palette. `scale.scheme` on a categorical map channel fails validation; use `scale.range` instead.
 

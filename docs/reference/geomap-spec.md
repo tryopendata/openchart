@@ -51,6 +51,12 @@ a11y: { description: 'County unemployment rates in 2024; darker counties have hi
 | `zoom`       | `boolean \| { maxZoom?, controls? }` | `undefined` (off) | Let readers zoom and pan. See [Reader zoom](#reader-zoom).                   |
 | `insets`     | `GeoInset[]`        | `undefined`   | Separate views for selected features. See [Inset projection](#inset-projection). |
 
+To convert GeoJSON at load time, call `toMapTopology(geojson, { idField })` and pass the result as `geo.features`. Import `toMapTopology` and its `MapTopologyOptions` type from the package you render with.
+
+```ts
+import { toMapTopology, type MapTopologyOptions } from '@opendata-ai/openchart-vanilla';
+```
+
 In dev mode (`dev: true`), `WINDING_REPAIRED` reports the number of features with reversed rings and lists up to five feature ids.
 
 ### Projection
@@ -89,9 +95,9 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 | `scale.exponent` | finite `number` above zero | `1` | Exponent for `pow`. |
 | `scale.domainMid` | finite `number` | `undefined` | Centers a diverging scale on this value, classed or continuous. Needs a diverging `scheme` or an authored `range`. An error on `threshold`, at or outside an authored `domain`, and at or below zero on `log`. |
 
-For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`.
+For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`. Values outside the domain take the nearest end color. `scale.clamp` has no effect on map color.
 
-A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated; `quantile` and `threshold` scales ignore them.
+A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. On a continuous scale, setting `scale.domainMin` greater than or equal to `scale.domainMax` is a validation error. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated. An out-of-order or equal pair is ignored with a `SCALE_BOUND_IGNORED` warning. `quantile` and `threshold` scales ignore these bounds.
 
 **Nominal color** assigns categorical fills. Colors come from `scale.range` (with `scale.domain` for category order), falling back to the theme categorical palette. `scale.scheme` on a categorical map channel fails validation; use `scale.range` instead.
 

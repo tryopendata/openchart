@@ -175,14 +175,22 @@ describe.each(['features', 'points'])('midpoint validation for %s', (layer) => {
   });
 
   it.each([
-    { name: 'a reversed domain', bounds: { domain: [100, 0] } },
-    { name: 'reversed one-sided bounds', bounds: { domainMin: 100, domainMax: 0 } },
-  ])('reports $name once as out of order', ({ bounds }) => {
+    {
+      name: 'a reversed domain',
+      bounds: { domain: [100, 0] },
+      message: 'Domain [100, 0] must be in ascending order for',
+    },
+    {
+      name: 'reversed one-sided bounds',
+      bounds: { domainMin: 100, domainMax: 0 },
+      message: 'domainMin (100) must be below domainMax (0) for',
+    },
+  ])('reports $name once as out of order', ({ bounds, message }) => {
     expect(errorsFor({ type: 'linear', domainMid: 50, ...bounds })).toEqual([
       {
         path,
         code: 'INVALID_VALUE',
-        message: 'Color bounds are out of order.',
+        message: `${message} "${channel === 'points.color' ? 'volume' : 'rate'}".`,
         suggestion: 'Put the lower bound first.',
       },
     ]);

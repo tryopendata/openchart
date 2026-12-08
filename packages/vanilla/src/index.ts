@@ -17,6 +17,7 @@ export type {
   ChromeAlign,
   CompileOptions,
   LogoPosition,
+  MapTopologyOptions,
   ResolvedChromeLogo,
   SupportedLocale,
   TableLayout,
@@ -31,6 +32,7 @@ export {
   isSupportedLocale,
   matchLocale,
   SUPPORTED_LOCALES,
+  toMapTopology,
 } from '@opendata-ai/openchart-engine';
 export type { BarListInstance, BarListMountOptions } from './barlist-mount';
 // BarList mount API

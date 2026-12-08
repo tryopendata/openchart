@@ -111,7 +111,7 @@ it.each([
   'bottom',
   'top-left',
   'right',
-] as const)('keeps the %s quantitative and categorical keys separate', (position) => {
+] as const)('places the %s quantitative and shape keys without overlap', (position) => {
   const layout = compileGeoMap(
     {
       ...map({
@@ -125,10 +125,16 @@ it.each([
   const colors = layout.pointContinuousLegend!;
   const shapes = layout.pointCategoricalLegend!;
   expect({
-    separate: colors.bounds.y + colors.bounds.height <= shapes.bounds.y,
+    beside:
+      colors.bounds.y === shapes.bounds.y &&
+      colors.bounds.x + colors.bounds.width < shapes.bounds.x,
+    below:
+      colors.bounds.x === shapes.bounds.x &&
+      colors.bounds.y + colors.bounds.height <= shapes.bounds.y,
     entries: shapes.entries,
   }).toEqual({
-    separate: true,
+    beside: position !== 'right',
+    below: position === 'right',
     entries: [
       { label: 'z', color: layout.theme.colors.text, shape: 'circle' },
       { label: 'a', color: layout.theme.colors.text, shape: 'square' },

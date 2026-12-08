@@ -107,6 +107,10 @@ Applied to the field values before encoding. Useful when your data has multiple 
 | Field    | Type                                                                      | Default                 | Description                             |
 | -------- | ------------------------------------------------------------------------- | ----------------------- | --------------------------------------- |
 | `domain` | `[number, number]` or `string[]`                                          | auto from data          | Explicit domain override.               |
+| `domainMin` | `number` | auto from data | Fixed lower bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domainMax` | `number` | auto from data | Fixed upper bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domainMid` | `number` | `undefined` | Center value for a quantitative map color scale with a diverging `scheme` or an explicit `range`. |
+| `exponent` | `number` | `1` | Exponent for a `pow` chart axis or map color ramp. Map color requires a finite exponent above zero. |
 | `type`   | `'linear'` \| `'log'` \| `'time'` \| `'band'` \| `'point'` \| `'ordinal'` | inferred from FieldType | Scale type override.                    |
 | `nice`   | `boolean`                                                                 | `true`                  | Round domain to clean tick values.      |
 | `zero`   | `boolean`                                                                 | `true` (quantitative)   | Whether the domain should include zero. |
@@ -115,7 +119,7 @@ Applied to the field values before encoding. Useful when your data has multiple 
 | `scheme` | `string`                                                                  | palette default         | Named color ramp (Vega-Lite aligned): sequential `blue`/`green`/`orange`/`purple`/`teal`, diverging `redBlue`/`brownTeal`; common VL aliases (`blues`, `category10`, ...) accepted. |
 
 `scheme` is only meaningful where the compile path reads it: chart color
-channels and quantitative map color (maps accept the sequential names only).
+channels and quantitative map color. Maps accept sequential and diverging names.
 Sankey, tilemap, bar list, graph, and categorical map channels never read it,
 and validation rejects it there with the mechanism that family actually uses
 (`theme.colors.categorical` for sankey, top-level `palette` for tilemap,
