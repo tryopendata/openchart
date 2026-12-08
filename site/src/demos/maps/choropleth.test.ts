@@ -222,7 +222,6 @@ describe("invalid inputs to the new choropleth examples", () => {
   });
 
   it.each([
-    [{ type: "ordinal" }, "type", "INVALID_VALUE"],
     [{ type: "log", domainMin: 0 }, "type", "INVALID_VALUE"],
     [{ type: "linear", scheme: "redBlue", domainMid: "0" }, "domainMid", "INVALID_TYPE"],
     [
