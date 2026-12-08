@@ -37,7 +37,13 @@ export function mapColorLegendContent(
       colorStops: ramp.stops,
       bins: [],
       ...mapLegendLabels(
-        clearRampTicks(ramp.ticks, (value) => ramp.position(value) * barWidth, format, theme),
+        clearRampTicks(
+          ramp.ticks,
+          (value) => ramp.position(value) * barWidth,
+          format,
+          theme,
+          ramp.domainMid,
+        ),
         (value) => ramp.position(value) * barWidth,
         format,
         theme,
@@ -60,14 +66,14 @@ export function mapColorLegendContent(
 const RAMP_LABEL_GAP = 6;
 
 /**
- * The ramp ticks whose labels fit on one row: both domain ends always, and each
- * interior value only when its label clears its kept neighbor and the high end.
+ * Keep both domain ends and the midpoint, fitting other labels between them.
  */
 function clearRampTicks(
   values: number[],
   position: (value: number) => number,
   format: (value: number) => string,
   theme: ResolvedTheme,
+  midpoint: number | undefined,
 ): number[] {
   if (values.length < 3) return values;
   const fontSize = theme.fonts.sizes.small;
@@ -75,13 +81,19 @@ function clearRampTicks(
     estimateTextWidth(format(value), fontSize, theme.fonts.weights.normal);
   const last = values[values.length - 1];
   const lastLeft = position(last) - widthOf(last);
+  const midpointLeft =
+    midpoint === undefined ? lastLeft : position(midpoint) - widthOf(midpoint) / 2;
   const kept = [values[0]];
   let keptRight = position(values[0]) + widthOf(values[0]);
   for (const value of values.slice(1, -1)) {
     const half = widthOf(value) / 2;
     const center = position(value);
-    if (center - half < keptRight + RAMP_LABEL_GAP) continue;
-    if (center + half > lastLeft - RAMP_LABEL_GAP) continue;
+    if (value !== midpoint) {
+      const nextLeft =
+        midpoint !== undefined && value < midpoint ? Math.min(midpointLeft, lastLeft) : lastLeft;
+      if (center - half < keptRight + RAMP_LABEL_GAP) continue;
+      if (center + half > nextLeft - RAMP_LABEL_GAP) continue;
+    }
     kept.push(value);
     keptRight = center + half;
   }
