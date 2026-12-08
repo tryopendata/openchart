@@ -480,6 +480,22 @@ describe("capture features", () => {
     history.pushState(null, "", "/");
   });
 
+  it("drops a playground src URL from every URL property, referrers and person properties included", async () => {
+    await start({ consent: consentStore() });
+    await firstPageview();
+    pipeline.clear();
+    const shared = `${location.origin}/playground/?src=https://private.example/chart.json&theme=site`;
+    pipeline.posthog().capture(testEvent, {
+      $referrer: shared,
+      $set_once: { $initial_referrer: shared, $initial_current_url: shared },
+      other: `${location.origin}/docs/?src=kept`,
+    });
+    const [event] = pipeline.captured(testEvent);
+    expect(JSON.stringify(event?.properties)).not.toContain("private.example");
+    expect(event?.properties.$referrer).toBe(`${location.origin}/playground/?theme=site`);
+    expect(event?.properties.other).toBe(`${location.origin}/docs/?src=kept`);
+  });
+
   it("web vitals capture is on for every visitor", async () => {
     await start({ consent: consentStore() });
     expect(pipeline.posthog().webVitalsAutocapture?.isEnabled).toBe(true);

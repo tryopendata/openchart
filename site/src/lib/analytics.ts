@@ -116,15 +116,16 @@ function forgetWindow(key: string) {
 // handler below runs, still sends none of them.
 const CONSENTED_ONLY = new Set(["$$heatmap", "$dead_click", "$snapshot"]);
 
-// URL-valued properties PostHog stamps on events; the playground's `?src=` may carry a
-// private URL, so it never leaves the page.
-const URL_PROPERTIES = ["$current_url", "$session_entry_url", "$initial_current_url"] as const;
+// The playground's `?src=` may name a private URL. PostHog copies page URLs into several
+// properties (current, entry and initial URLs, referrers, and the person properties under
+// `$set`/`$set_once`), so every string value that is a playground URL loses its `src`.
 const PLAYGROUND_PATH = "/playground/";
+const PERSON_PROPERTIES = ["$set", "$set_once"] as const;
 
 // The URL without its `src` query parameter when it is a playground URL; any other value,
 // including one that isn't a URL, passes through unchanged.
 function withoutPlaygroundSource(value: unknown): unknown {
-  if (typeof value !== "string") return value;
+  if (typeof value !== "string" || !value.includes(PLAYGROUND_PATH)) return value;
   let url: URL;
   try {
     url = new URL(value);
@@ -136,10 +137,19 @@ function withoutPlaygroundSource(value: unknown): unknown {
   return url.href;
 }
 
+function withoutSourceUrls(properties: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(properties).map(([name, value]) => [name, withoutPlaygroundSource(value)]),
+  );
+}
+
 function withoutPrivateUrls(properties: Record<string, unknown>): Record<string, unknown> {
-  const cleaned = { ...properties };
-  for (const name of URL_PROPERTIES) {
-    if (name in cleaned) cleaned[name] = withoutPlaygroundSource(cleaned[name]);
+  const cleaned = withoutSourceUrls(properties);
+  for (const name of PERSON_PROPERTIES) {
+    const nested = cleaned[name];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      cleaned[name] = withoutSourceUrls(nested as Record<string, unknown>);
+    }
   }
   return cleaned;
 }
