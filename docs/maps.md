@@ -152,7 +152,30 @@ boundaries every time the data changes. A quantitative `points.color` with no
 A diverging color scheme over a domain that straddles zero is classed
 symmetrically around zero: bin count is forced odd and centered so the
 middle class always represents "near zero," with that middle break labeled
-explicitly.
+explicitly. This is what a `quantize` scale does when `scale.domainMid` is
+not set.
+
+Set `scale.domainMid` on a quantitative color channel to center the scale on a
+reference value such as 50 for a two-party vote share measured in percent. You
+can also center a rate on the national figure or an index on 100. Use a
+diverging `scheme` or supply your own color `range`.
+
+Classed scales put a break at the midpoint with the same number of classes on
+each side. Continuous scales put the ramp's center color at the midpoint even
+when one side covers a wider range of values. The key labels the midpoint in
+both cases. If all data values fall on one side of the midpoint, OpenChart
+widens the inferred domain to include it.
+
+```ts
+encoding: {
+  key: { field: 'state', type: 'nominal' },
+  color: {
+    field: 'voteShare',
+    type: 'quantitative',
+    scale: { scheme: 'redBlue', domainMid: 50 },
+  },
+}
+```
 
 ## Continuous ramps
 
