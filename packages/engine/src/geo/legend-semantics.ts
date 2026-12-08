@@ -113,8 +113,12 @@ export function mapColorScaleDescription(
   format: (value: number) => string,
 ): string {
   if (scale.kind === 'continuous') {
-    const [lo, hi] = scale.ramp.domain;
-    return `Color ramp from ${format(lo)} to ${format(hi)}`;
+    const {
+      domain: [lo, hi],
+      domainMid,
+    } = scale.ramp;
+    const center = domainMid === undefined ? '' : `, centered on ${format(domainMid)}`;
+    return `Color ramp from ${format(lo)} to ${format(hi)}${center}`;
   }
   return `Color ranges: ${scale.classes.colors.map((_, index) => classIntervalText(scale.classes, index, format)).join('; ')}`;
 }
