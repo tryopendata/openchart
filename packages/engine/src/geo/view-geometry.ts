@@ -8,89 +8,106 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { GeoIdentityTransform, GeoProjection } from 'd3-geo';
 import { geoPath } from 'd3-geo';
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import type { FeatureCollection, Geometry } from 'geojson';
 import { feature as topoFeature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
+import { type MapTopologyOptions, toMapTopology } from './feature-source';
 import { projectionName, resolveDefaultProjection } from './projections';
 
+/** A geographic view failure that carries a code for compile diagnostics. */
 export class GeoViewGeometryError extends Error {
   constructor(
     public code: string,
     message: string,
     public context?: Record<string, unknown>,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'GeoViewGeometryError';
   }
 }
 function fail(code: string, message: string, context?: Record<string, unknown>): never {
   throw new GeoViewGeometryError(code, message, context);
 }
+function objectType(value: unknown): unknown {
+  return value && typeof value === 'object' && 'type' in value ? value.type : undefined;
+}
+
+/** The decoded features and named topology object for a view. */
 export interface DecodedGeoViewSource {
   collection: FeatureCollection;
-  objectKey?: string;
-  topology?: Topology;
-  object?: Topology['objects'][string];
+  objectKey: string;
+  topology: Topology;
+  object: Topology['objects'][string];
 }
-/** Decodes each topology's quantization independently. This is not a CRS conversion. */
-export function decodeGeoViewSource(input: unknown, objectKey?: string): DecodedGeoViewSource {
-  if (!input || typeof input !== 'object')
-    fail('GEO_VIEW_SOURCE', 'A geographic view needs a Topology or GeoJSON object.');
-  const source = input as Record<string, unknown>;
-  if (source.type === 'Topology') {
-    const topology = input as Topology;
-    const key = objectKey ?? Object.keys(topology.objects ?? {})[0];
-    if (!key || !Object.hasOwn(topology.objects ?? {}, key))
-      fail(
-        'GEO_VIEW_OBJECT',
-        `Geographic object "${key ?? ''}" is missing from the primary topology.`,
-        { objectKey: key },
-      );
-    const object = topology.objects[key];
-    const decoded = topoFeature(topology, object);
-    const collection: FeatureCollection =
-      decoded.type === 'FeatureCollection'
-        ? decoded
-        : { type: 'FeatureCollection', features: [decoded] };
-    return { collection, objectKey: key, topology, object };
-  }
-  if (objectKey !== undefined)
-    fail('GEO_VIEW_OBJECT', 'objectKey applies only to TopoJSON objects.', { objectKey });
-  if (source.type === 'FeatureCollection' && Array.isArray(source.features))
-    return { collection: input as FeatureCollection };
-  if (source.type === 'Feature')
-    return { collection: { type: 'FeatureCollection', features: [input as Feature] } };
-  if (
-    [
-      'Polygon',
-      'MultiPolygon',
-      'GeometryCollection',
-      'Point',
-      'MultiPoint',
-      'LineString',
-      'MultiLineString',
-    ].includes(String(source.type))
-  )
-    return {
-      collection: {
-        type: 'FeatureCollection',
-        features: [{ type: 'Feature', properties: {}, geometry: input as Geometry }],
-      },
-    };
-  return fail('GEO_VIEW_SOURCE', 'Unsupported geographic source type.');
-}
+
 /**
- * Decode the primary and fit sources for the map's projection context.
+ * Decode a named object in a resolved topology.
+ * @throws GeoViewGeometryError when the named object is missing.
+ */
+export function decodeTopologyViewSource(
+  topology: Topology,
+  objectKey = Object.keys(topology.objects)[0],
+): DecodedGeoViewSource {
+  if (!Object.hasOwn(topology.objects, objectKey))
+    fail('GEO_VIEW_OBJECT', `Geographic object "${objectKey}" is missing from the topology.`, {
+      objectKey,
+    });
+  const object = topology.objects[objectKey];
+  const decoded = topoFeature(topology, object);
+  const collection: FeatureCollection =
+    decoded.type === 'FeatureCollection'
+      ? decoded
+      : { type: 'FeatureCollection', features: [decoded] };
+  return { collection, objectKey, topology, object };
+}
+
+/**
+ * Decode a geographic view source, with optional winding repair.
+ * @throws GeoViewGeometryError when the source or selected object is invalid.
+ */
+export function decodeGeoViewSource(
+  input: unknown,
+  objectKey?: string,
+  options: MapTopologyOptions = { rewind: false },
+): DecodedGeoViewSource {
+  if (objectKey !== undefined && objectType(input) !== 'Topology')
+    fail('GEO_VIEW_OBJECT', 'objectKey applies only to TopoJSON objects.', { objectKey });
+
+  let topology: Topology;
+  try {
+    topology = toMapTopology(input, options);
+  } catch (cause) {
+    throw new GeoViewGeometryError(
+      'GEO_VIEW_SOURCE',
+      'A geographic view needs a valid TopoJSON or GeoJSON boundary source.',
+      { objectKey },
+      { cause },
+    );
+  }
+  return decodeTopologyViewSource(topology, objectKey);
+}
+
+/**
+ * Decode the primary and fit objects for the map's projection context.
  * @throws GeoViewGeometryError when a source or source-plane assertion is invalid.
  */
-export function resolveGeoViewSources(geo: GeoMapGeo): {
+export function resolveGeoViewSources(
+  geo: GeoMapGeo,
+  primary = decodeGeoViewSource(geo.features, geo.objectKey, geo),
+): {
   primary: DecodedGeoViewSource;
   fit: DecodedGeoViewSource;
   context: GeoProjectionContext;
 } {
-  const primary = decodeGeoViewSource(geo.features, geo.objectKey);
+  if (geo.fitObjectKey !== undefined && objectType(geo.features) !== 'Topology')
+    fail('GEO_VIEW_OBJECT', 'fitObjectKey applies only to TopoJSON objects.', {
+      objectKey: geo.fitObjectKey,
+    });
   const fit =
-    geo.fitObjectKey === undefined ? primary : decodeGeoViewSource(geo.features, geo.fitObjectKey);
+    geo.fitObjectKey === undefined
+      ? primary
+      : decodeTopologyViewSource(primary.topology, geo.fitObjectKey);
   const projection = projectionName(geo.projection ?? resolveDefaultProjection(geo.features));
   if (projection !== 'identity' && geo.sourcePlane !== undefined)
     fail('GEO_SOURCE_PLANE', 'sourcePlane applies only to identity source-space views.');
@@ -131,11 +148,15 @@ function uniqueId(id: string, used: Set<string>): void {
     });
   used.add(id);
 }
-/** The injected projection has already been fitted exactly once to primary fit geometry. */
+/**
+ * Project detail layers using the fitted primary projection.
+ * @throws GeoViewGeometryError when a detail source, its source plane, id, or zoom bounds are invalid.
+ */
 export function projectGeoDetailLayers(
   layers: GeoDetailLayer[],
   projection: GeoProjection | GeoIdentityTransform,
   context: GeoProjectionContext,
+  options: MapTopologyOptions = {},
 ): GeoDetailLayerLayout[] {
   const used = new Set<string>(),
     path = geoPath(projection);
@@ -161,7 +182,7 @@ export function projectGeoDetailLayers(
       fail('GEO_SOURCE_PLANE', 'Geographic detail cannot assert a preprojected source plane.', {
         id: layer.id,
       });
-    const source = decodeGeoViewSource(layer.features, layer.objectKey);
+    const source = decodeGeoViewSource(layer.features, layer.objectKey, options);
     if (
       context.space === 'geographic' &&
       !source.collection.features.every((f) => geographicCoordinates(f.geometry))

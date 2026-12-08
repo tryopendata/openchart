@@ -161,7 +161,7 @@ function excludePolarFeatures(geojson: GeoPermissibleObjects): GeoPermissibleObj
 }
 
 /**
- * Infer a projection from the topology when the spec does not name one.
+ * Infer a projection from the boundary source when the spec does not name one.
  *
  * - Pre-projected coordinates (a bbox outside the lon/lat ranges, as shipped by
  *   us-atlas) can only be drawn 1:1, so they get `identity`.
@@ -169,8 +169,8 @@ function excludePolarFeatures(geojson: GeoPermissibleObjects): GeoPermissibleObj
  * - Bounds within the U.S. extent, or missing bounds, get `albersUsa`.
  * - Other regional maps get `conicEqualArea`.
  */
-export function resolveDefaultProjection(topology: unknown): GeoMapProjection {
-  const bbox = topologyBBox(topology);
+export function resolveDefaultProjection(source: unknown): GeoMapProjection {
+  const bbox = sourceBounds(source);
   if (!bbox) return 'albersUsa';
   const [minX, minY, maxX, maxY] = bbox;
   const preProjected = minX < -180.5 || maxX > 180.5 || minY < -90.5 || maxY > 90.5;
@@ -182,60 +182,86 @@ export function resolveDefaultProjection(topology: unknown): GeoMapProjection {
     : 'conicEqualArea';
 }
 
-/**
- * Bounding box of a TopoJSON topology as [minX, minY, maxX, maxY].
- *
- * Prefers the topology's own `bbox`. Without one, walks the arcs: a quantized
- * topology stores integer deltas that need a running sum plus the transform,
- * an unquantized one stores absolute coordinates.
- */
-function topologyBBox(topology: unknown): [number, number, number, number] | null {
-  if (!topology || typeof topology !== 'object') return null;
-  const topo = topology as {
-    bbox?: number[];
-    transform?: { scale: [number, number]; translate: [number, number] };
-    arcs?: number[][][];
-  };
-  if (Array.isArray(topo.bbox) && topo.bbox.length >= 4) {
-    const box = topo.bbox.slice(0, 4);
-    if (box.every((n) => Number.isFinite(n))) {
-      return [box[0], box[1], box[2], box[3]];
+type Bounds = [number, number, number, number];
+
+function sourceBounds(source: unknown): Bounds | undefined {
+  if (!source || typeof source !== 'object') return undefined;
+  if ('bbox' in source && Array.isArray(source.bbox)) {
+    const box = source.bbox;
+    if ((box.length === 4 || box.length === 6) && box.every(Number.isFinite)) {
+      const dimensions = box.length / 2;
+      return [box[0], box[1], box[dimensions], box[dimensions + 1]];
     }
   }
-  if (!Array.isArray(topo.arcs) || topo.arcs.length === 0) return null;
 
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  const quantized = !!topo.transform;
-  for (const arc of topo.arcs) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const include = (x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  };
+  if ('type' in source && source.type === 'Topology') {
+    visitTopologyPositions(source, include);
+  } else {
+    visitGeoJSONPositions(source, include);
+  }
+  return minX === Infinity ? undefined : [minX, minY, maxX, maxY];
+}
+
+function visitTopologyPositions(source: object, include: (x: number, y: number) => void): void {
+  if (!('arcs' in source) || !Array.isArray(source.arcs)) return;
+  const transform = 'transform' in source ? source.transform : undefined;
+  const scale =
+    transform && typeof transform === 'object' && 'scale' in transform
+      ? transform.scale
+      : undefined;
+  const translate =
+    transform && typeof transform === 'object' && 'translate' in transform
+      ? transform.translate
+      : undefined;
+  for (const arc of source.arcs) {
+    if (!Array.isArray(arc)) continue;
     let x = 0;
     let y = 0;
     for (const point of arc) {
       if (!Array.isArray(point) || point.length < 2) continue;
-      if (quantized) {
+      if (Array.isArray(scale) && Array.isArray(translate)) {
         x += point[0];
         y += point[1];
+        include(x * scale[0] + translate[0], y * scale[1] + translate[1]);
       } else {
-        x = point[0];
-        y = point[1];
+        include(point[0], point[1]);
       }
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
     }
   }
-  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
-  if (topo.transform) {
-    const { scale, translate } = topo.transform;
-    return [
-      minX * scale[0] + translate[0],
-      minY * scale[1] + translate[1],
-      maxX * scale[0] + translate[0],
-      maxY * scale[1] + translate[1],
-    ];
+}
+
+function visitGeoJSONPositions(source: unknown, include: (x: number, y: number) => void): void {
+  if (!source || typeof source !== 'object' || !('type' in source)) return;
+  switch (source.type) {
+    case 'FeatureCollection':
+      if ('features' in source && Array.isArray(source.features))
+        for (const feature of source.features) visitGeoJSONPositions(feature, include);
+      break;
+    case 'Feature':
+      if ('geometry' in source) visitGeoJSONPositions(source.geometry, include);
+      break;
+    case 'GeometryCollection':
+      if ('geometries' in source && Array.isArray(source.geometries))
+        for (const geometry of source.geometries) visitGeoJSONPositions(geometry, include);
+      break;
+    default:
+      if ('coordinates' in source) visitCoordinates(source.coordinates, include);
   }
-  return [minX, minY, maxX, maxY];
+}
+
+function visitCoordinates(coordinates: unknown, include: (x: number, y: number) => void): void {
+  if (!Array.isArray(coordinates)) return;
+  if (typeof coordinates[0] === 'number') include(coordinates[0], coordinates[1]);
+  else for (const child of coordinates) visitCoordinates(child, include);
 }

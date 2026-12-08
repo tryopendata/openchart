@@ -211,7 +211,11 @@ type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
 
 {
   type: "map",
-  geo: { features: topology, projection?: GeoMapProjectionSpec, zoom?: boolean },
+  geo: {
+    features: Topology | GeoJSON,
+    idField?: string, objectKey?: string, fitObjectKey?: string, rewind?: boolean,
+    projection?: GeoMapProjectionSpec, zoom?: boolean,
+  },
   data: rows,
   encoding: { key?, color?, tooltip?, text?, textPriority? },
   points?: { data, longitude, latitude, key?, size?, color?, tooltip?, text?, textPriority? },
@@ -220,7 +224,13 @@ type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
 }
 ```
 
-OpenChart infers the projection from the topology bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
+`geo.features` takes a TopoJSON topology or a GeoJSON `FeatureCollection`, `Feature` or geometry. `objectKey` and `fitObjectKey` apply only to TopoJSON. For GeoJSON, `feature.id` takes precedence over a string or number in `properties[idField]`. A feature with neither uses its zero-based position as a string.
+
+OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use `toMapTopology(geojson, { idField })` from `@opendata-ai/openchart-engine` to convert at load time and pass the result as `geo.features`. TopoJSON is the smaller file to ship.
+
+OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set `geo.rewind: false` for a polygon that covers more than a hemisphere. In dev mode (`dev: true`), `WINDING_REPAIRED` identifies features with reversed rings. See [Boundary sources](./docs/maps.md#boundary-sources).
+
+OpenChart infers the projection from the boundary source's bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
 
 Use `createGeoMap(container, spec)` or the `GeoMap` framework component. Labels are opt-in: `text: { field: "placeName" }`; quantitative `textPriority` orders bounded placement. Point labels and point-anchored callouts require a unique `points.key`.
 
