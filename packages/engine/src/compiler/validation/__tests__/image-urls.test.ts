@@ -32,6 +32,9 @@ describe('table image cell URLs', () => {
     '//evil.example/x.png',
     ' javascript:alert(1)',
     'java\tscript:alert(1)',
+    '\\\\evil.example/a.png',
+    '/\\evil.example/a.png',
+    '/\t/evil.example/a.png',
   ])('rejects %s at the row and field pointer', (url) => {
     expect(validateSpec(imageTable(['https://example.com/ok.png', url])).errors).toEqual([
       expect.objectContaining({ code: 'INVALID_VALUE', path: '/data/1/logo' }),

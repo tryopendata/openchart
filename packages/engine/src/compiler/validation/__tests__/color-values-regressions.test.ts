@@ -108,6 +108,38 @@ type ColorCase = { name: string; path: string; build: (color: string) => unknown
 
 const cases: ColorCase[] = [
   {
+    name: 'graph nodeColor scale range',
+    path: '/encoding/nodeColor/scale/range/0',
+    build: (color) => ({
+      type: 'graph',
+      nodes: [
+        { id: 'a', group: 'x' },
+        { id: 'b', group: 'y' },
+      ],
+      edges: [{ source: 'a', target: 'b', kind: 'k' }],
+      encoding: { nodeColor: { field: 'group', type: 'nominal', scale: { range: [color] } } },
+    }),
+  },
+  {
+    name: 'graph edgeColor scale range',
+    path: '/encoding/edgeColor/scale/range/0',
+    build: (color) => ({
+      type: 'graph',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ source: 'a', target: 'b', kind: 'k' }],
+      encoding: { edgeColor: { field: 'kind', type: 'nominal', scale: { range: [color] } } },
+    }),
+  },
+  {
+    name: 'table sparkline color',
+    path: '/columns/1/sparkline/color',
+    build: (color) => ({
+      type: 'table',
+      data: [{ name: 'A', trend: [1, 2, 3] }],
+      columns: [{ key: 'name' }, { key: 'trend', sparkline: { valuesField: 'trend', color } }],
+    }),
+  },
+  {
     name: 'sankey color scale range',
     path: '/encoding/color/scale/range/1',
     build: sankey,

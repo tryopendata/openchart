@@ -8,10 +8,14 @@ import type { ValidationError } from '../types';
 
 /** Base for resolving relative URLs; its host never appears in a result. */
 const RELATIVE_BASE = 'https://relative.invalid/';
+const RELATIVE_HOST = new URL(RELATIVE_BASE).host;
 
 const WEB_PROTOCOLS = new Set(['http:', 'https:']);
 
 const DATA_IMAGE_PREFIX = /^data:image\//i;
+
+/** An explicit scheme, read after removing the tabs and newlines the URL parser ignores. */
+const EXPLICIT_SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -26,14 +30,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function unsafeImageScheme(url: string): string | null {
   const trimmed = url.trim();
   if (trimmed.startsWith('//')) return 'protocol-relative //';
-  let protocol: string;
+  let parsed: URL;
   try {
     // The URL parser strips tabs and newlines, so `java\tscript:` reads as `javascript:`.
-    protocol = new URL(trimmed, RELATIVE_BASE).protocol;
+    parsed = new URL(trimmed, RELATIVE_BASE);
   } catch (error) {
     if (error instanceof TypeError) return 'unparseable';
     throw error;
   }
+  const { protocol } = parsed;
+  // Without a scheme the value must stay on the page's own host. `\\host`, `/\\host` and
+  // `/<tab>/host` all resolve to another host, as a browser resolves img.src.
+  const hasScheme = EXPLICIT_SCHEME.test(trimmed.replace(/[\t\n\r]/g, ''));
+  if (!hasScheme && parsed.host !== RELATIVE_HOST) return 'protocol-relative //';
   if (WEB_PROTOCOLS.has(protocol)) return null;
   if (protocol === 'data:' && DATA_IMAGE_PREFIX.test(trimmed)) return null;
   return protocol;
