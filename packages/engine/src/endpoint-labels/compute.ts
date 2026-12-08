@@ -97,6 +97,14 @@ function emptyLayout(theme: ResolvedTheme): EndpointLabelsLayout {
   };
 }
 
+/** Series keys of primary (unmuted) entries the placement left without a top. */
+function droppedPrimaries(
+  entries: { seriesKey: string; muted: boolean }[],
+  tops: Array<number | null>,
+): string[] {
+  return entries.flatMap((entry, i) => (!entry.muted && tops[i] === null ? [entry.seriesKey] : []));
+}
+
 function isLineOrArea(mark: Mark): mark is LineMark | AreaMark {
   return mark.type === 'line' || mark.type === 'area';
 }
@@ -116,6 +124,10 @@ function isLineOrArea(mark: Mark): mark is LineMark | AreaMark {
  *
  * Otherwise produces fully-positioned entries with bidirectional collision
  * sweep applied to labelY and optional open-circle markers on the line.
+ *
+ * With `onDropped`, primary entries that can't stack within the plot height
+ * are left out (last series first) and their keys reported. Without it every
+ * entry is kept, which the series summary relies on to list all series.
  */
 export function computeEndpointLabels(
   spec: NormalizedChartSpec,
@@ -127,6 +139,7 @@ export function computeEndpointLabels(
   measureText?: MeasureTextFn,
   xScaleType?: ResolvedScaleType,
   forceNamesOnly = false,
+  onDropped?: (seriesKeys: string[]) => void,
 ): EndpointLabelsLayout {
   // Compact strategy: drop the column entirely. The traditional legend takes
   // over series identification at the compact breakpoint. Explicit user
@@ -155,7 +168,10 @@ export function computeEndpointLabels(
   const epExplicitlyOff =
     spec.endpointLabels === false ||
     (typeof spec.endpointLabels === 'object' && spec.endpointLabels?.show === false);
-  if (!sup.showEndpointLabels && (stackedArea || !highlightActive || epExplicitlyOff))
+  if (
+    !sup.showEndpointLabels &&
+    (stackedArea || !highlightActive || epExplicitlyOff || endpointLabelsDemoted)
+  )
     return emptyLayout(theme);
 
   // Dedupe by seriesKey: for area charts, the engine emits BOTH an AreaMark
@@ -385,7 +401,14 @@ export function computeEndpointLabels(
     height: p.height + theme.spacing.endpointEntryGap,
     muted: p.muted,
   }));
-  const sweptTops = placeEndpointEntries(sweepInput, chartArea.y, chartArea.y + chartArea.height);
+  const dropOverflow = onDropped !== undefined;
+  const sweptTops = placeEndpointEntries(
+    sweepInput,
+    chartArea.y,
+    chartArea.y + chartArea.height,
+    dropOverflow,
+  );
+  const droppedKeys = droppedPrimaries(provisional, sweptTops);
 
   // Build final entries.
   const columnWidth = Math.max(
@@ -523,6 +546,12 @@ export function computeEndpointLabels(
         leadingSweepInput,
         chartArea.y,
         chartArea.y + chartArea.height,
+        dropOverflow,
+      );
+      droppedKeys.push(
+        ...droppedPrimaries(leadingProvisional, leadingSweptTops).filter(
+          (key) => !droppedKeys.includes(key),
+        ),
       );
 
       const leadingColumnWidth = Math.max(
@@ -575,6 +604,8 @@ export function computeEndpointLabels(
       };
     }
   }
+
+  if (droppedKeys.length > 0) onDropped?.(droppedKeys);
 
   return {
     entries,

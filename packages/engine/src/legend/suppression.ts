@@ -128,13 +128,9 @@ export function resolveSuppression(
   // labels are off so a legend shows instead. Explicit user opt-in overrides.
   const exceedsCutoff = !endpointLabelsExplicitlyOn(spec) && ctx.seriesCount > getMaxSeries(spec);
 
-  // Preserve explicit opt-ins outside fixed lanes, except for stacked-area fit.
-  const demoted =
-    !!ctx.endpointLabelsDemoted &&
-    (stackedArea ||
-      spec.frame?.right !== undefined ||
-      spec.frame?.left !== undefined ||
-      !endpointLabelsExplicitlyOn(spec));
+  // The plan decides demotion, and each width rule already spares explicit
+  // opt-ins. A column that can't fit the height overlaps whoever authored it.
+  const demoted = !!ctx.endpointLabelsDemoted;
 
   // The eight-cell truth table for ≥2-series line/area charts.
   const epExplicitOff = endpointLabelsExplicitlyOff(spec) || exceedsCutoff || demoted;
