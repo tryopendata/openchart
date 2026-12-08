@@ -294,3 +294,40 @@ test("stops after a decline on another steamfield.io site, on the next page load
   expect(named(sent, "$snapshot", since)).toEqual([]);
   expect(named(sent, "$$heatmap", since)).toEqual([]);
 });
+
+test("a minute of fragment rewrites on the playground sends one pageview", async ({
+  page,
+  siteURL,
+}) => {
+  const sent = await open(page, siteURL);
+  await page.goto(`${siteURL}/playground/`);
+  await expect.poll(() => named(sent, "$pageview").length, delivery).toBeGreaterThan(1);
+  // The playground rewrites the address bar with replaceState as the text changes.
+  for (let edit = 0; edit < 5; edit++) {
+    await page.evaluate((n) => history.replaceState(null, "", `#spec=edit${n}`), edit);
+  }
+  await page.goto(`${siteURL}/`);
+  // The flush sentinel: web vitals are sent as the page unloads.
+  await expect.poll(() => named(sent, "$web_vitals").length, delivery).toBeGreaterThan(0);
+  const playgroundViews = named(sent, "$pageview").filter((view) =>
+    String(view.properties.$current_url).includes("/playground/"),
+  );
+  expect(playgroundViews).toHaveLength(1);
+});
+
+test("playground events carry the URL without its src parameter", async ({ page, siteURL }) => {
+  const sent = await open(page, siteURL);
+  const privateSource = encodeURIComponent("https://private.example/spec.json?token=abc");
+  await page.goto(`${siteURL}/playground/?src=${privateSource}`);
+  await expect.poll(() => named(sent, "$pageview").length, delivery).toBeGreaterThan(1);
+  await page.goto(`${siteURL}/`);
+  await expect.poll(() => named(sent, "$web_vitals").length, delivery).toBeGreaterThan(0);
+  const playgroundEvents = sent.filter((item) =>
+    String(item.properties.$current_url).includes("/playground/"),
+  );
+  expect(playgroundEvents.length).toBeGreaterThan(0);
+  expect(JSON.stringify(sent)).not.toContain("private.example");
+  for (const item of playgroundEvents) {
+    expect(item.properties.$current_url).toBe(`${siteURL}/playground/`);
+  }
+});

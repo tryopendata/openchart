@@ -1429,8 +1429,46 @@ function rssFeed(window: Window): Document {
   ) as unknown as Document;
 }
 
+/** The `script-src` of the `/playground/*` block in a build's `_headers`, split into sources. */
+function playgroundScriptSources(root: string): string[] {
+  const block = read(root, "_headers").match(/^\/playground\/\*\n((?:[ \t]+.*\n?)+)/m);
+  const csp = block?.[1]?.match(/Content-Security-Policy:\s*(.+)/)?.[1] ?? "";
+  const scriptSrc = csp.split(";").find((part) => part.trim().startsWith("script-src"));
+  return scriptSrc?.trim().split(/\s+/).slice(1) ?? [];
+}
+
+/** The sha256 CSP sources of every inline script (no `src`) in a built page. */
+function inlineScriptHashes(root: string, file: string): string[] {
+  return [...read(root, file).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter(([, attributes]) => !/\ssrc\s*=/.test(attributes ?? ""))
+    .map(
+      ([, , body]) =>
+        `'sha256-${createHash("sha256")
+          .update(body ?? "", "utf8")
+          .digest("base64")}'`,
+    );
+}
+
+/** Fails unless the build's playground CSP lists every inline script's hash and PostHog's origin. */
+function expectPlaygroundCspCoversInlineScripts(root: string) {
+  const sources = playgroundScriptSources(root);
+  const hashes = inlineScriptHashes(root, "playground/index.html");
+  expect(sources).toContain("'self'");
+  expect(sources).toContain("https://us-assets.i.posthog.com");
+  for (const hash of hashes) expect(sources, hash).toContain(hash);
+}
+
+describe("the playground CSP", () => {
+  it("lists a hash for every inline script in the built page, and applies to /playground/* only", () => {
+    expectPlaygroundCspCoversInlineScripts("dist");
+    const headers = read("dist", "_headers");
+    expect(headers.match(/Content-Security-Policy/g)).toHaveLength(1);
+    expect(headers).toMatch(/^\/playground\/\*\n\s+Content-Security-Policy:/m);
+  });
+});
+
 describe("the header and footer", () => {
-  it("every page's main nav lists Docs, Examples, Blog, OpenStudio and the GitHub star button, marks the current one, and the header has one search trigger", async () => {
+  it("every page's main nav lists Docs, Examples, Playground, Blog, OpenStudio and the GitHub star button, marks the current one, and the header has one search trigger", async () => {
     const window = new Window();
     const problems: string[] = [];
     try {
@@ -1440,7 +1478,8 @@ describe("the header and footer", () => {
           ...header.querySelectorAll('nav[aria-label="Main"] a:not([data-part="github-star"])'),
         ];
         const labels = links.map((link) => link.textContent?.trim()).join(", ");
-        if (labels !== "Docs, Examples, Blog, OpenStudio") problems.push(`${file}: ${labels}`);
+        if (labels !== "Docs, Examples, Playground, Blog, OpenStudio")
+          problems.push(`${file}: ${labels}`);
         const stars = [
           ...header.querySelectorAll('nav[aria-label="Main"] [data-part="github-star"]'),
         ];
@@ -1453,7 +1492,9 @@ describe("the header and footer", () => {
         )
           problems.push(`${file}: ${stars.length} compact star buttons for tryopendata/openchart`);
         const path = `/${file.replace(/index\.html$/, "")}`;
-        const expected = ["/docs/", "/examples/", "/blog/"].find((href) => path.startsWith(href));
+        const expected = ["/docs/", "/examples/", "/playground/", "/blog/"].find((href) =>
+          path.startsWith(href),
+        );
         const current = links
           .filter((link) => link.getAttribute("aria-current") === "page")
           .map((link) => link.getAttribute("href"))
@@ -1462,6 +1503,7 @@ describe("the header and footer", () => {
         const expectedLinks = [
           { label: "Docs", href: "/docs/" },
           { label: "Examples", href: "/examples/" },
+          { label: "Playground", href: "/playground/" },
           { label: "Blog", href: "/blog/" },
           { label: "OpenStudio", href: "https://studio.steamfield.io" },
         ];
@@ -1487,6 +1529,16 @@ describe("the header and footer", () => {
         file,
       ).toEqual(["OpenStudio"]);
     }
+  });
+
+  it("the footer's Docs column links the playground right after Getting started", () => {
+    const footer = page("dist", "index.html").querySelector("footer");
+    const hrefs = [...(footer?.querySelectorAll("a") ?? [])].map((link) =>
+      link.getAttribute("href"),
+    );
+    const start = hrefs.indexOf("/docs/get-started/getting-started/");
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(hrefs[start + 1]).toBe("/playground/");
   });
 
   it("the footer links the examples, the blog and the RSS feed", () => {
@@ -1645,7 +1697,11 @@ describe("the search index", () => {
       );
       expect(searchAssets, file).toEqual([]);
     }
-    for (const file of ["examples/index.html", postPath(posts[0]?.slug ?? SAMPLE_POST)]) {
+    for (const file of [
+      "examples/index.html",
+      "playground/index.html",
+      postPath(posts[0]?.slug ?? SAMPLE_POST),
+    ]) {
       const { total, report } = upFrontWeight(file);
       expect(total, report).toBeLessThan(MAX_OWN_ASSET_GZIP_BYTES);
     }
@@ -2099,6 +2155,15 @@ describe("analytics in the build", () => {
       const styles = [...stylesheetsOf(out, "index.html").values()];
       expect(styles.some((source) => source.includes(bannerStyleMarker))).toBe(true);
       expect(styles.some(isConsentStyle)).toBe(true);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("a keyed build still writes the playground CSP with a hash for every inline script", () => {
+    const out = buildWithKey("openchart-build-test-key");
+    try {
+      expectPlaygroundCspCoversInlineScripts(out);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

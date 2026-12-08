@@ -34,6 +34,7 @@ export const site = {
   /** Header links after Docs, in order (the GitHub star button follows them). Every entry renders; internal links must point to built pages. */
   nav: [
     { label: "Examples", href: "/examples/" },
+    { label: "Playground", href: "/playground/" },
     { label: "Blog", href: "/blog/" },
     { label: "OpenStudio", href: openstudioUrl },
   ] as Link[],
@@ -43,6 +44,7 @@ export const site = {
       title: "Docs",
       links: [
         { label: "Getting started", href: DOCS_HOME },
+        { label: "Playground", href: "/playground/" },
         { label: "llms.txt", href: "/llms.txt" },
       ],
     },

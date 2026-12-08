@@ -129,6 +129,19 @@ test("pages carry the security headers and a revalidating cache", async () => {
   assert.match(response.headers.get("cache-control") ?? "", /max-age=0/);
 });
 
+test("the playground page carries a Content-Security-Policy and no other page does", async () => {
+  const playground = await get("/playground/");
+  assert.equal(playground.status, 200);
+  const csp = playground.headers.get("content-security-policy") ?? "";
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /script-src 'self' 'sha256-/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  for (const path of ["/", "/docs/", "/examples/"]) {
+    const response = await get(path);
+    assert.equal(response.headers.get("content-security-policy"), null, path);
+  }
+});
+
 test("Pages gives each docs page one trailing-slash URL without redirect rules", async () => {
   for (const path of ["/docs", "/docs/index.html"]) {
     const response = await get(path);
