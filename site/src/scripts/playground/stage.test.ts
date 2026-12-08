@@ -16,7 +16,7 @@ const lineSpec = {
   mark: "line",
   data: rows,
   encoding: {
-    x: { field: "year", type: "nominal" },
+    x: { field: "year", type: "ordinal" },
     y: { field: "value", type: "quantitative" },
   },
   chrome: { title: "A line" },
