@@ -196,9 +196,22 @@ Each accepts a string or `{ text, style?, offset? }`.
 ## GeoMapSpec
 
 ```typescript
+type GeoMapProjection =
+  | "albersUsa" | "mercator" | "equalEarth" | "identity"
+  | "conicEqualArea" | "conicConformal" | "azimuthalEqualArea" | "naturalEarth1";
+
+interface GeoMapProjectionConfig {
+  type: GeoMapProjection;
+  rotate?: [number, number] | [number, number, number];
+  parallels?: [number, number];
+  center?: [number, number];
+}
+
+type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
+
 {
   type: "map",
-  geo: { features: topology, projection?: "albersUsa" | "mercator" | "equalEarth" | "identity", zoom?: boolean },
+  geo: { features: topology, projection?: GeoMapProjectionSpec, zoom?: boolean },
   data: rows,
   encoding: { key?, color?, tooltip?, text?, textPriority? },
   points?: { data, longitude, latitude, key?, size?, color?, tooltip?, text?, textPriority? },
@@ -206,6 +219,8 @@ Each accepts a string or `{ text, style?, offset? }`.
   chrome?, legend?, theme?, fields?,
 }
 ```
+
+OpenChart infers the projection from the topology bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
 
 Use `createGeoMap(container, spec)` or the `GeoMap` framework component. Labels are opt-in: `text: { field: "placeName" }`; quantitative `textPriority` orders bounded placement. Point labels and point-anchored callouts require a unique `points.key`.
 
@@ -3297,9 +3312,30 @@ a11y: { description: 'County unemployment rates in 2024; darker counties have hi
 | ------------ | ------------------ | ------------- | -------------------------------------------------------------------------------------- |
 | `features`   | TopoJSON topology  | (required)    | The geometry source. Import from `us-atlas`, `world-atlas`, or your own TopoJSON file. Must be a `Topology`, not a GeoJSON FeatureCollection. |
 | `idField`    | `string`           | `'id'`        | Field in the TopoJSON feature properties used as the join key.                         |
-| `projection` | `GeoMapProjection`    | `'albersUsa'` | `'albersUsa'`, `'mercator'`, `'equalEarth'`, or `'identity'`. Use `'identity'` for pre-projected files like `states-albers-10m.json` (coordinates already in pixel space). |
+| `projection` | `GeoMapProjectionSpec` | inferred | Projection name or config object. See [Projection](#projection). |
 | `focus`      | `GeoMapFocus \| null` | `undefined`   | Camera focus. See [Focus](#focus). `null` clears focus from a prior story step.        |
 | `zoom`       | `boolean \| { maxZoom?, controls? }` | `undefined` (off) | Let readers zoom and pan. See [Reader zoom](#reader-zoom).                   |
+| `insets`     | `GeoInset[]`        | `undefined`   | Separate views for selected features. See [Inset projection](#inset-projection). |
+
+### Projection
+
+`GeoMapProjectionSpec` accepts a `GeoMapProjection` name or a `GeoMapProjectionConfig` object.
+See the [projection guide](../maps.md#projection) for the eight names and the inference rules.
+
+| Config field | Type | Description |
+| ------------ | ---- | ----------- |
+| `type` | `GeoMapProjection` | Required projection name. |
+| `rotate` | `[number, number] \| [number, number, number]` | Rotation angles `[lambda, phi, gamma?]` in degrees. The third angle defaults to zero. |
+| `parallels` | `[number, number]` | Standard parallels in degrees, each between −90 and 90. Only for `conicEqualArea` and `conicConformal`. |
+| `center` | `[number, number]` | Center as `[longitude, latitude]` in degrees. Longitude ranges from −180 to 180 and latitude from −90 to 90. |
+
+`identity` and `albersUsa` accept only `type`. The conics derive omitted `rotate` and `parallels` from the fitted geometry. `azimuthalEqualArea` derives omitted `rotate` from the fitted geometry.
+
+### Inset projection
+
+| `GeoInset` field | Type | Default | Description |
+| ---------------- | ---- | ------- | ----------- |
+| `projection` | `GeoMapProjectionSpec` | inferred | Inherits the main map's projection type when omitted. Unspecified parameters derive from the inset's own features where applicable. The inset uses the same coordinate space as the main map. |
 
 ### GeoMapEncoding
 

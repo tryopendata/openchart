@@ -36,25 +36,64 @@ spec)` from `@opendata-ai/openchart-vanilla`. See the
 
 ## Projection
 
-`geo.projection` is optional. When omitted, `resolveDefaultProjection(topology)`
-(`packages/engine/src/geo/projections.ts`) infers one from the topology's
-bounding box:
+Set `geo.projection` to a name or pass a config object to tune the projection.
 
-- A pre-projected bounding box (values outside the longitude/latitude range —
-  the common case for a `us-atlas` topology already projected to pixel space)
-  → `identity`. In dev mode (`dev: true`) a `PROJECTION_INFERRED` compile
-  warning notes what happened; production compiles stay silent, since identity
-  is the only correct answer for an already-projected atlas.
-- A longitude span over 200° (a world topology) → `equalEarth`, an
-  equal-area projection appropriate for a global choropleth.
-- Anything else → `albersUsa`, the historical default (composite projection
-  for the continental US plus insets for Alaska and Hawaii).
+| Projection | When to use it |
+| ---------- | -------------- |
+| `conicEqualArea` | Regional choropleths where regions should keep their relative areas. |
+| `conicConformal` | Regional maps where local shape matters. |
+| `azimuthalEqualArea` | A continent or hemisphere where relative area matters. |
+| `equalEarth` | World choropleths where countries should keep their relative areas. |
+| `naturalEarth1` | General-purpose world maps. |
+| `mercator` | Maps that need to preserve local angles, mainly at low and middle latitudes. |
+| `albersUsa` | US maps that show the lower 48 states alongside Alaska and Hawaii. |
+| `identity` | Topologies with coordinates already projected into a flat plane, such as `states-albers-10m.json`. |
 
-Set `geo.projection` explicitly to override the inference — `mercator` is
-also available. `albersUsa` excludes territories (Puerto Rico, Guam, US
-Virgin Islands, American Samoa, Northern Mariana Islands); if your data
-includes them, use `mercator` or `equalEarth` instead, or those features
-silently drop with a warning.
+Use `equalEarth` to show the US states and territories together.
+The `albersUsa` composite drops territory features and reports `NULL_PROJECTION`.
+
+```ts
+geo: {
+  features: regionalTopology,
+  projection: {
+    type: 'conicEqualArea',
+    rotate: [-10, 0],
+    parallels: [45, 55],
+    center: [0, 50],
+  },
+}
+```
+
+`rotate` takes two or three angles in degrees, with the third defaulting to
+zero. `parallels` sets two standard latitudes in degrees and applies only to the
+conics. `center` takes `[longitude, latitude]` in degrees. The `identity` and
+`albersUsa` projections accept only `type`.
+
+Both conics derive omitted `rotate` and `parallels` from the fitted geometry's bounds.
+The default rotation brings the middle longitude onto the central meridian.
+The default parallels lie one sixth and five sixths of the way from the
+southern bound to the northern bound. `azimuthalEqualArea` derives its
+rotation from the middle longitude and latitude. An omitted `center` keeps
+the projection's own default.
+
+When you omit `geo.projection`, OpenChart reads the TopoJSON file's `bbox`
+or measures its arcs if needed. The first matching rule wins.
+
+1. Bounds outside ±180.5° longitude or ±90.5° latitude are treated as pre-projected and use `identity`.
+2. A longitude span over 200° uses `equalEarth`.
+3. Bounds entirely within longitude −180.5° to −64.5° and latitude 17.5° to 72° use `albersUsa`.
+4. Other measured bounds use `conicEqualArea`.
+
+A topology with no measurable bounds defaults to `albersUsa`. In dev mode
+(`dev: true`), inferred `identity` and `conicEqualArea` report a
+`PROJECTION_INFERRED` warning.
+
+A world topology with its global bounds still infers `equalEarth` when you
+filter its features to a region. Set `projection: 'conicEqualArea'` explicitly
+for a regional choropleth on that topology.
+
+An inset with no `projection` inherits the main map's projection type and
+derives its parameters from the inset's own features.
 
 ## Class scale
 

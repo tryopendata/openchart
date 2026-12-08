@@ -43,9 +43,30 @@ a11y: { description: 'County unemployment rates in 2024; darker counties have hi
 | ------------ | ------------------ | ------------- | -------------------------------------------------------------------------------------- |
 | `features`   | TopoJSON topology  | (required)    | The geometry source. Import from `us-atlas`, `world-atlas`, or your own TopoJSON file. Must be a `Topology`, not a GeoJSON FeatureCollection. |
 | `idField`    | `string`           | `'id'`        | Field in the TopoJSON feature properties used as the join key.                         |
-| `projection` | `GeoMapProjection`    | `'albersUsa'` | `'albersUsa'`, `'mercator'`, `'equalEarth'`, or `'identity'`. Use `'identity'` for pre-projected files like `states-albers-10m.json` (coordinates already in pixel space). |
+| `projection` | `GeoMapProjectionSpec` | inferred | Projection name or config object. See [Projection](#projection). |
 | `focus`      | `GeoMapFocus \| null` | `undefined`   | Camera focus. See [Focus](#focus). `null` clears focus from a prior story step.        |
 | `zoom`       | `boolean \| { maxZoom?, controls? }` | `undefined` (off) | Let readers zoom and pan. See [Reader zoom](#reader-zoom).                   |
+| `insets`     | `GeoInset[]`        | `undefined`   | Separate views for selected features. See [Inset projection](#inset-projection). |
+
+### Projection
+
+`GeoMapProjectionSpec` accepts a `GeoMapProjection` name or a `GeoMapProjectionConfig` object.
+See the [projection guide](../maps.md#projection) for the eight names and the inference rules.
+
+| Config field | Type | Description |
+| ------------ | ---- | ----------- |
+| `type` | `GeoMapProjection` | Required projection name. |
+| `rotate` | `[number, number] \| [number, number, number]` | Rotation angles `[lambda, phi, gamma?]` in degrees. The third angle defaults to zero. |
+| `parallels` | `[number, number]` | Standard parallels in degrees, each between −90 and 90. Only for `conicEqualArea` and `conicConformal`. |
+| `center` | `[number, number]` | Center as `[longitude, latitude]` in degrees. Longitude ranges from −180 to 180 and latitude from −90 to 90. |
+
+`identity` and `albersUsa` accept only `type`. The conics derive omitted `rotate` and `parallels` from the fitted geometry. `azimuthalEqualArea` derives omitted `rotate` from the fitted geometry.
+
+### Inset projection
+
+| `GeoInset` field | Type | Default | Description |
+| ---------------- | ---- | ------- | ----------- |
+| `projection` | `GeoMapProjectionSpec` | inferred | Inherits the main map's projection type when omitted. Unspecified parameters derive from the inset's own features where applicable. The inset uses the same coordinate space as the main map. |
 
 ### GeoMapEncoding
 
