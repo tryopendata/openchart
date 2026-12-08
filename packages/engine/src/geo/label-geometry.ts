@@ -630,7 +630,7 @@ export function clipGeoLabelComponent(
   }));
 }
 /** Bounded second-pass point proof without retaining rings (at most 25 probes). */
-function streamingCanonicalAnchor(
+export function streamingCanonicalAnchor(
   feature: GeoPermissibleObjects,
   projection: LabelProjection,
   bounds: Rect,

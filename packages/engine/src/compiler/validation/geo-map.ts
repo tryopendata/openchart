@@ -547,27 +547,11 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         message: 'Spec error: points.data must be an array of data rows',
         path: '/points/data',
         code: 'INVALID_TYPE',
-        suggestion: 'Provide data as an array of objects with lat/lng fields',
+        suggestion: 'Provide data as an array of objects with coordinate or feature fields',
       });
     }
-    for (const ch of ['longitude', 'latitude'] as const) {
-      const enc = points[ch] as Record<string, unknown> | undefined;
-      if (!enc || typeof enc !== 'object') {
-        errors.push({
-          message: `Spec error: points requires "${ch}" encoding channel`,
-          path: jsonPointer('points', ch),
-          code: 'MISSING_FIELD',
-          suggestion: `Add points.${ch}, e.g. ${ch}: { field: "${ch === 'longitude' ? 'lon' : 'lat'}", type: "quantitative" }`,
-        });
-      } else if (!enc.field || typeof enc.field !== 'string') {
-        errors.push({
-          message: `Spec error: points.${ch} must have a "field" string`,
-          path: jsonPointer('points', ch, 'field'),
-          code: 'MISSING_FIELD',
-          suggestion: `Add a field name, e.g. ${ch}: { field: "${ch === 'longitude' ? 'lon' : 'lat'}" }`,
-        });
-      }
-    }
+    if (points.feature !== undefined) validatePointFeature(points, errors);
+    else validatePointCoordinates(points, errors);
     for (const ch of ['size', 'color', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
@@ -578,6 +562,53 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
           suggestion: `Add a field name, e.g. ${ch}: { field: "myField" }`,
         });
       }
+    }
+  }
+}
+
+/** Validate the feature channel used to place points. */
+function validatePointFeature(points: Record<string, unknown>, errors: ValidationError[]): void {
+  if (points.longitude !== undefined || points.latitude !== undefined) {
+    errors.push({
+      message: 'Spec error: points.feature cannot be combined with longitude or latitude',
+      path: '/points/feature',
+      code: 'INVALID_VALUE',
+      suggestion: 'Use points.feature alone or provide both longitude and latitude.',
+    });
+  }
+  const field = object(points.feature)?.field;
+  if (typeof field !== 'string' || !field.trim()) {
+    errors.push({
+      message: 'Spec error: points.feature must have a "field" string',
+      path: '/points/feature/field',
+      code: 'MISSING_FIELD',
+      suggestion: 'Add a region field, e.g. feature: { field: "region", type: "nominal" }',
+    });
+  }
+}
+
+/** Validate the two channels used to place coordinate points. */
+function validatePointCoordinates(
+  points: Record<string, unknown>,
+  errors: ValidationError[],
+): void {
+  for (const ch of ['longitude', 'latitude'] as const) {
+    const enc = object(points[ch]);
+    const exampleField = ch === 'longitude' ? 'lon' : 'lat';
+    if (!enc) {
+      errors.push({
+        message: `Spec error: points requires "${ch}" encoding channel`,
+        path: jsonPointer('points', ch),
+        code: 'MISSING_FIELD',
+        suggestion: `Add points.${ch}, e.g. ${ch}: { field: "${exampleField}", type: "quantitative" }, or use points.feature to place points by region.`,
+      });
+    } else if (typeof enc.field !== 'string' || !enc.field) {
+      errors.push({
+        message: `Spec error: points.${ch} must have a "field" string`,
+        path: jsonPointer('points', ch, 'field'),
+        code: 'MISSING_FIELD',
+        suggestion: `Add a field name, e.g. ${ch}: { field: "${exampleField}" }`,
+      });
     }
   }
 }
