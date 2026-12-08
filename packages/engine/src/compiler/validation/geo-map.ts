@@ -935,6 +935,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
 function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const geo = object(spec.geo);
   if (!geo) return;
+  const points = object(spec.points);
   const fail = (path: string, message: string) =>
     errors.push({
       path,
@@ -1011,6 +1012,15 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
             fail(`${path}/${name}`, `${name} must be an explicit nonempty coverage array.`);
             continue;
           }
+          if (name === 'pointIds' && ids.length && points?.feature !== undefined) {
+            errors.push({
+              path: `${path}/pointIds`,
+              code: 'INVALID_VALUE',
+              message: 'Feature-placed points follow their region into an inset.',
+              suggestion: "Remove pointIds or add the region to the inset's featureIds.",
+            });
+            continue;
+          }
           const seen = new Set<string>();
           for (const [j, id] of ids.entries()) {
             if ((!string(id) && !finite(id)) || seen.has(String(id)))
@@ -1020,7 +1030,7 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
               );
             seen.add(String(id));
           }
-          if (name === 'pointIds' && ids.length && !object(object(spec.points)?.key)?.field)
+          if (name === 'pointIds' && ids.length && !object(points?.key)?.field)
             fail(`${path}/pointIds`, 'Explicit inset points require points.key.');
         }
       }

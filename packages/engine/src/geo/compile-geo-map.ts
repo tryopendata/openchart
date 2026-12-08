@@ -2067,53 +2067,6 @@ function compileGeoMapImpl(
     tooltipDescriptors.set(String(mark.id), { fields });
   }
 
-  // 17. Accessibility
-  const a11yDataField = colorEncoding?.field;
-  const rawText = (value: unknown, quantitative: boolean) =>
-    typeof value === 'number' ||
-    (quantitative && typeof value === 'string' && finiteNumber(value) !== undefined)
-      ? formatRawNumber(value, theme.locale)
-      : String(value ?? '');
-  const a11y = {
-    altText:
-      authoredDescription ?? describeGeoMap(geoFeatures.length, colorEncoding, pointMarks.length),
-    dataTableFallback: [
-      ...featureMarks
-        .filter((m) => m.data)
-        .map((m) => [
-          m.name ?? String(m.id),
-          a11yDataField
-            ? rawText(m.data?.[a11yDataField], colorEncoding?.type === 'quantitative')
-            : '',
-        ]),
-      ...pointMarks.map((pm) => [
-        pm.key,
-        mapSpec.points?.color
-          ? rawText(
-              pm.data[mapSpec.points.color.field],
-              mapSpec.points.color.type === 'quantitative',
-            )
-          : '',
-      ]),
-    ],
-    role: 'img' as const,
-    keyboardNavigable: featureMarks.length > 0 || pointMarks.length > 0,
-  };
-
-  if (!authoredDescription) {
-    if (showChoroplethLegend && featureColorScale) {
-      const format = featureClasses
-        ? (buildD3Formatter(colorEncoding?.format) ?? formatNumber)
-        : formatter;
-      a11y.altText += `. ${mapColorScaleDescription(featureColorScale, format)}.`;
-    }
-    if (showLegend && pointColorScale?.kind === 'continuous')
-      a11y.altText += ` ${mapColorScaleDescription(pointColorScale, pointFormatter)} for points.`;
-  }
-
-  // 18. Resolve focus
-  const resolvedFocus = resolveFocus(mapSpec.geo.focus, featureMarks, pointMarks, compileWarnings);
-
   // 19. Animation
   const resolvedAnimation: ResolvedAnimation | undefined = resolveAnimation(mapSpec.animation);
 
@@ -2251,6 +2204,7 @@ function compileGeoMapImpl(
     }
   }
 
+  const featureMarksBeforeViews = featureMarks;
   const coordinateTooltipMarks = pointMarks;
   let views: import('@opendata-ai/openchart-core').GeoViewLayout[] | undefined;
   const viewProjections = new Map<string, typeof projection>();
@@ -2401,10 +2355,69 @@ function compileGeoMapImpl(
     }
   }
 
+  // A point drawn in both the main view and an inset is one point to a reader.
+  const drawnPointRows = new Set<unknown>();
+  const allPointMarks = (views?.flatMap((view) => view.pointMarks) ?? pointMarks).filter((mark) => {
+    if (drawnPointRows.has(mark.data)) return false;
+    drawnPointRows.add(mark.data);
+    return true;
+  });
+
+  // Accessibility
+  const a11yDataField = colorEncoding?.field;
+  const rawText = (value: unknown, quantitative: boolean) =>
+    typeof value === 'number' ||
+    (quantitative && typeof value === 'string' && finiteNumber(value) !== undefined)
+      ? formatRawNumber(value, theme.locale)
+      : String(value ?? '');
+  const a11y = {
+    altText:
+      authoredDescription ??
+      describeGeoMap(geoFeatures.length, colorEncoding, allPointMarks.length),
+    dataTableFallback: [
+      ...featureMarksBeforeViews
+        .filter((m) => m.data)
+        .map((m) => [
+          m.name ?? String(m.id),
+          a11yDataField
+            ? rawText(m.data?.[a11yDataField], colorEncoding?.type === 'quantitative')
+            : '',
+        ]),
+      ...allPointMarks.map((pm) => [
+        pm.key,
+        mapSpec.points?.color
+          ? rawText(
+              pm.data[mapSpec.points.color.field],
+              mapSpec.points.color.type === 'quantitative',
+            )
+          : '',
+      ]),
+    ],
+    role: 'img' as const,
+    keyboardNavigable: featureMarksBeforeViews.length > 0 || allPointMarks.length > 0,
+  };
+
+  if (!authoredDescription) {
+    if (showChoroplethLegend && featureColorScale) {
+      const format = featureClasses
+        ? (buildD3Formatter(colorEncoding?.format) ?? formatNumber)
+        : formatter;
+      a11y.altText += `. ${mapColorScaleDescription(featureColorScale, format)}.`;
+    }
+    if (showLegend && pointColorScale?.kind === 'continuous')
+      a11y.altText += ` ${mapColorScaleDescription(pointColorScale, pointFormatter)} for points.`;
+  }
+
+  // Match points across views for diagnostics. Each view fits its own projected coordinates.
+  const resolvedFocus = resolveFocus(
+    mapSpec.geo.focus,
+    featureMarksBeforeViews,
+    allPointMarks,
+    compileWarnings,
+  );
+
   // Point tooltips (keyed with 'point:' prefix to disambiguate from feature IDs)
-  const tooltipPointMarks = mapSpec.points?.feature
-    ? (views?.flatMap((view) => view.pointMarks) ?? pointMarks)
-    : coordinateTooltipMarks;
+  const tooltipPointMarks = mapSpec.points?.feature ? allPointMarks : coordinateTooltipMarks;
   if (mapSpec.points && tooltipPointMarks.length > 0) {
     const ptTooltipChannels = mapSpec.points.tooltip
       ? Array.isArray(mapSpec.points.tooltip)
@@ -2466,8 +2479,10 @@ function compileGeoMapImpl(
     }
   }
 
-  if (mapSpec.points?.feature && droppedPoints.size)
-    compileWarnings.push(pointProjectionWarning(droppedPoints));
+  if (mapSpec.points?.feature && droppedPoints.size) {
+    const undrawn = undrawnFeaturePoints(droppedPoints, allPointMarks);
+    if (undrawn.size) compileWarnings.push(pointProjectionWarning(undrawn));
+  }
   let colorKeys: import('@opendata-ai/openchart-core').GeoColorKeyDescriptor | undefined;
   if ((featureKeyExtra || pointKeyExtra) && !bandLegendDropped) {
     const featureGroups = new Map<string, GeoJSON.Feature[]>();
@@ -2698,7 +2713,12 @@ function compileGeoMapImpl(
 // Basemap-only marks (neutral fill, no color encoding)
 // ---------------------------------------------------------------------------
 
-/** Describe points for which an intended view could not place a mark. */
+function undrawnFeaturePoints(dropped: Set<PointViewTemplate>, pointMarks: GeoMapPointMark[]) {
+  const drawnRows = new Set(pointMarks.map(({ data }) => data));
+  return new Set([...dropped].filter(({ mark }) => !drawnRows.has(mark.data)));
+}
+
+/** Describe the point rows reported as dropped by the projection. */
 function pointProjectionWarning(dropped: Set<PointViewTemplate>): CompileWarning {
   const samples = Array.from(dropped)
     .slice(0, 5)

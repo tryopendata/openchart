@@ -209,6 +209,19 @@ function resolveColorDomain(
   return domainMid === undefined ? [lo, hi] : [Math.min(lo, domainMid), Math.max(hi, domainMid)];
 }
 
+function boundedQuantizeDomain(values: number[], scale: ScaleConfig | undefined) {
+  if (!scale || scale.domain !== undefined) return undefined;
+  const { domainMin, domainMax, domainMid } = scale;
+  const min = domainMin !== undefined && Number.isFinite(domainMin) ? domainMin : undefined;
+  const max = domainMax !== undefined && Number.isFinite(domainMax) ? domainMax : undefined;
+  if (min !== undefined && max !== undefined && min >= max) return undefined;
+
+  const lo = domainMid === undefined || (min !== undefined && min < domainMid) ? min : undefined;
+  const hi = domainMid === undefined || (max !== undefined && max > domainMid) ? max : undefined;
+  if (lo === undefined && hi === undefined) return undefined;
+  return resolveColorDomain(values, { domainMin: lo, domainMax: hi, domainMid });
+}
+
 function buildRamp(
   type: ContinuousScaleType,
   values: number[],
@@ -366,11 +379,15 @@ export function resolveMapColorScale(
   const range = channel.scale?.range;
   const hasColorRange =
     Array.isArray(range) && range.findIndex((color) => typeof color !== 'string') < 0;
+  const classing = type ?? defaultClassing;
+  const boundedDomain =
+    classing === 'quantize' ? boundedQuantizeDomain(finite, channel.scale) : undefined;
   const classChannel = {
     ...channel,
     scale: {
       ...channel.scale,
-      type: type ?? defaultClassing,
+      type: classing,
+      domain: boundedDomain ?? channel.scale?.domain,
       domainMin: undefined,
       domainMax: undefined,
       range: hasColorRange ? range : undefined,
@@ -379,7 +396,7 @@ export function resolveMapColorScale(
   const midpoint = classChannel.scale.domainMid;
   return {
     kind: 'classed',
-    classing: classChannel.scale.type,
+    classing,
     classes:
       midpoint === undefined
         ? classScaleForChannel(finite, classChannel, theme)
