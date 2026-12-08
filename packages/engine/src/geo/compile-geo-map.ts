@@ -52,12 +52,7 @@ import { compileGeoMapAtPlayhead, hasMapTimeEncoding } from '../playback/map-pla
 import type { GeoMapFrozenScales, GeoMapPlaybackScope } from '../playback/map-types';
 import { playbackWithoutTimeWarning } from '../playback/time-spec';
 import { buildGeoColorKey, geoColorKeyReserve, mapColorKeyClampDomain } from './color-key';
-import {
-  isContinuousScaleType,
-  type MapColorScale,
-  mapColorPaint,
-  resolveMapColorScale,
-} from './color-scale';
+import { type MapColorScale, mapColorPaint, resolveMapColorScale } from './color-scale';
 import { mapTopologyOptions, resolveMapTopology } from './feature-source';
 import { joinDataToFeatures } from './join';
 import { compilePreparedGeoLabels, hasGeoLabels, prepareGeoLabels } from './labels';
@@ -728,18 +723,7 @@ function compileGeoMapImpl(
   legendBlockHeight += featureKeyExtra;
   const choroplethLegendBlockHeight = legendBlockHeight;
   const pointColor = mapSpec.points?.color;
-  const pointColorChannel: EncodingChannel | undefined =
-    pointColor?.type === 'quantitative'
-      ? {
-          ...pointColor,
-          scale: {
-            ...pointColor.scale,
-            type: isContinuousScaleType(pointColor.scale?.type)
-              ? pointColor.scale.type
-              : 'quantile',
-          },
-        }
-      : undefined;
+  const pointColorChannel = pointColor?.type === 'quantitative' ? pointColor : undefined;
   const pointScaleRows = scope?.pointRows ?? mapSpec.points?.data ?? [];
   const pointColorValues = pointColorChannel
     ? pointScaleRows.flatMap((row) => {

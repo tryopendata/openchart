@@ -233,11 +233,17 @@ OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set
 
 OpenChart infers the projection from the boundary source's bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
 
-Quantitative `encoding.color` and `points.color` accept `quantize`, `quantile` and `threshold` for classes. Omit `scale.type` to use `quantize` for features and `quantile` for points. Set `scale.type` to `linear`, `log`, `sqrt` or `pow` for a continuous ramp with a gradient key. `pow` reads `scale.exponent`, which defaults to 1.
+Quantitative `encoding.color` and `points.color` accept `quantize`, `quantile` and `threshold` for classes. Omit `scale.type` to use `quantize` for features and `quantile` for points. Set `scale.type` to `linear`, `log`, `sqrt` or `pow` for a continuous ramp with a gradient key. `pow` reads `scale.exponent`, which defaults to 1. The exponent must be finite and above zero.
 
-A continuous ramp uses `scale.domain` when set to `[min, max]`. Otherwise `scale.domainMin` and `scale.domainMax` override the corresponding data bounds. Values outside the domain take the nearest end color. For `log`, validation reports a zero or negative field value or domain bound at `/encoding/color/scale/type` or `/points/color/scale/type`.
+A continuous ramp uses `scale.domain` when set to `[min, max]`. Otherwise `scale.domainMin` and `scale.domainMax` override the corresponding data bounds. Classed scales ignore `scale.domainMin` and `scale.domainMax`. Values outside the domain take the nearest end color. For `log`, validation reports a zero or negative field value or domain bound at `/encoding/color/scale/type` or `/points/color/scale/type`.
 
 Use classes to make value ranges easy to look up in the key, or a ramp to show gradual variation. Use `log` for positive values that span orders of magnitude.
+
+Set `scale.domainMid` on a quantitative map color channel to center a diverging scale on a reference value. For a two-party vote share measured in percent, use `scale: { scheme: 'redBlue', domainMid: 50 }`. Use a diverging `scheme` or supply your own color `range`.
+
+Classed scales put a break at the midpoint with the same number of classes on each side. Continuous scales put the ramp's center color at the midpoint even when one side covers a wider range of values. The key labels the midpoint in both cases. If all data values fall on one side of the midpoint, OpenChart widens the inferred domain to include it. With `scale.domainMid` omitted, a diverging `quantize` scale over a domain that straddles zero stays centered on zero.
+
+The midpoint must be finite and strictly inside any explicit `scale.domain`. Use a positive midpoint on a `log` scale. A `threshold` scale takes its breaks from the authored domain and rejects `scale.domainMid`.
 
 On a gradient key, `colorKey.activeValue` marks the hovered or pinned value when a map reader is enabled. `colorKey.distribution` shows how many values fall in each part of the ramp.
 

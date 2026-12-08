@@ -92,6 +92,7 @@ function quantitativeKey(
     type: ramp.type,
     domain: ramp.domain,
     ...(ramp.exponent === undefined ? {} : { exponent: ramp.exponent }),
+    ...(ramp.domainMid === undefined ? {} : { domainMid: ramp.domainMid }),
   };
   return {
     kind: key.mode,
