@@ -37,7 +37,7 @@ export function mapColorLegendContent(
       colorStops: ramp.stops,
       bins: [],
       ...mapLegendLabels(
-        ramp.ticks,
+        clearRampTicks(ramp.ticks, (value) => ramp.position(value) * barWidth, format, theme),
         (value) => ramp.position(value) * barWidth,
         format,
         theme,
@@ -55,6 +55,37 @@ export function mapColorLegendContent(
     bins: classes.colors.map((color, index) => ({ x: index * width, width, color })),
     ...mapLegendLabels(classes.breaks, (_, index) => (index + 1) * width, format, theme, barWidth),
   };
+}
+
+const RAMP_LABEL_GAP = 6;
+
+/**
+ * The ramp ticks whose labels fit on one row: both domain ends always, and each
+ * interior value only when its label clears its kept neighbor and the high end.
+ */
+function clearRampTicks(
+  values: number[],
+  position: (value: number) => number,
+  format: (value: number) => string,
+  theme: ResolvedTheme,
+): number[] {
+  if (values.length < 3) return values;
+  const fontSize = theme.fonts.sizes.small;
+  const widthOf = (value: number) =>
+    estimateTextWidth(format(value), fontSize, theme.fonts.weights.normal);
+  const last = values[values.length - 1];
+  const lastLeft = position(last) - widthOf(last);
+  const kept = [values[0]];
+  let keptRight = position(values[0]) + widthOf(values[0]);
+  for (const value of values.slice(1, -1)) {
+    const half = widthOf(value) / 2;
+    const center = position(value);
+    if (center - half < keptRight + RAMP_LABEL_GAP) continue;
+    if (center + half > lastLeft - RAMP_LABEL_GAP) continue;
+    kept.push(value);
+    keptRight = center + half;
+  }
+  return [...kept, last];
 }
 
 function mapLegendLabels(

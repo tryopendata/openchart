@@ -14,6 +14,17 @@ import {
 } from './fixtures/color-regions';
 
 describe('continuous map color regressions', () => {
+  it('keeps gradient key labels on one row, dropping an interior tick that would touch an end', () => {
+    const legend = compileGeoMap(colorRegions({ type: 'linear' }, [100, 40000, 79400]), {
+      width: 420,
+      height: 320,
+    }).continuousLegend;
+    if (!legend) throw new Error('Expected a gradient key');
+    expect(legend.ticks.map((tick) => tick.offsetY ?? 0)).toEqual(legend.ticks.map(() => 0));
+    expect([legend.ticks[0].value, legend.ticks.at(-1)?.value]).toEqual([100, 79400]);
+    expect(legend.ticks.map((tick) => tick.value)).not.toContain(60000);
+  });
+
   it('uses one power ramp for playback point fills, their side key and their marker', () => {
     const spec = pointRegions('pow');
     if (!spec.points?.color) throw new Error('Expected point colors');
