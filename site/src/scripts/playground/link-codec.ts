@@ -22,6 +22,7 @@ export class LinkDecodeError extends Error {
 
 const FRAGMENT_PATTERN = /^#?(spec|json)=(.*)$/s;
 const STANDARD_BASE64 = /^[A-Za-z0-9+/]+$/;
+const PERCENT_RUN = /(%[0-9A-Fa-f]{2})+/g;
 /** Bytes per `String.fromCharCode` call, kept under engines' argument limits. */
 const BINARY_STRING_CHUNK = 0x8000;
 
@@ -51,13 +52,27 @@ export async function decodeSpecPayload(payload: string): Promise<string> {
   return decodeUtf8(inflated);
 }
 
-/** Decodes a `#json=` payload; falls back to the raw text when percent-decoding fails. */
+/**
+ * Decodes a `#json=` payload. When the whole payload is not valid
+ * percent-encoding, decodes each valid run of `%XX` and leaves stray `%` as written.
+ */
 export function decodeJsonPayload(payload: string): string {
   try {
     return decodeURIComponent(payload);
   } catch {
-    // A hand-written link often has a bare `%` (as in "100%"); the raw text is what the author meant.
-    return payload;
+    // A hand-written link often has a bare `%` (as in "100%"), while the browser
+    // still percent-encodes its quotes, so decode what can be decoded.
+    return payload.replace(PERCENT_RUN, decodePercentRun);
+  }
+}
+
+/** One run of `%XX` escapes, kept as written when it is not valid UTF-8. */
+function decodePercentRun(run: string): string {
+  try {
+    return decodeURIComponent(run);
+  } catch {
+    // A run that is not UTF-8 (`%FF`) is more likely literal text than an escape.
+    return run;
   }
 }
 
@@ -73,14 +88,20 @@ function toBase64Url(bytes: Uint8Array): string {
 function fromBase64(payload: string): Uint8Array {
   const standard = payload.replaceAll("-", "+").replaceAll("_", "/").replace(/=+$/, "");
   // A length of 4n+1 leaves 6 stray bits, which no encoder produces.
-  if (!STANDARD_BASE64.test(standard) || standard.length % 4 === 1) {
-    throw new LinkDecodeError(
-      "base64",
-      "The link's spec payload is not base64url. Copy the whole link again.",
-    );
+  if (!STANDARD_BASE64.test(standard) || standard.length % 4 === 1) throw notBase64();
+  try {
+    return Uint8Array.from(atob(standard), (char) => char.charCodeAt(0));
+  } catch (error) {
+    throw notBase64(error);
   }
-  const binary = atob(standard);
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function notBase64(cause?: unknown): LinkDecodeError {
+  return new LinkDecodeError(
+    "base64",
+    "The link's spec payload is not base64url. Copy the whole link again.",
+    cause === undefined ? undefined : { cause },
+  );
 }
 
 /**

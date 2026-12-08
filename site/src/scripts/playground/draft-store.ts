@@ -21,6 +21,8 @@ export interface DraftStore {
  * Creates the store over `storage()`, which may throw when storage is blocked.
  * A throw from `storage()` makes that one call a no-op. A full storage drops the
  * write and logs the first quota error through `logError`; other write errors propagate.
+ * When the old draft cannot be moved to the previous slot, `adoptShared` leaves
+ * it as the draft and returns false rather than lose it.
  */
 export function createDraftStore(
   storage: () => Storage,
@@ -64,9 +66,11 @@ export function createDraftStore(
     },
     adoptShared(text) {
       const draft = readItem(DRAFT_KEY);
-      const moved = draft !== undefined && draft !== text && writeItem(PREVIOUS_KEY, draft);
+      const displaces = draft !== undefined && draft !== text;
+      // Keep the reader's draft in place when it cannot be moved aside first.
+      if (displaces && !writeItem(PREVIOUS_KEY, draft)) return false;
       writeItem(DRAFT_KEY, text);
-      return moved;
+      return displaces;
     },
     readPrevious: () => readItem(PREVIOUS_KEY),
     clearPrevious: () => {

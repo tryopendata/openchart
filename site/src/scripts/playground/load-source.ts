@@ -37,7 +37,8 @@ const RENDERERS: readonly string[] = ["svg", "canvas"];
 /**
  * Picks the initial text in the order `#spec=`, `#json=`, `?src=`, saved draft,
  * default sample. A link that fails to load falls back to the draft or sample
- * and carries a `LINK_DECODE` or `SOURCE_FETCH` problem saying why.
+ * and carries a `LINK_DECODE` or `SOURCE_FETCH` problem saying why. Never
+ * rejects: an unexpected failure is logged and falls back the same way.
  */
 export async function loadInitialSource(deps: LoadDeps): Promise<LoadResult> {
   const host = readHostOptions(deps.url.searchParams);
@@ -45,9 +46,12 @@ export async function loadInitialSource(deps: LoadDeps): Promise<LoadResult> {
     const linked = await loadLinkedSource(deps);
     return { source: linked ?? savedSource(deps), host };
   } catch (error) {
-    const problem = problemForLoadFailure(error);
-    if (!problem) throw error;
-    return { source: savedSource(deps), host, problem };
+    if (!(error instanceof LinkDecodeError || error instanceof SourceFetchError)) {
+      // A blank page is the one outcome the playground must avoid, so even an
+      // unexpected failure falls back to the draft or sample; the log keeps it visible.
+      console.error(error);
+    }
+    return { source: savedSource(deps), host, problem: problemForLoadFailure(error, deps.url) };
   }
 }
 
@@ -101,8 +105,8 @@ function savedSource(deps: LoadDeps): LoadedSource {
   return { kind: "sample", text: deps.sample };
 }
 
-/** The problem to show for a link that failed to load, or undefined for an unexpected error. */
-function problemForLoadFailure(error: unknown): Problem | undefined {
+/** The problem to show for a link that failed to load; an unexpected error is blamed on the link the URL carries. */
+function problemForLoadFailure(error: unknown, url: URL): Problem {
   if (error instanceof LinkDecodeError) {
     return {
       severity: "error",
@@ -113,7 +117,18 @@ function problemForLoadFailure(error: unknown): Problem | undefined {
   if (error instanceof SourceFetchError) {
     return { severity: "error", code: "SOURCE_FETCH", message: error.message };
   }
-  return undefined;
+  if (readFragment(url.hash)) {
+    return {
+      severity: "error",
+      code: "LINK_DECODE",
+      message: "This link's spec could not be decoded.",
+    };
+  }
+  return {
+    severity: "error",
+    code: "SOURCE_FETCH",
+    message: "The ?src= spec could not be loaded.",
+  };
 }
 
 function readHostOptions(params: URLSearchParams): HostOptions {
@@ -134,13 +149,28 @@ function readHostOptions(params: URLSearchParams): HostOptions {
  */
 function resolveSourceUrl(raw: string, origin: string): URL {
   const sameOrigin = raw.startsWith("/") && !raw.startsWith("//");
-  const url = URL.parse(raw, sameOrigin ? origin : undefined);
-  if (url && (sameOrigin || url.protocol === "https:")) return url;
+  const url = parseUrl(raw, sameOrigin ? origin : undefined);
+  // `/\evil.com/x` and `/<tab>/evil.com/x` start with one slash yet resolve to
+  // another host, so the same-origin branch checks where it actually landed.
+  const accepted = sameOrigin
+    ? url?.origin === parseUrl(origin)?.origin
+    : url?.protocol === "https:";
+  if (url && accepted) return url;
   throw new SourceFetchError(
     url?.host ?? "",
     "scheme",
     `The playground loads ?src= only from https: URLs or paths on this site starting with /; got "${raw.slice(0, 100)}".`,
   );
+}
+
+/** The parsed URL, or undefined when `raw` is not one; `URL.parse` is missing before Safari 18. */
+function parseUrl(raw: string, base?: string): URL | undefined {
+  try {
+    return new URL(raw, base);
+  } catch {
+    // The only failure is "not a URL", which the caller reports as a refused `?src=`.
+    return undefined;
+  }
 }
 
 /**
