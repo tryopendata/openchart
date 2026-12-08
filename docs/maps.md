@@ -192,8 +192,9 @@ the same recipe for any of these territories with its own inset id, label and
 feature id.
 
 On a chart too short or narrow for its insets at their authored `width`,
-the insets shrink together, down to 32px wide. If they still don't fit, the
-last authored inset is dropped, then the one before it, until the rest fit.
+the insets shrink together, down to 32px wide, as long as the main map keeps at
+least half the map's height. If they still don't fit, the last authored inset
+is dropped, then the one before it, until the rest fit.
 A dropped inset's features and point rows aren't drawn on the main map either
 (unless it sets `removeFromMain: false`). The compile result's `warnings` get a
 `GEO_INSET_SCALED` or `GEO_INSET_DROPPED` entry for each inset, and a callout

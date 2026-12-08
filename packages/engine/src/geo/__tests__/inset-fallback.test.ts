@@ -112,6 +112,14 @@ describe('map insets on short charts (#184)', () => {
     }
   }
 
+  it('drops the inset rather than shrink the main map below half the frame', () => {
+    // Authored, the 120px inset leaves the main map under 48px at 640x360; any narrower inset
+    // wraps its caption taller, so the fallback drops it and the main map keeps the frame.
+    const { layout } = compile(puertoRicoSpec(), 640, 360);
+    expect(layout.views!.map((view) => view.viewId)).toEqual(['root']);
+    expect(layout.views![0].frame.height).toBeGreaterThan(150);
+  });
+
   it('compiles insets authored at 60 and 80 px wide at 640x360', () => {
     for (const width of [60, 80]) {
       const { layout } = compile(puertoRicoSpec({ width }), 640, 360);
@@ -120,14 +128,15 @@ describe('map insets on short charts (#184)', () => {
   });
 
   it('wraps a scaled inset caption to its planned width', () => {
+    // An inset authored wider than the chart scales to fit; short charts drop it instead,
+    // because the fallback keeps half the frame for the main map.
     const scaled = [
-      [640, 360],
-      [375, 300],
-      [320, 260],
+      [375, 700],
+      [320, 700],
     ]
-      .map(([width, height]) => compile(puertoRicoSpec(), width, height).layout)
+      .map(([width, height]) => compile(puertoRicoSpec({ width: 600 }), width, height).layout)
       .flatMap((layout) => layout.views?.slice(1) ?? [])
-      .filter((view) => view.frame.width < 120);
+      .filter((view) => view.frame.width < 600);
     expect(scaled.length).toBeGreaterThan(0);
     for (const view of scaled) {
       expect(view.label!.width).toBeLessThanOrEqual(view.frame.width);

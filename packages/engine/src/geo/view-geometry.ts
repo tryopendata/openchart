@@ -479,19 +479,27 @@ export interface GeoInsetFit<E extends GeoInsetCaptionEntry> {
 /** Scale factors tried after the authored widths: 1, 0.95, ... 0, each clamped to the floor. */
 const SCALE_STEPS = 20;
 
+/**
+ * A scaled or reduced inset set must leave the main map at least this share of the frame height.
+ * Without it the scan keeps the widest inset that leaves the 48px root minimum, which on a short
+ * chart draws a territory larger than the country it belongs to. Authored widths are not held to it.
+ */
+const FALLBACK_MIN_ROOT_SHARE = 0.5;
+
 /** Plans one candidate set of inset widths, or returns undefined when it does not fit. */
 function planInsetCandidate<E extends GeoInsetCaptionEntry>(
   area: Rect,
   insets: GeoInset[],
   widthOf: (inset: GeoInset) => number,
   caption: MeasureGeoInsetCaption<E>,
+  minRootHeight?: number,
 ) {
   const entries = insets.map((inset) => {
     const width = widthOf(inset);
     return { ...caption(inset, width), inset: { ...inset, width } };
   });
   try {
-    return { entries, viewFrame: planGeoInsetViewports(area, entries) };
+    return { entries, viewFrame: planGeoInsetViewports(area, entries, { minRootHeight }) };
   } catch (error) {
     if (isInsetSizeFailure(error)) return undefined;
     throw error;
@@ -542,13 +550,14 @@ export function fitGeoInsetViewports<E extends GeoInsetCaptionEntry>(
   if (authored) return insetFit(insets, authored);
   if (!fallback) return undefined;
   const maxWidth = Math.max(area.width, GEO_INSET_MIN_WIDTH);
+  const minRootHeight = Math.max(48, area.height * FALLBACK_MIN_ROOT_SHARE);
   for (let kept = insets.length; kept > 0; kept--) {
     const candidates = insets.slice(0, kept);
     for (let step = 0; step <= SCALE_STEPS; step++) {
       const factor = 1 - step / SCALE_STEPS;
       const widthOf = (inset: GeoInset) =>
         Math.min(Math.max(Math.round(inset.width * factor), GEO_INSET_MIN_WIDTH), maxWidth);
-      const plan = planInsetCandidate(area, candidates, widthOf, caption);
+      const plan = planInsetCandidate(area, candidates, widthOf, caption, minRootHeight);
       if (plan) return insetFit(insets, plan);
       if (candidates.every((inset) => widthOf(inset) === GEO_INSET_MIN_WIDTH)) break;
     }

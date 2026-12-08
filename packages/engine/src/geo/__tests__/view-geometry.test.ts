@@ -209,9 +209,10 @@ describe('fitting insets into a short frame', () => {
   });
 
   it('picks the widest fitting width although narrower ones wrap their caption taller', () => {
-    // 110px and wider are too tall; at 100px the caption is one line, below it two.
+    // The fallback keeps half the 220px frame for the main map, so 105px and wider are too tall;
+    // at 100px the caption is one line, below it two.
     const fit = fitGeoInsetViewports(
-      { x: 0, y: 0, width: 400, height: 158 },
+      { x: 0, y: 0, width: 400, height: 220 },
       [inset('a', 200)],
       caption(100),
     )!;
@@ -222,7 +223,7 @@ describe('fitting insets into a short frame', () => {
     const oneLine = (candidate: GeoInset) => ({ inset: candidate, labelHeight: 20 });
     // A 60px frame holds one inset per row, so two rows never fit but one does.
     const fit = fitGeoInsetViewports(
-      { x: 0, y: 0, width: 60, height: 150 },
+      { x: 0, y: 0, width: 60, height: 170 },
       [inset('first', 120), inset('second', 120)],
       oneLine,
     )!;
