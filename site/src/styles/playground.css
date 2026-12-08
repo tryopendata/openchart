@@ -1,0 +1,157 @@
+/*
+ * Styles for the playground (/playground/): a toolbar over two panes, the
+ * spec editor on the left and the stage with its problems on the right. Under
+ * 900px the panes stack, the editor about 45vh tall. Colors come from the
+ * tokens in global.css only, so both themes and the no-JavaScript fallback work.
+ */
+@reference "./global.css";
+
+@layer components {
+  .playground {
+    @apply mx-auto w-full max-w-[96rem] px-5 pt-8 pb-16 sm:px-6 lg:px-8;
+  }
+
+  .playground-head {
+    @apply flex flex-wrap items-baseline gap-x-6 gap-y-2;
+  }
+
+  .playground-title {
+    @apply text-ink font-display m-0 text-4xl leading-none font-medium tracking-[-0.02em];
+  }
+
+  .playground-lede,
+  .playground-source,
+  .playground-hint {
+    @apply text-muted m-0 text-sm;
+  }
+
+  .playground-notice {
+    @apply border-line bg-panel text-ink-2 mt-4 flex flex-wrap items-center gap-3 border px-4 py-2 text-sm;
+  }
+
+  .playground-notice p {
+    @apply m-0;
+  }
+
+  .playground-notice[hidden] {
+    display: none;
+  }
+
+  /* ---- Toolbar ---- */
+  .playground-toolbar {
+    @apply mt-5 flex flex-wrap items-center gap-2;
+  }
+
+  .playground-toolbar button,
+  .playground-notice button,
+  .playground-template-menu button,
+  .playground-templates button {
+    @apply border-line text-ink-2 hover:border-line-strong hover:text-ink bg-canvas cursor-pointer rounded-xs border px-3 py-1 text-sm;
+  }
+
+  .playground-toolbar button[aria-pressed="true"],
+  .playground-toolbar button[aria-expanded="true"] {
+    @apply border-line-strong text-ink;
+  }
+
+  .playground-share-status {
+    @apply text-muted m-0 text-sm;
+  }
+
+  .playground-menu {
+    @apply relative;
+  }
+
+  .playground-template-menu {
+    @apply border-line bg-canvas absolute top-full left-0 z-10 mt-1 flex w-72 flex-col gap-1 border p-2;
+  }
+
+  .playground-template-menu[hidden] {
+    display: none;
+  }
+
+  .playground-template-menu button {
+    @apply text-left;
+  }
+
+  /* ---- Panes ---- */
+  .playground-panes {
+    @apply mt-4 grid gap-4 min-[900px]:grid-cols-2;
+  }
+
+  .playground-editor-pane {
+    @apply flex min-w-0 flex-col gap-2;
+  }
+
+  .playground-editor {
+    @apply border-line bg-panel text-ink focus:border-line-strong w-full resize-y border p-3 font-mono text-[13px] leading-5 outline-none;
+    height: 45vh;
+    tab-size: 2;
+  }
+
+  @media (min-width: 900px) {
+    .playground-editor {
+      height: 75vh;
+    }
+  }
+
+  .playground-output {
+    @apply flex min-w-0 flex-col gap-4;
+  }
+
+  .playground-stage {
+    @apply border-line bg-canvas relative min-h-[20rem] border p-4;
+    transition: opacity 150ms ease;
+  }
+
+  /* The last good render stays up, dimmed, while the text has problems. */
+  .playground-stage[data-stale] {
+    opacity: 0.45;
+  }
+
+  .playground-templates {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .playground-templates-prompt {
+    @apply text-muted m-0 mb-2 w-full text-sm;
+  }
+
+  /* ---- Problems ---- */
+  .playground-problems {
+    @apply flex flex-col gap-4 text-sm;
+  }
+
+  .playground-problems-errors,
+  .playground-problems-warnings {
+    @apply flex flex-col gap-1;
+  }
+
+  .playground-problem-heading {
+    @apply text-ink m-0 text-xs font-medium tracking-wide uppercase;
+  }
+
+  .playground-problem {
+    @apply border-line text-ink-2 flex flex-col gap-0.5 border-l-2 px-3 py-1 text-left;
+  }
+
+  button.playground-problem {
+    @apply hover:border-line-strong cursor-pointer bg-transparent font-[inherit] text-sm;
+  }
+
+  .playground-problem-error {
+    @apply border-l-accent;
+  }
+
+  .playground-problems-warnings .playground-problem {
+    @apply text-muted;
+  }
+
+  .playground-problem-suggestion {
+    @apply text-muted;
+  }
+
+  .playground-problem-link {
+    @apply text-accent underline;
+  }
+}
