@@ -79,6 +79,24 @@ function embeddedSpec(html: string): Record<string, unknown> {
 const entry = (slug: string) =>
   galleryEntries.find((candidate) => candidate.slug === slug) as WallEntry;
 
+describe("the new map entries", () => {
+  it.each([
+    ["household-income-ramp", "choropleth", "encoding.color.scale.type"],
+    ["teacher-pay-midpoint", "choropleth", "encoding.color.scale.domainMid"],
+    ["state-birth-spikes", "symbol-map", "points.shape"],
+    ["state-migration-gains", "symbol-map", "points.feature"],
+  ])("files %s under Maps with its finding and the right docs link", (slug, docs, field) => {
+    const mapEntry = entry(slug);
+    const demo = getDemo(mapEntry.demo);
+    expect(mapEntry).toMatchObject({
+      kind: "maps",
+      title: demo.title,
+      description: expect.stringContaining(field),
+      docs: `/docs/maps/${docs}/`,
+    });
+  });
+});
+
 describe("a gallery tile's chart", () => {
   it("keeps the demo's data without its chrome, and its legend where the entry keeps the key", () => {
     const waffle = entry("electricity-mix-waffle");
