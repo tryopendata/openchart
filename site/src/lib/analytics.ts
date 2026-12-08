@@ -116,6 +116,34 @@ function forgetWindow(key: string) {
 // handler below runs, still sends none of them.
 const CONSENTED_ONLY = new Set(["$$heatmap", "$dead_click", "$snapshot"]);
 
+// URL-valued properties PostHog stamps on events; the playground's `?src=` may carry a
+// private URL, so it never leaves the page.
+const URL_PROPERTIES = ["$current_url", "$session_entry_url", "$initial_current_url"] as const;
+const PLAYGROUND_PATH = "/playground/";
+
+// The URL without its `src` query parameter when it is a playground URL; any other value,
+// including one that isn't a URL, passes through unchanged.
+function withoutPlaygroundSource(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return value;
+  }
+  if (!url.pathname.startsWith(PLAYGROUND_PATH) || !url.searchParams.has("src")) return value;
+  url.searchParams.delete("src");
+  return url.href;
+}
+
+function withoutPrivateUrls(properties: Record<string, unknown>): Record<string, unknown> {
+  const cleaned = { ...properties };
+  for (const name of URL_PROPERTIES) {
+    if (name in cleaned) cleaned[name] = withoutPlaygroundSource(cleaned[name]);
+  }
+  return cleaned;
+}
+
 // A registered super property isn't enough for site: opt_in_capturing() resets super
 // properties and captures the initial $pageview (and $opt_in) before it returns, so
 // those events would go out without it. Stamping each event as it leaves covers them.
@@ -124,7 +152,7 @@ function beforeSend(site: string): BeforeSendFn {
     if (!event) return null;
     const granted = client?.get_explicit_consent_status() === "granted";
     if (CONSENTED_ONLY.has(event.event) && !granted) return null;
-    return { ...event, properties: { ...event.properties, site } };
+    return { ...event, properties: { ...withoutPrivateUrls(event.properties), site } };
   };
 }
 

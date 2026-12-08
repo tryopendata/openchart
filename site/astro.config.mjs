@@ -7,6 +7,7 @@ import tailwind from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { site } from "./src/config.ts";
 import { pagefindIntegration } from "./src/integrations/pagefind.ts";
+import { playgroundCspIntegration } from "./src/integrations/playground-csp.ts";
 import { shikiThemes } from "./src/lib/code-themes.ts";
 import { docsHastPlugins, docsShikiTransformers } from "./src/lib/markdown.ts";
 
@@ -32,6 +33,8 @@ export default defineConfig({
         !page.includes("/fixtures/") &&
         !page.includes("/blog/tags/"),
     }),
+    // Before pagefind: appends to dist/_headers from the built playground page.
+    playgroundCspIntegration(),
     // Last, so it indexes the finished output.
     pagefindIntegration(),
   ],
