@@ -15,6 +15,7 @@ import type { ValidationError, ValidationResult } from './types';
 import { validateBarListSpec } from './validation/barlist';
 import { validateChartSpec } from './validation/chart';
 import { validateChromeLinks } from './validation/chrome-links';
+import { validateColorValues } from './validation/color-values';
 import {
   validateAnimation,
   validateFieldMetadata,
@@ -22,6 +23,7 @@ import {
 } from './validation/common-fields';
 import { validateGeoMapSpec } from './validation/geo-map';
 import { validateGraphSpec } from './validation/graph';
+import { validateImageCellUrls } from './validation/image-urls';
 import { validateLayerSpec } from './validation/layer';
 import { validateLocale } from './validation/locale';
 import { validateRaceSpec } from './validation/race';
@@ -134,6 +136,8 @@ export function validateCommonSpecFields(
   errors.push(...collectRemovedSpecErrors(obj));
   validateAnnotationLayout(obj, errors);
   validateChromeLinks(obj, errors);
+  validateColorValues(obj, errors);
+  validateImageCellUrls(obj, errors);
   validateThemeChrome(obj, errors);
   validateLocale(obj, errors);
   validateFieldMetadata(obj, errors);
