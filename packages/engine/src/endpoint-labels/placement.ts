@@ -67,13 +67,42 @@ export function bidirectionalSweep(
   return result;
 }
 
-/** Place primary names first, then fit muted names into nearby free gaps. */
+/**
+ * Indices of primary entries that can't fit, dropped from the end of the input
+ * (series order) until the rest stack within the area. Muted entries never
+ * stack: they take free gaps or drop on their own.
+ */
+export function overflowingPrimaries(
+  entries: { height: number; muted: boolean }[],
+  areaHeight: number,
+): Set<number> {
+  const dropped = new Set<number>();
+  let total = entries.reduce((sum, entry) => sum + (entry.muted ? 0 : entry.height), 0);
+  for (let index = entries.length - 1; index >= 0 && total > areaHeight; index--) {
+    if (entries[index].muted) continue;
+    dropped.add(index);
+    total -= entries[index].height;
+  }
+  return dropped;
+}
+
+/**
+ * Place primary names first, then fit muted names into nearby free gaps.
+ * With `dropOverflow`, primaries that can't fit the area get a null top
+ * instead of being pinned over their neighbors.
+ */
 export function placeEndpointEntries(
   entries: { naturalTop: number; height: number; muted: boolean }[],
   areaTop: number,
   areaBottom: number,
+  dropOverflow = false,
 ): Array<number | null> {
-  const primary = entries.flatMap((entry, index) => (entry.muted ? [] : [{ ...entry, index }]));
+  const dropped = dropOverflow
+    ? overflowingPrimaries(entries, areaBottom - areaTop)
+    : new Set<number>();
+  const primary = entries.flatMap((entry, index) =>
+    entry.muted || dropped.has(index) ? [] : [{ ...entry, index }],
+  );
   const primaryTops = bidirectionalSweep(
     primary.map((entry, index) => ({ ...entry, index })),
     areaTop,
