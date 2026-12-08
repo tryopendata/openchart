@@ -41,7 +41,8 @@ test("picking a fuel while the picker is above the viewport scrolls only the chi
   expect(before.scrolls, "the fuels overflow their row at 390px").toBe(true);
   expect(before.inView, `${last} starts outside the row's visible box`).toBe(false);
 
-  // Park the picker above the viewport, then press the chip without Playwright's scroll-to-click.
+  // Park the picker above the viewport, then press the chip from the keyboard: Playwright's
+  // click would scroll it into view first.
   const pickerBottom = await spotlightGroup(page).evaluate(
     (row) => row.getBoundingClientRect().bottom + window.scrollY,
   );
@@ -51,8 +52,12 @@ test("picking a fuel while the picker is above the viewport scrolls only the chi
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     return window.scrollY;
   }, pickerBottom + PHONE.height);
-  await lastChip.dispatchEvent("click");
+  // A trusted key press, unlike a dispatched click, counts as the reader taking over the demo,
+  // so the player starting up afterwards can't reset the pick to Coal.
+  await lastChip.evaluate((chip) => chip.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
   await expect(lastChip).toHaveAttribute("aria-pressed", "true");
+  await expect(desk(page).getByRole("button", { name: "Replay demo", exact: true })).toBeVisible();
 
   await expect.poll(async () => (await chipInRow(page, last)).inView).toBe(true);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
