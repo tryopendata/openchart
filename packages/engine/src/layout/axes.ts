@@ -689,7 +689,14 @@ export function computeAxes(
       const domain = scales.x.scale.domain();
       const value = domain[domain.length - 1];
       const boundary = resolveExplicitTicks([value], scales.x)[0];
-      if (boundary) {
+      if (boundary && scales.x.type === 'band') {
+        // The rotation ladder and stride above already placed band labels at
+        // their real angle; a flat re-thin here would erase bars' names. Only
+        // restore the last category when an explicit tickCount dropped it.
+        if (!ticks.some((tick) => tick.value === boundary.value)) {
+          ticks = [...ticks, boundary].sort((a, b) => a.position - b.position);
+        }
+      } else if (boundary) {
         ticks = ticks.filter((tick) => tick.label !== boundary.label);
         ticks.push(boundary);
         ticks.sort((a, b) => a.position - b.position);
