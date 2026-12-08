@@ -6,6 +6,7 @@ import { compileGeoMap } from "@opendata-ai/openchart-engine";
 import { geoArea, geoContains } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
+import countyAtlas from "us-atlas/counties-10m.json";
 import usAtlas from "us-atlas/states-10m.json";
 import { describe, expect, it } from "vitest";
 import worldAtlas from "world-atlas/countries-110m.json";
@@ -13,7 +14,10 @@ import { centerOf } from "./centers";
 import {
   asiaCountries,
   eastAsiaGeoJson,
+  localCounties,
   statesWithPuertoRico,
+  usCounties,
+  usCountyStateLines,
   usStates,
   WORLD_COUNTRIES,
   worldCountries,
@@ -81,6 +85,60 @@ const names = (topology: Topology, object: string) =>
   );
 
 describe("the reduced map geography", () => {
+  it("keeps the atlas county codes in the 50 states and DC", () => {
+    const expected = countyAtlas.objects.counties.geometries
+      .filter(({ id }) => Number(id.slice(0, 2)) < 60)
+      .map(({ id }) => id)
+      .sort();
+    expect(ids(usCounties, "counties").sort()).toEqual(expected);
+  });
+
+  it("uses the shared county arcs along state lines", () => {
+    const borders = usCountyStateLines.objects.borders;
+    if (borders?.type !== "MultiLineString") throw new Error("Expected the state lines.");
+    expect(usCountyStateLines.transform).toEqual(usCounties.transform);
+    const statesByArc = new Map<number, Set<string>>();
+    for (const county of geometriesOf(usCounties, "counties")) {
+      if (county.type !== "Polygon" && county.type !== "MultiPolygon") continue;
+      for (const arcRef of county.arcs.flat(2)) {
+        const index = arcRef < 0 ? ~arcRef : arcRef;
+        const states = statesByArc.get(index) ?? new Set<string>();
+        states.add(String(county.id).slice(0, 2));
+        statesByArc.set(index, states);
+      }
+    }
+    const moves = (arc: number[][] | undefined) =>
+      arc?.slice(1).some(([dx, dy]) => dx !== 0 || dy !== 0);
+    const expected = [...statesByArc]
+      .filter(([index, states]) => states.size > 1 && moves(usCounties.arcs[index]))
+      .map(([index]) => JSON.stringify(usCounties.arcs[index]))
+      .sort();
+    const drawn = borders.arcs
+      .flat()
+      .map((index) => usCountyStateLines.arcs[index < 0 ? ~index : index])
+      .filter(moves)
+      .map((arc) => JSON.stringify(arc))
+      .sort();
+    expect(expected.length).toBeGreaterThan(0);
+    expect(drawn).toEqual(expected);
+  });
+
+  it("fits the county subset to local coordinates and preserves its rings", () => {
+    const georgia = localCounties((id) => id.startsWith("13"));
+    expect(ids(georgia, "counties").sort()).toEqual(
+      countyAtlas.objects.counties.geometries
+        .map(({ id }) => id)
+        .filter((id) => id.startsWith("13"))
+        .sort(),
+    );
+    const [west, south, east, north] = georgia.bbox ?? [];
+    expect(west).toBeGreaterThan(-86);
+    expect(south).toBeGreaterThan(30);
+    expect(east).toBeLessThan(-80);
+    expect(north).toBeLessThan(36);
+    expect(rings(georgia, "counties").filter((ring) => distinctPoints(ring) < 3)).toEqual([]);
+  });
+
   it("keeps the 50 states and DC and leaves out the territories", () => {
     const atlasIds = usAtlas.objects.states.geometries.map((geometry) => geometry.id);
     const expected = atlasIds.filter((id) => Number(id) < 60).sort();

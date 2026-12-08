@@ -1,0 +1,100 @@
+---
+title: County and city maps
+description: Match county FIPS codes to boundary shapes, then map population change and totals for the US, a state or a metro area.
+section: maps
+order: 7
+---
+
+import Demo from "../../../components/demo/Demo.astro";
+
+Start with a table that has one row per county, a county code and a value to map. You can use the same table to color counties across the country or draw just the counties around a city. For these maps, the table has two population columns, `pop2020` and `pop2024`, and a county code column named `fips`.
+
+The boundary file is `us-atlas/counties-10m.json`. It uses TopoJSON, a format that lets neighboring shapes share the lines between them. The file's `counties` object groups 3,231 features, one shape per county or county equivalent, such as an Alaska borough. Each feature has an `id` that the map can match to the table.
+
+A county FIPS code is a five-digit identifier. The first two digits identify the state and the last three identify the county within that state. Store it as text so the leading zero survives. A spreadsheet can turn Los Angeles County's `06037` into `6037`, which won't match the feature id. If your import already stripped the zero, `String(code).padStart(5, "0")` turns `6037` back into `"06037"`.
+
+## Counties across the US
+
+A choropleth colors each region by a value. Here the value is the change between the two population estimates divided by the 2020 population. Set `geo.objectKey` to `"counties"` and `encoding.key.field` to `"fips"` so each row colors the feature with the same code. A diverging color scale puts growth and decline on opposite sides of a middle color. Set `encoding.color.scale.domainMid` to `0` so that middle color means no change. The dark colors cover changes of 15% or more in either direction.
+
+A projection turns longitude and latitude into positions on a flat map. Use `geo.projection: "albersUsa"` to show Alaska and Hawaii beside the lower 48 states. This map covers the 50 states and DC. The atlas also has territory shapes, which this projection leaves out. The `geo.detailLayers` entry adds state lines over the counties at the starting zoom.
+
+Simplification removes points from boundaries so the map has fewer coordinates to load and draw. Zoom in to find a county, then hover over it or focus it with the keyboard to read its value. Open **Code** beneath the map to see the settings in the **Spec** tab.
+
+<Demo id="maps/counties-national" />
+
+## One state's counties
+
+Georgia's state code is `13`. Filter the `counties` object to ids that start with those digits, then apply the same filter to the table's `fips` column. This keeps the shared boundary lines in the original file and selects the county shapes that use them.
+
+```ts
+import atlas from "us-atlas/counties-10m.json";
+
+const georgia = {
+  ...atlas,
+  objects: {
+    counties: {
+      ...atlas.objects.counties,
+      geometries: atlas.objects.counties.geometries.filter(({ id }) =>
+        id.startsWith("13"),
+      ),
+    },
+  },
+};
+```
+
+Set `geo.features` to the filtered topology and `geo.projection` to `"conicEqualArea"`. OpenChart fits the counties to the frame and uses their bounds to set the projection's angles for Georgia. Cropping the national map would keep the national projection and scale. If you leave `geo.projection` out, OpenChart chooses from the file's bounds, which this filter leaves unchanged. The full atlas spans more than 200 degrees of longitude, so this filtered copy still defaults to `"equalEarth"`.
+
+<Demo id="maps/counties-georgia" />
+
+## A city and its metro area
+
+Each of New York City's five boroughs is a county. Keep Bronx (`36005`), Kings or Brooklyn (`36047`), New York or Manhattan (`36061`), Queens (`36081`) and Richmond or Staten Island (`36085`). Use `encoding.text.field` to show the borough names people use in the city. The map reads them from the joined rows' `label` field.
+
+<Demo id="maps/counties-nyc" />
+
+A list of county codes can also define a metro map. This example uses the nine San Francisco Bay Area counties and reads its labels from the boundary file's `name` property. A name can move outside its shape to make room. When labels collide, OpenChart leaves some off the map.
+
+<Demo id="maps/counties-bay-area" />
+
+Neighborhoods, census tracts and ZIP code areas need boundaries finer than counties. The atlas packages used here have no shapes for them. The Find and load map boundaries guide covers how to get a file for the places in your table. It also covers GeoJSON, a format that writes out the coordinates of each shape.
+
+## When rows and shapes disagree
+
+A boundary file's vintage is the year its shapes represent. The atlas uses 2017 Census boundaries, while the 2024 rows use Connecticut's nine planning regions (`09110` to `09190`) and Alaska's current boroughs and census areas. A row for a new region cannot color a shape with an old code.
+
+Compiling the national spec returns this `UNMATCHED_DATA_KEYS` warning. The first two keys are Alaska census areas, and the other nine are Connecticut planning regions.
+
+> 11 data row(s) matched no geo feature. Keys: 02063, 02066, 09110, 09120, 09130 (and 6 more). Expected format matches feature IDs like: 04015, 22105, 16063.
+
+The national map uses a hatched no-data fill for the old shapes and names them in the caption. Assigning a new region's population to an old county would give that shape a value for a different area. To fill those gaps, use boundaries that match the year and codes in your table.
+
+## Totals as circles
+
+Use a circle's area to show a total such as population, and use the county's fill color to show a rate such as percentage change. The circle's size can represent the number of people without depending on the county's land area.
+
+Set `points.feature.field` to `"fips"` so OpenChart places a circle inside each matching county. Set `points.size.field` to `"pop2024"` to size the circles by population. The [Symbol map](/docs/maps/symbol-map/) page covers point sizes and the size key.
+
+<Demo id="maps/counties-bay-area-symbols" />
+
+## Fields that matter
+
+| Field | What it does |
+| --- | --- |
+| `geo.features` | The boundary file or the subset of shapes you want to draw. |
+| `geo.objectKey` | The group of shapes to draw from a TopoJSON file. Use `"counties"` here. |
+| `geo.idField` | The feature field used for matching. The default `"id"` uses the atlas's FIPS codes. |
+| `geo.projection` | How to flatten the coordinates. Use `"albersUsa"` for the national view or `"conicEqualArea"` for the regional examples. |
+| `geo.detailLayers` | Boundary lines drawn over the map. Set a layer's `minZoom` to `1` to show it in the starting view. |
+| `encoding.key` | The field with the code in each row. |
+| `encoding.color` | The field that colors counties. Set its `scale.domainMid` to the value that should get the middle color. |
+| `encoding.text` | The field that names each county, from a row or a property on its shape. |
+| `points.feature` | The code field that places a symbol inside the matching county. |
+| `points.size` | The value field that sets symbol size. |
+
+## Related
+
+- [Choropleth](/docs/maps/choropleth/) for color scales and projections.
+- [Symbol map](/docs/maps/symbol-map/) for symbols sized by totals.
+- [Geographic labels](/docs/maps/geographic-labels/) for names on regions and points.
+- [GeoMapSpec reference](/docs/spec/geomap-spec/) for the map spec fields.

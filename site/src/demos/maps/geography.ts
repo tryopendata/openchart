@@ -6,16 +6,47 @@
  * projection and can place points by longitude and latitude.
  */
 import type { FeatureCollection } from "geojson";
-import { feature } from "topojson-client";
+import { feature, meshArcs } from "topojson-client";
 import type { Topology } from "topojson-specification";
+import countyAtlas from "us-atlas/counties-10m.json";
 import usAtlas from "us-atlas/states-10m.json";
 import worldAtlas from "world-atlas/countries-110m.json";
-import { type AtlasTopology, type CoarsenOptions, coarsenTopology } from "./topology";
+import {
+  type AtlasGeometry,
+  type AtlasTopology,
+  type CoarsenOptions,
+  coarsenTopology,
+} from "./topology";
 
 // The JSON modules are typed from their contents, which TypeScript widens to
 // plain strings and arrays; their shape is the atlas format AtlasTopology names.
 const usStatesAtlas = usAtlas as unknown as AtlasTopology;
 const worldCountriesAtlas = worldAtlas as unknown as AtlasTopology;
+
+function countyGeometry(
+  geometry: (typeof countyAtlas.objects.counties.geometries)[number],
+): AtlasGeometry {
+  const { type, arcs } = geometry;
+  const isRing = (ring: number[] | number[][]): ring is number[] =>
+    ring.every((index) => typeof index === "number");
+  const isPolygon = (polygon: number[] | number[][]): polygon is number[][] =>
+    polygon.every((ring) => Array.isArray(ring) && isRing(ring));
+  if (type === "Polygon" && arcs.every(isRing)) return { ...geometry, type, arcs };
+  if (type === "MultiPolygon" && arcs.every(isPolygon)) return { ...geometry, type, arcs };
+  throw new Error(`County "${geometry.id}" needs polygon arcs.`);
+}
+
+const usCountiesAtlas: AtlasTopology = {
+  type: "Topology",
+  arcs: countyAtlas.arcs,
+  transform: countyAtlas.transform,
+  objects: {
+    counties: {
+      type: "GeometryCollection",
+      geometries: countyAtlas.objects.counties.geometries.map(countyGeometry),
+    },
+  },
+};
 
 /** FIPS codes from 60 up are territories, which the albersUsa projection leaves out. */
 const isStateOrDc = (id: unknown) => Number(id) < 60;
@@ -147,3 +178,76 @@ export const statesWithPuertoRico: Topology = coarsenTopology(usStatesAtlas, {
   ...US_STATES,
   keep: ({ id }) => isStateOrDc(id) || id === "72",
 });
+
+/**
+ * The 50 states' and DC's counties and equivalents for a national Albers USA map.
+ *
+ * @throws If the atlas has no counties object.
+ */
+export const usCounties: Topology = coarsenTopology(usCountiesAtlas, {
+  object: "counties",
+  keep: ({ id }) => isStateOrDc(String(id).slice(0, 2)),
+  tolerance: 0.4,
+  relativeTolerance: 0.4,
+  minArea: 0.08,
+});
+
+/**
+ * State lines made from the same shared arcs as the national county fills.
+ *
+ * @throws If the national county collection is missing.
+ */
+function countyStateLines(): Topology {
+  const counties = usCounties.objects.counties;
+  if (counties?.type !== "GeometryCollection") {
+    throw new Error('The reduced county topology needs a "counties" geometry collection.');
+  }
+  const shapes = counties.geometries.map(({ id, ...shape }) => {
+    if (shape.type !== "Polygon" && shape.type !== "MultiPolygon") {
+      throw new Error(`County "${id}" needs a polygon boundary.`);
+    }
+    return { ...shape, id, properties: shape.properties ?? undefined };
+  });
+  const lines = meshArcs(
+    usCounties,
+    { type: "GeometryCollection", geometries: shapes },
+    (a, b) => String(a.id).slice(0, 2) !== String(b.id).slice(0, 2),
+  );
+  const arcs: Topology["arcs"] = [];
+  const borders = lines.arcs.map((line) =>
+    line.map((index) => {
+      const arc = usCounties.arcs[index < 0 ? ~index : index];
+      if (!arc) throw new Error(`Missing county border arc ${index}.`);
+      const next = arcs.push(arc) - 1;
+      return index < 0 ? ~next : next;
+    }),
+  );
+  return {
+    type: "Topology",
+    transform: usCounties.transform,
+    arcs,
+    objects: { borders: { type: "MultiLineString", arcs: borders } },
+  };
+}
+
+/**
+ * The state lines that separate counties in different states, without coastlines.
+ *
+ * @throws If the national county collection is malformed or a border arc is missing.
+ */
+export const usCountyStateLines: Topology = countyStateLines();
+
+/**
+ * A county subset with just its own arcs, simplified for a closer view.
+ *
+ * @throws If the atlas has no counties object.
+ */
+export function localCounties(keep: (fips: string) => boolean): Topology {
+  return coarsenTopology(usCountiesAtlas, {
+    object: "counties",
+    keep: ({ id }) => keep(String(id)),
+    tolerance: 0.015,
+    relativeTolerance: 0.06,
+    minArea: 0.0002,
+  });
+}
