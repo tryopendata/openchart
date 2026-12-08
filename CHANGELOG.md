@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - A map color channel that already set `scale.type: 'linear'`, `'sqrt'` or `'pow'` was classed and now draws a continuous ramp. `scale.type: 'log'` over a zero or negative value or bound is a validation error.
 - `quantize` map color scales read `scale.domainMin` and `scale.domainMax`, which they ignored. A bound that cannot apply is skipped with a `SCALE_BOUND_IGNORED` or `SCALE_DOMAIN_EXCLUDES_DATA` warning.
 - A quantitative `points.color` with an authored `quantize` or `threshold` scale now uses it; it was always classed by quantile.
+- A map color scale type that maps cannot draw (such as `ordinal`) falls back to the default classing with a `SCALE_TYPE_IGNORED` warning, and `scale.clamp` on map color reports `SCALE_CLAMP_IGNORED` in dev mode.
 - Types: `GeoMapPointsLayer.longitude` and `latitude` are optional (one of coordinates or `feature` is required), and `geo.projection` is typed `GeoMapProjectionSpec`, a name or the object form.
 
 ### Fixed
