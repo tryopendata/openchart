@@ -301,7 +301,7 @@ OpenChart infers the projection from the boundary source's bounds when \`geo.pro
 
 When \`albersUsa\` cannot project a territory feature, OpenChart drops it and reports \`NULL_PROJECTION\` unless an inset draws it. To show Puerto Rico from \`us-atlas/states-10m.json\`, set \`geo.insets\` to \`[{ id: 'pr', label: 'Puerto Rico', featureIds: ['72'], placement: 'bottom-right', width: 120, projection: 'mercator' }]\`. Use the same recipe for the other territories in that file. See [Puerto Rico and other US territories](./docs/maps.md#puerto-rico-and-other-us-territories).
 
-\`points.feature\` names the field holding a region id. OpenChart matches region ids using \`geo.idField\` as it does for a choropleth join. It draws each matched row where a centered label would sit, inside the largest projected part of a multipart region. A point follows its region into an inset, and \`UNMATCHED_POINT_KEYS\` reports region ids that match no feature.
+\`points.feature\` names the field holding a region id. OpenChart matches region ids using \`geo.idField\` as it does for a choropleth join. It draws each matched row where a centered label would sit, inside the largest projected part of a multipart region. A point follows its region into an inset, and \`UNMATCHED_POINT_KEYS\` reports region ids that match no feature. When several regions share an id, the point sits on the region with the largest geographic area.
 
 \`points.feature\` requires a string \`field\` and cannot be combined with \`longitude\` or \`latitude\`, which are both required when \`feature\` is omitted. See [Place points on regions](./docs/maps.md#place-points-on-regions).
 
