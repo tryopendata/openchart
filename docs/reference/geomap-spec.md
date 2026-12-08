@@ -7,7 +7,7 @@ order: 15
 
 # GeoMapSpec
 
-A `GeoMapSpec` (`type: 'map'`) draws TopoJSON geography and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map).
+A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map).
 
 See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Symbol map](https://openchart.steamfield.io/docs/maps/symbol-map/) and [Geographic labels](https://openchart.steamfield.io/docs/maps/geographic-labels/).
 
@@ -15,12 +15,12 @@ See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Sy
 
 Input for choropleth and symbol map visualizations. Source: `core/src/types/spec.ts`.
 
-Maps render TopoJSON geometries as SVG, join tabular data rows to features by id, and fill features by a color encoding. An optional points layer overlays lat/lon symbols above the features. Uses a separate component: `<GeoMap>` (React/Vue/Svelte) or `createGeoMap` (vanilla).
+Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Both render maps as SVG.
 
 | Field         | Type              | Default     | Description                                                                          |
 | ------------- | ----------------- | ----------- | ------------------------------------------------------------------------------------ |
 | `type`        | `'map'`           | (required)  | Discriminant. Always `'map'`.                                                        |
-| `geo`         | `GeoMapGeo`          | (required)  | TopoJSON features, join key field, projection, and camera focus. See below.          |
+| `geo`         | `GeoMapGeo`          | (required)  | Boundary source and map settings. See below.                                       |
 | `data`        | `DataRow[]`       | (required)  | Tabular data to join to geo features. Can be `[]` for a basemap-only map (e.g. under a points layer). |
 | `encoding`    | `GeoMapEncoding`     | (required)  | Maps data fields to the join key and fill color. See below.                          |
 | `points`      | `GeoMapPointsLayer`  | `undefined` | Point/symbol layer rendered above the features. See below.                           |
@@ -41,12 +41,17 @@ a11y: { description: 'County unemployment rates in 2024; darker counties have hi
 
 | Field        | Type               | Default       | Description                                                                            |
 | ------------ | ------------------ | ------------- | -------------------------------------------------------------------------------------- |
-| `features`   | TopoJSON topology  | (required)    | The geometry source. Import from `us-atlas`, `world-atlas`, or your own TopoJSON file. Must be a `Topology`, not a GeoJSON FeatureCollection. |
-| `idField`    | `string`           | `'id'`        | Field in the TopoJSON feature properties used as the join key.                         |
+| `features`   | `Topology \| GeoJSON` | (required) | TopoJSON topology or GeoJSON `FeatureCollection`, `Feature` or geometry. See [Boundary sources](../maps.md#boundary-sources). |
+| `idField`    | `string`           | `'id'`        | Feature property used to join data rows. `'id'` uses the feature id, which is also the fallback for a missing property. |
+| `objectKey`  | `string`           | first object  | TopoJSON only. Name of the object to draw. |
+| `fitObjectKey` | `string`         | drawn object  | TopoJSON only. Name of the object whose bounds determine the fit. |
+| `rewind`     | `boolean`          | `true`        | Reverse geographic polygon rings that are wound opposite to d3-geo's convention. Set `false` for a polygon that covers more than a hemisphere. |
 | `projection` | `GeoMapProjectionSpec` | inferred | Projection name or config object. See [Projection](#projection). |
 | `focus`      | `GeoMapFocus \| null` | `undefined`   | Camera focus. See [Focus](#focus). `null` clears focus from a prior story step.        |
 | `zoom`       | `boolean \| { maxZoom?, controls? }` | `undefined` (off) | Let readers zoom and pan. See [Reader zoom](#reader-zoom).                   |
 | `insets`     | `GeoInset[]`        | `undefined`   | Separate views for selected features. See [Inset projection](#inset-projection). |
+
+In dev mode (`dev: true`), `WINDING_REPAIRED` reports the number of features with reversed rings and lists up to five feature ids.
 
 ### Projection
 

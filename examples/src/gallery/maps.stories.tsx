@@ -1,5 +1,5 @@
 /**
- * Maps — geographic choropleths on TopoJSON geometries.
+ * Maps — geographic choropleths on TopoJSON and GeoJSON geometries.
  *
  * US states (pre-projected Albers), US counties, and world countries under
  * different projections. The interactive demo wires onMarkHover into a live
@@ -9,6 +9,7 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import type { GeoMapHandle } from '@opendata-ai/openchart-react';
 import { ChartStory, GeoMap } from '@opendata-ai/openchart-react';
+import type { FeatureCollection, Polygon } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
 import usCountiesTopo from 'us-atlas/counties-albers-10m.json';
 import usStatesUnprojected from 'us-atlas/states-10m.json';
@@ -57,6 +58,83 @@ const usCountySpec: GeoMapSpec = {
     byline: 'Chart: OpenChart',
   },
   animation: true,
+};
+
+const westernStatesGeoJson: FeatureCollection<Polygon> = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { stateCode: 'CO', name: 'Colorado' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-109.05, 37],
+            [-102.05, 37],
+            [-102.05, 41],
+            [-104.05, 41],
+            [-109.05, 41],
+            [-109.05, 37],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { stateCode: 'UT', name: 'Utah' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-114.05, 37],
+            [-109.05, 37],
+            [-109.05, 41],
+            [-111.05, 41],
+            [-111.05, 42],
+            [-114.05, 42],
+            [-114.05, 37],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { stateCode: 'WY', name: 'Wyoming' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-111.05, 41],
+            [-109.05, 41],
+            [-104.05, 41],
+            [-104.05, 45],
+            [-111.05, 45],
+            [-111.05, 42],
+            [-111.05, 41],
+          ],
+        ],
+      },
+    },
+  ],
+};
+
+const westernStatesGeoJsonSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: westernStatesGeoJson, idField: 'stateCode' },
+  data: [
+    { state: 'CO', rate: 2.9 },
+    { state: 'UT', rate: 2.5 },
+    { state: 'WY', rate: 2.6 },
+  ],
+  encoding: {
+    key: { field: 'state', type: 'nominal' },
+    color: { field: 'rate', type: 'quantitative', title: 'Unemployment rate (%)', format: '.1f' },
+  },
+  chrome: {
+    title: 'Colorado has the highest unemployment rate of the three states',
+    subtitle: 'Illustrative unemployment rates',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -503,7 +581,7 @@ export default { title: 'Maps' };
 export const Maps = () => (
   <GalleryPage
     title="Maps"
-    lede="Geographic choropleths built on standard TopoJSON geometries. Swap the topology and projection to move between US states, counties, and world maps. The encoding channels work exactly like other chart types: map a key field to join data rows to geo features, then encode color by a quantitative or nominal field."
+    lede="Geographic choropleths built on standard TopoJSON or GeoJSON geometries. Swap the boundaries and projection to move between US states, counties, and world maps. The encoding channels work exactly like other chart types: map a key field to join data rows to geo features, then encode color by a quantitative or nominal field."
   >
     <Section
       id="us-choropleth"
@@ -523,6 +601,13 @@ export const Maps = () => (
         description="Same pipeline, higher-resolution TopoJSON. counties-albers-10m.json has ~3,200 features; the renderer handles the density."
         spec={usCountySpec}
         height={500}
+      />
+      <Demo
+        id="geojson-boundaries"
+        title="Boundaries from a GeoJSON file"
+        description="The stateCode property joins data to the GeoJSON features. OpenChart repairs the counterclockwise rings and infers Albers USA from the bounds."
+        spec={westernStatesGeoJsonSpec}
+        height={450}
       />
     </Section>
 
