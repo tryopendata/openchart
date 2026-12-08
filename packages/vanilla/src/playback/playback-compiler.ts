@@ -72,7 +72,7 @@ export function withHiddenSeries(base: ChartLayout, hiddenSeries: readonly strin
 
 /**
  * Create the compiler for one mount. A `renderer: 'canvas'` request warns once per mount
- * through `console.warn`, like the mount's other advisories, and compiles SVG.
+ * through the mount's `onWarn` (or `console.warn`), like its other advisories, and compiles SVG.
  */
 export function createPlaybackCompiler(): PlaybackCompiler {
   const playbackForLayout = new WeakMap<ChartLayout, ChartPlayback>();
@@ -85,7 +85,7 @@ export function createPlaybackCompiler(): PlaybackCompiler {
   function compileAuthored(spec: ChartSpec, options: CompileOptions): ChartPlayback {
     if (options.renderer === 'canvas' && !warnedCanvas) {
       warnedCanvas = true;
-      console.warn(CANVAS_PLAYBACK_WARNING);
+      (options.onWarn ?? console.warn)(CANVAS_PLAYBACK_WARNING);
     }
     const hit = cache.find((entry) => entry.spec === spec && sameOptions(entry.options, options));
     if (hit) return hit.playback;

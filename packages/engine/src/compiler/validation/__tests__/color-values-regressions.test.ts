@@ -495,3 +495,47 @@ describe('same-document paint references', () => {
     ]);
   });
 });
+
+describe('theme numbers written into CSS text', () => {
+  const themed = (theme: Record<string, unknown>) => ({
+    mark: 'bar',
+    data: rows,
+    encoding: position,
+    theme,
+  });
+
+  it('rejects a string borderRadius that would close the style rule', () => {
+    expect(
+      validateSpec(themed({ borderRadius: '0;}*{background:url(https://evil.example/x)}' })).errors,
+    ).toEqual([expect.objectContaining({ code: 'INVALID_VALUE', path: '/theme/borderRadius' })]);
+  });
+
+  it('rejects a string chrome font size', () => {
+    expect(validateSpec(themed({ chrome: { title: { fontSize: '1;}x{y:z' } } })).errors).toEqual([
+      expect.objectContaining({ code: 'INVALID_VALUE', path: '/theme/chrome/title/fontSize' }),
+    ]);
+  });
+
+  it('rejects non-finite fonts.sizes and spacing values', () => {
+    const errors = validateSpec(
+      themed({ fonts: { sizes: { axisTick: '14px' } }, spacing: { padding: Number.NaN } }),
+    ).errors;
+    expect(errors.map((e) => e.path)).toEqual([
+      '/theme/fonts/sizes/axisTick',
+      '/theme/spacing/padding',
+    ]);
+  });
+
+  it('accepts numeric sizes, weights and spacing', () => {
+    expect(
+      validateSpec(
+        themed({
+          borderRadius: 4,
+          chrome: { title: { fontSize: 22, fontWeight: 700 } },
+          fonts: { sizes: { axisTick: 14 } },
+          spacing: { padding: 12, chromeGap: 8 },
+        }),
+      ).errors,
+    ).toEqual([]);
+  });
+});

@@ -9,6 +9,7 @@
  */
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
+import { checkThemeCssNumbers } from './theme-css-numbers';
 
 type PathSegment = string | number;
 type SpecPath = readonly PathSegment[];
@@ -180,6 +181,7 @@ function checkTheme(theme: SpecRecord, path: SpecPath, errors: ValidationError[]
     checkCssText(fonts.family, [...path, 'fonts', 'family'], errors, FONT_RULE);
     checkCssText(fonts.mono, [...path, 'fonts', 'mono'], errors, FONT_RULE);
   }
+  checkThemeCssNumbers(theme, path, errors);
 }
 
 /** Check table column bar, sparkline, heatmap palette and category colors. */

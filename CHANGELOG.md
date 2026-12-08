@@ -8,12 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- `createChart` takes an `onWarn` option. Compile warnings from the first render, `update()`, resizes and font reloads go to it instead of the console. Each sink function dedupes deprecation messages on its own, so a fresh function per mount reports them again.
+- `createChart` takes an `onWarn` option. Compile warnings from the first render, `update()`, resizes and font reloads go to it instead of the console, as does the advisory when a playback chart asks for `renderer: 'canvas'`. The React, Vue and Svelte `<Chart>` components and `useChart` take the same option. Each sink function dedupes deprecation messages on its own, so a fresh function per mount reports them again.
 - `expandSpecSugar` is exported from `@opendata-ai/openchart-engine`, for hosts that validate a spec the way `compileChart` does (expand, then `validateSpec`).
 
 ### Changed
 
 - `validateSpec` rejects spec colors and theme font stacks that contain `;`, `{`, `}`, `\`, `<`, `>`, `@`, `/*` or a resource function such as `url(` or `image-set(`, with `INVALID_VALUE` at the field's path. Named, hex, `rgb()`, `hsl()`, `oklch()`, `color-mix()`, `transparent`, `currentColor`, `var()` and same-document paint references such as `url(#my-gradient)` are unaffected. A spec carrying CSS in a color no longer reaches the renderers.
+- `validateSpec` rejects theme sizes, weights and spacing (`borderRadius`, chrome `fontSize` and `fontWeight`, `fonts.sizes.*`, `spacing.padding`, `spacing.chromeGap`) that aren't finite numbers, with `INVALID_VALUE` at the field's path. The renderer writes these into CSS text.
 - Table image cells accept `https:`, `http:`, `data:image/` and relative URLs. Any other scheme, and protocol-relative `//host` URLs, are validation errors at the row's path.
 - Tooltip and graph legend swatches set their color through the element's style object rather than an HTML string, so a value the browser rejects is dropped instead of parsed.
 
