@@ -83,6 +83,7 @@ import {
   featurePaintAnchor,
   featurePaintGroup,
 } from './playback/map-feature-paint';
+import { withMapPointPaths } from './playback/map-frames';
 import { createMapPlaybackHost } from './playback/map-playback-host';
 import type { PlaybackController } from './playback/types';
 import { observeResize } from './resize-observer';
@@ -335,9 +336,15 @@ export function createGeoMap(
   // The symbol point under the pointer; points carry no hover class to query for.
   let hoveredPoint: Element | null = null;
   // A time spec's motion is the playback itself: no entrance, no update tween.
-  const playback = createMapPlaybackHost(container, geoMapPlaybackAdapter, {
-    onPeriodChange: () => refreshHoveredTooltip?.(),
-  });
+  const playback = createMapPlaybackHost(
+    container,
+    {
+      ...geoMapPlaybackAdapter,
+      compilePlayback: (spec, options) =>
+        withMapPointPaths(geoMapPlaybackAdapter.compilePlayback(spec, options)),
+    },
+    { onPeriodChange: () => refreshHoveredTooltip?.() },
+  );
 
   // Camera state
   let currentCamera: Camera = { cx: 0, cy: 0, k: 1 };

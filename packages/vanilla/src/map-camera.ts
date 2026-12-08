@@ -7,7 +7,9 @@ import { createRenderContext, type RenderContext } from './render-context';
  * on the `[data-oc-map-camera]` group, never as a CSS transform.
  */
 
-import type { GeoMapLayout, GeoMapZoomConfig } from '@opendata-ai/openchart-core';
+import type { GeoMapLayout, GeoMapPointShape, GeoMapZoomConfig } from '@opendata-ai/openchart-core';
+import { pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
+import { numAttr } from './motion/element-tween';
 import type { Camera, CameraTarget, ViewBoxSize } from './story/camera-math';
 import { cameraTransform, FULL_VIEW, fitTarget } from './story/camera-math';
 
@@ -145,6 +147,54 @@ export function wheelZoomFactor(e: Pick<WheelEvent, 'deltaY' | 'deltaMode' | 'ct
   return 2 ** Math.max(-1, Math.min(1, exp));
 }
 
+interface MapPointPathGeometry {
+  shape: Exclude<GeoMapPointShape, 'circle'>;
+  size: number;
+  cx: number;
+  cy: number;
+  zoom: number;
+}
+
+/** Read the unscaled geometry stamped on a map point path. */
+export function readMapPointPath(point: Element): MapPointPathGeometry | undefined {
+  const shape = point.getAttribute('data-shape');
+  if (shape !== 'square' && shape !== 'diamond' && shape !== 'triangle' && shape !== 'spike')
+    return undefined;
+  const size = numAttr(point, 'data-base-size');
+  const cx = numAttr(point, 'data-cx');
+  const cy = numAttr(point, 'data-cy');
+  if (size === undefined || cx === undefined || cy === undefined) return undefined;
+  return { shape, size, cx, cy, zoom: numAttr(point, 'data-point-zoom') ?? 1 };
+}
+
+const SPIKE_HALF_BASE = /* @__PURE__ */ (() => pointShapeBounds('spike', 0, 0, 0).width / 2)();
+
+/** Draw an absolute symbol path at its counter-scaled size about the anchor. */
+export function mapPointPathAtZoom({ shape, size, cx, cy, zoom }: MapPointPathGeometry): string {
+  if (shape !== 'spike' || zoom === 1) return pointShapePath(shape, size / zoom, cx, cy);
+  const halfBase = SPIKE_HALF_BASE / zoom;
+  return `M${cx} ${cy - size / zoom}L${cx + halfBase} ${cy}H${cx - halfBase}Z`;
+}
+
+function counterScalePoints(cameraGroup: Element, zoom: number): void {
+  for (const point of cameraGroup.querySelectorAll('.oc-map-point')) {
+    const path = readMapPointPath(point);
+    if (path) {
+      if (path.zoom !== zoom) {
+        point.setAttribute('d', mapPointPathAtZoom({ ...path, zoom }));
+        if (zoom === 1) point.removeAttribute('data-point-zoom');
+        else point.setAttribute('data-point-zoom', String(zoom));
+      }
+    } else {
+      const baseR = numAttr(point, 'data-base-r') ?? 5;
+      point.setAttribute('r', String(baseR / zoom));
+    }
+    const baseStrokeWidth = numAttr(point, 'data-base-stroke-width') ?? 1;
+    point.setAttribute('stroke-width', String(baseStrokeWidth / zoom));
+    if (zoom === 1) point.removeAttribute('vector-effect');
+  }
+}
+
 /**
  * Apply a camera transform to the map's camera group.
  * Toggles vector-effect="non-scaling-stroke" on features/borders while zoomed.
@@ -164,33 +214,15 @@ export function applyMapCamera(svg: SVGElement, camera: Camera, layout: GeoMapLa
     for (const p of paths) {
       p.setAttribute('vector-effect', 'non-scaling-stroke');
     }
-    // Counter-scale point radii so dots keep constant screen size through zoom.
-    // Only use attribute counter-scaling (r/k, stroke-width/k) without
-    // vector-effect: the group transform scales both back to constant screen
-    // size. Adding vector-effect on top would double-compensate stroke.
-    const points = scope.querySelectorAll('.oc-map-point');
-    for (const p of points) {
-      const baseR = Number(p.getAttribute('data-base-r') ?? 5);
-      const baseSW = Number(p.getAttribute('data-base-stroke-width') ?? 1);
-      p.setAttribute('r', String(baseR / camera.k));
-      p.setAttribute('stroke-width', String(baseSW / camera.k));
-    }
   } else {
     cameraGroup.removeAttribute('transform');
     const paths = scope.querySelectorAll('.oc-map-feature, .oc-map-borders path');
     for (const p of paths) {
       p.removeAttribute('vector-effect');
     }
-    // Reset point radii when not zoomed
-    const points = scope.querySelectorAll('.oc-map-point');
-    for (const p of points) {
-      const baseR = Number(p.getAttribute('data-base-r') ?? 5);
-      const baseSW = Number(p.getAttribute('data-base-stroke-width') ?? 1);
-      p.setAttribute('r', String(baseR));
-      p.setAttribute('stroke-width', String(baseSW));
-      p.removeAttribute('vector-effect');
-    }
   }
+  // The group transform scales both geometry and stroke back to screen size.
+  counterScalePoints(cameraGroup, isZoomed ? camera.k : 1);
 }
 
 /** Define the map viewport clip for both live zoom and terminal exports. */

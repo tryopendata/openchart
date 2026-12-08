@@ -13,6 +13,7 @@ import type {
   TextStyle,
 } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
 /** Paint resolved key text without measuring or choosing placement in the renderer. */
@@ -35,6 +36,11 @@ function renderKeyText(
 const LEGEND_HIT_HEIGHT = 24;
 /** Horizontal slack on each side of the legend hit rect. */
 const LEGEND_HIT_PAD = 4;
+
+interface LegendPointGeometry {
+  bounds: typeof pointShapeBounds;
+  path: typeof pointShapePath;
+}
 
 function isCategorical(legend: LegendLayout): legend is CategoricalLegendLayout {
   return !legend.type || legend.type === 'categorical';
@@ -216,6 +222,7 @@ function renderSizeLegend(
   parent: SVGElement,
   legend: SizeLegendLayout,
   ctx: RenderContext = createRenderContext(),
+  geometry?: LegendPointGeometry,
 ): void {
   if (legend.circles.length === 0) return;
 
@@ -235,8 +242,18 @@ function renderSizeLegend(
   // this one does too, so the same measurement sees it where it really is.
   const ox = legend.bounds.x;
   const oy = legend.bounds.y;
-  const labelX = ox + legend.circles[0].cx + legend.circles[0].radius + 8;
-  const leaderX = ox + legend.circles[0].cx + legend.circles[0].radius + 4;
+  const shape = legend.shape !== 'circle' && geometry ? legend.shape : undefined;
+  const right =
+    shape && geometry
+      ? Math.max(
+          ...legend.circles.map(({ radius, cx, cy }) => {
+            const { x, width } = geometry.bounds(shape, radius, ox + cx, oy + cy);
+            return x + width;
+          }),
+        )
+      : ox + legend.circles[0].cx + legend.circles[0].radius;
+  const labelX = right + 8;
+  const leaderX = right + 4;
 
   if (
     !legend.textRows?.some((row) => row.role === 'title') &&
@@ -252,24 +269,31 @@ function renderSizeLegend(
   }
 
   for (const circle of legend.circles) {
-    const c = createSVGElement('circle', ctx.factory);
-    setAttrs(c, {
-      cx: ox + circle.cx,
-      cy: oy + circle.cy,
-      r: circle.radius,
+    const cx = ox + circle.cx;
+    const cy = oy + circle.cy;
+    const symbol = createSVGElement(shape ? 'path' : 'circle', ctx.factory);
+    setAttrs(symbol, {
+      ...(shape && geometry
+        ? {
+            d:
+              (ox === 0 && oy === 0 ? circle.path : undefined) ??
+              geometry.path(shape, circle.radius, cx, cy),
+          }
+        : { cx, cy, r: circle.radius }),
       fill: 'none',
       stroke: legend.stroke,
       'stroke-width': 1,
     });
-    g.appendChild(c);
+    g.appendChild(symbol);
 
-    // Leader line from the circle's top edge out to its label.
+    const top =
+      shape && geometry ? geometry.bounds(shape, circle.radius, cx, cy).y : cy - circle.radius;
     const line = createSVGElement('line', ctx.factory);
     setAttrs(line, {
-      x1: ox + circle.cx,
-      y1: oy + circle.cy - circle.radius,
+      x1: cx,
+      y1: top,
       x2: leaderX,
-      y2: oy + circle.cy - circle.radius,
+      y2: top,
       stroke: legend.stroke,
       'stroke-width': 1,
       'stroke-dasharray': '2 2',
@@ -290,11 +314,31 @@ function renderSizeLegend(
   parent.appendChild(g);
 }
 
+function shapeSwatchPath(
+  shape: 'diamond' | 'triangle' | 'spike',
+  swatchSize: number,
+  centerX: number,
+  centerY: number,
+  geometry: LegendPointGeometry,
+): string {
+  const unit = geometry.bounds(shape, 1, 0, 0);
+  const size = shape === 'spike' ? swatchSize : swatchSize / Math.max(unit.width, unit.height);
+  const bounds = geometry.bounds(shape, size, 0, 0);
+  return geometry.path(shape, size, centerX, centerY - bounds.y - bounds.height / 2);
+}
+
+/** Render a map point key with geographic symbol geometry. */
+export function renderMapPointLegend(parent: SVGElement, legend: LegendLayout, ctx: RenderContext) {
+  renderLegend(parent, legend, undefined, ctx, { bounds: pointShapeBounds, path: pointShapePath });
+}
+
+/** Render an encoded color, shape, or size key. */
 export function renderLegend(
   parent: SVGElement,
   legend: LegendLayout,
   interactive = true,
   ctx: RenderContext = createRenderContext(),
+  geometry?: LegendPointGeometry,
 ): void {
   interactive = interactive && ctx.interactive;
   if (legend.type === 'continuous') {
@@ -302,7 +346,7 @@ export function renderLegend(
     return;
   }
   if (legend.type === 'size') {
-    renderSizeLegend(parent, legend, ctx);
+    renderSizeLegend(parent, legend, ctx, geometry);
     return;
   }
   if (!isCategorical(legend) || legend.entries.length === 0) return;
@@ -386,8 +430,7 @@ export function renderLegend(
       entryG.appendChild(hit);
     }
 
-    // Swatch: bare colored mark matching the chart type.
-    // Circle for point/scatter, line segment for line/area, filled rect for bar.
+    // Swatch: bare colored mark matching the legend entry.
     const midX = offsetX + legend.swatchSize / 2;
     const midY = offsetY + legend.swatchSize / 2;
     if (entry.shape === 'circle') {
@@ -414,6 +457,16 @@ export function renderLegend(
       });
       if (entry.strokeDasharray) line.setAttribute('stroke-dasharray', entry.strokeDasharray);
       entryG.appendChild(line);
+    } else if (
+      geometry &&
+      (entry.shape === 'diamond' || entry.shape === 'triangle' || entry.shape === 'spike')
+    ) {
+      const path = createSVGElement('path', ctx.factory);
+      setAttrs(path, {
+        d: shapeSwatchPath(entry.shape, legend.swatchSize, midX, midY, geometry),
+        fill: entry.color,
+      });
+      entryG.appendChild(path);
     } else {
       const rectSize = Math.round(legend.swatchSize * 0.6);
       const rect = createSVGElement('rect', ctx.factory);
