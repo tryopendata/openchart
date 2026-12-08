@@ -1,0 +1,112 @@
+---
+/**
+ * The playground: a JSON spec editor on the left, the live render and its
+ * problems on the right. The templates are read from the demo registry at build
+ * time and embedded as JSON for the empty state and the Templates menu.
+ * src/scripts/playground/index.ts wires the page; it takes no island.
+ */
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { site } from "../../config";
+import { playgroundTemplates } from "../../lib/playground-templates";
+import "../../styles/playground.css";
+
+// "<" escaped so a spec string can never close the script element early.
+const templatesJson = JSON.stringify(playgroundTemplates()).replaceAll("<", "\\u003c");
+---
+
+<BaseLayout
+  title="Playground"
+  description="Write an OpenChart spec as JSON and see the chart, table or map render as you type. Share it as a link."
+  path="/playground/"
+>
+  <div class="playground">
+    <header class="playground-head">
+      <h1 class="playground-title">Playground</h1>
+      <p class="playground-lede">
+        Edit the spec and the render follows. OpenChart{" "}
+        <span data-playground-version>{site.version}</span>.
+      </p>
+      <p class="playground-source" data-playground-source hidden></p>
+    </header>
+
+    <div class="playground-notice" data-playground-notice role="status" hidden>
+      <p>This link replaced your saved draft.</p>
+      <button type="button" data-notice-action="restore">
+        Restore
+      </button>
+      <button type="button" data-notice-action="dismiss">
+        Dismiss
+      </button>
+    </div>
+
+    <div class="playground-toolbar" role="toolbar" aria-label="Playground actions">
+      <button type="button" data-action="format">
+        Format
+      </button>
+      <button type="button" data-action="copy-link">
+        Copy link
+      </button>
+      <button type="button" data-action="download">
+        Download
+      </button>
+      <button type="button" data-action="replay">
+        Replay
+      </button>
+      <button type="button" data-action="dark" aria-pressed="false">
+        Dark
+      </button>
+      <div class="playground-menu">
+        <button
+          type="button"
+          data-action="templates"
+          aria-expanded="false"
+          aria-controls="playground-template-menu"
+        >
+          Templates
+        </button>
+        <div
+          class="playground-template-menu"
+          id="playground-template-menu"
+          data-playground-template-menu
+          hidden
+        ></div>
+      </div>
+      <p class="playground-share-status" data-playground-share-status role="status"></p>
+    </div>
+
+    <div class="playground-panes">
+      <div class="playground-editor-pane">
+        <textarea
+          id="playground-editor"
+          class="playground-editor"
+          aria-label="Spec JSON"
+          aria-describedby="playground-editor-hint"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          wrap="off"
+          data-ph-mask
+        ></textarea>
+        <p class="playground-hint" id="playground-editor-hint">
+          Tab indents. Press Escape, then Tab, to leave the editor.
+        </p>
+      </div>
+      <div class="playground-output">
+        <div class="playground-stage" data-playground-stage data-dark="false" data-ph-mask></div>
+        <div
+          class="playground-problems"
+          data-playground-problems
+          aria-live="polite"
+          aria-label="Problems"
+          role="region"
+          data-ph-mask
+        ></div>
+      </div>
+    </div>
+  </div>
+  <script is:inline type="application/json" id="playground-templates" set:html={templatesJson} />
+</BaseLayout>
+
+<script>
+  import "../../scripts/playground/index.ts";
+</script>

@@ -51,6 +51,8 @@ export type DemoMountRequest = {
   interaction?: InteractionMode;
   /** Event handlers for a chart or layer spec, such as the controls' event log. */
   handlers?: ChartEventHandlers;
+  /** Receives a chart or layer spec's compile warnings instead of the console. Other kinds ignore it. */
+  onWarn?: (message: string) => void;
 };
 
 /** A mounted demo. */
@@ -127,7 +129,11 @@ function mountVisualization(
     interaction: options.interaction,
   };
   if (isChart(playable)) {
-    const chart = createChart(host, playable, { ...mountOptions, ...options.handlers });
+    const chart = createChart(host, playable, {
+      ...mountOptions,
+      onWarn: options.onWarn,
+      ...options.handlers,
+    });
     return {
       destroy: chart.destroy,
       update(next: VizSpec) {
