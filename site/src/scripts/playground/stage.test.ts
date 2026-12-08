@@ -208,7 +208,7 @@ describe("showTemplates", () => {
       "First template",
       "Second template",
     ]);
-    buttons[1].click();
+    buttons[1]?.click();
     expect(onPick).toHaveBeenCalledExactlyOnceWith(templates[1]);
   });
 

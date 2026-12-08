@@ -46,10 +46,10 @@ describe("renderProblems", () => {
       "INVALID_VALUE",
       "WARNING",
     ]);
-    expect(shown[0].textContent).toContain("No column named yaer.");
-    expect(shown[2].textContent).toContain('"$schema" is ignored.');
-    expect(shown[0].parentElement).toBe(shown[1].parentElement);
-    expect(shown[2].parentElement).not.toBe(shown[0].parentElement);
+    expect(shown[0]?.textContent).toContain("No column named yaer.");
+    expect(shown[2]?.textContent).toContain('"$schema" is ignored.');
+    expect(shown[0]?.parentElement).toBe(shown[1]?.parentElement);
+    expect(shown[2]?.parentElement).not.toBe(shown[0]?.parentElement);
   });
 
   it("shows a warning once when the sugar and compile sources report the same message", () => {
@@ -80,6 +80,7 @@ describe("renderProblems", () => {
     );
 
     const [withRange, withoutRange] = entries(list);
+    if (!withRange || !withoutRange) throw new Error("Expected two problem entries.");
     expect(onSelect).not.toHaveBeenCalled();
     buttonFor(withRange)?.click();
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(range);

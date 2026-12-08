@@ -252,9 +252,9 @@ describe("fetchSource request", () => {
     await fetchSource("https://example.com/a.json", ORIGIN, fetchFn);
 
     expect(seen).toHaveLength(1);
-    expect(seen[0].url).toBe("https://example.com/a.json");
-    expect(seen[0].init?.credentials).toBe("omit");
-    expect(seen[0].init?.signal).toBeInstanceOf(AbortSignal);
+    expect(seen[0]?.url).toBe("https://example.com/a.json");
+    expect(seen[0]?.init?.credentials).toBe("omit");
+    expect(seen[0]?.init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("ignores the content type", async () => {

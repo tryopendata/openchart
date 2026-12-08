@@ -98,7 +98,7 @@ describe("draft store", () => {
       }).not.toThrow();
 
       expect(logError).toHaveBeenCalledTimes(1);
-      expect(logError.mock.calls[0][0]).toMatchObject({ name: "QuotaExceededError" });
+      expect(logError.mock.calls[0]?.[0]).toMatchObject({ name: "QuotaExceededError" });
       expect(store.read()).toBe("saved");
     });
   });

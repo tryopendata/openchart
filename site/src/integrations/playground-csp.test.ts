@@ -15,7 +15,7 @@ function directives(csp: string): Map<string, string> {
       .map((part) => part.trim())
       .filter(Boolean)
       .map((part) => {
-        const [name, ...values] = part.split(/\s+/);
+        const [name = "", ...values] = part.split(/\s+/);
         return [name, values.join(" ")] as const;
       }),
   );

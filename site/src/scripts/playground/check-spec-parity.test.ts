@@ -67,9 +67,12 @@ describe("checkSpec agrees with the compilers", () => {
   });
 
   describe("sugar fixtures", () => {
-    it.each(sugarSpecs.map(({ id, spec }) => [id, spec as VizSpec] as const))("%s", (_id, spec) => {
-      expect(compiles(spec)).toBe(true);
-      expect(checksClean(spec)).toBe(true);
-    });
+    it.each(sugarSpecs.map(({ id, spec }) => [id, spec as unknown as VizSpec] as const))(
+      "%s",
+      (_id, spec) => {
+        expect(compiles(spec)).toBe(true);
+        expect(checksClean(spec)).toBe(true);
+      },
+    );
   });
 });
