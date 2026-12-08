@@ -9,7 +9,7 @@ import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { resolveMapTopology, toMapTopology } from '../feature-source';
 import { boxFeature, collection } from './fixtures/geojson-regions';
-import { FRANCE } from './fixtures/region-topologies';
+import { FRANCE, GERMANY, regionTopology } from './fixtures/region-topologies';
 
 function mapSpec(features: unknown): GeoMapSpec {
   return {
@@ -195,5 +195,69 @@ describe('winding repair on real boundary files', () => {
     );
     expect(layout.warnings.map((warning) => warning.code)).not.toContain('UNMATCHED_DATA_KEYS');
     expect(layout.features.map((feature) => feature.id)).toEqual(['B']);
+  });
+});
+
+describe('boundary sources beyond the primary one', () => {
+  const size = { width: 400, height: 300, dev: true };
+  const warningCodes = (spec: GeoMapSpec) =>
+    compileGeoMap(spec, size).warnings.map((warning) => warning.code);
+
+  it.each([
+    [{ features: { type: 'Banana' } }, '/geo/detailLayers/0/features'],
+    [
+      { features: collection(boxFeature(FRANCE)), objectKey: 'regions' },
+      '/geo/detailLayers/0/objectKey',
+    ],
+  ])('reports a bad detail layer source at its own path', (layer, path) => {
+    const spec = mapSpec(regionTopology([FRANCE]));
+    const errors = validationErrors({
+      ...spec,
+      geo: { ...spec.geo, detailLayers: [{ id: 'detail', minZoom: 2, ...layer }] },
+    } as GeoMapSpec);
+    expect(errors.map((error) => error.path)).toEqual([path]);
+  });
+
+  it('repairs nothing on a map that names the identity projection', () => {
+    const counterclockwise = collection(
+      boxFeature({ ...FRANCE, west: 0, south: 0, east: 50, north: 50 }, true),
+    );
+    expect(
+      warningCodes({
+        ...mapSpec(counterclockwise),
+        geo: { features: counterclockwise, projection: 'identity' },
+      }),
+    ).not.toContain('WINDING_REPAIRED');
+    expect(warningCodes(mapSpec(counterclockwise))).toContain('WINDING_REPAIRED');
+  });
+
+  it('reports repairs only for features of the object the map draws', () => {
+    const topology = regionTopology([FRANCE, GERMANY]);
+    for (const arc of topology.arcs) arc.reverse();
+    const twoObjects = {
+      ...topology,
+      objects: {
+        regions: {
+          ...topology.objects.regions,
+          geometries: [topology.objects.regions.geometries[0]],
+        },
+        others: {
+          ...topology.objects.regions,
+          geometries: [topology.objects.regions.geometries[1]],
+        },
+      },
+    };
+    const layout = compileGeoMap(
+      {
+        ...mapSpec(twoObjects),
+        geo: { features: twoObjects, objectKey: 'regions', projection: 'mercator' },
+      },
+      size,
+    );
+    expect(
+      layout.warnings
+        .filter((warning) => warning.code === 'WINDING_REPAIRED')
+        .map(({ context }) => context),
+    ).toEqual([{ featureIds: ['FR'], count: 1 }]);
   });
 });

@@ -747,9 +747,16 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
       if (key === 'detailLayers') {
         if (!entry.features)
           fail(`${path}/features`, 'A detail layer requires an explicit geometry source.');
+        else if (!isMapBoundarySource(entry.features))
+          fail(
+            `${path}/features`,
+            'A detail layer source must be a TopoJSON Topology with at least one object, or a GeoJSON FeatureCollection, Feature, or geometry.',
+          );
         for (const name of ['objectKey', 'sourcePlane'])
           if (entry[name] !== undefined && !string(entry[name]))
             fail(`${path}/${name}`, `${name} must be a nonempty string.`);
+        if (string(entry.objectKey) && object(entry.features)?.type !== 'Topology')
+          fail(`${path}/objectKey`, 'objectKey can only select a named TopoJSON object.');
         if (!finite(entry.minZoom) || entry.minZoom < 1)
           fail(`${path}/minZoom`, 'minZoom must be finite and at least 1.');
         if (

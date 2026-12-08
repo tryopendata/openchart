@@ -58,7 +58,7 @@ import {
   mapColorPaint,
   resolveMapColorScale,
 } from './color-scale';
-import { resolveMapTopology } from './feature-source';
+import { mapTopologyOptions, resolveMapTopology } from './feature-source';
 import { joinDataToFeatures } from './join';
 import { compilePreparedGeoLabels, hasGeoLabels, prepareGeoLabels } from './labels';
 import {
@@ -321,8 +321,9 @@ function compileGeoMapImpl(
 
   // 2. Infer from the authored extent before conversion can change the measured bounds.
   const projectionSpec = mapSpec.geo.projection ?? resolveDefaultProjection(mapSpec.geo.features);
-  const { topology, rewound } = resolveMapTopology(mapSpec.geo.features, mapSpec.geo);
-  const compileWarnings = options.dev && rewound.length ? [windingRepairWarning(rewound)] : [];
+  const topologyOptions = mapTopologyOptions(mapSpec.geo);
+  const { topology, rewound } = resolveMapTopology(mapSpec.geo.features, topologyOptions);
+  const compileWarnings: CompileWarning[] = [];
 
   // Resolve watermark. Like a chart's, the default brand band auto-hides on
   // containers under 200px tall (compile/display-defaults.ts watermarkResolver):
@@ -427,6 +428,10 @@ function compileGeoMapImpl(
   const geoFeatures = geoCollection.features.filter(
     ({ geometry }) => geometry === null || hasRegionGeometry(geometry),
   );
+  // The source may hold objects this map does not draw; report repairs to drawn features only.
+  const drawnIds = new Set(geoFeatures.map((feature) => String(feature.id)));
+  const repairedIds = rewound.filter((id) => drawnIds.has(String(id)));
+  if (options.dev && repairedIds.length) compileWarnings.push(windingRepairWarning(repairedIds));
   const insetSelection = viewSources
     ? selectGeoInsetFeatures(geoFeatures, mapSpec.geo.insets ?? [])
     : undefined;
@@ -2202,7 +2207,7 @@ function compileGeoMapImpl(
           mapSpec.geo.detailLayers ?? [],
           projection,
           viewSources.context,
-          { rewind: mapSpec.geo.rewind },
+          topologyOptions,
         ),
         projectionContext: viewSources.context,
       },
@@ -2403,9 +2408,8 @@ function compileGeoMapImpl(
     return [
       ...features,
       ...(mapSpec.geo.detailLayers ?? []).flatMap((layer) => {
-        const decoded = decodeGeoViewSource(layer.features, layer.objectKey, {
-          rewind: mapSpec.geo.rewind,
-        }).collection.features;
+        const decoded = decodeGeoViewSource(layer.features, layer.objectKey, topologyOptions)
+          .collection.features;
         const counts = new Map<string, number>();
         for (const feature of decoded)
           if (feature.id !== undefined)

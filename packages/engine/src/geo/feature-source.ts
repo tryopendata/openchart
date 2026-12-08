@@ -1,3 +1,4 @@
+import type { GeoMapProjectionSpec } from '@opendata-ai/openchart-core';
 import { geoArea } from 'd3-geo';
 import type {
   Feature,
@@ -10,7 +11,7 @@ import type {
 import { feature as topoFeature } from 'topojson-client';
 import { topology as buildTopology } from 'topojson-server';
 import type { GeometryObject, Topology } from 'topojson-specification';
-import { resolveDefaultProjection } from './projections';
+import { projectionName, resolveDefaultProjection } from './projections';
 
 /** How a boundary source is read. */
 export interface MapTopologyOptions {
@@ -26,6 +27,20 @@ export interface MapTopologyOptions {
    * that really is larger than a hemisphere.
    */
   rewind?: boolean;
+}
+
+/**
+ * The conversion options a map spec's `geo` block asks for. A map that names the
+ * `identity` projection draws planar coordinates, where winding has no meaning, so
+ * nothing is rewound.
+ */
+export function mapTopologyOptions(geo: {
+  idField?: string;
+  rewind?: boolean;
+  projection?: GeoMapProjectionSpec | null;
+}): MapTopologyOptions {
+  const planar = geo.projection != null && projectionName(geo.projection) === 'identity';
+  return { idField: geo.idField, rewind: geo.rewind !== false && !planar };
 }
 
 /** A boundary source ready to draw. */
