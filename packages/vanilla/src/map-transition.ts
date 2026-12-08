@@ -2,18 +2,19 @@
  * Map update transition: the geo map's adapter onto the shared keyed element
  * tween (`motion/element-tween.ts`).
  *
- * Captures current fill colors (and, for the point layer, radius, center and
+ * Captures current fill colors (and, for the point layer, size, anchor and
  * the point element itself) before a re-render, then hands the from/to pairs to
  * `runElementTweens`, which owns timing (`update.ease`/spring and the exit
  * phase), the synchronous from-state, ghosts and cancellation.
  *
  * Features tween fill only: their geometry is a projected path, and morphing
  * one path `d` string into another is the intractable case the chart driver
- * handles with freeze-and-crossfade. Points are bare circles, so `r`/`cx`/`cy`
- * are three numbers that interpolate directly. Entering points fade in;
+ * handles with freeze-and-crossfade. Point paths are rebuilt from the sampled
+ * size and anchor at the current camera zoom. Entering points fade in;
  * removed points leave a fading ghost.
  */
 
+import { mapPointPathAtZoom, readMapPointPath } from './map-camera';
 import { findGeoViewScene } from './map-view-renderer';
 import {
   type ElementTween,
@@ -30,6 +31,7 @@ export interface MapPointSnapshot {
   r?: number;
   cx?: number;
   cy?: number;
+  path?: NonNullable<ReturnType<typeof readMapPointPath>> & { d: string };
   /** Opacity attribute as drawn (an in-flight enter fade writes it). */
   opacity?: string | null;
   /**
@@ -42,14 +44,25 @@ export interface MapPointSnapshot {
   viewId?: string | null;
 }
 
+/** Keyed paint and point geometry captured before a map re-render. */
 export interface MapTransitionSnapshot {
   /** Feature fills, keyed by `data-key`. */
   fills: Map<string, string>;
-  /** Point fill + geometry, keyed by `data-point-key`. */
+  /** Point fill + geometry, keyed by view and point key. */
   points: Map<string, MapPointSnapshot>;
 }
 
 const POINT_GEOMETRY = ['r', 'cx', 'cy'] as const;
+const PATH_GEOMETRY = { size: 'data-base-size', cx: 'data-cx', cy: 'data-cy' } as const;
+const PATH_FIELDS = ['size', 'cx', 'cy'] as const;
+
+function pointViewId(point: Element): string | null {
+  return point.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null;
+}
+
+function scopedPointKey(key: string, viewId: string | null): string {
+  return viewId === null ? key : JSON.stringify([viewId, key]);
+}
 
 /**
  * Snapshot the current paint/geometry of a rendered map.
@@ -74,14 +87,18 @@ export function captureMapSnapshot(svg: SVGElement | null): MapTransitionSnapsho
   for (const p of pts) {
     const key = p.getAttribute('data-point-key');
     if (key === null) continue;
-    points.set(key, {
+    const viewId = pointViewId(p);
+    const path = readMapPointPath(p);
+    const d = p.getAttribute('d');
+    points.set(scopedPointKey(key, viewId), {
       fill: p.getAttribute('fill') ?? undefined,
       r: numAttr(p, 'r'),
       cx: numAttr(p, 'cx'),
       cy: numAttr(p, 'cy'),
+      ...(path && d !== null ? { path: { ...path, d } } : {}),
       opacity: p.getAttribute('opacity'),
       el: p,
-      viewId: p.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null,
+      viewId,
     });
   }
 
@@ -98,8 +115,104 @@ function restoreDrawn(ghost: Element, drawn: MapPointSnapshot): void {
     const value = drawn[attr];
     if (value !== undefined) ghost.setAttribute(attr, String(value));
   }
+  if (drawn.path) {
+    ghost.setAttribute('d', drawn.path.d);
+    for (const field of PATH_FIELDS) {
+      ghost.setAttribute(PATH_GEOMETRY[field], String(drawn.path[field]));
+    }
+  }
   if (drawn.opacity === null) ghost.removeAttribute('opacity');
   else if (drawn.opacity !== undefined) ghost.setAttribute('opacity', drawn.opacity);
+}
+
+interface MovingPointPath {
+  point: Element;
+  finalPath: string;
+  finalZoom: number;
+}
+
+function tweenPointGeometry(
+  tweens: ElementTween[],
+  point: Element,
+  before: MapPointSnapshot,
+): MovingPointPath | undefined {
+  const after = readMapPointPath(point);
+  if (!after) {
+    const baseRadius = numAttr(point, 'data-base-r');
+    const shownRadius = numAttr(point, 'r');
+    const scale =
+      baseRadius && shownRadius !== undefined
+        ? shownRadius / baseRadius
+        : 1 / (before.path?.zoom ?? 1);
+    const from = before.path
+      ? { r: before.path.size * scale, cx: before.path.cx, cy: before.path.cy }
+      : before;
+    for (const attr of POINT_GEOMETRY) {
+      const to = numAttr(point, attr);
+      const start = from[attr];
+      if (start === undefined || to === undefined || start === to) continue;
+      tweens.push({ kind: 'number', el: point, attr, from: start, to });
+    }
+    return;
+  }
+
+  const { size, cx, cy } = before.path ?? {
+    size: before.r === undefined ? undefined : before.r * after.zoom,
+    cx: before.cx,
+    cy: before.cy,
+  };
+  const d = point.getAttribute('d');
+  if (size === undefined || cx === undefined || cy === undefined || d === null) return;
+  const firstTrack = tweens.length;
+  const geometry = { size, cx, cy };
+  for (const field of PATH_FIELDS) {
+    const start = geometry[field];
+    if (start === after[field]) continue;
+    tweens.push({
+      kind: 'number',
+      el: point,
+      attr: PATH_GEOMETRY[field],
+      from: start,
+      to: after[field],
+    });
+  }
+  if (tweens.length > firstTrack) return { point, finalPath: d, finalZoom: after.zoom };
+}
+
+function drawMovingPointPaths(
+  moving: MovingPointPath[],
+  tween: ElementTweenHandle,
+): ElementTweenHandle {
+  if (!moving.length || !tween.running) return tween;
+
+  // Queue after the shared tween so it samples all geometry attributes first.
+  let frame = 0;
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  function draw() {
+    for (const { point, finalPath, finalZoom } of moving) {
+      const path = readMapPointPath(point);
+      if (!path) continue;
+      const d = !tween.running && path.zoom === finalZoom ? finalPath : mapPointPathAtZoom(path);
+      point.setAttribute('d', d);
+    }
+    if (tween.running) frame = requestAnimationFrame(draw);
+    else finish();
+  }
+  draw();
+  return {
+    get running() {
+      return tween.running;
+    },
+    finished,
+    cancel() {
+      cancelAnimationFrame(frame);
+      tween.cancel();
+      draw();
+    },
+  };
 }
 
 /** Where a removed point's ghost goes: its view's camera, beside the live points. */
@@ -126,6 +239,7 @@ export function runMapFillTransition(
   opts: ElementTweenOptions,
 ): ElementTweenHandle {
   const tweens: ElementTween[] = [];
+  const moving: MovingPointPath[] = [];
 
   const features = svg.querySelectorAll('.oc-map-feature[data-key]');
   for (const p of features) {
@@ -141,28 +255,21 @@ export function runMapFillTransition(
   for (const p of points) {
     const key = p.getAttribute('data-point-key');
     if (key === null) continue;
-    const before = snapshot.points.get(key);
+    const scopedKey = scopedPointKey(key, pointViewId(p));
+    const before = snapshot.points.get(scopedKey);
     if (!before) {
       tweens.push({ kind: 'enter', el: p });
       continue;
     }
-    kept.add(key);
+    kept.add(scopedKey);
 
     const toFill = p.getAttribute('fill');
     if (before.fill && toFill && before.fill !== toFill) {
       tweens.push({ kind: 'color', el: p, attr: 'fill', from: before.fill, to: toFill });
     }
 
-    // Radius and center: a step that re-encodes the size channel, or one that
-    // shifts the projection, moves these. Without tweening them the dots snap
-    // to their new size/place while the color eases, which reads as a reset
-    // rather than a transition.
-    for (const attr of POINT_GEOMETRY) {
-      const from = before[attr];
-      const to = numAttr(p, attr);
-      if (from === undefined || to === undefined || from === to) continue;
-      tweens.push({ kind: 'number', el: p, attr, from, to });
-    }
+    const path = tweenPointGeometry(tweens, p, before);
+    if (path) moving.push(path);
   }
 
   for (const [key, before] of snapshot.points) {
@@ -178,5 +285,5 @@ export function runMapFillTransition(
     tweens.push({ kind: 'exit', ghost });
   }
 
-  return runElementTweens(tweens, opts);
+  return drawMovingPointPaths(moving, runElementTweens(tweens, opts));
 }

@@ -1,5 +1,5 @@
 import type { GeoMapLayout, GeoReaderSelection } from '@opendata-ai/openchart-core';
-import type { GeoReaderIndex } from '@opendata-ai/openchart-engine';
+import { type GeoReaderIndex, pointShapePath } from '@opendata-ai/openchart-engine';
 import type { Camera } from './map-camera';
 import { renderActiveGeoColorKeys } from './map-color-key';
 import { mapLabelAffine } from './map-labels';
@@ -7,6 +7,8 @@ import { geoViewMapLayout } from './map-view-renderer';
 import { createRenderContext } from './render-context';
 
 const NS = 'http://www.w3.org/2000/svg';
+
+/** Render the selected observations and active keys over their visible geo views. */
 export function renderMapReaderOverlay(
   svg: SVGSVGElement,
   layout: GeoMapLayout,
@@ -66,10 +68,18 @@ export function renderMapReaderOverlay(
             )
           : record.point;
         if (!point) continue;
-        element = document.createElementNS(NS, 'circle');
-        element.setAttribute('cx', String(frame.area.x + point.cx * affine.k + affine.tx));
-        element.setAttribute('cy', String(frame.area.y + point.cy * affine.k + affine.ty));
-        element.setAttribute('r', String(point.r + 3));
+        const cx = frame.area.x + point.cx * affine.k + affine.tx;
+        const cy = frame.area.y + point.cy * affine.k + affine.ty;
+        if (point.shape === 'circle') {
+          element = document.createElementNS(NS, 'circle');
+          element.setAttribute('cx', String(cx));
+          element.setAttribute('cy', String(cy));
+          element.setAttribute('r', String(point.r + 3));
+        } else {
+          const size = 'size' in point ? point.size : (point.height ?? point.r);
+          element = document.createElementNS(NS, 'path');
+          element.setAttribute('d', pointShapePath(point.shape, size, cx, cy));
+        }
       }
       element.setAttribute('fill', 'none');
       element.setAttribute(
