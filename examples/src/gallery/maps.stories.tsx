@@ -60,6 +60,35 @@ const continuousRampSpec: GeoMapSpec = {
   },
 };
 
+const voteShareSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStatesTopo, projection: 'identity' },
+  data: [
+    { id: '01', voteShare: 34 },
+    { id: '12', voteShare: 45 },
+    { id: '13', voteShare: 52 },
+    { id: '21', voteShare: 39 },
+    { id: '37', voteShare: 49 },
+    { id: '45', voteShare: 43 },
+    { id: '47', voteShare: 42 },
+    { id: '51', voteShare: 59 },
+  ],
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: {
+      field: 'voteShare',
+      type: 'quantitative',
+      title: 'Two-party vote share (%)',
+      format: '.0f',
+      scale: { scheme: 'redBlue', domainMid: 50 },
+    },
+  },
+  chrome: {
+    title: 'Georgia was above 50% while both Carolinas were below',
+    subtitle: 'Illustrative two-party vote share by state',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // 2. US counties — pre-projected Albers (no data, topology only)
 // ---------------------------------------------------------------------------
@@ -624,6 +653,13 @@ export const Maps = () => (
       >
         <GeoMap spec={continuousRampSpec} reader={{}} />
       </Demo>
+      <Demo
+        id="vote-share-midpoint"
+        title="Vote share centered on 50"
+        description="The diverging scale puts a class break at 50%."
+        spec={voteShareSpec}
+        height={500}
+      />
       <Demo
         id="us-counties"
         title="US counties"
