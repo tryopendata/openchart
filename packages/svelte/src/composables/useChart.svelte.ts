@@ -29,6 +29,8 @@ export interface UseChartOptions {
   autoResize?: boolean;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
   renderer?: MountOptions['renderer'];
+  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
+  onWarn?: MountOptions['onWarn'];
 }
 
 export interface UseChartReturn {
@@ -50,6 +52,13 @@ export function useChart(
   function action(node: HTMLElement) {
     let prevSpec = '';
 
+    // Stable per action and read untracked at call time, so a new function never remounts the chart.
+    const onWarn = (message: string) => {
+      const handler = untrack(() => options?.()?.onWarn);
+      if (handler) handler(message);
+      else console.warn(message);
+    };
+
     // Effect 1: Mount/recreate on option changes
     $effect(() => {
       const opts = options?.();
@@ -59,6 +68,7 @@ export function useChart(
         darkMode: opts?.darkMode,
         autoResize: opts?.autoResize ?? true,
         renderer: opts?.renderer,
+        onWarn,
       };
 
       // Read spec without tracking

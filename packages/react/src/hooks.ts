@@ -7,7 +7,7 @@
 
 import type { ChartLayout, ChartSpec, DarkMode, LayerSpec } from '@opendata-ai/openchart-core';
 import { type ChartInstance, createChart, type MountOptions } from '@opendata-ai/openchart-vanilla';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // ---------------------------------------------------------------------------
 // useChart
@@ -22,6 +22,8 @@ export interface UseChartOptions {
   autoResize?: boolean;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
   renderer?: MountOptions['renderer'];
+  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
+  onWarn?: MountOptions['onWarn'];
 }
 
 export interface UseChartReturn {
@@ -48,6 +50,13 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
   const chartRef = useRef<ChartInstance | null>(null);
   const [layout, setLayout] = useState<ChartLayout | null>(null);
   const specRef = useRef<string>('');
+  // Read through a ref so a new function identity never recreates the chart.
+  const onWarnRef = useRef(options?.onWarn);
+  onWarnRef.current = options?.onWarn;
+  const stableOnWarn = useCallback((message: string) => {
+    if (onWarnRef.current) onWarnRef.current(message);
+    else console.warn(message);
+  }, []);
 
   // Mount / unmount
   // biome-ignore lint/correctness/useExhaustiveDependencies: spec intentionally excluded - spec changes handled via update() in the update effect
@@ -60,6 +69,7 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
       darkMode: options?.darkMode,
       autoResize: options?.autoResize,
       renderer: options?.renderer,
+      onWarn: stableOnWarn,
     };
 
     const chart = createChart(container, spec, mountOpts);
@@ -73,7 +83,7 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
       setLayout(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options?.theme, options?.darkMode, options?.autoResize, options?.renderer]);
+  }, [options?.theme, options?.darkMode, options?.autoResize, options?.renderer, stableOnWarn]);
 
   // Update on spec change
   useEffect(() => {

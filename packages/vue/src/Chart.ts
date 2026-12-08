@@ -53,6 +53,8 @@ export interface ChartProps {
   darkMode?: DarkMode;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
+  onWarn?: (message: string) => void;
   /** Quiet row inspection for simple horizontal bars. */
   rowHover?: boolean;
   autoResize?: boolean;
@@ -92,6 +94,10 @@ export const Chart = /* @__PURE__ */ defineComponent({
     },
     renderer: {
       type: String as PropType<'auto' | 'svg' | 'canvas'>,
+      default: undefined,
+    },
+    onWarn: {
+      type: Function as PropType<(message: string) => void>,
       default: undefined,
     },
     // Declared listener props make presence reactive. Vue excludes declared
@@ -176,6 +182,12 @@ export const Chart = /* @__PURE__ */ defineComponent({
       return props.darkMode ?? contextDarkMode?.value;
     }
 
+    // Stable per component and read at call time, so a new function never remounts the chart.
+    function onWarn(message: string) {
+      if (props.onWarn) props.onWarn(message);
+      else console.warn(message);
+    }
+
     function mountChart() {
       const container = containerRef.value;
       if (!container) return;
@@ -184,6 +196,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
         theme: resolveTheme(),
         darkMode: resolveDarkMode(),
         renderer: props.renderer,
+        onWarn,
         selectionColor: props.selectionColor,
         onMarkClick: (event: MarkEvent) => emit('mark-click', event),
         onMarkHover: (event: MarkEvent) => emit('mark-hover', event),

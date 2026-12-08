@@ -24,6 +24,8 @@ export interface UseChartOptions {
   autoResize?: boolean;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
   renderer?: MountOptions['renderer'];
+  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
+  onWarn?: MountOptions['onWarn'];
 }
 
 export interface UseChartReturn {
@@ -49,6 +51,12 @@ export function useChart(
   const chart = shallowRef<ChartInstance | null>(null);
   const layout = shallowRef<ChartLayout | null>(null);
 
+  // Stable per composable and read at call time, so it never triggers a remount.
+  function onWarn(message: string) {
+    if (options?.onWarn) options.onWarn(message);
+    else console.warn(message);
+  }
+
   function mount() {
     const container = containerRef.value;
     if (!container) return;
@@ -58,6 +66,7 @@ export function useChart(
       darkMode: options?.darkMode,
       autoResize: options?.autoResize,
       renderer: options?.renderer,
+      onWarn,
     };
 
     const instance = createChart(container, spec.value, mountOpts);
