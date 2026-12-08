@@ -89,6 +89,124 @@ const voteShareSpec: GeoMapSpec = {
   },
 };
 
+const stateLibraryVisits = [
+  { id: '01', visits: 3.1 },
+  { id: '02', visits: 4.2 },
+  { id: '04', visits: 4.9 },
+  { id: '05', visits: 3.4 },
+  { id: '06', visits: 7.2 },
+  { id: '08', visits: 5.8 },
+  { id: '09', visits: 5.2 },
+  { id: '10', visits: 4.4 },
+  { id: '12', visits: 3.9 },
+  { id: '13', visits: 3.5 },
+  { id: '15', visits: 3.7 },
+  { id: '16', visits: 4.8 },
+  { id: '17', visits: 5.3 },
+  { id: '18', visits: 5.6 },
+  { id: '19', visits: 6.0 },
+  { id: '20', visits: 4.6 },
+  { id: '21', visits: 3.8 },
+  { id: '22', visits: 3.2 },
+  { id: '23', visits: 5.1 },
+  { id: '24', visits: 4.4 },
+  { id: '25', visits: 6.2 },
+  { id: '26', visits: 4.9 },
+  { id: '27', visits: 5.9 },
+  { id: '28', visits: 2.7 },
+  { id: '29', visits: 4.2 },
+  { id: '30', visits: 4.7 },
+  { id: '31', visits: 4.6 },
+  { id: '32', visits: 4.1 },
+  { id: '33', visits: 4.8 },
+  { id: '34', visits: 5.1 },
+  { id: '35', visits: 3.5 },
+  { id: '36', visits: 6.1 },
+  { id: '37', visits: 4.3 },
+  { id: '38', visits: 4.5 },
+  { id: '39', visits: 5.7 },
+  { id: '40', visits: 3.6 },
+  { id: '41', visits: 6.4 },
+  { id: '42', visits: 4.6 },
+  { id: '44', visits: 4.8 },
+  { id: '45', visits: 3.4 },
+  { id: '46', visits: 4.3 },
+  { id: '47', visits: 3.7 },
+  { id: '48', visits: 4.5 },
+  { id: '49', visits: 5.2 },
+  { id: '50', visits: 5.4 },
+  { id: '51', visits: 4.8 },
+  { id: '53', visits: 6.3 },
+  { id: '54', visits: 3.3 },
+  { id: '55', visits: 5.5 },
+  { id: '56', visits: 4.5 },
+];
+
+const stateLibraryCirclesSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStatesTopo, projection: 'identity' },
+  data: [],
+  encoding: {},
+  points: {
+    data: stateLibraryVisits,
+    feature: { field: 'id', type: 'nominal' },
+    size: {
+      field: 'visits',
+      type: 'quantitative',
+      title: 'Visits per resident',
+      format: '.1f',
+      scale: { range: [3, 13] },
+    },
+  },
+  chrome: {
+    title: 'California leads in library visits per resident',
+    subtitle: 'Illustrative library visits per resident by state',
+  },
+};
+
+const libraryVisitsWithPuertoRico = [
+  ...stateLibraryVisits,
+  { id: '11', visits: 5.6 },
+  { id: '72', visits: 1.8 },
+];
+
+const libraryVisitsInsetSpec: GeoMapSpec = {
+  type: 'map',
+  geo: {
+    features: {
+      ...usStatesUnprojected,
+      objects: {
+        states: {
+          ...usStatesUnprojected.objects.states,
+          geometries: usStatesUnprojected.objects.states.geometries.filter(({ id }) =>
+            libraryVisitsWithPuertoRico.some((row) => row.id === id),
+          ),
+        },
+      },
+    },
+    projection: 'albersUsa',
+    insets: [
+      {
+        id: 'pr',
+        label: 'Puerto Rico',
+        featureIds: ['72'],
+        placement: 'bottom-right',
+        width: 120,
+        projection: 'mercator',
+      },
+    ],
+  },
+  data: libraryVisitsWithPuertoRico,
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'visits', type: 'quantitative', title: 'Visits per resident', format: '.1f' },
+  },
+  chrome: {
+    title: 'Puerto Rico has the fewest library visits per resident',
+    subtitle: 'Illustrative library visits per resident',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // 2. US counties — pre-projected Albers (no data, topology only)
 // ---------------------------------------------------------------------------
@@ -661,6 +779,13 @@ export const Maps = () => (
         height={500}
       />
       <Demo
+        id="fifty-states-dc-and-puerto-rico"
+        title="Fifty states, DC and Puerto Rico"
+        description="A Mercator inset draws Puerto Rico alongside the Albers USA map. Both views use the same color scale."
+        spec={libraryVisitsInsetSpec}
+        height={600}
+      />
+      <Demo
         id="us-counties"
         title="US counties"
         description="Same pipeline, higher-resolution TopoJSON. counties-albers-10m.json has ~3,200 features; the renderer handles the density."
@@ -673,6 +798,13 @@ export const Maps = () => (
         description="The stateCode property joins data to the GeoJSON features. OpenChart repairs the counterclockwise rings and infers Albers USA from the bounds."
         spec={westernStatesGeoJsonSpec}
         height={450}
+      />
+      <Demo
+        id="one-circle-per-state"
+        title="One circle per state"
+        description="Each row supplies a state id and a value for circle size. The map places the circle inside that state."
+        spec={stateLibraryCirclesSpec}
+        height={500}
       />
     </Section>
 
