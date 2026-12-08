@@ -31,8 +31,21 @@ const PROJECTION_FACTORIES = {
   naturalEarth1: () => geoNaturalEarth1().precision(NATURAL_EARTH_PRECISION),
 } satisfies Record<GeoMapProjection, () => GeoProjection | GeoIdentityTransform>;
 
-/** The supported projection names. */
-export const PROJECTION_NAMES: readonly string[] = Object.keys(PROJECTION_FACTORIES);
+/**
+ * The supported projection names. A literal, not `Object.keys(PROJECTION_FACTORIES)`:
+ * validation imports this, and a top-level read of the registry would keep every d3
+ * projection in bundles that draw no map.
+ */
+export const PROJECTION_NAMES: readonly string[] = [
+  'albersUsa',
+  'mercator',
+  'equalEarth',
+  'identity',
+  'conicEqualArea',
+  'conicConformal',
+  'azimuthalEqualArea',
+  'naturalEarth1',
+] satisfies GeoMapProjection[];
 
 /** The projection name of a spec value, whichever form it takes. */
 export function projectionName(spec: GeoMapProjectionSpec): GeoMapProjection {
