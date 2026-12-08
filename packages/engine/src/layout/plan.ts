@@ -498,6 +498,13 @@ export function resolveLayoutPlan(
       seriesCount: countColorSeries(chartSpec),
       labelsHiddenByStrategy: strategy.labelMode === 'none',
     }).showEndpointLabels;
+  // Line and unstacked area columns: their entries stack along the plot height too.
+  const lineEndpoints =
+    !stackedArea &&
+    resolveSuppression(chartSpec, {
+      seriesCount: countColorSeries(chartSpec),
+      labelsHiddenByStrategy: strategy.labelMode === 'none',
+    }).showEndpointLabels;
   let endpointLabelsDemoted =
     endpointLabelsTooWide(chartSpec, theme, width, endpointSize.width) ||
     (stackedEndpoints && !endpointSize.hasVisibleEntries);
@@ -946,6 +953,25 @@ export function resolveLayoutPlan(
         finalMargins = finalFrameMargins();
         plot = placeFinalPlot(finalMargins);
       }
+      // A line column taller than the plot drops its values (and dates) first,
+      // whether or not the author configured it: names alone are most of the fit.
+      if (
+        !endpointLabelsDemoted &&
+        lineEndpoints &&
+        !interior &&
+        endpointSize.height > plot.area.height
+      ) {
+        finalEndpointSize = predictEndpointLabelsSize(
+          chartSpec,
+          theme,
+          options.measureText,
+          undefined,
+          true,
+        );
+        endpointNamesOnlyWidth = finalEndpointSize.width;
+        finalMargins = finalFrameMargins();
+        plot = placeFinalPlot(finalMargins);
+      }
       // Select the identification mode before scales or marks exist. Stacked
       // bands need the column to fit even when every name is a primary label.
       const fallbackAvailable =
@@ -958,13 +984,20 @@ export function resolveLayoutPlan(
         !hasUsablePlotWidth(width, finalMargins, inlineYLabelInset);
       const columnRight =
         plot.area.x + plot.area.width + theme.spacing.endpointColumnGap + finalEndpointSize.width;
-      const stackedColumnDoesNotFit =
+      const columnTooTall = !interior && finalEndpointSize.height > plot.area.height;
+      const stackedColumnTooWide =
         stackedEndpoints &&
         (columnRight > width ||
-          (!interior && finalEndpointSize.height > plot.area.height) ||
           (endpointNamesOnlyWidth !== undefined &&
             endpointLabelsTooWide(chartSpec, theme, width, endpointNamesOnlyWidth)));
-      if (!endpointLabelsDemoted && (endpointsCrowdPlot || stackedColumnDoesNotFit)) {
+      // Height alone demotes only to a legend or summary band that can take over.
+      // Without one the column stays and compute drops the entries it can't stack.
+      const tallColumnFallsBack =
+        (stackedEndpoints || lineEndpoints) && columnTooTall && fallbackAvailable;
+      if (
+        !endpointLabelsDemoted &&
+        (endpointsCrowdPlot || stackedColumnTooWide || tallColumnFallsBack)
+      ) {
         endpointLabelsDemoted = true;
         endpointNamesOnlyWidth = undefined;
         legendContent = measureFigureLegend(

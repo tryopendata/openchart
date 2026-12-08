@@ -499,6 +499,16 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     options.measureText,
     scales.x?.type,
     plan.endpointNamesOnlyWidth !== undefined,
+    (dropped) =>
+      options.onDiagnostic?.({
+        code: 'endpoint-labels.dropped',
+        path: '/endpointLabels',
+        severity: 'warning',
+        status: 'failed',
+        origin: chartSpec.endpointLabels !== undefined ? 'author' : 'default',
+        viewport: { width: options.width, height: options.height },
+        message: `Endpoint labels for ${dropped.map((key) => `"${key}"`).join(', ')} don't fit the plot height and were left out. Make the figure taller, shorten the series names, or show the legend.`,
+      }),
   );
   // Inline ticks occupy scale space inside the chart rect. The public geometry
   // diagnostic cannot infer that private inset from the outer rect alone.

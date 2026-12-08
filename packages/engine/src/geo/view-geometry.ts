@@ -328,12 +328,27 @@ export function projectGeoInsetPoints(
   return { points: points.map((mark, index) => ({ ...mark, animationIndex: index })), dropped };
 }
 
+/** The narrowest inset an author may request, and the floor the short-chart scale-down stops at. */
+export const GEO_INSET_MIN_WIDTH = 32;
+
 export interface GeoInsetViewport {
   viewId: string;
   frame: Rect;
   viewport: Rect;
   labelBounds: Rect;
 }
+
+/** Whether an error is a well-formed inset plan that did not fit, rather than an invalid inset. */
+function isInsetSizeFailure(error: unknown): boolean {
+  if (!(error instanceof GeoViewGeometryError) || error.code !== 'GEO_INSET_SPACE') return false;
+  return error.context?.reason === 'width' || error.context?.reason === 'height';
+}
+
+/**
+ * Pack inset shelves along the bottom of the frame and give the rest to the root view.
+ * @throws GeoViewGeometryError with `context.reason` 'width' or 'height' when well-formed insets
+ * do not fit, and without a reason when an inset or the frame is invalid at any size.
+ */
 export function planGeoInsetViewports(
   frame: Rect,
   entries: Array<{ inset: GeoInset; labelHeight: number }>,
@@ -351,7 +366,21 @@ export function planGeoInsetViewports(
     minRoot <= 0
   )
     fail('GEO_INSET_SPACE', 'Inset space requires a finite positive frame and sizing options.');
+  // Validate every entry before packing so an invalid inset never reads as a size failure.
   const used = new Set<string>();
+  for (const { inset, labelHeight } of entries) {
+    uniqueId(inset.id, used);
+    if (
+      !inset.label?.trim() ||
+      !Number.isFinite(labelHeight) ||
+      labelHeight <= 0 ||
+      !Number.isFinite(inset.width) ||
+      inset.width < GEO_INSET_MIN_WIDTH
+    )
+      fail('GEO_INSET_SPACE', 'Invalid measured inset label or width.', { id: inset.id });
+    if (inset.placement !== 'bottom-left' && inset.placement !== 'bottom-right')
+      fail('GEO_INSET_SPACE', 'Unknown inset placement.', { id: inset.id });
+  }
   const rows: Array<{
     height: number;
     left: number;
@@ -360,17 +389,10 @@ export function planGeoInsetViewports(
   }> = [];
   for (const entry of entries) {
     const { inset, labelHeight } = entry;
-    uniqueId(inset.id, used);
-    if (
-      !inset.label?.trim() ||
-      !Number.isFinite(labelHeight) ||
-      labelHeight <= 0 ||
-      !Number.isFinite(inset.width) ||
-      inset.width < 32 ||
-      inset.width > frame.width
-    )
-      fail('GEO_INSET_SPACE', 'Insufficient inset space or invalid measured label/width.', {
+    if (inset.width > frame.width)
+      fail('GEO_INSET_SPACE', `Inset ${inset.id} is wider than the map frame.`, {
         id: inset.id,
+        reason: 'width',
       });
     let row = rows.find(
       (r) => frame.width - r.left - r.right >= inset.width + (r.items.length ? gap : 0),
@@ -386,10 +408,10 @@ export function planGeoInsetViewports(
     if (inset.placement === 'bottom-right') {
       x = frame.width - row.right - inset.width - additionalGap;
       row.right += inset.width + additionalGap;
-    } else if (inset.placement === 'bottom-left') {
+    } else {
       x = row.left + additionalGap;
       row.left += inset.width + additionalGap;
-    } else fail('GEO_INSET_SPACE', 'Unknown inset placement.', { id: inset.id });
+    }
     row.items.push({ entry, x, width: inset.width, height });
     row.height = Math.max(row.height, height);
   }
@@ -398,7 +420,7 @@ export function planGeoInsetViewports(
     fail(
       'GEO_INSET_SPACE',
       'Insufficient space for all authored inset views and the primary map.',
-      { reservedHeight, availableHeight: frame.height },
+      { reason: 'height', reservedHeight, availableHeight: frame.height },
     );
   const insets: GeoInsetViewport[] = [];
   let bottom = frame.y + frame.height;
@@ -431,37 +453,189 @@ export function planGeoInsetViewports(
   };
 }
 
-/**
- * Fit inset shelves and retry with the point shape row removed if vertical space runs out.
- * @throws GeoViewGeometryError when the requested views still cannot fit or their geometry is invalid.
- */
-export function planGeoMapInsetFrame(
-  planFrame: (dropShapeRow: boolean) => ReturnType<typeof planGeoMapFrame>,
-  entries: Parameters<typeof planGeoInsetViewports>[1] | undefined,
-  canDropShapeRow: boolean,
-) {
-  const fit = (frame: ReturnType<typeof planGeoMapFrame>) => {
-    const { width, height } = frame.area;
-    return entries && height > 0
-      ? planGeoInsetViewports({ x: 0, y: 0, width, height }, entries)
-      : undefined;
-  };
-  const frame = planFrame(false);
-  try {
-    return { frame, viewFrame: fit(frame), shapeRowDropped: false };
-  } catch (error) {
-    if (
-      !canDropShapeRow ||
-      !entries?.length ||
-      frame.sideLegend ||
-      frame.legendDropped ||
-      !(error instanceof GeoViewGeometryError) ||
-      error.code !== 'GEO_INSET_SPACE' ||
-      error.context?.reservedHeight === undefined
-    )
-      throw error;
+/** A measured inset caption: its reserved height plus whatever the caller draws with it. */
+export interface GeoInsetCaptionEntry {
+  inset: GeoInset;
+  labelHeight: number;
+}
 
-    const reduced = planFrame(true);
-    return { frame: reduced, viewFrame: fit(reduced), shapeRowDropped: true };
+/** Measures an inset's caption when the inset is drawn at `width`. */
+export type MeasureGeoInsetCaption<E extends GeoInsetCaptionEntry> = (
+  inset: GeoInset,
+  width: number,
+) => E;
+
+/** Insets fitted into a map frame, with what had to give way. */
+export interface GeoInsetFit<E extends GeoInsetCaptionEntry> {
+  /** Undefined when the frame has no positive area, so no view can be planned. */
+  viewFrame: ReturnType<typeof planGeoInsetViewports> | undefined;
+  /** Caption entries of the drawn insets, measured at their planned widths. */
+  captions: Map<string, E>;
+  scaled: Array<{ id: string; authoredWidth: number; width: number }>;
+  /** Authored insets that are not drawn at all, in author order. */
+  dropped: GeoInset[];
+}
+
+/** Scale factors tried after the authored widths: 1, 0.95, ... 0, each clamped to the floor. */
+const SCALE_STEPS = 20;
+
+/**
+ * A scaled or reduced inset set must leave the main map at least this share of the frame height.
+ * Without it the scan keeps the widest inset that leaves the 48px root minimum, which on a short
+ * chart draws a territory larger than the country it belongs to. Authored widths are not held to it.
+ */
+const FALLBACK_MIN_ROOT_SHARE = 0.5;
+
+/** Plans one candidate set of inset widths, or returns undefined when it does not fit. */
+function planInsetCandidate<E extends GeoInsetCaptionEntry>(
+  area: Rect,
+  insets: GeoInset[],
+  widthOf: (inset: GeoInset) => number,
+  caption: MeasureGeoInsetCaption<E>,
+  minRootHeight?: number,
+) {
+  const entries = insets.map((inset) => {
+    const width = widthOf(inset);
+    return { ...caption(inset, width), inset: { ...inset, width } };
+  });
+  try {
+    return { entries, viewFrame: planGeoInsetViewports(area, entries, { minRootHeight }) };
+  } catch (error) {
+    if (isInsetSizeFailure(error)) return undefined;
+    throw error;
   }
+}
+
+function insetFit<E extends GeoInsetCaptionEntry>(
+  authored: GeoInset[],
+  planned: { entries: E[]; viewFrame: GeoInsetFit<E>['viewFrame'] },
+): GeoInsetFit<E> {
+  const plannedWidth = new Map(planned.entries.map((entry) => [entry.inset.id, entry.inset.width]));
+  return {
+    viewFrame: planned.viewFrame,
+    captions: new Map(planned.entries.map((entry) => [entry.inset.id, entry])),
+    scaled: authored.flatMap(({ id, width: authoredWidth }) => {
+      const width = plannedWidth.get(id);
+      return width !== undefined && width !== authoredWidth ? [{ id, authoredWidth, width }] : [];
+    }),
+    dropped: authored.filter((inset) => !plannedWidth.has(inset.id)),
+  };
+}
+
+/**
+ * Fit authored insets into a map frame. Authored widths win when they fit; otherwise the insets
+ * scale down together toward GEO_INSET_MIN_WIDTH, and when even that fails, insets drop from the
+ * last authored one back. Captions are re-measured at every candidate width because a narrower
+ * caption can wrap to an extra line, so fit is not monotonic in width and the scan is linear.
+ * With `fallback: false` only the authored widths are tried.
+ * @throws GeoViewGeometryError when an inset is invalid at any size.
+ */
+export function fitGeoInsetViewports<E extends GeoInsetCaptionEntry>(
+  area: Rect,
+  insets: GeoInset[],
+  measureCaption: MeasureGeoInsetCaption<E>,
+  { fallback = true }: { fallback?: boolean } = {},
+): GeoInsetFit<E> | undefined {
+  const measured = new Map<string, E>();
+  const caption = (inset: GeoInset, width: number) => {
+    const key = `${inset.id}\u0000${width}`;
+    let entry = measured.get(key);
+    if (!entry) {
+      entry = measureCaption(inset, width);
+      measured.set(key, entry);
+    }
+    return entry;
+  };
+  const authored = planInsetCandidate(area, insets, (inset) => inset.width, caption);
+  if (authored) return insetFit(insets, authored);
+  if (!fallback) return undefined;
+  const maxWidth = Math.max(area.width, GEO_INSET_MIN_WIDTH);
+  const minRootHeight = Math.max(48, area.height * FALLBACK_MIN_ROOT_SHARE);
+  for (let kept = insets.length; kept > 0; kept--) {
+    const candidates = insets.slice(0, kept);
+    for (let step = 0; step <= SCALE_STEPS; step++) {
+      const factor = 1 - step / SCALE_STEPS;
+      const widthOf = (inset: GeoInset) =>
+        Math.min(Math.max(Math.round(inset.width * factor), GEO_INSET_MIN_WIDTH), maxWidth);
+      const plan = planInsetCandidate(area, candidates, widthOf, caption, minRootHeight);
+      if (plan) return insetFit(insets, plan);
+      if (candidates.every((inset) => widthOf(inset) === GEO_INSET_MIN_WIDTH)) break;
+    }
+  }
+  return insetFit(insets, {
+    entries: [],
+    viewFrame: { rootViewport: { ...area }, insets: [], reservedHeight: 0 },
+  });
+}
+
+/**
+ * Plan the map frame and fit its insets. Authored widths are tried first, then with the point
+ * shape row dropped; when neither fits, the insets scale down or drop on the full frame, whether
+ * or not a legend sits beside or yielded to the map. A frame with no positive area drops every
+ * inset and plans no views.
+ * @throws GeoViewGeometryError when an inset is invalid at any size.
+ */
+export function planGeoMapInsetFrame<E extends GeoInsetCaptionEntry>(
+  planFrame: (dropShapeRow: boolean) => ReturnType<typeof planGeoMapFrame>,
+  insets: GeoInset[] | undefined,
+  canDropShapeRow: boolean,
+  measureCaption: MeasureGeoInsetCaption<E>,
+): {
+  frame: ReturnType<typeof planGeoMapFrame>;
+  fit: GeoInsetFit<E> | undefined;
+  shapeRowDropped: boolean;
+} {
+  const frame = planFrame(false);
+  if (!insets) return { frame, fit: undefined, shapeRowDropped: false };
+  const area = (planned: typeof frame) => ({
+    x: 0,
+    y: 0,
+    width: planned.area.width,
+    height: planned.area.height,
+  });
+  if (!(frame.area.width > 0 && frame.area.height > 0))
+    return {
+      frame,
+      fit: { viewFrame: undefined, captions: new Map(), scaled: [], dropped: [...insets] },
+      shapeRowDropped: false,
+    };
+  const authored = fitGeoInsetViewports(area(frame), insets, measureCaption, { fallback: false });
+  if (authored) return { frame, fit: authored, shapeRowDropped: false };
+  if (canDropShapeRow && insets.length && !frame.sideLegend && !frame.legendDropped) {
+    const reduced = planFrame(true);
+    const retry = fitGeoInsetViewports(area(reduced), insets, measureCaption, { fallback: false });
+    if (retry) return { frame: reduced, fit: retry, shapeRowDropped: true };
+  }
+  return {
+    frame,
+    fit: fitGeoInsetViewports(area(frame), insets, measureCaption)!,
+    shapeRowDropped: false,
+  };
+}
+
+/** The warnings for insets that were scaled or dropped to fit a short or narrow chart. */
+export function geoInsetFallbackWarnings(
+  fit: Pick<GeoInsetFit<GeoInsetCaptionEntry>, 'scaled' | 'dropped'>,
+  pointRowCount: (inset: GeoInset) => number,
+): Array<{ id: string; code: string; message: string; context: Record<string, unknown> }> {
+  return [
+    ...fit.scaled.map(({ id, authoredWidth, width }) => ({
+      id,
+      code: 'GEO_INSET_SCALED',
+      message: `Inset "${id}" was drawn ${width}px wide instead of ${authoredWidth}px so it fits the map.`,
+      context: { id, authoredWidth, width },
+    })),
+    ...fit.dropped.map((inset) => {
+      const featureIds = inset.featureIds.map(String);
+      const pointRows = pointRowCount(inset);
+      return {
+        id: inset.id,
+        code: 'GEO_INSET_DROPPED',
+        message:
+          `Inset "${inset.id}" (features ${featureIds.join(', ')}) was not drawn: the map is too ` +
+          `small for it even at ${GEO_INSET_MIN_WIDTH}px wide. Make the chart taller or remove the inset.`,
+        context: { id: inset.id, featureIds, pointRows },
+      };
+    }),
+  ];
 }

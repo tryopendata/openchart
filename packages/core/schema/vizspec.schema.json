@@ -690,7 +690,7 @@
                               "$ref": "#/definitions/TrendlineConfig"
                             }
                           ],
-                          "description": "Overlay a least-squares regression line on scatter (point) marks. Defaults to true. Set `mark: { type: 'point', trendline: false }` to suppress it when the chart already carries its own reference line (e.g. a manual x=y diagonal in a separate layer), which would otherwise produce two competing diagonals. In a faceted chart each panel gets its own fit.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
+                          "description": "Overlay a least-squares regression line on scatter (point) marks. Defaults to true when both axes are continuous; a chart with a category (band or point) axis gets no default line, but `true` forces one. Set `mark: { type: 'point', trendline: false }` to suppress it when the chart already carries its own reference line (e.g. a manual x=y diagonal in a separate layer), which would otherwise produce two competing diagonals. In a faceted chart each panel gets its own fit.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
                         },
                         "type": {
                           "type": "string",
@@ -10361,7 +10361,7 @@
                           "$ref": "#/definitions/TrendlineConfig"
                         }
                       ],
-                      "description": "Overlay a least-squares regression line on scatter (point) marks. Defaults to true. Set `mark: { type: 'point', trendline: false }` to suppress it when the chart already carries its own reference line (e.g. a manual x=y diagonal in a separate layer), which would otherwise produce two competing diagonals. In a faceted chart each panel gets its own fit.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
+                      "description": "Overlay a least-squares regression line on scatter (point) marks. Defaults to true when both axes are continuous; a chart with a category (band or point) axis gets no default line, but `true` forces one. Set `mark: { type: 'point', trendline: false }` to suppress it when the chart already carries its own reference line (e.g. a manual x=y diagonal in a separate layer), which would otherwise produce two competing diagonals. In a faceted chart each panel gets its own fit.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
                     },
                     "type": {
                       "type": "string",

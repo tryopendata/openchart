@@ -13,7 +13,7 @@ The line is a linear fit only, so it describes a curved relationship poorly. To 
 
 ## The default trend line
 
-A `point` mark draws a dashed trend line without any option. The line spans from the smallest x to the largest x. No line is drawn when there are fewer than two points or every point has the same x.
+A `point` mark draws a dashed trend line without any option, unless an axis is categorical (a dot plot, say), where `trendline: true` is needed. The line spans from the smallest x to the largest x. No line is drawn when there are fewer than two points or every point has the same x.
 
 <Demo id="correlation/trendlines-default" />
 
@@ -45,7 +45,7 @@ The fit uses every point on the chart, so a chart with a `color` channel still g
 
 | Field | What it does |
 | --- | --- |
-| `mark.trendline` | `true` by default on a point mark. `false` removes the line. |
+| `mark.trendline` | `true` by default on a point mark with two continuous axes; off by default when an axis is categorical. `false` removes the line, `true` forces it. |
 | `mark.trendline.layer` | `"below"` (default) draws the line behind the dots, `"above"` draws it over them. |
 | `mark.trendline.stroke` | The line color, any CSS color. The theme sets the default. |
 | `mark.trendline.strokeWidth` | The line width in pixels. Defaults to 1.5. |

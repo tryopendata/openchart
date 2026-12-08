@@ -81,7 +81,7 @@ Common MarkDef options:
 - **line/area**: `point` ("endpoints" | "last" | "first" | true), `interpolate` ("linear" | "monotone" | "step" | ...).
 - **bar**: `orient` ("horizontal" | "vertical"), `cornerRadius` (number | "pill").
 - **arc**: `innerRadius` (>0 -> donut), `outerRadius`, `startAngle` / `endAngle` (radians; e.g. `startAngle: -Math.PI/2, endAngle: Math.PI/2` for a half-donut).
-- **point**: `trendline` (boolean, default true).
+- **point**: `trendline` (boolean, default true when both axes are continuous).
 - **range**: `style` ("dumbbell" | "arrow" | "bar").
 - **filled marks (bar/area/arc)**: `fillPattern` ("auto" | "none"). "auto" layers a per-series SVG pattern for color-vision-safe distinction.
 
@@ -5399,7 +5399,7 @@ const spec = {
 
 ## Dot plot
 
-Comparing values across categories with emphasis on individual data points rather than bar length. `mark: "circle"` draws a thin stem from zero to each dot, so keep the axis at zero. For dots alone on an axis that starts above zero, use `mark: { type: "point", trendline: false }` with a nominal `y`.
+Comparing values across categories with emphasis on individual data points rather than bar length. `mark: "circle"` draws a thin stem from zero to each dot, so keep the axis at zero. For dots alone on an axis that starts above zero, use `mark: "point"` with a nominal `y` (no trend line is drawn on a category axis by default).
 
 ```ts
 const spec = {

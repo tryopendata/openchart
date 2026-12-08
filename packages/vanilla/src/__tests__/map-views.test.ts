@@ -269,3 +269,29 @@ it('closes an open Show chooser on update and makes retained stale buttons resol
   map.destroy();
   container.remove();
 });
+
+it('drops an inset view without throwing when a resize leaves no room for it', () => {
+  let size = { width: 600, height: 400 };
+  const container = document.createElement('div');
+  Object.defineProperty(container, 'getBoundingClientRect', {
+    value: () => ({ ...size, top: 0, left: 0, right: size.width, bottom: size.height, x: 0, y: 0 }),
+  });
+  document.body.appendChild(container);
+  const map = createGeoMap(container, authoredViews, { autoResize: false });
+  expect(map.layout.views!.map((view) => view.viewId)).toEqual(['root', 'island']);
+  size = { width: 600, height: 150 };
+  expect(() => map.resize()).not.toThrow();
+  expect(map.layout.views!.map((view) => view.viewId)).toEqual(['root']);
+  expect(map.layout.warnings).toContainEqual(
+    expect.objectContaining({
+      code: 'GEO_INSET_DROPPED',
+      context: expect.objectContaining({ id: 'island' }),
+    }),
+  );
+  expect(container.querySelector('[data-geo-view-id="island"]')).toBeNull();
+  // The island copy was authored with removeFromMain: false, so the main map still draws it.
+  expect(container.querySelector('[data-geo-view-id="root"] [data-feature-id="a"]')).not.toBeNull();
+  expect(() => map.setCamera(map.getCamera(), { viewId: 'island' })).toThrow('Available views');
+  map.destroy();
+  container.remove();
+});

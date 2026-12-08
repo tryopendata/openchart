@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [9.14.1] - 2026-12-08
+
+### Changed
+
+- A point chart with a nominal or ordinal x or y (a dot plot) no longer draws the default trend line, which fit the sort order of the categories rather than a relation in the data. `trendline: true` or a trendline config still draws it (#180).
+- A map too short for its authored `geo.insets` no longer throws `GEO_INSET_SPACE`. Insets shrink to fit, down to 32px wide, as long as the main map keeps at least half the map's height, and any that still don't fit are dropped. The compile result reports each with a `GEO_INSET_SCALED` or `GEO_INSET_DROPPED` warning, and a dropped inset's regions and points are not drawn. Specs that are invalid at any size still throw (#184).
+
+### Fixed
+
+- `responsive.preserveEnd` no longer removes category labels from a band x axis whose labels are already rotated to fit (#179).
+- A point chart with a nominal y labels every category when the labels fit the axis height, instead of every few. They thin only when they would collide (#181).
+- With `responsive.preserveEnd`, the end tick label no longer runs into the previous label once it is pulled inside the chart edge at narrow widths. The previous label is dropped instead (#183).
+- End-of-line series labels that stack taller than the plot no longer overlap. They drop to names only, then fall back to the legend or the series summary, and as a last resort drop the labels that don't fit (#182).
+
 ## [9.14.0] - 2026-12-08
 
 ### Added

@@ -5,6 +5,7 @@
  */
 
 import type { Mark } from '@opendata-ai/openchart-core';
+import { CATEGORICAL_SCALE_TYPES } from '../../layout/axes';
 import type { ChartRenderer } from '../registry';
 import { computeScatterMarks } from './compute';
 import { computeTrendLine } from './trendline';
@@ -26,9 +27,17 @@ export const scatterRenderer: ChartRenderer = (spec, scales, chartArea, strategy
   // Regression trend line renders by default but is opt-out via
   // `mark: { type: 'point', trendline: false }`. Rendering it unconditionally
   // competed with author-drawn reference lines (e.g. a manual x=y diagonal),
-  // so a chart could show two diagonals.
+  // so a chart could show two diagonals. The default is also skipped when an
+  // axis is categorical (or missing, as in a strip plot): the fit would
+  // regress value against sort order. An explicit `true` or config still draws.
   const trendline = spec.markDef?.trendline;
-  if (trendline !== false) {
+  const bothAxesContinuous =
+    scales.x !== undefined &&
+    scales.y !== undefined &&
+    !CATEGORICAL_SCALE_TYPES.has(scales.x.type) &&
+    !CATEGORICAL_SCALE_TYPES.has(scales.y.type);
+  const drawsTrendline = trendline === undefined ? bothAxesContinuous : trendline !== false;
+  if (drawsTrendline) {
     const config = typeof trendline === 'object' ? trendline : undefined;
     // The trendline is a reference, not data: it sits at the axis-ink level so
     // it reads as chrome rather than competing with the cloud. Callers who need
