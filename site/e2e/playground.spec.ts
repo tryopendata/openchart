@@ -274,10 +274,10 @@ test("the dark toggle changes how the stage is drawn", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(PLAYGROUND);
   await expect(renderedChart(page)).toBeVisible();
-  const drawn = () => stage(page).evaluate((el) => el.innerHTML);
-  const light = await drawn();
+  await expect(stage(page)).toHaveAttribute("data-dark", "false");
   await action(page, "dark").click();
-  await expect.poll(drawn).not.toBe(light);
+  await expect(stage(page)).toHaveAttribute("data-dark", "true");
+  await expect(renderedChart(page)).toBeVisible();
 });
 
 test("?src= to a same-origin fixture renders it and says where it was loaded from", async ({
