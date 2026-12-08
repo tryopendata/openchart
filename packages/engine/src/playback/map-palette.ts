@@ -4,7 +4,18 @@
  */
 import { isOpaqueColor, type ResolvedTheme } from '@opendata-ai/openchart-core';
 import { interpolateRgb } from 'd3-interpolate';
+import { mapRampColorAtPosition } from '../geo/color-scale';
 import type { GeoMapFrozenScales, MapFillFrame, MapPointFrame } from './map-types';
+
+const RAMP_PALETTE_SAMPLES = 32;
+
+function scaleColors(scale: GeoMapFrozenScales['classScale']): string[] {
+  if (!scale) return [];
+  if (scale.kind === 'classed') return scale.classes.colors;
+  return Array.from({ length: RAMP_PALETTE_SAMPLES }, (_, index) =>
+    mapRampColorAtPosition(scale.ramp.stops, index / (RAMP_PALETTE_SAMPLES - 1)),
+  );
+}
 
 /** Distinct colors in order, leaving out pattern references a palette can't hold. */
 function distinctSolidColors(colors: Iterable<string>): string[] {
@@ -21,7 +32,7 @@ function pointFills(periodCount: number, pointsAt: (t: number) => MapPointFrame[
 }
 
 /**
- * A geo map's palette: the legend's class colors first, then the no-data fill, then the
+ * A geo map's palette: the legend's scale colors first, then the no-data fill, then the
  * points' fills.
  */
 export function geoPaletteColors(
@@ -30,8 +41,9 @@ export function geoPaletteColors(
   pointsAt: (t: number) => MapPointFrame[],
 ): string[] {
   return distinctSolidColors([
-    ...(scales.classScale?.colors ?? []),
+    ...scaleColors(scales.classScale),
     scales.neutralFill,
+    ...(scales.pointColorScale?.kind === 'continuous' ? scaleColors(scales.pointColorScale) : []),
     ...pointFills(periodCount, pointsAt),
   ]);
 }

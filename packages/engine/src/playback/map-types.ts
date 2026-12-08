@@ -11,7 +11,7 @@ import type {
   TileMapTileMark,
   TooltipContent,
 } from '@opendata-ai/openchart-core';
-import type { ClassScale } from '../legend/continuous';
+import type { MapColorScale } from '../geo/color-scale';
 import type { ResolvedPlayback } from './options';
 import type { PlaybackPeriod } from './periods';
 
@@ -26,8 +26,10 @@ export type PlaybackOverlayLayout = {
 
 /** The scales a geo map compile resolved, read back by the playback for every frame. */
 export interface GeoMapFrozenScales {
-  /** The choropleth's class scale, null when no feature has a numeric value. */
-  classScale: ClassScale | null;
+  /** The choropleth's color scale, null when the color field has no finite values. */
+  classScale: MapColorScale | null;
+  /** The independent point color scale when points use a quantitative channel. */
+  pointColorScale?: MapColorScale;
   /** Fill of a feature without a value. */
   neutralFill: string;
   /** Feature id per data key, from joining one row per key that has a value in any period. */
@@ -42,10 +44,10 @@ export interface GeoMapFrozenScales {
 
 /**
  * How a playback run steers one geo map compile: the rows its scales and legends read
- * (every period at once, so classes never change mid-run) and where the resolved scales go.
+ * (every period at once, so the color scale stays fixed) and where the resolved scales go.
  */
 export interface GeoMapPlaybackScope {
-  /** Rows the choropleth's class scale and legend are computed from. */
+  /** Rows the choropleth's color scale and legend are computed from. */
   colorRows?: DataRow[];
   /** Rows the points layer's size and color scales and legends are computed from. */
   pointRows?: DataRow[];
