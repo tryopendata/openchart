@@ -748,7 +748,6 @@ export const APPROVED_CATEGORICAL_Y_ORDER: Record<
     changes: {
       axes: {
         'y.tick.0.position': [259.21, 146.49],
-        'y.tick.1.position': [184.06, 221.64],
       },
       marks: {
         '0.y': [259.21, 146.49],

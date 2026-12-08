@@ -9482,3 +9482,112 @@ export const APPROVED_DUAL_AXIS_SHARED_PLOT: typeof APPROVED_PRE_RFC_LAYOUT = {
     },
   },
 };
+
+/** 9.14.1 fixes for #181 (dot-plot y labels) and #182 (endpoint labels taller than the plot).
+ * Exact before/after values; each supersedes any older approval on the same path. */
+export const APPROVED_9_14_1_LAYOUT: typeof APPROVED_MAP_KEY_PLACEMENT = {
+  '../charts/mobile-regression.stories.tsx.autoHeightChromeGrowthSpec @1280': {
+    reason:
+      '#182: the v8 endpoint column was taller than the plot, so the sweep pinned the first entries over each other at the plot top; v9 drops the value lines (names only) so every entry fits without overlap.',
+    style: {
+      'endpointLabels.entries.0.value': ['88.70', ''],
+      'endpointLabels.entries.1.value': ['112.80', ''],
+      'endpointLabels.entries.2.value': ['93.30', ''],
+    },
+    changes: {
+      endpointLabels: {
+        '0.labelY': [258.9, 277.9],
+        '2.labelY': [201.4, 239.4],
+      },
+    },
+  },
+  '../gallery/charts-building-blocks.stories.tsx.tickMarkSpec @390': {
+    reason:
+      '#181: a point-scale nominal y labels every category that fits the axis height (one row per line of text) instead of thinning to the density tick count; gridlines follow the labelled ticks.',
+    style: {},
+    changes: {
+      axes: {
+        'y.gridlines': [2, 4],
+        'y.tick.1.label': ['Midwest', 'Northeast'],
+        'y.tick.2.position': [undefined, 221.64],
+        'y.tick.2.label': [undefined, 'Midwest'],
+        'y.tick.3.position': [undefined, 259.21],
+        'y.tick.3.label': [undefined, 'West'],
+      },
+    },
+  },
+  '../gallery/charts-scatter-distribution.stories.tsx.stripSpec @390': {
+    reason:
+      '#181: a point-scale nominal y labels every category that fits the axis height (one row per line of text) instead of thinning to the density tick count; gridlines follow the labelled ticks.',
+    style: {},
+    changes: {
+      axes: {
+        'y.gridlines': [3, 5],
+        'y.tick.1.position': [202.85, 172.79],
+        'y.tick.1.label': ['40-49', '30-39'],
+        'y.tick.2.position': [142.73, 202.85],
+        'y.tick.2.label': ['60+', '40-49'],
+        'y.tick.3.position': [undefined, 232.91],
+        'y.tick.3.label': [undefined, '50-59'],
+        'y.tick.4.position': [undefined, 262.97],
+        'y.tick.4.label': [undefined, '60+'],
+      },
+    },
+  },
+  '../gallery/showcase.stories.tsx.multiLineSpec @1280': {
+    reason:
+      '#182: the v8 endpoint column was taller than the plot, so the sweep pinned the first entries over each other at the plot top; v9 drops the value lines (names only) so every entry fits without overlap.',
+    style: {
+      'endpointLabels.entries.0.value': ['638', ''],
+      'endpointLabels.entries.1.value': ['396', ''],
+      'endpointLabels.entries.2.value': ['350', ''],
+      'endpointLabels.entries.3.value': ['262', ''],
+      'endpointLabels.entries.4.value': ['164', ''],
+    },
+    changes: {
+      endpointLabels: {
+        '1.labelY': [130.2, 178.05],
+        '2.labelY': [171.45, 200.3],
+        '3.labelY': [212.7, 222.55],
+        '4.labelY': [253.95, 254.45],
+      },
+    },
+  },
+  '../testing/fixtures-lines.stories.tsx.fiveSeriesSpec @1280': {
+    reason:
+      '#182: the v8 endpoint column was taller than the plot, so the sweep pinned the first entries over each other at the plot top; v9 drops the value lines (names only) so every entry fits without overlap.',
+    style: {
+      'endpointLabels.entries.0.value': ['188', ''],
+      'endpointLabels.entries.1.value': ['124', ''],
+      'endpointLabels.entries.2.value': ['96', ''],
+      'endpointLabels.entries.3.value': ['70', ''],
+      'endpointLabels.entries.4.value': ['48', ''],
+    },
+    changes: {
+      endpointLabels: {
+        '1.labelY': [165.6, 206.2],
+        '2.labelY': [171.45, 228.45],
+        '3.labelY': [212.7, 250.7],
+        '4.labelY': [253.95, 272.95],
+      },
+    },
+  },
+  '../testing/fixtures-lines.stories.tsx.multiSeriesAreaOverlapSpec @1280': {
+    reason:
+      '#182: the v8 endpoint column was taller than the plot, so the sweep pinned the first entries over each other at the plot top; v9 drops the value lines (names only) so every entry fits without overlap.',
+    style: {
+      'endpointLabels.entries.0.value': ['24%', ''],
+      'endpointLabels.entries.1.value': ['24%', ''],
+      'endpointLabels.entries.2.value': ['23%', ''],
+      'endpointLabels.entries.3.value': ['30%', ''],
+    },
+    changes: {
+      endpointLabels: {
+        '0.labelY': [131.45, 180.35],
+        '1.labelY': [172.7, 202.6],
+        '2.labelY': [213.95, 224.85],
+        '3.labelY': [104.2, 158.1],
+      },
+    },
+  },
+};

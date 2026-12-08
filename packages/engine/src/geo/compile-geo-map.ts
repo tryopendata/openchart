@@ -570,8 +570,9 @@ function compileGeoMapImpl(
 
   // Insets scaled or dropped to fit are reported like any other compile warning, plus a
   // diagnostic at the inset's spec path and one per callout anchored to a dropped inset.
+  // Rows of an inset that keeps its features on the main map stay drawn there when it drops.
   const insetPointRowCount = (inset: GeoInset) =>
-    mapSpec.points?.feature
+    mapSpec.points?.feature || inset.removeFromMain === false
       ? 0
       : selectGeoInsetPoints(mapSpec.points?.data ?? [], inset, mapSpec.points?.key?.field).length;
   const reportInsetFallback = (

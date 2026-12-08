@@ -112,6 +112,37 @@ describe('map insets on short charts (#184)', () => {
     }
   }
 
+  it('counts the point rows of a dropped inset and leaves them off the main map', () => {
+    const withPoints = (removeFromMain: boolean): GeoMapSpec => {
+      const spec = puertoRicoSpec();
+      spec.geo.insets![0] = { ...spec.geo.insets![0], pointIds: ['PR'], removeFromMain };
+      spec.points = {
+        data: [
+          { id: 'TX', lon: -99, lat: 31 },
+          { id: 'PR', lon: -66.5, lat: 18.2 },
+        ],
+        longitude: { field: 'lon', type: 'quantitative' },
+        latitude: { field: 'lat', type: 'quantitative' },
+        key: { field: 'id', type: 'nominal' },
+      };
+      return spec;
+    };
+    const removed = compile(withPoints(true), 640, 360).layout;
+    expect(removed.views!.map((view) => view.viewId)).toEqual(['root']);
+    expect(insetWarnings(removed)).toEqual([
+      expect.objectContaining({
+        code: 'GEO_INSET_DROPPED',
+        context: { id: 'pr', featureIds: ['72'], pointRows: 1 },
+      }),
+    ]);
+    expect(removed.views![0].pointMarks.map((mark) => mark.key)).toEqual(['TX']);
+    // Kept on the main map, the rows aren't missing, so the warning doesn't count them.
+    const kept = compile(withPoints(false), 640, 360).layout;
+    expect(insetWarnings(kept)).toEqual([
+      expect.objectContaining({ context: { id: 'pr', featureIds: ['72'], pointRows: 0 } }),
+    ]);
+  });
+
   it('drops the inset rather than shrink the main map below half the frame', () => {
     // Authored, the 120px inset leaves the main map under 48px at 640x360; any narrower inset
     // wraps its caption taller, so the fallback drops it and the main map keeps the frame.
