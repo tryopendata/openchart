@@ -146,6 +146,18 @@ describe("fetchSource paths that leave the page's origin", () => {
   });
 });
 
+describe("fetchSource in a browser without URL.parse", () => {
+  it("still loads a same-origin path, as Safari before 18 must", async () => {
+    vi.spyOn(URL, "parse").mockImplementation(() => {
+      throw new TypeError("URL.parse is not a function");
+    });
+
+    const result = await fetchSource("/a.json", ORIGIN, async () => new Response("{}"));
+
+    expect(result).toEqual({ text: "{}", url: `${ORIGIN}/a.json` });
+  });
+});
+
 describe("loadInitialSource on an unexpected failure", () => {
   it("falls back to the draft with a SOURCE_FETCH problem and logs the error", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
