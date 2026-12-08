@@ -28,19 +28,22 @@ export interface Stage {
   destroy(): void;
 }
 
+/**
+ * The prefilled "Report this" issue URL for a failed mount. With the encoded
+ * spec as `payload` the issue links back to it; the stage itself has no
+ * payload (encoding is async), so the page swaps in a link that carries one.
+ */
+export function mountIssueHref(message: string, origin: string, payload?: string): string {
+  return reportIssueUrl({ repo: site.repo, version: site.version, message, origin, payload });
+}
+
 /** The pathless problem a failed mount becomes, with a prefilled issue to report it. The spec stays out of it. */
 function mountFailedProblem(error: DemoMountError, origin: string): Problem {
-  const href = reportIssueUrl({
-    repo: site.repo,
-    version: site.version,
-    message: error.message,
-    origin,
-  });
   return {
     severity: "error",
     code: "MOUNT_FAILED",
     message: error.message,
-    link: { label: "Report this", href },
+    link: { label: "Report this", href: mountIssueHref(error.message, origin) },
   };
 }
 

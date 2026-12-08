@@ -2,7 +2,8 @@
  * Wires the playground page together: loads the first text, then on each edit
  * checks it (250 ms after typing stops), saves the draft, renders or marks the
  * stage stale, lists the problems, and 500 ms after typing stops rewrites the
- * address to a `#spec=` link. The toolbar, restore notice, template pickers and
+ * address to a `#spec=` link. The address is untouched until the first edit or
+ * template pick, and query params other than `src` are kept. The toolbar, restore notice, template pickers and
  * the site theme feed the same steps. The engine, the library mount and the
  * link codec arrive through `import()`, so the script the page loads up front
  * stays small. Loaded only by src/pages/playground/index.astro.
@@ -54,6 +55,7 @@ type Playground = {
   host: HostOptions;
   checkSpec: (text: string) => CheckResult;
   encodeSpecPayload: (text: string) => Promise<string>;
+  mountIssueHref: (message: string, origin: string, payload?: string) => string;
   state: PlaygroundState;
 };
 
@@ -143,10 +145,40 @@ function checkText(page: Playground, pick: (template: Template) => void): void {
   const outcome = stage.render(checked.spec, renderOptions(page));
   if (!outcome.problem) state.lastGood = checked.spec;
   stage.markStale(outcome.problem !== undefined && state.lastGood !== undefined);
-  showProblems(page, outcome.problem ? [outcome.problem] : [], [
-    ...checked.warnings,
-    ...outcome.warnings,
-  ]);
+  showRenderOutcome(page, outcome, [...checked.warnings, ...outcome.warnings]);
+}
+
+/** Lists a render's problem and warnings; a mount failure's issue link then gains the spec. */
+function showRenderOutcome(
+  page: Playground,
+  outcome: ReturnType<Stage["render"]>,
+  warnings: readonly Problem[],
+): void {
+  const { problem } = outcome;
+  showProblems(page, problem ? [problem] : [], warnings);
+  if (problem?.code === "MOUNT_FAILED") void linkSpecToReport(page, problem, warnings);
+}
+
+/**
+ * Rebuilds a mount failure's "Report this" link with the encoded spec, so the
+ * issue opens on it (reportIssueUrl leaves it out when it's too long). Dropped
+ * when the text changed while encoding.
+ */
+async function linkSpecToReport(
+  page: Playground,
+  problem: Problem,
+  warnings: readonly Problem[],
+): Promise<void> {
+  const text = page.editor.getText();
+  try {
+    const payload = await page.encodeSpecPayload(text);
+    if (page.editor.getText() !== text) return;
+    const href = page.mountIssueHref(problem.message, window.location.origin, payload);
+    showProblems(page, [{ ...problem, link: { label: "Report this", href } }], warnings);
+  } catch (error) {
+    // The link without the spec stays; the reader can attach the JSON by hand.
+    console.error("Adding the spec to the playground issue link failed", error);
+  }
 }
 
 /** This page's address for a share state: with the link, or bare when there is none. `?src=` is dropped. */
@@ -186,7 +218,7 @@ function followDarkMode(page: Playground): void {
   parts.toolbar.querySelector("[data-action='dark']")?.setAttribute("aria-pressed", String(dark));
   if (!state.lastGood || parts.stage.dataset.dark === String(dark)) return;
   const outcome = page.stage.render(state.lastGood, renderOptions(page));
-  if (outcome.problem) showProblems(page, [outcome.problem], outcome.warnings);
+  if (outcome.problem) showRenderOutcome(page, outcome, outcome.warnings);
 }
 
 /** The Templates menu. Its buttons exist only while it is open, so they never double the stage's. */
@@ -316,8 +348,9 @@ function wire(page: Playground): void {
     if (page.state.darkChoice === undefined) followDarkMode(page);
   }).observe(page.doc.documentElement, { attributes: true, attributeFilter: ["class"] });
   followDarkMode(page);
+  // The address is left alone until the reader edits or picks a template, so an
+  // untouched `?src=` link keeps its query and a reload fetches it again.
   steps.checker.flush();
-  steps.sharer.schedule();
 }
 
 /** Loads the modules and the first text, then wires the page. */
@@ -328,13 +361,17 @@ async function startPlayground(doc: Document): Promise<void> {
     () => window.localStorage,
     (error) => console.error("Saving the playground draft failed", error),
   );
-  const [{ loadInitialSource }, { checkSpec }, { createStage }, { encodeSpecPayload }] =
-    await Promise.all([
-      import("./load-source"),
-      import("./check-spec"),
-      import("./stage"),
-      import("./link-codec"),
-    ]);
+  const [
+    { loadInitialSource },
+    { checkSpec },
+    { createStage, mountIssueHref },
+    { encodeSpecPayload },
+  ] = await Promise.all([
+    import("./load-source"),
+    import("./check-spec"),
+    import("./stage"),
+    import("./link-codec"),
+  ]);
   const loaded = await loadInitialSource({
     url: new URL(window.location.href),
     fetch: (input, init) => window.fetch(input, init),
@@ -358,6 +395,7 @@ async function startPlayground(doc: Document): Promise<void> {
     host: loaded.host,
     checkSpec,
     encodeSpecPayload,
+    mountIssueHref,
     state,
   });
 }
