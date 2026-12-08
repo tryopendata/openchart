@@ -211,7 +211,7 @@ For a large GeoJSON file, supply its filename in place of `in.shp`. Check the ou
 OpenChart can also convert GeoJSON to TopoJSON once when you load the file. Use this when you already have GeoJSON of a suitable size and want to reuse the topology across maps. This example uses a hosted ward file with the same names as `places.json`.
 
 ```ts
-import { toMapTopology } from "@opendata-ai/openchart-engine";
+import { toMapTopology } from "@opendata-ai/openchart-vanilla";
 import { mapSpec } from "./map-spec";
 import rows from "./places.json";
 
@@ -221,6 +221,8 @@ const idField = "name";
 const topology = toMapTopology(await response.json(), { idField });
 export const spec = mapSpec(topology, rows, { idField });
 ```
+
+The React, Vue and Svelte packages export `toMapTopology` as well. Import it from the package you render with.
 
 Winding is the order in which points go around a polygon, and OpenChart repairs that order by default for geographic coordinates so the map fills the intended side of the border. Set `geo.rewind: false` for a shape that really covers more than half the globe, and pass `rewind: false` to `toMapTopology` too if you convert it before making the spec.
 

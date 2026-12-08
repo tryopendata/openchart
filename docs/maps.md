@@ -51,12 +51,15 @@ for the same source object and options. To convert once at load time, pass your
 loaded GeoJSON to `toMapTopology` and use the returned topology as `geo.features`.
 
 ```ts
-import { toMapTopology } from '@opendata-ai/openchart-engine';
+import { toMapTopology } from '@opendata-ai/openchart-vanilla';
 
 const idField = 'regionCode';
 const topology = toMapTopology(geojson, { idField });
 const geo = { features: topology, idField };
 ```
+
+The React, Vue and Svelte packages export `toMapTopology` too, so import it from
+the package you render with.
 
 TopoJSON is the smaller file to ship because neighboring features can share arcs.
 
