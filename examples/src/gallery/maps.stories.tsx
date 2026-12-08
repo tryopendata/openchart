@@ -40,6 +40,26 @@ const usStateSpec: GeoMapSpec = {
   animation: true,
 };
 
+const continuousRampSpec: GeoMapSpec = {
+  ...usStateSpec,
+  encoding: {
+    ...usStateSpec.encoding,
+    color: {
+      field: 'rate',
+      type: 'quantitative',
+      title: 'Unemployment rate (%)',
+      format: '.1f',
+      scale: { type: 'linear' },
+    },
+  },
+  colorKey: { activeValue: true },
+  chrome: {
+    ...usStateSpec.chrome,
+    title: 'California’s unemployment rate is more than twice South Dakota’s',
+    subtitle: 'Illustrative unemployment rates by state (%)',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // 2. US counties — pre-projected Albers (no data, topology only)
 // ---------------------------------------------------------------------------
@@ -595,6 +615,15 @@ export const Maps = () => (
         spec={usStateSpec}
         height={500}
       />
+      <Demo
+        id="continuous-ramp"
+        title="A continuous ramp"
+        description="This map shades the same unemployment rates on a linear scale. Hover over a state to see its rate on the gradient key."
+        specForPanel={continuousRampSpec}
+        height={500}
+      >
+        <GeoMap spec={continuousRampSpec} reader={{}} />
+      </Demo>
       <Demo
         id="us-counties"
         title="US counties"
