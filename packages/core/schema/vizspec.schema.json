@@ -16563,7 +16563,11 @@
           }
         },
         "features": {
-          "description": "TopoJSON topology object. User imports this from us-atlas, world-atlas, or their own source."
+          "description": "The map's boundaries: a TopoJSON topology (us-atlas, world-atlas, your own), or a GeoJSON FeatureCollection, Feature or geometry."
+        },
+        "rewind": {
+          "type": "boolean",
+          "description": "Reverse rings wound the wrong way for the projection, which most GeoJSON files need. Defaults to true. Set false only for a polygon that really is larger than a hemisphere."
         },
         "idField": {
           "type": "string",

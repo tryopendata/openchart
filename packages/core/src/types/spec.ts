@@ -3208,8 +3208,17 @@ export interface GeoMapGeo {
   sourcePlane?: string;
   detailLayers?: GeoDetailLayer[];
   insets?: GeoInset[];
-  /** TopoJSON topology object. User imports this from us-atlas, world-atlas, or their own source. */
+  /**
+   * The map's boundaries: a TopoJSON topology (us-atlas, world-atlas, your own), or a
+   * GeoJSON FeatureCollection, Feature or geometry.
+   */
   features: unknown;
+  /**
+   * Reverse rings wound the wrong way for the projection, which most GeoJSON files
+   * need. Defaults to true. Set false only for a polygon that really is larger than
+   * a hemisphere.
+   */
+  rewind?: boolean;
   /** Field in the TopoJSON feature properties to use as the join key. Defaults to 'id'. */
   idField?: string;
   /**
