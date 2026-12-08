@@ -211,7 +211,11 @@ type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
 
 {
   type: "map",
-  geo: { features: topology, projection?: GeoMapProjectionSpec, zoom?: boolean },
+  geo: {
+    features: Topology | GeoJSON,
+    idField?: string, objectKey?: string, fitObjectKey?: string, rewind?: boolean,
+    projection?: GeoMapProjectionSpec, zoom?: boolean,
+  },
   data: rows,
   encoding: { key?, color?, tooltip?, text?, textPriority? },
   points?: { data, longitude, latitude, key?, size?, color?, tooltip?, text?, textPriority? },
@@ -220,7 +224,13 @@ type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
 }
 ```
 
-OpenChart infers the projection from the topology bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
+`geo.features` takes a TopoJSON topology or a GeoJSON `FeatureCollection`, `Feature` or geometry. `objectKey` and `fitObjectKey` apply only to TopoJSON. For GeoJSON, `feature.id` takes precedence over a string or number in `properties[idField]`. A feature with neither uses its zero-based position as a string.
+
+OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use `toMapTopology(geojson, { idField })` from `@opendata-ai/openchart-engine` to convert at load time and pass the result as `geo.features`. TopoJSON is the smaller file to ship.
+
+OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set `geo.rewind: false` for a polygon that covers more than a hemisphere. In dev mode (`dev: true`), `WINDING_REPAIRED` identifies features with reversed rings. See [Boundary sources](./docs/maps.md#boundary-sources).
+
+OpenChart infers the projection from the boundary source's bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
 
 Use `createGeoMap(container, spec)` or the `GeoMap` framework component. Labels are opt-in: `text: { field: "placeName" }`; quantitative `textPriority` orders bounded placement. Point labels and point-anchored callouts require a unique `points.key`.
 
@@ -3276,7 +3286,7 @@ const spec: TileMapSpec = {
 
 # GeoMapSpec
 
-A `GeoMapSpec` (`type: 'map'`) draws TopoJSON geography and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map).
+A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map).
 
 See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Symbol map](https://openchart.steamfield.io/docs/maps/symbol-map/) and [Geographic labels](https://openchart.steamfield.io/docs/maps/geographic-labels/).
 
@@ -3284,12 +3294,12 @@ See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Sy
 
 Input for choropleth and symbol map visualizations. Source: `core/src/types/spec.ts`.
 
-Maps render TopoJSON geometries as SVG, join tabular data rows to features by id, and fill features by a color encoding. An optional points layer overlays lat/lon symbols above the features. Uses a separate component: `<GeoMap>` (React/Vue/Svelte) or `createGeoMap` (vanilla).
+Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Both render maps as SVG.
 
 | Field         | Type              | Default     | Description                                                                          |
 | ------------- | ----------------- | ----------- | ------------------------------------------------------------------------------------ |
 | `type`        | `'map'`           | (required)  | Discriminant. Always `'map'`.                                                        |
-| `geo`         | `GeoMapGeo`          | (required)  | TopoJSON features, join key field, projection, and camera focus. See below.          |
+| `geo`         | `GeoMapGeo`          | (required)  | Boundary source and map settings. See below.                                       |
 | `data`        | `DataRow[]`       | (required)  | Tabular data to join to geo features. Can be `[]` for a basemap-only map (e.g. under a points layer). |
 | `encoding`    | `GeoMapEncoding`     | (required)  | Maps data fields to the join key and fill color. See below.                          |
 | `points`      | `GeoMapPointsLayer`  | `undefined` | Point/symbol layer rendered above the features. See below.                           |
@@ -3310,12 +3320,17 @@ a11y: { description: 'County unemployment rates in 2024; darker counties have hi
 
 | Field        | Type               | Default       | Description                                                                            |
 | ------------ | ------------------ | ------------- | -------------------------------------------------------------------------------------- |
-| `features`   | TopoJSON topology  | (required)    | The geometry source. Import from `us-atlas`, `world-atlas`, or your own TopoJSON file. Must be a `Topology`, not a GeoJSON FeatureCollection. |
-| `idField`    | `string`           | `'id'`        | Field in the TopoJSON feature properties used as the join key.                         |
+| `features`   | `Topology \| GeoJSON` | (required) | TopoJSON topology or GeoJSON `FeatureCollection`, `Feature` or geometry. See [Boundary sources](../maps.md#boundary-sources). |
+| `idField`    | `string`           | `'id'`        | Feature property used to join data rows. `'id'` uses the feature id, which is also the fallback for a missing property. |
+| `objectKey`  | `string`           | first object  | TopoJSON only. Name of the object to draw. |
+| `fitObjectKey` | `string`         | drawn object  | TopoJSON only. Name of the object whose bounds determine the fit. |
+| `rewind`     | `boolean`          | `true`        | Reverse geographic polygon rings that are wound opposite to d3-geo's convention. Set `false` for a polygon that covers more than a hemisphere. |
 | `projection` | `GeoMapProjectionSpec` | inferred | Projection name or config object. See [Projection](#projection). |
 | `focus`      | `GeoMapFocus \| null` | `undefined`   | Camera focus. See [Focus](#focus). `null` clears focus from a prior story step.        |
 | `zoom`       | `boolean \| { maxZoom?, controls? }` | `undefined` (off) | Let readers zoom and pan. See [Reader zoom](#reader-zoom).                   |
 | `insets`     | `GeoInset[]`        | `undefined`   | Separate views for selected features. See [Inset projection](#inset-projection). |
+
+In dev mode (`dev: true`), `WINDING_REPAIRED` reports the number of features with reversed rings and lists up to five feature ids.
 
 ### Projection
 
