@@ -97,7 +97,36 @@ export function thinTicksUntilFit(
   measureText?: MeasureTextFn,
   orientation: 'horizontal' | 'vertical' = 'horizontal',
 ): AxisTick[] {
-  if (!ticksOverlap(ticks, fontSize, fontWeight, measureText, orientation)) return ticks;
+  return thinWhile(ticks, (candidate) =>
+    ticksOverlap(candidate, fontSize, fontWeight, measureText, orientation),
+  );
+}
+
+/**
+ * Whether adjacent category rows on a vertical axis are closer than one line
+ * of label text. Category rows are names, not ruler marks: like horizontal
+ * bar labels they may sit a line apart, so the ruler gap doesn't apply.
+ */
+export function categoryRowsCollide(ticks: AxisTick[], fontSize: number): boolean {
+  const lineHeight = fontSize * 1.2;
+  const sorted = [...ticks].sort((a, b) => a.position - b.position);
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].position - sorted[i - 1].position < lineHeight) return true;
+  }
+  return false;
+}
+
+/**
+ * Thin vertical category labels (point/ordinal y) only where rows collide.
+ * Keeps first and last, like thinTicksUntilFit.
+ */
+export function thinCategoryRowsUntilFit(ticks: AxisTick[], fontSize: number): AxisTick[] {
+  return thinWhile(ticks, (candidate) => categoryRowsCollide(candidate, fontSize));
+}
+
+/** Drop every other interior tick while `collides` holds, keeping first and last. */
+function thinWhile(ticks: AxisTick[], collides: (ticks: AxisTick[]) => boolean): AxisTick[] {
+  if (!collides(ticks)) return ticks;
 
   let current = ticks;
   while (current.length > MIN_TICK_COUNT) {
@@ -109,7 +138,7 @@ export function thinTicksUntilFit(
     if (current.length > 1) thinned.push(current[current.length - 1]);
     current = thinned;
 
-    if (!ticksOverlap(current, fontSize, fontWeight, measureText, orientation)) break;
+    if (!collides(current)) break;
   }
   return current;
 }

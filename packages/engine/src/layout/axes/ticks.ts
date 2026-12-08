@@ -359,9 +359,13 @@ export function categoricalTicks(
       selectedValues = domain.filter((_: string, i: number) => i % step === 0);
     }
   } else if (resolvedScale.type !== 'band') {
-    // Point/ordinal scales: thin by density count
-    const maxTicks = explicitTickCount ?? TICK_COUNTS[density];
-    if (domain.length > maxTicks) {
+    // Point/ordinal scales: thin by density count along x. A vertical axis
+    // labels every row (a dot plot's unlabeled rows can't be read); the
+    // caller's fit-based vertical thinning drops only rows that collide. An
+    // explicit tickCount caps either orientation.
+    const maxTicks =
+      explicitTickCount ?? (orientation === 'horizontal' ? TICK_COUNTS[density] : undefined);
+    if (maxTicks !== undefined && domain.length > maxTicks) {
       const step = Math.ceil(domain.length / maxTicks);
       selectedValues = domain.filter((_: string, i: number) => i % step === 0);
     }

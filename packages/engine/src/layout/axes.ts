@@ -29,7 +29,13 @@ import {
 } from '@opendata-ai/openchart-core';
 import type { ScaleBand } from 'd3-scale';
 import { bandLabelStride, resolveBandTickAngle } from './axes/rotation';
-import { measureLabel, thinTicksUntilFit, tickLabelsOverlap, ticksOverlap } from './axes/thinning';
+import {
+  measureLabel,
+  thinCategoryRowsUntilFit,
+  thinTicksUntilFit,
+  tickLabelsOverlap,
+  ticksOverlap,
+} from './axes/thinning';
 import {
   buildContinuousTicks,
   categoricalTicks,
@@ -921,7 +927,7 @@ export function computeAxes(
         measureText,
       );
     } else {
-      ticks = thinTicksUntilFit(allTicks, fontSize, fontWeight, measureText, 'vertical');
+      ticks = thinCategoryRowsUntilFit(allTicks, fontSize);
     }
 
     // Gridlines match the tick set so every gridline has a label.
