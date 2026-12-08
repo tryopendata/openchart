@@ -194,7 +194,7 @@ function formatLegendValue(value: number, formatStr?: string, ctx?: FieldFormatC
  * (e.g. `scale: { scheme: 'redBlue' }` after sugar expansion). Diverging ramps
  * get a midpoint label at the scale's center value.
  */
-function isDivergingRamp(colors: string[], theme: ResolvedTheme): boolean {
+export function isDivergingRamp(colors: string[], theme: ResolvedTheme): boolean {
   const norm = (stops: readonly string[]) => stops.map((c) => c.toLowerCase()).join('|');
   const key = norm(colors);
   // Match either direction: `scale: { reverse: true }` flips the stops, and a
@@ -211,7 +211,7 @@ function isDivergingRamp(colors: string[], theme: ResolvedTheme): boolean {
  * `applyColorScaleRange`: explicit range wins, otherwise the theme's default
  * sequential palette (categorical endpoints as a last resort).
  */
-function resolveRampColors(channel: EncodingChannel, theme: ResolvedTheme): string[] {
+export function resolveRampColors(channel: EncodingChannel, theme: ResolvedTheme): string[] {
   const explicitRange = channel.scale?.range as string[] | undefined;
   if (explicitRange?.length) return explicitRange;
   if (channel.scale?.scheme) {
