@@ -81,7 +81,16 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 | `color`   | `EncodingChannel`                      | for choropleth | Feature fill. Quantitative or nominal (see below). Optional when a points layer is present. |
 | `tooltip` | `EncodingChannel \| EncodingChannel[]` | no       | Tooltip field(s) shown on feature hover.                                                        |
 
-**Quantitative color** bins values with a quantile scale into one class per stop of a sequential scheme. `scale.scheme` picks the scheme: `'blue'` (default), `'green'`, `'orange'`, `'purple'`, or `'teal'`. Maps accept only these sequential names -- diverging names and Vega-Lite aliases fail validation here.
+**Quantitative color** uses classes or a continuous ramp. These settings apply to both `encoding.color` and `points.color`.
+
+| Field | Accepted values | Default | Description |
+| ----- | --------------- | ------- | ----------- |
+| `scale.type` | `quantize`, `quantile`, `threshold`, `linear`, `log`, `sqrt`, `pow` | `quantize` for features, `quantile` for points | `linear`, `log`, `sqrt` and `pow` draw a gradient key. |
+| `scale.exponent` | `number` | `1` | Exponent for `pow`. |
+
+For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`.
+
+A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum.
 
 **Nominal color** assigns categorical fills. Colors come from `scale.range` (with `scale.domain` for category order), falling back to the theme categorical palette. `scale.scheme` on a categorical map channel fails validation; use `scale.range` instead.
 
@@ -97,7 +106,7 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 | `longitude` | `EncodingChannel`                      | (required)  | Field holding longitude (x coordinate).                                           |
 | `latitude`  | `EncodingChannel`                      | (required)  | Field holding latitude (y coordinate).                                            |
 | `size`      | `EncodingChannel`                      | `undefined` | Quantitative radius encoding. Area-proportional (r proportional to sqrt of value), default radius range 3-20px. No size legend is rendered; explain the scale in `chrome.subtitle` if needed. |
-| `color`     | `EncodingChannel`                      | `undefined` | Nominal (categorical swatches) or quantitative (sequential scheme, same `scale.scheme` names as choropleth). Independent scale from the choropleth color. |
+| `color`     | `EncodingChannel`                      | `undefined` | Nominal or quantitative. Uses the color settings above and resolves its own scale independently of feature color. |
 | `tooltip`   | `EncodingChannel \| EncodingChannel[]` | `undefined` | Tooltip field(s) for point hover.                                                 |
 | `key`       | `EncodingChannel`                      | `undefined` | Stable id for event callbacks and for matching points across updates, so points tween, enter and exit on `.update()`. |
 | `opacity`   | `number`                               | `0.65`      | Fill opacity for point circles (0-1).                                             |
@@ -147,7 +156,9 @@ Reader gestures and the imperative camera API (`zoomTo`, `panTo`, `resetView`, `
 
 ### Map legends
 
-A quantitative choropleth gets a class legend above the map by default; `legend: { position: 'bottom' }` moves it below. A points-layer color legend renders below the map by default; `legend: { position: 'top-left' }` floats it inside the map area's top-left corner on its own backdrop (useful when vertical space is tight). Other `LegendPosition` values fall back to the default. `legend: { show: false }` hides legends.
+A quantitative choropleth shows its color key above the map by default. Set `legend: { position: 'bottom' }` to move it below.
+
+A points-layer color legend renders below the map by default; `legend: { position: 'top-left' }` floats it inside the map area's top-left corner on its own backdrop (useful when vertical space is tight). Other `LegendPosition` values fall back to the default. `legend: { show: false }` hides legends.
 
 ### Map events and updates
 
