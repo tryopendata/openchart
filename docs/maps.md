@@ -280,15 +280,57 @@ knockout stroke, so overlapping bubbles read as one layer rather than tinted
 glass. Points are sorted descending by radius before rendering, so large
 bubbles draw underneath small ones and never hide them — animation index is
 reassigned after the sort so entrance stagger still reads left-to-right by
-draw order. An optional nested-circle size legend (reusing the scatter
+draw order. For circles, an optional nested size legend (reusing the scatter
 size-legend compute) renders bottom-right with the same backdrop rect the
 other legends use.
+
+### Point shapes
+
+Set `points.shape` to `circle`, `square`, `diamond`, `triangle` or `spike` to
+use that shape for every point. The default is `circle`. Circles, squares,
+diamonds and triangles are sized by area, so the same value takes up the same
+area in all four shapes.
+
+A spike is a narrow triangle that stands on the point. Its height shows the
+size value on a linear scale. Spikes keep nearby places readable where circles
+would merge.
+
+Use a nominal or ordinal channel for `points.shape` to assign shapes by
+category. By default, categories take `circle`, `square`, `diamond` and
+`triangle` in first-seen order, then the four shapes repeat. Pair `scale.domain`
+with `scale.range` to assign your own shapes to categories. The legend shows
+the shape for each category.
+
+The size key draws the fixed shape in use. With a shape channel, the size key
+uses circles.
+
+```ts
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import usStates from 'us-atlas/states-10m.json';
+
+const spec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStates, projection: 'albersUsa', focus: '48' },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { lon: -96.8, lat: 32.78, visits: 680000 },
+      { lon: -97.33, lat: 32.75, visits: 450000 },
+    ],
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    shape: 'spike',
+    size: { field: 'visits', type: 'quantitative', title: 'Library visits' },
+  },
+};
+```
 
 ### Place points on regions
 
 Set `points.feature` to the field holding the region id in each point row.
 OpenChart matches that value using `geo.idField`, just as it does for a
-choropleth join. Each matched row draws a circle at the same interior point
+choropleth join. Each matched row draws a symbol at the same interior point
 a centered label uses, inside the largest projected part of a multipart region.
 
 `points.feature` replaces `longitude` and `latitude`, which must be omitted

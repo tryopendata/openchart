@@ -709,6 +709,58 @@ const pointLayerSpec: GeoMapSpec = {
   animation: true,
 };
 
+const libraryVisitSpikesSpec: GeoMapSpec = {
+  type: 'map',
+  geo: {
+    features: usStatesUnprojected,
+    projection: 'albersUsa',
+    focus: { points: true, padding: 60 },
+  },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { lat: 32.78, lon: -96.8, name: 'Dallas', visits: 680000 },
+      { lat: 32.75, lon: -97.33, name: 'Fort Worth', visits: 450000 },
+      { lat: 32.74, lon: -97.11, name: 'Arlington', visits: 285000 },
+      { lat: 32.81, lon: -96.95, name: 'Irving', visits: 215000 },
+      { lat: 33.02, lon: -96.7, name: 'Plano', visits: 310000 },
+      { lat: 32.91, lon: -96.64, name: 'Garland', visits: 175000 },
+      { lat: 29.76, lon: -95.37, name: 'Houston', visits: 840000 },
+      { lat: 29.69, lon: -95.21, name: 'Pasadena', visits: 195000 },
+      { lat: 29.56, lon: -95.29, name: 'Pearland', visits: 155000 },
+      { lat: 29.62, lon: -95.63, name: 'Sugar Land', visits: 235000 },
+      { lat: 29.8, lon: -95.82, name: 'Katy', visits: 165000 },
+      { lat: 29.74, lon: -94.98, name: 'Baytown', visits: 120000 },
+      { lat: 30.27, lon: -97.74, name: 'Austin', visits: 580000 },
+      { lat: 30.51, lon: -97.68, name: 'Round Rock', visits: 205000 },
+      { lat: 30.5, lon: -97.82, name: 'Cedar Park', visits: 170000 },
+      { lat: 30.63, lon: -97.68, name: 'Georgetown', visits: 145000 },
+      { lat: 30.44, lon: -97.62, name: 'Pflugerville', visits: 125000 },
+      { lat: 30.09, lon: -97.84, name: 'Buda', visits: 75000 },
+      { lat: 29.42, lon: -98.49, name: 'San Antonio', visits: 625000 },
+      { lat: 29.56, lon: -98.27, name: 'Schertz', visits: 115000 },
+      { lat: 29.7, lon: -98.12, name: 'New Braunfels', visits: 195000 },
+      { lat: 29.57, lon: -98.33, name: 'Universal City', visits: 85000 },
+      { lat: 29.5, lon: -98.32, name: 'Converse', visits: 85000 },
+      { lat: 29.79, lon: -98.73, name: 'Boerne', visits: 95000 },
+    ],
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    shape: 'spike',
+    size: { field: 'visits', type: 'quantitative', title: 'Library visits', format: '~s' },
+    tooltip: [
+      { field: 'name', type: 'nominal', title: 'City' },
+      { field: 'visits', type: 'quantitative', title: 'Library visits', format: ',.0f' },
+    ],
+    key: { field: 'name', type: 'nominal' },
+  },
+  chrome: {
+    title: 'Houston has the most library visits',
+    subtitle: 'Illustrative annual library visits by city in Texas',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // 11. Reader zoom — geo.zoom opts the map into wheel/drag/pinch/keyboard zoom
 // ---------------------------------------------------------------------------
@@ -925,6 +977,13 @@ export const Maps = () => (
         title="Point layer"
         description="A basemap-only spec (no choropleth color) with synthetic point data overlaid. Size encodes population, color encodes category. Points counter-scale when the camera zooms."
         spec={pointLayerSpec}
+        height={500}
+      />
+      <Demo
+        id="point-layer-spikes"
+        title="Spikes where circles would merge"
+        description="Each spike starts at a city, and its height shows the number of visits."
+        spec={libraryVisitSpikesSpec}
         height={500}
       />
     </Section>
