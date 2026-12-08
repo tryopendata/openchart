@@ -2,6 +2,7 @@
 // join data to, keep each country close to its true area, never collapse a ring
 // into a line (which a map projection reads as the whole globe), and place
 // symbols inside their shapes.
+import { compileGeoMap } from "@opendata-ai/openchart-engine";
 import { geoArea, geoContains } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
@@ -9,7 +10,16 @@ import usAtlas from "us-atlas/states-10m.json";
 import { describe, expect, it } from "vitest";
 import worldAtlas from "world-atlas/countries-110m.json";
 import { centerOf } from "./centers";
-import { usStates, WORLD_COUNTRIES, worldCountries, worldLand } from "./geography";
+import {
+  asiaCountries,
+  eastAsiaGeoJson,
+  statesWithPuertoRico,
+  usStates,
+  WORLD_COUNTRIES,
+  worldCountries,
+  worldCountriesGeoJson,
+  worldLand,
+} from "./geography";
 import { basicSymbolMap, worldSymbolMap } from "./symbol-map";
 
 type Ring = number[][];
@@ -95,6 +105,102 @@ describe("the reduced map geography", () => {
     const countries = names(worldCountries, "countries");
     expect(countries).toContain("Switzerland");
     expect(countries).not.toContain("Antarctica");
+  });
+
+  it("gives the Asian subset regional bounds and keeps its country ids", () => {
+    expect(ids(asiaCountries, "countries").sort()).toEqual([
+      "004",
+      "050",
+      "064",
+      "096",
+      "104",
+      "116",
+      "144",
+      "156",
+      "158",
+      "356",
+      "360",
+      "392",
+      "408",
+      "410",
+      "418",
+      "458",
+      "496",
+      "524",
+      "586",
+      "608",
+      "626",
+      "704",
+      "764",
+    ]);
+    expect(asiaCountries.bbox).toEqual([
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    ]);
+    const [west, south, east, north] = asiaCountries.bbox ?? [];
+    expect(west).toBeGreaterThan(60);
+    expect(south).toBeGreaterThan(-15);
+    expect(east).toBeLessThan(150);
+    expect(north).toBeLessThan(55);
+  });
+
+  it("preserves world atlas shapes and ids in GeoJSON and keeps East Asia for the demo", () => {
+    expect(worldCountriesGeoJson).toEqual({
+      type: "FeatureCollection",
+      features: featuresOf(worldCountries, "countries"),
+    });
+    expect(eastAsiaGeoJson).toEqual({
+      type: "FeatureCollection",
+      features: worldCountriesGeoJson.features.filter(({ id }) =>
+        ["156", "158", "392", "408", "410", "496"].includes(String(id)),
+      ),
+    });
+  });
+
+  it("adds only Puerto Rico to the state boundaries for the inset", () => {
+    const atlas = usAtlas.objects.states.geometries.filter(
+      ({ id }) => Number(id) < 60 || id === "72",
+    );
+    expect(ids(statesWithPuertoRico, "states").sort()).toEqual(atlas.map(({ id }) => id).sort());
+    const puertoRico = featuresOf(statesWithPuertoRico, "states").find(({ id }) => id === "72");
+    expect(puertoRico?.properties).toEqual({ name: "Puerto Rico" });
+    expect(puertoRico && geoContains(puertoRico, [-66.1, 18.3])).toBe(true);
+  });
+
+  it("draws Puerto Rico in its Mercator inset alongside the Albers USA map", () => {
+    const layout = compileGeoMap(
+      {
+        type: "map",
+        geo: {
+          features: statesWithPuertoRico,
+          projection: "albersUsa",
+          insets: [
+            {
+              id: "puerto-rico",
+              label: "Puerto Rico",
+              featureIds: ["72"],
+              placement: "bottom-right",
+              width: 120,
+              projection: "mercator",
+            },
+          ],
+        },
+        data: [],
+        encoding: {
+          key: { field: "id", type: "nominal" },
+          color: { field: "rate", type: "quantitative", title: "Rate (%)" },
+        },
+      },
+      { width: 680, height: 460, dev: true },
+    );
+    const [main, inset] = layout.views ?? [];
+    expect(main?.projectionContext.projection).toBe("albersUsa");
+    expect(main?.features.map(({ id }) => id).sort()).toEqual(ids(usStates, "states").sort());
+    expect(inset?.projectionContext.projection).toBe("mercator");
+    expect(inset?.features).toMatchObject([{ id: "72", path: expect.stringMatching(/^M/) }]);
+    expect(layout.warnings.map(({ code }) => code)).not.toContain("NULL_PROJECTION");
   });
 
   it.each([
