@@ -7,7 +7,7 @@ import { createSatteriMarkdownProcessor, satteriHeadingIdsPlugin } from "@astroj
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import { docsHastPlugins, docsShikiTransformers } from "../markdown";
-import { DemoFenceError } from "./fence";
+import { DemoFenceError, fenceSharedFiles } from "./fence";
 
 async function render(markdown: string) {
   const processor = await createSatteriMarkdownProcessor({
@@ -19,8 +19,12 @@ async function render(markdown: string) {
       transformers: docsShikiTransformers,
     },
   });
-  const { code } = await processor.render(markdown);
-  return { html: code, doc: new new Window().DOMParser().parseFromString(code, "text/html") };
+  const { code, metadata } = await processor.render(markdown);
+  return {
+    html: code,
+    metadata,
+    doc: new new Window().DOMParser().parseFromString(code, "text/html"),
+  };
 }
 
 const BAR_SPEC = {
@@ -68,6 +72,27 @@ describe("the json demo fence", () => {
   it("throws with the fence's first line when the body is not JSON", async () => {
     await expect(render(fence('json demo title="Broken"', "{ mark: bar"))).rejects.toThrow(
       '```json demo title="Broken"',
+    );
+  });
+
+  it("publishes a Markdown fence's shared file metadata with its chart and code intact", async () => {
+    const data = Array.from({ length: 24 }, (_, orders) => ({
+      region: `Region ${orders}`,
+      orders,
+      notes: "a".repeat(1_300),
+    }));
+    const spec = { ...BAR_SPEC, data };
+    const { doc, metadata } = await render(fence("json demo", JSON.stringify(spec)));
+    const files = fenceSharedFiles(metadata.frontmatter);
+    expect(files.map(({ json }) => json)).toEqual([JSON.stringify(data)]);
+    const script = doc.querySelector("[data-demo-spec]");
+    expect(JSON.parse(script?.textContent ?? "")).toEqual({ ...spec, data: null });
+    expect(JSON.parse(script?.getAttribute("data-demo-shared-refs") ?? "[]")).toEqual(
+      files.map(({ hash }) => ({ path: ["data"], hash, url: `/demo-data/${hash}.json` })),
+    );
+    expect(doc.querySelectorAll("svg.demo-static")).toHaveLength(2);
+    expect(doc.querySelector('[data-demo-panel="spec"] pre')?.textContent).toContain(
+      "18 more rows; Copy includes them",
     );
   });
 

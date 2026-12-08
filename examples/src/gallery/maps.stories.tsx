@@ -1,5 +1,5 @@
 /**
- * Maps — geographic choropleths on TopoJSON geometries.
+ * Maps — geographic choropleths on TopoJSON and GeoJSON geometries.
  *
  * US states (pre-projected Albers), US counties, and world countries under
  * different projections. The interactive demo wires onMarkHover into a live
@@ -9,6 +9,7 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import type { GeoMapHandle } from '@opendata-ai/openchart-react';
 import { ChartStory, GeoMap } from '@opendata-ai/openchart-react';
+import type { FeatureCollection, Polygon } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
 import usCountiesTopo from 'us-atlas/counties-albers-10m.json';
 import usStatesUnprojected from 'us-atlas/states-10m.json';
@@ -39,6 +40,173 @@ const usStateSpec: GeoMapSpec = {
   animation: true,
 };
 
+const continuousRampSpec: GeoMapSpec = {
+  ...usStateSpec,
+  encoding: {
+    ...usStateSpec.encoding,
+    color: {
+      field: 'rate',
+      type: 'quantitative',
+      title: 'Unemployment rate (%)',
+      format: '.1f',
+      scale: { type: 'linear' },
+    },
+  },
+  colorKey: { activeValue: true },
+  chrome: {
+    ...usStateSpec.chrome,
+    title: 'California’s unemployment rate is more than twice South Dakota’s',
+    subtitle: 'Illustrative unemployment rates by state (%)',
+  },
+};
+
+const voteShareSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStatesTopo, projection: 'identity' },
+  data: [
+    { id: '01', voteShare: 34 },
+    { id: '12', voteShare: 45 },
+    { id: '13', voteShare: 52 },
+    { id: '21', voteShare: 39 },
+    { id: '37', voteShare: 49 },
+    { id: '45', voteShare: 43 },
+    { id: '47', voteShare: 42 },
+    { id: '51', voteShare: 59 },
+  ],
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: {
+      field: 'voteShare',
+      type: 'quantitative',
+      title: 'Two-party vote share (%)',
+      format: '.0f',
+      scale: { scheme: 'redBlue', domainMid: 50 },
+    },
+  },
+  chrome: {
+    title: 'Georgia was above 50% while both Carolinas were below',
+    subtitle: 'Illustrative two-party vote share by state',
+  },
+};
+
+const stateLibraryVisits = [
+  { id: '01', visits: 3.1 },
+  { id: '02', visits: 4.2 },
+  { id: '04', visits: 4.9 },
+  { id: '05', visits: 3.4 },
+  { id: '06', visits: 7.2 },
+  { id: '08', visits: 5.8 },
+  { id: '09', visits: 5.2 },
+  { id: '10', visits: 4.4 },
+  { id: '12', visits: 3.9 },
+  { id: '13', visits: 3.5 },
+  { id: '15', visits: 3.7 },
+  { id: '16', visits: 4.8 },
+  { id: '17', visits: 5.3 },
+  { id: '18', visits: 5.6 },
+  { id: '19', visits: 6.0 },
+  { id: '20', visits: 4.6 },
+  { id: '21', visits: 3.8 },
+  { id: '22', visits: 3.2 },
+  { id: '23', visits: 5.1 },
+  { id: '24', visits: 4.4 },
+  { id: '25', visits: 6.2 },
+  { id: '26', visits: 4.9 },
+  { id: '27', visits: 5.9 },
+  { id: '28', visits: 2.7 },
+  { id: '29', visits: 4.2 },
+  { id: '30', visits: 4.7 },
+  { id: '31', visits: 4.6 },
+  { id: '32', visits: 4.1 },
+  { id: '33', visits: 4.8 },
+  { id: '34', visits: 5.1 },
+  { id: '35', visits: 3.5 },
+  { id: '36', visits: 6.1 },
+  { id: '37', visits: 4.3 },
+  { id: '38', visits: 4.5 },
+  { id: '39', visits: 5.7 },
+  { id: '40', visits: 3.6 },
+  { id: '41', visits: 6.4 },
+  { id: '42', visits: 4.6 },
+  { id: '44', visits: 4.8 },
+  { id: '45', visits: 3.4 },
+  { id: '46', visits: 4.3 },
+  { id: '47', visits: 3.7 },
+  { id: '48', visits: 4.5 },
+  { id: '49', visits: 5.2 },
+  { id: '50', visits: 5.4 },
+  { id: '51', visits: 4.8 },
+  { id: '53', visits: 6.3 },
+  { id: '54', visits: 3.3 },
+  { id: '55', visits: 5.5 },
+  { id: '56', visits: 4.5 },
+];
+
+const stateLibraryCirclesSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStatesTopo, projection: 'identity' },
+  data: [],
+  encoding: {},
+  points: {
+    data: stateLibraryVisits,
+    feature: { field: 'id', type: 'nominal' },
+    size: {
+      field: 'visits',
+      type: 'quantitative',
+      title: 'Visits per resident',
+      format: '.1f',
+      scale: { range: [3, 13] },
+    },
+  },
+  chrome: {
+    title: 'California leads in library visits per resident',
+    subtitle: 'Illustrative library visits per resident by state',
+  },
+};
+
+const libraryVisitsWithPuertoRico = [
+  ...stateLibraryVisits,
+  { id: '11', visits: 5.6 },
+  { id: '72', visits: 1.8 },
+];
+
+const libraryVisitsInsetSpec: GeoMapSpec = {
+  type: 'map',
+  geo: {
+    features: {
+      ...usStatesUnprojected,
+      objects: {
+        states: {
+          ...usStatesUnprojected.objects.states,
+          geometries: usStatesUnprojected.objects.states.geometries.filter(({ id }) =>
+            libraryVisitsWithPuertoRico.some((row) => row.id === id),
+          ),
+        },
+      },
+    },
+    projection: 'albersUsa',
+    insets: [
+      {
+        id: 'pr',
+        label: 'Puerto Rico',
+        featureIds: ['72'],
+        placement: 'bottom-right',
+        width: 120,
+        projection: 'mercator',
+      },
+    ],
+  },
+  data: libraryVisitsWithPuertoRico,
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'visits', type: 'quantitative', title: 'Visits per resident', format: '.1f' },
+  },
+  chrome: {
+    title: 'Puerto Rico has the fewest library visits per resident',
+    subtitle: 'Illustrative library visits per resident',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // 2. US counties — pre-projected Albers (no data, topology only)
 // ---------------------------------------------------------------------------
@@ -57,6 +225,83 @@ const usCountySpec: GeoMapSpec = {
     byline: 'Chart: OpenChart',
   },
   animation: true,
+};
+
+const westernStatesGeoJson: FeatureCollection<Polygon> = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { stateCode: 'CO', name: 'Colorado' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-109.05, 37],
+            [-102.05, 37],
+            [-102.05, 41],
+            [-104.05, 41],
+            [-109.05, 41],
+            [-109.05, 37],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { stateCode: 'UT', name: 'Utah' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-114.05, 37],
+            [-109.05, 37],
+            [-109.05, 41],
+            [-111.05, 41],
+            [-111.05, 42],
+            [-114.05, 42],
+            [-114.05, 37],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { stateCode: 'WY', name: 'Wyoming' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-111.05, 41],
+            [-109.05, 41],
+            [-104.05, 41],
+            [-104.05, 45],
+            [-111.05, 45],
+            [-111.05, 42],
+            [-111.05, 41],
+          ],
+        ],
+      },
+    },
+  ],
+};
+
+const westernStatesGeoJsonSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: westernStatesGeoJson, idField: 'stateCode' },
+  data: [
+    { state: 'CO', rate: 2.9 },
+    { state: 'UT', rate: 2.5 },
+    { state: 'WY', rate: 2.6 },
+  ],
+  encoding: {
+    key: { field: 'state', type: 'nominal' },
+    color: { field: 'rate', type: 'quantitative', title: 'Unemployment rate (%)', format: '.1f' },
+  },
+  chrome: {
+    title: 'Colorado has the highest unemployment rate of the three states',
+    subtitle: 'Illustrative unemployment rates',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -101,6 +346,61 @@ const worldMercatorSpec: GeoMapSpec = {
     byline: 'Chart: OpenChart',
   },
   animation: true,
+};
+
+function selectCountries(countryIds: readonly string[]) {
+  const { countries } = worldTopo.objects;
+  return {
+    ...worldTopo,
+    objects: {
+      countries: {
+        ...countries,
+        geometries: countries.geometries.filter(
+          ({ id }) => id !== undefined && countryIds.includes(id),
+        ),
+      },
+    },
+  };
+}
+
+const europeEqualAreaSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: selectCountries(['528', '276', '616']), projection: 'conicEqualArea' },
+  data: [
+    { id: '528', gdp: 57025 },
+    { id: '276', gdp: 51384 },
+    { id: '616', gdp: 18321 },
+  ],
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'gdp', type: 'quantitative', title: 'GDP per person', format: '$,.0f' },
+  },
+  chrome: {
+    title: 'Dutch GDP per person is more than triple Poland’s',
+    subtitle: 'GDP per person in current US dollars, 2023',
+    source: worldGdp.source,
+  },
+};
+
+const germanyConformalSpec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: selectCountries(['276']), projection: 'conicConformal' },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { city: 'Hamburg', longitude: 9.99, latitude: 53.55 },
+      { city: 'Munich', longitude: 11.58, latitude: 48.14 },
+    ],
+    longitude: { field: 'longitude', type: 'quantitative' },
+    latitude: { field: 'latitude', type: 'quantitative' },
+    key: { field: 'city', type: 'nominal' },
+    text: { field: 'city', type: 'nominal' },
+  },
+  chrome: {
+    title: 'Hamburg is more than five degrees north of Munich',
+    subtitle: 'City locations in Germany',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -409,6 +709,58 @@ const pointLayerSpec: GeoMapSpec = {
   animation: true,
 };
 
+const libraryVisitSpikesSpec: GeoMapSpec = {
+  type: 'map',
+  geo: {
+    features: usStatesUnprojected,
+    projection: 'albersUsa',
+    focus: { points: true, padding: 60 },
+  },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { lat: 32.78, lon: -96.8, name: 'Dallas', visits: 680000 },
+      { lat: 32.75, lon: -97.33, name: 'Fort Worth', visits: 450000 },
+      { lat: 32.74, lon: -97.11, name: 'Arlington', visits: 285000 },
+      { lat: 32.81, lon: -96.95, name: 'Irving', visits: 215000 },
+      { lat: 33.02, lon: -96.7, name: 'Plano', visits: 310000 },
+      { lat: 32.91, lon: -96.64, name: 'Garland', visits: 175000 },
+      { lat: 29.76, lon: -95.37, name: 'Houston', visits: 840000 },
+      { lat: 29.69, lon: -95.21, name: 'Pasadena', visits: 195000 },
+      { lat: 29.56, lon: -95.29, name: 'Pearland', visits: 155000 },
+      { lat: 29.62, lon: -95.63, name: 'Sugar Land', visits: 235000 },
+      { lat: 29.8, lon: -95.82, name: 'Katy', visits: 165000 },
+      { lat: 29.74, lon: -94.98, name: 'Baytown', visits: 120000 },
+      { lat: 30.27, lon: -97.74, name: 'Austin', visits: 580000 },
+      { lat: 30.51, lon: -97.68, name: 'Round Rock', visits: 205000 },
+      { lat: 30.5, lon: -97.82, name: 'Cedar Park', visits: 170000 },
+      { lat: 30.63, lon: -97.68, name: 'Georgetown', visits: 145000 },
+      { lat: 30.44, lon: -97.62, name: 'Pflugerville', visits: 125000 },
+      { lat: 30.09, lon: -97.84, name: 'Buda', visits: 75000 },
+      { lat: 29.42, lon: -98.49, name: 'San Antonio', visits: 625000 },
+      { lat: 29.56, lon: -98.27, name: 'Schertz', visits: 115000 },
+      { lat: 29.7, lon: -98.12, name: 'New Braunfels', visits: 195000 },
+      { lat: 29.57, lon: -98.33, name: 'Universal City', visits: 85000 },
+      { lat: 29.5, lon: -98.32, name: 'Converse', visits: 85000 },
+      { lat: 29.79, lon: -98.73, name: 'Boerne', visits: 95000 },
+    ],
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    shape: 'spike',
+    size: { field: 'visits', type: 'quantitative', title: 'Library visits', format: '~s' },
+    tooltip: [
+      { field: 'name', type: 'nominal', title: 'City' },
+      { field: 'visits', type: 'quantitative', title: 'Library visits', format: ',.0f' },
+    ],
+    key: { field: 'name', type: 'nominal' },
+  },
+  chrome: {
+    title: 'Houston has the most library visits',
+    subtitle: 'Illustrative annual library visits by city in Texas',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // 11. Reader zoom — geo.zoom opts the map into wheel/drag/pinch/keyboard zoom
 // ---------------------------------------------------------------------------
@@ -448,7 +800,7 @@ export default { title: 'Maps' };
 export const Maps = () => (
   <GalleryPage
     title="Maps"
-    lede="Geographic choropleths built on standard TopoJSON geometries. Swap the topology and projection to move between US states, counties, and world maps. The encoding channels work exactly like other chart types: map a key field to join data rows to geo features, then encode color by a quantitative or nominal field."
+    lede="Geographic choropleths built on standard TopoJSON or GeoJSON geometries. Swap the boundaries and projection to move between US states, counties, and world maps. The encoding channels work exactly like other chart types: map a key field to join data rows to geo features, then encode color by a quantitative or nominal field."
   >
     <Section
       id="us-choropleth"
@@ -463,10 +815,47 @@ export const Maps = () => (
         height={500}
       />
       <Demo
+        id="continuous-ramp"
+        title="A continuous ramp"
+        description="This map shades the same unemployment rates on a linear scale. Hover over a state to see its rate on the gradient key."
+        specForPanel={continuousRampSpec}
+        height={500}
+      >
+        <GeoMap spec={continuousRampSpec} reader={{}} />
+      </Demo>
+      <Demo
+        id="vote-share-midpoint"
+        title="Vote share centered on 50"
+        description="The diverging scale puts a class break at 50%."
+        spec={voteShareSpec}
+        height={500}
+      />
+      <Demo
+        id="fifty-states-dc-and-puerto-rico"
+        title="Fifty states, DC and Puerto Rico"
+        description="A Mercator inset draws Puerto Rico alongside the Albers USA map. Both views use the same color scale."
+        spec={libraryVisitsInsetSpec}
+        height={600}
+      />
+      <Demo
         id="us-counties"
         title="US counties"
         description="Same pipeline, higher-resolution TopoJSON. counties-albers-10m.json has ~3,200 features; the renderer handles the density."
         spec={usCountySpec}
+        height={500}
+      />
+      <Demo
+        id="geojson-boundaries"
+        title="Boundaries from a GeoJSON file"
+        description="The stateCode property joins data to the GeoJSON features. OpenChart repairs the counterclockwise rings and infers Albers USA from the bounds."
+        spec={westernStatesGeoJsonSpec}
+        height={450}
+      />
+      <Demo
+        id="one-circle-per-state"
+        title="One circle per state"
+        description="Each row supplies a state id and a value for circle size. The map places the circle inside that state."
+        spec={stateLibraryCirclesSpec}
         height={500}
       />
     </Section>
@@ -489,6 +878,20 @@ export const Maps = () => (
         description="Mercator inflates polar regions but preserves local angles. Same data, same encoding, different projection."
         spec={worldMercatorSpec}
         height={600}
+      />
+      <Demo
+        id="europe-conic-equal-area"
+        title="An equal-area projection keeps country sizes comparable"
+        description="The topology retains its world bounds, so this map sets conicEqualArea explicitly. Its rotation and parallels come from the selected countries."
+        spec={europeEqualAreaSpec}
+        height={450}
+      />
+      <Demo
+        id="germany-conic-conformal"
+        title="A conformal projection preserves local angles"
+        description="This map sets conicConformal and derives its rotation and parallels from Germany’s outline."
+        spec={germanyConformalSpec}
+        height={500}
       />
     </Section>
 
@@ -574,6 +977,13 @@ export const Maps = () => (
         title="Point layer"
         description="A basemap-only spec (no choropleth color) with synthetic point data overlaid. Size encodes population, color encodes category. Points counter-scale when the camera zooms."
         spec={pointLayerSpec}
+        height={500}
+      />
+      <Demo
+        id="point-layer-spikes"
+        title="Spikes where circles would merge"
+        description="Each spike starts at a city, and its height shows the number of visits."
+        spec={libraryVisitSpikesSpec}
         height={500}
       />
     </Section>

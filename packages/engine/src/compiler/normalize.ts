@@ -712,6 +712,7 @@ export function normalizeGeoMapSpec(spec: GeoMapSpec, _warnings: string[]): Norm
       ...(spec.geo.detailLayers !== undefined ? { detailLayers: spec.geo.detailLayers } : {}),
       ...(spec.geo.insets !== undefined ? { insets: spec.geo.insets } : {}),
       idField: spec.geo.idField ?? 'id',
+      ...(spec.geo.rewind !== undefined ? { rewind: spec.geo.rewind } : {}),
       // Left undefined on purpose: compileGeoMap infers the projection from the
       // topology (resolveDefaultProjection) so a pre-projected atlas doesn't get
       // silently re-projected by an albersUsa default.

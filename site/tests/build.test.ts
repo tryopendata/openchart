@@ -1,6 +1,7 @@
 // Acceptance tests over the real build in dist/. `make build` runs them after
 // `astro build`. The page list comes from src/content/docs, not from the build.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -65,6 +66,7 @@ import { parse as parseYaml } from "yaml";
 import { PIN_VIEWPORTS } from "../src/components/landing/styles/preset-pin";
 import { DOCS_HOME, docsAreas, site } from "../src/config";
 import { statePopulation } from "../src/demos/blog/when-to-use-a-bar-chart-race";
+import { nationalCountyMap } from "../src/demos/maps/county-map";
 import { sourceOf } from "../src/demos/source";
 import { LANDING_SECTION_IDS, type LandingSectionId, landingCopy } from "../src/landing/copy";
 import {
@@ -73,11 +75,22 @@ import {
   DEFAULT_HERO_SPOTLIGHT,
   heroSpecDiff,
 } from "../src/landing/hero";
+import type { DemoSharedRef, EmbeddedDemoState } from "../src/lib/demo/markup";
+import { setValueAt } from "../src/lib/demo/spec-path";
 import { GALLERY_GAPS, galleryEntries } from "../src/lib/gallery";
 import { catalogPageIds } from "./catalog-pages";
 import { catalogReference, docsPageList } from "./docs-pages";
 
 const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
+
+function figureSharedRefs(script: Element | null | undefined): DemoSharedRef[] {
+  return JSON.parse(script?.getAttribute("data-demo-shared-refs") ?? "[]");
+}
+
+function sharedJson(root: string, doc: Document, ref: DemoSharedRef): string {
+  if (ref.url !== undefined) return read(root, ref.url);
+  return doc.querySelector(`script[data-demo-shared="${ref.hash}"]`)?.textContent ?? "";
+}
 /**
  * The most recently parsed pages, each in its own happy-dom window. A parsed
  * page with inline chart SVGs takes tens of megabytes, and a window keeps every
@@ -363,8 +376,9 @@ describe("demos", () => {
     expect(missing).toEqual([]);
   });
 
-  it("writes each shared value once per page, and every figure's references resolve on its page", async () => {
+  it("writes each inline block once and resolves every shared reference to its block or hashed file", async () => {
     const problems: string[] = [];
+    const files = new Map<string, string>();
     let references = 0;
     for await (const { file, doc } of builtPages("dist")) {
       const blocks = [...doc.querySelectorAll("script[data-demo-shared]")].map(
@@ -372,16 +386,54 @@ describe("demos", () => {
       );
       const repeated = blocks.filter((hash, index) => blocks.indexOf(hash) !== index);
       if (repeated.length) problems.push(`${file}: blocks written twice: ${repeated.join(", ")}`);
-      for (const script of doc.querySelectorAll("script[data-demo-spec][data-demo-shared-refs]")) {
-        const refs = JSON.parse(script.getAttribute("data-demo-shared-refs") ?? "[]");
-        for (const { hash } of refs as { hash: string }[]) {
-          references += 1;
+      const refs = [...doc.querySelectorAll("script[data-demo-spec]")].flatMap(figureSharedRefs);
+      for (const script of doc.querySelectorAll("script[data-demo-states]")) {
+        const states: EmbeddedDemoState[] = JSON.parse(script.textContent ?? "[]");
+        refs.push(...states.flatMap(({ shared }) => shared));
+      }
+      for (const { hash, url } of refs) {
+        references += 1;
+        if (url === undefined) {
           if (!blocks.includes(hash)) problems.push(`${file}: no block ${hash}`);
+          continue;
         }
+        if (url !== `/demo-data/${hash}.json` || !existsSync(join("dist", url))) {
+          problems.push(`${file}: no shared file ${url}`);
+          continue;
+        }
+        if (!files.has(url)) {
+          const json = read("dist", url);
+          JSON.parse(json);
+          files.set(url, createHash("sha256").update(json).digest("hex").slice(0, 16));
+          if (json.length < 30_000) problems.push(`${url}: shared file is under the threshold`);
+        }
+        if (files.get(url) !== hash) problems.push(`${file}: wrong hash at ${url}`);
       }
     }
     expect(references).toBeGreaterThan(0);
     expect(problems).toEqual([]);
+  });
+
+  it("ships the national county spec through shared files and keeps the full Markdown export", () => {
+    const id = "maps/county-map";
+    const doc = page("dist", pagePath(id));
+    const figure = doc.querySelector(`[data-demo="${nationalCountyMap.id}"]`);
+    const script = figure?.querySelector("[data-demo-spec]");
+    const spec: unknown = JSON.parse(script?.textContent ?? "null");
+    const refs = figureSharedRefs(script);
+    expect(refs.filter(({ url }) => url).map(({ path }) => path)).toEqual([
+      ["geo", "features"],
+      ["geo", "detailLayers", 0, "features"],
+      ["data"],
+    ]);
+    for (const ref of refs) setValueAt(spec, ref.path, JSON.parse(sharedJson("dist", doc, ref)));
+    expect(spec).toEqual(nationalCountyMap.spec);
+    expect(read("dist", `docs/${id}.md`)).toContain(
+      JSON.stringify(nationalCountyMap.spec, null, 2),
+    );
+    expect(read("dist", "_headers")).toContain(
+      "/demo-data/*\n  Cache-Control: public, max-age=31536000, immutable",
+    );
   });
 
   it("every Visualizations page is at most 500 KB of HTML", () => {
@@ -398,13 +450,10 @@ describe("demos", () => {
   it("a dense demo's Spec panel shows its first rows and counts the rest, writing the rows out once", () => {
     const doc = page("dist", pagePath("output/canvas"));
     const figure = doc.querySelector('.demo[data-demo="output/canvas-all-counties"]');
-    // The rows live in the page's shared-value block, which the figure's spec references.
-    const refs = JSON.parse(
-      figure?.querySelector("[data-demo-spec]")?.getAttribute("data-demo-shared-refs") ?? "[]",
-    ) as { path: string[]; hash: string }[];
+    const refs = figureSharedRefs(figure?.querySelector("[data-demo-spec]"));
     const dataRef = refs.find(({ path }) => path.join("/") === "data");
-    const rows = doc.querySelector(`script[data-demo-shared="${dataRef?.hash}"]`)?.textContent;
-    expect(JSON.parse(rows ?? "null")).toHaveLength(3108);
+    if (!dataRef) throw new Error("The dense demo has no shared data reference.");
+    expect(JSON.parse(sharedJson("dist", doc, dataRef))).toHaveLength(3108);
     const panel = figure?.querySelector('[data-demo-panel="spec"]');
     const shown = panel?.querySelector("pre")?.textContent ?? "";
     expect(shown).toContain("// … 3,102 more rows; Copy includes them");
@@ -571,9 +620,24 @@ describe("adding a docs page", () => {
         cpSync(entry, join(root, entry), { recursive: true });
       }
       symlinkSync(resolve("node_modules"), join(root, "node_modules"), "dir");
+      const rows = Array.from({ length: 24 }, (_, x) => ({
+        x,
+        y: x ** 2,
+        note: "a".repeat(4_200),
+      }));
+      const spec = {
+        mark: "point",
+        data: rows,
+        encoding: {
+          x: { field: "x", type: "quantitative" },
+          y: { field: "y", type: "quantitative" },
+        },
+      };
+      const fence = `\n\`\`\`json demo\n${JSON.stringify(spec)}\n\`\`\`\n`;
       writeFileSync(
         join(root, "src/content/docs/comparison/probe-page.mdx"),
-        "---\ntitle: Probe page\ndescription: Checks that a new page is wired in.\nsection: comparison\norder: -1000\n---\n\n## Probe heading\n\nProbe body.\n",
+        "---\ntitle: Probe page\ndescription: Checks that a new page is wired in.\nsection: comparison\norder: -1000\n---\n\n## Probe heading\n\nProbe body.\n" +
+          fence,
       );
       const built = spawnSync("bunx", ["--no-install", "astro", "build"], {
         cwd: root,
@@ -588,9 +652,15 @@ describe("adding a docs page", () => {
       expect(other.querySelector(`nav[aria-label="Docs"] a[href="${href}"]`)).not.toBeNull();
       // order -1000 makes the probe its section's first page, so the bar page links back to it.
       expect(other.querySelector(`a[rel="prev"][href="${href}"]`)).not.toBeNull();
-      expect(
-        page(dist, pagePath("comparison/probe-page")).querySelector("#probe-heading"),
-      ).not.toBeNull();
+      const probe = page(dist, pagePath("comparison/probe-page"));
+      expect(probe.querySelector("#probe-heading")).not.toBeNull();
+      const figure = probe.querySelector('[data-demo^="fence-"]');
+      expect(figure?.querySelectorAll("svg.demo-static")).toHaveLength(2);
+      const script = figure?.querySelector("[data-demo-spec]");
+      expect(JSON.parse(script?.textContent ?? "")).toEqual({ ...spec, data: null });
+      const [ref] = figureSharedRefs(script);
+      if (!ref?.url) throw new Error("The probe demo fence has no shared file URL.");
+      expect(JSON.parse(sharedJson(dist, probe, ref))).toEqual(rows);
       expect(read(dist, "docs/comparison/probe-page.md")).toContain("Probe body.");
       expect(read(dist, "llms.txt")).toContain(absolute("/docs/comparison/probe-page.md"));
       expect(read(dist, "sitemap-0.xml")).toContain(absolute(href));

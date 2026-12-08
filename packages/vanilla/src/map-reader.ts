@@ -10,6 +10,8 @@ import {
   buildGeoReaderIndex,
   compareReaderValues,
   type GeoReaderRecord,
+  pointShapeBounds,
+  pointShapeContains,
 } from '@opendata-ai/openchart-engine';
 import { acquireReaderHost, readerEventExcluded } from './interactions/reader-arbitration';
 import { createMapCompanion, type MapCompanionOptions } from './map-companion';
@@ -226,10 +228,12 @@ export function createGeoReader(
       if (point)
         instance.fitBounds(
           {
-            x: point.cx - point.r,
-            y: point.cy - point.r,
-            width: point.r * 2,
-            height: point.r * 2,
+            ...pointShapeBounds(
+              point.shape,
+              'size' in point ? point.size : (point.height ?? point.r),
+              point.cx,
+              point.cy,
+            ),
             padding: 24,
           },
           { viewId },
@@ -375,9 +379,13 @@ export function createGeoReader(
         ? view.pointMarks.find((mark) => mark.data === record.observation.datum)
         : record.point;
       if (!point) return false;
-      return (
-        Math.hypot(x - point.cx * affine.k - affine.tx, y - point.cy * affine.k - affine.ty) <=
-        point.r
+      return pointShapeContains(
+        point.shape,
+        'size' in point ? point.size : (point.height ?? point.r),
+        point.cx * affine.k + affine.tx,
+        point.cy * affine.k + affine.ty,
+        x,
+        y,
       );
     });
     if (view)

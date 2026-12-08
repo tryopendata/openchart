@@ -29,13 +29,13 @@ import {
   type ResolvedAnimation,
   shuffledSweepDelays,
 } from '@opendata-ai/openchart-core';
-import type { PlaybackOverlayLayout } from '@opendata-ai/openchart-engine';
+import { type PlaybackOverlayLayout, pointShapePath } from '@opendata-ai/openchart-engine';
 import { stampAnimationVars } from './animation-vars';
 import { FOCUS_DIM_OPACITY } from './map-camera';
 import { buildPatternDefs, resolvePatternFill } from './pattern-utils';
 import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement } from './renderers/chrome';
-import { renderLegend } from './renderers/legend';
+import { renderLegend, renderMapPointLegend } from './renderers/legend';
 import { resolvedSurface, stampThemeProperties } from './theme-tokens';
 
 // Above this count, skip per-feature CSS fill animations (not GPU-compositable)
@@ -303,29 +303,37 @@ function renderPointMarks(
   g.setAttribute('class', 'oc-map-points');
 
   for (const pt of points) {
-    const circle = createSVGElement('circle', ctx.factory);
-    circle.setAttribute('class', 'oc-map-point');
-    setAttrs(circle, {
-      cx: pt.cx,
-      cy: pt.cy,
-      r: pt.r,
+    const shape = pt.shape ?? 'circle';
+    const point = createSVGElement(shape === 'circle' ? 'circle' : 'path', ctx.factory);
+    point.setAttribute('class', 'oc-map-point');
+    const size = pt.height ?? pt.r;
+    setAttrs(point, {
+      ...(shape === 'circle'
+        ? { cx: pt.cx, cy: pt.cy, r: pt.r }
+        : {
+            d: pt.path ?? pointShapePath(shape, size, pt.cx, pt.cy),
+            'data-shape': shape,
+            'data-base-size': size,
+            'data-cx': pt.cx,
+            'data-cy': pt.cy,
+          }),
       fill: pt.fill,
       'fill-opacity': pt.fillOpacity,
       stroke: pt.stroke,
       'stroke-width': pt.strokeWidth,
     });
-    circle.setAttribute('data-point-key', pt.key);
-    circle.setAttribute('data-base-r', String(pt.r));
-    circle.setAttribute('data-base-stroke-width', String(pt.strokeWidth));
+    point.setAttribute('data-point-key', pt.key);
+    if (shape === 'circle') point.setAttribute('data-base-r', String(pt.r));
+    point.setAttribute('data-base-stroke-width', String(pt.strokeWidth));
     if (pt.aria?.label) {
-      circle.setAttribute('aria-label', pt.aria.label);
+      point.setAttribute('aria-label', pt.aria.label);
     }
     if (animation?.enter) {
-      const s = circle.style;
+      const s = point.style;
       s.setProperty('--oc-mark-index', String(pt.animationIndex));
       s.setProperty('transform-origin', `${pt.cx}px ${pt.cy}px`);
     }
-    g.appendChild(circle);
+    g.appendChild(point);
   }
 
   parent.appendChild(g);
@@ -529,8 +537,8 @@ export function renderMapGraphic(
 
   // Render point legends with a semi-transparent background so they read
   // clearly over map geography (e.g. AK/HI insets in Albers USA).
-  const ptLegend = layout.pointCategoricalLegend ?? layout.pointContinuousLegend;
-  if (ptLegend) {
+  for (const ptLegend of [layout.pointContinuousLegend, layout.pointCategoricalLegend]) {
+    if (!ptLegend) continue;
     if (ptLegend.position === 'top-left') {
       const bg = createSVGElement('rect', ctx.factory);
       setAttrs(bg, {
@@ -543,10 +551,10 @@ export function renderMapGraphic(
       });
       svg.appendChild(bg);
     }
-    renderLegend(svg, ptLegend, undefined, ctx);
+    renderMapPointLegend(svg, ptLegend, ctx);
   }
 
-  // Point size key: nested circles bottom-right, on the same backdrop treatment
+  // Point size key: symbols bottom-right, on the same backdrop treatment
   // as the point color legend so it stays readable over geography.
   if (layout.pointSizeLegend) {
     const sizeLegend = layout.pointSizeLegend;
@@ -565,7 +573,7 @@ export function renderMapGraphic(
       sizeLegend.bounds.y < layout.area.y + layout.area.height
     )
       svg.appendChild(bg);
-    renderLegend(svg, sizeLegend, undefined, ctx);
+    renderMapPointLegend(svg, sizeLegend, ctx);
   }
 
   // Render watermark

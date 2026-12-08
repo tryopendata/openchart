@@ -3,91 +3,115 @@ import type {
   GeoDetailLayerLayout,
   GeoInset,
   GeoMapGeo,
+  GeoMapPointMark,
   GeoProjectionContext,
   Rect,
 } from '@opendata-ai/openchart-core';
 import type { GeoIdentityTransform, GeoProjection } from 'd3-geo';
 import { geoPath } from 'd3-geo';
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import type { FeatureCollection, Geometry } from 'geojson';
 import { feature as topoFeature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
-import { resolveDefaultProjection } from './projections';
+import { type MapTopologyOptions, toMapTopology } from './feature-source';
+import type { planGeoMapFrame } from './layout';
+import { createPointProjector, type PointViewTemplate } from './point-anchors';
+import { projectionName, resolveDefaultProjection } from './projections';
 
+/** A geographic view failure that carries a code for compile diagnostics. */
 export class GeoViewGeometryError extends Error {
   constructor(
     public code: string,
     message: string,
     public context?: Record<string, unknown>,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'GeoViewGeometryError';
   }
 }
 function fail(code: string, message: string, context?: Record<string, unknown>): never {
   throw new GeoViewGeometryError(code, message, context);
 }
+function objectType(value: unknown): unknown {
+  return value && typeof value === 'object' && 'type' in value ? value.type : undefined;
+}
+
+/** The decoded features and named topology object for a view. */
 export interface DecodedGeoViewSource {
   collection: FeatureCollection;
-  objectKey?: string;
-  topology?: Topology;
-  object?: Topology['objects'][string];
+  objectKey: string;
+  topology: Topology;
+  object: Topology['objects'][string];
 }
-/** Decodes each topology's quantization independently. This is not a CRS conversion. */
-export function decodeGeoViewSource(input: unknown, objectKey?: string): DecodedGeoViewSource {
-  if (!input || typeof input !== 'object')
-    fail('GEO_VIEW_SOURCE', 'A geographic view needs a Topology or GeoJSON object.');
-  const source = input as Record<string, unknown>;
-  if (source.type === 'Topology') {
-    const topology = input as Topology;
-    const key = objectKey ?? Object.keys(topology.objects ?? {})[0];
-    if (!key || !Object.hasOwn(topology.objects ?? {}, key))
-      fail(
-        'GEO_VIEW_OBJECT',
-        `Geographic object "${key ?? ''}" is missing from the primary topology.`,
-        { objectKey: key },
-      );
-    const object = topology.objects[key];
-    const decoded = topoFeature(topology, object);
-    const collection: FeatureCollection =
-      decoded.type === 'FeatureCollection'
-        ? decoded
-        : { type: 'FeatureCollection', features: [decoded] };
-    return { collection, objectKey: key, topology, object };
-  }
-  if (objectKey !== undefined)
+
+/**
+ * Decode a named object in a resolved topology.
+ * @throws GeoViewGeometryError when the named object is missing.
+ */
+export function decodeTopologyViewSource(
+  topology: Topology,
+  objectKey = Object.keys(topology.objects)[0],
+): DecodedGeoViewSource {
+  if (!Object.hasOwn(topology.objects, objectKey))
+    fail('GEO_VIEW_OBJECT', `Geographic object "${objectKey}" is missing from the topology.`, {
+      objectKey,
+    });
+  const object = topology.objects[objectKey];
+  const decoded = topoFeature(topology, object);
+  const collection: FeatureCollection =
+    decoded.type === 'FeatureCollection'
+      ? decoded
+      : { type: 'FeatureCollection', features: [decoded] };
+  return { collection, objectKey, topology, object };
+}
+
+/**
+ * Decode a geographic view source, with optional winding repair.
+ * @throws GeoViewGeometryError when the source or selected object is invalid.
+ */
+export function decodeGeoViewSource(
+  input: unknown,
+  objectKey?: string,
+  options: MapTopologyOptions = { rewind: false },
+): DecodedGeoViewSource {
+  if (objectKey !== undefined && objectType(input) !== 'Topology')
     fail('GEO_VIEW_OBJECT', 'objectKey applies only to TopoJSON objects.', { objectKey });
-  if (source.type === 'FeatureCollection' && Array.isArray(source.features))
-    return { collection: input as FeatureCollection };
-  if (source.type === 'Feature')
-    return { collection: { type: 'FeatureCollection', features: [input as Feature] } };
-  if (
-    [
-      'Polygon',
-      'MultiPolygon',
-      'GeometryCollection',
-      'Point',
-      'MultiPoint',
-      'LineString',
-      'MultiLineString',
-    ].includes(String(source.type))
-  )
-    return {
-      collection: {
-        type: 'FeatureCollection',
-        features: [{ type: 'Feature', properties: {}, geometry: input as Geometry }],
-      },
-    };
-  return fail('GEO_VIEW_SOURCE', 'Unsupported geographic source type.');
+
+  let topology: Topology;
+  try {
+    topology = toMapTopology(input, options);
+  } catch (cause) {
+    throw new GeoViewGeometryError(
+      'GEO_VIEW_SOURCE',
+      'A geographic view needs a valid TopoJSON or GeoJSON boundary source.',
+      { objectKey },
+      { cause },
+    );
+  }
+  return decodeTopologyViewSource(topology, objectKey);
 }
-export function resolveGeoViewSources(geo: GeoMapGeo): {
+
+/**
+ * Decode the primary and fit objects for the map's projection context.
+ * @throws GeoViewGeometryError when a source or source-plane assertion is invalid.
+ */
+export function resolveGeoViewSources(
+  geo: GeoMapGeo,
+  primary = decodeGeoViewSource(geo.features, geo.objectKey, geo),
+): {
   primary: DecodedGeoViewSource;
   fit: DecodedGeoViewSource;
   context: GeoProjectionContext;
 } {
-  const primary = decodeGeoViewSource(geo.features, geo.objectKey);
+  if (geo.fitObjectKey !== undefined && objectType(geo.features) !== 'Topology')
+    fail('GEO_VIEW_OBJECT', 'fitObjectKey applies only to TopoJSON objects.', {
+      objectKey: geo.fitObjectKey,
+    });
   const fit =
-    geo.fitObjectKey === undefined ? primary : decodeGeoViewSource(geo.features, geo.fitObjectKey);
-  const projection = geo.projection ?? resolveDefaultProjection(geo.features);
+    geo.fitObjectKey === undefined
+      ? primary
+      : decodeTopologyViewSource(primary.topology, geo.fitObjectKey);
+  const projection = projectionName(geo.projection ?? resolveDefaultProjection(geo.features));
   if (projection !== 'identity' && geo.sourcePlane !== undefined)
     fail('GEO_SOURCE_PLANE', 'sourcePlane applies only to identity source-space views.');
   return {
@@ -127,11 +151,15 @@ function uniqueId(id: string, used: Set<string>): void {
     });
   used.add(id);
 }
-/** The injected projection has already been fitted exactly once to primary fit geometry. */
+/**
+ * Project detail layers using the fitted primary projection.
+ * @throws GeoViewGeometryError when a detail source, its source plane, id, or zoom bounds are invalid.
+ */
 export function projectGeoDetailLayers(
   layers: GeoDetailLayer[],
   projection: GeoProjection | GeoIdentityTransform,
   context: GeoProjectionContext,
+  options: MapTopologyOptions = {},
 ): GeoDetailLayerLayout[] {
   const used = new Set<string>(),
     path = geoPath(projection);
@@ -157,7 +185,7 @@ export function projectGeoDetailLayers(
       fail('GEO_SOURCE_PLANE', 'Geographic detail cannot assert a preprojected source plane.', {
         id: layer.id,
       });
-    const source = decodeGeoViewSource(layer.features, layer.objectKey);
+    const source = decodeGeoViewSource(layer.features, layer.objectKey, options);
     if (
       context.space === 'geographic' &&
       !source.collection.features.every((f) => geographicCoordinates(f.geometry))
@@ -178,11 +206,15 @@ export function projectGeoDetailLayers(
     };
   });
 }
+/**
+ * Resolve the inset's projection name in the primary source's coordinate space.
+ * @throws GeoViewGeometryError when the inset changes the primary coordinate space.
+ */
 export function resolveGeoInsetProjection(
   inset: GeoInset,
   context: GeoProjectionContext,
 ): GeoProjectionContext {
-  const projection = inset.projection ?? context.projection;
+  const projection = projectionName(inset.projection ?? context.projection);
   if ((context.space === 'source') !== (projection === 'identity'))
     fail(
       'GEO_INSET_PROJECTION',
@@ -262,6 +294,40 @@ export function selectGeoInsetPoints<T extends Record<string, unknown>>(
     return found[0];
   });
 }
+
+/**
+ * Project an inset's feature points and explicitly selected coordinate points.
+ * @throws GeoViewGeometryError when the inset cannot project an explicitly requested coordinate point.
+ */
+export function projectGeoInsetPoints(
+  templates: PointViewTemplate[],
+  features: GeoJSON.Feature[],
+  coordinateRows: Record<string, unknown>[] | undefined,
+  projection: GeoProjection | GeoIdentityTransform,
+  insetId: string,
+): { points: GeoMapPointMark[]; dropped: PointViewTemplate[] } {
+  const regions = new Set(features);
+  const rows = new Set(coordinateRows);
+  const projectPoint = createPointProjector(projection);
+  const points: GeoMapPointMark[] = [];
+  const dropped: PointViewTemplate[] = [];
+  for (const template of templates) {
+    const { mark, location } = template;
+    const isCoordinate = Array.isArray(location);
+    if (isCoordinate ? !rows.has(mark.data) : !regions.has(location)) continue;
+    const center = projectPoint(location);
+    if (center) {
+      points.push({ ...mark, cx: center.x, cy: center.y });
+    } else if (isCoordinate) {
+      fail('GEO_INSET_POINT', `Inset ${insetId} cannot project an explicitly requested point.`);
+    } else {
+      dropped.push(template);
+    }
+  }
+  points.sort((a, b) => b.r - a.r);
+  return { points: points.map((mark, index) => ({ ...mark, animationIndex: index })), dropped };
+}
+
 export interface GeoInsetViewport {
   viewId: string;
   frame: Rect;
@@ -363,4 +429,39 @@ export function planGeoInsetViewports(
     insets,
     reservedHeight,
   };
+}
+
+/**
+ * Fit inset shelves and retry with the point shape row removed if vertical space runs out.
+ * @throws GeoViewGeometryError when the requested views still cannot fit or their geometry is invalid.
+ */
+export function planGeoMapInsetFrame(
+  planFrame: (dropShapeRow: boolean) => ReturnType<typeof planGeoMapFrame>,
+  entries: Parameters<typeof planGeoInsetViewports>[1] | undefined,
+  canDropShapeRow: boolean,
+) {
+  const fit = (frame: ReturnType<typeof planGeoMapFrame>) => {
+    const { width, height } = frame.area;
+    return entries && height > 0
+      ? planGeoInsetViewports({ x: 0, y: 0, width, height }, entries)
+      : undefined;
+  };
+  const frame = planFrame(false);
+  try {
+    return { frame, viewFrame: fit(frame), shapeRowDropped: false };
+  } catch (error) {
+    if (
+      !canDropShapeRow ||
+      !entries?.length ||
+      frame.sideLegend ||
+      frame.legendDropped ||
+      !(error instanceof GeoViewGeometryError) ||
+      error.code !== 'GEO_INSET_SPACE' ||
+      error.context?.reservedHeight === undefined
+    )
+      throw error;
+
+    const reduced = planFrame(true);
+    return { frame: reduced, viewFrame: fit(reduced), shapeRowDropped: true };
+  }
 }

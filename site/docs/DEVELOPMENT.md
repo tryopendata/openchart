@@ -80,6 +80,21 @@ The header's mark is `BrandMarkAnimated`: on each page load its shapes drop in a
 
 `BaseLayout` takes `ogType` (`"article"` for a post), `robots` (`"noindex, follow"` for a thin page whose links should still count; `noindex` is shorthand for `"noindex, nofollow"`) and a named `head` slot for JSON-LD and article meta. Every page links the RSS feed as an alternate.
 
+## Demos
+
+The demo figure keeps its spec in a JSON script. Bulky values such as data rows and map boundaries
+can move out of that script. Registered figures share values of at least 4,000 JSON characters in
+one inline block per value per page. At 30,000 characters, figures and `json demo` fences
+reference a file at `/demo-data/<hash>.json` instead. The build writes each file once. The browser
+shares the request across figures that use it and waits for the file before drawing the live chart
+or filling the Copy template. Cloudflare Pages caches these files for a year because changing the
+JSON changes the URL.
+
+The build caps each Visualizations page at 500,000 bytes of HTML. The cap includes inline static
+SVGs and the code tabs. Set `static: false` on a demo whose SVGs would put the page over the cap.
+The stage then shows a placeholder until the live chart mounts. Static SVGs and Markdown exports
+use the full spec at build time. Gallery tiles keep their own static images and embedded specs.
+
 ## Gallery
 
 `/examples/` is a wall of tiles, one per entry in `galleryEntries` (`src/lib/gallery.ts`), in wall order, and each entry has a page at `/examples/<slug>/` with its live demo, its code and a link to its docs page. The list is plain data, so the build test and the browser tests read it directly. An entry is a `WallEntry` (`src/components/gallery/tile-size.ts`): a `GalleryEntry` (`src/lib/gallery-types.ts`) with a unique `slug`, a registered `demo` id, the Visualizations section it is filed under (`kind`), a `title`, a `description` of at most 160 characters, the docs page it links to (`docs`) and optionally the Ladle story it ports, plus its `shape` on the wall (`lead`, `feature`, `wide`, `square` or the default `standard`) and `keepKey` to keep the legend or endpoint labels where color carries the finding. A Visualizations section with no entry goes in `GALLERY_GAPS` with the reason. Adding an entry is one item in the list: the wall, the entry page, its social card, the sitemap and the search index pick it up.

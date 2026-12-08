@@ -7,6 +7,9 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
+/demo-data/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /blog/rss.xml
   Content-Type: application/rss+xml; charset=utf-8
 

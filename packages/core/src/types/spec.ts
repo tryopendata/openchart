@@ -588,6 +588,12 @@ export interface ScaleConfig {
   domainMin?: number;
   /** Fixed upper end of a quantitative scale; the lower end still fits the data. */
   domainMax?: number;
+  /**
+   * The value a diverging color scale is centered on, such as 50 for a vote share
+   * or a national rate. Read by quantitative map color channels with a diverging
+   * scheme or an authored range; the neutral color sits at this value.
+   */
+  domainMid?: number;
   /** Scale type override. Usually inferred from field type. */
   type?: ScaleType;
   /** Whether to nice-ify the domain for clean tick values. Defaults to true. */
@@ -3136,8 +3142,38 @@ export interface TileMapSpec {
 // Map spec (choropleth / symbol maps)
 // ---------------------------------------------------------------------------
 
-/** Supported map projections. */
-export type GeoMapProjection = 'albersUsa' | 'mercator' | 'equalEarth' | 'identity';
+/**
+ * Supported map projections. `identity` draws pre-projected coordinates as they are;
+ * `albersUsa` is the United States composite; the conics suit a country or region,
+ * `azimuthalEqualArea` a continent, `equalEarth` and `naturalEarth1` the world.
+ */
+export type GeoMapProjection =
+  | 'albersUsa'
+  | 'mercator'
+  | 'equalEarth'
+  | 'identity'
+  | 'conicEqualArea'
+  | 'conicConformal'
+  | 'azimuthalEqualArea'
+  | 'naturalEarth1';
+
+/**
+ * A projection with its parameters. Anything left out is derived from the geometry
+ * the map is fitted to. `identity` and `albersUsa` take no parameters.
+ */
+export interface GeoMapProjectionConfig {
+  /** Projection name. */
+  type: GeoMapProjection;
+  /** Rotation in degrees: [lambda, phi] or [lambda, phi, gamma]. */
+  rotate?: [number, number] | [number, number, number];
+  /** The two standard parallels in degrees. Conic projections only. */
+  parallels?: [number, number];
+  /** Projection center as [longitude, latitude] in degrees. */
+  center?: [number, number];
+}
+
+/** A projection by name, or with its parameters. */
+export type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
 
 /** Focus target for map camera: feature id(s) to zoom/pan to. */
 /**
@@ -3178,16 +3214,26 @@ export interface GeoMapGeo {
   sourcePlane?: string;
   detailLayers?: GeoDetailLayer[];
   insets?: GeoInset[];
-  /** TopoJSON topology object. User imports this from us-atlas, world-atlas, or their own source. */
+  /**
+   * The map's boundaries: a TopoJSON topology (us-atlas, world-atlas, your own), or a
+   * GeoJSON FeatureCollection, Feature or geometry.
+   */
   features: unknown;
+  /**
+   * Reverse rings wound the wrong way for the projection, which most GeoJSON files
+   * need. Defaults to true. Set false only for a polygon that really is larger than
+   * a hemisphere.
+   */
+  rewind?: boolean;
   /** Field in the TopoJSON feature properties to use as the join key. Defaults to 'id'. */
   idField?: string;
   /**
-   * Map projection. Inferred from the topology when omitted: pre-projected
-   * coordinates get 'identity', a near-global longitude span gets the
-   * equal-area 'equalEarth', anything else gets 'albersUsa'.
+   * Map projection, by name or with parameters. Inferred from the topology when
+   * omitted: pre-projected coordinates get 'identity', a near-global longitude
+   * span gets the equal-area 'equalEarth', a region inside the area 'albersUsa'
+   * draws gets 'albersUsa', and any other region gets 'conicEqualArea'.
    */
-  projection?: GeoMapProjection;
+  projection?: GeoMapProjectionSpec;
   /**
    * Focus the camera. A feature id (or array) fits those features; `{ features, padding }`
    * adds breathing room; `{ points: true, padding }` fits the points layer's cluster
@@ -3244,18 +3290,40 @@ export interface GeoMapEncoding {
   time?: EncodingChannel;
 }
 
+/**
+ * Symbol drawn for a map point. The closed shapes (`circle`, `square`,
+ * `diamond`, `triangle`) are sized by area, so the size channel reads the same
+ * across them. A `spike` is a narrow triangle standing on the point whose
+ * height carries the size channel.
+ */
+export type GeoMapPointShape = 'circle' | 'square' | 'diamond' | 'triangle' | 'spike';
+
 /** Point/symbol layer rendered above choropleth features. */
 export interface GeoMapPointsLayer {
   /** Tabular data for the points. Independent of the choropleth data join. */
   data: DataRow[];
-  /** Field holding longitude (x coordinate). */
-  longitude: EncodingChannel;
-  /** Field holding latitude (y coordinate). */
-  latitude: EncodingChannel;
+  /** Field holding longitude (x coordinate). Required unless `feature` places the points. */
+  longitude?: EncodingChannel;
+  /** Field holding latitude (y coordinate). Required unless `feature` places the points. */
+  latitude?: EncodingChannel;
+  /**
+   * Field holding a region id. Each row is drawn at the interior anchor of the
+   * feature it matches (by `geo.idField`, the way the choropleth join matches),
+   * so region-level data needs no coordinates. Use instead of `longitude` and
+   * `latitude`, never with them.
+   */
+  feature?: EncodingChannel;
   /** Optional quantitative size encoding. Area-proportional: r proportional to sqrt(value). A proportional size key explains the resolved radius scale. */
   size?: EncodingChannel;
   /** Optional color encoding (nominal or quantitative). Independent scale from choropleth. */
   color?: EncodingChannel;
+  /**
+   * Symbol shape. A name applies to every point; a nominal or ordinal channel
+   * gives each category its own shape (`circle`, `square`, `diamond`,
+   * `triangle` in first-seen order, or `scale.range` paired with
+   * `scale.domain`). Default `'circle'`.
+   */
+  shape?: GeoMapPointShape | EncodingChannel;
   /** Explicit point label field. Requires a unique points.key. */
   text?: EncodingChannel;
   /** Quantitative label priority; defaults to the point size value. Requires text. */

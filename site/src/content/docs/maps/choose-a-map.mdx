@@ -1,0 +1,253 @@
+---
+title: Choose a map
+description: Match the places in your table to a boundary file and choose a map for the values you want to show.
+section: maps
+order: 0
+---
+
+import Demo from "../../../components/demo/Demo.astro";
+
+A map spec, the settings OpenChart uses to draw a map, takes its shapes from a boundary file. Your table supplies the rows, such as one unemployment rate per state. For a map that colors regions, a key joins each row to its shape by a matching name or code.
+
+Each shape is a feature. A TopoJSON file stores shared borders once and groups features under names such as `states`. A GeoJSON file stores each feature with its own coordinates. Put the loaded file in `geo.features` and the rows in `data`, or in `points.data` for symbols. The fragments below set the fields that change for each map. If the shapes are gray, compare a value in the table's key column with the ID or property on its shape. [Find and load map boundaries](/docs/maps/boundaries/) shows how to inspect the file and diagnose a blank map.
+
+## Color regions by a value
+
+### I have an unemployment rate for each state
+
+Use `us-atlas/states-10m.json`, built from US Census Bureau boundaries. Set `geo.objectKey` to `"states"` to select the state shapes. Their IDs are two-digit FIPS codes, the federal identifiers for US states. Keep the leading zero in codes such as `"06"` in your `id` column. The projection, which turns positions on the globe into positions on the page, puts Alaska and Hawaii beside the lower 48 states here. The `rate` column sets each state's shade on a [choropleth](/docs/maps/choropleth/), a map that fills regions by value.
+
+```json title="state-rates"
+{
+  "geo": { "objectKey": "states", "projection": "albersUsa" },
+  "encoding": {
+    "key": { "field": "id", "type": "nominal" },
+    "color": { "field": "rate", "type": "quantitative" }
+  }
+}
+```
+
+## Put symbols on places
+
+### I have a latitude and longitude for each event
+
+Use `world-atlas/countries-110m.json`, built from Natural Earth boundaries, for the outlines behind the points. Map `lon` and `lat` to longitude and latitude so each event lands at its recorded position, including events at sea. Set `points.size` to the `amplitudeRatio` column to size each circle as in the [Symbol map](/docs/maps/symbol-map/) earthquake example.
+
+```json title="event-coordinates"
+{
+  "geo": { "projection": "equalEarth" },
+  "points": {
+    "longitude": { "field": "lon", "type": "quantitative" },
+    "latitude": { "field": "lat", "type": "quantitative" },
+    "size": { "field": "amplitudeRatio", "type": "quantitative" }
+  }
+}
+```
+
+<Demo id="maps/symbol-earthquakes" />
+
+### I have a population total for each state
+
+Use `us-atlas/states-10m.json`, built from US Census Bureau boundaries. If your `state` column holds names, match it to the shapes' `name` property. Each symbol lands inside its state, and a larger `pop2024` value makes a larger symbol. Leave the map's own `data` array empty so the states serve as a plain background. See [Symbol map](/docs/maps/symbol-map/) for how to set the size and [Geographic labels](/docs/maps/geographic-labels/) for how to name the places.
+
+```json title="state-totals"
+{
+  "geo": { "idField": "name", "projection": "albersUsa" },
+  "points": {
+    "feature": { "field": "state", "type": "nominal" },
+    "size": { "field": "pop2024", "type": "quantitative" }
+  }
+}
+```
+
+You can give a symbol a second value through its color. This state map sizes circles by economic output and colors them by population.
+
+<Demo id="maps/symbol-color" />
+
+The same kind of map works with country names in place of state names. In this example, circle size shows each country's population.
+
+<Demo id="maps/symbol-world" />
+
+## Maps below the state level
+
+### I have a value for every US county
+
+Use the Census Bureau county boundaries in `us-atlas/counties-10m.json`. Select the `counties` group and join on the five-digit county FIPS code, which starts with the two-digit state code. Counties with matching rows take a shade from the `change` column. If only a few counties are gray, check whether the file and the table use boundaries from the same year. See [County and city maps](/docs/maps/county-map/).
+
+```json title="us-counties"
+{
+  "geo": { "objectKey": "counties", "projection": "albersUsa" },
+  "encoding": {
+    "key": { "field": "fips", "type": "nominal" },
+    "color": { "field": "change", "type": "quantitative" }
+  }
+}
+```
+
+### I want just one state's counties
+
+Start with `us-atlas/counties-10m.json` and keep only the county shapes for your state. Georgia's county IDs start with `"13"`. Keep the same prefix in the table's `fips` column. With only those shapes in `geo.features`, the map fits Georgia and colors its counties. See [County and city maps](/docs/maps/county-map/) for the filter.
+
+```json title="one-state"
+{
+  "geo": { "objectKey": "counties", "projection": "conicEqualArea" },
+  "encoding": {
+    "key": { "field": "fips", "type": "nominal" },
+    "color": { "field": "change", "type": "quantitative" }
+  }
+}
+```
+
+### I have data for a city or metro area made up of counties
+
+Use `us-atlas/counties-10m.json` and keep the counties that make up the area, even when they span more than one state. In New York City each borough corresponds to a county. Use the county ID to join, then read the borough name from your `label` column so the map can print “Manhattan” on New York County. See [County and city maps](/docs/maps/county-map/) for the borough IDs.
+
+```json title="metro-counties"
+{
+  "geo": { "projection": "conicEqualArea" },
+  "encoding": {
+    "key": { "field": "fips", "type": "nominal" },
+    "color": { "field": "change", "type": "quantitative" },
+    "text": { "field": "label", "type": "nominal" }
+  }
+}
+```
+
+### I have neighborhoods, census tracts or ZIP code areas within a city
+
+For neighborhoods, search the city's open-data portal for the layer named in your table. If your rows describe police precincts, search NYC Open Data for **Police Precincts** and match on its `precinct` field. For tracts or ZIP Code Tabulation Areas, the Census Bureau's approximations of ZIP code areas, search its **Cartographic Boundary Files** for the corresponding layer and match on the area's Census identifier. [NYC Open Data](https://data.cityofnewyork.us/City-Government/Police-Precincts/y76i-bdw7) and [US Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html)
+
+Load the GeoJSON or use the [boundary guide](/docs/maps/boundaries/) to convert a shapefile, a set of files that stores shapes and their properties. If the file has more border detail than the map can show, use simplification to remove some points along each border while keeping its shape. This fragment colors the precincts by the `rate` column.
+
+```json title="city-areas"
+{
+  "geo": { "idField": "precinct", "projection": "conicEqualArea" },
+  "encoding": {
+    "key": { "field": "precinct", "type": "nominal" },
+    "color": { "field": "rate", "type": "quantitative" }
+  }
+}
+```
+
+## Outside the United States
+
+### I have a value for each country
+
+Use the `countries` group in `world-atlas/countries-110m.json`, built from Natural Earth boundaries. Match the table's `id` values to the file's three-digit country codes, such as `"392"` for Japan. Each country takes its shade from `gdp`, the output per person in the [Choropleth](/docs/maps/choropleth/) example. The Equal Earth projection preserves countries' relative areas.
+
+```json title="world-countries"
+{
+  "geo": { "objectKey": "countries", "projection": "equalEarth" },
+  "encoding": {
+    "key": { "field": "id", "type": "nominal" },
+    "color": { "field": "gdp", "type": "quantitative" }
+  }
+}
+```
+
+### I want to show only one part of the world
+
+Start with `world-atlas/countries-110m.json` and keep the country shapes for your region. Use `"conicEqualArea"` for a region such as East Asia so OpenChart fits a projection to those shapes and preserves their relative areas. Match the country IDs as on the world map. See the regional examples in [Choropleth](/docs/maps/choropleth/).
+
+```json title="world-region"
+{
+  "geo": { "objectKey": "countries", "projection": "conicEqualArea" },
+  "encoding": {
+    "key": { "field": "id", "type": "nominal" },
+    "color": { "field": "gdp", "type": "quantitative" }
+  }
+}
+```
+
+### I have data for provinces within one country
+
+Look up the country at geoBoundaries and choose `ADM1`, the level immediately below the country. Open its GeoJSON and compare its `shapeID` values with your table before joining. This example assumes you've put the matching values in `province_id`. With one country's province shapes in `geo.features`, the projection fits the country and each matched province takes a shade from `rate`. See [Find and load map boundaries](/docs/maps/boundaries/) for loading and inspecting the file. [geoBoundaries](https://www.geoboundaries.org/api)
+
+```json title="provinces"
+{
+  "geo": { "idField": "shapeID", "projection": "conicEqualArea" },
+  "encoding": {
+    "key": { "field": "province_id", "type": "nominal" },
+    "color": { "field": "rate", "type": "quantitative" }
+  }
+}
+```
+
+## Special cases
+
+### I want Puerto Rico beside the states
+
+Use `us-atlas/states-10m.json` and keep the states, DC and Puerto Rico. The `"albersUsa"` projection drops Puerto Rico, so give feature `"72"` an inset, a separate view with its own projection. Puerto Rico then appears in the lower right and takes its color from the row with code `"72"`. See the inset recipe in [Choropleth](/docs/maps/choropleth/).
+
+```json title="territory-inset"
+{
+  "geo": {
+    "objectKey": "states",
+    "projection": "albersUsa",
+    "insets": [
+      { "id": "puerto-rico", "label": "Puerto Rico", "featureIds": ["72"],
+        "placement": "bottom-right", "width": 120, "projection": "mercator" }
+    ]
+  }
+}
+```
+
+### I want every state to take up the same space
+
+Use a [Tile map](/docs/maps/tile-map/) for equal squares without a boundary file. Put two-letter postal codes such as `"RI"` in `state` and your numbers in `rate`. Rhode Island then gets the same space as Texas, and a state without a row keeps an empty outlined tile.
+
+```json title="equal-tiles"
+{
+  "type": "tilemap",
+  "encoding": {
+    "state": { "field": "state", "type": "nominal" },
+    "value": { "field": "rate", "type": "quantitative" }
+  }
+}
+```
+
+### I want to show how each state's rate changes week by week
+
+Use `us-atlas/states-10m.json` with one row per state and week. The `state` column holds the two-digit FIPS code that follows the same state across periods, and the `week` column supplies the dates. When you play the [Time-lapse map](/docs/maps/time-lapse/), the colors update while the legend keeps the same scale.
+
+```json title="weekly-rates"
+{
+  "geo": { "projection": "albersUsa" },
+  "encoding": {
+    "key": { "field": "state", "type": "nominal" },
+    "color": { "field": "rate", "type": "quantitative" },
+    "time": { "field": "week", "type": "temporal" }
+  }
+}
+```
+
+### My shapes already have flat coordinates
+
+Use the file you already have, such as the pre-projected `us-atlas/states-albers-10m.json`. Choose `"identity"` so OpenChart fits the coordinates to the page without projecting them a second time. This example colors states by `income_2024` and joins the `place` column to each shape's `name` property. See [Find and load map boundaries](/docs/maps/boundaries/) for how to tell whether your file is already projected.
+
+```json title="flat-coordinates"
+{
+  "geo": { "projection": "identity", "idField": "name" },
+  "encoding": {
+    "key": { "field": "place", "type": "nominal" },
+    "color": { "field": "income_2024", "type": "quantitative" }
+  }
+}
+```
+
+| Need | Boundary file | Page |
+| --- | --- | --- |
+| US state rates | `us-atlas/states-10m.json` | [Choropleth](/docs/maps/choropleth/) |
+| Events at coordinates | `world-atlas/countries-110m.json` for context | [Symbol map](/docs/maps/symbol-map/) |
+| Totals by state | `us-atlas/states-10m.json` | [Symbol map](/docs/maps/symbol-map/) |
+| All US counties | `us-atlas/counties-10m.json` | [County and city maps](/docs/maps/county-map/) |
+| One state's counties | County file filtered by state | [County and city maps](/docs/maps/county-map/) |
+| City or metro counties | County file filtered to the area | [County and city maps](/docs/maps/county-map/) |
+| Neighborhoods, tracts or ZIP code areas | City open-data or Census Bureau file | [Find and load map boundaries](/docs/maps/boundaries/) |
+| World countries | `world-atlas/countries-110m.json` | [Choropleth](/docs/maps/choropleth/) |
+| One world region | Country file filtered to the region | [Choropleth](/docs/maps/choropleth/) |
+| Provinces in a country | geoBoundaries `ADM1` | [Find and load map boundaries](/docs/maps/boundaries/) |
+| Puerto Rico inset | State file with feature `"72"` | [Choropleth](/docs/maps/choropleth/) |
+| Equal space per state | No file needed | [Tile map](/docs/maps/tile-map/) |
+| Rates over time | `us-atlas/states-10m.json` | [Time-lapse map](/docs/maps/time-lapse/) |
+| Already projected shapes | `us-atlas/states-albers-10m.json` or your file | [Find and load map boundaries](/docs/maps/boundaries/) |

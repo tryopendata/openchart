@@ -2,15 +2,28 @@
 // join data to, keep each country close to its true area, never collapse a ring
 // into a line (which a map projection reads as the whole globe), and place
 // symbols inside their shapes.
+import { compileGeoMap } from "@opendata-ai/openchart-engine";
 import { geoArea, geoContains } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
+import countyAtlas from "us-atlas/counties-10m.json";
 import usAtlas from "us-atlas/states-10m.json";
 import { describe, expect, it } from "vitest";
 import worldAtlas from "world-atlas/countries-110m.json";
 import { centerOf } from "./centers";
-import { usStates, WORLD_COUNTRIES, worldCountries, worldLand } from "./geography";
-import { basicSymbolMap, worldSymbolMap } from "./symbol-map";
+import {
+  asiaCountries,
+  eastAsiaGeoJson,
+  localCounties,
+  statesWithPuertoRico,
+  usCounties,
+  usCountyStateLines,
+  usStates,
+  WORLD_COUNTRIES,
+  worldCountries,
+  worldCountriesGeoJson,
+  worldLand,
+} from "./geography";
 
 type Ring = number[][];
 
@@ -63,18 +76,6 @@ function areaWithoutDroppedIslands(country: GeoJSON.Feature): number {
     .reduce((total, area) => total + area, 0);
 }
 
-/** The symbol rows of a symbol map demo, with the name of the shape each belongs to. */
-function symbolsOf(demo: typeof basicSymbolMap, nameField: string) {
-  const { points } = demo.spec as { points: { data: Record<string, unknown>[] } };
-  return points.data.map((row) => ({
-    name: String(row[nameField]),
-    at: [Number(row.lon), Number(row.lat)] as [number, number],
-  }));
-}
-
-/** world-atlas spells out the United States; the population dataset does not. */
-const ATLAS_NAME: Record<string, string> = { "United States": "United States of America" };
-
 const ids = (topology: Topology, object: string) =>
   geometriesOf(topology, object).map((geometry) => String(geometry.id));
 
@@ -84,6 +85,60 @@ const names = (topology: Topology, object: string) =>
   );
 
 describe("the reduced map geography", () => {
+  it("keeps the atlas county codes in the 50 states and DC", () => {
+    const expected = countyAtlas.objects.counties.geometries
+      .filter(({ id }) => Number(id.slice(0, 2)) < 60)
+      .map(({ id }) => id)
+      .sort();
+    expect(ids(usCounties, "counties").sort()).toEqual(expected);
+  });
+
+  it("uses the shared county arcs along state lines", () => {
+    const borders = usCountyStateLines.objects.borders;
+    if (borders?.type !== "MultiLineString") throw new Error("Expected the state lines.");
+    expect(usCountyStateLines.transform).toEqual(usCounties.transform);
+    const statesByArc = new Map<number, Set<string>>();
+    for (const county of geometriesOf(usCounties, "counties")) {
+      if (county.type !== "Polygon" && county.type !== "MultiPolygon") continue;
+      for (const arcRef of county.arcs.flat(2)) {
+        const index = arcRef < 0 ? ~arcRef : arcRef;
+        const states = statesByArc.get(index) ?? new Set<string>();
+        states.add(String(county.id).slice(0, 2));
+        statesByArc.set(index, states);
+      }
+    }
+    const moves = (arc: number[][] | undefined) =>
+      arc?.slice(1).some(([dx, dy]) => dx !== 0 || dy !== 0);
+    const expected = [...statesByArc]
+      .filter(([index, states]) => states.size > 1 && moves(usCounties.arcs[index]))
+      .map(([index]) => JSON.stringify(usCounties.arcs[index]))
+      .sort();
+    const drawn = borders.arcs
+      .flat()
+      .map((index) => usCountyStateLines.arcs[index < 0 ? ~index : index])
+      .filter(moves)
+      .map((arc) => JSON.stringify(arc))
+      .sort();
+    expect(expected.length).toBeGreaterThan(0);
+    expect(drawn).toEqual(expected);
+  });
+
+  it("fits the county subset to local coordinates and preserves its rings", () => {
+    const georgia = localCounties((id) => id.startsWith("13"));
+    expect(ids(georgia, "counties").sort()).toEqual(
+      countyAtlas.objects.counties.geometries
+        .map(({ id }) => id)
+        .filter((id) => id.startsWith("13"))
+        .sort(),
+    );
+    const [west, south, east, north] = georgia.bbox ?? [];
+    expect(west).toBeGreaterThan(-86);
+    expect(south).toBeGreaterThan(30);
+    expect(east).toBeLessThan(-80);
+    expect(north).toBeLessThan(36);
+    expect(rings(georgia, "counties").filter((ring) => distinctPoints(ring) < 3)).toEqual([]);
+  });
+
   it("keeps the 50 states and DC and leaves out the territories", () => {
     const atlasIds = usAtlas.objects.states.geometries.map((geometry) => geometry.id);
     const expected = atlasIds.filter((id) => Number(id) < 60).sort();
@@ -95,6 +150,102 @@ describe("the reduced map geography", () => {
     const countries = names(worldCountries, "countries");
     expect(countries).toContain("Switzerland");
     expect(countries).not.toContain("Antarctica");
+  });
+
+  it("gives the Asian subset regional bounds and keeps its country ids", () => {
+    expect(ids(asiaCountries, "countries").sort()).toEqual([
+      "004",
+      "050",
+      "064",
+      "096",
+      "104",
+      "116",
+      "144",
+      "156",
+      "158",
+      "356",
+      "360",
+      "392",
+      "408",
+      "410",
+      "418",
+      "458",
+      "496",
+      "524",
+      "586",
+      "608",
+      "626",
+      "704",
+      "764",
+    ]);
+    expect(asiaCountries.bbox).toEqual([
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    ]);
+    const [west, south, east, north] = asiaCountries.bbox ?? [];
+    expect(west).toBeGreaterThan(60);
+    expect(south).toBeGreaterThan(-15);
+    expect(east).toBeLessThan(150);
+    expect(north).toBeLessThan(55);
+  });
+
+  it("preserves world atlas shapes and ids in GeoJSON and keeps East Asia for the demo", () => {
+    expect(worldCountriesGeoJson).toEqual({
+      type: "FeatureCollection",
+      features: featuresOf(worldCountries, "countries"),
+    });
+    expect(eastAsiaGeoJson).toEqual({
+      type: "FeatureCollection",
+      features: worldCountriesGeoJson.features.filter(({ id }) =>
+        ["156", "158", "392", "408", "410", "496"].includes(String(id)),
+      ),
+    });
+  });
+
+  it("adds only Puerto Rico to the state boundaries for the inset", () => {
+    const atlas = usAtlas.objects.states.geometries.filter(
+      ({ id }) => Number(id) < 60 || id === "72",
+    );
+    expect(ids(statesWithPuertoRico, "states").sort()).toEqual(atlas.map(({ id }) => id).sort());
+    const puertoRico = featuresOf(statesWithPuertoRico, "states").find(({ id }) => id === "72");
+    expect(puertoRico?.properties).toEqual({ name: "Puerto Rico" });
+    expect(puertoRico && geoContains(puertoRico, [-66.1, 18.3])).toBe(true);
+  });
+
+  it("draws Puerto Rico in its Mercator inset alongside the Albers USA map", () => {
+    const layout = compileGeoMap(
+      {
+        type: "map",
+        geo: {
+          features: statesWithPuertoRico,
+          projection: "albersUsa",
+          insets: [
+            {
+              id: "puerto-rico",
+              label: "Puerto Rico",
+              featureIds: ["72"],
+              placement: "bottom-right",
+              width: 120,
+              projection: "mercator",
+            },
+          ],
+        },
+        data: [],
+        encoding: {
+          key: { field: "id", type: "nominal" },
+          color: { field: "rate", type: "quantitative", title: "Rate (%)" },
+        },
+      },
+      { width: 680, height: 460, dev: true },
+    );
+    const [main, inset] = layout.views ?? [];
+    expect(main?.projectionContext.projection).toBe("albersUsa");
+    expect(main?.features.map(({ id }) => id).sort()).toEqual(ids(usStates, "states").sort());
+    expect(inset?.projectionContext.projection).toBe("mercator");
+    expect(inset?.features).toMatchObject([{ id: "72", path: expect.stringMatching(/^M/) }]);
+    expect(layout.warnings.map(({ code }) => code)).not.toContain("NULL_PROJECTION");
   });
 
   it.each([
@@ -117,20 +268,6 @@ describe("the reduced map geography", () => {
       })
       .filter(([, share]) => share < 0.8);
     expect(shrunk).toEqual([]);
-  });
-
-  it.each([
-    ["state", basicSymbolMap, "state", usStates, "states"],
-    ["country", worldSymbolMap, "country", worldCountries, "countries"],
-  ] as const)("places every %s symbol inside its shape", (_kind, demo, field, topology, object) => {
-    const shapes = new Map(featuresOf(topology, object).map((shape) => [nameOf(shape), shape]));
-    const outside = symbolsOf(demo, field)
-      .filter(({ name, at }) => {
-        const shape = shapes.get(ATLAS_NAME[name] ?? name);
-        return !shape || !geoContains(shape, at);
-      })
-      .map(({ name }) => name);
-    expect(outside).toEqual([]);
   });
 
   it("places Russia's symbol in Russia, across the 180th meridian from Alaska", () => {

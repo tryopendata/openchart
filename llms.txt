@@ -196,16 +196,103 @@ Each accepts a string or `{ text, style?, offset? }`.
 ## GeoMapSpec
 
 ```typescript
+type GeoMapProjection =
+  | "albersUsa" | "mercator" | "equalEarth" | "identity"
+  | "conicEqualArea" | "conicConformal" | "azimuthalEqualArea" | "naturalEarth1";
+
+interface GeoMapProjectionConfig {
+  type: GeoMapProjection;
+  rotate?: [number, number] | [number, number, number];
+  parallels?: [number, number];
+  center?: [number, number];
+}
+
+type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
+
+type GeoMapPointShape = "circle" | "square" | "diamond" | "triangle" | "spike";
+
 {
   type: "map",
-  geo: { features: topology, projection?: "albersUsa" | "mercator" | "equalEarth" | "identity", zoom?: boolean },
+  geo: {
+    features: Topology | GeoJSON,
+    idField?: string, objectKey?: string, fitObjectKey?: string, rewind?: boolean,
+    projection?: GeoMapProjectionSpec, zoom?: boolean, insets?: GeoInset[],
+  },
   data: rows,
   encoding: { key?, color?, tooltip?, text?, textPriority? },
-  points?: { data, longitude, latitude, key?, size?, color?, tooltip?, text?, textPriority? },
+  points?: {
+    data, longitude?, latitude?, feature?, key?, size?, color?, tooltip?, text?, textPriority?,
+    shape?: GeoMapPointShape | EncodingChannel,
+  },
   callouts?: [{ id, anchor, text, subtitle?, priority?, minZoom?, maxZoom?, offset?, maxWidth? }],
+  colorKey?: { activeValue?: boolean, distribution?: boolean },
   chrome?, legend?, theme?, fields?,
 }
 ```
+
+`geo.features` takes a TopoJSON topology or a GeoJSON `FeatureCollection`, `Feature` or geometry. `objectKey` and `fitObjectKey` apply only to TopoJSON. For GeoJSON, `feature.id` takes precedence over a string or number in `properties[idField]`. A feature with neither uses its zero-based position as a string.
+
+OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use `toMapTopology(geojson, { idField })` to convert at load time and pass the result as `geo.features`. Import `toMapTopology` and its `MapTopologyOptions` type from the package you render with. TopoJSON is the smaller file to ship.
+
+```ts
+import { toMapTopology, type MapTopologyOptions } from '@opendata-ai/openchart-vanilla';
+```
+
+OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set `geo.rewind: false` for a polygon that covers more than a hemisphere. In dev mode (`dev: true`), `WINDING_REPAIRED` identifies features with reversed rings. See [Boundary sources](./docs/maps.md#boundary-sources).
+
+### Finding boundary files
+
+| Need | Source | What you get |
+| --- | --- | --- |
+| US states, counties or the national outline | The `us-atlas` npm package | US Census Bureau cartographic boundaries as TopoJSON. Start with `states-10m.json` or `counties-10m.json`. |
+| World countries or land | The `world-atlas` npm package | Natural Earth TopoJSON at three levels of detail. Start with `countries-110m.json` for the fewest points. Use `50m` or `10m` for more detail. |
+| A country's provinces or states | [Natural Earth](https://www.naturalearthdata.com/) or [geoBoundaries](https://www.geoboundaries.org/) | Search for “Admin 1 States, Provinces” at Natural Earth and use the 1:10m layer, or look up the country's `ADM1` GeoJSON at geoBoundaries. |
+| US census tracts, places or ZIP code areas | [US Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) | Search Cartographic Boundary Files for “Census Tracts” or “Places.” Look under the 2020 tab for “ZIP Code Tabulation Areas,” the Census Bureau's approximations of ZIP code areas. |
+| Neighborhoods, wards, districts, police or school zones | The city's own open-data portal | Search for the local layer name, such as “police precincts” on [NYC Open Data](https://data.cityofnewyork.us/). Look for a GeoJSON export. |
+| Other boundaries | The agency that defines the areas | Search for the area name and “shapefile,” a set of files that stores shapes and their properties. Convert it to TopoJSON before loading it. |
+
+Save this as `inspect-boundaries.cjs` and run `node inspect-boundaries.cjs us-atlas/states-10m.json` or pass a local path such as `./wards.json`.
+
+```js
+const { readFileSync } = require("node:fs");
+const file = JSON.parse(readFileSync(require.resolve(process.argv[2]), "utf8"));
+const groups = file.objects ?? { features: { geometries: file.features ?? [file] } };
+
+for (const [name, group] of Object.entries(groups)) {
+  const sample = (group.geometries ?? [group]).slice(0, 2);
+  console.log(name, JSON.stringify(sample.map(({ id, properties }) => ({ id, properties }))));
+}
+```
+
+Use the TopoJSON object name for `geo.objectKey`. Join on the feature ID by default or set `geo.idField` to a property such as `"name"`.
+
+OpenChart infers the projection from the boundary source's bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
+
+When `albersUsa` cannot project a territory feature, OpenChart drops it and reports `NULL_PROJECTION` unless an inset draws it. To show Puerto Rico from `us-atlas/states-10m.json`, set `geo.insets` to `[{ id: 'pr', label: 'Puerto Rico', featureIds: ['72'], placement: 'bottom-right', width: 120, projection: 'mercator' }]`. Use the same recipe for the other territories in that file. See [Puerto Rico and other US territories](./docs/maps.md#puerto-rico-and-other-us-territories).
+
+`points.feature` names the field holding a region id. OpenChart matches region ids using `geo.idField` as it does for a choropleth join. It draws each matched row where a centered label would sit, inside the largest projected part of a multipart region. A point follows its region into an inset, and `UNMATCHED_POINT_KEYS` reports region ids that match no feature. When several regions share an id, the point sits on the region with the largest geographic area.
+
+`points.feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted. See [Place points on regions](./docs/maps.md#place-points-on-regions).
+
+Set `points.shape` to `circle`, `square`, `diamond`, `triangle` or `spike` to use that shape for every point. The default is `circle`. Circles, squares, diamonds and triangles use equal areas for equal size values. A spike is a narrow triangle anchored at its base whose height follows the size channel on a linear scale. By default the scale starts at zero, so a spike twice as tall shows twice the value. Spike heights default to a range of 0-60px. Spikes keep nearby places readable where circles would merge.
+
+A nominal or ordinal `points.shape` channel maps categories to shapes and lists them in the legend. The default shapes are `circle`, `square`, `diamond` and `triangle` in first-seen order, repeating after four categories. Pair `scale.domain` with `scale.range` to assign your own shapes to categories. The channel requires a string `field`, and any `scale.range` entries must be valid shape names. A category mapped to `spike` takes its height from the size value while the other shapes take their area. Setting `pointIds` on an inset together with `points.feature` is a validation error.
+
+The size key draws the fixed shape in use. With a shape channel, the size key uses circles when categories use different shapes. The circles stand for the area shapes, and the key omits spikes in a mixed layer. When all categories use one shape, the key draws that shape. See [Point shapes](./docs/maps.md#point-shapes).
+
+Quantitative `encoding.color` and `points.color` accept `quantize`, `quantile` and `threshold` for classes. Omit `scale.type` to use `quantize` for features and `quantile` for points. Set `scale.type` to `linear`, `log`, `sqrt` or `pow` for a continuous ramp with a gradient key. `pow` reads `scale.exponent`, which defaults to 1. The exponent must be finite and above zero.
+
+A continuous ramp uses `scale.domain` when set to `[min, max]`. Otherwise `scale.domainMin` and `scale.domainMax` override the corresponding data bounds. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated; `quantile` and `threshold` scales ignore them. Values outside the domain take the nearest end color. `scale.clamp` has no effect on map color. For `log`, validation reports a zero or negative field value or domain bound at `/encoding/color/scale/type` or `/points/color/scale/type`.
+
+Use classes to make value ranges easy to look up in the key, or a ramp to show gradual variation. Use `log` for positive values that span orders of magnitude.
+
+Set `scale.domainMid` on a quantitative map color channel to center a diverging scale on a reference value. For a two-party vote share measured in percent, use `scale: { scheme: 'redBlue', domainMid: 50 }`. Use a diverging `scheme` or supply your own color `range`.
+
+Classed scales put a break at the midpoint with the same number of classes on each side. Continuous scales put the ramp's center color at the midpoint even when one side covers a wider range of values. The key labels the midpoint in both cases. If all data values fall on one side of the midpoint, OpenChart widens the inferred domain to include it. With `scale.domainMid` omitted, a diverging `quantize` scale over a domain that straddles zero stays centered on zero.
+
+The midpoint must be finite and strictly inside any explicit `scale.domain`. Use a positive midpoint on a `log` scale. A `threshold` scale takes its breaks from the authored domain and rejects `scale.domainMid`.
+
+On a gradient key, `colorKey.activeValue` marks the hovered or pinned value when a map reader is enabled. `colorKey.distribution` shows how many values fall in each part of the ramp.
 
 Use `createGeoMap(container, spec)` or the `GeoMap` framework component. Labels are opt-in: `text: { field: "placeName" }`; quantitative `textPriority` orders bounded placement. Point labels and point-anchored callouts require a unique `points.key`.
 

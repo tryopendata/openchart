@@ -1,4 +1,10 @@
-import type { ChromeMode, Rect } from '@opendata-ai/openchart-core';
+import type {
+  CategoricalLegendLayout,
+  ChromeMode,
+  ContinuousLegendLayout,
+  MeasureTextFn,
+  Rect,
+} from '@opendata-ai/openchart-core';
 
 /**
  * Least map height a reservation may leave: the same 40px floor a chart keeps
@@ -153,6 +159,50 @@ export function moveGeoMapLegend(
       labelX: legend.noData.labelX + dx,
       labelY: legend.noData.labelY + dy,
     };
+  }
+}
+
+/** Measure a single row of point shapes beside a horizontal color key. */
+export function planPointShapeKeyRow({
+  availableWidth,
+  colorWidth,
+  entryWidths,
+  caption,
+  measureText,
+}: {
+  availableWidth: number;
+  colorWidth: number;
+  entryWidths: number[];
+  caption: NonNullable<CategoricalLegendLayout['textRows']>;
+  measureText: MeasureTextFn;
+}): { offset: number; width: number } | undefined {
+  // The gap also clears the 10px backdrop on each overlay key.
+  const offset = colorWidth + 24;
+  const width = Math.max(
+    entryWidths.reduce((sum, width) => sum + width, 0),
+    ...caption.map(({ text, style }) => measureText(text, style.fontSize, style.fontWeight).width),
+  );
+  return offset + width <= availableWidth ? { offset, width } : undefined;
+}
+
+/** Position the point keys in their top band, sharing a row when space allows. */
+export function placeTopPointKeys(
+  color: ContinuousLegendLayout | null,
+  shape: CategoricalLegendLayout | null,
+  x: number,
+  bottom: number,
+  shapeOffset?: number,
+): void {
+  if (shapeOffset !== undefined && color && shape) {
+    const y = bottom - Math.max(color.bounds.height, shape.bounds.height) - 8;
+    moveGeoMapLegend(color, x, y, 'top');
+    moveGeoMapLegend(shape, x + shapeOffset, y, 'top');
+    return;
+  }
+  for (const key of [shape, color]) {
+    if (!key) continue;
+    moveGeoMapLegend(key, x, bottom - key.bounds.height - 8, 'top');
+    bottom = key.bounds.y;
   }
 }
 
@@ -364,6 +414,44 @@ export function measureGeoKeyText(
     Math.max(style.fontSize * 1.35, measure('Mg', style.fontSize, style.fontWeight).height + 4),
   );
   return { lines, height: lines.length * advance, advance };
+}
+
+/** Measure a map key's title and unit for placement together. */
+export function measureGeoKeyCaption(
+  caption: { title: string; unit?: string } | undefined,
+  options: {
+    width: number;
+    style: import('@opendata-ai/openchart-core').TextStyle;
+    titleWeight: number;
+    measure: import('@opendata-ai/openchart-core').MeasureTextFn;
+  },
+) {
+  const { width, style, titleWeight, measure } = options;
+  const titleStyle = { ...style, fontWeight: titleWeight };
+  const title = caption?.title
+    ? measureGeoKeyText(caption.title, width, titleStyle, measure)
+    : undefined;
+  const unit = caption?.unit ? measureGeoKeyText(caption.unit, width, style, measure) : undefined;
+  const titleHeight = title?.height ?? 0;
+  return {
+    height: titleHeight + (unit?.height ?? 0),
+    rows: (x: number, y: number) => [
+      ...(title?.lines.map((text, index) => ({
+        text,
+        x,
+        y: y + style.fontSize + index * title.advance,
+        style: titleStyle,
+        role: 'title' as const,
+      })) ?? []),
+      ...(unit?.lines.map((text, index) => ({
+        text,
+        x,
+        y: y + titleHeight + style.fontSize + index * unit.advance,
+        style,
+        role: 'unit' as const,
+      })) ?? []),
+    ],
+  };
 }
 
 /** Authored callout capacity is fixed before fitting and never follows camera state. */

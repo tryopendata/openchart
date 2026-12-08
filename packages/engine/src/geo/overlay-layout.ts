@@ -120,8 +120,19 @@ function boxes(candidate: GeoLabelCandidate, anchor: Point): Rect[] {
       })
     : positions;
 }
+/** A constant-screen circle anchored to a projected point. */
+export interface GeoSymbolObstacle {
+  center: Point;
+  radius: number;
+  /** Vertical offset from the projected point to the circle center in screen pixels. */
+  offsetY?: number;
+}
+
 /** Stateless settle/export layout. Measurements and authored inventory arrive precompiled. */
-export function resolveGeoOverlay(input: GeoLabelsInput, affine: GeoLabelAffine): GeoLabelOverlay {
+export function resolveGeoOverlay(
+  input: Omit<GeoLabelsInput, 'symbolObstacles'> & { symbolObstacles?: GeoSymbolObstacle[] },
+  affine: GeoLabelAffine,
+): GeoLabelOverlay {
   const output: GeoLabelOverlay = {
     labels: [],
     leaders: [],
@@ -154,10 +165,11 @@ export function resolveGeoOverlay(input: GeoLabelsInput, affine: GeoLabelAffine)
   const inventory = new Map(output.inventory.map((entry) => [entry.id, entry]));
   const geometries = new Map(input.geometries.map((g) => [g.featureId, g]));
   const occupied = [...input.obstacles];
-  const symbols = (input.symbolObstacles ?? []).map((symbol) => ({
-    center: transform(symbol.center, affine),
-    radius: symbol.radius,
-  }));
+  const symbols = (input.symbolObstacles ?? []).map(({ center, radius, offsetY }) => {
+    const projected = transform(center, affine);
+    if (offsetY !== undefined) projected.y += offsetY;
+    return { center: projected, radius };
+  });
   const clearsSymbols = (box: Rect) =>
     symbols.every(({ center, radius }) => {
       const dx = Math.max(box.x, Math.min(center.x, box.x + box.width)) - center.x;

@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- Geo map projections: `geo.projection` accepts `conicEqualArea`, `conicConformal`, `azimuthalEqualArea` and `naturalEarth1` beside the existing names, and an object form `{ type, center?, rotate?, parallels? }`. Insets take the same.
+- GeoJSON boundaries: `geo.features` accepts a `FeatureCollection`, `Feature` or geometry as well as TopoJSON. Polygon winding in geographic coordinates is repaired by default (`geo.rewind: false` turns it off, `WINDING_REPAIRED` reports it). `toMapTopology(geojson, options)` converts once at load time and is exported from the engine and every rendering package.
+- Continuous map color: `scale.type` of `linear`, `log`, `sqrt` or `pow` (with `scale.exponent`) on `encoding.color` and `points.color` draws an unclassed ramp with a gradient key. `scale.domainMin` and `scale.domainMax` fix either end.
+- `scale.domainMid` centers a diverging map color scale on a chosen value, for continuous ramps and for classed scales, where it becomes a class break.
+- `points.feature` places each point on the region its row names, matched through `geo.idField`, with no coordinates. Points follow their region into an inset.
+- `points.shape` draws map points as `circle`, `square`, `diamond`, `triangle` or `spike`, as one name or a nominal channel that gives each category a shape. A spike's height carries the size value on a linear scale from zero.
+- A Mercator inset for Puerto Rico under `albersUsa` draws and colors the territory without a dropped-feature warning.
+
+### Changed
+
+- With no `geo.projection`, a regional boundary file outside the United States now infers `conicEqualArea` and draws; it previously inferred `albersUsa` and drew nothing. Files inside the US envelope and files spanning more than 200 degrees of longitude infer what they did before.
+- A map color channel that already set `scale.type: 'linear'`, `'sqrt'` or `'pow'` was classed and now draws a continuous ramp. `scale.type: 'log'` over a zero or negative value or bound is a validation error.
+- `quantize` map color scales read `scale.domainMin` and `scale.domainMax`, which they ignored. A bound that cannot apply is skipped with a `SCALE_BOUND_IGNORED` or `SCALE_DOMAIN_EXCLUDES_DATA` warning.
+- A quantitative `points.color` with an authored `quantize` or `threshold` scale now uses it; it was always classed by quantile.
+- A map color scale type that maps cannot draw (such as `ordinal`) falls back to the default classing with a `SCALE_TYPE_IGNORED` warning, and `scale.clamp` on map color reports `SCALE_CLAMP_IGNORED` in dev mode.
+- Types: `GeoMapPointsLayer.longitude` and `latitude` are optional (one of coordinates or `feature` is required), and `geo.projection` is typed `GeoMapProjectionSpec`, a name or the object form.
+
+### Fixed
+
+- A coordinate point that the main projection drops and an inset draws through `pointIds` no longer warns `POINT_NULL_PROJECTION`, and it is counted in the alt text and listed in the data table.
+
 ## [9.13.0] - 2026-12-06
 
 ### Added

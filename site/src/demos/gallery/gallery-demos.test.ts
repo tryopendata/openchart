@@ -4,12 +4,19 @@
  * recomputed here from the raw rows, not through the helpers the demos use, so
  * a helper's mistake cannot pass its own check.
  */
+import { cdcFertilityByState } from "@datasets/cdc-fertility-by-state";
 import { countryIndicators } from "@datasets/country-indicators";
 import { electricityMixMatrix } from "@datasets/electricity-mix-matrix";
+import { irsStateMigration } from "@datasets/irs-state-migration";
+import { stateMedianHouseholdIncome } from "@datasets/state-median-household-income";
+import { teacherSalaryByState } from "@datasets/teacher-salary-by-state";
 import { usEnergyFlow2024 } from "@datasets/us-energy-flow-2024";
 import { usInflation } from "@datasets/us-inflation";
 import { usStateUnemployment } from "@datasets/us-state-unemployment";
+import { isGeoMapSpec } from "@opendata-ai/openchart-core";
+import { compileGeoMap } from "@opendata-ai/openchart-engine";
 import { validateDemo } from "../../lib/demo/validate";
+import { FIPS_BY_STATE } from "../maps/state-fips";
 import { allDemos, getDemo } from "../registry";
 import { sourceOf } from "../source";
 
@@ -32,8 +39,12 @@ describe("the gallery's own demos", () => {
 
   it("each cite a tier-1 dataset, maps with their atlas", () => {
     const tier1 = [
+      cdcFertilityByState,
       countryIndicators,
       electricityMixMatrix,
+      irsStateMigration,
+      stateMedianHouseholdIncome,
+      teacherSalaryByState,
       usEnergyFlow2024,
       usInflation,
       usStateUnemployment,
@@ -42,6 +53,102 @@ describe("the gallery's own demos", () => {
       (demo) => !tier1.some((label) => demo.source.label.startsWith(label)),
     );
     expect(uncited.map((demo) => demo.id)).toEqual([]);
+  });
+});
+
+function compileGalleryMap(id: string) {
+  const { spec, height } = getDemo(id);
+  if (!isGeoMapSpec(spec)) throw new Error(`${id} must be a map.`);
+  const errors: string[] = [];
+  const layout = compileGeoMap(spec, {
+    width: 720,
+    height: height ?? 400,
+    dev: true,
+    onDiagnostic: ({ code, message, severity }) => {
+      if (severity === "error") errors.push(`${code}: ${message}`);
+    },
+  });
+  expect(errors).toEqual([]);
+  expect(layout.warnings).toEqual([]);
+  return { spec, layout };
+}
+
+describe("the gallery's new maps", () => {
+  it("shows the lowest median household income on a continuous ramp", () => {
+    const id = "gallery/household-income-ramp";
+    const { spec, layout } = compileGalleryMap(id);
+    const rows = stateMedianHouseholdIncome.data;
+    const minimum = Math.min(...rows.map((row) => row.income_2024));
+    const lowest = rows.filter((row) => row.income_2024 === minimum);
+    expect(lowest.map((row) => row.state_name)).toEqual(["Mississippi"]);
+    expect(titleOf(id)).toBe("Mississippi had the lowest median household income");
+    expect(spec.encoding.color?.scale?.type).toBe("linear");
+    expect(layout.continuousLegend?.mode).toBe("gradient");
+    expect(
+      Object.fromEntries(layout.features.map((mark) => [mark.name, mark.data?.income_2024])),
+    ).toEqual(Object.fromEntries(rows.map((row) => [row.state_name, row.income_2024])));
+  });
+
+  it("centers teacher pay colors on the US average and counts states below it", () => {
+    const id = "gallery/teacher-pay-midpoint";
+    const { spec, layout } = compileGalleryMap(id);
+    const rows = teacherSalaryByState.data;
+    const national = rows.find((row) => row.state === "United States");
+    if (!national) throw new Error("Expected a US average in the teacher salary dataset.");
+    const regional = rows.filter((row) => row.state !== "United States");
+    const below = regional.filter(
+      (row) => row.state !== "District of Columbia" && row.salary_2021_22 < national.salary_2021_22,
+    );
+    expect(titleOf(id)).toBe(`Teacher pay was below the US average in ${below.length} states`);
+    expect(spec.encoding.color?.scale?.domainMid).toBe(national.salary_2021_22);
+    expect(layout.continuousLegend?.mode).toBe("gradient");
+    expect(layout.continuousLegend?.ticks.map((tick) => tick.value)).toContain(
+      national.salary_2021_22,
+    );
+    expect(
+      Object.fromEntries(layout.features.map((mark) => [mark.name, mark.data?.salary_2021_22])),
+    ).toEqual(Object.fromEntries(regional.map((row) => [row.state, row.salary_2021_22])));
+  });
+
+  it("puts live birth counts on spikes and sums California and Texas in the title", () => {
+    const id = "gallery/state-birth-spikes";
+    const { spec, layout } = compileGalleryMap(id);
+    const ranked = cdcFertilityByState.data.toSorted((a, b) => b.births_2024 - a.births_2024);
+    const leaders = ranked.slice(0, 2);
+    expect(leaders.map((row) => row.state)).toEqual(["CA", "TX"]);
+    const combined = leaders.reduce((total, row) => total + row.births_2024, 0);
+    expect(titleOf(id)).toBe(
+      `California and Texas recorded ${combined.toLocaleString("en-US")} births combined`,
+    );
+    expect(spec.points?.shape).toBe("spike");
+    const marks = layout.pointMarks.map(({ data, shape }) => [data.id, data.births, shape]);
+    expect(marks).toEqual(
+      ranked.map((row) => [FIPS_BY_STATE[row.state], row.births_2024, "spike"]),
+    );
+    expect(layout.pointSizeLegend?.shape).toBe("spike");
+  });
+
+  it("anchors net migration gains to states and counts those over 100,000", () => {
+    const id = "gallery/state-migration-gains";
+    const { spec, layout } = compileGalleryMap(id);
+    const rows = irsStateMigration.data;
+    expect(rows.filter((row) => row.net_2022_23 > 100_000).map((row) => row.state)).toEqual([
+      "FL",
+      "TX",
+    ]);
+    expect(titleOf(id)).toBe("Two states gained over 100,000 in net migration");
+    expect(spec.points?.feature).toEqual({ field: "id", type: "nominal" });
+    expect(spec.points).not.toHaveProperty("longitude");
+    expect(spec.points).not.toHaveProperty("latitude");
+    const gains = rows.filter((row) => row.net_2022_23 > 0);
+    expect(
+      Object.fromEntries(
+        layout.pointMarks.map(({ data, shape }) => [data.state, [data.gain, shape]]),
+      ),
+    ).toEqual(Object.fromEntries(gains.map((row) => [row.state, [row.net_2022_23, "circle"]])));
+    expect(layout.pointMarks.filter(({ r }) => r < 3).map(({ key, r }) => ({ key, r }))).toEqual(
+      [],
+    );
   });
 });
 

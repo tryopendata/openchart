@@ -1,13 +1,347 @@
 /** Geographic map spec validation. */
-import { jsonPointer } from '@opendata-ai/openchart-core';
-import { resolveDefaultProjection } from '../../geo/projections';
+import { DIVERGING_PALETTES, jsonPointer, SEQUENTIAL_PALETTES } from '@opendata-ai/openchart-core';
+import { interpolate } from 'd3-interpolate';
+import { finiteNumber } from '../../data/finite-number';
+import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
+import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
+import { isPointShape, POINT_SHAPES } from '../../geo/point-shapes';
+import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
-import { checkMapSchemeName } from './helpers';
+import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
 
 // ---------------------------------------------------------------------------
 // Map validation
 // ---------------------------------------------------------------------------
+
+function object(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function hasNonpositiveLogValue(scale: Record<string, unknown>, rows: unknown, field: string) {
+  const bounds = [...(mapColorDomain(scale.domain) ?? []), scale.domainMin, scale.domainMax];
+  return (
+    bounds.some((value) => typeof value === 'number' && value <= 0) ||
+    (Array.isArray(rows) && rows.some((row) => (finiteNumber(object(row)?.[field]) ?? 1) <= 0))
+  );
+}
+
+function parsesRampColor(entry: string): boolean {
+  // D3 uses its color parser to choose between RGB and string interpolation.
+  // A named starting color supplies no numbers to interpolate as a string.
+  const start = entry === 'rgb(0, 0, 0)' ? 'white' : 'black';
+  return interpolate(start, entry)(0) !== entry;
+}
+
+function checkRampRange(range: unknown, field: string, path: string, errors: ValidationError[]) {
+  if (range === undefined) return;
+  if (!Array.isArray(range) || range.findIndex((entry) => typeof entry !== 'string') >= 0) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: `Color range for "${field}" must be an array of color strings.`,
+      suggestion: 'Correct or omit this scale setting.',
+    });
+    return;
+  }
+  const invalidColor = range.find((entry) => !parsesRampColor(entry));
+  if (invalidColor !== undefined)
+    errors.push({
+      path,
+      code: 'INVALID_VALUE',
+      message: `Color ${JSON.stringify(invalidColor)} cannot be interpolated.`,
+      suggestion: 'Use a color such as a hex, RGB, HSL or named color.',
+    });
+}
+
+function checkMapColorFields(
+  scale: Record<string, unknown>,
+  field: string,
+  path: string,
+  errors: ValidationError[],
+) {
+  const { type, domainMin, domainMax, range, exponent } = scale;
+  checkRampRange(range, field, `${path}/range`, errors);
+  if (
+    type === 'pow' &&
+    exponent !== undefined &&
+    (typeof exponent !== 'number' || !Number.isFinite(exponent) || exponent <= 0)
+  )
+    errors.push({
+      path: `${path}/exponent`,
+      code: Number.isFinite(exponent) ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: `Power exponent for "${field}" must be a finite number above zero.`,
+      suggestion: 'Correct or omit this scale setting.',
+    });
+  if ([domainMin, domainMax].some((end) => end !== undefined && !Number.isFinite(end))) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: `domainMin and domainMax for "${field}" must be finite numbers.`,
+      suggestion: 'Correct or omit this scale setting.',
+    });
+    return;
+  }
+  checkColorBoundsOrder(scale, true, field, path, errors);
+}
+
+function checkColorBoundsOrder(
+  scale: Record<string, unknown>,
+  continuous: boolean,
+  field: string,
+  path: string,
+  errors: ValidationError[],
+): boolean {
+  const domain = mapColorDomain(scale.domain);
+  const { domainMin, domainMax } = scale;
+  let message: string;
+  if (domain && domain[0] > domain[1]) {
+    message = `Domain [${domain[0]}, ${domain[1]}] must be in ascending order for "${field}".`;
+  } else if (
+    continuous &&
+    typeof domainMin === 'number' &&
+    Number.isFinite(domainMin) &&
+    typeof domainMax === 'number' &&
+    Number.isFinite(domainMax) &&
+    domainMin >= domainMax
+  ) {
+    message = `domainMin (${domainMin}) must be below domainMax (${domainMax}) for "${field}".`;
+  } else {
+    return true;
+  }
+  errors.push({ path, code: 'INVALID_VALUE', message, suggestion: 'Put the lower bound first.' });
+  return false;
+}
+
+function checkMapColorScheme(
+  channel: Record<string, unknown>,
+  scale: Record<string, unknown>,
+  channelPath: string[],
+  errors: ValidationError[],
+): boolean {
+  const priorErrors = errors.length;
+  checkMapSchemeName(channel, channelPath, errors);
+  if (errors.length !== priorErrors) return false;
+
+  const { domainMid, scheme } = scale;
+  if (
+    domainMid === undefined ||
+    typeof scheme !== 'string' ||
+    Object.hasOwn(SEQUENTIAL_PALETTES, scheme) ||
+    Object.hasOwn(DIVERGING_PALETTES, scheme)
+  )
+    return true;
+
+  // The shared lookup can admit inherited object properties as names.
+  errors.push({
+    path: jsonPointer(...channelPath, 'scale', 'scheme'),
+    code: 'INVALID_VALUE',
+    message: `Spec error: ${channelPath.join('.')}.scale.scheme "${scheme}" is not a supported map palette`,
+    suggestion: `Maps support sequential and diverging palettes: ${MAP_PALETTE_NAMES}. The default is the theme's default sequential ramp ("blue" unless colors.defaultSequential is set).`,
+  });
+  return false;
+}
+
+function mapMidpointProblem(
+  scale: Record<string, unknown>,
+  channelType: unknown,
+  validScheme: boolean,
+): string | undefined {
+  const { domainMid, domainMin, domainMax, range, scheme, type } = scale;
+  if (domainMid === undefined) return undefined;
+  if (typeof domainMid !== 'number' || !Number.isFinite(domainMid))
+    return 'domainMid must be a finite number.';
+  if (channelType !== 'quantitative') return 'domainMid requires a quantitative color channel.';
+  if (type === 'threshold') return 'domainMid cannot be combined with authored threshold breaks.';
+  if (type === 'log' && domainMid <= 0) return 'domainMid must be positive on a log scale.';
+  const domain = mapColorDomain(scale.domain);
+  if (
+    (domain && (domainMid <= domain[0] || domainMid >= domain[1])) ||
+    (isContinuousScaleType(type) &&
+      ((typeof domainMin === 'number' && Number.isFinite(domainMin) && domainMid <= domainMin) ||
+        (typeof domainMax === 'number' && Number.isFinite(domainMax) && domainMid >= domainMax)))
+  )
+    return 'domainMid must lie strictly inside the authored domain.';
+  const divergingScheme = typeof scheme === 'string' && Object.hasOwn(DIVERGING_PALETTES, scheme);
+  if (
+    validScheme &&
+    !divergingScheme &&
+    (scheme !== undefined || !Array.isArray(range) || !range.length)
+  )
+    return 'domainMid requires a diverging scheme or an explicit color range.';
+  return undefined;
+}
+
+function checkMapColorScale(
+  channel: Record<string, unknown>,
+  rows: unknown,
+  channelPath: string[],
+  errors: ValidationError[],
+) {
+  const scale = object(channel.scale);
+  if (!scale) return;
+  const path = jsonPointer(...channelPath, 'scale');
+  const validScheme = checkMapColorScheme(channel, scale, channelPath, errors);
+  const { domainMid, type } = scale;
+  const continuous = isContinuousScaleType(type);
+  const field = typeof channel.field === 'string' ? channel.field : channelPath.join('.');
+  if (
+    domainMid !== undefined &&
+    channel.type === 'quantitative' &&
+    type !== 'threshold' &&
+    !checkColorBoundsOrder(scale, continuous, field, path, errors)
+  )
+    return;
+  const midpointProblem = mapMidpointProblem(scale, channel.type, validScheme);
+  if (midpointProblem) {
+    errors.push({
+      path: `${path}/domainMid`,
+      code: typeof domainMid === 'number' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: midpointProblem,
+      suggestion: 'Correct or omit domainMid.',
+    });
+    return;
+  }
+  if (channel.type !== 'quantitative' || typeof channel.field !== 'string') return;
+  checkQuantitativeMapColorScale(scale, rows, channel.field, path, errors);
+}
+
+function checkQuantitativeMapColorScale(
+  scale: Record<string, unknown>,
+  rows: unknown,
+  field: string,
+  path: string,
+  errors: ValidationError[],
+) {
+  const { type } = scale;
+  if (type === 'log' && hasNonpositiveLogValue(scale, rows, field)) {
+    errors.push({
+      path: `${path}/type`,
+      code: 'INVALID_VALUE',
+      message: `Log color scale for "${field}" requires positive values and bounds.`,
+      suggestion: 'Use positive values and bounds, or another scale type.',
+    });
+  } else if (isContinuousScaleType(type)) checkMapColorFields(scale, field, path, errors);
+}
+
+function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {
+  if (typeof name === 'string') {
+    if (PROJECTION_NAMES.includes(name)) return;
+    errors.push({
+      path,
+      code: 'INVALID_VALUE',
+      message: `Unknown projection name ${JSON.stringify(name)}.`,
+      suggestion: `Valid projection names are ${PROJECTION_NAMES.join(', ')}.${didYouMean(name, [...PROJECTION_NAMES])}`,
+    });
+    return;
+  }
+  errors.push({
+    path,
+    code: name === undefined ? 'MISSING_FIELD' : 'INVALID_TYPE',
+    message: 'A projection config requires a string type.',
+    suggestion: 'Set type to a projection name, such as "conicEqualArea".',
+  });
+}
+
+function finiteAngle(value: unknown, max = Number.POSITIVE_INFINITY): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= max;
+}
+
+function validateProjectionParams(
+  config: Record<string, unknown>,
+  path: string,
+  errors: ValidationError[],
+): void {
+  const { type, rotate, parallels, center } = config;
+  const unsupported = (name: string) =>
+    errors.push({
+      path: `${path}/${name}`,
+      code: 'INVALID_VALUE',
+      message: `The "${type}" projection does not support ${name}.`,
+      suggestion: `Omit ${name} for this projection.`,
+    });
+  const invalid = (name: string, format: string) =>
+    errors.push({
+      path: `${path}/${name}`,
+      code: 'INVALID_VALUE',
+      message: `Projection ${name} must be ${format}.`,
+      suggestion: `Set ${name} to ${format}.`,
+    });
+  if (type === 'identity' || type === 'albersUsa') {
+    for (const name of ['rotate', 'parallels', 'center'])
+      if (config[name] !== undefined) unsupported(name);
+    return;
+  }
+
+  if (rotate !== undefined && !isRotation(rotate))
+    invalid('rotate', 'an array of two or three finite angles');
+  if (center !== undefined && !isAnglePair(center, 180, 90))
+    invalid('center', '[longitude from -180 to 180, latitude from -90 to 90]');
+  if (parallels === undefined) return;
+  if (
+    typeof type === 'string' &&
+    PROJECTION_NAMES.includes(type) &&
+    type !== 'conicEqualArea' &&
+    type !== 'conicConformal'
+  )
+    unsupported('parallels');
+  else if (!isParallels(parallels))
+    invalid('parallels', 'an array of two finite latitudes between -90 and 90, poles excluded');
+}
+
+function isRotation(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    (value.length === 2 || value.length === 3) &&
+    finiteAngle(value[0]) &&
+    finiteAngle(value[1]) &&
+    (value.length === 2 || finiteAngle(value[2]))
+  );
+}
+
+/** Two latitudes short of the poles, where the conics collapse to nothing. */
+function isParallels(value: unknown): boolean {
+  return isAnglePair(value, 90, 90) && (value as number[]).every((lat) => Math.abs(lat) < 90);
+}
+
+function isAnglePair(value: unknown, firstLimit: number, secondLimit: number): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    finiteAngle(value[0], firstLimit) &&
+    finiteAngle(value[1], secondLimit)
+  );
+}
+
+function validateProjection(value: unknown, path: string, errors: ValidationError[]): void {
+  // null reads as omitted, the way compile has always treated it.
+  if (value === undefined || value === null) return;
+  if (typeof value === 'string') {
+    validateProjectionName(value, path, errors);
+    return;
+  }
+  const config = object(value);
+  if (!config) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: 'Projection must be a name or a config object.',
+      suggestion: 'Use a name such as "mercator" or an object such as { type: "mercator" }.',
+    });
+    return;
+  }
+  validateProjectionName(config.type, `${path}/type`, errors);
+  validateProjectionParams(config, path, errors);
+}
+
+function resolveCalloutProjection(geo: Record<string, unknown> | undefined): string | undefined {
+  const authored = geo?.projection;
+  if (authored === undefined || authored === null) return resolveDefaultProjection(geo?.features);
+  const name = typeof authored === 'string' ? authored : object(authored)?.type;
+  return typeof name === 'string' && PROJECTION_NAMES.includes(name) ? name : undefined;
+}
 
 /** `geo.zoom`: boolean, or `{ maxZoom?: number >= 1, controls?: boolean }`. */
 function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
@@ -43,10 +377,9 @@ function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
   }
 }
 
+/** Append validation errors for an authored geographic map spec. */
 export function validateGeoMapSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   validateGeoMapTime(spec, errors);
-  validateGeoMapLabels(spec, errors);
-  validateGeoMapViews(spec, errors);
   if (spec.colorKey !== undefined) {
     const key = spec.colorKey;
     if (!key || typeof key !== 'object' || Array.isArray(key))
@@ -66,9 +399,10 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
             suggestion: 'Omit either option or set it to true or false.',
           });
   }
-  if (!spec.geo || typeof spec.geo !== 'object') {
+  const geo = object(spec.geo);
+  if (!geo) {
     errors.push({
-      message: 'Spec error: map spec requires a "geo" object with a TopoJSON "features" field',
+      message: 'Spec error: map spec requires a "geo" object with a "features" field.',
       path: '/geo',
       code: 'MISSING_FIELD',
       suggestion: 'Add a geo object, e.g. geo: { features: topoJsonData, projection: "identity" }',
@@ -76,17 +410,27 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     return;
   }
 
-  const geo = spec.geo as Record<string, unknown>;
-  if (!geo.features) {
+  validateProjection(geo.projection, '/geo/projection', errors);
+  if (geo.rewind !== undefined && typeof geo.rewind !== 'boolean') {
     errors.push({
-      message: 'Spec error: geo requires a "features" field containing TopoJSON topology',
+      message: 'geo.rewind must be a boolean.',
+      path: '/geo/rewind',
+      code: 'INVALID_TYPE',
+      suggestion: 'Omit geo.rewind or set it to true or false.',
+    });
+  }
+  if (!isMapBoundarySource(geo.features)) {
+    errors.push({
+      message: 'Map spec error: geo.features requires a TopoJSON Topology or GeoJSON boundaries.',
       path: '/geo/features',
-      code: 'MISSING_FIELD',
+      code: geo.features == null ? 'MISSING_FIELD' : 'INVALID_TYPE',
       suggestion:
-        'Import a TopoJSON file and pass it as geo.features, e.g. import topo from "us-atlas/states-albers-10m.json"',
+        'Pass a Topology with at least one object, or a GeoJSON FeatureCollection, Feature, or geometry, e.g. import topo from "us-atlas/states-albers-10m.json".',
     });
     return;
   }
+  validateGeoMapLabels(spec, errors);
+  validateGeoMapViews(spec, errors);
 
   if (!spec.encoding || typeof spec.encoding !== 'object') {
     errors.push({
@@ -102,16 +446,11 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   // Map color channels resolve scale.scheme against the sequential palettes
   // with a silent fallback to the theme's default sequential ramp (blue unless set);
   // reject unsupported names here instead.
-  const mapEncoding = spec.encoding as Record<string, unknown>;
-  if (mapEncoding.color && typeof mapEncoding.color === 'object') {
-    checkMapSchemeName(mapEncoding.color as Record<string, unknown>, ['encoding', 'color'], errors);
-  }
-  if (spec.points && typeof spec.points === 'object') {
-    const pointsLayer = spec.points as Record<string, unknown>;
-    if (pointsLayer.color && typeof pointsLayer.color === 'object') {
-      checkMapSchemeName(pointsLayer.color as Record<string, unknown>, ['points', 'color'], errors);
-    }
-  }
+  const pointsLayer = object(spec.points);
+  const featureColor = object(object(spec.encoding)?.color);
+  const pointColor = object(pointsLayer?.color);
+  if (featureColor) checkMapColorScale(featureColor, spec.data, ['encoding', 'color'], errors);
+  if (pointColor) checkMapColorScale(pointColor, pointsLayer?.data, ['points', 'color'], errors);
 
   // Validate geo.focus if present
   if ('focus' in geo && geo.focus !== undefined && geo.focus !== null) {
@@ -276,27 +615,12 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         message: 'Spec error: points.data must be an array of data rows',
         path: '/points/data',
         code: 'INVALID_TYPE',
-        suggestion: 'Provide data as an array of objects with lat/lng fields',
+        suggestion: 'Provide data as an array of objects with coordinate or feature fields',
       });
     }
-    for (const ch of ['longitude', 'latitude'] as const) {
-      const enc = points[ch] as Record<string, unknown> | undefined;
-      if (!enc || typeof enc !== 'object') {
-        errors.push({
-          message: `Spec error: points requires "${ch}" encoding channel`,
-          path: jsonPointer('points', ch),
-          code: 'MISSING_FIELD',
-          suggestion: `Add points.${ch}, e.g. ${ch}: { field: "${ch === 'longitude' ? 'lon' : 'lat'}", type: "quantitative" }`,
-        });
-      } else if (!enc.field || typeof enc.field !== 'string') {
-        errors.push({
-          message: `Spec error: points.${ch} must have a "field" string`,
-          path: jsonPointer('points', ch, 'field'),
-          code: 'MISSING_FIELD',
-          suggestion: `Add a field name, e.g. ${ch}: { field: "${ch === 'longitude' ? 'lon' : 'lat'}" }`,
-        });
-      }
-    }
+    if (points.feature !== undefined) validatePointFeature(points, errors);
+    else validatePointCoordinates(points, errors);
+    validatePointShape(points.shape, errors);
     for (const ch of ['size', 'color', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
@@ -311,12 +635,119 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   }
 }
 
+/** Validate a fixed or categorical point shape encoding. */
+function validatePointShape(shape: unknown, errors: ValidationError[]): void {
+  if (shape === undefined || isPointShape(shape)) return;
+  const path = '/points/shape';
+  const channel = object(shape);
+  if (!channel) {
+    errors.push({
+      path,
+      code: typeof shape === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message:
+        typeof shape === 'string'
+          ? `Unknown point shape ${JSON.stringify(shape)}.`
+          : 'points.shape must be a supported shape name or a categorical encoding.',
+      suggestion: `Use ${POINT_SHAPES.join(', ')} or a nominal or ordinal channel.${
+        typeof shape === 'string' ? didYouMean(shape, [...POINT_SHAPES]) : ''
+      }`,
+    });
+    return;
+  }
+  if (typeof channel.field !== 'string' || !channel.field) {
+    errors.push({
+      path: `${path}/field`,
+      code: 'MISSING_FIELD',
+      message: 'A point shape channel requires a field name.',
+      suggestion: 'Use a nonempty field name, such as "category".',
+    });
+  }
+  if (channel.type !== 'nominal' && channel.type !== 'ordinal') {
+    errors.push({
+      path: `${path}/type`,
+      code: typeof channel.type === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: 'A point shape channel must be nominal or ordinal.',
+      suggestion: 'Set type to "nominal" or "ordinal".',
+    });
+  }
+  validatePointShapeRange(object(channel.scale)?.range, errors);
+}
+
+function validatePointShapeRange(range: unknown, errors: ValidationError[]): void {
+  const path = '/points/shape/scale/range';
+  if (range === undefined) return;
+  if (!Array.isArray(range)) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: 'A point shape range must be an array of shape names.',
+      suggestion: 'Use an array such as ["circle", "triangle"].',
+    });
+    return;
+  }
+  for (const [index, shape] of range.entries()) {
+    if (isPointShape(shape)) continue;
+    errors.push({
+      path: `${path}/${index}`,
+      code: typeof shape === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message:
+        typeof shape === 'string'
+          ? `Unknown point shape ${JSON.stringify(shape)} in scale.range.`
+          : 'Each point shape range entry must name a supported shape.',
+      suggestion: `Use ${POINT_SHAPES.join(', ')}.`,
+    });
+  }
+}
+
+/** Validate the feature channel used to place points. */
+function validatePointFeature(points: Record<string, unknown>, errors: ValidationError[]): void {
+  if (points.longitude !== undefined || points.latitude !== undefined) {
+    errors.push({
+      message: 'Spec error: points.feature cannot be combined with longitude or latitude',
+      path: '/points/feature',
+      code: 'INVALID_VALUE',
+      suggestion: 'Use points.feature alone or provide both longitude and latitude.',
+    });
+  }
+  const field = object(points.feature)?.field;
+  if (typeof field !== 'string' || !field.trim()) {
+    errors.push({
+      message: 'Spec error: points.feature must have a "field" string',
+      path: '/points/feature/field',
+      code: 'MISSING_FIELD',
+      suggestion: 'Add a region field, e.g. feature: { field: "region", type: "nominal" }',
+    });
+  }
+}
+
+/** Validate the two channels used to place coordinate points. */
+function validatePointCoordinates(
+  points: Record<string, unknown>,
+  errors: ValidationError[],
+): void {
+  for (const ch of ['longitude', 'latitude'] as const) {
+    const enc = object(points[ch]);
+    const exampleField = ch === 'longitude' ? 'lon' : 'lat';
+    if (!enc) {
+      errors.push({
+        message: `Spec error: points requires "${ch}" encoding channel`,
+        path: jsonPointer('points', ch),
+        code: 'MISSING_FIELD',
+        suggestion: `Add points.${ch}, e.g. ${ch}: { field: "${exampleField}", type: "quantitative" }, or use points.feature to place points by region.`,
+      });
+    } else if (typeof enc.field !== 'string' || !enc.field) {
+      errors.push({
+        message: `Spec error: points.${ch} must have a "field" string`,
+        path: jsonPointer('points', ch, 'field'),
+        code: 'MISSING_FIELD',
+        suggestion: `Add a field name, e.g. ${ch}: { field: "${exampleField}" }`,
+      });
+    }
+  }
+}
+
 /** New persistent identity requirements apply only to the authored label path. */
 function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationError[]): void {
-  const object = (value: unknown): Record<string, unknown> | undefined =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : undefined;
   const encoding = object(spec.encoding);
   const points = object(spec.points);
   const geo = object(spec.geo);
@@ -359,7 +790,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
   let pointReferences = !!points?.text;
   let featureReferences = !!encoding?.text;
   const projection = callouts.some((raw) => object(object(raw)?.anchor)?.kind === 'coordinate')
-    ? (geo?.projection ?? resolveDefaultProjection(geo?.features))
+    ? resolveCalloutProjection(geo)
     : undefined;
   for (const [index, raw] of callouts.entries()) {
     const path = `/callouts/${index}`;
@@ -422,7 +853,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
         )
           fail(`${path}/anchor`, 'Geographic coordinates must be valid longitude and latitude.');
       }
-      if (anchor.space === 'source' && projection !== 'identity')
+      if (anchor.space === 'source' && projection !== undefined && projection !== 'identity')
         fail(
           `${path}/anchor/space`,
           'Source-space coordinates require an identity map of the preprojected source.',
@@ -436,12 +867,12 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
   }
   const checkIds = (
     rows: unknown[],
-    key: (row: Record<string, unknown>) => unknown,
+    key: (row: Record<string, unknown>, index: number) => unknown,
     path: string,
   ) => {
     const seen = new Set<string>();
     for (const [index, raw] of rows.entries()) {
-      const id = key(object(raw) ?? {});
+      const id = key(object(raw) ?? {}, index);
       if (!validId(id))
         fail(`${path}/${index}`, 'Persistent label identities must be present and valid.');
       else if (seen.has(String(id)))
@@ -465,7 +896,23 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
       checkIds(points.data, (row) => row[String(key.field)], '/points/data');
   }
   if (featureReferences) {
-    const objects = object(object(geo?.features)?.objects);
+    const source = object(geo?.features);
+    if (source?.type !== 'Topology') {
+      const features =
+        source?.type === 'FeatureCollection' && Array.isArray(source.features)
+          ? source.features
+          : source?.type === 'Feature'
+            ? [source]
+            : [];
+      const idField = typeof geo?.idField === 'string' ? geo.idField : 'id';
+      checkIds(
+        features,
+        (feature, index) => geoJSONFeatureId(feature, idField, index),
+        '/geo/features',
+      );
+      return;
+    }
+    const objects = object(source.objects);
     const first = objects
       ? object(
           geo?.objectKey === undefined ? Object.values(objects)[0] : objects[String(geo.objectKey)],
@@ -483,12 +930,9 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
 
 /** New view fields are validated only when authored; legacy maps keep their fast path. */
 function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationError[]): void {
-  const object = (value: unknown): Record<string, unknown> | undefined =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : undefined;
   const geo = object(spec.geo);
   if (!geo) return;
+  const points = object(spec.points);
   const fail = (path: string, message: string) =>
     errors.push({
       path,
@@ -500,9 +944,12 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
   const string = (value: unknown) => typeof value === 'string' && !!value.trim();
   const finite = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value);
-  for (const key of ['objectKey', 'fitObjectKey', 'sourcePlane'])
-    if (geo[key] !== undefined && !string(geo[key]))
-      fail(`/geo/${key}`, `${key} must be a nonempty string.`);
+  for (const key of ['objectKey', 'fitObjectKey', 'sourcePlane']) {
+    if (geo[key] === undefined) continue;
+    if (!string(geo[key])) fail(`/geo/${key}`, `${key} must be a nonempty string.`);
+    else if (key !== 'sourcePlane' && object(geo.features)?.type !== 'Topology')
+      fail(`/geo/${key}`, `${key} can only select a named TopoJSON object.`);
+  }
   const used = new Set<string>(['root']);
   const checkId = (entry: Record<string, unknown>, path: string) => {
     if (!string(entry.id) || used.has(String(entry.id)))
@@ -529,9 +976,16 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
       if (key === 'detailLayers') {
         if (!entry.features)
           fail(`${path}/features`, 'A detail layer requires an explicit geometry source.');
+        else if (!isMapBoundarySource(entry.features))
+          fail(
+            `${path}/features`,
+            'A detail layer source must be a TopoJSON Topology with at least one object, or a GeoJSON FeatureCollection, Feature, or geometry.',
+          );
         for (const name of ['objectKey', 'sourcePlane'])
           if (entry[name] !== undefined && !string(entry[name]))
             fail(`${path}/${name}`, `${name} must be a nonempty string.`);
+        if (string(entry.objectKey) && object(entry.features)?.type !== 'Topology')
+          fail(`${path}/objectKey`, 'objectKey can only select a named TopoJSON object.');
         if (!finite(entry.minZoom) || entry.minZoom < 1)
           fail(`${path}/minZoom`, 'minZoom must be finite and at least 1.');
         if (
@@ -545,11 +999,7 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
           fail(`${path}/width`, 'Inset width must be finite and at least 32 CSS pixels.');
         if (!['bottom-left', 'bottom-right'].includes(String(entry.placement)))
           fail(`${path}/placement`, 'Inset placement must be bottom-left or bottom-right.');
-        if (
-          entry.projection !== undefined &&
-          !['identity', 'mercator', 'equalEarth', 'albersUsa'].includes(String(entry.projection))
-        )
-          fail(`${path}/projection`, 'Unknown inset projection.');
+        validateProjection(entry.projection, `${path}/projection`, errors);
         if (entry.removeFromMain !== undefined && typeof entry.removeFromMain !== 'boolean')
           fail(`${path}/removeFromMain`, 'removeFromMain must be boolean.');
         for (const name of ['featureIds', 'pointIds']) {
@@ -557,6 +1007,15 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
           const ids = entry[name];
           if (!Array.isArray(ids) || (name === 'featureIds' && !ids.length)) {
             fail(`${path}/${name}`, `${name} must be an explicit nonempty coverage array.`);
+            continue;
+          }
+          if (name === 'pointIds' && ids.length && points?.feature !== undefined) {
+            errors.push({
+              path: `${path}/pointIds`,
+              code: 'INVALID_VALUE',
+              message: 'Feature-placed points follow their region into an inset.',
+              suggestion: "Remove pointIds or add the region to the inset's featureIds.",
+            });
             continue;
           }
           const seen = new Set<string>();
@@ -568,7 +1027,7 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
               );
             seen.add(String(id));
           }
-          if (name === 'pointIds' && ids.length && !object(object(spec.points)?.key)?.field)
+          if (name === 'pointIds' && ids.length && !object(points?.key)?.field)
             fail(`${path}/pointIds`, 'Explicit inset points require points.key.');
         }
       }

@@ -1,8 +1,9 @@
 # Maps
 
-Choropleth and point (bubble) maps compiled from a TopoJSON topology.
-This page covers projection inference, the shared class scale between
-fills and the legend, legend anatomy, hover semantics, and point layers.
+Choropleth and point (bubble) maps compiled from TopoJSON or GeoJSON boundaries.
+This page covers boundary sources, projection inference, the class scale shared
+between fills and the legend, continuous ramps, legend anatomy, hover semantics,
+and point layers.
 For US state tile grids (not geographic projections), see the tilemap
 section at the end of this page.
 
@@ -34,27 +35,161 @@ For Vue, import from `@opendata-ai/openchart-vue`. For Svelte, import from
 spec)` from `@opendata-ai/openchart-vanilla`. See the
 [spec reference](reference/geomap-spec.md#geomapspec-1) for every `GeoMapSpec` field.
 
+## Boundary sources
+
+Pass a TopoJSON `Topology` or a GeoJSON `FeatureCollection`, `Feature` or
+geometry to `geo.features`. `objectKey` and `fitObjectKey` apply only to TopoJSON.
+
+For GeoJSON, OpenChart uses `feature.id` when present. Otherwise it uses a
+string or number from `properties[idField]`, falling back to the feature's
+zero-based position as a string. The default `idField` of `'id'` joins rows on
+the feature id. A custom `idField` joins on the named property when present and
+falls back to the feature id.
+
+OpenChart converts GeoJSON to TopoJSON on the first render and reuses the result
+for the same source object and options. To convert once at load time, pass your
+loaded GeoJSON to `toMapTopology` and use the returned topology as `geo.features`.
+
+```ts
+import { toMapTopology } from '@opendata-ai/openchart-vanilla';
+
+const idField = 'regionCode';
+const topology = toMapTopology(geojson, { idField });
+const geo = { features: topology, idField };
+```
+
+The React, Vue and Svelte packages export `toMapTopology` too, so import it from
+the package you render with.
+
+TopoJSON is the smaller file to ship because neighboring features can share arcs.
+
+### Ring winding
+
+Many GIS tools export exterior rings counterclockwise, the opposite of d3-geo's
+convention for regions smaller than a hemisphere. By default, OpenChart reverses
+rings as needed in geographic coordinates in either format. In dev mode
+(`dev: true`), it reports `WINDING_REPAIRED` when it reverses a ring.
+
+Set `geo.rewind: false` for a polygon that really covers more than a hemisphere.
+If you convert at load time, pass `rewind: false` to `toMapTopology` as well.
+
+### Finding boundary files
+
+| Need | Source | What you get |
+| --- | --- | --- |
+| US states, counties or the national outline | The `us-atlas` npm package | US Census Bureau cartographic boundaries as TopoJSON. Start with `states-10m.json` or `counties-10m.json`. |
+| World countries or land | The `world-atlas` npm package | Natural Earth TopoJSON at three levels of detail. Start with `countries-110m.json` for the fewest points. Use `50m` or `10m` for more detail. |
+| A country's provinces or states | [Natural Earth](https://www.naturalearthdata.com/) or [geoBoundaries](https://www.geoboundaries.org/) | Search for “Admin 1 States, Provinces” at Natural Earth and use the 1:10m layer, or look up the country's `ADM1` GeoJSON at geoBoundaries. |
+| US census tracts, places or ZIP code areas | [US Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) | Search Cartographic Boundary Files for “Census Tracts” or “Places.” Look under the 2020 tab for “ZIP Code Tabulation Areas,” the Census Bureau's approximations of ZIP code areas. |
+| Neighborhoods, wards, districts, police or school zones | The city's own open-data portal | Search for the local layer name, such as “police precincts” on [NYC Open Data](https://data.cityofnewyork.us/). Look for a GeoJSON export. |
+| Other boundaries | The agency that defines the areas | Search for the area name and “shapefile,” a set of files that stores shapes and their properties. Convert it to TopoJSON before loading it. |
+
+Save this as `inspect-boundaries.cjs` and run `node inspect-boundaries.cjs us-atlas/states-10m.json` or pass a local path such as `./wards.json`.
+
+```js
+const { readFileSync } = require("node:fs");
+const file = JSON.parse(readFileSync(require.resolve(process.argv[2]), "utf8"));
+const groups = file.objects ?? { features: { geometries: file.features ?? [file] } };
+
+for (const [name, group] of Object.entries(groups)) {
+  const sample = (group.geometries ?? [group]).slice(0, 2);
+  console.log(name, JSON.stringify(sample.map(({ id, properties }) => ({ id, properties }))));
+}
+```
+
+Use the TopoJSON object name for `geo.objectKey`. Join on the feature ID by default or set `geo.idField` to a property such as `"name"`.
+
 ## Projection
 
-`geo.projection` is optional. When omitted, `resolveDefaultProjection(topology)`
-(`packages/engine/src/geo/projections.ts`) infers one from the topology's
-bounding box:
+Set `geo.projection` to a name or pass a config object to tune the projection.
 
-- A pre-projected bounding box (values outside the longitude/latitude range —
-  the common case for a `us-atlas` topology already projected to pixel space)
-  → `identity`. In dev mode (`dev: true`) a `PROJECTION_INFERRED` compile
-  warning notes what happened; production compiles stay silent, since identity
-  is the only correct answer for an already-projected atlas.
-- A longitude span over 200° (a world topology) → `equalEarth`, an
-  equal-area projection appropriate for a global choropleth.
-- Anything else → `albersUsa`, the historical default (composite projection
-  for the continental US plus insets for Alaska and Hawaii).
+| Projection | When to use it |
+| ---------- | -------------- |
+| `conicEqualArea` | Regional choropleths where regions should keep their relative areas. |
+| `conicConformal` | Regional maps where local shape matters. |
+| `azimuthalEqualArea` | A continent or hemisphere where relative area matters. |
+| `equalEarth` | World choropleths where countries should keep their relative areas. |
+| `naturalEarth1` | General-purpose world maps. |
+| `mercator` | Maps that need to preserve local angles, mainly at low and middle latitudes. |
+| `albersUsa` | US maps that show the lower 48 states alongside Alaska and Hawaii. |
+| `identity` | Topologies with coordinates already projected into a flat plane, such as `states-albers-10m.json`. |
 
-Set `geo.projection` explicitly to override the inference — `mercator` is
-also available. `albersUsa` excludes territories (Puerto Rico, Guam, US
-Virgin Islands, American Samoa, Northern Mariana Islands); if your data
-includes them, use `mercator` or `equalEarth` instead, or those features
-silently drop with a warning.
+Use `equalEarth` to show the US states and territories together.
+The `albersUsa` composite drops territory features and reports `NULL_PROJECTION`.
+An [inset](#puerto-rico-and-other-us-territories) that draws a territory keeps
+it on the map and clears the warning for it.
+
+```ts
+geo: {
+  features: regionalTopology,
+  projection: {
+    type: 'conicEqualArea',
+    rotate: [-10, 0],
+    parallels: [45, 55],
+    center: [0, 50],
+  },
+}
+```
+
+`rotate` takes two or three angles in degrees, with the third defaulting to
+zero. `parallels` sets two standard latitudes in degrees and applies only to the
+conics. `center` takes `[longitude, latitude]` in degrees. The `identity` and
+`albersUsa` projections accept only `type`.
+
+Both conics derive omitted `rotate` and `parallels` from the fitted geometry's bounds.
+The default rotation brings the middle longitude onto the central meridian.
+The default parallels lie one sixth and five sixths of the way from the
+southern bound to the northern bound. `azimuthalEqualArea` derives its
+rotation from the middle longitude and latitude. An omitted `center` keeps
+the projection's own default.
+
+When you omit `geo.projection`, OpenChart reads the boundary source's `bbox`
+or measures its coordinates if needed. The first matching rule wins.
+
+1. Bounds outside ±180.5° longitude or ±90.5° latitude are treated as pre-projected and use `identity`.
+2. A longitude span over 200° uses `equalEarth`.
+3. Bounds entirely within longitude −180.5° to −64.5° and latitude 17.5° to 72° use `albersUsa`.
+4. Other measured bounds use `conicEqualArea`.
+
+A source with no measurable bounds defaults to `albersUsa`. In dev mode
+(`dev: true`), inferred `identity` and `conicEqualArea` report a
+`PROJECTION_INFERRED` warning.
+
+A world topology with its global bounds still infers `equalEarth` when you
+filter its features to a region. Set `projection: 'conicEqualArea'` explicitly
+for a regional choropleth on that topology.
+
+An inset with no `projection` inherits the main map's projection type and
+derives its parameters from the inset's own features.
+
+### Puerto Rico and other US territories
+
+`albersUsa` has no projection for Puerto Rico or the other US territories.
+To include Puerto Rico on an `albersUsa` map, use `us-atlas/states-10m.json`
+and give feature `72` an inset with its own Mercator projection.
+
+```ts
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import usStates from 'us-atlas/states-10m.json';
+
+const geo: GeoMapSpec['geo'] = {
+  features: usStates,
+  projection: 'albersUsa',
+  insets: [{
+    id: 'pr',
+    label: 'Puerto Rico',
+    featureIds: ['72'],
+    placement: 'bottom-right',
+    width: 120,
+    projection: 'mercator',
+  }],
+};
+```
+
+The same file includes American Samoa (`60`), Guam (`66`), the Commonwealth
+of the Northern Mariana Islands (`69`) and the US Virgin Islands (`78`). Use
+the same recipe for any of these territories with its own inset id, label and
+feature id.
 
 ## Class scale
 
@@ -71,12 +206,60 @@ than arbitrary quantile cutoffs. Default class count is 5
 only apply when authored explicitly (`scale: { type: 'quantile' }`) — quantile
 redistributes colors based on the data's own distribution, which is the
 right call for skewed data but not a sensible default, since it moves class
-boundaries every time the data changes.
+boundaries every time the data changes. A quantitative `points.color` with no
+`scale.type` is the exception and classes by `quantile`.
 
 A diverging color scheme over a domain that straddles zero is classed
 symmetrically around zero: bin count is forced odd and centered so the
 middle class always represents "near zero," with that middle break labeled
-explicitly.
+explicitly. This is what a `quantize` scale does when `scale.domainMid` is
+not set.
+
+Set `scale.domainMid` on a quantitative color channel to center the scale on a
+reference value such as 50 for a two-party vote share measured in percent. You
+can also center a rate on the national figure or an index on 100. Use a
+diverging `scheme` or supply your own color `range`.
+
+Classed scales put a break at the midpoint with the same number of classes on
+each side. Continuous scales put the ramp's center color at the midpoint even
+when one side covers a wider range of values. The key labels the midpoint in
+both cases. If all data values fall on one side of the midpoint, OpenChart
+widens the inferred domain to include it.
+
+```ts
+encoding: {
+  key: { field: 'state', type: 'nominal' },
+  color: {
+    field: 'voteShare',
+    type: 'quantitative',
+    scale: { scheme: 'redBlue', domainMid: 50 },
+  },
+}
+```
+
+## Continuous ramps
+
+Set `scale.type` to `linear`, `log`, `sqrt` or `pow` on quantitative
+`encoding.color` or `points.color` to get a continuous ramp and a gradient key.
+For `pow`, set `scale.exponent` to control the curve. The default exponent is 1.
+
+Use classes when readers need to look up a value range in the key, or a continuous
+ramp when you want to show gradual variation across the map. Use `log` for
+positive values that span orders of magnitude.
+
+Set `scale.domain` to `[min, max]` to fix both ends of the ramp. If you omit it,
+`scale.domainMin` and `scale.domainMax` can fix either end, and the data supplies
+each remaining bound. Values outside the domain take the nearest end color.
+Both the values and the domain bounds must be positive for `log`.
+
+On a `quantize` scale, `scale.domainMin` and `scale.domainMax` replace the data
+minimum and maximum when the class breaks are calculated, and an authored
+`scale.domain` takes precedence. With `scale.domainMid`, only a minimum below
+the midpoint and a maximum above it are used. `quantile` and `threshold`
+scales ignore both bounds.
+
+The fills and the key read one scale (`resolveMapColorScale`,
+`packages/engine/src/geo/color-scale.ts`), as the class scale does.
 
 ## Legend anatomy
 
@@ -90,6 +273,12 @@ The continuous/binned legend carries:
 - A **"No data"** swatch, detached to the side of the color bar, shown
   whenever any joined feature lacks a value for the encoded field. Its fill
   is the neutral fill (see below), not part of the color ramp.
+- For a continuous ramp, a gradient bar in place of the swatches, labeled at
+  both ends of the domain and at round values in between.
+
+On a gradient key, `colorKey.activeValue` marks the hovered or pinned value
+when a map reader is enabled. `colorKey.distribution` shows how many values
+fall in each part of the ramp.
 
 ## Fills and borders
 
@@ -126,9 +315,90 @@ knockout stroke, so overlapping bubbles read as one layer rather than tinted
 glass. Points are sorted descending by radius before rendering, so large
 bubbles draw underneath small ones and never hide them — animation index is
 reassigned after the sort so entrance stagger still reads left-to-right by
-draw order. An optional nested-circle size legend (reusing the scatter
+draw order. For circles, an optional nested size legend (reusing the scatter
 size-legend compute) renders bottom-right with the same backdrop rect the
 other legends use.
+
+### Point shapes
+
+Set `points.shape` to `circle`, `square`, `diamond`, `triangle` or `spike` to
+use that shape for every point. The default is `circle`. Circles, squares,
+diamonds and triangles are sized by area, so the same value takes up the same
+area in all four shapes.
+
+A spike is a narrow triangle that stands on the point. Its height shows the
+size value on a linear scale. By default the scale starts at zero, so a spike
+twice as tall shows twice the value. Spikes keep nearby places readable where circles
+would merge.
+
+Use a nominal or ordinal channel for `points.shape` to assign shapes by
+category. By default, categories take `circle`, `square`, `diamond` and
+`triangle` in first-seen order, then the four shapes repeat. Pair `scale.domain`
+with `scale.range` to assign your own shapes to categories. The legend shows
+the shape for each category.
+
+The size key draws the fixed shape in use. With a shape channel, the size key
+uses circles when categories use different shapes. The circles stand for the
+area shapes, and the key omits spikes in a mixed layer. When all categories use
+one shape, the key draws that shape. A shape channel may map a category to `spike`: its spikes take
+their height from the size value while the other shapes take their area.
+
+```ts
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import usStates from 'us-atlas/states-10m.json';
+
+const spec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStates, projection: 'albersUsa', focus: '48' },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { lon: -96.8, lat: 32.78, visits: 680000 },
+      { lon: -97.33, lat: 32.75, visits: 450000 },
+    ],
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    shape: 'spike',
+    size: { field: 'visits', type: 'quantitative', title: 'Library visits' },
+  },
+};
+```
+
+### Place points on regions
+
+Set `points.feature` to the field holding the region id in each point row.
+OpenChart matches that value using `geo.idField`, just as it does for a
+choropleth join. Each matched row draws a symbol at the same interior point
+a centered label uses, inside the largest projected part of a multipart region.
+When several regions share an id, the point sits on the region with the largest geographic area.
+During playback, a point keeps the position of its last observed row.
+
+`points.feature` replaces `longitude` and `latitude`, which must be omitted
+when you set it. OpenChart reports `UNMATCHED_POINT_KEYS` for region ids that
+match no feature. If a region is drawn in an inset, its point follows it into
+that inset without a `pointIds` entry. Setting `pointIds` on an inset together
+with `points.feature` is a validation error.
+
+```ts
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import usStates from 'us-atlas/states-albers-10m.json';
+
+const spec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStates, idField: 'id', projection: 'identity' },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { state: '06', visits: 7.2 },
+      { state: '48', visits: 4.5 },
+    ],
+    feature: { field: 'state', type: 'nominal' },
+    size: { field: 'visits', type: 'quantitative' },
+  },
+};
+```
 
 Source: `packages/engine/src/geo/compile-geo-map.ts`,
 `packages/engine/src/geo/projections.ts`,

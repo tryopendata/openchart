@@ -5,6 +5,7 @@ import type {
   EncodingChannel,
   FieldMetadata,
   GeoMapLayout,
+  GeoMapPointShape,
   GeoMapSpec,
   GeoReaderObservation,
 } from '@opendata-ai/openchart-core';
@@ -15,7 +16,9 @@ import {
 } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
+import { mapTopologyOptions } from './feature-source';
 import { joinDataToFeatures } from './join';
+import { pointMarkSize } from './point-shapes';
 import { decodeGeoViewSource } from './view-geometry';
 export interface GeoReaderRecord {
   observation: GeoReaderObservation;
@@ -32,7 +35,7 @@ export interface GeoReaderRecord {
   };
   color?: { field: string; value: unknown };
   fields: Array<{ label: string; value: string }>;
-  point?: { cx: number; cy: number; r: number };
+  point?: { cx: number; cy: number; r: number; shape: GeoMapPointShape; size: number };
   viewIds?: string[];
 }
 export interface GeoReaderIndex {
@@ -104,8 +107,12 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
       )
     : [...layout.features];
   // Projection clipping affects representation, never the source-place inventory.
-  const sourceFeatures = decodeGeoViewSource(spec.geo.features, spec.geo.objectKey).collection
-    .features;
+  // Decoded with the compiler's options, so GeoJSON features carry the ids the marks carry.
+  const sourceFeatures = decodeGeoViewSource(
+    spec.geo.features,
+    spec.geo.objectKey,
+    mapTopologyOptions(spec.geo),
+  ).collection.features;
   const sourceCounts = new Map<string, number>();
   for (const feature of sourceFeatures) {
     if (validId(feature.id))
@@ -257,7 +264,13 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
       text == null ? String(rawId ?? `Point ${sourceIndex + 1}`) : String(text),
       sourceIndex < 0 ? index : sourceIndex,
     );
-    records[records.length - 1].point = { cx: mark.cx, cy: mark.cy, r: mark.r };
+    records[records.length - 1].point = {
+      cx: mark.cx,
+      cy: mark.cy,
+      r: mark.r,
+      shape: mark.shape,
+      size: pointMarkSize(mark),
+    };
   });
   if (layout.views)
     for (const record of records) {

@@ -6,7 +6,7 @@ import type {
   GeoMapPointMark,
   Rect,
 } from './layout';
-import type { GeoMapProjection } from './spec';
+import type { GeoMapProjection, GeoMapProjectionSpec } from './spec';
 
 /** Context geometry uses the primary view's immutable fitted projection. */
 export interface GeoDetailLayer {
@@ -25,7 +25,8 @@ export interface GeoInset {
   featureIds: Array<string | number>;
   placement: 'bottom-left' | 'bottom-right';
   width: number;
-  projection?: GeoMapProjection;
+  /** Defaults to the main projection's type, with parameters derived from the inset's features. */
+  projection?: GeoMapProjectionSpec;
   /** Defaults true; false explicitly duplicates primary feature coverage. */
   removeFromMain?: boolean;
   /** Explicit existing points.key values; omission includes no points. */

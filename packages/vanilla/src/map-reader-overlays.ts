@@ -1,5 +1,5 @@
 import type { GeoMapLayout, GeoReaderSelection } from '@opendata-ai/openchart-core';
-import type { GeoReaderIndex } from '@opendata-ai/openchart-engine';
+import { type GeoReaderIndex, pointShapePath } from '@opendata-ai/openchart-engine';
 import type { Camera } from './map-camera';
 import { renderActiveGeoColorKeys } from './map-color-key';
 import { mapLabelAffine } from './map-labels';
@@ -7,6 +7,9 @@ import { geoViewMapLayout } from './map-view-renderer';
 import { createRenderContext } from './render-context';
 
 const NS = 'http://www.w3.org/2000/svg';
+const POINT_OUTLINE_GAP = 3;
+
+/** Render the selected observations and active keys over their visible geo views. */
 export function renderMapReaderOverlay(
   svg: SVGSVGElement,
   layout: GeoMapLayout,
@@ -66,10 +69,25 @@ export function renderMapReaderOverlay(
             )
           : record.point;
         if (!point) continue;
-        element = document.createElementNS(NS, 'circle');
-        element.setAttribute('cx', String(frame.area.x + point.cx * affine.k + affine.tx));
-        element.setAttribute('cy', String(frame.area.y + point.cy * affine.k + affine.ty));
-        element.setAttribute('r', String(point.r + 3));
+        const cx = frame.area.x + point.cx * affine.k + affine.tx;
+        const cy = frame.area.y + point.cy * affine.k + affine.ty;
+        if (point.shape === 'circle') {
+          element = document.createElementNS(NS, 'circle');
+          element.setAttribute('cx', String(cx));
+          element.setAttribute('cy', String(cy));
+          element.setAttribute('r', String(point.r + POINT_OUTLINE_GAP));
+        } else {
+          const size = 'size' in point ? point.size : (point.height ?? point.r);
+          element = document.createElementNS(NS, 'path');
+          const outerSize = size + POINT_OUTLINE_GAP;
+          const halfBase = point.r + POINT_OUTLINE_GAP;
+          element.setAttribute(
+            'd',
+            point.shape === 'spike'
+              ? `M${cx} ${cy - outerSize}L${cx + halfBase} ${cy}H${cx - halfBase}Z`
+              : pointShapePath(point.shape, outerSize, cx, cy),
+          );
+        }
       }
       element.setAttribute('fill', 'none');
       element.setAttribute(

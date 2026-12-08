@@ -3,20 +3,28 @@
  * that freezes a geo compile's scales over every period, the spec one frame compiles, and
  * the context frames and tooltips read back (see map-geo-frames.ts and map-geo-tooltips.ts).
  */
-import type { EncodingChannel, GeoMapLayout, GeoMapPointsLayer } from '@opendata-ai/openchart-core';
+import type {
+  DataRow,
+  EncodingChannel,
+  GeoMapLayout,
+  GeoMapPointsLayer,
+} from '@opendata-ai/openchart-core';
 import { GEO_MAP_KIND, GEO_MAP_WRONG_TYPE } from '../geo/compile-geo-map';
+import { isPointFeatureKey } from '../geo/point-anchors';
+import { pointShapeDomain } from '../geo/point-shapes';
 import type { NormalizedGeoMapSpec } from '../geo/types';
 import { type PreparedMapSpec, prepareMapSpec, seriesTime } from './map-run';
 import {
   everyPeriodRows,
   hasMissingCell,
   type MapSeries,
+  type MapSeriesOptions,
   parsedPeriodValues,
   pivotMapSeries,
   rowsAtPlayhead,
 } from './map-series';
 import type { GeoMapFrozenScales, GeoMapPlaybackScope } from './map-types';
-import type { PlaybackChannel } from './matrix';
+import type { PlaybackChannel, PlaybackGaps } from './matrix';
 
 /** A geo map spec pivoted for playback. */
 export interface GeoPlan {
@@ -40,17 +48,67 @@ export interface GeoPlaybackContext {
   names: Map<string, string>;
   /** Data key per feature id, the reverse of `scales.featureIds`. */
   keys: Map<string, string>;
+  /** Point keys rendered as spikes by the base layout, including inset views. */
+  spikeKeys: ReadonlySet<string>;
 }
 
 function pointChannels(points: GeoMapPointsLayer): PlaybackChannel[] {
-  // Latitude is always there for a drawn point, so it decides when a point is present.
-  const channels: PlaybackChannel[] = [{ name: 'lat', field: points.latitude.field }];
+  const channels: PlaybackChannel[] = [];
+  if (points.latitude) channels.push({ name: 'lat', field: points.latitude.field });
   if (points.size?.type === 'quantitative')
     channels.push({ name: 'size', field: points.size.field });
   if (points.color?.type === 'quantitative') {
     channels.push({ name: 'color', field: points.color.field });
   }
   return channels;
+}
+
+/** Pivot feature presence through the numeric sampler, retaining the original region keys in rows. */
+function pivotFeaturePoints(
+  rows: DataRow[],
+  featureField: string,
+  options: MapSeriesOptions,
+  gaps: PlaybackGaps,
+  warn: (message: string) => void,
+  periods: unknown[],
+): MapSeries {
+  const matrixFields = new Set([
+    options.identity,
+    options.time.field,
+    ...options.channels.map(({ field }) => field),
+  ]);
+  let presenceField = '\u0000oc-feature-presence';
+  while (matrixFields.has(presenceField)) presenceField += '_';
+  const originals = new Map<DataRow, DataRow>();
+  const marked = rows.map((row) => {
+    const present = isPointFeatureKey(row[featureField]);
+    const markedRow = { ...row, [presenceField]: present ? 1 : null };
+    if (present) originals.set(markedRow, row);
+    return markedRow;
+  });
+  // The last channel drives presence but must not be written back into frame or tooltip rows.
+  const channels = [...options.channels, { name: 'feature', field: presenceField }];
+  const series = pivotMapSeries(marked, { ...options, channels }, gaps, warn, periods);
+  return {
+    ...series,
+    options,
+    sourceRows: series.sourceRows.map((cells) => cells.map((row) => row && originals.get(row))),
+  };
+}
+
+/** Pivot the timed point layer using its placement channel for presence. */
+function pivotGeoPoints(
+  points: GeoMapPointsLayer,
+  identity: string,
+  time: MapSeriesOptions['time'],
+  gaps: PlaybackGaps,
+  warn: (message: string) => void,
+  periods: unknown[],
+): MapSeries {
+  const options = { identity, time, channels: pointChannels(points), noun: 'points' };
+  return points.feature
+    ? pivotFeaturePoints(points.data, points.feature.field, options, gaps, warn, periods)
+    : pivotMapSeries(points.data, options, gaps, warn, periods);
 }
 
 /**
@@ -84,14 +142,10 @@ export function planGeoPlayback(spec: unknown, warn: (message: string) => void):
       : null;
   const pointSeries =
     points && pointTime && points.key
-      ? pivotMapSeries(
-          points.data,
-          {
-            identity: points.key.field,
-            time: pointTime,
-            channels: pointChannels(points),
-            noun: 'points',
-          },
+      ? pivotGeoPoints(
+          points,
+          points.key.field,
+          pointTime,
           gaps,
           warn,
           featureTime ? parsedPeriodValues(data, featureTime) : [],
@@ -132,8 +186,19 @@ export function geoFrameSpec(plan: GeoPlan, t: number, holdPoints: boolean): unk
   const frame: Record<string, unknown> = { ...expanded };
   if (plan.features) frame.data = rowsAtPlayhead(plan.features, t, true);
   if (plan.points) {
+    const authored = expanded.points as GeoMapPointsLayer;
+    const points = plan.prepared.normalized.points;
+    const shape = points?.shape;
     frame.points = {
-      ...(expanded.points as GeoMapPointsLayer),
+      ...authored,
+      ...(points && shape && typeof shape === 'object'
+        ? {
+            shape: {
+              ...shape,
+              scale: { ...shape.scale, domain: pointShapeDomain(shape, points.data) },
+            },
+          }
+        : {}),
       data: rowsAtPlayhead(plan.points, t, !holdPoints),
     };
   }
@@ -155,5 +220,9 @@ export function geoPlaybackContext(
     if (mark.name) names.set(String(mark.id), mark.name);
   }
   const keys = new Map([...scales.featureIds].map(([key, id]) => [String(id), key]));
-  return { plan, scales, periodLabels, names, keys, locale: layout.theme.locale };
+  const pointMarks = layout.views?.flatMap((view) => view.pointMarks) ?? layout.pointMarks;
+  const spikeKeys = new Set(
+    pointMarks.filter(({ shape }) => shape === 'spike').map(({ key }) => key),
+  );
+  return { plan, scales, periodLabels, names, keys, spikeKeys, locale: layout.theme.locale };
 }

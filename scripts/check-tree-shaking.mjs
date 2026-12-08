@@ -62,13 +62,14 @@ const RESIDUE_ENTRIES = [
 
 /** Declarations that belong to charts; no other mount type may carry them. */
 const CHART_ONLY = ['barRenderer', 'lineRenderer', 'pieRenderer', 'validateChartSpec', 'expandChartSugar'];
+const MAP_SIZE_KEY_ONLY = ['measureGeoShapeSizeKey', 'layoutSizeSymbols'];
 /** Declarations that belong to one non-chart type each. */
 const OTHER_TYPES = {
   sankey: ['compileSankey', 'validateSankeySpec'],
   table: ['compileTableLayout', 'validateTableSpec'],
   graph: ['compileGraph', 'validateGraphSpec'],
   tilemap: ['compileTileMap', 'validateTileMapSpec'],
-  map: ['compileGeoMap', 'validateGeoMapSpec'],
+  map: ['compileGeoMap', 'validateGeoMapSpec', ...MAP_SIZE_KEY_ONLY],
   barlist: ['compileBarList', 'validateBarListSpec'],
 };
 const allBut = (...types) =>
@@ -95,8 +96,8 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
  * was set plus about 10%. `forbid` lists declarations that must not survive in
  * that bundle. Raise a budget on purpose, in the change that needs it.
  *
- * Chart bundles forbid nothing: `mark` is runtime data, so a chart needs every
- * chart renderer, and its validator is the generic one that knows every type.
+ * Charts need every chart renderer and the generic validator. Shaped map size
+ * keys belong only to geographic maps.
  */
 const IMPORT_BUDGETS = [
   {
@@ -131,14 +132,15 @@ const IMPORT_BUDGETS = [
   vanilla('createTable', kB(201), [...CHART_ONLY, ...allBut('table')]),
   vanilla('createBarList', kB(209), [...CHART_ONLY, ...allBut('barlist')]),
   vanilla('createGraph', kB(236), [...CHART_ONLY, ...allBut('graph')]),
-  vanilla('createTileMap', kB(255), [...CHART_ONLY, ...allBut('tilemap')]),
-  vanilla('createGeoMap', kB(440), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(866), []),
+  // Map budgets round the measured size up to the next 5 kB and add 5 kB.
+  vanilla('createTileMap', kB(260), [...CHART_ONLY, ...allBut('tilemap')]),
+  vanilla('createGeoMap', kB(470), [...CHART_ONLY, ...allBut('map')]),
+  vanilla('createChart', kB(866), MAP_SIZE_KEY_ONLY),
   wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(906), []),
+  wrapper('react', 'Chart', kB(906), MAP_SIZE_KEY_ONLY),
   wrapper('vue', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(906), []),
+  wrapper('vue', 'Chart', kB(906), MAP_SIZE_KEY_ONLY),
 ];
 
 function packageOf(inputPath) {

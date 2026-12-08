@@ -1,0 +1,257 @@
+---
+title: Find and load map boundaries
+description: Find a boundary file, match its shapes to the places in your table, and draw an OpenChart map.
+section: maps
+order: 1
+---
+
+import Demo from "../../../components/demo/Demo.astro";
+
+If your table has a place column, such as a state code or a ward name, you can use it to color the corresponding areas on a map. Keep one row per place with the number you want to show. You'll draw the map with your own boundary file.
+
+A boundary file holds shapes. Each shape is a **feature**, which can carry an ID and properties such as a name. OpenChart joins a row to a shape by matching the row's place value to the feature's ID. It then uses the row's numeric value to color the shape.
+
+GeoJSON and TopoJSON are two formats for storing the same shapes. A GeoJSON `FeatureCollection` is a plain list of features, each with its own coordinates. TopoJSON stores a shared border once and groups shapes into named `objects`, such as `states` and `counties`. OpenChart accepts either format in `geo.features`.
+
+## Find a file for your places
+
+| Need | Source | What you get |
+| --- | --- | --- |
+| US states, counties or the national outline | The `us-atlas` npm package | US Census Bureau cartographic boundaries as TopoJSON. Start with `states-10m.json` or `counties-10m.json`. |
+| World countries or land | The `world-atlas` npm package | Natural Earth TopoJSON at three levels of detail. Start with `countries-110m.json` for the fewest points. Use `50m` or `10m` for more detail. |
+| A country's provinces or states | [Natural Earth](https://www.naturalearthdata.com/) or [geoBoundaries](https://www.geoboundaries.org/) | Search for “Admin 1 States, Provinces” at Natural Earth and use the 1:10m layer, or look up the country's `ADM1` GeoJSON at geoBoundaries. |
+| US census tracts, places or ZIP code areas | [US Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) | Search Cartographic Boundary Files for “Census Tracts” or “Places.” Look under the 2020 tab for “ZIP Code Tabulation Areas,” the Census Bureau's approximations of ZIP code areas. |
+| Neighborhoods, wards, districts, police or school zones | The city's own open-data portal | Search for the local layer name, such as “police precincts” on [NYC Open Data](https://data.cityofnewyork.us/). Look for a GeoJSON export. |
+| Other boundaries | The agency that defines the areas | Search for the area name and “shapefile,” a set of files that stores shapes and their properties. Convert it to TopoJSON before loading it. |
+
+## Look inside the file
+
+Save this script as `inspect-boundaries.cjs` in your project. It reads the first two features in each TopoJSON object or in a GeoJSON feature collection. To try the atlas files, install them with `npm install us-atlas`. For a local file beside the script, pass a path such as `./wards.json`.
+
+```js title="inspect-boundaries.cjs"
+const { readFileSync } = require("node:fs");
+const file = JSON.parse(readFileSync(require.resolve(process.argv[2]), "utf8"));
+const groups = file.objects ?? { features: { geometries: file.features ?? [file] } };
+
+for (const [name, group] of Object.entries(groups)) {
+  const sample = (group.geometries ?? [group]).slice(0, 2);
+  console.log(name, JSON.stringify(sample.map(({ id, properties }) => ({ id, properties }))));
+}
+```
+
+```sh
+node inspect-boundaries.cjs us-atlas/states-10m.json
+node inspect-boundaries.cjs us-atlas/counties-10m.json
+```
+
+```text
+states [{"id":"01","properties":{"name":"Alabama"}},{"id":"02","properties":{"name":"Alaska"}}]
+nation [{}]
+
+counties [{"id":"04015","properties":{"name":"Mohave"}},{"id":"22105","properties":{"name":"Tangipahoa"}}]
+states [{"id":"04","properties":{"name":"Arizona"}},{"id":"22","properties":{"name":"Louisiana"}}]
+nation [{}]
+```
+
+The name at the start of each line is the value to put in `geo.objectKey` for a TopoJSON file. The sample also tells you what to match. In the states file, a two-digit code such as `"01"` matches the ID. If your table says `"Alabama"`, set `geo.idField` to `"name"` to match the `name` property.
+
+## Load the boundaries
+
+A spec is the object that tells OpenChart what to draw. Save the following function as `map-spec.ts` and put your table in `places.json` beside it. Use a JSON array with a `place` string and a numeric `value` in each row. For the US state examples, put two-digit state codes such as `"06"` in `place` and keep the quotes so the leading zero survives.
+
+```ts title="map-spec.ts"
+import type { DataRow, GeoMapSpec } from "@opendata-ai/openchart-core";
+
+type BoundarySettings = Omit<GeoMapSpec["geo"], "features">;
+
+export function mapSpec(
+  features: unknown,
+  rows: DataRow[],
+  settings: BoundarySettings = {},
+): GeoMapSpec {
+  return {
+    type: "map",
+    geo: { ...settings, features },
+    data: rows,
+    encoding: {
+      key: { field: "place", type: "nominal" },
+      color: { field: "value", type: "quantitative", title: "Value" },
+    },
+  };
+}
+```
+
+### Import a package file
+
+A bundler such as Vite reads the JSON import when it builds your app. This spec selects the state outlines from the installed `us-atlas` package. Pass it to `createGeoMap` or to the React `GeoMap` component as shown below.
+
+```ts
+import boundaries from "us-atlas/states-10m.json";
+import { mapSpec } from "./map-spec";
+import rows from "./places.json";
+
+export const spec = mapSpec(boundaries, rows, {
+  objectKey: "states",
+  projection: "albersUsa",
+});
+```
+
+### Fetch a file your site hosts
+
+Place `states-10m.json` where your server serves it at `/states-10m.json`. In Vite that means putting it in `public/`. Run this module in a bundled app without a framework. Areas with a matching row take on a color, and areas without a row stay gray.
+
+```ts title="main.ts"
+import "@opendata-ai/openchart-core/styles.css";
+import { createGeoMap } from "@opendata-ai/openchart-vanilla";
+import { mapSpec } from "./map-spec";
+import rows from "./places.json";
+
+const container = document.createElement("div");
+container.style.height = "400px";
+document.body.append(container);
+
+try {
+  const response = await fetch("/states-10m.json");
+  if (!response.ok) throw new Error(`Could not load boundaries (HTTP ${response.status}).`);
+  const boundaries = await response.json();
+  createGeoMap(container, mapSpec(boundaries, rows, {
+    objectKey: "states",
+    projection: "albersUsa",
+  }));
+} catch (cause) {
+  container.textContent = cause instanceof Error ? cause.message : String(cause);
+  console.error(cause);
+}
+```
+
+In React, keep the fetched boundaries in state. The first render shows a loading message. Once the file arrives, `GeoMap` gets a spec with shapes to draw.
+
+```tsx title="StateMap.tsx"
+import "@opendata-ai/openchart-core/styles.css";
+import { GeoMap } from "@opendata-ai/openchart-react";
+import { useEffect, useState } from "react";
+import { mapSpec } from "./map-spec";
+import rows from "./places.json";
+
+export function StateMap() {
+  const [loaded, setLoaded] = useState<{ boundaries: unknown } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const request = new AbortController();
+
+    async function loadBoundaries() {
+      const response = await fetch("/states-10m.json", { signal: request.signal });
+      if (!response.ok) throw new Error(`Could not load boundaries (HTTP ${response.status}).`);
+      const boundaries = await response.json();
+      if (!request.signal.aborted) setLoaded({ boundaries });
+    }
+
+    loadBoundaries().catch((cause: unknown) => {
+      if (request.signal.aborted) return;
+      setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => request.abort();
+  }, []);
+
+  if (error) return <p role="alert">{error}</p>;
+  if (!loaded) return <p>Loading map boundaries…</p>;
+
+  return <GeoMap style={{ height: 400 }} spec={mapSpec(loaded.boundaries, rows, {
+    objectKey: "states",
+    projection: "albersUsa",
+  })} />;
+}
+```
+
+### Load a file you converted
+
+If you converted a city file to `wards.json`, import that file in place of the atlas. This example assumes each ward has a `name` property and your table uses those names in `place`. With one TopoJSON object, you can leave out `objectKey`.
+
+```ts
+import { mapSpec } from "./map-spec";
+import rows from "./places.json";
+import boundaries from "./wards.json";
+
+export const spec = mapSpec(boundaries, rows, { idField: "name" });
+```
+
+### Select a TopoJSON object
+
+These three views use the same reduced copy of `us-atlas/counties-10m.json`. Open **Code** on each to see how `geo.objectKey` picks the shapes and how the population rows change to match them. This copy adds an ID to the national outline and keeps only three states and Vermont's counties in the other objects.
+
+<Demo id="maps/boundaries-nation" />
+
+<Demo id="maps/boundaries-states" />
+
+<Demo id="maps/boundaries-counties" />
+
+## Join your table to the shapes
+
+Set `encoding.key.field` to your table's place column. In the Vermont county map it is `"place"`, which contains five-digit FIPS codes, the US government's numeric identifiers for areas. The atlas stores these codes as strings in feature IDs, so the default `geo.idField` of `"id"` makes the match.
+
+If your table uses state names, keep `encoding.key.field` pointing at that column and set `geo.idField: "name"`. In the next map, the row whose `place` is `"Virginia"` gets matched to the shape whose `properties.name` is `"Virginia"`.
+
+<Demo id="maps/boundaries-by-name" />
+
+The `UNMATCHED_DATA_KEYS` warning lists row keys that matched no shape. A spreadsheet may have dropped the zero from `"06"`, leaving `6`. A name may differ, such as “United States” and “United States of America.” A boundary file can also predate a real change, such as Connecticut's switch from counties to planning regions for Census reporting. Compare the warning's keys to the file and use matching codes or names from the same boundary edition as your data.
+
+## Convert and shrink a downloaded file
+
+Simplification removes points along a border while keeping its outline recognizable at the size you intend to draw it. Browsers have to transfer and draw those points, so extra detail slows the page down. For scale, the installed `us-atlas/counties-10m.json` is already simplified, and decoding its county shapes as GeoJSON produces about 3 MB of JSON. Start with a target of a few hundred kilobytes for a web map and check that the smallest places you need still show up.
+
+Mapshaper is a tool for editing and converting boundary files. Unzip a shapefile and keep its companion files together, including the `.dbf` that holds the names and codes. Run this command in that folder, with your own input filename. It keeps 10% of the removable points and preserves at least one ring per feature.
+
+```sh
+npx mapshaper in.shp -simplify 10% keep-shapes -o format=topojson out.json
+```
+
+For a large GeoJSON file, supply its filename in place of `in.shp`. Check the output with the inspection script before using it. If your input uses projected coordinates and you want longitude and latitude, see `-proj wgs84` in the [mapshaper command reference](https://mapshaper.org/docs/reference.html) before simplifying.
+
+OpenChart can also convert GeoJSON to TopoJSON once when you load the file. Use this when you already have GeoJSON of a suitable size and want to reuse the topology across maps. This example uses a hosted ward file with the same names as `places.json`.
+
+```ts
+import { toMapTopology } from "@opendata-ai/openchart-vanilla";
+import { mapSpec } from "./map-spec";
+import rows from "./places.json";
+
+const response = await fetch("/wards.geojson");
+if (!response.ok) throw new Error(`Could not load wards (HTTP ${response.status}).`);
+const idField = "name";
+const topology = toMapTopology(await response.json(), { idField });
+export const spec = mapSpec(topology, rows, { idField });
+```
+
+The React, Vue and Svelte packages export `toMapTopology` as well. Import it from the package you render with.
+
+Winding is the order in which points go around a polygon, and OpenChart repairs that order by default for geographic coordinates so the map fills the intended side of the border. Set `geo.rewind: false` for a shape that really covers more than half the globe, and pass `rewind: false` to `toMapTopology` too if you convert it before making the spec.
+
+## Pick a projection
+
+A projection turns positions on the globe into positions on a flat map. Leave out `geo.projection` to let OpenChart infer one from the file's coordinate bounds. Bounds beyond 180.5° east or west or 90.5° north or south get `"identity"`. A span of more than 200 degrees of longitude gets `"equalEarth"`. Bounds inside OpenChart's US envelope (180.5°W to 64.5°W and 17.5°N to 72°N) get `"albersUsa"` and other measured regional bounds get `"conicEqualArea"`. With no measurable bounds the default is `"albersUsa"`.
+
+Name `"albersUsa"` for the unprojected `us-atlas` states and counties files. Alaska's Aleutian Islands cross the 180-degree meridian, so the full file's longitude span looks global to the inference rule. For a single country away from the equator, `"conicEqualArea"` preserves relative area and fits the country, even if you drew it from a larger file.
+
+Use `"identity"` when the boundary file already has pixel coordinates. The `-albers-` files in `us-atlas` have already been projected, so OpenChart scales and positions their shapes without projecting them again. This map uses `states-albers-10m.json`.
+
+<Demo id="maps/boundaries-identity" />
+
+## When the map comes out wrong
+
+To see engine warnings while debugging, import `compileGeoMap` from `@opendata-ai/openchart-engine` and read `compileGeoMap(spec, { width: 640, height: 400, dev: true }).warnings`. An invalid spec can throw an error before it returns a layout.
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Blank frame | `GEO_VIEW_OBJECT` is an error for a missing object name. `NULL_PROJECTION` warns when a projection drops shapes, such as territories on `"albersUsa"`. | Check `geo.objectKey` against the file. If the shapes were dropped, use a projection that covers them, such as `"equalEarth"`. |
+| Every region is gray | `UNMATCHED_DATA_KEYS` reports rows with no shape. `UNMATCHED_FEATURES` reports shapes with no row. | Check the field named by `encoding.key` and compare its values to the IDs or properties in the file. |
+| The map is a tiny speck | A distant shape or an oversized fit object stretches the bounds. In dev mode, `PROJECTION_INFERRED` can also help you spot coordinates outside the expected range when it reports `"identity"`. | Inspect the file and remove shapes outside the intended area. If you set `geo.fitObjectKey`, check which object it uses to size the map. |
+| One region fills the frame | An exterior ring wound the wrong way can fill the globe outside the region. `INVERTED_WINDING` can report this in dev mode. | Leave winding repair enabled for geographic shapes smaller than a hemisphere. |
+| The page is slow | The boundary file has more detail than the map can show. Check its size in the browser's Network panel. | Keep only the areas you need and simplify the outlines before serving the file. |
+
+## Where to go next
+
+The [County and city maps](/docs/maps/county-map/) guide shows how to use the county file for a state or metro area.
+
+- [Choropleth](/docs/maps/choropleth/) shows how to color areas by a value.
+- [Symbol map](/docs/maps/symbol-map/) places points on top of the boundaries.
+- [Geographic labels](/docs/maps/geographic-labels/) shows how to name places on the map.

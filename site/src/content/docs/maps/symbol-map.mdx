@@ -1,41 +1,77 @@
 ---
 title: Symbol map
-description: Place sized and colored circles on a map by longitude and latitude, alone on a basemap or over a choropleth.
+description: Place symbols on regions or at coordinates, alone on a basemap or over a choropleth.
 section: maps
-order: 2
+order: 4
 ---
 
 import Demo from "../../../components/demo/Demo.astro";
 
-A symbol map puts a circle on each place, sized by a value. It suits totals, such as an economy's output or a country's population, because the circle's area carries the number and the size of the region underneath does not.
+By default, a symbol map puts a circle on each place, sized by a value. It suits totals, such as an economy's output or a country's population, because the circle's area carries the number and the size of the region underneath does not.
 
 Use a [choropleth](/docs/maps/choropleth/) for rates and shares that belong to a whole region, and a [bubble chart](/docs/correlation/bubble/) when position should carry two more numbers instead of a location.
 
 ## A basic symbol map
 
-Symbols go in the `points` layer of a `"map"` spec: its own `data`, and `longitude` and `latitude` channels naming the coordinate fields. `size` maps a number to the circle's area, so the radius grows with its square root, and a size key of nested circles explains the scale. With a points layer the map needs no data of its own: `data: []` and no `color` channel draw the states as a plain basemap.
+Symbols go in the `points` layer of a `"map"` spec, which has its own `data`. `size` maps a number to the circle's area, so the radius grows with its square root, and a size key of nested circles explains the scale. With a points layer the map needs no data of its own: `data: []` and no `color` channel draw the states as a plain basemap.
+
+### Place points on regions
+
+Set `points.feature` to the field that holds each row's region id. OpenChart matches it using `geo.idField` and places the symbol at an interior point of the region. The GDP rows use state FIPS codes and need no coordinates.
 
 <Demo id="maps/symbol-basic" />
 
-These datasets name states and countries without coordinates, so each symbol sits at the center of its state's outline, worked out from the same atlas the map draws. The [choropleth page](/docs/maps/choropleth/#passing-the-geography) shows how to pass an atlas in your own code. Larger circles draw first, so a small one is never hidden behind a large one.
+The [choropleth page](/docs/maps/choropleth/#passing-the-geography) shows how to pass an atlas in your own code. Larger circles draw first, so a small one is never hidden behind a large one.
+
+### Place points at coordinates
+
+Use `points.longitude` and `points.latitude` for exact locations such as weather stations, or when several points in one region need distinct positions. Supply both coordinate fields or `points.feature`.
+
+Use the event rows in `points.data` and point `points.longitude.field` at `lon` and `points.latitude.field` at `lat`. Each circle sits at the epicenter, the spot on Earth's surface above where the earthquake began, so events offshore appear at sea.
+
+Magnitude uses a logarithmic scale to express a wide range of wave amplitudes, so circle area shows the amplitude implied by each event's magnitude relative to a magnitude 5.5 earthquake. [U.S. Geological Survey](https://www.usgs.gov/programs/earthquake-hazards/earthquake-magnitude-energy-release-and-shaking-intensity)
+
+<Demo id="maps/symbol-earthquakes" />
 
 ## Color as a second value
 
 `color` on the points layer maps a second field to the fill, with its own legend and a scale separate from any region colors. Here size is GDP and color is population. `legend.position: "bottom-right"` puts the color legend and the size key in the right-hand gutter, aligned to the bottom.
 
-<Demo id="maps/symbol-color" tabs={false} />
+Try the [state circles colored by population](/docs/maps/choose-a-map/#i-have-a-population-total-for-each-state).
 
 ## A world symbol map
 
-The same layer works on a world map. Here the basemap is the `land` object of `world-atlas`, all land as one shape with no country borders. `projection: "equalEarth"` keeps areas true to size.
+The same layer works on a world map. Here the basemap is the `countries` object of `world-atlas`, with `geo.idField: "name"` to match points to countries by name. `projection: "equalEarth"` keeps areas true to size.
 
-<Demo id="maps/symbol-world" tabs={false} />
+Try the [world population circles](/docs/maps/choose-a-map/#i-have-a-population-total-for-each-state).
 
 ## Symbols over a choropleth
 
 A spec can carry both layers: `data` and the `color` channel color the regions, and the points layer draws on top. Each layer keeps its own legend, so a rate per state and a total per state read together.
 
 <Demo id="maps/symbol-over-choropleth" />
+
+## Point shapes
+
+### Use one shape
+
+Set `points.shape: "square"` to draw squares for the entire layer. The square's area carries the value, and the size key uses squares too.
+
+Each square shows a state total made by adding its July 2024 county population estimates.
+
+<Demo id="maps/symbol-square" />
+
+### Assign a shape by category
+
+Set `points.shape` to a nominal channel to give each category its own shape. Here `scale.domain` lists growth and decline, and `scale.range` pairs them with circles and diamonds. The legend shows which shape goes with each category.
+
+<Demo id="maps/symbol-shape-channel" />
+
+### Use spikes where circles overlap
+
+Set `points.shape: "spike"` to draw a narrow triangle whose height carries the value. In the New York City area, the points for neighboring counties sit so close together that circles would overlap. The narrow spikes show county populations, and you can zoom in to see where individual spikes begin.
+
+<Demo id="maps/symbol-spikes" />
 
 ## Over time
 
@@ -47,7 +83,9 @@ A spec can carry both layers: `data` and the `color` channel color the regions, 
 | --- | --- |
 | `points.data` | The rows for the symbols, separate from the map's own `data`. |
 | `points.longitude`, `points.latitude` | The fields holding each symbol's coordinates. |
-| `points.size` | A number mapped to circle area. |
+| `points.feature` | The field holding the region id to match using `geo.idField`. |
+| `points.size` | A number mapped to symbol area or spike height. |
+| `points.shape` | A fixed shape name or a channel that assigns shapes by category. |
 | `points.color` | A field mapped to fill, nominal or quantitative, with its own scale. |
 | `points.key` | A stable id for each symbol, used for events and to match symbols across updates. Required with `points.time`. |
 | `points.time` | The period field the layer plays through. |

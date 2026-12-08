@@ -2902,6 +2902,10 @@
           "type": "number",
           "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
         },
+        "domainMid": {
+          "type": "number",
+          "description": "The value a diverging color scale is centered on, such as 50 for a vote share or a national rate. Read by quantitative map color channels with a diverging scheme or an authored range; the neutral color sits at this value."
+        },
         "type": {
           "$ref": "#/definitions/ScaleType",
           "description": "Scale type override. Usually inferred from field type."
@@ -5433,6 +5437,10 @@
                       "type": "number",
                       "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
                     },
+                    "domainMid": {
+                      "type": "number",
+                      "description": "The value a diverging color scale is centered on, such as 50 for a vote share or a national rate. Read by quantitative map color channels with a diverging scheme or an authored range; the neutral color sits at this value."
+                    },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
                       "description": "Scale type override. Usually inferred from field type."
@@ -5529,6 +5537,10 @@
                     "domainMax": {
                       "type": "number",
                       "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
+                    },
+                    "domainMid": {
+                      "type": "number",
+                      "description": "The value a diverging color scale is centered on, such as 50 for a vote share or a national rate. Read by quantitative map color channels with a diverging scheme or an authored range; the neutral color sits at this value."
                     },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
@@ -5627,6 +5639,10 @@
                       "type": "number",
                       "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
                     },
+                    "domainMid": {
+                      "type": "number",
+                      "description": "The value a diverging color scale is centered on, such as 50 for a vote share or a national rate. Read by quantitative map color channels with a diverging scheme or an authored range; the neutral color sits at this value."
+                    },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
                       "description": "Scale type override. Usually inferred from field type."
@@ -5723,6 +5739,10 @@
                     "domainMax": {
                       "type": "number",
                       "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
+                    },
+                    "domainMid": {
+                      "type": "number",
+                      "description": "The value a diverging color scale is centered on, such as 50 for a vote share or a national rate. Read by quantitative map color channels with a diverging scheme or an authored range; the neutral color sits at this value."
                     },
                     "type": {
                       "$ref": "#/definitions/ScaleType",
@@ -16563,15 +16583,19 @@
           }
         },
         "features": {
-          "description": "TopoJSON topology object. User imports this from us-atlas, world-atlas, or their own source."
+          "description": "The map's boundaries: a TopoJSON topology (us-atlas, world-atlas, your own), or a GeoJSON FeatureCollection, Feature or geometry."
+        },
+        "rewind": {
+          "type": "boolean",
+          "description": "Reverse rings wound the wrong way for the projection, which most GeoJSON files need. Defaults to true. Set false only for a polygon that really is larger than a hemisphere."
         },
         "idField": {
           "type": "string",
           "description": "Field in the TopoJSON feature properties to use as the join key. Defaults to 'id'."
         },
         "projection": {
-          "$ref": "#/definitions/GeoMapProjection",
-          "description": "Map projection. Inferred from the topology when omitted: pre-projected coordinates get 'identity', a near-global longitude span gets the equal-area 'equalEarth', anything else gets 'albersUsa'."
+          "$ref": "#/definitions/GeoMapProjectionSpec",
+          "description": "Map projection, by name or with parameters. Inferred from the topology when omitted: pre-projected coordinates get 'identity', a near-global longitude span gets the equal-area 'equalEarth', a region inside the area 'albersUsa' draws gets 'albersUsa', and any other region gets 'conicEqualArea'."
         },
         "focus": {
           "anyOf": [
@@ -16661,7 +16685,8 @@
           "type": "number"
         },
         "projection": {
-          "$ref": "#/definitions/GeoMapProjection"
+          "$ref": "#/definitions/GeoMapProjectionSpec",
+          "description": "Defaults to the main projection's type, with parameters derived from the inset's features."
         },
         "removeFromMain": {
           "type": "boolean",
@@ -16687,15 +16712,83 @@
       ],
       "additionalProperties": false
     },
+    "GeoMapProjectionSpec": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/GeoMapProjection"
+        },
+        {
+          "$ref": "#/definitions/GeoMapProjectionConfig"
+        }
+      ],
+      "description": "A projection by name, or with its parameters."
+    },
     "GeoMapProjection": {
       "type": "string",
       "enum": [
         "albersUsa",
         "mercator",
         "equalEarth",
-        "identity"
+        "identity",
+        "conicEqualArea",
+        "conicConformal",
+        "azimuthalEqualArea",
+        "naturalEarth1"
       ],
-      "description": "Supported map projections."
+      "description": "Supported map projections. `identity` draws pre-projected coordinates as they are; `albersUsa` is the United States composite; the conics suit a country or region, `azimuthalEqualArea` a continent, `equalEarth` and `naturalEarth1` the world."
+    },
+    "GeoMapProjectionConfig": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/GeoMapProjection",
+          "description": "Projection name."
+        },
+        "rotate": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ],
+          "description": "Rotation in degrees: [lambda, phi] or [lambda, phi, gamma]."
+        },
+        "parallels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "The two standard parallels in degrees. Conic projections only."
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Projection center as [longitude, latitude] in degrees."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "A projection with its parameters. Anything left out is derived from the geometry the map is fitted to. `identity` and `albersUsa` take no parameters."
     },
     "GeoMapFocus": {
       "anyOf": [
@@ -16858,11 +16951,15 @@
         },
         "longitude": {
           "$ref": "#/definitions/EncodingChannel",
-          "description": "Field holding longitude (x coordinate)."
+          "description": "Field holding longitude (x coordinate). Required unless `feature` places the points."
         },
         "latitude": {
           "$ref": "#/definitions/EncodingChannel",
-          "description": "Field holding latitude (y coordinate)."
+          "description": "Field holding latitude (y coordinate). Required unless `feature` places the points."
+        },
+        "feature": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "Field holding a region id. Each row is drawn at the interior anchor of the feature it matches (by `geo.idField`, the way the choropleth join matches), so region-level data needs no coordinates. Use instead of `longitude` and `latitude`, never with them."
         },
         "size": {
           "$ref": "#/definitions/EncodingChannel",
@@ -16871,6 +16968,17 @@
         "color": {
           "$ref": "#/definitions/EncodingChannel",
           "description": "Optional color encoding (nominal or quantitative). Independent scale from choropleth."
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/GeoMapPointShape"
+            },
+            {
+              "$ref": "#/definitions/EncodingChannel"
+            }
+          ],
+          "description": "Symbol shape. A name applies to every point; a nominal or ordinal channel gives each category its own shape (`circle`, `square`, `diamond`, `triangle` in first-seen order, or `scale.range` paired with `scale.domain`). Default `'circle'`."
         },
         "text": {
           "$ref": "#/definitions/EncodingChannel",
@@ -16908,12 +17016,21 @@
         }
       },
       "required": [
-        "data",
-        "longitude",
-        "latitude"
+        "data"
       ],
       "additionalProperties": false,
       "description": "Point/symbol layer rendered above choropleth features."
+    },
+    "GeoMapPointShape": {
+      "type": "string",
+      "enum": [
+        "circle",
+        "square",
+        "diamond",
+        "triangle",
+        "spike"
+      ],
+      "description": "Symbol drawn for a map point. The closed shapes (`circle`, `square`, `diamond`, `triangle`) are sized by area, so the size channel reads the same across them. A `spike` is a narrow triangle standing on the point whose height carries the size channel."
     },
     "GeoCallout": {
       "type": "object",
