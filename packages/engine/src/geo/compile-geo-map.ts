@@ -421,7 +421,10 @@ function compileGeoMapImpl(
     : undefined;
   const objectKey = primary.objectKey;
   const geoCollection = primary.collection;
-  const geoFeatures = geoCollection.features.filter(({ geometry }) => hasRegionGeometry(geometry));
+  // A feature with no geometry still joins its row; points and lines are not regions.
+  const geoFeatures = geoCollection.features.filter(
+    ({ geometry }) => geometry === null || hasRegionGeometry(geometry),
+  );
   const insetSelection = viewSources
     ? selectGeoInsetFeatures(geoFeatures, mapSpec.geo.insets ?? [])
     : undefined;

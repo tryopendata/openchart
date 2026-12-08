@@ -39,6 +39,7 @@ type GeoJSONSource = FeatureCollection | Feature | Geometry;
 type BoundarySource = Topology | GeoJSONSource;
 
 const HEMISPHERE_AREA = 2 * Math.PI;
+const DEGENERATE_RING_AREA = 1e-12;
 let topologyCache: WeakMap<object, Map<string, ResolvedMapTopology>> | undefined;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -145,13 +146,32 @@ export function geoJSONFeatureId(
   return isFeatureId(propertyId) ? propertyId : String(index);
 }
 
+/** Area of one ring taken alone as a polygon's exterior, in steradians. */
+function ringArea(ring: Position[]): number {
+  return geoArea({ type: 'Polygon', coordinates: [ring] } satisfies Polygon);
+}
+
+/**
+ * Reverse the rings of one polygon that are wound the wrong way for d3-geo.
+ *
+ * An exterior alone over a hemisphere is wrong-way only when the whole polygon is
+ * too: a polar cap is stored as a ring around the pole with the coastline as its
+ * hole, and that polygon is already right. A hole is wrong-way when it alone is
+ * under a hemisphere. A ring collapsed to a point has no direction and is left.
+ */
 function rewindPolygon(rings: Position[][]): Position[][] {
+  const [exterior] = rings;
+  if (!exterior) return rings;
+  const exteriorInverted = ringArea(exterior) > HEMISPHERE_AREA;
+  if (
+    exteriorInverted &&
+    geoArea({ type: 'Polygon', coordinates: rings } satisfies Polygon) <= HEMISPHERE_AREA
+  )
+    return rings;
   const repaired = rings.map((ring, index) => {
-    const polygon: Polygon = { type: 'Polygon', coordinates: [ring] };
-    const area = geoArea(polygon);
-    return (index === 0 ? area > HEMISPHERE_AREA : area < HEMISPHERE_AREA)
-      ? [...ring].reverse()
-      : ring;
+    if (index === 0) return exteriorInverted ? [...ring].reverse() : ring;
+    const area = ringArea(ring);
+    return area > DEGENERATE_RING_AREA && area < HEMISPHERE_AREA ? [...ring].reverse() : ring;
   });
   return repaired.some((ring, i) => ring !== rings[i]) ? repaired : rings;
 }

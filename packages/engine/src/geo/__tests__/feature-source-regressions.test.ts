@@ -1,5 +1,9 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { geoArea } from 'd3-geo';
+import { feature as topoFeature } from 'topojson-client';
+import usStates from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
+import worldCountries from 'world-atlas/countries-110m.json';
 import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
@@ -112,5 +116,84 @@ describe('map boundary regressions', () => {
       }),
     ]);
     expect(warnings).toContain(diagnostics[0].message);
+  });
+});
+
+describe('winding repair on real boundary files', () => {
+  // A polar cap the way atlases store it: a ring around the pole, with the coastline as its hole.
+  const aroundPole = [180, 90, 0, -90, -180].map((lon) => [lon, -89.9]);
+  const coastline = [-180, -90, 0, 90, 180].map((lon) => [lon, -70]);
+  const polarCap = {
+    type: 'Feature' as const,
+    id: 'AQ',
+    properties: {},
+    geometry: { type: 'Polygon' as const, coordinates: [aroundPole, coastline] },
+  };
+
+  it('leaves a polar cap stored as a pole ring with a coastline hole as it is', () => {
+    expect(geoArea(polarCap)).toBeLessThan(2 * Math.PI);
+    const { topology, rewound } = resolveMapTopology(collection(polarCap));
+    expect(rewound).toEqual([]);
+    const decoded = topoFeature(topology, topology.objects.features);
+    expect(geoArea(decoded)).toBeCloseTo(geoArea(polarCap), 9);
+  });
+
+  it('leaves a hole that has collapsed to a point alone', () => {
+    const france = boxFeature(FRANCE);
+    const point = [2, 47];
+    const withCollapsedHole = {
+      ...france,
+      geometry: {
+        ...france.geometry,
+        coordinates: [...france.geometry.coordinates, [point, point, point, point]],
+      },
+    };
+    expect(resolveMapTopology(collection(withCollapsedHole)).rewound).toEqual([]);
+  });
+
+  it.each([
+    ['us-atlas states', usStates],
+    ['world-atlas countries', worldCountries],
+  ])('returns the %s topology unchanged with nothing repaired', (_name, atlas) => {
+    const resolved = resolveMapTopology(atlas);
+    expect(resolved.rewound).toEqual([]);
+    expect(resolved.topology).toBe(atlas);
+  });
+
+  it('joins a row to a feature that has no geometry instead of reporting its key unmatched', () => {
+    const topology = {
+      type: 'Topology',
+      objects: {
+        regions: {
+          type: 'GeometryCollection',
+          geometries: [
+            { type: null, id: 'A' },
+            { type: 'Polygon', id: 'B', arcs: [[0]] },
+          ],
+        },
+      },
+      arcs: [
+        [
+          [0, 45],
+          [0, 50],
+          [5, 50],
+          [5, 45],
+          [0, 45],
+        ],
+      ],
+    };
+    const layout = compileGeoMap(
+      {
+        ...mapSpec(topology),
+        geo: { features: topology, projection: 'mercator' },
+        data: [
+          { id: 'A', value: 1 },
+          { id: 'B', value: 2 },
+        ],
+      },
+      { width: 400, height: 300 },
+    );
+    expect(layout.warnings.map((warning) => warning.code)).not.toContain('UNMATCHED_DATA_KEYS');
+    expect(layout.features.map((feature) => feature.id)).toEqual(['B']);
   });
 });
