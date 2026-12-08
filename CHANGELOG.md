@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `createChart` takes an `onWarn` option. Compile warnings from the first render, `update()`, resizes and font reloads go to it instead of the console. Each sink function dedupes deprecation messages on its own, so a fresh function per mount reports them again.
+- `expandSpecSugar` is exported from `@opendata-ai/openchart-engine`, for hosts that validate a spec the way `compileChart` does (expand, then `validateSpec`).
+
+### Changed
+
+- `validateSpec` rejects spec colors and theme font stacks that contain `;`, `{`, `}`, `\`, `<`, `>`, `@`, `/*` or a resource function such as `url(` or `image-set(`, with `INVALID_VALUE` at the field's path. Named, hex, `rgb()`, `hsl()`, `oklch()`, `color-mix()`, `transparent`, `currentColor` and `var()` colors are unaffected. A spec carrying CSS in a color no longer reaches the renderers.
+- Table image cells accept `https:`, `http:`, `data:image/` and relative URLs. Any other scheme, and protocol-relative `//host` URLs, are validation errors at the row's path.
+- Tooltip and graph legend swatches set their color through the element's style object rather than an HTML string, so a value the browser rejects is dropped instead of parsed.
+
 ## [9.14.0] - 2026-12-08
 
 ### Added
