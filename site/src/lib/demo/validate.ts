@@ -25,22 +25,50 @@ function describeProblem({ path, message, suggestion }: ValidationError): string
   return `- ${where}: ${message}${suggestion ? ` ${suggestion}` : ""}`;
 }
 
+/** Everything wrong with a spec, plus the race preparation error behind a race data problem. */
+export type SpecFindings = {
+  problems: ValidationError[];
+  /** The error `prepareRace` threw, when the only problem is the race data. */
+  raceFailure?: unknown;
+};
+
+/**
+ * Judges a spec like the library: `validateSpec`, then for a valid race the
+ * data rules `prepareRace` enforces, which a state spec otherwise meets only when it mounts.
+ */
+export function findSpecProblems(spec: unknown): SpecFindings {
+  const { valid, errors } = validateSpec(spec);
+  if (!valid) return { problems: errors };
+  if (!isRaceSpec(spec)) return { problems: [] };
+  try {
+    prepareRace(spec, {});
+    return { problems: [] };
+  } catch (raceFailure) {
+    const message = raceFailure instanceof Error ? raceFailure.message : String(raceFailure);
+    return {
+      problems: [{ path: "", code: "INVALID_VALUE", message, suggestion: "" }],
+      raceFailure,
+    };
+  }
+}
+
+/** Every validation problem in a spec, with a race data failure as one INVALID_VALUE at the root. */
+export function collectSpecProblems(spec: unknown): ValidationError[] {
+  return findSpecProblems(spec).problems;
+}
+
 /**
  * Checks a demo spec.
  *
- * @throws {InvalidDemoError} When the spec is not a valid VizSpec.
+ * @throws {InvalidDemoError} When the spec is not a valid VizSpec, or a race's data
+ *   breaks a rule `prepareRace` enforces (that error is the `cause`).
  */
 export function validateDemo(id: string, spec: unknown): void {
-  const { valid, errors } = validateSpec(spec);
-  if (!valid) throw new InvalidDemoError(id, errors);
-  if (!isRaceSpec(spec)) return;
-  // State specs don't get a static render. Check the data rules here for every race.
-  try {
-    prepareRace(spec, {});
-  } catch (cause) {
-    const message = cause instanceof Error ? cause.message : String(cause);
-    throw new InvalidDemoError(id, [{ path: "", code: "INVALID_VALUE", message, suggestion: "" }], {
-      cause,
-    });
-  }
+  const { problems, raceFailure } = findSpecProblems(spec);
+  if (problems.length === 0) return;
+  throw new InvalidDemoError(
+    id,
+    problems,
+    raceFailure === undefined ? undefined : { cause: raceFailure },
+  );
 }
