@@ -27,6 +27,7 @@
     "astro": "^7.4.13",
     "d3-geo": "3.1.1",
     "gsap": "^3.15.1",
+    "jsonc-parser": "^3",
     "posthog-js": "^1.453.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
