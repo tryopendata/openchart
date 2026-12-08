@@ -193,7 +193,7 @@ describe.each(['features', 'points'])('map color on %s', (layer) => {
       {
         path: `${path}/exponent`,
         code,
-        message: 'Use a finite numeric power exponent above zero.',
+        message: `Power exponent for "${layer === 'features' ? 'rate' : 'volume'}" must be a finite number above zero.`,
         suggestion: 'Correct or omit this scale setting.',
       },
     ]);

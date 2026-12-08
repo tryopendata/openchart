@@ -35,13 +35,13 @@ function parsesRampColor(entry: string): boolean {
   return interpolate(start, entry)(0) !== entry;
 }
 
-function checkRampRange(range: unknown, path: string, errors: ValidationError[]) {
+function checkRampRange(range: unknown, field: string, path: string, errors: ValidationError[]) {
   if (range === undefined) return;
   if (!Array.isArray(range) || range.findIndex((entry) => typeof entry !== 'string') >= 0) {
     errors.push({
       path,
       code: 'INVALID_TYPE',
-      message: 'Use an array of color strings for range.',
+      message: `Color range for "${field}" must be an array of color strings.`,
       suggestion: 'Correct or omit this scale setting.',
     });
     return;
@@ -58,11 +58,12 @@ function checkRampRange(range: unknown, path: string, errors: ValidationError[])
 
 function checkMapColorFields(
   scale: Record<string, unknown>,
+  field: string,
   path: string,
   errors: ValidationError[],
 ) {
   const { type, domainMin, domainMax, range, exponent } = scale;
-  checkRampRange(range, `${path}/range`, errors);
+  checkRampRange(range, field, `${path}/range`, errors);
   if (
     type === 'pow' &&
     exponent !== undefined &&
@@ -71,42 +72,47 @@ function checkMapColorFields(
     errors.push({
       path: `${path}/exponent`,
       code: Number.isFinite(exponent) ? 'INVALID_VALUE' : 'INVALID_TYPE',
-      message: 'Use a finite numeric power exponent above zero.',
+      message: `Power exponent for "${field}" must be a finite number above zero.`,
       suggestion: 'Correct or omit this scale setting.',
     });
   if ([domainMin, domainMax].some((end) => end !== undefined && !Number.isFinite(end))) {
     errors.push({
       path,
       code: 'INVALID_TYPE',
-      message: 'Use finite numbers for domainMin and domainMax.',
+      message: `domainMin and domainMax for "${field}" must be finite numbers.`,
       suggestion: 'Correct or omit this scale setting.',
     });
     return;
   }
-  if (mapColorBoundsOutOfOrder(scale, true)) reportColorBoundsOrder(path, errors);
+  checkColorBoundsOrder(scale, true, field, path, errors);
 }
 
-function mapColorBoundsOutOfOrder(scale: Record<string, unknown>, continuous: boolean): boolean {
+function checkColorBoundsOrder(
+  scale: Record<string, unknown>,
+  continuous: boolean,
+  field: string,
+  path: string,
+  errors: ValidationError[],
+): boolean {
   const domain = mapColorDomain(scale.domain);
   const { domainMin, domainMax } = scale;
-  return (
-    (domain !== undefined && domain[0] > domain[1]) ||
-    (continuous &&
-      typeof domainMin === 'number' &&
-      Number.isFinite(domainMin) &&
-      typeof domainMax === 'number' &&
-      Number.isFinite(domainMax) &&
-      domainMin >= domainMax)
-  );
-}
-
-function reportColorBoundsOrder(path: string, errors: ValidationError[]) {
-  errors.push({
-    path,
-    code: 'INVALID_VALUE',
-    message: 'Color bounds are out of order.',
-    suggestion: 'Put the lower bound first.',
-  });
+  let message: string;
+  if (domain && domain[0] > domain[1]) {
+    message = `Domain [${domain[0]}, ${domain[1]}] must be in ascending order for "${field}".`;
+  } else if (
+    continuous &&
+    typeof domainMin === 'number' &&
+    Number.isFinite(domainMin) &&
+    typeof domainMax === 'number' &&
+    Number.isFinite(domainMax) &&
+    domainMin >= domainMax
+  ) {
+    message = `domainMin (${domainMin}) must be below domainMax (${domainMax}) for "${field}".`;
+  } else {
+    return true;
+  }
+  errors.push({ path, code: 'INVALID_VALUE', message, suggestion: 'Put the lower bound first.' });
+  return false;
 }
 
 function checkMapColorScheme(
@@ -180,15 +186,14 @@ function checkMapColorScale(
   const validScheme = checkMapColorScheme(channel, scale, channelPath, errors);
   const { domainMid, type } = scale;
   const continuous = isContinuousScaleType(type);
+  const field = typeof channel.field === 'string' ? channel.field : channelPath.join('.');
   if (
     domainMid !== undefined &&
     channel.type === 'quantitative' &&
     type !== 'threshold' &&
-    mapColorBoundsOutOfOrder(scale, continuous)
-  ) {
-    reportColorBoundsOrder(path, errors);
+    !checkColorBoundsOrder(scale, continuous, field, path, errors)
+  )
     return;
-  }
   const midpointProblem = mapMidpointProblem(scale, channel.type, validScheme);
   if (midpointProblem) {
     errors.push({
@@ -211,28 +216,14 @@ function checkQuantitativeMapColorScale(
   errors: ValidationError[],
 ) {
   const { type } = scale;
-  const continuous = isContinuousScaleType(type);
-  if (
-    type !== undefined &&
-    type !== 'quantize' &&
-    type !== 'quantile' &&
-    type !== 'threshold' &&
-    !continuous
-  ) {
-    errors.push({
-      path: `${path}/type`,
-      code: typeof type === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
-      message: 'Unsupported quantitative map color scale.',
-      suggestion: 'Use quantize, quantile, threshold, linear, log, sqrt or pow.',
-    });
-  } else if (type === 'log' && hasNonpositiveLogValue(scale, rows, field)) {
+  if (type === 'log' && hasNonpositiveLogValue(scale, rows, field)) {
     errors.push({
       path: `${path}/type`,
       code: 'INVALID_VALUE',
       message: `Log color scale for "${field}" requires positive values and bounds.`,
       suggestion: 'Use positive values and bounds, or another scale type.',
     });
-  } else if (continuous) checkMapColorFields(scale, path, errors);
+  } else if (isContinuousScaleType(type)) checkMapColorFields(scale, field, path, errors);
 }
 
 function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {

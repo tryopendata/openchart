@@ -120,8 +120,6 @@ export function colorValidationSpec(
 }
 
 export const invalidScales = [
-  { name: 'a band scale', scale: { type: 'band' } },
-  { name: 'a numeric scale type', scale: { type: 7 } },
   { name: 'log with a zero observation', scale: { type: 'log' }, value: 0, log: true },
   { name: 'log with a negative observation', scale: { type: 'log' }, value: -1, log: true },
   { name: 'log with a negative numeric string', scale: { type: 'log' }, value: '-1', log: true },

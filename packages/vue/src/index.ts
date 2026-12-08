@@ -55,6 +55,7 @@ export type {
   CompiledGraphNode,
   CompileResult,
   GraphCompilation,
+  MapTopologyOptions,
   NormalizedBarListSpec,
   NormalizedChartSpec,
   NormalizedChrome,
@@ -82,6 +83,7 @@ export {
   getChartRenderer,
   normalizeSpec,
   registerChartRenderer,
+  toMapTopology,
   validateSpec,
 } from '@opendata-ai/openchart-engine';
 export type { BarListProps, BarListRowEvent } from './BarList';

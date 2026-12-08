@@ -8,7 +8,7 @@ import type {
   EncodingChannel,
   GradientColorStop,
   ResolvedTheme,
-  ScaleConfig,
+  ScaleType,
 } from '@opendata-ai/openchart-core';
 import { quantileSorted, tickStep } from 'd3-array';
 import { interpolateRgb } from 'd3-interpolate';
@@ -46,9 +46,62 @@ export interface ColorRamp {
   ticks: number[];
 }
 
+type MapClassing = 'quantize' | 'quantile' | 'threshold';
+type DefaultMapClassing = Exclude<MapClassing, 'threshold'>;
+
+const IGNORED_MAP_COLOR_TYPES = new Set<ScaleType>([
+  'band',
+  'ordinal',
+  'time',
+  'utc',
+  'point',
+  'symlog',
+]);
+
+function mapColorClassing(type: unknown, fallback: DefaultMapClassing): MapClassing {
+  return type === 'quantize' || type === 'quantile' || type === 'threshold' ? type : fallback;
+}
+
+/** Report ignored feature and point color options once per authored channel. */
+export function warnMapColorOptions(
+  features: EncodingChannel | undefined,
+  points: EncodingChannel | undefined,
+  dev: boolean | undefined,
+  warnings: CompileWarning[],
+): void {
+  warnColorChannel(features, 'encoding.color', 'quantize', dev, warnings);
+  warnColorChannel(points, 'points.color', 'quantile', dev, warnings);
+}
+
+function warnColorChannel(
+  channel: EncodingChannel | undefined,
+  path: string,
+  fallback: DefaultMapClassing,
+  dev: boolean | undefined,
+  warnings: CompileWarning[],
+): void {
+  if (!channel?.scale) return;
+  const { field, scale } = channel;
+  const { type } = scale;
+  if (channel.type === 'quantitative' && type !== undefined && IGNORED_MAP_COLOR_TYPES.has(type)) {
+    warnings.push({
+      code: 'SCALE_TYPE_IGNORED',
+      message: `Map color for "${field}" ignores scale type "${type}" and uses "${fallback}".`,
+      context: { field, type, classing: fallback },
+    });
+  }
+  if (dev && scale.clamp === false) {
+    warnings.push({
+      code: 'SCALE_CLAMP_IGNORED',
+      message: `Map color for "${field}" in ${path} ignores scale.clamp.`,
+      context: { field },
+    });
+  }
+}
+
 /** The scale a quantitative map color channel resolves to. */
 export type MapColorScale =
-  | { kind: 'classed'; classes: ClassScale; classing: ScaleConfig['type'] }
+  | { kind: 'classed'; classes: ClassScale; classing: MapClassing }
   | { kind: 'continuous'; ramp: ColorRamp };
 
 /** Whether a scale type colors along a continuous ramp rather than in classes. */
@@ -423,7 +476,7 @@ export function resolveMapColorScale(
   values: number[],
   channel: EncodingChannel,
   theme: ResolvedTheme,
-  defaultClassing: 'quantize' | 'quantile',
+  defaultClassing: DefaultMapClassing,
   warnings?: CompileWarning[],
 ): MapColorScale | undefined {
   const finite = values.filter(Number.isFinite);
@@ -435,7 +488,7 @@ export function resolveMapColorScale(
   const range = channel.scale?.range;
   const hasColorRange =
     Array.isArray(range) && range.findIndex((color) => typeof color !== 'string') < 0;
-  const classing = type ?? defaultClassing;
+  const classing = mapColorClassing(type, defaultClassing);
   const boundedDomain =
     classing === 'quantize' ? boundedQuantizeDomain(finite, channel, warnings) : undefined;
   const classChannel = {

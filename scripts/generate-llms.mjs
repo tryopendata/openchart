@@ -293,7 +293,11 @@ type GeoMapPointShape = "circle" | "square" | "diamond" | "triangle" | "spike";
 
 \`geo.features\` takes a TopoJSON topology or a GeoJSON \`FeatureCollection\`, \`Feature\` or geometry. \`objectKey\` and \`fitObjectKey\` apply only to TopoJSON. For GeoJSON, \`feature.id\` takes precedence over a string or number in \`properties[idField]\`. A feature with neither uses its zero-based position as a string.
 
-OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use \`toMapTopology(geojson, { idField })\` from \`@opendata-ai/openchart-engine\` to convert at load time and pass the result as \`geo.features\`. TopoJSON is the smaller file to ship.
+OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use \`toMapTopology(geojson, { idField })\` to convert at load time and pass the result as \`geo.features\`. Import \`toMapTopology\` and its \`MapTopologyOptions\` type from the package you render with. TopoJSON is the smaller file to ship.
+
+\`\`\`ts
+import { toMapTopology, type MapTopologyOptions } from '@opendata-ai/openchart-vanilla';
+\`\`\`
 
 OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set \`geo.rewind: false\` for a polygon that covers more than a hemisphere. In dev mode (\`dev: true\`), \`WINDING_REPAIRED\` identifies features with reversed rings. See [Boundary sources](./docs/maps.md#boundary-sources).
 
@@ -313,7 +317,7 @@ The size key draws the fixed shape in use. With a shape channel, the size key us
 
 Quantitative \`encoding.color\` and \`points.color\` accept \`quantize\`, \`quantile\` and \`threshold\` for classes. Omit \`scale.type\` to use \`quantize\` for features and \`quantile\` for points. Set \`scale.type\` to \`linear\`, \`log\`, \`sqrt\` or \`pow\` for a continuous ramp with a gradient key. \`pow\` reads \`scale.exponent\`, which defaults to 1. The exponent must be finite and above zero.
 
-A continuous ramp uses \`scale.domain\` when set to \`[min, max]\`. Otherwise \`scale.domainMin\` and \`scale.domainMax\` override the corresponding data bounds. On a \`quantize\` scale they replace the data minimum and maximum when the class breaks are calculated; \`quantile\` and \`threshold\` scales ignore them. Values outside the domain take the nearest end color. For \`log\`, validation reports a zero or negative field value or domain bound at \`/encoding/color/scale/type\` or \`/points/color/scale/type\`.
+A continuous ramp uses \`scale.domain\` when set to \`[min, max]\`. Otherwise \`scale.domainMin\` and \`scale.domainMax\` override the corresponding data bounds. On a \`quantize\` scale they replace the data minimum and maximum when the class breaks are calculated; \`quantile\` and \`threshold\` scales ignore them. Values outside the domain take the nearest end color. \`scale.clamp\` has no effect on map color. For \`log\`, validation reports a zero or negative field value or domain bound at \`/encoding/color/scale/type\` or \`/points/color/scale/type\`.
 
 Use classes to make value ranges easy to look up in the key, or a ramp to show gradual variation. Use \`log\` for positive values that span orders of magnitude.
 

@@ -13,6 +13,7 @@ import type { FeatureCollection, Geometry } from 'geojson';
 import { feature as topoFeature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
 import { type MapTopologyOptions, toMapTopology } from './feature-source';
+import type { planGeoMapFrame } from './layout';
 import { createPointProjector, type PointViewTemplate } from './point-anchors';
 import { projectionName, resolveDefaultProjection } from './projections';
 
@@ -428,4 +429,39 @@ export function planGeoInsetViewports(
     insets,
     reservedHeight,
   };
+}
+
+/**
+ * Fit inset shelves and retry with the point shape row removed if vertical space runs out.
+ * @throws GeoViewGeometryError when the requested views still cannot fit or their geometry is invalid.
+ */
+export function planGeoMapInsetFrame(
+  planFrame: (dropShapeRow: boolean) => ReturnType<typeof planGeoMapFrame>,
+  entries: Parameters<typeof planGeoInsetViewports>[1] | undefined,
+  canDropShapeRow: boolean,
+) {
+  const fit = (frame: ReturnType<typeof planGeoMapFrame>) => {
+    const { width, height } = frame.area;
+    return entries && height > 0
+      ? planGeoInsetViewports({ x: 0, y: 0, width, height }, entries)
+      : undefined;
+  };
+  const frame = planFrame(false);
+  try {
+    return { frame, viewFrame: fit(frame), shapeRowDropped: false };
+  } catch (error) {
+    if (
+      !canDropShapeRow ||
+      !entries?.length ||
+      frame.sideLegend ||
+      frame.legendDropped ||
+      !(error instanceof GeoViewGeometryError) ||
+      error.code !== 'GEO_INSET_SPACE' ||
+      error.context?.reservedHeight === undefined
+    )
+      throw error;
+
+    const reduced = planFrame(true);
+    return { frame: reduced, viewFrame: fit(reduced), shapeRowDropped: true };
+  }
 }
