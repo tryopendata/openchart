@@ -7,10 +7,18 @@ import type {
   EncodingChannel,
   GradientColorStop,
   ResolvedTheme,
+  ScaleConfig,
 } from '@opendata-ai/openchart-core';
-import { tickStep } from 'd3-array';
+import { quantileSorted, tickStep } from 'd3-array';
 import { interpolateRgb } from 'd3-interpolate';
-import { type ClassScale, classScaleForChannel, resolveRampColors } from '../legend/continuous';
+import {
+  buildClassScale,
+  type ClassScale,
+  classScaleForChannel,
+  DEFAULT_BIN_COUNT,
+  resolveRampColors,
+  tidyBreak,
+} from '../legend/continuous';
 
 /** The scale types that color a map along an unbroken ramp. */
 export type ContinuousScaleType = 'linear' | 'log' | 'sqrt' | 'pow';
@@ -33,13 +41,13 @@ export interface ColorRamp {
   color(value: number): string;
   /** Gradient stops for the key, by position along the ramp. */
   stops: GradientColorStop[];
-  /** Values the key labels: both domain ends, with round values between them. */
+  /** Values the key labels: both domain ends, the authored midpoint and round interior values. */
   ticks: number[];
 }
 
 /** The scale a quantitative map color channel resolves to. */
 export type MapColorScale =
-  | { kind: 'classed'; classes: ClassScale }
+  | { kind: 'classed'; classes: ClassScale; classing: ScaleConfig['type'] }
   | { kind: 'continuous'; ramp: ColorRamp };
 
 /** Whether a scale type colors along a continuous ramp rather than in classes. */
@@ -64,7 +72,8 @@ export function mapRampMapping({
   type,
   exponent = 1,
   domain: [lo, hi],
-}: Pick<ColorRamp, 'type' | 'exponent' | 'domain'>) {
+  domainMid,
+}: Pick<ColorRamp, 'type' | 'exponent' | 'domain' | 'domainMid'>) {
   const power = type === 'sqrt' ? 0.5 : type === 'pow' ? exponent : 1;
   // A common divisor cancels in the fraction and avoids overflowing large domains.
   const divisor =
@@ -75,22 +84,44 @@ export function mapRampMapping({
     type === 'log' ? Math.log : (value: number) => signedPower(value / divisor, power);
   const start = transform(lo);
   const end = transform(hi);
+  const center = domainMid === undefined ? start : transform(domainMid);
+  const invert = (value: number) =>
+    type === 'log' ? Math.exp(value) : signedPower(value, 1 / power) * divisor;
   return {
     position(value: number): number {
       if (!Number.isFinite(value)) return 0;
-      if (lo === hi) return 0.5;
+      if (lo === hi || value === domainMid) return 0.5;
       if (value <= lo) return 0;
       if (value >= hi) return 1;
-      const position = (transform(value) - start) / (end - start);
-      return Number.isNaN(position) ? 0.5 : Math.max(0, Math.min(1, position));
+      const transformed = transform(value);
+      if (domainMid === undefined) return rampFraction(transformed, start, end);
+      return value < domainMid
+        ? rampFraction(transformed, start, center) / 2
+        : 0.5 + rampFraction(transformed, center, end) / 2;
     },
     valueAt(position: number): number {
-      const transformed = start * (1 - position) + end * position;
-      const value =
-        type === 'log' ? Math.exp(transformed) : signedPower(transformed, 1 / power) * divisor;
-      return Number.isFinite(value) ? value : lo * (1 - position) + hi * position;
+      if (domainMid === undefined) return rampValueAt(position, [lo, hi], [start, end], invert);
+      if (position === 0.5) return domainMid;
+      return position < 0.5
+        ? rampValueAt(position * 2, [lo, domainMid], [start, center], invert)
+        : rampValueAt(position * 2 - 1, [domainMid, hi], [center, end], invert);
     },
   };
+}
+
+function rampFraction(value: number, start: number, end: number): number {
+  const fraction = (value - start) / (end - start);
+  return Number.isNaN(fraction) ? 0.5 : Math.max(0, Math.min(1, fraction));
+}
+
+function rampValueAt(
+  position: number,
+  [lo, hi]: ColorRamp['domain'],
+  [start, end]: [number, number],
+  invert: (value: number) => number,
+): number {
+  const value = invert(start * (1 - position) + end * position);
+  return Number.isFinite(value) ? value : lo * (1 - position) + hi * position;
 }
 
 function signedPower(value: number, power: number): number {
@@ -120,7 +151,7 @@ function rampTicks([lo, hi]: ColorRamp['domain'], type: ContinuousScaleType): nu
     const last = Math.floor(Math.log10(hi));
     const step = Math.max(1, Math.ceil((last - first) / RAMP_TICK_TARGET));
     for (let exponent = first; exponent <= last; exponent += step) {
-      const value = 10 ** exponent;
+      const value = tidyBreak(10 ** exponent);
       if (lo < value && value < hi) interior.push(value);
     }
   }
@@ -128,7 +159,7 @@ function rampTicks([lo, hi]: ColorRamp['domain'], type: ContinuousScaleType): nu
     const step = tickStep(lo, hi, RAMP_TICK_TARGET);
     const first = Math.floor(lo / step) + 1;
     for (let index = 0, previous = lo; index <= RAMP_TICK_TARGET; index++) {
-      const value = (first + index) * step;
+      const value = tidyBreak((first + index) * step);
       if (previous < value && value < hi) {
         interior.push(value);
         previous = value;
@@ -138,12 +169,17 @@ function rampTicks([lo, hi]: ColorRamp['domain'], type: ContinuousScaleType): nu
   return [lo, ...interior, hi];
 }
 
-function rampStops(channel: EncodingChannel, theme: ResolvedTheme): GradientColorStop[] {
+function mapRampColors(channel: EncodingChannel, theme: ResolvedTheme): string[] {
   // The shared resolver reverses named schemes itself. Apply reversal uniformly here.
   const colors = resolveRampColors(
     { ...channel, scale: { ...channel.scale, reverse: false } },
     theme,
   );
+  return channel.scale?.reverse === true ? [...colors].reverse() : colors;
+}
+
+function rampStops(channel: EncodingChannel, theme: ResolvedTheme): GradientColorStop[] {
+  const colors = mapRampColors(channel, theme);
   if (colors.length < 2) {
     const color = colors[0] ?? theme.colors.text;
     return [
@@ -152,36 +188,161 @@ function rampStops(channel: EncodingChannel, theme: ResolvedTheme): GradientColo
     ];
   }
   const last = colors.length - 1;
-  const reverse = channel.scale?.reverse === true;
-  return colors.map((color, index) => ({
-    offset: index / last,
-    color: reverse ? colors[last - index] : color,
-  }));
+  return colors.map((color, index) => ({ offset: index / last, color }));
+}
+
+function resolveColorDomain(
+  values: number[],
+  scale: EncodingChannel['scale'],
+): ColorRamp['domain'] {
+  const authored = mapColorDomain(scale?.domain);
+  if (authored) return authored;
+  let min = values[0];
+  let max = min;
+  for (const value of values) {
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  const { domainMin, domainMax, domainMid } = scale ?? {};
+  const lo = domainMin ?? Math.min(min, domainMax ?? min);
+  const hi = domainMax ?? Math.max(max, domainMin ?? max);
+  return domainMid === undefined ? [lo, hi] : [Math.min(lo, domainMid), Math.max(hi, domainMid)];
 }
 
 function buildRamp(
   type: ContinuousScaleType,
-  extent: [number, number],
+  values: number[],
   channel: EncodingChannel,
   theme: ResolvedTheme,
 ): ColorRamp {
-  const { domainMin, domainMax, exponent } = channel.scale ?? {};
-  const lo = domainMin ?? Math.min(extent[0], domainMax ?? extent[0]);
-  const hi = domainMax ?? Math.max(extent[1], domainMin ?? extent[1]);
-  const descriptor: Pick<ColorRamp, 'type' | 'domain' | 'exponent'> = {
+  const { domainMid, exponent } = channel.scale ?? {};
+  const domain = resolveColorDomain(values, channel.scale);
+  const descriptor = {
     type,
     ...(type === 'pow' ? { exponent: exponent ?? 1 } : {}),
-    domain: mapColorDomain(channel.scale?.domain) ?? [lo, hi],
+    domain,
+    ...(domainMid === undefined ? {} : { domainMid }),
   };
   const { position } = mapRampMapping(descriptor);
   const stops = rampStops(channel, theme);
+  const ticks = rampTicks(domain, type);
+  if (domainMid !== undefined && !ticks.includes(domainMid)) {
+    ticks.push(domainMid);
+    ticks.sort((a, b) => a - b);
+  }
   return {
     ...descriptor,
     position,
     color: (value) => mapRampColorAtPosition(stops, position(value)),
     stops,
-    ticks: rampTicks(descriptor.domain, type),
+    ticks,
   };
+}
+
+function midpointClassStep(
+  [lo, hi]: ColorRamp['domain'],
+  midpoint: number,
+  perSide: number,
+): number {
+  const span = Math.max(midpoint - lo, hi - midpoint) || Math.abs(midpoint) || 1;
+  const step = tickStep(0, span, perSide);
+  if (Number.isFinite(step) && step > 0) return step;
+  if (Number.isFinite(span)) return span / perSide || span;
+  return Math.max(midpoint / perSide - lo / perSide, hi / perSide - midpoint / perSide);
+}
+
+function tidyMidpointBreak(value: number): number {
+  return Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, tidyBreak(value)));
+}
+
+function roundMidpointBreak(midpoint: number, step: number, offset: number): number {
+  const delta = offset * step;
+  // Scale before adding when the offset overflows but can cancel with the midpoint.
+  const value = Number.isFinite(delta)
+    ? midpoint + delta
+    : (midpoint / Math.abs(offset) + Math.sign(offset) * step) * Math.abs(offset);
+  return tidyMidpointBreak(value);
+}
+
+function midpointQuantileBreaks(values: number[], perSide: number): Set<number> {
+  const breaks = new Set<number>();
+  if (values.length < 2) return breaks;
+  values.sort((a, b) => a - b);
+  const first = values[0];
+  const last = values[values.length - 1];
+  for (let rank = 1; rank < perSide; rank++) {
+    const quantile = quantileSorted(values, rank / perSide);
+    if (quantile === undefined || !(first < quantile && quantile < last)) continue;
+    const value = tidyMidpointBreak(quantile);
+    if (first < value && value < last) breaks.add(value);
+  }
+  return breaks;
+}
+
+function midpointSideBreaks(
+  values: number[],
+  midpoint: number,
+  perSide: number,
+  step: number,
+  side: -1 | 1,
+): number[] {
+  if (perSide === 1) return [];
+  const breaks = midpointQuantileBreaks(values, perSide);
+  const lone = values[0] === values.at(-1) ? values[0] : undefined;
+  const insideObservation = (value: number) =>
+    lone === undefined || (side === -1 ? lone < value : value <= lone);
+  if (
+    lone !== undefined &&
+    !insideObservation(roundMidpointBreak(midpoint, step, side * (perSide - 1)))
+  ) {
+    // A narrower grid leaves the lone observation in its side's outermost class.
+    const span = Math.abs(lone - midpoint);
+    const narrowStep = tickStep(0, span, 2 * perSide);
+    step =
+      Number.isFinite(narrowStep) && narrowStep > 0
+        ? narrowStep
+        : Math.abs(lone / perSide - midpoint / perSide);
+  }
+  for (let rank = 1; rank < perSide && breaks.size < perSide - 1; rank++) {
+    const value = roundMidpointBreak(midpoint, step, side * rank);
+    if (side * (value - midpoint) > 0 && insideObservation(value)) breaks.add(value);
+  }
+  return [...breaks].sort((a, b) => side * (a - b));
+}
+
+function midpointClassColors(channel: EncodingChannel, theme: ResolvedTheme, count: number) {
+  if (!channel.scale?.range?.length) return mapRampColors(channel, theme);
+  const colors = resolveRampColors(channel, theme);
+  if (colors.length === count || colors.length === 1) return colors;
+  const last = colors.length - 1;
+  const stops = colors.map((color, index) => ({ color, offset: index / last }));
+  return Array.from({ length: count }, (_, index) =>
+    mapRampColorAtPosition(stops, index / (count - 1)),
+  );
+}
+
+function buildMidpointClasses(
+  values: number[],
+  channel: EncodingChannel,
+  theme: ResolvedTheme,
+  midpoint: number,
+): ClassScale {
+  const rangeCount = channel.scale?.range?.length ?? DEFAULT_BIN_COUNT;
+  const perSide = Math.max(1, Math.ceil(rangeCount / 2));
+  const step = midpointClassStep(resolveColorDomain(values, channel.scale), midpoint, perSide);
+  const quantile = channel.scale?.type === 'quantile';
+  // The midpoint is already a boundary, and observations at it take the first upper color.
+  const lower = quantile ? values.filter((value) => value < midpoint) : [];
+  const upper = quantile ? values.filter((value) => value > midpoint) : [];
+  const left = midpointSideBreaks(lower, midpoint, perSide, step, -1);
+  const right = midpointSideBreaks(upper, midpoint, perSide, step, 1);
+  const count = Math.min(left.length, right.length);
+  const domain = [...left.slice(0, count).reverse(), midpoint, ...right.slice(0, count)];
+  return buildClassScale(
+    values,
+    { ...channel, scale: { type: 'threshold', domain } },
+    midpointClassColors(channel, theme, domain.length + 1),
+  );
 }
 
 /**
@@ -200,20 +361,28 @@ export function resolveMapColorScale(
   if (!finite.length) return undefined;
   const type = channel.scale?.type;
   if (isContinuousScaleType(type)) {
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const value of finite) {
-      lo = Math.min(lo, value);
-      hi = Math.max(hi, value);
-    }
-    return { kind: 'continuous', ramp: buildRamp(type, [lo, hi], channel, theme) };
+    return { kind: 'continuous', ramp: buildRamp(type, finite, channel, theme) };
   }
+  const range = channel.scale?.range;
+  const hasColorRange =
+    Array.isArray(range) && range.findIndex((color) => typeof color !== 'string') < 0;
+  const classChannel = {
+    ...channel,
+    scale: {
+      ...channel.scale,
+      type: type ?? defaultClassing,
+      domainMin: undefined,
+      domainMax: undefined,
+      range: hasColorRange ? range : undefined,
+    },
+  };
+  const midpoint = classChannel.scale.domainMid;
   return {
     kind: 'classed',
-    classes: classScaleForChannel(
-      finite,
-      { ...channel, scale: { ...channel.scale, type: type ?? defaultClassing } },
-      theme,
-    ),
+    classing: classChannel.scale.type,
+    classes:
+      midpoint === undefined
+        ? classScaleForChannel(finite, classChannel, theme)
+        : buildMidpointClasses(finite, classChannel, theme, midpoint),
   };
 }

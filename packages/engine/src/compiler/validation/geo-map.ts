@@ -1,12 +1,13 @@
 /** Geographic map spec validation. */
-import { jsonPointer } from '@opendata-ai/openchart-core';
+import { DIVERGING_PALETTES, jsonPointer, SEQUENTIAL_PALETTES } from '@opendata-ai/openchart-core';
+import { interpolate } from 'd3-interpolate';
 import { finiteNumber } from '../../data/finite-number';
 import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
 import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
-import { checkMapSchemeName, didYouMean } from './helpers';
+import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
 
 // ---------------------------------------------------------------------------
 // Map validation
@@ -26,38 +27,144 @@ function hasNonpositiveLogValue(scale: Record<string, unknown>, rows: unknown, f
   );
 }
 
+function parsesRampColor(entry: string): boolean {
+  // D3 uses its color parser to choose between RGB and string interpolation.
+  // A named starting color supplies no numbers to interpolate as a string.
+  const start = entry === 'rgb(0, 0, 0)' ? 'white' : 'black';
+  return interpolate(start, entry)(0) !== entry;
+}
+
+function checkRampRange(range: unknown, path: string, errors: ValidationError[]) {
+  if (range === undefined) return;
+  if (!Array.isArray(range) || range.findIndex((entry) => typeof entry !== 'string') >= 0) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: 'Use an array of color strings for range.',
+      suggestion: 'Correct or omit this scale setting.',
+    });
+    return;
+  }
+  const invalidColor = range.find((entry) => !parsesRampColor(entry));
+  if (invalidColor !== undefined)
+    errors.push({
+      path,
+      code: 'INVALID_VALUE',
+      message: `Color ${JSON.stringify(invalidColor)} cannot be interpolated.`,
+      suggestion: 'Use a color such as a hex, RGB, HSL or named color.',
+    });
+}
+
 function checkMapColorFields(
   scale: Record<string, unknown>,
   path: string,
   errors: ValidationError[],
 ) {
   const { type, domainMin, domainMax, range, exponent } = scale;
-  const invalid = (key: string, message: string) =>
+  checkRampRange(range, `${path}/range`, errors);
+  if (
+    type === 'pow' &&
+    exponent !== undefined &&
+    (typeof exponent !== 'number' || !Number.isFinite(exponent) || exponent <= 0)
+  )
     errors.push({
-      path: path + key,
-      code: 'INVALID_TYPE',
-      message,
+      path: `${path}/exponent`,
+      code: Number.isFinite(exponent) ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: 'Use a finite numeric power exponent above zero.',
       suggestion: 'Correct or omit this scale setting.',
     });
-  if (
-    range !== undefined &&
-    (!Array.isArray(range) || range.some((color) => typeof color !== 'string'))
-  )
-    invalid('/range', 'Use an array of color strings for range.');
-  if (type === 'pow' && exponent !== undefined && !Number.isFinite(exponent))
-    invalid('/exponent', 'Use a finite numeric power exponent.');
   if ([domainMin, domainMax].some((end) => end !== undefined && !Number.isFinite(end))) {
-    invalid('', 'Use finite numbers for domainMin and domainMax.');
-    return;
-  }
-  const domain = isContinuousScaleType(type) ? mapColorDomain(scale.domain) : undefined;
-  if (Number(domainMin) >= Number(domainMax) || (domain && domain[0] > domain[1]))
     errors.push({
       path,
-      code: 'INVALID_VALUE',
-      message: 'Color bounds are out of order.',
-      suggestion: 'Put the lower bound first.',
+      code: 'INVALID_TYPE',
+      message: 'Use finite numbers for domainMin and domainMax.',
+      suggestion: 'Correct or omit this scale setting.',
     });
+    return;
+  }
+  if (mapColorBoundsOutOfOrder(scale, true)) reportColorBoundsOrder(path, errors);
+}
+
+function mapColorBoundsOutOfOrder(scale: Record<string, unknown>, continuous: boolean): boolean {
+  const domain = mapColorDomain(scale.domain);
+  const { domainMin, domainMax } = scale;
+  return (
+    (domain !== undefined && domain[0] > domain[1]) ||
+    (continuous &&
+      typeof domainMin === 'number' &&
+      Number.isFinite(domainMin) &&
+      typeof domainMax === 'number' &&
+      Number.isFinite(domainMax) &&
+      domainMin >= domainMax)
+  );
+}
+
+function reportColorBoundsOrder(path: string, errors: ValidationError[]) {
+  errors.push({
+    path,
+    code: 'INVALID_VALUE',
+    message: 'Color bounds are out of order.',
+    suggestion: 'Put the lower bound first.',
+  });
+}
+
+function checkMapColorScheme(
+  channel: Record<string, unknown>,
+  scale: Record<string, unknown>,
+  channelPath: string[],
+  errors: ValidationError[],
+): boolean {
+  const priorErrors = errors.length;
+  checkMapSchemeName(channel, channelPath, errors);
+  if (errors.length !== priorErrors) return false;
+
+  const { domainMid, scheme } = scale;
+  if (
+    domainMid === undefined ||
+    typeof scheme !== 'string' ||
+    Object.hasOwn(SEQUENTIAL_PALETTES, scheme) ||
+    Object.hasOwn(DIVERGING_PALETTES, scheme)
+  )
+    return true;
+
+  // The shared lookup can admit inherited object properties as names.
+  errors.push({
+    path: jsonPointer(...channelPath, 'scale', 'scheme'),
+    code: 'INVALID_VALUE',
+    message: `Spec error: ${channelPath.join('.')}.scale.scheme "${scheme}" is not a supported map palette`,
+    suggestion: `Maps support sequential and diverging palettes: ${MAP_PALETTE_NAMES}. The default is the theme's default sequential ramp ("blue" unless colors.defaultSequential is set).`,
+  });
+  return false;
+}
+
+function mapMidpointProblem(
+  scale: Record<string, unknown>,
+  channelType: unknown,
+  validScheme: boolean,
+): string | undefined {
+  const { domainMid, domainMin, domainMax, range, scheme, type } = scale;
+  if (domainMid === undefined) return undefined;
+  if (typeof domainMid !== 'number' || !Number.isFinite(domainMid))
+    return 'domainMid must be a finite number.';
+  if (channelType !== 'quantitative') return 'domainMid requires a quantitative color channel.';
+  if (type === 'threshold') return 'domainMid cannot be combined with authored threshold breaks.';
+  if (type === 'log' && domainMid <= 0) return 'domainMid must be positive on a log scale.';
+  const domain = mapColorDomain(scale.domain);
+  if (
+    (domain && (domainMid <= domain[0] || domainMid >= domain[1])) ||
+    (isContinuousScaleType(type) &&
+      ((typeof domainMin === 'number' && Number.isFinite(domainMin) && domainMid <= domainMin) ||
+        (typeof domainMax === 'number' && Number.isFinite(domainMax) && domainMid >= domainMax)))
+  )
+    return 'domainMid must lie strictly inside the authored domain.';
+  const divergingScheme = typeof scheme === 'string' && Object.hasOwn(DIVERGING_PALETTES, scheme);
+  if (
+    validScheme &&
+    !divergingScheme &&
+    (scheme !== undefined || !Array.isArray(range) || !range.length)
+  )
+    return 'domainMid requires a diverging scheme or an explicit color range.';
+  return undefined;
 }
 
 function checkMapColorScale(
@@ -66,17 +173,50 @@ function checkMapColorScale(
   channelPath: string[],
   errors: ValidationError[],
 ) {
-  checkMapSchemeName(channel, channelPath, errors);
   const scale = object(channel.scale);
-  if (!scale || channel.type !== 'quantitative' || typeof channel.field !== 'string') return;
-  const { type } = scale;
+  if (!scale) return;
   const path = jsonPointer(...channelPath, 'scale');
+  const validScheme = checkMapColorScheme(channel, scale, channelPath, errors);
+  const { domainMid, type } = scale;
+  const continuous = isContinuousScaleType(type);
+  if (
+    domainMid !== undefined &&
+    channel.type === 'quantitative' &&
+    type !== 'threshold' &&
+    mapColorBoundsOutOfOrder(scale, continuous)
+  ) {
+    reportColorBoundsOrder(path, errors);
+    return;
+  }
+  const midpointProblem = mapMidpointProblem(scale, channel.type, validScheme);
+  if (midpointProblem) {
+    errors.push({
+      path: `${path}/domainMid`,
+      code: typeof domainMid === 'number' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: midpointProblem,
+      suggestion: 'Correct or omit domainMid.',
+    });
+    return;
+  }
+  if (channel.type !== 'quantitative' || typeof channel.field !== 'string') return;
+  checkQuantitativeMapColorScale(scale, rows, channel.field, path, errors);
+}
+
+function checkQuantitativeMapColorScale(
+  scale: Record<string, unknown>,
+  rows: unknown,
+  field: string,
+  path: string,
+  errors: ValidationError[],
+) {
+  const { type } = scale;
+  const continuous = isContinuousScaleType(type);
   if (
     type !== undefined &&
     type !== 'quantize' &&
     type !== 'quantile' &&
     type !== 'threshold' &&
-    !isContinuousScaleType(type)
+    !continuous
   ) {
     errors.push({
       path: `${path}/type`,
@@ -84,14 +224,14 @@ function checkMapColorScale(
       message: 'Unsupported quantitative map color scale.',
       suggestion: 'Use quantize, quantile, threshold, linear, log, sqrt or pow.',
     });
-  } else if (type === 'log' && hasNonpositiveLogValue(scale, rows, channel.field)) {
+  } else if (type === 'log' && hasNonpositiveLogValue(scale, rows, field)) {
     errors.push({
       path: `${path}/type`,
       code: 'INVALID_VALUE',
-      message: `Log color scale for "${channel.field}" requires positive values and bounds.`,
+      message: `Log color scale for "${field}" requires positive values and bounds.`,
       suggestion: 'Use positive values and bounds, or another scale type.',
     });
-  } else checkMapColorFields(scale, path, errors);
+  } else if (continuous) checkMapColorFields(scale, path, errors);
 }
 
 function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {
@@ -483,27 +623,11 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         message: 'Spec error: points.data must be an array of data rows',
         path: '/points/data',
         code: 'INVALID_TYPE',
-        suggestion: 'Provide data as an array of objects with lat/lng fields',
+        suggestion: 'Provide data as an array of objects with coordinate or feature fields',
       });
     }
-    for (const ch of ['longitude', 'latitude'] as const) {
-      const enc = points[ch] as Record<string, unknown> | undefined;
-      if (!enc || typeof enc !== 'object') {
-        errors.push({
-          message: `Spec error: points requires "${ch}" encoding channel`,
-          path: jsonPointer('points', ch),
-          code: 'MISSING_FIELD',
-          suggestion: `Add points.${ch}, e.g. ${ch}: { field: "${ch === 'longitude' ? 'lon' : 'lat'}", type: "quantitative" }`,
-        });
-      } else if (!enc.field || typeof enc.field !== 'string') {
-        errors.push({
-          message: `Spec error: points.${ch} must have a "field" string`,
-          path: jsonPointer('points', ch, 'field'),
-          code: 'MISSING_FIELD',
-          suggestion: `Add a field name, e.g. ${ch}: { field: "${ch === 'longitude' ? 'lon' : 'lat'}" }`,
-        });
-      }
-    }
+    if (points.feature !== undefined) validatePointFeature(points, errors);
+    else validatePointCoordinates(points, errors);
     for (const ch of ['size', 'color', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
@@ -514,6 +638,53 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
           suggestion: `Add a field name, e.g. ${ch}: { field: "myField" }`,
         });
       }
+    }
+  }
+}
+
+/** Validate the feature channel used to place points. */
+function validatePointFeature(points: Record<string, unknown>, errors: ValidationError[]): void {
+  if (points.longitude !== undefined || points.latitude !== undefined) {
+    errors.push({
+      message: 'Spec error: points.feature cannot be combined with longitude or latitude',
+      path: '/points/feature',
+      code: 'INVALID_VALUE',
+      suggestion: 'Use points.feature alone or provide both longitude and latitude.',
+    });
+  }
+  const field = object(points.feature)?.field;
+  if (typeof field !== 'string' || !field.trim()) {
+    errors.push({
+      message: 'Spec error: points.feature must have a "field" string',
+      path: '/points/feature/field',
+      code: 'MISSING_FIELD',
+      suggestion: 'Add a region field, e.g. feature: { field: "region", type: "nominal" }',
+    });
+  }
+}
+
+/** Validate the two channels used to place coordinate points. */
+function validatePointCoordinates(
+  points: Record<string, unknown>,
+  errors: ValidationError[],
+): void {
+  for (const ch of ['longitude', 'latitude'] as const) {
+    const enc = object(points[ch]);
+    const exampleField = ch === 'longitude' ? 'lon' : 'lat';
+    if (!enc) {
+      errors.push({
+        message: `Spec error: points requires "${ch}" encoding channel`,
+        path: jsonPointer('points', ch),
+        code: 'MISSING_FIELD',
+        suggestion: `Add points.${ch}, e.g. ${ch}: { field: "${exampleField}", type: "quantitative" }, or use points.feature to place points by region.`,
+      });
+    } else if (typeof enc.field !== 'string' || !enc.field) {
+      errors.push({
+        message: `Spec error: points.${ch} must have a "field" string`,
+        path: jsonPointer('points', ch, 'field'),
+        code: 'MISSING_FIELD',
+        suggestion: `Add a field name, e.g. ${ch}: { field: "${exampleField}" }`,
+      });
     }
   }
 }

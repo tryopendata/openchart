@@ -87,6 +87,8 @@ Set `geo.projection` to a name or pass a config object to tune the projection.
 
 Use `equalEarth` to show the US states and territories together.
 The `albersUsa` composite drops territory features and reports `NULL_PROJECTION`.
+An [inset](#puerto-rico-and-other-us-territories) that draws a territory keeps
+it on the map and clears the warning for it.
 
 ```ts
 geo: {
@@ -131,6 +133,35 @@ for a regional choropleth on that topology.
 An inset with no `projection` inherits the main map's projection type and
 derives its parameters from the inset's own features.
 
+### Puerto Rico and other US territories
+
+`albersUsa` has no projection for Puerto Rico or the other US territories.
+To include Puerto Rico on an `albersUsa` map, use `us-atlas/states-10m.json`
+and give feature `72` an inset with its own Mercator projection.
+
+```ts
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import usStates from 'us-atlas/states-10m.json';
+
+const geo: GeoMapSpec['geo'] = {
+  features: usStates,
+  projection: 'albersUsa',
+  insets: [{
+    id: 'pr',
+    label: 'Puerto Rico',
+    featureIds: ['72'],
+    placement: 'bottom-right',
+    width: 120,
+    projection: 'mercator',
+  }],
+};
+```
+
+The same file includes American Samoa (`60`), Guam (`66`), the Commonwealth
+of the Northern Mariana Islands (`69`) and the US Virgin Islands (`78`). Use
+the same recipe for any of these territories with its own inset id, label and
+feature id.
+
 ## Class scale
 
 Fills and the legend swatches share one scale (`buildClassScale`,
@@ -152,7 +183,30 @@ boundaries every time the data changes. A quantitative `points.color` with no
 A diverging color scheme over a domain that straddles zero is classed
 symmetrically around zero: bin count is forced odd and centered so the
 middle class always represents "near zero," with that middle break labeled
-explicitly.
+explicitly. This is what a `quantize` scale does when `scale.domainMid` is
+not set.
+
+Set `scale.domainMid` on a quantitative color channel to center the scale on a
+reference value such as 50 for a two-party vote share measured in percent. You
+can also center a rate on the national figure or an index on 100. Use a
+diverging `scheme` or supply your own color `range`.
+
+Classed scales put a break at the midpoint with the same number of classes on
+each side. Continuous scales put the ramp's center color at the midpoint even
+when one side covers a wider range of values. The key labels the midpoint in
+both cases. If all data values fall on one side of the midpoint, OpenChart
+widens the inferred domain to include it.
+
+```ts
+encoding: {
+  key: { field: 'state', type: 'nominal' },
+  color: {
+    field: 'voteShare',
+    type: 'quantitative',
+    scale: { scheme: 'redBlue', domainMid: 50 },
+  },
+}
+```
 
 ## Continuous ramps
 
@@ -229,6 +283,38 @@ reassigned after the sort so entrance stagger still reads left-to-right by
 draw order. An optional nested-circle size legend (reusing the scatter
 size-legend compute) renders bottom-right with the same backdrop rect the
 other legends use.
+
+### Place points on regions
+
+Set `points.feature` to the field holding the region id in each point row.
+OpenChart matches that value using `geo.idField`, just as it does for a
+choropleth join. Each matched row draws a circle at the same interior point
+a centered label uses, inside the largest projected part of a multipart region.
+
+`points.feature` replaces `longitude` and `latitude`, which must be omitted
+when you set it. OpenChart reports `UNMATCHED_POINT_KEYS` for region ids that
+match no feature. If a region is drawn in an inset, its point follows it into
+that inset without a `pointIds` entry.
+
+```ts
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import usStates from 'us-atlas/states-albers-10m.json';
+
+const spec: GeoMapSpec = {
+  type: 'map',
+  geo: { features: usStates, idField: 'id', projection: 'identity' },
+  data: [],
+  encoding: {},
+  points: {
+    data: [
+      { state: '06', visits: 7.2 },
+      { state: '48', visits: 4.5 },
+    ],
+    feature: { field: 'state', type: 'nominal' },
+    size: { field: 'visits', type: 'quantitative' },
+  },
+};
+```
 
 Source: `packages/engine/src/geo/compile-geo-map.ts`,
 `packages/engine/src/geo/projections.ts`,

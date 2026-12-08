@@ -32,7 +32,8 @@ export function geoColorKeyReserve(
 /** Returns the bounds used to label values beyond the displayed range. */
 export function mapColorKeyClampDomain(channel: EncodingChannel, scale: MapColorScale | undefined) {
   if (scale?.kind === 'continuous') return scale.ramp.domain;
-  if (channel.scale?.type === 'threshold' || channel.scale?.type === 'quantile') return undefined;
+  const classing = scale?.classing ?? channel.scale?.type;
+  if (classing === 'threshold' || classing === 'quantile') return undefined;
   return mapColorDomain(channel.scale?.domain);
 }
 
@@ -92,6 +93,7 @@ function quantitativeKey(
     type: ramp.type,
     domain: ramp.domain,
     ...(ramp.exponent === undefined ? {} : { exponent: ramp.exponent }),
+    ...(ramp.domainMid === undefined ? {} : { domainMid: ramp.domainMid }),
   };
   return {
     kind: key.mode,

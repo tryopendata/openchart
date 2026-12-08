@@ -7,7 +7,7 @@ order: 15
 
 # GeoMapSpec
 
-A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map).
+A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map). Points can also sit on regions through `points.feature`.
 
 See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Symbol map](https://openchart.steamfield.io/docs/maps/symbol-map/) and [Geographic labels](https://openchart.steamfield.io/docs/maps/geographic-labels/).
 
@@ -86,11 +86,12 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 | Field | Accepted values | Default | Description |
 | ----- | --------------- | ------- | ----------- |
 | `scale.type` | `quantize`, `quantile`, `threshold`, `linear`, `log`, `sqrt`, `pow` | `quantize` for features, `quantile` for points | `linear`, `log`, `sqrt` and `pow` draw a gradient key. |
-| `scale.exponent` | `number` | `1` | Exponent for `pow`. |
+| `scale.exponent` | finite `number` above zero | `1` | Exponent for `pow`. |
+| `scale.domainMid` | finite `number` | `undefined` | Centers a diverging scale on this value, classed or continuous. Needs a diverging `scheme` or an authored `range`. An error on `threshold`, at or outside an authored `domain`, and at or below zero on `log`. |
 
 For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`.
 
-A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum.
+A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum. Classed scales ignore `scale.domainMin` and `scale.domainMax`.
 
 **Nominal color** assigns categorical fills. Colors come from `scale.range` (with `scale.domain` for category order), falling back to the theme categorical palette. `scale.scheme` on a categorical map channel fails validation; use `scale.range` instead.
 
@@ -103,13 +104,16 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 | Field       | Type                                   | Default     | Description                                                                       |
 | ----------- | -------------------------------------- | ----------- | --------------------------------------------------------------------------------- |
 | `data`      | `DataRow[]`                            | (required)  | Tabular point data.                                                               |
-| `longitude` | `EncodingChannel`                      | (required)  | Field holding longitude (x coordinate).                                           |
-| `latitude`  | `EncodingChannel`                      | (required)  | Field holding latitude (y coordinate).                                            |
+| `longitude` | `EncodingChannel`                      | required unless `feature` is set | Field holding longitude (x coordinate).                       |
+| `latitude`  | `EncodingChannel`                      | required unless `feature` is set | Field holding latitude (y coordinate).                        |
+| `feature`   | `EncodingChannel`                      | `undefined` | Field holding a region id matched using `geo.idField`. The point uses the region's interior anchor. |
 | `size`      | `EncodingChannel`                      | `undefined` | Quantitative radius encoding. Area-proportional (r proportional to sqrt of value), default radius range 3-20px. No size legend is rendered; explain the scale in `chrome.subtitle` if needed. |
 | `color`     | `EncodingChannel`                      | `undefined` | Nominal or quantitative. Uses the color settings above and resolves its own scale independently of feature color. |
 | `tooltip`   | `EncodingChannel \| EncodingChannel[]` | `undefined` | Tooltip field(s) for point hover.                                                 |
 | `key`       | `EncodingChannel`                      | `undefined` | Stable id for event callbacks and for matching points across updates, so points tween, enter and exit on `.update()`. |
 | `opacity`   | `number`                               | `0.65`      | Fill opacity for point circles (0-1).                                             |
+
+`feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted.
 
 ### Focus
 

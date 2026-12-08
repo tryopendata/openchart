@@ -3,6 +3,7 @@ import type {
   GeoDetailLayerLayout,
   GeoInset,
   GeoMapGeo,
+  GeoMapPointMark,
   GeoProjectionContext,
   Rect,
 } from '@opendata-ai/openchart-core';
@@ -12,6 +13,7 @@ import type { FeatureCollection, Geometry } from 'geojson';
 import { feature as topoFeature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
 import { type MapTopologyOptions, toMapTopology } from './feature-source';
+import { createPointProjector, type PointViewTemplate } from './point-anchors';
 import { projectionName, resolveDefaultProjection } from './projections';
 
 /** A geographic view failure that carries a code for compile diagnostics. */
@@ -291,6 +293,40 @@ export function selectGeoInsetPoints<T extends Record<string, unknown>>(
     return found[0];
   });
 }
+
+/**
+ * Project an inset's feature points and explicitly selected coordinate points.
+ * @throws GeoViewGeometryError when the inset cannot project an explicitly requested coordinate point.
+ */
+export function projectGeoInsetPoints(
+  templates: PointViewTemplate[],
+  features: GeoJSON.Feature[],
+  coordinateRows: Record<string, unknown>[] | undefined,
+  projection: GeoProjection | GeoIdentityTransform,
+  insetId: string,
+): { points: GeoMapPointMark[]; dropped: PointViewTemplate[] } {
+  const regions = new Set(features);
+  const rows = new Set(coordinateRows);
+  const projectPoint = createPointProjector(projection);
+  const points: GeoMapPointMark[] = [];
+  const dropped: PointViewTemplate[] = [];
+  for (const template of templates) {
+    const { mark, location } = template;
+    const isCoordinate = Array.isArray(location);
+    if (isCoordinate ? !rows.has(mark.data) : !regions.has(location)) continue;
+    const center = projectPoint(location);
+    if (center) {
+      points.push({ ...mark, cx: center.x, cy: center.y });
+    } else if (isCoordinate) {
+      fail('GEO_INSET_POINT', `Inset ${insetId} cannot project an explicitly requested point.`);
+    } else {
+      dropped.push(template);
+    }
+  }
+  points.sort((a, b) => b.r - a.r);
+  return { points: points.map((mark, index) => ({ ...mark, animationIndex: index })), dropped };
+}
+
 export interface GeoInsetViewport {
   viewId: string;
   frame: Rect;
