@@ -1,9 +1,6 @@
 /**
- * Moves the large values out of a demo's embedded spec so a page carries each
- * one once. A bulky value (see fold-targets.ts) over SHARED_MIN_CHARS of JSON is
- * keyed by a hash of its JSON; the first figure on a page to use a hash writes
- * the block, and every figure that uses it holds `null` in its place and a
- * `DemoSharedRef` the mount script resolves (markup.ts describes the markup).
+ * Moves bulky values out of an embedded spec. Figures reference the largest
+ * values by URL, and intermediate values share an inline block per page.
  * The per-page record of written hashes is keyed by the page's `Astro.locals`,
  * which Astro creates fresh for each page it renders, static builds included.
  */
@@ -19,8 +16,10 @@ import type { DemoSharedRef, SpecPath } from "./markup";
  * atlas is about 15 KB, so several US maps on one page share one block.
  */
 const SHARED_MIN_CHARS = 4_000;
+/** The county state-line topology is about 33,000 JSON characters. It needs a file to fit the HTML cap. */
+const EXTERNAL_MIN_CHARS = 30_000;
 
-/** One value a figure writes as a shared block: its hash and its JSON. */
+/** One shared value's hash and JSON text. */
 export type SharedValue = { hash: string; json: string };
 
 /** A spec split for embedding: its JSON with shared values left out, the references, and new blocks. */
@@ -56,24 +55,60 @@ function withNullAt(root: unknown, path: SpecPath): unknown {
 
 const hashOf = (json: string) => createHash("sha256").update(json).digest("hex").slice(0, 16);
 
+/** The static URL of a shared JSON file. */
+export function sharedValueUrl(hash: string): string {
+  return `/demo-data/${hash}.json`;
+}
+
+function isExternalSharedValue(json: string): boolean {
+  return json.length >= EXTERNAL_MIN_CHARS;
+}
+
+/** Returns a file entry for JSON large enough to share by URL. */
+export function externalSharedFile(json: string): SharedValue | undefined {
+  if (isExternalSharedValue(json)) return { hash: hashOf(json), json };
+}
+
 /**
- * Splits the spec's large values out. Hashes not yet in `written` are added to
- * it and come back in `values`, for this figure to write.
+ * Lists the shared files a spec can reference, with their JSON ready to serve.
  *
  * @throws {FoldMarkerError} When the spec contains the text fold markers use.
  */
-export function splitSharedValues(spec: VizSpec, written: Set<string>): SharedSplit {
+export function externalSharedValues(spec: VizSpec): SharedValue[] {
+  return foldTargets(spec).flatMap(({ value }) => {
+    const file = externalSharedFile(JSON.stringify(value));
+    return file ? [file] : [];
+  });
+}
+
+/**
+ * Splits large values out of a figure's spec. When `written` is given, it
+ * records inline blocks for the page. Tiles opt out of shared files.
+ *
+ * @throws {FoldMarkerError} When the spec contains the text fold markers use.
+ */
+export function splitSharedValues(
+  spec: VizSpec,
+  written?: Set<string>,
+  externalize = true,
+): SharedSplit {
   let embedded: unknown = spec;
   const refs: DemoSharedRef[] = [];
   const values: SharedValue[] = [];
   for (const { path, value } of foldTargets(spec)) {
     const json = JSON.stringify(value);
     if (json.length < SHARED_MIN_CHARS) continue;
+    const external = externalize && isExternalSharedValue(json);
+    if (!external && !written) continue;
     const hash = hashOf(json);
     embedded = withNullAt(embedded, path);
+    if (external) {
+      refs.push({ path, hash, url: sharedValueUrl(hash) });
+      continue;
+    }
     refs.push({ path, hash });
-    if (written.has(hash)) continue;
-    written.add(hash);
+    if (written?.has(hash)) continue;
+    written?.add(hash);
     values.push({ hash, json });
   }
   return { specJson: JSON.stringify(embedded), refs, values };

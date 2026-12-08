@@ -13,6 +13,7 @@ import { DEFAULT_DEMO_HEIGHT } from "../../demos/types";
 import { type BlogFigure, blogFigure, isBlogPostFile } from "./blog-figure";
 import { fenceDemoId } from "./dom-id";
 import { type DemoFigure, demoFigureHtml } from "./figure";
+import { externalSharedFile, externalSharedValues, type SharedValue } from "./shared-values";
 import { validateDemo } from "./validate";
 
 type HastPlugin = Extract<
@@ -127,6 +128,18 @@ async function fenceFigureHtml(figure: DemoFigure, location: string): Promise<st
 
 /** Where this document's fence ids are kept: the compile's own data bag, so no state outlives one render. */
 const FENCE_IDS = "demoFenceIds";
+const FENCE_FILES = "__openchartDemoFiles";
+
+/** Reads a content entry's shared JSON files from its compiled fence metadata. */
+export function fenceSharedFiles(frontmatter: Record<string, unknown>): SharedValue[] {
+  const files = frontmatter[FENCE_FILES];
+  if (!Array.isArray(files)) return [];
+  return files.flatMap((file: unknown) => {
+    if (typeof file !== "string") return [];
+    const shared = externalSharedFile(file);
+    return shared ? [shared] : [];
+  });
+}
 
 /**
  * Records a fence id for the document being rendered.
@@ -193,6 +206,14 @@ export function demoFence(): HastPlugin {
           },
           location,
         );
+        const files = externalSharedValues(spec);
+        if (files.length > 0) {
+          const frontmatter = ctx.data.astro?.frontmatter;
+          if (frontmatter) {
+            const earlier = fenceSharedFiles(frontmatter);
+            frontmatter[FENCE_FILES] = [...earlier, ...files].map(({ json }) => json);
+          }
+        }
         return figureNode(html, ctx.sourceFormat);
       },
     },

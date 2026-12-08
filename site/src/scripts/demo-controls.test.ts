@@ -8,6 +8,7 @@
 import { indexTotalReturns } from "@datasets/index-total-returns";
 import type { ChartSpec, EditTransaction } from "@opendata-ai/openchart-core";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fixtureBar } from "../demos/fixtures/bar";
 import {
   editFixture,
   eventsFixture,
@@ -16,6 +17,7 @@ import {
 } from "../demos/fixtures/controls";
 import type { DemoDef } from "../demos/types";
 import { demoFigureHtml } from "../lib/demo/figure";
+import { externalSharedValues, sharedValueUrl } from "../lib/demo/shared-values";
 import { type LiveHandle, wireDemoControls } from "./demo-controls";
 import { startDemos } from "./demos";
 
@@ -121,6 +123,33 @@ const secondState = statesFixture.controls?.states?.others[0];
 if (!secondState) throw new Error("fixtures/states needs a second state");
 const throughEnd2021 = (secondState.spec as ChartSpec).data.length;
 
+function fileChart(title: string): DemoDef {
+  return {
+    ...fixtureBar,
+    id: "fixtures/shared-file-chart",
+    title,
+    spec: {
+      mark: "point",
+      data: Array.from({ length: 24 }, (_, x) => ({
+        x,
+        y: x ** 2,
+        note: title + "a".repeat(4_200),
+      })),
+      encoding: {
+        x: { field: "x", type: "quantitative" },
+        y: { field: "y", type: "quantitative" },
+      },
+      chrome: { title },
+    },
+  };
+}
+
+function chartFile(demo: DemoDef) {
+  const [file] = externalSharedValues(demo.spec);
+  if (!file) throw new Error("Expected a shared file for the fixture");
+  return { url: sharedValueUrl(file.hash), json: file.json };
+}
+
 beforeAll(async () => {
   await Promise.all([import("./demo-mount"), import("./demo-controls")]);
 });
@@ -137,6 +166,80 @@ afterEach(() => {
   Viewport.outOfView.clear();
   document.documentElement.className = "";
   document.body.innerHTML = "";
+});
+
+describe("shared demo files", () => {
+  it("keeps the placeholders until one shared fetch lets both figures mount", async () => {
+    const first = fileChart("Shared chart");
+    const second = { ...first, id: "fixtures/shared-file-again" };
+    const { url, json } = chartFile(first);
+    const response = Promise.withResolvers<Response>();
+    const fetchFile = vi.fn(() => response.promise);
+    vi.stubGlobal("fetch", fetchFile);
+    document.body.innerHTML = (await figureHtml(first)) + (await figureHtml(second));
+    startDemos(document);
+    await vi.waitFor(() => expect(fetchFile).toHaveBeenCalledWith(url));
+    for (const demo of [first, second]) {
+      expect(stageOf(demo.id).textContent).toBe(
+        "Shared chart. This chart is drawn in the browser.",
+      );
+      expect(chartLabel(demo.id)).toBe("");
+    }
+    response.resolve(new Response(json));
+    for (const demo of [first, second]) {
+      await vi.waitFor(() => expect(chartLabel(demo.id)).toMatch(/Shared chart.*24 data points/));
+      expect(stageOf(demo.id).querySelector("[data-demo-placeholder]")).toBeNull();
+    }
+    expect(fetchFile.mock.calls).toEqual([[url]]);
+  });
+
+  it.each([
+    {
+      label: "the network rejects",
+      response: () => Promise.reject(new TypeError("offline")),
+      cause: /offline/,
+    },
+    {
+      label: "the server returns 404",
+      response: async () => new Response("", { status: 404 }),
+      cause: /HTTP 404/,
+    },
+    {
+      label: "the body is not JSON",
+      response: async () => new Response("not JSON"),
+      cause: /JSON|Unexpected token/i,
+    },
+  ])(
+    "keeps both failed placeholders and another chart mounts when $label",
+    async ({ label, response, cause }) => {
+      const first = fileChart(label);
+      const second = { ...first, id: "fixtures/shared-file-again" };
+      const { url } = chartFile(first);
+      vi.stubGlobal("fetch", response);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      document.body.innerHTML =
+        (await figureHtml(first)) + (await figureHtml(second)) + (await figureHtml(fixtureBar));
+      startDemos(document);
+      for (const demo of [first, second]) {
+        await vi.waitFor(() =>
+          expect(stageOf(demo.id).querySelector("[data-demo-placeholder]")?.textContent).toBe(
+            "Chart data could not be loaded.",
+          ),
+        );
+        expect(chartLabel(demo.id)).toBe("");
+      }
+      await vi.waitFor(() => expect(chartLabel(fixtureBar.id)).toMatch(/data points/));
+      expect(logged.mock.calls).toEqual([
+        [
+          expect.stringContaining(first.id),
+          expect.objectContaining({
+            message: `Could not load demo data from ${url}.`,
+            cause: expect.objectContaining({ message: expect.stringMatching(cause) }),
+          }),
+        ],
+      ]);
+    },
+  );
 });
 
 describe("state buttons", () => {
@@ -244,6 +347,27 @@ describe("state buttons", () => {
     expect(document.querySelectorAll("script[data-demo-shared]")).toHaveLength(1);
     button(STATES, "All four").click();
     expect(pointsIn(chartLabel(STATES))).toBe(rows.length);
+  });
+
+  it("draws the initial state and switches to a state whose data is in a shared file", async () => {
+    const next = fileChart("External state");
+    const demo: DemoDef = {
+      ...fixtureBar,
+      controls: {
+        states: { initialLabel: "Initial", others: [{ label: "File", spec: next.spec }] },
+      },
+    };
+    const { url, json } = chartFile(next);
+    vi.stubGlobal("fetch", async (path: string) =>
+      path === url ? new Response(json) : new Response("", { status: 404 }),
+    );
+    await livePage([demo]);
+    const initial = chartLabel(demo.id);
+    button(demo.id, "File").click();
+    expect(chartLabel(demo.id)).toMatch(/External state.*24 data points/);
+    expect(button(demo.id, "File").getAttribute("aria-pressed")).toBe("true");
+    button(demo.id, "Initial").click();
+    expect(chartLabel(demo.id)).toBe(initial);
   });
 });
 
@@ -357,7 +481,10 @@ describe("edits", () => {
   async function wiredEditDemo() {
     document.body.innerHTML = await figureHtml(editFixture);
     const handle = specHandle(editFixture.spec as ChartSpec);
-    const wired = wireDemoControls(demoElement(editFixture.id), handle as unknown as LiveHandle);
+    const wired = await wireDemoControls(
+      demoElement(editFixture.id),
+      handle as unknown as LiveHandle,
+    );
     return { handle, wired };
   }
 
@@ -464,7 +591,7 @@ describe("downloads", () => {
       exportFile: () => Promise.reject(new Error("The chart could not be drawn.")),
     } as unknown as LiveHandle;
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    wireDemoControls(demoElement(EXPORT), handle).reveal();
+    (await wireDemoControls(demoElement(EXPORT), handle)).reveal();
     const svgButton = button(EXPORT, "Download SVG");
     svgButton.click();
     await vi.waitFor(() => expect(svgButton.textContent).toBe("Export failed"));

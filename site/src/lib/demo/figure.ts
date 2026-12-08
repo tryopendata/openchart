@@ -34,7 +34,7 @@ export type DemoFigure = {
   static: boolean;
   /**
    * The hashes of shared values already written on this page (`pageSharedHashes`).
-   * When given, large values move into shared blocks; without it the spec embeds whole.
+   * When given, intermediate values move into shared blocks.
    */
   pageShared?: Set<string>;
   /** Lay the site's chart theme over the spec's own. Default true; false lets the spec's `theme` show. */
@@ -175,20 +175,22 @@ function stageHtml(figure: DemoFigure, domId: string): string {
   return `<div class="demo-stage" ${DEMO_ATTR.stage}${fit} style="${style}" data-pagefind-ignore>${content}</div>`;
 }
 
-function embeddedSpec(figure: Pick<DemoFigure, "spec" | "pageShared">): SharedSplit {
-  if (!figure.pageShared) return { specJson: JSON.stringify(figure.spec), refs: [], values: [] };
-  return splitSharedValues(figure.spec, figure.pageShared);
-}
-
 // The spec and shared values are data for the live mount, not text for search.
 /**
- * The spec a demo's live mount reads, as the `<script>` the demo element holds,
- * plus any shared value block this page has not written yet (see shared-values.ts).
- * For a chart drawn without the figure, such as a landing wall tile; the figure
- * writes the same markup through `demoFigureHtml`.
+ * Embeds the live spec for a tile, with any shared blocks the page still needs.
+ *
+ * @throws {FoldMarkerError} When a shared spec contains the text fold markers use.
  */
 export function embeddedSpecHtml(spec: VizSpec, pageShared?: Set<string>): string {
-  return specHtml(embeddedSpec({ spec, pageShared }));
+  return specHtml(
+    pageShared
+      ? splitSharedValues(spec, pageShared, false)
+      : {
+          specJson: JSON.stringify(spec),
+          refs: [],
+          values: [],
+        },
+  );
 }
 
 /**
@@ -301,7 +303,8 @@ export async function demoFigureHtml(figure: DemoFigure): Promise<string> {
   const entrance = figure.entrance && !figure.hero ? ` ${DEMO_ATTR.entrance}` : "";
   const ownTheme = figure.pageTheme === false ? ` ${DEMO_ATTR.ownTheme}` : "";
   // Claimed before the first await, so two figures rendering at once never both write a block.
-  const spec = specHtml(embeddedSpec(figure), figure.mount) + statesHtml(figure);
+  const spec =
+    specHtml(splitSharedValues(figure.spec, figure.pageShared), figure.mount) + statesHtml(figure);
   const reveal = reveals(figure) ? " data-reveal" : "";
   const code = figure.tabs ? await codeTabsHtml(domId, figure.spec, figure.mount) : "";
   const controls = revealedFragment(demoControlsHtml(figure), figure);

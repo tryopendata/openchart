@@ -9,9 +9,11 @@ import { Window } from "happy-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fixtureBar } from "../demos/fixtures/bar";
 import { basicChoropleth, divergingChoropleth } from "../demos/maps/choropleth";
+import { nationalCountyMap } from "../demos/maps/county-map";
 import type { DemoDef } from "../demos/types";
 import { demoFigureHtml } from "../lib/demo/figure";
 import { FRAMEWORK_STORAGE_KEY } from "../lib/demo/framework-choice";
+import { externalSharedValues, sharedValueUrl } from "../lib/demo/shared-values";
 import { frameworkSnippets } from "../lib/demo/snippets";
 import { setupDemoCopyButtons } from "./demo-copy";
 import { setupFrameworkChoice } from "./framework-choice";
@@ -41,6 +43,20 @@ const longBar: DemoDef = {
   },
 };
 const longPage = figureFor(longBar, { static: false });
+
+function demoFiles(demo: DemoDef): Map<string, string> {
+  return new Map(
+    externalSharedValues(demo.spec).map(({ hash, json }) => [sharedValueUrl(hash), json]),
+  );
+}
+
+function serveDemoFiles(demo: DemoDef) {
+  const files = demoFiles(demo);
+  vi.stubGlobal("fetch", async (url: string) => {
+    const json = files.get(url);
+    return json ? new Response(json) : new Response("", { status: 404 });
+  });
+}
 /**
  * Two maps on one page, so their atlas is written once, in a shared block. They
  * skip their static SVGs: nothing here reads them, and they are slow to draw.
@@ -184,6 +200,7 @@ describe("demo Copy buttons", () => {
 
   it("copies every row of a long dataset that the Spec panel shows only the start of", async () => {
     const window = await pageWithFigure(longPage);
+    serveDemoFiles(longBar);
     const shownSpec = window.document.querySelector('[data-demo-panel="spec"] pre')?.textContent;
     expect(shownSpec).toContain("// … 1,994 more rows; Copy includes them");
     await clickCopy(window);
@@ -196,6 +213,7 @@ describe("demo Copy buttons", () => {
 
   it("doesn't point to the Spec tab for a refused copy when the Spec tab is abbreviated too", async () => {
     const window = await pageWithFigure(longPage);
+    serveDemoFiles(longBar);
     vi.spyOn(window.navigator.clipboard, "writeText").mockRejectedValue(new Error("Not allowed"));
     await clickCopy(window, "react");
     expect(statusOf(window, "[data-demo]")).toBe(
@@ -219,6 +237,35 @@ describe("demo Copy buttons", () => {
         frameworkSnippets(demo.spec).svelte,
       );
     }
+  });
+
+  it("waits for the county files when Copy is pressed before the chart mounts", async () => {
+    const window = await pageWithFigure(figureFor(nationalCountyMap, { static: false }));
+    const selector = figureOf(nationalCountyMap);
+    const files = demoFiles(nationalCountyMap);
+    const release = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    vi.stubGlobal("fetch", async (url: string) => {
+      started.resolve();
+      await release.promise;
+      const json = files.get(url);
+      return json ? new Response(json) : new Response("", { status: 404 });
+    });
+    const button = copyButton(window, selector);
+    button.click();
+    try {
+      await Promise.race([
+        started.promise,
+        vi.waitFor(() => expect(statusOf(window, selector)).not.toBe(""), { timeout: 500 }),
+      ]);
+      expect(await window.navigator.clipboard.readText()).toBe("");
+      expect(statusOf(window, selector)).toBe("");
+    } finally {
+      release.resolve();
+    }
+    await vi.waitFor(() => expect(button.textContent).toBe("Copied"));
+    expect(JSON.parse(await window.navigator.clipboard.readText())).toEqual(nationalCountyMap.spec);
+    expect(statusOf(window, selector)).toBe("Copied the Spec code.");
   });
 
   it("says Copy failed and logs the demo when a shared value block is missing", async () => {
