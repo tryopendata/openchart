@@ -588,6 +588,12 @@ export interface ScaleConfig {
   domainMin?: number;
   /** Fixed upper end of a quantitative scale; the lower end still fits the data. */
   domainMax?: number;
+  /**
+   * The value a diverging color scale is centered on, such as 50 for a vote share
+   * or a national rate. Read by quantitative map color channels with a diverging
+   * scheme or an authored range; the neutral color sits at this value.
+   */
+  domainMid?: number;
   /** Scale type override. Usually inferred from field type. */
   type?: ScaleType;
   /** Whether to nice-ify the domain for clean tick values. Defaults to true. */

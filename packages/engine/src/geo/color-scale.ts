@@ -20,6 +20,8 @@ export interface ColorRamp {
   exponent?: number;
   /** Low and high ends of the ramp, in data units. */
   domain: [number, number];
+  /** The value at the ramp's center, when the scale is centered on one. */
+  domainMid?: number;
   /**
    * Fraction along the ramp for a value, from 0 at the low end to 1 at the high end.
    * Values outside the domain take the nearer end, and a value that is not finite takes 0.
