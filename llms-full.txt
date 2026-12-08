@@ -214,11 +214,11 @@ type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
   geo: {
     features: Topology | GeoJSON,
     idField?: string, objectKey?: string, fitObjectKey?: string, rewind?: boolean,
-    projection?: GeoMapProjectionSpec, zoom?: boolean,
+    projection?: GeoMapProjectionSpec, zoom?: boolean, insets?: GeoInset[],
   },
   data: rows,
   encoding: { key?, color?, tooltip?, text?, textPriority? },
-  points?: { data, longitude, latitude, key?, size?, color?, tooltip?, text?, textPriority? },
+  points?: { data, longitude?, latitude?, feature?, key?, size?, color?, tooltip?, text?, textPriority? },
   callouts?: [{ id, anchor, text, subtitle?, priority?, minZoom?, maxZoom?, offset?, maxWidth? }],
   colorKey?: { activeValue?: boolean, distribution?: boolean },
   chrome?, legend?, theme?, fields?,
@@ -232,6 +232,12 @@ OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for
 OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set `geo.rewind: false` for a polygon that covers more than a hemisphere. In dev mode (`dev: true`), `WINDING_REPAIRED` identifies features with reversed rings. See [Boundary sources](./docs/maps.md#boundary-sources).
 
 OpenChart infers the projection from the boundary source's bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
+
+When `albersUsa` cannot project a territory feature, OpenChart drops it and reports `NULL_PROJECTION` unless an inset draws it. To show Puerto Rico from `us-atlas/states-10m.json`, set `geo.insets` to `[{ id: 'pr', label: 'Puerto Rico', featureIds: ['72'], placement: 'bottom-right', width: 120, projection: 'mercator' }]`. Use the same recipe for the other territories in that file. See [Puerto Rico and other US territories](./docs/maps.md#puerto-rico-and-other-us-territories).
+
+`points.feature` names the field holding a region id. OpenChart matches region ids using `geo.idField` as it does for a choropleth join. It draws each matched row where a centered label would sit, inside the largest projected part of a multipart region. A point follows its region into an inset, and `UNMATCHED_POINT_KEYS` reports region ids that match no feature.
+
+`points.feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted. See [Place points on regions](./docs/maps.md#place-points-on-regions).
 
 Quantitative `encoding.color` and `points.color` accept `quantize`, `quantile` and `threshold` for classes. Omit `scale.type` to use `quantize` for features and `quantile` for points. Set `scale.type` to `linear`, `log`, `sqrt` or `pow` for a continuous ramp with a gradient key. `pow` reads `scale.exponent`, which defaults to 1. The exponent must be finite and above zero.
 
@@ -3301,7 +3307,7 @@ const spec: TileMapSpec = {
 
 # GeoMapSpec
 
-A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map).
+A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map). Points can also sit on regions through `points.feature`.
 
 See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Symbol map](https://openchart.steamfield.io/docs/maps/symbol-map/) and [Geographic labels](https://openchart.steamfield.io/docs/maps/geographic-labels/).
 
@@ -3398,13 +3404,16 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 | Field       | Type                                   | Default     | Description                                                                       |
 | ----------- | -------------------------------------- | ----------- | --------------------------------------------------------------------------------- |
 | `data`      | `DataRow[]`                            | (required)  | Tabular point data.                                                               |
-| `longitude` | `EncodingChannel`                      | (required)  | Field holding longitude (x coordinate).                                           |
-| `latitude`  | `EncodingChannel`                      | (required)  | Field holding latitude (y coordinate).                                            |
+| `longitude` | `EncodingChannel`                      | required unless `feature` is set | Field holding longitude (x coordinate).                       |
+| `latitude`  | `EncodingChannel`                      | required unless `feature` is set | Field holding latitude (y coordinate).                        |
+| `feature`   | `EncodingChannel`                      | `undefined` | Field holding a region id matched using `geo.idField`. The point uses the region's interior anchor. |
 | `size`      | `EncodingChannel`                      | `undefined` | Quantitative radius encoding. Area-proportional (r proportional to sqrt of value), default radius range 3-20px. No size legend is rendered; explain the scale in `chrome.subtitle` if needed. |
 | `color`     | `EncodingChannel`                      | `undefined` | Nominal or quantitative. Uses the color settings above and resolves its own scale independently of feature color. |
 | `tooltip`   | `EncodingChannel \| EncodingChannel[]` | `undefined` | Tooltip field(s) for point hover.                                                 |
 | `key`       | `EncodingChannel`                      | `undefined` | Stable id for event callbacks and for matching points across updates, so points tween, enter and exit on `.update()`. |
 | `opacity`   | `number`                               | `0.65`      | Fill opacity for point circles (0-1).                                             |
+
+`feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted.
 
 ### Focus
 
