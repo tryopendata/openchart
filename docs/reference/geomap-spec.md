@@ -7,7 +7,7 @@ order: 15
 
 # GeoMapSpec
 
-A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds circles at latitude and longitude, sized or colored by value (a symbol map). Points can also sit on regions through `points.feature`.
+A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds symbols at latitude and longitude, sized or colored by value (a symbol map). Points can also sit on regions through `points.feature`.
 
 See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Symbol map](https://openchart.steamfield.io/docs/maps/symbol-map/) and [Geographic labels](https://openchart.steamfield.io/docs/maps/geographic-labels/).
 
@@ -107,13 +107,16 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 | `longitude` | `EncodingChannel`                      | required unless `feature` is set | Field holding longitude (x coordinate).                       |
 | `latitude`  | `EncodingChannel`                      | required unless `feature` is set | Field holding latitude (y coordinate).                        |
 | `feature`   | `EncodingChannel`                      | `undefined` | Field holding a region id matched using `geo.idField`. The point uses the region's interior anchor. |
-| `size`      | `EncodingChannel`                      | `undefined` | Quantitative radius encoding. Area-proportional (r proportional to sqrt of value), default radius range 3-20px. No size legend is rendered; explain the scale in `chrome.subtitle` if needed. |
+| `size`      | `EncodingChannel`                      | `undefined` | Quantitative encoding for area or spike height. Circle radii default to a range of 3-20px. The size key shows how the value maps to symbol size. |
 | `color`     | `EncodingChannel`                      | `undefined` | Nominal or quantitative. Uses the color settings above and resolves its own scale independently of feature color. |
+| `shape`     | `GeoMapPointShape \| EncodingChannel`  | `'circle'`  | One shape for all points or a shape per category. See [Point shapes](../maps.md#point-shapes). |
 | `tooltip`   | `EncodingChannel \| EncodingChannel[]` | `undefined` | Tooltip field(s) for point hover.                                                 |
 | `key`       | `EncodingChannel`                      | `undefined` | Stable id for event callbacks and for matching points across updates, so points tween, enter and exit on `.update()`. |
-| `opacity`   | `number`                               | `0.65`      | Fill opacity for point circles (0-1).                                             |
+| `opacity`   | `number`                               | `0.65`      | Fill opacity for point symbols (0-1).                                             |
 
 `feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted.
+
+`shape` accepts `circle`, `square`, `diamond`, `triangle` or `spike`, or a nominal or ordinal channel with a string `field` and only those shape names in any `scale.range`.
 
 ### Focus
 
