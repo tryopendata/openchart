@@ -294,9 +294,9 @@ OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set
 
 OpenChart infers the projection from the boundary source's bounds when \`geo.projection\` is omitted. It uses \`identity\` for pre-projected coordinates, \`equalEarth\` for a longitude span over 200°, \`albersUsa\` for bounds inside the US envelope, and \`conicEqualArea\` for other measured bounds. With no measurable bounds, it uses \`albersUsa\`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
 
-Quantitative \`encoding.color\` and \`points.color\` accept \`quantize\`, \`quantile\` and \`threshold\` for classes. Omit \`scale.type\` to use \`quantize\` for features and \`quantile\` for points. Set \`scale.type\` to \`linear\`, \`log\`, \`sqrt\` or \`pow\` for a continuous ramp with a gradient key. \`pow\` reads \`scale.exponent\`, which defaults to 1.
+Quantitative \`encoding.color\` and \`points.color\` accept \`quantize\`, \`quantile\` and \`threshold\` for classes. Omit \`scale.type\` to use \`quantize\` for features and \`quantile\` for points. Set \`scale.type\` to \`linear\`, \`log\`, \`sqrt\` or \`pow\` for a continuous ramp with a gradient key. \`pow\` reads \`scale.exponent\`, which defaults to 1. The exponent must be finite and above zero.
 
-A continuous ramp uses \`scale.domain\` when set to \`[min, max]\`. Otherwise \`scale.domainMin\` and \`scale.domainMax\` override the corresponding data bounds. Values outside the domain take the nearest end color. For \`log\`, validation reports a zero or negative field value or domain bound at \`/encoding/color/scale/type\` or \`/points/color/scale/type\`.
+A continuous ramp uses \`scale.domain\` when set to \`[min, max]\`. Otherwise \`scale.domainMin\` and \`scale.domainMax\` override the corresponding data bounds. Classed scales ignore \`scale.domainMin\` and \`scale.domainMax\`. Values outside the domain take the nearest end color. For \`log\`, validation reports a zero or negative field value or domain bound at \`/encoding/color/scale/type\` or \`/points/color/scale/type\`.
 
 Use classes to make value ranges easy to look up in the key, or a ramp to show gradual variation. Use \`log\` for positive values that span orders of magnitude.
 

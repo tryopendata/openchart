@@ -71,6 +71,7 @@ export const CONTINUOUS_LABEL_GAP = 4;
 /** Preferred bar width bounds (FT/Datawrapper map-key convention). */
 const BAR_WIDTH_MIN = 160;
 const BAR_WIDTH_MAX = 220;
+const LABEL_ROW_GAP = 6;
 
 /** Default class count for quantile/quantize scales without an explicit range. */
 export const DEFAULT_BIN_COUNT = 5;
@@ -222,7 +223,7 @@ export function resolveRampColors(channel: EncodingChannel, theme: ResolvedTheme
 }
 
 /** Clamp the bar width into the preferred band without exceeding available space. */
-function resolveBarWidth(availableWidth: number): number {
+export function resolveBarWidth(availableWidth: number): number {
   const preferred = Math.min(
     BAR_WIDTH_MAX,
     Math.max(BAR_WIDTH_MIN, Math.round(availableWidth * 0.4)),
@@ -230,9 +231,38 @@ function resolveBarWidth(availableWidth: number): number {
   return Math.max(0, Math.min(preferred, Math.floor(availableWidth)));
 }
 
-/** Trim binary-float noise off a computed break so labels read as round numbers. */
-function tidyBreak(value: number): number {
+/** Trim binary-float noise off a computed break or tick value. */
+export function tidyBreak(value: number): number {
   return Number(value.toPrecision(12));
+}
+
+/**
+ * Fit formatted tick labels within the bar, adding rows for overlapping labels.
+ *
+ * @throws Propagates errors from the position or format callback.
+ */
+export function packContinuousLegendLabels(
+  values: number[],
+  position: (value: number, index: number) => number,
+  format: (value: number) => string,
+  theme: ResolvedTheme,
+  barWidth: number,
+): Pick<ContinuousLegendContent, 'ticks' | 'labelRows'> {
+  const rowEnds: number[] = [];
+  const fontSize = theme.fonts.sizes.small;
+  const rowHeight = Math.ceil(fontSize * 1.3);
+  const ticks = values.map((value, index): ContinuousLegendTick => {
+    const label = format(value);
+    const x = position(value, index);
+    const width = estimateTextWidth(label, fontSize, theme.fonts.weights.normal);
+    const anchor = x - width / 2 < 0 ? 'start' : x + width / 2 > barWidth ? 'end' : 'middle';
+    const left = x - (anchor === 'middle' ? width / 2 : anchor === 'end' ? width : 0);
+    let row = rowEnds.findIndex((end) => end + LABEL_ROW_GAP <= left);
+    if (row < 0) row = rowEnds.length;
+    rowEnds[row] = left + width;
+    return { value, label, x, anchor, ...(row > 0 ? { offsetY: row * rowHeight } : {}) };
+  });
+  return { ticks, labelRows: Math.max(1, rowEnds.length) };
 }
 
 /**
@@ -399,8 +429,7 @@ export function hasContinuousColorScale(spec: NormalizedChartSpec): boolean {
 }
 
 /**
- * Compute continuous legend content from raw numeric values and a color
- * channel config. Reusable by both chart specs and map specs.
+ * Compute continuous legend content from raw numeric values and a chart color channel.
  *
  * Label policy: min/max only for sequential ramps, min/neutral/max for
  * diverging ramps; binned scales get one boundary label per class break.
@@ -412,7 +441,6 @@ export function computeContinuousLegendContentForChannel(
   channel: EncodingChannel,
   theme: ResolvedTheme,
   availableWidth: number,
-  classScale?: ClassScale,
 ): ContinuousLegendContent | null {
   if (values.length === 0) return null;
 
@@ -425,10 +453,7 @@ export function computeContinuousLegendContentForChannel(
   const ctx = { ...computeFieldFormatContext(values), locale: theme.locale };
 
   if (scaleType && BINNED_SCALE_TYPES.has(scaleType)) {
-    // The marks' scale when the caller has one (maps build it first so the
-    // swatches and the fills can never diverge), otherwise an identical one
-    // built from the same channel + theme.
-    const scale = classScale ?? classScaleForChannel(values, channel, theme);
+    const scale = classScaleForChannel(values, channel, theme);
     const colors = scale.colors;
     const binWidth = barWidth / colors.length;
 
@@ -437,38 +462,19 @@ export function computeContinuousLegendContentForChannel(
       width: binWidth,
       color,
     }));
-    const ticks: ContinuousLegendTick[] = scale.breaks.map((value, i) => ({
-      value,
-      label: formatLegendValue(value, formatStr, ctx),
-      x: (i + 1) * binWidth,
-      anchor: 'middle' as const,
-    }));
-
-    const rowEnds: number[] = [];
-    const rowHeight = Math.ceil(theme.fonts.sizes.small * 1.3);
-    for (const tick of ticks) {
-      const width = estimateTextWidth(
-        tick.label,
-        theme.fonts.sizes.small,
-        theme.fonts.weights.normal,
-      );
-      if (tick.x - width / 2 < 0) tick.anchor = 'start';
-      else if (tick.x + width / 2 > barWidth) tick.anchor = 'end';
-      const left =
-        tick.x - (tick.anchor === 'middle' ? width / 2 : tick.anchor === 'end' ? width : 0);
-      let row = rowEnds.findIndex((end) => end + 6 <= left);
-      if (row < 0) row = rowEnds.length;
-      rowEnds[row] = left + width;
-      if (row > 0) tick.offsetY = row * rowHeight;
-    }
     return {
       mode: 'binned',
       barWidth,
       barHeight: CONTINUOUS_BINNED_BAR_HEIGHT,
       colorStops: [],
       bins,
-      ticks,
-      labelRows: Math.max(1, rowEnds.length),
+      ...packContinuousLegendLabels(
+        scale.breaks,
+        (_, index) => (index + 1) * binWidth,
+        (value) => formatLegendValue(value, formatStr, ctx),
+        theme,
+        barWidth,
+      ),
       classScale: scale,
     };
   }

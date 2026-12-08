@@ -86,12 +86,12 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 | Field | Accepted values | Default | Description |
 | ----- | --------------- | ------- | ----------- |
 | `scale.type` | `quantize`, `quantile`, `threshold`, `linear`, `log`, `sqrt`, `pow` | `quantize` for features, `quantile` for points | `linear`, `log`, `sqrt` and `pow` draw a gradient key. |
-| `scale.exponent` | `number` | `1` | Exponent for `pow`. |
+| `scale.exponent` | finite `number` above zero | `1` | Exponent for `pow`. |
 | `scale.domainMid` | finite `number` | `undefined` | Centers a diverging scale on this value, classed or continuous. Needs a diverging `scheme` or an authored `range`. An error on `threshold`, at or outside an authored `domain`, and at or below zero on `log`. |
 
 For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`.
 
-A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum.
+A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum. Classed scales ignore `scale.domainMin` and `scale.domainMax`.
 
 **Nominal color** assigns categorical fills. Colors come from `scale.range` (with `scale.domain` for category order), falling back to the theme categorical palette. `scale.scheme` on a categorical map channel fails validation; use `scale.range` instead.
 
