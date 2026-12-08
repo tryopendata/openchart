@@ -196,9 +196,22 @@ Each accepts a string or `{ text, style?, offset? }`.
 ## GeoMapSpec
 
 ```typescript
+type GeoMapProjection =
+  | "albersUsa" | "mercator" | "equalEarth" | "identity"
+  | "conicEqualArea" | "conicConformal" | "azimuthalEqualArea" | "naturalEarth1";
+
+interface GeoMapProjectionConfig {
+  type: GeoMapProjection;
+  rotate?: [number, number] | [number, number, number];
+  parallels?: [number, number];
+  center?: [number, number];
+}
+
+type GeoMapProjectionSpec = GeoMapProjection | GeoMapProjectionConfig;
+
 {
   type: "map",
-  geo: { features: topology, projection?: "albersUsa" | "mercator" | "equalEarth" | "identity", zoom?: boolean },
+  geo: { features: topology, projection?: GeoMapProjectionSpec, zoom?: boolean },
   data: rows,
   encoding: { key?, color?, tooltip?, text?, textPriority? },
   points?: { data, longitude, latitude, key?, size?, color?, tooltip?, text?, textPriority? },
@@ -206,6 +219,8 @@ Each accepts a string or `{ text, style?, offset? }`.
   chrome?, legend?, theme?, fields?,
 }
 ```
+
+OpenChart infers the projection from the topology bounds when `geo.projection` is omitted. It uses `identity` for pre-projected coordinates, `equalEarth` for a longitude span over 200°, `albersUsa` for bounds inside the US envelope, and `conicEqualArea` for other measured bounds. With no measurable bounds, it uses `albersUsa`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
 
 Use `createGeoMap(container, spec)` or the `GeoMap` framework component. Labels are opt-in: `text: { field: "placeName" }`; quantitative `textPriority` orders bounded placement. Point labels and point-anchored callouts require a unique `points.key`.
 

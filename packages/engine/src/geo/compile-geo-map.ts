@@ -78,7 +78,12 @@ import {
   mapLegendCaptionCandidate,
   mapNeutralClassContext,
 } from './legend-semantics';
-import { createProjection, projectionName, resolveDefaultProjection } from './projections';
+import {
+  createProjection,
+  projectionName,
+  resolveDefaultProjection,
+  resolveProjectionParams,
+} from './projections';
 import type { NormalizedGeoMapSpec } from './types';
 import {
   decodeGeoViewSource,
@@ -1075,9 +1080,8 @@ function compileGeoMapImpl(
   // 9. Projection + path generator
   // When points are present, inset the projection by the max point radius so
   // circles at the geographic edges don't get clipped by the viewBox.
-  const projectionType = mapSpec.geo.projection
-    ? projectionName(mapSpec.geo.projection)
-    : resolveDefaultProjection(topology);
+  const projectionSpec = mapSpec.geo.projection ?? resolveDefaultProjection(topology);
+  const projectionType = projectionName(projectionSpec);
   // Dev-only: identity is the only correct answer for a pre-projected atlas, so
   // the inference is a note about what happened, not a problem to fix. Warning
   // on every production compile would train authors to ignore the channel.
@@ -1162,8 +1166,19 @@ function compileGeoMapImpl(
       'GEO_VIEW_FIT',
       'No primary fit geometry remains after explicit inset removal.',
     );
+  if (options.dev && mapSpec.geo.projection === undefined && projectionType === 'conicEqualArea') {
+    const { rotate, parallels } = resolveProjectionParams(projectionSpec, fitCollection);
+    compileWarnings.push({
+      code: 'PROJECTION_INFERRED',
+      message:
+        'No geo.projection was given, so projection "conicEqualArea" was inferred. ' +
+        `Derived rotation: ${rotate ? `[${rotate.join(', ')}]` : 'unavailable'}. ` +
+        `Derived parallels: ${parallels ? `[${parallels.join(', ')}]` : 'unavailable'}.`,
+      context: { projection: projectionType, rotate, parallels },
+    });
+  }
   const projection = createProjection(
-    projectionType,
+    projectionSpec,
     rootViewport.width,
     rootViewport.height,
     fitCollection,
@@ -2225,7 +2240,7 @@ function compileGeoMapImpl(
       const source = insetSelection.views.get(authored.id)!;
       const context = resolveGeoInsetProjection(authored, viewSources.context);
       const fitted = createProjection(
-        context.projection,
+        authored.projection ?? context.projection,
         placement.viewport.width,
         placement.viewport.height,
         { type: 'FeatureCollection', features: source },

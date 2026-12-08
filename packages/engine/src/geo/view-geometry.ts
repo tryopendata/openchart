@@ -79,6 +79,10 @@ export function decodeGeoViewSource(input: unknown, objectKey?: string): Decoded
     };
   return fail('GEO_VIEW_SOURCE', 'Unsupported geographic source type.');
 }
+/**
+ * Decode the primary and fit sources for the map's projection context.
+ * @throws GeoViewGeometryError when a source or source-plane assertion is invalid.
+ */
 export function resolveGeoViewSources(geo: GeoMapGeo): {
   primary: DecodedGeoViewSource;
   fit: DecodedGeoViewSource;
@@ -87,9 +91,7 @@ export function resolveGeoViewSources(geo: GeoMapGeo): {
   const primary = decodeGeoViewSource(geo.features, geo.objectKey);
   const fit =
     geo.fitObjectKey === undefined ? primary : decodeGeoViewSource(geo.features, geo.fitObjectKey);
-  const projection = geo.projection
-    ? projectionName(geo.projection)
-    : resolveDefaultProjection(geo.features);
+  const projection = projectionName(geo.projection ?? resolveDefaultProjection(geo.features));
   if (projection !== 'identity' && geo.sourcePlane !== undefined)
     fail('GEO_SOURCE_PLANE', 'sourcePlane applies only to identity source-space views.');
   return {
@@ -180,11 +182,15 @@ export function projectGeoDetailLayers(
     };
   });
 }
+/**
+ * Resolve the inset's projection name in the primary source's coordinate space.
+ * @throws GeoViewGeometryError when the inset changes the primary coordinate space.
+ */
 export function resolveGeoInsetProjection(
   inset: GeoInset,
   context: GeoProjectionContext,
 ): GeoProjectionContext {
-  const projection = inset.projection ? projectionName(inset.projection) : context.projection;
+  const projection = projectionName(inset.projection ?? context.projection);
   if ((context.space === 'source') !== (projection === 'identity'))
     fail(
       'GEO_INSET_PROJECTION',

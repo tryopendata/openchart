@@ -35,7 +35,8 @@ function expectFeaturesDrawn(layout: GeoMapLayout, ids: string[]) {
   expect(layout.features.map((feature) => String(feature.id)).sort()).toEqual([...ids].sort());
   for (const feature of layout.features) {
     const numbers = pathNumbers(feature.path);
-    expect(numbers.length).toBeGreaterThan(8);
+    // A box is four corners: at least eight coordinates.
+    expect(numbers.length).toBeGreaterThanOrEqual(8);
     expect(numbers.every(Number.isFinite)).toBe(true);
     expect(feature.bounds.x).toBeGreaterThanOrEqual(-0.5);
     expect(feature.bounds.y).toBeGreaterThanOrEqual(-0.5);
