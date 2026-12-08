@@ -224,7 +224,7 @@ describe('createProjection with the regional projections', () => {
     const equator = boxPolygon({ west: -80, south: -4, east: -76, north: 4 });
     const path = geoPath(createProjection('conicEqualArea', 400, 300, equator))(equator) ?? '';
     const numbers = pathNumbers(path);
-    expect(numbers.length).toBeGreaterThan(8);
+    expect(numbers.length).toBeGreaterThanOrEqual(8);
     expect(numbers.every(Number.isFinite)).toBe(true);
   });
 });

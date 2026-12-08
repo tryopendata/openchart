@@ -112,8 +112,8 @@ describe('map projection validation', () => {
       {
         type: 'map',
         geo: { features: EUROPE_TOPO, projection: { type: 'conicEqualArea' } },
-        data: [],
-        encoding: {},
+        data: [{ id: 'FR', value: 1 }],
+        encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
         callouts,
       },
       errors,
