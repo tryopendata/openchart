@@ -5,6 +5,8 @@
  * (Natural Earth, 1:110m), both unprojected, so the maps choose their
  * projection and can place points by longitude and latitude.
  */
+import type { FeatureCollection } from "geojson";
+import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
 import usAtlas from "us-atlas/states-10m.json";
 import worldAtlas from "world-atlas/countries-110m.json";
@@ -80,4 +82,68 @@ export const worldLand: Topology = coarsenTopology(worldCountriesAtlas, {
   ...WORLD_COUNTRIES,
   object: "land",
   keep: undefined,
+});
+
+/** Countries in the South, East and Southeast Asian view. */
+export const ASIA_COUNTRIES: ReadonlySet<string> = new Set([
+  "Afghanistan",
+  "Bangladesh",
+  "Bhutan",
+  "Brunei",
+  "Cambodia",
+  "China",
+  "India",
+  "Indonesia",
+  "Japan",
+  "Laos",
+  "Malaysia",
+  "Mongolia",
+  "Myanmar",
+  "Nepal",
+  "North Korea",
+  "Pakistan",
+  "Philippines",
+  "South Korea",
+  "Sri Lanka",
+  "Taiwan",
+  "Thailand",
+  "Timor-Leste",
+  "Vietnam",
+]);
+
+/** The Asian subset with its own bounds for projection inference. */
+export const asiaCountries: Topology = coarsenTopology(worldCountriesAtlas, {
+  ...WORLD_COUNTRIES,
+  keep: ({ properties }) => ASIA_COUNTRIES.has(String(properties?.name)),
+});
+
+/**
+ * The reduced world boundaries as a GeoJSON FeatureCollection.
+ *
+ * @throws If the reduced world topology has no countries collection.
+ */
+export const worldCountriesGeoJson: FeatureCollection = worldFeatureCollection();
+
+function worldFeatureCollection(): FeatureCollection {
+  const countries = worldCountries.objects.countries;
+  if (countries?.type !== "GeometryCollection") {
+    throw new Error('The reduced world topology needs a "countries" geometry collection.');
+  }
+  return feature(worldCountries, countries);
+}
+
+const EAST_ASIA = new Set(["China", "Japan", "Mongolia", "North Korea", "South Korea", "Taiwan"]);
+
+/** The world collection limited to East Asia for the GeoJSON demo. */
+export const eastAsiaGeoJson: FeatureCollection = {
+  type: "FeatureCollection",
+  features: worldCountriesGeoJson.features.filter(({ properties }) =>
+    EAST_ASIA.has(String(properties?.name)),
+  ),
+};
+
+/** The state boundaries with Puerto Rico (FIPS 72), for the inset recipe. */
+export const statesWithPuertoRico: Topology = coarsenTopology(usStatesAtlas, {
+  ...US_STATES,
+  keep: ({ id }) => isStateOrDc(id) || id === "72",
 });

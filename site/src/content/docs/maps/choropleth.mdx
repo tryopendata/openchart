@@ -21,7 +21,7 @@ Hovering a state outlines it and brings it to the front. Hovering a legend swatc
 
 ## Passing the geography
 
-The maps on this page draw on a reduced copy of the atlas files, simplified so the page stays small. Their code tabs fold the topology to a comment, and Copy writes it out in full. In your own code, import the topology from `us-atlas` or `world-atlas` and pass it as it is:
+The maps on this page draw on a reduced copy of the atlas files, simplified so the page stays small. When a map has code tabs, they fold the boundaries to a comment, and Copy writes them out in full. In your own code, import the topology from `us-atlas` or `world-atlas` and pass it as it is:
 
 ```ts
 import states from "us-atlas/states-10m.json";
@@ -37,13 +37,45 @@ const spec = {
 };
 ```
 
-`geo.projection` picks the projection. Left out, it is inferred from the topology: coordinates already in pixels get `"identity"`, a span of more than 200 degrees of longitude gets `"equalEarth"`, and anything else gets `"albersUsa"`. The states file crosses 200 degrees because the Aleutian Islands reach past the 180th meridian, so set `"albersUsa"` for it. That projection leaves out Puerto Rico and the other territories.
+Pass either a TopoJSON topology or GeoJSON as `geo.features`. OpenChart repairs polygon winding in geographic coordinates in either format by default. Set `geo.rewind: false` for a polygon that really covers more than a hemisphere.
+
+`geo.projection` picks the projection. When you omit it, OpenChart reads the boundary bounds. Coordinates already in pixels get `"identity"`. A longitude span of more than 200 degrees gets `"equalEarth"`. Bounds inside the US envelope get `"albersUsa"`, and other regional bounds get `"conicEqualArea"`. The states file crosses 200 degrees because the Aleutian Islands reach past the 180th meridian, so set `"albersUsa"` for it. That projection leaves out Puerto Rico and the other territories.
+
+## GeoJSON boundaries
+
+This map passes a GeoJSON `FeatureCollection` as `geo.features`. The East Asian features keep their ISO numeric ids, so the same `encoding.key` joins the GDP rows in both formats.
+
+<Demo id="maps/choropleth-geojson" tabs={false} />
 
 ## A world map
 
 The same spec draws the world with `world-atlas`, whose features are keyed by ISO 3166-1 numeric codes. `"equalEarth"` keeps each country's area true to its size; `"mercator"` is also available. Countries without a row get the no-data fill, and the legend adds a "No data" swatch beside the color classes. `legend.position: "right"` moves the legend beside the map.
 
 <Demo id="maps/choropleth-world" />
+
+## An inferred regional projection
+
+This topology contains only countries in South, East and Southeast Asia. Leave out `geo.projection` to infer `"conicEqualArea"` from the subset's bounds. Filtering which countries you draw from a topology with global bounds still leaves `"equalEarth"` as the default.
+
+<Demo id="maps/choropleth-inferred-projection" tabs={false} />
+
+## A projection with explicit parameters
+
+Pass an object with `type` to tune a projection. This map's `rotate: [-105, 0]` puts 105°E on the central meridian. Its `parallels: [10, 40]` set the two standard latitudes in degrees.
+
+<Demo id="maps/choropleth-configured-projection" />
+
+## A continuous color ramp
+
+Set `encoding.color.scale.type` to `"linear"` to shade values along a gradient. Equal changes in the value move the same distance along the key. The classed maps above give every value in a class the same color.
+
+<Demo id="maps/choropleth-linear" tabs={false} />
+
+### A logarithmic ramp for skewed values
+
+Use `"log"` when positive values span a wide range. Equal ratios take up equal distances on the key, which gives lower GDP values more room on this ramp. The values and both domain bounds must be positive.
+
+<Demo id="maps/choropleth-log" tabs={false} />
 
 ## A region, a diverging scale and a join by name
 
@@ -55,6 +87,53 @@ A map draws only the features in its topology, so passing a subset of the states
 
 Classes default to evenly spaced breaks. `scale: { type: "quantile" }` puts the same number of regions in each class instead, which suits skewed data but moves the breaks whenever the data changes.
 
+## A diverging ramp centered at zero
+
+Set `scale.domainMid` to the value that should get the middle color of a diverging scheme. Here zero separates population growth from decline, even though the largest gain is bigger than the largest loss. On a classed scale, the midpoint becomes a class break.
+
+<Demo id="maps/choropleth-midpoint" tabs={false} />
+
+## A Puerto Rico inset
+
+Use an inset with its own `"mercator"` projection to draw Puerto Rico alongside an `"albersUsa"` map. Keep feature `"72"` in the topology and include a row keyed by `"72"` to color it. This example keeps the states and DC and adds Puerto Rico as the only territory.
+
+```ts
+import states from "us-atlas/states-10m.json";
+
+const statesWithPuertoRico = {
+  ...states,
+  objects: {
+    states: {
+      ...states.objects.states,
+      geometries: states.objects.states.geometries.filter(
+        ({ id }) => Number(id) < 60 || id === "72",
+      ),
+    },
+  },
+};
+
+const spec = {
+  type: "map",
+  geo: {
+    features: statesWithPuertoRico,
+    projection: "albersUsa",
+    insets: [{
+      id: "puerto-rico",
+      label: "Puerto Rico",
+      featureIds: ["72"],
+      placement: "bottom-right",
+      width: 120,
+      projection: "mercator",
+    }],
+  },
+  data: rows, // one row per region, keyed by two-digit FIPS code
+  encoding: {
+    key: { field: "id", type: "nominal" },
+    color: { field: "rate", type: "quantitative", title: "Rate (%)" },
+  },
+};
+```
+
 ## Over time
 
 `encoding.time` plays the map through periods, recoloring each region one period at a time with the classes and legend fixed for the whole run. The color must be quantitative. The [time-lapse map](/docs/maps/time-lapse/) page covers the spec, missing values and the period label.
@@ -64,12 +143,19 @@ Classes default to evenly spaced breaks. `scale: { type: "quantile" }` puts the 
 | Field | What it does |
 | --- | --- |
 | `type` | `"map"` selects this visualization. |
-| `geo.features` | The TopoJSON topology to draw. |
-| `geo.projection` | `"albersUsa"`, `"equalEarth"`, `"mercator"` or `"identity"`. Inferred when left out. |
+| `geo.features` | The TopoJSON topology or GeoJSON boundaries to draw. |
+| `geo.projection` | A projection name or an object with `type`. Inferred when left out. |
+| `geo.projection.rotate`, `geo.projection.center` | Rotation angles and the center in degrees. |
+| `geo.projection.parallels` | Two standard latitudes in degrees for the conic projections. |
+| `geo.rewind` | Repairs winding in geographic coordinates by default. |
+| `geo.insets` | Separate views for selected feature ids, each with an optional projection. |
 | `geo.idField` | The feature property to join on. Default `"id"`. |
 | `encoding.key` | The data field matched against each feature's id. |
 | `encoding.color` | The value that colors each region; `title` heads the legend, `format` sets its numbers. |
-| `encoding.color.scale` | `scheme` for the colors, `type` for quantile or threshold classes. |
+| `encoding.color.scale` | `scheme` for the colors, `type` for classes or a continuous ramp. |
+| `encoding.color.scale.type` | `"quantize"`, `"quantile"` or `"threshold"` for classes. `"linear"`, `"log"`, `"sqrt"` or `"pow"` for a ramp. |
+| `encoding.color.scale.exponent` | The exponent for a `"pow"` ramp. Defaults to 1. |
+| `encoding.color.scale.domainMid` | The value at the center of a diverging ramp or at the break between its two sets of classes. |
 | `legend.position` | Where the legend sits, such as `"right"`. |
 
 ## Related
