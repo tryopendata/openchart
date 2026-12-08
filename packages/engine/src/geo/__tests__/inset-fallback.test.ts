@@ -1,0 +1,154 @@
+import type { DesignDiagnostic, GeoMapLayout, GeoMapSpec } from '@opendata-ai/openchart-core';
+import atlas from 'us-atlas/states-10m.json';
+import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../compile-geo-map';
+
+// The Puerto Rico recipe from docs/maps.md, as reported in #184.
+function puertoRicoSpec(
+  overrides: { width?: number; title?: string; legend?: GeoMapSpec['legend'] } = {},
+): GeoMapSpec {
+  return {
+    type: 'map',
+    ...(overrides.title ? { chrome: { title: overrides.title } } : {}),
+    ...(overrides.legend ? { legend: overrides.legend } : {}),
+    geo: {
+      features: atlas as unknown as GeoMapSpec['geo']['features'],
+      objectKey: 'states',
+      projection: 'albersUsa',
+      insets: [
+        {
+          id: 'pr',
+          label: 'Puerto Rico',
+          featureIds: ['72'],
+          placement: 'bottom-right',
+          width: overrides.width ?? 120,
+          projection: 'mercator',
+        },
+      ],
+    },
+    data: [
+      { id: '06', v: 1 },
+      { id: '48', v: 2 },
+      { id: '72', v: 3 },
+    ],
+    encoding: {
+      key: { field: 'id', type: 'nominal' },
+      color: { field: 'v', type: 'quantitative' },
+    },
+  } as GeoMapSpec;
+}
+
+function compile(spec: GeoMapSpec, width: number, height: number) {
+  const diagnostics: DesignDiagnostic[] = [];
+  const layout = compileGeoMap(spec, {
+    width,
+    height,
+    onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+  });
+  return { layout, diagnostics };
+}
+
+const insetWarnings = (layout: GeoMapLayout) =>
+  layout.warnings?.filter((w) => w.code.startsWith('GEO_INSET_')) ?? [];
+
+/** Every drawn inset must sit inside the map area, below the root viewport. */
+function expectInsetsInsideFrame(layout: GeoMapLayout) {
+  const [root, ...insets] = layout.views ?? [];
+  for (const inset of insets) {
+    expect(inset.frame.x).toBeGreaterThanOrEqual(0);
+    expect(inset.frame.x + inset.frame.width).toBeLessThanOrEqual(layout.area.width + 0.5);
+    expect(inset.frame.y).toBeGreaterThanOrEqual(root.viewport.y + root.viewport.height);
+    expect(inset.label!.width).toBeLessThanOrEqual(inset.frame.width);
+  }
+}
+
+describe('map insets on short charts (#184)', () => {
+  it('keeps the authored inset unchanged when it fits', () => {
+    const { layout, diagnostics } = compile(puertoRicoSpec(), 640, 420);
+    expect(layout.views?.map((view) => view.viewId)).toEqual(['root', 'pr']);
+    expect(layout.views![1].frame.width).toBe(120);
+    expect(insetWarnings(layout)).toEqual([]);
+    expect(diagnostics.filter((d) => d.code.startsWith('GEO_INSET_'))).toEqual([]);
+  });
+
+  for (const title of [undefined, 'Where the money went']) {
+    for (const [width, height] of [
+      [640, 420],
+      [640, 360],
+      [375, 400],
+      [375, 300],
+      [320, 260],
+    ]) {
+      it(`compiles at ${width}x${height}${title ? ' with a title' : ''}`, () => {
+        const { layout, diagnostics } = compile(puertoRicoSpec({ title }), width, height);
+        expect(layout.views?.[0].viewId).toBe('root');
+        expectInsetsInsideFrame(layout);
+        const inset = layout.views!.find((view) => view.viewId === 'pr');
+        const warnings = insetWarnings(layout);
+        if (!inset) {
+          expect(warnings).toEqual([
+            expect.objectContaining({
+              code: 'GEO_INSET_DROPPED',
+              context: { id: 'pr', featureIds: ['72'], pointRows: 0 },
+            }),
+          ]);
+          expect(diagnostics).toContainEqual(
+            expect.objectContaining({ code: 'GEO_INSET_DROPPED', path: '/geo/insets/0' }),
+          );
+        } else if (inset.frame.width < 120) {
+          expect(warnings).toEqual([
+            expect.objectContaining({
+              code: 'GEO_INSET_SCALED',
+              context: { id: 'pr', authoredWidth: 120, width: inset.frame.width },
+            }),
+          ]);
+          expect(inset.frame.width).toBeGreaterThanOrEqual(32);
+        } else {
+          expect(warnings).toEqual([]);
+        }
+        // Puerto Rico is never drawn on the main map, dropped or not.
+        expect(layout.views![0].features.map((mark) => mark.id)).not.toContain('72');
+      });
+    }
+  }
+
+  it('compiles insets authored at 60 and 80 px wide at 640x360', () => {
+    for (const width of [60, 80]) {
+      const { layout } = compile(puertoRicoSpec({ width }), 640, 360);
+      expectInsetsInsideFrame(layout);
+    }
+  });
+
+  it('wraps a scaled inset caption to its planned width', () => {
+    const scaled = [
+      [640, 360],
+      [375, 300],
+      [320, 260],
+    ]
+      .map(([width, height]) => compile(puertoRicoSpec(), width, height).layout)
+      .flatMap((layout) => layout.views?.slice(1) ?? [])
+      .filter((view) => view.frame.width < 120);
+    expect(scaled.length).toBeGreaterThan(0);
+    for (const view of scaled) {
+      expect(view.label!.width).toBeLessThanOrEqual(view.frame.width);
+      expect(view.labelBounds!.height).toBe(view.label!.height);
+    }
+  });
+
+  it('falls back instead of throwing beside a side legend', () => {
+    for (const [width, height] of [
+      [640, 300],
+      [480, 260],
+    ]) {
+      const { layout } = compile(puertoRicoSpec({ legend: { position: 'right' } }), width, height);
+      expectInsetsInsideFrame(layout);
+      expect(layout.views![0].features.map((mark) => mark.id)).not.toContain('72');
+    }
+  });
+
+  it('still rejects an inset that is invalid at any size', () => {
+    const spec = puertoRicoSpec();
+    spec.geo.insets![0].placement = 'top-left' as 'bottom-left';
+    expect(() => compileGeoMap(spec, { width: 640, height: 420 })).toThrow(/placement/);
+  });
+});

@@ -5,6 +5,7 @@ import type {
   ContinuousLegendLayout,
   DataRow,
   EncodingChannel,
+  GeoInset,
   GeoMapBorders,
   GeoMapFeatureMark,
   GeoMapFocus,
@@ -110,7 +111,10 @@ import type { NormalizedGeoMapSpec } from './types';
 import {
   decodeGeoViewSource,
   decodeTopologyViewSource,
+  type GeoInsetCaptionEntry,
+  type GeoInsetFit,
   GeoViewGeometryError,
+  geoInsetFallbackWarnings,
   planGeoMapInsetFrame,
   projectGeoDetailLayers,
   projectGeoInsetPoints,
@@ -564,18 +568,53 @@ function compileGeoMapImpl(
   );
   let fullArea = chromeArea;
 
-  if ((fullArea.width <= 0 || fullArea.height <= 0) && mapSpec.geo.insets?.length)
-    throw new GeoViewGeometryError(
-      'GEO_INSET_SPACE',
-      'No positive geographic frame is available for the authored insets.',
-    );
+  // Insets scaled or dropped to fit are reported like any other compile warning, plus a
+  // diagnostic at the inset's spec path and one per callout anchored to a dropped inset.
+  const insetPointRowCount = (inset: GeoInset) =>
+    mapSpec.points?.feature
+      ? 0
+      : selectGeoInsetPoints(mapSpec.points?.data ?? [], inset, mapSpec.points?.key?.field).length;
+  const reportInsetFallback = (
+    fit: Pick<GeoInsetFit<GeoInsetCaptionEntry>, 'scaled' | 'dropped'>,
+  ) => {
+    const authoredIndex = new Map((mapSpec.geo.insets ?? []).map((inset, i) => [inset.id, i]));
+    const diagnose = (code: string, message: string, path: string) =>
+      options.onDiagnostic?.({
+        code,
+        message,
+        severity: 'warning',
+        status: 'failed',
+        path,
+        origin: 'author',
+        viewport: { width: options.width, height: options.height },
+      });
+    for (const { id, code, message, context } of geoInsetFallbackWarnings(
+      fit,
+      insetPointRowCount,
+    )) {
+      compileWarnings.push({ code, message, context });
+      diagnose(code, message, `/geo/insets/${authoredIndex.get(id)}`);
+    }
+    const droppedIds = new Set(fit.dropped.map((inset) => inset.id));
+    for (const [index, callout] of (mapSpec.callouts ?? []).entries()) {
+      const viewId = callout.anchor?.viewId;
+      if (viewId === undefined || !droppedIds.has(viewId)) continue;
+      const message = `Callout "${callout.id}" is anchored to inset "${viewId}", which was not drawn, so it has no map anchor.`;
+      compileWarnings.push({
+        code: 'GEO_INSET_ANCHOR_DROPPED',
+        message,
+        context: { id: callout.id, viewId },
+      });
+      diagnose('GEO_INSET_ANCHOR_DROPPED', message, `/callouts/${index}/anchor/viewId`);
+    }
+  };
   // 6. Decode the resolved topology for the main view and its optional fit object.
-  const viewsEnabled =
+  const nonInsetViewsEnabled =
     mapSpec.geo.objectKey !== undefined ||
     mapSpec.geo.fitObjectKey !== undefined ||
     mapSpec.geo.sourcePlane !== undefined ||
-    !!mapSpec.geo.detailLayers?.length ||
-    !!mapSpec.geo.insets?.length;
+    !!mapSpec.geo.detailLayers?.length;
+  const viewsEnabled = nonInsetViewsEnabled || !!mapSpec.geo.insets?.length;
   const primary = decodeTopologyViewSource(topology, mapSpec.geo.objectKey);
   const viewSources = viewsEnabled
     ? resolveGeoViewSources(
@@ -688,7 +727,12 @@ function compileGeoMapImpl(
     }
     return empty;
   };
-  if (fullArea.width <= 0 || fullArea.height <= 0) return emptyWithLabels();
+  if (fullArea.width <= 0 || fullArea.height <= 0) {
+    // No positive frame draws no map and none of its insets.
+    if (viewSources && mapSpec.geo.insets?.length)
+      reportInsetFallback({ scaled: [], dropped: [...mapSpec.geo.insets] });
+    return emptyWithLabels();
+  }
   const showLegend = mapSpec.legend?.show !== false;
   const colorEncoding = mapSpec.encoding.color;
   // Channel-level `legend: null` suppresses the choropleth legend (the VL
@@ -1274,7 +1318,8 @@ function compileGeoMapImpl(
         : pointContinuousHeight) + 8;
   }
   legendBlockHeight += separateShapeRowHeight;
-  const insetLabels = (mapSpec.geo.insets ?? []).map((inset) => {
+  // The caption wraps to the inset's drawn width, which the planner may scale down.
+  const measureInsetCaption = (inset: GeoInset, width: number) => {
     const coverage = (insetSelection?.views.get(inset.id) ?? [])
       .map((feature) => String(feature.properties?.name ?? feature.properties?.NAME ?? feature.id))
       .join(', ');
@@ -1282,7 +1327,7 @@ function compileGeoMapImpl(
     const captionPadding = 6;
     const plan = measureGeoKeyText(
       caption,
-      Math.max(1, inset.width - captionPadding * 2),
+      Math.max(1, width - captionPadding * 2),
       sideLabelStyle,
       measureSideText,
     );
@@ -1305,8 +1350,12 @@ function compileGeoMapImpl(
         })),
       },
     };
-  });
-  const { frame, viewFrame, shapeRowDropped } = planGeoMapInsetFrame(
+  };
+  const {
+    frame,
+    fit: insetFit,
+    shapeRowDropped,
+  } = planGeoMapInsetFrame(
     (dropShapeRow) =>
       planGeoMapFrame(
         fullArea,
@@ -1317,9 +1366,12 @@ function compileGeoMapImpl(
         sideHeight,
         { width: options.width, height: options.height },
       ),
-    viewSources ? insetLabels : undefined,
+    viewSources ? (mapSpec.geo.insets ?? []) : undefined,
     !!pointContinuousContent && separateShapeRowHeight > 0,
+    measureInsetCaption,
   );
+  const viewFrame = insetFit?.viewFrame;
+  if (insetFit) reportInsetFallback(insetFit);
   if (shapeRowDropped) legendBlockHeight -= separateShapeRowHeight;
   for (const diagnostic of frame.diagnostics) options.onDiagnostic?.(diagnostic);
   const sideFrame = frame.sideLegend ? { area: frame.area, legend: frame.sideLegend } : null;
@@ -1339,7 +1391,8 @@ function compileGeoMapImpl(
       ? geoMapZoomControlsBounds(frame.area)
       : undefined;
   if (mapAreaHeight <= 0) {
-    if (viewsEnabled)
+    // The planner already dropped (and reported) every inset; only the other views need a frame.
+    if (nonInsetViewsEnabled)
       throw new GeoViewGeometryError(
         'GEO_INSET_SPACE',
         'Authored keys and notes leave no positive geographic frame for the requested views.',
@@ -2361,7 +2414,7 @@ function compileGeoMapImpl(
         authored.id,
       );
       for (const point of dropped) droppedPoints.add(point);
-      const caption = insetLabels.find((entry) => entry.inset.id === authored.id)!;
+      const caption = insetFit!.captions.get(authored.id)!;
       views.push({
         viewId: authored.id,
         frame: placement.frame,
