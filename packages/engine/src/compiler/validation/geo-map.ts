@@ -6,6 +6,7 @@ import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
 import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
 import { isPointShape, POINT_SHAPES } from '../../geo/point-shapes';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
+import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
@@ -995,8 +996,11 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
           fail(`${path}/maxZoom`, 'maxZoom must be finite and at least minZoom.');
       } else {
         if (!string(entry.label)) fail(`${path}/label`, 'An inset requires a readable label.');
-        if (!finite(entry.width) || entry.width < 32)
-          fail(`${path}/width`, 'Inset width must be finite and at least 32 CSS pixels.');
+        if (!finite(entry.width) || entry.width < GEO_INSET_MIN_WIDTH)
+          fail(
+            `${path}/width`,
+            `Inset width must be finite and at least ${GEO_INSET_MIN_WIDTH} CSS pixels.`,
+          );
         if (!['bottom-left', 'bottom-right'].includes(String(entry.placement)))
           fail(`${path}/placement`, 'Inset placement must be bottom-left or bottom-right.');
         validateProjection(entry.projection, `${path}/projection`, errors);

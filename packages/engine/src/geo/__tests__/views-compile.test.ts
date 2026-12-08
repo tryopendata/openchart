@@ -97,27 +97,80 @@ it('reserves all inset frames before root fit, preserves shared fills and explic
   );
   expect(duplicate.views![0].features.map((m) => m.id)).toContain('c');
 });
-it('fails infeasible view reservations before geography is silently removed', () => {
-  expect(() =>
-    compileGeoMap(
-      {
-        ...base,
-        geo: {
-          ...base.geo,
-          insets: [
-            {
-              id: 'remote',
-              label: 'Remote',
-              featureIds: ['c'],
-              placement: 'bottom-right',
-              width: 800,
-            },
-          ],
-        },
+it('scales or drops an infeasible inset with a warning naming the geography it removes', () => {
+  const layout = compileGeoMap(
+    {
+      ...base,
+      geo: {
+        ...base.geo,
+        insets: [
+          {
+            id: 'remote',
+            label: 'Remote',
+            featureIds: ['c'],
+            placement: 'bottom-right',
+            width: 800,
+          },
+        ],
       },
-      { width: 390, height: 200 },
-    ),
-  ).toThrow();
+    },
+    { width: 390, height: 200 },
+  );
+  const views = layout.views!;
+  expect(views[0].features.map((mark) => mark.id)).toEqual(['a', 'b']);
+  const remote = views.find((view) => view.viewId === 'remote');
+  const warning = layout.warnings?.find((w) => w.code.startsWith('GEO_INSET_'));
+  if (remote) {
+    expect(remote.frame.width).toBeLessThanOrEqual(layout.area.width);
+    expect(warning).toMatchObject({
+      code: 'GEO_INSET_SCALED',
+      context: { id: 'remote', authoredWidth: 800, width: remote.frame.width },
+    });
+  } else
+    expect(warning).toMatchObject({
+      code: 'GEO_INSET_DROPPED',
+      context: { id: 'remote', featureIds: ['c'], pointRows: 0 },
+    });
+});
+
+it('drops an inset that cannot fit even at the minimum width, and warns for callouts anchored to it', () => {
+  const layout = compileGeoMap(
+    {
+      ...base,
+      geo: {
+        ...base.geo,
+        insets: [
+          {
+            id: 'remote',
+            label: 'Remote',
+            featureIds: ['c'],
+            placement: 'bottom-right',
+            width: 120,
+          },
+        ],
+      },
+      callouts: [
+        {
+          id: 'note',
+          text: 'Far away',
+          anchor: { kind: 'feature', id: 'c', viewId: 'remote' },
+        },
+      ],
+    },
+    { width: 390, height: 130 },
+  );
+  expect(layout.views!.map((view) => view.viewId)).toEqual(['root']);
+  expect(layout.views![0].features.map((mark) => mark.id)).toEqual(['a', 'b']);
+  expect(layout.warnings?.filter((w) => w.code.startsWith('GEO_INSET_'))).toEqual([
+    expect.objectContaining({
+      code: 'GEO_INSET_DROPPED',
+      context: { id: 'remote', featureIds: ['c'], pointRows: 0 },
+    }),
+    expect.objectContaining({
+      code: 'GEO_INSET_ANCHOR_DROPPED',
+      context: { id: 'note', viewId: 'remote' },
+    }),
+  ]);
 });
 
 it('fits the authored primary object while retaining separate render-object coverage', () => {
