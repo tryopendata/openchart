@@ -1,5 +1,5 @@
 /** Geographic map spec validation. */
-import { DIVERGING_PALETTES, jsonPointer } from '@opendata-ai/openchart-core';
+import { DIVERGING_PALETTES, jsonPointer, SEQUENTIAL_PALETTES } from '@opendata-ai/openchart-core';
 import { interpolate } from 'd3-interpolate';
 import { finiteNumber } from '../../data/finite-number';
 import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
@@ -7,7 +7,7 @@ import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source'
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
-import { checkMapSchemeName, didYouMean } from './helpers';
+import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
 
 // ---------------------------------------------------------------------------
 // Map validation
@@ -82,21 +82,67 @@ function checkMapColorFields(
     });
     return;
   }
+  if (mapColorBoundsOutOfOrder(scale, true)) reportColorBoundsOrder(path, errors);
+}
+
+function mapColorBoundsOutOfOrder(scale: Record<string, unknown>, continuous: boolean): boolean {
   const domain = mapColorDomain(scale.domain);
-  if (Number(domainMin) >= Number(domainMax) || (domain && domain[0] > domain[1]))
-    errors.push({
-      path,
-      code: 'INVALID_VALUE',
-      message: 'Color bounds are out of order.',
-      suggestion: 'Put the lower bound first.',
-    });
+  const { domainMin, domainMax } = scale;
+  return (
+    (domain !== undefined && domain[0] > domain[1]) ||
+    (continuous &&
+      typeof domainMin === 'number' &&
+      Number.isFinite(domainMin) &&
+      typeof domainMax === 'number' &&
+      Number.isFinite(domainMax) &&
+      domainMin >= domainMax)
+  );
+}
+
+function reportColorBoundsOrder(path: string, errors: ValidationError[]) {
+  errors.push({
+    path,
+    code: 'INVALID_VALUE',
+    message: 'Color bounds are out of order.',
+    suggestion: 'Put the lower bound first.',
+  });
+}
+
+function checkMapColorScheme(
+  channel: Record<string, unknown>,
+  scale: Record<string, unknown>,
+  channelPath: string[],
+  errors: ValidationError[],
+): boolean {
+  const priorErrors = errors.length;
+  checkMapSchemeName(channel, channelPath, errors);
+  if (errors.length !== priorErrors) return false;
+
+  const { domainMid, scheme } = scale;
+  if (
+    domainMid === undefined ||
+    typeof scheme !== 'string' ||
+    Object.hasOwn(SEQUENTIAL_PALETTES, scheme) ||
+    Object.hasOwn(DIVERGING_PALETTES, scheme)
+  )
+    return true;
+
+  // The shared lookup can admit inherited object properties as names.
+  errors.push({
+    path: jsonPointer(...channelPath, 'scale', 'scheme'),
+    code: 'INVALID_VALUE',
+    message: `Spec error: ${channelPath.join('.')}.scale.scheme "${scheme}" is not a supported map palette`,
+    suggestion: `Maps support sequential and diverging palettes: ${MAP_PALETTE_NAMES}. The default is the theme's default sequential ramp ("blue" unless colors.defaultSequential is set).`,
+  });
+  return false;
 }
 
 function mapMidpointProblem(
   scale: Record<string, unknown>,
   channelType: unknown,
+  validScheme: boolean,
 ): string | undefined {
-  const { domainMid, range, scheme, type } = scale;
+  const { domainMid, domainMin, domainMax, range, scheme, type } = scale;
   if (domainMid === undefined) return undefined;
   if (typeof domainMid !== 'number' || !Number.isFinite(domainMid))
     return 'domainMid must be a finite number.';
@@ -104,10 +150,19 @@ function mapMidpointProblem(
   if (type === 'threshold') return 'domainMid cannot be combined with authored threshold breaks.';
   if (type === 'log' && domainMid <= 0) return 'domainMid must be positive on a log scale.';
   const domain = mapColorDomain(scale.domain);
-  if (domain && (domainMid <= domain[0] || domainMid >= domain[1]))
+  if (
+    (domain && (domainMid <= domain[0] || domainMid >= domain[1])) ||
+    (isContinuousScaleType(type) &&
+      ((typeof domainMin === 'number' && Number.isFinite(domainMin) && domainMid <= domainMin) ||
+        (typeof domainMax === 'number' && Number.isFinite(domainMax) && domainMid >= domainMax)))
+  )
     return 'domainMid must lie strictly inside the authored domain.';
   const divergingScheme = typeof scheme === 'string' && Object.hasOwn(DIVERGING_PALETTES, scheme);
-  if (!divergingScheme && (scheme !== undefined || !Array.isArray(range) || !range.length))
+  if (
+    validScheme &&
+    !divergingScheme &&
+    (scheme !== undefined || !Array.isArray(range) || !range.length)
+  )
     return 'domainMid requires a diverging scheme or an explicit color range.';
   return undefined;
 }
@@ -121,9 +176,20 @@ function checkMapColorScale(
   const scale = object(channel.scale);
   if (!scale) return;
   const path = jsonPointer(...channelPath, 'scale');
-  const midpointProblem = mapMidpointProblem(scale, channel.type);
+  const validScheme = checkMapColorScheme(channel, scale, channelPath, errors);
+  const { domainMid, type } = scale;
+  const continuous = isContinuousScaleType(type);
+  if (
+    domainMid !== undefined &&
+    channel.type === 'quantitative' &&
+    type !== 'threshold' &&
+    mapColorBoundsOutOfOrder(scale, continuous)
+  ) {
+    reportColorBoundsOrder(path, errors);
+    return;
+  }
+  const midpointProblem = mapMidpointProblem(scale, channel.type, validScheme);
   if (midpointProblem) {
-    const { domainMid } = scale;
     errors.push({
       path: `${path}/domainMid`,
       code: typeof domainMid === 'number' ? 'INVALID_VALUE' : 'INVALID_TYPE',
@@ -132,15 +198,25 @@ function checkMapColorScale(
     });
     return;
   }
-  checkMapSchemeName(channel, channelPath, errors);
   if (channel.type !== 'quantitative' || typeof channel.field !== 'string') return;
+  checkQuantitativeMapColorScale(scale, rows, channel.field, path, errors);
+}
+
+function checkQuantitativeMapColorScale(
+  scale: Record<string, unknown>,
+  rows: unknown,
+  field: string,
+  path: string,
+  errors: ValidationError[],
+) {
   const { type } = scale;
+  const continuous = isContinuousScaleType(type);
   if (
     type !== undefined &&
     type !== 'quantize' &&
     type !== 'quantile' &&
     type !== 'threshold' &&
-    !isContinuousScaleType(type)
+    !continuous
   ) {
     errors.push({
       path: `${path}/type`,
@@ -148,14 +224,14 @@ function checkMapColorScale(
       message: 'Unsupported quantitative map color scale.',
       suggestion: 'Use quantize, quantile, threshold, linear, log, sqrt or pow.',
     });
-  } else if (type === 'log' && hasNonpositiveLogValue(scale, rows, channel.field)) {
+  } else if (type === 'log' && hasNonpositiveLogValue(scale, rows, field)) {
     errors.push({
       path: `${path}/type`,
       code: 'INVALID_VALUE',
-      message: `Log color scale for "${channel.field}" requires positive values and bounds.`,
+      message: `Log color scale for "${field}" requires positive values and bounds.`,
       suggestion: 'Use positive values and bounds, or another scale type.',
     });
-  } else if (isContinuousScaleType(type)) checkMapColorFields(scale, path, errors);
+  } else if (continuous) checkMapColorFields(scale, path, errors);
 }
 
 function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {

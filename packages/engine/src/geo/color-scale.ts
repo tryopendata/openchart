@@ -7,6 +7,7 @@ import type {
   EncodingChannel,
   GradientColorStop,
   ResolvedTheme,
+  ScaleConfig,
 } from '@opendata-ai/openchart-core';
 import { quantileSorted, tickStep } from 'd3-array';
 import { interpolateRgb } from 'd3-interpolate';
@@ -46,7 +47,7 @@ export interface ColorRamp {
 
 /** The scale a quantitative map color channel resolves to. */
 export type MapColorScale =
-  | { kind: 'classed'; classes: ClassScale }
+  | { kind: 'classed'; classes: ClassScale; classing: ScaleConfig['type'] }
   | { kind: 'continuous'; ramp: ColorRamp };
 
 /** Whether a scale type colors along a continuous ramp rather than in classes. */
@@ -243,11 +244,39 @@ function midpointClassStep(
   midpoint: number,
   perSide: number,
 ): number {
-  const span = Math.max(midpoint - lo, hi - midpoint);
+  const span = Math.max(midpoint - lo, hi - midpoint) || Math.abs(midpoint) || 1;
   const step = tickStep(0, span, perSide);
   if (Number.isFinite(step) && step > 0) return step;
-  if (Number.isFinite(span)) return span / perSide || 1;
+  if (Number.isFinite(span)) return span / perSide || span;
   return Math.max(midpoint / perSide - lo / perSide, hi / perSide - midpoint / perSide);
+}
+
+function tidyMidpointBreak(value: number): number {
+  return Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, tidyBreak(value)));
+}
+
+function roundMidpointBreak(midpoint: number, step: number, offset: number): number {
+  const delta = offset * step;
+  // Scale before adding when the offset overflows but can cancel with the midpoint.
+  const value = Number.isFinite(delta)
+    ? midpoint + delta
+    : (midpoint / Math.abs(offset) + Math.sign(offset) * step) * Math.abs(offset);
+  return tidyMidpointBreak(value);
+}
+
+function midpointQuantileBreaks(values: number[], perSide: number): Set<number> {
+  const breaks = new Set<number>();
+  if (values.length < 2) return breaks;
+  values.sort((a, b) => a - b);
+  const first = values[0];
+  const last = values[values.length - 1];
+  for (let rank = 1; rank < perSide; rank++) {
+    const quantile = quantileSorted(values, rank / perSide);
+    if (quantile === undefined || !(first < quantile && quantile < last)) continue;
+    const value = tidyMidpointBreak(quantile);
+    if (first < value && value < last) breaks.add(value);
+  }
+  return breaks;
 }
 
 function midpointSideBreaks(
@@ -257,14 +286,39 @@ function midpointSideBreaks(
   step: number,
   side: -1 | 1,
 ): number[] {
-  values.sort((a, b) => a - b);
-  return Array.from({ length: perSide - 1 }, (_, index) => {
-    const rank = index + 1;
-    const quantile = quantileSorted(values, rank / perSide);
-    if (quantile !== undefined && Number.isFinite(quantile)) return quantile;
-    const offset = side === -1 ? rank - perSide : rank;
-    return Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, midpoint + offset * step));
-  });
+  if (perSide === 1) return [];
+  const breaks = midpointQuantileBreaks(values, perSide);
+  const lone = values[0] === values.at(-1) ? values[0] : undefined;
+  const insideObservation = (value: number) =>
+    lone === undefined || (side === -1 ? lone < value : value <= lone);
+  if (
+    lone !== undefined &&
+    !insideObservation(roundMidpointBreak(midpoint, step, side * (perSide - 1)))
+  ) {
+    // A narrower grid leaves the lone observation in its side's outermost class.
+    const span = Math.abs(lone - midpoint);
+    const narrowStep = tickStep(0, span, 2 * perSide);
+    step =
+      Number.isFinite(narrowStep) && narrowStep > 0
+        ? narrowStep
+        : Math.abs(lone / perSide - midpoint / perSide);
+  }
+  for (let rank = 1; rank < perSide && breaks.size < perSide - 1; rank++) {
+    const value = roundMidpointBreak(midpoint, step, side * rank);
+    if (side * (value - midpoint) > 0 && insideObservation(value)) breaks.add(value);
+  }
+  return [...breaks].sort((a, b) => side * (a - b));
+}
+
+function midpointClassColors(channel: EncodingChannel, theme: ResolvedTheme, count: number) {
+  if (!channel.scale?.range?.length) return mapRampColors(channel, theme);
+  const colors = resolveRampColors(channel, theme);
+  if (colors.length === count || colors.length === 1) return colors;
+  const last = colors.length - 1;
+  const stops = colors.map((color, index) => ({ color, offset: index / last }));
+  return Array.from({ length: count }, (_, index) =>
+    mapRampColorAtPosition(stops, index / (count - 1)),
+  );
 }
 
 function buildMidpointClasses(
@@ -280,15 +334,14 @@ function buildMidpointClasses(
   // The midpoint is already a boundary, and observations at it take the first upper color.
   const lower = quantile ? values.filter((value) => value < midpoint) : [];
   const upper = quantile ? values.filter((value) => value > midpoint) : [];
-  const domain = [
-    ...midpointSideBreaks(lower, midpoint, perSide, step, -1),
-    midpoint,
-    ...midpointSideBreaks(upper, midpoint, perSide, step, 1),
-  ];
+  const left = midpointSideBreaks(lower, midpoint, perSide, step, -1);
+  const right = midpointSideBreaks(upper, midpoint, perSide, step, 1);
+  const count = Math.min(left.length, right.length);
+  const domain = [...left.slice(0, count).reverse(), midpoint, ...right.slice(0, count)];
   return buildClassScale(
     values,
     { ...channel, scale: { type: 'threshold', domain } },
-    mapRampColors(channel, theme),
+    midpointClassColors(channel, theme, domain.length + 1),
   );
 }
 
@@ -326,6 +379,7 @@ export function resolveMapColorScale(
   const midpoint = classChannel.scale.domainMid;
   return {
     kind: 'classed',
+    classing: classChannel.scale.type,
     classes:
       midpoint === undefined
         ? classScaleForChannel(finite, classChannel, theme)
