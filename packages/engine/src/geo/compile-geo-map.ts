@@ -76,6 +76,7 @@ import {
   mapLegendCaptionCandidate,
   mapNeutralClassContext,
 } from './legend-semantics';
+import { createPointProjector, type PointViewTemplate, pointLocations } from './point-anchors';
 import {
   createProjection,
   projectionName,
@@ -89,6 +90,7 @@ import {
   GeoViewGeometryError,
   planGeoInsetViewports,
   projectGeoDetailLayers,
+  projectGeoInsetPoints,
   resolveGeoInsetProjection,
   resolveGeoViewSources,
   selectGeoInsetFeatures,
@@ -1170,7 +1172,7 @@ function compileGeoMapImpl(
   compileWarnings.push(...joinWarnings);
 
   // 12. Check for null-projecting features (albersUsa drops territories)
-  const droppedFeatures: string[] = [];
+  const droppedFeatures: GeoJSON.Feature[] = [];
 
   // 13. Build color scale + feature marks
   const formatter =
@@ -1421,14 +1423,18 @@ function compileGeoMapImpl(
   }
 
   // Report dropped features (null-projecting)
-  if (droppedFeatures.length > 0) {
+  const insetFeatures = new Set(insetSelection ? [...insetSelection.views.values()].flat() : []);
+  const droppedNames = droppedFeatures
+    .filter((feature) => !insetFeatures.has(feature))
+    .map((feature) => feature.properties?.name ?? String(feature.id));
+  if (droppedNames.length > 0) {
     compileWarnings.push({
       code: 'NULL_PROJECTION',
       message:
-        `${droppedFeatures.length} feature(s) project to null and were dropped: ${droppedFeatures.join(', ')}. ` +
+        `${droppedNames.length} feature(s) project to null and were dropped: ${droppedNames.join(', ')}. ` +
         'This is common with albersUsa which excludes territories (PR, GU, VI, AS, MP). ' +
         'If your data includes these, consider using projection: "mercator" or "equalEarth".',
-      context: { features: droppedFeatures },
+      context: { features: droppedNames },
     });
   }
 
@@ -1464,8 +1470,9 @@ function compileGeoMapImpl(
   };
 
   // 15b. Point marks (symbol layer above choropleth)
-  const pointMarks: GeoMapPointMark[] = [];
-  const pointViewTemplates: GeoMapPointMark[] = [];
+  let pointMarks: GeoMapPointMark[] = [];
+  const pointViewTemplates: PointViewTemplate[] = [];
+  const droppedPoints = new Set<PointViewTemplate>();
   let pointCategoricalLegend: CategoricalLegendLayout | null = null;
   let pointContinuousLegend: ContinuousLegendLayout | null = null;
   let pointSizeLegend: SizeLegendLayout | null = null;
@@ -1473,9 +1480,10 @@ function compileGeoMapImpl(
 
   if (mapSpec.points) {
     const pts = mapSpec.points;
-    const lonField = pts.longitude?.field ?? '';
-    const latField = pts.latitude?.field ?? '';
     const keyChannel = pts.key;
+    const { locations, warnings } = pointLocations(pts, geoFeatures, mapSpec.geo.idField);
+    compileWarnings.push(...warnings);
+    const projectPoint = createPointProjector(projection);
 
     // Size scale
     const sizeScale = buildSizeScale(pts.size, pointScaleRows, SIZE_SCALE_DEFAULTS.mapPoint);
@@ -1539,13 +1547,10 @@ function compileGeoMapImpl(
     // (below) is what separates overlapping circles, so the fill can stay near
     // full ink instead of muddying every overlap into a third color.
     const pointOpacity = pts.opacity ?? 0.85;
-    const droppedPoints: Array<[number, number]> = [];
-
     for (let i = 0; i < pts.data.length; i++) {
       const row = pts.data[i];
-      const lon = finiteNumber(row[lonField]);
-      const lat = finiteNumber(row[latField]);
-      if (lon === undefined || lat === undefined) continue;
+      const location = locations[i];
+      if (!location) continue;
       const sizeValue = pts.size ? finiteNumber(row[pts.size.field]) : undefined;
       if (pts.size && sizeValue === undefined) continue;
 
@@ -1556,7 +1561,7 @@ function compileGeoMapImpl(
       // Knockout ring in the canvas color: overlapping bubbles stay countable.
       const stroke = resolveKnockoutColor(theme);
 
-      const template: GeoMapPointMark = {
+      const mark: GeoMapPointMark = {
         type: 'map-point',
         cx: 0,
         cy: 0,
@@ -1570,13 +1575,15 @@ function compileGeoMapImpl(
         aria: { role: 'img', label: key },
         animationIndex: 0,
       };
+      const template = { mark, location };
       pointViewTemplates.push(template);
-      const projected = projection([lon, lat]);
-      if (!projected || !projected.every(Number.isFinite)) {
-        droppedPoints.push([lon, lat]);
+      if (!Array.isArray(location) && removedIds.has(String(location.id))) continue;
+      const center = projectPoint(location);
+      if (!center) {
+        droppedPoints.add(template);
         continue;
       }
-      pointMarks.push({ ...template, cx: projected[0], cy: projected[1] });
+      pointMarks.push({ ...mark, cx: center.x, cy: center.y });
     }
 
     // Large under small: a big bubble drawn last swallows every small one
@@ -1592,20 +1599,8 @@ function compileGeoMapImpl(
       pointFill,
     };
 
-    if (droppedPoints.length > 0) {
-      const sample = droppedPoints
-        .slice(0, 3)
-        .map(([lo, la]) => `[${lo}, ${la}]`)
-        .join(', ');
-      compileWarnings.push({
-        code: 'POINT_NULL_PROJECTION',
-        message:
-          `${droppedPoints.length} point(s) project to null and were dropped (e.g. ${sample}). ` +
-          'This is common with albersUsa which excludes territories. ' +
-          'Consider using projection: "mercator" or "equalEarth".',
-        context: { count: droppedPoints.length, samples: droppedPoints.slice(0, 5) },
-      });
-    }
+    if (!pts.feature && droppedPoints.size)
+      compileWarnings.push(pointProjectionWarning(droppedPoints));
 
     // Point categorical legend
     if (
@@ -1889,68 +1884,6 @@ function compileGeoMapImpl(
     tooltipDescriptors.set(String(mark.id), { fields });
   }
 
-  // Point tooltips (keyed with 'point:' prefix to disambiguate from feature IDs)
-  if (mapSpec.points && pointMarks.length > 0) {
-    const ptTooltipChannels = mapSpec.points.tooltip
-      ? Array.isArray(mapSpec.points.tooltip)
-        ? mapSpec.points.tooltip
-        : [mapSpec.points.tooltip]
-      : null;
-
-    for (const pm of pointMarks) {
-      const fields: TooltipField[] = [];
-      if (ptTooltipChannels) {
-        for (const ch of ptTooltipChannels) {
-          const val = pm.data[ch.field];
-          if (val != null || ch.type === 'quantitative') {
-            fields.push({
-              label: ch.title ?? ch.field,
-              role: 'value',
-              source: { field: ch.field, channel: 'tooltip' },
-              value: ch.type === 'quantitative' ? formatPointValue(ch, val) : String(val),
-            });
-          }
-        }
-      } else {
-        // Auto-populate from key, color, and size channels
-        const pts = mapSpec.points!;
-        if (pts.key) {
-          const val = pm.data[pts.key.field];
-          if (val != null)
-            fields.push({
-              label: pts.key.title ?? pts.key.field,
-              value: String(val),
-              role: 'series',
-              source: { field: pts.key.field, channel: 'key' },
-            });
-        }
-        if (pts.color) {
-          const val = pm.data[pts.color.field];
-          if (val != null || pts.color.type === 'quantitative')
-            fields.push({
-              label: pts.color.title ?? pts.color.field,
-              role: 'value',
-              source: { field: pts.color.field, channel: 'color' },
-              value:
-                pts.color.type === 'quantitative' ? formatPointValue(pts.color, val) : String(val),
-            });
-        }
-        if (pts.size) {
-          const val = pm.data[pts.size.field];
-          fields.push({
-            label: pts.size.title ?? pts.size.field,
-            value: formatPointValue(pts.size, val),
-            role: 'value',
-            source: { field: pts.size.field, channel: 'size' },
-          });
-        }
-      }
-      if (fields.length > 0) {
-        tooltipDescriptors.set(`point:${pm.key}`, { fields });
-      }
-    }
-  }
-
   // 17. Accessibility
   const a11yDataField = colorEncoding?.field;
   const rawText = (value: unknown, quantitative: boolean) =>
@@ -2130,6 +2063,7 @@ function compileGeoMapImpl(
     }
   }
 
+  const coordinateTooltipMarks = pointMarks;
   let views: import('@opendata-ai/openchart-core').GeoViewLayout[] | undefined;
   const viewProjections = new Map<string, typeof projection>();
   const viewFeatures = new Map<string, GeoJSON.Feature[]>();
@@ -2137,7 +2071,7 @@ function compileGeoMapImpl(
     const rootIds = new Set(insetSelection.root.map((feature) => String(feature.id)));
     featureMarks = featureMarks.filter((mark) => rootIds.has(String(mark.id)));
     const insetPointRows = new Map(
-      (mapSpec.geo.insets ?? []).map((inset) => [
+      (mapSpec.points?.feature ? [] : (mapSpec.geo.insets ?? [])).map((inset) => [
         inset.id,
         selectGeoInsetPoints(mapSpec.points?.data ?? [], inset, mapSpec.points?.key?.field),
       ]),
@@ -2147,11 +2081,8 @@ function compileGeoMapImpl(
         .filter((inset) => inset.removeFromMain !== false)
         .flatMap((inset) => insetPointRows.get(inset.id) ?? []),
     );
-    pointMarks.splice(
-      0,
-      pointMarks.length,
-      ...pointMarks.filter((mark) => !removedPointRows.has(mark.data)),
-    );
+    if (removedPointRows.size)
+      pointMarks = pointMarks.filter((mark) => !removedPointRows.has(mark.data));
     const viewBorders = (features: GeoJSON.Feature[], path: ReturnType<typeof geoPath>) => {
       const ids = new Set(features.map(sourceFeatureId));
       const includes = (geometry: unknown) => ids.has(sourceFeatureId(geometry as GeoJSON.Feature));
@@ -2252,24 +2183,14 @@ function compileGeoMapImpl(
           'GEO_INSET_COVERAGE',
           `Inset ${authored.id} cannot project every explicitly requested feature.`,
         );
-      const selected = new Set(insetPointRows.get(authored.id));
-      const points = pointViewTemplates
-        .filter((mark) => selected.has(mark.data))
-        .map((mark) => {
-          const row = mark.data;
-          const center = fitted([
-            Number(row[mapSpec.points!.longitude?.field ?? '']),
-            Number(row[mapSpec.points!.latitude?.field ?? '']),
-          ]);
-          if (!center || !center.every(Number.isFinite))
-            throw new GeoViewGeometryError(
-              'GEO_INSET_POINT',
-              `Inset ${authored.id} cannot project an explicitly requested point.`,
-            );
-          return { ...mark, cx: center[0], cy: center[1] };
-        })
-        .sort((a, b) => b.r - a.r)
-        .map((mark, index) => ({ ...mark, animationIndex: index }));
+      const { points, dropped } = projectGeoInsetPoints(
+        pointViewTemplates,
+        source,
+        insetPointRows.get(authored.id),
+        fitted,
+        authored.id,
+      );
+      for (const point of dropped) droppedPoints.add(point);
       const caption = insetLabels.find((entry) => entry.inset.id === authored.id)!;
       views.push({
         viewId: authored.id,
@@ -2288,6 +2209,74 @@ function compileGeoMapImpl(
       });
     }
   }
+
+  // Point tooltips (keyed with 'point:' prefix to disambiguate from feature IDs)
+  const tooltipPointMarks = mapSpec.points?.feature
+    ? (views?.flatMap((view) => view.pointMarks) ?? pointMarks)
+    : coordinateTooltipMarks;
+  if (mapSpec.points && tooltipPointMarks.length > 0) {
+    const ptTooltipChannels = mapSpec.points.tooltip
+      ? Array.isArray(mapSpec.points.tooltip)
+        ? mapSpec.points.tooltip
+        : [mapSpec.points.tooltip]
+      : null;
+
+    for (const pm of tooltipPointMarks) {
+      const fields: TooltipField[] = [];
+      if (ptTooltipChannels) {
+        for (const ch of ptTooltipChannels) {
+          const val = pm.data[ch.field];
+          if (val != null || ch.type === 'quantitative') {
+            fields.push({
+              label: ch.title ?? ch.field,
+              role: 'value',
+              source: { field: ch.field, channel: 'tooltip' },
+              value: ch.type === 'quantitative' ? formatPointValue(ch, val) : String(val),
+            });
+          }
+        }
+      } else {
+        // Auto-populate from key, color, and size channels
+        const pts = mapSpec.points!;
+        if (pts.key) {
+          const val = pm.data[pts.key.field];
+          if (val != null)
+            fields.push({
+              label: pts.key.title ?? pts.key.field,
+              value: String(val),
+              role: 'series',
+              source: { field: pts.key.field, channel: 'key' },
+            });
+        }
+        if (pts.color) {
+          const val = pm.data[pts.color.field];
+          if (val != null || pts.color.type === 'quantitative')
+            fields.push({
+              label: pts.color.title ?? pts.color.field,
+              role: 'value',
+              source: { field: pts.color.field, channel: 'color' },
+              value:
+                pts.color.type === 'quantitative' ? formatPointValue(pts.color, val) : String(val),
+            });
+        }
+        if (pts.size) {
+          const val = pm.data[pts.size.field];
+          fields.push({
+            label: pts.size.title ?? pts.size.field,
+            value: formatPointValue(pts.size, val),
+            role: 'value',
+            source: { field: pts.size.field, channel: 'size' },
+          });
+        }
+      }
+      if (fields.length > 0) {
+        tooltipDescriptors.set(`point:${pm.key}`, { fields });
+      }
+    }
+  }
+
+  if (mapSpec.points?.feature && droppedPoints.size)
+    compileWarnings.push(pointProjectionWarning(droppedPoints));
   let colorKeys: import('@opendata-ai/openchart-core').GeoColorKeyDescriptor | undefined;
   if ((featureKeyExtra || pointKeyExtra) && !bandLegendDropped) {
     const featureGroups = new Map<string, GeoJSON.Feature[]>();
@@ -2377,7 +2366,7 @@ function compileGeoMapImpl(
             points.has(String(candidate.anchor.id)) ||
             (viewId === 'root' &&
               !pointViewTemplates.some(
-                (mark) =>
+                ({ mark }) =>
                   String(mark.key) ===
                   String(candidate.anchor.kind === 'point' ? candidate.anchor.id : ''),
               ))
@@ -2513,11 +2502,30 @@ function compileGeoMapImpl(
 // Basemap-only marks (neutral fill, no color encoding)
 // ---------------------------------------------------------------------------
 
+/** Describe points for which an intended view could not place a mark. */
+function pointProjectionWarning(dropped: Set<PointViewTemplate>): CompileWarning {
+  const samples = Array.from(dropped)
+    .slice(0, 5)
+    .map(({ location }) => (Array.isArray(location) ? location : String(location.id)));
+  const sample = samples
+    .slice(0, 3)
+    .map((location) => (Array.isArray(location) ? `[${location.join(', ')}]` : location))
+    .join(', ');
+  return {
+    code: 'POINT_NULL_PROJECTION',
+    message:
+      `${dropped.size} point(s) project to null and were dropped (e.g. ${sample}). ` +
+      'This is common with albersUsa which excludes territories. ' +
+      'Consider using projection: "mercator" or "equalEarth".',
+    context: { count: dropped.size, samples },
+  };
+}
+
 interface BasemapOptions {
   geoFeatures: GeoJSON.Feature[];
   pathGen: ReturnType<typeof geoPath>;
   neutralFill: string;
-  droppedFeatures: string[];
+  droppedFeatures: GeoJSON.Feature[];
 }
 
 function buildBasemapMarks(opts: BasemapOptions): GeoMapFeatureMark[] {
@@ -2528,9 +2536,7 @@ function buildBasemapMarks(opts: BasemapOptions): GeoMapFeatureMark[] {
   for (const feat of geoFeatures) {
     const pathD = pathGen(feat);
     if (!pathD) {
-      const name =
-        ((feat.properties as Record<string, unknown> | null)?.name as string) ?? String(feat.id);
-      droppedFeatures.push(name);
+      droppedFeatures.push(feat);
       continue;
     }
 
@@ -2583,7 +2589,7 @@ interface QuantitativeOptions {
   neutralFill: string;
   noDataPattern: ResolvedFillPattern;
   formatter: (n: number) => string;
-  droppedFeatures: string[];
+  droppedFeatures: GeoJSON.Feature[];
 }
 
 function buildQuantitativeMarks(opts: QuantitativeOptions): {
@@ -2608,9 +2614,7 @@ function buildQuantitativeMarks(opts: QuantitativeOptions): {
   for (const feat of geoFeatures) {
     const pathD = pathGen(feat);
     if (!pathD) {
-      const name =
-        ((feat.properties as Record<string, unknown> | null)?.name as string) ?? String(feat.id);
-      droppedFeatures.push(name);
+      droppedFeatures.push(feat);
       continue;
     }
 
@@ -2688,7 +2692,7 @@ interface CategoricalOptions {
   legendReserveGap: number;
   legendPosition: 'top' | 'bottom';
   showLegend: boolean;
-  droppedFeatures: string[];
+  droppedFeatures: GeoJSON.Feature[];
 }
 
 function buildCategoricalMarks(opts: CategoricalOptions): {
@@ -2729,9 +2733,7 @@ function buildCategoricalMarks(opts: CategoricalOptions): {
   for (const feat of geoFeatures) {
     const pathD = pathGen(feat);
     if (!pathD) {
-      const name =
-        ((feat.properties as Record<string, unknown> | null)?.name as string) ?? String(feat.id);
-      droppedFeatures.push(name);
+      droppedFeatures.push(feat);
       continue;
     }
 
