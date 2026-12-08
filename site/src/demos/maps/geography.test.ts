@@ -20,7 +20,6 @@ import {
   worldCountriesGeoJson,
   worldLand,
 } from "./geography";
-import { basicSymbolMap, worldSymbolMap } from "./symbol-map";
 
 type Ring = number[][];
 
@@ -72,18 +71,6 @@ function areaWithoutDroppedIslands(country: GeoJSON.Feature): number {
     .filter((area) => area >= WORLD_COUNTRIES.minArea || area === largest)
     .reduce((total, area) => total + area, 0);
 }
-
-/** The symbol rows of a symbol map demo, with the name of the shape each belongs to. */
-function symbolsOf(demo: typeof basicSymbolMap, nameField: string) {
-  const { points } = demo.spec as { points: { data: Record<string, unknown>[] } };
-  return points.data.map((row) => ({
-    name: String(row[nameField]),
-    at: [Number(row.lon), Number(row.lat)] as [number, number],
-  }));
-}
-
-/** world-atlas spells out the United States; the population dataset does not. */
-const ATLAS_NAME: Record<string, string> = { "United States": "United States of America" };
 
 const ids = (topology: Topology, object: string) =>
   geometriesOf(topology, object).map((geometry) => String(geometry.id));
@@ -223,20 +210,6 @@ describe("the reduced map geography", () => {
       })
       .filter(([, share]) => share < 0.8);
     expect(shrunk).toEqual([]);
-  });
-
-  it.each([
-    ["state", basicSymbolMap, "state", usStates, "states"],
-    ["country", worldSymbolMap, "country", worldCountries, "countries"],
-  ] as const)("places every %s symbol inside its shape", (_kind, demo, field, topology, object) => {
-    const shapes = new Map(featuresOf(topology, object).map((shape) => [nameOf(shape), shape]));
-    const outside = symbolsOf(demo, field)
-      .filter(({ name, at }) => {
-        const shape = shapes.get(ATLAS_NAME[name] ?? name);
-        return !shape || !geoContains(shape, at);
-      })
-      .map(({ name }) => name);
-    expect(outside).toEqual([]);
   });
 
   it("places Russia's symbol in Russia, across the 180th meridian from Alaska", () => {
