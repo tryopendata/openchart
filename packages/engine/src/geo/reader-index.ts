@@ -104,8 +104,11 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
       )
     : [...layout.features];
   // Projection clipping affects representation, never the source-place inventory.
-  const sourceFeatures = decodeGeoViewSource(spec.geo.features, spec.geo.objectKey).collection
-    .features;
+  // Decoded with the compiler's options, so GeoJSON features carry the ids the marks carry.
+  const sourceFeatures = decodeGeoViewSource(spec.geo.features, spec.geo.objectKey, {
+    idField: spec.geo.idField,
+    rewind: spec.geo.rewind,
+  }).collection.features;
   const sourceCounts = new Map<string, number>();
   for (const feature of sourceFeatures) {
     if (validId(feature.id))

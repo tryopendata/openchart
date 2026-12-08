@@ -45,6 +45,36 @@ describe('map reader index', () => {
     expect(index.records[1].valueLabel).toBe('No data');
     expect(index.records[1].observation.datum).toBeNull();
   });
+  it('lists each GeoJSON place once, under the id read from its idField property', () => {
+    const ring = [
+      [0, 0],
+      [0, 10],
+      [10, 10],
+      [10, 0],
+      [0, 0],
+    ];
+    const spec = {
+      ...base,
+      geo: {
+        idField: 'code',
+        features: {
+          type: 'FeatureCollection' as const,
+          features: [
+            {
+              type: 'Feature' as const,
+              properties: { code: 'FR', name: 'France' },
+              geometry: { type: 'Polygon' as const, coordinates: [ring] },
+            },
+          ],
+        },
+      },
+      data: [{ id: 'FR', rate: 2 }],
+    };
+    const index = buildGeoReaderIndex(spec, compileGeoMap(spec, { width: 600, height: 400 }));
+    expect(index.records.map((record) => [record.name, record.valueLabel])).toEqual([
+      ['France', '2.0'],
+    ]);
+  });
   it('distinguishes feature/point IDs and ephemeral/ambiguous point identity', () => {
     const spec = {
       ...base,

@@ -1,5 +1,6 @@
 /** Geographic map spec validation. */
 import { jsonPointer } from '@opendata-ai/openchart-core';
+import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
@@ -169,8 +170,6 @@ function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
 /** Append validation errors for an authored geographic map spec. */
 export function validateGeoMapSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   validateGeoMapTime(spec, errors);
-  validateGeoMapLabels(spec, errors);
-  validateGeoMapViews(spec, errors);
   if (spec.colorKey !== undefined) {
     const key = spec.colorKey;
     if (!key || typeof key !== 'object' || Array.isArray(key))
@@ -190,9 +189,10 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
             suggestion: 'Omit either option or set it to true or false.',
           });
   }
-  if (!spec.geo || typeof spec.geo !== 'object') {
+  const geo = object(spec.geo);
+  if (!geo) {
     errors.push({
-      message: 'Spec error: map spec requires a "geo" object with a TopoJSON "features" field',
+      message: 'Spec error: map spec requires a "geo" object with a "features" field.',
       path: '/geo',
       code: 'MISSING_FIELD',
       suggestion: 'Add a geo object, e.g. geo: { features: topoJsonData, projection: "identity" }',
@@ -200,18 +200,27 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     return;
   }
 
-  const geo = spec.geo as Record<string, unknown>;
   validateProjection(geo.projection, '/geo/projection', errors);
-  if (!geo.features) {
+  if (geo.rewind !== undefined && typeof geo.rewind !== 'boolean') {
     errors.push({
-      message: 'Spec error: geo requires a "features" field containing TopoJSON topology',
+      message: 'geo.rewind must be a boolean.',
+      path: '/geo/rewind',
+      code: 'INVALID_TYPE',
+      suggestion: 'Omit geo.rewind or set it to true or false.',
+    });
+  }
+  if (!isMapBoundarySource(geo.features)) {
+    errors.push({
+      message: 'Map spec error: geo.features requires a TopoJSON Topology or GeoJSON boundaries.',
       path: '/geo/features',
-      code: 'MISSING_FIELD',
+      code: geo.features == null ? 'MISSING_FIELD' : 'INVALID_TYPE',
       suggestion:
-        'Import a TopoJSON file and pass it as geo.features, e.g. import topo from "us-atlas/states-albers-10m.json"',
+        'Pass a Topology with at least one object, or a GeoJSON FeatureCollection, Feature, or geometry, e.g. import topo from "us-atlas/states-albers-10m.json".',
     });
     return;
   }
+  validateGeoMapLabels(spec, errors);
+  validateGeoMapViews(spec, errors);
 
   if (!spec.encoding || typeof spec.encoding !== 'object') {
     errors.push({
@@ -557,12 +566,12 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
   }
   const checkIds = (
     rows: unknown[],
-    key: (row: Record<string, unknown>) => unknown,
+    key: (row: Record<string, unknown>, index: number) => unknown,
     path: string,
   ) => {
     const seen = new Set<string>();
     for (const [index, raw] of rows.entries()) {
-      const id = key(object(raw) ?? {});
+      const id = key(object(raw) ?? {}, index);
       if (!validId(id))
         fail(`${path}/${index}`, 'Persistent label identities must be present and valid.');
       else if (seen.has(String(id)))
@@ -586,7 +595,23 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
       checkIds(points.data, (row) => row[String(key.field)], '/points/data');
   }
   if (featureReferences) {
-    const objects = object(object(geo?.features)?.objects);
+    const source = object(geo?.features);
+    if (source?.type !== 'Topology') {
+      const features =
+        source?.type === 'FeatureCollection' && Array.isArray(source.features)
+          ? source.features
+          : source?.type === 'Feature'
+            ? [source]
+            : [];
+      const idField = typeof geo?.idField === 'string' ? geo.idField : 'id';
+      checkIds(
+        features,
+        (feature, index) => geoJSONFeatureId(feature, idField, index),
+        '/geo/features',
+      );
+      return;
+    }
+    const objects = object(source.objects);
     const first = objects
       ? object(
           geo?.objectKey === undefined ? Object.values(objects)[0] : objects[String(geo.objectKey)],
@@ -617,9 +642,12 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
   const string = (value: unknown) => typeof value === 'string' && !!value.trim();
   const finite = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value);
-  for (const key of ['objectKey', 'fitObjectKey', 'sourcePlane'])
-    if (geo[key] !== undefined && !string(geo[key]))
-      fail(`/geo/${key}`, `${key} must be a nonempty string.`);
+  for (const key of ['objectKey', 'fitObjectKey', 'sourcePlane']) {
+    if (geo[key] === undefined) continue;
+    if (!string(geo[key])) fail(`/geo/${key}`, `${key} must be a nonempty string.`);
+    else if (key !== 'sourcePlane' && object(geo.features)?.type !== 'Topology')
+      fail(`/geo/${key}`, `${key} can only select a named TopoJSON object.`);
+  }
   const used = new Set<string>(['root']);
   const checkId = (entry: Record<string, unknown>, path: string) => {
     if (!string(entry.id) || used.has(String(entry.id)))
