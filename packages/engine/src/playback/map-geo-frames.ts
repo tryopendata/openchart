@@ -5,6 +5,7 @@
  */
 import type { GeoMapPointsLayer } from '@opendata-ai/openchart-core';
 import { mapColorPaint } from '../geo/color-scale';
+import { SPIKE_BASE_WIDTH } from '../geo/point-shapes';
 import type { GeoPlaybackContext } from './map-geo';
 import { contextRow, type MapSeries, SHOWN_PRESENCE } from './map-series';
 import type { GeoMapFrozenScales, MapFillFrame, MapPointFrame } from './map-types';
@@ -88,7 +89,7 @@ function pointColor(
   return contextRow(series, keyIndex, series.sampler.nearestPeriod(t))[points.color.field];
 }
 
-/** Each point's radius, fill and fade at `t`. */
+/** Each point's size, fill and fade at `t`. */
 export function geoPointsAt(context: GeoPlaybackContext, t: number): MapPointFrame[] {
   const { plan, scales } = context;
   const series = plan.points;
@@ -100,9 +101,13 @@ export function geoPointsAt(context: GeoPlaybackContext, t: number): MapPointFra
   for (const [key, keyIndex] of series.keyIndex) {
     if (!series.sampler.everPresent(keyIndex)) continue;
     const { values, presence } = series.sampler.stateAt(keyIndex, t);
+    const size = sizeAt >= 0 ? values[sizeAt] : undefined;
+    const isSpike = points.shape === 'spike' || context.spikeKeys.has(key);
+    const height = isSpike ? scales.pointHeight?.(size) : undefined;
     frames.push({
       key,
-      r: scales.pointRadius(sizeAt >= 0 ? values[sizeAt] : undefined),
+      r: height === undefined ? scales.pointRadius(size) : SPIKE_BASE_WIDTH / 2,
+      ...(height === undefined ? {} : { height }),
       fill: scales.pointFill(pointColor(series, points, keyIndex, values, t)),
       presence,
       ariaLabel: series.sampler.isPresent(keyIndex, period) ? key : `${key}: no data`,

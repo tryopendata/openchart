@@ -4,6 +4,7 @@ import { interpolate } from 'd3-interpolate';
 import { finiteNumber } from '../../data/finite-number';
 import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
 import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
+import { isPointShape, POINT_SHAPES } from '../../geo/point-shapes';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
@@ -628,6 +629,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     }
     if (points.feature !== undefined) validatePointFeature(points, errors);
     else validatePointCoordinates(points, errors);
+    validatePointShape(points.shape, errors);
     for (const ch of ['size', 'color', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
@@ -639,6 +641,64 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         });
       }
     }
+  }
+}
+
+/** Validate a fixed or categorical point shape encoding. */
+function validatePointShape(shape: unknown, errors: ValidationError[]): void {
+  if (shape === undefined || isPointShape(shape)) return;
+  const path = '/points/shape';
+  const channel = object(shape);
+  if (!channel) {
+    errors.push({
+      path,
+      code: typeof shape === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: 'points.shape must be a supported shape name or a categorical encoding.',
+      suggestion: `Use ${POINT_SHAPES.join(', ')} or a nominal or ordinal channel.${
+        typeof shape === 'string' ? didYouMean(shape, [...POINT_SHAPES]) : ''
+      }`,
+    });
+    return;
+  }
+  if (typeof channel.field !== 'string' || !channel.field) {
+    errors.push({
+      path: `${path}/field`,
+      code: 'MISSING_FIELD',
+      message: 'A point shape channel requires a field name.',
+      suggestion: 'Use a nonempty field name, such as "category".',
+    });
+  }
+  if (channel.type !== 'nominal' && channel.type !== 'ordinal') {
+    errors.push({
+      path: `${path}/type`,
+      code: typeof channel.type === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: 'A point shape channel must be nominal or ordinal.',
+      suggestion: 'Set type to "nominal" or "ordinal".',
+    });
+  }
+  validatePointShapeRange(object(channel.scale)?.range, errors);
+}
+
+function validatePointShapeRange(range: unknown, errors: ValidationError[]): void {
+  const path = '/points/shape/scale/range';
+  if (range === undefined) return;
+  if (!Array.isArray(range)) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: 'A point shape range must be an array of shape names.',
+      suggestion: 'Use an array such as ["circle", "triangle"].',
+    });
+    return;
+  }
+  for (const [index, shape] of range.entries()) {
+    if (isPointShape(shape)) continue;
+    errors.push({
+      path: `${path}/${index}`,
+      code: typeof shape === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: 'Each point shape range entry must name a supported shape.',
+      suggestion: `Use ${POINT_SHAPES.join(', ')}.`,
+    });
   }
 }
 
