@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
-- `validateSpec` rejects spec colors and theme font stacks that contain `;`, `{`, `}`, `\`, `<`, `>`, `@`, `/*` or a resource function such as `url(` or `image-set(`, with `INVALID_VALUE` at the field's path. Named, hex, `rgb()`, `hsl()`, `oklch()`, `color-mix()`, `transparent`, `currentColor` and `var()` colors are unaffected. A spec carrying CSS in a color no longer reaches the renderers.
+- `validateSpec` rejects spec colors and theme font stacks that contain `;`, `{`, `}`, `\`, `<`, `>`, `@`, `/*` or a resource function such as `url(` or `image-set(`, with `INVALID_VALUE` at the field's path. Named, hex, `rgb()`, `hsl()`, `oklch()`, `color-mix()`, `transparent`, `currentColor`, `var()` and same-document paint references such as `url(#my-gradient)` are unaffected. A spec carrying CSS in a color no longer reaches the renderers.
 - Table image cells accept `https:`, `http:`, `data:image/` and relative URLs. Any other scheme, and protocol-relative `//host` URLs, are validation errors at the row's path.
 - Tooltip and graph legend swatches set their color through the element's style object rather than an HTML string, so a value the browser rejects is dropped instead of parsed.
 

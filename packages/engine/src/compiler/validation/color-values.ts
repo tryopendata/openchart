@@ -52,9 +52,19 @@ function isRecord(value: unknown): value is SpecRecord {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * A reference to a gradient, pattern or clip defined in the same document,
+ * such as `url(#area-gradient)`. It fetches nothing, and the renderers emit the
+ * same form for their own defs, so a spec may name one.
+ */
+const LOCAL_PAINT_REFERENCE = /url\(\s*(['"]?)#[A-Za-z_][\w-]*\1\s*\)/gi;
+
 /** True when the text could add declarations or fetch a resource inside CSS. */
 function containsCssInjection(text: string): boolean {
-  return UNSAFE_CHARACTERS.test(text) || RESOURCE_FUNCTION.test(text);
+  const withoutLocalReferences = text.replace(LOCAL_PAINT_REFERENCE, '');
+  return (
+    UNSAFE_CHARACTERS.test(withoutLocalReferences) || RESOURCE_FUNCTION.test(withoutLocalReferences)
+  );
 }
 
 /** Dotted field name for messages, e.g. `theme.colors.categorical[0]`. */

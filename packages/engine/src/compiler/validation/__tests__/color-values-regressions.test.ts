@@ -464,3 +464,34 @@ describe('compile paths', () => {
     expect(() => compileGraph(spec, options)).toThrow(/\/nodeOverrides\/a\/fill/);
   });
 });
+
+describe('same-document paint references', () => {
+  const fill = (value: string) => ({
+    mark: { type: 'area', fill: value },
+    data: [
+      { x: 1, y: 2 },
+      { x: 2, y: 3 },
+    ],
+    encoding: { x: { field: 'x', type: 'quantitative' }, y: { field: 'y', type: 'quantitative' } },
+  });
+
+  it.each([
+    'url(#area-gradient)',
+    "url('#area-gradient')",
+    'url( "#g_1" )',
+  ])('accepts %s, which fetches nothing', (value) => {
+    expect(validateSpec(fill(value)).errors).toEqual([]);
+  });
+
+  it.each([
+    'url(https://example.com/x)',
+    'url(#a) url(https://example.com/x)',
+    'url(#a);position:fixed',
+    'url(other.svg#a)',
+    'url(#a b)',
+  ])('still rejects %s', (value) => {
+    expect(validateSpec(fill(value)).errors).toEqual([
+      expect.objectContaining({ code: 'INVALID_VALUE', path: '/mark/fill' }),
+    ]);
+  });
+});
