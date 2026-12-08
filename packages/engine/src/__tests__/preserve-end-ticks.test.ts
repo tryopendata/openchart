@@ -7,7 +7,8 @@
  * labels it ends up beside must still leave the standard tick gap.
  */
 
-import type { ChartLayout } from '@opendata-ai/openchart-core';
+import type { AxisTick, ChartLayout } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 
@@ -78,4 +79,80 @@ describe('preserveEnd on a band x axis (#179)', () => {
     expect(labels[labels.length - 1]).toBe('Independents');
     expect(labels[0]).toBe('Social Democrats');
   });
+});
+
+/** Assert every adjacent pair of drawn x labels leaves at least half a font size. */
+function expectDrawnLabelsSeparated(layout: ChartLayout, fontSize: number): void {
+  const ticks = layout.axes.x!.ticks;
+  const interval = (t: AxisTick) => {
+    const center = t.labelPosition ?? t.position;
+    const half = estimateTextWidth(t.label, fontSize, 400) / 2;
+    return { left: center - half, right: center + half };
+  };
+  for (let i = 1; i < ticks.length; i++) {
+    const gap = interval(ticks[i]).left - interval(ticks[i - 1]).right;
+    expect(
+      gap,
+      `"${ticks[i - 1].label}" and "${ticks[i].label}" gap ${gap.toFixed(1)}`,
+    ).toBeGreaterThanOrEqual(fontSize * 0.5);
+  }
+}
+
+describe('preserveEnd clamped end label keeps its gap (#183)', () => {
+  const monthly = Array.from({ length: 35 }, (_, i) => ({
+    month: new Date(Date.UTC(2024, i, 1)).toISOString().slice(0, 7),
+    rate: 4 + 0.3 * Math.sin(i / 4),
+  }));
+  const monthlySpec = (axisTick: number) => ({
+    mark: 'line',
+    data: monthly,
+    responsive: { preserveEnd: true },
+    theme: themeFor(axisTick),
+    encoding: {
+      x: { field: 'month', type: 'temporal', axis: { format: '%b %Y' } },
+      y: { field: 'rate', type: 'quantitative' },
+    },
+  });
+
+  for (const axisTick of TICK_SIZES) {
+    for (const width of [290, 300, 320, ...WIDTHS]) {
+      it(`monthly line at ${width}px, axisTick ${axisTick}, keeps "Nov 2026" clear of its neighbor`, () => {
+        const layout = compileChart(monthlySpec(axisTick), { width, height: 220 });
+        const labels = xLabels(layout);
+        expect(labels[labels.length - 1]).toBe('Nov 2026');
+        expectDrawnLabelsSeparated(layout, axisTick);
+      });
+    }
+  }
+
+  const seasons = [
+    'Season 2018-19',
+    'Season 2019-20',
+    'Season 2020-21',
+    'Season 2021-22',
+    'Season 2022-23',
+    'Season 2023-24',
+    'Season 2024-25',
+  ];
+  const areaSpec = (axisTick: number) => ({
+    mark: 'area',
+    data: seasons.map((season, i) => ({ season, value: 10 + i })),
+    responsive: { preserveEnd: true },
+    theme: themeFor(axisTick),
+    encoding: {
+      x: { field: 'season', type: 'ordinal' },
+      y: { field: 'value', type: 'quantitative' },
+    },
+  });
+
+  for (const axisTick of TICK_SIZES) {
+    for (const width of [290, 300, 320, ...WIDTHS]) {
+      it(`ordinal area with long labels at ${width}px, axisTick ${axisTick}, keeps its last value clear`, () => {
+        const layout = compileChart(areaSpec(axisTick), { width, height: 240 });
+        const labels = xLabels(layout);
+        expect(labels[labels.length - 1]).toBe('Season 2024-25');
+        expectDrawnLabelsSeparated(layout, axisTick);
+      });
+    }
+  }
 });

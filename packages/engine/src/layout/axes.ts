@@ -29,7 +29,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import type { ScaleBand } from 'd3-scale';
 import { bandLabelStride, resolveBandTickAngle } from './axes/rotation';
-import { measureLabel, thinTicksUntilFit, ticksOverlap } from './axes/thinning';
+import { measureLabel, thinTicksUntilFit, tickLabelsOverlap, ticksOverlap } from './axes/thinning';
 import {
   buildContinuousTicks,
   categoricalTicks,
@@ -372,36 +372,104 @@ function clampXTickLabels(
   fontWeight: number,
   measureText?: MeasureTextFn,
 ): AxisTick[] {
-  const rotated = tickAngle !== undefined && Math.abs(tickAngle) > 10;
+  return ticks.map((tick) => {
+    const x = clampedLabelAnchor(tick, totalWidth, tickAngle, fontSize, fontWeight, measureText);
+    return x === tick.position ? tick : { ...tick, labelPosition: x };
+  });
+}
+
+/** Horizontal extent of an x tick label relative to its anchor x. */
+function labelExtentAroundAnchor(
+  label: string,
+  tickAngle: number | undefined,
+  fontSize: number,
+  fontWeight: number,
+  measureText?: MeasureTextFn,
+): { left: number; right: number } {
+  const width = measureLabel(label, fontSize, fontWeight, measureText);
+  if (tickAngle === undefined || Math.abs(tickAngle) <= 10) {
+    return { left: -width / 2, right: width / 2 };
+  }
   // Rotated labels are anchored at the pivot (end for negative angles, start
   // for positive) so the text trails away from it; the box still pokes past
   // the pivot by half the line height projected onto x.
-  const rad = rotated ? (Math.abs(tickAngle as number) * Math.PI) / 180 : 0;
-  const across = rotated ? (fontSize * 1.2 * Math.sin(rad)) / 2 : 0;
+  const rad = (Math.abs(tickAngle) * Math.PI) / 180;
+  const across = (fontSize * 1.2 * Math.sin(rad)) / 2;
+  const along = width * Math.cos(rad);
+  return tickAngle < 0
+    ? { left: -(along + across), right: across }
+    : { left: -across, right: along + across };
+}
 
-  return ticks.map((tick) => {
-    const width = measureLabel(tick.label, fontSize, fontWeight, measureText);
-    let left: number;
-    let right: number;
-    if (rotated) {
-      const along = width * Math.cos(rad);
-      const trailsLeft = (tickAngle as number) < 0;
-      left = trailsLeft ? -(along + across) : -across;
-      right = trailsLeft ? across : along + across;
-    } else {
-      left = -width / 2;
-      right = width / 2;
-    }
+/** The x a tick label is drawn at once nudged inside the container edges. */
+function clampedLabelAnchor(
+  tick: AxisTick,
+  totalWidth: number,
+  tickAngle: number | undefined,
+  fontSize: number,
+  fontWeight: number,
+  measureText?: MeasureTextFn,
+): number {
+  const { left, right } = labelExtentAroundAnchor(
+    tick.label,
+    tickAngle,
+    fontSize,
+    fontWeight,
+    measureText,
+  );
+  let x = tick.position;
+  const overRight = x + right - (totalWidth - LABEL_EDGE_GUARD);
+  if (overRight > 0) x -= overRight;
+  // Left last: a label wider than the container keeps its start visible.
+  const overLeft = LABEL_EDGE_GUARD - (x + left);
+  if (overLeft > 0) x += overLeft;
+  return x;
+}
 
-    let x = tick.position;
-    const overRight = x + right - (totalWidth - LABEL_EDGE_GUARD);
-    if (overRight > 0) x -= overRight;
-    // Left last: a label wider than the container keeps its start visible.
-    const overLeft = LABEL_EDGE_GUARD - (x + left);
-    if (overLeft > 0) x += overLeft;
+/**
+ * The horizontal span a tick label occupies where it is finally drawn, after
+ * clampXTickLabels nudges it inside the container. Overlap checks that run
+ * before the clamp use this so they judge the drawn position, not the
+ * overhanging scale position.
+ */
+function clampedLabelInterval(
+  tick: AxisTick,
+  totalWidth: number,
+  tickAngle: number | undefined,
+  fontSize: number,
+  fontWeight: number,
+  measureText?: MeasureTextFn,
+): { left: number; right: number } {
+  const x = clampedLabelAnchor(tick, totalWidth, tickAngle, fontSize, fontWeight, measureText);
+  const extent = labelExtentAroundAnchor(tick.label, tickAngle, fontSize, fontWeight, measureText);
+  return { left: x + extent.left, right: x + extent.right };
+}
 
-    return x === tick.position ? tick : { ...tick, labelPosition: x };
-  });
+/**
+ * Drop the ticks before a preserved end tick whose clamped labels would
+ * collide with it. preserveEnd asked for the end label, so its neighbors give
+ * way, the first tick included, matching what narrower axes already show.
+ */
+function dropNeighborsOfClampedEnd(
+  ticks: AxisTick[],
+  boundary: AxisTick,
+  totalWidth: number,
+  tickAngle: number | undefined,
+  fontSize: number,
+  fontWeight: number,
+  measureText?: MeasureTextFn,
+): AxisTick[] {
+  const boundaryIdx = ticks.indexOf(boundary);
+  if (boundaryIdx <= 0) return ticks;
+  const interval = (tick: AxisTick) =>
+    clampedLabelInterval(tick, totalWidth, tickAngle, fontSize, fontWeight, measureText);
+  const end = interval(boundary);
+  let keepBefore = boundaryIdx;
+  while (keepBefore > 0 && tickLabelsOverlap(interval(ticks[keepBefore - 1]), end, fontSize)) {
+    keepBefore--;
+  }
+  if (keepBefore === boundaryIdx) return ticks;
+  return [...ticks.slice(0, keepBefore), ...ticks.slice(boundaryIdx)];
 }
 
 // ---------------------------------------------------------------------------
@@ -556,6 +624,7 @@ export function computeAxes(
 
   const { fontSize } = tickLabelStyle;
   const { fontWeight } = tickLabelStyle;
+  const totalWidth = dataContext?.totalWidth ?? chartArea.x + chartArea.width;
 
   if (scales.x && !dataContext?.skipX && scales.x.channel.axis !== false) {
     const axisConfig = scales.x.channel.axis;
@@ -682,6 +751,15 @@ export function computeAxes(
         ticks.push(boundary);
         ticks.sort((a, b) => a.position - b.position);
         ticks = thinTicksUntilFit(ticks, fontSize, fontWeight, measureText);
+        ticks = dropNeighborsOfClampedEnd(
+          ticks,
+          boundary,
+          totalWidth,
+          tickAngle,
+          fontSize,
+          fontWeight,
+          measureText,
+        );
       }
     }
 
@@ -701,6 +779,15 @@ export function computeAxes(
         ticks.push(boundary);
         ticks.sort((a, b) => a.position - b.position);
         ticks = thinTicksUntilFit(ticks, fontSize, fontWeight, measureText);
+        ticks = dropNeighborsOfClampedEnd(
+          ticks,
+          boundary,
+          totalWidth,
+          tickAngle,
+          fontSize,
+          fontWeight,
+          measureText,
+        );
       }
     }
 
@@ -896,8 +983,6 @@ export function computeAxes(
       tickPosition: yTickPosition,
     };
   }
-
-  const totalWidth = dataContext?.totalWidth ?? chartArea.x + chartArea.width;
 
   if (result.x) {
     const isRotated = !!result.x.tickAngle && Math.abs(result.x.tickAngle) > 10;
