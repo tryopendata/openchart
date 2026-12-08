@@ -124,15 +124,14 @@ it.each([
   );
   const colors = layout.pointContinuousLegend!;
   const shapes = layout.pointCategoricalLegend!;
-  const fillById = new Map(layout.pointMarks.map(({ key, fill }) => [key, fill]));
   expect({
     separate: colors.bounds.y + colors.bounds.height <= shapes.bounds.y,
     entries: shapes.entries,
   }).toEqual({
     separate: true,
     entries: [
-      { label: 'z', color: fillById.get('p'), shape: 'circle' },
-      { label: 'a', color: fillById.get('q'), shape: 'square' },
+      { label: 'z', color: layout.theme.colors.text, shape: 'circle' },
+      { label: 'a', color: layout.theme.colors.text, shape: 'square' },
     ],
   });
 });
@@ -318,4 +317,115 @@ it.each([
   expect(() => compileGeoMap(input, options)).toThrow(
     `Invalid spec:\n${path}: ${errors[0].message}`,
   );
+});
+
+it('uses proportional default spike heights and matching size-key heights', () => {
+  const layout = compileGeoMap(
+    map({
+      shape: 'spike',
+      size: { field: 'value', type: 'quantitative' },
+      data: [10, 50, 100].map((value) => ({ ...data[0], id: String(value), value })),
+    }),
+    options,
+  );
+  expect({
+    marks: layout.pointMarks.map(({ key, height, r }) => [key, height, r]),
+    key: layout.pointSizeLegend?.circles.map(({ value, radius }) => [value, radius]),
+  }).toEqual({
+    marks: [
+      ['100', 60, 3.5],
+      ['50', 30, 3.5],
+      ['10', 6, 3.5],
+    ],
+    key: [
+      [100, 60],
+      [50, 30],
+    ],
+  });
+});
+
+it('freezes the proportional spike scale across playback periods and static samples', () => {
+  const spec = map({
+    shape: 'spike',
+    size: { field: 'value', type: 'quantitative' },
+    time: { field: 'time', type: 'temporal' },
+    data: [10, 50, 100].map((value, index) => ({
+      ...data[0],
+      value,
+      time: `2020-0${index + 1}-01`,
+    })),
+  });
+  const playback = compileGeoMapPlayback(spec, options);
+  const times = [0, 0.5, 1, 2];
+  expect({
+    frames: times.map((t) => playback.pointsAt(t).map(({ key, height, r }) => [key, height, r])),
+    samples: times.map((t) =>
+      compileGeoMap(spec, { ...options, playbackT: t }).pointMarks.map(({ key, height, r }) => [
+        key,
+        height,
+        r,
+      ]),
+    ),
+  }).toEqual({
+    frames: [6, 18, 30, 60].map((height) => [['p', height, 3.5]]),
+    samples: [6, 18, 30, 60].map((height) => [['p', height, 3.5]]),
+  });
+});
+
+it('uses the shared spike shape for the size key and size defaults', () => {
+  const layout = compileGeoMap(
+    map({
+      shape: { ...category, scale: { range: ['spike'] } },
+      size: { field: 'value', type: 'quantitative' },
+    }),
+    options,
+  );
+  expect({
+    marks: layout.pointMarks.map(({ key, shape, height, r }) => [key, shape, height, r]),
+    key: layout.pointSizeLegend?.shape,
+    maxSize: Math.max(...(layout.pointSizeLegend?.circles.map(({ radius }) => radius) ?? [])),
+  }).toEqual({
+    marks: [
+      ['q', 'spike', 60, 3.5],
+      ['p', 'spike', 20, 3.5],
+    ],
+    key: 'spike',
+    maxSize: 60,
+  });
+});
+
+it.each([
+  'nominal',
+  'quantitative',
+] as const)('gives the shape field its own caption beside a %s color key', (type) => {
+  const layout = compileGeoMap(
+    map({
+      shape: { ...category, title: 'Symbol kind' },
+      color: { field: type === 'nominal' ? 'group' : 'value', type, title: 'Color value' },
+    }),
+    options,
+  );
+  const titles = (
+    key: typeof layout.pointCategoricalLegend | typeof layout.pointContinuousLegend,
+  ) => key?.textRows?.filter(({ role }) => role === 'title').map(({ text }) => text);
+  expect([titles(layout.pointContinuousLegend), titles(layout.pointCategoricalLegend)]).toEqual(
+    type === 'nominal'
+      ? [undefined, ['Color value', 'Symbol kind']]
+      : [['Color value'], ['Symbol kind']],
+  );
+});
+
+it('gives a zero-only spike layer zero height and no graduated size key', () => {
+  const layout = compileGeoMap(
+    map({
+      shape: 'spike',
+      size: { field: 'value', type: 'quantitative' },
+      data: [{ ...data[0], value: 0 }],
+    }),
+    options,
+  );
+  expect([
+    layout.pointMarks.map(({ key, height }) => [key, height]),
+    layout.pointSizeLegend,
+  ]).toEqual([[['p', 0]], null]);
 });

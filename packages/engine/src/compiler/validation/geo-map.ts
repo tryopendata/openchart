@@ -653,7 +653,10 @@ function validatePointShape(shape: unknown, errors: ValidationError[]): void {
     errors.push({
       path,
       code: typeof shape === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
-      message: 'points.shape must be a supported shape name or a categorical encoding.',
+      message:
+        typeof shape === 'string'
+          ? `Unknown point shape ${JSON.stringify(shape)}.`
+          : 'points.shape must be a supported shape name or a categorical encoding.',
       suggestion: `Use ${POINT_SHAPES.join(', ')} or a nominal or ordinal channel.${
         typeof shape === 'string' ? didYouMean(shape, [...POINT_SHAPES]) : ''
       }`,
@@ -696,7 +699,10 @@ function validatePointShapeRange(range: unknown, errors: ValidationError[]): voi
     errors.push({
       path: `${path}/${index}`,
       code: typeof shape === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
-      message: 'Each point shape range entry must name a supported shape.',
+      message:
+        typeof shape === 'string'
+          ? `Unknown point shape ${JSON.stringify(shape)} in scale.range.`
+          : 'Each point shape range entry must name a supported shape.',
       suggestion: `Use ${POINT_SHAPES.join(', ')}.`,
     });
   }

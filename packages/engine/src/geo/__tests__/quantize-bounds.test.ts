@@ -186,3 +186,73 @@ it('freezes bounded feature and point classes during playback and static samplin
     ],
   });
 });
+
+it.each([
+  [
+    'out-of-order bounds',
+    { domainMin: 30, domainMax: 30 },
+    'SCALE_BOUND_IGNORED',
+    /domainMin.*domainMax/,
+  ],
+  [
+    'lower bound at the midpoint',
+    { domainMin: 20, domainMid: 20 },
+    'SCALE_BOUND_IGNORED',
+    /domainMin.*domainMid/,
+  ],
+  [
+    'upper bound below the midpoint',
+    { domainMax: 10, domainMid: 20 },
+    'SCALE_BOUND_IGNORED',
+    /domainMax.*domainMid/,
+  ],
+  [
+    'lower bound above the data',
+    { domainMin: 101 },
+    'SCALE_DOMAIN_EXCLUDES_DATA',
+    /domainMin.*maximum/,
+  ],
+  [
+    'upper bound below the data',
+    { domainMax: -1 },
+    'SCALE_DOMAIN_EXCLUDES_DATA',
+    /domainMax.*minimum/,
+  ],
+] satisfies [
+  string,
+  ScaleConfig,
+  string,
+  RegExp,
+][])('warns for %s on explicit and default quantize', (_label, bounds, code, message) => {
+  const input = boundedMap();
+  const warnings = ([undefined, 'quantize'] as const).map((type) =>
+    compileGeoMap(
+      {
+        ...input,
+        encoding: {
+          ...input.encoding,
+          color: {
+            field: 'rate',
+            type: 'quantitative',
+            scale: { range: RAMP_COLORS, ...bounds, type },
+          },
+        },
+        points: {
+          ...input.points,
+          color: {
+            field: 'volume',
+            type: 'quantitative',
+            scale: { range: RAMP_COLORS, ...bounds, type: 'quantize' },
+          },
+        },
+      },
+      MAP_OPTIONS,
+    ).warnings.map(({ code, message }) => ({ code, message })),
+  );
+  expect(warnings).toEqual(
+    [undefined, 'quantize'].map(() => [
+      { code, message: expect.stringMatching(message) },
+      { code, message: expect.stringMatching(message) },
+    ]),
+  );
+});

@@ -366,6 +366,44 @@ export function measureGeoKeyText(
   return { lines, height: lines.length * advance, advance };
 }
 
+/** Measure a map key's title and unit for placement together. */
+export function measureGeoKeyCaption(
+  caption: { title: string; unit?: string } | undefined,
+  options: {
+    width: number;
+    style: import('@opendata-ai/openchart-core').TextStyle;
+    titleWeight: number;
+    measure: import('@opendata-ai/openchart-core').MeasureTextFn;
+  },
+) {
+  const { width, style, titleWeight, measure } = options;
+  const titleStyle = { ...style, fontWeight: titleWeight };
+  const title = caption?.title
+    ? measureGeoKeyText(caption.title, width, titleStyle, measure)
+    : undefined;
+  const unit = caption?.unit ? measureGeoKeyText(caption.unit, width, style, measure) : undefined;
+  const titleHeight = title?.height ?? 0;
+  return {
+    height: titleHeight + (unit?.height ?? 0),
+    rows: (x: number, y: number) => [
+      ...(title?.lines.map((text, index) => ({
+        text,
+        x,
+        y: y + style.fontSize + index * title.advance,
+        style: titleStyle,
+        role: 'title' as const,
+      })) ?? []),
+      ...(unit?.lines.map((text, index) => ({
+        text,
+        x,
+        y: y + titleHeight + style.fontSize + index * unit.advance,
+        style,
+        role: 'unit' as const,
+      })) ?? []),
+    ],
+  };
+}
+
 /** Authored callout capacity is fixed before fitting and never follows camera state. */
 export function reserveGeoCalloutNotes(
   area: Rect,

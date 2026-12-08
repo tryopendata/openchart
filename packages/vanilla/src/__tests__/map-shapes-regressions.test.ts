@@ -121,7 +121,7 @@ it('preserves a spike’s screen width and interpolated height in zoomed playbac
   expect(geometry(container)).toEqual([pointShapePath('spike', 30, cx, cy), '1', null]);
 });
 
-it('continues an update through zoom and retargets from its drawn dimensions when the shape changes', () => {
+it('continues an update through zoom and retargets from its drawn anchor when the shape changes from spike to diamond', () => {
   const initial = spec();
   initial.animation = { enter: false, update: { duration: 400, ease: 'smooth' } };
   const second = {
@@ -138,17 +138,16 @@ it('continues an update through zoom and retargets from its drawn dimensions whe
   map.setCamera({ ...map.getCamera(), k: 2 });
   clock.pump(201);
 
-  // Read the spike actually on screen to recover the anchor and area-equivalent input
-  // size. The next update must start here, even though the element changes shape.
+  // Recover the drawn anchor before the update replaces the spike.
   const d = point(container).getAttribute('d')!;
   const coordinates = d.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)!.map(Number);
-  const [cx, tip, right, cy, left] = coordinates;
+  const [cx, , right, cy, left] = coordinates;
   expect([right - cx, cx - left]).toEqual([1.75, 1.75]);
   expect(cx).toBeGreaterThan(from.cx);
   expect(cx).toBeLessThan(to.cx);
   map.update(third);
   expect(roundGeometryValue(point(container).getAttribute('d')!, 9)).toBe(
-    roundGeometryValue(pointShapePath('diamond', cy - tip, cx, cy), 9),
+    roundGeometryValue(pointShapePath('diamond', map.layout.pointMarks[0].r / 2, cx, cy), 9),
   );
   clock.pump(202);
   clock.pump(602);
@@ -250,20 +249,78 @@ it('selects a spike outline and fits the spike’s full height from the reader p
     ],
   );
   const { area, mapSize } = map.layout;
+  const outlineX = area.x + cx * expected.k + (mapSize.width / 2 - expected.cx * expected.k);
+  const outlineY = area.y + cy * expected.k + (mapSize.height / 2 - expected.cy * expected.k);
   expect({ camera: map.getCamera(), outline }).toEqual({
     camera: { ...expected, k: expect.closeTo(expected.k, 12) },
     outline: [
       [
         'path',
-        pointShapePath(
-          'spike',
-          height ?? r,
-          area.x + cx * expected.k + (mapSize.width / 2 - expected.cx * expected.k),
-          area.y + cy * expected.k + (mapSize.height / 2 - expected.cy * expected.k),
-        ),
+        `M${outlineX} ${outlineY - (height ?? r) - 3}L${outlineX + 6.5} ${outlineY}H${outlineX - 6.5}Z`,
         'none',
         '2.5',
       ],
     ],
   });
+});
+
+it('renders both static point keys with their own backdrops', () => {
+  const input = spec({
+    size: undefined,
+    shape: { field: 'id', type: 'nominal' },
+    color: { field: 'value', type: 'quantitative', scale: { type: 'linear' } },
+    data: [place, { ...place, id: 'q', value: 75 }],
+  });
+  input.legend = { position: 'top-left' };
+  const svg = parse(renderStaticSVG(input, dimensions));
+  const keys = [...svg.querySelectorAll('.oc-legend')];
+  expect(
+    keys.map((key) => ({
+      gradient: !!key.querySelector('.oc-legend-gradient-bar'),
+      entries: [...key.querySelectorAll('.oc-legend-entry text')].map((text) => text.textContent),
+      backdrop: [
+        key.previousElementSibling?.localName,
+        key.previousElementSibling?.getAttribute('rx'),
+      ],
+    })),
+  ).toEqual([
+    { gradient: true, entries: [], backdrop: ['rect', '4'] },
+    { gradient: false, entries: ['p', 'q'], backdrop: ['rect', '4'] },
+  ]);
+});
+
+it('draws a full-width square with sharp corners in the mounted shape key', () => {
+  const input = spec({
+    size: undefined,
+    shape: { field: 'id', type: 'nominal', scale: { range: ['square'] } },
+  });
+  input.legend = { position: 'top-left' };
+  const { container, map } = mount(input);
+  const { entryPositions, swatchSize } = map.layout.pointCategoricalLegend!;
+  const { x, y } = entryPositions![0];
+  const entry = container.querySelector('.oc-legend-entry')!;
+  expect(
+    [...entry.querySelectorAll('path, .oc-legend-swatch-rect')].map((swatch) => [
+      swatch.localName,
+      swatch.getAttribute('d'),
+    ]),
+  ).toEqual([['path', `M${x} ${y}H${x + swatchSize}V${y + swatchSize}H${x}Z`]]);
+});
+
+it('adds three pixels to the area-equivalent size of a selected path point', () => {
+  const input = spec({ shape: 'diamond' });
+  const { container, map } = mount(input);
+  const reader = createGeoReader(container, map, input, () => {});
+  cleanup.push(() => reader.destroy());
+  reader.pin({ kind: 'point', id: 'p', canonicalId: 'p' });
+
+  const {
+    area,
+    pointMarks: [{ r, cx, cy }],
+  } = map.layout;
+  const outline = container.querySelector('[data-oc-reader-overlay] g > path');
+  expect([outline?.getAttribute('d'), outline?.getAttribute('fill')]).toEqual([
+    pointShapePath('diamond', r + 3, area.x + cx, area.y + cy),
+    'none',
+  ]);
 });

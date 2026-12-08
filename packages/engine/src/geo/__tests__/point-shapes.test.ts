@@ -302,3 +302,23 @@ it.each([
 ])('reports one error for %s', (_description, shape, path) => {
   expect(shapeErrors(shape).map((error) => error.path)).toEqual([path]);
 });
+
+it('uses circle hit testing for a legacy point with no shape', () => {
+  expect([
+    Reflect.apply(pointShapeContains, undefined, [undefined, size, cx, cy, cx, cy - size]),
+    Reflect.apply(pointShapeContains, undefined, [undefined, size, cx, cy, cx + size, cy + size]),
+  ]).toEqual([true, false]);
+});
+
+it.each([
+  ['star', '/points/shape', 'Unknown point shape "star".'],
+  [
+    { field: 'id', type: 'nominal', scale: { range: ['square', 'star'] } },
+    '/points/shape/scale/range/1',
+    'Unknown point shape "star" in scale.range.',
+  ],
+])('names the unknown shape at %j', (shape, path, message) => {
+  expect(shapeErrors(shape)).toEqual([
+    { path, code: 'INVALID_VALUE', message, suggestion: expect.stringContaining('circle') },
+  ]);
+});

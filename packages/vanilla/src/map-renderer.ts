@@ -537,8 +537,8 @@ export function renderMapGraphic(
 
   // Render point legends with a semi-transparent background so they read
   // clearly over map geography (e.g. AK/HI insets in Albers USA).
-  const ptLegend = layout.pointCategoricalLegend ?? layout.pointContinuousLegend;
-  if (ptLegend) {
+  for (const ptLegend of [layout.pointContinuousLegend, layout.pointCategoricalLegend]) {
+    if (!ptLegend) continue;
     if (ptLegend.position === 'top-left') {
       const bg = createSVGElement('rect', ctx.factory);
       setAttrs(bg, {

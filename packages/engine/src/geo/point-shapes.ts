@@ -113,13 +113,22 @@ export function pointShapeContains(
 ): boolean {
   const dx = Math.abs(x - cx);
   const dy = Math.abs(y - cy);
-  if (shape === 'circle') return Math.hypot(dx, dy) <= size;
-  const bounds = pointShapeBounds(shape, size, cx, cy);
-  const halfWidth = bounds.width / 2;
-  if (!(dx <= halfWidth && y >= bounds.y && y <= bounds.y + bounds.height)) return false;
-  if (shape === 'square' || bounds.height === 0) return true;
-  if (shape === 'diamond') return dx + dy <= halfWidth;
-  return dx <= (halfWidth * (y - bounds.y)) / bounds.height;
+  switch (shape) {
+    case 'square':
+      return Math.max(dx, dy) <= size * SQUARE_HALF_WIDTH;
+    case 'diamond':
+      return dx + dy <= size * DIAMOND_HALF_WIDTH;
+    case 'triangle':
+    case 'spike': {
+      const bounds = pointShapeBounds(shape, size, cx, cy);
+      const fromTip = y - bounds.y;
+      const halfWidth = bounds.width / 2;
+      if (fromTip < 0 || y > bounds.y + bounds.height) return false;
+      return dx <= (bounds.height === 0 ? halfWidth : (halfWidth * fromTip) / bounds.height);
+    }
+    default:
+      return Math.hypot(dx, dy) <= size;
+  }
 }
 
 /** The geometric size passed to the point shape helpers. */
