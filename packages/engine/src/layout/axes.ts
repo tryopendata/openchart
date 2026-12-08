@@ -53,7 +53,7 @@ import type { ResolvedScales } from './scales';
 export { thinTicksUntilFit, ticksOverlap } from './axes/thinning';
 
 /** Scale types that render as a categorical (non-continuous) y-axis. */
-const CATEGORICAL_SCALE_TYPES = new Set(['band', 'point', 'ordinal']);
+export const CATEGORICAL_SCALE_TYPES = new Set(['band', 'point', 'ordinal']);
 
 /**
  * Whether the y-axis renders tick labels inline (above their gridline inside
