@@ -50,6 +50,7 @@ a11y: { description: 'County unemployment rates in 2024; darker counties have hi
 | `focus`      | `GeoMapFocus \| null` | `undefined`   | Camera focus. See [Focus](#focus). `null` clears focus from a prior story step.        |
 | `zoom`       | `boolean \| { maxZoom?, controls? }` | `undefined` (off) | Let readers zoom and pan. See [Reader zoom](#reader-zoom).                   |
 | `insets`     | `GeoInset[]`        | `undefined`   | Separate views for selected features. See [Inset projection](#inset-projection). |
+| `detailLayers` | `GeoDetailLayer[]` | `undefined`   | Boundary lines drawn over the regions, such as state lines over counties. Each layer takes `id`, `features` (a topology), an optional `objectKey`, `minZoom` (the zoom level where the lines appear; `1` shows them in the starting view) and an optional `maxZoom`. |
 
 To convert GeoJSON at load time, call `toMapTopology(geojson, { idField })` and pass the result as `geo.features`. Import `toMapTopology` and its `MapTopologyOptions` type from the package you render with.
 
