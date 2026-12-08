@@ -1,5 +1,4 @@
 import {
-  type ContinuousLegendTick,
   computeFieldFormatContext,
   defaultNumberFormatter,
   type EncodingChannel,
@@ -12,6 +11,8 @@ import {
   CONTINUOUS_BAR_HEIGHT,
   CONTINUOUS_BINNED_BAR_HEIGHT,
   type ContinuousLegendContent,
+  packContinuousLegendLabels,
+  resolveBarWidth,
 } from '../legend/continuous';
 import type { MapColorScale } from './color-scale';
 
@@ -23,28 +24,22 @@ export function mapColorLegendContent(
   theme: ResolvedTheme,
   availableWidth: number,
 ): ContinuousLegendContent | null {
-  const preferred = Math.min(220, Math.max(160, Math.round(availableWidth * 0.4)));
-  const barWidth = Math.min(preferred, Math.floor(availableWidth));
+  const barWidth = resolveBarWidth(availableWidth);
   if (!scale || barWidth <= 0) return null;
   const context = { ...computeFieldFormatContext(values), locale: theme.locale };
   const format = resolveNumberFormatter(channel.format, context) ?? defaultNumberFormatter(context);
   if (scale.kind === 'continuous') {
     const { ramp } = scale;
+    const position = (value: number) => ramp.position(value) * barWidth;
     return {
       mode: 'gradient',
       barWidth,
       barHeight: CONTINUOUS_BAR_HEIGHT,
       colorStops: ramp.stops,
       bins: [],
-      ...mapLegendLabels(
-        clearRampTicks(
-          ramp.ticks,
-          (value) => ramp.position(value) * barWidth,
-          format,
-          theme,
-          ramp.domainMid,
-        ),
-        (value) => ramp.position(value) * barWidth,
+      ...packContinuousLegendLabels(
+        clearRampTicks(ramp.ticks, position, format, theme, ramp.domainMid),
+        position,
         format,
         theme,
         barWidth,
@@ -59,14 +54,20 @@ export function mapColorLegendContent(
     barHeight: CONTINUOUS_BINNED_BAR_HEIGHT,
     colorStops: [],
     bins: classes.colors.map((color, index) => ({ x: index * width, width, color })),
-    ...mapLegendLabels(classes.breaks, (_, index) => (index + 1) * width, format, theme, barWidth),
+    ...packContinuousLegendLabels(
+      classes.breaks,
+      (_, index) => (index + 1) * width,
+      format,
+      theme,
+      barWidth,
+    ),
   };
 }
 
 const RAMP_LABEL_GAP = 6;
 
 /**
- * Keep both domain ends and the midpoint, fitting other labels between them.
+ * Keep both domain ends and the midpoint, fitting distinct labels between them.
  */
 function clearRampTicks(
   values: number[],
@@ -77,51 +78,33 @@ function clearRampTicks(
 ): number[] {
   if (values.length < 3) return values;
   const fontSize = theme.fonts.sizes.small;
-  const widthOf = (value: number) =>
-    estimateTextWidth(format(value), fontSize, theme.fonts.weights.normal);
+  const widthOf = (label: string) => estimateTextWidth(label, fontSize, theme.fonts.weights.normal);
+  const first = values[0];
   const last = values[values.length - 1];
-  const lastLeft = position(last) - widthOf(last);
+  const firstLabel = format(first);
+  const lastLabel = format(last);
+  const labels = new Set([firstLabel, lastLabel]);
+  const lastLeft = position(last) - widthOf(lastLabel);
   const midpointLeft =
-    midpoint === undefined ? lastLeft : position(midpoint) - widthOf(midpoint) / 2;
-  const kept = [values[0]];
-  let keptRight = position(values[0]) + widthOf(values[0]);
+    midpoint === undefined ? lastLeft : position(midpoint) - widthOf(format(midpoint)) / 2;
+  const kept = [first];
+  let keptRight = position(first) + widthOf(firstLabel);
   for (const value of values.slice(1, -1)) {
-    const half = widthOf(value) / 2;
+    const label = format(value);
+    const half = widthOf(label) / 2;
     const center = position(value);
     if (value !== midpoint) {
+      if (labels.has(label)) continue;
       const nextLeft =
         midpoint !== undefined && value < midpoint ? Math.min(midpointLeft, lastLeft) : lastLeft;
       if (center - half < keptRight + RAMP_LABEL_GAP) continue;
       if (center + half > nextLeft - RAMP_LABEL_GAP) continue;
     }
     kept.push(value);
+    labels.add(label);
     keptRight = center + half;
   }
   return [...kept, last];
-}
-
-function mapLegendLabels(
-  values: number[],
-  position: (value: number, index: number) => number,
-  format: (value: number) => string,
-  theme: ResolvedTheme,
-  barWidth: number,
-) {
-  const fontSize = theme.fonts.sizes.small;
-  const rowHeight = Math.ceil(fontSize * 1.3);
-  const rowEnds: number[] = [];
-  const ticks = values.map((value, index): ContinuousLegendTick => {
-    const label = format(value);
-    const x = position(value, index);
-    const width = estimateTextWidth(label, fontSize, theme.fonts.weights.normal);
-    const anchor = x - width / 2 < 0 ? 'start' : x + width / 2 > barWidth ? 'end' : 'middle';
-    const left = x - (anchor === 'middle' ? width / 2 : anchor === 'end' ? width : 0);
-    let row = rowEnds.findIndex((end) => end + 6 <= left);
-    if (row < 0) row = rowEnds.length;
-    rowEnds[row] = left + width;
-    return { value, label, x, anchor, ...(row > 0 ? { offsetY: row * rowHeight } : {}) };
-  });
-  return { ticks, labelRows: Math.max(1, rowEnds.length) };
 }
 
 /** Describes the ramp extent or the full set of class intervals for map alt text. */

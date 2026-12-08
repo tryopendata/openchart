@@ -16,6 +16,7 @@ import {
   classScaleForChannel,
   DEFAULT_BIN_COUNT,
   resolveRampColors,
+  tidyBreak,
 } from '../legend/continuous';
 
 /** The scale types that color a map along an unbroken ramp. */
@@ -149,7 +150,7 @@ function rampTicks([lo, hi]: ColorRamp['domain'], type: ContinuousScaleType): nu
     const last = Math.floor(Math.log10(hi));
     const step = Math.max(1, Math.ceil((last - first) / RAMP_TICK_TARGET));
     for (let exponent = first; exponent <= last; exponent += step) {
-      const value = 10 ** exponent;
+      const value = tidyBreak(10 ** exponent);
       if (lo < value && value < hi) interior.push(value);
     }
   }
@@ -157,7 +158,7 @@ function rampTicks([lo, hi]: ColorRamp['domain'], type: ContinuousScaleType): nu
     const step = tickStep(lo, hi, RAMP_TICK_TARGET);
     const first = Math.floor(lo / step) + 1;
     for (let index = 0, previous = lo; index <= RAMP_TICK_TARGET; index++) {
-      const value = (first + index) * step;
+      const value = tidyBreak((first + index) * step);
       if (previous < value && value < hi) {
         interior.push(value);
         previous = value;
@@ -309,7 +310,19 @@ export function resolveMapColorScale(
   if (isContinuousScaleType(type)) {
     return { kind: 'continuous', ramp: buildRamp(type, finite, channel, theme) };
   }
-  const classChannel = { ...channel, scale: { ...channel.scale, type: type ?? defaultClassing } };
+  const range = channel.scale?.range;
+  const hasColorRange =
+    Array.isArray(range) && range.findIndex((color) => typeof color !== 'string') < 0;
+  const classChannel = {
+    ...channel,
+    scale: {
+      ...channel.scale,
+      type: type ?? defaultClassing,
+      domainMin: undefined,
+      domainMax: undefined,
+      range: hasColorRange ? range : undefined,
+    },
+  };
   const midpoint = classChannel.scale.domainMid;
   return {
     kind: 'classed',

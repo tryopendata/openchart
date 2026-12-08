@@ -1,5 +1,6 @@
 /** Geographic map spec validation. */
 import { DIVERGING_PALETTES, jsonPointer } from '@opendata-ai/openchart-core';
+import { interpolate } from 'd3-interpolate';
 import { finiteNumber } from '../../data/finite-number';
 import { isContinuousScaleType, mapColorDomain } from '../../geo/color-scale';
 import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source';
@@ -26,31 +27,62 @@ function hasNonpositiveLogValue(scale: Record<string, unknown>, rows: unknown, f
   );
 }
 
+function parsesRampColor(entry: string): boolean {
+  // D3 uses its color parser to choose between RGB and string interpolation.
+  // A named starting color supplies no numbers to interpolate as a string.
+  const start = entry === 'rgb(0, 0, 0)' ? 'white' : 'black';
+  return interpolate(start, entry)(0) !== entry;
+}
+
+function checkRampRange(range: unknown, path: string, errors: ValidationError[]) {
+  if (range === undefined) return;
+  if (!Array.isArray(range) || range.findIndex((entry) => typeof entry !== 'string') >= 0) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: 'Use an array of color strings for range.',
+      suggestion: 'Correct or omit this scale setting.',
+    });
+    return;
+  }
+  const invalidColor = range.find((entry) => !parsesRampColor(entry));
+  if (invalidColor !== undefined)
+    errors.push({
+      path,
+      code: 'INVALID_VALUE',
+      message: `Color ${JSON.stringify(invalidColor)} cannot be interpolated.`,
+      suggestion: 'Use a color such as a hex, RGB, HSL or named color.',
+    });
+}
+
 function checkMapColorFields(
   scale: Record<string, unknown>,
   path: string,
   errors: ValidationError[],
 ) {
   const { type, domainMin, domainMax, range, exponent } = scale;
-  const invalid = (key: string, message: string) =>
+  checkRampRange(range, `${path}/range`, errors);
+  if (
+    type === 'pow' &&
+    exponent !== undefined &&
+    (typeof exponent !== 'number' || !Number.isFinite(exponent) || exponent <= 0)
+  )
     errors.push({
-      path: path + key,
-      code: 'INVALID_TYPE',
-      message,
+      path: `${path}/exponent`,
+      code: Number.isFinite(exponent) ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      message: 'Use a finite numeric power exponent above zero.',
       suggestion: 'Correct or omit this scale setting.',
     });
-  if (
-    range !== undefined &&
-    (!Array.isArray(range) || range.some((color) => typeof color !== 'string'))
-  )
-    invalid('/range', 'Use an array of color strings for range.');
-  if (type === 'pow' && exponent !== undefined && !Number.isFinite(exponent))
-    invalid('/exponent', 'Use a finite numeric power exponent.');
   if ([domainMin, domainMax].some((end) => end !== undefined && !Number.isFinite(end))) {
-    invalid('', 'Use finite numbers for domainMin and domainMax.');
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: 'Use finite numbers for domainMin and domainMax.',
+      suggestion: 'Correct or omit this scale setting.',
+    });
     return;
   }
-  const domain = isContinuousScaleType(type) ? mapColorDomain(scale.domain) : undefined;
+  const domain = mapColorDomain(scale.domain);
   if (Number(domainMin) >= Number(domainMax) || (domain && domain[0] > domain[1]))
     errors.push({
       path,
@@ -123,7 +155,7 @@ function checkMapColorScale(
       message: `Log color scale for "${channel.field}" requires positive values and bounds.`,
       suggestion: 'Use positive values and bounds, or another scale type.',
     });
-  } else checkMapColorFields(scale, path, errors);
+  } else if (isContinuousScaleType(type)) checkMapColorFields(scale, path, errors);
 }
 
 function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {
