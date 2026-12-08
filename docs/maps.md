@@ -298,7 +298,8 @@ diamonds and triangles are sized by area, so the same value takes up the same
 area in all four shapes.
 
 A spike is a narrow triangle that stands on the point. Its height shows the
-size value on a linear scale. Spikes keep nearby places readable where circles
+size value on a linear scale. By default the scale starts at zero, so a spike
+twice as tall shows twice the value. Spikes keep nearby places readable where circles
 would merge.
 
 Use a nominal or ordinal channel for `points.shape` to assign shapes by
@@ -308,7 +309,9 @@ with `scale.range` to assign your own shapes to categories. The legend shows
 the shape for each category.
 
 The size key draws the fixed shape in use. With a shape channel, the size key
-uses circles. A shape channel may map a category to `spike`: its spikes take
+uses circles when categories use different shapes. The circles stand for the
+area shapes, and the key omits spikes in a mixed layer. When all categories use
+one shape, the key draws that shape. A shape channel may map a category to `spike`: its spikes take
 their height from the size value while the other shapes take their area.
 
 ```ts

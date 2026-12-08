@@ -287,7 +287,7 @@ export function computeSizeLegendContent(
   sizeEncoding: EncodingChannel | undefined,
   data: readonly DataRow[],
   theme: ResolvedTheme,
-  options: { curve: SizeCurve; range: [number, number] },
+  options: Parameters<typeof buildSizeScale>[2],
 ): SizeLegendContent | null {
   if (!hasSizeChannel({ size: sizeEncoding })) return null;
 

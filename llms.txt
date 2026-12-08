@@ -244,11 +244,11 @@ When `albersUsa` cannot project a territory feature, OpenChart drops it and repo
 
 `points.feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted. See [Place points on regions](./docs/maps.md#place-points-on-regions).
 
-Set `points.shape` to `circle`, `square`, `diamond`, `triangle` or `spike` to use that shape for every point. The default is `circle`. Circles, squares, diamonds and triangles use equal areas for equal size values. A spike is a narrow triangle anchored at its base whose height follows the size channel on a linear scale. Spikes keep nearby places readable where circles would merge.
+Set `points.shape` to `circle`, `square`, `diamond`, `triangle` or `spike` to use that shape for every point. The default is `circle`. Circles, squares, diamonds and triangles use equal areas for equal size values. A spike is a narrow triangle anchored at its base whose height follows the size channel on a linear scale. By default the scale starts at zero, so a spike twice as tall shows twice the value. Spike heights default to a range of 0-60px. Spikes keep nearby places readable where circles would merge.
 
 A nominal or ordinal `points.shape` channel maps categories to shapes and lists them in the legend. The default shapes are `circle`, `square`, `diamond` and `triangle` in first-seen order, repeating after four categories. Pair `scale.domain` with `scale.range` to assign your own shapes to categories. The channel requires a string `field`, and any `scale.range` entries must be valid shape names. A category mapped to `spike` takes its height from the size value while the other shapes take their area. Setting `pointIds` on an inset together with `points.feature` is a validation error.
 
-The size key draws the fixed shape in use. With a shape channel, the size key uses circles. See [Point shapes](./docs/maps.md#point-shapes).
+The size key draws the fixed shape in use. With a shape channel, the size key uses circles when categories use different shapes. The circles stand for the area shapes, and the key omits spikes in a mixed layer. When all categories use one shape, the key draws that shape. See [Point shapes](./docs/maps.md#point-shapes).
 
 Quantitative `encoding.color` and `points.color` accept `quantize`, `quantile` and `threshold` for classes. Omit `scale.type` to use `quantize` for features and `quantile` for points. Set `scale.type` to `linear`, `log`, `sqrt` or `pow` for a continuous ramp with a gradient key. `pow` reads `scale.exponent`, which defaults to 1. The exponent must be finite and above zero.
 

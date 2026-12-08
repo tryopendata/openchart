@@ -7,6 +7,7 @@ import { geoViewMapLayout } from './map-view-renderer';
 import { createRenderContext } from './render-context';
 
 const NS = 'http://www.w3.org/2000/svg';
+const POINT_OUTLINE_GAP = 3;
 
 /** Render the selected observations and active keys over their visible geo views. */
 export function renderMapReaderOverlay(
@@ -74,11 +75,18 @@ export function renderMapReaderOverlay(
           element = document.createElementNS(NS, 'circle');
           element.setAttribute('cx', String(cx));
           element.setAttribute('cy', String(cy));
-          element.setAttribute('r', String(point.r + 3));
+          element.setAttribute('r', String(point.r + POINT_OUTLINE_GAP));
         } else {
           const size = 'size' in point ? point.size : (point.height ?? point.r);
           element = document.createElementNS(NS, 'path');
-          element.setAttribute('d', pointShapePath(point.shape, size, cx, cy));
+          const outerSize = size + POINT_OUTLINE_GAP;
+          const halfBase = point.r + POINT_OUTLINE_GAP;
+          element.setAttribute(
+            'd',
+            point.shape === 'spike'
+              ? `M${cx} ${cy - outerSize}L${cx + halfBase} ${cy}H${cx - halfBase}Z`
+              : pointShapePath(point.shape, outerSize, cx, cy),
+          );
         }
       }
       element.setAttribute('fill', 'none');

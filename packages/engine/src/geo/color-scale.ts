@@ -4,6 +4,7 @@
  */
 
 import type {
+  CompileWarning,
   EncodingChannel,
   GradientColorStop,
   ResolvedTheme,
@@ -197,29 +198,83 @@ function resolveColorDomain(
 ): ColorRamp['domain'] {
   const authored = mapColorDomain(scale?.domain);
   if (authored) return authored;
+  return colorDomainWithBounds(colorExtent(values), scale);
+}
+
+function colorExtent(values: number[]): ColorRamp['domain'] {
   let min = values[0];
   let max = min;
   for (const value of values) {
     min = Math.min(min, value);
     max = Math.max(max, value);
   }
+  return [min, max];
+}
+
+function colorDomainWithBounds(
+  [min, max]: ColorRamp['domain'],
+  scale: EncodingChannel['scale'],
+): ColorRamp['domain'] {
   const { domainMin, domainMax, domainMid } = scale ?? {};
   const lo = domainMin ?? Math.min(min, domainMax ?? min);
   const hi = domainMax ?? Math.max(max, domainMin ?? max);
   return domainMid === undefined ? [lo, hi] : [Math.min(lo, domainMid), Math.max(hi, domainMid)];
 }
 
-function boundedQuantizeDomain(values: number[], scale: ScaleConfig | undefined) {
+function checkedQuantizeBound(
+  bound: 'domainMin' | 'domainMax',
+  value: number | undefined,
+  midpoint: number | undefined,
+  dataEnd: number,
+  field: string,
+  warnings: CompileWarning[] | undefined,
+) {
+  if (value === undefined) return undefined;
+  const isMinimum = bound === 'domainMin';
+  const context = { field, bound, value };
+  if (midpoint !== undefined && (isMinimum ? value >= midpoint : value <= midpoint)) {
+    warnings?.push({
+      code: 'SCALE_BOUND_IGNORED',
+      message: `Ignored ${bound} for "${field}" because it must be ${isMinimum ? 'below' : 'above'} domainMid.`,
+      context: { ...context, domainMid: midpoint },
+    });
+    return undefined;
+  }
+  if (isMinimum ? value > dataEnd : value < dataEnd) {
+    warnings?.push({
+      code: 'SCALE_DOMAIN_EXCLUDES_DATA',
+      message: `${bound} for "${field}" is ${isMinimum ? 'above the data maximum' : 'below the data minimum'}.`,
+      context: { ...context, dataEnd },
+    });
+  }
+  return value;
+}
+
+function boundedQuantizeDomain(
+  values: number[],
+  channel: EncodingChannel,
+  warnings: CompileWarning[] | undefined,
+) {
+  const { field, scale } = channel;
   if (!scale || scale.domain !== undefined) return undefined;
   const { domainMin, domainMax, domainMid } = scale;
   const min = domainMin !== undefined && Number.isFinite(domainMin) ? domainMin : undefined;
   const max = domainMax !== undefined && Number.isFinite(domainMax) ? domainMax : undefined;
-  if (min !== undefined && max !== undefined && min >= max) return undefined;
+  if (min === undefined && max === undefined) return undefined;
+  if (min !== undefined && max !== undefined && min >= max) {
+    warnings?.push({
+      code: 'SCALE_BOUND_IGNORED',
+      message: `Ignored domainMin and domainMax for "${field}" because domainMin must be below domainMax.`,
+      context: { field, domainMin: min, domainMax: max },
+    });
+    return undefined;
+  }
 
-  const lo = domainMid === undefined || (min !== undefined && min < domainMid) ? min : undefined;
-  const hi = domainMid === undefined || (max !== undefined && max > domainMid) ? max : undefined;
+  const [dataMin, dataMax] = colorExtent(values);
+  const lo = checkedQuantizeBound('domainMin', min, domainMid, dataMax, field, warnings);
+  const hi = checkedQuantizeBound('domainMax', max, domainMid, dataMin, field, warnings);
   if (lo === undefined && hi === undefined) return undefined;
-  return resolveColorDomain(values, { domainMin: lo, domainMax: hi, domainMid });
+  return colorDomainWithBounds([dataMin, dataMax], { domainMin: lo, domainMax: hi, domainMid });
 }
 
 function buildRamp(
@@ -369,6 +424,7 @@ export function resolveMapColorScale(
   channel: EncodingChannel,
   theme: ResolvedTheme,
   defaultClassing: 'quantize' | 'quantile',
+  warnings?: CompileWarning[],
 ): MapColorScale | undefined {
   const finite = values.filter(Number.isFinite);
   if (!finite.length) return undefined;
@@ -381,7 +437,7 @@ export function resolveMapColorScale(
     Array.isArray(range) && range.findIndex((color) => typeof color !== 'string') < 0;
   const classing = type ?? defaultClassing;
   const boundedDomain =
-    classing === 'quantize' ? boundedQuantizeDomain(finite, channel.scale) : undefined;
+    classing === 'quantize' ? boundedQuantizeDomain(finite, channel, warnings) : undefined;
   const classChannel = {
     ...channel,
     scale: {

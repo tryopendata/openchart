@@ -137,6 +137,7 @@ function tweenPointGeometry(
   before: MapPointSnapshot,
 ): MovingPointPath | undefined {
   const after = readMapPointPath(point);
+  const crossesSpike = (before.path?.shape === 'spike') !== (after?.shape === 'spike');
   if (!after) {
     const baseRadius = numAttr(point, 'data-base-r');
     const shownRadius = numAttr(point, 'r');
@@ -145,7 +146,11 @@ function tweenPointGeometry(
         ? shownRadius / baseRadius
         : 1 / (before.path?.zoom ?? 1);
     const from = before.path
-      ? { r: before.path.size * scale, cx: before.path.cx, cy: before.path.cy }
+      ? {
+          r: crossesSpike ? shownRadius : before.path.size * scale,
+          cx: before.path.cx,
+          cy: before.path.cy,
+        }
       : before;
     for (const attr of POINT_GEOMETRY) {
       const to = numAttr(point, attr);
@@ -164,7 +169,7 @@ function tweenPointGeometry(
   const d = point.getAttribute('d');
   if (size === undefined || cx === undefined || cy === undefined || d === null) return;
   const firstTrack = tweens.length;
-  const geometry = { size, cx, cy };
+  const geometry = { size: crossesSpike ? after.size : size, cx, cy };
   for (const field of PATH_FIELDS) {
     const start = geometry[field];
     if (start === after[field]) continue;

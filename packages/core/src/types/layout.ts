@@ -2164,7 +2164,7 @@ export interface GeoMapPointMark {
    * equal area for the closed shapes, half the base width for a spike.
    */
   r: number;
-  /** The symbol drawn for this point. */
+  /** The symbol drawn for this point. Renderers treat older layouts without a shape as circles. */
   shape: GeoMapPointShape;
   /** Path data in absolute map-local coordinates. Absent for a circle, which is drawn from `cx`, `cy` and `r`. */
   path?: string;

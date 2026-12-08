@@ -49,7 +49,7 @@ export const SIZE_SCALE_DEFAULTS = {
   /** Map point dots. sqrt for area-proportional, tighter range than scatter. */
   mapPoint: { curve: 'sqrt', range: [3, 20] },
   /** Map spikes. Linear: a spike reads by its height, where a disc reads by its area. */
-  mapSpike: { curve: 'linear', range: [2, 60] },
+  mapSpike: { curve: 'linear', range: [0, 60] },
 } as const satisfies Record<string, { curve: SizeCurve; range: readonly [number, number] }>;
 
 /** Size-scale options for a mark, or null when the mark has no size channel. */
@@ -90,6 +90,9 @@ export interface ResolvedSizeScale {
  * from this must therefore key the *domain*, not the data extent -- above an
  * explicit `domain[1]` every datum looks identical.
  *
+ * `zeroBased` starts the inferred domain at zero and maps an inferred [0, 0]
+ * domain to the first range value.
+ *
  * Holes (`null`, `undefined`, `''`) are not zeros -- they are absent data --
  * and are dropped before the extent is fitted rather than coerced into it.
  *
@@ -101,7 +104,7 @@ export interface ResolvedSizeScale {
 export function buildSizeScale(
   sizeEncoding: EncodingChannel | undefined,
   data: readonly DataRow[],
-  options: { curve: SizeCurve; range: readonly [number, number] },
+  options: { curve: SizeCurve; range: readonly [number, number]; zeroBased?: boolean },
 ): ResolvedSizeScale | null {
   if (!sizeEncoding || !('field' in sizeEncoding) || !sizeEncoding.field) return null;
   const field = sizeEncoding.field;
@@ -119,17 +122,20 @@ export function buildSizeScale(
   // and `min([]) ?? 0` / `max([]) ?? 1` would fabricate a bogus [0, 1].
   if (!explicitDomain && values.length === 0) return null;
 
-  const domain: [number, number] = explicitDomain ?? [min(values) as number, max(values) as number];
-
-  // A zero-width domain maps every datum to range[0]: no magnitude is encoded,
-  // so callers fall back to their static default rather than render a field of
-  // identical minimum-size marks.
-  if (!Number.isFinite(domain[0]) || !Number.isFinite(domain[1]) || domain[0] >= domain[1]) {
-    return null;
-  }
+  const domain: [number, number] = explicitDomain ?? [
+    options.zeroBased ? 0 : (min(values) as number),
+    max(values) as number,
+  ];
 
   const explicitRange = sizeEncoding.scale?.range as [number, number] | undefined;
   const range: [number, number] = explicitRange ?? [options.range[0], options.range[1]];
+  if (options.zeroBased && !explicitDomain && domain[1] === 0) {
+    return { scale: () => range[0], domain, range, field };
+  }
+
+  if (!Number.isFinite(domain[0]) || !Number.isFinite(domain[1]) || domain[0] >= domain[1]) {
+    return null;
+  }
 
   const build = options.curve === 'linear' ? scaleLinear : scaleSqrt;
   const scale = build().domain(domain).range(range).clamp(true);

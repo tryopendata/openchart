@@ -215,7 +215,20 @@ describe.each(['features', 'points'])('map color on %s', (layer) => {
       { ...scale, domainMin: NaN, domainMax: NaN },
     ];
     expect(invalid.map(errorsFor)).toEqual(invalid.map(() => []));
-    expect(invalid.map(layoutFor)).toEqual(invalid.map(() => expected));
+    const quantize = type === 'quantize' || (type === undefined && layer === 'features');
+    expect(invalid.map(layoutFor)).toEqual(
+      invalid.map((_, index) =>
+        quantize && index < 2
+          ? {
+              ...expected,
+              warnings: [
+                ...expected.warnings,
+                expect.objectContaining({ code: 'SCALE_BOUND_IGNORED' }),
+              ],
+            }
+          : expected,
+      ),
+    );
   });
 
   it('applies one-sided bounds when centering quantize classes on a midpoint', () => {

@@ -315,7 +315,7 @@ function renderSizeLegend(
 }
 
 function shapeSwatchPath(
-  shape: 'diamond' | 'triangle' | 'spike',
+  shape: 'square' | 'diamond' | 'triangle' | 'spike',
   swatchSize: number,
   centerX: number,
   centerY: number,
@@ -457,10 +457,7 @@ export function renderLegend(
       });
       if (entry.strokeDasharray) line.setAttribute('stroke-dasharray', entry.strokeDasharray);
       entryG.appendChild(line);
-    } else if (
-      geometry &&
-      (entry.shape === 'diamond' || entry.shape === 'triangle' || entry.shape === 'spike')
-    ) {
+    } else if (geometry) {
       const path = createSVGElement('path', ctx.factory);
       setAttrs(path, {
         d: shapeSwatchPath(entry.shape, legend.swatchSize, midX, midY, geometry),
