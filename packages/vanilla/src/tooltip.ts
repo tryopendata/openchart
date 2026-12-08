@@ -114,7 +114,7 @@ export function createTooltipManager(container: HTMLElement): TooltipManager {
     if (contentKey !== lastContentKey) {
       lastContentKey = contentKey;
 
-      let html = '';
+      const parts: HTMLElement[] = [];
 
       // Multi-series tooltips put a swatch on each row instead of in the
       // header, so detect that case once.
@@ -124,34 +124,32 @@ export function createTooltipManager(container: HTMLElement): TooltipManager {
       // Title row: header dot only when there's a single color (single-series)
       if (content.title) {
         const titleColor = perRowSwatches ? undefined : content.fields.find((f) => f.color)?.color;
-        html += '<div class="oc-tooltip-header">';
-        if (titleColor) {
-          html += `<span class="oc-tooltip-dot" style="background:${esc(titleColor)}"></span>`;
-        }
-        html += `<span class="oc-tooltip-title">${esc(content.title)}</span>`;
-        html += '</div>';
+        const header = createElement('div', 'oc-tooltip-header');
+        if (titleColor) header.append(createSwatch('oc-tooltip-dot', titleColor));
+        header.append(createElement('span', 'oc-tooltip-title', content.title));
+        parts.push(header);
       }
 
       // Field rows
       if (content.fields.length > 0) {
-        html += '<div class="oc-tooltip-body">';
+        const body = createElement('div', 'oc-tooltip-body');
         for (const field of content.fields) {
           let rowClass = 'oc-tooltip-row';
           if (field.emphasis) rowClass += ' oc-tooltip-row--emphasis';
           if (field.role === 'total') rowClass += ' oc-tooltip-row--total';
-          html += `<div class="${rowClass}">`;
-          html += '<span class="oc-tooltip-label">';
+          const label = createElement('span', 'oc-tooltip-label');
           if (perRowSwatches && field.color) {
-            html += `<span class="oc-tooltip-row-swatch" style="background:${esc(field.color)}"></span>`;
+            label.append(createSwatch('oc-tooltip-row-swatch', field.color));
           }
-          html += `${esc(field.label)}</span>`;
-          html += `<span class="oc-tooltip-value">${esc(field.value)}</span>`;
-          html += '</div>';
+          label.append(field.label);
+          const row = createElement('div', rowClass);
+          row.append(label, createElement('span', 'oc-tooltip-value', field.value));
+          body.append(row);
         }
-        html += '</div>';
+        parts.push(body);
       }
 
-      tooltip.innerHTML = html;
+      tooltip.replaceChildren(...parts);
     }
 
     position(x, y, opts);
@@ -219,11 +217,20 @@ export function createTooltipManager(container: HTMLElement): TooltipManager {
   return { show, move, hide, destroy };
 }
 
-function esc(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#x27;');
+/** Create an element with a class and optional text content. Text is never parsed as HTML. */
+function createElement(tag: 'div' | 'span', className: string, text?: string): HTMLElement {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+/**
+ * Create a color swatch. The color goes through the CSSOM, so a value the parser rejects
+ * leaves the background empty and cannot add declarations.
+ */
+function createSwatch(className: string, color: string): HTMLElement {
+  const swatch = createElement('span', className);
+  swatch.style.background = color;
+  return swatch;
 }

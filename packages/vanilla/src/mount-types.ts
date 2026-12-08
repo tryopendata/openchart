@@ -5,6 +5,7 @@ import type {
   ChartEventHandlers,
   ChartLayout,
   ChartSpec,
+  CompileOptions,
   DarkMode,
   ElementRef,
   LayerSpec,
@@ -54,6 +55,11 @@ export interface MountOptions extends ChartEventHandlers {
    * See {@link InteractionMode}.
    */
   interaction?: InteractionMode;
+  /**
+   * Receives compile warnings from the initial render, `update()`, resizes and font reloads.
+   * When set, warnings go only here and not to the console.
+   */
+  onWarn?: CompileOptions['onWarn'];
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode setting: "auto" (system pref), "force", or "off". */

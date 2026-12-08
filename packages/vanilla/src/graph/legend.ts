@@ -13,6 +13,17 @@
 
 import { formatNumber } from '@opendata-ai/openchart-core';
 
+/**
+ * Build a color swatch. The color goes through the CSSOM, so a value the parser rejects
+ * leaves the background empty and cannot add declarations.
+ */
+function swatch(className: string, color: string): HTMLSpanElement {
+  const element = document.createElement('span');
+  element.className = className;
+  element.style.background = color;
+  return element;
+}
+
 /** Escape a string for safe interpolation into innerHTML. */
 function escapeHtml(str: string): string {
   return str
@@ -119,24 +130,28 @@ export function createGraphLegend(
       });
     }
 
-    el.innerHTML =
-      `<span class="oc-graph-legend-swatch" style="background:${escapeHtml(entry.color)}"></span>` +
+    el.append(swatch('oc-graph-legend-swatch', entry.color));
+    el.insertAdjacentHTML(
+      'beforeend',
       `<span class="oc-graph-legend-label">${escapeHtml(entry.label)}</span>` +
-      (callbacks.counts && entry.count != null
-        ? `<span class="oc-graph-legend-count">${formatNumber(entry.count, callbacks.locale?.())}</span>`
-        : '');
+        (callbacks.counts && entry.count != null
+          ? `<span class="oc-graph-legend-count">${formatNumber(entry.count, callbacks.locale?.())}</span>`
+          : ''),
+    );
     return el;
   }
 
   function edgeRow(entry: GraphLegendEdgeEntry): HTMLElement {
     const el = document.createElement('div');
     el.className = 'oc-graph-legend-item oc-graph-legend-item--edge';
-    el.innerHTML =
-      `<span class="oc-graph-legend-swatch oc-graph-legend-swatch--line" style="background:${escapeHtml(entry.color)}"></span>` +
+    el.append(swatch('oc-graph-legend-swatch oc-graph-legend-swatch--line', entry.color));
+    el.insertAdjacentHTML(
+      'beforeend',
       `<span class="oc-graph-legend-label">${escapeHtml(entry.label)}</span>` +
-      (callbacks.counts && entry.count != null
-        ? `<span class="oc-graph-legend-count">${formatNumber(entry.count, callbacks.locale?.())}</span>`
-        : '');
+        (callbacks.counts && entry.count != null
+          ? `<span class="oc-graph-legend-count">${formatNumber(entry.count, callbacks.locale?.())}</span>`
+          : ''),
+    );
     return el;
   }
 

@@ -261,6 +261,7 @@ export function createChart<TData extends DataRow = DataRow>(
         darkMode: resolveDarkMode(appearance.darkMode),
         renderer: options?.renderer,
         watermark: options?.watermark,
+        onWarn: options?.onWarn,
         measureText: measure,
         stableNoteBand,
       },
