@@ -1,13 +1,131 @@
 /** Geographic map spec validation. */
 import { jsonPointer } from '@opendata-ai/openchart-core';
-import { resolveDefaultProjection } from '../../geo/projections';
+import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
-import { checkMapSchemeName } from './helpers';
+import { checkMapSchemeName, didYouMean } from './helpers';
 
 // ---------------------------------------------------------------------------
 // Map validation
 // ---------------------------------------------------------------------------
+
+function object(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {
+  if (typeof name === 'string') {
+    if (PROJECTION_NAMES.includes(name)) return;
+    errors.push({
+      path,
+      code: 'INVALID_VALUE',
+      message: `Unknown projection name ${JSON.stringify(name)}.`,
+      suggestion: `Valid projection names are ${PROJECTION_NAMES.join(', ')}.${didYouMean(name, [...PROJECTION_NAMES])}`,
+    });
+    return;
+  }
+  errors.push({
+    path,
+    code: name === undefined ? 'MISSING_FIELD' : 'INVALID_TYPE',
+    message: 'A projection config requires a string type.',
+    suggestion: 'Set type to a projection name, such as "conicEqualArea".',
+  });
+}
+
+function finiteAngle(value: unknown, max = Number.POSITIVE_INFINITY): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= max;
+}
+
+function validateProjectionParams(
+  config: Record<string, unknown>,
+  path: string,
+  errors: ValidationError[],
+): void {
+  const { type, rotate, parallels, center } = config;
+  const unsupported = (name: string) =>
+    errors.push({
+      path: `${path}/${name}`,
+      code: 'INVALID_VALUE',
+      message: `The "${type}" projection does not support ${name}.`,
+      suggestion: `Omit ${name} for this projection.`,
+    });
+  const invalid = (name: string, format: string) =>
+    errors.push({
+      path: `${path}/${name}`,
+      code: 'INVALID_VALUE',
+      message: `Projection ${name} must be ${format}.`,
+      suggestion: `Set ${name} to ${format}.`,
+    });
+  if (type === 'identity' || type === 'albersUsa') {
+    for (const name of ['rotate', 'parallels', 'center'])
+      if (config[name] !== undefined) unsupported(name);
+    return;
+  }
+
+  if (rotate !== undefined && !isRotation(rotate))
+    invalid('rotate', 'an array of two or three finite angles');
+  if (center !== undefined && !isAnglePair(center, 180, 90))
+    invalid('center', '[longitude from -180 to 180, latitude from -90 to 90]');
+  if (parallels === undefined) return;
+  if (
+    typeof type === 'string' &&
+    PROJECTION_NAMES.includes(type) &&
+    type !== 'conicEqualArea' &&
+    type !== 'conicConformal'
+  )
+    unsupported('parallels');
+  else if (!isAnglePair(parallels, 90, 90))
+    invalid('parallels', 'an array of two finite latitudes from -90 to 90');
+}
+
+function isRotation(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    (value.length === 2 || value.length === 3) &&
+    finiteAngle(value[0]) &&
+    finiteAngle(value[1]) &&
+    (value.length === 2 || finiteAngle(value[2]))
+  );
+}
+
+function isAnglePair(value: unknown, firstLimit: number, secondLimit: number): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    finiteAngle(value[0], firstLimit) &&
+    finiteAngle(value[1], secondLimit)
+  );
+}
+
+function validateProjection(value: unknown, path: string, errors: ValidationError[]): void {
+  // null reads as omitted, the way compile has always treated it.
+  if (value === undefined || value === null) return;
+  if (typeof value === 'string') {
+    validateProjectionName(value, path, errors);
+    return;
+  }
+  const config = object(value);
+  if (!config) {
+    errors.push({
+      path,
+      code: 'INVALID_TYPE',
+      message: 'Projection must be a name or a config object.',
+      suggestion: 'Use a name such as "mercator" or an object such as { type: "mercator" }.',
+    });
+    return;
+  }
+  validateProjectionName(config.type, `${path}/type`, errors);
+  validateProjectionParams(config, path, errors);
+}
+
+function resolveCalloutProjection(geo: Record<string, unknown> | undefined): string | undefined {
+  const authored = geo?.projection;
+  if (authored === undefined || authored === null) return resolveDefaultProjection(geo?.features);
+  const name = typeof authored === 'string' ? authored : object(authored)?.type;
+  return typeof name === 'string' && PROJECTION_NAMES.includes(name) ? name : undefined;
+}
 
 /** `geo.zoom`: boolean, or `{ maxZoom?: number >= 1, controls?: boolean }`. */
 function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
@@ -43,6 +161,7 @@ function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
   }
 }
 
+/** Append validation errors for an authored geographic map spec. */
 export function validateGeoMapSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   validateGeoMapTime(spec, errors);
   validateGeoMapLabels(spec, errors);
@@ -77,6 +196,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   }
 
   const geo = spec.geo as Record<string, unknown>;
+  validateProjection(geo.projection, '/geo/projection', errors);
   if (!geo.features) {
     errors.push({
       message: 'Spec error: geo requires a "features" field containing TopoJSON topology',
@@ -313,10 +433,6 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
 
 /** New persistent identity requirements apply only to the authored label path. */
 function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationError[]): void {
-  const object = (value: unknown): Record<string, unknown> | undefined =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : undefined;
   const encoding = object(spec.encoding);
   const points = object(spec.points);
   const geo = object(spec.geo);
@@ -359,7 +475,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
   let pointReferences = !!points?.text;
   let featureReferences = !!encoding?.text;
   const projection = callouts.some((raw) => object(object(raw)?.anchor)?.kind === 'coordinate')
-    ? (geo?.projection ?? resolveDefaultProjection(geo?.features))
+    ? resolveCalloutProjection(geo)
     : undefined;
   for (const [index, raw] of callouts.entries()) {
     const path = `/callouts/${index}`;
@@ -422,7 +538,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
         )
           fail(`${path}/anchor`, 'Geographic coordinates must be valid longitude and latitude.');
       }
-      if (anchor.space === 'source' && projection !== 'identity')
+      if (anchor.space === 'source' && projection !== undefined && projection !== 'identity')
         fail(
           `${path}/anchor/space`,
           'Source-space coordinates require an identity map of the preprojected source.',
@@ -483,10 +599,6 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
 
 /** New view fields are validated only when authored; legacy maps keep their fast path. */
 function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationError[]): void {
-  const object = (value: unknown): Record<string, unknown> | undefined =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : undefined;
   const geo = object(spec.geo);
   if (!geo) return;
   const fail = (path: string, message: string) =>
@@ -545,11 +657,7 @@ function validateGeoMapViews(spec: Record<string, unknown>, errors: ValidationEr
           fail(`${path}/width`, 'Inset width must be finite and at least 32 CSS pixels.');
         if (!['bottom-left', 'bottom-right'].includes(String(entry.placement)))
           fail(`${path}/placement`, 'Inset placement must be bottom-left or bottom-right.');
-        if (
-          entry.projection !== undefined &&
-          !['identity', 'mercator', 'equalEarth', 'albersUsa'].includes(String(entry.projection))
-        )
-          fail(`${path}/projection`, 'Unknown inset projection.');
+        validateProjection(entry.projection, `${path}/projection`, errors);
         if (entry.removeFromMain !== undefined && typeof entry.removeFromMain !== 'boolean')
           fail(`${path}/removeFromMain`, 'removeFromMain must be boolean.');
         for (const name of ['featureIds', 'pointIds']) {
