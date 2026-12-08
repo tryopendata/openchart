@@ -3,7 +3,10 @@
  * a choropleth in two bands, above 5% and at or below it, on the US atlas, and
  * a tile map with one equal tile per state and DC. Ported from the Ladle maps,
  * and sankey and tile map galleries, on this tier-1 dataset.
+ * The income and teacher pay maps compare states on continuous ramps.
  */
+import { stateMedianHouseholdIncome } from "@datasets/state-median-household-income";
+import { teacherSalaryByState } from "@datasets/teacher-salary-by-state";
 import { usStateUnemployment } from "@datasets/us-state-unemployment";
 import { usStates } from "../maps/geography";
 import { sourceWithGeography } from "../maps/sources";
@@ -71,6 +74,97 @@ export const unemploymentTiles = defineDemo({
     chrome: {
       title: `Unemployment was below ${LOW}% in ${countWord(statesWhere((rate) => rate < LOW))} states`,
       subtitle: `Each tile is one state or DC. ${UNEMPLOYMENT_MEASURE}`,
+    },
+  },
+});
+
+const lowestIncome = stateMedianHouseholdIncome.data.reduce((lowest, row) =>
+  row.income_2024 < lowest.income_2024 ? row : lowest,
+);
+const incomeTitle = `${lowestIncome.state_name} had the lowest median household income`;
+
+/**
+ * Maps 2024 median household income on a continuous color ramp.
+ *
+ * @throws {TypeError} If the income dataset is empty or the demo metadata is invalid.
+ */
+export const householdIncomeRamp = defineDemo({
+  id: "gallery/household-income-ramp",
+  title: incomeTitle,
+  source: sourceWithGeography(stateMedianHouseholdIncome, "us"),
+  height: 510,
+  phoneHeight: 380,
+  spec: {
+    type: "map",
+    geo: { features: usStates, projection: "albersUsa", idField: "name" },
+    data: stateMedianHouseholdIncome.data.map(({ state_name, income_2024 }) => ({
+      state_name,
+      income_2024,
+    })),
+    encoding: {
+      key: { field: "state_name", type: "nominal" },
+      color: {
+        field: "income_2024",
+        type: "quantitative",
+        scale: { type: "linear", scheme: "blue", domain: [50_000, 110_000] },
+        title: "Median income in dollars",
+        format: "~s",
+      },
+      tooltip: {
+        field: "income_2024",
+        type: "quantitative",
+        title: "Median income",
+        format: "$,.0f",
+      },
+    },
+    legend: { position: "bottom" },
+    chrome: {
+      title: incomeTitle,
+      subtitle: "Median annual household income in current US dollars, 2024",
+    },
+  },
+});
+
+const US_ROW = "United States";
+const nationalPay = teacherSalaryByState.data.find((row) => row.state === US_ROW);
+if (!nationalPay) throw new Error("The teacher salary dataset has no United States row.");
+const nationalAverage = nationalPay.salary_2021_22;
+const statePay = teacherSalaryByState.data.filter((row) => row.state !== US_ROW);
+const belowNational = statePay.filter(
+  (row) => row.state !== "District of Columbia" && row.salary_2021_22 < nationalAverage,
+).length;
+const teacherPayTitle = `Teacher pay was below the US average in ${belowNational} states`;
+
+/**
+ * Maps teacher pay on a diverging scale centered on the US average.
+ *
+ * @throws {Error} If the teacher salary dataset lacks the US average.
+ * @throws {TypeError} If the demo metadata is invalid.
+ */
+export const teacherPayMidpoint = defineDemo({
+  id: "gallery/teacher-pay-midpoint",
+  title: teacherPayTitle,
+  source: sourceWithGeography(teacherSalaryByState, "us"),
+  height: 510,
+  phoneHeight: 380,
+  spec: {
+    type: "map",
+    geo: { features: usStates, projection: "albersUsa", idField: "name" },
+    data: statePay.map(({ state, salary_2021_22 }) => ({ state, salary_2021_22 })),
+    encoding: {
+      key: { field: "state", type: "nominal" },
+      color: {
+        field: "salary_2021_22",
+        type: "quantitative",
+        scale: { type: "linear", scheme: "brownTeal", domainMid: nationalAverage },
+        title: "Average salary in dollars",
+        format: ",d",
+      },
+    },
+    legend: { position: "bottom" },
+    chrome: {
+      title: teacherPayTitle,
+      subtitle: "Average public school teacher salary in constant dollars, 2021-22",
     },
   },
 });

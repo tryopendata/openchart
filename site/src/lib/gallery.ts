@@ -56,6 +56,27 @@ export const galleryEntries: readonly WallEntry[] = [
     docs: "/docs/comparison/bar/",
   },
   {
+    slug: "household-income-ramp",
+    demo: "gallery/household-income-ramp",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Mississippi had the lowest median household income",
+    description:
+      "A continuous color ramp shows differences in median household income in 2024. Set encoding.color.scale.type to linear.",
+    docs: "/docs/maps/choropleth/",
+  },
+  {
+    slug: "teacher-pay-midpoint",
+    demo: "gallery/teacher-pay-midpoint",
+    kind: "maps",
+    keepKey: true,
+    title: "Teacher pay was below the US average in 36 states",
+    description:
+      "The map compares state teacher pay with the US average in 2021-22. Set encoding.color.scale.domainMid to the national figure.",
+    docs: "/docs/maps/choropleth/",
+  },
+  {
     slug: "us-energy-by-source",
     demo: "gallery/energy-sources-donut",
     kind: "part-to-whole",
@@ -290,6 +311,26 @@ export const galleryEntries: readonly WallEntry[] = [
     description:
       "The average state's insured unemployment rate went from 1.1% in January 2020 to 12.0% by July 4. encoding.time plays the weeks on a map joined by encoding.key.",
     docs: "/docs/maps/time-lapse/",
+  },
+  {
+    slug: "state-birth-spikes",
+    demo: "gallery/state-birth-spikes",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "California and Texas recorded 792,903 births combined",
+    description:
+      "Each spike shows a state's live births in 2024. With points.shape set to spike, height shows the count.",
+    docs: "/docs/maps/symbol-map/",
+  },
+  {
+    slug: "state-migration-gains",
+    demo: "gallery/state-migration-gains",
+    kind: "maps",
+    title: "Two states gained over 100,000 in net migration",
+    description:
+      "Circles show net gains from interstate moves in 2022-23. Use points.feature to place each circle within its state.",
+    docs: "/docs/maps/symbol-map/",
   },
 ];
 
