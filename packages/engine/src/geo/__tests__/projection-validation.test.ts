@@ -38,6 +38,8 @@ const INVALID: Array<[string, unknown, string]> = [
   ['parallels on a non-conic projection', { type: 'mercator', parallels: [10, 20] }, '/parallels'],
   ['one parallel', { type: 'conicEqualArea', parallels: [10] }, '/parallels'],
   ['a parallel past the pole', { type: 'conicEqualArea', parallels: [10, 120] }, '/parallels'],
+  ['a parallel at the pole', { type: 'conicConformal', parallels: [-90, -90] }, '/parallels'],
+  ['parallels at opposite poles', { type: 'conicEqualArea', parallels: [-90, 90] }, '/parallels'],
   [
     'parallels that are not numbers',
     { type: 'conicConformal', parallels: ['10', '20'] },

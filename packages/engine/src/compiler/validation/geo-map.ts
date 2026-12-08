@@ -76,8 +76,8 @@ function validateProjectionParams(
     type !== 'conicConformal'
   )
     unsupported('parallels');
-  else if (!isAnglePair(parallels, 90, 90))
-    invalid('parallels', 'an array of two finite latitudes from -90 to 90');
+  else if (!isParallels(parallels))
+    invalid('parallels', 'an array of two finite latitudes between -90 and 90, poles excluded');
 }
 
 function isRotation(value: unknown): boolean {
@@ -88,6 +88,11 @@ function isRotation(value: unknown): boolean {
     finiteAngle(value[1]) &&
     (value.length === 2 || finiteAngle(value[2]))
   );
+}
+
+/** Two latitudes short of the poles, where the conics collapse to nothing. */
+function isParallels(value: unknown): boolean {
+  return isAnglePair(value, 90, 90) && (value as number[]).every((lat) => Math.abs(lat) < 90);
 }
 
 function isAnglePair(value: unknown, firstLimit: number, secondLimit: number): boolean {
