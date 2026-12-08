@@ -1,5 +1,6 @@
 import { geoConicConformal, geoPath } from 'd3-geo';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { createProjection, resolveProjectionParams } from '../projections';
@@ -66,5 +67,44 @@ describe('projection validation with a source-space callout', () => {
     expect(validateMap(projection)).toEqual([
       { path, code, message: expect.any(String), suggestion: expect.any(String) },
     ]);
+  });
+});
+
+describe('a null projection', () => {
+  const spec = (projection: unknown, insetProjection?: unknown) => ({
+    type: 'map',
+    geo: {
+      features: EUROPE_TOPO,
+      projection,
+      ...(insetProjection === undefined
+        ? {}
+        : {
+            insets: [
+              {
+                id: 'pl',
+                label: 'Poland',
+                featureIds: ['PL'],
+                placement: 'bottom-left',
+                width: 120,
+                projection: insetProjection,
+              },
+            ],
+          }),
+    },
+    data: [{ id: 'FR', value: 1 }],
+    encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+  });
+
+  it('validates as omitted on the main map and on an inset', () => {
+    const errors: ValidationError[] = [];
+    validateGeoMapSpec(spec(null, null), errors);
+    expect(errors).toEqual([]);
+  });
+
+  it('draws the same map as no projection at all', () => {
+    const size = { width: 600, height: 400 };
+    const paths = (projection: unknown) =>
+      compileGeoMap(spec(projection), size).features.map((feature) => feature.path);
+    expect(paths(null)).toEqual(paths(undefined));
   });
 });

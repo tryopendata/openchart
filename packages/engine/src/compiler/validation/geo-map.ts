@@ -3,7 +3,7 @@ import { jsonPointer } from '@opendata-ai/openchart-core';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import type { ValidationError } from '../types';
 import { validateGeoMapTime } from './geo-time';
-import { checkMapSchemeName } from './helpers';
+import { checkMapSchemeName, didYouMean } from './helpers';
 
 // ---------------------------------------------------------------------------
 // Map validation
@@ -15,38 +15,14 @@ function object(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-function projectionNameDistance(name: string, candidate: string): number {
-  const distances = Array.from({ length: candidate.length + 1 }, (_, i) => i);
-  for (let i = 0; i < name.length; i++) {
-    let diagonal = distances[0];
-    distances[0] = i + 1;
-    for (let j = 0; j < candidate.length; j++) {
-      const substitution = diagonal + (name[i] === candidate[j] ? 0 : 1);
-      diagonal = distances[j + 1];
-      distances[j + 1] = Math.min(substitution, distances[j] + 1, diagonal + 1);
-    }
-  }
-  return distances[candidate.length];
-}
-
 function validateProjectionName(name: unknown, path: string, errors: ValidationError[]): void {
   if (typeof name === 'string') {
     if (PROJECTION_NAMES.includes(name)) return;
-    let closest = PROJECTION_NAMES[0];
-    let closestDistance = Number.POSITIVE_INFINITY;
-    const lowercaseName = name.toLowerCase();
-    for (const candidate of PROJECTION_NAMES) {
-      const distance = projectionNameDistance(lowercaseName, candidate.toLowerCase());
-      if (distance < closestDistance) {
-        closest = candidate;
-        closestDistance = distance;
-      }
-    }
     errors.push({
       path,
       code: 'INVALID_VALUE',
       message: `Unknown projection name ${JSON.stringify(name)}.`,
-      suggestion: `Did you mean "${closest}"? Valid projection names are ${PROJECTION_NAMES.join(', ')}.`,
+      suggestion: `Valid projection names are ${PROJECTION_NAMES.join(', ')}.${didYouMean(name, [...PROJECTION_NAMES])}`,
     });
     return;
   }
@@ -124,7 +100,8 @@ function isAnglePair(value: unknown, firstLimit: number, secondLimit: number): b
 }
 
 function validateProjection(value: unknown, path: string, errors: ValidationError[]): void {
-  if (value === undefined) return;
+  // null reads as omitted, the way compile has always treated it.
+  if (value === undefined || value === null) return;
   if (typeof value === 'string') {
     validateProjectionName(value, path, errors);
     return;
@@ -145,7 +122,7 @@ function validateProjection(value: unknown, path: string, errors: ValidationErro
 
 function resolveCalloutProjection(geo: Record<string, unknown> | undefined): string | undefined {
   const authored = geo?.projection;
-  if (authored === undefined) return resolveDefaultProjection(geo?.features);
+  if (authored === undefined || authored === null) return resolveDefaultProjection(geo?.features);
   const name = typeof authored === 'string' ? authored : object(authored)?.type;
   return typeof name === 'string' && PROJECTION_NAMES.includes(name) ? name : undefined;
 }
