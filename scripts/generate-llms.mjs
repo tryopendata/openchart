@@ -162,7 +162,7 @@ Common MarkDef options:
 - **line/area**: \`point\` ("endpoints" | "last" | "first" | true), \`interpolate\` ("linear" | "monotone" | "step" | ...).
 - **bar**: \`orient\` ("horizontal" | "vertical"), \`cornerRadius\` (number | "pill").
 - **arc**: \`innerRadius\` (>0 -> donut), \`outerRadius\`, \`startAngle\` / \`endAngle\` (radians; e.g. \`startAngle: -Math.PI/2, endAngle: Math.PI/2\` for a half-donut).
-- **point**: \`trendline\` (boolean, default true).
+- **point**: \`trendline\` (boolean, default true when both axes are continuous).
 - **range**: \`style\` ("dumbbell" | "arrow" | "bar").
 - **filled marks (bar/area/arc)**: \`fillPattern\` ("auto" | "none"). "auto" layers a per-series SVG pattern for color-vision-safe distinction.
 
