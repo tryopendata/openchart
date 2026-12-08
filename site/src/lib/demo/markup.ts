@@ -3,13 +3,9 @@
  * classes that the figure builder writes and the page scripts query. demo.css
  * and the hand-written fixture page use the same names as literals.
  *
- * Shared values: a large value that several figures on one page carry (a map's
- * atlas, a dataset) is written once per page, as the JSON text of a
- * `<script type="application/json" data-demo-shared="<hash>">`. Each figure's
- * embedded spec holds `null` at that place, and the spec script's
- * `data-demo-shared-refs` attribute lists `{ path, hash }` pairs saying which
- * places to fill from which block. The references live in an attribute, outside
- * the spec, so no value a spec really holds can be mistaken for one.
+ * A shared value comes from a page's `data-demo-shared` JSON block or a
+ * content-hashed JSON file. Each figure's embedded spec holds `null` at
+ * that path, and its spec script lists the references in a separate attribute.
  */
 
 /** The data attributes on a demo figure and its parts. */
@@ -94,7 +90,7 @@ export const DEMO_ATTR = {
  * One other state of a demo as the `data-demo-states` script holds it (see controls.ts).
  * `spec` is the state's spec with `null` in each place filled before use: from the
  * demo's own spec for each path in `fromSpec`, where the state repeats it, and
- * from a shared value block for each of `shared`.
+ * from a shared value for each of `shared`.
  */
 export type EmbeddedDemoState = {
   label: string;
@@ -128,5 +124,5 @@ export const DEMO_CLASS = {
 /** A key path into a spec: object keys and array indexes, outermost first. */
 export type SpecPath = readonly (string | number)[];
 
-/** One place in an embedded spec that the mount script fills from a shared value block. */
-export type DemoSharedRef = { path: SpecPath; hash: string };
+/** One place in an embedded spec to fill from a shared block or, when set, a URL. */
+export type DemoSharedRef = { path: SpecPath; hash: string; url?: string };

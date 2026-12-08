@@ -13,7 +13,7 @@ import { fillFolds } from "../lib/demo/fold-fill";
 import { DEFAULT_FRAMEWORK } from "../lib/demo/framework-choice";
 import { DEMO_ATTR, type SpecPath } from "../lib/demo/markup";
 import { setCodeOpen } from "./demo-code-toggle";
-import { readFigureSpec } from "./demo-spec";
+import { loadFigureValues, readFigureSpec, reportDemoError } from "./demo-spec";
 
 const FEEDBACK_MS = 2000;
 const IDLE_LABEL = "Copy";
@@ -21,8 +21,8 @@ const FAILED_MESSAGE = "Copy failed. The code is selected; copy it with your key
 
 /** What a copy button copies and how it reports, for `wireCopyButton`. */
 export type CopySource = {
-  /** The text to copy, read at the moment of the click. May throw; the button then says Copy failed. */
-  read: () => string;
+  /** The text to copy, possibly waiting for a shared JSON file. */
+  read: () => string | Promise<string>;
   /** The polite live region that announces the outcome, if the button has one. */
   status?: Element | null;
   /** The announcement after a copy, read at the click, such as "Copied the React code." Defaults to "Copied." */
@@ -32,6 +32,19 @@ export type CopySource = {
   /** Names the source in the console when `read` throws, such as 'Demo "maps/basic"'. */
   context: string;
 };
+
+async function copyPendingCode(code: Promise<string>): Promise<boolean> {
+  const clipboard = globalThis.navigator?.clipboard;
+  if (typeof ClipboardItem !== "function" || !clipboard?.write) {
+    return copyText(await code);
+  }
+  // Start the clipboard write during the click even when the text is still loading.
+  const blob = code.then((text) => new Blob([text], { type: "text/plain" }));
+  const write = async () => clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+  const [attempt] = await Promise.allSettled([write(), blob]);
+  const text = await code;
+  return attempt.status === "fulfilled" || copyText(text);
+}
 
 /**
  * Reveals a copy button and copies `source.read()` through `@steamfield/ui/copy`
@@ -48,11 +61,11 @@ export function wireCopyButton(button: HTMLButtonElement, source: CopySource): v
     let message = "Copied.";
     try {
       // Read before awaiting, so a tab chosen while the copy runs can't change what is announced.
-      const text = source.read();
+      const code = source.read();
       message = source.copiedMessage?.() ?? message;
-      copied = await copyText(text);
+      copied = await (typeof code === "string" ? copyText(code) : copyPendingCode(code));
     } catch (error) {
-      console.error(`${source.context} could not assemble its code to copy.`, error);
+      reportDemoError(`${source.context} could not assemble its code to copy.`, error);
     }
     button.textContent = copied ? "Copied" : "Copy failed";
     if (source.status) {
@@ -68,11 +81,13 @@ export function wireCopyButton(button: HTMLButtonElement, source: CopySource): v
 }
 
 /** Fills a copy template's folded values in from the demo's spec. */
-function filledTemplate(figure: Element, template: HTMLTemplateElement): string {
+function filledTemplate(figure: Element, template: HTMLTemplateElement): string | Promise<string> {
   const code = template.content.textContent ?? "";
   const folds = JSON.parse(template.getAttribute(DEMO_ATTR.copyFills) ?? "[]") as SpecPath[];
   if (folds.length === 0) return code;
-  return fillFolds(code, folds, readFigureSpec(figure));
+  const fill = () => fillFolds(code, folds, readFigureSpec(figure));
+  const pending = loadFigureValues(figure);
+  return pending ? pending.then(fill) : fill();
 }
 
 /** The id of the tab the reader has chosen. */
@@ -93,8 +108,12 @@ const copyTemplateOf = (panel: Element | null) =>
  * one, otherwise the shown code.
  *
  * @throws {Error} When the demo has no panel for the chosen tab.
+ * @throws {DemoSpecError} When a folded spec or one of its shared values is unavailable.
+ * @throws {SyntaxError} When the template's folds, the spec or a shared block are not valid JSON.
+ * @throws {FoldFillError} When a copy template is missing a marker.
+ * @throws {SpecPathError} When a folded value has an invalid path.
  */
-function chosenCode(figure: Element): string {
+function chosenCode(figure: Element): string | Promise<string> {
   const panel = chosenPanel(figure);
   if (!panel) throw new Error(`The demo has no code panel for the "${chosenTab(figure)}" tab.`);
   const template = copyTemplateOf(panel);

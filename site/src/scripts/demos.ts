@@ -22,7 +22,13 @@ import { setupDemoCodeToggle } from "./demo-code-toggle";
 import type { LiveHandle, WiredControls } from "./demo-controls";
 import { setupDemoCopyButtons } from "./demo-copy";
 import type { DemoMount } from "./demo-mount";
-import { readFigureSpec, readMountOptions } from "./demo-spec";
+import {
+  DemoDataError,
+  loadFigureValues,
+  readFigureSpec,
+  readMountOptions,
+  reportDemoError,
+} from "./demo-spec";
 import { setupFrameworkChoice } from "./framework-choice";
 
 /** Mount this far ahead of the viewport so the chart is live before the reader reaches it. */
@@ -41,6 +47,7 @@ const TILE_FALLBACK = ".tile-table";
 /** Live mounts with a static SVG to fall back to; beyond this the furthest off-screen one goes. */
 const MAX_LIVE = 6;
 const FAILURE_TEXT = "This chart could not be rendered.";
+const DATA_FAILURE_TEXT = "Chart data could not be loaded.";
 
 type DemoMounter = typeof import("./demo-mount");
 type DemoControlsModule = typeof import("./demo-controls");
@@ -54,6 +61,7 @@ type DemoStage = {
   /** Types without a static SVG never go back to an empty stage, so they are never evicted. */
   hasStatic: boolean;
   near: boolean;
+  preparing: boolean;
   /** The entrance has started (or was skipped), so a remount draws the chart finished. */
   played: boolean;
   failed: boolean;
@@ -81,6 +89,7 @@ function readDemoStage(stage: HTMLElement): DemoStage {
     // A static SVG, inline or a tile's image, or a tile's fallback table to go back to.
     hasStatic: stage.querySelector(`.${DEMO_CLASS.static}, ${TILE_FALLBACK}`) !== null,
     near: false,
+    preparing: false,
     played: false,
     failed: false,
     live: null,
@@ -114,13 +123,18 @@ function showFailure(demo: DemoStage, error: unknown): void {
   demo.failed = true;
   demo.stage.setAttribute(DEMO_ATTR.error, "");
   if (!demo.hasStatic) {
-    removePlaceholder(demo);
-    const message = demo.stage.ownerDocument.createElement("p");
-    message.className = "demo-error";
-    message.textContent = FAILURE_TEXT;
-    demo.stage.append(message);
+    const placeholder = demo.stage.querySelector(`[${DEMO_ATTR.placeholder}]`);
+    if (placeholder && error instanceof DemoDataError) {
+      placeholder.textContent = DATA_FAILURE_TEXT;
+    } else {
+      removePlaceholder(demo);
+      const message = demo.stage.ownerDocument.createElement("p");
+      message.className = "demo-error";
+      message.textContent = error instanceof DemoDataError ? DATA_FAILURE_TEXT : FAILURE_TEXT;
+      demo.stage.append(message);
+    }
   }
-  console.error(`Demo "${demo.id}" could not be rendered.`, error);
+  reportDemoError(`Demo "${demo.id}" could not be rendered.`, error);
 }
 
 function unmount(demo: DemoStage): void {
@@ -210,7 +224,8 @@ function liveHandle(demos: DemoStage[], demo: DemoStage, mounter: DemoMounter): 
  * Wires the demo's controls once, before its first mount, which needs their
  * handlers. Controls are optional: when their script fails to load or wire,
  * the failure is logged with the demo id, the bar stays hidden, and the chart
- * still mounts without them.
+ * still mounts without them. A failed shared file leaves the stage in its
+ * regular demo failure state.
  */
 async function wireControls(
   demos: DemoStage[],
@@ -221,12 +236,34 @@ async function wireControls(
   if (!demo.hasControls || demo.controls || demo.controlsFailed) return;
   try {
     const module = await loadControls();
-    demo.controls = module.wireDemoControls(demo.figure, liveHandle(demos, demo, mounter));
+    demo.controls = await module.wireDemoControls(demo.figure, liveHandle(demos, demo, mounter));
   } catch (error) {
+    if (error instanceof DemoDataError) throw error;
     demo.controlsFailed = true;
     const bar = demo.figure.querySelector<HTMLElement>(`[${DEMO_ATTR.controls}]`);
     if (bar) bar.hidden = true;
     console.error(`Demo "${demo.id}" shows without its controls: they could not be set up.`, error);
+  }
+}
+
+/** Resolves the spec and controls before the first live mount. */
+async function prepareDemo(
+  demos: DemoStage[],
+  demo: DemoStage,
+  loadMounter: () => Promise<DemoMounter>,
+  loadControls: () => Promise<DemoControlsModule>,
+): Promise<void> {
+  if (demo.preparing) return;
+  demo.preparing = true;
+  try {
+    const values = loadFigureValues(demo.figure);
+    const [module] = await Promise.all([loadMounter(), values]);
+    await wireControls(demos, demo, module, loadControls);
+    if (demo.near) mountNow(demos, demo, module);
+  } catch (error) {
+    showFailure(demo, error);
+  } finally {
+    demo.preparing = false;
   }
 }
 
@@ -293,13 +330,15 @@ export function startDemos(doc: Document): void {
   }
 
   observeApproach(demos, (demo) => {
-    loadMounter()
-      .then(async (module) => {
-        loaded = module;
-        await wireControls(demos, demo, module, loadControls);
-        if (demo.near) mountNow(demos, demo, module);
-      })
-      .catch((error: unknown) => showFailure(demo, error));
+    void prepareDemo(
+      demos,
+      demo,
+      async () => {
+        loaded = await loadMounter();
+        return loaded;
+      },
+      loadControls,
+    );
   });
 
   // Races can redraw in place. Other demos remount with their current spec.

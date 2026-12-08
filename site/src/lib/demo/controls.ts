@@ -99,7 +99,6 @@ function embedState(
   pageShared: Set<string> | undefined,
 ): { state: EmbeddedDemoState; values: SharedValue[] } {
   const { spec, fromSpec } = withoutRepeats(state.spec, own);
-  if (!pageShared) return { state: { label: state.label, spec, fromSpec, shared: [] }, values: [] };
   const split = splitSharedValues(spec, pageShared);
   const embedded = {
     label: state.label,
@@ -113,8 +112,8 @@ function embedState(
 /**
  * The demo's other states, ready to embed: bulky values a state repeats from
  * the demo's own spec are left out and copied back in the browser, and large
- * values it does not repeat go through the page's shared value blocks when
- * `pageShared` is given (see shared-values.ts). Null when the demo has no states.
+ * values it does not repeat go through the same shared values as a figure's
+ * initial spec. Null when the demo has no states.
  *
  * @throws {FoldMarkerError} When a state's spec contains the text fold markers use.
  */

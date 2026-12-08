@@ -22,7 +22,7 @@ import type { InteractionMode } from "@opendata-ai/openchart-vanilla";
 import { DEMO_ATTR, type EmbeddedDemoState } from "../lib/demo/markup";
 import { setValueAt, valueAt } from "../lib/demo/spec-path";
 import type { ExportFormat } from "./demo-mount";
-import { DemoSpecError, fillSharedValues, readFigureSpec, readMountOptions } from "./demo-spec";
+import { DemoSpecError, fillSharedValues, loadSharedValues, readMountOptions } from "./demo-spec";
 
 /** What demos.ts gives the controls: the demo's current spec, two ways to redraw it, and its export. */
 export type LiveHandle = {
@@ -104,22 +104,25 @@ function resolveState(demo: HTMLElement, state: EmbeddedDemoState, own: VizSpec)
 /**
  * Every state's spec, the demo's own first, in button order.
  *
- * @throws {DemoSpecError} When the demo has state buttons but no states script, or a shared block is missing.
+ * @throws {DemoSpecError} When the demo has state buttons but no states script, or a shared value is unavailable.
  * @throws {SyntaxError} When the states script is not valid JSON.
  */
-function readStateSpecs(demo: HTMLElement): VizSpec[] {
-  const own = readFigureSpec(demo);
+async function readStateSpecs(demo: HTMLElement, own: VizSpec): Promise<VizSpec[]> {
   const script = demo.querySelector(`script[${DEMO_ATTR.states}]`);
   if (!script) throw new DemoSpecError("The demo has state buttons but no embedded states.");
   const states = JSON.parse(script.textContent ?? "") as EmbeddedDemoState[];
+  await loadSharedValues(
+    states.flatMap(({ shared }) => shared),
+    demo.ownerDocument,
+  );
   return [own, ...states.map((state) => resolveState(demo, state, own))];
 }
 
 /** Each state button moves the chart to its state, marks itself pressed and says what is showing. */
-function wireStates(demo: HTMLElement, bar: Element, handle: LiveHandle, announce: Announce) {
+async function wireStates(demo: HTMLElement, bar: Element, handle: LiveHandle, announce: Announce) {
   const buttons = [...bar.querySelectorAll<HTMLButtonElement>(`[${DEMO_ATTR.state}]`)];
   if (buttons.length === 0) return;
-  const specs = readStateSpecs(demo);
+  const specs = await readStateSpecs(demo, handle.spec());
   for (const button of buttons) {
     const spec = specs[Number(button.getAttribute(DEMO_ATTR.state))];
     if (!spec)
@@ -252,15 +255,19 @@ function revealControls(bar: Element): void {
  * "read"), so attaching the log's handlers never switches it.
  *
  * @throws {DemoSpecError} When the demo has no controls bar, or its states can't be read.
- * @throws {SyntaxError} When the states script or the host options are not valid JSON.
+ * @throws {SyntaxError} When the states, their shared blocks or the host options are not valid JSON.
+ * @throws {SpecPathError} When a state references an invalid path.
  */
-export function wireDemoControls(demo: HTMLElement, handle: LiveHandle): WiredControls {
+export async function wireDemoControls(
+  demo: HTMLElement,
+  handle: LiveHandle,
+): Promise<WiredControls> {
   const bar = demo.querySelector(`[${DEMO_ATTR.controls}]`);
   if (!bar) throw new DemoSpecError("The demo has no controls bar.");
   const announce = announcer(bar);
   const logElement = bar.querySelector<HTMLOListElement>(`[${DEMO_ATTR.events}]`);
   const log = eventLogger(logElement);
-  wireStates(demo, bar, handle, announce);
+  await wireStates(demo, bar, handle, announce);
   wireDownloads(demo, bar, handle, announce);
   bar.querySelector(`[${DEMO_ATTR.replay}]`)?.addEventListener("click", () => {
     handle.remount(handle.spec(), { entrance: true });
