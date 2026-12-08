@@ -1,8 +1,8 @@
 # Maps
 
-Choropleth and point (bubble) maps compiled from a TopoJSON topology.
-This page covers projection inference, the shared class scale between
-fills and the legend, legend anatomy, hover semantics, and point layers.
+Choropleth and point (bubble) maps compiled from TopoJSON or GeoJSON boundaries.
+This page covers boundary sources, projection inference, the shared class scale
+between fills and the legend, legend anatomy, hover semantics, and point layers.
 For US state tile grids (not geographic projections), see the tilemap
 section at the end of this page.
 
@@ -33,6 +33,41 @@ For Vue, import from `@opendata-ai/openchart-vue`. For Svelte, import from
 `@opendata-ai/openchart-svelte`. For vanilla JS, use `createGeoMap(container,
 spec)` from `@opendata-ai/openchart-vanilla`. See the
 [spec reference](reference/geomap-spec.md#geomapspec-1) for every `GeoMapSpec` field.
+
+## Boundary sources
+
+Pass a TopoJSON `Topology` or a GeoJSON `FeatureCollection`, `Feature` or
+geometry to `geo.features`. `objectKey` and `fitObjectKey` apply only to TopoJSON.
+
+For GeoJSON, OpenChart uses `feature.id` when present. Otherwise it uses a
+string or number from `properties[idField]`, falling back to the feature's
+zero-based position as a string. The default `idField` of `'id'` joins rows on
+the feature id. A custom `idField` joins on the named property when present and
+falls back to the feature id.
+
+OpenChart converts GeoJSON to TopoJSON on the first render and reuses the result
+for the same source object and options. To convert once at load time, pass your
+loaded GeoJSON to `toMapTopology` and use the returned topology as `geo.features`.
+
+```ts
+import { toMapTopology } from '@opendata-ai/openchart-engine';
+
+const idField = 'regionCode';
+const topology = toMapTopology(geojson, { idField });
+const geo = { features: topology, idField };
+```
+
+TopoJSON is the smaller file to ship because neighboring features can share arcs.
+
+### Ring winding
+
+Many GIS tools export exterior rings counterclockwise, the opposite of d3-geo's
+convention for regions smaller than a hemisphere. By default, OpenChart reverses
+rings as needed in geographic coordinates in either format. In dev mode
+(`dev: true`), it reports `WINDING_REPAIRED` when it reverses a ring.
+
+Set `geo.rewind: false` for a polygon that really covers more than a hemisphere.
+If you convert at load time, pass `rewind: false` to `toMapTopology` as well.
 
 ## Projection
 
@@ -76,15 +111,15 @@ southern bound to the northern bound. `azimuthalEqualArea` derives its
 rotation from the middle longitude and latitude. An omitted `center` keeps
 the projection's own default.
 
-When you omit `geo.projection`, OpenChart reads the TopoJSON file's `bbox`
-or measures its arcs if needed. The first matching rule wins.
+When you omit `geo.projection`, OpenChart reads the boundary source's `bbox`
+or measures its coordinates if needed. The first matching rule wins.
 
 1. Bounds outside ±180.5° longitude or ±90.5° latitude are treated as pre-projected and use `identity`.
 2. A longitude span over 200° uses `equalEarth`.
 3. Bounds entirely within longitude −180.5° to −64.5° and latitude 17.5° to 72° use `albersUsa`.
 4. Other measured bounds use `conicEqualArea`.
 
-A topology with no measurable bounds defaults to `albersUsa`. In dev mode
+A source with no measurable bounds defaults to `albersUsa`. In dev mode
 (`dev: true`), inferred `identity` and `conicEqualArea` report a
 `PROJECTION_INFERRED` warning.
 
