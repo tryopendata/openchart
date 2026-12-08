@@ -100,7 +100,7 @@ export const stateMigrationSymbols = defineDemo({
         type: "quantitative",
         title: "Net gain",
         format: ",d",
-        scale: { domain: [0, Math.max(...migrationGains.map((row) => row.gain))], range: [0, 15] },
+        scale: { domain: [0, Math.max(...migrationGains.map((row) => row.gain))], range: [3, 15] },
       },
     },
     chrome: {
