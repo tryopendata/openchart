@@ -38,6 +38,8 @@ export interface GeoMapFrozenScales {
   formatValue(value: number): string;
   /** Point radius for a size value; the fixed radius when the points have no size channel. */
   pointRadius(size: number | undefined): number;
+  /** A spike's height for a size value. Absent when the points are not spikes. */
+  pointHeight?(size: number | undefined): number;
   /** Point fill for a color value (a number or a category). */
   pointFill(color: unknown): string;
 }
