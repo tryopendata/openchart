@@ -95,6 +95,11 @@ describe('map projection inference', () => {
     expect(context.parallels[1]).toBeGreaterThan(51);
     expect(context.parallels[1]).toBeLessThan(54);
 
+    // A null projection reads as omitted, so it gets the same notice.
+    expect(
+      warningCodes(compileGeoMap(europeSpec({ projection: null }), { ...OPTIONS, dev: true })),
+    ).toContain('PROJECTION_INFERRED');
+
     expect(warningCodes(compileGeoMap(europeSpec(), OPTIONS))).not.toContain('PROJECTION_INFERRED');
     expect(
       warningCodes(

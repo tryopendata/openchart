@@ -1085,7 +1085,7 @@ function compileGeoMapImpl(
   // Dev-only: identity is the only correct answer for a pre-projected atlas, so
   // the inference is a note about what happened, not a problem to fix. Warning
   // on every production compile would train authors to ignore the channel.
-  if (options.dev && !mapSpec.geo.projection && projectionType === 'identity') {
+  if (options.dev && mapSpec.geo.projection == null && projectionType === 'identity') {
     compileWarnings.push({
       code: 'PROJECTION_INFERRED',
       message:
@@ -1166,7 +1166,7 @@ function compileGeoMapImpl(
       'GEO_VIEW_FIT',
       'No primary fit geometry remains after explicit inset removal.',
     );
-  if (options.dev && mapSpec.geo.projection === undefined && projectionType === 'conicEqualArea') {
+  if (options.dev && mapSpec.geo.projection == null && projectionType === 'conicEqualArea') {
     const { rotate, parallels } = resolveProjectionParams(projectionSpec, fitCollection);
     compileWarnings.push({
       code: 'PROJECTION_INFERRED',

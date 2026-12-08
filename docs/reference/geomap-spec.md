@@ -57,7 +57,7 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 | ------------ | ---- | ----------- |
 | `type` | `GeoMapProjection` | Required projection name. |
 | `rotate` | `[number, number] \| [number, number, number]` | Rotation angles `[lambda, phi, gamma?]` in degrees. The third angle defaults to zero. |
-| `parallels` | `[number, number]` | Standard parallels in degrees, each between −90 and 90. Only for `conicEqualArea` and `conicConformal`. |
+| `parallels` | `[number, number]` | Standard parallels in degrees, each strictly between −90 and 90. Only for `conicEqualArea` and `conicConformal`. |
 | `center` | `[number, number]` | Center as `[longitude, latitude]` in degrees. Longitude ranges from −180 to 180 and latitude from −90 to 90. |
 
 `identity` and `albersUsa` accept only `type`. The conics derive omitted `rotate` and `parallels` from the fitted geometry. `azimuthalEqualArea` derives omitted `rotate` from the fitted geometry.
@@ -66,7 +66,7 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 
 | `GeoInset` field | Type | Default | Description |
 | ---------------- | ---- | ------- | ----------- |
-| `projection` | `GeoMapProjectionSpec` | inferred | Inherits the main map's projection type when omitted. Unspecified parameters derive from the inset's own features where applicable. The inset uses the same coordinate space as the main map. |
+| `projection` | `GeoMapProjectionSpec` | main map's projection type | Inherits the main map's projection type when omitted. Unspecified parameters derive from the inset's own features where applicable. The inset uses the same coordinate space as the main map. |
 
 ### GeoMapEncoding
 
