@@ -309,7 +309,8 @@ interface MarkOptions {
   clip?: boolean;
   /**
    * Overlay a least-squares regression line on scatter (point) marks.
-   * Defaults to true. Set `mark: { type: 'point', trendline: false }` to
+   * Defaults to true when both axes are continuous; a chart with a category
+   * (band or point) axis gets no default line, but `true` forces one. Set `mark: { type: 'point', trendline: false }` to
    * suppress it when the chart already carries its own reference line (e.g. a
    * manual x=y diagonal in a separate layer), which would otherwise produce
    * two competing diagonals. In a faceted chart each panel gets its own fit.
