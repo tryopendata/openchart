@@ -301,6 +301,32 @@ import { toMapTopology, type MapTopologyOptions } from '@opendata-ai/openchart-v
 
 OpenChart reverses geographic polygon rings as needed for d3-geo by default. Set \`geo.rewind: false\` for a polygon that covers more than a hemisphere. In dev mode (\`dev: true\`), \`WINDING_REPAIRED\` identifies features with reversed rings. See [Boundary sources](./docs/maps.md#boundary-sources).
 
+### Finding boundary files
+
+| Need | Source | What you get |
+| --- | --- | --- |
+| US states, counties or the national outline | The \`us-atlas\` npm package | US Census Bureau cartographic boundaries as TopoJSON. Start with \`states-10m.json\` or \`counties-10m.json\`. |
+| World countries or land | The \`world-atlas\` npm package | Natural Earth TopoJSON at three levels of detail. Start with \`countries-110m.json\` for the fewest points. Use \`50m\` or \`10m\` for more detail. |
+| A country's provinces or states | [Natural Earth](https://www.naturalearthdata.com/) or [geoBoundaries](https://www.geoboundaries.org/) | Search for “Admin 1 States, Provinces” at Natural Earth and use the 1:10m layer, or look up the country's \`ADM1\` GeoJSON at geoBoundaries. |
+| US census tracts, places or ZIP code areas | [US Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) | Search Cartographic Boundary Files for “Census Tracts” or “Places.” Look under the 2020 tab for “ZIP Code Tabulation Areas,” the Census Bureau's approximations of ZIP code areas. |
+| Neighborhoods, wards, districts, police or school zones | The city's own open-data portal | Search for the local layer name, such as “police precincts” on [NYC Open Data](https://data.cityofnewyork.us/). Look for a GeoJSON export. |
+| Other boundaries | The agency that defines the areas | Search for the area name and “shapefile,” a set of files that stores shapes and their properties. Convert it to TopoJSON before loading it. |
+
+Save this as \`inspect-boundaries.cjs\` and run \`node inspect-boundaries.cjs us-atlas/states-10m.json\` or pass a local path such as \`./wards.json\`.
+
+\`\`\`js
+const { readFileSync } = require("node:fs");
+const file = JSON.parse(readFileSync(require.resolve(process.argv[2]), "utf8"));
+const groups = file.objects ?? { features: { geometries: file.features ?? [file] } };
+
+for (const [name, group] of Object.entries(groups)) {
+  const sample = (group.geometries ?? [group]).slice(0, 2);
+  console.log(name, JSON.stringify(sample.map(({ id, properties }) => ({ id, properties }))));
+}
+\`\`\`
+
+Use the TopoJSON object name for \`geo.objectKey\`. Join on the feature ID by default or set \`geo.idField\` to a property such as \`"name"\`.
+
 OpenChart infers the projection from the boundary source's bounds when \`geo.projection\` is omitted. It uses \`identity\` for pre-projected coordinates, \`equalEarth\` for a longitude span over 200°, \`albersUsa\` for bounds inside the US envelope, and \`conicEqualArea\` for other measured bounds. With no measurable bounds, it uses \`albersUsa\`. An inset with no projection inherits the main projection's type and derives parameters from its own features. See [Projection](./docs/maps.md#projection).
 
 When \`albersUsa\` cannot project a territory feature, OpenChart drops it and reports \`NULL_PROJECTION\` unless an inset draws it. To show Puerto Rico from \`us-atlas/states-10m.json\`, set \`geo.insets\` to \`[{ id: 'pr', label: 'Puerto Rico', featureIds: ['72'], placement: 'bottom-right', width: 120, projection: 'mercator' }]\`. Use the same recipe for the other territories in that file. See [Puerto Rico and other US territories](./docs/maps.md#puerto-rico-and-other-us-territories).
