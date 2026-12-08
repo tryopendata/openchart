@@ -1577,6 +1577,7 @@ function compileGeoMapImpl(
         cx: 0,
         cy: 0,
         r,
+        shape: 'circle',
         fill,
         stroke,
         strokeWidth: 1,

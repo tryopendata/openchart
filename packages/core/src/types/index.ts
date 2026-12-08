@@ -213,6 +213,7 @@ export type {
   GeoMapEncoding,
   GeoMapFocus,
   GeoMapGeo,
+  GeoMapPointShape,
   GeoMapPointsLayer,
   GeoMapProjection,
   GeoMapProjectionConfig,

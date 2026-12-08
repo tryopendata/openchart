@@ -10,7 +10,7 @@
  */
 
 import type { GeoLabelsBundle } from './geo-labels';
-import type { GradientDef, LogoPosition, MarkType } from './spec';
+import type { GeoMapPointShape, GradientDef, LogoPosition, MarkType } from './spec';
 import type { ResolvedTheme } from './theme';
 
 // ---------------------------------------------------------------------------
@@ -884,7 +884,7 @@ export interface LegendEntry {
   /** The color swatch. */
   color: string;
   /** Shape of the swatch (matches the mark type). */
-  shape: 'circle' | 'square' | 'line';
+  shape: 'circle' | 'square' | 'line' | 'diamond' | 'triangle' | 'spike';
   /** SVG dash pattern for a `line` swatch, matching a strokeDash-encoded series. */
   strokeDasharray?: string;
   /** Whether this entry is currently highlighted/active. */
@@ -1093,6 +1093,8 @@ export interface SizeLegendCircle {
   cy: number;
   /** Label baseline y, relative to the legend bounds. */
   labelY: number;
+  /** Path data relative to the legend bounds when the key draws a shape other than a circle. */
+  path?: string;
 }
 
 /**
@@ -1114,6 +1116,8 @@ export interface SizeLegendLayout extends BaseLegendLayout {
   circles: SizeLegendCircle[];
   /** Stroke color for the circle outlines. */
   stroke: string;
+  /** The symbol the key draws, when the sized marks share one shape other than a circle. Omitted means circles. */
+  shape?: GeoMapPointShape;
   /**
    * Legend title (the size channel's `title`, else its field name), rendered
    * above the circle stack. A key of bare numbers keys nothing: the reader can
@@ -2155,8 +2159,17 @@ export interface GeoMapPointMark {
   cx: number;
   /** Projected center y in map-local coordinates. */
   cy: number;
-  /** Radius in pixels (base radius before camera counter-scaling). */
+  /**
+   * Size in pixels before camera counter-scaling: the radius of the circle of
+   * equal area for the closed shapes, half the base width for a spike.
+   */
   r: number;
+  /** The symbol drawn for this point. */
+  shape: GeoMapPointShape;
+  /** Path data in absolute map-local coordinates. Absent for a circle, which is drawn from `cx`, `cy` and `r`. */
+  path?: string;
+  /** A spike's height in pixels, from its base at `cy` to its tip. Absent for every other shape. */
+  height?: number;
   /** CSS fill color. */
   fill: string;
   /** CSS stroke color. */

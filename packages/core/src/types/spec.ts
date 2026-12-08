@@ -3290,6 +3290,14 @@ export interface GeoMapEncoding {
   time?: EncodingChannel;
 }
 
+/**
+ * Symbol drawn for a map point. The closed shapes (`circle`, `square`,
+ * `diamond`, `triangle`) are sized by area, so the size channel reads the same
+ * across them. A `spike` is a narrow triangle standing on the point whose
+ * height carries the size channel.
+ */
+export type GeoMapPointShape = 'circle' | 'square' | 'diamond' | 'triangle' | 'spike';
+
 /** Point/symbol layer rendered above choropleth features. */
 export interface GeoMapPointsLayer {
   /** Tabular data for the points. Independent of the choropleth data join. */
@@ -3309,6 +3317,13 @@ export interface GeoMapPointsLayer {
   size?: EncodingChannel;
   /** Optional color encoding (nominal or quantitative). Independent scale from choropleth. */
   color?: EncodingChannel;
+  /**
+   * Symbol shape. A name applies to every point; a nominal or ordinal channel
+   * gives each category its own shape (`circle`, `square`, `diamond`,
+   * `triangle` in first-seen order, or `scale.range` paired with
+   * `scale.domain`). Default `'circle'`.
+   */
+  shape?: GeoMapPointShape | EncodingChannel;
   /** Explicit point label field. Requires a unique points.key. */
   text?: EncodingChannel;
   /** Quantitative label priority; defaults to the point size value. Requires text. */

@@ -104,6 +104,8 @@ export interface MapFillFrame {
 export interface MapPointFrame {
   key: string;
   r: number;
+  /** A spike's height at the playhead. Absent for every other shape. */
+  height?: number;
   fill: string;
   /** Fade multiplier, 0..1, on top of the point's own fill opacity. */
   presence: number;

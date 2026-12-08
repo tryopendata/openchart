@@ -16969,6 +16969,17 @@
           "$ref": "#/definitions/EncodingChannel",
           "description": "Optional color encoding (nominal or quantitative). Independent scale from choropleth."
         },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/GeoMapPointShape"
+            },
+            {
+              "$ref": "#/definitions/EncodingChannel"
+            }
+          ],
+          "description": "Symbol shape. A name applies to every point; a nominal or ordinal channel gives each category its own shape (`circle`, `square`, `diamond`, `triangle` in first-seen order, or `scale.range` paired with `scale.domain`). Default `'circle'`."
+        },
         "text": {
           "$ref": "#/definitions/EncodingChannel",
           "description": "Explicit point label field. Requires a unique points.key."
@@ -17009,6 +17020,17 @@
       ],
       "additionalProperties": false,
       "description": "Point/symbol layer rendered above choropleth features."
+    },
+    "GeoMapPointShape": {
+      "type": "string",
+      "enum": [
+        "circle",
+        "square",
+        "diamond",
+        "triangle",
+        "spike"
+      ],
+      "description": "Symbol drawn for a map point. The closed shapes (`circle`, `square`, `diamond`, `triangle`) are sized by area, so the size channel reads the same across them. A `spike` is a narrow triangle standing on the point whose height carries the size channel."
     },
     "GeoCallout": {
       "type": "object",
