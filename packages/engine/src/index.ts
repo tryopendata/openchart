@@ -21,6 +21,7 @@ export {
   compileSankey,
   compileTable,
   compileTileMap,
+  expandSpecSugar,
   layoutRace,
   prepareRace,
   RaceDataError,
