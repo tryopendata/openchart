@@ -204,20 +204,25 @@ describe.each(['features', 'points'])('map color on %s', (layer) => {
     'quantile',
     'threshold',
     undefined,
-  ])('ignores the one-sided bounds on the %s class scale', (type) => {
+  ])('ignores invalid or unordered bounds on the %s class scale', (type) => {
     const scale = { type, range: RAMP_COLORS };
     const expected = layoutFor(scale);
-    const reversed = { ...scale, domainMin: 10, domainMax: 5 };
-    const nonnumeric = { ...scale, domainMax: '50' };
-    expect([errorsFor(reversed), errorsFor(nonnumeric)]).toEqual([[], []]);
-    expect([layoutFor(reversed), layoutFor(nonnumeric)]).toEqual([expected, expected]);
+    const invalid = [
+      { ...scale, domainMin: 10, domainMax: 5 },
+      { ...scale, domainMin: 10, domainMax: 10 },
+      { ...scale, domainMax: '50' },
+      { ...scale, domainMin: -Infinity, domainMax: Infinity },
+      { ...scale, domainMin: NaN, domainMax: NaN },
+    ];
+    expect(invalid.map(errorsFor)).toEqual(invalid.map(() => []));
+    expect(invalid.map(layoutFor)).toEqual(invalid.map(() => expected));
   });
 
-  it('ignores one-sided bounds when centering classes on a midpoint', () => {
+  it('applies one-sided bounds when centering quantize classes on a midpoint', () => {
     const scale = { type: 'quantize', domainMid: 20, range: RAMP_COLORS };
     const withBounds = { ...scale, domainMin: -1000, domainMax: 1000 };
     expect(errorsFor(withBounds)).toEqual([]);
-    expect(layoutFor(withBounds)).toEqual(layoutFor(scale));
+    expect(layoutFor(withBounds)).toEqual(layoutFor({ ...scale, domain: [-1000, 1000] }));
   });
 
   it('uses the default palette for a malformed class range without a validation error', () => {

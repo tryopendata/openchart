@@ -91,7 +91,7 @@ See the [projection guide](../maps.md#projection) for the eight names and the in
 
 For a continuous ramp, `scale.range` supplies the color stops when set. Otherwise the ramp uses `scale.scheme` or the theme's default sequential palette. `scale.reverse` reverses the stops. Named schemes include `blue`, `green`, `orange`, `purple`, `teal`, `redBlue` and `brownTeal`.
 
-A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum. Classed scales ignore `scale.domainMin` and `scale.domainMax`.
+A `log` scale requires positive field values and positive domain bounds. Validation reports any zero or negative value or bound at `/encoding/color/scale/type` or `/points/color/scale/type` and names the affected field. When you supply both `scale.domainMin` and `scale.domainMax`, the minimum must be less than the maximum. On a `quantize` scale they replace the data minimum and maximum when the class breaks are calculated; `quantile` and `threshold` scales ignore them.
 
 **Nominal color** assigns categorical fills. Colors come from `scale.range` (with `scale.domain` for category order), falling back to the theme categorical palette. `scale.scheme` on a categorical map channel fails validation; use `scale.range` instead.
 

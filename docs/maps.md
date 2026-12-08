@@ -223,6 +223,12 @@ Set `scale.domain` to `[min, max]` to fix both ends of the ramp. If you omit it,
 each remaining bound. Values outside the domain take the nearest end color.
 Both the values and the domain bounds must be positive for `log`.
 
+On a `quantize` scale, `scale.domainMin` and `scale.domainMax` replace the data
+minimum and maximum when the class breaks are calculated, and an authored
+`scale.domain` takes precedence. With `scale.domainMid`, only a minimum below
+the midpoint and a maximum above it are used. `quantile` and `threshold`
+scales ignore both bounds.
+
 The fills and the key read one scale (`resolveMapColorScale`,
 `packages/engine/src/geo/color-scale.ts`), as the class scale does.
 
@@ -302,7 +308,8 @@ with `scale.range` to assign your own shapes to categories. The legend shows
 the shape for each category.
 
 The size key draws the fixed shape in use. With a shape channel, the size key
-uses circles.
+uses circles. A shape channel may map a category to `spike`: its spikes take
+their height from the size value while the other shapes take their area.
 
 ```ts
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
@@ -338,7 +345,8 @@ During playback, a point keeps the position of its last observed row.
 `points.feature` replaces `longitude` and `latitude`, which must be omitted
 when you set it. OpenChart reports `UNMATCHED_POINT_KEYS` for region ids that
 match no feature. If a region is drawn in an inset, its point follows it into
-that inset without a `pointIds` entry.
+that inset without a `pointIds` entry. Setting `pointIds` on an inset together
+with `points.feature` is a validation error.
 
 ```ts
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
