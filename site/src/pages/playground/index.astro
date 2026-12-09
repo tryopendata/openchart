@@ -26,7 +26,7 @@ const templatesJson = JSON.stringify(playgroundTemplates()).replaceAll("<", "\\u
         Edit the spec and the render follows. OpenChart{" "}
         <span data-playground-version>{site.version}</span>.
       </p>
-      <p class="playground-source" data-playground-source hidden></p>
+      <p class="playground-source" data-playground-source data-ph-mask hidden></p>
     </header>
 
     <div class="playground-notice" data-playground-notice role="status" hidden>
@@ -55,6 +55,25 @@ const templatesJson = JSON.stringify(playgroundTemplates()).replaceAll("<", "\\u
       <button type="button" data-action="dark" aria-pressed="false">
         Dark
       </button>
+      <button
+        type="button"
+        data-action="theme"
+        aria-pressed="false"
+        title="Pressed: the site's chart theme. Not pressed: the spec's own theme."
+      >
+        Site theme
+      </button>
+      <label class="playground-width">
+        Width
+        <select data-playground-width autocomplete="off">
+          <option value="fit" selected>
+            Fit
+          </option>
+          <option value="360">360</option>
+          <option value="600">600</option>
+          <option value="720">720</option>
+        </select>
+      </label>
       <div class="playground-menu">
         <button
           type="button"

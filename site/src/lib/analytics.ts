@@ -10,7 +10,7 @@
  * after Accept, and a withdrawal turns them off and removes what PostHog stored.
  */
 
-import type { BeforeSendFn, PostHog, PostHogConfig } from "posthog-js";
+import type { BeforeSendFn, CaptureResult, PostHog, PostHogConfig } from "posthog-js";
 import type { EventName, EventProps } from "./events";
 
 /** The visitor's decision: null while undecided. */
@@ -154,6 +154,45 @@ function withoutPrivateUrls(properties: Record<string, unknown>): Record<string,
   return cleaned;
 }
 
+// rrweb's event types that carry the page address: Meta (`data.href`, on every full
+// snapshot) and Custom (posthog-js's `$url_changed` and `$pageview`, `data.payload.href`).
+const RRWEB_META = 4;
+const RRWEB_CUSTOM = 5;
+
+type RecordedEvent = { type?: unknown; data?: { href?: unknown; payload?: { href?: unknown } } };
+
+// One recorded rrweb event with any playground address in it cleaned. Only the two
+// address fields are read: a full snapshot's DOM is far too large to walk.
+function withoutRecordedSource(recorded: unknown): unknown {
+  const { type, data } = (recorded ?? {}) as RecordedEvent;
+  if (type === RRWEB_META && data?.href !== undefined) {
+    return { ...(recorded as object), data: { ...data, href: withoutPlaygroundSource(data.href) } };
+  }
+  if (type === RRWEB_CUSTOM && data?.payload?.href !== undefined) {
+    const payload = { ...data.payload, href: withoutPlaygroundSource(data.payload.href) };
+    return { ...(recorded as object), data: { ...data, payload } };
+  }
+  return recorded;
+}
+
+// A recording batch's `$snapshot_data` with each event's page address cleaned.
+function withoutRecordedSources(properties: Record<string, unknown>): Record<string, unknown> {
+  const recorded = properties.$snapshot_data;
+  if (!Array.isArray(recorded)) return properties;
+  return { ...properties, $snapshot_data: recorded.map(withoutRecordedSource) };
+}
+
+// posthog-js puts the person properties ($set, $set_once with $initial_current_url) on the
+// event itself as well as under properties, so both places are cleaned.
+function withoutPersonSources(event: CaptureResult): CaptureResult {
+  const cleaned = { ...event };
+  for (const name of PERSON_PROPERTIES) {
+    const nested = event[name];
+    if (nested) cleaned[name] = withoutSourceUrls(nested);
+  }
+  return cleaned;
+}
+
 // A registered super property isn't enough for site: opt_in_capturing() resets super
 // properties and captures the initial $pageview (and $opt_in) before it returns, so
 // those events would go out without it. Stamping each event as it leaves covers them.
@@ -162,7 +201,8 @@ function beforeSend(site: string): BeforeSendFn {
     if (!event) return null;
     const granted = client?.get_explicit_consent_status() === "granted";
     if (CONSENTED_ONLY.has(event.event) && !granted) return null;
-    return { ...event, properties: { ...withoutPrivateUrls(event.properties), site } };
+    const properties = withoutRecordedSources(withoutPrivateUrls(event.properties));
+    return { ...withoutPersonSources(event), properties: { ...properties, site } };
   };
 }
 

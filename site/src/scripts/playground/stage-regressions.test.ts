@@ -166,3 +166,73 @@ describe("the empty state", () => {
     expect(element.querySelector(".demo-live")).toBeNull();
   });
 });
+
+describe("rerender", () => {
+  const live = (element: HTMLElement) => element.querySelector(".demo-live");
+
+  it("redraws the last good spec with the patched options", () => {
+    const { element, stage } = stageIn();
+    stage.render(lineSpec, light);
+    const before = live(element);
+
+    const outcome = stage.rerender({ dark: true });
+
+    expect(outcome?.problem).toBeUndefined();
+    expect(live(element)).not.toBe(before);
+    expect(element.dataset.dark).toBe("true");
+    expect(element).toHaveTextContent("A line");
+  });
+
+  it("draws nothing when no option changes", () => {
+    const { element, stage } = stageIn();
+    stage.render(lineSpec, light);
+    const before = live(element);
+
+    expect(stage.rerender({ dark: false, theme: "site" })).toBeUndefined();
+    expect(stage.rerender({})).toBeUndefined();
+    expect(live(element)).toBe(before);
+  });
+
+  it("draws nothing before a render, after the empty state, or after only failed mounts", () => {
+    const { mount, failNext } = failingMount();
+    const { element, stage } = stageIn(mount);
+    expect(stage.rerender({ dark: true })).toBeUndefined();
+    expect(stage.hasRender()).toBe(false);
+
+    stage.render(lineSpec, light);
+    expect(stage.hasRender()).toBe(true);
+    stage.showTemplates([], () => {});
+    expect(stage.rerender({ dark: true })).toBeUndefined();
+    expect(stage.hasRender()).toBe(false);
+
+    failNext();
+    stage.render(lineSpec, light);
+    expect(stage.hasRender()).toBe(false);
+    expect(live(element)).toBeNull();
+  });
+
+  it("keeps the earlier patches for the next one", () => {
+    const { element, stage } = stageIn();
+    stage.render(lineSpec, light);
+    stage.rerender({ dark: true });
+
+    stage.rerender({ width: 360 });
+
+    expect(element.dataset.dark).toBe("true");
+    expect(stage.rerender({ dark: true, width: 360 })).toBeUndefined();
+  });
+});
+
+describe("width", () => {
+  it("holds the stage to the chosen width, and Fit releases it", () => {
+    const { element, stage } = stageIn();
+    stage.render(lineSpec, { ...light, width: 600 });
+    expect(element.style.maxWidth).toBe("600px");
+    expect(element).toHaveAttribute("data-width");
+
+    stage.rerender({ width: undefined });
+
+    expect(element.style.maxWidth).toBe("");
+    expect(element).not.toHaveAttribute("data-width");
+  });
+});

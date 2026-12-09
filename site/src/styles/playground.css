@@ -54,6 +54,14 @@
     @apply border-line-strong text-ink;
   }
 
+  .playground-width {
+    @apply text-muted flex items-center gap-2 text-sm;
+  }
+
+  .playground-width select {
+    @apply border-line text-ink-2 hover:border-line-strong bg-canvas cursor-pointer rounded-xs border px-2 py-1 text-sm;
+  }
+
   .playground-share-status {
     @apply text-muted m-0 text-sm;
   }
@@ -102,6 +110,11 @@
   .playground-stage {
     @apply border-line bg-canvas relative min-h-[20rem] border p-4;
     transition: opacity 150ms ease;
+  }
+
+  /* A chosen width is the render's width, so the padding and border sit outside it. */
+  .playground-stage[data-width] {
+    box-sizing: content-box;
   }
 
   /* The last good render stays up, dimmed, while the text has problems. */
