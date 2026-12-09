@@ -16,7 +16,8 @@
       "!playwright-report",
       "!test-results",
       "!.stacks",
-      "!src/styles/brand-mark-motion.css"
+      "!src/styles/brand-mark-motion.css",
+      "!src/demos/maps/custom-boundaries/*.json"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
