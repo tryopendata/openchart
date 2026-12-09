@@ -72,7 +72,7 @@ The e2e tests and the docs select these.
 
 | Element | Selector |
 | --- | --- |
-| Editor | `#playground-editor`, `aria-label="Spec JSON"`, `aria-busy` until loaded: the textarea at first, then CodeMirror's editable element. Tests reach it through `e2e/playground-editor.ts`, never textarea-only calls |
+| Editor | `#playground-editor`, `aria-label="Spec JSON"`, `aria-busy` until loaded: the textarea at first, then CodeMirror's editable element. Tests reach it through `e2e/playground-editor.ts`, never textarea-only calls. Its pane, `.playground-editor-pane`, gets `data-editor="codemirror"` or `"textarea"` once the swap is done or has failed; the helpers wait for it before writing, since the swap can land mid-action |
 | Stage | `[data-playground-stage]`, with `data-stale` when stale and `data-dark="true"` or `"false"` for the mode it rendered in |
 | Problems | `[data-playground-problems]`, one `[data-problem-code="<code>"]` per problem; a problem with a range is a `button` |
 | Toolbar | `button[data-action="format" \| "copy-link" \| "download" \| "replay" \| "dark" \| "templates" \| "theme"]` |

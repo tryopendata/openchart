@@ -13,9 +13,36 @@ export function editorInput(page: Page): Locator {
   return page.locator("#playground-editor");
 }
 
-/** Replaces the editor's whole text as a reader's edit would. Both editors take Playwright's fill. */
+/**
+ * Which editor the page settled on, once CodeMirror has replaced the textarea
+ * or failed to load (editor.ts marks the pane). Until then either can be live
+ * and the swap can land mid-action, so helpers that write wait for it.
+ */
+export async function settledEditor(page: Page): Promise<"codemirror" | "textarea"> {
+  const pane = page.locator(".playground-editor-pane[data-editor]");
+  await expect(pane).toHaveCount(1);
+  return (await pane.getAttribute("data-editor")) as "codemirror" | "textarea";
+}
+
+/**
+ * Replaces the editor's whole text as a reader's edit would. The textarea takes
+ * Playwright's fill. CodeMirror doesn't: fill selects the DOM content, and
+ * CodeMirror renders only the lines in view, so on a short viewport the end of
+ * the old text stayed. Select-all through CodeMirror's own key binding, as a
+ * reader does, then insert.
+ */
 export async function fillEditor(page: Page, text: string): Promise<void> {
-  await editorInput(page).fill(text);
+  const input = editorInput(page);
+  if ((await settledEditor(page)) === "textarea") {
+    await input.fill(text);
+    return;
+  }
+  // CodeMirror can settle before the page is wired, while it is still read-only and ignores keys.
+  await expect(input).toBeEditable();
+  await input.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  if (text === "") await page.keyboard.press("Delete");
+  else await page.keyboard.insertText(text);
 }
 
 /**

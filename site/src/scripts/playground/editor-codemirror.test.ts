@@ -254,3 +254,24 @@ describe("text the page loads", () => {
     expect(editor.getText()).toBe(SPEC);
   });
 });
+
+describe("the pane's settled mark", () => {
+  it("names CodeMirror once the swap is done, and is absent before", async () => {
+    const textarea = pageTextarea();
+    const pane = textarea.parentElement as HTMLElement;
+    let finish: (editor: PageEditor) => void = () => {};
+    createEditor(textarea, () => new Promise((resolve) => (finish = resolve)));
+    expect(pane.hasAttribute("data-editor")).toBe(false);
+    finish(await createCodeMirrorEditor(pageTextarea()));
+    await vi.waitFor(() => expect(pane.getAttribute("data-editor")).toBe("codemirror"));
+  });
+
+  it("names the textarea when the chunk fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const textarea = pageTextarea();
+    createEditor(textarea, () => Promise.reject(new Error("chunk blocked")));
+    await vi.waitFor(() =>
+      expect(textarea.parentElement?.getAttribute("data-editor")).toBe("textarea"),
+    );
+  });
+});

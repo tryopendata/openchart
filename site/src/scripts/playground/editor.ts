@@ -77,6 +77,9 @@ export interface PageEditor extends EditorHandle {
   loadText(text: string): void;
 }
 
+/** Set on the editor's pane once the CodeMirror swap is done ("codemirror") or has failed ("textarea"). */
+export const EDITOR_SETTLED_ATTR = "data-editor";
+
 /** Builds the richer editor in the textarea's place. */
 export type EditorUpgrade = (textarea: HTMLTextAreaElement) => Promise<PageEditor>;
 
@@ -130,9 +133,18 @@ export function createEditor(
     next.setDiagnostics(diagnostics);
   }
 
-  upgrade(textarea).then(adopt, (error: unknown) => {
-    console.error("The code editor failed to load; the plain text editor stays", error);
-  });
+  // The pane says which editor it settled on, once the swap is done or has failed.
+  const pane = textarea.parentElement;
+  upgrade(textarea).then(
+    (next) => {
+      adopt(next);
+      pane?.setAttribute(EDITOR_SETTLED_ATTR, "codemirror");
+    },
+    (error: unknown) => {
+      console.error("The code editor failed to load; the plain text editor stays", error);
+      pane?.setAttribute(EDITOR_SETTLED_ATTR, "textarea");
+    },
+  );
 
   return {
     getText: () => live.getText(),
