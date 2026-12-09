@@ -5,7 +5,12 @@
  */
 import { indexTotalReturns } from "@datasets/index-total-returns";
 import { usInflation } from "@datasets/us-inflation";
-import { type ChartSpec, isRaceSpec, type VizSpec } from "@opendata-ai/openchart-core";
+import {
+  type ChartSpec,
+  isGeoMapSpec,
+  isRaceSpec,
+  type VizSpec,
+} from "@opendata-ai/openchart-core";
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import { gdpRace } from "../../demos/change-over-time/race";
@@ -45,6 +50,13 @@ async function render(demo: DemoDef, controls = demo.controls) {
   const element = doc.querySelector("div.demo");
   if (!element) throw new Error("demoFigureHtml returned no demo element");
   return element;
+}
+
+/** The choropleth demo's `geo` block, to build map states from. */
+function mapGeo() {
+  const { spec } = basicChoropleth;
+  if (!isGeoMapSpec(spec)) throw new Error("Expected a map demo.");
+  return spec.geo;
 }
 
 /** Trimmed text of a happy-dom node, whose types differ from the DOM library's. */
@@ -209,6 +221,45 @@ describe("validateDemoControls", () => {
 
   it("accepts controls on a chart whose states are valid", () => {
     expect(() => validateDemoControls(statesFixture)).not.toThrow();
+  });
+
+  describe("on a map", () => {
+    const zoomed = { ...basicChoropleth.spec, geo: { ...mapGeo(), focus: "06" } } as VizSpec;
+    const mapStates = (spec: VizSpec): DemoControls => ({
+      states: { initialLabel: "US", others: [{ label: "California", spec }] },
+    });
+
+    it("accepts state buttons whose states are maps", () => {
+      expect(() =>
+        validateDemoControls({ ...basicChoropleth, controls: mapStates(zoomed) }),
+      ).not.toThrow();
+    });
+
+    it("rejects a chart state on a map demo, naming the state", () => {
+      const validate = () =>
+        validateDemoControls({ ...basicChoropleth, controls: mapStates(fixtureBar.spec) });
+      expect(validate).toThrow(InvalidDemoError);
+      expect(validate).toThrow(/state "California".*\n.*map specs for a map demo/);
+    });
+
+    it.each([
+      { mount: { interaction: "edit" } },
+      { mount: { interaction: "select" } },
+      { controls: { ...mapStates(zoomed), replay: true } },
+      { controls: { ...mapStates(zoomed), exports: ["svg"] } },
+    ] satisfies Array<Partial<DemoDef>>)("rejects more than state buttons (%j)", (overrides) => {
+      const validate = () =>
+        validateDemoControls({ ...basicChoropleth, controls: mapStates(zoomed), ...overrides });
+      expect(validate).toThrow(InvalidDemoError);
+      expect(validate).toThrow(/maps\/choropleth-basic.*\n.*Map demos support state buttons only/);
+    });
+
+    it("still fails a map state that does not validate", () => {
+      const broken = { ...zoomed, geo: undefined } as unknown as VizSpec;
+      expect(() =>
+        validateDemoControls({ ...basicChoropleth, controls: mapStates(broken) }),
+      ).toThrow(/state "California"/);
+    });
   });
 
   it("accepts race mark states", () => {
