@@ -85,7 +85,8 @@ it('uses valid bounds for quantize while quantile and threshold keep their origi
 function boundedMap() {
   const spec = colorRegions({ domainMax: 100 }, [0, 30, 50]);
   const points = pointRegions('quantize').points;
-  if (!points?.color) throw new Error('Expected a point color channel');
+  if (!points?.color || !('field' in points.color))
+    throw new Error('Expected a point color channel');
   return {
     ...spec,
     colorKey: { distribution: true, activeValue: true },

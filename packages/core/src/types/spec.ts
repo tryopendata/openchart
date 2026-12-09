@@ -3316,8 +3316,12 @@ export interface GeoMapPointsLayer {
   feature?: EncodingChannel;
   /** Optional quantitative size encoding. Area-proportional: r proportional to sqrt(value). A proportional size key explains the resolved radius scale. */
   size?: EncodingChannel;
-  /** Optional color encoding (nominal or quantitative). Independent scale from choropleth. */
-  color?: EncodingChannel;
+  /**
+   * Optional color encoding (nominal or quantitative), on a scale independent
+   * of the choropleth. `{ value: '#c00' }` paints every point one fixed color
+   * and draws no point color key.
+   */
+  color?: EncodingChannel | { value: string };
   /**
    * Symbol shape. A name applies to every point; a nominal or ordinal channel
    * gives each category its own shape (`circle`, `square`, `diamond`,

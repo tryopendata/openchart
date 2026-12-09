@@ -623,7 +623,8 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     if (points.feature !== undefined) validatePointFeature(points, errors);
     else validatePointCoordinates(points, errors);
     validatePointShape(points.shape, errors);
-    for (const ch of ['size', 'color', 'key'] as const) {
+    validatePointColor(points.color, errors);
+    for (const ch of ['size', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
         errors.push({
@@ -634,6 +635,28 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         });
       }
     }
+  }
+}
+
+/**
+ * Validate `points.color`: exactly one of a field channel or a fixed `value`
+ * color. Empty values are caught here because the CSS denylist skips them.
+ */
+function validatePointColor(color: unknown, errors: ValidationError[]): void {
+  const channel = object(color);
+  if (!channel) return;
+  const hasField = typeof channel.field === 'string' && channel.field !== '';
+  const hasValue = typeof channel.value === 'string' && channel.value.trim() !== '';
+  const hasBoth = 'field' in channel && 'value' in channel;
+  if (hasBoth || hasField === hasValue) {
+    errors.push({
+      message: 'Spec error: points.color must have a "field" string or a "value" color',
+      path: jsonPointer('points', 'color', hasBoth || 'value' in channel ? 'value' : 'field'),
+      code: hasBoth ? 'INVALID_VALUE' : 'MISSING_FIELD',
+      suggestion: hasBoth
+        ? 'Keep one: color: { field: "myField" } for a scale, or color: { value: "#c00" } for one fixed color'
+        : 'Add a field name, e.g. color: { field: "myField" }, or a fixed color, e.g. color: { value: "#c00" }',
+    });
   }
 }
 

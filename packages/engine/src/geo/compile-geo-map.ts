@@ -533,7 +533,13 @@ function compileGeoMapImpl(
   const topologyOptions = mapTopologyOptions(mapSpec.geo);
   const { topology, rewound } = resolveMapTopology(mapSpec.geo.features, topologyOptions);
   const compileWarnings: CompileWarning[] = [];
-  warnMapColorOptions(mapSpec.encoding.color, mapSpec.points?.color, options.dev, compileWarnings);
+  // `points.color` is either a field channel (scale, key, tooltip) or one fixed
+  // fill; split once so every reader below sees only the shape it handles.
+  const rawPointColor = mapSpec.points?.color;
+  const pointColor = rawPointColor && 'field' in rawPointColor ? rawPointColor : undefined;
+  const pointFixedFill =
+    rawPointColor && 'value' in rawPointColor ? rawPointColor.value : undefined;
+  warnMapColorOptions(mapSpec.encoding.color, pointColor, options.dev, compileWarnings);
 
   // Resolve watermark. Like a chart's, the default brand band auto-hides on
   // containers under 200px tall (compile/display-defaults.ts watermarkResolver):
@@ -983,7 +989,6 @@ function compileGeoMapImpl(
   // The theme's own neutral ramp, so a warm or cool theme gets a warm or cool
   // "no data" gray instead of an uninvited zinc.
   const neutralFill = theme.colors.mapNoDataFill ?? theme.colors.neutral[100];
-  const pointColor = mapSpec.points?.color;
   const shapeSpec = mapSpec.points?.shape;
   const fixedPointShape = typeof shapeSpec === 'string' ? shapeSpec : 'circle';
   const shapeChannel = typeof shapeSpec === 'object' ? shapeSpec : undefined;
@@ -1064,7 +1069,7 @@ function compileGeoMapImpl(
     pointColor,
     pointColorScale,
     paletteFill,
-    pointPalette[0],
+    pointFixedFill ?? pointPalette[0],
     neutralFill,
   );
   const pointEntries = categoricalPointEntries(
@@ -1867,7 +1872,7 @@ function compileGeoMapImpl(
       const r = shape === 'spike' ? SPIKE_BASE_WIDTH / 2 : pointSizes.pointRadius(sizeValue);
       const symbolSize = height ?? r;
       if (!Number.isFinite(symbolSize) || symbolSize < 0) continue;
-      const fill = pointFill(pts.color ? row[pts.color.field] : undefined);
+      const fill = pointFill(pointColor ? row[pointColor.field] : undefined);
       const key = keyChannel ? String(row[keyChannel.field] ?? i) : String(i);
       // Knockout ring in the canvas color: overlapping bubbles stay countable.
       const stroke = resolveKnockoutColor(theme);
@@ -1984,7 +1989,7 @@ function compileGeoMapImpl(
     }
 
     // Point continuous legend (quantitative color)
-    if (pts.color && pts.color.type === 'quantitative' && drawPointLegend) {
+    if (pointColor?.type === 'quantitative' && drawPointLegend) {
       const ptContinuousContent = pointContinuousContent;
       if (ptContinuousContent) {
         const labelStyle: TextStyle = {
@@ -2520,12 +2525,7 @@ function compileGeoMapImpl(
         ]),
       ...readingOrder.map((pm) => [
         pm.key,
-        mapSpec.points?.color
-          ? rawText(
-              pm.data[mapSpec.points.color.field],
-              mapSpec.points.color.type === 'quantitative',
-            )
-          : '',
+        pointColor ? rawText(pm.data[pointColor.field], pointColor.type === 'quantitative') : '',
       ]),
     ],
     role: 'img' as const,
@@ -2587,15 +2587,17 @@ function compileGeoMapImpl(
               source: { field: pts.key.field, channel: 'key' },
             });
         }
-        if (pts.color) {
-          const val = pm.data[pts.color.field];
-          if (val != null || pts.color.type === 'quantitative')
+        if (pointColor) {
+          const val = pm.data[pointColor.field];
+          if (val != null || pointColor.type === 'quantitative')
             fields.push({
-              label: pts.color.title ?? pts.color.field,
+              label: pointColor.title ?? pointColor.field,
               role: 'value',
-              source: { field: pts.color.field, channel: 'color' },
+              source: { field: pointColor.field, channel: 'color' },
               value:
-                pts.color.type === 'quantitative' ? formatPointValue(pts.color, val) : String(val),
+                pointColor.type === 'quantitative'
+                  ? formatPointValue(pointColor, val)
+                  : String(val),
             });
         }
         if (pts.size) {

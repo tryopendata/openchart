@@ -39,6 +39,12 @@ Magnitude uses a logarithmic scale to express a wide range of wave amplitudes, s
 
 Try the [state circles colored by population](/docs/maps/choose-a-map/#i-have-a-population-total-for-each-state).
 
+To paint every symbol one color instead, give `color` a `value`. No color legend is drawn; the size key stays.
+
+```json
+"color": { "value": "#c0392b" }
+```
+
 ## A world symbol map
 
 The same layer works on a world map. Here the basemap is the `countries` object of `world-atlas`, with `geo.idField: "name"` to match points to countries by name. `projection: "equalEarth"` keeps areas true to size.
@@ -86,7 +92,7 @@ Set `points.shape: "spike"` to draw a narrow triangle whose height carries the v
 | `points.feature` | The field holding the region id to match using `geo.idField`. |
 | `points.size` | A number mapped to symbol area or spike height. |
 | `points.shape` | A fixed shape name or a channel that assigns shapes by category. |
-| `points.color` | A field mapped to fill, nominal or quantitative, with its own scale. |
+| `points.color` | A field mapped to fill, nominal or quantitative, with its own scale, or `{ "value": "#c0392b" }` for one fixed color. |
 | `points.key` | A stable id for each symbol, used for events and to match symbols across updates. Required with `points.time`. |
 | `points.time` | The period field the layer plays through. |
 | `points.tooltip` | The fields shown when a reader hovers a symbol. |
