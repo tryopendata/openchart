@@ -11,6 +11,22 @@ Patterns for using OpenChart inside product UI: dense grids of small tiles rathe
 
 For field-by-field type details, see the [spec reference](spec-reference.md). For chrome fields specifically, see [Chrome](reference/chrome.md#chrome).
 
+## Two live dashboards
+
+Both dashboards below are built from the patterns on this page: KPI cards with sparklines, one full-width chart and two supporting tiles in a grid. Each tile is an ordinary chart spec with no chrome of its own; the HTML around it carries the labels and the headline numbers. While a dashboard is on screen, a fixture stream adds a reading every few seconds. The dashboard rebuilds each tile's spec from the new rows and passes it to the chart's `update`, so bars grow, lines slide and the sparklines' end dots pulse. Pause stops the stream; under reduced motion it starts paused.
+
+```json dashboard
+{ "dashboard": "saas-overview" }
+```
+
+The SaaS overview steps a week at a time. MRR, active users and churn compare the latest week with four weeks earlier, and churn's chip turns red when it rises, since a higher churn is bad news.
+
+```json dashboard
+{ "dashboard": "ops-board" }
+```
+
+The ops board steps ten seconds at a time. Now and then the checkout service has an incident: its error line climbs past the dashed objective, its latency bar passes the target and the queue backs up, then everything settles.
+
 ---
 
 ## Sizing charts in a tile

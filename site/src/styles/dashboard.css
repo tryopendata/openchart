@@ -1,0 +1,120 @@
+/*
+ * Mock dashboard styles (lib/dashboard/markup.ts): a title bar with the Pause
+ * button, then a panel holding a six-column grid of cards. KPI cards take two
+ * columns, half tiles three and full tiles all six; on phones every card takes
+ * the full width. Card type follows the KPI tile anatomy in docs/dashboards.md:
+ * a muted label, the value as the one display-size number, then the delta chip
+ * and what it compares against. DocsLayout imports this file.
+ */
+@reference "./global.css";
+
+/*
+ * Good and bad news in the delta chips. In light mode a shade darker than the
+ * library's positive and negative, to clear 4.5:1 on the tinted chip.
+ * Scoped to the dashboard rather than defined in global.css, so pages without
+ * one (the landing page's CSS budget among them) don't carry them.
+ */
+@layer base {
+  .dashboard {
+    --color-good: #166534;
+    --color-bad: #991b1b;
+  }
+
+  .dark .dashboard {
+    --color-good: #4ade80;
+    --color-bad: #f87171;
+  }
+
+  /* Without JavaScript neither theme class is set; follow the system preference. */
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) .dashboard {
+      --color-good: #4ade80;
+      --color-bad: #f87171;
+    }
+  }
+}
+
+@layer components {
+  .dashboard {
+    @apply my-10;
+  }
+
+  .dashboard-figure {
+    @apply m-0;
+  }
+
+  .dashboard-bar {
+    @apply flex min-h-10 items-center justify-between gap-3 px-1 pb-2;
+  }
+
+  .dashboard-title {
+    @apply m-0 text-sm font-medium text-ink;
+  }
+
+  .dashboard-grid {
+    @apply grid grid-cols-6 gap-3 rounded-md border border-line bg-panel p-3 max-sm:grid-cols-1;
+  }
+
+  .dashboard-tile {
+    @apply col-span-3 min-w-0 rounded-[4px] border border-line bg-canvas px-3.5 py-3 max-sm:col-span-1;
+  }
+
+  .dashboard-stat {
+    @apply col-span-2 max-sm:col-span-1;
+  }
+
+  .dashboard-tile[data-span="full"] {
+    @apply col-span-6 max-sm:col-span-1;
+  }
+
+  .dashboard-label {
+    @apply m-0 text-xs font-medium text-muted;
+  }
+
+  .dashboard-value {
+    @apply mt-1 mb-0 text-[26px] leading-tight font-semibold tracking-[-0.02em] text-ink tabular-nums;
+  }
+
+  .dashboard-change {
+    @apply mt-1.5 mb-2 text-xs text-muted;
+  }
+
+  .dashboard-delta {
+    @apply rounded-[3px] px-1.5 py-0.5 font-medium tabular-nums;
+  }
+
+  .dashboard-delta[data-tone="good"] {
+    color: var(--color-good);
+    background: color-mix(in srgb, var(--color-good) 12%, transparent);
+  }
+
+  .dashboard-delta[data-tone="bad"] {
+    color: var(--color-bad);
+    background: color-mix(in srgb, var(--color-bad) 12%, transparent);
+  }
+
+  .dashboard-delta[data-tone="flat"] {
+    @apply bg-panel text-ink-2;
+  }
+
+  .dashboard-chart {
+    @apply relative;
+  }
+
+  .dashboard-tile > .dashboard-label + .dashboard-chart {
+    @apply mt-2;
+  }
+
+  .dashboard-chart > svg.demo-static {
+    @apply h-full w-full;
+  }
+
+  .dashboard-chart > .demo-live {
+    @apply absolute inset-0;
+  }
+}
+
+/* demo.css shows the static drawing for the page's theme; it goes once the live chart mounts over it. */
+.dashboard-chart[data-dashboard-live] > svg.demo-static[data-theme] {
+  display: none;
+}
