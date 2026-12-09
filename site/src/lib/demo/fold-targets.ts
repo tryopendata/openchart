@@ -12,11 +12,14 @@ import type { SpecPath } from "./markup";
 
 /**
  * One bulky value in a spec, where it is, and how its folded comment describes
- * it. `unit` names one row or element ("row", "node"), empty for geography.
- * `excerpt` shows the value's first rows before the comment instead of none.
+ * it. `path` is its first place; `paths` lists every place the same object
+ * appears, `path` first, so splitting it out leaves no copy behind. `unit`
+ * names one row or element ("row", "node"), empty for geography. `excerpt`
+ * shows the value's first rows before the comment instead of none.
  */
 export type FoldTarget = {
   path: SpecPath;
+  paths: SpecPath[];
   value: object;
   label: string;
   unit: string;
@@ -110,16 +113,19 @@ export function foldTargets(spec: VizSpec): FoldTarget[] {
       `A spec value contains "${FOLD_MARKER_TEXT}", which marks folded code.`,
     );
   }
-  const seen = new Set<unknown>();
-  const targets: FoldTarget[] = [];
+  const byValue = new Map<unknown, FoldTarget>();
   for (const { path, unit, geography, records } of candidates(spec)) {
     const value = lookup(spec, path);
-    if (!isFoldable(value, records) || seen.has(value)) continue;
-    seen.add(value);
+    if (!isFoldable(value, records)) continue;
+    const seen = byValue.get(value);
+    if (seen) {
+      seen.paths.push(path);
+      continue;
+    }
     const label = geography ? geographyLabel(value) : sizeLabel(value, unit);
-    targets.push({ path, value, label, unit, geography });
+    byValue.set(value, { path, paths: [path], value, label, unit, geography });
   }
-  return targets;
+  return [...byValue.values()];
 }
 
 /** The value as indented JSON, with each target written as its fold marker. */

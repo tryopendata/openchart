@@ -82,8 +82,9 @@ export function externalSharedValues(spec: VizSpec): SharedValue[] {
 }
 
 /**
- * Splits large values out of a figure's spec. When `written` is given, it
- * records inline blocks for the page. Tiles opt out of shared files.
+ * Splits large values out of a figure's or tile's spec. When `written` is given,
+ * it records inline blocks for the page. A tile references shared files too: a
+ * wall of maps would otherwise inline every atlas past the HTML cap.
  *
  * @throws {FoldMarkerError} When the spec contains the text fold markers use.
  */
@@ -95,19 +96,17 @@ export function splitSharedValues(
   let embedded: unknown = spec;
   const refs: DemoSharedRef[] = [];
   const values: SharedValue[] = [];
-  for (const { path, value } of foldTargets(spec)) {
+  for (const { paths, value } of foldTargets(spec)) {
     const json = JSON.stringify(value);
     if (json.length < SHARED_MIN_CHARS) continue;
     const external = externalize && isExternalSharedValue(json);
     if (!external && !written) continue;
     const hash = hashOf(json);
-    embedded = withNullAt(embedded, path);
-    if (external) {
-      refs.push({ path, hash, url: sharedValueUrl(hash) });
-      continue;
+    for (const path of paths) {
+      embedded = withNullAt(embedded, path);
+      refs.push(external ? { path, hash, url: sharedValueUrl(hash) } : { path, hash });
     }
-    refs.push({ path, hash });
-    if (written?.has(hash)) continue;
+    if (external || written?.has(hash)) continue;
     written?.add(hash);
     values.push({ hash, json });
   }

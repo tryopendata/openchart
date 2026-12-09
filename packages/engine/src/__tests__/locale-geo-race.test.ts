@@ -536,7 +536,7 @@ it('uses automatic period labels when temporal format is empty', () => {
   expect(model.periodLabels).toEqual(['März 2024', 'Apr. 2024']);
 });
 
-it('uses channel-specific point formats and retains feature color formatting in every locale', () => {
+it("uses each tooltip channel's own format for regions and points in every locale", () => {
   const base = {
     type: 'map',
     geo: {
@@ -592,7 +592,7 @@ it('uses channel-specific point formats and retains feature color formatting in 
             label: 'rate',
             role: 'value',
             source: { field: 'rate', channel: 'tooltip' },
-            value: '0',
+            value,
           },
         ],
       },

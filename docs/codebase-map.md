@@ -551,6 +551,7 @@ families; `clarity` is a deprecated colors-only migration bridge.
 | Independent cameras and scenes | `vanilla/src/map-view-camera.ts`, `map-view-renderer.ts`; `map-mount.ts` exposes scoped camera methods and preserves root compatibility. |
 | Labels, identity and portable export | `map-labels.ts`, `map-label-inventory.ts`, `map-reader.ts`, `map-reader-overlays.ts`, `static-render.ts`; view scope changes representation, not observation identity. |
 | Real geography and browser journeys | `engine/src/geo/__tests__/fixtures/travis-tracts-2020.geojson` with source provenance; `examples/src/gallery/geo-views.stories.tsx`; `e2e/chart-map-design/geo-views.spec.ts`. |
+| Custom boundaries on the docs site | `site/src/demos/maps/custom-boundaries/`: compact `<name>.topo.json` (Biome-ignored) plus a `<name>.ts` wrapper whose header records source, vintage and the mapshaper command (see that folder's README). Austin council districts and 118th Congress districts; cite through `sourceWithGeography` keys in `site/src/demos/maps/sources.ts`. |
 
 ### Static statistics implementation
 

@@ -2110,7 +2110,12 @@ function compileGeoMapImpl(
             label: ch.title ?? ch.field,
             role: 'value',
             source: { field: ch.field, channel: 'tooltip' },
-            value: ch.type === 'quantitative' ? formatQuantitative(val) : String(val),
+            value:
+              ch.type !== 'quantitative'
+                ? String(val)
+                : ch.format
+                  ? formatPointValue(ch, val)
+                  : formatQuantitative(val),
           });
         }
       }

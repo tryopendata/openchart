@@ -1,10 +1,13 @@
 /** The site mounts races into disposable hosts beside their static frames. */
-import { isRaceSpec, type RaceSpec } from "@opendata-ai/openchart-core";
+import { isGeoMapSpec, isRaceSpec, type RaceSpec } from "@opendata-ai/openchart-core";
 import { within } from "@testing-library/dom";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gdpRace } from "../demos/change-over-time/race";
+import { fixtureBar } from "../demos/fixtures/bar";
 import { fixtureTable } from "../demos/fixtures/table";
-import { mountDemo } from "./demo-mount";
+import { basicChoropleth } from "../demos/maps/choropleth";
+import { DEMO_CLASS } from "../lib/demo/markup";
+import { DemoMountError, mountDemo } from "./demo-mount";
 
 function raceSpec(): RaceSpec {
   const { spec } = gdpRace;
@@ -163,4 +166,47 @@ it("exposes no update for a standalone table demo", () => {
   const live = mountDemo(stage, fixtureTable.spec, { dark: false, entrance: false });
   onTestFinished(live.destroy);
   expect(live.update).toBeUndefined();
+});
+
+describe("a map demo", () => {
+  function mountedMap() {
+    const stage = document.createElement("div");
+    document.body.append(stage);
+    const live = mountDemo(stage, basicChoropleth.spec, { dark: false, entrance: false });
+    onTestFinished(() => {
+      live.destroy();
+      stage.remove();
+    });
+    return { stage, live };
+  }
+
+  function choropleth() {
+    const { spec } = basicChoropleth;
+    if (!isGeoMapSpec(spec)) throw new Error("Expected a map demo.");
+    return spec;
+  }
+
+  it("updates in place to another map spec", () => {
+    const { stage, live } = mountedMap();
+    const host = stage.querySelector(`.${DEMO_CLASS.live}`);
+    const spec = choropleth();
+    live.update?.({
+      ...spec,
+      geo: { ...spec.geo, focus: "06" },
+      chrome: { title: "California, close up" },
+    });
+    expect([...stage.querySelectorAll(`.${DEMO_CLASS.live}`)]).toEqual([host]);
+    expect(within(stage).getByText("California, close up")).toBeInTheDocument();
+  });
+
+  it("refuses to update to a chart spec and leaves the map as it was", () => {
+    const { stage, live } = mountedMap();
+    const svg = stage.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(() => live.update?.(fixtureBar.spec)).toThrow(DemoMountError);
+    expect(() => live.update?.(fixtureBar.spec)).toThrow(
+      "A map demo can only update to a map spec.",
+    );
+    expect(stage.querySelector("svg")).toBe(svg);
+  });
 });

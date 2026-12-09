@@ -7,7 +7,13 @@
  * states' specs, without the data they repeat from the demo's own spec, and
  * checks a demo's controls when the page builds.
  */
-import { isChartSpec, isLayerSpec, isRaceSpec, type VizSpec } from "@opendata-ai/openchart-core";
+import {
+  isChartSpec,
+  isGeoMapSpec,
+  isLayerSpec,
+  isRaceSpec,
+  type VizSpec,
+} from "@opendata-ai/openchart-core";
 import type { DemoControls, DemoDef, DemoState } from "../../demos/types";
 import { escapeHtml } from "./escape-html";
 import { foldTargets } from "./fold-targets";
@@ -131,36 +137,69 @@ export function embeddedStates(
   };
 }
 
+/** The kinds of spec that take reader controls; each switches only to states of its own kind. */
+type ControlsKind = "race" | "map" | "chart";
+
+const isChart = (spec: VizSpec) => isChartSpec(spec) || isLayerSpec(spec);
+
+const SAME_KIND: Record<ControlsKind, (spec: VizSpec) => boolean> = {
+  race: isRaceSpec,
+  map: isGeoMapSpec,
+  chart: isChart,
+};
+
+function controlsKind(spec: VizSpec): ControlsKind | null {
+  if (isRaceSpec(spec)) return "race";
+  if (isGeoMapSpec(spec)) return "map";
+  return isChart(spec) ? "chart" : null;
+}
+
+/** Whether the demo asks for anything beyond state buttons. */
+function hasMoreThanStates({ controls, mount }: ControlsDemo): boolean {
+  return Boolean(
+    controls?.replay ||
+      controls?.eventLog ||
+      controls?.exports?.length ||
+      mount?.interaction ||
+      mount?.renderer,
+  );
+}
+
+function statesOnlyError(id: string, kind: "Race" | "Map", suggestion: string): InvalidDemoError {
+  return new InvalidDemoError(id, [
+    {
+      path: "",
+      code: "INVALID_TYPE",
+      message: `${kind} demos support state buttons only.`,
+      suggestion,
+    },
+  ]);
+}
+
 /**
- * Checks a demo's controls when its page builds. Races can switch between race
- * specs. Other controls need a chart or layer. Every state passes spec validation.
+ * Checks a demo's controls when its page builds. Races switch between race
+ * specs and maps between map specs, with state buttons only. Other controls
+ * and edit mode need a chart or layer. Every state passes spec validation.
  *
  * @throws {InvalidDemoError} Naming the demo id, and the state label for a state that fails.
  */
 export function validateDemoControls(
   demo: Pick<DemoDef, "id" | "spec" | "controls" | "mount">,
 ): void {
-  const { id, spec, controls, mount } = demo;
-  const race = isRaceSpec(spec);
-  if (
-    race &&
-    (controls?.replay ||
-      controls?.eventLog ||
-      controls?.exports?.length ||
-      mount?.interaction ||
-      mount?.renderer)
-  ) {
-    throw new InvalidDemoError(id, [
-      {
-        path: "",
-        code: "INVALID_TYPE",
-        message: "Race demos support state buttons only.",
-        suggestion: "Use the built-in race player for playback.",
-      },
-    ]);
+  const { id, spec, controls } = demo;
+  const kind = controlsKind(spec);
+  if (kind === "race" && hasMoreThanStates(demo)) {
+    throw statesOnlyError(id, "Race", "Use the built-in race player for playback.");
   }
   if (!needsControls(demo)) return;
-  if (!race && !isChartSpec(spec) && !isLayerSpec(spec)) {
+  if (kind === "map" && hasMoreThanStates(demo)) {
+    throw statesOnlyError(
+      id,
+      "Map",
+      "Remove `replay`, `eventLog`, `exports` and `mount` from the demo, or show the data as a chart or layer spec.",
+    );
+  }
+  if (kind === null) {
     const type = String((spec as { type?: unknown }).type);
     throw new InvalidDemoError(id, [
       {
@@ -175,17 +214,14 @@ export function validateDemoControls(
   for (const state of controls?.states?.others ?? []) {
     const stateId = `${id} (state "${state.label}")`;
     validateDemo(stateId, state.spec);
-    const compatible = race
-      ? isRaceSpec(state.spec)
-      : isChartSpec(state.spec) || isLayerSpec(state.spec);
-    if (!compatible) {
+    if (!SAME_KIND[kind](state.spec)) {
       throw new InvalidDemoError(stateId, [
         {
           path: "",
           code: "INVALID_TYPE",
           message: "The demo and this state use different spec types.",
           suggestion:
-            "Use race specs for all states of a race demo, and chart or layer specs for chart states.",
+            "Use race specs for all states of a race demo, map specs for a map demo, and chart or layer specs for chart states.",
         },
       ]);
     }

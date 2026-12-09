@@ -1,9 +1,11 @@
 /**
- * Merges a tile file's rects. A tile's static SVG arrives slimmed of the data
- * attributes and ids only a live chart reads (lib/demo/slim-svg.ts); in a file
- * shown as an image, the wrapper groups the renderer puts around each mark do
- * nothing either, so runs of same-colored rects, such as a waffle's cells,
- * become one path each without moving a pixel.
+ * Slims a tile file further than every static SVG. A tile's static SVG arrives
+ * slimmed of the data attributes and ids only a live chart reads
+ * (lib/demo/slim-svg.ts). A tile file is only ever shown as an image with an
+ * empty alt, so the roles and labels the renderer writes on each mark for screen
+ * readers do nothing there, and neither do the wrapper groups around each mark:
+ * runs of same-colored rects, such as a waffle's cells, become one path each
+ * without moving a pixel.
  */
 
 const GEOMETRY = new Set(["x", "y", "width", "height", "rx", "ry"]);
@@ -32,6 +34,17 @@ function parseRect(attributes: string): ParsedRect {
   }
   const { x = 0, y = 0, width = 0, height = 0, rx = 0 } = geometry;
   return { paint: paint.join(" "), d: rectPath(x, y, width, height, rx) };
+}
+
+const ACCESSIBILITY_ATTRIBUTE = /\s(?:role|aria-label)="[^"]*"/g;
+
+/**
+ * The markup without `role` and `aria-label` attributes, read inside tags only.
+ * A national county map labels each of its 3,000-odd paths, which is most of its
+ * tile file's weight, and an image exposes none of it.
+ */
+export function withoutAccessibilityAttributes(svg: string): string {
+  return svg.replace(/<[a-zA-Z][^>]*>/g, (tag) => tag.replace(ACCESSIBILITY_ATTRIBUTE, ""));
 }
 
 /** Group attributes that change how a group's content paints; a group with any of them stays. */

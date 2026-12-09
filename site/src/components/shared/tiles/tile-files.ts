@@ -21,7 +21,7 @@ import { getDemo } from "../../../demos/registry";
 import { chartTheme } from "../../../lib/demo/chart-theme";
 import { staticSvg } from "../../../lib/demo/static-svg";
 import { type TileSize, type TileSpecOptions, tileSpec } from "./tile-spec";
-import { mergeRects } from "./tile-svg";
+import { mergeRects, withoutAccessibilityAttributes } from "./tile-svg";
 
 /** One static tile chart a page shows: which demo, at what size, with which specimen options. */
 export type TileRequest = { demo: string; size: TileSize; spec?: TileSpecOptions };
@@ -73,7 +73,7 @@ export function requestSpec(request: TileRequest): VizSpec {
 
 /**
  * The SVG file for one tile in one theme (already slimmed by staticSvg), with
- * its rects merged, or null when the chart type has no static renderer
+ * its screen-reader attributes dropped and its rects merged, or null when the chart type has no static renderer
  * (tables, sankeys, networks).
  */
 export function tileFileSvg(request: TileRequest, theme: TileTheme): string | null {
@@ -86,7 +86,7 @@ export function tileFileSvg(request: TileRequest, theme: TileTheme): string | nu
     theme: tileFileTheme(theme),
     precision: 0,
   });
-  return svg === null ? null : mergeRects(svg);
+  return svg === null ? null : mergeRects(withoutAccessibilityAttributes(svg));
 }
 
 /** Every distinct request in `requests`, once, keyed by its light file name. */

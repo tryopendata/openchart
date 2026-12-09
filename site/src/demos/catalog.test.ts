@@ -1,5 +1,6 @@
 // Every demo on the site, checked in one place: a spec that fails validation
 // would otherwise only surface as a failed page build.
+import { isGeoMapSpec } from "@opendata-ai/openchart-core";
 import { describe, expect, it } from "vitest";
 import { validateDemo } from "../lib/demo/validate";
 import { allDemos } from "./registry";
@@ -37,9 +38,19 @@ describe("registered demos", () => {
   );
 
   it.each(withControls.map((demo) => [demo.id, demo] as const))(
-    "%s puts controls on a chart or layer spec only",
+    "%s puts controls on a chart or layer spec, or state buttons alone on a map",
     (_id, demo) => {
-      expect("mark" in demo.spec || "layer" in demo.spec).toBe(true);
+      const statesOnly = Object.keys(demo.controls ?? {}).join() === "states";
+      const map = isGeoMapSpec(demo.spec) && statesOnly && demo.mount === undefined;
+      expect("mark" in demo.spec || "layer" in demo.spec || map).toBe(true);
     },
   );
+
+  it("has a map demo whose state buttons switch between map specs", () => {
+    const maps = withStates.filter((demo) => isGeoMapSpec(demo.spec));
+    expect(maps.map(({ id }) => id)).toContain("maps/earthquake-tour");
+    for (const demo of maps) {
+      expect(demo.controls?.states?.others.every(({ spec }) => isGeoMapSpec(spec))).toBe(true);
+    }
+  });
 });

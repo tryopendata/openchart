@@ -73,6 +73,12 @@ A step that only changes the highlight leaves every line where it is. When a ste
 
 A story skips the entrance unless the base spec sets `animation`, because the reader's scroll position decides what the chart shows. The scroll story on the [OpenChart home page](/#story) runs this way on four stock indexes. React, Vue and Svelte wrap the same API in a `ChartStory` component.
 
+## Moving a map's camera
+
+<Demo id="maps/earthquake-tour" />
+
+A map story steps the same way, with `geo.focus` in each step. `{ points: { field: "region", value: "Western Pacific" } }` fits the camera to the points whose `region` matches, and a step without a focus returns to the full map. Pass each merged spec to the map's `update` and the camera pans and zooms there; under reduced motion it moves in one jump. The projection here is rotated to center the Pacific, so no region is split across the map's edge.
+
 ## Fields that matter
 
 | Field | What it does |

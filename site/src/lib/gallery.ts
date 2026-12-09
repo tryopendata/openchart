@@ -56,6 +56,27 @@ export const galleryEntries: readonly WallEntry[] = [
     docs: "/docs/comparison/bar/",
   },
   {
+    slug: "world-life-expectancy",
+    demo: "maps/world-life-expectancy",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Life expectancy around the world, 1960 to 2023",
+    description:
+      "70 countries were under 50 years in 1960, none by 2023. encoding.time plays the years on an equalEarth world map with one fixed color domain.",
+    docs: "/docs/maps/time-lapse/",
+  },
+  {
+    slug: "us-power-plants",
+    demo: "maps/power-plants",
+    kind: "maps",
+    keepKey: true,
+    title: "Natural gas fuels about half of the largest US power plants",
+    description:
+      "Each of 1,307 plants of 250 MW or more is a point sized by capacity and colored by fuel, placed by longitude and latitude. geo.zoom adds reader zoom.",
+    docs: "/docs/maps/symbol-map/",
+  },
+  {
     slug: "household-income-ramp",
     demo: "gallery/household-income-ramp",
     kind: "maps",
@@ -75,6 +96,26 @@ export const galleryEntries: readonly WallEntry[] = [
     description:
       "The map compares state teacher pay with the US average in 2021-22. Set encoding.color.scale.domainMid to the national figure.",
     docs: "/docs/maps/choropleth/",
+  },
+  {
+    slug: "county-population-change",
+    demo: "maps/counties-national",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Population change in every US county, 2020 to 2024",
+    description:
+      "About 3,100 counties shaded by population change. geo.zoom lets readers zoom into the counties, and a detail layer draws the state lines.",
+    docs: "/docs/maps/county-map/",
+  },
+  {
+    slug: "january-2026-earthquakes",
+    demo: "maps/symbol-earthquakes",
+    kind: "maps",
+    title: "Earthquakes of magnitude 5.5 or more, January 2026",
+    description:
+      "33 earthquakes, the largest magnitude 6.5. points.longitude and points.latitude place each one on an Equal Earth world map.",
+    docs: "/docs/maps/symbol-map/",
   },
   {
     slug: "us-energy-by-source",
@@ -267,6 +308,26 @@ export const galleryEntries: readonly WallEntry[] = [
     ladle: "sankey---tile-maps--sankey-and-tile-maps#quantitative",
   },
   {
+    slug: "congressional-district-income",
+    demo: "maps/congressional-districts-income",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Median household income across 436 congressional districts",
+    description:
+      "Mississippi's 2nd has the lowest median income, California's 17th the highest. A custom TopoJSON of 118th Congress districts joins on GEOID.",
+    docs: "/docs/maps/choropleth/",
+  },
+  {
+    slug: "austin-311-by-district",
+    demo: "maps/austin-districts",
+    kind: "maps",
+    title: "District 9 filed the most 311 requests in Austin",
+    description:
+      "Austin's 10 council districts come from a custom TopoJSON file given to geo.features. Color shades 2025 311 requests; text labels each district.",
+    docs: "/docs/maps/boundaries/",
+  },
+  {
     slug: "population-world-map",
     demo: "maps/symbol-world",
     kind: "maps",
@@ -311,6 +372,26 @@ export const galleryEntries: readonly WallEntry[] = [
     description:
       "The average state's insured unemployment rate went from 1.1% in January 2020 to 12.0% by July 4. encoding.time plays the weeks on a map joined by encoding.key.",
     docs: "/docs/maps/time-lapse/",
+  },
+  {
+    slug: "county-presidential-margin-2024",
+    demo: "maps/county-election-2024",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Trump carried most US counties in 2024",
+    description:
+      "Trump led in 2,658 of 3,112 counties. A diverging redBlue scale with domainMid: 0 splits each county's two-party margin at a tie.",
+    docs: "/docs/maps/county-map/",
+  },
+  {
+    slug: "earthquake-camera-tour",
+    demo: "maps/earthquake-tour",
+    kind: "maps",
+    title: "A camera tour of January 2026's large earthquakes",
+    description:
+      "15 of the 33 earthquakes of magnitude 5.5 and up were in the Western Pacific. Each state sets geo.focus on one region's points, and the camera pans there.",
+    docs: "/docs/behavior/scrollytelling/",
   },
   {
     slug: "state-birth-spikes",

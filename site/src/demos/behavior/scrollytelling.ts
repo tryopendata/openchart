@@ -7,7 +7,7 @@
  */
 import { electricityMixMatrix } from "@datasets/electricity-mix-matrix";
 import { gistempGlobalAnnual } from "@datasets/gistemp-global-annual";
-import { type ChartSpec, deepMergeSpec } from "@opendata-ai/openchart-core";
+import { type ChartSpec, deepMergeSpec, type VizSpec } from "@opendata-ai/openchart-core";
 import { sourceOf } from "../source";
 import {
   anomalyIn,
@@ -21,13 +21,19 @@ import {
 import { type DemoState, defineDemo } from "../types";
 
 /** One story step: its button label and the patch it adds, as `createChartStory` takes it. */
-type StoryStep = { label: string; patch: Record<string, unknown> };
+export type StoryStep = { label: string; patch: Record<string, unknown> };
 
-/** Each step's full spec: the base with every patch up to and including that step merged in. */
-function storyStates(base: ChartSpec, steps: readonly StoryStep[]): DemoState[] {
+/**
+ * Each step's full spec: the base with every patch up to and including that
+ * step merged in. Works for any spec type, so a map story steps its camera the same way.
+ */
+export function storyStates<Spec extends VizSpec>(
+  base: Spec,
+  steps: readonly StoryStep[],
+): DemoState[] {
   let spec = base;
   return steps.map(({ label, patch }) => {
-    spec = deepMergeSpec(spec, patch) as ChartSpec;
+    spec = deepMergeSpec(spec, patch) as Spec;
     return { label, spec };
   });
 }

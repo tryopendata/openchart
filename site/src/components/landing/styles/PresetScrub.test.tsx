@@ -10,7 +10,7 @@ import type { ChartSpec } from "@opendata-ai/openchart-core";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { houseStyle } from "../../../demos/landing/house-style";
 import { loadChartLibrary } from "../../shared/LiveChart";
 import { HOUSE_STYLE_STOPS, houseStyleDiffs } from "./house-styles";
@@ -62,6 +62,13 @@ afterEach(() => {
   setViewport(1024, 768);
   window.scrollTo(0, 0);
   document.body.innerHTML = "";
+});
+
+// ScrollTrigger keeps a 250ms interval that calls requestAnimationFrame; left running it can
+// fire after the test environment is torn down and fail the whole run.
+afterAll(async () => {
+  const { ScrollTrigger } = await import("gsap/ScrollTrigger");
+  ScrollTrigger.disable();
 });
 
 describe("the house-style scrub", () => {
