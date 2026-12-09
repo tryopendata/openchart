@@ -1,7 +1,7 @@
 /**
  * The one module script every page loads. It isn't an island: docs pages ship no
- * hydrated component, so the theme toggle, copy buttons, the outline highlight and
- * the sidebar position are plain DOM code. Each part does nothing on a page
+ * hydrated component, so the theme toggle, copy buttons, the docs home's spec
+ * panel, the outline highlight and the sidebar position are plain DOM code. Each part does nothing on a page
  * without its markup. Code block copy buttons share the demos' copy behaviour
  * and look (`wireCopyButton` in scripts/demo-copy.ts, the `copy-button` class).
  */
@@ -9,6 +9,7 @@
 import { spyToc } from "@steamfield/ui/docs";
 import { DEMO_ATTR } from "../lib/demo/markup";
 import { wireCopyButton } from "./demo-copy";
+import { readFigureSpec } from "./demo-spec";
 
 const THEME_KEY = "theme";
 /** How long a button says "Copied" or "Copy failed" before its label returns. */
@@ -84,6 +85,25 @@ function setupCodeCopy() {
       context: title ? `The code block "${title}"` : "A code block",
     });
   }
+}
+
+/**
+ * The docs home's spec panel: its Copy button copies the complete spec of the
+ * figure the panel names, every data row included, read from the spec that
+ * figure embeds for its live chart.
+ */
+function setupSpecPanelCopy() {
+  const panel = document.querySelector<HTMLElement>("[data-docs-home-spec]");
+  const button = panel?.querySelector<HTMLButtonElement>("[data-docs-home-copy]");
+  const id = panel?.dataset.docsHomeSpec;
+  const figure = id ? document.querySelector(`[${DEMO_ATTR.figure}="${id}"]`) : null;
+  if (!panel || !button || !figure) return;
+  wireCopyButton(button, {
+    read: () => JSON.stringify(readFigureSpec(figure), null, 2),
+    status: panel.querySelector("[data-docs-home-copy-status]"),
+    copiedMessage: () => "Copied the spec.",
+    context: "The docs home's spec panel",
+  });
 }
 
 /** The page's Markdown export as text; a non-ok response is a failure. */
@@ -177,6 +197,7 @@ function setupSidebarScroll() {
 
 setupThemeToggle();
 setupCodeCopy();
+setupSpecPanelCopy();
 setupCopyPage();
 setupInlineCodeCopy();
 setupOutlineSpy();

@@ -1,0 +1,309 @@
+/*
+ * Styles for the docs home (/docs/): a section front for the documentation.
+ * The title and one sentence, then the lead figure (a spec printed beside the
+ * chart it draws), a row of the four areas, and each area under the site's
+ * ticked rule on the 12-column grid. Visualizations are a grid of specimens
+ * (tiles.css draws the charts); the other areas are ruled lists and indexes.
+ * Structure comes from rules and type, never panels; color stays in the charts.
+ */
+@reference "./global.css";
+
+@layer components {
+  .docs-home {
+    @apply mx-auto w-full max-w-[90rem] px-5 pt-10 pb-8 sm:px-6 lg:px-8 lg:pt-14;
+  }
+
+  /* ---- Title and intro ---- */
+  .docs-home-mast {
+    @apply grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-8;
+  }
+
+  .docs-home-title {
+    @apply text-ink font-display m-0 min-w-0 text-[2.75rem] leading-[1.04] font-medium tracking-[-0.02em] text-balance sm:text-6xl lg:col-span-7;
+    overflow-wrap: break-word;
+  }
+
+  .docs-home-intro {
+    @apply grid gap-4 lg:col-span-4 lg:col-start-9;
+  }
+
+  .docs-home-intro p {
+    @apply text-ink-2 m-0 max-w-[34rem] text-[17px] leading-normal;
+  }
+
+  .docs-home-actions {
+    @apply flex flex-wrap gap-2.5;
+  }
+
+  /* ---- Lead figure: the chart, and the spec that draws it ---- */
+  .docs-home-lead {
+    @apply mt-10;
+  }
+
+  /* The chart comes first in the markup, so a phone shows what is drawn before the
+     code; from 1280px, where its lines fit unwrapped, the spec takes the first five columns and the chart the rest. */
+  .docs-home-lead-body {
+    @apply grid grid-cols-[minmax(0,1fr)] gap-6 pt-5 xl:grid-cols-12 xl:gap-8;
+  }
+
+  .docs-home-lead-chart {
+    @apply min-w-0 xl:col-span-7 xl:col-start-6 xl:row-start-1;
+  }
+
+  .docs-home-lead-chart .demo {
+    @apply my-0;
+  }
+
+  .docs-home-spec {
+    @apply border-line min-w-0 self-start border xl:col-span-5 xl:col-start-1 xl:row-start-1;
+  }
+
+  .docs-home-spec-bar {
+    @apply border-line bg-panel flex h-9 items-center justify-between border-b px-4;
+  }
+
+  .docs-home-spec-name {
+    @apply text-ink-2 m-0 font-sans text-[13px] font-medium;
+  }
+
+  .docs-home-spec-block {
+    @apply border-line relative border-t px-4 py-2.5;
+  }
+
+  .docs-home-spec-bar + style + .docs-home-spec-block {
+    @apply border-t-0;
+  }
+
+  /* Lines wrap instead of scrolling, so the block's link never sits over moving code. */
+  .docs-home-spec-block pre {
+    @apply m-0 text-[12.5px] leading-[1.65] whitespace-pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .docs-home-spec-block > a {
+    @apply bg-canvas text-accent absolute top-2 right-3 pl-2 text-[12.5px] underline;
+  }
+
+  .docs-home-spec-block > a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  /* ---- The four areas ---- */
+  .docs-home-areas {
+    @apply border-line border-t-line-strong mt-10 grid border-t border-b sm:grid-cols-2 lg:grid-cols-4;
+  }
+
+  .docs-home-areas a {
+    @apply border-line grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-0.5 border-t py-3.5 pr-5 no-underline first:border-t-0;
+  }
+
+  .docs-home-area-name {
+    @apply text-ink text-[15px] font-semibold underline-offset-4;
+  }
+
+  .docs-home-areas a:hover .docs-home-area-name {
+    @apply underline;
+  }
+
+  .docs-home-area-count {
+    @apply text-muted text-[13px];
+    font-variant-numeric: tabular-nums;
+  }
+
+  .docs-home-area-summary {
+    @apply text-ink-2 col-span-2 text-sm leading-snug;
+  }
+
+  @variant sm {
+    .docs-home-areas a:nth-child(2) {
+      @apply border-t-0;
+    }
+
+    .docs-home-areas a:nth-child(even) {
+      @apply border-l pl-5;
+    }
+  }
+
+  @variant lg {
+    .docs-home-areas a {
+      @apply border-t-0;
+    }
+
+    .docs-home-areas a + a {
+      @apply border-l pl-5;
+    }
+  }
+
+  /* ---- An area ---- */
+  .docs-home-section {
+    @apply pt-16 lg:pt-24;
+  }
+
+  .docs-home-head {
+    @apply grid gap-3 pt-8 pb-8 lg:grid-cols-12 lg:items-end lg:gap-8 lg:pt-10 lg:pb-10;
+  }
+
+  /* The heading is the target of the area row and of links from other pages. */
+  .docs-home-head h2 {
+    @apply text-ink font-display m-0 scroll-mt-6 text-3xl leading-[1.12] font-medium tracking-[-0.015em] sm:text-[2.625rem] lg:col-span-7;
+  }
+
+  .docs-home-head p {
+    @apply text-ink-2 m-0 max-w-[34rem] text-base lg:col-span-4 lg:col-start-9;
+  }
+
+  .docs-home-section h3 {
+    @apply text-ink m-0 font-sans text-[17px] leading-snug font-semibold;
+  }
+
+  .docs-home-gloss {
+    @apply text-muted m-0 mt-0.5 text-sm leading-snug;
+  }
+
+  /* ---- Guides ---- */
+  .docs-home-start {
+    @apply grid gap-8 lg:grid-cols-12;
+  }
+
+  .docs-home-first {
+    @apply grid content-start gap-3 lg:col-span-5;
+  }
+
+  .docs-home-section .docs-home-first h3 {
+    @apply font-display text-[2rem] leading-[1.1] font-medium tracking-[-0.01em];
+  }
+
+  .docs-home-first a {
+    @apply decoration-line underline decoration-1 underline-offset-[5px] hover:decoration-current;
+  }
+
+  .docs-home-first p {
+    @apply text-ink-2 m-0 max-w-[30rem];
+  }
+
+  /* A ruled list: each page's name over its description. */
+  .docs-home-rows {
+    @apply m-0 list-none p-0;
+  }
+
+  .docs-home-rows li {
+    @apply border-line grid gap-1 border-t pt-3.5 pb-4;
+  }
+
+  .docs-home-rows li > a {
+    @apply text-ink decoration-line justify-self-start font-semibold underline decoration-1 hover:decoration-current;
+  }
+
+  .docs-home-rows span {
+    @apply text-ink-2 text-[14.5px] leading-normal;
+  }
+
+  .docs-home-rows span a {
+    @apply text-accent underline;
+  }
+
+  .docs-home-rows code {
+    @apply bg-panel border-line rounded-xs border px-[5px] py-px text-[0.875em];
+  }
+
+  .docs-home-start-rest {
+    @apply grid gap-x-8 sm:grid-cols-2 lg:col-span-6 lg:col-start-7;
+    grid-auto-rows: min-content;
+  }
+
+  .docs-home-more {
+    @apply mt-12 grid gap-x-8 gap-y-10 md:grid-cols-3;
+  }
+
+  .docs-home-more h3 {
+    @apply pb-3;
+  }
+
+  /* ---- Visualizations: one specimen per section ---- */
+  .docs-home-cells {
+    @apply grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-14 min-[700px]:grid-cols-2 min-[1100px]:grid-cols-3 lg:gap-x-8;
+  }
+
+  .docs-home-cell {
+    @apply min-w-0;
+  }
+
+  /* Four ticks, as the cell is four of the page's twelve columns. */
+  .docs-home-cell-rule {
+    background-size: calc((100% - 1px) / 4) 100%;
+  }
+
+  .docs-home-cell-chart.tile.demo {
+    @apply mt-4 mb-4;
+  }
+
+  /* The section's pages as one line of text, a comma between names. */
+  .docs-home-run {
+    @apply text-muted m-0 mt-2.5 list-none p-0 text-[15px] leading-[1.75];
+  }
+
+  .docs-home-run li {
+    @apply inline;
+  }
+
+  .docs-home-run li:not(:last-child)::after {
+    content: ", ";
+  }
+
+  .docs-home-run a,
+  .docs-home-index a {
+    @apply text-ink decoration-line underline decoration-1 hover:decoration-current;
+  }
+
+  /* ---- Building blocks and Reference: indexes under an ink rule ---- */
+  .docs-home-blocks {
+    @apply grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-3 lg:grid-cols-5;
+  }
+
+  .docs-home-index {
+    @apply border-line-strong min-w-0 border-t pt-3.5;
+  }
+
+  .docs-home-index ul {
+    @apply m-0 mt-3 list-none p-0;
+  }
+
+  .docs-home-index li {
+    @apply py-[3px] text-[15px] leading-snug;
+    break-inside: avoid;
+  }
+
+  /* Spec, the long one, runs in columns beside API; Tokens and the machine-readable
+     pages stack in the last three columns. */
+  .docs-home-reference {
+    @apply grid gap-x-8 gap-y-10 lg:grid-cols-12;
+  }
+
+  .docs-home-index[data-section="spec"] ul {
+    @apply columns-2 gap-x-8 sm:columns-3;
+  }
+
+  @variant lg {
+    .docs-home-index[data-section="spec"] {
+      @apply col-span-6 row-span-2;
+    }
+
+    .docs-home-index[data-section="api"] {
+      @apply col-span-3 row-span-2;
+    }
+
+    .docs-home-index[data-section="tokens"],
+    .docs-home-index[data-section="machine-readable"] {
+      @apply col-span-3 col-start-10;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .docs-home-first a,
+  .docs-home-rows li > a,
+  .docs-home-run a,
+  .docs-home-index a {
+    transition: text-decoration-color 150ms ease-out;
+  }
+}

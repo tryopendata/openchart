@@ -1,13 +1,57 @@
 ---
-/** The docs home: every area with its sections and pages. */
-import { site } from "../../config";
+/**
+ * The docs home: what OpenChart is, shown as one spec printed beside the chart
+ * it draws, then every area with its sections and pages. Guides lead with the
+ * first page a new reader needs; Visualizations are filed by the question each
+ * section answers, each with one chart as its specimen; Building
+ * blocks and Reference are indexes. Every published page is linked from here
+ * (the build test checks), and the page lists derive from the collections.
+ * The page's own words are in components/docs/home/home-copy.ts; scripts/site.ts
+ * wires the spec panel's Copy button, so the page takes no island or script of its own.
+ */
+import Demo from "../../components/demo/Demo.astro";
+import {
+  areaSummaries,
+  blockGlosses,
+  LEAD_DEMO,
+  visualizationCells,
+} from "../../components/docs/home/home-copy";
+import { leadSpecGroups } from "../../components/docs/home/home-data";
+import { cellTile } from "../../components/docs/home/home-tiles";
+import { specPanel } from "../../components/docs/home/spec-panel";
+import { tileChartHtml } from "../../components/shared/tiles/tile-markup";
+import { DOCS_HOME, site, type VisualizationSectionId } from "../../config";
+import { getDemo } from "../../demos/registry";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { allPages } from "../../lib/collection";
+import { pageSharedHashes } from "../../lib/demo/shared-values";
 import { docsAreasNav } from "../../lib/docs";
+import type { AreaId, NavArea, NavSection } from "../../lib/docs-types";
+import "../../styles/tiles.css";
+import "../../styles/docs-home.css";
 
 const pages = (await allPages()).map((entry) => entry.page);
 const descriptions = new Map(pages.map((page) => [page.id, page.description]));
 const areas = docsAreasNav(pages);
+const area = (id: AreaId): NavArea | undefined => areas.find((candidate) => candidate.id === id);
+const pageCount = (sections: readonly NavSection[]) =>
+  sections.reduce((count, section) => count + section.items.length, 0);
+
+const guides = area("guides");
+const start = guides?.sections.find((section) => section.id === "get-started");
+const first = start?.items.find((item) => item.href === DOCS_HOME);
+const startRest = start?.items.filter((item) => item !== first) ?? [];
+const moreGuides = guides?.sections.filter((section) => section !== start) ?? [];
+const visualizations = area("visualizations");
+const blocks = area("building-blocks");
+const reference = area("reference");
+
+const panel = await specPanel(getDemo(LEAD_DEMO).spec, leadSpecGroups(pages));
+const pageShared = pageSharedHashes(Astro.locals);
+const cellChart = (section: string) => {
+  const { demo, options } = cellTile(section as VisualizationSectionId);
+  return { demo, html: tileChartHtml(demo, pageShared, options) };
+};
 ---
 
 <BaseLayout
@@ -15,28 +59,210 @@ const areas = docsAreasNav(pages);
   description={`Guides, visualizations, building blocks and reference for ${site.name}.`}
   path="/docs/"
 >
-  <div class="prose mx-auto max-w-4xl px-6 py-10">
-    <h1>Documentation</h1>
-    <p>
-      Every page here is also served as Markdown, and <a href="/llms.txt">llms.txt</a> lists them
-      all.
-    </p>
-    {areas.map((area) => (
-      <section aria-labelledby={`area-${area.id}`}>
-        <h2 id={`area-${area.id}`}>{area.label}</h2>
-        {area.sections.map((section) => (
-          <section aria-labelledby={`section-${section.id}`}>
-            <h3 id={`section-${section.id}`}>{section.label}</h3>
-            <ul>
-              {section.items.map((item) => (
+  <div class="docs-home">
+    <header class="docs-home-mast">
+      <h1 class="docs-home-title">{site.name} documentation</h1>
+      <div class="docs-home-intro">
+        <p>
+          Write a JSON spec and get a finished chart, table or map, in React, Vue, Svelte or plain
+          JavaScript.
+        </p>
+        <div class="docs-home-actions">
+          <a class="btn btn-primary" href={DOCS_HOME}>
+            Get started
+          </a>
+          <a class="btn" href="#area-visualizations">
+            Browse the visualizations
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <div class="docs-home-lead">
+      <div class="rule-axis" aria-hidden="true"></div>
+      <div class="docs-home-lead-body">
+        <div class="docs-home-lead-chart">
+          <Demo id={LEAD_DEMO} tabs={false} />
+        </div>
+        <div class="docs-home-spec" data-docs-home-spec={LEAD_DEMO} data-pagefind-ignore>
+          <div class="docs-home-spec-bar">
+            <h2 class="docs-home-spec-name">The spec</h2>
+            <button type="button" class="copy-button" hidden data-docs-home-copy>
+              Copy
+            </button>
+            <span
+              class="sr-only"
+              role="status"
+              aria-live="polite"
+              data-docs-home-copy-status
+            ></span>
+          </div>
+          <style set:html={panel.css} />
+          {panel.blocks.map((block) => (
+            <div class="docs-home-spec-block">
+              <Fragment set:html={block.html} />
+              <a href={block.href}>{block.label}</a>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <nav class="docs-home-areas" aria-label="Documentation areas">
+      {areas.map((entry) => (
+        <a href={`#area-${entry.id}`}>
+          <span class="docs-home-area-name">{entry.label}</span>
+          <span class="docs-home-area-count">{pageCount(entry.sections)} pages</span>
+          <span class="docs-home-area-summary">{areaSummaries[entry.id]}</span>
+        </a>
+      ))}
+    </nav>
+
+    {guides && (
+      <section class="docs-home-section" aria-labelledby="area-guides">
+        <div class="rule-axis" aria-hidden="true"></div>
+        <div class="docs-home-head">
+          <h2 id="area-guides">{guides.label}</h2>
+          <p>{areaSummaries.guides}</p>
+        </div>
+        {start && (
+          <div class="docs-home-start">
+            {first && (
+              <div class="docs-home-first">
+                <h3>
+                  <a href={first.href}>{first.label}</a>
+                </h3>
+                <p>{descriptions.get(first.id)}</p>
+              </div>
+            )}
+            <ul class="docs-home-rows docs-home-start-rest" role="list">
+              {startRest.map((item) => (
                 <li>
-                  <a href={item.href}>{item.label}</a>: {descriptions.get(item.id)}
+                  <a href={item.href}>{item.label}</a>
+                  <span>{descriptions.get(item.id)}</span>
                 </li>
               ))}
             </ul>
-          </section>
-        ))}
+          </div>
+        )}
+        <div class="docs-home-more">
+          {moreGuides.map((section) => (
+            <section aria-labelledby={`section-${section.id}`}>
+              <h3 id={`section-${section.id}`}>{section.label}</h3>
+              <ul class="docs-home-rows" role="list">
+                {section.items.map((item) => (
+                  <li>
+                    <a href={item.href}>{item.label}</a>
+                    <span>{descriptions.get(item.id)}</span>
+                  </li>
+                ))}
+                {section.id === "agents" && (
+                  <li>
+                    <span>
+                      Every docs page is also served as Markdown, at its address with{" "}
+                      <code>.md</code> in place of the last slash. <a href="/llms.txt">llms.txt</a>{" "}
+                      lists them all and <a href="/llms-full.txt">llms-full.txt</a> holds every page
+                      in one file.
+                    </span>
+                  </li>
+                )}
+              </ul>
+            </section>
+          ))}
+        </div>
       </section>
-    ))}
+    )}
+
+    {visualizations && (
+      <section class="docs-home-section" aria-labelledby="area-visualizations">
+        <div class="rule-axis" aria-hidden="true"></div>
+        <div class="docs-home-head">
+          <h2 id="area-visualizations">{visualizations.label}</h2>
+          <p>{areaSummaries.visualizations}</p>
+        </div>
+        <div class="docs-home-cells">
+          {visualizations.sections.map((section) => {
+            const chart = cellChart(section.id);
+            return (
+              <section class="docs-home-cell" aria-labelledby={`section-${section.id}`}>
+                <div class="rule-axis docs-home-cell-rule" aria-hidden="true" />
+                <div
+                  class="docs-home-cell-chart tile demo"
+                  data-demo={`docs-home-${chart.demo}`}
+                  data-demo-entrance
+                  inert
+                  aria-hidden="true"
+                  set:html={chart.html}
+                />
+                <h3 id={`section-${section.id}`}>{section.label}</h3>
+                <p class="docs-home-gloss">
+                  {visualizationCells[section.id as VisualizationSectionId].question}
+                </p>
+                <ul class="docs-home-run" role="list">
+                  {section.items.map((item) => (
+                    <li>
+                      <a href={item.href}>{item.label}</a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
+    {blocks && (
+      <section class="docs-home-section" aria-labelledby="area-building-blocks">
+        <div class="rule-axis" aria-hidden="true"></div>
+        <div class="docs-home-head">
+          <h2 id="area-building-blocks">{blocks.label}</h2>
+          <p>{areaSummaries["building-blocks"]}</p>
+        </div>
+        <div class="docs-home-blocks">
+          {blocks.sections.map((section) => (
+            <section class="docs-home-index" aria-labelledby={`section-${section.id}`}>
+              <h3 id={`section-${section.id}`}>{section.label}</h3>
+              <p class="docs-home-gloss">{blockGlosses[section.id as keyof typeof blockGlosses]}</p>
+              <ul role="list">
+                {section.items.map((item) => (
+                  <li>
+                    <a href={item.href}>{item.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {reference && (
+      <section class="docs-home-section" aria-labelledby="area-reference">
+        <div class="rule-axis" aria-hidden="true"></div>
+        <div class="docs-home-head">
+          <h2 id="area-reference">{reference.label}</h2>
+          <p>{areaSummaries.reference}</p>
+        </div>
+        <div class="docs-home-reference">
+          {reference.sections.map((section) => (
+            <section
+              class="docs-home-index"
+              data-section={section.id}
+              aria-labelledby={`section-${section.id}`}
+            >
+              <h3 id={`section-${section.id}`}>{section.label}</h3>
+              <ul role="list">
+                {section.items.map((item) => (
+                  <li>
+                    <a href={item.href}>{item.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
+    )}
   </div>
 </BaseLayout>
