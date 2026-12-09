@@ -83,6 +83,7 @@ Tag: map-gallery-phase-2
 - Phase 2 wall row [congressional wide, Austin] placed before population-world-map. Gate: lint, check, test (2,343), build (1,018).
 - Final review (opus, d7a9fc9c..phase-2): Clean.
 - Live check: the congressional map's linear ramp left most districts in the palest band and its continuous-key labels overlapped. Switched to quantile classes; the test now asserts no class holds more than twice its share (fails on the linear ramp). Full gate: lint, check, test (2,343), build (1,018), e2e (1,084).
+- Follow-ups closed before merge: engine region tooltips now use each tooltip channel's own `format` (election demo drops its text workaround); `foldTargets` records every path an object appears at, so `splitSharedValues` folds repeats (congressional demo drops its shallow copy); PresetScrub test disables ScrollTrigger after the file. County tiles left as is: integer path data, about 65 KB brotli on the wire. Root gate and site gate green; one e2e flake (`blog.spec.ts:160`, 1px on a table post, about 2 in 35 runs) predates the branch.
 
 ## Follow-ups
 
