@@ -5,7 +5,9 @@ import { resolveMapColorScale } from '../color-scale';
 import { compileGeoMap } from '../compile-geo-map';
 import { colorRegions, MAP_OPTIONS, pointRegions, RAMP_COLORS } from './fixtures/color-regions';
 
-const [low, , high] = RAMP_COLORS;
+const [low, mid, high] = RAMP_COLORS;
+// Three colors over the bounded [0, 100] domain: breaks at 100/3 and 200/3.
+const [lowBreak, highBreak] = [33.3333333333, 66.6666666667];
 
 function classBreaks(scale: ScaleConfig, values = [0, 30, 50]) {
   const channel = {
@@ -30,14 +32,16 @@ it('uses either finite quantize bound and preserves an authored domain', () => {
     partial: classBreaks({ ...bounds, domain: [10] }),
     tidy: classBreaks({ domainMax: 0.09 }, [0, 0.01, 0.03]),
   }).toEqual({
-    lower: [0],
-    upper: [50],
+    // Three authored colors give three classes. Where the nice ladder lands on
+    // two, the breaks are min + (i + 1) * (max - min) / 3.
+    lower: [-16.6666666667, 16.6666666667],
+    upper: [33.3333333333, 66.6666666667],
     both: [0, 50],
-    upperWithInvalidLower: [50],
-    lowerWithInvalidUpper: [0],
-    authored: [50],
+    upperWithInvalidLower: [33.3333333333, 66.6666666667],
+    lowerWithInvalidUpper: [-16.6666666667, 16.6666666667],
+    authored: [25, 50],
     partial: [20, 40],
-    tidy: [0.05],
+    tidy: [0.03, 0.06],
   });
 });
 
@@ -101,10 +105,17 @@ it('uses bounded quantize classes for feature and point paint, legends and color
   });
   const classes = (key: NonNullable<typeof layout.colorKeys>['features']) =>
     key?.classes.map(({ lower, upper, color, count }) => [lower, upper, color, count]);
-  const expectedLegend = { ticks: [[50, '50']], colors: [low, high] };
+  const expectedLegend = {
+    ticks: [
+      [lowBreak, '33.33'],
+      [highBreak, '66.67'],
+    ],
+    colors: [low, mid, high],
+  };
   const expectedClasses = [
-    [undefined, 50, low, 2],
-    [50, undefined, high, 1],
+    [undefined, lowBreak, low, 2],
+    [lowBreak, highBreak, mid, 1],
+    [highBreak, undefined, high, 0],
   ];
   expect({
     features: layout.features.map(({ id, fill, binIndex }) => [id, fill, binIndex]),
@@ -115,12 +126,12 @@ it('uses bounded quantize classes for feature and point paint, legends and color
     features: [
       ['FR', low, 0],
       ['DE', low, 0],
-      ['PL', high, 1],
+      ['PL', mid, 1],
     ],
     points: [
       ['Paris', low],
       ['Berlin', low],
-      ['Warsaw', high],
+      ['Warsaw', mid],
     ],
     legends: [expectedLegend, expectedLegend],
     keys: [expectedClasses, expectedClasses],
@@ -169,20 +180,24 @@ it('freezes bounded feature and point classes during playback and static samplin
     ),
   }).toEqual({
     breaks: [
-      [[50], [50]],
-      [[50], [50]],
+      [
+        [lowBreak, highBreak],
+        [lowBreak, highBreak],
+      ],
+      [
+        [lowBreak, highBreak],
+        [lowBreak, highBreak],
+      ],
     ],
+    // Values at t = 0, 0.5, 1 are [0, 20, 40], [0, 35, 45] and [0, 50, 50].
     playback: [
-      { regions: { FR: low, DE: low, PL: low }, points: { Paris: low, Berlin: low, Warsaw: low } },
-      { regions: { FR: low, DE: low, PL: low }, points: { Paris: low, Berlin: low, Warsaw: low } },
-      {
-        regions: { FR: low, DE: high, PL: high },
-        points: { Paris: low, Berlin: high, Warsaw: high },
-      },
+      { regions: { FR: low, DE: low, PL: mid }, points: { Paris: low, Berlin: low, Warsaw: mid } },
+      { regions: { FR: low, DE: mid, PL: mid }, points: { Paris: low, Berlin: mid, Warsaw: mid } },
+      { regions: { FR: low, DE: mid, PL: mid }, points: { Paris: low, Berlin: mid, Warsaw: mid } },
     ],
     staticFills: [
-      [low, low, low],
-      [low, low, low],
+      [low, low, mid],
+      [low, low, mid],
     ],
   });
 });

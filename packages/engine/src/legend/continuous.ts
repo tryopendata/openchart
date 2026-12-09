@@ -29,6 +29,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { tickStep } from 'd3-array';
 import { scaleQuantile } from 'd3-scale';
+import { THEME_SCHEME } from '../compile/spec-sugar';
 import { resolveThemeScheme } from '../compile/theme-scheme';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
@@ -271,7 +272,9 @@ export function packContinuousLegendLabels(
  * `tickStep` picks the 1/2/5-times-a-power-of-ten step an axis would use, so
  * the class boundaries read as "20, 40, 60" rather than "17.4, 34.8, 52.2".
  * The class count therefore floats by one either way -- a nice break is worth
- * more to the reader than an exact class count.
+ * more to the reader than an exact class count. With `exactCount` (the author
+ * listed one color per class) a ladder that misses the count falls back to
+ * equal intervals, so no authored color is dropped.
  *
  * A diverging ramp over a domain that straddles zero is classed symmetrically
  * instead: an odd number of classes with the middle one centered on 0, so the
@@ -282,6 +285,7 @@ function niceQuantizeBreaks(
   domainMax: number,
   binCount: number,
   diverging: boolean,
+  exactCount: boolean,
 ): number[] {
   if (!(domainMax > domainMin)) return [];
 
@@ -311,7 +315,30 @@ function niceQuantizeBreaks(
     step = coarserNiceStep(step);
     breaks = quantizeBreaksForStep(domainMin, domainMax, step);
   }
+  if (exactCount && breaks.length + 1 !== binCount) {
+    return equalIntervalBreaks(domainMin, domainMax, binCount);
+  }
   return breaks;
+}
+
+/**
+ * d3 `scaleQuantize` classing: `binCount` equal intervals over [min, max]. The
+ * domain is not niced first, so every break stays strictly inside it.
+ */
+function equalIntervalBreaks(domainMin: number, domainMax: number, binCount: number): number[] {
+  if (!(domainMax > domainMin)) return [];
+  const width = (domainMax - domainMin) / binCount;
+  return Array.from({ length: binCount - 1 }, (_, i) => tidyBreak(domainMin + (i + 1) * width));
+}
+
+/**
+ * True when the author listed the class colors in `scale.range`. A `scheme`
+ * expanded by `expandChannelSugar` also lands in `range` but carries the
+ * `THEME_SCHEME` stamp; those keep the nice classing they always had.
+ */
+function hasAuthoredRange(channel: EncodingChannel): boolean {
+  const scale = channel.scale;
+  return scale !== undefined && Array.isArray(scale.range) && !(THEME_SCHEME in scale);
 }
 
 /** Interior multiples of `step` strictly inside (min, max). */
@@ -353,13 +380,18 @@ function resolveBinBreaks(
       .range(Array.from({ length: binCount }, (_, i) => i));
     return scale.quantiles();
   }
-  // quantize (the default): evenly spaced, round breaks across the
-  // (possibly explicit) domain.
+  // quantize (the default): evenly spaced breaks across the (possibly
+  // explicit) domain, on round numbers unless the author set `nice: false`.
+  // A diverging ramp straddling zero keeps its symmetric classing either way.
   const explicitDomain = channel.scale?.domain as [number, number] | undefined;
   const [valuesMin, valuesMax] = extent(values);
   const domainMin = explicitDomain?.[0] ?? valuesMin;
   const domainMax = explicitDomain?.[1] ?? valuesMax;
-  return niceQuantizeBreaks(domainMin, domainMax, binCount, diverging);
+  const straddlesZero = diverging && domainMin < 0 && domainMax > 0;
+  if (channel.scale?.nice === false && !straddlesZero) {
+    return equalIntervalBreaks(domainMin, domainMax, binCount);
+  }
+  return niceQuantizeBreaks(domainMin, domainMax, binCount, diverging, hasAuthoredRange(channel));
 }
 
 /** Class count a channel asks for: explicit range or threshold domain, else the default. */
@@ -375,8 +407,9 @@ function resolveBinCount(channel: EncodingChannel): number {
  * Build the class scale for a binned color channel.
  *
  * `colors` is the ramp to sample class colors from; `binCount` is the class
- * count the channel asked for (the quantize path may return one class more or
- * fewer to land on round breaks).
+ * count the channel asked for. The default quantize path may return one class
+ * more or fewer to land on round breaks; an authored range or `nice: false`
+ * gets exactly `binCount`.
  */
 export function buildClassScale(
   values: number[],
