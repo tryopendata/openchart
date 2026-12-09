@@ -8,7 +8,12 @@ The page is `src/pages/playground/index.astro`. Its script is `src/scripts/playg
 
 | File | Owns |
 | --- | --- |
-| `src/scripts/playground/index.ts` | Wiring only: loads the first text, then runs check, render, share and draft steps on edits |
+| `src/scripts/playground/index.ts` | Wiring only: loads the first text, then runs the check and share steps on edits and connects the controls |
+| `page.ts` | The page's contract elements, its state and the modules the steps share |
+| `check-step.ts` | Checks the editor text, saves the draft, renders or marks the render stale, lists problems, and adds the spec to a mount failure's Report link |
+| `stage-controls.ts` | Dark mode, the theme toggle and the width, each redrawing the last good render |
+| `share-address.ts` | Rewrites the address to a `#spec=` link after an edit, keeping `theme` and `renderer`; Copy link |
+| `usage-report.ts` | The four analytics events, sent once per load or once per problem code |
 | `toolbar.ts` | The toolbar's buttons, the theme toggle and the width control, reporting clicks to handlers |
 | `load-source.ts` | Picks the first text (`#spec=`, `#json=`, `?src=`, draft, sample), fetches `?src=` within its limits, reads `theme` and `renderer` |
 | `link-codec.ts` | Encodes and decodes `#spec=` and `#json=` payloads; stops inflating at 5 MB |
@@ -18,7 +23,8 @@ The page is `src/pages/playground/index.astro`. Its script is `src/scripts/playg
 | `json-locate.ts` | Maps a validation pointer to a range in the authored text |
 | `stage.ts` | Mounts a checked spec with `mountDemo`, keeps the last good render, marks it stale |
 | `problems-list.ts` | Renders problems and warnings as text; a problem with a range selects it in the editor |
-| `editor.ts` | The textarea behind `EditorHandle` |
+| `editor.ts` | `createEditor`: the textarea behind `EditorHandle` at once, swapped for CodeMirror when its chunk loads, kept if it fails; the Cmd/Ctrl+S and Cmd/Ctrl+Enter shortcuts |
+| `editor-codemirror.ts` | The CodeMirror editor (lazy chunk): JSON mode, problem underlines through `@codemirror/lint`, a theme from the site tokens |
 | `types.ts` | Shapes shared by the modules |
 | `src/lib/playground-templates.ts` | The templates embedded in the page, read from the demo registry |
 | `src/integrations/playground-csp.ts` | Writes the page's Content-Security-Policy into `dist/_headers` |
@@ -48,6 +54,7 @@ The address bar keeps `?src=` until the reader edits or picks a template. Then `
 | `?src=` body | 5 MB, counted as it streams | `MAX_SOURCE_BYTES` in `load-source.ts` |
 | `?src=` wait | 10 s | `SOURCE_TIMEOUT_MS` in `load-source.ts` |
 | Debounces | 250 ms check, 500 ms share | `index.ts` |
+| Up-front script | about 45 KB gzipped; CodeMirror (about 109 KB) loads after first paint | the build tests |
 
 ## Security model
 
@@ -65,7 +72,7 @@ The e2e tests and the docs select these.
 
 | Element | Selector |
 | --- | --- |
-| Editor | `textarea#playground-editor`, `aria-label="Spec JSON"`, `aria-busy` until loaded |
+| Editor | `#playground-editor`, `aria-label="Spec JSON"`, `aria-busy` until loaded: the textarea at first, then CodeMirror's editable element. Tests reach it through `e2e/playground-editor.ts`, never textarea-only calls |
 | Stage | `[data-playground-stage]`, with `data-stale` when stale and `data-dark="true"` or `"false"` for the mode it rendered in |
 | Problems | `[data-playground-problems]`, one `[data-problem-code="<code>"]` per problem; a problem with a range is a `button` |
 | Toolbar | `button[data-action="format" \| "copy-link" \| "download" \| "replay" \| "dark" \| "templates" \| "theme"]` |
@@ -96,6 +103,7 @@ A property is a code or a kind, never text from the reader.
 | Unit tests for each module | `src/scripts/playground/*.test.ts`; `check-spec-parity.test.ts` compares `checkSpec` with the compilers on every registry demo |
 | Link recipes and example links in the docs | `link-codec-recipes.test.ts`, with fixtures in `fixtures/` |
 | The CSP block | `src/integrations/playground-csp.test.ts`, then `tests/build.test.ts` checks every inline script's hash against the built `_headers`, and `tests/deploy.test.mjs` checks the header on `/playground/` only |
-| Browser behavior | `e2e/playground.spec.ts`, `e2e/playground-security.spec.ts`, `e2e/playground-controls.spec.ts`, `e2e/playground-demo-links.spec.ts`, `e2e/playground-analytics.spec.ts`, `e2e/playground-wiring.spec.ts`, `e2e/playground-editor.ts` (how specs reach the editor) |
+| Browser behavior | `e2e/playground.spec.ts`, `e2e/playground-security.spec.ts`, `e2e/playground-controls.spec.ts`, `e2e/playground-demo-links.spec.ts`, `e2e/playground-analytics.spec.ts`, `e2e/playground-wiring.spec.ts`, `e2e/playground-editor.spec.ts` (CodeMirror: lazy load, diagnostics, shortcuts, fallback when the chunk fails), and `e2e/playground-editor.ts`, the helper every spec uses to reach the editor |
+| Every demo links to the playground | `tests/build.test.ts`: each non-hero toolbar has the link and its `src` file exists |
 
 Run one unit file with `bunx vitest run src/scripts/playground/<file>`. Run an e2e file after `bunx astro build` with `PORT_E2E=$(free-port 4400) bunx playwright test e2e/<file> --project=desktop`.
