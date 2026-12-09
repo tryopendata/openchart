@@ -66,9 +66,8 @@ test("the address rewrite after an edit keeps theme=site and drops src", async (
 
 test("the width control offers Fit, 360, 600 and 720, fits by default, and holds the render to the chosen width", async ({
   page,
-  isMobile,
 }) => {
-  test.skip(isMobile, "a phone's stage column is narrower than every width on offer");
+  // Wide enough that the fitted render is wider than the two smaller choices.
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(specLink(lineSpecText("Sized line")));
   await expect(renderedChart(page)).toBeVisible();
@@ -93,6 +92,7 @@ test("the width control offers Fit, 360, 600 and 720, fits by default, and holds
 
 test("the width choice is not kept across a reload", async ({ page }) => {
   await page.goto(specLink(lineSpecText("Reloaded line")));
+  await expect(renderedChart(page)).toBeVisible();
   await widthSelect(page).selectOption("360");
   await expect(stage(page)).toHaveCSS("max-width", "360px");
   await page.reload();

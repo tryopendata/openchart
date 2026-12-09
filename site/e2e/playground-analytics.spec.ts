@@ -134,14 +134,12 @@ async function captureEvents(page: Page): Promise<Sent[]> {
     Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
   });
   await page.context().route(`${host}/**`, (route) => servePostHog(route, sent));
-  await page
-    .context()
-    .route("https://api.github.com/**", (route) =>
-      route.fulfill({
-        json: { stargazers_count: 0 },
-        headers: { "access-control-allow-origin": "*" },
-      }),
-    );
+  await page.context().route("https://api.github.com/**", (route) =>
+    route.fulfill({
+      json: { stargazers_count: 0 },
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  );
   return sent;
 }
 
@@ -160,8 +158,6 @@ const problem = (page: Page, code: string) =>
 async function delivered(sent: Sent[], event: string, count = 1) {
   await expect.poll(() => named(sent, event).length, delivery).toBeGreaterThanOrEqual(count);
 }
-
-test.skip(({ isMobile }) => isMobile, "desktop Chromium only");
 
 test.use({
   userAgent:
