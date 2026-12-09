@@ -602,6 +602,50 @@ describe('computeTrendLine', () => {
   });
 });
 
+describe('default trend line on category axes (#180)', () => {
+  const states = Array.from({ length: 12 }, (_, i) => `State ${i}`);
+  const dotPlot = (
+    markDef: NormalizedChartSpec['markDef'] = { type: 'point' },
+  ): NormalizedChartSpec => ({
+    ...makeBasicScatterSpec(),
+    markDef,
+    data: states.map((state, i) => ({ state, v: 10 + ((i * 7) % 13) })),
+    encoding: {
+      x: { field: 'v', type: 'quantitative' },
+      y: { field: 'state', type: 'nominal' },
+    },
+  });
+  const hasLine = (spec: NormalizedChartSpec) =>
+    scatterRenderer(
+      spec,
+      computeScales(spec, chartArea, spec.data),
+      chartArea,
+      fullStrategy,
+      undefined as never,
+    ).some((m) => m.type === 'line');
+
+  it('draws no default trend line on a dot plot with nominal y', () => {
+    expect(hasLine(dotPlot())).toBe(false);
+  });
+
+  it('draws no default trend line with nominal x and quantitative y', () => {
+    const spec = dotPlot();
+    spec.encoding = {
+      x: { field: 'state', type: 'nominal' },
+      y: { field: 'v', type: 'quantitative' },
+    };
+    expect(hasLine(spec)).toBe(false);
+  });
+
+  it('still draws an explicit trendline: true on a dot plot', () => {
+    expect(hasLine(dotPlot({ type: 'point', trendline: true }))).toBe(true);
+  });
+
+  it('still draws by default on quantitative x and y', () => {
+    expect(hasLine(makeBasicScatterSpec())).toBe(true);
+  });
+});
+
 describe('trendline opt-out', () => {
   it('renders a trend line by default', () => {
     const spec = makeBasicScatterSpec();

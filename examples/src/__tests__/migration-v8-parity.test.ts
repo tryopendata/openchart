@@ -53,6 +53,7 @@ import {
 } from '../../../packages/engine/src/compile';
 import { migrateSpecV8 } from '../../../packages/engine/src/migration/v8';
 import {
+  APPROVED_9_14_1_LAYOUT,
   APPROVED_AXIS_TITLE_LAYOUT,
   APPROVED_B3_MAP_LAYOUT,
   APPROVED_DUAL_AXIS_SHARED_PLOT,
@@ -1348,6 +1349,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_MAP_KEY_PLACEMENT),
       ...Object.entries(APPROVED_AXIS_TITLE_LAYOUT),
       ...Object.entries(APPROVED_ENDPOINT_TOP_SWEEP),
+      ...Object.entries(APPROVED_9_14_1_LAYOUT),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       expect(result, key).toBeDefined();
@@ -1361,6 +1363,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           // #146/#151 arc fixes and later B3/C7 reservations can supersede an older path.
           // The new approval still guards the original v8 value and final v9 value.
           const latestPair =
+            APPROVED_9_14_1_LAYOUT[key]?.changes[category]?.[path] ??
             APPROVED_CATEGORICAL_Y_ORDER[key]?.changes[category]?.[path] ??
             APPROVED_ARC_LAYOUT[key]?.changes[category]?.[path] ??
             APPROVED_C7_ATTRIBUTION[key]?.changes[category]?.[path] ??
@@ -1381,6 +1384,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_C7_ATTRIBUTION),
       ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
+      ...Object.entries(APPROVED_9_14_1_LAYOUT),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       const before = flatten(result.signature.style);
@@ -1454,6 +1458,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
                 ...APPROVED_B3_MAP_LAYOUT[`${result.name} @${result.width}`]?.style,
                 ...APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`]?.style,
                 ...APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`]?.style,
+                ...APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`]?.style,
               }).some(
                 ([path, pair]) => path === diff.path && pair[0] === diff.v8 && pair[1] === diff.v9,
               ),
@@ -1477,6 +1482,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           APPROVED_MAP_KEY_PLACEMENT[`${result.name} @${result.width}`],
           APPROVED_AXIS_TITLE_LAYOUT[`${result.name} @${result.width}`],
           APPROVED_ENDPOINT_TOP_SWEEP[`${result.name} @${result.width}`],
+          APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`],
         ];
         const unexpected: Record<string, unknown> = {};
         for (const [category, delta] of Object.entries(result.geometry ?? {})) {

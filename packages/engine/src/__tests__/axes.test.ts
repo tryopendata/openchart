@@ -2,6 +2,7 @@ import type { AxisTick, Encoding, LayoutStrategy } from '@opendata-ai/openchart-
 import { estimateTextWidth, maxRotatedLabelWidth, resolveTheme } from '@opendata-ai/openchart-core';
 import { scaleLinear, scaleLog } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
+import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAxes, effectiveDensity, thinTicksUntilFit, ticksOverlap } from '../layout/axes';
 import { buildContinuousTicks } from '../layout/axes/ticks';
@@ -1670,4 +1671,103 @@ it('separates two categorical endpoint labels in a compressed plot without movin
   expect((a.labelPosition ?? a.position) + half(a) + 5).toBeLessThanOrEqual(
     (b.labelPosition ?? b.position) - half(b),
   );
+});
+
+// ---------------------------------------------------------------------------
+// Point chart with a nominal y (dot plot): every row is labeled when it fits
+// (#181). Only labels that really collide are thinned.
+// ---------------------------------------------------------------------------
+
+describe('dot plot y-axis labels every row that fits (#181)', () => {
+  const states: [string, number, string][] = [
+    ['Minnesota', 79.3, 'MN'],
+    ['Nebraska', 78.3, 'NE'],
+    ['Wisconsin', 78.1, 'WI'],
+    ['North Dakota', 77.9, 'ND'],
+    ['Iowa', 77.9, 'IA'],
+    ['Illinois', 77.5, 'IL'],
+    ['South Dakota', 77.3, 'SD'],
+    ['Michigan', 76.8, 'MI'],
+    ['Kansas', 76.5, 'KS'],
+    ['Ohio', 75.6, 'OH'],
+    ['Indiana', 75.4, 'IN'],
+    ['Missouri', 75.2, 'MO'],
+  ];
+  const stateRows = states.map(([state, years, code]) => ({ state, years, code }));
+
+  function dotPlot(
+    rows: { state: string; years: number; code?: string }[],
+    axis: Record<string, unknown> = {},
+    axisTick = 12,
+  ) {
+    return {
+      mark: { type: 'point', trendline: false },
+      data: rows,
+      theme: { fonts: { sizes: { axisTick } } },
+      encoding: {
+        x: { field: 'years', type: 'quantitative' },
+        y: { field: 'state', type: 'nominal', sort: '-x', axis },
+      },
+    };
+  }
+
+  /** Adjacent drawn y labels sit at least one line of text apart. */
+  function expectNoVerticalOverlap(ticks: AxisTick[], fontSize: number) {
+    const positions = ticks.map((t) => t.position).sort((p, q) => p - q);
+    for (let i = 1; i < positions.length; i++) {
+      expect(positions[i] - positions[i - 1]).toBeGreaterThanOrEqual(fontSize * 1.2 - 1e-6);
+    }
+  }
+
+  for (const [width, height] of [
+    [640, 400],
+    [640, 300],
+  ]) {
+    it(`labels all 12 states at ${width}x${height}`, () => {
+      const layout = compileChart(dotPlot(stateRows), { width, height });
+      expect(layout.axes.y!.ticks.map((t) => t.label)).toEqual(states.map(([s]) => s));
+      expect(layout.axes.y!.gridlines).toHaveLength(12);
+    });
+  }
+
+  for (const axisTick of [12, 14]) {
+    for (const width of [330, 360, 680]) {
+      it(`labels every row without overlap at ${width}x400, axisTick ${axisTick}`, () => {
+        const layout = compileChart(dotPlot(stateRows, {}, axisTick), { width, height: 400 });
+        const ticks = layout.axes.y!.ticks;
+        expect(ticks).toHaveLength(12);
+        expectNoVerticalOverlap(ticks, axisTick);
+      });
+    }
+  }
+
+  it('still thins 60 categories on a 300px tall chart, without overlap', () => {
+    const rows = Array.from({ length: 60 }, (_, i) => ({ state: `Region ${i + 1}`, years: i }));
+    const layout = compileChart(dotPlot(rows), { width: 640, height: 300 });
+    const ticks = layout.axes.y!.ticks;
+    expect(ticks.length).toBeLessThan(60);
+    expect(ticks.length).toBeGreaterThanOrEqual(2);
+    expectNoVerticalOverlap(ticks, 12);
+  });
+
+  it('honors an explicit tickCount cap', () => {
+    const layout = compileChart(dotPlot(stateRows, { tickCount: 4 }), {
+      width: 640,
+      height: 400,
+    });
+    expect(layout.axes.y!.ticks.length).toBeLessThanOrEqual(4);
+  });
+
+  for (const axisTick of [12, 14]) {
+    it(`labels every labelField row apart at 360x400, axisTick ${axisTick}`, () => {
+      const layout = compileChart(dotPlot(stateRows, { labelField: 'code' }, axisTick), {
+        width: 360,
+        height: 400,
+      });
+      const ticks = layout.axes.y!.ticks;
+      expect(ticks).toHaveLength(12);
+      expect(ticks.every((t) => t.subtitle !== undefined)).toBe(true);
+      expectNoVerticalOverlap(ticks, axisTick);
+    });
+  }
 });

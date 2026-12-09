@@ -81,6 +81,10 @@ export function predictEndpointLabelsSize(
     theme.locale,
   );
   const xField = spec.encoding.x?.field ?? '';
+  // Unstacked highlights stack only their primary names; muted names take free gaps or drop.
+  const highlight = spec.highlight ?? [];
+  const stacksInColumn = (name: string) =>
+    isStackedArea(spec) || highlight.length === 0 || highlight.includes(name);
   const measureSide = (side: 'leading' | 'trailing') => {
     const content = namesOnly ? 'label' : resolveEndpointContent(config?.content, side);
     const rows = sideRows(side);
@@ -113,7 +117,7 @@ export function predictEndpointLabelsSize(
         measureText,
       );
       width = Math.max(width, entry.width);
-      height += entry.height + theme.spacing.endpointEntryGap;
+      if (stacksInColumn(name)) height += entry.height + theme.spacing.endpointEntryGap;
     }
     return { width, height };
   };
