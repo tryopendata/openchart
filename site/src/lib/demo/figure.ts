@@ -11,7 +11,7 @@ import { isChartSpec, isLayerSpec, isRaceSpec, isTableSpec } from "@opendata-ai/
 import type { DemoControls, DemoMountOptions, DemoSource } from "../../demos/types";
 import type { BlogFigure } from "./blog-figure";
 import { codeTabsHtml } from "./code-tabs";
-import { demoControlsHtml, embeddedStates } from "./controls";
+import { demoControlsHtml, demoStoryHtml, embeddedStates } from "./controls";
 import { demoDomId } from "./dom-id";
 import { escapeHtml } from "./escape-html";
 import { DEMO_ATTR, DEMO_CLASS } from "./markup";
@@ -303,7 +303,7 @@ function figurePlaygroundHref(figure: DemoFigure): string | undefined {
 
 /**
  * The complete demo for one spec: a `<div class="demo">` holding the published
- * figure (the stage, any reader controls, its caption, then on a blog post the
+ * figure (the stage, a scroll story's paragraphs, any reader controls, its caption, then on a blog post the
  * credit line) and, after it, the
  * embedded spec, any other states' specs and the code toolbar. The markup runs in reading order, so focus and screen readers
  * meet the chart, its caption, then the code.
@@ -327,7 +327,7 @@ export async function demoFigureHtml(figure: DemoFigure): Promise<string> {
   const controls = revealedFragment(demoControlsHtml(figure), figure);
   return [
     `<div class="demo not-prose" ${DEMO_ATTR.figure}="${escapeHtml(figure.id)}"${entrance}${ownTheme}${reveal}>`,
-    `<figure class="demo-figure">${stageHtml(figure, domId)}${controls}${captionHtml(figure)}${creditHtml(figure)}</figure>`,
+    `<figure class="demo-figure">${stageHtml(figure, domId)}${demoStoryHtml(figure)}${controls}${captionHtml(figure)}${creditHtml(figure)}</figure>`,
     spec,
     revealedFragment(code, figure),
     "</div>",

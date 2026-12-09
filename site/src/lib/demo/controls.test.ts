@@ -15,7 +15,12 @@ import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import { gdpRace } from "../../demos/change-over-time/race";
 import { fixtureBar } from "../../demos/fixtures/bar";
-import { editFixture, eventsFixture, statesFixture } from "../../demos/fixtures/controls";
+import {
+  editFixture,
+  eventsFixture,
+  statesFixture,
+  storyFixture,
+} from "../../demos/fixtures/controls";
 import { fixtureTable } from "../../demos/fixtures/table";
 import { basicGraph } from "../../demos/flow/graph";
 import { basicSankey } from "../../demos/flow/sankey";
@@ -127,6 +132,38 @@ describe("the controls bar", () => {
   it("writes no bar for a demo without controls", async () => {
     const demo = await render({ ...eventsFixture, controls: undefined });
     expect(demo.querySelector("[data-demo-controls]")).toBeNull();
+  });
+});
+
+describe("a scroll story", () => {
+  it("puts its paragraphs right after the stage, in step order, each holding its index", async () => {
+    const demo = await render(storyFixture);
+    const figure = demo.querySelector("figure");
+    expect([...(figure?.children ?? [])].map((child) => child.className)).toEqual([
+      "demo-stage",
+      "demo-story",
+      "demo-controls",
+      "figure-caption",
+    ]);
+    const steps = [...demo.querySelectorAll("[data-demo-story-step]")];
+    expect(steps.map((step) => step.getAttribute("data-demo-story-step"))).toEqual(["0", "1"]);
+    expect(steps.map(textOf)).toEqual([
+      "Inflation from 2019 to 2024.",
+      "The same line through 2021 only.",
+    ]);
+  });
+
+  it("ships its paragraphs visible and searchable, with no buttons", async () => {
+    const demo = await render(storyFixture);
+    const story = demo.querySelector("[data-demo-story]");
+    expect(story?.hasAttribute("hidden")).toBe(false);
+    expect(story?.closest("[data-pagefind-ignore]")).toBeNull();
+    expect(demo.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it("embeds each later step's spec the way states are embedded", async () => {
+    const script = textOf((await render(storyFixture)).querySelector("script[data-demo-states]"));
+    expect(JSON.parse(script)).toHaveLength(1);
   });
 });
 
@@ -259,6 +296,54 @@ describe("validateDemoControls", () => {
       expect(() =>
         validateDemoControls({ ...basicChoropleth, controls: mapStates(broken) }),
       ).toThrow(/state "California"/);
+    });
+  });
+
+  describe("on a scroll story", () => {
+    it("accepts a chart story and a map story", () => {
+      expect(() => validateDemoControls(storyFixture)).not.toThrow();
+      const zoomed = { ...basicChoropleth.spec, geo: { ...mapGeo(), focus: "06" } } as VizSpec;
+      const mapStory: DemoControls = {
+        story: { initialText: "US", steps: [{ text: "California", spec: zoomed }] },
+      };
+      expect(() => validateDemoControls({ ...basicChoropleth, controls: mapStory })).not.toThrow();
+    });
+
+    it.each([
+      [
+        "states",
+        { controls: { ...storyFixture.controls, states: statesFixture.controls?.states } },
+      ],
+      ["Replay", { controls: { ...storyFixture.controls, replay: true } }],
+      ["downloads", { controls: { ...storyFixture.controls, exports: ["svg"] } }],
+      ["edit mode", { mount: { interaction: "edit" } }],
+    ] satisfies Array<[string, Partial<DemoDef>]>)(
+      "rejects a story combined with %s",
+      (_label, overrides) => {
+        const validate = () => validateDemoControls({ ...storyFixture, ...overrides });
+        expect(validate).toThrow(InvalidDemoError);
+        expect(validate).toThrow(/fixtures\/story.*\n.*can't be combined/);
+      },
+    );
+
+    it("names the step whose spec fails validation", () => {
+      const broken = { mark: "line", data: [], encoding: {} } as unknown as VizSpec;
+      const demo: DemoDef = {
+        ...storyFixture,
+        controls: { story: { initialText: "All", steps: [{ text: "Broken step", spec: broken }] } },
+      };
+      expect(() => validateDemoControls(demo)).toThrow(
+        /fixtures\/story \(story step 1, "Broken step"\)/,
+      );
+    });
+
+    it("rejects a story on a race", () => {
+      const raceStory: DemoControls = {
+        story: { initialText: "Start", steps: [{ text: "Again", spec: gdpRace.spec }] },
+      };
+      expect(() => validateDemoControls({ ...gdpRace, controls: raceStory })).toThrow(
+        /Race demos support state buttons only/,
+      );
     });
   });
 

@@ -1,0 +1,57 @@
+/*
+ * Scroll story styles (controls.story in demos/types.ts): the paragraphs follow
+ * the stage inside the demo figure. Without scripts they read as a list under
+ * the static chart. With them the stage pins to the top of the viewport and
+ * each paragraph scrolls up through the band below it, far enough apart that
+ * one is read at a time; the one the chart shows is in full ink with an accent
+ * rule. Scroll stories are a docs feature: DocsLayout (and the controls fixture
+ * page) import this file, so the landing page and blog never load it.
+ */
+@reference "./global.css";
+
+@layer components {
+  .demo-story {
+    @apply m-0 list-none px-4 py-2;
+  }
+
+  .demo-story-step p {
+    @apply my-3 max-w-[36rem] text-base leading-relaxed text-ink-2;
+  }
+}
+
+/* Pinned stage and spaced paragraphs, while the chart is live or coming. A story whose chart failed keeps the plain list. */
+:root[data-demo-gate] .demo:not(:has([data-demo-error])) {
+  & .demo-figure:has(> .demo-story) > .demo-stage {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-canvas);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  & .demo-story {
+    padding-block: 2rem 45vh;
+  }
+
+  & .demo-story-step {
+    margin: 0 0 55vh -1rem;
+    border-left: 2px solid transparent;
+    padding-left: 0.875rem;
+  }
+
+  & .demo-story-step:last-child {
+    margin-bottom: 0;
+  }
+
+  & .demo-story-step p {
+    color: var(--color-muted);
+  }
+
+  & [data-demo-story-current="true"] {
+    border-left-color: var(--color-accent);
+  }
+
+  & [data-demo-story-current="true"] p {
+    color: var(--color-ink);
+  }
+}

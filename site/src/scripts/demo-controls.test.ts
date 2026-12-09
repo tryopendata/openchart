@@ -14,6 +14,7 @@ import {
   eventsFixture,
   exportFixture,
   statesFixture,
+  storyFixture,
 } from "../demos/fixtures/controls";
 import type { DemoDef } from "../demos/types";
 import { demoFigureHtml } from "../lib/demo/figure";
@@ -368,6 +369,65 @@ describe("state buttons", () => {
     expect(button(demo.id, "File").getAttribute("aria-pressed")).toBe("true");
     button(demo.id, "Initial").click();
     expect(chartLabel(demo.id)).toBe(initial);
+  });
+});
+
+describe("a scroll story", () => {
+  const STORY = storyFixture.id;
+  const stepItems = () => [
+    ...demoElement(STORY).querySelectorAll<HTMLElement>("[data-demo-story-step]"),
+  ];
+  const currentSteps = () =>
+    stepItems().map((step) => step.getAttribute("data-demo-story-current"));
+
+  /**
+   * Places each paragraph's top where the reader's scroll would put it, then
+   * scrolls, as happy-dom lays nothing out. The trigger line sits at 40% of
+   * the viewport here, since the stage measures no height.
+   */
+  async function scrollTo(tops: number[]) {
+    stepItems().forEach((step, index) => {
+      const top = tops[index] ?? 0;
+      vi.spyOn(step, "getBoundingClientRect").mockReturnValue({
+        top,
+        bottom: top + 100,
+        height: 100,
+      } as DOMRect);
+    });
+    document.dispatchEvent(new Event("scroll"));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  it("shows the demo's own spec with its first paragraph current", async () => {
+    await livePage([storyFixture]);
+    await vi.waitFor(() => expect(currentSteps()).toEqual(["true", "false"]));
+    expect(pointsIn(chartLabel(STORY))).toBe(allRows);
+  });
+
+  it("moves the chart to a step when its paragraph crosses the trigger line, and back", async () => {
+    await livePage([storyFixture]);
+    await vi.waitFor(() => expect(currentSteps()).toEqual(["true", "false"]));
+    const trigger = window.innerHeight * 0.4;
+
+    await scrollTo([trigger - 300, trigger - 10]);
+    await vi.waitFor(() => expect(pointsIn(chartLabel(STORY))).toBe(throughEnd2021));
+    expect(currentSteps()).toEqual(["false", "true"]);
+    expect(stepItems()[1]?.getAttribute("aria-current")).toBe("step");
+
+    await scrollTo([trigger - 10, trigger + 300]);
+    await vi.waitFor(() => expect(pointsIn(chartLabel(STORY))).toBe(allRows));
+    expect(currentSteps()).toEqual(["true", "false"]);
+  });
+
+  it("keeps the step it shows when a theme change remounts the chart", async () => {
+    await livePage([storyFixture]);
+    const trigger = window.innerHeight * 0.4;
+    await scrollTo([trigger - 300, trigger - 10]);
+    await vi.waitFor(() => expect(pointsIn(chartLabel(STORY))).toBe(throughEnd2021));
+    const before = demoElement(STORY).querySelector(".demo-live");
+    document.documentElement.classList.add("dark");
+    await vi.waitFor(() => expect(demoElement(STORY).querySelector(".demo-live")).not.toBe(before));
+    expect(pointsIn(chartLabel(STORY))).toBe(throughEnd2021);
   });
 });
 

@@ -11,7 +11,7 @@ A scroll story is one chart and a list of steps. As the reader scrolls past each
 
 <Demo id="behavior/story-temperature" />
 
-The buttons stand in for scrolling: each shows the chart as it would be at one step. The first step is the base spec. The second adds a shaded range from 1980, the third a note on the 2025 reading, and the fourth highlights the warmer readings and fades the rest. The title changes at every step, so each one states what the reader is looking at. The Code panel shows the spec as the page loaded it, not the state on screen.
+Scroll down and the chart stays pinned at the top while the paragraphs pass beneath it. Each paragraph is one step: the first shows the base spec, the second adds a shaded range from 1980, the third a note on the 2025 reading, and the fourth highlights the warmer readings and fades the rest. The title changes at every step, so each one states what the reader is looking at. Scroll back up and the chart steps back. The Code panel shows the base spec, not the step on screen.
 
 ## Building the story
 
@@ -75,9 +75,11 @@ A story skips the entrance unless the base spec sets `animation`, because the re
 
 ## Moving a map's camera
 
-<Demo id="maps/earthquake-tour" />
+<Demo id="behavior/story-earthquakes" />
 
-A map story steps the same way, with `geo.focus` in each step. `{ points: { field: "region", value: "Western Pacific" } }` fits the camera to the points whose `region` matches, and a step without a focus returns to the full map. Pass each merged spec to the map's `update` and the camera pans and zooms there; under reduced motion it moves in one jump. The projection here is rotated to center the Pacific, so no region is split across the map's edge.
+A map story steps the same way, with `geo.focus` in each step. `{ points: { field: "region", value: "Western Pacific" } }` fits the camera to the points whose `region` matches, and a step without a focus returns to the full map. The projection is rotated to center the Pacific, so no region is split across the map's edge.
+
+Here `createScrollDriver` from the same entry point tracks the paragraphs, and each merged spec goes to the map's `update`, so the camera pans and zooms there. Under reduced motion it moves in one jump.
 
 ## Fields that matter
 

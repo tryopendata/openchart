@@ -10,10 +10,21 @@ export type DemoSource = { label: string; url?: string };
 /** Another state of the same chart. A button moves the live chart to it with `update`, so the library's update transition plays. */
 export type DemoState = { label: string; spec: VizSpec };
 
+/** One paragraph of a scroll story and the full spec the chart moves to when it scrolls past the trigger line. */
+export type DemoStoryStep = { text: string; spec: VizSpec };
+
 /** Reader controls under the stage, hidden until wired. Race specs support state buttons only. */
 export type DemoControls = {
   /** Buttons that switch between `spec` (named `initialLabel`) and each of `others` (one to five). */
   states?: { initialLabel: string; others: readonly DemoState[] };
+  /**
+   * A scroll story: the stage stays pinned while paragraphs scroll beneath it,
+   * and the library's scroll driver moves the chart with `update` as each one
+   * crosses the trigger line. `initialText` goes with `spec`; each step brings its own.
+   * Chart, layer and map specs only, and not with `states` or the other controls.
+   * Its layout is styled on docs pages (demo-story.css, loaded by DocsLayout).
+   */
+  story?: { initialText: string; steps: readonly DemoStoryStep[] };
   /** A Replay button: remount and play the entrance (no animation under reduced motion). */
   replay?: boolean;
   /** A list under the stage of the events the chart emits, newest first, at most eight. */

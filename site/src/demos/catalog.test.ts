@@ -38,9 +38,10 @@ describe("registered demos", () => {
   );
 
   it.each(withControls.map((demo) => [demo.id, demo] as const))(
-    "%s puts controls on a chart or layer spec, or state buttons alone on a map",
+    "%s puts controls on a chart or layer spec, or state buttons or a scroll story alone on a map",
     (_id, demo) => {
-      const statesOnly = Object.keys(demo.controls ?? {}).join() === "states";
+      const keys = Object.keys(demo.controls ?? {}).join();
+      const statesOnly = keys === "states" || keys === "story";
       const map = isGeoMapSpec(demo.spec) && statesOnly && demo.mount === undefined;
       expect("mark" in demo.spec || "layer" in demo.spec || map).toBe(true);
     },

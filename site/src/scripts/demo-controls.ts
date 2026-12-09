@@ -4,7 +4,10 @@
  * its update transition plays; Replay mounts the chart afresh so its entrance
  * plays again; the download buttons save a light copy of the chart; and the event log
  * lists what the chart emits, newest first. In edit mode each edit is applied
- * to the current spec with `applyEditTransaction` and drawn with `update`.
+ * to the current spec with `applyEditTransaction` and drawn with `update`. A
+ * scroll story drives the chart from the page's scroll position with the
+ * library's `createScrollDriver`, moving it with `update` as each paragraph
+ * crosses the trigger line under the pinned stage.
  *
  * demos.ts owns the mount and loads this module with `import()` only for demos
  * that have controls. The controls reach the chart through a `LiveHandle`, and
@@ -133,6 +136,87 @@ async function wireStates(demo: HTMLElement, bar: Element, handle: LiveHandle, a
       announce(`Showing: ${button.textContent}`);
     });
   }
+}
+
+// --- Scroll story ---------------------------------------------------------
+
+/** How far into the reading band under the pinned stage a paragraph's top must come before its step shows. */
+const STORY_BAND_POINT = 0.4;
+/** The trigger line never sits lower than this fraction of the viewport, however tall the stage. */
+const MAX_STORY_TRIGGER = 0.9;
+
+/**
+ * The trigger line as a fraction of the viewport: part way into the band
+ * below the pinned stage, where the reader reads the paragraphs.
+ */
+function storyTrigger(stage: HTMLElement | null, viewportHeight: number): number {
+  const stageBottom = stage?.getBoundingClientRect().height ?? 0;
+  const line = stageBottom + (viewportHeight - stageBottom) * STORY_BAND_POINT;
+  return Math.min(Math.max(line / viewportHeight, 0), MAX_STORY_TRIGGER);
+}
+
+/** Marks the paragraph whose step the chart shows. */
+function markCurrentStep(steps: readonly HTMLElement[], current: number): void {
+  steps.forEach((step, index) => {
+    step.setAttribute(DEMO_ATTR.storyCurrent, String(index === current));
+    if (index === current) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
+  });
+}
+
+/**
+ * Drives a scroll story: each paragraph that crosses the trigger line moves the
+ * chart to its step with `update`, so the library's update transition plays.
+ * Above the first paragraph the chart shows the demo's own spec. A resize
+ * re-creates the driver, since the trigger line follows the stage's height.
+ *
+ * @throws {DemoSpecError} When the paragraphs and the embedded steps differ in number.
+ */
+async function wireStory(demo: HTMLElement, handle: LiveHandle): Promise<void> {
+  const list = demo.querySelector<HTMLElement>(`[${DEMO_ATTR.story}]`);
+  if (!list) return;
+  const steps = [...list.querySelectorAll<HTMLElement>(`[${DEMO_ATTR.storyStep}]`)];
+  const specs = await readStateSpecs(demo, handle.spec());
+  if (specs.length !== steps.length) {
+    throw new DemoSpecError(
+      `The story has ${steps.length} paragraphs but ${specs.length} step specs.`,
+    );
+  }
+  const { createScrollDriver } = await import("@opendata-ai/openchart-vanilla/story");
+  const view = demo.ownerDocument.defaultView;
+  const stage = demo.querySelector<HTMLElement>(`[${DEMO_ATTR.stage}]`);
+  let shown = 0;
+  markCurrentStep(steps, shown);
+
+  const show = (index: number) => {
+    const spec = specs[index];
+    if (index === shown || !spec) return;
+    shown = index;
+    handle.update(structuredClone(spec));
+    markCurrentStep(steps, index);
+  };
+
+  let driver: ReturnType<typeof createScrollDriver> | null = null;
+  const start = () => {
+    driver?.destroy();
+    driver = createScrollDriver({
+      triggerPosition: storyTrigger(stage, view?.innerHeight ?? 0),
+    });
+    driver.setContainer(list);
+    steps.forEach((step, index) => {
+      driver?.registerStep(index, step);
+    });
+    driver.progress.subscribe((frame) => show(Math.max(frame.step, 0)));
+  };
+  start();
+  let resizeFrame: number | undefined;
+  view?.addEventListener("resize", () => {
+    if (resizeFrame !== undefined) return;
+    resizeFrame = view.requestAnimationFrame(() => {
+      resizeFrame = undefined;
+      start();
+    });
+  });
 }
 
 // --- Downloads -----------------------------------------------------------
@@ -268,6 +352,7 @@ export async function wireDemoControls(
   const logElement = bar.querySelector<HTMLOListElement>(`[${DEMO_ATTR.events}]`);
   const log = eventLogger(logElement);
   await wireStates(demo, bar, handle, announce);
+  await wireStory(demo, handle);
   wireDownloads(demo, bar, handle, announce);
   bar.querySelector(`[${DEMO_ATTR.replay}]`)?.addEventListener("click", () => {
     handle.remount(handle.spec(), { entrance: true });

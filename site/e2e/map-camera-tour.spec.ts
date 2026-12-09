@@ -1,5 +1,5 @@
 /**
- * The earthquake camera tour on the scrollytelling page: a region's state
+ * The earthquake camera tour on its gallery page: a region's state
  * button moves the live map's camera through the library's tween, and under
  * reduced motion it jumps straight to the region.
  */
@@ -13,7 +13,7 @@ const CAMERA = ".demo-live [data-oc-map-camera]";
  * sampling the camera group's transform on every animation frame.
  */
 async function openTour(page: Page) {
-  await page.goto("/docs/behavior/scrollytelling/");
+  await page.goto("/examples/earthquake-camera-tour/");
   const figure = page.locator('[data-demo="maps/earthquake-tour"]');
   await figure.scrollIntoViewIfNeeded();
   await expect(figure.locator(CAMERA)).toBeAttached();

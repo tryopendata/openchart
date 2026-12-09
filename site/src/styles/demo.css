@@ -214,10 +214,12 @@
   }
 
   /*
-   * Reader controls (lib/demo/controls.ts): rows of quiet mono text buttons
+   * Reader controls (lib/demo/controls.ts): rows of small outlined buttons
    * under the chart, at its 1rem inset, wrapping on a narrow screen, then the
-   * event log. Controls still waiting for their script keep their layout box
-   * (see the base-layer rules below), so nothing moves when scripts reveal them.
+   * event log. A pressed state button fills with ink, so the state on screen
+   * reads at a glance. Controls still waiting for their script keep their
+   * layout box (see the base-layer rules below), so nothing moves when scripts
+   * reveal them. Scroll story styles are in demo-story.css.
    */
   .demo-controls {
     display: none;
@@ -229,7 +231,7 @@
 
   .demo-states,
   .demo-actions {
-    @apply flex flex-wrap items-center gap-1;
+    @apply flex flex-wrap items-center gap-1.5;
   }
 
   .demo-actions {
@@ -237,14 +239,15 @@
   }
 
   .demo-control {
-    @apply cursor-pointer rounded-[2px] px-1.5 py-1 font-mono text-xs whitespace-nowrap text-muted underline decoration-transparent decoration-1 underline-offset-4 hover:text-ink;
+    @apply cursor-pointer rounded-[3px] border border-line bg-canvas px-2.5 py-1 font-sans text-[13px] leading-5 whitespace-nowrap text-ink-2 hover:border-ink-2 hover:text-ink disabled:cursor-default disabled:opacity-60;
     transition:
       color 120ms ease-out,
-      text-decoration-color 120ms ease-out;
+      background-color 120ms ease-out,
+      border-color 120ms ease-out;
   }
 
   .demo-control[aria-pressed="true"] {
-    @apply text-ink decoration-ink;
+    @apply border-ink bg-ink text-canvas hover:text-canvas;
   }
 
   /* A fixed height, so each new entry scrolls inside the log instead of pushing the page down. */

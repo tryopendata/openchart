@@ -193,7 +193,7 @@ test("revealing the controls moves nothing below them @controls", async ({ page 
 
 for (const [path, id, count] of [
   [FIXTURE, "fixtures/states", 2],
-  ["/docs/behavior/scrollytelling/", "behavior/story-temperature", 4],
+  ["/examples/earthquake-camera-tour/", "maps/earthquake-tour", 6],
 ] as const) {
   test(`at 390 wide every state button of ${id} sits inside the controls row @controls`, async ({
     page,

@@ -82,6 +82,12 @@ export const DEMO_ATTR = {
   states: "data-demo-states",
   /** On each state button, holding its index; 0 is the demo's own `spec`. */
   state: "data-demo-state",
+  /** On a scroll story's `<ol>` of paragraphs, after the stage; the stage stays pinned while they scroll. */
+  story: "data-demo-story",
+  /** On each scroll story paragraph's `<li>`, holding its step index; 0 goes with the demo's own `spec`. */
+  storyStep: "data-demo-story-step",
+  /** On the `<li>` of the story step the chart shows now, "true"; the others carry "false" once the story runs. */
+  storyCurrent: "data-demo-story-current",
   /** On the Replay button. */
   replay: "data-demo-replay",
   /** On each download button, holding its format ("svg", "png" or "csv"). */
@@ -93,7 +99,7 @@ export const DEMO_ATTR = {
 } as const;
 
 /**
- * One other state of a demo as the `data-demo-states` script holds it (see controls.ts).
+ * One other state of a demo, or one later step of its scroll story, as the `data-demo-states` script holds it (see controls.ts).
  * `spec` is the state's spec with `null` in each place filled before use: from the
  * demo's own spec for each path in `fromSpec`, where the state repeats it, and
  * from a shared value for each of `shared`.

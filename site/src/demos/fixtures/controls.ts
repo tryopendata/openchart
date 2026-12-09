@@ -1,6 +1,6 @@
 /**
  * Demos the `/fixtures/controls/` page renders to exercise the demo contract's
- * reader controls (states, event log, edit mode, downloads) and the spec-theme
+ * reader controls (states, scroll story, event log, edit mode, downloads) and the spec-theme
  * opt-out. Each takes a slice of a verified dataset. The controls runtime
  * belongs to the demo system; until it lands these figures render without bars.
  */
@@ -50,6 +50,19 @@ export const statesFixture = defineDemo({
     states: {
       initialLabel: "2019 to 2024",
       others: [{ label: "2019 to 2021", spec: inflationLine(throughEnd2021) }],
+    },
+  },
+});
+
+export const storyFixture = defineDemo({
+  id: "fixtures/story",
+  title: "US inflation as a two-step scroll story",
+  source: sourceOf(usInflation),
+  spec: inflationLine(usInflation.data),
+  controls: {
+    story: {
+      initialText: "Inflation from 2019 to 2024.",
+      steps: [{ text: "The same line through 2021 only.", spec: inflationLine(throughEnd2021) }],
     },
   },
 });

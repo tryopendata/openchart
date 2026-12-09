@@ -1,9 +1,10 @@
 /**
- * The map camera tour on the scrollytelling page (docs/behavior/scrollytelling):
+ * The map camera tour in the examples gallery:
  * the January 2026 earthquakes from `maps/symbol-earthquakes`, grouped into
  * five regions, with one state per region that sets `geo.focus` on that
  * region's points. Pressing a state button updates the live map, and the map
- * mount tweens its camera to the new focus.
+ * mount tweens its camera to the new focus. The scrollytelling page tells the
+ * same tour as a scroll story from `tourBase` and `regionStep`.
  */
 import { usgsEarthquakes202601 } from "@datasets/usgs-earthquakes-2026-01";
 import {
@@ -13,7 +14,7 @@ import {
   type GeoMapSpec,
   isGeoMapSpec,
 } from "@opendata-ai/openchart-core";
-import { storyStates } from "../behavior/scrollytelling";
+import { storyStates } from "../behavior/story-specs";
 import { defineDemo } from "../types";
 import { sourceWithGeography } from "./sources";
 import { earthquakeSymbolMap } from "./symbol-map";
@@ -88,7 +89,9 @@ function symbolMap(): { symbol: GeoMapSpec; symbolPoints: GeoMapPointsLayer } {
 
 const { symbol, symbolPoints } = symbolMap();
 const quakeCount = usgsEarthquakes202601.data.length;
-const summaries = summarizeRegions(usgsEarthquakes202601.data);
+/** Each tour region's event count and largest magnitude, in tour order. */
+export const tourSummaries = summarizeRegions(usgsEarthquakes202601.data);
+const summaries = tourSummaries;
 const busiest = summaries.reduce((most, summary) => (summary.count > most.count ? summary : most));
 
 /** The symbol map's points, each with its tour region. */
@@ -107,7 +110,8 @@ const TOUR_PROJECTION: GeoMapProjectionConfig = { type: "equalEarth", rotate: [-
 const FOCUS_PADDING = 40;
 const SUBTITLE = "Earthquakes of magnitude 5.5 and above, January 2026";
 
-const tourBase: GeoMapSpec = {
+/** The tour's world view, before any region; the scrollytelling page's map story starts here too. */
+export const tourBase: GeoMapSpec = {
   ...symbol,
   geo: { ...symbol.geo, projection: TOUR_PROJECTION },
   points: {
@@ -125,7 +129,7 @@ const tourBase: GeoMapSpec = {
 };
 
 /** A region's state: the camera on its points, and a title with its largest magnitude. */
-function regionStep({ region, count, largestMagnitude }: RegionSummary) {
+export function regionStep({ region, count, largestMagnitude }: RegionSummary) {
   return {
     label: region.name,
     patch: {

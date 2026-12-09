@@ -1,10 +1,11 @@
 /**
  * The reader controls under a demo's stage, written at build time: the state
  * buttons, Replay, the download buttons, the event log and the polite region
- * that announces a switch or an edit. Every control ships `hidden`, and
+ * that announces a switch or an edit, and a scroll story's paragraphs. Every control ships `hidden`, and
  * scripts/demo-controls.ts reveals them once the stage is live, so a page
- * without JavaScript shows no dead control. This module also embeds the other
- * states' specs, without the data they repeat from the demo's own spec, and
+ * without JavaScript shows no dead control. A story's paragraphs are content,
+ * so they show without JavaScript too, under the static chart. This module also
+ * embeds the other states' (or story steps') specs, without the data they repeat from the demo's own spec, and
  * checks a demo's controls when the page builds.
  */
 import {
@@ -64,6 +65,22 @@ function buttonRow(controls: DemoControls): string {
   return `<div class="demo-controls-row">${states}${actions}</div>`;
 }
 
+/**
+ * A scroll story's paragraphs, one `<li>` per step, the demo's own spec first.
+ * They follow the stage inside the figure, so the stage can stay pinned while
+ * they scroll past; nothing when the demo has no story.
+ */
+export function demoStoryHtml(demo: ControlsDemo): string {
+  const story = demo.controls?.story;
+  if (!story) return "";
+  const texts = [story.initialText, ...story.steps.map(({ text }) => text)];
+  const items = texts.map(
+    (text, index) =>
+      `<li class="demo-story-step" ${DEMO_ATTR.storyStep}="${index}"><p>${escapeHtml(text)}</p></li>`,
+  );
+  return `<ol class="demo-story" ${DEMO_ATTR.story}>${items.join("")}</ol>`;
+}
+
 /** The event log. It scrolls inside its own box, so it takes focus. */
 const eventLog = (controls: DemoControls) =>
   controls.eventLog
@@ -115,6 +132,14 @@ function embedState(
   return { state: embedded, values: split.values };
 }
 
+/** The states after the demo's own spec: its state buttons' others, or its story's later steps. */
+function otherSpecs(controls: DemoControls | undefined): readonly DemoState[] {
+  if (controls?.story) {
+    return controls.story.steps.map(({ spec }, index) => ({ label: `Step ${index + 1}`, spec }));
+  }
+  return controls?.states?.others ?? [];
+}
+
 /**
  * The demo's other states, ready to embed: bulky values a state repeats from
  * the demo's own spec are left out and copied back in the browser, and large
@@ -128,7 +153,7 @@ export function embeddedStates(
   own: VizSpec,
   pageShared?: Set<string>,
 ): EmbeddedStates | null {
-  const others = controls?.states?.others ?? [];
+  const others = otherSpecs(controls);
   if (others.length === 0) return null;
   const embedded = others.map((state) => embedState(state, own, pageShared));
   return {
@@ -152,6 +177,19 @@ function controlsKind(spec: VizSpec): ControlsKind | null {
   if (isRaceSpec(spec)) return "race";
   if (isGeoMapSpec(spec)) return "map";
   return isChart(spec) ? "chart" : null;
+}
+
+/** A story moves one chart as the page scrolls, so it takes no other control. */
+function storyError(id: string): InvalidDemoError {
+  return new InvalidDemoError(id, [
+    {
+      path: "controls.story",
+      code: "INVALID_TYPE",
+      message:
+        "A scroll story can't be combined with state buttons, Replay, the event log, downloads or mount options.",
+      suggestion: "Keep `controls.story` alone, or drop it and use `controls.states`.",
+    },
+  ]);
 }
 
 /** Whether the demo asks for anything beyond state buttons. */
@@ -188,7 +226,8 @@ export function validateDemoControls(
 ): void {
   const { id, spec, controls } = demo;
   const kind = controlsKind(spec);
-  if (kind === "race" && hasMoreThanStates(demo)) {
+  if (controls?.story && (controls.states || hasMoreThanStates(demo))) throw storyError(id);
+  if (kind === "race" && (hasMoreThanStates(demo) || controls?.story)) {
     throw statesOnlyError(id, "Race", "Use the built-in race player for playback.");
   }
   if (!needsControls(demo)) return;
@@ -211,8 +250,16 @@ export function validateDemoControls(
       },
     ]);
   }
-  for (const state of controls?.states?.others ?? []) {
-    const stateId = `${id} (state "${state.label}")`;
+  const states = controls?.story
+    ? controls.story.steps.map(({ text, spec: stepSpec }, index) => ({
+        label: `step ${index + 1}, "${text.slice(0, 40)}"`,
+        spec: stepSpec,
+      }))
+    : (controls?.states?.others ?? []);
+  for (const state of states) {
+    const stateId = controls?.story
+      ? `${id} (story ${state.label})`
+      : `${id} (state "${state.label}")`;
     validateDemo(stateId, state.spec);
     if (!SAME_KIND[kind](state.spec)) {
       throw new InvalidDemoError(stateId, [
