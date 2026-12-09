@@ -11,12 +11,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - `createChart` takes an `onWarn` option. Compile warnings from the first render, `update()`, resizes and font reloads go to it instead of the console, as does the advisory when a playback chart asks for `renderer: 'canvas'`. The React, Vue and Svelte `<Chart>` components and `useChart` take the same option. Each sink function dedupes deprecation messages on its own, so a fresh function per mount reports them again.
 - `expandSpecSugar` is exported from `@opendata-ai/openchart-engine`, for hosts that validate a spec the way `compileChart` does (expand, then `validateSpec`).
 
+- `scale.nice: false` on a binned map or chart color channel gives equal-interval classes over the data (or explicit) domain, like d3's `scaleQuantize`, instead of breaks on round numbers (#197).
+
 ### Changed
 
 - `validateSpec` rejects spec colors and theme font stacks that contain `;`, `{`, `}`, `\`, `<`, `>`, `@`, `/*` or a resource function such as `url(` or `image-set(`, with `INVALID_VALUE` at the field's path. Named, hex, `rgb()`, `hsl()`, `oklch()`, `color-mix()`, `transparent`, `currentColor`, `var()` and same-document paint references such as `url(#my-gradient)` are unaffected. A spec carrying CSS in a color no longer reaches the renderers.
 - `validateSpec` rejects theme sizes, weights and spacing (`borderRadius`, chrome `fontSize` and `fontWeight`, `fonts.sizes.*`, `spacing.padding`, `spacing.chromeGap`) that aren't finite numbers, with `INVALID_VALUE` at the field's path. The renderer writes these into CSS text.
 - Table image cells accept `https:`, `http:`, `data:image/` and relative URLs. Any other scheme, and protocol-relative `//host` URLs, are validation errors at the row's path.
 - Tooltip and graph legend swatches set their color through the element's style object rather than an HTML string, so a value the browser rejects is dropped instead of parsed.
+
+### Fixed
+
+- A TopoJSON map whose geometries carry no `id` now takes each id from the property `geo.idField` names, so rows join their regions and borders draw between them. Geometries that already have an id keep it, and the source object is never modified (#201).
+- A binned color scale with an authored `scale.range` draws one class per listed color. When round-number breaks can't produce that count, the classes fall back to equal intervals, so no color is dropped. Ranges from `scheme` keep their round breaks (#197).
 
 ## [9.14.1] - 2026-12-08
 
