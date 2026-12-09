@@ -86,10 +86,16 @@ export function joinDataToFeatures(
         ? String(feature.id)
         : String(feature.properties[featureIdField] ?? feature.id);
 
-    let match = duplicates.has(featureId) ? undefined : dataLookup.get(featureId);
+    if (duplicates.has(featureId)) {
+      // Ambiguous, not missing: DUPLICATE_DATA_KEYS already reports this key and feature.
+      usedDataKeys.add(featureId);
+      continue;
+    }
+
+    let match = dataLookup.get(featureId);
 
     // Try case-insensitive fallback for name-based joins
-    if (!match && !duplicates.has(featureId)) {
+    if (!match) {
       if (!lowerLookup) {
         lowerLookup = new Map<string, Record<string, unknown>>();
         for (const [key, row] of dataLookup) {
