@@ -267,6 +267,56 @@ function restoreTopologyMetadata(
   return shape;
 }
 
+type TopologyGeometry = GeometryObject<GeoJsonProperties>;
+
+/** The `idField` property of a geometry without an id, when it holds a valid id. */
+function propertyId(geometry: TopologyGeometry, idField: string): string | number | undefined {
+  if (isFeatureId(geometry.id)) return undefined;
+  const value = isRecord(geometry.properties) ? geometry.properties[idField] : undefined;
+  return isFeatureId(value) ? value : undefined;
+}
+
+/**
+ * Give a geometry without an id the id its `idField` property holds, recursing into
+ * nested collections. Unlike GeoJSON there is no positional fallback: authored
+ * topologies (us-atlas `nation`) carry id-less objects that must stay as they are.
+ * Returns the same geometry when nothing changed, and never mutates its input.
+ */
+function withGeometryId(geometry: TopologyGeometry, idField: string): TopologyGeometry {
+  const id = propertyId(geometry, idField);
+  const withId = id === undefined ? geometry : { ...geometry, id };
+  if (geometry.type !== 'GeometryCollection') return withId;
+  const members = assignMemberIds(geometry.geometries, idField);
+  if (members === geometry.geometries) return withId;
+  return { ...geometry, ...(id === undefined ? {} : { id }), geometries: members };
+}
+
+function assignMemberIds(geometries: TopologyGeometry[], idField: string): TopologyGeometry[] {
+  const assigned = geometries.map((member) => withGeometryId(member, idField));
+  return assigned.some((member, i) => member !== geometries[i]) ? assigned : geometries;
+}
+
+/** A top-level collection is a container, not a feature, so only its members take ids. */
+function identifyObject(object: TopologyGeometry, idField: string): TopologyGeometry {
+  if (object.type !== 'GeometryCollection') return withGeometryId(object, idField);
+  const geometries = assignMemberIds(object.geometries, idField);
+  return geometries === object.geometries ? object : { ...object, geometries };
+}
+
+/**
+ * Give TopoJSON geometries without an id the id `geo.idField` names, so decoded
+ * features join and match their borders. Returns the input when every geometry
+ * already has an id; otherwise a copy, leaving the cached source intact.
+ */
+function assignTopologyIds(topology: Topology, idField: string): Topology {
+  const entries = Object.entries(topology.objects);
+  const identified = entries.map(
+    ([key, object]) => [key, identifyObject(object, idField)] as const,
+  );
+  if (identified.every(([, object], i) => object === entries[i][1])) return topology;
+  return { ...topology, objects: Object.fromEntries(identified) };
+}
+
 function repairTopology(
   source: Topology,
   idField: string,
@@ -304,12 +354,13 @@ function resolveSource(
   const rewound: ResolvedMapTopology['rewound'] = [];
   const repair = rewind && resolveDefaultProjection(source) !== 'identity';
   try {
-    const topology =
-      source.type === 'Topology'
-        ? repair
-          ? repairTopology(source, idField, rewound)
-          : source
-        : convertGeoJSON(source, idField, repair ? rewound : undefined);
+    let topology: Topology;
+    if (source.type === 'Topology') {
+      const identified = assignTopologyIds(source, idField);
+      topology = repair ? repairTopology(identified, idField, rewound) : identified;
+    } else {
+      topology = convertGeoJSON(source, idField, repair ? rewound : undefined);
+    }
     return { topology, rewound };
   } catch (cause) {
     throw new Error('Map spec error: geo.features contains geometry that could not be converted.', {
