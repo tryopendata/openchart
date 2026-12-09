@@ -84,8 +84,8 @@ The header's mark is `BrandMarkAnimated`: on each page load its shapes drop in a
 
 The demo figure keeps its spec in a JSON script. Bulky values such as data rows and map boundaries
 can move out of that script. Registered figures share values of at least 4,000 JSON characters in
-one inline block per value per page. At 30,000 characters, figures and `json demo` fences
-reference a file at `/demo-data/<hash>.json` instead. The build writes each file once. The browser
+one inline block per value per page. At 30,000 characters, figures, gallery and landing tiles,
+and `json demo` fences reference a file at `/demo-data/<hash>.json` instead. The build writes each file once. The browser
 shares the request across figures that use it and waits for the file before drawing the live chart
 or filling the Copy template. Cloudflare Pages caches these files for a year because changing the
 JSON changes the URL.
@@ -93,7 +93,7 @@ JSON changes the URL.
 The build caps each Visualizations page at 500,000 bytes of HTML. The cap includes inline static
 SVGs and the code tabs. Set `static: false` on a demo whose SVGs would put the page over the cap.
 The stage then shows a placeholder until the live chart mounts. Static SVGs and Markdown exports
-use the full spec at build time. Gallery tiles keep their own static images and embedded specs.
+use the full spec at build time. Gallery tiles keep their own static images.
 
 ## Gallery
 

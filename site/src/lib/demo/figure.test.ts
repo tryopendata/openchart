@@ -271,6 +271,14 @@ describe("a chart drawn without the figure", () => {
       basicChoropleth.spec,
     );
   });
+
+  it("references a tile's values of 30,000 JSON characters or more by file, not inline", () => {
+    const rows = Array.from({ length: 2_000 }, (_, i) => ({ id: `row-${i}`, value: i }));
+    const spec = { ...basicChoropleth.spec, data: rows } as VizSpec;
+    const html = embeddedSpecHtml(spec, new Set<string>());
+    expect(html).toMatch(/\/demo-data\/[0-9a-f]{16}\.json/);
+    expect(html).not.toContain("row-1999");
+  });
 });
 
 describe("demoFigureHtml on a blog post", () => {

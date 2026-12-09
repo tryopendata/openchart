@@ -77,6 +77,26 @@ export const galleryEntries: readonly WallEntry[] = [
     docs: "/docs/maps/choropleth/",
   },
   {
+    slug: "county-population-change",
+    demo: "maps/counties-national",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Population change in every US county, 2020 to 2024",
+    description:
+      "About 3,100 counties shaded by population change. geo.zoom lets readers zoom into the counties, and a detail layer draws the state lines.",
+    docs: "/docs/maps/county-map/",
+  },
+  {
+    slug: "january-2026-earthquakes",
+    demo: "maps/symbol-earthquakes",
+    kind: "maps",
+    title: "Earthquakes of magnitude 5.5 or more, January 2026",
+    description:
+      "33 earthquakes, the largest magnitude 6.5. points.longitude and points.latitude place each one on an Equal Earth world map.",
+    docs: "/docs/maps/symbol-map/",
+  },
+  {
     slug: "us-energy-by-source",
     demo: "gallery/energy-sources-donut",
     kind: "part-to-whole",

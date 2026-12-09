@@ -25,6 +25,7 @@ import { cdcOverdoseByDrug } from "@datasets/cdc-overdose-by-drug";
 import { co2MaunaLoa } from "@datasets/co2-mauna-loa";
 import { collegeMajors } from "@datasets/college-majors";
 import { countryIndicators } from "@datasets/country-indicators";
+import { countyPopulation } from "@datasets/county-population";
 import { earthquakeMagnitudes } from "@datasets/earthquake-magnitudes";
 import { eggPricesMonthly } from "@datasets/egg-prices-monthly";
 import { eiaCapacityOnlineByYear } from "@datasets/eia-capacity-online-by-year";
@@ -57,6 +58,7 @@ import { usEnergyFlow2024 } from "@datasets/us-energy-flow-2024";
 import { usImportShares } from "@datasets/us-import-shares";
 import { usInflation } from "@datasets/us-inflation";
 import { usStateUnemployment } from "@datasets/us-state-unemployment";
+import { usgsEarthquakes202601 } from "@datasets/usgs-earthquakes-2026-01";
 import { wealthHealthHistory } from "@datasets/wealth-health-history";
 import { worldGdpRaceSource } from "@datasets/world-gdp-race";
 import { build as esbuild } from "esbuild";
@@ -1380,6 +1382,10 @@ const TIER_1_LABELS = [
   wealthHealthHistory,
   // DOL weekly claims via OpenData (dol/weekly-claims), insured unemployment rate by state.
   insuredUnemployment2020,
+  // Census county population estimates via OpenData (census/county-population); 2020 and 2024 totals match.
+  countyPopulation,
+  // USGS earthquake catalog via OpenData (usgs/earthquakes); all 33 January 2026 events of M5.5+ match.
+  usgsEarthquakes202601,
   // UN WPP 2024 medium variant CSV, population by five-year age group and sex.
   japanPopulation,
 ].map((dataset) => sourceOf(dataset).label);

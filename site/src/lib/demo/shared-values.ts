@@ -82,8 +82,9 @@ export function externalSharedValues(spec: VizSpec): SharedValue[] {
 }
 
 /**
- * Splits large values out of a figure's spec. When `written` is given, it
- * records inline blocks for the page. Tiles opt out of shared files.
+ * Splits large values out of a figure's or tile's spec. When `written` is given,
+ * it records inline blocks for the page. A tile references shared files too: a
+ * wall of maps would otherwise inline every atlas past the HTML cap.
  *
  * @throws {FoldMarkerError} When the spec contains the text fold markers use.
  */
