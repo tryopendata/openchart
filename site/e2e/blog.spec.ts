@@ -160,6 +160,8 @@ for (const width of [360, 390]) {
   test(`at ${width}px every post's charts run edge to edge with no sideways scroll`, async ({
     page,
   }) => {
+    // Every post, each chart scrolled to until live: about 15s locally, past 30s on CI's mobile shard.
+    test.slow();
     await page.setViewportSize({ width, height: 800 });
     for (const path of POSTS) {
       await page.goto(path);
