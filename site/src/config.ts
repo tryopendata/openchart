@@ -7,7 +7,7 @@ import type { DocsArea } from "./lib/docs-types";
 export type Link = {
   label: string;
   href: string;
-  /** Header only: hide the link under 380px, where the row can't hold it; the footer still carries it. */
+  /** Header only: hide the link under 420px, where the row can't hold it; the footer still carries it. */
   narrow?: "hidden";
 };
 export type InstallOption = { label: string; command: string };

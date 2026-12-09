@@ -400,7 +400,7 @@ Vanilla ships a scrollytelling story API on a subpath: `@opendata-ai/openchart-v
 
 # Getting started
 
-This guide starts with a bare line chart, then adds chrome, annotations, a theme and a data table. Each section builds on the previous one, and every example runs as written.
+This guide starts with a bare line chart, then adds chrome, annotations, a theme and a data table. Each section builds on the previous one, and every example runs as written. To try a spec without installing anything, paste it into the [playground](https://openchart.steamfield.io/playground/); [Playground links](playground-links.md) shows how to share one.
 
 ## Your first chart
 

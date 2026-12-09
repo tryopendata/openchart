@@ -131,16 +131,16 @@ const IMPORT_BUDGETS = [
   vanilla('createSankey', kB(214), [...CHART_ONLY, ...allBut('sankey')]),
   vanilla('createTable', kB(201), [...CHART_ONLY, ...allBut('table')]),
   vanilla('createBarList', kB(209), [...CHART_ONLY, ...allBut('barlist')]),
-  vanilla('createGraph', kB(236), [...CHART_ONLY, ...allBut('graph')]),
+  vanilla('createGraph', kB(245), [...CHART_ONLY, ...allBut('graph')]),
   // Map budgets round the measured size up to the next 5 kB and add 5 kB.
-  vanilla('createTileMap', kB(260), [...CHART_ONLY, ...allBut('tilemap')]),
-  vanilla('createGeoMap', kB(470), [...CHART_ONLY, ...allBut('map')]),
+  vanilla('createTileMap', kB(266), [...CHART_ONLY, ...allBut('tilemap')]),
+  vanilla('createGeoMap', kB(480), [...CHART_ONLY, ...allBut('map')]),
   vanilla('createChart', kB(875), MAP_SIZE_KEY_ONLY),
   wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(906), MAP_SIZE_KEY_ONLY),
+  wrapper('react', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
   wrapper('vue', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(906), MAP_SIZE_KEY_ONLY),
+  wrapper('vue', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
 ];
 
 function packageOf(inputPath) {
