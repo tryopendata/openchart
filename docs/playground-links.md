@@ -27,6 +27,8 @@ A `#json=` link looks like this. The JSON is the spec with each reserved charact
 https://openchart.steamfield.io/playground/#json=%7B%22mark%22%3A%22bar%22%2C%22data%22%3A%5B%7B%22team%22%3A%22Red%22%2C%22score%22%3A3%7D%2C%7B%22team%22%3A%22Blue%22%2C%22score%22%3A5%7D%5D%2C%22encoding%22%3A%7B%22x%22%3A%7B%22field%22%3A%22team%22%2C%22type%22%3A%22nominal%22%7D%2C%22y%22%3A%7B%22field%22%3A%22score%22%2C%22type%22%3A%22quantitative%22%7D%7D%7D
 ```
 
+[Open this example in the playground](https://openchart.steamfield.io/playground/#json=%7B%22mark%22%3A%22bar%22%2C%22data%22%3A%5B%7B%22team%22%3A%22Red%22%2C%22score%22%3A3%7D%2C%7B%22team%22%3A%22Blue%22%2C%22score%22%3A5%7D%5D%2C%22encoding%22%3A%7B%22x%22%3A%7B%22field%22%3A%22team%22%2C%22type%22%3A%22nominal%22%7D%2C%22y%22%3A%7B%22field%22%3A%22score%22%2C%22type%22%3A%22quantitative%22%7D%7D%7D)
+
 A `#json=` link tolerates what browsers and chat apps do to URLs. If some characters are percent-encoded and others are not, the playground decodes the ones that are. A `%` that starts no valid escape, such as the one in "100%", stays as written.
 
 A `#spec=` payload is the spec's JSON as UTF-8, compressed with raw deflate (no zlib or gzip header), then written as base64url. The playground also accepts standard base64 with `+` and `/`, and with or without `=` padding. A `#spec=` link for a bar chart of coffee sales:
@@ -34,6 +36,8 @@ A `#spec=` payload is the spec's JSON as UTF-8, compressed with raw deflate (no 
 ```text
 https://openchart.steamfield.io/playground/#spec=VY49DsIwDEavEnnOUBAgyFpxCmBwGxci0qTkB6iq3J0EpAKLJfu9z_YEPborCGjQAQeJAUEcJpBOmTLe-8GR9zazNg4exGJZJf7lNXbHWFW0YxiZRhVmcbv-86yWrHH0mPlmlU4cyLRWKnMGMcGzlE6RljnwljiEcaDc3SKaoAIGdSdIHMZf9XNjdo3tlUENKXvtxdmeipzTutA672W-fBOsxDFbLw==
 ```
+
+[Open this example in the playground](https://openchart.steamfield.io/playground/#spec=VY49DsIwDEavEnnOUBAgyFpxCmBwGxci0qTkB6iq3J0EpAKLJfu9z_YEPborCGjQAQeJAUEcJpBOmTLe-8GR9zazNg4exGJZJf7lNXbHWFW0YxiZRhVmcbv-86yWrHH0mPlmlU4cyLRWKnMGMcGzlE6RljnwljiEcaDc3SKaoAIGdSdIHMZf9XNjdo3tlUENKXvtxdmeipzTutA672W-fBOsxDFbLw==)
 
 For `?src=`, the value is an `https:` URL, or a path on the playground's own site that starts with `/`. Percent-encode the URL when it has a query string of its own. Other forms are refused: `http:`, `data:`, `javascript:`, and relative paths such as `spec.json`. A path starting with `/` is accepted only when it resolves to the playground's own origin, so `//example.com/spec.json` and `/\example.com/spec.json` are refused.
 

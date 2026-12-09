@@ -27,9 +27,8 @@ const RECIPE_SPEC: unknown = JSON.parse(RECIPE_SPEC_TEXT);
 
 const MAX_RECIPE_LINES = 10;
 /**
- * A playground URL with a real payload. The examples are code blocks, not Markdown
- * links, because the site's link check reads a `/playground/#...` href as a heading anchor.
- * The recipes' templates (`#spec=${payload}`) and the `#spec=...` placeholder don't match.
+ * A playground URL with a real payload. Each example appears twice, in a code block
+ * and as a Markdown link, so both copies are checked. The recipes' templates (`#spec=${payload}`) and the `#spec=...` placeholder don't match.
  */
 const EXAMPLE_LINK =
   /https:\/\/openchart\.steamfield\.io\/playground\/[^\s)]*#(?:spec|json)=[A-Za-z0-9_%=+-]+/g;
