@@ -4,7 +4,7 @@
  * moving a pixel.
  */
 import { describe, expect, it } from "vitest";
-import { mergeRects } from "./tile-svg";
+import { mergeRects, withoutAccessibilityAttributes } from "./tile-svg";
 
 describe("merging a tile's rects", () => {
   it("draws a run of rects that share their paint as one path, corners included", () => {
@@ -42,5 +42,17 @@ describe("merging a tile's rects", () => {
       '<rect x="0" y="0" width="5" height="5" fill="red"/><line x1="0"/>' +
       '<rect x="9" y="0" width="5" height="5" fill="red"/>';
     expect(mergeRects(svg)).toBe(svg);
+  });
+});
+
+describe("dropping a tile's screen-reader attributes", () => {
+  it("removes role and aria-label from every tag and keeps the paint, text and other attributes", () => {
+    const svg =
+      '<svg role="img" aria-labelledby="t-title"><title id="t-title">role="x"</title>' +
+      '<path class="oc-map-feature" role="listitem" d="M0,0L1,1Z" fill="red" aria-label="Boone: +0%"/></svg>';
+    expect(withoutAccessibilityAttributes(svg)).toBe(
+      '<svg aria-labelledby="t-title"><title id="t-title">role="x"</title>' +
+        '<path class="oc-map-feature" d="M0,0L1,1Z" fill="red"/></svg>',
+    );
   });
 });
