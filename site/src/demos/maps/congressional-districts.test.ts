@@ -92,12 +92,17 @@ describe("maps/congressional-districts-income", () => {
     for (const path of paths) expect(path).toMatch(/^M/);
   });
 
-  it("shades income on a continuous key and names the district in the tooltip", () => {
+  it("spreads districts evenly over the income classes and names the district in the tooltip", () => {
     const layout = compileMap();
-    expect(layout.continuousLegend).toBeDefined();
-    // A binned scale would give a handful of fills; a linear ramp gives over a hundred.
-    const fills = new Set(layout.features.filter(({ data }) => data).map(({ fill }) => fill));
-    expect(fills.size).toBeGreaterThan(100);
+    // Equal-count classes: no class holds much more than its share, unlike equal-width bins,
+    // which put most of these right-skewed incomes in the lowest one or two.
+    const counts = new Map<string, number>();
+    for (const { data, fill } of layout.features) {
+      if (data) counts.set(String(fill), (counts.get(String(fill)) ?? 0) + 1);
+    }
+    expect(counts.size).toBeGreaterThanOrEqual(4);
+    const largest = Math.max(...counts.values());
+    expect(largest / rows.length).toBeLessThan(2 / counts.size);
     const bronx = rows.find(({ geoid }) => geoid === "3615");
     if (!bronx) throw new Error("Expected New York's 15th district in the rows.");
     const fields = layout.tooltipDescriptors.get("3615")?.fields ?? [];

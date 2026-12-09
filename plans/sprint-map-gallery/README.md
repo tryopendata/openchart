@@ -57,6 +57,7 @@ Demo: `cd site && make build && make preview`, open the Austin districts and con
 Depends on: phase 1
 Checkpoint: none (no timebox)
 Scaffold: 974db5caa218ba44b8d10bdbf2cff242eb30ece2
+Tag: map-gallery-phase-2
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -80,6 +81,8 @@ Scaffold: 974db5caa218ba44b8d10bdbf2cff242eb30ece2
 - 2a merged. Mapshaper `-simplify 5% keep-shapes` gives a 34 KB asset; 10 districts match OpenData; 311 counts match #190 (290,730 plus 8,202 with no district). Mapshaper reported 15 intersections it could not repair, to check by eye.
 - 2b merged. 436 districts (435 plus DC 1198); 128,877-byte asset. ACS rows dropped: Puerto Rico (7298) and the 09ZZ/17ZZ/33ZZ "not defined" rows (population 0, income -666666666). Lowest and highest incomes match OpenData. A linear color scale was used because the default bins gave 4 fills.
 - Phase 2 wall row [congressional wide, Austin] placed before population-world-map. Gate: lint, check, test (2,343), build (1,018).
+- Final review (opus, d7a9fc9c..phase-2): Clean.
+- Live check: the congressional map's linear ramp left most districts in the palest band and its continuous-key labels overlapped. Switched to quantile classes; the test now asserts no class holds more than twice its share (fails on the linear ramp). Full gate: lint, check, test (2,343), build (1,018), e2e (1,084).
 
 ## Follow-ups
 

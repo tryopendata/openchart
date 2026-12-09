@@ -99,8 +99,9 @@ export const congressionalDistrictMap = defineDemo({
         type: "quantitative",
         format: "$,.0f",
         title: "Median household income",
-        // A continuous ramp: the default bins put most districts in one $50,000-wide band.
-        scale: { type: "linear" },
+        // Equal-count classes: income is skewed right, so a linear ramp or the default
+        // equal-width bins leave most districts in the palest band.
+        scale: { type: "quantile" },
       },
       tooltip: [
         { field: "name", type: "nominal", title: "District" },
