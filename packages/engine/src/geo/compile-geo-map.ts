@@ -509,11 +509,114 @@ function regionJoinWarnings(
   });
 }
 
+/** How the engine steers one compile internally; never part of the public options. */
+interface GeoMapCompileInternal {
+  /** Reserve the bottom-right side column for the keys, as if the author had asked for it. */
+  sizeKeyFallback?: boolean;
+}
+
+/** One compile pass and whether its overlaid size key had to cover marks. */
+interface GeoMapPass {
+  layout: GeoMapLayout;
+  /** Every corner overlapped marks, so a side column might seat the size key clear of them. */
+  sizeKeyCovered: boolean;
+}
+
+/** The callbacks and scale capture of one pass, held until that pass is chosen. */
+interface BufferedPass<T> {
+  result: T;
+  /** Deliver the held diagnostics, warnings and captured scales to the caller, in order. */
+  flush(): void;
+}
+
+/**
+ * Run `compile` with its diagnostics, warnings and playback scale capture held back, so a
+ * pass that loses to another reaches the caller with none of them. A pass that throws
+ * flushes what it emitted before rethrowing, as an unbuffered compile would have.
+ */
+function bufferPass<T>(
+  options: CompileOptions,
+  scope: GeoMapPlaybackScope | undefined,
+  compile: (options: CompileOptions, scope: GeoMapPlaybackScope | undefined) => T,
+): BufferedPass<T> {
+  const events: Array<() => void> = [];
+  const { onDiagnostic, onWarn } = options;
+  const buffered: CompileOptions = {
+    ...options,
+    ...(onDiagnostic && {
+      onDiagnostic: (diagnostic) => events.push(() => onDiagnostic(diagnostic)),
+    }),
+    ...(onWarn && { onWarn: (message) => events.push(() => onWarn(message)) }),
+  };
+  const capture = scope?.capture?.bind(scope);
+  const bufferedScope = scope && {
+    ...scope,
+    ...(capture && {
+      capture: (scales: Parameters<typeof capture>[0]) => events.push(() => capture(scales)),
+    }),
+  };
+  const flush = () => {
+    for (const event of events.splice(0)) event();
+  };
+  try {
+    return { result: compile(buffered, bufferedScope), flush };
+  } catch (error) {
+    flush();
+    throw error;
+  }
+}
+
+/** Whether the size key sits clear of the map area, in a reserved side column. */
+function sizeKeyBesideMap(layout: GeoMapLayout): boolean {
+  const key = layout.pointSizeLegend?.bounds;
+  if (!key) return false;
+  const area = layout.area;
+  return (
+    key.x >= area.x + area.width ||
+    key.x + key.width <= area.x ||
+    key.y >= area.y + area.height ||
+    key.y + key.height <= area.y
+  );
+}
+
+/**
+ * Compile a map, falling back to a reserved side column for the size key when every
+ * corner of the map would put it over marks (#202). The frame is planned before the
+ * projection is fitted, so the fallback is a second pass; exactly one pass's diagnostics,
+ * warnings and captured scales reach the caller.
+ */
 function compileGeoMapImpl(
   spec: unknown,
   options: CompileOptions,
   scope?: GeoMapPlaybackScope,
+  internal?: GeoMapCompileInternal,
 ): GeoMapLayout {
+  const sizeKeyFallback = internal?.sizeKeyFallback === true;
+  const overlay = bufferPass(options, scope, (passOptions, passScope) =>
+    compileGeoMapPass(spec, passOptions, passScope, sizeKeyFallback),
+  );
+  // The recursion guard: a fallback pass never asks for another fallback.
+  if (!sizeKeyFallback && overlay.result.sizeKeyCovered) {
+    const side = bufferPass(options, scope, (passOptions, passScope) =>
+      compileGeoMapPass(spec, passOptions, passScope, true),
+    );
+    // A side column that does not fit leaves the key overlaid; the first pass stands.
+    if (sizeKeyBesideMap(side.result.layout)) {
+      side.flush();
+      return side.result.layout;
+    }
+  }
+  overlay.flush();
+  return overlay.result.layout;
+}
+
+/** One compile of the map; `sizeKeyFallback` plans the frame with a bottom-right side column. */
+function compileGeoMapPass(
+  spec: unknown,
+  options: CompileOptions,
+  scope: GeoMapPlaybackScope | undefined,
+  sizeKeyFallback: boolean,
+): GeoMapPass {
   // 1. Sugar expansion + validate + normalize
   assertKindType(spec, GEO_MAP_KIND.type, GEO_MAP_WRONG_TYPE);
   const sugarWarnings: string[] = [];
@@ -701,7 +804,10 @@ function compileGeoMapImpl(
     authoredDescription ??
     describeGeoMap(geoFeatures.length, mapSpec.encoding.color, mapSpec.points?.data.length ?? 0);
   if ((fullArea.width <= 0 || fullArea.height <= 0) && !hasGeoLabels(mapSpec)) {
-    return emptyLayout(chrome, theme, options, watermark, emptyAltText, compileWarnings);
+    return {
+      layout: emptyLayout(chrome, theme, options, watermark, emptyAltText, compileWarnings),
+      sizeKeyCovered: false,
+    };
   }
 
   // Join before measuring keys; missingness does not depend on projection.
@@ -779,7 +885,7 @@ function compileGeoMapImpl(
     // No positive frame draws no map and none of its insets.
     if (viewSources && mapSpec.geo.insets?.length)
       reportInsetFallback({ scaled: [], dropped: [...mapSpec.geo.insets] });
-    return emptyWithLabels();
+    return { layout: emptyWithLabels(), sizeKeyCovered: false };
   }
   const showLegend = mapSpec.legend?.show !== false;
   const colorEncoding = mapSpec.encoding.color;
@@ -1151,7 +1257,8 @@ function compileGeoMapImpl(
     pointCategoryKeyExtra;
   const hasPointCategories = !!legendCategoricalPointColor || pointEntries.length > 0;
 
-  const requestedSide = mapSpec.legend?.position;
+  const authoredPosition = mapSpec.legend?.position;
+  const requestedSide = sizeKeyFallback ? 'bottom-right' : authoredPosition;
   const sidePosition =
     requestedSide === 'right' || requestedSide === 'bottom-right' ? requestedSide : undefined;
   const sideRowHeight = Math.max(22, Math.ceil(theme.fonts.sizes.small * 1.3) + 6);
@@ -1425,6 +1532,7 @@ function compileGeoMapImpl(
         sideWidth,
         sideHeight,
         { width: options.width, height: options.height },
+        !sizeKeyFallback,
       ),
     viewSources ? (mapSpec.geo.insets ?? []) : undefined,
     !!pointContinuousContent && separateShapeRowHeight > 0,
@@ -1457,7 +1565,7 @@ function compileGeoMapImpl(
         'GEO_INSET_SPACE',
         'Authored keys and notes leave no positive geographic frame for the requested views.',
       );
-    return emptyWithLabels();
+    return { layout: emptyWithLabels(), sizeKeyCovered: false };
   }
 
   // 9. Projection + path generator
@@ -1857,6 +1965,7 @@ function compileGeoMapImpl(
   let pointCategoricalLegend: CategoricalLegendLayout | null = null;
   let pointContinuousLegend: ContinuousLegendLayout | null = null;
   let pointSizeLegend: SizeLegendLayout | null = null;
+  let sizeKeyCovered = false;
 
   if (mapSpec.points) {
     const pts = mapSpec.points;
@@ -2078,8 +2187,8 @@ function compileGeoMapImpl(
             pointShapeBounds(shape, height ?? r, frame.area.x + cx, frame.area.y + cy),
           ),
         ];
-        const placement = sideFrame
-          ? { ...sideFrame.legend, width: content.width, height: content.height }
+        const corner = sideFrame
+          ? null
           : occupiedBoundsSizeKeyCandidate(
               frame.area,
               content.width,
@@ -2088,6 +2197,12 @@ function compileGeoMapImpl(
               OVERLAY_LEGEND_INSET,
               [...(zoomControlBounds ? [zoomControlBounds] : []), ...insetObstacles],
             );
+        const placement = sideFrame
+          ? { ...sideFrame.legend, width: content.width, height: content.height }
+          : (corner?.rect ?? null);
+        // An authored position is the author's call; only the default overlay falls back.
+        sizeKeyCovered =
+          !sizeKeyFallback && authoredPosition === undefined && (corner?.overlap ?? 0) > 0;
         if (!placement) {
           options.onDiagnostic?.({
             code: 'MAP_SIZE_LEGEND_UNFIT',
@@ -2829,7 +2944,7 @@ function compileGeoMapImpl(
     }
   }
 
-  return {
+  const layout: GeoMapLayout = {
     area: mapArea,
     ...(labels ? { labels } : {}),
     ...(views ? { views } : {}),
@@ -2857,6 +2972,7 @@ function compileGeoMapImpl(
     mapSize: views ? views[0].mapSize : { width: frame.area.width, height: mapAreaHeight },
     focus: views ? views[0].focus : resolvedFocus,
   };
+  return { layout, sizeKeyCovered };
 }
 
 // ---------------------------------------------------------------------------
