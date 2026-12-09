@@ -227,6 +227,66 @@ test("a playground visit reports its source, first render, each problem code onc
   expect(everything).not.toContain("#spec=");
 });
 
+test("clicks in the editor, chart and problems autocapture nothing of the spec, the Report link included", async ({
+  page,
+  context,
+  siteURL,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // The stage's mount fails once this flag is set, so the problems list offers "Report this".
+  await page.addInitScript(() => {
+    const flags = window as unknown as { __breakMount: boolean };
+    flags.__breakMount = false;
+    const observe = ResizeObserver.prototype.observe;
+    ResizeObserver.prototype.observe = function (target, options) {
+      if (flags.__breakMount && target.closest("[data-playground-stage]")) {
+        throw new Error("observer refused the stage");
+      }
+      return observe.call(this, target, options);
+    };
+  });
+  await context.route("https://github.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>issue</title>" }),
+  );
+  const sent = await captureEvents(page);
+  await page.goto(`${siteURL}${PLAYGROUND}`);
+
+  await fillEditor(page, lineSpecText("Clicked chart title"));
+  await stage(page).getByText("Clicked chart title").first().click();
+  await fillEditor(page, lineSpecText("Clicked problem title", "valeu"));
+  await problem(page, "DATA_FIELD_MISSING").click();
+
+  await fillEditor(page, lineSpecText("Mounted before the break"));
+  await expect(stage(page)).toContainText("Mounted before the break");
+  await page.evaluate(() => {
+    (window as unknown as { __breakMount: boolean }).__breakMount = true;
+  });
+  await fillEditor(page, lineSpecText("Reported title"));
+  const report = problem(page, "MOUNT_FAILED").getByRole("link", { name: "Report this" });
+  await expect
+    .poll(async () => decodeURIComponent((await report.getAttribute("href")) ?? ""))
+    .toContain("/playground/#spec=");
+  const issue = context.waitForEvent("page");
+  await report.click();
+  await (await issue).close();
+
+  // A click outside the panes is captured, so autocapture is on and its batch is the sync point.
+  await page.locator('button[data-action="copy-link"]').click();
+  await delivered(sent, "playground_link_copied");
+  await expect.poll(() => named(sent, "$autocapture").length, delivery).toBeGreaterThanOrEqual(1);
+  const everything = JSON.stringify(sent);
+  for (const secret of [
+    "Clicked chart title",
+    "Clicked problem title",
+    "Reported title",
+    "valeu",
+  ]) {
+    expect(everything).not.toContain(secret);
+  }
+  expect(everything).not.toContain("Report this");
+  expect(everything).not.toMatch(/spec(=|%3D)/i);
+});
+
 test("each load reports once: the spec kind of its first render, and a broken link's code", async ({
   page,
   siteURL,

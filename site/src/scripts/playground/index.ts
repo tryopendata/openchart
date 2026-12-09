@@ -153,7 +153,7 @@ const KIND_BY_TYPE: Record<string, string> = {
 /** The spec's kind for analytics, read the way demo-mount dispatches it. */
 function specKind(spec: VizSpec): string {
   const { type, layer } = spec as { type?: unknown; layer?: unknown };
-  if (typeof type === "string" && type in KIND_BY_TYPE) return KIND_BY_TYPE[type] as string;
+  if (typeof type === "string" && Object.hasOwn(KIND_BY_TYPE, type)) return KIND_BY_TYPE[type] as string;
   return Array.isArray(layer) ? "layer" : "chart";
 }
 

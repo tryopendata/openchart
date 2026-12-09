@@ -142,6 +142,13 @@ test("the playground page carries a Content-Security-Policy and no other page do
   }
 });
 
+test("a demo's playground spec file is served as JSON", async () => {
+  const response = await get("/playground/specs/comparison/bar-basic.json");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^application\/json/);
+  assert.equal(typeof (await response.json()).mark, "string");
+});
+
 test("Pages gives each docs page one trailing-slash URL without redirect rules", async () => {
   for (const path of ["/docs", "/docs/index.html"]) {
     const response = await get(path);

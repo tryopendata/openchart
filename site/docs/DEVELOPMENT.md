@@ -60,6 +60,8 @@ Both maps are in `src/lib/repo-link-targets.ts`.
 
 Astro's default processor is Sätteri, which doesn't run remark or rehype plugins. The plugins in `src/lib/markdown.ts` use Sätteri's own API (`@astrojs/markdown-satteri`): objects with a tag `filter` and a `visit(node, ctx)` function. Shiki highlights code before hast plugins run and drops the fence's info string, so `codeTitle` (a Shiki transformer) copies `title="..."` onto the `<pre>` as `data-title`, and `codeFrames` turns it into a caption. `markdown.test.ts` renders through the same processor.
 
+Astro's content cache (`.astro-cache/`) keeps each entry's rendered HTML until the entry's own text changes, and a change to a plugin or to the demo figure markup doesn't invalidate it. After changing either, run `make clean` before `make build`, or pages you didn't touch keep the old markup. Pages and CI build from a clean checkout, so this affects local builds only. The build test that every demo toolbar carries an "Open in playground" link catches it for that link.
+
 ## Islands and scripts
 
 Landing sections are Astro components, each `<section id aria-labelledby data-landing-section>` with one h2 from `src/landing/copy.ts`; a section hydrates a React island only for interaction a demo figure can't do. Only components named in `site.islands` may take a `client:` directive, and only on the landing page; the build test compares the hydrated islands with that list and fails on an island on any other page. Prefer `client:visible`. Interactive behaviour shared by every page (theme, copy buttons, TOC) goes in `src/scripts/site.ts` as plain DOM code that does nothing when its markup is absent.

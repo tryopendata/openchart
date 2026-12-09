@@ -83,7 +83,7 @@ The "Open in playground" link on each demo figure uses `?src=` with `theme=site`
 
 Browsers never send the fragment to a server, so the spec in a `#spec=` or `#json=` link stays between the reader's browser and the page. The site's hosting never sees it. A `?src=` link is different: the reader's browser requests that URL from its host, which sees the request.
 
-The playground keeps the reader's draft in their browser's local storage. Usage analytics, when the reader has consented, record the kind of link opened, the spec kind and the code of a problem. They carry no spec text, data or `src` URL.
+The playground keeps the reader's draft in their browser's local storage. Usage analytics record the kind of link opened, the spec kind and the code of a problem. They go out for every visitor, without cookies until the reader accepts them, and carry no spec text, data or `src` URL. Clicks in the editor, chart and problems list are not recorded, and session recordings, which start only after the reader accepts, show those areas as blank boxes.
 
 ## Recipes
 

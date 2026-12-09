@@ -570,6 +570,23 @@ describe("the whole site", () => {
     expect(broken).toEqual([]);
   });
 
+  it("gives every demo's toolbar but a post hero's an Open in playground link", async () => {
+    // A fence the spec-file scanner misses, or Markdown rendered before the link
+    // existed and reused from the content cache, leaves a figure with no link.
+    const missing: string[] = [];
+    let toolbars = 0;
+    for await (const { file, doc } of builtPages("dist")) {
+      for (const row of doc.querySelectorAll(".demo-toolbar-row")) {
+        const codeId = row.querySelector("[data-demo-toggle]")?.getAttribute("aria-controls") ?? "";
+        if (codeId.endsWith("-hero-code")) continue;
+        toolbars++;
+        if (!row.querySelector("a[data-playground-link]")) missing.push(`${file}: ${codeId}`);
+      }
+    }
+    expect(toolbars).toBeGreaterThan(300);
+    expect(missing).toEqual([]);
+  });
+
   it("hydrates only the islands site.islands lists, and no island on any page but the landing page", () => {
     expect([...new Set(islandNames("dist", "index.html"))].sort()).toEqual(
       [...site.islands].sort(),

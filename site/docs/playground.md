@@ -22,7 +22,7 @@ The page is `src/pages/playground/index.astro`. Its script is `src/scripts/playg
 | `types.ts` | Shapes shared by the modules |
 | `src/lib/playground-templates.ts` | The templates embedded in the page, read from the demo registry |
 | `src/integrations/playground-csp.ts` | Writes the page's Content-Security-Policy into `dist/_headers` |
-| `src/pages/playground/specs/[id].json.ts` | Static spec files for `?src=` links from demo figures |
+| `src/pages/playground/specs/[...id].json.ts` | Static spec files for `?src=` links from demo figures |
 
 ## The link format is a contract
 
@@ -57,7 +57,7 @@ The page renders text from anyone's link, so each layer assumes the others can f
 - Strings from specs and the library reach the page through `textContent`, never `innerHTML`.
 - `dist/_headers` carries a `/playground/*` Content-Security-Policy that `playground-csp.ts` writes after the build. It lists a sha256 hash for each inline script in the built page and PostHog's script origin. Adding an inline script needs no change; adding an external script or style source does.
 - `?src=` fetches with `credentials: "omit"`, so a link can't make the reader's browser send their cookies to a host. Other schemes and relative paths are refused.
-- The editor, stage and problems list carry `data-ph-mask`, so session recordings don't capture spec text. Analytics events never carry spec text, data or the `src` URL, and `analytics.ts` strips `src` from page URLs on `/playground/`.
+- The editor, stage and problems list sit inside `.playground-panes.ph-no-capture`: PostHog autocapture skips clicks there (a click would send the element's text and a link's `href`, and the Report link's `href` carries the spec), and session recordings block the whole region. Their `data-ph-mask` masks text too, but masking alone leaves attributes such as `href` in recordings. Analytics events never carry spec text, data or the `src` URL, and `analytics.ts` strips `src` from page URLs on `/playground/`.
 
 ## DOM contract
 
@@ -96,6 +96,6 @@ A property is a code or a kind, never text from the reader.
 | Unit tests for each module | `src/scripts/playground/*.test.ts`; `check-spec-parity.test.ts` compares `checkSpec` with the compilers on every registry demo |
 | Link recipes and example links in the docs | `link-codec-recipes.test.ts`, with fixtures in `fixtures/` |
 | The CSP block | `src/integrations/playground-csp.test.ts`, then `tests/build.test.ts` checks every inline script's hash against the built `_headers`, and `tests/deploy.test.mjs` checks the header on `/playground/` only |
-| Browser behavior | `e2e/playground.spec.ts`, `e2e/playground-security.spec.ts`, `e2e/playground-controls.spec.ts`, `e2e/playground-demo-links.spec.ts`, `e2e/playground-analytics.spec.ts` |
+| Browser behavior | `e2e/playground.spec.ts`, `e2e/playground-security.spec.ts`, `e2e/playground-controls.spec.ts`, `e2e/playground-demo-links.spec.ts`, `e2e/playground-analytics.spec.ts`, `e2e/playground-wiring.spec.ts`, `e2e/playground-editor.ts` (how specs reach the editor) |
 
 Run one unit file with `bunx vitest run src/scripts/playground/<file>`. Run an e2e file after `bunx astro build` with `PORT_E2E=$(free-port 4400) bunx playwright test e2e/<file> --project=desktop`.

@@ -93,7 +93,8 @@ const templatesJson = JSON.stringify(playgroundTemplates()).replaceAll("<", "\\u
       <p class="playground-share-status" data-playground-share-status role="status"></p>
     </div>
 
-    <div class="playground-panes">
+    <!-- ph-no-capture: autocapture skips clicks here and recordings block it, since spec text, data and the Report link carry the reader's spec. -->
+    <div class="playground-panes ph-no-capture">
       <div class="playground-editor-pane">
         <textarea
           id="playground-editor"
