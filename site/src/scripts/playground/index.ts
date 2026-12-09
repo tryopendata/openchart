@@ -11,13 +11,13 @@
  */
 import { track } from "../../lib/analytics";
 import { createDraftStore, type DraftStore } from "./draft-store";
-import { createTextareaEditor } from "./editor";
+import { bindEditorShortcuts, createEditor, type PageEditor } from "./editor";
 import type { HostOptions } from "./load-source";
 import { renderProblems } from "./problems-list";
 import { createShareAddress, type ShareAddress, withTheme } from "./share-address";
 import type { Stage, StageOutcome, StageRender } from "./stage";
 import { createToolbar, downloadText, type StageWidth, type Toolbar } from "./toolbar";
-import type { CheckResult, EditorHandle, LoadedSource, Problem, Template } from "./types";
+import type { CheckResult, LoadedSource, Problem, Template } from "./types";
 import { createUsageReport, type UsageReport } from "./usage-report";
 
 const CHECK_DELAY_MS = 250;
@@ -27,6 +27,7 @@ const BYTE_ORDER_MARK = "﻿";
 /** The page's contract elements. */
 type PageParts = {
   editor: HTMLTextAreaElement;
+  editorPane: HTMLElement;
   stage: HTMLElement;
   problems: HTMLElement;
   toolbar: HTMLElement;
@@ -56,7 +57,7 @@ type Playground = {
   doc: Document;
   parts: PageParts;
   templates: readonly Template[];
-  editor: EditorHandle;
+  editor: PageEditor;
   stage: Stage;
   drafts: DraftStore;
   host: HostOptions;
@@ -99,6 +100,7 @@ function required<T extends Element>(doc: Document, selector: string): T {
 function findParts(doc: Document): PageParts {
   return {
     editor: required(doc, "textarea#playground-editor"),
+    editorPane: required(doc, ".playground-editor-pane"),
     stage: required(doc, "[data-playground-stage]"),
     problems: required(doc, "[data-playground-problems]"),
     toolbar: required(doc, ".playground-toolbar"),
@@ -312,12 +314,6 @@ function wireNotice(page: Playground, steps: Steps): void {
   });
 }
 
-/** Lets the reader type: the page ships the editor read-only until the first text is in. */
-function unlockEditor(editor: HTMLTextAreaElement): void {
-  editor.readOnly = false;
-  editor.removeAttribute("aria-busy");
-}
-
 /** Connects edits, the theme and every control to the check and share steps, then runs the first check. */
 function wire(page: Playground): void {
   const steps: Steps = {
@@ -334,13 +330,18 @@ function wire(page: Playground): void {
   };
   page.editor.onChange(() => acceptText(page, steps, "debounced"));
   page.toolbar = wireToolbar(page, steps);
+  bindEditorShortcuts(page.parts.editorPane, {
+    format: () => formatText(page, steps),
+    check: () => steps.checker.flush(),
+  });
   wireNotice(page, steps);
   new MutationObserver(() => {
     if (page.state.darkChoice === undefined) followDarkMode(page);
   }).observe(page.doc.documentElement, { attributes: true, attributeFilter: ["class"] });
   followDarkMode(page);
-  // Before the first check, so nothing that check does can leave the editor locked.
-  unlockEditor(page.parts.editor);
+  // The page ships the editor read-only until the first text is in. Unlocked
+  // before the first check, so nothing that check does can leave it locked.
+  page.editor.unlock();
   // The address is left alone until the reader edits or picks a template, so an
   // untouched `?src=` link keeps its query and a reload fetches it again.
   steps.checker.flush();
@@ -369,6 +370,8 @@ function adoptSource(parts: PageParts, drafts: DraftStore, source: LoadedSource)
 /** Loads the modules and the first text, then wires the page. */
 async function startPlayground(doc: Document): Promise<void> {
   const parts = findParts(doc);
+  // Created first, so the CodeMirror chunk loads alongside the modules below.
+  const editor = createEditor(parts.editor);
   const templates = readTemplates(doc);
   const drafts = createDraftStore(
     () => window.localStorage,
@@ -393,7 +396,6 @@ async function startPlayground(doc: Document): Promise<void> {
   });
   const usage = createUsageReport(track);
   usage.opened(loaded.source.kind);
-  const editor = createTextareaEditor(parts.editor);
   editor.setText(loaded.source.text);
   showSource(parts.source, loaded.source);
   const persist = adoptSource(parts, drafts, loaded.source);
