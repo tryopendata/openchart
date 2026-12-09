@@ -1,5 +1,6 @@
 import type { DesignDiagnostic, GeoMapLayout, Rect } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { compileGeoMap } from '../compile-geo-map';
 
 // #202's repro: a 4x2 grid of districts that fills the drawing, one sized point each.
@@ -162,5 +163,73 @@ describe('size key falls back to a side column when every corner is covered (#20
     expect(new Set(warnings).size).toBe(warnings.length);
     const codes = diagnostics.map((d) => d.code);
     expect(new Set(codes).size).toBe(codes.length);
+  });
+});
+
+describe('a static playhead decides the size key fallback like the live playback (#202)', () => {
+  // Small regions at the middle of each edge leave the four corners clear. Year 1 shows
+  // one point in the middle; year 2 adds a point in every corner, so only the live base,
+  // which holds every point that ever shows, sees all four corners covered.
+  const square = (x: number, y: number, id: string): GeoJSON.Feature => ({
+    type: 'Feature',
+    id,
+    properties: {},
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [x - 0.1, y - 0.1],
+          [x + 0.1, y - 0.1],
+          [x + 0.1, y + 0.1],
+          [x - 0.1, y + 0.1],
+          [x - 0.1, y - 0.1],
+        ],
+      ],
+    },
+  });
+  const corners = [
+    [-1.45, 0.95],
+    [1.45, 0.95],
+    [-1.45, -0.95],
+    [1.45, -0.95],
+  ];
+  const timed = {
+    type: 'map',
+    data: [],
+    geo: {
+      features: {
+        type: 'FeatureCollection',
+        features: [
+          square(0, 1, 'n'),
+          square(0, -1, 's'),
+          square(-1.5, 0, 'w'),
+          square(1.5, 0, 'e'),
+        ],
+      },
+      projection: 'mercator',
+    },
+    encoding: {},
+    points: {
+      data: [
+        { id: 'c', lon: 0, lat: 0, value: 10, year: 2001 },
+        { id: 'c', lon: 0, lat: 0, value: 10, year: 2002 },
+        ...corners.map(([lon, lat], i) => ({ id: `k${i}`, lon, lat, value: 40, year: 2002 })),
+      ],
+      longitude: { field: 'lon', type: 'quantitative' },
+      latitude: { field: 'lat', type: 'quantitative' },
+      size: { field: 'value', type: 'quantitative' },
+      key: { field: 'id', type: 'nominal' },
+      time: { field: 'year', type: 'ordinal' },
+    },
+  };
+
+  it('lays out the first period with the base frame the live playback uses', () => {
+    const options = { width: 400, height: 260 };
+    const base = compileGeoMapPlayback(timed, options).base;
+    const first = compileGeoMap(timed, { ...options, playbackT: 0 });
+    // The base takes the side column; the first period must too.
+    expect(base.pointSizeLegend!.bounds.x).toBeGreaterThanOrEqual(base.area.x + base.area.width);
+    expect(first.area).toEqual(base.area);
+    expect(first.pointSizeLegend?.bounds).toEqual(base.pointSizeLegend?.bounds);
   });
 });
