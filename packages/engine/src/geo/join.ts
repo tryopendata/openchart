@@ -34,13 +34,51 @@ export function suggestNormalization(unmatchedKeys: string[], featureIds: string
   return null;
 }
 
+type JoinFeature = { id: string | number; properties: Record<string, unknown> };
+
+/** The id a data key must equal to join this feature. */
+function joinFeatureId(feature: JoinFeature, featureIdField: string): string {
+  return featureIdField === 'id'
+    ? String(feature.id)
+    : String(feature.properties[featureIdField] ?? feature.id);
+}
+
+/**
+ * Keys among `keys` that name a feature, by exact id or a unique case-insensitive match.
+ * Repeated keys (one per playback period) count once, so they never look ambiguous.
+ */
+export function keysNamingFeatures(
+  features: JoinFeature[],
+  keys: Iterable<string>,
+  featureIdField: string,
+): Set<string> {
+  const uniqueKeys = new Set(keys);
+  const keysByLower = new Map<string, string[]>();
+  for (const key of uniqueKeys) {
+    const variants = keysByLower.get(key.toLowerCase()) ?? [];
+    variants.push(key);
+    keysByLower.set(key.toLowerCase(), variants);
+  }
+  const named = new Set<string>();
+  for (const feature of features) {
+    const featureId = joinFeatureId(feature, featureIdField);
+    if (uniqueKeys.has(featureId)) {
+      named.add(featureId);
+      continue;
+    }
+    const variants = keysByLower.get(featureId.toLowerCase());
+    if (variants?.length === 1) named.add(variants[0]);
+  }
+  return named;
+}
+
 export interface JoinResult {
   joined: Map<string | number, Record<string, unknown>>;
   warnings: CompileWarning[];
 }
 
 export function joinDataToFeatures(
-  features: Array<{ id: string | number; properties: Record<string, unknown> }>,
+  features: JoinFeature[],
   data: Record<string, unknown>[],
   dataKeyField: string,
   featureIdField: string,
@@ -81,10 +119,7 @@ export function joinDataToFeatures(
   let unmatchedFeatureCount = 0;
 
   for (const feature of features) {
-    const featureId =
-      featureIdField === 'id'
-        ? String(feature.id)
-        : String(feature.properties[featureIdField] ?? feature.id);
+    const featureId = joinFeatureId(feature, featureIdField);
 
     if (duplicates.has(featureId)) {
       // Ambiguous, not missing: DUPLICATE_DATA_KEYS already reports this key and feature.

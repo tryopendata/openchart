@@ -64,7 +64,7 @@ import {
   warnMapColorOptions,
 } from './color-scale';
 import { mapTopologyOptions, resolveMapTopology } from './feature-source';
-import { joinDataToFeatures } from './join';
+import { joinDataToFeatures, keysNamingFeatures } from './join';
 import { compilePreparedGeoLabels, hasGeoLabels, prepareGeoLabels } from './labels';
 import {
   fitGeoMapChrome,
@@ -464,6 +464,33 @@ function joinPlaybackKeys(
   return featureIds;
 }
 
+/**
+ * Rows whose color values set the region scale: only rows that join a region, so a row
+ * drawn nowhere can't move the class breaks (#206). Playback rows repeat each key once
+ * per period by design, so they are filtered by key rather than re-joined.
+ */
+function rowsColoringRegions(
+  mapSpec: NormalizedGeoMapSpec,
+  geoFeatures: GeoJSON.Feature[],
+  joined: Map<string | number, Record<string, unknown>>,
+  playbackRows: Array<Record<string, unknown>> | undefined,
+): Array<Record<string, unknown>> {
+  const keyField = mapSpec.encoding.key?.field;
+  if (!keyField) return playbackRows ?? mapSpec.data;
+  if (!playbackRows) return [...new Set(joined.values())];
+  const features = geoFeatures.map((f) => ({
+    id: f.id as string | number,
+    properties: (f.properties ?? {}) as Record<string, unknown>,
+  }));
+  const keyedRows = playbackRows.filter((row) => row[keyField] != null);
+  const named = keysNamingFeatures(
+    features,
+    keyedRows.map((row) => String(row[keyField])),
+    mapSpec.geo.idField,
+  );
+  return keyedRows.filter((row) => named.has(String(row[keyField])));
+}
+
 function compileGeoMapImpl(
   spec: unknown,
   options: CompileOptions,
@@ -754,7 +781,7 @@ function compileGeoMapImpl(
   let featureColorScale: MapColorScale | undefined;
   if (colorEncoding && isQuantitative) {
     const colorValues: number[] = [];
-    for (const row of scope?.colorRows ?? mapSpec.data) {
+    for (const row of rowsColoringRegions(mapSpec, geoFeatures, joined, scope?.colorRows)) {
       const value = finiteNumber(row[colorEncoding.field]);
       if (value !== undefined) colorValues.push(value);
     }
