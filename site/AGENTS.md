@@ -44,7 +44,7 @@ src/lib/               GitHub star count at build time (stars.ts), docs navigati
 src/components/        landing sections and their islands, docs chrome, the Demo figure, gallery tiles, blog parts, the search dialog
 src/layouts/           BaseLayout (head, header, footer, analytics), DocsLayout (sidebar, outline, pager) and BlogLayout (byline, JSON-LD)
 src/pages/             landing, docs and their .md exports, examples (wall and entry pages), blog (index, posts, tags, rss.xml), tile images (/tiles/*.svg), llms files, social cards, robots, 404, test fixtures
-src/scripts/           browser code: theme, copy buttons, demo mounting, gallery filter, search
+src/scripts/           browser code: theme, copy buttons, demo mounting, gallery filter, search; playground/ is the spec playground (see [docs/playground.md](docs/playground.md))
 src/integrations/      pagefind.ts, the Astro integration that writes dist/pagefind/ at the end of every build
 src/styles/            global tokens and the demo, landing, tile, gallery, search and blog styles
 tests/                 build acceptance tests (build.test.ts) and the Pages check (deploy.test.mjs)
@@ -172,5 +172,6 @@ Read the engineering guidance before writing code; read the other docs when the 
 | --- | --- |
 | Engineering rules for every agent | [docs/guidance/engineering/](docs/guidance/engineering/index.md) |
 | Where things live, docs pages, Markdown, islands, theme, social cards, gallery and tiles, search, blog | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
+| The playground: modules, link format contract, limits, security, tests | [docs/playground.md](docs/playground.md) |
 | Hooks and settings | [.claude/README.md](.claude/README.md) |
 | Quickstart | [README.md](README.md) |

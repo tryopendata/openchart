@@ -152,6 +152,8 @@ if (!valid) {
 A single repair round trip closes most remaining failures. Cap the loop (e.g. 2
 attempts) so a fundamentally impossible request fails fast rather than looping.
 
+To check a generated spec by eye, paste it into the [playground](https://openchart.steamfield.io/playground/), which lists each problem at its place in the JSON. [Playground links](playground-links.md) covers opening one from a link.
+
 ## Fetching the schema without a local install
 
 Fetch-capable agents with no local install can pull the schema from two stable

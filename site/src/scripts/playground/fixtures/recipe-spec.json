@@ -1,0 +1,13 @@
+{
+  "mark": "bar",
+  "data": [
+    { "drink": "Espresso", "cups": 120 },
+    { "drink": "Café au lait", "cups": 85 },
+    { "drink": "Cold brew", "cups": 64 }
+  ],
+  "encoding": {
+    "x": { "field": "cups", "type": "quantitative" },
+    "y": { "field": "drink", "type": "nominal" }
+  },
+  "chrome": { "title": "Cups sold today" }
+}
