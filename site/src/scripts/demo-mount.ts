@@ -7,7 +7,9 @@
 import {
   type ChartEventHandlers,
   type DarkMode,
+  type GeoMapSpec,
   isChartSpec,
+  isGeoMapSpec,
   isLayerSpec,
   isRaceSpec,
   type RaceSpec,
@@ -57,7 +59,7 @@ export type DemoMountRequest = {
 
 /** A mounted demo. */
 export type DemoMount = {
-  /** Updates a live chart, layer or race with a compatible spec. */
+  /** Updates a live chart, layer, race or map with a compatible spec. */
   update?(spec: VizSpec): void;
   /** Redraws a race for the new theme without interrupting playback. */
   setTheme?(dark: boolean): void;
@@ -150,8 +152,26 @@ function mountVisualization(
       `No mount function for spec type "${type}". Supported: chart, layer, race, ${Object.keys(MOUNTS_BY_TYPE).join(", ")}.`,
     );
   }
+  if (isGeoMapSpec(playable)) return mountMapDemo(host, playable, mountOptions);
   const instance = mount(host, playable as never, mountOptions);
   return { destroy: () => instance.destroy() };
+}
+
+/** A map whose state buttons update it in place, so the map's camera tweens to each state's focus. */
+function mountMapDemo(
+  host: HTMLElement,
+  spec: GeoMapSpec,
+  options: MountOptions,
+): Pick<DemoMount, "destroy" | "update"> {
+  const map = createGeoMap(host, spec, options);
+  return {
+    destroy: () => map.destroy(),
+    update(next: VizSpec) {
+      if (!isGeoMapSpec(next))
+        throw new DemoMountError("A map demo can only update to a map spec.");
+      map.update(withoutWatermark(next));
+    },
+  };
 }
 
 /**

@@ -16,8 +16,10 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { acsCongressionalDistrictIncome } from "@datasets/acs-congressional-district-income";
 import { airlineSafety } from "@datasets/airline-safety";
 import { arcticSeaIce } from "@datasets/arctic-sea-ice";
+import { austin311ByDistrict } from "@datasets/austin-311-by-district";
 import { blsEducationPays } from "@datasets/bls-education-pays";
 import { blsOccupationWages } from "@datasets/bls-occupation-wages";
 import { cdcFertilityByState } from "@datasets/cdc-fertility-by-state";
@@ -25,9 +27,12 @@ import { cdcOverdoseByDrug } from "@datasets/cdc-overdose-by-drug";
 import { co2MaunaLoa } from "@datasets/co2-mauna-loa";
 import { collegeMajors } from "@datasets/college-majors";
 import { countryIndicators } from "@datasets/country-indicators";
+import { countyPopulation } from "@datasets/county-population";
+import { countyPresidentialMargin2024 } from "@datasets/county-presidential-margin-2024";
 import { earthquakeMagnitudes } from "@datasets/earthquake-magnitudes";
 import { eggPricesMonthly } from "@datasets/egg-prices-monthly";
 import { eiaCapacityOnlineByYear } from "@datasets/eia-capacity-online-by-year";
+import { eiaPowerPlants } from "@datasets/eia-power-plants";
 import { electricityMixMatrix } from "@datasets/electricity-mix-matrix";
 import { fbiViolentCrimeRates } from "@datasets/fbi-violent-crime-rates";
 import { fhfaStateHpi } from "@datasets/fhfa-state-hpi";
@@ -57,6 +62,8 @@ import { usEnergyFlow2024 } from "@datasets/us-energy-flow-2024";
 import { usImportShares } from "@datasets/us-import-shares";
 import { usInflation } from "@datasets/us-inflation";
 import { usStateUnemployment } from "@datasets/us-state-unemployment";
+import { usgsEarthquakes202601 } from "@datasets/usgs-earthquakes-2026-01";
+import { wdiLifeExpectancyWorld } from "@datasets/wdi-life-expectancy-world";
 import { wealthHealthHistory } from "@datasets/wealth-health-history";
 import { worldGdpRaceSource } from "@datasets/world-gdp-race";
 import { build as esbuild } from "esbuild";
@@ -1404,6 +1411,20 @@ const TIER_1_LABELS = [
   wealthHealthHistory,
   // DOL weekly claims via OpenData (dol/weekly-claims), insured unemployment rate by state.
   insuredUnemployment2020,
+  // Census county population estimates via OpenData (census/county-population); 2020 and 2024 totals match.
+  countyPopulation,
+  // USGS earthquake catalog via OpenData (usgs/earthquakes); all 33 January 2026 events of M5.5+ match.
+  usgsEarthquakes202601,
+  // MEDSL 2024 precinct returns via OpenData (medsl/precinct-returns-federal), summed to counties; national and WI totals re-checked.
+  countyPresidentialMargin2024,
+  // World Bank WDI via OpenData (worldbank/wdi, SP.DYN.LE00.IN), joined to cepii/country-codes.
+  wdiLifeExpectancyWorld,
+  // EIA-860M generator inventory via OpenData (eia/generator-inventory), operating plants rolled up from generators.
+  eiaPowerPlants,
+  // Austin 311 via OpenData (austin/service-requests-311), 2025 requests by council district.
+  austin311ByDistrict,
+  // ACS 2022 5-year median household income via OpenData (census/acs-political-geography), 436 districts.
+  acsCongressionalDistrictIncome,
   // UN WPP 2024 medium variant CSV, population by five-year age group and sex.
   japanPopulation,
 ].map((dataset) => sourceOf(dataset).label);

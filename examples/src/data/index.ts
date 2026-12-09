@@ -2,6 +2,8 @@
  * Shared dataset pool for the gallery. See ./README.md for the rules.
  * One module per dataset; re-exported here for a single import site.
  */
+export { acsCongressionalDistrictIncome } from './acs-congressional-district-income';
+export { austin311ByDistrict } from './austin-311-by-district';
 export { bigTechRevenue } from './big-tech-revenue';
 export { browserShare } from './browser-share';
 export { budgetFlow } from './budget-flow';
@@ -12,7 +14,9 @@ export { companyBrands } from './company-brands';
 export { costOfLiving } from './cost-of-living';
 export { countryIndicators } from './country-indicators';
 export { countyPopulation } from './county-population';
+export { countyPresidentialMargin2024 } from './county-presidential-margin-2024';
 export { departmentBudgets } from './department-budgets';
+export { eiaPowerPlants } from './eia-power-plants';
 export { electionMargins } from './election-margins';
 export { electricityMix } from './electricity-mix';
 export { electricityMixMatrix } from './electricity-mix-matrix';
@@ -64,6 +68,7 @@ export { usUnemployment, usUnemploymentPrior } from './us-unemployment';
 export { userJourney } from './user-journey';
 export { usgsEarthquakes202601 } from './usgs-earthquakes-2026-01';
 export { vaccineExemptions } from './vaccine-exemptions';
+export { wdiLifeExpectancyWorld } from './wdi-life-expectancy-world';
 export { wealthHealth } from './wealth-health';
 export { type WealthHealthHistoryRow, wealthHealthHistory } from './wealth-health-history';
 export { worldGdp } from './world-gdp';

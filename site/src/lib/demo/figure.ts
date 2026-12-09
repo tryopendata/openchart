@@ -185,7 +185,7 @@ function stageHtml(figure: DemoFigure, domId: string): string {
 export function embeddedSpecHtml(spec: VizSpec, pageShared?: Set<string>): string {
   return specHtml(
     pageShared
-      ? splitSharedValues(spec, pageShared, false)
+      ? splitSharedValues(spec, pageShared)
       : {
           specJson: JSON.stringify(spec),
           refs: [],

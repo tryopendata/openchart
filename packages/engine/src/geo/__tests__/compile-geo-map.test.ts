@@ -300,6 +300,31 @@ describe('compileGeoMap', () => {
     expect(ca!.fields.map((f) => f.value)).toContain('$1,500');
   });
 
+  it('formats each quantitative tooltip field with its own format, not the color format', () => {
+    const layout = compileGeoMap(
+      {
+        type: 'map',
+        geo: { features: MINI_TOPO, projection: 'mercator' },
+        data: [{ fips: '06', margin: 0.123, votes: 1500 }],
+        encoding: {
+          key: { field: 'fips', type: 'nominal' },
+          color: { field: 'margin', type: 'quantitative', format: '+.1%' },
+          tooltip: [
+            { field: 'margin', type: 'quantitative', title: 'Margin', format: '+.0%' },
+            { field: 'votes', type: 'quantitative', title: 'Votes', format: ',.0f' },
+          ],
+        },
+      },
+      DEFAULT_OPTIONS,
+    );
+
+    const values = Object.fromEntries(
+      layout.tooltipDescriptors.get('06')!.fields.map((f) => [f.label, f.value]),
+    );
+    expect(values.Margin).toBe('+12%');
+    expect(values.Votes).toBe('1,500');
+  });
+
   it('rejects the removed valueFormat field with the replacement channel', () => {
     expect(() =>
       compileGeoMap(

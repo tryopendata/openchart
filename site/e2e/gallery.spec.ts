@@ -63,6 +63,9 @@ for (const scheme of ["light", "dark"] as const) {
   test(`the wall and an entry page in ${scheme} pass axe after a full scroll, with no console errors`, async ({
     page,
   }) => {
+    // Two full scrolls and two axe passes over every live tile, county maps included: about 25s
+    // locally on the one-column mobile wall, past the default 30s on CI runners.
+    test.slow();
     const errors = collectErrors(page);
     await page.emulateMedia({ colorScheme: scheme });
     const entry = await anEntry(page);
