@@ -64,7 +64,7 @@ import {
   warnMapColorOptions,
 } from './color-scale';
 import { mapTopologyOptions, resolveMapTopology } from './feature-source';
-import { joinDataToFeatures } from './join';
+import { joinDataToFeatures, keysNamingFeatures } from './join';
 import { compilePreparedGeoLabels, hasGeoLabels, prepareGeoLabels } from './labels';
 import {
   fitGeoMapChrome,
@@ -464,6 +464,51 @@ function joinPlaybackKeys(
   return featureIds;
 }
 
+/**
+ * Rows whose color values set the region scale: only rows that join a region, so a row
+ * drawn nowhere can't move the class breaks (#206). Playback rows repeat each key once
+ * per period by design, so they are filtered by key rather than re-joined.
+ */
+function rowsColoringRegions(
+  mapSpec: NormalizedGeoMapSpec,
+  geoFeatures: GeoJSON.Feature[],
+  joined: Map<string | number, Record<string, unknown>>,
+  playbackRows: Array<Record<string, unknown>> | undefined,
+): Array<Record<string, unknown>> {
+  const keyField = mapSpec.encoding.key?.field;
+  if (!keyField) return playbackRows ?? mapSpec.data;
+  if (!playbackRows) return [...new Set(joined.values())];
+  const features = geoFeatures.map((f) => ({
+    id: f.id as string | number,
+    properties: (f.properties ?? {}) as Record<string, unknown>,
+  }));
+  const keyedRows = playbackRows.filter((row) => row[keyField] != null);
+  const named = keysNamingFeatures(
+    features,
+    keyedRows.map((row) => String(row[keyField])),
+    mapSpec.geo.idField,
+  );
+  return keyedRows.filter((row) => named.has(String(row[keyField])));
+}
+
+/**
+ * Join warnings that say something true about this map. Unmatched keys and features
+ * describe region fills, so they only apply with a region color; a points-only or
+ * basemap-only map leaves every region unjoined on purpose (#194).
+ */
+function regionJoinWarnings(
+  mapSpec: NormalizedGeoMapSpec,
+  warnings: CompileWarning[],
+): CompileWarning[] {
+  const fillsRegions = !!mapSpec.encoding.color;
+  const basemapOnly = mapSpec.data.length === 0 && !!mapSpec.points;
+  return warnings.filter((warning) => {
+    if (warning.code === 'UNMATCHED_DATA_KEYS') return fillsRegions;
+    if (warning.code === 'UNMATCHED_FEATURES') return fillsRegions && !basemapOnly;
+    return true;
+  });
+}
+
 function compileGeoMapImpl(
   spec: unknown,
   options: CompileOptions,
@@ -645,6 +690,7 @@ function compileGeoMapImpl(
       ? spec.a11y.description
       : undefined;
   const authoredDescription = description?.trim() ? description : undefined;
+  // An empty frame fits no projection, so it can only count every decoded region.
   const emptyAltText =
     authoredDescription ??
     describeGeoMap(geoFeatures.length, mapSpec.encoding.color, mapSpec.points?.data.length ?? 0);
@@ -668,12 +714,7 @@ function compileGeoMapImpl(
       mapSpec.geo.idField,
     );
     joined = joinResult.joined;
-    // In basemap-only mode (empty data + points layer), all features are intentionally unmatched
-    const filteredJoinWarnings =
-      mapSpec.data.length === 0 && mapSpec.points
-        ? joinResult.warnings.filter((w) => w.code !== 'UNMATCHED_FEATURES')
-        : joinResult.warnings;
-    joinWarnings = filteredJoinWarnings;
+    joinWarnings = regionJoinWarnings(mapSpec, joinResult.warnings);
   }
 
   // 8. Legend height reserve
@@ -754,7 +795,7 @@ function compileGeoMapImpl(
   let featureColorScale: MapColorScale | undefined;
   if (colorEncoding && isQuantitative) {
     const colorValues: number[] = [];
-    for (const row of scope?.colorRows ?? mapSpec.data) {
+    for (const row of rowsColoringRegions(mapSpec, geoFeatures, joined, scope?.colorRows)) {
       const value = finiteNumber(row[colorEncoding.field]);
       if (value !== undefined) colorValues.push(value);
     }
@@ -2463,7 +2504,11 @@ function compileGeoMapImpl(
   const a11y = {
     altText:
       authoredDescription ??
-      describeGeoMap(geoFeatures.length, colorEncoding, allPointMarks.length),
+      describeGeoMap(
+        drawnRegionCount(views?.flatMap((view) => view.features) ?? featureMarks),
+        colorEncoding,
+        allPointMarks.length,
+      ),
     dataTableFallback: [
       ...featureMarksBeforeViews
         .filter((m) => m.data)
@@ -3334,6 +3379,11 @@ function resolveFocus(
 // ---------------------------------------------------------------------------
 // Empty layout fallback
 // ---------------------------------------------------------------------------
+
+/** Regions on the map: projection-dropped features are absent, an inset repeat counts once. */
+function drawnRegionCount(marks: GeoMapFeatureMark[]): number {
+  return new Set(marks.map((mark) => String(mark.id))).size;
+}
 
 /** Alt text naming what the map shows: its regions, color data and point markers. */
 function describeGeoMap(

@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - A TopoJSON map whose geometries carry no `id` now takes each id from the property `geo.idField` names, so rows join their regions and borders draw between them. Geometries that already have an id keep it, and the source object is never modified (#201).
 - A binned color scale with an authored `scale.range` draws one class per listed color. When round-number breaks can't produce that count, the classes fall back to equal intervals, so no color is dropped. Ranges from `scheme` keep their round breaks (#197).
+- A map row whose key appears more than once is reported only as a duplicate (`DUPLICATE_DATA_KEYS`), not also as an unmatched key or feature (#205).
+- A map's region color classes come only from rows that join a region. A row whose key matches nothing no longer moves the class breaks or the legend, in static and playback maps (#206).
+- A points map with no region color no longer needs `encoding.key`, and no longer warns that every region is unmatched (#194).
+- Map alt text counts the regions drawn, so features the projection drops are left out and a region repeated in an inset counts once (#204).
 
 ## [9.14.1] - 2026-12-08
 
