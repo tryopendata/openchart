@@ -42,6 +42,7 @@ Seven site-only gallery examples from GitHub issues #185 to #191 (tracking issue
 Demo: `cd site && make build && make preview`, open `/examples/#kind=maps`, the county election, world life expectancy, power plant entry pages, and `/docs/behavior/scrollytelling/` for the camera tour.
 Checkpoint: none (no timebox)
 Scaffold: 72f1ddca05e2988b48aca84d045685aa295b268d
+Tag: map-gallery-phase-1
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -59,8 +60,8 @@ Scaffold: 974db5caa218ba44b8d10bdbf2cff242eb30ece2
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | M | site/src/demos/maps/custom-boundaries/austin-council-districts.topo.json, site/src/demos/maps/custom-boundaries/austin-council-districts.ts, examples/src/data/austin-311-by-district.ts, site/src/demos/maps/austin-districts.ts, site/src/demos/maps/austin-districts.test.ts | sonnet | pending | | make lint check test pass; 10 districts join; asset <= 60 KB |
-| b | M | site/src/demos/maps/custom-boundaries/congressional-districts-118.topo.json, site/src/demos/maps/custom-boundaries/congressional-districts-118.ts, examples/src/data/acs-congressional-district-income.ts, site/src/demos/maps/congressional-districts.ts, site/src/demos/maps/congressional-districts.test.ts | opus | pending | | make lint check test pass; 435 districts join; asset under budget |
+| a | M | site/src/demos/maps/custom-boundaries/austin-council-districts.topo.json, site/src/demos/maps/custom-boundaries/austin-council-districts.ts, examples/src/data/austin-311-by-district.ts, site/src/demos/maps/austin-districts.ts, site/src/demos/maps/austin-districts.test.ts | sonnet | merged | sprint/map-gallery-2a | make lint check test pass; 10 districts join; asset <= 60 KB |
+| b | M | site/src/demos/maps/custom-boundaries/congressional-districts-118.topo.json, site/src/demos/maps/custom-boundaries/congressional-districts-118.ts, examples/src/data/acs-congressional-district-income.ts, site/src/demos/maps/congressional-districts.ts, site/src/demos/maps/congressional-districts.test.ts | opus | merged | sprint/map-gallery-2b | make lint check test pass; 435 districts join; asset under budget |
 
 
 ## Log
@@ -75,9 +76,14 @@ Scaffold: 974db5caa218ba44b8d10bdbf2cff242eb30ece2
 - Wall: the Phase 1 entries add three wide tiles and one standard, so power plants takes `standard`. Rows placed with `arrangeWall`: [world life expectancy wide, power plants] before household-income-ramp, and [county election wide, camera tour] before state-birth-spikes.
 - Tile files: `withoutAccessibilityAttributes` drops `role` and `aria-label` (tiles are `<img alt="">`), so national county tiles go from 684 KB to 549 KB. The rest is path data and fills.
 - Phase 1 gate: lint, check, test (2,320), build (1,012) and e2e (1,082 passed). Two landing tests failed under load during a 21.6-minute run alongside another session's builds: the resize-frame arrow keys, and 390px with no horizontal scroll. Both pass on rerun on desktop and mobile. The sprint doesn't touch either.
+- Phase 1 review (code-reviewer, opus, d7a9fc9c..map-gallery-phase-1): Clean.
+- 2a merged. Mapshaper `-simplify 5% keep-shapes` gives a 34 KB asset; 10 districts match OpenData; 311 counts match #190 (290,730 plus 8,202 with no district). Mapshaper reported 15 intersections it could not repair, to check by eye.
+- 2b merged. 436 districts (435 plus DC 1198); 128,877-byte asset. ACS rows dropped: Puerto Rico (7298) and the 09ZZ/17ZZ/33ZZ "not defined" rows (population 0, income -666666666). Lowest and highest incomes match OpenData. A linear color scale was used because the default bins gave 4 fills.
+- Phase 2 wall row [congressional wide, Austin] placed before population-world-map. Gate: lint, check, test (2,343), build (1,018).
 
 ## Follow-ups
 
 - National county tile files are still about 549 KB each (110 KB gzipped). A coarser tile-only geometry would cut them further; `coarsenTopology` exists.
+- `site/src/lib/demo/fold-targets.ts:117` skips a value already seen by reference, so a topology used in both `geo.features` and a detail layer is folded only once and the second copy goes inline (129 KB). 2b works around it with `{ ...congressionalDistricts118 }`, which hashes to the same `/demo-data` file. A real fix also has to keep `jsonWithMarkers` writing one marker per occurrence.
 - Engine: map feature tooltips ignore a tooltip channel's own `format` and use the color channel's (`packages/engine/src/geo/compile-geo-map.ts:1506`). 1a works around it with a preformatted `marginLabel` field. Library bug, file it as an issue.
 - `site/src/components/landing/styles/PresetScrub.test.tsx`: flaky unhandled `requestAnimationFrame is not defined` (1 of 3 full `make test` runs on the scaffold; also seen with no sprint changes). Pre-existing, outside sprint scope.

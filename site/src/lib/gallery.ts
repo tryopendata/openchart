@@ -308,6 +308,26 @@ export const galleryEntries: readonly WallEntry[] = [
     ladle: "sankey---tile-maps--sankey-and-tile-maps#quantitative",
   },
   {
+    slug: "congressional-district-income",
+    demo: "maps/congressional-districts-income",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Median household income across 436 congressional districts",
+    description:
+      "Mississippi's 2nd has the lowest median income, California's 17th the highest. A custom TopoJSON of 118th Congress districts joins on GEOID.",
+    docs: "/docs/maps/choropleth/",
+  },
+  {
+    slug: "austin-311-by-district",
+    demo: "maps/austin-districts",
+    kind: "maps",
+    title: "District 9 filed the most 311 requests in Austin",
+    description:
+      "Austin's 10 council districts come from a custom TopoJSON file given to geo.features. Color shades 2025 311 requests; text labels each district.",
+    docs: "/docs/maps/boundaries/",
+  },
+  {
     slug: "population-world-map",
     demo: "maps/symbol-world",
     kind: "maps",

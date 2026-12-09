@@ -2,6 +2,8 @@
  * Shared dataset pool for the gallery. See ./README.md for the rules.
  * One module per dataset; re-exported here for a single import site.
  */
+export { acsCongressionalDistrictIncome } from './acs-congressional-district-income';
+export { austin311ByDistrict } from './austin-311-by-district';
 export { bigTechRevenue } from './big-tech-revenue';
 export { browserShare } from './browser-share';
 export { budgetFlow } from './budget-flow';

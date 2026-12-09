@@ -16,8 +16,10 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { acsCongressionalDistrictIncome } from "@datasets/acs-congressional-district-income";
 import { airlineSafety } from "@datasets/airline-safety";
 import { arcticSeaIce } from "@datasets/arctic-sea-ice";
+import { austin311ByDistrict } from "@datasets/austin-311-by-district";
 import { blsEducationPays } from "@datasets/bls-education-pays";
 import { blsOccupationWages } from "@datasets/bls-occupation-wages";
 import { cdcFertilityByState } from "@datasets/cdc-fertility-by-state";
@@ -1395,6 +1397,10 @@ const TIER_1_LABELS = [
   wdiLifeExpectancyWorld,
   // EIA-860M generator inventory via OpenData (eia/generator-inventory), operating plants rolled up from generators.
   eiaPowerPlants,
+  // Austin 311 via OpenData (austin/service-requests-311), 2025 requests by council district.
+  austin311ByDistrict,
+  // ACS 2022 5-year median household income via OpenData (census/acs-political-geography), 436 districts.
+  acsCongressionalDistrictIncome,
   // UN WPP 2024 medium variant CSV, population by five-year age group and sex.
   japanPopulation,
 ].map((dataset) => sourceOf(dataset).label);
