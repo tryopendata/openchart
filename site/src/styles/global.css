@@ -44,6 +44,10 @@
   --brand-point: #e8a23a;
   --brand-arc: #d1458f;
   --brand-area: #0a9cb5;
+  /* JSON token colors in the playground editor, from the Shiki themes in code-themes.ts. */
+  --color-code-key: #024c1a;
+  --color-code-string: #032563;
+  --color-code-number: #023b95;
 
   --radius-xs: 2px;
 }
@@ -64,6 +68,9 @@
     --brand-point: #f9be78;
     --brand-arc: #d771a4;
     --brand-area: #22d3ee;
+    --color-code-key: #7ee787;
+    --color-code-string: #a5d6ff;
+    --color-code-number: #79c0ff;
     color-scheme: dark;
   }
 
@@ -83,6 +90,9 @@
       --brand-point: #f9be78;
       --brand-arc: #d771a4;
       --brand-area: #22d3ee;
+      --color-code-key: #7ee787;
+      --color-code-string: #a5d6ff;
+      --color-code-number: #79c0ff;
       color-scheme: dark;
     }
   }

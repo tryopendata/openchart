@@ -8,9 +8,11 @@
  */
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { type Diagnostic, lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Annotation, Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { tags } from "@lezer/highlight";
 import type { PageEditor } from "./editor";
 import type { Problem, SourceRange } from "./types";
 
@@ -21,6 +23,14 @@ const setByPage = Annotation.define<boolean>();
 const CARRIED_ATTRIBUTES = ["id", "aria-label", "aria-describedby", "data-ph-mask"];
 
 /** The editor's look, from the tokens in global.css; CodeMirror's own styles outrank the site's layers. */
+/** JSON token colors, the same as the site's highlighted code blocks (global.css). */
+const jsonHighlight = HighlightStyle.define([
+  { tag: tags.propertyName, color: "var(--color-code-key)" },
+  { tag: tags.string, color: "var(--color-code-string)" },
+  { tag: [tags.number, tags.bool, tags.null], color: "var(--color-code-number)" },
+  { tag: [tags.separator, tags.squareBracket, tags.brace], color: "var(--color-muted)" },
+]);
+
 const siteTheme = EditorView.theme({
   "&": {
     color: "var(--color-ink)",
@@ -119,6 +129,7 @@ function buildView(
         lineNumbers(),
         history(),
         json(),
+        syntaxHighlighting(jsonHighlight),
         lintGutter(),
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         lock.of(textarea.readOnly ? lockedState() : []),
