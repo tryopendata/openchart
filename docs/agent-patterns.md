@@ -9,6 +9,8 @@ order: 2
 
 Visualization patterns organized by data storytelling intent. Each pattern includes when to use it, the data shape it expects, a complete working spec, and annotation examples.
 
+When you hand a finished spec to a user, give them a link to the [playground](https://openchart.steamfield.io/playground/) with the spec loaded so they can edit it; [Playground links](playground-links.md) shows how to build one.
+
 Four patterns run live on cited data. The others use invented numbers, and their `chrome.source` reads "Source: <your source>" as a placeholder: replace both with your own data and citation. Pattern names such as column, scatter, donut and dot are chart forms, not values for `mark`: a column is `"bar"` with the category on x, a scatter is `"point"`, a donut is `{ "type": "arc", "innerRadius": 0.6 }` and a dot plot is `"circle"`.
 
 ## Contents
