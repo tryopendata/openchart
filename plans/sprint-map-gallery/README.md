@@ -55,6 +55,7 @@ Scaffold: 72f1ddca05e2988b48aca84d045685aa295b268d
 Demo: `cd site && make build && make preview`, open the Austin districts and congressional districts entry pages.
 Depends on: phase 1
 Checkpoint: none (no timebox)
+Scaffold: 974db5caa218ba44b8d10bdbf2cff242eb30ece2
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -72,8 +73,11 @@ Checkpoint: none (no timebox)
 - 1b merged. 2,344 rows, 166 to 168 countries per frame. CEPII's Comtrade codes for France, Norway, India, the USA and Switzerland are mapped back to M49. Five-country averages for 1960 and 2023 match OpenData.
 - 1d merged. Threshold 250 MW gives 1,307 plants, matching OpenData. Gas has 652, about half: the entry title says "about half".
 - Wall: the Phase 1 entries add three wide tiles and one standard, so power plants takes `standard`. Rows placed with `arrangeWall`: [world life expectancy wide, power plants] before household-income-ramp, and [county election wide, camera tour] before state-birth-spikes.
+- Tile files: `withoutAccessibilityAttributes` drops `role` and `aria-label` (tiles are `<img alt="">`), so national county tiles go from 684 KB to 549 KB. The rest is path data and fills.
+- Phase 1 gate: lint, check, test (2,320), build (1,012) and e2e (1,082 passed). Two landing tests failed under load during a 21.6-minute run alongside another session's builds: the resize-frame arrow keys, and 390px with no horizontal scroll. Both pass on rerun on desktop and mobile. The sprint doesn't touch either.
 
 ## Follow-ups
 
+- National county tile files are still about 549 KB each (110 KB gzipped). A coarser tile-only geometry would cut them further; `coarsenTopology` exists.
 - Engine: map feature tooltips ignore a tooltip channel's own `format` and use the color channel's (`packages/engine/src/geo/compile-geo-map.ts:1506`). 1a works around it with a preformatted `marginLabel` field. Library bug, file it as an issue.
 - `site/src/components/landing/styles/PresetScrub.test.tsx`: flaky unhandled `requestAnimationFrame is not defined` (1 of 3 full `make test` runs on the scaffold; also seen with no sprint changes). Pre-existing, outside sprint scope.
