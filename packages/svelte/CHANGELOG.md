@@ -1,5 +1,11 @@
 # Changelog
 
+## [9.15.1](https://github.com/tryopendata/openchart/compare/core-v9.15.0...core-v9.15.1) (2026-12-09)
+
+### Fixed
+
+- A map's size key picks its corner by the regions' outlines and the point symbols, not the regions' bounding boxes, so a corner over open water inside a large region counts as clear. When every corner still draws over marks, the key stays on the map at full map size, on an 80% panel instead of the 50% scrim, so the marks under it don't show through its circles. The layout flags this as `pointSizeLegend.overMarks` (#202).
+
 ## [9.15.0](https://github.com/tryopendata/openchart/compare/core-v9.14.1...core-v9.15.0) (2026-12-09)
 
 ### Added
