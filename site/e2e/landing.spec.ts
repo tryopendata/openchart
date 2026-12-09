@@ -439,6 +439,8 @@ test("the preset scrub moves through essay, wire, broadsheet and terminal, then 
   page,
   isMobile,
 }) => {
+  // Four presets, each scrolled to and waited on: about 23s locally, past the default 30s on CI runners.
+  test.slow();
   await page.goto("/");
   const section = await hydrated(page.locator("#styles"));
   const name = section.locator("[data-preset-name]");

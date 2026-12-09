@@ -496,6 +496,28 @@ describe("capture features", () => {
     expect(event?.properties.other).toBe(`${location.origin}/docs/?src=kept`);
   });
 
+  it("drops a playground src URL nested inside a property, as web vitals carry it", async () => {
+    await start({ consent: consentStore() });
+    await firstPageview();
+    pipeline.clear();
+    const shared = `${location.origin}/playground/?src=https://private.example/chart.json`;
+    // The shape CI caught on $web_vitals: each metric's own object carries the page URL.
+    pipeline.posthog().capture(testEvent, {
+      $web_vitals_FCP_event: {
+        name: "FCP",
+        value: 236,
+        navigationURL: shared,
+        $current_url: shared,
+        attribution: { urls: [shared] },
+      },
+    });
+    const [event] = pipeline.captured(testEvent);
+    expect(JSON.stringify(event)).not.toContain("private.example");
+    const metric = event?.properties.$web_vitals_FCP_event as Record<string, unknown>;
+    expect(metric.navigationURL).toBe(`${location.origin}/playground/`);
+    expect(metric.value).toBe(236);
+  });
+
   it("drops a playground src URL from the person properties posthog-js puts on the event itself", async () => {
     await start({ consent: consentStore() });
     await firstPageview();

@@ -297,6 +297,9 @@ test("an entry page's Copy puts the demo's full spec on the clipboard", async ({
 
 for (const width of [360, 390]) {
   test(`at ${width}px neither the wall nor an entry page scrolls sideways`, async ({ page }) => {
+    // A full scroll of the wall, county maps included, then an entry page: about 23s locally
+    // at phone widths, past the default 30s on CI runners.
+    test.slow();
     await page.setViewportSize({ width, height: 800 });
     const entry = await anEntry(page);
     for (const path of [WALL, entry]) {
