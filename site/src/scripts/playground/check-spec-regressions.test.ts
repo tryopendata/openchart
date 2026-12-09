@@ -4,7 +4,7 @@
  * problems. Runs the real engine.
  */
 import { describe, expect, it } from "vitest";
-import { checkSpec } from "./check-spec";
+import { checkSpec, MAX_NESTING } from "./check-spec";
 
 const BAR = {
   mark: "bar",
@@ -59,5 +59,33 @@ describe("checkSpec edge cases", () => {
       { severity: "warning", code: "WARNING", message: expect.stringContaining("$schema") },
     ]);
     expect(result.spec).toBeUndefined();
+  });
+});
+
+describe("deeply nested text", () => {
+  it.each([
+    // The range points at the bracket that opens one level too many.
+    ["arrays", `${"[".repeat(20_000)}${"]".repeat(20_000)}`, MAX_NESTING],
+    ["objects", `${'{"a":'.repeat(5_000)}1${"}".repeat(5_000)}`, MAX_NESTING * '{"a":'.length],
+  ])(
+    "reports %s past the nesting limit instead of overflowing the stack",
+    (_kind, text, offset) => {
+      const result = checkSpec(text);
+      expect(result.spec).toBeUndefined();
+      expect(result.problems).toEqual([
+        expect.objectContaining({
+          code: "JSON_SYNTAX",
+          message: expect.stringMatching(/nests more than \d+ levels/),
+          range: { offset, length: 1 },
+        }),
+      ]);
+    },
+  );
+
+  it("ignores brackets inside strings, escaped quotes included", () => {
+    const deepLooking = JSON.stringify({ mark: "line", note: `"${"[".repeat(500)}` });
+    expect(checkSpec(deepLooking).problems.some((p) => /nests more than/.test(p.message))).toBe(
+      false,
+    );
   });
 });

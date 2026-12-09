@@ -50,6 +50,10 @@ export function checkSpec(text: string): CheckResult {
   const source = stripByteOrderMark(text);
   if (source.json.trim() === "") return { problems: [], warnings: [] };
 
+  const tooDeep = nestingPastLimit(source.json);
+  if (tooDeep !== undefined)
+    return { problems: [deepNestingProblem(source, tooDeep)], warnings: [] };
+
   const syntaxErrors: ParseError[] = [];
   parse(source.json, syntaxErrors, STRICT_JSON);
   if (syntaxErrors.length > 0) {
@@ -63,6 +67,39 @@ export function checkSpec(text: string): CheckResult {
   const warnings = sugarWarnings.map(warningProblem);
   if (problems.length > 0) return { problems, warnings };
   return { spec: authored as VizSpec, problems, warnings };
+}
+
+/**
+ * Deepest nesting the checker accepts. Real specs stay under 20 levels; the parser,
+ * the validator and json-locate all recurse, so far deeper text would overflow the stack.
+ */
+export const MAX_NESTING = 100;
+
+/** Offset of the bracket that opens level MAX_NESTING + 1, ignoring brackets inside strings. */
+function nestingPastLimit(json: string): number | undefined {
+  let depth = 0;
+  let inString = false;
+  for (let offset = 0; offset < json.length; offset++) {
+    const char = json[offset];
+    if (inString) {
+      if (char === "\\") offset++;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === "[" || char === "{") {
+      depth++;
+      if (depth > MAX_NESTING) return offset;
+    } else if (char === "]" || char === "}") depth--;
+  }
+  return undefined;
+}
+
+function deepNestingProblem(source: Source, offset: number): Problem {
+  return {
+    severity: "error",
+    code: "JSON_SYNTAX",
+    message: `This JSON nests more than ${MAX_NESTING} levels deep, which no spec needs. Flatten it to check it.`,
+    range: { offset: offset + source.shift, length: 1 },
+  };
 }
 
 function stripByteOrderMark(text: string): Source {
