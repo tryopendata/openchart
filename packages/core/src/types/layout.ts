@@ -1129,6 +1129,12 @@ export interface SizeLegendLayout extends BaseLegendLayout {
   titleStyle?: TextStyle;
   /** Title baseline y, relative to the legend bounds. */
   titleY?: number;
+  /**
+   * The key sits over drawn regions or symbols because no map corner was clear.
+   * Renderers back it with a near-opaque panel so the marks under it don't bleed
+   * through (#202).
+   */
+  overMarks?: boolean;
 }
 
 /**

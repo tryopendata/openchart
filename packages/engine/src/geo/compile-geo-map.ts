@@ -16,6 +16,7 @@ import type {
   GeoMapPointsLayer,
   GeoMapProjectionSpec,
   LegendEntry,
+  Rect,
   ResolvedAnimation,
   ResolvedFillPattern,
   ResolvedTheme,
@@ -71,6 +72,7 @@ import {
   geoMapFullArea,
   geoMapZoomControlsBounds,
   MIN_GEO_MAP_HEIGHT,
+  markCoverage,
   measureGeoContinuousKey,
   measureGeoKeyCaption,
   measureGeoKeyText,
@@ -508,6 +510,12 @@ function regionJoinWarnings(
     return true;
   });
 }
+
+/**
+ * Share of the size key that may sit over marks and still count as a clear corner (#202):
+ * a few sampled pixels of coastline under the key shouldn't thicken its panel.
+ */
+const SIZE_KEY_COVER_TOLERANCE = 0.02;
 
 function compileGeoMapImpl(
   spec: unknown,
@@ -2062,7 +2070,9 @@ function compileGeoMapImpl(
           x: frame.area.x + view.frame.x,
           y: frame.area.y + view.frame.y,
         }));
-        const obstacles = [
+        // Exact rects really are drawn over. Regions are scored by their bounding boxes,
+        // but only their filled outlines count as covered (#202).
+        const exactObstacles = [
           ...insetObstacles,
           ...(zoomControlBounds ? [zoomControlBounds] : []),
           ...(pointLegendOverlay
@@ -2070,15 +2080,21 @@ function compileGeoMapImpl(
                 (bounds): bounds is NonNullable<typeof bounds> => !!bounds,
               )
             : []),
-          ...featureMarks.map(({ bounds }) => ({
-            ...bounds,
-            x: bounds.x + frame.area.x,
-            y: bounds.y + frame.area.y,
-          })),
           ...pointMarks.map(({ shape, height, r, cx, cy }) =>
             pointShapeBounds(shape, height ?? r, frame.area.x + cx, frame.area.y + cy),
           ),
         ];
+        const regions = featureMarks.map(({ bounds, path }) => ({
+          path,
+          bounds: { ...bounds, x: bounds.x + frame.area.x, y: bounds.y + frame.area.y },
+        }));
+        const obstacles = [...exactObstacles, ...regions.map(({ bounds }) => bounds)];
+        // A declarative focus zooms through a render-time camera, so these unfocused
+        // shapes say nothing about what the key covers on screen.
+        const covers = mapSpec.geo.focus
+          ? undefined
+          : (rect: Rect) =>
+              markCoverage(rect, exactObstacles, regions, frame.area) > SIZE_KEY_COVER_TOLERANCE;
         const placement = sideFrame
           ? { ...sideFrame.legend, width: content.width, height: content.height }
           : occupiedBoundsSizeKeyCandidate(
@@ -2088,7 +2104,9 @@ function compileGeoMapImpl(
               obstacles,
               OVERLAY_LEGEND_INSET,
               [...(zoomControlBounds ? [zoomControlBounds] : []), ...insetObstacles],
+              covers,
             );
+        const overMarks = !sideFrame && !!placement && !!covers?.(placement);
         if (!placement) {
           options.onDiagnostic?.({
             code: 'MAP_SIZE_LEGEND_UNFIT',
@@ -2106,6 +2124,7 @@ function compileGeoMapImpl(
             position: 'bottom-right',
             bounds: placement,
             circles: content.circles,
+            ...(overMarks ? { overMarks: true } : {}),
             ...(sizeKeyShape ? { shape: sizeKeyShape } : {}),
             stroke: theme.colors.neutral[400],
             labelStyle: {

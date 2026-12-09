@@ -49,6 +49,12 @@ const BULK_ANIMATION_THRESHOLD = 200;
 
 /** Opacity of the legend backdrops that float over map geography. */
 const LEGEND_BACKDROP_ALPHA = 0.5;
+/**
+ * Opacity of a size key's backdrop when no corner was clear and the key sits
+ * over regions or symbols (#202): dense enough that the marks don't bleed into
+ * the key's circles, light enough that the map still reads as continuing under it.
+ */
+const COVERING_BACKDROP_ALPHA = 0.8;
 
 /**
  * The theme's own surface, at legend-backdrop alpha.
@@ -57,7 +63,7 @@ const LEGEND_BACKDROP_ALPHA = 0.5;
  * a solid fill. Hardcoding zinc-950/white here pinned both backdrops to the
  * default theme; a warm or branded surface got a grey card over it.
  */
-function legendBackdrop(theme: GeoMapLayout['theme']): string {
+function legendBackdrop(theme: GeoMapLayout['theme'], alpha = LEGEND_BACKDROP_ALPHA): string {
   const surface = resolvedSurface(theme).trim();
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(surface);
   if (hex) {
@@ -66,11 +72,11 @@ function legendBackdrop(theme: GeoMapLayout['theme']): string {
     const r = Number.parseInt(full.slice(0, 2), 16);
     const g = Number.parseInt(full.slice(2, 4), 16);
     const b = Number.parseInt(full.slice(4, 6), 16);
-    return `rgba(${r},${g},${b},${LEGEND_BACKDROP_ALPHA})`;
+    return `rgba(${r},${g},${b},${alpha})`;
   }
   const rgb = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(surface);
   if (rgb) {
-    return `rgba(${rgb[1]},${rgb[2]},${rgb[3]},${LEGEND_BACKDROP_ALPHA})`;
+    return `rgba(${rgb[1]},${rgb[2]},${rgb[3]},${alpha})`;
   }
   // Named colors and anything else: no way to add alpha, so paint it opaque.
   return surface;
@@ -618,7 +624,10 @@ export function renderMapGraphic(
       width: sizeLegend.bounds.width + pad * 2,
       height: sizeLegend.bounds.height + pad * 2,
       rx: 6,
-      fill: legendBackdrop(layout.theme),
+      fill: legendBackdrop(
+        layout.theme,
+        sizeLegend.overMarks ? COVERING_BACKDROP_ALPHA : LEGEND_BACKDROP_ALPHA,
+      ),
     });
     if (
       sizeLegend.bounds.x < layout.area.x + layout.area.width &&

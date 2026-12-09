@@ -206,7 +206,93 @@ export function placeTopPointKeys(
   }
 }
 
-/** Score complete measured corner keys against occupied screen bounds; first wins ties. */
+type Ring = Array<[number, number]>;
+
+/** Rings of a d3-geo polygon path (absolute `M`/`L`/`Z`). A ring with any other command is skipped. */
+export function polygonPathRings(d: string): Ring[] {
+  const rings: Ring[] = [];
+  for (const part of d.split('M')) {
+    const body = part.replace(/Z/g, '').trim();
+    if (!body || /[A-DF-KM-Za-df-z]/.test(body)) continue;
+    const values = body
+      .split(/[\s,L]+/)
+      .filter(Boolean)
+      .map(Number);
+    const ring: Ring = [];
+    for (let i = 0; i + 1 < values.length; i += 2) ring.push([values[i], values[i + 1]]);
+    if (ring.length >= 3) rings.push(ring);
+  }
+  return rings;
+}
+
+/** Even-odd containment across every ring, so holes stay empty. */
+function ringsContain(rings: readonly Ring[], x: number, y: number): boolean {
+  let inside = false;
+  for (const ring of rings) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function overlapArea(a: Rect, b: Rect): number {
+  return (
+    Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+    Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
+  );
+}
+
+/** A drawn region: its screen bounds, and its path in coordinates relative to `origin`. */
+export interface RegionShape {
+  bounds: Rect;
+  path: string;
+}
+
+/**
+ * The share of `rect` (0 to 1) drawn over marks: the exact `rects` (point symbols, other
+ * keys) or a region's filled outline, sampled on a grid. A region's bounding box alone does
+ * not count, so a corner over open water inside a big state's box is free.
+ */
+export function markCoverage(
+  rect: Rect,
+  rects: readonly Rect[],
+  regions: readonly RegionShape[],
+  origin: { x: number; y: number },
+  samples = 12,
+): number {
+  const nearRects = rects.filter((other) => overlapArea(rect, other) > 0);
+  const near = regions
+    .filter((region) => overlapArea(rect, region.bounds) > 0)
+    .map((region) => ({ bounds: region.bounds, rings: polygonPathRings(region.path) }));
+  if (!nearRects.length && !near.length) return 0;
+  const inside = (box: Rect, x: number, y: number) =>
+    x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
+  let hits = 0;
+  for (let i = 0; i < samples; i++) {
+    for (let j = 0; j < samples; j++) {
+      const x = rect.x + ((i + 0.5) * rect.width) / samples;
+      const y = rect.y + ((j + 0.5) * rect.height) / samples;
+      if (
+        nearRects.some((box) => inside(box, x, y)) ||
+        near.some(
+          ({ bounds, rings }) =>
+            inside(bounds, x, y) && ringsContain(rings, x - origin.x, y - origin.y),
+        )
+      )
+        hits++;
+    }
+  }
+  return hits / (samples * samples);
+}
+
+/**
+ * Score complete measured corner keys against occupied screen bounds; first wins ties.
+ * With `covers`, a best-scored corner that really draws over marks gives way to the
+ * best-scored corner that doesn't, when there is one.
+ */
 export function occupiedBoundsSizeKeyCandidate(
   area: Rect,
   width: number,
@@ -214,6 +300,7 @@ export function occupiedBoundsSizeKeyCandidate(
   obstacles: readonly Rect[],
   inset = 18,
   hardObstacles: readonly Rect[] = [],
+  covers?: (rect: Rect) => boolean,
 ): Rect | null {
   if (width + inset * 2 > area.width || height + inset * 2 > area.height) return null;
   const candidates = [
@@ -229,12 +316,16 @@ export function occupiedBoundsSizeKeyCandidate(
     hardObstacles.every((obstacle) => overlap(candidate, obstacle) === 0),
   );
   if (!eligible.length) return null;
-  return eligible.reduce((best, candidate) =>
-    obstacles.reduce((sum, obstacle) => sum + overlap(candidate, obstacle), 0) <
-    obstacles.reduce((sum, obstacle) => sum + overlap(best, obstacle), 0)
-      ? candidate
-      : best,
+  const score = (rect: Rect) =>
+    obstacles.reduce((sum, obstacle) => sum + overlap(rect, obstacle), 0);
+  const best = eligible.reduce((top, candidate) =>
+    score(candidate) < score(top) ? candidate : top,
   );
+  if (!covers || score(best) === 0 || !covers(best)) return best;
+  const clear = [...eligible]
+    .sort((a, b) => score(a) - score(b))
+    .find((candidate) => !covers(candidate));
+  return clear ?? best;
 }
 
 /** Decide every reservation and fallback before any projection is fitted. */
