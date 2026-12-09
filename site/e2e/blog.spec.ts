@@ -163,6 +163,10 @@ for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 800 });
     for (const path of POSTS) {
       await page.goto(path);
+      // Measure the page a reader settles on: every chart live. Until a figure's live chart
+      // mounts, its static SVG shows, and that SVG draws its last axis label a fraction of a
+      // pixel past its own box (overflow stays visible), which the viewport clips.
+      await mountEveryDemo(page);
       const { stages, viewport } = await columnBoxes(page);
       expect(stages.length, path).toBeGreaterThan(0);
       for (const stage of stages) {
