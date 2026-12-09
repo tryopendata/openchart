@@ -96,7 +96,7 @@ describe("maps/county-election-2024", () => {
 
   it.each([
     { fips: "17031", region: "Cook", state: "Illinois", sign: "+" },
-    { fips: "48393", region: "Roberts", state: "Texas", sign: "-" },
+    { fips: "48393", region: "Roberts", state: "Texas", sign: "−" },
   ])("shows $region County's state and signed percent margin in the tooltip", (county) => {
     const tooltip = compileMap().tooltipDescriptors.get(county.fips);
     const row = rows.find(({ fips }) => fips === county.fips);

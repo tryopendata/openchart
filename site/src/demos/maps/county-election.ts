@@ -9,35 +9,17 @@ import { usCounties, usCountyStateLines } from "./geography";
 import { sourceWithGeography } from "./sources";
 
 /** One county's two-party margin, Harris minus Trump over their combined votes. */
-type CountyMargin = { fips: string; state: string; margin: number; marginLabel: string };
+type CountyMargin = { fips: string; state: string; margin: number };
 
 /** Three decimals keep the color exact to a tenth of a point and the page small. */
 const roundMargin = (margin: number) => Math.round(margin * 1_000) / 1_000;
-
-/**
- * The tooltip's signed percent. Map feature tooltips format numbers with the
- * color channel's format, whose whole percents suit the color key, so the
- * tenth-of-a-point margin travels as text.
- */
-const signedPercent = new Intl.NumberFormat("en-US", {
-  style: "percent",
-  signDisplay: "exceptZero",
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
 
 /** A county's margin row; a county with no votes for either candidate has none. */
 function countyMargin(row: { fips: string; state: string; dem: number; rep: number }) {
   const twoParty = row.dem + row.rep;
   if (twoParty === 0) return [];
-  const margin = (row.dem - row.rep) / twoParty;
   return [
-    {
-      fips: row.fips,
-      state: row.state,
-      margin: roundMargin(margin),
-      marginLabel: signedPercent.format(margin),
-    },
+    { fips: row.fips, state: row.state, margin: roundMargin((row.dem - row.rep) / twoParty) },
   ];
 }
 
@@ -86,7 +68,8 @@ export const countyElectionMap = defineDemo({
       },
       tooltip: [
         { field: "state", type: "nominal", title: "State" },
-        { field: "marginLabel", type: "nominal", title: "Harris minus Trump" },
+        // A tenth of a point in the tooltip; the color key keeps whole percents.
+        { field: "margin", type: "quantitative", format: "+.1%", title: "Harris minus Trump" },
       ],
     },
     chrome: {
