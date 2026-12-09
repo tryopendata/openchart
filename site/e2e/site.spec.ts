@@ -267,8 +267,9 @@ test("the area switcher moves from Visualizations to Guides", async ({ page, isM
   await expect(page).toHaveURL(/\/docs\/get-started\//);
 });
 
-// The header holds four links, search and the theme toggle; on a phone it drops
-// the GitHub star button (under 640px) and the wordmark text (under 480px) to fit.
+// The header holds five links, search and the theme toggle; on a phone it drops
+// the GitHub star button (under 640px), the wordmark text (under 480px) and the
+// Playground link (under 380px) to fit.
 for (const width of [360, 390]) {
   test(`at ${width}px the header fits and no page scrolls sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -277,6 +278,10 @@ for (const width of [360, 390]) {
       const header = page.locator("body > header");
       const nav = header.getByRole("navigation", { name: "Main" });
       await expect(nav.getByRole("link", { name: "Blog" })).toBeVisible();
+      // Playground gives way on the narrowest phones; the footer still links it.
+      const playground = nav.getByRole("link", { name: "Playground" });
+      if (width < 380) await expect(playground).toBeHidden();
+      else await expect(playground).toBeVisible();
       await expect(nav.locator('[data-part="github-star"]')).toBeHidden();
       await expect(header.getByRole("link", { name: "OpenChart home" })).toBeVisible();
       // `scrollbar-gutter: stable` reserves the bar's space, so the document's

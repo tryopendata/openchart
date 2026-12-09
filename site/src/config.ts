@@ -4,7 +4,12 @@ import type { DocsArea } from "./lib/docs-types";
 // Public product metadata: identity, install commands, navigation and the docs
 // areas. The landing page's own copy lives in src/landing/copy.ts.
 
-export type Link = { label: string; href: string };
+export type Link = {
+  label: string;
+  href: string;
+  /** Header only: hide the link under 380px, where the row can't hold it; the footer still carries it. */
+  narrow?: "hidden";
+};
 export type InstallOption = { label: string; command: string };
 
 const openstudioUrl = "https://studio.steamfield.io";
@@ -34,7 +39,7 @@ export const site = {
   /** Header links after Docs, in order (the GitHub star button follows them). Every entry renders; internal links must point to built pages. */
   nav: [
     { label: "Examples", href: "/examples/" },
-    { label: "Playground", href: "/playground/" },
+    { label: "Playground", href: "/playground/", narrow: "hidden" },
     { label: "Blog", href: "/blog/" },
     { label: "OpenStudio", href: openstudioUrl },
   ] as Link[],

@@ -47,7 +47,11 @@ test("a first visit shows the line template rendered, with its JSON in the edito
   await expect(renderedChart(page)).toBeVisible();
   await expect(editor(page)).toHaveValue(/"(mark|type)":\s*"line"/);
   await expect(editor(page)).toHaveAccessibleName("Spec JSON");
-  await expect(problems(page).locator("[data-problem-code]")).toHaveCount(0);
+  // Errors only: compile warnings depend on the stage width (the line template's
+  // reference label warns at phone widths) and are advice, not a broken render.
+  await expect(
+    problems(page).locator('[data-problem-code]:not([data-problem-code="WARNING"])'),
+  ).toHaveCount(0);
 });
 
 test("typing a valid spec renders it", async ({ page }) => {
