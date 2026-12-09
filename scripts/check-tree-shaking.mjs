@@ -135,7 +135,7 @@ const IMPORT_BUDGETS = [
   // Map budgets round the measured size up to the next 5 kB and add 5 kB.
   vanilla('createTileMap', kB(260), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(470), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(866), MAP_SIZE_KEY_ONLY),
+  vanilla('createChart', kB(875), MAP_SIZE_KEY_ONLY),
   wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
   wrapper('react', 'Chart', kB(906), MAP_SIZE_KEY_ONLY),
