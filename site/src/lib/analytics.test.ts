@@ -496,6 +496,57 @@ describe("capture features", () => {
     expect(event?.properties.other).toBe(`${location.origin}/docs/?src=kept`);
   });
 
+  it("drops a playground src URL from the person properties posthog-js puts on the event itself", async () => {
+    await start({ consent: consentStore() });
+    await firstPageview();
+    pipeline.clear();
+    const shared = `${location.origin}/playground/?src=https://private.example/chart.json`;
+    // posthog-js sends $set and $set_once beside properties, as the browser test saw on
+    // a cookieless visit to a ?src= link ($initial_current_url).
+    pipeline
+      .posthog()
+      .capture(
+        testEvent,
+        {},
+        { $set: { $current_url: shared }, $set_once: { $initial_current_url: shared } },
+      );
+    const [event] = pipeline.captured(testEvent);
+    expect(JSON.stringify(event)).not.toContain("private.example");
+    expect(event?.$set_once?.$initial_current_url).toBe(`${location.origin}/playground/`);
+    expect(event?.$set?.$current_url).toBe(`${location.origin}/playground/`);
+  });
+
+  it("drops a playground src URL from the page addresses inside a recording", async () => {
+    await start({ consent: consentStore("granted") });
+    await firstPageview();
+    pipeline.clear();
+    const shared = `${location.origin}/playground/?src=https://private.example/chart.json`;
+    // The shapes posthog-js's recorder sends: an rrweb Meta event on each full snapshot,
+    // and Custom events for $url_changed, beside events that carry no address.
+    pipeline.posthog().capture("$snapshot", {
+      $snapshot_data: [
+        { type: 4, data: { href: shared, width: 800, height: 600 }, timestamp: 1 },
+        { type: 5, data: { tag: "$url_changed", payload: { href: shared } }, timestamp: 2 },
+        { type: 3, data: { source: 2 }, timestamp: 3 },
+      ],
+    });
+    const [recording] = pipeline.captured("$snapshot");
+    expect(JSON.stringify(recording)).not.toContain("private.example");
+    expect(recording?.properties.$snapshot_data).toEqual([
+      {
+        type: 4,
+        data: { href: `${location.origin}/playground/`, width: 800, height: 600 },
+        timestamp: 1,
+      },
+      {
+        type: 5,
+        data: { tag: "$url_changed", payload: { href: `${location.origin}/playground/` } },
+        timestamp: 2,
+      },
+      { type: 3, data: { source: 2 }, timestamp: 3 },
+    ]);
+  });
+
   it("web vitals capture is on for every visitor", async () => {
     await start({ consent: consentStore() });
     expect(pipeline.posthog().webVitalsAutocapture?.isEnabled).toBe(true);

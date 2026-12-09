@@ -3,23 +3,30 @@
  * checks it (250 ms after typing stops), saves the draft, renders or marks the
  * stage stale, lists the problems, and 500 ms after typing stops rewrites the
  * address to a `#spec=` link. The address is untouched until the first edit or
- * template pick, and query params other than `src` are kept. The toolbar, restore notice, template pickers and
- * the site theme feed the same steps. The engine, the library mount and the
- * link codec arrive through `import()`, so the script the page loads up front
- * stays small. Loaded only by src/pages/playground/index.astro.
+ * template pick; query params other than `src` are kept, and `theme=site` follows
+ * the theme button. The toolbar, restore notice, template pickers and the site
+ * theme feed the same steps. Usage goes to analytics as the load's source, the
+ * spec kind of its first render and each problem code once, never spec text.
+ * The engine, the library mount and the link codec arrive through `import()`,
+ * so the script the page loads up front stays small. Loaded only by
+ * src/pages/playground/index.astro.
  */
 import type { VizSpec } from "@opendata-ai/openchart-core";
+import { track } from "../../lib/analytics";
+import { Events } from "../../lib/events";
 import { createDraftStore, type DraftStore } from "./draft-store";
 import { createTextareaEditor } from "./editor";
 import type { HostOptions } from "./load-source";
 import { renderProblems } from "./problems-list";
 import { MAX_FRAGMENT_CHARS, type ShareState, shareState } from "./share-url";
-import type { Stage, StageRender } from "./stage";
+import type { Stage, StageOutcome, StageRender } from "./stage";
+import { createToolbar, downloadText, type StageWidth, type Toolbar } from "./toolbar";
 import type { CheckResult, EditorHandle, LoadedSource, Problem, Template } from "./types";
 
 const CHECK_DELAY_MS = 250;
 const SHARE_DELAY_MS = 500;
 const PAGE_PATH = "/playground/";
+const BYTE_ORDER_MARK = "﻿";
 
 /** The page's contract elements. */
 type PageParts = {
@@ -27,7 +34,6 @@ type PageParts = {
   stage: HTMLElement;
   problems: HTMLElement;
   toolbar: HTMLElement;
-  menu: HTMLElement;
   notice: HTMLElement;
   source: HTMLElement;
   shareStatus: HTMLElement;
@@ -37,11 +43,22 @@ type PageParts = {
 type PlaygroundState = {
   /** A link or `?src=` failure from load, shown until the reader edits. */
   loadProblem?: Problem;
-  lastGood?: VizSpec;
   /** The reader's pick from the Dark button; until then the stage follows the site theme. */
   darkChoice?: boolean;
+  /** Whose theme the stage draws with; starts from the link's `theme` param. */
+  theme: "spec" | "site";
+  width: StageWidth;
+  /**
+   * Whether checks save the text as the draft. False while a shared text could
+   * not be adopted (the old draft couldn't be moved aside), until the reader edits.
+   */
+  persist: boolean;
   /** Counts share runs, so an encode that finishes after a newer edit is dropped. */
   shareRun: number;
+  /** Set once the load's first successful render has been reported. */
+  renderReported: boolean;
+  /** Problem codes already reported this load. */
+  reportedCodes: Set<string>;
 };
 
 /** Everything the steps below read: the page, its modules and its state. */
@@ -57,6 +74,8 @@ type Playground = {
   encodeSpecPayload: (text: string) => Promise<string>;
   mountIssueHref: (message: string, origin: string, payload?: string) => string;
   state: PlaygroundState;
+  /** Set by wire(); the controls exist once the page is wired. */
+  toolbar?: Toolbar;
 };
 
 type Debounced = { schedule(): void; flush(): void };
@@ -91,7 +110,6 @@ function findParts(doc: Document): PageParts {
     stage: required(doc, "[data-playground-stage]"),
     problems: required(doc, "[data-playground-problems]"),
     toolbar: required(doc, ".playground-toolbar"),
-    menu: required(doc, "[data-playground-template-menu]"),
     notice: required(doc, "[data-playground-notice]"),
     source: required(doc, "[data-playground-source]"),
     shareStatus: required(doc, "[data-playground-share-status]"),
@@ -102,17 +120,58 @@ function readTemplates(doc: Document): Template[] {
   return JSON.parse(required(doc, "#playground-templates").textContent ?? "[]");
 }
 
+/** Names the `?src=` host; the tooltip stops at the path, since the query may carry a token. */
 function showSource(note: HTMLElement, source: LoadedSource): void {
   if (source.kind !== "src") return;
-  note.textContent = `Loaded from ${new URL(source.url).host}`;
-  note.title = source.url;
+  const url = new URL(source.url);
+  note.textContent = `Loaded from ${url.host}`;
+  note.title = `${url.origin}${url.pathname}`;
   note.hidden = false;
 }
 
 const isDark = (page: Playground) =>
   page.state.darkChoice ?? page.doc.documentElement.classList.contains("dark");
 
-const renderOptions = (page: Playground): StageRender => ({ dark: isDark(page), ...page.host });
+const renderOptions = (page: Playground): StageRender => ({
+  ...page.host,
+  dark: isDark(page),
+  theme: page.state.theme,
+  width: page.state.width,
+});
+
+/** The library's spec kinds by `type`; anything else is a layer or a chart. */
+const KIND_BY_TYPE: Record<string, string> = {
+  race: "race",
+  table: "table",
+  graph: "graph",
+  sankey: "sankey",
+  tilemap: "tilemap",
+  map: "geo",
+  barlist: "barlist",
+};
+
+/** The spec's kind for analytics, read the way demo-mount dispatches it. */
+function specKind(spec: VizSpec): string {
+  const { type, layer } = spec as { type?: unknown; layer?: unknown };
+  if (typeof type === "string" && type in KIND_BY_TYPE) return KIND_BY_TYPE[type] as string;
+  return Array.isArray(layer) ? "layer" : "chart";
+}
+
+/** Sends the kind of the load's first successful render; later renders send nothing. */
+function reportRender(page: Playground, spec: VizSpec): void {
+  if (page.state.renderReported) return;
+  page.state.renderReported = true;
+  track(Events.playgroundRendered, { kind: specKind(spec) });
+}
+
+/** Sends each problem code the first time this load shows it. Only the code leaves the page. */
+function reportProblems(page: Playground, problems: readonly Problem[]): void {
+  for (const { code } of problems) {
+    if (page.state.reportedCodes.has(code)) continue;
+    page.state.reportedCodes.add(code);
+    track(Events.playgroundProblem, { code });
+  }
+}
 
 function showProblems(
   page: Playground,
@@ -123,37 +182,53 @@ function showProblems(
   const all = loadProblem ? [loadProblem, ...problems] : [...problems];
   renderProblems(page.parts.problems, all, warnings, (range) => page.editor.select(range));
   page.editor.setDiagnostics(all);
+  reportProblems(page, all);
 }
 
 /** Checks the text, saves it, and renders it or keeps the last render marked stale. */
 function checkText(page: Playground, pick: (template: Template) => void): void {
   const { editor, stage, state } = page;
   const text = editor.getText();
-  page.drafts.write(text);
-  if (text.trim() === "") {
-    state.lastGood = undefined;
+  // Checked before it is saved, so a text that crashes the check never becomes the draft.
+  const checked = text.trim() === "" ? undefined : page.checkSpec(text);
+  if (state.persist) page.drafts.write(text);
+  if (!checked) {
     stage.showTemplates(page.templates, pick);
     showProblems(page, [], []);
     return;
   }
-  const checked = page.checkSpec(text);
   if (!checked.spec) {
-    stage.markStale(state.lastGood !== undefined);
+    stage.markStale(stage.hasRender());
     showProblems(page, checked.problems, checked.warnings);
     return;
   }
   const outcome = stage.render(checked.spec, renderOptions(page));
-  if (!outcome.problem) state.lastGood = checked.spec;
-  stage.markStale(outcome.problem !== undefined && state.lastGood !== undefined);
+  if (!outcome.problem) reportRender(page, checked.spec);
+  stage.markStale(outcome.problem !== undefined && stage.hasRender());
   showRenderOutcome(page, outcome, [...checked.warnings, ...outcome.warnings]);
 }
 
+/**
+ * Runs the check, turning an unexpected throw into a listed problem: an
+ * exception here must never leave the page without a working check step.
+ */
+function checkTextSafely(page: Playground, pick: (template: Template) => void): void {
+  try {
+    checkText(page, pick);
+  } catch (error) {
+    console.error("Checking the playground spec failed", error);
+    const reason = error instanceof Error ? error.message : String(error);
+    const problem: Problem = {
+      severity: "error",
+      code: "CHECK_FAILED",
+      message: `Checking this spec failed: ${reason}`,
+    };
+    showProblems(page, [problem], []);
+  }
+}
+
 /** Lists a render's problem and warnings; a mount failure's issue link then gains the spec. */
-function showRenderOutcome(
-  page: Playground,
-  outcome: ReturnType<Stage["render"]>,
-  warnings: readonly Problem[],
-): void {
+function showRenderOutcome(page: Playground, outcome: StageOutcome, warnings: readonly Problem[]) {
   const { problem } = outcome;
   showProblems(page, problem ? [problem] : [], warnings);
   if (problem?.code === "MOUNT_FAILED") void linkSpecToReport(page, problem, warnings);
@@ -181,9 +256,16 @@ async function linkSpecToReport(
   }
 }
 
+/** The address with `theme=site` when the stage uses the site's theme, and no `theme` otherwise. */
+function withTheme(url: URL, theme: "spec" | "site"): URL {
+  if (theme === "site") url.searchParams.set("theme", "site");
+  else url.searchParams.delete("theme");
+  return url;
+}
+
 /** This page's address for a share state: with the link, or bare when there is none. `?src=` is dropped. */
-function shareAddress(state: ShareState | undefined): string {
-  const url = new URL(window.location.href);
+function shareAddress(state: ShareState | undefined, theme: "spec" | "site"): string {
+  const url = withTheme(new URL(window.location.href), theme);
   url.pathname = PAGE_PATH;
   url.searchParams.delete("src");
   url.hash = state?.kind === "link" ? state.hash : "";
@@ -203,7 +285,7 @@ async function shareText(page: Playground): Promise<void> {
     const payload = text.trim() === "" ? undefined : await page.encodeSpecPayload(text);
     if (run !== page.state.shareRun) return;
     const state = payload === undefined ? undefined : shareState(payload);
-    window.history.replaceState(window.history.state, "", shareAddress(state));
+    window.history.replaceState(window.history.state, "", shareAddress(state, page.state.theme));
     page.parts.shareStatus.textContent = shareNote(state);
   } catch (error) {
     console.error("Building the playground share link failed", error);
@@ -211,51 +293,67 @@ async function shareText(page: Playground): Promise<void> {
   }
 }
 
-/** Draws the last good spec again when the stage's mode no longer matches the page. */
-function followDarkMode(page: Playground): void {
-  const { parts, state } = page;
-  const dark = isDark(page);
-  parts.toolbar.querySelector("[data-action='dark']")?.setAttribute("aria-pressed", String(dark));
-  if (!state.lastGood || parts.stage.dataset.dark === String(dark)) return;
-  const outcome = page.stage.render(state.lastGood, renderOptions(page));
-  if (outcome.problem) showRenderOutcome(page, outcome, outcome.warnings);
+/** Lists the problem when a redraw with new options failed; the last good render stays up. */
+function showRedraw(page: Playground, outcome: StageOutcome | undefined): void {
+  if (outcome?.problem) showRenderOutcome(page, outcome, outcome.warnings);
 }
 
-/** The Templates menu. Its buttons exist only while it is open, so they never double the stage's. */
-function templateMenu(page: Playground) {
-  const { parts, doc } = page;
-  const toggle = parts.toolbar.querySelector("[data-action='templates']");
-  const close = () => {
-    parts.menu.hidden = true;
-    parts.menu.replaceChildren();
-    toggle?.setAttribute("aria-expanded", "false");
-  };
-  const open = () => {
-    const buttons = page.templates.map(({ id, title }) => {
-      const button = doc.createElement("button");
-      button.type = "button";
-      button.dataset.template = id;
-      button.textContent = title;
-      return button;
-    });
-    parts.menu.replaceChildren(...buttons);
-    parts.menu.hidden = false;
-    toggle?.setAttribute("aria-expanded", "true");
-  };
-  return { close, toggle: () => (parts.menu.hidden ? open() : close()) };
+/** Shows the page's dark mode on the Dark button and redraws the stage in it. */
+function followDarkMode(page: Playground): void {
+  const dark = isDark(page);
+  page.toolbar?.showDark(dark);
+  showRedraw(page, page.stage.rerender({ dark }));
+}
+
+/**
+ * Switches between the spec's own theme and the site's, redraws, and puts the
+ * choice in the address at once (only the `theme` param, so an untouched
+ * `?src=` link still reloads its source).
+ */
+function toggleTheme(page: Playground): void {
+  const theme = page.state.theme === "site" ? "spec" : "site";
+  page.state.theme = theme;
+  page.toolbar?.showTheme(theme);
+  const address = withTheme(new URL(window.location.href), theme);
+  window.history.replaceState(window.history.state, "", address.href);
+  showRedraw(page, page.stage.rerender({ theme }));
+}
+
+function setStageWidth(page: Playground, width: StageWidth): void {
+  page.state.width = width;
+  showRedraw(page, page.stage.rerender({ width }));
+}
+
+/**
+ * Takes a change to the editor text as the reader's: the load problem goes,
+ * the text becomes the draft, and the check runs (at once, or after typing
+ * stops) with the share link after it. Every way the text changes comes here.
+ */
+function acceptText(page: Playground, steps: Steps, timing: "now" | "debounced"): void {
+  page.state.loadProblem = undefined;
+  page.state.persist = true;
+  if (timing === "now") steps.checker.flush();
+  else steps.checker.schedule();
+  steps.sharer.schedule();
+}
+
+/** Puts `text` in the editor for the reader and runs the check at once. */
+function replaceText(page: Playground, steps: Steps, text: string): void {
+  page.editor.setText(text);
+  acceptText(page, steps, "now");
 }
 
 function formatText(page: Playground, steps: Steps): void {
+  const text = page.editor.getText();
   let parsed: unknown;
   try {
-    parsed = JSON.parse(page.editor.getText());
+    // JSON.parse rejects a leading byte order mark, which checkSpec allows.
+    parsed = JSON.parse(text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text);
   } catch {
     // Invalid JSON can't be re-indented; the problems list already shows the syntax error.
     return;
   }
-  page.editor.setText(JSON.stringify(parsed, null, 2));
-  steps.checker.flush();
-  steps.sharer.schedule();
+  replaceText(page, steps, JSON.stringify(parsed, null, 2));
 }
 
 async function copyLink(page: Playground): Promise<void> {
@@ -264,45 +362,33 @@ async function copyLink(page: Playground): Promise<void> {
   try {
     await navigator.clipboard.writeText(window.location.href);
     page.parts.shareStatus.textContent = "Link copied.";
+    track(Events.playgroundLinkCopied);
   } catch (error) {
     console.warn("Copying the playground link failed", error);
     page.parts.shareStatus.textContent = "Copy failed. Copy the address bar instead.";
   }
 }
 
-function downloadText(doc: Document, text: string, fileName: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const link = doc.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function wireToolbar(page: Playground, steps: Steps, menu: ReturnType<typeof templateMenu>) {
-  const actions: Record<string, () => void> = {
-    format: () => formatText(page, steps),
-    "copy-link": () => void copyLink(page),
-    download: () => downloadText(page.doc, page.editor.getText(), "spec.json"),
-    replay: () => page.stage.replay(),
-    dark: () => {
-      page.state.darkChoice = !isDark(page);
-      followDarkMode(page);
+function wireToolbar(page: Playground, steps: Steps): Toolbar {
+  const toolbar = createToolbar(
+    page.parts.toolbar,
+    {
+      format: () => formatText(page, steps),
+      copyLink: () => void copyLink(page),
+      download: () => downloadText(page.doc, page.editor.getText(), "spec.json"),
+      replay: () => page.stage.replay(),
+      toggleDark: () => {
+        page.state.darkChoice = !isDark(page);
+        followDarkMode(page);
+      },
+      toggleTheme: () => toggleTheme(page),
+      setWidth: (width) => setStageWidth(page, width),
+      pickTemplate: steps.pick,
     },
-    templates: menu.toggle,
-  };
-  const { toolbar } = page.parts;
-  toolbar.addEventListener("click", (event) => {
-    const target = event.target as Element;
-    const picked = target.closest<HTMLElement>("[data-template]")?.dataset.template;
-    const template = page.templates.find(({ id }) => id === picked);
-    if (template) return steps.pick(template);
-    const action = target.closest<HTMLElement>("[data-action]")?.dataset.action;
-    if (action) actions[action]?.();
-  });
-  toolbar.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") menu.close();
-  });
+    page.templates,
+  );
+  toolbar.showTheme(page.state.theme);
+  return toolbar;
 }
 
 function wireNotice(page: Playground, steps: Steps): void {
@@ -312,49 +398,62 @@ function wireNotice(page: Playground, steps: Steps): void {
     if (!choice) return;
     const previous = page.drafts.readPrevious();
     if (choice.dataset.noticeAction === "restore" && previous !== undefined) {
-      page.editor.setText(previous);
-      page.state.loadProblem = undefined;
-      steps.checker.flush();
-      steps.sharer.schedule();
+      replaceText(page, steps, previous);
     }
     page.drafts.clearPrevious();
     notice.hidden = true;
   });
 }
 
+/** Lets the reader type: the page ships the editor read-only until the first text is in. */
+function unlockEditor(editor: HTMLTextAreaElement): void {
+  editor.readOnly = false;
+  editor.removeAttribute("aria-busy");
+}
+
 /** Connects edits, the theme and every control to the check and share steps, then runs the first check. */
 function wire(page: Playground): void {
-  const menu = templateMenu(page);
   const steps: Steps = {
-    checker: debounced(() => checkText(page, steps.pick), CHECK_DELAY_MS),
+    checker: debounced(() => checkTextSafely(page, steps.pick), CHECK_DELAY_MS),
     sharer: debounced(() => void shareText(page), SHARE_DELAY_MS),
     pick(template) {
-      page.editor.setText(template.text);
-      page.state.loadProblem = undefined;
-      menu.close();
-      steps.checker.flush();
-      steps.sharer.schedule();
+      page.toolbar?.closeMenu();
+      replaceText(page, steps, template.text);
       page.editor.focus();
     },
   };
-  page.editor.onChange(() => {
-    page.state.loadProblem = undefined;
-    steps.checker.schedule();
-    steps.sharer.schedule();
-  });
-  wireToolbar(page, steps, menu);
+  page.editor.onChange(() => acceptText(page, steps, "debounced"));
+  page.toolbar = wireToolbar(page, steps);
   wireNotice(page, steps);
   new MutationObserver(() => {
     if (page.state.darkChoice === undefined) followDarkMode(page);
   }).observe(page.doc.documentElement, { attributes: true, attributeFilter: ["class"] });
   followDarkMode(page);
+  // Before the first check, so nothing that check does can leave the editor locked.
+  unlockEditor(page.parts.editor);
   // The address is left alone until the reader edits or picks a template, so an
   // untouched `?src=` link keeps its query and a reload fetches it again.
   steps.checker.flush();
-  // The page ships the editor read-only: text typed before the first source loaded
-  // would be replaced by it, and before this point no edit reaches the checker.
-  page.parts.editor.readOnly = false;
-  page.parts.editor.removeAttribute("aria-busy");
+}
+
+/**
+ * Offers a shared text as the draft and says whether checks may save over the
+ * draft: not when the old draft could not be moved aside, which adoptShared
+ * also reports as false, so the stored draft tells the two apart.
+ */
+function adoptSource(parts: PageParts, drafts: DraftStore, source: LoadedSource): boolean {
+  if (source.kind === "draft" || source.kind === "sample") return true;
+  let displaced: boolean;
+  try {
+    displaced = drafts.adoptShared(source.text);
+  } catch (error) {
+    // Storage that fails in a way the store doesn't expect: the shared spec still
+    // opens, and checks leave the stored draft alone.
+    console.error("Saving the shared spec as the playground draft failed", error);
+    return false;
+  }
+  if (displaced) parts.notice.hidden = false;
+  return displaced || drafts.read() === source.text;
 }
 
 /** Loads the modules and the first text, then wires the page. */
@@ -382,25 +481,31 @@ async function startPlayground(doc: Document): Promise<void> {
     draft: drafts.read(),
     sample: templates[0]?.text ?? "",
   });
+  track(Events.playgroundOpened, { source: loaded.source.kind });
   const editor = createTextareaEditor(parts.editor);
   editor.setText(loaded.source.text);
   showSource(parts.source, loaded.source);
-  const shared = loaded.source.kind !== "draft" && loaded.source.kind !== "sample";
-  if (shared && drafts.adoptShared(loaded.source.text)) parts.notice.hidden = false;
-  const stage = createStage(parts.stage);
-  const state: PlaygroundState = { loadProblem: loaded.problem, shareRun: 0 };
+  const persist = adoptSource(parts, drafts, loaded.source);
   wire({
     doc,
     parts,
     templates,
     editor,
-    stage,
+    stage: createStage(parts.stage),
     drafts,
     host: loaded.host,
     checkSpec,
     encodeSpecPayload,
     mountIssueHref,
-    state,
+    state: {
+      loadProblem: loaded.problem,
+      theme: loaded.host.theme,
+      width: undefined,
+      persist,
+      shareRun: 0,
+      renderReported: false,
+      reportedCodes: new Set(),
+    },
   });
 }
 

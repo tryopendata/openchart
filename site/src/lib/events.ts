@@ -10,6 +10,14 @@ export const Events = {
   installCopied: "install_copied",
   docsLinkClicked: "docs_link_clicked",
   demoInteracted: "demo_interacted",
+  /** Once per playground load; `source` is where the first text came from (spec, json, src, draft, sample). */
+  playgroundOpened: "playground_opened",
+  /** The first successful playground render of a load; `kind` is the spec kind (chart, layer, table, ...). */
+  playgroundRendered: "playground_rendered",
+  /** Once per problem code per playground load; `code` is the code only, never the message. */
+  playgroundProblem: "playground_problem",
+  /** Copy link put a playground link on the clipboard. */
+  playgroundLinkCopied: "playground_link_copied",
 } as const;
 
 /** One name from the catalog. */
