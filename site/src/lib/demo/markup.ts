@@ -49,6 +49,12 @@ export const DEMO_ATTR = {
    * the chosen tab's panel, and ships `hidden` until the script wires it.
    */
   copy: "data-demo-copy",
+  /**
+   * On the toolbar's "Open in playground" link, beside Copy, which opens the
+   * demo's spec file in the playground (see playground-link.ts). Absent on a
+   * hero figure and on a figure the build writes no spec file for.
+   */
+  playgroundLink: "data-playground-link",
   /** On the polite live region that announces the outcome of a copy. */
   copyStatus: "data-demo-copy-status",
   /** On a panel's `<template>` holding the code its Copy button copies. */

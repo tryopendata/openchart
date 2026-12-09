@@ -1,6 +1,6 @@
 /**
- * The code under a demo: a toolbar row with a Code disclosure button and one
- * Copy button, then the code block: a strip of links (Spec, React, Vue, Svelte,
+ * The code under a demo: a toolbar row with a Code disclosure button, an
+ * "Open in playground" link when the demo has a spec file, and one Copy button, then the code block: a strip of links (Spec, React, Vue, Svelte,
  * Vanilla) to panels highlighted at build time. The markup runs in the order
  * the row reads, so focus meets Code, Copy, then the code. Without JavaScript
  * the row stays out of sight and the code shows, and the links point at panel
@@ -110,11 +110,21 @@ function panel(domId: string, tab: CodeTab, highlighted: string): string {
  * that announces a copy. Both buttons ship `hidden` and the script reveals them,
  * so a page without JavaScript shows no dead control.
  */
-function toolbarRow(codeId: string): string {
+function toolbarRow(codeId: string, playgroundHref: string | undefined): string {
   const toggle = `<button type="button" class="demo-toggle" ${DEMO_ATTR.toggle} aria-expanded="false" aria-controls="${codeId}" hidden>Code</button>`;
   const copy = `<button type="button" class="copy-button" ${DEMO_ATTR.copy} hidden>Copy</button>`;
   const status = `<span class="sr-only" role="status" aria-live="polite" ${DEMO_ATTR.copyStatus}></span>`;
-  return `<div class="demo-toolbar-row">${toggle}${copy}${status}</div>`;
+  return `<div class="demo-toolbar-row">${toggle}${playgroundLink(playgroundHref)}${copy}${status}</div>`;
+}
+
+/**
+ * The "Open in playground" link, or nothing without an href. It takes Copy's
+ * class for the same small muted text; the row's first `ml-auto` pushes the
+ * pair to the right together.
+ */
+function playgroundLink(href: string | undefined): string {
+  if (href === undefined) return "";
+  return `<a class="copy-button" href="${escapeHtml(href)}" ${DEMO_ATTR.playgroundLink} ${NO_INDEX}>Open in playground</a>`;
 }
 
 /**
@@ -124,6 +134,7 @@ function toolbarRow(codeId: string): string {
  *
  * @param domId The figure's XML-safe id from `demoDomId`, which keeps panel ids unique on a page.
  * @param mount The demo's host options, which the framework tabs pass as props or mount options.
+ * @param playgroundHref Where the row's "Open in playground" link goes; without it the row has no link.
  * @throws {TypeError} When the spec's type has no framework wrapper.
  * @throws {FoldMarkerError} When the spec contains the text fold markers use.
  */
@@ -131,6 +142,7 @@ export async function codeTabsHtml(
   domId: string,
   spec: VizSpec,
   mount?: DemoMountOptions,
+  playgroundHref?: string,
 ): Promise<string> {
   const tabs = codeTabsFor(spec, mount);
   const strip = tabs.map((tab, index) => tabLink(domId, tab, index)).join("");
@@ -139,5 +151,5 @@ export async function codeTabsHtml(
   const codeId = `${domId}-code`;
   const body = `<div class="demo-code-body"><style>${css}</style><div class="demo-tabs">${strip}</div>${panels}</div>`;
   const code = `<div class="demo-code" id="${codeId}" ${DEMO_ATTR.code} ${NO_INDEX}>${body}</div>`;
-  return `<div class="demo-toolbar">${toolbarRow(codeId)}${code}</div>`;
+  return `<div class="demo-toolbar">${toolbarRow(codeId, playgroundHref)}${code}</div>`;
 }
