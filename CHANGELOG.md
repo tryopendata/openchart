@@ -4,13 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [9.15.0] - 2026-12-09
 
 ### Added
 
 - `createChart` takes an `onWarn` option. Compile warnings from the first render, `update()`, resizes and font reloads go to it instead of the console, as does the advisory when a playback chart asks for `renderer: 'canvas'`. The React, Vue and Svelte `<Chart>` components and `useChart` take the same option. Each sink function dedupes deprecation messages on its own, so a fresh function per mount reports them again.
 - `expandSpecSugar` is exported from `@opendata-ai/openchart-engine`, for hosts that validate a spec the way `compileChart` does (expand, then `validateSpec`).
-
 - `points.color` on a geo map takes `{ value: '#c00' }` to paint every point one fixed color, with no point color key (#195).
 - `legend: null` on `points.color` or `points.size` hides just that key; the other point keys and the choropleth key stay (#203).
 - `scale.nice: false` on a binned map or chart color channel gives equal-interval classes over the data (or explicit) domain, like d3's `scaleQuantize`, instead of breaks on round numbers (#197).
