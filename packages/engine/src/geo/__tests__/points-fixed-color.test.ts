@@ -35,6 +35,13 @@ const pointColorErrors = (spec: unknown) =>
   validateSpec(spec).errors.filter((error) => error.path?.startsWith('/points/color'));
 
 describe('points.color: { value } paints every point one color (#195)', () => {
+  it('rejects a scalar color at /points/color instead of crashing compile', () => {
+    for (const color of ['#c00', 42, true]) {
+      expect(pointColorErrors(fixedColorMap(color)).map((e) => e.path)).toEqual(['/points/color']);
+      expect(() => compileGeoMap(fixedColorMap(color), OPTIONS)).toThrow(/points\/color/);
+    }
+  });
+
   it('validates and fills every point mark with the fixed color, drawing no color key', () => {
     const spec = fixedColorMap({ value: '#cc0000' });
     expect(validateSpec(spec).errors).toEqual([]);

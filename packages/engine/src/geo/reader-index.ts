@@ -72,7 +72,10 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
     (typeof value === 'number' && Number.isFinite(value));
   // A fixed `points.color: { value }` has no field to read or describe.
   const rawPointColor = spec.points?.color;
-  const pointColorChannel = rawPointColor && 'field' in rawPointColor ? rawPointColor : undefined;
+  const pointColorChannel =
+    rawPointColor && typeof rawPointColor === 'object' && 'field' in rawPointColor
+      ? rawPointColor
+      : undefined;
   const featureCounts = new Map<string, number>();
   const pointCounts = new Map<string, number>();
   const views = layout.views ?? [

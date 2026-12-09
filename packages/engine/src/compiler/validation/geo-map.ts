@@ -645,8 +645,18 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
  * color. Empty values are caught here because the CSS denylist skips them.
  */
 function validatePointColor(color: unknown, errors: ValidationError[]): void {
+  if (color === undefined) return;
   const channel = object(color);
-  if (!channel) return;
+  if (!channel) {
+    errors.push({
+      message: 'Spec error: points.color must be an object: { field } or { value }',
+      path: '/points/color',
+      code: 'INVALID_VALUE',
+      suggestion:
+        'Use color: { value: "#c00" } for one fixed color, or color: { field: "myField" }',
+    });
+    return;
+  }
   const hasField = typeof channel.field === 'string' && channel.field !== '';
   const hasValue = typeof channel.value === 'string' && channel.value.trim() !== '';
   const hasBoth = 'field' in channel && 'value' in channel;
