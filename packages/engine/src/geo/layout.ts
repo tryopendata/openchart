@@ -206,13 +206,6 @@ export function placeTopPointKeys(
   }
 }
 
-/** A corner chosen for the size key, with the area it shares with occupied bounds. */
-export interface SizeKeyCorner {
-  rect: Rect;
-  /** Summed overlap with the scored obstacles, in square pixels; 0 means the corner is clear. */
-  overlap: number;
-}
-
 /** Score complete measured corner keys against occupied screen bounds; first wins ties. */
 export function occupiedBoundsSizeKeyCandidate(
   area: Rect,
@@ -221,7 +214,7 @@ export function occupiedBoundsSizeKeyCandidate(
   obstacles: readonly Rect[],
   inset = 18,
   hardObstacles: readonly Rect[] = [],
-): SizeKeyCorner | null {
+): Rect | null {
   if (width + inset * 2 > area.width || height + inset * 2 > area.height) return null;
   const candidates = [
     { x: area.x + area.width - width - inset, y: area.y + area.height - height - inset },
@@ -232,14 +225,16 @@ export function occupiedBoundsSizeKeyCandidate(
   const overlap = (a: Rect, b: Rect) =>
     Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
     Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
-  const scored = candidates
-    .filter((candidate) => hardObstacles.every((obstacle) => overlap(candidate, obstacle) === 0))
-    .map((rect) => ({
-      rect,
-      overlap: obstacles.reduce((sum, obstacle) => sum + overlap(rect, obstacle), 0),
-    }));
-  if (!scored.length) return null;
-  return scored.reduce((best, candidate) => (candidate.overlap < best.overlap ? candidate : best));
+  const eligible = candidates.filter((candidate) =>
+    hardObstacles.every((obstacle) => overlap(candidate, obstacle) === 0),
+  );
+  if (!eligible.length) return null;
+  return eligible.reduce((best, candidate) =>
+    obstacles.reduce((sum, obstacle) => sum + overlap(candidate, obstacle), 0) <
+    obstacles.reduce((sum, obstacle) => sum + overlap(best, obstacle), 0)
+      ? candidate
+      : best,
+  );
 }
 
 /** Decide every reservation and fallback before any projection is fitted. */
@@ -251,8 +246,6 @@ export function planGeoMapFrame(
   sideWidth: number,
   sideHeight: number,
   viewport: { width: number; height: number },
-  /** Report a side column that does not fit; off when the side was requested by the engine, not the author. */
-  reportSideFallback = true,
 ): GeoMapFrame & {
   sideLegend?: Rect;
   /** The band legend yielded its reservation to the map; draw no band keys. */
@@ -263,17 +256,16 @@ export function planGeoMapFrame(
   if ((authoredPosition === 'right' || authoredPosition === 'bottom-right') && sideHeight > 0) {
     const side = reserveSideGeoMapArea(fullArea, sideWidth, sideHeight, authoredPosition);
     if (side) return { area: side.area, sideLegend: side.legend, legendReserveGap: 0, diagnostics };
-    if (reportSideFallback)
-      diagnostics.push({
-        code: 'MAP_SIDE_LEGEND_FALLBACK',
-        severity: 'warning',
-        status: 'failed',
-        path: '/legend/position',
-        viewport,
-        origin: 'author',
-        message:
-          'The side legend does not fit this viewport; using the top band before fitting the map.',
-      });
+    diagnostics.push({
+      code: 'MAP_SIDE_LEGEND_FALLBACK',
+      severity: 'warning',
+      status: 'failed',
+      path: '/legend/position',
+      viewport,
+      origin: 'author',
+      message:
+        'The side legend does not fit this viewport; using the top band before fitting the map.',
+    });
   }
   if (authoredPosition === 'inline') {
     diagnostics.push({
