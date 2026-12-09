@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - A map's region color classes come only from rows that join a region. A row whose key matches nothing no longer moves the class breaks or the legend, in static and playback maps (#206).
 - A points map with no region color no longer needs `encoding.key`, and no longer warns that every region is unmatched (#194).
 - Map alt text counts the regions drawn, so features the projection drops are left out and a region repeated in an inset counts once (#204).
+- Clicking a map region fires `onMarkClick`. Hover re-raised the region on every pointer event, so the press and release landed on different nodes and no click was dispatched (#200).
+- A map drawn with insets, `objectKey`, `sourcePlane` or detail layers plays its entrance animation, one sweep across every view, with declarative focus dimming included (#198).
 
 ## [9.14.1] - 2026-12-08
 
