@@ -3334,7 +3334,7 @@ export interface GeoMapPointsLayer {
   /** Stable id for event callbacks, and the key used to match points across
    * renders so fill, radius, and position tween on data update. */
   key?: EncodingChannel;
-  /** Fill opacity for point circles. Default 0.65. Range 0-1. */
+  /** Fill opacity for point circles. Default 0.85. Range 0-1. */
   opacity?: number;
   /** Playback field (optional). Point size and color follow each period; requires `key`. */
   time?: EncodingChannel;

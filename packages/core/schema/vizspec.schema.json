@@ -17008,7 +17008,7 @@
         },
         "opacity": {
           "type": "number",
-          "description": "Fill opacity for point circles. Default 0.65. Range 0-1."
+          "description": "Fill opacity for point circles. Default 0.85. Range 0-1."
         },
         "time": {
           "$ref": "#/definitions/EncodingChannel",
