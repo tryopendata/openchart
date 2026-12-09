@@ -56,6 +56,27 @@ export const galleryEntries: readonly WallEntry[] = [
     docs: "/docs/comparison/bar/",
   },
   {
+    slug: "world-life-expectancy",
+    demo: "maps/world-life-expectancy",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Life expectancy around the world, 1960 to 2023",
+    description:
+      "70 countries were under 50 years in 1960, none by 2023. encoding.time plays the years on an equalEarth world map with one fixed color domain.",
+    docs: "/docs/maps/time-lapse/",
+  },
+  {
+    slug: "us-power-plants",
+    demo: "maps/power-plants",
+    kind: "maps",
+    keepKey: true,
+    title: "Natural gas fuels about half of the largest US power plants",
+    description:
+      "Each of 1,307 plants of 250 MW or more is a point sized by capacity and colored by fuel, placed by longitude and latitude. geo.zoom adds reader zoom.",
+    docs: "/docs/maps/symbol-map/",
+  },
+  {
     slug: "household-income-ramp",
     demo: "gallery/household-income-ramp",
     kind: "maps",
@@ -331,6 +352,26 @@ export const galleryEntries: readonly WallEntry[] = [
     description:
       "The average state's insured unemployment rate went from 1.1% in January 2020 to 12.0% by July 4. encoding.time plays the weeks on a map joined by encoding.key.",
     docs: "/docs/maps/time-lapse/",
+  },
+  {
+    slug: "county-presidential-margin-2024",
+    demo: "maps/county-election-2024",
+    kind: "maps",
+    shape: "wide",
+    keepKey: true,
+    title: "Trump carried most US counties in 2024",
+    description:
+      "Trump led in 2,658 of 3,112 counties. A diverging redBlue scale with domainMid: 0 splits each county's two-party margin at a tie.",
+    docs: "/docs/maps/county-map/",
+  },
+  {
+    slug: "earthquake-camera-tour",
+    demo: "maps/earthquake-tour",
+    kind: "maps",
+    title: "A camera tour of January 2026's large earthquakes",
+    description:
+      "15 of the 33 earthquakes of magnitude 5.5 and up were in the Western Pacific. Each state sets geo.focus on one region's points, and the camera pans there.",
+    docs: "/docs/behavior/scrollytelling/",
   },
   {
     slug: "state-birth-spikes",
