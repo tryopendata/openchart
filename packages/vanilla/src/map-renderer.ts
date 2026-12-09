@@ -23,6 +23,7 @@ import {
   clampStaggerDelay,
   type GeoMapBorders,
   type GeoMapFeatureMark,
+  type GeoMapFocusLayout,
   type GeoMapLayout,
   type GeoMapPointMark,
   mapSweepTiming,
@@ -192,11 +193,57 @@ function renderBorders(
 // Feature rendering
 // ---------------------------------------------------------------------------
 
+/**
+ * One features group's share of the map's single entrance sweep. A map drawn
+ * in views (root plus insets) sweeps once across every view, so each group
+ * gets the shared bulk decision, its slice of the shared delays and the index
+ * its first feature takes in the sweep.
+ */
+interface FeatureEntrance {
+  animation: ResolvedAnimation;
+  /** Fade the whole group as one instead of animating each feature's fill. */
+  bulk: boolean;
+  /** Shuffled sweep delays for this group's features, in order; empty for no stagger. */
+  delays: readonly number[];
+  /** Added to each feature's index: the engine numbers every view from 0. */
+  indexOffset: number;
+}
+
+/** The entrance plan shared by every features and points group in one svg. */
+interface MapEntrancePlan {
+  animation: ResolvedAnimation;
+  bulk: boolean;
+  delays: readonly number[];
+}
+
+/** Ids a declarative focus keeps at full opacity, or undefined when nothing is focused. */
+function focusIdSet(focus: GeoMapFocusLayout | null | undefined): Set<string> | undefined {
+  return focus && focus.ids.length > 0 ? new Set(focus.ids.map(String)) : undefined;
+}
+
+/**
+ * The entrance share of a features group: `count` features starting at
+ * `position` in the shared delays, with indexes shifted by `indexOffset`.
+ */
+function featureEntrance(
+  plan: MapEntrancePlan | undefined,
+  position: number,
+  count: number,
+  indexOffset: number,
+): FeatureEntrance | undefined {
+  if (!plan) return undefined;
+  return {
+    animation: plan.animation,
+    bulk: plan.bulk,
+    delays: plan.delays.slice(position, position + count),
+    indexOffset,
+  };
+}
+
 function renderFeatures(
   parent: SVGElement,
   features: GeoMapFeatureMark[],
-  animation?: ResolvedAnimation,
-  staggerBudget = 0,
+  entrance: FeatureEntrance | undefined,
   focusIds?: Set<string>,
   patternMap?: Map<string, string>,
   ctx: RenderContext = createRenderContext(),
@@ -205,21 +252,9 @@ function renderFeatures(
   g.setAttribute('class', 'oc-map-features');
   if (features.length) g.setAttribute('role', 'list');
 
-  const bulk = features.length > BULK_ANIMATION_THRESHOLD;
-
-  if (bulk && animation?.enter) {
+  if (entrance?.bulk) {
     g.setAttribute('data-bulk-animate', '');
   }
-
-  const maxIdx = features.length - 1;
-
-  // Evenly spaced delays, shuffled for an organic pop-in (skipped in bulk
-  // mode, where the whole group fades as one). Seeded by the feature count so
-  // a map always pops in the same order.
-  const shuffledDelays =
-    !bulk && staggerBudget > 0 && maxIdx > 0
-      ? shuffledSweepDelays(features.length, staggerBudget, features.length)
-      : [];
 
   for (let i = 0; i < features.length; i++) {
     const feature = features[i];
@@ -266,8 +301,8 @@ function renderFeatures(
     }
 
     // Per-feature animation props only in non-bulk mode
-    if (!bulk && animation?.enter) {
-      const idx = feature.animationIndex ?? i;
+    if (entrance && !entrance.bulk) {
+      const idx = (feature.animationIndex ?? i) + entrance.indexOffset;
       path.setAttribute('data-animation-index', String(idx));
       s.setProperty('--oc-mark-index', String(idx));
       // Non-interpolable for hatched features; see oc-enter-map-fill in
@@ -276,8 +311,8 @@ function renderFeatures(
       if (dimmed) {
         s.setProperty('--oc-feature-target-opacity', String(FOCUS_DIM_OPACITY));
       }
-      if (staggerBudget > 0 && maxIdx > 0) {
-        s.setProperty('--oc-map-delay', `${shuffledDelays[i]}ms`);
+      if (entrance.delays.length > 0) {
+        s.setProperty('--oc-map-delay', `${entrance.delays[i]}ms`);
       }
     }
 
@@ -295,6 +330,7 @@ function renderPointMarks(
   parent: SVGElement,
   points: GeoMapPointMark[],
   animation?: ResolvedAnimation,
+  indexOffset = 0,
   ctx: RenderContext = createRenderContext(),
 ): void {
   if (points.length === 0) return;
@@ -330,7 +366,7 @@ function renderPointMarks(
     }
     if (animation?.enter) {
       const s = point.style;
-      s.setProperty('--oc-mark-index', String(pt.animationIndex));
+      s.setProperty('--oc-mark-index', String(pt.animationIndex + indexOffset));
       s.setProperty('transform-origin', `${pt.cx}px ${pt.cy}px`);
     }
     g.appendChild(point);
@@ -379,20 +415,40 @@ export function renderMapGraphic(
   });
   svg.appendChild(background);
 
-  const bulk = features.length > BULK_ANIMATION_THRESHOLD;
-  let mapStaggerBudget = 0;
+  // One entrance sweep for the whole svg: a map drawn in views (root plus
+  // insets) is still one map to a reader, so bulk, timing and delays come from
+  // every view's features together.
+  const sweptFeatures = layout.views ? layout.views.flatMap((view) => view.features) : features;
+  const sweptPointCount = layout.views
+    ? layout.views.reduce((count, view) => count + view.pointMarks.length, 0)
+    : layout.pointMarks.length;
+  let entrancePlan: MapEntrancePlan | undefined;
   if (animate && animation?.enter) {
-    const sweep = mapSweepTiming(animation.enter.duration, features.length, bulk);
-    mapStaggerBudget = sweep.budgetMs;
-    const stagger = sweep.staggerMs;
+    const bulk = sweptFeatures.length > BULK_ANIMATION_THRESHOLD;
+    const sweep = mapSweepTiming(animation.enter.duration, sweptFeatures.length, bulk);
     stampAnimationVars(svg, {
       duration: sweep.featureDurationMs,
       spring: animation.enter.spring,
-      stagger,
+      stagger: sweep.staggerMs,
       annotationDelay: animation.annotationDelay,
       ease: animation.enter.ease,
     });
+    // Evenly spaced delays, shuffled for an organic pop-in (skipped in bulk
+    // mode, where each group fades as one). Seeded by the feature count so a
+    // map always pops in the same order.
+    const delays =
+      !bulk && sweep.budgetMs > 0 && sweptFeatures.length > 1
+        ? shuffledSweepDelays(sweptFeatures.length, sweep.budgetMs, sweptFeatures.length)
+        : [];
+    entrancePlan = { animation, bulk, delays };
+    // The shared per-point stagger (authored gap, total capped at 300ms) keeps
+    // the spread bounded regardless of point count.
+    if (sweptPointCount > 1) {
+      const perPoint = clampStaggerDelay(animation.enter.staggerDelay, sweptPointCount);
+      svg.style.setProperty('--oc-point-stagger', `${perPoint}ms`);
+    }
   }
+  const pointAnimation = entrancePlan?.animation;
 
   // Empty defs element (will be filled by gradient legend)
   const defs = createSVGElement('defs', ctx.factory);
@@ -418,10 +474,18 @@ export function renderMapGraphic(
       layout,
       patternMap,
       {
-        features: (parent, marks, patterns) =>
-          renderFeatures(parent, marks, undefined, 0, undefined, patterns, ctx),
+        features: (parent, marks, patterns, { position, indexOffset, focus }) =>
+          renderFeatures(
+            parent,
+            marks,
+            featureEntrance(entrancePlan, position, marks.length, indexOffset),
+            focusIdSet(focus),
+            patterns,
+            ctx,
+          ),
         borders: (parent, borders) => renderBorders(parent, borders, ctx),
-        points: (parent, marks) => renderPointMarks(parent, marks, undefined, ctx),
+        points: (parent, marks, indexOffset) =>
+          renderPointMarks(parent, marks, pointAnimation, indexOffset, ctx),
       },
       ctx,
     );
@@ -464,18 +528,12 @@ export function renderMapGraphic(
     // handles *declarative* focus (layout.focus from the spec) only. Imperative
     // focus set via zoomTo()/panTo() never re-renders, so it dims through
     // applyMapCamera + applyFocusDim on the live SVG instead.
-    const focusIdSet =
-      layout.focus && layout.focus.ids.length > 0
-        ? new Set(layout.focus.ids.map(String))
-        : undefined;
-
     // Render features first (so borders overlay them)
     renderFeatures(
       cameraGroup,
       features,
-      animate ? animation : undefined,
-      mapStaggerBudget,
-      focusIdSet,
+      featureEntrance(entrancePlan, 0, features.length, 0),
+      focusIdSet(layout.focus),
       patternMap,
       ctx,
     );
@@ -484,13 +542,7 @@ export function renderMapGraphic(
     renderBorders(cameraGroup, borders, ctx);
 
     // Render point marks inside camera group (above borders).
-    // Stamp the shared per-point stagger (authored gap, total capped at 300ms)
-    // so the spread stays bounded regardless of point count.
-    if (animate && animation?.enter && layout.pointMarks.length > 1) {
-      const perPoint = clampStaggerDelay(animation.enter.staggerDelay, layout.pointMarks.length);
-      svg.style.setProperty('--oc-point-stagger', `${perPoint}ms`);
-    }
-    renderPointMarks(cameraGroup, layout.pointMarks, animate ? animation : undefined, ctx);
+    renderPointMarks(cameraGroup, layout.pointMarks, pointAnimation, 0, ctx);
 
     mapGroup.appendChild(cameraGroup);
     svg.appendChild(mapGroup);
