@@ -20,7 +20,7 @@ export async function sidewaysOverflow(page: Page): Promise<{ scroll: number; pa
     const root = document.documentElement;
     const width = root.clientWidth;
     let past = 0;
-    for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
+    for (const element of document.body.querySelectorAll<Element>("*")) {
       const style = getComputedStyle(element);
       if (style.visibility === "hidden" || style.display === "none") continue;
       if (style.position === "fixed") continue;
@@ -39,7 +39,12 @@ export async function sidewaysOverflow(page: Page): Promise<{ scroll: number; pa
         parent = parent.parentElement;
       }
       if (clipped) continue;
-      past = Math.max(past, Math.ceil(box.right - width));
+      // A chart's end tick label is centred on the chart's edge, and its text box (the glyphs'
+      // advance, side bearings included) can hang a fraction of a pixel past the SVG whose
+      // overflow is visible, in the static and the live chart alike. Nothing of it is inked past
+      // the viewport and it never widens the page, so an SVG element is allowed under a pixel.
+      const slack = element instanceof SVGElement ? 1 : 0;
+      past = Math.max(past, Math.ceil(box.right - width - slack));
     }
     return { scroll: root.scrollWidth - width, past };
   });
