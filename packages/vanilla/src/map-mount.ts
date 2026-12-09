@@ -626,6 +626,14 @@ export function createGeoMap(
       const scope = currentLayout.views && viewId ? { viewId } : {};
 
       const handleMouseEnter = (e: Event) => {
+        // Raising re-appends the node, which makes the browser fire another
+        // mouseenter on it. Restoring and raising again on that re-entry moved
+        // the node on every pointer event, so presses landed on the group and
+        // no click was ever dispatched (#200). Only the tooltip follows.
+        if (activeLeave === handleMouseLeave) {
+          showTooltipAt(svg, tooltipContent, e as MouseEvent);
+          return;
+        }
         activeLeave?.();
         activeLeave = handleMouseLeave;
         const mouseEvent = e as MouseEvent;

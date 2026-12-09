@@ -554,26 +554,29 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   const encoding = spec.encoding as Record<string, unknown>;
   const hasPoints = spec.points && typeof spec.points === 'object' && !Array.isArray(spec.points);
 
-  // key is required unless basemap-only mode (points present + empty/no choropleth data)
+  // key is required unless basemap-only mode: a points layer and no region fill to join
+  // (empty data, or rows that only describe the points and no encoding.color).
   const specData = spec.data as unknown[] | undefined;
-  const isBasemapOnly = hasPoints && (!specData || specData.length === 0);
+  const isBasemapOnly = hasPoints && (!specData || specData.length === 0 || !encoding.color);
   const keyCh = encoding.key as Record<string, unknown> | undefined;
-  if (!isBasemapOnly) {
-    if (!keyCh || typeof keyCh !== 'object') {
+  // Only the missing-key error depends on basemap-only mode: a key that is given
+  // is joined on, so its shape is checked either way.
+  if (keyCh === undefined || keyCh === null) {
+    if (!isBasemapOnly) {
       errors.push({
         message: 'Spec error: map encoding requires "key" channel',
         path: '/encoding/key',
         code: 'MISSING_FIELD',
         suggestion: 'Add encoding.key, e.g. key: { field: "id", type: "nominal" }',
       });
-    } else if (!keyCh.field || typeof keyCh.field !== 'string') {
-      errors.push({
-        message: 'Spec error: encoding.key must have a "field" string',
-        path: '/encoding/key/field',
-        code: 'MISSING_FIELD',
-        suggestion: 'Add a field name, e.g. key: { field: "id" }',
-      });
     }
+  } else if (typeof keyCh !== 'object' || !keyCh.field || typeof keyCh.field !== 'string') {
+    errors.push({
+      message: 'Spec error: encoding.key must have a "field" string',
+      path: '/encoding/key/field',
+      code: 'MISSING_FIELD',
+      suggestion: 'Add a field name, e.g. key: { field: "id" }',
+    });
   }
 
   // color is required UNLESS points is present (basemap-only mode)
@@ -622,7 +625,8 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     if (points.feature !== undefined) validatePointFeature(points, errors);
     else validatePointCoordinates(points, errors);
     validatePointShape(points.shape, errors);
-    for (const ch of ['size', 'color', 'key'] as const) {
+    validatePointColor(points.color, errors);
+    for (const ch of ['size', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
         errors.push({
@@ -633,6 +637,38 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         });
       }
     }
+  }
+}
+
+/**
+ * Validate `points.color`: exactly one of a field channel or a fixed `value`
+ * color. Empty values are caught here because the CSS denylist skips them.
+ */
+function validatePointColor(color: unknown, errors: ValidationError[]): void {
+  if (color === undefined) return;
+  const channel = object(color);
+  if (!channel) {
+    errors.push({
+      message: 'Spec error: points.color must be an object: { field } or { value }',
+      path: '/points/color',
+      code: 'INVALID_VALUE',
+      suggestion:
+        'Use color: { value: "#c00" } for one fixed color, or color: { field: "myField" }',
+    });
+    return;
+  }
+  const hasField = typeof channel.field === 'string' && channel.field !== '';
+  const hasValue = typeof channel.value === 'string' && channel.value.trim() !== '';
+  const hasBoth = 'field' in channel && 'value' in channel;
+  if (hasBoth || hasField === hasValue) {
+    errors.push({
+      message: 'Spec error: points.color must have a "field" string or a "value" color',
+      path: jsonPointer('points', 'color', hasBoth || 'value' in channel ? 'value' : 'field'),
+      code: hasBoth ? 'INVALID_VALUE' : 'MISSING_FIELD',
+      suggestion: hasBoth
+        ? 'Keep one: color: { field: "myField" } for a scale, or color: { value: "#c00" } for one fixed color'
+        : 'Add a field name, e.g. color: { field: "myField" }, or a fixed color, e.g. color: { value: "#c00" }',
+    });
   }
 }
 
@@ -898,6 +934,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
   }
   if (featureReferences) {
     const source = object(geo?.features);
+    const idField = typeof geo?.idField === 'string' ? geo.idField : 'id';
     if (source?.type !== 'Topology') {
       const features =
         source?.type === 'FeatureCollection' && Array.isArray(source.features)
@@ -905,7 +942,6 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
           : source?.type === 'Feature'
             ? [source]
             : [];
-      const idField = typeof geo?.idField === 'string' ? geo.idField : 'id';
       checkIds(
         features,
         (feature, index) => geoJSONFeatureId(feature, idField, index),
@@ -925,7 +961,13 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
         : first
           ? [first]
           : [];
-    checkIds(features, (feature) => feature.id, '/geo/features');
+    // TopoJSON ids come from `id` or the `idField` property, never the position:
+    // compile gives an id-less geometry no id (resolveSource), so neither does this check.
+    checkIds(
+      features,
+      (feature) => (validId(feature.id) ? feature.id : object(feature.properties)?.[idField]),
+      '/geo/features',
+    );
   }
 }
 

@@ -220,6 +220,15 @@ right call for skewed data but not a sensible default, since it moves class
 boundaries every time the data changes. A quantitative `points.color` with no
 `scale.type` is the exception and classes by `quantile`.
 
+An authored `scale.range` sets the class count: a `quantize` scale draws one
+class per color. When the round-number breaks can't give that many classes,
+the breaks fall back to equal intervals between the domain's minimum and
+maximum, which is what d3's `scaleQuantize` does. A named `scheme` keeps the
+round breaks and the class count can differ by one. Set `scale.nice: false`
+to always use equal intervals (5 classes without a `range`). `nice` has no
+effect when `scale.domainMid` is set, or on a diverging scheme over a domain
+that straddles zero.
+
 A diverging color scheme over a domain that straddles zero is classed
 symmetrically around zero: bin count is forced odd and centered so the
 middle class always represents "near zero," with that middle break labeled
@@ -329,6 +338,23 @@ reassigned after the sort so entrance stagger still reads left-to-right by
 draw order. For circles, an optional nested size legend (reusing the scatter
 size-legend compute) renders bottom-right with the same backdrop rect the
 other legends use.
+
+`points.color` takes either a field channel or one fixed color. A field gets its
+own scale and key; `{ value }` paints every point that color and draws no point
+color key:
+
+```ts
+points: {
+  data: cities,
+  longitude: { field: 'lon', type: 'quantitative' },
+  latitude: { field: 'lat', type: 'quantitative' },
+  size: { field: 'population', type: 'quantitative' },
+  color: { value: '#c0392b' },
+}
+```
+
+Give exactly one of `field` or a non-empty `value`; both together, or neither,
+is a validation error.
 
 ### Point shapes
 

@@ -254,7 +254,8 @@ describe.each(['features', 'points'])('domainMid validation for %s', (layer) => 
   function pathsFor(scale: Record<string, unknown>, type = 'quantitative') {
     const spec = colorValidationSpec(layer, scale, 2);
     if (layer === 'features' && spec.encoding.color) spec.encoding.color.type = type;
-    if (layer === 'points' && spec.points?.color) spec.points.color.type = type;
+    if (layer === 'points' && spec.points?.color && 'field' in spec.points.color)
+      spec.points.color.type = type;
     const errors: ValidationError[] = [];
     validateGeoMapSpec(spec, errors);
     return errors.map(({ path }) => path);

@@ -2,6 +2,7 @@ import type {
   GeoLabelOverlay,
   GeoMapBorders,
   GeoMapFeatureMark,
+  GeoMapFocusLayout,
   GeoMapLayout,
   GeoMapPointMark,
   GeoViewLayout,
@@ -46,14 +47,37 @@ export function geoViewMapLayout(layout: GeoMapLayout, view: GeoViewLayout): Geo
     focus: view.focus,
   };
 }
+/** Where a view's features sit in the map's one entrance sweep, and what it focuses. */
+interface ViewFeatureContext {
+  /** How many features earlier views painted: this view's first slot in the shared delays. */
+  position: number;
+  /** Added to each feature's index so it continues past every earlier view's indexes. */
+  indexOffset: number;
+  focus: GeoMapFocusLayout | null;
+}
 interface ViewPainters {
   features(
     parent: SVGElement,
     features: GeoMapFeatureMark[],
     patternMap: Map<string, string>,
+    context: ViewFeatureContext,
   ): void;
   borders(parent: SVGElement, borders: GeoMapBorders): void;
-  points(parent: SVGElement, points: GeoMapPointMark[]): void;
+  /** `indexOffset` puts this view's point indexes past every earlier view's. */
+  points(parent: SVGElement, points: GeoMapPointMark[], indexOffset: number): void;
+}
+
+/**
+ * One past the highest entrance index among `marks`, or 0 when empty. The
+ * engine numbers every view from 0, and the root view's numbers can skip the
+ * marks moved into insets, so a count alone could collide with them.
+ */
+function indexSpan(marks: ReadonlyArray<{ animationIndex?: number }>): number {
+  let span = 0;
+  marks.forEach((mark, i) => {
+    span = Math.max(span, (mark.animationIndex ?? i) + 1);
+  });
+  return span;
 }
 export function renderGeoMapViews(
   svg: SVGSVGElement,
@@ -64,6 +88,9 @@ export function renderGeoMapViews(
 ): void {
   const overlays = new Map<string, GeoLabelOverlay>();
   const inventory: NonNullable<GeoMapLayout['labels']>['initialOverlay']['inventory'] = [];
+  let featurePosition = 0;
+  let featureIndexOffset = 0;
+  let pointIndexOffset = 0;
   for (const view of layout.views ?? []) {
     const frame = geoViewMapLayout(layout, view);
     const scene = element(
@@ -129,7 +156,13 @@ export function renderGeoMapViews(
     mapGroup.setAttribute('clip-path', `url(#${clip.id})`);
     mapGroup.setAttribute('data-geo-view-clip', `url(#${clip.id})`);
     const camera = element('g', { class: 'oc-map-camera', 'data-oc-map-camera': '' }, ctx);
-    paint.features(camera, view.features, patterns);
+    paint.features(camera, view.features, patterns, {
+      position: featurePosition,
+      indexOffset: featureIndexOffset,
+      focus: view.focus,
+    });
+    featurePosition += view.features.length;
+    featureIndexOffset += indexSpan(view.features);
     for (const layer of view.detailLayers) {
       const detail = element(
         'g',
@@ -152,7 +185,8 @@ export function renderGeoMapViews(
       camera.appendChild(detail);
     }
     paint.borders(camera, view.borders);
-    paint.points(camera, view.pointMarks);
+    paint.points(camera, view.pointMarks, pointIndexOffset);
+    pointIndexOffset += indexSpan(view.pointMarks);
     mapGroup.appendChild(camera);
     scene.appendChild(mapGroup);
     svg.appendChild(scene);

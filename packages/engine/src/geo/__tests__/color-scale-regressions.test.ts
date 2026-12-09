@@ -27,8 +27,8 @@ describe('continuous map color regressions', () => {
 
   it('uses one power ramp for playback point fills, their side key and their marker', () => {
     const spec = pointRegions('pow');
-    if (!spec.points?.color) throw new Error('Expected point colors');
     const { points } = spec;
+    if (!points?.color || !('field' in points.color)) throw new Error('Expected point colors');
     const playback = compileGeoMapPlayback(
       {
         ...spec,
