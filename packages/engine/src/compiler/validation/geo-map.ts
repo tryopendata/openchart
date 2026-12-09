@@ -554,9 +554,10 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   const encoding = spec.encoding as Record<string, unknown>;
   const hasPoints = spec.points && typeof spec.points === 'object' && !Array.isArray(spec.points);
 
-  // key is required unless basemap-only mode (points present + empty/no choropleth data)
+  // key is required unless basemap-only mode: a points layer and no region fill to join
+  // (empty data, or rows that only describe the points and no encoding.color).
   const specData = spec.data as unknown[] | undefined;
-  const isBasemapOnly = hasPoints && (!specData || specData.length === 0);
+  const isBasemapOnly = hasPoints && (!specData || specData.length === 0 || !encoding.color);
   const keyCh = encoding.key as Record<string, unknown> | undefined;
   if (!isBasemapOnly) {
     if (!keyCh || typeof keyCh !== 'object') {

@@ -491,6 +491,24 @@ function rowsColoringRegions(
   return keyedRows.filter((row) => named.has(String(row[keyField])));
 }
 
+/**
+ * Join warnings that say something true about this map. Unmatched keys and features
+ * describe region fills, so they only apply with a region color; a points-only or
+ * basemap-only map leaves every region unjoined on purpose (#194).
+ */
+function regionJoinWarnings(
+  mapSpec: NormalizedGeoMapSpec,
+  warnings: CompileWarning[],
+): CompileWarning[] {
+  const fillsRegions = !!mapSpec.encoding.color;
+  const basemapOnly = mapSpec.data.length === 0 && !!mapSpec.points;
+  return warnings.filter((warning) => {
+    if (warning.code === 'UNMATCHED_DATA_KEYS') return fillsRegions;
+    if (warning.code === 'UNMATCHED_FEATURES') return fillsRegions && !basemapOnly;
+    return true;
+  });
+}
+
 function compileGeoMapImpl(
   spec: unknown,
   options: CompileOptions,
@@ -695,12 +713,7 @@ function compileGeoMapImpl(
       mapSpec.geo.idField,
     );
     joined = joinResult.joined;
-    // In basemap-only mode (empty data + points layer), all features are intentionally unmatched
-    const filteredJoinWarnings =
-      mapSpec.data.length === 0 && mapSpec.points
-        ? joinResult.warnings.filter((w) => w.code !== 'UNMATCHED_FEATURES')
-        : joinResult.warnings;
-    joinWarnings = filteredJoinWarnings;
+    joinWarnings = regionJoinWarnings(mapSpec, joinResult.warnings);
   }
 
   // 8. Legend height reserve
