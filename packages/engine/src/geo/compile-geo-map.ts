@@ -533,7 +533,13 @@ function compileGeoMapImpl(
   const topologyOptions = mapTopologyOptions(mapSpec.geo);
   const { topology, rewound } = resolveMapTopology(mapSpec.geo.features, topologyOptions);
   const compileWarnings: CompileWarning[] = [];
-  warnMapColorOptions(mapSpec.encoding.color, mapSpec.points?.color, options.dev, compileWarnings);
+  // `points.color` is either a field channel (scale, key, tooltip) or one fixed
+  // fill; split once so every reader below sees only the shape it handles.
+  const rawPointColor = mapSpec.points?.color;
+  const pointColor = rawPointColor && 'field' in rawPointColor ? rawPointColor : undefined;
+  const pointFixedFill =
+    rawPointColor && 'value' in rawPointColor ? rawPointColor.value : undefined;
+  warnMapColorOptions(mapSpec.encoding.color, pointColor, options.dev, compileWarnings);
 
   // Resolve watermark. Like a chart's, the default brand band auto-hides on
   // containers under 200px tall (compile/display-defaults.ts watermarkResolver):
@@ -781,6 +787,13 @@ function compileGeoMapImpl(
   // idiom) — without this, basemap-only maps (empty data + points layer)
   // reserved a phantom swatch row that letterboxed the map.
   const showChoroplethLegend = showLegend && colorEncoding?.legend !== null;
+  // The same idiom per point channel. A hidden color key keeps the marks'
+  // colors (they read `pointColor`); only the key inputs read `legendPointColor`.
+  const showPointColorLegend = showLegend && pointColor?.legend !== null;
+  const showPointSizeLegend = showLegend && mapSpec.points?.size?.legend !== null;
+  const legendPointColor = showPointColorLegend ? pointColor : undefined;
+  const legendPointColorChannel =
+    legendPointColor?.type === 'quantitative' ? legendPointColor : undefined;
   const isQuantitative = colorEncoding?.type === 'quantitative';
   const legendPosition = mapSpec.legend?.position === 'bottom' ? 'bottom' : 'top';
   // 'top-left' floats the point legend inside the map area (own backdrop, no
@@ -983,7 +996,6 @@ function compileGeoMapImpl(
   // The theme's own neutral ramp, so a warm or cool theme gets a warm or cool
   // "no data" gray instead of an uninvited zinc.
   const neutralFill = theme.colors.mapNoDataFill ?? theme.colors.neutral[100];
-  const pointColor = mapSpec.points?.color;
   const shapeSpec = mapSpec.points?.shape;
   const fixedPointShape = typeof shapeSpec === 'string' ? shapeSpec : 'circle';
   const shapeChannel = typeof shapeSpec === 'object' ? shapeSpec : undefined;
@@ -1009,16 +1021,15 @@ function compileGeoMapImpl(
     ? resolveMapColorScale(pointColorValues, pointColorChannel, theme, 'quantile', compileWarnings)
     : undefined;
   const pointClasses = pointColorScale?.kind === 'classed' ? pointColorScale.classes : undefined;
-  const pointContinuousContent =
-    showLegend && pointColorChannel
-      ? mapColorLegendContent(
-          pointColorValues,
-          pointColorChannel,
-          pointColorScale,
-          theme,
-          fullArea.width,
-        )
-      : null;
+  const pointContinuousContent = legendPointColorChannel
+    ? mapColorLegendContent(
+        pointColorValues,
+        legendPointColorChannel,
+        pointColorScale,
+        theme,
+        fullArea.width,
+      )
+    : null;
 
   const planPointCaption = (channel: EncodingChannel | undefined) =>
     measureGeoKeyCaption(
@@ -1030,15 +1041,17 @@ function compileGeoMapImpl(
         measure: measureKeyText,
       },
     );
-  const pointCaption = planPointCaption(pointColor ?? shapeChannel);
+  const pointCaption = planPointCaption(legendPointColor ?? shapeChannel);
   const shapeCaption = planPointCaption(
-    pointColor && shapeChannel && pointColor.field !== shapeChannel.field
+    legendPointColor && shapeChannel && legendPointColor.field !== shapeChannel.field
       ? shapeChannel
       : undefined,
   );
   const pointTitleHeight = pointCaption.height;
   const pointTextRows = pointCaption.rows;
-  const pointCategoryColorCaption = pointColorChannel ? planPointCaption(undefined) : pointCaption;
+  const pointCategoryColorCaption = legendPointColorChannel
+    ? planPointCaption(undefined)
+    : pointCaption;
   const pointCategoryRowHeight = Math.max(
     CATEGORICAL_ROW_HEIGHT,
     Math.ceil(theme.fonts.sizes.small * 1.2),
@@ -1064,9 +1077,12 @@ function compileGeoMapImpl(
     pointColor,
     pointColorScale,
     paletteFill,
-    pointPalette[0],
+    pointFixedFill ?? pointPalette[0],
     neutralFill,
   );
+  // Color categories drawn in the key; marks keep every category's fill.
+  const legendCategoricalPointColor = legendPointColor ? categoricalPointColor : undefined;
+  const legendPointColorCategories = legendCategoricalPointColor ? pointColorCategories : [];
   const pointEntries = categoricalPointEntries(
     {
       color: pointColor,
@@ -1074,18 +1090,18 @@ function compileGeoMapImpl(
       colorSwatchShape: fixedPointShape,
       shapes: categoryShapes,
     },
-    pointColorCategories,
+    legendPointColorCategories,
     pointFill,
     theme.colors.text,
   );
   // The legacy color-only reservation uses the displayed period's categories.
   const pointCategoryLabels = shapeChannel
     ? pointEntries.map(({ label }) => label)
-    : categoricalPointColor
+    : legendCategoricalPointColor
       ? collectCategories(
           mapSpec.points!.data,
-          categoricalPointColor.field,
-          categoricalPointColor.scale?.domain,
+          legendCategoricalPointColor.field,
+          legendCategoricalPointColor.scale?.domain,
         )
       : [];
   const pointCategoryWidths = pointCategoryLabels.map(
@@ -1097,7 +1113,7 @@ function compileGeoMapImpl(
         : estimateTextWidth(label, theme.fonts.sizes.small, theme.fonts.weights.normal)) +
       CATEGORICAL_ENTRY_GAP,
   );
-  const shapeCaptionAt = shapeCaption.height ? pointColorCategories.length : undefined;
+  const shapeCaptionAt = shapeCaption.height ? legendPointColorCategories.length : undefined;
   const pointCategoryRows = wrapCategoricalEntries(
     pointCategoryWidths,
     shapeChannel && pointLegendOverlay ? fullArea.width - OVERLAY_LEGEND_INSET * 2 : fullArea.width,
@@ -1114,23 +1130,26 @@ function compileGeoMapImpl(
     ? pointCategoryRows[pointCategoryRows.length - 1].row + 1
     : 1;
 
-  const pointActivePlan = prepareActiveKey(pointColor, mapSpec.points?.data ?? [], pointColorScale);
-  const pointKeyExtra =
-    showLegend && pointColor
-      ? geoColorKeyReserve(mapSpec.colorKey, theme.fonts.sizes.small, pointActivePlan.lines)
-      : 0;
+  const pointActivePlan = prepareActiveKey(
+    legendPointColor,
+    mapSpec.points?.data ?? [],
+    pointColorScale,
+  );
+  const pointKeyExtra = legendPointColor
+    ? geoColorKeyReserve(mapSpec.colorKey, theme.fonts.sizes.small, pointActivePlan.lines)
+    : 0;
   const pointBarHeight =
     (pointContinuousContent?.barHeight ?? CONTINUOUS_BAR_HEIGHT) +
     CONTINUOUS_LABEL_GAP +
     Math.ceil(theme.fonts.sizes.small * 1.3) * (pointContinuousContent?.labelRows ?? 1);
   const pointCategoryTitleHeight = pointCategoryColorCaption.height + shapeCaption.height;
-  const pointCategoryKeyExtra = pointColorChannel ? 0 : pointKeyExtra;
+  const pointCategoryKeyExtra = legendPointColorChannel ? 0 : pointKeyExtra;
   const pointContinuousHeight = pointTitleHeight + pointKeyExtra + pointBarHeight;
   const pointCategoryHeight =
     pointCategoryTitleHeight +
     pointCategoryRowCount * pointCategoryRowHeight +
     pointCategoryKeyExtra;
-  const hasPointCategories = !!categoricalPointColor || pointEntries.length > 0;
+  const hasPointCategories = !!legendCategoricalPointColor || pointEntries.length > 0;
 
   const requestedSide = mapSpec.legend?.position;
   const sidePosition =
@@ -1143,7 +1162,7 @@ function compileGeoMapImpl(
   const sizeDefaults =
     sizeShape === 'spike' ? SIZE_SCALE_DEFAULTS.mapSpike : SIZE_SCALE_DEFAULTS.mapPoint;
   const sizeContent =
-    showLegend && mapSpec.points?.size
+    showPointSizeLegend && mapSpec.points?.size
       ? computeSizeLegendContent(
           {
             ...mapSpec.points.size,
@@ -1266,7 +1285,7 @@ function compileGeoMapImpl(
               measureSideText('No data', sideLabelStyle.fontSize).width
           : 0,
         rangeWidth(featureClasses, keyFormat ?? ((value) => formatNumber(value, theme.locale))),
-        rangeWidth(pointClasses, pointFormatter),
+        rangeWidth(legendPointColorChannel ? pointClasses : undefined, pointFormatter),
         continuousContent?.mode === 'gradient' ? continuousContent.barWidth : 0,
         pointContinuousContent?.mode === 'gradient' ? pointContinuousContent.barWidth : 0,
         measuredSizeContent?.width ?? 0,
@@ -1279,7 +1298,7 @@ function compileGeoMapImpl(
                 measureSideCategory(label, theme.fonts.weights.normal),
             )
           : []),
-        ...[colorEncoding, pointColor].flatMap((channel) =>
+        ...[colorEncoding, legendPointColor].flatMap((channel) =>
           channel
             ? [
                 measureSideCategory(legendTitleFor(channel) ?? '', theme.fonts.weights.medium),
@@ -1311,14 +1330,13 @@ function compileGeoMapImpl(
         (continuousContent
           ? contextHeight + noDataRowHeight + continuousContent.bins.length * sideRangeRowHeight
           : categoryHeight(colorEncoding, mapSpec.data));
-  const pointContinuousSideHeight =
-    showLegend && pointColorChannel
-      ? pointTitleHeight +
-        pointKeyExtra +
-        (pointContinuousContent?.mode === 'gradient'
-          ? pointBarHeight
-          : (pointContinuousContent?.bins.length ?? 0) * sideRangeRowHeight)
-      : 0;
+  const pointContinuousSideHeight = legendPointColorChannel
+    ? pointTitleHeight +
+      pointKeyExtra +
+      (pointContinuousContent?.mode === 'gradient'
+        ? pointBarHeight
+        : (pointContinuousContent?.bins.length ?? 0) * sideRangeRowHeight)
+    : 0;
   const pointCategoricalSideHeight =
     showLegend && hasPointCategories
       ? pointCategoryTitleHeight +
@@ -1353,7 +1371,7 @@ function compileGeoMapImpl(
         8 +
         (pointCategoryRowCount - 1) * pointCategoryRowHeight
       : 0;
-  if (showLegend && !pointLegendOverlay && pointColorChannel) {
+  if (!pointLegendOverlay && legendPointColorChannel) {
     legendBlockHeight +=
       (pointShapeKeyRow
         ? Math.max(pointContinuousHeight, pointCategoryHeight)
@@ -1867,7 +1885,7 @@ function compileGeoMapImpl(
       const r = shape === 'spike' ? SPIKE_BASE_WIDTH / 2 : pointSizes.pointRadius(sizeValue);
       const symbolSize = height ?? r;
       if (!Number.isFinite(symbolSize) || symbolSize < 0) continue;
-      const fill = pointFill(pts.color ? row[pts.color.field] : undefined);
+      const fill = pointFill(pointColor ? row[pointColor.field] : undefined);
       const key = keyChannel ? String(row[keyChannel.field] ?? i) : String(i);
       // Knockout ring in the canvas color: overlapping bubbles stay countable.
       const stroke = resolveKnockoutColor(theme);
@@ -1984,7 +2002,7 @@ function compileGeoMapImpl(
     }
 
     // Point continuous legend (quantitative color)
-    if (pts.color && pts.color.type === 'quantitative' && drawPointLegend) {
+    if (legendPointColorChannel && drawPointLegend) {
       const ptContinuousContent = pointContinuousContent;
       if (ptContinuousContent) {
         const labelStyle: TextStyle = {
@@ -2035,7 +2053,7 @@ function compileGeoMapImpl(
 
     // Point size key: nested circles, bottom-right over the map. Without it a
     // bubble map asks the reader to guess what "twice the area" is worth.
-    if (pts.size && showLegend) {
+    if (pts.size && showPointSizeLegend) {
       const content = measuredSizeContent;
       if (content) {
         const insetObstacles = (viewFrame?.insets ?? []).map((view) => ({
@@ -2520,12 +2538,7 @@ function compileGeoMapImpl(
         ]),
       ...readingOrder.map((pm) => [
         pm.key,
-        mapSpec.points?.color
-          ? rawText(
-              pm.data[mapSpec.points.color.field],
-              mapSpec.points.color.type === 'quantitative',
-            )
-          : '',
+        pointColor ? rawText(pm.data[pointColor.field], pointColor.type === 'quantitative') : '',
       ]),
     ],
     role: 'img' as const,
@@ -2539,7 +2552,7 @@ function compileGeoMapImpl(
         : formatter;
       a11y.altText += `. ${mapColorScaleDescription(featureColorScale, format)}.`;
     }
-    if (showLegend && pointColorScale?.kind === 'continuous')
+    if (showPointColorLegend && pointColorScale?.kind === 'continuous')
       a11y.altText += ` ${mapColorScaleDescription(pointColorScale, pointFormatter)} for points.`;
   }
 
@@ -2587,15 +2600,17 @@ function compileGeoMapImpl(
               source: { field: pts.key.field, channel: 'key' },
             });
         }
-        if (pts.color) {
-          const val = pm.data[pts.color.field];
-          if (val != null || pts.color.type === 'quantitative')
+        if (pointColor) {
+          const val = pm.data[pointColor.field];
+          if (val != null || pointColor.type === 'quantitative')
             fields.push({
-              label: pts.color.title ?? pts.color.field,
+              label: pointColor.title ?? pointColor.field,
               role: 'value',
-              source: { field: pts.color.field, channel: 'color' },
+              source: { field: pointColor.field, channel: 'color' },
               value:
-                pts.color.type === 'quantitative' ? formatPointValue(pts.color, val) : String(val),
+                pointColor.type === 'quantitative'
+                  ? formatPointValue(pointColor, val)
+                  : String(val),
             });
         }
         if (pts.size) {
@@ -2668,7 +2683,7 @@ function compileGeoMapImpl(
     const colorLegend = pointColorChannel ? pointContinuousLegend : pointCategoricalLegend;
     const points = buildGeoColorKey(
       mapSpec.colorKey,
-      pointColor,
+      legendPointColor,
       colorLegend?.type === 'categorical' &&
         shapeChannel &&
         categoricalPointColor?.field !== shapeChannel.field

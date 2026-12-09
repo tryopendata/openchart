@@ -16966,8 +16966,24 @@
           "description": "Optional quantitative size encoding. Area-proportional: r proportional to sqrt(value). A proportional size key explains the resolved radius scale."
         },
         "color": {
-          "$ref": "#/definitions/EncodingChannel",
-          "description": "Optional color encoding (nominal or quantitative). Independent scale from choropleth."
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EncodingChannel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Optional color encoding (nominal or quantitative), on a scale independent of the choropleth. `{ value: '#c00' }` paints every point one fixed color and draws no point color key."
         },
         "shape": {
           "anyOf": [
@@ -17008,7 +17024,7 @@
         },
         "opacity": {
           "type": "number",
-          "description": "Fill opacity for point circles. Default 0.65. Range 0-1."
+          "description": "Fill opacity for point circles. Default 0.85. Range 0-1."
         },
         "time": {
           "$ref": "#/definitions/EncodingChannel",

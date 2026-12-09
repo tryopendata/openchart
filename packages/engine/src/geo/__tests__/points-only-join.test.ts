@@ -57,6 +57,13 @@ describe('points-only maps skip the region join warnings (#194)', () => {
     expect(codes(spec)).toEqual(['UNMATCHED_DATA_KEYS', 'UNMATCHED_FEATURES']);
   });
 
+  it('still rejects a malformed encoding.key on a points-only map', () => {
+    for (const key of [{}, { field: 42 }, { field: '' }]) {
+      const result = validateSpec(pointsMap({ key }));
+      expect(result.errors.map((e) => e.path)).toContain('/encoding/key/field');
+    }
+  });
+
   it('still requires encoding.key for a colored map with rows', () => {
     const result = validateSpec(pointsMap({ color: { field: 'Lat', type: 'quantitative' } }));
     expect(result.errors.map((e) => e.path)).toContain('/encoding/key');

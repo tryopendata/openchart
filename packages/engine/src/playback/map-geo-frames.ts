@@ -85,7 +85,7 @@ function pointColor(
 ): unknown {
   const colorAt = series.options.channels.findIndex(({ name }) => name === 'color');
   if (colorAt >= 0) return values[colorAt];
-  if (!points.color) return undefined;
+  if (!points.color || !('field' in points.color)) return undefined;
   return contextRow(series, keyIndex, series.sampler.nearestPeriod(t))[points.color.field];
 }
 

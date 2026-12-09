@@ -27,7 +27,8 @@ it('paints point classes and labels their breaks using the authored type or defa
     const { type, breaks, fills } = testCase;
     const domain = 'domain' in testCase ? [...testCase.domain] : undefined;
     const spec = pointRegions(type);
-    if (!spec.points?.color) throw new Error('Expected a point color channel');
+    if (!spec.points?.color || !('field' in spec.points.color))
+      throw new Error('Expected a point color channel');
     spec.points.color.scale = { type, domain, range: RAMP_COLORS };
     spec.points.data = spec.points.data.map((row, index) => ({
       ...row,
@@ -46,7 +47,8 @@ it('paints point classes and labels their breaks using the authored type or defa
 
 it('uses the authored point threshold for the frozen key and in-between playback fills', () => {
   const spec = pointRegions('threshold');
-  if (!spec.points?.color) throw new Error('Expected a point color channel');
+  if (!spec.points?.color || !('field' in spec.points.color))
+    throw new Error('Expected a point color channel');
   spec.points.color.scale = { type: 'threshold', domain: [50], range: RAMP_COLORS };
   spec.points.time = { field: 'year', type: 'quantitative' };
   const { data } = spec.points;

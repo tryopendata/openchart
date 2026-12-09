@@ -50,7 +50,8 @@ it.each([
   colors: number[];
 }>)('uses the $type midpoint classes for point fills and the key', (testCase) => {
   const spec = pointRegions();
-  if (!spec.points?.color) throw new Error('Expected a point color channel');
+  if (!spec.points?.color || !('field' in spec.points.color))
+    throw new Error('Expected a point color channel');
   spec.points.color.scale = {
     type: testCase.type,
     range: CLASS_COLORS,

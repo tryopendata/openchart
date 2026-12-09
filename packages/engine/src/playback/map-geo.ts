@@ -57,7 +57,7 @@ function pointChannels(points: GeoMapPointsLayer): PlaybackChannel[] {
   if (points.latitude) channels.push({ name: 'lat', field: points.latitude.field });
   if (points.size?.type === 'quantitative')
     channels.push({ name: 'size', field: points.size.field });
-  if (points.color?.type === 'quantitative') {
+  if (points.color && 'field' in points.color && points.color.type === 'quantitative') {
     channels.push({ name: 'color', field: points.color.field });
   }
   return channels;

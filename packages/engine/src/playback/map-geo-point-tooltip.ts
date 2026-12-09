@@ -70,7 +70,9 @@ function pointFields(points: GeoMapPointsLayer, row: DataRow, locale: string): T
   }
   const fields = [
     points.key && channelField(points.key, row, 'series', 'key', locale),
-    points.color && channelField(points.color, row, 'value', 'color', locale),
+    points.color &&
+      'field' in points.color &&
+      channelField(points.color, row, 'value', 'color', locale),
     points.size &&
       channelField({ ...points.size, type: 'quantitative' }, row, 'value', 'size', locale),
   ];

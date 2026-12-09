@@ -70,6 +70,9 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
   const validId = (value: unknown) =>
     (typeof value === 'string' && value.trim() !== '') ||
     (typeof value === 'number' && Number.isFinite(value));
+  // A fixed `points.color: { value }` has no field to read or describe.
+  const rawPointColor = spec.points?.color;
+  const pointColorChannel = rawPointColor && 'field' in rawPointColor ? rawPointColor : undefined;
   const featureCounts = new Map<string, number>();
   const pointCounts = new Map<string, number>();
   const views = layout.views ?? [
@@ -166,10 +169,9 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
     const persistent = authoredKey && validId(rawId) && !ambiguous;
     const canonicalId = persistent ? String(rawId) : `revision:${index}`;
     const observation = `${kind}:${canonicalId}`;
-    const channel =
-      kind === 'feature' ? spec.encoding.color : (spec.points?.size ?? spec.points?.color);
+    const color = kind === 'feature' ? spec.encoding.color : pointColorChannel;
+    const channel = kind === 'feature' ? color : (spec.points?.size ?? color);
     const channelName = kind === 'point' && spec.points?.size ? 'size' : 'color';
-    const color = kind === 'feature' ? spec.encoding.color : spec.points?.color;
     const metadata = channel ? spec.fields?.[channel.field] : undefined;
     const value = channel ? finiteNumber(datum?.[channel.field]) : undefined;
     let valueLabel = 'No data';

@@ -339,6 +339,23 @@ draw order. For circles, an optional nested size legend (reusing the scatter
 size-legend compute) renders bottom-right with the same backdrop rect the
 other legends use.
 
+`points.color` takes either a field channel or one fixed color. A field gets its
+own scale and key; `{ value }` paints every point that color and draws no point
+color key:
+
+```ts
+points: {
+  data: cities,
+  longitude: { field: 'lon', type: 'quantitative' },
+  latitude: { field: 'lat', type: 'quantitative' },
+  size: { field: 'population', type: 'quantitative' },
+  color: { value: '#c0392b' },
+}
+```
+
+Give exactly one of `field` or a non-empty `value`; both together, or neither,
+is a validation error.
+
 ### Point shapes
 
 Set `points.shape` to `circle`, `square`, `diamond`, `triangle` or `spike` to
