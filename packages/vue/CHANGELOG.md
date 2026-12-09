@@ -1,5 +1,35 @@
 # Changelog
 
+## [9.15.0](https://github.com/tryopendata/openchart/compare/core-v9.14.1...core-v9.15.0) (2026-12-09)
+
+### Added
+
+- `createChart` takes an `onWarn` option. Compile warnings from the first render, `update()`, resizes and font reloads go to it instead of the console, as does the advisory when a playback chart asks for `renderer: 'canvas'`. The React, Vue and Svelte `<Chart>` components and `useChart` take the same option. Each sink function dedupes deprecation messages on its own, so a fresh function per mount reports them again.
+- `expandSpecSugar` is exported from `@opendata-ai/openchart-engine`, for hosts that validate a spec the way `compileChart` does (expand, then `validateSpec`).
+- `points.color` on a geo map takes `{ value: '#c00' }` to paint every point one fixed color, with no point color key (#195).
+- `legend: null` on `points.color` or `points.size` hides just that key; the other point keys and the choropleth key stay (#203).
+- `scale.nice: false` on a binned map or chart color channel gives equal-interval classes over the data (or explicit) domain, like d3's `scaleQuantize`, instead of breaks on round numbers (#197).
+
+### Changed
+
+- `validateSpec` rejects spec colors and theme font stacks that contain `;`, `{`, `}`, `\`, `<`, `>`, `@`, `/*` or a resource function such as `url(` or `image-set(`, with `INVALID_VALUE` at the field's path. Named, hex, `rgb()`, `hsl()`, `oklch()`, `color-mix()`, `transparent`, `currentColor`, `var()` and same-document paint references such as `url(#my-gradient)` are unaffected. A spec carrying CSS in a color no longer reaches the renderers.
+- `validateSpec` rejects theme sizes, weights and spacing (`borderRadius`, chrome `fontSize` and `fontWeight`, `fonts.sizes.*`, `spacing.padding`, `spacing.chromeGap`) that aren't finite numbers, with `INVALID_VALUE` at the field's path. The renderer writes these into CSS text.
+- Table image cells accept `https:`, `http:`, `data:image/` and relative URLs. Any other scheme, and protocol-relative `//host` URLs, are validation errors at the row's path.
+- Tooltip and graph legend swatches set their color through the element's style object rather than an HTML string, so a value the browser rejects is dropped instead of parsed.
+
+### Fixed
+
+- A TopoJSON map whose geometries carry no `id` now takes each id from the property `geo.idField` names, so rows join their regions and borders draw between them. Geometries that already have an id keep it, and the source object is never modified (#201).
+- The `points.opacity` docs and schema give the real default, 0.85 (#196).
+- A binned color scale with an authored `scale.range` draws one class per listed color. When round-number breaks can't produce that count, the classes fall back to equal intervals, so no color is dropped. Ranges from `scheme` keep their round breaks (#197).
+- A map row whose key appears more than once is reported only as a duplicate (`DUPLICATE_DATA_KEYS`), not also as an unmatched key or feature (#205).
+- A map's region color classes come only from rows that join a region. A row whose key matches nothing no longer moves the class breaks or the legend, in static and playback maps (#206).
+- A points map with no region color no longer needs `encoding.key`, and no longer warns that every region is unmatched (#194).
+- Map alt text counts the regions drawn, so features the projection drops are left out and a region repeated in an inset counts once (#204).
+- Clicking a map region fires `onMarkClick`. Hover re-raised the region on every pointer event, so the press and release landed on different nodes and no click was dispatched (#200).
+- A map drawn with insets, `objectKey`, `sourcePlane` or detail layers plays its entrance animation, one sweep across every view, with declarative focus dimming included (#198).
+- Empty or whitespace-only chrome text (`title: ''`, `subtitle: '   '`, `{ text: '' }`, and the same for every slot) is treated as absent and reserves no space. A table with a blank title gets the generic `Data table with N rows` caption. `brand: ''` now shows the default watermark, as an absent `brand` does (#199).
+
 ## [9.14.1](https://github.com/tryopendata/openchart/compare/core-v9.14.0...core-v9.14.1) (2026-12-09)
 
 ### Changed
