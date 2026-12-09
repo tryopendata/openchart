@@ -961,9 +961,11 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
         : first
           ? [first]
           : [];
+    // TopoJSON ids come from `id` or the `idField` property, never the position:
+    // compile gives an id-less geometry no id (resolveSource), so neither does this check.
     checkIds(
       features,
-      (feature, index) => geoJSONFeatureId(feature, idField, index),
+      (feature) => (validId(feature.id) ? feature.id : object(feature.properties)?.[idField]),
       '/geo/features',
     );
   }

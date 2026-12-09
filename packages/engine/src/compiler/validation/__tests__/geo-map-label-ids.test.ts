@@ -51,4 +51,13 @@ describe('map label ids on TopoJSON without geometry ids (#201)', () => {
     ]);
     expect(validateSpec(mapWithCallout(features, 'n')).errors).toEqual([]);
   });
+
+  it('gives a geometry with neither an id nor the idField property no positional id', () => {
+    const features = topology([
+      geometry(0, { name: 'North' }),
+      geometry(1, {}),
+      geometry(2, { name: 'East' }),
+    ]);
+    expect(errorPaths(mapWithCallout(features, 'North'))).toContain('/geo/features/1');
+  });
 });
