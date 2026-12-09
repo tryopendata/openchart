@@ -15,6 +15,7 @@ import { demoControlsHtml, embeddedStates } from "./controls";
 import { demoDomId } from "./dom-id";
 import { escapeHtml } from "./escape-html";
 import { DEMO_ATTR, DEMO_CLASS } from "./markup";
+import { hasPlaygroundSpec, playgroundHref } from "./playground-link";
 import { type SharedSplit, splitSharedValues } from "./shared-values";
 import { staticSetChild, staticSetHtml, staticSvgPair } from "./static-svg";
 
@@ -287,6 +288,20 @@ function creditHtml(figure: DemoFigure): string {
 }
 
 /**
+ * Where the figure's "Open in playground" link goes, or undefined when it has
+ * none: a hero keeps its toolbar short above the fold, and a figure the build
+ * writes no spec file for has nothing to open.
+ */
+function figurePlaygroundHref(figure: DemoFigure): string | undefined {
+  if (figure.hero || !hasPlaygroundSpec(figure.id, figure.spec)) return undefined;
+  return playgroundHref({
+    id: figure.id,
+    pageTheme: figure.pageTheme !== false,
+    renderer: figure.mount?.renderer,
+  });
+}
+
+/**
  * The complete demo for one spec: a `<div class="demo">` holding the published
  * figure (the stage, any reader controls, its caption, then on a blog post the
  * credit line) and, after it, the
@@ -306,7 +321,9 @@ export async function demoFigureHtml(figure: DemoFigure): Promise<string> {
   const spec =
     specHtml(splitSharedValues(figure.spec, figure.pageShared), figure.mount) + statesHtml(figure);
   const reveal = reveals(figure) ? " data-reveal" : "";
-  const code = figure.tabs ? await codeTabsHtml(domId, figure.spec, figure.mount) : "";
+  const code = figure.tabs
+    ? await codeTabsHtml(domId, figure.spec, figure.mount, figurePlaygroundHref(figure))
+    : "";
   const controls = revealedFragment(demoControlsHtml(figure), figure);
   return [
     `<div class="demo not-prose" ${DEMO_ATTR.figure}="${escapeHtml(figure.id)}"${entrance}${ownTheme}${reveal}>`,
