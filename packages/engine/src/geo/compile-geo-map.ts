@@ -690,6 +690,7 @@ function compileGeoMapImpl(
       ? spec.a11y.description
       : undefined;
   const authoredDescription = description?.trim() ? description : undefined;
+  // An empty frame fits no projection, so it can only count every decoded region.
   const emptyAltText =
     authoredDescription ??
     describeGeoMap(geoFeatures.length, mapSpec.encoding.color, mapSpec.points?.data.length ?? 0);
@@ -2503,7 +2504,11 @@ function compileGeoMapImpl(
   const a11y = {
     altText:
       authoredDescription ??
-      describeGeoMap(geoFeatures.length, colorEncoding, allPointMarks.length),
+      describeGeoMap(
+        drawnRegionCount(views?.flatMap((view) => view.features) ?? featureMarks),
+        colorEncoding,
+        allPointMarks.length,
+      ),
     dataTableFallback: [
       ...featureMarksBeforeViews
         .filter((m) => m.data)
@@ -3376,6 +3381,11 @@ function resolveFocus(
 // ---------------------------------------------------------------------------
 
 /** Alt text naming what the map shows: its regions, color data and point markers. */
+/** Regions on the map: projection-dropped features are absent, an inset repeat counts once. */
+function drawnRegionCount(marks: GeoMapFeatureMark[]): number {
+  return new Set(marks.map((mark) => String(mark.id))).size;
+}
+
 function describeGeoMap(
   regions: number,
   color: EncodingChannel | undefined,
