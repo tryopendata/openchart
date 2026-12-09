@@ -688,7 +688,7 @@ export function compileTableLayout(
   );
 
   // 10. Build a11y
-  const titleText = spec.chrome.title?.text ?? '';
+  const titleText = (spec.chrome.title?.text ?? '').trim();
   const caption = titleText ? `Table: ${titleText}` : `Data table with ${data.length} rows`;
 
   return {

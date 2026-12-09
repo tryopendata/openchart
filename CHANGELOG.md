@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Map alt text counts the regions drawn, so features the projection drops are left out and a region repeated in an inset counts once (#204).
 - Clicking a map region fires `onMarkClick`. Hover re-raised the region on every pointer event, so the press and release landed on different nodes and no click was dispatched (#200).
 - A map drawn with insets, `objectKey`, `sourcePlane` or detail layers plays its entrance animation, one sweep across every view, with declarative focus dimming included (#198).
+- Empty or whitespace-only chrome text (`title: ''`, `subtitle: '   '`, `{ text: '' }`, and the same for every slot) is treated as absent and reserves no space. A table with a blank title gets the generic `Data table with N rows` caption. `brand: ''` now shows the default watermark, as an absent `brand` does (#199).
 
 ## [9.14.1] - 2026-12-08
 

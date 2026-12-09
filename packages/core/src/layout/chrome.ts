@@ -53,9 +53,14 @@ export function isSafeLink(href: string): boolean {
   }
 }
 
-/** Normalize a chrome field, preserving only safe links. */
+/**
+ * Normalize a chrome field, preserving only safe links. Empty or
+ * whitespace-only text counts as absent so it reserves no space.
+ */
 function normalizeChromeText(value: string | ChromeText | undefined): ChromeText | null {
   if (value === undefined) return null;
+  const text = typeof value === 'string' ? value : value.text;
+  if (typeof text !== 'string' || text.trim() === '') return null;
   if (typeof value === 'string') return { text: value };
   return {
     text: value.text,
