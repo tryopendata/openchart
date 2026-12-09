@@ -899,6 +899,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
   }
   if (featureReferences) {
     const source = object(geo?.features);
+    const idField = typeof geo?.idField === 'string' ? geo.idField : 'id';
     if (source?.type !== 'Topology') {
       const features =
         source?.type === 'FeatureCollection' && Array.isArray(source.features)
@@ -906,7 +907,6 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
           : source?.type === 'Feature'
             ? [source]
             : [];
-      const idField = typeof geo?.idField === 'string' ? geo.idField : 'id';
       checkIds(
         features,
         (feature, index) => geoJSONFeatureId(feature, idField, index),
@@ -926,7 +926,11 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
         : first
           ? [first]
           : [];
-    checkIds(features, (feature) => feature.id, '/geo/features');
+    checkIds(
+      features,
+      (feature, index) => geoJSONFeatureId(feature, idField, index),
+      '/geo/features',
+    );
   }
 }
 
