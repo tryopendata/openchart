@@ -155,7 +155,9 @@ test.describe("demos", () => {
     await page.keyboard.press("Enter");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(spec).toBeVisible();
-    // Focus moves from Code to Copy, then into the code: the order the row reads.
+    // Focus moves from Code to "Open in playground" to Copy, then into the code: the order the row reads.
+    await page.keyboard.press("Tab");
+    await expect(demo.getByRole("link", { name: "Open in playground" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(demo.locator("button[data-demo-copy]")).toBeFocused();
     // A long data array scrolls inside its own region instead of pushing the page down.
