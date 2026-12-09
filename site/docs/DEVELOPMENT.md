@@ -8,6 +8,7 @@
 | `src/content/docs/` | Site docs pages, one MDX or Markdown file each, validated by `src/content/schema.ts` |
 | `../docs/` | The repository's docs; a file with a `section` in its frontmatter is a page (see "Repository docs") |
 | `src/lib/repo-link-targets.ts` | Where links in repository docs go when the target is not a published page: aliases and the Ladle story map |
+| `src/pages/docs/index.astro`, `src/components/docs/home/`, `src/styles/docs-home.css` | The docs home: its copy and chosen demos (`home-copy.ts`), the lead figure's spec panel, and its tiles |
 | `src/lib/docs.ts` | Pure docs rules: sidebar order, pager, URLs, the Markdown export and both llms files |
 | `src/lib/collection.ts` | The only `astro:content` import outside routes: `allPages()` and `allPosts()` |
 | `src/lib/gallery.ts`, `src/lib/gallery-types.ts` | The examples gallery's entries and their contract |
@@ -42,6 +43,12 @@ Markdown conventions, all plain Markdown so pages read the same on GitHub and to
 Link between pages with the full route and its trailing slash (`/docs/the-spec/anatomy/`). The build test fails on a link or `#anchor` that doesn't resolve. Link to another lane's page without an anchor unless that heading already exists there: a heading added later may be renamed before it lands.
 
 `tests/docs-pages.ts` lists the Guides, Building blocks and Reference pages with their demo minimums, and `catalogReference` names the reference page each Visualizations page must link to. The build test applies every content rule to every page in that list. The `phase-4-stub` marker that exempted unfinished pages is gone, and the build test fails if any file under `../docs/` or `src/content/` contains it.
+
+## Docs home
+
+`/docs/` opens on the lead figure: the `docs-home/lead` demo beside its own spec, printed in full by `spec-panel.ts`. `spec-blocks.ts` sets the spec compactly (a value stays on one line while it fits 60 characters, the data rows after the first are counted in a comment) and cuts it into the blocks `leadSpecBlocks` names, each linked to its docs page; a top-level key in no block fails the build. The spec is highlighted in one pass and its lines dealt out to the blocks, so a block that starts mid-object still colors its keys as keys. Copy reads the full spec the figure embeds, wired in `src/scripts/site.ts`: a script of the page's own would move the shared copy code into a separate chunk, which costs the landing page about 500 bytes of its JavaScript budget. Keep that demo's spec small: every line of it is on the page.
+
+Below it every area lists its sections and pages from the collections, under headings whose ids are `area-<id>` (links from repository docs use them). Each Visualizations section shows one demo as a tile (`visualizationCells`, cut by `home-tiles.ts`), with the question it answers. `home-copy.ts` is keyed by the ids in `docsAreas`, so a new area or section fails the type check until it has its line. The build test still requires a link to every published page.
 
 ## Repository docs
 
@@ -107,7 +114,7 @@ Gallery demos draw tier-1 data only (the build test reads each figure's Source a
 
 ### Tiles
 
-The landing wall, the gallery and the blog index draw their charts as tiles from `src/components/shared/tiles/`. `tileChartHtml(demoId, pageShared, options)` writes a bare demo stage and the embedded spec; `options.size` is the size the static chart lays out at, and a page that draws a tile in two shapes passes `narrow` too. `src/styles/tiles.css` styles every tile the same way on all three pages: the stage that keeps the static chart's shape, the live chart filling it, the fallback table, the one link that covers the tile and the filter row.
+The landing wall, the gallery, the blog index and the docs home draw their charts as tiles from `src/components/shared/tiles/`. `tileChartHtml(demoId, pageShared, options)` writes a bare demo stage and the embedded spec; `options.size` is the size the static chart lays out at, and a page that draws a tile in two shapes passes `narrow` too. `src/styles/tiles.css` styles every tile the same way on all three pages: the stage that keeps the static chart's shape, the live chart filling it, the fallback table, the one link that covers the tile and the filter row.
 
 A tile's static chart is not inline. `src/pages/tiles/[name].svg.ts` writes each tile, size, specimen and theme once to `/tiles/<name>.svg`, and the tile shows the light and dark files as lazy `<img>`s, which keeps the walls' HTML small. An image cannot load page fonts, so tile files set their text in `TILE_IMAGE_FONT` (Helvetica, Arial or a face with their metrics), whose metrics are the ones the build's text layout assumes. The site sans would fall back to a system sans that may run wider. Embedding a subset of the site sans would match the page's typeface but roughly triple the tiles' bytes, for a picture most readers never see: with motion allowed it stays hidden until the live chart has played its entrance. Tables and sankeys have no static renderer, so their tiles show a short fallback table (`tile-fallback.ts`); a network shows the placeholder line.
 

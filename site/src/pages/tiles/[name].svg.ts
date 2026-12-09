@@ -1,12 +1,13 @@
 /**
  * Static tile charts as files: /tiles/<name>.svg, one per tile, size, specimen
- * and theme that the landing wall, the examples gallery and the blog index
- * show (components/shared/tiles/tile-files.ts). Tiles show them as lazy images,
+ * and theme that the landing wall, the examples gallery, the blog index and
+ * the docs home show (components/shared/tiles/tile-files.ts). Tiles show them as lazy images,
  * which keeps those pages' HTML small. Charts without a static renderer
  * (tables, sankeys, networks) have no file; their tiles show a table or a line.
  */
 import type { APIRoute, GetStaticPaths } from "astro";
 import { leadTileRequests } from "../../components/blog/lead-tile";
+import { docsHomeTileRequests } from "../../components/docs/home/home-tiles";
 import { galleryTileRequests } from "../../components/gallery/tile-options";
 import { vocabularyTileRequests } from "../../components/landing/vocabulary/tile-markup";
 import {
@@ -29,6 +30,7 @@ export const getStaticPaths = (async () => {
     ...vocabularyTileRequests(),
     ...galleryTileRequests(galleryEntries),
     ...leadTileRequests(leads),
+    ...docsHomeTileRequests(),
   ]);
   return requests.flatMap((request) =>
     THEMES.flatMap((theme) => {

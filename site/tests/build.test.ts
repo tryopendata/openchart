@@ -1660,11 +1660,12 @@ describe("the gallery and blog pages", () => {
     expect(robots?.getAttribute("content")).toBe("noindex, follow");
   });
 
-  it("every docs page, the gallery and each entry page is at most 500 KB of HTML", () => {
+  it("every docs page, the docs home, the gallery and each entry page is at most 500 KB of HTML", () => {
     // Over the cap before phase 5: 30 highlighted code blocks, about 350 KB of the page.
     const knownOversized = ["agents/agent-patterns"];
     const checked = [
       ...docs.filter(({ id }) => !knownOversized.includes(id)).map(({ id }) => pagePath(id)),
+      "docs/index.html",
       "examples/index.html",
       ...galleryEntries.map((entry) => entryPath(entry.slug)),
     ];
