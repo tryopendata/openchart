@@ -269,15 +269,19 @@ test("clicks in the editor, chart and problems autocapture nothing of the spec, 
   const issue = context.waitForEvent("page");
   await report.click();
   await (await issue).close();
-  // The issue tab may leave this page unfocused, and the clipboard refuses a page without
-  // focus. CI once saw no playground_link_copied here; the note below says which side failed.
-  await page.bringToFront();
-
-  // A click outside the panes is captured, so autocapture is on and its batch is the sync point.
-  await page.locator('button[data-action="copy-link"]').click();
-  await expect(page.locator("[data-playground-share-status]")).toHaveText("Link copied.");
-  await delivered(sent, "playground_link_copied");
-  await expect.poll(() => named(sent, "$autocapture").length, delivery).toBeGreaterThanOrEqual(1);
+  // A click outside the panes is captured, so autocapture is on and its batch is the sync
+  // point. Dark, not Copy link: CI once saw the clipboard write never settle after the issue
+  // tab closed, and this test is about autocapture, not the clipboard (the visit test covers it).
+  await page.locator('button[data-action="dark"]').click();
+  await expect
+    .poll(
+      () =>
+        named(sent, "$autocapture").filter((event) =>
+          String(event.properties.$elements_chain ?? "").includes('data-action="dark"'),
+        ).length,
+      delivery,
+    )
+    .toBeGreaterThanOrEqual(1);
   const everything = JSON.stringify(sent);
   for (const secret of [
     "Clicked chart title",
