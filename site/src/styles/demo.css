@@ -176,6 +176,16 @@
     @apply ml-auto h-full;
   }
 
+  /* "Open in playground" sits just left of Copy, in the same small muted text. */
+  .demo-playground-link {
+    @apply ml-auto flex h-full items-center font-sans text-sm text-muted no-underline hover:text-ink;
+    transition: color 120ms ease-out;
+  }
+
+  .demo-playground-link + .copy-button {
+    @apply ml-4;
+  }
+
   /* A thin chevron that turns down when the code is open. */
   .demo-toggle::before {
     @apply size-1.5 border-r border-b border-current;
@@ -295,6 +305,20 @@
 }
 
 /*
+ * Demos sit inside docs prose, whose unlayered link rule (global.css) underlines
+ * every link and outranks the components layer. The toolbar's playground link is
+ * a control like Copy beside it, so it opts out here, unlayered.
+ */
+.prose .demo-playground-link {
+  color: var(--color-muted);
+  text-decoration-line: none;
+}
+
+.prose .demo-playground-link:hover {
+  color: var(--color-ink);
+}
+
+/*
  * Where scripts are expected, a control still waiting for its script keeps
  * its layout box but stays invisible; visibility: hidden also keeps it out of
  * the tab order and the accessibility tree. Preflight hides [hidden] with
@@ -329,6 +353,7 @@
   .demo-control,
   .demo-code[data-demo-open],
   .demo-toggle,
+  .demo-playground-link,
   .demo-toggle::before,
   .demo-tab {
     transition: none;

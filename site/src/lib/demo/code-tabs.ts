@@ -1,8 +1,9 @@
 /**
  * The code under a demo: a toolbar row with a Code disclosure button, an
- * "Open in playground" link when the demo has a spec file, and one Copy button, then the code block: a strip of links (Spec, React, Vue, Svelte,
+ * "Open in playground" link when the demo has a spec file, and one Copy
+ * button, then the code block: a strip of links (Spec, React, Vue, Svelte,
  * Vanilla) to panels highlighted at build time. The markup runs in the order
- * the row reads, so focus meets Code, Copy, then the code. Without JavaScript
+ * the row reads, so focus meets Code, the playground link, Copy, then the code. Without JavaScript
  * the row stays out of sight and the code shows, and the links point at panel
  * ids so the tabs work through `:target`; with it, demo.css closes the block
  * until the reader opens it (scripts/demo-code-toggle.ts) and
@@ -117,14 +118,10 @@ function toolbarRow(codeId: string, playgroundHref: string | undefined): string 
   return `<div class="demo-toolbar-row">${toggle}${playgroundLink(playgroundHref)}${copy}${status}</div>`;
 }
 
-/**
- * The "Open in playground" link, or nothing without an href. It takes Copy's
- * class for the same small muted text; the row's first `ml-auto` pushes the
- * pair to the right together.
- */
+/** The "Open in playground" link, or nothing without an href; demo.css sets it beside Copy. */
 function playgroundLink(href: string | undefined): string {
   if (href === undefined) return "";
-  return `<a class="copy-button" href="${escapeHtml(href)}" ${DEMO_ATTR.playgroundLink} ${NO_INDEX}>Open in playground</a>`;
+  return `<a class="demo-playground-link" href="${escapeHtml(href)}" ${DEMO_ATTR.playgroundLink} ${NO_INDEX}>Open in playground</a>`;
 }
 
 /**
