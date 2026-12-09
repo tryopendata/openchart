@@ -279,6 +279,20 @@ describe("a chart drawn without the figure", () => {
     expect(html).toMatch(/\/demo-data\/[0-9a-f]{16}\.json/);
     expect(html).not.toContain("row-1999");
   });
+
+  it("references one large object by file at every place the spec uses it", () => {
+    const topology = { type: "Topology", objects: {}, arcs: [], marker: "x".repeat(40_000) };
+    const spec = {
+      ...basicChoropleth.spec,
+      geo: {
+        features: topology,
+        detailLayers: [{ id: "lines", features: topology, objectKey: "states" }],
+      },
+    } as VizSpec;
+    const html = embeddedSpecHtml(spec, new Set<string>());
+    expect(html).not.toContain("x".repeat(100));
+    expect(html.match(/\/demo-data\/[0-9a-f]{16}\.json/g)?.length).toBe(2);
+  });
 });
 
 describe("demoFigureHtml on a blog post", () => {

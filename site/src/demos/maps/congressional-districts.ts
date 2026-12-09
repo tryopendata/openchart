@@ -81,10 +81,7 @@ export const congressionalDistrictMap = defineDemo({
       detailLayers: [
         {
           id: "state-lines",
-          // A separate object with the same JSON: the site's fold step skips a value it has
-          // already seen by reference and would inline this 129 KB copy in every page, while
-          // an equal copy folds to the same /demo-data file as geo.features.
-          features: { ...congressionalDistricts118 },
+          features: congressionalDistricts118,
           objectKey: "state_lines",
           minZoom: 1,
         },

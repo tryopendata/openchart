@@ -96,19 +96,17 @@ export function splitSharedValues(
   let embedded: unknown = spec;
   const refs: DemoSharedRef[] = [];
   const values: SharedValue[] = [];
-  for (const { path, value } of foldTargets(spec)) {
+  for (const { paths, value } of foldTargets(spec)) {
     const json = JSON.stringify(value);
     if (json.length < SHARED_MIN_CHARS) continue;
     const external = externalize && isExternalSharedValue(json);
     if (!external && !written) continue;
     const hash = hashOf(json);
-    embedded = withNullAt(embedded, path);
-    if (external) {
-      refs.push({ path, hash, url: sharedValueUrl(hash) });
-      continue;
+    for (const path of paths) {
+      embedded = withNullAt(embedded, path);
+      refs.push(external ? { path, hash, url: sharedValueUrl(hash) } : { path, hash });
     }
-    refs.push({ path, hash });
-    if (written?.has(hash)) continue;
+    if (external || written?.has(hash)) continue;
     written?.add(hash);
     values.push({ hash, json });
   }
