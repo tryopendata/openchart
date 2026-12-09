@@ -244,12 +244,36 @@ test("after a refile, clicking a tile's chart opens its entry page", async ({ pa
   const tile = tiles(page).nth(2);
   const href = (await tile.locator(".gallery-headline a").getAttribute("href")) ?? "";
   await tile.scrollIntoViewIfNeeded();
+  const stage = tile.locator("[data-demo-stage]");
+  // Click only once the chart's box has held still for two frames and the page's
+  // hit test at its centre lands in this tile. getAnimations() can't vouch for
+  // that: the refile and reveals run on GSAP's ticker, and the page scrolls
+  // smoothly, so a box read early can sit under a neighbouring tile by the click.
+  let point: { x: number; y: number } | null = null;
   await expect
-    .poll(() => tile.evaluate((node) => node.getAnimations({ subtree: true }).length))
-    .toBe(0);
-  const box = await tile.locator("[data-demo-stage]").boundingBox();
-  if (!box) throw new Error("The tile's chart has no box.");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    .poll(async () => {
+      point = await stage.evaluate(
+        (node) =>
+          new Promise<{ x: number; y: number } | null>((resolve) => {
+            const before = node.getBoundingClientRect();
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                const after = node.getBoundingClientRect();
+                const x = after.x + after.width / 2;
+                const y = after.y + after.height / 2;
+                const still = JSON.stringify(before) === JSON.stringify(after);
+                const hit = document.elementFromPoint(x, y);
+                const tile = node.closest("[data-gallery-tile]");
+                resolve(still && tile && hit && tile.contains(hit) ? { x, y } : null);
+              }),
+            );
+          }),
+      );
+      return point !== null;
+    })
+    .toBe(true);
+  const { x, y } = point as unknown as { x: number; y: number };
+  await page.mouse.click(x, y);
   await expect(page).toHaveURL(new RegExp(`${href}$`));
 });
 
