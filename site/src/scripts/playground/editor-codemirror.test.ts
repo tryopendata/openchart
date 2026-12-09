@@ -5,6 +5,7 @@
  * staying when the chunk fails. Edits are dispatched to the real view the
  * way CodeMirror's input handling does, with a user event and no page annotation.
  */
+import { undo } from "@codemirror/commands";
 import { diagnosticCount, forEachDiagnostic } from "@codemirror/lint";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -217,5 +218,39 @@ describe("createEditor", () => {
     expect(textarea.readOnly).toBe(false);
     expect(textarea).not.toHaveAttribute("aria-busy");
     expect(listener.mock.calls).toEqual([["{}"]]);
+  });
+});
+
+describe("text the page loads", () => {
+  it("is not an undo step: Undo after a load leaves the loaded spec, not an empty editor", async () => {
+    const editor = await createCodeMirrorEditor(pageTextarea(""));
+    // Unlocked as the page does once wired; a read-only editor refuses Undo outright.
+    editor.unlock();
+    editor.loadText(SPEC);
+    expect(undo(liveView())).toBe(false);
+    expect(editor.getText()).toBe(SPEC);
+  });
+
+  it("is not an undo step when the swap resyncs text set on the textarea meanwhile", async () => {
+    const textarea = pageTextarea("");
+    let finish: (editor: PageEditor) => void = () => {};
+    const editor = createEditor(textarea, () => new Promise((resolve) => (finish = resolve)));
+    editor.loadText(SPEC);
+    editor.unlock();
+    const codeMirror = await createCodeMirrorEditor(pageTextarea(""));
+    finish(codeMirror);
+    await vi.waitFor(() => expect(codeMirror.getText()).toBe(SPEC));
+    expect(undo(liveView())).toBe(false);
+    expect(editor.getText()).toBe(SPEC);
+  });
+
+  it("keeps the reader's own edits undoable after a load", async () => {
+    const editor = await createCodeMirrorEditor(pageTextarea(""));
+    // Unlocked as the page does once wired; a read-only editor refuses Undo outright.
+    editor.unlock();
+    editor.loadText(SPEC);
+    typeIntoView("{}");
+    expect(undo(liveView())).toBe(true);
+    expect(editor.getText()).toBe(SPEC);
   });
 });

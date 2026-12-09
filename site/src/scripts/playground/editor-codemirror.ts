@@ -10,7 +10,13 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { json } from "@codemirror/lang-json";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { type Diagnostic, lintGutter, setDiagnostics } from "@codemirror/lint";
-import { Annotation, Compartment, EditorSelection, EditorState } from "@codemirror/state";
+import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  Transaction,
+} from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import type { PageEditor } from "./editor";
@@ -22,7 +28,6 @@ const setByPage = Annotation.define<boolean>();
 /** Textarea attributes the editable element keeps: the contract id, name, description and privacy mask. */
 const CARRIED_ATTRIBUTES = ["id", "aria-label", "aria-describedby", "data-ph-mask"];
 
-/** The editor's look, from the tokens in global.css; CodeMirror's own styles outrank the site's layers. */
 /** JSON token colors, the same as the site's highlighted code blocks (global.css). */
 const jsonHighlight = HighlightStyle.define([
   { tag: tags.propertyName, color: "var(--color-code-key)" },
@@ -31,6 +36,7 @@ const jsonHighlight = HighlightStyle.define([
   { tag: [tags.separator, tags.squareBracket, tags.brace], color: "var(--color-muted)" },
 ]);
 
+/** The editor's look, from the tokens in global.css; CodeMirror's own styles outrank the site's layers. */
 const siteTheme = EditorView.theme({
   "&": {
     color: "var(--color-ink)",
@@ -173,6 +179,13 @@ export async function createCodeMirrorEditor(textarea: HTMLTextAreaElement): Pro
     setText(text) {
       const changes = { from: 0, to: view.state.doc.length, insert: text };
       view.dispatch({ changes, annotations: setByPage.of(true) });
+    },
+    loadText(text) {
+      const changes = { from: 0, to: view.state.doc.length, insert: text };
+      view.dispatch({
+        changes,
+        annotations: [setByPage.of(true), Transaction.addToHistory.of(false)],
+      });
     },
     onChange(listener) {
       listeners.add(listener);

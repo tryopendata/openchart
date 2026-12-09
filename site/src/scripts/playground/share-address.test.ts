@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createShareAddress, type ShareAddressDeps } from "./share-address";
+import { createShareAddress, type ShareAddressDeps, type StageTheme } from "./share-address";
 import { MAX_FRAGMENT_CHARS } from "./share-url";
 
 const SRC_LINK =
@@ -7,9 +7,16 @@ const SRC_LINK =
 
 /** A page whose address, history and clipboard are plain values the test reads back. */
 function setup(start = SRC_LINK, overrides: Partial<ShareAddressDeps> = {}) {
-  const page = { address: start, note: "", clipboard: "", copied: 0 };
+  const page = {
+    address: start,
+    theme: "spec" as StageTheme,
+    note: "",
+    clipboard: "",
+    copied: 0,
+  };
   const sharer = createShareAddress({
     currentAddress: () => page.address,
+    currentTheme: () => page.theme,
     replaceAddress: (href) => {
       page.address = href;
     },
@@ -33,8 +40,9 @@ afterEach(() => vi.restoreAllMocks());
 describe("share", () => {
   it("drops ?src= and keeps renderer and the site theme on the first edit", async () => {
     const { page, sharer } = setup();
+    page.theme = "site";
 
-    await sharer.share('{"mark":"line"}', "site");
+    await sharer.share('{"mark":"line"}');
 
     const url = new URL(page.address);
     expect(url.pathname).toBe("/playground/");
@@ -49,7 +57,7 @@ describe("share", () => {
   it("removes theme when the stage uses the spec's own theme", async () => {
     const { page, sharer } = setup();
 
-    await sharer.share("{}", "spec");
+    await sharer.share("{}");
 
     expect(new URL(page.address).searchParams.has("theme")).toBe(false);
   });
@@ -59,7 +67,7 @@ describe("share", () => {
       "https://openchart.steamfield.io/playground/?renderer=svg#spec=old",
     );
 
-    await sharer.share("  \n", "spec");
+    await sharer.share("  \n");
 
     expect(page.address).toBe("https://openchart.steamfield.io/playground/?renderer=svg");
   });
@@ -69,7 +77,7 @@ describe("share", () => {
       encodeSpecPayload: async () => "x".repeat(MAX_FRAGMENT_CHARS + 1),
     });
 
-    await sharer.share("{}", "spec");
+    await sharer.share("{}");
 
     expect(new URL(page.address).hash).toBe("");
     expect(page.note).toBe(
@@ -88,8 +96,8 @@ describe("share", () => {
           : Promise.resolve(text),
     });
 
-    const first = sharer.share("first", "spec");
-    await sharer.share("second", "spec");
+    const first = sharer.share("first");
+    await sharer.share("second");
     finishFirst("first");
     await first;
 
@@ -102,7 +110,7 @@ describe("share", () => {
       encodeSpecPayload: () => Promise.reject(new Error("deflate unavailable")),
     });
 
-    await sharer.share("{}", "spec");
+    await sharer.share("{}");
 
     expect(page.address).toBe(SRC_LINK);
     expect(page.note).toBe("Could not build a share link. Download the JSON instead.");
@@ -113,7 +121,7 @@ describe("copyLink", () => {
   it("copies the share link and reports the copy", async () => {
     const { page, sharer } = setup();
 
-    await sharer.copyLink("abc", "spec");
+    await sharer.copyLink("abc");
 
     expect(page.clipboard).toBe(page.address);
     expect(new URL(page.clipboard).hash).toBe("#spec=enc(abc)");
@@ -124,7 +132,7 @@ describe("copyLink", () => {
   it("copies nothing when there is no link", async () => {
     const { page, sharer } = setup();
 
-    await sharer.copyLink("", "spec");
+    await sharer.copyLink("");
 
     expect(page.clipboard).toBe("");
     expect(page.copied).toBe(0);
@@ -136,9 +144,44 @@ describe("copyLink", () => {
       writeClipboard: () => Promise.reject(new DOMException("Denied", "NotAllowedError")),
     });
 
-    await sharer.copyLink("abc", "spec");
+    await sharer.copyLink("abc");
 
     expect(page.note).toBe("Copy failed. Copy the address bar instead.");
     expect(page.copied).toBe(0);
+  });
+});
+
+describe("the theme in the address", () => {
+  it("survives a share that was encoding when the reader toggled the theme", async () => {
+    let finishEncode: (payload: string) => void = () => {};
+    const { page, sharer } = setup("https://openchart.steamfield.io/playground/", {
+      encodeSpecPayload: () =>
+        new Promise((resolve) => {
+          finishEncode = resolve;
+        }),
+    });
+
+    const sharing = sharer.share("{}");
+    page.theme = "site";
+    sharer.showTheme();
+    finishEncode("payload");
+    await sharing;
+
+    const url = new URL(page.address);
+    expect(url.searchParams.get("theme")).toBe("site");
+    expect(url.hash).toBe("#spec=payload");
+  });
+
+  it("showTheme changes only the theme param, keeping ?src= and the hash", () => {
+    const { page, sharer } = setup(`${SRC_LINK}#note`);
+    page.theme = "spec";
+
+    sharer.showTheme();
+
+    const url = new URL(page.address);
+    expect(url.searchParams.get("theme")).toBeNull();
+    expect(url.searchParams.get("src")).toBe("https://data.example/a.json");
+    expect(url.searchParams.get("renderer")).toBe("canvas");
+    expect(url.hash).toBe("#note");
   });
 });

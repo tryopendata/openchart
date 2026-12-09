@@ -161,6 +161,43 @@ test("with the CodeMirror chunk blocked, the textarea edits, renders and lists p
   await expect(problem(page, "DATA_FIELD_MISSING")).toBeVisible();
 });
 
+test("Undo right after opening a shared link keeps the shared spec", async ({ page }) => {
+  const shared = lineSpecText("Shared by link");
+  await openWithCodeMirror(page, jsonLink(shared));
+  await expect(renderedChart(page)).toBeVisible();
+  await editorInput(page).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  expect(await editorText(page)).toBe(shared);
+  await expect(page.locator("[data-playground-stage]")).toContainText("Shared by link");
+});
+
+/** Escape, then Tab, moves focus out of the editor and leaves its text as it was. */
+async function expectEscapeThenTabLeaves(page: Page): Promise<void> {
+  const before = await editorText(page);
+  await editorInput(page).focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(editorInput(page)).not.toBeFocused();
+  expect(await editorText(page)).toBe(before);
+}
+
+test("Escape, then Tab, leaves CodeMirror without typing a tab", async ({ page }) => {
+  await openWithCodeMirror(page);
+  await expectEscapeThenTabLeaves(page);
+});
+
+test("Escape, then Tab, leaves the fallback textarea without typing a tab", async ({ page }) => {
+  await page.route(/\/editor-codemirror\.[^/]*\.js$/, (route) => route.abort());
+  const loadFailure = page.waitForEvent("console", (message) =>
+    message.text().includes("The code editor failed to load"),
+  );
+  await page.goto(PLAYGROUND);
+  await loadFailure;
+  await expect(page.locator("textarea#playground-editor")).toBeEditable();
+  await expectEscapeThenTabLeaves(page);
+});
+
 /** The relative chunks a built script imports statically; `import(` (a lazy chunk) never matches. */
 const STATIC_IMPORT = /\b(?:from|import)\s*"(\.{1,2}\/[^"]+\.js)"/g;
 

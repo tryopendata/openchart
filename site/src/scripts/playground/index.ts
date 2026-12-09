@@ -18,6 +18,7 @@ import {
   isDark,
   type PageParts,
   type Playground,
+  type PlaygroundState,
   readTemplates,
   showSource,
 } from "./page";
@@ -88,7 +89,7 @@ function wireToolbar(page: Playground, steps: Steps): Toolbar {
     page.parts.toolbar,
     {
       format: () => formatText(page, steps),
-      copyLink: () => void page.address.copyLink(page.editor.getText(), page.state.theme),
+      copyLink: () => void page.address.copyLink(page.editor.getText()),
       download: () => downloadText(page.doc, page.editor.getText(), "spec.json"),
       replay: () => page.stage.replay(),
       toggleDark: () => {
@@ -123,10 +124,7 @@ function wireNotice(page: Playground, steps: Steps): void {
 function wire(page: Playground): void {
   const steps: Steps = {
     checker: debounced(() => checkTextSafely(page, steps.pick), CHECK_DELAY_MS),
-    sharer: debounced(
-      () => void page.address.share(page.editor.getText(), page.state.theme),
-      SHARE_DELAY_MS,
-    ),
+    sharer: debounced(() => void page.address.share(page.editor.getText()), SHARE_DELAY_MS),
     pick(template) {
       page.toolbar?.closeMenu();
       replaceText(page, steps, template.text);
@@ -201,9 +199,14 @@ async function startPlayground(doc: Document): Promise<void> {
   });
   const usage = createUsageReport(track);
   usage.opened(loaded.source.kind);
-  editor.setText(loaded.source.text);
+  editor.loadText(loaded.source.text);
   showSource(parts.source, loaded.source);
-  const persist = adoptSource(parts, drafts, loaded.source);
+  const state: PlaygroundState = {
+    loadProblem: loaded.problem,
+    theme: loaded.host.theme,
+    width: undefined,
+    persist: adoptSource(parts, drafts, loaded.source),
+  };
   wire({
     doc,
     parts,
@@ -218,6 +221,7 @@ async function startPlayground(doc: Document): Promise<void> {
     usage,
     address: createShareAddress({
       currentAddress: () => window.location.href,
+      currentTheme: () => state.theme,
       replaceAddress: (href) => window.history.replaceState(window.history.state, "", href),
       encodeSpecPayload,
       showNote: (note) => {
@@ -226,12 +230,7 @@ async function startPlayground(doc: Document): Promise<void> {
       writeClipboard: (text) => navigator.clipboard.writeText(text),
       onCopied: () => usage.linkCopied(),
     }),
-    state: {
-      loadProblem: loaded.problem,
-      theme: loaded.host.theme,
-      width: undefined,
-      persist,
-    },
+    state,
   });
 }
 

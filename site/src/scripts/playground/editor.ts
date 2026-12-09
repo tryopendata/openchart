@@ -70,6 +70,11 @@ export function createTextareaEditor(textarea: HTMLTextAreaElement): EditorHandl
 export interface PageEditor extends EditorHandle {
   /** Clears the read-only and `aria-busy` state the page ships the editor in. */
   unlock(): void;
+  /**
+   * Puts text in that the reader never typed (the first load, the resync after
+   * the swap) with no undo step, so Undo can't empty the editor back past it.
+   */
+  loadText(text: string): void;
 }
 
 /** Builds the richer editor in the textarea's place. */
@@ -85,6 +90,10 @@ async function loadCodeMirror(textarea: HTMLTextAreaElement): Promise<PageEditor
 function textareaPageEditor(textarea: HTMLTextAreaElement): PageEditor {
   return {
     ...createTextareaEditor(textarea),
+    // Setting a textarea's value already clears its undo history.
+    loadText(text) {
+      textarea.value = text;
+    },
     unlock() {
       textarea.readOnly = false;
       textarea.removeAttribute("aria-busy");
@@ -116,7 +125,7 @@ export function createEditor(
     live = next;
     stopListening = next.onChange(notify);
     // Calls made between the swap and here reached the textarea, which has left the page.
-    if (next.getText() !== textarea.value) next.setText(textarea.value);
+    if (next.getText() !== textarea.value) next.loadText(textarea.value);
     if (unlocked) next.unlock();
     next.setDiagnostics(diagnostics);
   }
@@ -128,6 +137,7 @@ export function createEditor(
   return {
     getText: () => live.getText(),
     setText: (text) => live.setText(text),
+    loadText: (text) => live.loadText(text),
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

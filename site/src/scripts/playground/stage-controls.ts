@@ -5,7 +5,6 @@
  */
 import { showRedraw } from "./check-step";
 import { isDark, type Playground } from "./page";
-import { withTheme } from "./share-address";
 import type { StageWidth } from "./toolbar";
 
 /** Shows the page's dark mode on the Dark button and redraws the stage in it. */
@@ -17,14 +16,13 @@ export function followDarkMode(page: Playground): void {
 
 /**
  * Switches between the spec's own theme and the site's, redraws, and puts the
- * choice in the address at once (only the `theme` param, so an untouched
- * `?src=` link still reloads its source).
+ * choice in the address at once through the share address, which owns it.
  */
 export function toggleTheme(page: Playground): void {
   const theme = page.state.theme === "site" ? "spec" : "site";
   page.state.theme = theme;
   page.toolbar?.showTheme(theme);
-  window.history.replaceState(window.history.state, "", withTheme(window.location.href, theme));
+  page.address.showTheme();
   showRedraw(page, page.stage.rerender({ theme }));
 }
 

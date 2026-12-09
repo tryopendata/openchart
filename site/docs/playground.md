@@ -42,7 +42,7 @@ People paste playground links into issues, chats, docs and tools we don't contro
 
 Add formats and parameters freely; don't change what these mean. `draft-store.ts` has the same rule for its two `localStorage` keys, which hold every reader's draft. `link-codec.test.ts` builds its fixtures with Node's zlib so a bug shared by encoder and decoder can't hide.
 
-The address bar keeps `?src=` until the reader edits or picks a template. Then `index.ts` rewrites it to a `#spec=` link, drops `src` and keeps other parameters such as `theme`. The editor is read-only until the first text has loaded, so typing can't be overwritten by the load.
+The address bar keeps `?src=` until the reader edits or picks a template. Then `share-address.ts` rewrites it to a `#spec=` link, drops `src` and keeps other parameters such as `theme`; it also owns the theme toggle's write to the address, and reads the theme when a share finishes, so a toggle during encoding holds. The page loads its first text with `loadText`, which adds no undo step, so Undo can't empty the editor of a shared spec. The editor is read-only until the first text has loaded, so typing can't be overwritten by the load.
 
 ## Limits
 

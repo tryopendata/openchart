@@ -17,6 +17,8 @@ export type StageTheme = "spec" | "site";
 /** What a share reads and writes outside itself. */
 export type ShareAddressDeps = {
   currentAddress: () => string;
+  /** Whose theme the stage draws with now; read when a share finishes, so a toggle during encoding holds. */
+  currentTheme: () => StageTheme;
   replaceAddress: (href: string) => void;
   encodeSpecPayload: (text: string) => Promise<string>;
   /** Shows a note under the toolbar; an empty string clears it. */
@@ -29,9 +31,14 @@ export type ShareAddressDeps = {
 /** Rewrites the address for the editor text, and copies it. */
 export interface ShareAddress {
   /** Rewrites the address to the text's link; a share that finishes after a newer one is dropped. */
-  share(text: string, theme: StageTheme): Promise<void>;
+  share(text: string): Promise<void>;
   /** Shares the text, then copies the link when there is one. */
-  copyLink(text: string, theme: StageTheme): Promise<void>;
+  copyLink(text: string): Promise<void>;
+  /**
+   * Puts the current theme in the address at once, touching only the `theme`
+   * param, so an untouched `?src=` link still reloads its source.
+   */
+  showTheme(): void;
 }
 
 /** The address with `theme=site` when the stage uses the site's theme, and no `theme` otherwise. */
@@ -65,13 +72,13 @@ export function shareNote(state: ShareState | undefined): string {
 export function createShareAddress(deps: ShareAddressDeps): ShareAddress {
   let latestRun = 0;
 
-  async function share(text: string, theme: StageTheme): Promise<void> {
+  async function share(text: string): Promise<void> {
     const run = ++latestRun;
     try {
       const payload = text.trim() === "" ? undefined : await deps.encodeSpecPayload(text);
       if (run !== latestRun) return;
       const state = payload === undefined ? undefined : shareState(payload);
-      deps.replaceAddress(shareAddress(deps.currentAddress(), state, theme));
+      deps.replaceAddress(shareAddress(deps.currentAddress(), state, deps.currentTheme()));
       deps.showNote(shareNote(state));
     } catch (error) {
       console.error("Building the playground share link failed", error);
@@ -79,8 +86,8 @@ export function createShareAddress(deps: ShareAddressDeps): ShareAddress {
     }
   }
 
-  async function copyLink(text: string, theme: StageTheme): Promise<void> {
-    await share(text, theme);
+  async function copyLink(text: string): Promise<void> {
+    await share(text);
     const address = deps.currentAddress();
     if (!new URL(address).hash.startsWith("#spec=")) return;
     try {
@@ -93,5 +100,9 @@ export function createShareAddress(deps: ShareAddressDeps): ShareAddress {
     }
   }
 
-  return { share, copyLink };
+  function showTheme(): void {
+    deps.replaceAddress(withTheme(deps.currentAddress(), deps.currentTheme()));
+  }
+
+  return { share, copyLink, showTheme };
 }
