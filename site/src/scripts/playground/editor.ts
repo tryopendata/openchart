@@ -1,9 +1,11 @@
 /**
- * The textarea editor behind EditorHandle: the instant baseline, and the
- * fallback when a richer editor cannot load. Tab indents by two spaces; Escape
- * then Tab moves focus on, so the textarea never traps a keyboard reader.
+ * The page's editor behind EditorHandle. The textarea is the instant baseline
+ * and the fallback when CodeMirror (editor-codemirror.ts, loaded lazily)
+ * cannot load; createEditor hands out one handle that survives the swap. Tab
+ * indents by two spaces; Escape then Tab moves focus on, so neither editor
+ * traps a keyboard reader. Also binds the editor's Format and Check shortcuts.
  */
-import type { EditorHandle, SourceRange } from "./types";
+import type { EditorHandle, Problem, SourceRange } from "./types";
 
 const INDENT = "  ";
 
@@ -62,4 +64,112 @@ export function createTextareaEditor(textarea: HTMLTextAreaElement): EditorHandl
     setDiagnostics() {},
     focus: () => textarea.focus(),
   };
+}
+
+/** The page's editor: an EditorHandle that ships locked until the page is wired. */
+export interface PageEditor extends EditorHandle {
+  /** Clears the read-only and `aria-busy` state the page ships the editor in. */
+  unlock(): void;
+}
+
+/** Builds the richer editor in the textarea's place. */
+export type EditorUpgrade = (textarea: HTMLTextAreaElement) => Promise<PageEditor>;
+
+/** Loads the CodeMirror chunk on demand; it is never part of the page's up-front script. */
+async function loadCodeMirror(textarea: HTMLTextAreaElement): Promise<PageEditor> {
+  const { createCodeMirrorEditor } = await import("./editor-codemirror");
+  return createCodeMirrorEditor(textarea);
+}
+
+/** The textarea as a PageEditor: unlocking clears its `readonly` and `aria-busy`. */
+function textareaPageEditor(textarea: HTMLTextAreaElement): PageEditor {
+  return {
+    ...createTextareaEditor(textarea),
+    unlock() {
+      textarea.readOnly = false;
+      textarea.removeAttribute("aria-busy");
+    },
+  };
+}
+
+/**
+ * Returns the page's editor at once, backed by the textarea, and swaps
+ * CodeMirror in behind the same handle when its chunk arrives. Listeners, the
+ * text, the lock and the diagnostics carry over the swap. If the chunk fails to
+ * load or build, the textarea stays and the failure is logged once.
+ */
+export function createEditor(
+  textarea: HTMLTextAreaElement,
+  upgrade: EditorUpgrade = loadCodeMirror,
+): PageEditor {
+  const listeners = new Set<(text: string) => void>();
+  const notify = (text: string) => {
+    for (const listener of listeners) listener(text);
+  };
+  let live = textareaPageEditor(textarea);
+  let stopListening = live.onChange(notify);
+  let unlocked = false;
+  let diagnostics: readonly Problem[] = [];
+
+  function adopt(next: PageEditor): void {
+    stopListening();
+    live = next;
+    stopListening = next.onChange(notify);
+    // Calls made between the swap and here reached the textarea, which has left the page.
+    if (next.getText() !== textarea.value) next.setText(textarea.value);
+    if (unlocked) next.unlock();
+    next.setDiagnostics(diagnostics);
+  }
+
+  upgrade(textarea).then(adopt, (error: unknown) => {
+    console.error("The code editor failed to load; the plain text editor stays", error);
+  });
+
+  return {
+    getText: () => live.getText(),
+    setText: (text) => live.setText(text),
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    select: (range) => live.select(range),
+    setDiagnostics(problems) {
+      diagnostics = problems;
+      live.setDiagnostics(problems);
+    },
+    focus: () => live.focus(),
+    unlock() {
+      unlocked = true;
+      live.unlock();
+    },
+  };
+}
+
+/** What the editor's keyboard shortcuts run. */
+export type EditorShortcuts = { format(): void; check(): void };
+
+const SHORTCUT_KEYS = new Map<string, keyof EditorShortcuts>([
+  ["s", "format"],
+  ["enter", "check"],
+]);
+
+/**
+ * Binds Cmd/Ctrl+S to Format (instead of the browser's save dialog) and
+ * Cmd/Ctrl+Enter to an immediate check, for whichever editor is live inside
+ * `container`. Listens in the capture phase so CodeMirror's own Mod-Enter
+ * binding never sees the key.
+ */
+export function bindEditorShortcuts(container: HTMLElement, shortcuts: EditorShortcuts): void {
+  container.addEventListener(
+    "keydown",
+    (event) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      const shortcut = SHORTCUT_KEYS.get(event.key.toLowerCase());
+      if (!shortcut) return;
+      event.preventDefault();
+      event.stopPropagation();
+      shortcuts[shortcut]();
+    },
+    { capture: true },
+  );
 }

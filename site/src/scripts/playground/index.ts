@@ -2,35 +2,32 @@
  * Wires the playground page together: loads the first text, then on each edit
  * checks it (250 ms after typing stops), saves the draft, renders or marks the
  * stage stale, lists the problems, and 500 ms after typing stops rewrites the
- * address to a `#spec=` link. The address is untouched until the first edit or
- * template pick; query params other than `src` are kept, and `theme=site` follows
- * the theme button. The toolbar, restore notice, template pickers and the site
- * theme feed the same steps. Usage goes to analytics as the load's source, the
- * spec kind of its first render and each problem code once, never spec text.
- * The engine, the library mount and the link codec arrive through `import()`,
+ * address to a share link (share-address.ts). The address is untouched until
+ * the first edit or template pick. The toolbar, restore notice, template
+ * pickers and the site theme feed the same steps; usage-report.ts sends the
+ * analytics events. The engine, the library mount and the link codec arrive through `import()`,
  * so the script the page loads up front stays small. Loaded only by
  * src/pages/playground/index.astro.
  */
-import type { VizSpec } from "@opendata-ai/openchart-core";
 import { track } from "../../lib/analytics";
-import { Events } from "../../lib/events";
 import { createDraftStore, type DraftStore } from "./draft-store";
-import { createTextareaEditor } from "./editor";
+import { bindEditorShortcuts, createEditor, type PageEditor } from "./editor";
 import type { HostOptions } from "./load-source";
 import { renderProblems } from "./problems-list";
-import { MAX_FRAGMENT_CHARS, type ShareState, shareState } from "./share-url";
+import { createShareAddress, type ShareAddress, withTheme } from "./share-address";
 import type { Stage, StageOutcome, StageRender } from "./stage";
 import { createToolbar, downloadText, type StageWidth, type Toolbar } from "./toolbar";
-import type { CheckResult, EditorHandle, LoadedSource, Problem, Template } from "./types";
+import type { CheckResult, LoadedSource, Problem, Template } from "./types";
+import { createUsageReport, type UsageReport } from "./usage-report";
 
 const CHECK_DELAY_MS = 250;
 const SHARE_DELAY_MS = 500;
-const PAGE_PATH = "/playground/";
 const BYTE_ORDER_MARK = "﻿";
 
 /** The page's contract elements. */
 type PageParts = {
   editor: HTMLTextAreaElement;
+  editorPane: HTMLElement;
   stage: HTMLElement;
   problems: HTMLElement;
   toolbar: HTMLElement;
@@ -53,12 +50,6 @@ type PlaygroundState = {
    * not be adopted (the old draft couldn't be moved aside), until the reader edits.
    */
   persist: boolean;
-  /** Counts share runs, so an encode that finishes after a newer edit is dropped. */
-  shareRun: number;
-  /** Set once the load's first successful render has been reported. */
-  renderReported: boolean;
-  /** Problem codes already reported this load. */
-  reportedCodes: Set<string>;
 };
 
 /** Everything the steps below read: the page, its modules and its state. */
@@ -66,13 +57,15 @@ type Playground = {
   doc: Document;
   parts: PageParts;
   templates: readonly Template[];
-  editor: EditorHandle;
+  editor: PageEditor;
   stage: Stage;
   drafts: DraftStore;
   host: HostOptions;
   checkSpec: (text: string) => CheckResult;
   encodeSpecPayload: (text: string) => Promise<string>;
   mountIssueHref: (message: string, origin: string, payload?: string) => string;
+  usage: UsageReport;
+  address: ShareAddress;
   state: PlaygroundState;
   /** Set by wire(); the controls exist once the page is wired. */
   toolbar?: Toolbar;
@@ -107,6 +100,7 @@ function required<T extends Element>(doc: Document, selector: string): T {
 function findParts(doc: Document): PageParts {
   return {
     editor: required(doc, "textarea#playground-editor"),
+    editorPane: required(doc, ".playground-editor-pane"),
     stage: required(doc, "[data-playground-stage]"),
     problems: required(doc, "[data-playground-problems]"),
     toolbar: required(doc, ".playground-toolbar"),
@@ -139,41 +133,6 @@ const renderOptions = (page: Playground): StageRender => ({
   width: page.state.width,
 });
 
-/** The library's spec kinds by `type`; anything else is a layer or a chart. */
-const KIND_BY_TYPE: Record<string, string> = {
-  race: "race",
-  table: "table",
-  graph: "graph",
-  sankey: "sankey",
-  tilemap: "tilemap",
-  map: "geo",
-  barlist: "barlist",
-};
-
-/** The spec's kind for analytics, read the way demo-mount dispatches it. */
-function specKind(spec: VizSpec): string {
-  const { type, layer } = spec as { type?: unknown; layer?: unknown };
-  if (typeof type === "string" && Object.hasOwn(KIND_BY_TYPE, type))
-    return KIND_BY_TYPE[type] as string;
-  return Array.isArray(layer) ? "layer" : "chart";
-}
-
-/** Sends the kind of the load's first successful render; later renders send nothing. */
-function reportRender(page: Playground, spec: VizSpec): void {
-  if (page.state.renderReported) return;
-  page.state.renderReported = true;
-  track(Events.playgroundRendered, { kind: specKind(spec) });
-}
-
-/** Sends each problem code the first time this load shows it. Only the code leaves the page. */
-function reportProblems(page: Playground, problems: readonly Problem[]): void {
-  for (const { code } of problems) {
-    if (page.state.reportedCodes.has(code)) continue;
-    page.state.reportedCodes.add(code);
-    track(Events.playgroundProblem, { code });
-  }
-}
-
 function showProblems(
   page: Playground,
   problems: readonly Problem[],
@@ -183,7 +142,7 @@ function showProblems(
   const all = loadProblem ? [loadProblem, ...problems] : [...problems];
   renderProblems(page.parts.problems, all, warnings, (range) => page.editor.select(range));
   page.editor.setDiagnostics(all);
-  reportProblems(page, all);
+  page.usage.problems(all);
 }
 
 /** Checks the text, saves it, and renders it or keeps the last render marked stale. */
@@ -204,7 +163,7 @@ function checkText(page: Playground, pick: (template: Template) => void): void {
     return;
   }
   const outcome = stage.render(checked.spec, renderOptions(page));
-  if (!outcome.problem) reportRender(page, checked.spec);
+  if (!outcome.problem) page.usage.rendered(checked.spec);
   stage.markStale(outcome.problem !== undefined && stage.hasRender());
   showRenderOutcome(page, outcome, [...checked.warnings, ...outcome.warnings]);
 }
@@ -257,43 +216,6 @@ async function linkSpecToReport(
   }
 }
 
-/** The address with `theme=site` when the stage uses the site's theme, and no `theme` otherwise. */
-function withTheme(url: URL, theme: "spec" | "site"): URL {
-  if (theme === "site") url.searchParams.set("theme", "site");
-  else url.searchParams.delete("theme");
-  return url;
-}
-
-/** This page's address for a share state: with the link, or bare when there is none. `?src=` is dropped. */
-function shareAddress(state: ShareState | undefined, theme: "spec" | "site"): string {
-  const url = withTheme(new URL(window.location.href), theme);
-  url.pathname = PAGE_PATH;
-  url.searchParams.delete("src");
-  url.hash = state?.kind === "link" ? state.hash : "";
-  return url.href;
-}
-
-function shareNote(state: ShareState | undefined): string {
-  if (state?.kind !== "too-large") return "";
-  return `Too large to share as a link: the encoded spec is ${state.length.toLocaleString()} characters and a link holds ${MAX_FRAGMENT_CHARS.toLocaleString()}. Download the JSON to share it.`;
-}
-
-/** Rewrites the address to the text's link and says when the text is too large for one. */
-async function shareText(page: Playground): Promise<void> {
-  const run = ++page.state.shareRun;
-  const text = page.editor.getText();
-  try {
-    const payload = text.trim() === "" ? undefined : await page.encodeSpecPayload(text);
-    if (run !== page.state.shareRun) return;
-    const state = payload === undefined ? undefined : shareState(payload);
-    window.history.replaceState(window.history.state, "", shareAddress(state, page.state.theme));
-    page.parts.shareStatus.textContent = shareNote(state);
-  } catch (error) {
-    console.error("Building the playground share link failed", error);
-    page.parts.shareStatus.textContent = "Could not build a share link. Download the JSON instead.";
-  }
-}
-
 /** Lists the problem when a redraw with new options failed; the last good render stays up. */
 function showRedraw(page: Playground, outcome: StageOutcome | undefined): void {
   if (outcome?.problem) showRenderOutcome(page, outcome, outcome.warnings);
@@ -315,8 +237,7 @@ function toggleTheme(page: Playground): void {
   const theme = page.state.theme === "site" ? "spec" : "site";
   page.state.theme = theme;
   page.toolbar?.showTheme(theme);
-  const address = withTheme(new URL(window.location.href), theme);
-  window.history.replaceState(window.history.state, "", address.href);
+  window.history.replaceState(window.history.state, "", withTheme(window.location.href, theme));
   showRedraw(page, page.stage.rerender({ theme }));
 }
 
@@ -357,25 +278,12 @@ function formatText(page: Playground, steps: Steps): void {
   replaceText(page, steps, JSON.stringify(parsed, null, 2));
 }
 
-async function copyLink(page: Playground): Promise<void> {
-  await shareText(page);
-  if (!window.location.hash.startsWith("#spec=")) return;
-  try {
-    await navigator.clipboard.writeText(window.location.href);
-    page.parts.shareStatus.textContent = "Link copied.";
-    track(Events.playgroundLinkCopied);
-  } catch (error) {
-    console.warn("Copying the playground link failed", error);
-    page.parts.shareStatus.textContent = "Copy failed. Copy the address bar instead.";
-  }
-}
-
 function wireToolbar(page: Playground, steps: Steps): Toolbar {
   const toolbar = createToolbar(
     page.parts.toolbar,
     {
       format: () => formatText(page, steps),
-      copyLink: () => void copyLink(page),
+      copyLink: () => void page.address.copyLink(page.editor.getText(), page.state.theme),
       download: () => downloadText(page.doc, page.editor.getText(), "spec.json"),
       replay: () => page.stage.replay(),
       toggleDark: () => {
@@ -406,17 +314,14 @@ function wireNotice(page: Playground, steps: Steps): void {
   });
 }
 
-/** Lets the reader type: the page ships the editor read-only until the first text is in. */
-function unlockEditor(editor: HTMLTextAreaElement): void {
-  editor.readOnly = false;
-  editor.removeAttribute("aria-busy");
-}
-
 /** Connects edits, the theme and every control to the check and share steps, then runs the first check. */
 function wire(page: Playground): void {
   const steps: Steps = {
     checker: debounced(() => checkTextSafely(page, steps.pick), CHECK_DELAY_MS),
-    sharer: debounced(() => void shareText(page), SHARE_DELAY_MS),
+    sharer: debounced(
+      () => void page.address.share(page.editor.getText(), page.state.theme),
+      SHARE_DELAY_MS,
+    ),
     pick(template) {
       page.toolbar?.closeMenu();
       replaceText(page, steps, template.text);
@@ -425,13 +330,18 @@ function wire(page: Playground): void {
   };
   page.editor.onChange(() => acceptText(page, steps, "debounced"));
   page.toolbar = wireToolbar(page, steps);
+  bindEditorShortcuts(page.parts.editorPane, {
+    format: () => formatText(page, steps),
+    check: () => steps.checker.flush(),
+  });
   wireNotice(page, steps);
   new MutationObserver(() => {
     if (page.state.darkChoice === undefined) followDarkMode(page);
   }).observe(page.doc.documentElement, { attributes: true, attributeFilter: ["class"] });
   followDarkMode(page);
-  // Before the first check, so nothing that check does can leave the editor locked.
-  unlockEditor(page.parts.editor);
+  // The page ships the editor read-only until the first text is in. Unlocked
+  // before the first check, so nothing that check does can leave it locked.
+  page.editor.unlock();
   // The address is left alone until the reader edits or picks a template, so an
   // untouched `?src=` link keeps its query and a reload fetches it again.
   steps.checker.flush();
@@ -460,6 +370,8 @@ function adoptSource(parts: PageParts, drafts: DraftStore, source: LoadedSource)
 /** Loads the modules and the first text, then wires the page. */
 async function startPlayground(doc: Document): Promise<void> {
   const parts = findParts(doc);
+  // Created first, so the CodeMirror chunk loads alongside the modules below.
+  const editor = createEditor(parts.editor);
   const templates = readTemplates(doc);
   const drafts = createDraftStore(
     () => window.localStorage,
@@ -482,8 +394,8 @@ async function startPlayground(doc: Document): Promise<void> {
     draft: drafts.read(),
     sample: templates[0]?.text ?? "",
   });
-  track(Events.playgroundOpened, { source: loaded.source.kind });
-  const editor = createTextareaEditor(parts.editor);
+  const usage = createUsageReport(track);
+  usage.opened(loaded.source.kind);
   editor.setText(loaded.source.text);
   showSource(parts.source, loaded.source);
   const persist = adoptSource(parts, drafts, loaded.source);
@@ -498,14 +410,22 @@ async function startPlayground(doc: Document): Promise<void> {
     checkSpec,
     encodeSpecPayload,
     mountIssueHref,
+    usage,
+    address: createShareAddress({
+      currentAddress: () => window.location.href,
+      replaceAddress: (href) => window.history.replaceState(window.history.state, "", href),
+      encodeSpecPayload,
+      showNote: (note) => {
+        parts.shareStatus.textContent = note;
+      },
+      writeClipboard: (text) => navigator.clipboard.writeText(text),
+      onCopied: () => usage.linkCopied(),
+    }),
     state: {
       loadProblem: loaded.problem,
       theme: loaded.host.theme,
       width: undefined,
       persist,
-      shareRun: 0,
-      renderReported: false,
-      reportedCodes: new Set(),
     },
   });
 }
