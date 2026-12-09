@@ -12,7 +12,7 @@ import type {
   TileMapTileMark,
 } from '@opendata-ai/openchart-core';
 import { resolveCompileTheme } from '../compile/chart';
-import { compileGeoMapFrame, geoMapSizeKeyFallback } from '../geo/compile-geo-map';
+import { compileGeoMapFrame } from '../geo/compile-geo-map';
 import { compileTileMapFrame } from '../tilemap/compile-tilemap';
 import {
   type GeoPlan,
@@ -183,15 +183,11 @@ export function compileGeoMapAtPlayhead(
       .locale,
   );
   const t = staticPlayhead(run, options);
-  const scope = geoScope(plan);
-  // The live base holds every point that ever shows; decide the size key fallback there,
-  // so this frame lays out like the live playback at `t`.
-  const last = Math.max(0, run.periods.length - 1);
-  const sizeKeyFallback = geoMapSizeKeyFallback(geoFrameSpec(plan, last, true), options, scope);
-  const layout = compileGeoMapFrame(geoFrameSpec(plan, t, false), collector.options, {
-    ...scope,
-    sizeKeyFallback,
-  });
+  const layout = compileGeoMapFrame(
+    geoFrameSpec(plan, t, false),
+    collector.options,
+    geoScope(plan),
+  );
   return { ...layout, playbackOverlays: geoPeriodOverlay(run, layout)(t) };
 }
 

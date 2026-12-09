@@ -509,6 +509,12 @@ function regionJoinWarnings(
   });
 }
 
+/** How the engine steers one compile internally; never part of the public options. */
+interface GeoMapCompileInternal {
+  /** Reserve the bottom-right side column for the keys, as if the author had asked for it. */
+  sizeKeyFallback?: boolean;
+}
+
 /** One compile pass and whether its overlaid size key had to cover marks. */
 interface GeoMapPass {
   layout: GeoMapLayout;
@@ -574,66 +580,34 @@ function sizeKeyBesideMap(layout: GeoMapLayout): boolean {
 }
 
 /**
- * Run the overlay pass and, when every corner put its size key over marks, the side-column
- * pass (#202). Nothing is flushed: the caller flushes the pass it uses.
- */
-function chooseGeoMapPass(
-  spec: unknown,
-  options: CompileOptions,
-  scope: GeoMapPlaybackScope | undefined,
-): BufferedPass<GeoMapPass> & { sizeKeyFallback: boolean } {
-  const overlay = bufferPass(options, scope, (passOptions, passScope) =>
-    compileGeoMapPass(spec, passOptions, passScope, false),
-  );
-  if (overlay.result.sizeKeyCovered) {
-    const side = bufferPass(options, scope, (passOptions, passScope) =>
-      compileGeoMapPass(spec, passOptions, passScope, true),
-    );
-    // A side column that does not fit leaves the key overlaid; the first pass stands.
-    if (sizeKeyBesideMap(side.result.layout)) return { ...side, sizeKeyFallback: true };
-  }
-  return { ...overlay, sizeKeyFallback: false };
-}
-
-/**
- * Whether this map's size key takes the side-column fallback (#202), without reporting
- * anything. A static playhead compile asks this of the live playback's base, so both lay
- * out the same frame whichever points the playhead shows. Undefined when that compile
- * throws: the caller's own compile of the frame meets the same error and reports it.
- */
-export function geoMapSizeKeyFallback(
-  spec: unknown,
-  options: CompileOptions,
-  scope?: GeoMapPlaybackScope,
-): boolean | undefined {
-  try {
-    return chooseGeoMapPass(spec, options, scope).sizeKeyFallback;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Compile a map, falling back to a reserved side column for the size key when every
  * corner of the map would put it over marks (#202). The frame is planned before the
  * projection is fitted, so the fallback is a second pass; exactly one pass's diagnostics,
- * warnings and captured scales reach the caller. A scope's `sizeKeyFallback` fixes the
- * decision instead.
+ * warnings and captured scales reach the caller.
  */
 function compileGeoMapImpl(
   spec: unknown,
   options: CompileOptions,
   scope?: GeoMapPlaybackScope,
+  internal?: GeoMapCompileInternal,
 ): GeoMapLayout {
-  const fixed = scope?.sizeKeyFallback;
-  const pass =
-    fixed === undefined
-      ? chooseGeoMapPass(spec, options, scope)
-      : bufferPass(options, scope, (passOptions, passScope) =>
-          compileGeoMapPass(spec, passOptions, passScope, fixed),
-        );
-  pass.flush();
-  return pass.result.layout;
+  const sizeKeyFallback = internal?.sizeKeyFallback === true;
+  const overlay = bufferPass(options, scope, (passOptions, passScope) =>
+    compileGeoMapPass(spec, passOptions, passScope, sizeKeyFallback),
+  );
+  // The recursion guard: a fallback pass never asks for another fallback.
+  if (!sizeKeyFallback && overlay.result.sizeKeyCovered) {
+    const side = bufferPass(options, scope, (passOptions, passScope) =>
+      compileGeoMapPass(spec, passOptions, passScope, true),
+    );
+    // A side column that does not fit leaves the key overlaid; the first pass stands.
+    if (sizeKeyBesideMap(side.result.layout)) {
+      side.flush();
+      return side.result.layout;
+    }
+  }
+  overlay.flush();
+  return overlay.result.layout;
 }
 
 /** One compile of the map; `sizeKeyFallback` plans the frame with a bottom-right side column. */

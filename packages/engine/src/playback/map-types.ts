@@ -59,8 +59,6 @@ export interface GeoMapPlaybackScope {
   noDataEver?: boolean;
   /** Receives the scales the compile resolved. */
   capture?(scales: GeoMapFrozenScales): void;
-  /** Fixes the size key side-column fallback (#202) instead of scoring this frame's points. */
-  sizeKeyFallback?: boolean;
 }
 
 /** The tile builder a tile map compile resolved, read back by the playback for every frame. */
