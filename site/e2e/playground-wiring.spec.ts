@@ -8,12 +8,12 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { lineSpecText, PLAYGROUND, specLink } from "../src/pages/fixtures/playground/_links";
+import { editorInput as editor, expectEditorText, fillEditor } from "./playground-editor";
 import { test } from "./test";
 
 const DRAFT_KEY = "openchart:playground:draft";
 const PREVIOUS_KEY = "openchart:playground:previous";
 
-const editor = (page: Page) => page.locator("#playground-editor");
 const stage = (page: Page) => page.locator("[data-playground-stage]");
 const problem = (page: Page, code: string) =>
   page.locator(`[data-playground-problems] [data-problem-code="${code}"]`);
@@ -42,7 +42,7 @@ test("a check step that throws lists the failure and leaves the editor usable", 
   );
   await expect(editor(page)).toBeEditable();
   await expect(editor(page)).not.toHaveAttribute("aria-busy", /.*/);
-  await editor(page).fill(lineSpecText("Still checked"));
+  await fillEditor(page, lineSpecText("Still checked"));
   await expect(problem(page, "CHECK_FAILED")).toBeVisible();
 });
 
@@ -76,7 +76,7 @@ test("a shared link that can't move the old draft aside leaves the draft alone u
   // The check after load has run (the chart is up), and the draft is still the reader's.
   expect(await storedDraft(page)).toBe(lineSpecText("My own draft"));
 
-  await editor(page).fill(lineSpecText("Edited by the reader"));
+  await fillEditor(page, lineSpecText("Edited by the reader"));
   await expect.poll(() => storedDraft(page)).toBe(lineSpecText("Edited by the reader"));
 });
 
@@ -153,7 +153,7 @@ test("a mount failure's Report link gains the spec once it is encoded", async ({
   await expect(renderedChart(page)).toBeVisible();
   await breakMounts(page);
 
-  await editor(page).fill(lineSpecText("Fails to mount"));
+  await fillEditor(page, lineSpecText("Fails to mount"));
   const report = problem(page, "MOUNT_FAILED").getByRole("link", { name: "Report this" });
   await expect(report).toBeVisible();
   await expect(report).toHaveAttribute(
@@ -181,9 +181,9 @@ test("a Report link encoded for text the reader has since changed is dropped", a
     });
   });
 
-  await editor(page).fill(lineSpecText("Fails to mount"));
+  await fillEditor(page, lineSpecText("Fails to mount"));
   await expect(problem(page, "MOUNT_FAILED")).toBeVisible();
-  await editor(page).fill("{");
+  await fillEditor(page, "{");
   await expect(problem(page, "JSON_SYNTAX")).toBeVisible();
   const before = page.url();
   await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
@@ -208,8 +208,8 @@ test("the source note names where a ?src= spec came from without its query, and 
 test("Format pretty-prints a spec that starts with a byte order mark", async ({ page }) => {
   const compact = JSON.stringify(JSON.parse(lineSpecText("With a mark")));
   await page.goto(PLAYGROUND);
-  await editor(page).fill(`﻿${compact}`);
+  await fillEditor(page, `﻿${compact}`);
   await expect(stage(page)).toContainText("With a mark");
   await page.locator('button[data-action="format"]').click();
-  await expect(editor(page)).toHaveValue(lineSpecText("With a mark"));
+  await expectEditorText(page, lineSpecText("With a mark"));
 });

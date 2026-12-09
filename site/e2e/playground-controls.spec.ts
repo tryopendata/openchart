@@ -7,9 +7,9 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { lineSpecText, PLAYGROUND, specLink } from "../src/pages/fixtures/playground/_links";
+import { fillEditor } from "./playground-editor";
 import { test } from "./test";
 
-const editor = (page: Page) => page.locator("#playground-editor");
 const stage = (page: Page) => page.locator("[data-playground-stage]");
 const themeButton = (page: Page) => page.locator('button[data-action="theme"]');
 const widthSelect = (page: Page) => page.locator("select[data-playground-width]");
@@ -56,7 +56,7 @@ test("without theme=site the control starts unpressed", async ({ page }) => {
 test("the address rewrite after an edit keeps theme=site and drops src", async ({ page }) => {
   await page.goto(`${PLAYGROUND}?src=/fixtures/playground/line.json&theme=site`);
   await expect(stage(page)).toContainText("Fixture source line");
-  await editor(page).fill(lineSpecText("Edited with the site theme"));
+  await fillEditor(page, lineSpecText("Edited with the site theme"));
   await expect.poll(() => new URL(page.url()).hash).toMatch(/^#spec=[A-Za-z0-9_-]+$/);
   const rewritten = new URL(page.url());
   expect(rewritten.pathname).toBe(PLAYGROUND);

@@ -19,6 +19,7 @@ import { gunzipSync } from "node:zlib";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
 import { jsonLink, lineSpecText, PLAYGROUND } from "../src/pages/fixtures/playground/_links";
 import { everythingOn } from "../tests/helpers/posthog-remote-config";
+import { fillEditor } from "./playground-editor";
 
 const key = "phc_playground_test";
 const host = "https://posthog.test";
@@ -149,7 +150,6 @@ const playgroundEvents = (sent: Sent[]) =>
 // posthog-js sends in batches every few seconds. A batch still queued when the page
 // unloads isn't reliably sent, so each test waits on the page for its last event.
 const delivery = { timeout: 15_000 };
-const editor = (page: Page) => page.locator("#playground-editor");
 const stage = (page: Page) => page.locator("[data-playground-stage]");
 const problem = (page: Page, code: string) =>
   page.locator(`[data-playground-problems] [data-problem-code="${code}"]`).first();
@@ -176,19 +176,19 @@ test("a playground visit reports its source, first render, each problem code onc
   await expect(stage(page)).toContainText("Fixture source line");
 
   // More renders, and the same problem code three times over different mistakes.
-  await editor(page).fill(lineSpecText("Second render title"));
+  await fillEditor(page, lineSpecText("Second render title"));
   await expect(stage(page)).toContainText("Second render title");
-  await editor(page).fill("{ broken");
+  await fillEditor(page, "{ broken");
   await expect(problem(page, "JSON_SYNTAX")).toBeVisible();
-  await editor(page).fill(lineSpecText("Third render title"));
+  await fillEditor(page, lineSpecText("Third render title"));
   await expect(stage(page)).toContainText("Third render title");
-  await editor(page).fill('{ "mark": "line", }');
+  await fillEditor(page, '{ "mark": "line", }');
   await expect(problem(page, "JSON_SYNTAX")).toBeVisible();
-  await editor(page).fill("[1, 2");
+  await fillEditor(page, "[1, 2");
   await expect(problem(page, "JSON_SYNTAX")).toBeVisible();
-  await editor(page).fill(lineSpecText("Missing column title", "valeu"));
+  await fillEditor(page, lineSpecText("Missing column title", "valeu"));
   await expect(problem(page, "DATA_FIELD_MISSING")).toBeVisible();
-  await editor(page).fill(lineSpecText("Copied title"));
+  await fillEditor(page, lineSpecText("Copied title"));
   await expect(stage(page)).toContainText("Copied title");
   await page.locator('button[data-action="copy-link"]').click();
   await expect(page.locator("[data-playground-share-status]")).toHaveText("Link copied.");

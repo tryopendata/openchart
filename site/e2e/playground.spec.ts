@@ -16,9 +16,16 @@ import {
   specLink,
 } from "../src/pages/fixtures/playground/_links";
 import { pageViolations } from "./axe";
+import {
+  editorInput as editor,
+  editorSelection,
+  editorText,
+  expectEditorText,
+  expectEditorTextNot,
+  fillEditor,
+} from "./playground-editor";
 import { test } from "./test";
 
-const editor = (page: Page) => page.locator("#playground-editor");
 const stage = (page: Page) => page.locator("[data-playground-stage]");
 const problems = (page: Page) => page.locator("[data-playground-problems]");
 const problem = (page: Page, code: string) =>
@@ -35,7 +42,7 @@ async function waitForSpecFragment(page: Page) {
 /** Types `text` into the editor and waits until the page has rewritten the address bar for it. */
 async function typeAndWaitForLink(page: Page, text: string) {
   const before = page.url();
-  await editor(page).fill(text);
+  await fillEditor(page, text);
   await expect.poll(() => page.url()).not.toBe(before);
   await waitForSpecFragment(page);
 }
@@ -45,7 +52,7 @@ test("a first visit shows the line template rendered, with its JSON in the edito
 }) => {
   await page.goto(PLAYGROUND);
   await expect(renderedChart(page)).toBeVisible();
-  await expect(editor(page)).toHaveValue(/"(mark|type)":\s*"line"/);
+  await expectEditorText(page, /"(mark|type)":\s*"line"/);
   await expect(editor(page)).toHaveAccessibleName("Spec JSON");
   // Errors only: compile warnings depend on the stage width (the line template's
   // reference label warns at phone widths) and are advice, not a broken render.
@@ -56,7 +63,7 @@ test("a first visit shows the line template rendered, with its JSON in the edito
 
 test("typing a valid spec renders it", async ({ page }) => {
   await page.goto(PLAYGROUND);
-  await editor(page).fill(lineSpecText("Typed into the playground"));
+  await fillEditor(page, lineSpecText("Typed into the playground"));
   await expect(stage(page)).toContainText("Typed into the playground");
   await expect(renderedChart(page)).toBeVisible();
   await expect(stage(page)).not.toHaveAttribute("data-stale", /.*/);
@@ -66,9 +73,9 @@ test("a missing column shows DATA_FIELD_MISSING with a suggestion and dims the o
   page,
 }) => {
   await page.goto(PLAYGROUND);
-  await editor(page).fill(lineSpecText("Before the typo"));
+  await fillEditor(page, lineSpecText("Before the typo"));
   await expect(stage(page)).toContainText("Before the typo");
-  await editor(page).fill(lineSpecText("Before the typo", "valeu"));
+  await fillEditor(page, lineSpecText("Before the typo", "valeu"));
 
   const missing = problem(page, "DATA_FIELD_MISSING");
   await expect(missing).toBeVisible();
@@ -78,7 +85,7 @@ test("a missing column shows DATA_FIELD_MISSING with a suggestion and dims the o
   await expect(stage(page)).toContainText("Before the typo");
   await expect(renderedChart(page)).toBeVisible();
 
-  await editor(page).fill(lineSpecText("After the fix"));
+  await fillEditor(page, lineSpecText("After the fix"));
   await expect(stage(page)).toContainText("After the fix");
   await expect(stage(page)).not.toHaveAttribute("data-stale", /.*/);
   await expect(problem(page, "DATA_FIELD_MISSING")).toHaveCount(0);
@@ -86,30 +93,24 @@ test("a missing column shows DATA_FIELD_MISSING with a suggestion and dims the o
 
 test("clicking a problem selects its range in the editor", async ({ page }) => {
   await page.goto(PLAYGROUND);
-  await editor(page).fill(lineSpecText("Select me", "valeu"));
+  await fillEditor(page, lineSpecText("Select me", "valeu"));
   const missing = problem(page, "DATA_FIELD_MISSING");
   await expect(missing).toBeVisible();
   await missing.click();
-  await expect
-    .poll(() =>
-      editor(page).evaluate((el: HTMLTextAreaElement) =>
-        el.value.slice(el.selectionStart, el.selectionEnd),
-      ),
-    )
-    .toContain("valeu");
+  await expect.poll(() => editorSelection(page)).toContain("valeu");
 });
 
 test("a #spec= link renders its spec", async ({ page }) => {
   await page.goto(specLink(lineSpecText("From a spec link")));
   await expect(stage(page)).toContainText("From a spec link");
-  await expect(editor(page)).toHaveValue(lineSpecText("From a spec link"));
+  await expectEditorText(page, lineSpecText("From a spec link"));
 });
 
 test("a #json= link renders its spec, and non-ASCII text survives", async ({ page }) => {
   const text = lineSpecText("From a json link, café ☕");
   await page.goto(jsonLink(text));
   await expect(stage(page)).toContainText("From a json link, café ☕");
-  await expect(editor(page)).toHaveValue(text);
+  await expectEditorText(page, text);
 });
 
 test("after an edit the address bar reopens to the same text in a fresh browser context", async ({
@@ -132,7 +133,7 @@ test("after an edit the address bar reopens to the same text in a fresh browser 
     );
     const other = await stranger.newPage();
     await other.goto(page.url());
-    await expect(editor(other)).toHaveValue(text);
+    await expectEditorText(other, text);
     await expect(stage(other)).toContainText("Shared by address bar");
   } finally {
     await stranger.close();
@@ -145,7 +146,7 @@ test("a reload without a link restores the saved draft", async ({ page }) => {
   await typeAndWaitForLink(page, text);
 
   await page.goto(PLAYGROUND);
-  await expect(editor(page)).toHaveValue(text);
+  await expectEditorText(page, text);
   await expect(stage(page)).toContainText("My saved draft");
 });
 
@@ -160,12 +161,12 @@ test("a link over a different draft shows the restore notice, and Restore brings
 
   const opened = await context.newPage();
   await opened.goto(specLink(shared));
-  await expect(editor(opened)).toHaveValue(shared);
+  await expectEditorText(opened, shared);
   const notice = opened.locator("[data-playground-notice]");
   await expect(notice).toBeVisible();
 
   await notice.getByRole("button", { name: "Restore" }).click();
-  await expect(editor(opened)).toHaveValue(draft);
+  await expectEditorText(opened, draft);
   await expect(stage(opened)).toContainText("My own draft");
   await expect(notice).toBeHidden();
 });
@@ -181,7 +182,7 @@ test("Dismiss closes the restore notice and keeps the shared spec", async ({ pag
   await expect(notice).toBeVisible();
   await notice.getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toBeHidden();
-  await expect(editor(opened)).toHaveValue(shared);
+  await expectEditorText(opened, shared);
 });
 
 test("clearing the editor offers the templates, and picking one renders it and focuses the editor", async ({
@@ -189,7 +190,7 @@ test("clearing the editor offers the templates, and picking one renders it and f
 }) => {
   await page.goto(PLAYGROUND);
   await expect(renderedChart(page)).toBeVisible();
-  await editor(page).fill("");
+  await fillEditor(page, "");
   await expect(templateButtons(page).first()).toBeVisible();
   const offered = await templateButtons(page).count();
   expect(offered).toBeGreaterThanOrEqual(6);
@@ -197,8 +198,8 @@ test("clearing the editor offers the templates, and picking one renders it and f
 
   await templateButtons(page).first().click();
   await expect(templateButtons(page)).toHaveCount(0);
-  await expect(editor(page)).not.toHaveValue("");
-  const picked = await editor(page).inputValue();
+  await expectEditorTextNot(page, "");
+  const picked = await editorText(page);
   expect(() => JSON.parse(picked)).not.toThrow();
   await expect(editor(page)).toBeFocused();
   await expect(stage(page).locator("svg, canvas, table, .oc-root").first()).toBeVisible();
@@ -209,13 +210,13 @@ test("the Templates menu offers the same templates while the editor holds a spec
   page,
 }) => {
   await page.goto(PLAYGROUND);
-  await editor(page).fill("");
+  await fillEditor(page, "");
   await expect(templateButtons(page).first()).toBeVisible();
   const ids = await templateButtons(page).evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute("data-template")),
   );
 
-  await editor(page).fill(lineSpecText("Not empty"));
+  await fillEditor(page, lineSpecText("Not empty"));
   await expect(stage(page)).toContainText("Not empty");
   await expect(templateButtons(page)).toHaveCount(0);
   await action(page, "templates").click();
@@ -230,10 +231,10 @@ test("the Templates menu offers the same templates while the editor holds a spec
 test("Format pretty-prints valid JSON with two spaces", async ({ page }) => {
   const object = JSON.parse(lineSpecText("Compact"));
   await page.goto(PLAYGROUND);
-  await editor(page).fill(JSON.stringify(object));
+  await fillEditor(page, JSON.stringify(object));
   await expect(stage(page)).toContainText("Compact");
   await action(page, "format").click();
-  await expect(editor(page)).toHaveValue(JSON.stringify(object, null, 2));
+  await expectEditorText(page, JSON.stringify(object, null, 2));
 });
 
 test("Copy link puts a #spec= URL for the current text on the clipboard", async ({
@@ -256,7 +257,7 @@ test("a spec too large for a link shows the too-large note and clears the fragme
   await page.goto(PLAYGROUND);
   await typeAndWaitForLink(page, lineSpecText("Small enough"));
 
-  await editor(page).fill(bulkySpecText());
+  await fillEditor(page, bulkySpecText());
   await expect.poll(() => new URL(page.url()).hash).toBe("");
   await expect(page.locator("[data-playground-share-status]")).toContainText(/too (large|big)/i);
   // The spec still renders; only the link is given up.
@@ -265,7 +266,7 @@ test("a spec too large for a link shows the too-large note and clears the fragme
 
 test("invalid JSON shows the syntax problem", async ({ page }) => {
   await page.goto(PLAYGROUND);
-  await editor(page).fill('{"mark": "line", ');
+  await fillEditor(page, '{"mark": "line", ');
   await expect(problem(page, "JSON_SYNTAX").first()).toBeVisible();
 });
 
@@ -290,7 +291,7 @@ test("?src= to a same-origin fixture renders it and says where it was loaded fro
   await page.clock.install();
   await page.goto(`${PLAYGROUND}?src=/fixtures/playground/line.json&theme=site`);
   await expect(stage(page)).toContainText("Fixture source line");
-  await expect(editor(page)).toHaveValue(/Fixture source line/);
+  await expectEditorText(page, /Fixture source line/);
   const source = page.locator("[data-playground-source]");
   await expect(source).toContainText("Loaded from");
   await expect(source).toContainText("127.0.0.1");
@@ -301,9 +302,7 @@ test("?src= to a same-origin fixture renders it and says where it was loaded fro
   expect(new URL(page.url()).hash).toBe("");
 
   // The first edit makes the spec the reader's: the address carries it and drops only src.
-  await editor(page).fill(
-    (await editor(page).inputValue()).replace("Fixture source line", "Edited"),
-  );
+  await fillEditor(page, (await editorText(page)).replace("Fixture source line", "Edited"));
   await page.clock.runFor(2_000);
   // The rewrite awaits a real compression stream after the debounce, so wait for the hash.
   await expect.poll(() => new URL(page.url()).hash).toMatch(/^#spec=/);
@@ -337,7 +336,7 @@ test("a ?src= response over 5 MB is refused", async ({ page }) => {
   );
   await page.goto(`${PLAYGROUND}?src=/fixtures/playground/big.json`);
   await expect(problem(page, "SOURCE_FETCH")).toBeVisible();
-  await expect(editor(page)).not.toHaveValue(/xxxxxxxx/);
+  await expectEditorTextNot(page, /xxxxxxxx/);
 });
 
 /** The page's editor and stage, so axe sees the controls where a reader would. */
@@ -349,14 +348,14 @@ async function expectNoViolations(page: Page, where: Locator) {
 test("the empty-templates state passes axe", async ({ page }) => {
   await page.goto(PLAYGROUND);
   await expect(renderedChart(page)).toBeVisible();
-  await editor(page).fill("");
+  await fillEditor(page, "");
   await expectNoViolations(page, templateButtons(page).first());
 });
 
 test("a rendered state with a problem passes axe", async ({ page }) => {
   await page.goto(PLAYGROUND);
-  await editor(page).fill(lineSpecText("Rendered", "valeu"));
+  await fillEditor(page, lineSpecText("Rendered", "valeu"));
   await expectNoViolations(page, problem(page, "DATA_FIELD_MISSING"));
-  await editor(page).fill(lineSpecText("Rendered"));
+  await fillEditor(page, lineSpecText("Rendered"));
   await expectNoViolations(page, renderedChart(page));
 });
