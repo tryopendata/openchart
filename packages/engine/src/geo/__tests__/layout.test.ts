@@ -44,10 +44,8 @@ describe('side map frame reservations', () => {
 describe('occupied size-key prototype', () => {
   it('keeps the current bottom-right choice when no occupied bounds conflict', () => {
     expect(occupiedBoundsSizeKeyCandidate(fullArea, 100, 80, [])).toEqual({
-      x: 882,
-      y: 402,
-      width: 100,
-      height: 80,
+      rect: { x: 882, y: 402, width: 100, height: 80 },
+      overlap: 0,
     });
   });
   it('reports when no corner can contain the key without clipping', () => {
@@ -58,10 +56,22 @@ describe('occupied size-key prototype', () => {
   it('chooses a clear corner while preserving point centers and key size', () => {
     const obstacle = { x: 880, y: 400, width: 110, height: 90 };
     expect(occupiedBoundsSizeKeyCandidate(fullArea, 100, 80, [obstacle])).toEqual({
-      x: 42,
-      y: 402,
-      width: 100,
-      height: 80,
+      rect: { x: 42, y: 402, width: 100, height: 80 },
+      overlap: 0,
+    });
+  });
+  it('reports the summed overlap of the least covered corner when none is clear', () => {
+    const area = { x: 0, y: 0, width: 200, height: 160 };
+    // The key is 100x80 with an 18px inset, so its corners are at x 18|82 and y 18|62.
+    const obstacles = [
+      { x: 0, y: 0, width: 200, height: 160 }, // covers every corner fully: 8000 each
+      { x: 18, y: 18, width: 10, height: 10 }, // top-left only: +100
+      { x: 172, y: 132, width: 20, height: 20 }, // bottom-right only (to 182, 142): +100
+      { x: 18, y: 132, width: 5, height: 10 }, // bottom-left only: +50
+    ];
+    expect(occupiedBoundsSizeKeyCandidate(area, 100, 80, obstacles, 18)).toEqual({
+      rect: { x: 82, y: 18, width: 100, height: 80 },
+      overlap: 8000,
     });
   });
 });
@@ -69,7 +79,7 @@ describe('occupied size-key prototype', () => {
 it('scores point bounds as occupied and keeps deterministic ties', () => {
   const point = { x: 880, y: 400, width: 40, height: 40 };
   const first = occupiedBoundsSizeKeyCandidate(fullArea, 100, 80, [point]);
-  expect(first?.x).toBe(42);
+  expect(first?.rect.x).toBe(42);
   expect(occupiedBoundsSizeKeyCandidate(fullArea, 100, 80, [point])).toEqual(first);
 });
 
@@ -95,5 +105,5 @@ it('excludes zoom controls from size-key choices even when geography occupies ot
     { x: 18, y: 18, width: 100, height: 80 },
   ];
   const key = occupiedBoundsSizeKeyCandidate(area, 100, 80, occupied, 18, [controls])!;
-  expect(key.y).toBe(202);
+  expect(key.rect.y).toBe(202);
 });
