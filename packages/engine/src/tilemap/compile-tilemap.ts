@@ -116,6 +116,26 @@ function blendOnSurface(fill: string, fillOpacity: number, theme: ResolvedTheme)
  * tilemap on a narrow container would render identically to subtract mode. In
  * 'subtract' mode the content height is returned unchanged.
  */
+/**
+ * Vertical placement of the tile grid plus its legend inside the plot area.
+ * Without an explicit spec height the block sits at the top and the figure is
+ * as tall as its content. With one, the block is centred in the plot area and
+ * the content bottom stays at the plot area's bottom, so extra height becomes
+ * even padding instead of taller tiles.
+ */
+function placeGridBlock(
+  area: { y: number; height: number },
+  blockHeight: number,
+  hasExplicitHeight: boolean,
+): { tileGridOffsetY: number; contentBottom: number } {
+  if (!hasExplicitHeight) return { tileGridOffsetY: area.y, contentBottom: area.y + blockHeight };
+  const tileGridOffsetY = area.y + Math.max(0, area.height - blockHeight) / 2;
+  return {
+    tileGridOffsetY,
+    contentBottom: Math.max(area.y + area.height, tileGridOffsetY + blockHeight),
+  };
+}
+
 function growContentHeight(
   contentHeight: number,
   chromeLayout: 'subtract' | 'grow' | 'notes',
@@ -231,8 +251,9 @@ export function compileTileMapFrame(
       ? Math.max(HPAD_COMPACT_MIN, Math.round(theme.spacing.padding * HPAD_COMPACT_FRACTION))
       : theme.spacing.padding;
   // In 'grow' mode the plot keeps the full height budget (chrome is not
-  // subtracted). The returned SVG height grows naturally when the plot area is
-  // taller. Default 'subtract' mode is unchanged.
+  // subtracted), and the returned SVG height grows when the plot area is taller.
+  // An explicit spec height centres the grid block in the plot area in every mode
+  // (see placeGridBlock).
   const chromeLayout = resolveChromeLayout(tilemapSpec, options);
   const hasExplicitHeight = typeof expandedSpec.height === 'number';
   const fullArea = {
@@ -339,10 +360,11 @@ function compileQuantitative(
   const tilePositions = computeTilePositions(fullArea.width, tileAreaHeight, 5);
 
   const tileGridOffsetX = fullArea.x + (fullArea.width - tilePositions.gridWidth) / 2;
-  const gridBlockHeight = tilePositions.gridHeight + legendGap + legendTotalHeight;
-  const tileGridOffsetY = hasExplicitHeight
-    ? fullArea.y + Math.max(0, fullArea.height - gridBlockHeight) / 2
-    : fullArea.y;
+  const { tileGridOffsetY, contentBottom } = placeGridBlock(
+    fullArea,
+    tilePositions.gridHeight + legendGap + legendTotalHeight,
+    hasExplicitHeight,
+  );
   const legendX = tileGridOffsetX;
   const legendY = tileGridOffsetY + tilePositions.gridHeight + legendGap;
   const legendWidth = tilePositions.gridWidth;
@@ -448,9 +470,6 @@ function compileQuantitative(
   // fullArea.x is the (possibly compact-reduced) padding chosen in compileTileMap;
   // reuse it so contentHeight matches the drawing area exactly.
   const padding = fullArea.x;
-  const contentBottom = hasExplicitHeight
-    ? Math.max(fullArea.y + fullArea.height, tileGridOffsetY + gridBlockHeight)
-    : tileGridOffsetY + gridBlockHeight;
   const contentHeight = growContentHeight(
     contentBottom + chrome.bottomHeight + padding,
     chromeLayout,
@@ -564,10 +583,11 @@ function compileCategorical(
     : 0;
   const legendTotalHeight = showLegend ? legendRowHeight * legendRows : 0;
 
-  const gridBlockHeight = tilePositions.gridHeight + legendGap + legendTotalHeight;
-  const tileGridOffsetY = hasExplicitHeight
-    ? fullArea.y + Math.max(0, fullArea.height - gridBlockHeight) / 2
-    : fullArea.y;
+  const { tileGridOffsetY, contentBottom } = placeGridBlock(
+    fullArea,
+    tilePositions.gridHeight + legendGap + legendTotalHeight,
+    hasExplicitHeight,
+  );
   const legendY = tileGridOffsetY + tilePositions.gridHeight + legendGap;
 
   // The theme's own neutrals, so a warm or cool theme gets matching empty cells.
@@ -650,9 +670,6 @@ function compileCategorical(
   // fullArea.x is the (possibly compact-reduced) padding chosen in compileTileMap;
   // reuse it so contentHeight matches the drawing area exactly.
   const padding = fullArea.x;
-  const contentBottom = hasExplicitHeight
-    ? Math.max(fullArea.y + fullArea.height, tileGridOffsetY + gridBlockHeight)
-    : tileGridOffsetY + gridBlockHeight;
   const contentHeight = growContentHeight(
     contentBottom + chrome.bottomHeight + padding,
     chromeLayout,

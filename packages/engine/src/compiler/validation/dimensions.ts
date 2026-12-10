@@ -16,7 +16,7 @@ export function validateSpecDimensions(
       errors.push({
         code: typeof value === 'number' ? 'INVALID_VALUE' : 'INVALID_TYPE',
         path: `/${field}`,
-        message: `Spec error: ${field} must be a positive finite number`,
+        message: `Spec error: ${field} must be a positive finite number (received ${typeof value === 'number' ? String(value) : JSON.stringify(value)})`,
         suggestion: `Set ${field} to a positive pixel number (e.g. ${field}: ${field === 'width' ? 600 : 500}), or omit it to use container sizing.`,
       });
     }

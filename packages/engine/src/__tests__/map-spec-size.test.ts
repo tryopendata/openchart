@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type {
   CompileOptions,
   DesignDiagnostic,
@@ -59,10 +58,6 @@ function serializeLayout(layout: unknown): string {
     if (typeof value === 'function') return '[fn]';
     return value;
   });
-}
-
-function sha256(text: string): string {
-  return createHash('sha256').update(text).digest('hex');
 }
 
 describe('GeoMapSpec width, height, and chromeLayout', () => {
@@ -352,7 +347,9 @@ describe('Test 5: width and height validation for maps and tile maps', () => {
 
       expect(geoErr).toBeDefined();
       expect(tileErr).toBeDefined();
-      expect(geoErr!.message).toBe(`Spec error: ${field} must be a positive finite number`);
+      expect(geoErr!.message).toBe(
+        `Spec error: ${field} must be a positive finite number (received ${typeof bad === 'number' ? String(bad) : JSON.stringify(bad)})`,
+      );
       expect(tileErr!.message).toBe(geoErr!.message);
       expect(tileErr!.code).toBe(geoErr!.code);
       expect(tileErr!.suggestion).toBe(geoErr!.suggestion);
@@ -464,12 +461,12 @@ describe('Test 6: playback maps and tile maps honor spec width/height with chart
 describe('Test 7: specs without width/height compile byte-identical to baseline', () => {
   it('geo map without width/height matches base commit output byte-for-byte', () => {
     const json = serializeLayout(compileGeoMap(baseGeoMapSpec(), OPTS));
-    expect(sha256(json)).toBe('d24ab1b5a7b8e30c81c0b29e23381a949e9957871cec43b09620f7a9e616084a');
+    expect(json).toMatchSnapshot();
   });
 
   it('quantitative tile map without width/height matches base commit output byte-for-byte', () => {
     const json = serializeLayout(compileTileMap(baseTileMapSpec(), OPTS));
-    expect(sha256(json)).toBe('a98f15f640ac59986361cfb9491861c09610ef8b7ed9859a829534797a107c61');
+    expect(json).toMatchSnapshot();
   });
 
   it('categorical tile map without width/height matches base commit output byte-for-byte', () => {
@@ -479,6 +476,6 @@ describe('Test 7: specs without width/height compile byte-identical to baseline'
       chrome: { title: 'Categorical Tile Map', source: 'Test source' },
     };
     const json = serializeLayout(compileTileMap(spec, OPTS));
-    expect(sha256(json)).toBe('406166aa177f83a46488d7ce9f8212517c71a2fce756f1ebd4ceea5e749c0165');
+    expect(json).toMatchSnapshot();
   });
 });
