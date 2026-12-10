@@ -11,6 +11,7 @@ import type {
   A11yMetadata,
   LegendEntry,
   LegendLayout,
+  MeasureTextFn,
   ResolvedChrome,
   ResolvedTheme,
   TooltipContent,
@@ -104,6 +105,8 @@ export interface GraphCompilation {
   legend: LegendLayout;
   /** Resolved chrome text elements. */
   chrome: ResolvedChrome;
+  /** Text measurer used to size the chrome and wrap it at render time. */
+  measureText?: MeasureTextFn;
   /** Tooltip descriptors keyed by node id. */
   tooltipDescriptors: Map<string, TooltipContent>;
   /** Accessibility metadata. */

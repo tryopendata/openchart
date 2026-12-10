@@ -53,13 +53,9 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Update a place name' }).click();
     await expect(hidden).toContainText('Texas updated');
     expect(await host.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
-    const described = await host.locator('svg.oc-map').evaluate((svg) =>
-      (svg.getAttribute('aria-describedby') ?? '').split(/\s+/).some((id) => {
-        const node = document.getElementById(id);
-        return node?.textContent?.includes('Texas updated');
-      }),
+    await expect(host.getByRole('img', { name: /^Map showing/ })).toHaveAccessibleDescription(
+      (await hidden.locator('li').allTextContents()).join(' '),
     );
-    expect(described).toBe(true);
   });
 
   test(`${width}: camera history does not affect settled geometry or standalone inventory`, async ({ page }) => {
@@ -116,9 +112,14 @@ test('multiple maps keep accessible and SVG reference IDs separate', async ({ pa
       document.querySelector('[data-testid=geo-label-second]')!];
     const ids = hosts.flatMap((host) => [...host.querySelectorAll('[id]')].map((n) => n.id));
     const descriptionsLocal = hosts.every((host) => {
-      const svg = host.querySelector('svg.oc-map')!;
-      const refs = (svg.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-      return refs.length > 0 && refs.every((id) => host.contains(document.getElementById(id)));
+      const graphic = host.querySelector('svg.oc-map > [role="img"]');
+      const inventory = host.querySelector('.oc-map-label-inventory');
+      const refs = (graphic?.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+      return (
+        !!inventory?.id &&
+        refs.includes(inventory.id) &&
+        refs.every((id) => host.contains(document.getElementById(id)))
+      );
     });
     return { unique: new Set(ids).size === ids.length, descriptionsLocal };
   });

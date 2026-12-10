@@ -166,7 +166,7 @@ export function createGraphShell(
       footer = createAttributionFooter(
         footerChrome,
         next.dimensions.width,
-        undefined,
+        next.measureText,
         createRenderContext({ bodyFamily: next.theme.fonts.family }),
       );
       if (legendEl)
