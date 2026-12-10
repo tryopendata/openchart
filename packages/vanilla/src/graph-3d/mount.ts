@@ -1462,7 +1462,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
         currentSpec.chrome,
         compilation.theme,
         dimensions.width,
-        undefined,
+        compilation.measureText,
         'full',
         undefined,
         compilation.watermark,

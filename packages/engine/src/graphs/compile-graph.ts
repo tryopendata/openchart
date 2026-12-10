@@ -535,6 +535,7 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
     edges: compiledEdges,
     legend,
     chrome,
+    measureText: options.measureText,
     tooltipDescriptors,
     a11y,
     theme,

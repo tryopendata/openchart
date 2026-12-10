@@ -1269,14 +1269,16 @@ export function createGraph(
   function doResize(): void {
     if (destroyed || !canvas || !renderer || !shell) return;
     const dimensions = getContainerDimensions();
+    const measure = measureText();
     compilation = {
       ...compilation,
       dimensions,
+      measureText: measure,
       chrome: computeChrome(
         currentSpec.chrome,
         compilation.theme,
         dimensions.width,
-        measureText(),
+        measure,
         'full',
         undefined,
         compilation.watermark,

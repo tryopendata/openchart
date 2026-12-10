@@ -132,3 +132,31 @@ it('sizes a graph header from measured widths and re-lays it out when the chrome
   expect(graphHeaderHeight(host)).toBeGreaterThan(before);
   graph.destroy();
 });
+
+it('wraps graph footer text with the measurements used to size it', () => {
+  stubCanvas({ wide: false });
+  const host = createContainer(390);
+  const brand = { text: 'Local research\nOpen methods', style: { fontSize: 28 } };
+  const spec = { ...graphSpec, chrome: { brand } };
+  const graph = createGraph(host, spec, { autoResize: false });
+  const lines = () =>
+    [...host.querySelectorAll('.oc-attribution-footer .oc-brand tspan')].map(
+      (line) => line.textContent,
+    );
+
+  try {
+    expect(lines(), 'mount').toEqual(['Local research', 'Open methods']);
+
+    graph.update({ ...spec, chrome: { brand: { ...brand, text: 'County studies\nOpen data' } } });
+    expect(lines(), 'update').toEqual(['County studies', 'Open data']);
+
+    host.style.width = '320px';
+    graph.resize();
+    expect(host.querySelector('.oc-attribution-footer')?.getAttribute('viewBox')).toMatch(
+      /^0 0 320 /,
+    );
+    expect(lines(), 'resize').toEqual(['County studies', 'Open data']);
+  } finally {
+    graph.destroy();
+  }
+});
