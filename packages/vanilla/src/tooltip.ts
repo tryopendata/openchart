@@ -7,8 +7,9 @@
  */
 
 import type { Placement } from '@floating-ui/dom';
-import { computePosition, flip, offset, shift } from '@floating-ui/dom';
+import { computePosition, flip, offset, platform, shift } from '@floating-ui/dom';
 import type { TooltipContent } from '@opendata-ai/openchart-core';
+import { layoutScale } from './layout-size';
 
 export interface TooltipShowOptions {
   /**
@@ -29,10 +30,10 @@ export interface TooltipShowOptions {
 export type TooltipInput = TooltipContent | { text: string } | { element: HTMLElement };
 
 export interface TooltipManager {
-  /** Show the tooltip with content at a given position. */
+  /** Show content at a screen-pixel offset from the container’s border box. */
   show(content: TooltipInput, x: number, y: number, opts?: TooltipShowOptions): void;
   /**
-   * Re-anchor the open tooltip without re-rendering its content.
+   * Re-anchor the open tooltip using the same coordinates as show().
    *
    * The 3D graph re-anchors on every engine tick and every camera change, and
    * `show()` would re-run the host formatter and rewrite the DOM at frame rate
@@ -62,7 +63,8 @@ export function createTooltipManager(container: HTMLElement): TooltipManager {
   tooltip.className = 'oc-tooltip';
   tooltip.setAttribute('role', 'tooltip');
 
-  container.style.position = container.style.position || 'relative';
+  const positionStyle = getComputedStyle(container).position;
+  if (!positionStyle || positionStyle === 'static') container.style.position = 'relative';
   container.appendChild(tooltip);
 
   // Track last content to skip innerHTML when only position changes
@@ -159,36 +161,37 @@ export function createTooltipManager(container: HTMLElement): TooltipManager {
   function position(x: number, y: number, opts?: TooltipShowOptions): void {
     tooltip.style.display = 'block';
 
-    // Position with viewport-aware edge avoidance via @floating-ui/dom.
-    // Uses a virtual element since the reference point is a coordinate,
-    // not a DOM element.
+    // Keep the tooltip in the container so it inherits the theme. Run Floating
+    // UI's collision middleware in screen space, then divide the offsets by
+    // the container's scale before writing layout-space CSS positions.
     const positionId = ++currentPositionId;
-    const virtualRef = {
-      getBoundingClientRect() {
-        const rect = container.getBoundingClientRect();
-        return {
-          x: rect.left + x,
-          y: rect.top + y,
-          width: 0,
-          height: 0,
-          top: rect.top + y,
-          left: rect.left + x,
-          right: rect.left + x,
-          bottom: rect.top + y,
-        };
-      },
-    };
+    const rect = container.getBoundingClientRect();
+    const scale = layoutScale(container);
+    const anchor = new DOMRect(rect.left + x, rect.top + y, 0, 0);
+    const virtualRef = { contextElement: container, getBoundingClientRect: () => anchor };
 
     computePosition(virtualRef, tooltip, {
       placement: opts?.placement ?? 'bottom-start',
-      middleware: [offset(TOOLTIP_OFFSET), flip(), shift({ padding: 8 })],
+      middleware: [
+        offset(
+          ({ placement }) => TOOLTIP_OFFSET * (/^(top|bottom)/.test(placement) ? scale.y : scale.x),
+        ),
+        flip(),
+        shift({ padding: 8 }),
+      ],
+      platform: {
+        ...platform,
+        getElementRects() {
+          const { width, height } = tooltip.getBoundingClientRect();
+          return { reference: anchor, floating: { x: 0, y: 0, width, height } };
+        },
+        convertOffsetParentRelativeRectToViewportRelativeRect: ({ rect }) => rect,
+        getScale: () => ({ x: 1, y: 1 }),
+      },
     }).then(({ x: fx, y: fy }) => {
-      // Discard stale callbacks from earlier show() calls
       if (positionId !== currentPositionId) return;
-      // computePosition returns coordinates relative to the tooltip's offset
-      // parent (the container with position: relative), so apply directly.
-      tooltip.style.left = `${fx}px`;
-      tooltip.style.top = `${fy}px`;
+      tooltip.style.left = `${(fx - rect.left) / scale.x - container.clientLeft + container.scrollLeft}px`;
+      tooltip.style.top = `${(fy - rect.top) / scale.y - container.clientTop + container.scrollTop}px`;
     });
   }
 
@@ -202,11 +205,13 @@ export function createTooltipManager(container: HTMLElement): TooltipManager {
   }
 
   function hide(): void {
+    currentPositionId++;
     tooltip.style.display = 'none';
     lastContentKey = '';
   }
 
   function destroy(): void {
+    currentPositionId++;
     document.removeEventListener('touchstart', handleDocumentTouch);
     document.removeEventListener('keydown', handleDocumentKeydown);
     if (tooltip.parentNode) {

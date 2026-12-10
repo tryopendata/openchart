@@ -1,3 +1,4 @@
+import { layoutSize } from '../layout-size';
 /**
  * Shared graph mount shell.
  *
@@ -34,7 +35,7 @@ export function getContainerDimensions(container: HTMLElement): {
   width: number;
   height: number;
 } {
-  const rect = container.getBoundingClientRect();
+  const rect = layoutSize(container);
   return {
     width: Math.max(rect.width || 600, 100),
     height: Math.max(rect.height || 400, 100),

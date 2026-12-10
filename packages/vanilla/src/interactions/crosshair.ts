@@ -264,19 +264,25 @@ export function wireVoronoiTooltipEvents(
   let currentIndex = -1;
   let currentEmphasis: string | null = null;
 
-  function containerScale(): number {
+  function screenGeometry() {
     const svgEl = svg as SVGSVGElement;
     const rect = svgEl.getBoundingClientRect();
+    const container = svgEl.parentElement?.getBoundingClientRect() ?? rect;
     const viewBox = svgEl.viewBox?.baseVal;
-    const scaleX = viewBox?.width && rect.width ? viewBox.width / rect.width : 1;
-    return scaleX > 0 ? 1 / scaleX : 1;
+    return {
+      rect,
+      x: rect.left - container.left,
+      y: rect.top - container.top,
+      scaleX: viewBox?.width && rect.width ? rect.width / viewBox.width : 1,
+      scaleY: viewBox?.height && rect.height ? rect.height / viewBox.height : 1,
+    };
   }
 
   /** Draw crosshair, dots and tooltip for one snapped x. */
   function showAt(
     snappedX: number,
     emphasisKey: string | null,
-    viewBoxToContainer: number,
+    geometry: ReturnType<typeof screenGeometry>,
   ): boolean {
     const hits: Array<{ group: SeriesGroup; point: SeriesPoint }> = [];
     let anchorY = 0;
@@ -318,8 +324,9 @@ export function wireVoronoiTooltipEvents(
     const tooltip = buildSliceTooltip(hits, emphasisKey);
     if (!tooltip) return false;
 
-    const containerAnchorX = snappedX * viewBoxToContainer;
-    const containerAnchorY = anchorCount > 0 ? (anchorY / anchorCount) * viewBoxToContainer : 0;
+    const containerAnchorX = geometry.x + snappedX * geometry.scaleX;
+    const containerAnchorY =
+      geometry.y + (anchorCount > 0 ? (anchorY / anchorCount) * geometry.scaleY : 0);
     tooltipManager.show(tooltip, containerAnchorX, containerAnchorY, {
       placement: 'right',
     });
@@ -335,7 +342,11 @@ export function wireVoronoiTooltipEvents(
     return keys;
   }
 
-  const positionAt = (svgX: number, svgY: number, viewBoxToContainer: number): boolean => {
+  const positionAt = (
+    svgX: number,
+    svgY: number,
+    geometry: ReturnType<typeof screenGeometry>,
+  ): boolean => {
     const snappedX = findNearestX(snapXs, svgX);
     if (snappedX === null) return false;
     currentIndex = snapXs.indexOf(snappedX);
@@ -355,25 +366,19 @@ export function wireVoronoiTooltipEvents(
     }
     const emphasisKey = nearestDy <= EMPHASIS_PROXIMITY_PX ? nearestKey : null;
 
-    return showAt(snappedX, emphasisKey, viewBoxToContainer);
+    return showAt(snappedX, emphasisKey, geometry);
   };
 
-  const toSvgCoords = (clientX: number, clientY: number) => {
-    const svgEl = svg as SVGSVGElement;
-    const svgRect = svgEl.getBoundingClientRect();
-    const viewBox = svgEl.viewBox?.baseVal;
-    const scaleX = viewBox?.width && svgRect.width ? viewBox.width / svgRect.width : 1;
-    const scaleY = viewBox?.height && svgRect.height ? viewBox.height / svgRect.height : 1;
-    const svgX = (clientX - svgRect.left) * scaleX;
-    const svgY = (clientY - svgRect.top) * scaleY;
-    const viewBoxToContainer = scaleX > 0 ? 1 / scaleX : 1;
-    return { svgX, svgY, viewBoxToContainer };
-  };
+  function positionAtPointer(clientX: number, clientY: number): void {
+    const geometry = screenGeometry();
+    const svgX = (clientX - geometry.rect.left) / geometry.scaleX;
+    const svgY = (clientY - geometry.rect.top) / geometry.scaleY;
+    positionAt(svgX, svgY, geometry);
+  }
 
-  const handleMouseMove = (e: Event) => {
-    const me = e as MouseEvent;
-    const { svgX, svgY, viewBoxToContainer } = toSvgCoords(me.clientX, me.clientY);
-    positionAt(svgX, svgY, viewBoxToContainer);
+  const handleMouseMove = (event: Event) => {
+    const { clientX, clientY } = event as MouseEvent;
+    positionAtPointer(clientX, clientY);
   };
 
   const hideAll = (resetIndex = false) => {
@@ -398,16 +403,14 @@ export function wireVoronoiTooltipEvents(
     // Keep the raised series across steps when it still has a point here.
     const keys = keysAt(snappedX);
     const keep = currentEmphasis && keys.includes(currentEmphasis) ? currentEmphasis : null;
-    showAt(snappedX, keep, containerScale());
+    showAt(snappedX, keep, screenGeometry());
   }
 
   const handleTouch = (e: Event) => {
     const te = e as TouchEvent;
     if (te.touches.length === 0) return;
     const t = te.touches[0];
-    const { svgX, svgY, viewBoxToContainer } = toSvgCoords(t.clientX, t.clientY);
-
-    positionAt(svgX, svgY, viewBoxToContainer);
+    positionAtPointer(t.clientX, t.clientY);
   };
 
   overlay.addEventListener('mousemove', handleMouseMove);
@@ -452,7 +455,7 @@ export function wireVoronoiTooltipEvents(
       if (keys.length === 0) return;
       const at = currentEmphasis ? keys.indexOf(currentEmphasis) : -1;
       const next = (((at + delta) % keys.length) + keys.length) % keys.length;
-      showAt(snappedX, keys[next], containerScale());
+      showAt(snappedX, keys[next], screenGeometry());
     },
     showCurrent() {
       stepTo(currentIndex < 0 ? 0 : currentIndex);

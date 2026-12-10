@@ -1,3 +1,4 @@
+import { layoutScale } from '../layout-size';
 /**
  * The 3D graph renderer: a `GraphInstance` backed by `3d-force-graph`.
  *
@@ -892,7 +893,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
   }
 
   /**
-   * Project a scene point into wrapper-relative pixels. `graph2ScreenCoords` is
+   * Project a scene point into wrapper-relative screen pixels. `graph2ScreenCoords` is
    * canvas-relative, and the tooltip manager positions against the wrapper, so
    * the surface's offset inside the wrapper is added here.
    */
@@ -901,7 +902,8 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     if (!screen || !Number.isFinite(screen.x) || !Number.isFinite(screen.y)) return null;
     const s = surfaceEl.getBoundingClientRect();
     const w = shell.wrapper.getBoundingClientRect();
-    return { x: screen.x + (s.left - w.left), y: screen.y + (s.top - w.top) };
+    const scale = layoutScale(surfaceEl);
+    return { x: screen.x * scale.x + s.left - w.left, y: screen.y * scale.y + s.top - w.top };
   }
 
   function applyFormatterResult(

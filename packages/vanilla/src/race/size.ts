@@ -1,3 +1,4 @@
+import { layoutSize } from '../layout-size';
 /**
  * Race sizing: the host's available content box, less the playback control strip.
  */
@@ -17,12 +18,9 @@ export function measureRaceSize(
     const position = root?.style.position;
     if (root) root.style.position = 'absolute';
     try {
-      const style = getComputedStyle(container);
-      const padding = (value: string) => Number.parseFloat(value) || 0;
-      const contentWidth =
-        container.clientWidth - padding(style.paddingLeft) - padding(style.paddingRight);
-      const contentHeight =
-        container.clientHeight - padding(style.paddingTop) - padding(style.paddingBottom);
+      const { width: contentWidth, height: contentHeight } = layoutSize(container, {
+        requireLayoutBox: true,
+      });
       width ??= contentWidth > 0 ? contentWidth : 640;
       height ??= contentHeight >= 100 ? contentHeight : 520;
     } finally {

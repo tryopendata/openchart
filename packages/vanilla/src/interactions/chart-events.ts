@@ -1,4 +1,5 @@
 import type { Annotation, ChartEventHandlers, ChartLayout } from '@opendata-ai/openchart-core';
+import { layoutScale } from '../layout-size';
 import { buildElementRef } from './selection';
 
 /**
@@ -71,13 +72,15 @@ export function wireChartEvents(
       if (handlers.onMarkClick) {
         const handleClick = (e: Event) => {
           const mouseEvent = e as MouseEvent;
-          const svgRect = svg.getBoundingClientRect();
+          const container = svg.parentElement ?? svg;
+          const rect = container.getBoundingClientRect();
+          const scale = layoutScale(container);
           handlers.onMarkClick!({
             datum: markInfo.datum,
             series,
             position: {
-              x: mouseEvent.clientX - svgRect.left,
-              y: mouseEvent.clientY - svgRect.top,
+              x: (mouseEvent.clientX - rect.left) / scale.x,
+              y: (mouseEvent.clientY - rect.top) / scale.y,
             },
             event: mouseEvent,
           });
@@ -89,13 +92,15 @@ export function wireChartEvents(
       if (handlers.onMarkHover) {
         const handleEnter = (e: Event) => {
           const mouseEvent = e as MouseEvent;
-          const svgRect = svg.getBoundingClientRect();
+          const container = svg.parentElement ?? svg;
+          const rect = container.getBoundingClientRect();
+          const scale = layoutScale(container);
           handlers.onMarkHover!({
             datum: markInfo.datum,
             series,
             position: {
-              x: mouseEvent.clientX - svgRect.left,
-              y: mouseEvent.clientY - svgRect.top,
+              x: (mouseEvent.clientX - rect.left) / scale.x,
+              y: (mouseEvent.clientY - rect.top) / scale.y,
             },
             event: mouseEvent,
           });

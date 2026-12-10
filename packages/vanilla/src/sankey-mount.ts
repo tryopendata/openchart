@@ -1,3 +1,4 @@
+import { layoutSize } from './layout-size';
 /**
  * Sankey mount API: the main entry point for vanilla JS sankey usage.
  *
@@ -414,7 +415,7 @@ export function createSankey(
   // ---------------------------------------------------------------------------
 
   function getContainerDimensions(): { width: number; height: number } {
-    const rect = container.getBoundingClientRect();
+    const rect = layoutSize(container);
     return {
       width: Math.max(rect.width || 600, 100),
       height: Math.max(rect.height || 400, 100),
@@ -466,9 +467,9 @@ export function createSankey(
         activeLeave = handleMouseLeave;
         const mouseEvent = e as MouseEvent;
         if (content && tooltipManager) {
-          const svgRect = svg.getBoundingClientRect();
-          const x = mouseEvent.clientX - svgRect.left;
-          const y = mouseEvent.clientY - svgRect.top;
+          const containerRect = container.getBoundingClientRect();
+          const x = mouseEvent.clientX - containerRect.left;
+          const y = mouseEvent.clientY - containerRect.top;
           tooltipManager.show(content, x, y);
         }
         options?.onNodeHover?.(nodeData);
@@ -478,9 +479,9 @@ export function createSankey(
       const handleMouseMove = (e: Event) => {
         if (content && tooltipManager) {
           const mouseEvent = e as MouseEvent;
-          const svgRect = svg.getBoundingClientRect();
-          const x = mouseEvent.clientX - svgRect.left;
-          const y = mouseEvent.clientY - svgRect.top;
+          const containerRect = container.getBoundingClientRect();
+          const x = mouseEvent.clientX - containerRect.left;
+          const y = mouseEvent.clientY - containerRect.top;
           tooltipManager.show(content, x, y);
         }
       };
@@ -533,9 +534,9 @@ export function createSankey(
         activeLeave = handleMouseLeave;
         const mouseEvent = e as MouseEvent;
         if (content && tooltipManager) {
-          const svgRect = svg.getBoundingClientRect();
-          const x = mouseEvent.clientX - svgRect.left;
-          const y = mouseEvent.clientY - svgRect.top;
+          const containerRect = container.getBoundingClientRect();
+          const x = mouseEvent.clientX - containerRect.left;
+          const y = mouseEvent.clientY - containerRect.top;
           tooltipManager.show(content, x, y);
         }
         options?.onLinkHover?.(linkData);
@@ -551,9 +552,9 @@ export function createSankey(
       const handleMouseMove = (e: Event) => {
         if (content && tooltipManager) {
           const mouseEvent = e as MouseEvent;
-          const svgRect = svg.getBoundingClientRect();
-          const x = mouseEvent.clientX - svgRect.left;
-          const y = mouseEvent.clientY - svgRect.top;
+          const containerRect = container.getBoundingClientRect();
+          const x = mouseEvent.clientX - containerRect.left;
+          const y = mouseEvent.clientY - containerRect.top;
           tooltipManager.show(content, x, y);
         }
       };

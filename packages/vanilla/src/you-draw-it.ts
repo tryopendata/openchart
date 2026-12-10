@@ -1,3 +1,4 @@
+import { svgLayoutTransform } from './layout-size';
 import { createRenderContext } from './render-context';
 /**
  * "You draw it" interaction layer: the DOM/SVG overlay for the `youDrawIt`
@@ -635,14 +636,10 @@ export function createYouDrawIt(
 
       // Position the HTML controls over the drawing region. Same viewBox-scale
       // approach as series-search / the text edit overlay.
-      const viewBox = svg.viewBox?.baseVal;
-      const svgRect = svg.getBoundingClientRect();
-      const containerRect = container.getBoundingClientRect();
-      const scaleX = viewBox?.width && svgRect.width ? svgRect.width / viewBox.width : 1;
-      const scaleY = viewBox?.height && svgRect.height ? svgRect.height / viewBox.height : 1;
+      const { x, y, scaleX, scaleY } = svgLayoutTransform(svg, container);
       const regionWidth = Math.max(0, cfg.area.x + cfg.area.width - cfg.fromX);
-      root.style.left = `${cfg.fromX * scaleX + (svgRect.left - containerRect.left)}px`;
-      root.style.top = `${cfg.area.y * scaleY + (svgRect.top - containerRect.top)}px`;
+      root.style.left = `${cfg.fromX * scaleX + x}px`;
+      root.style.top = `${cfg.area.y * scaleY + y}px`;
       root.style.width = `${regionWidth * scaleX}px`;
       root.style.height = `${cfg.area.height * scaleY}px`;
       root.style.display = 'flex';

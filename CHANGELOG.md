@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Charts and other visualizations keep their layout dimensions and responsive breakpoints inside CSS-scaled containers. Tooltips, inline editors, and pointer interactions follow the rendered marks at each scale (#207).
+
 ## [9.15.1] - 2026-12-09
 
 ### Fixed

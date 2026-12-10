@@ -1,3 +1,4 @@
+import { layoutScale } from '../layout-size';
 import type { PositionedNode } from './types';
 /**
  * Graph interaction manager.
@@ -154,9 +155,10 @@ export class GraphInteractionManager {
   // Mouse handlers
   // -------------------------------------------------------------------------
 
-  private canvasXY(e: MouseEvent): { x: number; y: number } {
+  private canvasXY(e: Pick<MouseEvent, 'clientX' | 'clientY'>): { x: number; y: number } {
     const rect = this.canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const scale = layoutScale(this.canvas);
+    return { x: (e.clientX - rect.left) / scale.x, y: (e.clientY - rect.top) / scale.y };
   }
 
   private hitTest(screenX: number, screenY: number): string | null {
@@ -315,10 +317,7 @@ export class GraphInteractionManager {
         y: (t0.clientY + t1.clientY) / 2,
       };
     } else if (e.touches.length === 1) {
-      const touch = e.touches[0];
-      const rect = this.canvas.getBoundingClientRect();
-      const x = touch.clientX - rect.left;
-      const y = touch.clientY - rect.top;
+      const { x, y } = this.canvasXY(e.touches[0]);
 
       const hitId = this.hitTest(x, y);
       if (hitId) {
@@ -336,9 +335,9 @@ export class GraphInteractionManager {
     if (e.touches.length === 2 && this.lastTouchDist !== null) {
       const [t0, t1] = [e.touches[0], e.touches[1]];
       const newDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
-      const rect = this.canvas.getBoundingClientRect();
-      const centerX = (t0.clientX + t1.clientX) / 2 - rect.left;
-      const centerY = (t0.clientY + t1.clientY) / 2 - rect.top;
+      const clientX = (t0.clientX + t1.clientX) / 2;
+      const clientY = (t0.clientY + t1.clientY) / 2;
+      const { x: centerX, y: centerY } = this.canvasXY({ clientX, clientY });
 
       const scale = newDist / this.lastTouchDist;
       const newK = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.transform.k * scale));
@@ -346,8 +345,12 @@ export class GraphInteractionManager {
 
       // Pan from center movement
       if (this.lastTouchCenter) {
-        const dx = centerX - (this.lastTouchCenter.x - rect.left);
-        const dy = centerY - (this.lastTouchCenter.y - rect.top);
+        const previous = this.canvasXY({
+          clientX: this.lastTouchCenter.x,
+          clientY: this.lastTouchCenter.y,
+        });
+        const dx = centerX - previous.x;
+        const dy = centerY - previous.y;
         this.transform = this.transform.pan(dx, dy);
       }
 
@@ -358,10 +361,7 @@ export class GraphInteractionManager {
       };
       this.callbacks.onTransformChange(this.transform);
     } else if (e.touches.length === 1 && this.panState) {
-      const touch = e.touches[0];
-      const rect = this.canvas.getBoundingClientRect();
-      const x = touch.clientX - rect.left;
-      const y = touch.clientY - rect.top;
+      const { x, y } = this.canvasXY(e.touches[0]);
 
       const dx = x - this.panState.startX;
       const dy = y - this.panState.startY;
