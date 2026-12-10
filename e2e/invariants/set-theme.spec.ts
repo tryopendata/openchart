@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import type { ChartSpec } from '../../packages/core/src';
+import type * as Vanilla from '../../packages/vanilla/src';
 
 test('theme changes retain the chart SVG without starting animations', async ({ page }) => {
   await page.goto('/?story=testing--fixtures--theme-chrome&mode=preview');
@@ -60,6 +62,54 @@ test('theme changes retain the chart SVG without starting animations', async ({ 
     marks: result.before,
     starts: 0,
     dark: true,
+  });
+});
+
+test('a fixed-height chart host with a smaller minimum stays filled on re-render', async ({
+  page,
+}) => {
+  await page.goto('/?story=testing--fixtures--theme-chrome&mode=preview');
+  const moduleUrl = `/@fs${process.cwd()}/packages/vanilla/src/index.ts`;
+  const sizes = await page.evaluate(async (url) => {
+    const { createChart }: typeof Vanilla = await import(url);
+    const host = document.createElement('div');
+    host.style.cssText = 'width:340px;height:500px;min-height:300px;position:fixed;top:0';
+    document.body.append(host);
+    const spec: ChartSpec = {
+      mark: 'bar',
+      animation: false,
+      data: [{ x: 'A', y: 2 }],
+      encoding: {
+        x: { field: 'x', type: 'nominal' },
+        y: { field: 'y', type: 'quantitative' },
+      },
+    };
+    const chart = createChart(host, spec, { autoResize: false });
+    const size = () => {
+      const svg = host.querySelector('svg.oc-chart');
+      if (!svg) throw new Error('Chart did not render');
+      const { width, height } = svg.getBoundingClientRect();
+      return { width, height };
+    };
+
+    const mounted = size();
+    chart.setTheme({ darkMode: 'force' });
+    const themed = size();
+    chart.update({ ...spec, data: [{ x: 'A', y: 3 }] });
+    const updated = size();
+    host.style.width = '320px';
+    chart.resize();
+    const resized = size();
+    chart.destroy();
+    host.remove();
+    return { mounted, themed, updated, resized };
+  }, moduleUrl);
+
+  expect(sizes).toEqual({
+    mounted: { width: 340, height: 500 },
+    themed: { width: 340, height: 500 },
+    updated: { width: 340, height: 500 },
+    resized: { width: 320, height: 500 },
   });
 });
 

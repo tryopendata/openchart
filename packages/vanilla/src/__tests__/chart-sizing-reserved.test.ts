@@ -51,6 +51,31 @@ describe('chart sizer with a reserved strip', () => {
     expect(sizer.dimensions(spec).height).toBe(500 - STRIP);
   });
 
+  it('keeps a fixed host taller than its minimum after the chart and strip fill it', () => {
+    const { container } = hostWithBox(600, 500);
+    container.style.cssText = 'height:500px;min-height:300px';
+    const sizer = createChartSizer(container, { reservedHeight: STRIP });
+    const layout = sizer.compile(spec, {});
+    const { width, height } = layout.dimensions;
+    expect({ width, height }).toEqual({ width: 600, height: 456 });
+    sizer.rendered(layout);
+
+    expect(sizer.dimensions(spec)).toEqual({ width: 600, height: 456 });
+  });
+
+  it('uses the content height of a border-box minimum after a taller chart grows the host', () => {
+    const { container } = hostWithBox(604, 400);
+    container.style.cssText =
+      'box-sizing:border-box;width:604px;height:400px;min-height:400px;padding:16px 0;border:2px solid';
+    const sizer = createChartSizer(container);
+    expect(sizer.dimensions(spec)).toEqual({ width: 600, height: 364 });
+
+    sizer.rendered(sizer.compile({ ...spec, height: 700 }, {}));
+    // Simulate the browser resolving the host around the SVG and its padding and borders.
+    container.style.height = '736px';
+    expect(sizer.dimensions(spec)).toEqual({ width: 600, height: 364 });
+  });
+
   it('holds the auto-height latch when the strip grows the host past the SVG', () => {
     const { container, setHeight } = hostWithBox(600, 0);
     const sizer = createChartSizer(container, { reservedHeight: STRIP });
