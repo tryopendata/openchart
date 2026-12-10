@@ -36,7 +36,7 @@ The primary input for standard chart types. Source: `core/src/types/spec.ts`.
 | `transform` | `Transform[]` | `undefined` | Data transforms run in order before encoding. See [Transforms](./transforms.md). |
 | `fields` | `Record<string, FieldMetadata>` | `undefined` | Per-field type, label, unit, provenance and interval metadata. See [Authoring and reader APIs](./authoring.md#authoring-foundation-additions). |
 | `title`, `subtitle` | `string` (`title` also takes `{ text, subtitle? }`) | `undefined` | Shorthand for `chrome.title` and `chrome.subtitle`. The `chrome` value wins when both are set. |
-| `width`, `height` | `number` | container size | Fixed render size in pixels. Setting both implies `responsive: false` unless `responsive` is set. |
+| `width`, `height` | `number` | container size | Fixed render size in pixels. Each value must be positive and finite. Setting both implies `responsive: false` unless `responsive` is set. |
 | `metrics` | `Metric[]` | `undefined` | KPI cells (`label`, `value`, optional `delta`, `deltaTone`, `secondary`) in a row between the subtitle and the plot. Hidden in sparkline mode and when they don't fit. |
 | `legend` | `LegendConfig` | automatic | Legend position, visibility and truncation. See [Legend](./chrome.md#legend). |
 | `hiddenSeries` | `string[]` | `undefined` | Series hidden by default. Reader legend toggles layer on top and never change it. |

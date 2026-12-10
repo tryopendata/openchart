@@ -1,5 +1,6 @@
 import { jsonPointer, type RaceMarkType, type RaceTableColumn } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
+import { validateSpecDimensions } from './dimensions';
 import { didYouMean } from './helpers';
 import { validateOptions, validateRacePlayback } from './race-options';
 
@@ -246,6 +247,7 @@ function validateData(data: unknown, errors: ValidationError[]): data is Record<
  * The race matrix checks data values, duplicate key/period pairs, and period counts.
  */
 export function validateRaceSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  validateSpecDimensions(spec, errors);
   const { data, encoding } = spec;
   const validData = validateData(data, errors);
   validateEncoding(encoding, errors);

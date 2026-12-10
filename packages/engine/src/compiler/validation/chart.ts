@@ -17,6 +17,7 @@ import {
 } from '../removed-spec-fields';
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
+import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
 import {
   checkSchemeName,
@@ -54,6 +55,7 @@ export function validateChartSpec(
   errors: ValidationError[],
   context: TimeValidationContext = {},
 ): void {
+  validateSpecDimensions(spec, errors);
   validateLabelPlacement(spec, errors);
   validateFrame(spec, errors);
   if (hasTimeEncoding(spec)) validateTimeEncoding(spec, errors, context);
