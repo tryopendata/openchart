@@ -25,6 +25,8 @@ Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Bo
 | `encoding`    | `GeoMapEncoding`     | (required)  | Maps data fields to the join key and fill color. See below.                          |
 | `points`      | `GeoMapPointsLayer`  | `undefined` | Point/symbol layer rendered above the features. See below.                           |
 | `chrome`      | `Chrome`          | `undefined` | Editorial text (title, subtitle, source, byline, footer).                            |
+| `chromeLayout`| `'subtract' \| 'grow'` | note-band growth | How chrome height interacts with the height budget. `'subtract'` keeps the figure fixed; `'grow'` adds chrome height on top. |
+| `width`, `height` | `number`      | container size | Fixed render size in pixels (must be positive and finite). Overrides container-derived dimensions. `height` sets the compiled SVG height (excluding any playback controls strip). Maps do not read `responsive`. |
 | `legend`      | `LegendConfig`    | `undefined` | Legend display configuration. See [Map legends](#map-legends).                       |
 | `theme`       | `ThemeConfig`     | `undefined` | Theme overrides.                                                                     |
 | `watermark`   | `boolean`         | `true`      | Whether to show the OpenChart watermark.                                        |

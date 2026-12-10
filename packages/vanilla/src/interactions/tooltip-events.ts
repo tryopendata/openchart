@@ -24,18 +24,18 @@ export function wireTooltipEvents(
 
     const handleMouseEnter = (e: Event) => {
       const mouseEvent = e as MouseEvent;
-      const svgRect = svg.getBoundingClientRect();
-      const x = mouseEvent.clientX - svgRect.left;
-      const y = mouseEvent.clientY - svgRect.top;
+      const containerRect = (svg.parentElement ?? svg).getBoundingClientRect();
+      const x = mouseEvent.clientX - containerRect.left;
+      const y = mouseEvent.clientY - containerRect.top;
       tooltipManager.show(content, x, y);
       emphasis?.setMark(el);
     };
 
     const handleMouseMove = (e: Event) => {
       const mouseEvent = e as MouseEvent;
-      const svgRect = svg.getBoundingClientRect();
-      const x = mouseEvent.clientX - svgRect.left;
-      const y = mouseEvent.clientY - svgRect.top;
+      const containerRect = (svg.parentElement ?? svg).getBoundingClientRect();
+      const x = mouseEvent.clientX - containerRect.left;
+      const y = mouseEvent.clientY - containerRect.top;
       tooltipManager.show(content, x, y);
     };
 
@@ -48,9 +48,9 @@ export function wireTooltipEvents(
       const touchEvent = e as TouchEvent;
       if (touchEvent.touches.length > 0) {
         const touch = touchEvent.touches[0];
-        const svgRect = svg.getBoundingClientRect();
-        const x = touch.clientX - svgRect.left;
-        const y = touch.clientY - svgRect.top;
+        const containerRect = (svg.parentElement ?? svg).getBoundingClientRect();
+        const x = touch.clientX - containerRect.left;
+        const y = touch.clientY - containerRect.top;
         tooltipManager.show(content, x, y);
         emphasis?.setMark(el);
       }

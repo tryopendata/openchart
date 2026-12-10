@@ -1,3 +1,4 @@
+import { layoutSize } from './layout-size';
 import { createRenderContext, pageIdScope } from './render-context';
 /**
  * TileMap mount API: the main entry point for vanilla JS tilemap usage.
@@ -36,6 +37,7 @@ import {
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
+import { createMapHostHeight } from './map-host-height';
 import {
   createFontWatch,
   createMeasureText,
@@ -248,6 +250,7 @@ export function createTileMap(
   // an explicit box we must fit inside. Re-reading this after the first paint
   // would just measure our own SVG, so the value has to latch.
   let isAutoHeight: boolean | null = null;
+  const mapHostHeight = createMapHostHeight(container);
 
   // Set when webfonts have loaded and a recompile is owed. The next render()
   // that recompiles flips data-oc-fonts-state to 'ready' and clears this, so
@@ -279,20 +282,24 @@ export function createTileMap(
   // ---------------------------------------------------------------------------
 
   function getContainerDimensions(candidate = currentSpec): { width: number; height: number } {
-    const rect = container.getBoundingClientRect();
+    const rect = layoutSize(container);
     const width = Math.max(rect.width || 600, 100);
 
     if (isAutoHeight === null && (rect.width > 0 || rect.height > 0)) {
       isAutoHeight = rect.height === 0 && rect.width > 0;
     }
+    const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
+
+    // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
+    if (typeof candidate.height === 'number') return { width, height: candidate.height };
 
     // An explicit host height is a hard budget: the compiler derives a tight
     // content height from whatever we pass, so handing it the container's own
     // height keeps the SVG inside its box instead of overflowing onto whatever
     // sits below it.
-    if (isAutoHeight === false && rect.height > 0) {
+    if (hostHeight > 0) {
       // The playback controls strip sits below the SVG, inside the host's box.
-      return { width, height: Math.max(rect.height - playback.stripHeight(candidate), 100) };
+      return { width, height: Math.max(hostHeight - playback.stripHeight(candidate), 100) };
     }
 
     // Auto-height host: pick our own budget. The compiler derives its own tight
@@ -302,10 +309,11 @@ export function createTileMap(
     // the grid after chrome, so give it a height budget sized to a comfortable
     // target tile instead — the map then grows taller as needed rather than
     // shrinking the tiles.
-    if (width >= BREAKPOINT_MEDIUM_MAX) {
-      return { width, height: width };
+    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    if (budgetWidth >= BREAKPOINT_MEDIUM_MAX) {
+      return { width, height: budgetWidth };
     }
-    const targetTile = pickTargetTileSize(width);
+    const targetTile = pickTargetTileSize(budgetWidth);
     const height =
       targetTile * TILEMAP_GRID_ROWS +
       TILEMAP_TILE_GAP * (TILEMAP_GRID_ROWS - 1) +
@@ -339,14 +347,10 @@ export function createTileMap(
    * Show `content()` at the pointer, and keep showing the hovered tile's current content
    * there as playback moves the period.
    */
-  function showTooltipAt(
-    svg: SVGSVGElement,
-    content: () => TooltipContent | undefined,
-    event: MouseEvent,
-  ): void {
-    const svgRect = svg.getBoundingClientRect();
-    const x = event.clientX - svgRect.left;
-    const y = event.clientY - svgRect.top;
+  function showTooltipAt(content: () => TooltipContent | undefined, event: MouseEvent): void {
+    const containerRect = container.getBoundingClientRect();
+    const x = event.clientX - containerRect.left;
+    const y = event.clientY - containerRect.top;
     refreshHoveredTooltip = () => {
       const shown = content();
       if (shown && tooltipManager && options?.tooltip !== false) tooltipManager.show(shown, x, y);
@@ -386,7 +390,7 @@ export function createTileMap(
         const mouseEvent = e as MouseEvent;
         tilesGroup?.classList.add('oc-hover-active');
         el.classList.add('oc-tilemap-tile--hover');
-        showTooltipAt(svg, tooltipContent, mouseEvent);
+        showTooltipAt(tooltipContent, mouseEvent);
         if (tile) {
           options?.onTileHover?.({
             stateCode: tile.stateCode,
@@ -398,7 +402,7 @@ export function createTileMap(
       };
 
       const handleMouseMove = (e: Event) => {
-        showTooltipAt(svg, tooltipContent, e as MouseEvent);
+        showTooltipAt(tooltipContent, e as MouseEvent);
       };
 
       const handleMouseLeave = () => {
@@ -490,6 +494,9 @@ export function createTileMap(
       context: createRenderContext({ ids: pageIdScope, navigable: true }),
       animate,
     });
+    // Keep authored dimensions in CSS pixels as well as in the viewBox.
+    if (typeof currentSpec.width === 'number') newSvg.style.width = `${currentLayout.width}px`;
+    if (typeof currentSpec.height === 'number') newSvg.style.height = `${currentLayout.height}px`;
     container.appendChild(newSvg);
     svgElement = newSvg;
     playback.render({
@@ -498,6 +505,7 @@ export function createTileMap(
       spec: currentSpec,
       darkMode: resolveDarkMode(options?.darkMode),
     });
+    mapHostHeight.rendered(currentLayout.height, playback.stripHeight(currentSpec));
 
     // Wire interactions
     cleanupTooltipEvents = wireTooltipAndInteraction(newSvg, currentLayout);

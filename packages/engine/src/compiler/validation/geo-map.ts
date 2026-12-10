@@ -8,6 +8,7 @@ import { isPointShape, POINT_SHAPES } from '../../geo/point-shapes';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
 import type { ValidationError } from '../types';
+import { validateSpecDimensions } from './dimensions';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
 
@@ -380,6 +381,7 @@ function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
 
 /** Append validation errors for an authored geographic map spec. */
 export function validateGeoMapSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  validateSpecDimensions(spec, errors);
   validateGeoMapTime(spec, errors);
   if (spec.colorKey !== undefined) {
     const key = spec.colorKey;

@@ -55,6 +55,7 @@ import type {
 import { diffGraphUpdate, reheatAlpha } from './graph/update-diff';
 import { createGraphUpdateFades } from './graph/update-fades';
 import { ZoomTransform } from './graph/zoom';
+import { layoutScale, layoutSize } from './layout-size';
 import {
   createFontWatch,
   createMeasureText,
@@ -701,7 +702,7 @@ export function createGraph(
 
   function getCanvasDimensions(): { width: number; height: number } {
     if (!canvas) return { width: 600, height: 400 };
-    const rect = canvas.getBoundingClientRect();
+    const rect = layoutSize(canvas);
     return {
       width: Math.max(rect.width || 600, 100),
       height: Math.max(rect.height || 400, 100),
@@ -749,13 +750,25 @@ export function createGraph(
     compilation: () => compilation,
   });
 
+  function canvasTooltipAnchor(x: number, y: number) {
+    if (!canvas || !shell) return;
+    const scale = layoutScale(canvas);
+    const surface = canvas.getBoundingClientRect();
+    const wrapper = shell.wrapper.getBoundingClientRect();
+    return {
+      x: x * scale.x + surface.left - wrapper.left,
+      y: y * scale.y + surface.top - wrapper.top,
+    };
+  }
+
   /** Show a node's tooltip anchored at its current screen position. */
   function showNodeTooltip(nodeId: string): void {
     if (!tooltipManager || !interactionManager) return;
     const node = positionedNodes.find((n) => n.id === nodeId);
     if (!node) return;
     const screen = interactionManager.getTransform().graphToScreen(node.x, node.y);
-    tooltips.showNode(nodeId, nodeDataById(nodeId), screen.x, screen.y);
+    const anchor = canvasTooltipAnchor(screen.x, screen.y);
+    if (anchor) tooltips.showNode(nodeId, nodeDataById(nodeId), anchor.x, anchor.y);
   }
 
   /** Build the immutable per-frame render state from current mount state. */
@@ -989,7 +1002,9 @@ export function createGraph(
           if (edgeId) {
             const data = edgeDataById(edgeId);
             options?.onEdgeHover?.(data);
-            if (tooltipManager && data) tooltips.showEdge(edgeId, data, screenX, screenY);
+            const anchor = canvasTooltipAnchor(screenX, screenY);
+            if (tooltipManager && data && anchor)
+              tooltips.showEdge(edgeId, data, anchor.x, anchor.y);
           } else {
             options?.onEdgeHover?.(null);
             tooltipManager?.hide();

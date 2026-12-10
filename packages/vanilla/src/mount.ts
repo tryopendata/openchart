@@ -1092,11 +1092,11 @@ export function createChart<TData extends DataRow = DataRow>(
           if (hoveredSeries) emphasis.setSeries(hoveredSeries);
           else emphasis.setMark(mark);
           const bounds = mark.getBoundingClientRect();
-          const svgBounds = svgElement.getBoundingClientRect();
+          const containerBounds = container.getBoundingClientRect();
           tooltipManager.show(
             content,
-            bounds.left + bounds.width / 2 - svgBounds.left,
-            bounds.top - svgBounds.top,
+            bounds.left + bounds.width / 2 - containerBounds.left,
+            bounds.top - containerBounds.top,
           );
         }
       }

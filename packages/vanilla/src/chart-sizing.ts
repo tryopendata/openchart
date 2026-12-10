@@ -1,3 +1,4 @@
+import { layoutSize } from './layout-size';
 /**
  * Host-side sizing for chart mounts: how big the container is, whether the
  * host constrains its height, and how an auto-height figure grows with its
@@ -101,13 +102,13 @@ export function createChartSizer(
   }
 
   function dimensions(candidate: MountSpec): { width: number; height: number } {
-    const rect = container.getBoundingClientRect();
+    const rect = layoutSize(container);
     const isSparkline = 'display' in candidate && (candidate as ChartSpec).display === 'sparkline';
     if (isSparkline) {
       let width = rect.width;
       let height = rect.height;
       if (!height && container.parentElement) {
-        const parentRect = container.parentElement.getBoundingClientRect();
+        const parentRect = layoutSize(container.parentElement);
         height = parentRect.height;
         if (!width) width = parentRect.width;
       }

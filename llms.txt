@@ -226,7 +226,8 @@ type GeoMapPointShape = "circle" | "square" | "diamond" | "triangle" | "spike";
   },
   callouts?: [{ id, anchor, text, subtitle?, priority?, minZoom?, maxZoom?, offset?, maxWidth? }],
   colorKey?: { activeValue?: boolean, distribution?: boolean },
-  chrome?, legend?, theme?, fields?,
+  chrome?, chromeLayout?: "subtract" | "grow", width?: number, height?: number,
+  legend?, theme?, fields?,
 }
 ```
 
@@ -303,7 +304,7 @@ Labels retain constant text size during camera movement. Decluttered text remain
 ## SankeySpec, TileMapSpec, BarListSpec
 
 - `{ type: "sankey", data, encoding: { source, target, value }, ... }` - flow diagram.
-- `{ type: "tilemap", data, encoding: { state, value }, palette?, ... }` - US state tile-grid map.
+- `{ type: "tilemap", data, encoding: { state, value }, palette?, width?, height?, chromeLayout?, ... }` - US state tile-grid map.
 - `{ type: "barlist", data, encoding: { label, value }, ... }` - ranked horizontal bar list.
 
 ## RaceSpec

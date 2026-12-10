@@ -43,6 +43,7 @@ import { mesh as topoMesh } from 'topojson-client';
 import type { GeometryCollection } from 'topojson-specification';
 import { resolveKnockoutColor } from '../charts/utils';
 import { resolveCompileTheme } from '../compile/chart';
+import { applySpecSize } from '../compile/prepare';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -429,9 +430,10 @@ export function compileGeoMap(spec: unknown, options: CompileOptions): GeoMapLay
  */
 export function compileGeoMapFrame(
   spec: unknown,
-  options: CompileOptions,
+  optionsInput: CompileOptions,
   scope?: GeoMapPlaybackScope,
 ): GeoMapLayout {
+  const options = applySpecSize(spec, optionsInput);
   try {
     return compileGeoMapImpl(spec, options, scope);
   } catch (error) {
@@ -583,13 +585,7 @@ function compileGeoMapImpl(
   // subtracted). The returned SVG height is already content-driven (it sums
   // chrome.bottomHeight + content + padding below), so it grows naturally when
   // the plot area is taller. In the default 'subtract' mode this is unchanged.
-  // Read chromeLayout from the raw spec: normalizeGeoMapSpec does not carry it
-  // through, and GeoMapSpec has no chromeLayout field, so the option default is the
-  // primary control (a user-authored spec.chromeLayout still wins here).
-  const chromeLayout = resolveChromeLayout(
-    spec as { chromeLayout?: 'subtract' | 'grow' } | undefined,
-    options,
-  );
+  const chromeLayout = resolveChromeLayout(mapSpec, options);
   const { chrome, area: chromeArea } = fitGeoMapChrome(
     (mode) =>
       computeChrome(
