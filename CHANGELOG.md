@@ -4,11 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [9.16.0] - 2026-12-10
+
+### Added
+
+- Map (`type: 'map'`) and tile map (`type: 'tilemap'`) specs take `width`, `height` and `chromeLayout`, the same fields chart specs have. An authored size overrides the host's size in `createChart`, `compileGeoMap`, `compileTileMap`, playback maps and static SVG/PNG export, so a map keeps its height wherever the spec goes. With the default `chromeLayout`, the figure is exactly `height` tall; `'grow'` adds the title, subtitle and source on top. The map projection fits and centres in the box without stretching, and tile maps keep square tiles and pad the extra space. Playback controls sit below the authored height, as they do for charts. A non-positive or non-finite `width` or `height` is a validation error at `/width` or `/height`. Specs without these fields render exactly as before (#208).
 
 ### Fixed
 
-- Charts and other visualizations keep their layout dimensions and responsive breakpoints inside CSS-scaled containers. Tooltips, inline editors, and pointer interactions follow the rendered marks at each scale (#207).
+- A visualization inside a CSS-transformed ancestor (`transform: scale(…)`, a zoomable canvas, a slide thumbnail) lays out at its host's layout size instead of its on-screen size, so the same host draws the same SVG at every ancestor scale. Every mount (chart, layer, map, tile map, bar list, sankey, table, graph, race) measures its host through one shared helper that keeps fractional pixels, and tables no longer drop to their compact layout under a scaled ancestor. Tooltips, the inline text editor, series search, you-draw-it controls, map zoom controls and pointer hit testing land on their marks at any scale. `TooltipManager.show(x, y)` takes screen-pixel offsets from the container's border box, as it effectively did before at scale 1 (#207).
 
 ## [9.15.1] - 2026-12-09
 
