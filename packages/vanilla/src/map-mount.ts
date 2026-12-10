@@ -498,6 +498,9 @@ export function createGeoMap(
       isAutoHeight = rect.height === 0 && rect.width > 0;
     }
 
+    // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
+    if (typeof candidate.height === 'number') return { width, height: candidate.height };
+
     // Explicit host height is a hard budget: return it as-is so the
     // compiler keeps the SVG inside its box.
     if (isAutoHeight === false && rect.height > 0) {
@@ -520,11 +523,14 @@ export function createGeoMap(
       darkMode,
       watermark: options?.watermark,
       measureText: measure,
-      // An unconstrained host must grow around wrapped titles and sources.
-      // Treating the aspect-ratio budget as the entire SVG can leave only a
-      // few pixels for geography on phones. Explicit heights remain a hard
-      // budget, as they are in dashboards and scrollytelling panels.
-      chromeLayout: isAutoHeight === true ? 'grow' : 'subtract',
+      // The aspect-ratio budget grows around wrapped titles and sources. With
+      // an authored height, let the engine resolve the spec's chrome layout.
+      chromeLayout:
+        typeof candidate.height === 'number'
+          ? undefined
+          : isAutoHeight === true
+            ? 'grow'
+            : 'subtract',
     };
 
     return playback.isPlaybackSpec(candidate)
@@ -1061,6 +1067,9 @@ export function createGeoMap(
       context: createRenderContext({ ids: pageIdScope, navigable: true }),
       animate,
     });
+    // Keep authored dimensions in CSS pixels as well as in the viewBox.
+    if (typeof currentSpec.width === 'number') newSvg.style.width = `${currentLayout.width}px`;
+    if (typeof currentSpec.height === 'number') newSvg.style.height = `${currentLayout.height}px`;
 
     if (oldSvg) {
       if (cleanupTooltipEvents) {
