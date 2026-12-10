@@ -16373,6 +16373,22 @@
           "$ref": "#/definitions/Chrome",
           "description": "Editorial chrome (title, subtitle, source, byline, footer)."
         },
+        "chromeLayout": {
+          "type": "string",
+          "enum": [
+            "subtract",
+            "grow"
+          ],
+          "description": "How chrome height interacts with the container height budget.\n\n- omitted or `'subtract'`: the height budget is fixed and chrome text   (title/subtitle/source) is subtracted from it, shrinking the drawing area.\n- `'grow'`: the height budget is kept for the tile map body, and the   rendered SVG grows taller by the measured chrome height."
+        },
+        "width": {
+          "type": "number",
+          "description": "Fixed render width in pixels (Vega-Lite aligned). Overrides the container-derived width. Omit for the default container-driven sizing. Tile maps do not read `responsive`, so setting both `width` and `height` does not imply `responsive: false`."
+        },
+        "height": {
+          "type": "number",
+          "description": "Fixed render height in pixels (Vega-Lite aligned). Overrides the container-derived height. Sets the compiled SVG figure height; for playback specs (`encoding.time`), this excludes the playback controls strip mounted below the SVG (matching charts). See `width`."
+        },
         "legend": {
           "$ref": "#/definitions/LegendConfig",
           "description": "Legend display configuration."
@@ -16497,6 +16513,22 @@
         "chrome": {
           "$ref": "#/definitions/Chrome",
           "description": "Editorial chrome (title, subtitle, source, byline, footer)."
+        },
+        "chromeLayout": {
+          "type": "string",
+          "enum": [
+            "subtract",
+            "grow"
+          ],
+          "description": "How chrome height interacts with the container height budget.\n\n- omitted: only callout notes grow the figure; title, subtitle, and source   subtract from the height budget.\n- `'subtract'`: the height budget is fixed and chrome text   (title/subtitle/source) and callout notes are subtracted from it,   shrinking the map area.\n- `'grow'`: the height budget is kept for the map body, and the rendered   SVG grows taller by the measured chrome height."
+        },
+        "width": {
+          "type": "number",
+          "description": "Fixed render width in pixels (Vega-Lite aligned). Overrides the container-derived width. Omit for the default container-driven sizing. Maps do not read `responsive`, so setting both `width` and `height` does not imply `responsive: false`."
+        },
+        "height": {
+          "type": "number",
+          "description": "Fixed render height in pixels (Vega-Lite aligned). Overrides the container-derived height. Sets the compiled SVG figure height; for playback specs (`encoding.time` or `points.time`), this excludes the playback controls strip mounted below the SVG (matching charts). See `width`."
         },
         "colorKey": {
           "type": "object",

@@ -226,7 +226,8 @@ type GeoMapPointShape = "circle" | "square" | "diamond" | "triangle" | "spike";
   },
   callouts?: [{ id, anchor, text, subtitle?, priority?, minZoom?, maxZoom?, offset?, maxWidth? }],
   colorKey?: { activeValue?: boolean, distribution?: boolean },
-  chrome?, legend?, theme?, fields?,
+  chrome?, chromeLayout?: "subtract" | "grow", width?: number, height?: number,
+  legend?, theme?, fields?,
 }
 ```
 
@@ -303,7 +304,7 @@ Labels retain constant text size during camera movement. Decluttered text remain
 ## SankeySpec, TileMapSpec, BarListSpec
 
 - `{ type: "sankey", data, encoding: { source, target, value }, ... }` - flow diagram.
-- `{ type: "tilemap", data, encoding: { state, value }, palette?, ... }` - US state tile-grid map.
+- `{ type: "tilemap", data, encoding: { state, value }, palette?, width?, height?, chromeLayout?, ... }` - US state tile-grid map.
 - `{ type: "barlist", data, encoding: { label, value }, ... }` - ranked horizontal bar list.
 
 ## RaceSpec
@@ -3290,6 +3291,8 @@ Every state renders as an equal-size square in a fixed 12x8 grid, so small state
 | `palette`     | `'blue' \| 'green' \| 'orange' \| 'purple' \| 'teal'` | `'blue'`    | Sequential color palette. Quantitative mode only.                               |
 | `colors`      | `Record<string, string>`                              | `undefined` | Category-to-color mapping for categorical tilemaps. When provided, forces categorical mode. |
 | `chrome`      | `Chrome`                                              | `undefined` | Editorial text (title, subtitle, source, byline, footer).                       |
+| `chromeLayout`| `'subtract' \| 'grow'`                                | `'subtract'` | How chrome height interacts with the height budget. `'grow'` adds chrome height on top of the budget. |
+| `width`, `height` | `number`                                          | container size | Fixed render size in pixels (must be positive and finite). Overrides container-derived dimensions; extra height pads and centres the square tile grid. `height` sets the compiled SVG height (excluding any playback controls strip). Tile maps do not read `responsive`. |
 | `legend`      | `LegendConfig`                                        | `undefined` | Legend display configuration. `show: false` hides it.                           |
 | `theme`       | `ThemeConfig`                                         | `undefined` | Theme overrides.                                                                |
 | `watermark`   | `boolean`                                             | `true`      | Whether to show the OpenChart watermark.                                   |
@@ -3370,6 +3373,8 @@ Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Bo
 | `encoding`    | `GeoMapEncoding`     | (required)  | Maps data fields to the join key and fill color. See below.                          |
 | `points`      | `GeoMapPointsLayer`  | `undefined` | Point/symbol layer rendered above the features. See below.                           |
 | `chrome`      | `Chrome`          | `undefined` | Editorial text (title, subtitle, source, byline, footer).                            |
+| `chromeLayout`| `'subtract' \| 'grow'` | note-band growth | How chrome height interacts with the height budget. `'subtract'` keeps the figure fixed; `'grow'` adds chrome height on top. |
+| `width`, `height` | `number`      | container size | Fixed render size in pixels (must be positive and finite). Overrides container-derived dimensions. `height` sets the compiled SVG height (excluding any playback controls strip). Maps do not read `responsive`. |
 | `legend`      | `LegendConfig`    | `undefined` | Legend display configuration. See [Map legends](#map-legends).                       |
 | `theme`       | `ThemeConfig`     | `undefined` | Theme overrides.                                                                     |
 | `watermark`   | `boolean`         | `true`      | Whether to show the OpenChart watermark.                                        |

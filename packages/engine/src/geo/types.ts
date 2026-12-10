@@ -24,6 +24,8 @@ export interface NormalizedGeoMapSpec {
   data: Record<string, unknown>[];
   encoding: GeoMapEncoding;
   chrome: NormalizedChrome;
+  /** Resolved chrome-layout mode (`'notes'` when omitted on the spec). */
+  chromeLayout: 'subtract' | 'grow' | 'notes';
   legend?: LegendConfig;
   theme: ThemeConfig;
   /** Authored formatting locale, resolved at compilation. */

@@ -23,6 +23,8 @@ export interface NormalizedTileMapSpec {
   palette: TileMapPalette;
   colors?: Record<string, string>;
   chrome: NormalizedChrome;
+  /** Resolved chrome-layout mode (`'notes'` when omitted on the spec). */
+  chromeLayout: 'subtract' | 'grow' | 'notes';
   legend?: LegendConfig;
   theme: ThemeConfig;
   /** Authored formatting locale, resolved at compilation. */
