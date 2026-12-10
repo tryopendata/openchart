@@ -129,10 +129,21 @@ export function createChartSizer(
     lastReserved = reservedFor(candidate);
     const ownHeight = isOwnHeight(rect.height);
     if (!ownHeight && rect.height > 0) lastHostHeight = rect.height;
-    // While our SVG holds the host open, its min-height is still the host's
-    // constraint, and it can change underneath us (a breakpoint's min-height).
-    if (ownHeight) {
-      const minHeight = Number.parseFloat(getComputedStyle(container).minHeight);
+    // Our SVG can exactly fill a box the host sized itself. Only re-read the
+    // minimum when our output differs from that independent height.
+    if (ownHeight && Math.abs(rect.height - lastHostHeight) >= 0.5) {
+      const style = getComputedStyle(container);
+      let minHeight = style.minHeight.endsWith('px') ? Number.parseFloat(style.minHeight) : 0;
+      if (style.boxSizing === 'border-box') {
+        for (const side of [
+          style.paddingTop,
+          style.paddingBottom,
+          style.borderTopWidth,
+          style.borderBottomWidth,
+        ]) {
+          minHeight -= Number.parseFloat(side) || 0;
+        }
+      }
       if (minHeight > 0) lastHostHeight = minHeight;
     }
     const hostHeight = ownHeight ? lastHostHeight : rect.height;
