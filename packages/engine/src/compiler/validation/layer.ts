@@ -2,6 +2,7 @@
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { validateChartSpec } from './chart';
+import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
 
 // ---------------------------------------------------------------------------
@@ -35,6 +36,7 @@ export function validateLayerSpec(
   errors: ValidationError[],
   prefix = '',
 ): void {
+  validateSpecDimensions(spec, errors, prefix);
   validateFrame(spec, errors, prefix);
   const layer = spec.layer as unknown[];
 
@@ -111,6 +113,7 @@ export function validateLayerSpec(
       // if the child has its own data (or the parent provides shared data).
       const hasOwnData = Array.isArray(childObj.data) && (childObj.data as unknown[]).length > 0;
       const parentHasData = Array.isArray(spec.data) && (spec.data as unknown[]).length > 0;
+      const leafPrefix = `${prefix}${jsonPointer('layer', i)}`;
 
       if (hasOwnData || parentHasData) {
         // Build a merged spec for validation purposes
@@ -128,14 +131,15 @@ export function validateLayerSpec(
         if (mergedForValidation.data && mergedForValidation.encoding) {
           const leafErrors: ValidationError[] = [];
           validateChartSpec(mergedForValidation, leafErrors, { inLayer: true });
-          const leafPrefix = `${prefix}${jsonPointer('layer', i)}`;
           for (const error of leafErrors)
             errors.push({
               ...error,
               path: rootLeafPath(error.path, prefix, leafPrefix, childObj, !hasOwnData),
             });
+          continue;
         }
       }
+      validateSpecDimensions(childObj, errors, leafPrefix);
     }
   }
 }
