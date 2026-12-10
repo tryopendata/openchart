@@ -27,21 +27,35 @@ function mountMap(
     authoredWidth,
     height,
     cssHeight,
+    hostWidth = width,
+    minHeight,
     autoResize = true,
   }: {
     authoredWidth?: number;
     height?: number;
     cssHeight?: number;
+    hostWidth?: number;
+    minHeight?: number;
     autoResize?: boolean;
   } = {},
 ) {
   return page.evaluateHandle(
-    async ({ vanillaUrl, statesUrl, width, authoredWidth, height, cssHeight, autoResize }) => {
+    async ({
+      vanillaUrl,
+      statesUrl,
+      hostWidth,
+      authoredWidth,
+      height,
+      cssHeight,
+      minHeight,
+      autoResize,
+    }) => {
       const { createGeoMap }: typeof Vanilla = await import(vanillaUrl);
       const { default: features } = await import(statesUrl);
       const host = document.createElement('div');
-      host.style.width = `${width}px`;
+      host.style.width = `${hostWidth}px`;
       host.style.height = cssHeight === undefined ? 'auto' : `${cssHeight}px`;
+      if (minHeight !== undefined) host.style.minHeight = `${minHeight}px`;
       document.body.append(host);
       const spec: GeoMapSpec = {
         type: 'map',
@@ -60,7 +74,42 @@ function mountMap(
       });
       return { map, spec };
     },
-    { vanillaUrl, statesUrl, width, authoredWidth, height, cssHeight, autoResize },
+    { vanillaUrl, statesUrl, hostWidth, authoredWidth, height, cssHeight, minHeight, autoResize },
+  );
+}
+
+function mountTileMap(
+  page: Page,
+  {
+    hostWidth = width,
+    minHeight,
+    autoResize = true,
+    specOverrides = {},
+  }: {
+    hostWidth?: number;
+    minHeight?: number;
+    autoResize?: boolean;
+    specOverrides?: Partial<TileMapSpec>;
+  } = {},
+) {
+  return page.evaluateHandle(
+    async ({ vanillaUrl, hostWidth, minHeight, autoResize, specOverrides }) => {
+      const { createTileMap }: typeof Vanilla = await import(vanillaUrl);
+      const host = document.createElement('div');
+      host.style.cssText = `width:${hostWidth}px;height:auto`;
+      if (minHeight !== undefined) host.style.minHeight = `${minHeight}px`;
+      document.body.append(host);
+      const spec: TileMapSpec = {
+        type: 'tilemap',
+        data: { CA: 10, OR: 20 },
+        chrome: { title: 'Population by state' },
+        animation: false,
+        ...specOverrides,
+      };
+      const map = createTileMap(host, spec, { autoResize });
+      return { map, spec };
+    },
+    { vanillaUrl, hostWidth, minHeight, autoResize, specOverrides },
   );
 }
 
@@ -82,6 +131,56 @@ async function expectSvgBox(svg: Locator, width: number, height: number) {
   expect(viewHeight).toBeCloseTo(height, 1);
 }
 
+function readSvgHeight(svg: Locator): Promise<number> {
+  return svg.evaluate((element) => element.getBoundingClientRect().height);
+}
+
+test('map width-only spec keeps the same auto height across host widths', async ({ page }) => {
+  await mountMap(page, { hostWidth: 400, authoredWidth: 400, autoResize: false });
+  await mountMap(page, { authoredWidth: 400, autoResize: false });
+
+  const svg = page.locator('svg.oc-map');
+  await expectSvgBox(svg.nth(1), 400, await readSvgHeight(svg.nth(0)));
+});
+
+test('tile map width-only spec keeps the same auto height across host widths', async ({ page }) => {
+  // Grow mode makes the selected budget visible even when the grid is width-bound.
+  const specOverrides: Partial<TileMapSpec> = { width: 400, chromeLayout: 'grow' };
+  await mountTileMap(page, { hostWidth: 400, specOverrides, autoResize: false });
+  await mountTileMap(page, { specOverrides, autoResize: false });
+
+  const svg = page.locator('svg.oc-tilemap');
+  await expectSvgBox(svg.nth(1), 400, await readSvgHeight(svg.nth(0)));
+});
+
+test('map returns to its initial height on a min-height host', async ({ page }) => {
+  const mounted = await mountMap(page, { minHeight: 400, autoResize: false });
+  const svg = page.locator('svg.oc-map');
+  const initialHeight = await readSvgHeight(svg);
+  expect(initialHeight).toBeLessThan(700);
+  await expectSvgBox(svg, width, initialHeight);
+
+  await mounted.evaluate(({ map, spec }) => map.update({ ...spec, height: 700 }));
+  await expectSvgBox(svg, width, 700);
+
+  await mounted.evaluate(({ map, spec }) => map.update(spec));
+  await expectSvgBox(svg, width, initialHeight);
+});
+
+test('tile map returns to its initial height on a min-height host', async ({ page }) => {
+  const mounted = await mountTileMap(page, { minHeight: 400, autoResize: false });
+  const svg = page.locator('svg.oc-tilemap');
+  const initialHeight = await readSvgHeight(svg);
+  expect(initialHeight).toBeLessThan(700);
+  await expectSvgBox(svg, width, initialHeight);
+
+  await mounted.evaluate(({ map, spec }) => map.update({ ...spec, height: 700 }));
+  await expectSvgBox(svg, width, 700);
+
+  await mounted.evaluate(({ map, spec }) => map.update(spec));
+  await expectSvgBox(svg, width, initialHeight);
+});
+
 test('map adds and removes a spec height on the same auto-height host', async ({ page }) => {
   const mounted = await mountMap(page);
   const svg = page.locator('svg.oc-map');
@@ -100,23 +199,7 @@ test('map adds and removes a spec height on the same auto-height host', async ({
 });
 
 test('tile map returns to its auto budget after removing the spec size', async ({ page }) => {
-  const mounted = await page.evaluateHandle(
-    async ({ vanillaUrl, width }) => {
-      const { createTileMap }: typeof Vanilla = await import(vanillaUrl);
-      const host = document.createElement('div');
-      host.style.cssText = `width:${width}px;height:auto`;
-      document.body.append(host);
-      const spec: TileMapSpec = {
-        type: 'tilemap',
-        data: { CA: 10, OR: 20 },
-        chrome: { title: 'Population by state' },
-        animation: false,
-      };
-      const map = createTileMap(host, spec);
-      return { map, spec };
-    },
-    { vanillaUrl, width },
-  );
+  const mounted = await mountTileMap(page);
   const svg = page.locator('svg.oc-tilemap');
   const autoHeight = await mounted.evaluate(({ map }) => map.layout.height);
   expect(autoHeight).toBeGreaterThan(0);

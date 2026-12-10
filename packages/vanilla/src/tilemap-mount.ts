@@ -37,6 +37,7 @@ import {
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
+import { createMapHostHeight } from './map-host-height';
 import {
   createFontWatch,
   createMeasureText,
@@ -249,6 +250,7 @@ export function createTileMap(
   // an explicit box we must fit inside. Re-reading this after the first paint
   // would just measure our own SVG, so the value has to latch.
   let isAutoHeight: boolean | null = null;
+  const mapHostHeight = createMapHostHeight(container);
 
   // Set when webfonts have loaded and a recompile is owed. The next render()
   // that recompiles flips data-oc-fonts-state to 'ready' and clears this, so
@@ -286,6 +288,7 @@ export function createTileMap(
     if (isAutoHeight === null && (rect.width > 0 || rect.height > 0)) {
       isAutoHeight = rect.height === 0 && rect.width > 0;
     }
+    const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
 
     // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
     if (typeof candidate.height === 'number') return { width, height: candidate.height };
@@ -294,9 +297,9 @@ export function createTileMap(
     // content height from whatever we pass, so handing it the container's own
     // height keeps the SVG inside its box instead of overflowing onto whatever
     // sits below it.
-    if (isAutoHeight === false && rect.height > 0) {
+    if (hostHeight > 0) {
       // The playback controls strip sits below the SVG, inside the host's box.
-      return { width, height: Math.max(rect.height - playback.stripHeight(candidate), 100) };
+      return { width, height: Math.max(hostHeight - playback.stripHeight(candidate), 100) };
     }
 
     // Auto-height host: pick our own budget. The compiler derives its own tight
@@ -306,10 +309,11 @@ export function createTileMap(
     // the grid after chrome, so give it a height budget sized to a comfortable
     // target tile instead — the map then grows taller as needed rather than
     // shrinking the tiles.
-    if (width >= BREAKPOINT_MEDIUM_MAX) {
-      return { width, height: width };
+    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    if (budgetWidth >= BREAKPOINT_MEDIUM_MAX) {
+      return { width, height: budgetWidth };
     }
-    const targetTile = pickTargetTileSize(width);
+    const targetTile = pickTargetTileSize(budgetWidth);
     const height =
       targetTile * TILEMAP_GRID_ROWS +
       TILEMAP_TILE_GAP * (TILEMAP_GRID_ROWS - 1) +
@@ -501,6 +505,7 @@ export function createTileMap(
       spec: currentSpec,
       darkMode: resolveDarkMode(options?.darkMode),
     });
+    mapHostHeight.rendered(currentLayout.height, playback.stripHeight(currentSpec));
 
     // Wire interactions
     cleanupTooltipEvents = wireTooltipAndInteraction(newSvg, currentLayout);
