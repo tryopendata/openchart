@@ -67,6 +67,7 @@ import {
   type GeoMapCameraOptions,
   resolveMapZoom,
 } from './map-camera';
+import { createMapHostHeight } from './map-host-height';
 import { renderMapGraphic } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
@@ -489,6 +490,7 @@ export function createGeoMap(
   // ---------------------------------------------------------------------------
 
   let isAutoHeight: boolean | null = null;
+  const mapHostHeight = createMapHostHeight(container);
 
   function getContainerDimensions(candidate = currentSpec): { width: number; height: number } {
     const rect = layoutSize(container);
@@ -497,19 +499,21 @@ export function createGeoMap(
     if (isAutoHeight === null && (rect.width > 0 || rect.height > 0)) {
       isAutoHeight = rect.height === 0 && rect.width > 0;
     }
+    const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
 
     // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
     if (typeof candidate.height === 'number') return { width, height: candidate.height };
 
     // Explicit host height is a hard budget: return it as-is so the
     // compiler keeps the SVG inside its box.
-    if (isAutoHeight === false && rect.height > 0) {
+    if (hostHeight > 0) {
       // The playback controls strip sits below the SVG, inside the host's box.
-      return { width, height: Math.max(rect.height - playback.stripHeight(candidate), 100) };
+      return { width, height: Math.max(hostHeight - playback.stripHeight(candidate), 100) };
     }
 
     // Auto-height host: pick our own budget.
-    return { width, height: Math.round(width * 0.625) };
+    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    return { width, height: Math.round(budgetWidth * 0.625) };
   }
 
   function compile(candidate = currentSpec, measure = measureText): GeoMapLayout {
@@ -1088,6 +1092,7 @@ export function createGeoMap(
       spec: currentSpec,
       darkMode: resolveDarkMode(appearance.darkMode),
     });
+    mapHostHeight.rendered(currentLayout.height, playback.stripHeight(currentSpec));
     const labelDesc = graphic.querySelector('desc[data-geo-label-inventory]');
     if (labelDesc) {
       graphic.removeAttribute('aria-describedby');
