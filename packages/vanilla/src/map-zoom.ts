@@ -23,6 +23,7 @@ import { createRenderContext } from './render-context';
  */
 
 import type { GeoMapLayout } from '@opendata-ai/openchart-core';
+import { svgLayoutTransform } from './layout-size';
 import {
   clampMapCamera,
   ensureMapClip,
@@ -607,10 +608,19 @@ export function createMapZoomController(
     hint = null;
   }
 
-  /** Pin the overlay to the map area, in % so it tracks the SVG's scaling. */
-  function placeOverlay(layout: GeoMapLayout): void {
+  /** Pin the controls to the SVG's map area. */
+  function placeOverlay(layout: GeoMapLayout, svg: SVGSVGElement): void {
     if (!overlay || !layout.width || !layout.height) return;
     const { area, width, height } = layout;
+    // An authored size can make the SVG and its host different sizes.
+    if (svg.style.width || svg.style.height) {
+      const { x, y, scaleX, scaleY } = svgLayoutTransform(svg, container);
+      overlay.style.left = `${x + area.x * scaleX}px`;
+      overlay.style.top = `${y + area.y * scaleY}px`;
+      overlay.style.width = `${area.width * scaleX}px`;
+      overlay.style.height = `${area.height * scaleY}px`;
+      return;
+    }
     overlay.style.left = `${(area.x / width) * 100}%`;
     overlay.style.top = `${(area.y / height) * 100}%`;
     overlay.style.width = `${(area.width / width) * 100}%`;
@@ -636,7 +646,7 @@ export function createMapZoomController(
     );
     ensureMapClip(svg, layout, clipId);
     ensureOverlay(cfg.controls);
-    placeOverlay(layout);
+    placeOverlay(layout, svg);
     if (restoreFocus) (host.getFocusTarget?.() ?? svg).focus({ preventScroll: true });
     onCamera();
   }

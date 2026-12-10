@@ -287,6 +287,9 @@ export function createTileMap(
       isAutoHeight = rect.height === 0 && rect.width > 0;
     }
 
+    // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
+    if (typeof candidate.height === 'number') return { width, height: candidate.height };
+
     // An explicit host height is a hard budget: the compiler derives a tight
     // content height from whatever we pass, so handing it the container's own
     // height keeps the SVG inside its box instead of overflowing onto whatever
@@ -487,6 +490,9 @@ export function createTileMap(
       context: createRenderContext({ ids: pageIdScope, navigable: true }),
       animate,
     });
+    // Keep authored dimensions in CSS pixels as well as in the viewBox.
+    if (typeof currentSpec.width === 'number') newSvg.style.width = `${currentLayout.width}px`;
+    if (typeof currentSpec.height === 'number') newSvg.style.height = `${currentLayout.height}px`;
     container.appendChild(newSvg);
     svgElement = newSvg;
     playback.render({
