@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.16.1](https://github.com/tryopendata/openchart/compare/core-v9.16.0...core-v9.16.1) (2026-12-10)
+
+### Fixed
+
+- A chart host with its own height and a smaller `min-height` (`height: 500px; min-height: 300px`, or a stretched flex or grid item) keeps its full height on `setTheme`, `update` and resize instead of dropping to the `min-height`. A `box-sizing: border-box` host's `min-height` no longer counts its padding and border as chart height. Maps got the same fix in 9.16.0.
+- Chart, layer and race specs reject a non-positive or non-finite `width` or `height` with a validation error at `/width` or `/height` (or the layer's own path), as map and tile map specs do. Previously a `width: 0` or `height: -1` compiled silently.
+- Graph attribution footers wrap with the same text measurement that sized them, so at narrow widths a multi-line brand no longer overflows its box and clips its last line.
+
 ## [9.16.0](https://github.com/tryopendata/openchart/compare/core-v9.15.1...core-v9.16.0) (2026-12-10)
 
 ### Added
