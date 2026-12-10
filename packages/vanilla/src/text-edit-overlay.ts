@@ -1,3 +1,4 @@
+import { layoutScale, svgLayoutTransform } from './layout-size';
 /**
  * Text edit overlay: creates a positioned textarea over an SVG text element
  * for inline editing. Handles commit (Enter), cancel (Escape), and
@@ -20,19 +21,6 @@ export interface TextEditOverlayConfig {
 }
 
 /**
- * Get the viewBox-to-pixel scale factors for an SVG element.
- * Same approach used by the drag handlers in mount.ts.
- */
-function getScale(svg: SVGSVGElement): { scaleX: number; scaleY: number } {
-  const viewBox = svg.viewBox?.baseVal;
-  const svgRect = svg.getBoundingClientRect();
-  return {
-    scaleX: viewBox?.width && svgRect.width ? svgRect.width / viewBox.width : 1,
-    scaleY: viewBox?.height && svgRect.height ? svgRect.height / viewBox.height : 1,
-  };
-}
-
-/**
  * Read computed font styles from an SVG text element and map them to CSS.
  */
 function getTextStyles(
@@ -42,9 +30,9 @@ function getTextStyles(
   fontFamily: string;
   fontSize: string;
   fontWeight: string;
+  letterSpacing: string;
   color: string;
   textAlign: string;
-  lineHeight: string;
 } {
   const computed = window.getComputedStyle(targetElement);
 
@@ -56,6 +44,8 @@ function getTextStyles(
 
   const fontFamily = targetElement.getAttribute('font-family') ?? computed.fontFamily ?? 'inherit';
   const fontWeight = targetElement.getAttribute('font-weight') ?? computed.fontWeight ?? '400';
+  const tracking = Number.parseFloat(computed.letterSpacing);
+  const letterSpacing = Number.isFinite(tracking) ? `${tracking * scale.scaleX}px` : 'normal';
 
   // Get fill color from inline style or attribute
   const fill =
@@ -74,9 +64,9 @@ function getTextStyles(
     fontFamily,
     fontSize: `${pixelFontSize}px`,
     fontWeight,
+    letterSpacing,
     color: fill,
     textAlign,
-    lineHeight: '1.3',
   };
 }
 
@@ -86,20 +76,24 @@ function getTextStyles(
  */
 function computePosition(
   targetElement: SVGElement,
-  svg: SVGSVGElement,
   container: HTMLElement,
 ): { top: number; left: number; width: number; height: number } {
-  const bbox = (targetElement as SVGGraphicsElement).getBBox();
-  const scale = getScale(svg);
-  const svgRect = svg.getBoundingClientRect();
+  const bbox = targetElement.getBoundingClientRect();
   const containerRect = container.getBoundingClientRect();
+  const scale = layoutScale(container);
 
-  // SVG viewBox coords -> pixel coords relative to the container
   const padding = 4;
-  const left = bbox.x * scale.scaleX + (svgRect.left - containerRect.left) - padding;
-  const top = bbox.y * scale.scaleY + (svgRect.top - containerRect.top) - padding;
-  const width = bbox.width * scale.scaleX + padding * 2;
-  const height = bbox.height * scale.scaleY + padding * 2;
+  const left =
+    (bbox.left - containerRect.left) / scale.x -
+    container.clientLeft +
+    container.scrollLeft -
+    padding;
+  const top =
+    (bbox.top - containerRect.top) / scale.y - container.clientTop + container.scrollTop - padding;
+  // The textarea needs room for its horizontal padding, border and caret
+  // as well as the glyphs, otherwise a title can wrap as it enters edit mode.
+  const width = bbox.width / scale.x + 12;
+  const height = bbox.height / scale.y + padding * 2;
 
   return {
     top: Math.max(0, top),
@@ -109,6 +103,76 @@ function computePosition(
   };
 }
 
+const editorStyle = {
+  position: 'absolute',
+  lineHeight: '1.3',
+  padding: '2px 4px',
+  margin: '0',
+  border: '1px solid rgba(79, 70, 229, 0.4)',
+  borderRadius: '3px',
+  outline: 'none',
+  resize: 'none',
+  overflow: 'hidden',
+  boxSizing: 'border-box',
+  zIndex: '10000',
+  WebkitAppearance: 'none',
+  appearance: 'none',
+};
+
+function attachEditor(
+  container: HTMLElement,
+  textarea: HTMLTextAreaElement,
+  onCommit: (text: string) => void,
+  onCancel: () => void,
+  onDestroy?: () => void,
+): () => void {
+  const position = container.style.position;
+  const containerWasStatic = getComputedStyle(container).position === 'static';
+  if (containerWasStatic) container.style.position = 'relative';
+  container.appendChild(textarea);
+  textarea.focus();
+
+  let destroyed = false;
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    textarea.removeEventListener('keydown', handleKeyDown);
+    document.removeEventListener('mousedown', handleClickOutside);
+    if (containerWasStatic) container.style.position = position;
+    textarea.remove();
+    onDestroy?.();
+  }
+
+  function commit() {
+    if (destroyed) return;
+    const text = textarea.value;
+    destroy();
+    onCommit(text);
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      commit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      destroy();
+      onCancel();
+    }
+  }
+
+  function handleClickOutside(event: MouseEvent) {
+    if (!textarea.contains(event.target as Node)) commit();
+  }
+
+  textarea.addEventListener('keydown', handleKeyDown);
+  // The pointer event that opened the editor should leave it open.
+  requestAnimationFrame(() => {
+    if (!destroyed) document.addEventListener('mousedown', handleClickOutside);
+  });
+  return destroy;
+}
+
 /**
  * Create an inline text editing overlay positioned over an SVG text element.
  * Returns an object with a `destroy()` method to clean up.
@@ -116,139 +180,45 @@ function computePosition(
 export function createTextEditOverlay(config: TextEditOverlayConfig): { destroy: () => void } {
   const { container, svg, targetElement, currentText, onCommit, onCancel } = config;
 
-  let destroyed = false;
-
   // Hide the underlying SVG text element (not display:none to preserve layout)
   const originalOpacity = targetElement.getAttribute('opacity');
   targetElement.setAttribute('opacity', '0');
 
   // Compute position and styles
-  const scale = getScale(svg);
+  const scale = svgLayoutTransform(svg, container);
   const styles = getTextStyles(targetElement, scale);
-  const position = computePosition(targetElement, svg, container);
+  const position = computePosition(targetElement, container);
 
   // Create the textarea
   const textarea = document.createElement('textarea');
   textarea.value = currentText;
 
-  // Ensure container is positioned so absolute children work
-  const containerPosition = window.getComputedStyle(container).position;
-  const containerWasStatic = containerPosition === 'static';
-  if (containerWasStatic) {
-    container.style.position = 'relative';
-  }
-
-  // Style the textarea to match the SVG text
-  Object.assign(textarea.style, {
-    position: 'absolute',
+  Object.assign(textarea.style, editorStyle, styles, {
     top: `${position.top}px`,
     left: `${position.left}px`,
     width: `${position.width}px`,
     minHeight: `${position.height}px`,
-    fontFamily: styles.fontFamily,
-    fontSize: styles.fontSize,
-    fontWeight: styles.fontWeight,
-    color: styles.color,
-    textAlign: styles.textAlign,
-    lineHeight: styles.lineHeight,
-    padding: '2px 4px',
-    margin: '0',
-    border: '1px solid rgba(79, 70, 229, 0.4)', // intentionally 0.4, not --oc-editable-hover (0.35)
-    borderRadius: '3px',
     background: 'rgba(255, 255, 255, 0.95)',
-    outline: 'none',
-    resize: 'none',
-    overflow: 'hidden',
-    boxSizing: 'border-box',
-    zIndex: '10000',
-    // Remove default textarea appearance
-    WebkitAppearance: 'none',
-    appearance: 'none',
-  } as Record<string, string>);
-
-  container.appendChild(textarea);
-
-  // Auto-select all text
-  textarea.focus();
-  textarea.select();
-
-  // Cleanup function
-  function destroy(): void {
-    if (destroyed) return;
-    destroyed = true;
-
-    // Restore SVG text visibility
-    if (originalOpacity !== null) {
-      targetElement.setAttribute('opacity', originalOpacity);
-    } else {
-      targetElement.removeAttribute('opacity');
-    }
-
-    // Remove event listeners
-    textarea.removeEventListener('keydown', handleKeyDown);
-    document.removeEventListener('mousedown', handleClickOutside);
-    resizeObserver.disconnect();
-
-    // Restore container position if we changed it
-    if (containerWasStatic) {
-      container.style.position = '';
-    }
-
-    // Remove the textarea
-    if (textarea.parentNode) {
-      textarea.parentNode.removeChild(textarea);
-    }
-  }
-
-  function commit(): void {
-    if (destroyed) return;
-    const newText = textarea.value;
-    destroy();
-    onCommit(newText);
-  }
-
-  function cancel(): void {
-    if (destroyed) return;
-    destroy();
-    onCancel();
-  }
-
-  // Keyboard handling
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      commit();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      cancel();
-    }
-  };
-
-  textarea.addEventListener('keydown', handleKeyDown);
-
-  // Click outside to commit
-  const handleClickOutside = (e: MouseEvent) => {
-    if (!textarea.contains(e.target as Node)) {
-      commit();
-    }
-  };
-
-  // Delay attaching click-outside so the current click event doesn't trigger it
-  requestAnimationFrame(() => {
-    if (!destroyed) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
   });
 
   // Reposition on container resize
   const resizeObserver = new ResizeObserver(() => {
-    if (destroyed) return;
-    const newPosition = computePosition(targetElement, svg, container);
+    if (!textarea.isConnected) return;
+    const newPosition = computePosition(targetElement, container);
     textarea.style.top = `${newPosition.top}px`;
     textarea.style.left = `${newPosition.left}px`;
     textarea.style.width = `${newPosition.width}px`;
     textarea.style.minHeight = `${newPosition.height}px`;
+    const styles = getTextStyles(targetElement, svgLayoutTransform(svg, container));
+    textarea.style.fontSize = styles.fontSize;
+    textarea.style.letterSpacing = styles.letterSpacing;
   });
+  const destroy = attachEditor(container, textarea, onCommit, onCancel, () => {
+    if (originalOpacity === null) targetElement.removeAttribute('opacity');
+    else targetElement.setAttribute('opacity', originalOpacity);
+    resizeObserver.disconnect();
+  });
+  textarea.select();
   resizeObserver.observe(container);
 
   return { destroy };
@@ -271,15 +241,10 @@ export function createTextEditOverlayAtPosition(config: TextEditOverlayAtPositio
 } {
   const { container, svg, position, onCommit, onCancel } = config;
 
-  let destroyed = false;
-
-  const scale = getScale(svg);
-  const svgRect = svg.getBoundingClientRect();
-  const containerRect = container.getBoundingClientRect();
-
+  const { x, y, scaleX, scaleY } = svgLayoutTransform(svg, container);
   const padding = 4;
-  const left = position.x * scale.scaleX + (svgRect.left - containerRect.left) - padding;
-  const top = position.y * scale.scaleY + (svgRect.top - containerRect.top) - padding;
+  const left = position.x * scaleX + x - padding;
+  const top = position.y * scaleY + y - padding;
 
   const computedStyle = window.getComputedStyle(svg);
   const fontFamily = computedStyle.getPropertyValue('--oc-font-family').trim() || 'inherit';
@@ -287,20 +252,13 @@ export function createTextEditOverlayAtPosition(config: TextEditOverlayAtPositio
     computedStyle.getPropertyValue('--oc-text-color').trim() || computedStyle.color || '#333';
   const surfaceColor =
     computedStyle.getPropertyValue('--oc-surface-color').trim() || 'rgba(255, 255, 255, 0.95)';
-  const fontSize = 13 * scale.scaleY;
+  const fontSize = 13 * scaleY;
 
   const textarea = document.createElement('textarea');
   textarea.value = '';
   textarea.placeholder = 'Type annotation text...';
 
-  const containerPosition = window.getComputedStyle(container).position;
-  const containerWasStatic = containerPosition === 'static';
-  if (containerWasStatic) {
-    container.style.position = 'relative';
-  }
-
-  Object.assign(textarea.style, {
-    position: 'absolute',
+  Object.assign(textarea.style, editorStyle, {
     top: `${Math.max(0, top)}px`,
     left: `${Math.max(0, left)}px`,
     width: '160px',
@@ -310,80 +268,18 @@ export function createTextEditOverlayAtPosition(config: TextEditOverlayAtPositio
     fontWeight: '400',
     color: textColor,
     textAlign: 'left',
-    lineHeight: '1.3',
-    padding: '2px 4px',
-    margin: '0',
-    border: '1px solid rgba(79, 70, 229, 0.4)',
-    borderRadius: '3px',
     background: surfaceColor,
-    outline: 'none',
-    resize: 'none',
-    overflow: 'hidden',
-    boxSizing: 'border-box',
-    zIndex: '10000',
-    WebkitAppearance: 'none',
-    appearance: 'none',
-  } as Record<string, string>);
-
-  container.appendChild(textarea);
-  textarea.focus();
-
-  function destroy(): void {
-    if (destroyed) return;
-    destroyed = true;
-
-    textarea.removeEventListener('keydown', handleKeyDown);
-    document.removeEventListener('mousedown', handleClickOutside);
-
-    if (containerWasStatic) {
-      container.style.position = '';
-    }
-
-    if (textarea.parentNode) {
-      textarea.parentNode.removeChild(textarea);
-    }
-  }
-
-  function commit(): void {
-    if (destroyed) return;
-    const text = textarea.value.trim();
-    destroy();
-    if (text) {
-      onCommit(text);
-    } else {
-      onCancel();
-    }
-  }
-
-  function cancel(): void {
-    if (destroyed) return;
-    destroy();
-    onCancel();
-  }
-
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      commit();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      cancel();
-    }
-  };
-
-  textarea.addEventListener('keydown', handleKeyDown);
-
-  const handleClickOutside = (e: MouseEvent) => {
-    if (!textarea.contains(e.target as Node)) {
-      commit();
-    }
-  };
-
-  requestAnimationFrame(() => {
-    if (!destroyed) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
   });
 
+  const destroy = attachEditor(
+    container,
+    textarea,
+    (value) => {
+      const text = value.trim();
+      if (text) onCommit(text);
+      else onCancel();
+    },
+    onCancel,
+  );
   return { destroy };
 }

@@ -10,6 +10,7 @@
  */
 
 import type { ChartEventHandlers, TooltipContent } from '@opendata-ai/openchart-core';
+import { layoutScale } from '../layout-size';
 import type { TooltipManager } from '../tooltip';
 import type { ScatterCanvasLayer } from './layer';
 
@@ -20,7 +21,7 @@ const HIT_TOLERANCE_TOUCH = 24;
 
 export interface CanvasInteractionOptions {
   layer: ScatterCanvasLayer;
-  /** The chart SVG. Coordinates are reported relative to its box, matching SVG mode. */
+  /** The chart SVG, mounted in the same container as the canvas. */
   svg: SVGElement;
   tooltipDescriptors: Map<string, TooltipContent>;
   tooltipManager: TooltipManager;
@@ -41,42 +42,35 @@ export function wireCanvasInteractions({
   const canvas = layer.canvas;
   const state = layer.state;
 
-  /**
-   * Cached element boxes.
-   *
-   * `getBoundingClientRect()` forces layout, and reading two of them on every
-   * `pointermove` is exactly the per-event cost this layer exists to avoid.
-   * Neither box moves on its own: a container resize tears the layer down and
-   * `render()` rebuilds it, so within one layer's life the boxes shift only
-   * when the page moves underneath them. Invalidate on scroll (capture phase,
-   * so ancestor scroll containers count), on resize, and on `pointerenter` —
-   * a layout shift with no scroll and no resize (content above the chart
-   * expanding, a font loading) still moves the boxes, and starting each hover
-   * session with a fresh measurement bounds that staleness to mid-hover
-   * shifts. Re-measure lazily on the next event that needs a box.
-   */
-  let svgRect: DOMRect | null = null;
-  let canvasRect: DOMRect | null = null;
-  const invalidateRects = (): void => {
-    svgRect = null;
-    canvasRect = null;
+  // The layer paints at its authored CSS size, independently of backing DPI.
+  const width = parseFloat(canvas.style.width);
+  const height = parseFloat(canvas.style.height);
+  const container = svg.parentElement ?? svg;
+
+  let canvasRect: DOMRect | undefined;
+  const invalidateRect = () => {
+    canvasRect = undefined;
   };
 
-  /**
-   * Container-relative coordinates. `tooltip-events.ts` measures against the SVG
-   * box and the tooltip manager positions inside the same container, so the
-   * canvas must use the same origin — not its own rect, which can differ if the
-   * SVG scales with the container.
-   */
-  function toLocal(e: PointerEvent): { x: number; y: number } {
-    if (!svgRect) svgRect = svg.getBoundingClientRect();
-    return { x: e.clientX - svgRect.left, y: e.clientY - svgRect.top };
+  function toCanvas(e: PointerEvent): { x: number; y: number } {
+    // The canvas is the event target. Its native offsets are in CSS layout
+    // pixels even when a transform moves it without a resize or pointerenter.
+    if (e.target === canvas && Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY)) {
+      return { x: e.offsetX, y: e.offsetY };
+    }
+    const rect = (canvasRect ??= canvas.getBoundingClientRect());
+    return {
+      x: (e.clientX - rect.left) * (rect.width && width ? width / rect.width : 1),
+      y: (e.clientY - rect.top) * (rect.height && height ? height / rect.height : 1),
+    };
   }
 
-  /** Layout-space coordinates for hit testing (the canvas is 1:1 with layout). */
-  function toCanvas(e: PointerEvent): { x: number; y: number } {
-    if (!canvasRect) canvasRect = canvas.getBoundingClientRect();
-    return { x: e.clientX - canvasRect.left, y: e.clientY - canvasRect.top };
+  function toLocal(e: PointerEvent) {
+    const rect = container.getBoundingClientRect();
+    const scale = layoutScale(container);
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    return { x: x / scale.x, y: y / scale.y };
   }
 
   function tolerance(e: PointerEvent): number {
@@ -113,15 +107,17 @@ export function wireCanvasInteractions({
       return;
     }
 
-    const local = toLocal(e);
     const content = tooltipDescriptors.get(state.marks.markIds[hit.index]);
-    if (content) tooltipManager.show(content, local.x, local.y);
+    if (content) {
+      const rect = container.getBoundingClientRect();
+      tooltipManager.show(content, e.clientX - rect.left, e.clientY - rect.top);
+    }
 
     const changed = state.hoverIndex !== hit.index;
     if (changed) {
       state.hoverIndex = hit.index;
       layer.scheduleRepaint();
-      options?.onMarkHover?.(markPayload(hit.index, local, e));
+      options?.onMarkHover?.(markPayload(hit.index, toLocal(e), e));
     }
   };
 
@@ -146,18 +142,16 @@ export function wireCanvasInteractions({
   canvas.addEventListener('pointermove', handlePointerMove);
   canvas.addEventListener('pointerdown', handlePointerDown);
   canvas.addEventListener('pointerleave', handlePointerLeave);
-  canvas.addEventListener('pointerenter', invalidateRects);
-  // Capture phase: a scroll in any ancestor moves our boxes, and scroll events
-  // from those do not bubble.
-  window.addEventListener('scroll', invalidateRects, true);
-  window.addEventListener('resize', invalidateRects);
+  canvas.addEventListener('pointerenter', invalidateRect);
+  window.addEventListener('scroll', invalidateRect, true);
+  window.addEventListener('resize', invalidateRect);
 
   return () => {
     canvas.removeEventListener('pointermove', handlePointerMove);
     canvas.removeEventListener('pointerdown', handlePointerDown);
     canvas.removeEventListener('pointerleave', handlePointerLeave);
-    canvas.removeEventListener('pointerenter', invalidateRects);
-    window.removeEventListener('scroll', invalidateRects, true);
-    window.removeEventListener('resize', invalidateRects);
+    canvas.removeEventListener('pointerenter', invalidateRect);
+    window.removeEventListener('scroll', invalidateRect, true);
+    window.removeEventListener('resize', invalidateRect);
   };
 }

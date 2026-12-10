@@ -1,3 +1,4 @@
+import { layoutSize } from './layout-size';
 import { createRenderContext, pageIdScope } from './render-context';
 /**
  * TileMap mount API: the main entry point for vanilla JS tilemap usage.
@@ -279,7 +280,7 @@ export function createTileMap(
   // ---------------------------------------------------------------------------
 
   function getContainerDimensions(candidate = currentSpec): { width: number; height: number } {
-    const rect = container.getBoundingClientRect();
+    const rect = layoutSize(container);
     const width = Math.max(rect.width || 600, 100);
 
     if (isAutoHeight === null && (rect.width > 0 || rect.height > 0)) {
@@ -339,14 +340,10 @@ export function createTileMap(
    * Show `content()` at the pointer, and keep showing the hovered tile's current content
    * there as playback moves the period.
    */
-  function showTooltipAt(
-    svg: SVGSVGElement,
-    content: () => TooltipContent | undefined,
-    event: MouseEvent,
-  ): void {
-    const svgRect = svg.getBoundingClientRect();
-    const x = event.clientX - svgRect.left;
-    const y = event.clientY - svgRect.top;
+  function showTooltipAt(content: () => TooltipContent | undefined, event: MouseEvent): void {
+    const containerRect = container.getBoundingClientRect();
+    const x = event.clientX - containerRect.left;
+    const y = event.clientY - containerRect.top;
     refreshHoveredTooltip = () => {
       const shown = content();
       if (shown && tooltipManager && options?.tooltip !== false) tooltipManager.show(shown, x, y);
@@ -386,7 +383,7 @@ export function createTileMap(
         const mouseEvent = e as MouseEvent;
         tilesGroup?.classList.add('oc-hover-active');
         el.classList.add('oc-tilemap-tile--hover');
-        showTooltipAt(svg, tooltipContent, mouseEvent);
+        showTooltipAt(tooltipContent, mouseEvent);
         if (tile) {
           options?.onTileHover?.({
             stateCode: tile.stateCode,
@@ -398,7 +395,7 @@ export function createTileMap(
       };
 
       const handleMouseMove = (e: Event) => {
-        showTooltipAt(svg, tooltipContent, e as MouseEvent);
+        showTooltipAt(tooltipContent, e as MouseEvent);
       };
 
       const handleMouseLeave = () => {

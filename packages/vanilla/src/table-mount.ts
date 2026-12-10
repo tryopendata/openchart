@@ -1,3 +1,4 @@
+import { layoutSize } from './layout-size';
 import { applyPriorityTable, syncOpenDisclosureRows } from './table-responsive';
 /**
  * Table mount API: the main entry point for vanilla JS table usage.
@@ -325,7 +326,7 @@ export function createTable(
   }
 
   function getContainerDimensions(): { width: number; height: number } {
-    const rect = container.getBoundingClientRect();
+    const rect = layoutSize(container);
     return {
       width: Math.max(rect.width || 600, 100),
       height: Math.max(rect.height || 400, 100),

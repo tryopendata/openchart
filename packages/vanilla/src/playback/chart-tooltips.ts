@@ -72,7 +72,7 @@ export function wirePlaybackTooltips(options: PlaybackTooltipOptions): PlaybackT
   function hoverAt(element: Element, clientX: number, clientY: number) {
     const key = element.getAttribute('data-key');
     if (!key) return;
-    const box = svg.getBoundingClientRect();
+    const box = (svg.parentElement ?? svg).getBoundingClientRect();
     const enters = hovered?.element !== element;
     show({ element, key, x: clientX - box.left, y: clientY - box.top });
     if (enters) emphasis?.setMark(element);

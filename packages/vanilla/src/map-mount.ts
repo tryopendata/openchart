@@ -1,5 +1,6 @@
 import type { GeoLabelAffine, GeoLabelOverlay } from '@opendata-ai/openchart-core';
 import { type ReaderHostEvent, registerReaderHost } from './interactions/reader-arbitration';
+import { layoutScale, layoutSize } from './layout-size';
 import {
   createMapLabelInventory,
   type LabelInventoryOptions,
@@ -490,7 +491,7 @@ export function createGeoMap(
   let isAutoHeight: boolean | null = null;
 
   function getContainerDimensions(candidate = currentSpec): { width: number; height: number } {
-    const rect = container.getBoundingClientRect();
+    const rect = layoutSize(container);
     const width = Math.max(rect.width || 600, 100);
 
     if (isAutoHeight === null && (rect.width > 0 || rect.height > 0)) {
@@ -539,15 +540,12 @@ export function createGeoMap(
    * Show `content()` at the pointer, and keep showing the hovered mark's current content
    * there as playback moves the period.
    */
-  function showTooltipAt(
-    svg: SVGSVGElement,
-    content: () => TooltipContent | undefined,
-    event: MouseEvent,
-  ): void {
-    const svgRect = svg.getBoundingClientRect();
-    const x = event.clientX - svgRect.left;
-    const y = event.clientY - svgRect.top;
-    tooltipAnchor = { x, y };
+  function showTooltipAt(content: () => TooltipContent | undefined, event: MouseEvent): void {
+    const rect = container.getBoundingClientRect();
+    const scale = layoutScale(container);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    tooltipAnchor = { x: x / scale.x, y: y / scale.y };
     refreshHoveredTooltip = () => {
       const shown = content();
       if (shown && tooltipManager && options?.tooltip !== false) tooltipManager.show(shown, x, y);
@@ -592,11 +590,12 @@ export function createGeoMap(
           hovered.viewId,
     );
     if (!next) return;
-    const svgRect = svgElement.getBoundingClientRect();
+    const rect = container.getBoundingClientRect();
+    const scale = layoutScale(container);
     next.dispatchEvent(
       new MouseEvent('mouseenter', {
-        clientX: hovered.anchor.x + svgRect.left,
-        clientY: hovered.anchor.y + svgRect.top,
+        clientX: hovered.anchor.x * scale.x + rect.left,
+        clientY: hovered.anchor.y * scale.y + rect.top,
       }),
     );
   }
@@ -631,7 +630,7 @@ export function createGeoMap(
         // the node on every pointer event, so presses landed on the group and
         // no click was ever dispatched (#200). Only the tooltip follows.
         if (activeLeave === handleMouseLeave) {
-          showTooltipAt(svg, tooltipContent, e as MouseEvent);
+          showTooltipAt(tooltipContent, e as MouseEvent);
           return;
         }
         activeLeave?.();
@@ -641,7 +640,7 @@ export function createGeoMap(
         // Reparenting a focused SVG node drops native keyboard focus.
         if (document.activeElement !== el) raiseFeature(el, svg);
         el.classList.add('oc-map-feature--hover');
-        showTooltipAt(svg, tooltipContent, mouseEvent);
+        showTooltipAt(tooltipContent, mouseEvent);
         if (feature) {
           options?.onMarkHover?.({
             kind: 'feature',
@@ -654,7 +653,7 @@ export function createGeoMap(
       };
 
       const handleMouseMove = (e: Event) => {
-        showTooltipAt(svg, tooltipContent, e as MouseEvent);
+        showTooltipAt(tooltipContent, e as MouseEvent);
       };
 
       const handleMouseLeave = () => {
@@ -742,7 +741,7 @@ export function createGeoMap(
         const mouseEvent = e as MouseEvent;
         (el as SVGElement & ElementCSSInlineStyle).style.setProperty('cursor', 'pointer');
         (el as SVGElement & ElementCSSInlineStyle).style.setProperty('filter', 'brightness(1.15)');
-        showTooltipAt(svg, tooltipContent, mouseEvent);
+        showTooltipAt(tooltipContent, mouseEvent);
         if (pointMark) {
           options?.onMarkHover?.({
             kind: 'point',
@@ -754,7 +753,7 @@ export function createGeoMap(
       };
 
       const handlePointMouseMove = (e: Event) => {
-        showTooltipAt(svg, tooltipContent, e as MouseEvent);
+        showTooltipAt(tooltipContent, e as MouseEvent);
       };
 
       const handlePointMouseLeave = () => {

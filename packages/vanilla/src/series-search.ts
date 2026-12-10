@@ -1,3 +1,4 @@
+import { svgLayoutTransform } from './layout-size';
 /**
  * Series search combobox: the DOM overlay for the `seriesSearch` spec option.
  *
@@ -359,13 +360,9 @@ export function createSeriesSearch(options: SeriesSearchOptions): SeriesSearchCo
 
       // Layout coords -> pixel coords relative to the container, same
       // viewBox-scale approach as the text edit overlay.
-      const viewBox = (svg as SVGSVGElement).viewBox?.baseVal;
-      const svgRect = svg.getBoundingClientRect();
-      const containerRect = container.getBoundingClientRect();
-      const scaleX = viewBox?.width && svgRect.width ? svgRect.width / viewBox.width : 1;
-      const scaleY = viewBox?.height && svgRect.height ? svgRect.height / viewBox.height : 1;
-      root.style.left = `${band.x * scaleX + (svgRect.left - containerRect.left)}px`;
-      root.style.top = `${band.y * scaleY + (svgRect.top - containerRect.top)}px`;
+      const { x, y, scaleX, scaleY } = svgLayoutTransform(svg as SVGSVGElement, container);
+      root.style.left = `${band.x * scaleX + x}px`;
+      root.style.top = `${band.y * scaleY + y}px`;
       root.style.width = `${band.width * scaleX}px`;
       root.style.height = `${band.height * scaleY}px`;
       root.style.display = 'flex';

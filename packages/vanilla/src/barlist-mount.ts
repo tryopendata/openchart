@@ -1,3 +1,4 @@
+import { layoutSize } from './layout-size';
 import { createRenderContext, pageIdScope } from './render-context';
 /**
  * BarList mount API: the main entry point for vanilla JS barlist usage.
@@ -200,7 +201,7 @@ export function createBarList(
   let renderGen = 0;
 
   function getContainerDimensions(): { width: number; height: number } {
-    const rect = container.getBoundingClientRect();
+    const rect = layoutSize(container);
     return {
       width: Math.max(rect.width || 600, 100),
       height: Math.max(rect.height || 400, 100),
@@ -255,9 +256,9 @@ export function createBarList(
         activeLeave = handleMouseLeave;
         const mouseEvent = e as MouseEvent;
         if (content && tooltipManager && options?.tooltip !== false) {
-          const svgRect = svg.getBoundingClientRect();
-          const x = mouseEvent.clientX - svgRect.left;
-          const y = mouseEvent.clientY - svgRect.top;
+          const containerRect = container.getBoundingClientRect();
+          const x = mouseEvent.clientX - containerRect.left;
+          const y = mouseEvent.clientY - containerRect.top;
           tooltipManager.show(content, x, y);
         }
         if (row) {
@@ -272,9 +273,9 @@ export function createBarList(
       const handleMouseMove = (e: Event) => {
         if (content && tooltipManager && options?.tooltip !== false) {
           const mouseEvent = e as MouseEvent;
-          const svgRect = svg.getBoundingClientRect();
-          const x = mouseEvent.clientX - svgRect.left;
-          const y = mouseEvent.clientY - svgRect.top;
+          const containerRect = container.getBoundingClientRect();
+          const x = mouseEvent.clientX - containerRect.left;
+          const y = mouseEvent.clientY - containerRect.top;
           tooltipManager.show(content, x, y);
         }
       };
