@@ -57,7 +57,7 @@ describe("power plant map", () => {
   it("colors by fuel and carries no shape channel", () => {
     const { spec } = powerPlantMap;
     if (!isGeoMapSpec(spec) || !spec.points) throw new Error("Expected a points layer.");
-    expect(spec.points.color?.field).toBe("fuel");
+    expect(spec.points.color).toMatchObject({ field: "fuel" });
     expect(spec.points.shape).toBeUndefined();
   });
 });
