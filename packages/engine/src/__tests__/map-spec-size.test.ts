@@ -52,10 +52,16 @@ function baseTileMapSpec(extra: Record<string, unknown> = {}): TileMapSpec {
   } as TileMapSpec;
 }
 
+/**
+ * Serialize a layout for the baseline snapshot. Numbers are rounded to 1e-6 px: projection
+ * math differs in the last float digits between platforms (macOS vs Linux CI), which is
+ * noise, not a layout change.
+ */
 function serializeLayout(layout: unknown): string {
   return JSON.stringify(layout, (_key, value) => {
     if (value instanceof Map) return [...value.entries()];
     if (typeof value === 'function') return '[fn]';
+    if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value * 1e6) / 1e6;
     return value;
   });
 }
