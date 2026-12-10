@@ -189,7 +189,7 @@ The duplicate check, the matrix rows and `mark.key` on every frame use these val
 
 ## 3. The frame model
 
-Every frame is produced the same way for all three forms: values come from one matrix, interpolated in value space, and run through scales and a layout that were computed once and frozen. Nothing is compiled per period, and no pixel geometry is interpolated. (An earlier draft compiled one ordinary layout per period and lerped pixels between them. Review showed that path bypasses the gap policy, can't give maps values to color from, and doesn't keep axes and legends still. See `plans/rfc-playback-charts-review.md`, blockers 1 and 2.)
+Every frame is produced the same way for all three forms: values come from one matrix, interpolated in value space, and run through scales and a layout that were computed once and frozen. Nothing is compiled per period, and no pixel geometry is interpolated. (An earlier draft compiled one ordinary layout per period and lerped pixels between them. Review showed that path bypasses the gap policy, can't give maps values to color from, and doesn't keep axes and legends still. See `plans/done/rfc-playback-charts-review.md`, blockers 1 and 2.)
 
 ### 3.1 The matrix is the only source of values
 
@@ -439,7 +439,7 @@ Existing posts to update: `export-a-chart-as-png-svg-or-gif` (playback GIFs) and
 
 ## 8. Review status
 
-The devil's advocate review (`plans/rfc-playback-charts-review.md`) raised two blockers and a set of should-fix and minor items. All are addressed in this revision:
+The devil's advocate review (`plans/done/rfc-playback-charts-review.md`) raised two blockers and a set of should-fix and minor items. All are addressed in this revision:
 
 | Review item | Where |
 | --- | --- |
