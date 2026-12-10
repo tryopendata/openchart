@@ -53,11 +53,14 @@ function boxSize(
       return Math.max(0, borderBox ? rect[key] : rect[key] - padding - border);
     }
 
-    const outer = pixels(value) + (usesBorderBox ? 0 : padding + border);
-    if (borderBox) return outer;
     // The rounded DOM metrics differ by the borders plus any classic scrollbar.
-    const gutter = offset - client - border;
-    return Math.max(0, outer - padding - border - (gutter > 1 ? gutter : 0));
+    const measured = offset - client - border;
+    const gutter = measured > 1 ? measured : 0;
+    // A resolved content-box width already excludes the scrollbar; a
+    // border-box width includes it.
+    const size = pixels(value);
+    if (usesBorderBox) return borderBox ? size : Math.max(0, size - padding - border - gutter);
+    return borderBox ? size + padding + border + gutter : size;
   }
 
   return {

@@ -507,3 +507,49 @@ test('hit testing | graph canvas selects a node at the projected center', async 
     await fixtureGraph.dispose();
   }
 });
+
+test('sizing | a host with a classic scrollbar measures its content box in both box-sizing modes', async ({ page, browserName }) => {
+  // Playwright launches Chromium with --hide-scrollbars, so no gutter exists to measure there.
+  test.skip(browserName === 'chromium', 'headless Chromium draws no classic scrollbars');
+  const layoutUrl = source('packages/vanilla/src/layout-size.ts');
+  const results = await page.evaluate(async ({ layoutUrl, vanillaUrl, bar }) => {
+    const { layoutSize, layoutScale }: typeof import('../../packages/vanilla/src/layout-size') = await import(layoutUrl);
+    const { createChart }: typeof Vanilla = await import(vanillaUrl);
+    const style = document.createElement('style');
+    style.textContent = '.oc-scroll-host::-webkit-scrollbar{width:15px;height:15px;background:#ccc}';
+    document.head.append(style);
+    const out = [];
+    for (const boxSizing of ['content-box', 'border-box']) {
+      const host = document.createElement('div');
+      host.className = 'oc-scroll-host';
+      host.style.cssText = `box-sizing:${boxSizing};width:600px;height:300px;overflow-y:scroll;padding:10px;border:2px solid #000`;
+      const probe = document.createElement('div');
+      probe.style.height = '1px';
+      const chartHost = document.createElement('div');
+      host.append(probe, chartHost);
+      const spacer = document.createElement('div');
+      spacer.style.height = '1000px';
+      host.append(spacer);
+      document.body.append(host);
+      const chart = createChart(chartHost, structuredClone(bar));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      out.push({
+        boxSizing,
+        size: layoutSize(host).width,
+        content: probe.getBoundingClientRect().width,
+        scale: layoutScale(host),
+        viewBox: chartHost.querySelector('svg')?.getAttribute('viewBox')?.split(' ')[2],
+      });
+      chart.destroy();
+    }
+    return out;
+  }, { layoutUrl, vanillaUrl, bar });
+
+  for (const r of results) {
+    // Only meaningful when the engine draws a classic (space-taking) scrollbar.
+    expect(r.content, `${r.boxSizing} has a scrollbar gutter`).toBeLessThan(r.boxSizing === 'content-box' ? 600 : 576);
+    expect(r.size, r.boxSizing).toBeCloseTo(r.content, 1);
+    expect(r.scale, r.boxSizing).toEqual({ x: 1, y: 1 });
+    expect(Number(r.viewBox), r.boxSizing).toBeCloseTo(r.content, 1);
+  }
+});
