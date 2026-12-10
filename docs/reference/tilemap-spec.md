@@ -25,6 +25,8 @@ Every state renders as an equal-size square in a fixed 12x8 grid, so small state
 | `palette`     | `'blue' \| 'green' \| 'orange' \| 'purple' \| 'teal'` | `'blue'`    | Sequential color palette. Quantitative mode only.                               |
 | `colors`      | `Record<string, string>`                              | `undefined` | Category-to-color mapping for categorical tilemaps. When provided, forces categorical mode. |
 | `chrome`      | `Chrome`                                              | `undefined` | Editorial text (title, subtitle, source, byline, footer).                       |
+| `chromeLayout`| `'subtract' \| 'grow'`                                | `'subtract'` | How chrome height interacts with the height budget. `'grow'` adds chrome height on top of the budget. |
+| `width`, `height` | `number`                                          | container size | Fixed render size in pixels (must be positive and finite). Overrides container-derived dimensions; extra height pads and centres the square tile grid. `height` sets the compiled SVG height (excluding any playback controls strip). Tile maps do not read `responsive`. |
 | `legend`      | `LegendConfig`                                        | `undefined` | Legend display configuration. `show: false` hides it.                           |
 | `theme`       | `ThemeConfig`                                         | `undefined` | Theme overrides.                                                                |
 | `watermark`   | `boolean`                                             | `true`      | Whether to show the OpenChart watermark.                                   |

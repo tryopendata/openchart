@@ -48,6 +48,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { interpolateRgb } from 'd3-interpolate';
 import { scaleLinear } from 'd3-scale';
+import { applySpecSize } from '../compile/prepare';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
 import { assertKindType, compileKind } from '../compiler/kind';
@@ -163,9 +164,10 @@ export function compileTileMap(spec: unknown, options: CompileOptions): TileMapL
  */
 export function compileTileMapFrame(
   spec: unknown,
-  options: CompileOptions,
+  optionsInput: CompileOptions,
   scope?: TileMapPlaybackScope,
 ): TileMapLayout {
+  const options = applySpecSize(spec, optionsInput);
   // 1. Expand deprecated top-level sugar (valueFormat -> encoding.value.format)
   // before validation, then validate + normalize via the shared compiler
   // pipeline. Surface any normalize warnings (e.g. "only N of M rows have
@@ -229,16 +231,10 @@ export function compileTileMapFrame(
       ? Math.max(HPAD_COMPACT_MIN, Math.round(theme.spacing.padding * HPAD_COMPACT_FRACTION))
       : theme.spacing.padding;
   // In 'grow' mode the plot keeps the full height budget (chrome is not
-  // subtracted). The returned SVG height is already content-driven (contentHeight
-  // sums chrome.bottomHeight + tile content + padding below), so it grows
-  // naturally when the plot area is taller. Default 'subtract' mode is unchanged.
-  // Read chromeLayout from the raw spec: normalizeTileMapSpec does not carry it
-  // through, and TileMapSpec has no chromeLayout field, so the option default is
-  // the primary control (a user-authored spec.chromeLayout still wins here).
-  const chromeLayout = resolveChromeLayout(
-    spec as { chromeLayout?: 'subtract' | 'grow' } | undefined,
-    options,
-  );
+  // subtracted). The returned SVG height grows naturally when the plot area is
+  // taller. Default 'subtract' mode is unchanged.
+  const chromeLayout = resolveChromeLayout(tilemapSpec, options);
+  const hasExplicitHeight = typeof expandedSpec.height === 'number';
   const fullArea = {
     x: padding,
     y: padding + chrome.topHeight,
@@ -268,6 +264,7 @@ export function compileTileMapFrame(
       isDarkMode,
       watermark,
       chromeLayout,
+      hasExplicitHeight,
     );
   }
   return compileQuantitative(
@@ -279,6 +276,7 @@ export function compileTileMapFrame(
     isDarkMode,
     watermark,
     chromeLayout,
+    hasExplicitHeight,
     (spec.palette === undefined
       ? theme.colors.sequential[theme.colors.defaultSequential]
       : resolveThemeScheme(tilemapSpec.palette, theme)) ?? SEQUENTIAL_PALETTES.blue,
@@ -299,6 +297,7 @@ function compileQuantitative(
   isDarkMode: boolean | undefined,
   watermark: boolean,
   chromeLayout: 'subtract' | 'grow' | 'notes',
+  hasExplicitHeight: boolean,
   paletteStops: string[],
   scope?: TileMapPlaybackScope,
 ): TileMapLayout {
@@ -340,7 +339,10 @@ function compileQuantitative(
   const tilePositions = computeTilePositions(fullArea.width, tileAreaHeight, 5);
 
   const tileGridOffsetX = fullArea.x + (fullArea.width - tilePositions.gridWidth) / 2;
-  const tileGridOffsetY = fullArea.y;
+  const gridBlockHeight = tilePositions.gridHeight + legendGap + legendTotalHeight;
+  const tileGridOffsetY = hasExplicitHeight
+    ? fullArea.y + Math.max(0, fullArea.height - gridBlockHeight) / 2
+    : fullArea.y;
   const legendX = tileGridOffsetX;
   const legendY = tileGridOffsetY + tilePositions.gridHeight + legendGap;
   const legendWidth = tilePositions.gridWidth;
@@ -446,13 +448,11 @@ function compileQuantitative(
   // fullArea.x is the (possibly compact-reduced) padding chosen in compileTileMap;
   // reuse it so contentHeight matches the drawing area exactly.
   const padding = fullArea.x;
+  const contentBottom = hasExplicitHeight
+    ? Math.max(fullArea.y + fullArea.height, tileGridOffsetY + gridBlockHeight)
+    : tileGridOffsetY + gridBlockHeight;
   const contentHeight = growContentHeight(
-    tileGridOffsetY +
-      tilePositions.gridHeight +
-      legendGap +
-      legendTotalHeight +
-      chrome.bottomHeight +
-      padding,
+    contentBottom + chrome.bottomHeight + padding,
     chromeLayout,
     options.height,
     chrome,
@@ -462,7 +462,7 @@ function compileQuantitative(
     area: fullArea,
     chrome: {
       ...chrome,
-      bottomAnchorY: tileGridOffsetY + tilePositions.gridHeight + legendGap + legendTotalHeight,
+      bottomAnchorY: contentBottom,
     },
     tiles,
     gradientLegend,
@@ -493,6 +493,7 @@ function compileCategorical(
   isDarkMode: boolean | undefined,
   watermark: boolean,
   chromeLayout: 'subtract' | 'grow' | 'notes',
+  hasExplicitHeight: boolean,
 ): TileMapLayout {
   const stateField = tilemapSpec.encoding.state.field;
   const colorField = tilemapSpec.encoding.color?.field ?? tilemapSpec.encoding.value.field;
@@ -553,9 +554,7 @@ function compileCategorical(
   const tilePositions = computeTilePositions(fullArea.width, tileAreaHeight, 5);
 
   const tileGridOffsetX = fullArea.x + (fullArea.width - tilePositions.gridWidth) / 2;
-  const tileGridOffsetY = fullArea.y;
   const legendX = tileGridOffsetX;
-  const legendY = tileGridOffsetY + tilePositions.gridHeight + legendGap;
   const legendWidth = tilePositions.gridWidth;
 
   // Reserve height for every wrapped row so a legend that spills onto a second
@@ -564,6 +563,12 @@ function compileCategorical(
     ? countLegendRows(legendLabels, legendWidth, legendLabelFontSize)
     : 0;
   const legendTotalHeight = showLegend ? legendRowHeight * legendRows : 0;
+
+  const gridBlockHeight = tilePositions.gridHeight + legendGap + legendTotalHeight;
+  const tileGridOffsetY = hasExplicitHeight
+    ? fullArea.y + Math.max(0, fullArea.height - gridBlockHeight) / 2
+    : fullArea.y;
+  const legendY = tileGridOffsetY + tilePositions.gridHeight + legendGap;
 
   // The theme's own neutrals, so a warm or cool theme gets matching empty cells.
   const neutralFill = isDarkMode ? theme.colors.neutral[800] : theme.colors.neutral[100];
@@ -645,13 +650,11 @@ function compileCategorical(
   // fullArea.x is the (possibly compact-reduced) padding chosen in compileTileMap;
   // reuse it so contentHeight matches the drawing area exactly.
   const padding = fullArea.x;
+  const contentBottom = hasExplicitHeight
+    ? Math.max(fullArea.y + fullArea.height, tileGridOffsetY + gridBlockHeight)
+    : tileGridOffsetY + gridBlockHeight;
   const contentHeight = growContentHeight(
-    tileGridOffsetY +
-      tilePositions.gridHeight +
-      legendGap +
-      legendTotalHeight +
-      chrome.bottomHeight +
-      padding,
+    contentBottom + chrome.bottomHeight + padding,
     chromeLayout,
     options.height,
     chrome,
@@ -661,7 +664,7 @@ function compileCategorical(
     area: fullArea,
     chrome: {
       ...chrome,
-      bottomAnchorY: tileGridOffsetY + tilePositions.gridHeight + legendGap + legendTotalHeight,
+      bottomAnchorY: contentBottom,
     },
     tiles,
     gradientLegend: null,

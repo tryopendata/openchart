@@ -3115,6 +3115,29 @@ export interface TileMapSpec {
   colors?: Record<string, string>;
   /** Editorial chrome (title, subtitle, source, byline, footer). */
   chrome?: Chrome;
+  /**
+   * How chrome height interacts with the container height budget.
+   *
+   * - omitted or `'subtract'`: the height budget is fixed and chrome text
+   *   (title/subtitle/source) is subtracted from it, shrinking the drawing area.
+   * - `'grow'`: the height budget is kept for the tile map body, and the
+   *   rendered SVG grows taller by the measured chrome height.
+   */
+  chromeLayout?: 'subtract' | 'grow';
+  /**
+   * Fixed render width in pixels (Vega-Lite aligned). Overrides the
+   * container-derived width. Omit for the default container-driven sizing.
+   * Tile maps do not read `responsive`, so setting both `width` and `height`
+   * does not imply `responsive: false`.
+   */
+  width?: number;
+  /**
+   * Fixed render height in pixels (Vega-Lite aligned). Overrides the
+   * container-derived height. Sets the compiled SVG figure height; for playback
+   * specs (`encoding.time`), this excludes the playback controls strip mounted
+   * below the SVG (matching charts). See `width`.
+   */
+  height?: number;
   /** Legend display configuration. */
   legend?: LegendConfig;
   /** Theme configuration overrides. */
@@ -3359,6 +3382,32 @@ export interface GeoMapSpec {
   encoding: GeoMapEncoding;
   /** Editorial chrome (title, subtitle, source, byline, footer). */
   chrome?: Chrome;
+  /**
+   * How chrome height interacts with the container height budget.
+   *
+   * - omitted: only callout notes grow the figure; title, subtitle, and source
+   *   subtract from the height budget.
+   * - `'subtract'`: the height budget is fixed and chrome text
+   *   (title/subtitle/source) and callout notes are subtracted from it,
+   *   shrinking the map area.
+   * - `'grow'`: the height budget is kept for the map body, and the rendered
+   *   SVG grows taller by the measured chrome height.
+   */
+  chromeLayout?: 'subtract' | 'grow';
+  /**
+   * Fixed render width in pixels (Vega-Lite aligned). Overrides the
+   * container-derived width. Omit for the default container-driven sizing.
+   * Maps do not read `responsive`, so setting both `width` and `height` does
+   * not imply `responsive: false`.
+   */
+  width?: number;
+  /**
+   * Fixed render height in pixels (Vega-Lite aligned). Overrides the
+   * container-derived height. Sets the compiled SVG figure height; for playback
+   * specs (`encoding.time` or `points.time`), this excludes the playback
+   * controls strip mounted below the SVG (matching charts). See `width`.
+   */
+  height?: number;
   /** Optional static distribution and reader active-value presentation. Both default to false. */
   colorKey?: { activeValue?: boolean; distribution?: boolean };
   /** Legend display configuration. */

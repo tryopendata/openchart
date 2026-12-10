@@ -12,6 +12,7 @@ import type {
   TileMapTileMark,
 } from '@opendata-ai/openchart-core';
 import { resolveCompileTheme } from '../compile/chart';
+import { applySpecSize } from '../compile/prepare';
 import { compileGeoMapFrame } from '../geo/compile-geo-map';
 import { compileTileMapFrame } from '../tilemap/compile-tilemap';
 import {
@@ -126,7 +127,8 @@ function compileGeoBase(plan: GeoPlan, options: CompileOptions, run: MapRunTimin
  * @throws {RangeError} When `playback.step` overflows over the period count.
  * @throws {Error} When the map has no room to draw at this size.
  */
-export function compileGeoMapPlayback(spec: unknown, options: CompileOptions): GeoMapPlayback {
+export function compileGeoMapPlayback(spec: unknown, optionsInput: CompileOptions): GeoMapPlayback {
+  const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
   const plan = planGeoPlayback(spec, collector.warn);
   const run = resolveMapRun(
@@ -171,8 +173,9 @@ export function compileGeoMapPlayback(spec: unknown, options: CompileOptions): G
  */
 export function compileGeoMapAtPlayhead(
   spec: unknown,
-  options: CompileOptions,
+  optionsInput: CompileOptions,
 ): GeoMapLayout & PlaybackOverlayLayout {
+  const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
   const plan = planGeoPlayback(spec, collector.warn);
   const run = resolveMapRun(
@@ -212,7 +215,11 @@ function compileTileBase(plan: TilePlan, options: CompileOptions, run: MapRunTim
  * @throws {RangeError} When `playback.step` overflows over the period count.
  * @throws {Error} When the tile map has no room to draw at this size.
  */
-export function compileTileMapPlayback(spec: unknown, options: CompileOptions): TileMapPlayback {
+export function compileTileMapPlayback(
+  spec: unknown,
+  optionsInput: CompileOptions,
+): TileMapPlayback {
+  const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
   const plan = planTilePlayback(spec, collector.warn);
   const run = resolveMapRun(
@@ -258,8 +265,9 @@ export function compileTileMapPlayback(spec: unknown, options: CompileOptions): 
  */
 export function compileTileMapAtPlayhead(
   spec: unknown,
-  options: CompileOptions,
+  optionsInput: CompileOptions,
 ): TileMapLayout & PlaybackOverlayLayout {
+  const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
   const plan = planTilePlayback(spec, collector.warn);
   const run = resolveMapRun(
