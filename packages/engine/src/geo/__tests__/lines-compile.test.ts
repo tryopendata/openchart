@@ -731,6 +731,34 @@ it('warns about bundling straight paths before an empty layer has rows', () => {
   ]);
 });
 
+it('keeps subpixel flow origins within the authored destination widths', () => {
+  const layout = compileGeoMap(
+    spec({
+      ...featureEnds,
+      curve: 'straight',
+      size: { ...measure('amount'), scale: { domain: [0, 100], range: [0.2, 0.5] } },
+      data: [
+        { from: 'A', to: 'B', amount: 0 },
+        { from: 'B', to: 'A', amount: 100 },
+      ],
+    }),
+    options,
+  );
+  expect(
+    layout.lineMarks.map(({ key, strokeWidth, startWidth, centerline, shape }) => ({
+      key,
+      widths: [startWidth, strokeWidth],
+      hasFullWidthOutline:
+        shape ===
+        flowShapeFromPath(centerline, { width: strokeWidth, startWidth: strokeWidth, arrow: false })
+          .shape,
+    })),
+  ).toEqual([
+    { key: 'B|A', widths: [0.5, 0.5], hasFullWidthOutline: true },
+    { key: 'A|B', widths: [0.2, 0.2], hasFullWidthOutline: true },
+  ]);
+});
+
 it.each([
   false,
   true,

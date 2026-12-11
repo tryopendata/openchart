@@ -15,7 +15,7 @@ Put one row per origin and destination in `lines.data` on a `type: "map"` spec. 
 
 Use top-level `data: []` and `encoding: {}` for a plain basemap. See the [boundary guide](/docs/maps/boundaries/) for how to load the geography.
 
-Set `lines.size` to the volume field. The width at the destination grows linearly with volume, from 1 to 10 px by default on a zero-based scale. The width key samples that scale. At the origin the flow is a quarter as wide, with a minimum of 0.75 px. A 1 px canvas-colored outline separates crossing flows, and the default fill opacity is 0.85.
+Set `lines.size` to the volume field. The width at the destination grows linearly with volume, from 1 to 10 px by default on a zero-based scale. The width key samples that scale. At the origin the flow is a quarter as wide, with a floor of 0.75 px capped at the destination width. A 1 px canvas-colored outline separates crossing flows, and the default fill opacity is 0.85.
 
 Highlight one route by adding a `story` column with one category for California to Texas and another for the remaining rows. The nominal `lines.color` channel pairs those two categories with an accent and a muted gray-blue through `scale.domain` and `scale.range`. Set `lines.color.legend: null` when the title and direct label identify the highlight.
 
@@ -99,7 +99,7 @@ if (spec.lines) {
 }
 ```
 
-If an update would redraw more than 60 existing flow outlines, those flows snap to the new layout. Added and removed flows can still fade. For dense layers of more than 60 unbundled flows, the map waits until zoom settles to redraw their outlines. Use `animation.entrance` and `animation.update` to control motion.
+If an update would redraw more than 60 existing flow outlines, those outlines snap to the new layout. Fill colors can still tween, and added and removed flows can still fade. For dense layers of more than 60 unbundled flows, the map waits until zoom settles to redraw outlines during camera movement. Use `animation.enter` and `animation.update` to control motion.
 
 <Demo id="maps/flow-motion" />
 

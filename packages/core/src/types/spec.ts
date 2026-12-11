@@ -3392,10 +3392,10 @@ export interface GeoMapLinesLayer {
   feature?: EncodingChannel;
   /** Region id for the end. */
   feature2?: EncodingChannel;
-  /** Quantitative stroke width. Linear from zero, 1 to 10 px by default; keyed by a line width legend. */
+  /** Quantitative body width at the destination. Linear from zero, with a default range of 1 to 10 px and a width key. */
   size?: EncodingChannel;
   /**
-   * Stroke color: a nominal or quantitative channel on its own scale, or
+   * Fill color from a nominal or quantitative channel on its own scale, or
    * `{ value: '#c00' }` for one fixed color with no color key.
    */
   color?: EncodingChannel | { value: string };
@@ -3407,11 +3407,11 @@ export interface GeoMapLinesLayer {
    * the shortest route on the globe; `'straight'` is a projected chord.
    */
   curve?: GeoMapLineCurve;
-  /** Draw an arrowhead at the end of each line. Default false. */
+  /** Draw an integrated arrowhead at the destination. Routes too short for a head omit it. Default false. */
   arrow?: boolean;
   /**
    * Merge lines that leave one place in similar
-   * directions into a shared trunk as wide as their combined strokes, which
+   * directions into a shared trunk as wide as their combined bodies, which
    * then fans out. Arcs only: other curves draw unbundled with a
    * `LINE_BUNDLE_IGNORED` warning. Default false.
    */
@@ -3424,7 +3424,7 @@ export interface GeoMapLinesLayer {
   text?: EncodingChannel;
   /** Quantitative label priority; defaults to the `size` value. Requires text. */
   textPriority?: EncodingChannel;
-  /** Stroke opacity, 0 to 1. Default 0.85. */
+  /** Fill opacity, 0 to 1. Default 0.85. */
   opacity?: number;
   /** Tooltip channel(s). Defaults to the start, end, size and color fields. */
   tooltip?: EncodingChannel | EncodingChannel[];

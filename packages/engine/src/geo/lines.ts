@@ -1,6 +1,6 @@
 /**
  * Compiles a map `lines` layer into flow line marks: places each row's two
- * ends (coordinates or region anchors), resolves stroke width and color, builds
+ * ends (coordinates or region anchors), resolves width and fill color, builds
  * each path through `line-geometry`, and reports rows it could not draw. The
  * map compiler calls `resolveLineScales` before planning the frame (keys need
  * the scales) and `placeLineMarks` once the projection is fitted.
@@ -8,11 +8,14 @@
 
 import type {
   CompileWarning,
+  DataRow,
   EncodingChannel,
   FieldMetadata,
   GeoMapLineMark,
   GeoMapLinesLayer,
   ResolvedTheme,
+  TooltipContent,
+  TooltipField,
 } from '@opendata-ai/openchart-core';
 import { buildD3Formatter, formatNumber } from '@opendata-ai/openchart-core';
 import { resolveKnockoutColor } from '../charts/utils';
@@ -28,6 +31,7 @@ import type { LabelProjection } from './label-geometry';
 import { type BundleInput, bundleLines } from './line-bundles';
 import {
   createClippedLineProjector,
+  lineEndChannels,
   lineEndText,
   lineSizeValue,
   lineValueText,
@@ -543,4 +547,68 @@ export function linePaddedInset(
     right: width - x - scale * (width - inset.right),
     bottom: height - y - scale * (height - inset.bottom),
   };
+}
+
+/** Add tooltip descriptors and return the table rows for the drawn flows. */
+export function buildLineDescriptors(
+  lines: GeoMapLinesLayer | undefined,
+  lineMarks: readonly GeoMapLineMark[],
+  formatOverlayValue: (channel: EncodingChannel, value: unknown) => string,
+  tooltipDescriptors: Map<string, TooltipContent>,
+): string[][] {
+  const lineTableRows: string[][] = [];
+  if (lines && lineMarks.length) {
+    const ends = lineEndChannels(lines);
+    const colorChannel = lines.color && 'field' in lines.color ? lines.color : undefined;
+    const fixedColor = lines.color && 'value' in lines.color ? lines.color.value : '';
+    const tooltipChannels =
+      lines.tooltip && (Array.isArray(lines.tooltip) ? lines.tooltip : [lines.tooltip]);
+    const tooltipField = (
+      row: DataRow,
+      channel: EncodingChannel,
+      source: string,
+    ): TooltipField | undefined => {
+      const raw = row[channel.field];
+      const value =
+        channel.type === 'quantitative'
+          ? formatOverlayValue(channel, raw)
+          : raw == null
+            ? undefined
+            : lineValueText(raw);
+      if (value === undefined) return undefined;
+      return {
+        label: channel.title ?? channel.field,
+        role: 'value',
+        source: { field: channel.field, channel: source },
+        value,
+      };
+    };
+    for (const { data, key } of lineMarks) {
+      const [start, end] = ends.map((channel) => lineEndText(data, channel));
+      const size = lines.size && tooltipField(data, lines.size, 'size');
+      const color = colorChannel && tooltipField(data, colorChannel, 'color');
+      lineTableRows.push([start, end, size?.value ?? '', color?.value ?? fixedColor]);
+      const defaultFields: Array<TooltipField | undefined> = [
+        ...ends.map(
+          ({ feature }, index): TooltipField => ({
+            label: feature?.title ?? (index === 0 ? 'Start' : 'End'),
+            value: index === 0 ? start : end,
+            role: 'value',
+            ...(feature
+              ? { source: { field: feature.field, channel: index === 0 ? 'feature' : 'feature2' } }
+              : {}),
+          }),
+        ),
+        size,
+        color,
+      ];
+      const fields = (
+        tooltipChannels
+          ? tooltipChannels.map((channel) => tooltipField(data, channel, 'tooltip'))
+          : defaultFields
+      ).filter((field) => field !== undefined);
+      tooltipDescriptors.set(`line:${key}`, { fields });
+    }
+  }
+  return lineTableRows;
 }

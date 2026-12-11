@@ -222,7 +222,7 @@ A points-layer color legend renders below the map by default; `legend: { positio
 
 `onMarkClick` and `onMarkHover` (via mount options or component props) receive a `GeoMapMarkEvent` with `kind: 'feature' | 'point' | 'line'`. A line event's `id` is its resolved key. Hover callbacks receive `null` on leave.
 
-Calling `update()` with new data animates feature fills and moves, resizes and recolors points matched by `points.key`. Matched arcs and straight flows can morph within the same curve type using `lines.key`. Great-circle updates, changes in curve type and updates that change more than 60 existing flow outlines snap those flows to the new layout. Added and removed marks can still fade. These transitions honor `animation.update`.
+Calling `update()` with new data animates feature fills and moves, resizes and recolors points matched by `points.key`. Matched arcs and straight flows can morph within the same curve type using `lines.key`. Great-circle updates and changes in curve type snap those flows to the new layout. When more than 60 existing outlines would change, the outlines snap and fill colors can still tween. Added and removed marks can still fade. These transitions honor `animation.update`.
 
 ### Map example
 

@@ -1196,11 +1196,6 @@ export function createGeoMap(
       }
     }
 
-    // Re-apply camera transform after render if zoomed or focused
-    if (currentCamera.k > 1 + 1e-3 || (currentFocusIds && currentFocusIds.length > 0)) {
-      applyMapCamera(newSvg, currentCamera, currentLayout);
-    }
-
     renderGen += 1;
     container.dataset.ocRenderGen = String(renderGen);
 
@@ -1215,15 +1210,16 @@ export function createGeoMap(
       if (currentLayout.focus) {
         const target = currentLayout.focus.target;
         currentFocusIds = [...currentLayout.focus.ids];
-        const cam = cameraForTarget(currentLayout, target);
-        currentCamera = cam;
-        if (svgElement) applyMapCamera(svgElement, cam, currentLayout);
+        currentCamera = cameraForTarget(currentLayout, target);
         if (!animate) applyFocusDim(currentFocusIds);
       } else {
         currentCamera = cameraForTarget(currentLayout, null);
       }
     }
     isFirstRender = false;
+    // Initialize the new camera group even at full view so dense outlines can
+    // defer subsequent zoom ticks.
+    applyMapCamera(newSvg, currentCamera, currentLayout);
 
     // Armed after the focus block so onSettled sees the focus ids even when it
     // fires synchronously (reduced motion). The entrance holds paused until
@@ -1298,11 +1294,9 @@ export function createGeoMap(
 
     // Capture the drawn features, points and flows before render settles any
     // in-flight tween. The new layout controls whether the next tween runs.
+    const reducedMotion = prefersReducedMotion();
     const canAnimate =
-      !entrance.playing &&
-      !entrance.waiting &&
-      !prefersReducedMotion() &&
-      !playback.isPlaybackSpec(newSpec);
+      !entrance.playing && !entrance.waiting && !reducedMotion && !playback.isPlaybackSpec(newSpec);
     const prevPaint = canAnimate ? captureMapSnapshot(svgElement) : null;
     const prevLayout = currentLayout;
 
@@ -1310,12 +1304,22 @@ export function createGeoMap(
     // target rect, not just ids+padding, so a points-focus ({ points: true },
     // which resolves to empty ids) still re-fits the camera when the fitted
     // cluster moves between steps.
-    const prevFocusIds = currentFocusIds ? currentFocusIds.map(String).sort().join(',') : null;
-    const prevFocusSig = focusSignature(currentLayout.focus);
+    const nextFocus = nextLayout.focus;
+    const focusChanged = focusSignature(nextFocus) !== focusSignature(currentLayout.focus);
+    const focusCamera =
+      focusChanged && (nextFocus || currentFocusIds !== null)
+        ? cameraForTarget(nextLayout, nextFocus?.target)
+        : null;
+    const focusIds = nextFocus ? [...nextFocus.ids] : null;
     const prevMapSize = currentLayout.mapSize;
 
     currentLayout = nextLayout;
     if (!currentFocusIds) rescaleFreeCamera(prevMapSize);
+    if (focusCamera && reducedMotion) {
+      // Paint the replacement SVG at the snapped focus zoom on its first frame.
+      currentFocusIds = focusIds;
+      currentCamera = focusCamera;
+    }
     // An update while the entrance waits to be seen re-arms it on the new
     // data; one while it plays snaps.
     render();
@@ -1347,22 +1351,10 @@ export function createGeoMap(
       );
     }
 
-    // Declarative focus from spec: tween camera if focus changed
-    const nextFocus = currentLayout.focus;
-    const nextFocusSig = focusSignature(nextFocus);
-
-    if (nextFocusSig !== prevFocusSig) {
-      if (nextFocus) {
-        currentFocusIds = [...nextFocus.ids];
-        const cam = cameraForTarget(currentLayout, nextFocus.target);
-        driveCamera(cam, prefersReducedMotion() ? 0 : storyMotion.camera);
-        applyFocusDim(currentFocusIds);
-      } else if (prevFocusIds !== null) {
-        currentFocusIds = null;
-        const cam = cameraForTarget(currentLayout, null);
-        driveCamera(cam, prefersReducedMotion() ? 0 : storyMotion.camera);
-        applyFocusDim(null);
-      }
+    if (focusCamera) {
+      currentFocusIds = focusIds;
+      driveCamera(focusCamera, reducedMotion ? 0 : storyMotion.camera);
+      applyFocusDim(currentFocusIds);
     }
   }
 
@@ -1378,18 +1370,15 @@ export function createGeoMap(
     const prevMapSize = currentLayout.mapSize;
     currentLayout = compile();
     if (!currentFocusIds) rescaleFreeCamera(prevMapSize);
-    render();
-
     // Re-resolve camera against new layout dimensions.
     // Imperative focus (set via zoomTo/panTo) takes precedence over declarative.
     if (currentFocusIds && currentFocusIds.length > 0) {
       currentCamera = resolveCamera();
-      if (svgElement) applyMapCamera(svgElement, currentCamera, currentLayout);
     } else if (currentLayout.focus) {
       currentFocusIds = [...currentLayout.focus.ids];
       currentCamera = cameraForTarget(currentLayout, currentLayout.focus.target);
-      if (svgElement) applyMapCamera(svgElement, currentCamera, currentLayout);
     }
+    render();
     applyFocusDim(currentFocusIds);
     zoomController?.onCamera();
     if (currentLayout.views) {

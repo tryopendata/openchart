@@ -2,10 +2,11 @@ import { geoConicEqualArea, geoEqualEarth } from 'd3-geo';
 import { describe, expect, it } from 'vitest';
 import {
   arcControlPoint,
-  arcLineGeometry,
+  arcCubic,
   cubicLineGeometry,
   flattenFlowOutline,
   flowShapeFromPath,
+  flowStartWidth,
   greatCircleLineGeometry,
   type ScreenPoint,
   straightLineGeometry,
@@ -54,6 +55,16 @@ const curves: { name: string; cubic: Cubic }[] = [
 ];
 
 describe('map flow path geometry', () => {
+  it.each([
+    [0.2, 0.2],
+    [0.5, 0.5],
+    [0.75, 0.75],
+    [1, 0.75],
+    [4, 1],
+  ])('starts a %f px flow at %f px', (width, startWidth) => {
+    expect(flowStartWidth(width)).toBe(startWidth);
+  });
+
   it('returns the straight centerline and its full length', () => {
     expect(straightLineGeometry({ x: 1, y: 2 }, { x: 4, y: 6 })).toEqual({
       centerline: 'M 1 2 C 2 3.333333333333333 3 4.666666666666666 4 6',
@@ -75,7 +86,7 @@ describe('map flow path geometry', () => {
   });
 
   it('elevates the original quadratic without changing its sampled curve', () => {
-    const arc = arcLineGeometry(start, end);
+    const arc = cubicLineGeometry(...arcCubic(start, end));
     const q = arcControlPoint(start, end);
     expect(arc.centerline).toMatch(/^M .* C /);
     expect(vertices(arc.centerline)).toEqual(arc.cubic);

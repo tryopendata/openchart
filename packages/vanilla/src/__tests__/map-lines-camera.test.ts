@@ -169,7 +169,129 @@ function mockReducedMotion() {
   );
 }
 
+function denseFlowSpec(): GeoMapSpec & { lines: NonNullable<GeoMapSpec['lines']> } {
+  return {
+    ...baseSpec(),
+    lines: {
+      data: Array.from({ length: 61 }, (_, volume) => ({ from: 'A', to: 'C', volume })),
+      feature: { field: 'from', type: 'nominal' },
+      feature2: { field: 'to', type: 'nominal' },
+      size: { field: 'volume', type: 'quantitative', scale: { domain: [0, 100] } },
+      arrow: true,
+    },
+  };
+}
+
 describe('map flow lines camera counter-scaling', () => {
+  it.each([
+    'update',
+    'resize',
+    'setTheme',
+    'font reload',
+  ])('paints dense outlines at the current zoom during %s', async (redraw) => {
+    const clock = installFrameClock();
+    const host = createContainer(SIZE.width, SIZE.height);
+    cleanupContainers.push(host);
+    const spec = denseFlowSpec();
+    const fontsDescriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
+    const fonts = Promise.withResolvers<void>();
+    if (redraw === 'font reload') {
+      Object.defineProperty(document, 'fonts', {
+        configurable: true,
+        value: { check: () => false, ready: fonts.promise },
+      });
+    }
+    try {
+      const map = createGeoMap(host, spec, { autoResize: false });
+      cleanupMaps.push(map);
+      map.setCamera({ ...map.getCamera(), k: 4 });
+      clock.pump(16);
+      clock.pump(32);
+      const expectPaint = () =>
+        expect(linePaint(host)).toEqual(map.layout.lineMarks.map((mark) => expectedLine(mark, 4)));
+      expectPaint();
+
+      if (redraw === 'update') {
+        map.update({
+          ...spec,
+          lines: {
+            ...spec.lines,
+            data: spec.lines.data.map((row) => ({ ...row, volume: Number(row.volume) + 1 })),
+          },
+        });
+      } else if (redraw === 'resize') {
+        map.resize();
+      } else if (redraw === 'setTheme') {
+        map.setTheme({ darkMode: true });
+      } else {
+        expect(host.dataset.ocFontsState).toBe('pending');
+        fonts.resolve();
+        await fonts.promise;
+        expect(host.dataset.ocFontsState).toBe('ready');
+      }
+      expect(map.getCamera().k).toBe(4);
+      expectPaint();
+    } finally {
+      if (redraw === 'font reload') {
+        if (fontsDescriptor) Object.defineProperty(document, 'fonts', fontsDescriptor);
+        else Reflect.deleteProperty(document, 'fonts');
+      }
+      clock.restore();
+    }
+  });
+
+  it.each([
+    false,
+    true,
+  ])('paints dense outlines on the first focused frame with reduced motion %s', (reducedMotion) => {
+    const clock = installFrameClock();
+    const host = createContainer(SIZE.width, SIZE.height);
+    cleanupContainers.push(host);
+    if (reducedMotion) mockReducedMotion();
+    const spec = denseFlowSpec();
+    try {
+      const map = createGeoMap(
+        host,
+        {
+          ...spec,
+          animation: reducedMotion ? { enter: true } : false,
+          geo: { ...spec.geo, focus: { features: ['A'], padding: 0 } },
+        },
+        { autoResize: false },
+      );
+      cleanupMaps.push(map);
+      const { k } = map.getCamera();
+      expect(k).toBeGreaterThan(1);
+      expect(linePaint(host)).toEqual(map.layout.lineMarks.map((mark) => expectedLine(mark, k)));
+    } finally {
+      clock.restore();
+    }
+  });
+
+  it.each([
+    ['added', false],
+    ['removed', true],
+  ])('paints dense outlines when focus is %s under reduced motion', (_label, initiallyFocused) => {
+    const clock = installFrameClock();
+    const host = createContainer(SIZE.width, SIZE.height);
+    cleanupContainers.push(host);
+    mockReducedMotion();
+    const spec = denseFlowSpec();
+    const focused = { ...spec, geo: { ...spec.geo, focus: { features: ['A'], padding: 0 } } };
+    try {
+      const map = createGeoMap(host, initiallyFocused ? focused : spec, { autoResize: false });
+      cleanupMaps.push(map);
+      const initialZoom = map.getCamera().k;
+      map.update(initiallyFocused ? spec : focused);
+      const { k } = map.getCamera();
+      if (initiallyFocused) expect(k).toBe(1);
+      else expect(k).toBeGreaterThan(initialZoom);
+      expect(linePaint(host)).toEqual(map.layout.lineMarks.map((mark) => expectedLine(mark, k)));
+    } finally {
+      clock.restore();
+    }
+  });
+
   it.each([60, 61])('settles centered wheel zoom for %i unbundled flow shapes', (count) => {
     const clock = installFrameClock();
     const host = createContainer(SIZE.width, SIZE.height);

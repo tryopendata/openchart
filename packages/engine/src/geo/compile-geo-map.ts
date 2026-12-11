@@ -108,9 +108,9 @@ import {
   mapLegendCaptionCandidate,
   mapNeutralClassContext,
 } from './legend-semantics';
-import { lineEndChannels, lineEndText, lineValueText, removedLineLocation } from './line-ends';
-import { measureLineKeys } from './line-keys';
-import { linePaddedInset, placeLineMarks, resolveLineScales } from './lines';
+import { removedLineLocation } from './line-ends';
+import { measureLineKeys, placeLineSizeKey } from './line-keys';
+import { buildLineDescriptors, linePaddedInset, placeLineMarks, resolveLineScales } from './lines';
 import { createPointProjector, type PointViewTemplate, pointLocations } from './point-anchors';
 import {
   comparePointMarkAreas,
@@ -2357,20 +2357,14 @@ function compileGeoMapImpl(
     if (lineUnfit) reportUnfit('/lines/size');
     if (content && !placement) reportUnfit('/points/size');
     if (placement && lineSizeContent && !lineUnfit) {
-      const { width, height, ...samples } = lineSizeContent;
-      lineSizeLegend = {
-        type: 'line-size',
-        position: sizePosition,
-        bounds: { x: placement.x, y: placement.y, width, height },
-        // Flows colored by data get a neutral sample, matching the circle size key.
-        stroke:
-          lines?.color && !('value' in lines.color)
-            ? theme.colors.neutral[400]
-            : lineColor?.kind === 'fixed'
-              ? lineColor.color
-              : theme.colors.text,
-        ...samples,
-      };
+      lineSizeLegend = placeLineSizeKey(
+        lineSizeContent,
+        placement,
+        sizePosition,
+        lines,
+        lineColor,
+        theme,
+      );
     }
     if (placement && content) {
       const y = placement.y + (lineSizeLegend ? lineSizeLegend.bounds.height + sizeStackGap : 0);
@@ -2772,60 +2766,12 @@ function compileGeoMapImpl(
     (quantitative && typeof value === 'string' && finiteNumber(value) !== undefined)
       ? formatRawNumber(value, theme.locale)
       : String(value ?? '');
-  const lineTableRows: string[][] = [];
-  if (lines && lineMarks.length) {
-    const ends = lineEndChannels(lines);
-    const colorChannel = lines.color && 'field' in lines.color ? lines.color : undefined;
-    const fixedColor = lines.color && 'value' in lines.color ? lines.color.value : '';
-    const tooltipChannels =
-      lines.tooltip && (Array.isArray(lines.tooltip) ? lines.tooltip : [lines.tooltip]);
-    const tooltipField = (
-      row: DataRow,
-      channel: EncodingChannel,
-      source: string,
-    ): TooltipField | undefined => {
-      const raw = row[channel.field];
-      const value =
-        channel.type === 'quantitative'
-          ? formatOverlayValue(channel, raw)
-          : raw == null
-            ? undefined
-            : lineValueText(raw);
-      if (value === undefined) return undefined;
-      return {
-        label: channel.title ?? channel.field,
-        role: 'value',
-        source: { field: channel.field, channel: source },
-        value,
-      };
-    };
-    for (const { data, key } of lineMarks) {
-      const [start, end] = ends.map((channel) => lineEndText(data, channel));
-      const size = lines.size && tooltipField(data, lines.size, 'size');
-      const color = colorChannel && tooltipField(data, colorChannel, 'color');
-      lineTableRows.push([start, end, size?.value ?? '', color?.value ?? fixedColor]);
-      const defaultFields: Array<TooltipField | undefined> = [
-        ...ends.map(
-          ({ feature }, index): TooltipField => ({
-            label: feature?.title ?? (index === 0 ? 'Start' : 'End'),
-            value: index === 0 ? start : end,
-            role: 'value',
-            ...(feature
-              ? { source: { field: feature.field, channel: index === 0 ? 'feature' : 'feature2' } }
-              : {}),
-          }),
-        ),
-        size,
-        color,
-      ];
-      const fields = (
-        tooltipChannels
-          ? tooltipChannels.map((channel) => tooltipField(data, channel, 'tooltip'))
-          : defaultFields
-      ).filter((field) => field !== undefined);
-      tooltipDescriptors.set(`line:${key}`, { fields });
-    }
-  }
+  const lineTableRows = buildLineDescriptors(
+    lines,
+    lineMarks,
+    formatOverlayValue,
+    tooltipDescriptors,
+  );
   const a11y = {
     altText:
       authoredDescription ??

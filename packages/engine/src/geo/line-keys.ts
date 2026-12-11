@@ -2,8 +2,11 @@ import type {
   CategoricalLegendLayout,
   ContinuousLegendLayout,
   FieldMetadata,
+  GeoMapLineSizeLegendLayout,
+  GeoMapLinesLayer,
   LegendEntry,
   MeasureTextFn,
+  Point,
   ResolvedTheme,
   TextStyle,
 } from '@opendata-ai/openchart-core';
@@ -14,6 +17,7 @@ import {
   truncateToWidth,
 } from '@opendata-ai/openchart-core';
 import { CONTINUOUS_LABEL_GAP } from '../legend/continuous';
+import type { computeLineSizeLegendContent } from '../legend/line-size';
 import {
   CATEGORICAL_ENTRY_GAP,
   CATEGORICAL_SWATCH_GAP,
@@ -26,7 +30,7 @@ import {
   wrapCategoricalEntries,
 } from './layout';
 import { mapColorLegendContent } from './legend-semantics';
-import type { LineScales } from './lines';
+import type { LineColorResolution, LineScales } from './lines';
 
 /** Measure the color key before reserving a map frame, then place it in that frame. */
 export function measureLineKeys(
@@ -186,5 +190,30 @@ export function measureLineKeys(
         textRows: caption.rows(x, y),
       });
     },
+  };
+}
+
+/** Place the measured width samples within the map's size key stack. */
+export function placeLineSizeKey(
+  content: ReturnType<typeof computeLineSizeLegendContent>,
+  placement: Point,
+  position: GeoMapLineSizeLegendLayout['position'],
+  lines: GeoMapLinesLayer | undefined,
+  lineColor: LineColorResolution | undefined,
+  theme: ResolvedTheme,
+): GeoMapLineSizeLegendLayout {
+  const { width, height, ...samples } = content;
+  return {
+    type: 'line-size',
+    position,
+    bounds: { x: placement.x, y: placement.y, width, height },
+    // Flows colored by data get a neutral sample, matching the circle size key.
+    stroke:
+      lines?.color && !('value' in lines.color)
+        ? theme.colors.neutral[400]
+        : lineColor?.kind === 'fixed'
+          ? lineColor.color
+          : theme.colors.text,
+    ...samples,
   };
 }
