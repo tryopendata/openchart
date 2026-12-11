@@ -52,6 +52,93 @@ for (const [name, root] of [
   });
 }
 
+test('map-line reveals both flow shapes on the map sweep and stagger', async ({ page }) => {
+  await page.goto(url('map-flows-below-fold'));
+  const map = page.locator(`${host} svg.oc-map`);
+  await expect(map).toHaveClass(/oc-animate/);
+  const sampled = await map.evaluate((svg) => {
+    const animations = svg.getAnimations({ subtree: true }).filter(
+      (animation): animation is CSSAnimation =>
+        animation instanceof CSSAnimation && animation.animationName === 'oc-enter-map-line',
+    );
+    return animations.map((animation) => {
+      const effect = animation.effect;
+      if (!(effect instanceof KeyframeEffect) || !effect.target) {
+        throw new Error('Map flow animation has no SVG target');
+      }
+      const reveal = effect.target;
+      const timing = effect.getComputedTiming();
+      const { delay, duration } = timing;
+      const sample = (ms: number) => {
+        animation.currentTime = ms;
+        const style = getComputedStyle(reveal);
+        return [parseFloat(style.strokeDasharray), parseFloat(style.strokeDashoffset)];
+      };
+      const start = sample(0);
+      const mid = sample(delay + Number(duration) / 2);
+      const end = sample(delay + Number(duration));
+      animation.currentTime = 0;
+      return { delay, duration, start, mid, end };
+    }).sort((a, b) => a.delay - b.delay);
+  });
+  expect(sampled).toEqual([
+    { delay: 324, duration: 300, start: [1, 1], mid: [1, expect.any(Number)], end: [1, 0] },
+    { delay: 404, duration: 300, start: [1, 1], mid: [1, expect.any(Number)], end: [1, 0] },
+  ]);
+  for (const { mid } of sampled) {
+    expect(mid[1]).toBeGreaterThan(0);
+    expect(mid[1]).toBeLessThan(1);
+  }
+  await page.locator(host).scrollIntoViewIfNeeded();
+  await expect(map).not.toHaveClass(/oc-animate/);
+  await expect(map.locator('.oc-map-line-path').first()).toHaveCSS('fill-opacity', '0.85');
+  await expect(map.locator('mask, [mask], .oc-map-line[style*="--oc-mark-index"]')).toHaveCount(0);
+  await expect(map).not.toHaveAttribute('style', /--oc-line-stagger/);
+});
+
+test('a seam-split map route starts its destination-side reveal after the origin side', async ({ page }) => {
+  await page.goto(url('map-seam-below-fold'));
+  const outline = page.locator(`${host} .oc-map-line[data-line-key="LA-Tokyo"]`);
+  await expect(outline.locator('mask path').first()).toBeAttached();
+  const sequence = await outline.evaluate((line) =>
+    [...line.querySelectorAll('mask path')].map((path) => {
+      if (!(path instanceof SVGPathElement)) throw new Error('The reveal has no SVG path');
+      const [animation] = path.getAnimations();
+      const timing = animation?.effect?.getComputedTiming();
+      return {
+        length: path.getTotalLength(),
+        delay: timing?.delay ?? 0,
+        duration: Number(timing?.duration ?? 0),
+      };
+    }),
+  );
+  expect(sequence).toEqual([
+    { length: expect.any(Number), delay: 324, duration: expect.any(Number) },
+    { length: expect.any(Number), delay: expect.any(Number), duration: expect.any(Number) },
+  ]);
+  const [origin, destination] = sequence;
+  expect(destination.delay).toBeCloseTo(origin.delay + origin.duration, 5);
+  expect(origin.duration + destination.duration).toBeCloseTo(300, 5);
+  expect(origin.duration / 300).toBeCloseTo(origin.length / (origin.length + destination.length), 4);
+});
+
+test('reduced motion paints complete flow shapes without masks or timing stamps', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url('geo-map'));
+  const map = page.locator(`${host} svg.oc-map`);
+  const shapes = map.locator('.oc-map-line-path');
+  await expect(shapes.first()).toBeVisible();
+  expect(await runningInHost(page)).toBe(0);
+  await expect(map.locator('mask, [mask], [style*="--oc-mark-index"].oc-map-line')).toHaveCount(0);
+  await expect(map).not.toHaveAttribute('style', /--oc-line-stagger/);
+  const actual = await shapes.evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+  const reference = await page.evaluate(() =>
+    [...(window as unknown as ParityWindow).__parity.reference().querySelectorAll('.oc-map-line-path')]
+      .map((path) => path.getAttribute('d')),
+  );
+  expect(actual).toEqual(reference);
+});
+
 test('graph waits below the fold, then reveals with no animation config', async ({ page }) => {
   await page.goto(url('graph'));
   await page.locator(`${host} canvas`).first().waitFor();

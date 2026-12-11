@@ -1,148 +1,182 @@
-/**
- * Draws map flow line marks: one `<g class="oc-map-line">` per mark holding a
- * transparent hit-area path, a canvas-colored casing, the visible stroke and
- * an optional arrowhead,
- * inside a single `<g class="oc-map-lines">`. Geometry comes from the engine's
- * marks; this module only turns them into SVG and stamps the data attributes
- * the camera, interaction and update tween read.
- */
-
 import type { GeoMapLineMark } from '@opendata-ai/openchart-core';
 import type { RenderContext } from './render-context';
 import { createSVGElement, setAttrs } from './renderers/svg-dom';
 
 const MIN_HIT_STROKE_WIDTH = 8;
-/** Stroke opacity at a line's origin; it ramps to full at the destination, so direction reads without the arrowhead. */
-const ORIGIN_FADE = 0.3;
-/** Extra width of the canvas-colored outline under each stroke: 1 px a side. */
-const CASING_WIDTH = 2;
+/** A centered outline leaves 1 px of canvas outside the filled shape. */
+export const LINE_CASING_WIDTH = 2;
 
-/**
- * Append the lines group for `marks` to `parent`. Draws nothing for an empty list.
- */
+/** Look up a casing within its lines layer. Keys are authored data. */
+export function lineCasingFor(root: Element, key: string): SVGPathElement | null {
+  for (const casing of root.querySelectorAll<SVGPathElement>('.oc-map-line-casing')) {
+    if (casing.getAttribute('data-line-key') === key) return casing;
+  }
+  return null;
+}
+
+/** Great-circle fragments are absolute M/L polylines, with a new M at each seam. */
+function splitCenterline(
+  centerline: string,
+): Array<{ d: string; start: number; fraction: number }> {
+  const parts = centerline.trim().split(/(?=M)/);
+  if (parts.length <= 1) return [{ d: centerline, start: 0, fraction: 1 }];
+
+  const spans = parts
+    .map((part) => {
+      const coordinates = part.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi)?.map(Number) ?? [];
+      let length = 0;
+      for (let i = 2; i + 1 < coordinates.length; i += 2) {
+        length += Math.hypot(
+          coordinates[i] - coordinates[i - 2],
+          coordinates[i + 1] - coordinates[i - 1],
+        );
+      }
+      return { d: part.trim(), length };
+    })
+    .filter(({ length }) => Number.isFinite(length) && length > 0);
+  const total = spans.reduce((sum, { length }) => sum + length, 0);
+  let drawn = 0;
+  return spans.map(({ d, length }) => {
+    const start = drawn / total;
+    drawn += length;
+    return { d, start, fraction: length / total };
+  });
+}
+
+function maskLine(
+  group: SVGElement,
+  mark: GeoMapLineMark,
+  body: SVGElement,
+  casing: SVGElement,
+  index: number,
+  ctx: RenderContext,
+): void {
+  group.style.setProperty('--oc-mark-index', String(index));
+  const defs = createSVGElement('defs', ctx.factory);
+  const mask = createSVGElement('mask', ctx.factory);
+  const id = ctx.ids.next('oc-map-line-mask');
+  setAttrs(mask, { id, maskUnits: 'userSpaceOnUse' });
+
+  const headWidth = mark.head
+    ? Math.hypot(mark.head[0].x - mark.head[2].x, mark.head[0].y - mark.head[2].y)
+    : mark.strokeWidth;
+  const strokeWidth = Math.max(headWidth, mark.strokeWidth, mark.startWidth) + 4;
+  const parts = splitCenterline(mark.centerline);
+  for (const { d, start, fraction } of parts) {
+    const reveal = createSVGElement('path', ctx.factory);
+    setAttrs(reveal, {
+      class: 'oc-map-line-reveal',
+      d,
+      fill: 'none',
+      stroke: 'white',
+      pathLength: 1,
+      'stroke-width': strokeWidth,
+      'stroke-linecap': 'round',
+    });
+    if (parts.length > 1) {
+      reveal.style.setProperty('--oc-map-line-part-start', String(start));
+      reveal.style.setProperty('--oc-map-line-part-fraction', String(fraction));
+    }
+    mask.appendChild(reveal);
+  }
+  defs.appendChild(mask);
+  group.appendChild(defs);
+  for (const path of [body, casing]) path.setAttribute('mask', `url(#${id})`);
+}
+
+/** Drop the temporary masks after the live entrance settles. */
+export function clearLineEntrance(svg: SVGElement): void {
+  if (!svg.style.getPropertyValue('--oc-line-stagger')) return;
+  svg.style.removeProperty('--oc-line-stagger');
+  for (const path of svg.querySelectorAll('.oc-map-line-path[mask], .oc-map-line-casing[mask]')) {
+    path.removeAttribute('mask');
+  }
+  for (const reveal of svg.querySelectorAll('.oc-map-line-reveal')) {
+    reveal.closest<SVGElement>('.oc-map-line')?.style.removeProperty('--oc-mark-index');
+    reveal.closest('defs')?.remove();
+  }
+}
+
+/** Paint the casings underneath all the filled outlines in a lines layer. */
 export function renderLineMarks(
   parent: SVGElement,
   marks: GeoMapLineMark[],
   ctx: RenderContext,
+  animate = false,
+  indexOffset = 0,
 ): void {
   if (marks.length === 0) return;
 
   const group = createSVGElement('g', ctx.factory);
   group.setAttribute('class', 'oc-map-lines');
+  const casings = createSVGElement('g', ctx.factory);
+  setAttrs(casings, { class: 'oc-map-line-casings', 'pointer-events': 'none' });
+  group.appendChild(casings);
 
-  for (const mark of marks) {
-    const lineGroup = createSVGElement('g', ctx.factory);
-    setAttrs(lineGroup, {
+  for (const [i, mark] of marks.entries()) {
+    const line = createSVGElement('g', ctx.factory);
+    setAttrs(line, {
       class: 'oc-map-line',
       'data-line-key': mark.key,
-      'data-curve': mark.curve,
-      'data-x1': mark.x1,
-      'data-y1': mark.y1,
-      'data-x2': mark.x2,
-      'data-y2': mark.y2,
-      'data-line-length': mark.length,
+      'data-width': mark.strokeWidth,
+      'data-start-width': mark.startWidth,
       role: 'img',
+      ...(mark.arrow ? { 'data-arrow': 'true' } : {}),
+      ...(mark.bundled ? { 'data-bundled': 'true' } : {}),
+      ...(mark.aria?.label ? { 'aria-label': mark.aria.label } : {}),
     });
-    if (mark.arrowPath) {
-      lineGroup.setAttribute('data-arrow', 'true');
-    }
-    if (mark.aria?.label) {
-      lineGroup.setAttribute('aria-label', mark.aria.label);
-    }
 
-    const hitWidth = Math.max(MIN_HIT_STROKE_WIDTH, mark.strokeWidth);
-    const hitPath = createSVGElement('path', ctx.factory);
-    setAttrs(hitPath, {
+    const hitWidth = Number.isFinite(mark.strokeWidth)
+      ? Math.max(MIN_HIT_STROKE_WIDTH, mark.strokeWidth)
+      : MIN_HIT_STROKE_WIDTH;
+    const centerline = typeof mark.centerline === 'string' ? mark.centerline : '';
+    const hit = createSVGElement('path', ctx.factory);
+    setAttrs(hit, {
       class: 'oc-map-line-hit',
-      d: mark.path,
+      d: centerline,
       fill: 'none',
       stroke: 'transparent',
       'stroke-width': hitWidth,
       'data-base-stroke-width': hitWidth,
       'pointer-events': 'stroke',
     });
-    lineGroup.appendChild(hitPath);
+    line.appendChild(hit);
+    group.appendChild(line);
 
-    const casingWidth = mark.strokeWidth + CASING_WIDTH;
-    const casingPath = createSVGElement('path', ctx.factory);
-    setAttrs(casingPath, {
+    if (
+      !mark.shape ||
+      !centerline.trim() ||
+      !Number.isFinite(mark.strokeWidth) ||
+      mark.strokeWidth <= 0 ||
+      !Number.isFinite(mark.startWidth) ||
+      mark.startWidth < 0
+    )
+      continue;
+
+    const casing = createSVGElement('path', ctx.factory);
+    setAttrs(casing, {
       class: 'oc-map-line-casing',
-      d: mark.path,
+      'data-line-key': mark.key,
+      d: mark.shape,
       fill: 'none',
       stroke: mark.casing,
-      'stroke-width': casingWidth,
-      'stroke-linecap': 'round',
-      'data-base-stroke-width': casingWidth,
-      'pointer-events': 'none',
+      'stroke-width': LINE_CASING_WIDTH,
+      'stroke-linejoin': 'round',
+      'data-base-stroke-width': LINE_CASING_WIDTH,
     });
-    lineGroup.appendChild(casingPath);
+    casings.appendChild(casing);
 
-    const visiblePath = createSVGElement('path', ctx.factory);
-    setAttrs(visiblePath, {
+    const body = createSVGElement('path', ctx.factory);
+    setAttrs(body, {
       class: 'oc-map-line-path',
-      d: mark.path,
-      fill: 'none',
-      stroke: fadeStroke(lineGroup, mark, ctx),
-      'stroke-width': mark.strokeWidth,
-      'stroke-opacity': mark.strokeOpacity,
-      'stroke-linecap': 'round',
-      'data-base-stroke-width': mark.strokeWidth,
+      d: mark.shape,
+      fill: mark.stroke,
+      'fill-opacity': mark.strokeOpacity,
       'pointer-events': 'none',
     });
-    lineGroup.appendChild(visiblePath);
-
-    if (mark.arrowPath) {
-      const arrow = createSVGElement('path', ctx.factory);
-      setAttrs(arrow, {
-        class: 'oc-map-line-arrow',
-        d: mark.arrowPath,
-        fill: mark.stroke,
-        'fill-opacity': mark.strokeOpacity,
-        stroke: mark.casing,
-        'stroke-width': CASING_WIDTH / 2,
-        'stroke-linejoin': 'round',
-        'paint-order': 'stroke',
-        'data-base-stroke-width': CASING_WIDTH / 2,
-        'pointer-events': 'none',
-      });
-      lineGroup.appendChild(arrow);
-    }
-
-    group.appendChild(lineGroup);
+    line.appendChild(body);
+    if (animate) maskLine(line, mark, body, casing, indexOffset + (mark.animationIndex ?? i), ctx);
   }
 
   parent.appendChild(group);
-}
-
-/**
- * Paint for a line's visible stroke: a gradient along the chord from a faded
- * origin to the full color at the destination. A path split at the projection
- * seam, or a paint that is already a `url()` reference, keeps its flat stroke.
- */
-function fadeStroke(lineGroup: SVGElement, mark: GeoMapLineMark, ctx: RenderContext): string {
-  const split = mark.path.indexOf('M', 1) !== -1;
-  if (split || mark.stroke.startsWith('url(')) return mark.stroke;
-  const id = ctx.ids.next('oc-map-line-fade');
-  const defs = createSVGElement('defs', ctx.factory);
-  const gradient = createSVGElement('linearGradient', ctx.factory);
-  setAttrs(gradient, {
-    id,
-    class: 'oc-map-line-fade',
-    gradientUnits: 'userSpaceOnUse',
-    x1: mark.x1,
-    y1: mark.y1,
-    x2: mark.x2,
-    y2: mark.y2,
-  });
-  for (const [offset, opacity] of [
-    [0, ORIGIN_FADE],
-    [1, 1],
-  ] as const) {
-    const stop = createSVGElement('stop', ctx.factory);
-    setAttrs(stop, { offset, 'stop-color': mark.stroke, 'stop-opacity': opacity });
-    gradient.appendChild(stop);
-  }
-  defs.appendChild(gradient);
-  lineGroup.appendChild(defs);
-  return `url(#${id})`;
 }

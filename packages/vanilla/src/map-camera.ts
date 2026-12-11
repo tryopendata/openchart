@@ -8,7 +8,8 @@ import { createRenderContext, type RenderContext } from './render-context';
  */
 
 import type { GeoMapLayout, GeoMapPointShape, GeoMapZoomConfig } from '@opendata-ai/openchart-core';
-import { pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
+import { flowShapeFromPath, pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
+import { LINE_CASING_WIDTH } from './map-lines';
 import { numAttr } from './motion/element-tween';
 import type { Camera, CameraTarget, ViewBoxSize } from './story/camera-math';
 import { cameraTransform, FULL_VIEW, fitTarget } from './story/camera-math';
@@ -195,18 +196,65 @@ function counterScalePoints(cameraGroup: Element, zoom: number): void {
   }
 }
 
-/**
- * Counter-scale flow line strokes (hit, casing, visible path, and arrowhead casing)
- * so they keep their on-screen width under the camera transform.
- */
+function lineWidthAttr(el: Element, name: string): number | undefined {
+  return el.getAttribute(name)?.trim() ? numAttr(el, name) : undefined;
+}
+
+/** Keep unbundled lines and the casing/hit strokes at a constant screen width. */
 export function counterScaleLines(cameraGroup: Element, zoom: number): void {
   if (!Number.isFinite(zoom) || zoom <= 0) return;
-  for (const el of cameraGroup.querySelectorAll('.oc-map-line [data-base-stroke-width]')) {
-    const raw = el.getAttribute('data-base-stroke-width');
-    if (raw === null || raw.trim() === '') continue;
-    const baseStrokeWidth = Number(raw);
-    if (!Number.isFinite(baseStrokeWidth) || baseStrokeWidth < 0) continue;
-    el.setAttribute('stroke-width', String(baseStrokeWidth / zoom));
+  for (const layer of cameraGroup.querySelectorAll('.oc-map-lines')) {
+    const casings = new Map(
+      Array.from(layer.querySelectorAll('.oc-map-line-casing'), (casing) => [
+        casing.getAttribute('data-line-key'),
+        casing,
+      ]),
+    );
+    for (const line of layer.querySelectorAll('.oc-map-line')) {
+      const previousZoom = numAttr(line, 'data-line-zoom');
+      const hit = line.querySelector('.oc-map-line-hit');
+      const hitWidth = hit && lineWidthAttr(hit, 'data-base-stroke-width');
+      if (previousZoom !== zoom && hit && hitWidth != null && hitWidth >= 0) {
+        hit.setAttribute('stroke-width', String(hitWidth / zoom));
+      }
+      const body = line.querySelector('.oc-map-line-path');
+      if (!body) continue;
+      const casing = casings.get(line.getAttribute('data-line-key'));
+      const centerline = hit?.getAttribute('d');
+      const width = lineWidthAttr(line, 'data-width');
+      const startWidth = lineWidthAttr(line, 'data-start-width');
+      if (
+        !centerline?.trim() ||
+        width === undefined ||
+        width <= 0 ||
+        startWidth === undefined ||
+        startWidth < 0
+      ) {
+        body.setAttribute('display', 'none');
+        casing?.setAttribute('display', 'none');
+        continue;
+      }
+
+      if (body.hasAttribute('display')) {
+        body.removeAttribute('display');
+        casing?.removeAttribute('display');
+      }
+      if (previousZoom === zoom) continue;
+      casing?.setAttribute('stroke-width', String(LINE_CASING_WIDTH / zoom));
+      // At the initial, unzoomed camera the engine's outline is already exact.
+      // Bundle members always retain that outline so their edges stay joined.
+      if (!line.hasAttribute('data-bundled') && (zoom !== 1 || previousZoom !== undefined)) {
+        const { shape } = flowShapeFromPath(centerline, {
+          width,
+          startWidth,
+          arrow: line.hasAttribute('data-arrow'),
+          scale: zoom,
+        });
+        body.setAttribute('d', shape);
+        casing?.setAttribute('d', shape);
+      }
+      line.setAttribute('data-line-zoom', String(zoom));
+    }
   }
 }
 

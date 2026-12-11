@@ -146,6 +146,14 @@ function describe(
     const perPoint = inheritedMs(el, root, '--oc-point-stagger');
     if (perPoint !== undefined) context.pointStaggerMs = perPoint;
   }
+  if (row.delay.stagger === 'map-line') {
+    const perLine = inheritedMs(el, root, '--oc-line-stagger');
+    if (perLine !== undefined) context.lineStaggerMs = perLine;
+    const partStart = inheritedMs(el, root, '--oc-map-line-part-start');
+    const partFraction = inheritedMs(el, root, '--oc-map-line-part-fraction');
+    if (partStart !== undefined) context.linePartStart = partStart;
+    if (partFraction !== undefined) context.linePartFraction = partFraction;
+  }
   return {
     el: el as SVGElement | HTMLElement,
     role: row.name,
@@ -173,6 +181,8 @@ export function scanEntrance(root: StyledElement): EntranceScan {
   const context: EntranceTimingContext = {};
   const stagger = readMs(root, '--oc-animation-stagger');
   if (stagger !== undefined) context.staggerMs = stagger;
+  const lineStagger = readMs(root, '--oc-line-stagger');
+  if (lineStagger !== undefined) context.lineStaggerMs = lineStagger;
   const annotationDelay = readMs(root, '--oc-annotation-delay');
   if (annotationDelay !== undefined) context.annotationDelayMs = annotationDelay;
   // Anchor offsets the renderer resolved through this render's curve.

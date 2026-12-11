@@ -4,15 +4,13 @@ import type {
   GeoMapSpec,
   GeoViewLayout,
 } from '@opendata-ai/openchart-core';
-import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { compileGeoMap, cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { applyMapCamera, counterScaleLines } from '../map-camera';
-import { renderLineMarks } from '../map-lines';
 import { createGeoMap, type GeoMapInstance } from '../map-mount';
 import { renderMapSVG } from '../map-renderer';
 import { findGeoViewScene, geoViewMapLayout } from '../map-view-renderer';
-import { createRenderContext } from '../render-context';
 import { renderStaticSVG } from '../static';
 
 const SIZE = { width: 600, height: 400 };
@@ -69,7 +67,11 @@ const thinLine: GeoMapLineMark = {
   type: 'map-line',
   key: 'A|B',
   curve: 'arc',
+  arrow: false,
   path: 'M50,200 Q150,150 250,200',
+  centerline: 'M50,200 Q150,150 250,200',
+  startWidth: 0.75,
+  ...flowShapeFromPath('M50,200 Q150,150 250,200', { width: 2, arrow: false }),
   x1: 50,
   y1: 200,
   x2: 250,
@@ -88,7 +90,11 @@ const wideLineWithArrow: GeoMapLineMark = {
   type: 'map-line',
   key: 'B|C',
   curve: 'arc',
+  arrow: true,
   path: 'M250,200 Q350,150 450,200',
+  centerline: 'M250,200 Q350,150 450,200',
+  startWidth: 3,
+  ...flowShapeFromPath('M250,200 Q350,150 450,200', { width: 12, arrow: true }),
   arrowPath: 'M455,202 L442,194 L444,207 Z',
   x1: 250,
   y1: 200,
@@ -104,15 +110,41 @@ const wideLineWithArrow: GeoMapLineMark = {
   animationIndex: 1,
 };
 
-function lineWidths(scope: ParentNode) {
-  return [...scope.querySelectorAll('.oc-map-line')].map((group) => ({
-    key: group.getAttribute('data-line-key'),
-    hit: group.querySelector('.oc-map-line-hit')?.getAttribute('stroke-width') ?? null,
-    casing: group.querySelector('.oc-map-line-casing')?.getAttribute('stroke-width') ?? null,
-    visible: group.querySelector('.oc-map-line-path')?.getAttribute('stroke-width') ?? null,
-    arrow: group.querySelector('.oc-map-line-arrow')?.getAttribute('stroke-width') ?? null,
-    arrowD: group.querySelector('.oc-map-line-arrow')?.getAttribute('d') ?? null,
-  }));
+function linePaint(scope: ParentNode) {
+  const casings = [...scope.querySelectorAll('.oc-map-line-casing')];
+  return [...scope.querySelectorAll('.oc-map-line')].map((group) => {
+    const key = group.getAttribute('data-line-key');
+    const casing = casings.find((path) => path.getAttribute('data-line-key') === key);
+    const hit = group.querySelector('.oc-map-line-hit');
+    return {
+      key,
+      centerline: hit?.getAttribute('d'),
+      hit: Number(hit?.getAttribute('stroke-width')),
+      outline: Number(casing?.getAttribute('stroke-width')),
+      casing: casing?.getAttribute('d'),
+      body: group.querySelector('.oc-map-line-path')?.getAttribute('d'),
+    };
+  });
+}
+
+function expectedLine(mark: GeoMapLineMark, zoom: number) {
+  const shape =
+    zoom === 1 || mark.bundled
+      ? mark.shape
+      : flowShapeFromPath(mark.centerline, {
+          width: mark.strokeWidth,
+          startWidth: mark.startWidth,
+          arrow: mark.arrow,
+          scale: zoom,
+        }).shape;
+  return {
+    key: mark.key,
+    centerline: mark.centerline,
+    hit: Math.max(8, mark.strokeWidth) / zoom,
+    outline: 2 / zoom,
+    casing: shape,
+    body: shape,
+  };
 }
 
 const cleanupMaps: GeoMapInstance[] = [];
@@ -140,120 +172,96 @@ function mockReducedMotion() {
 }
 
 describe('map flow lines camera counter-scaling', () => {
-  it('counter-scales hit, casing, visible and arrow casing widths across zoom 4, 2 and 1 while preserving arrow geometry', () => {
-    const layout = compileGeoMap(baseSpec(), SIZE);
-    const svg = renderMapSVG(layout, { animate: false });
-    const cameraGroup = svg.querySelector<SVGElement>('[data-oc-map-camera]')!;
-    renderLineMarks(cameraGroup, [thinLine, wideLineWithArrow], createRenderContext());
-
+  it('counter-scales unbundled shapes and keeps bundled shapes intact through zoom, pan and reset', () => {
+    const bundled = { ...wideLineWithArrow, key: 'bundle', bundled: true };
+    const marks = [thinLine, wideLineWithArrow, bundled];
+    const layout = { ...compileGeoMap(baseSpec(), SIZE), lineMarks: marks };
+    const svg = renderMapSVG(layout);
     const center = { cx: layout.mapSize.width / 2, cy: layout.mapSize.height / 2 };
-
-    applyMapCamera(svg, { ...center, k: 4 }, layout);
-    expect(lineWidths(svg)).toEqual([
-      {
-        key: 'A|B',
-        hit: '2',
-        casing: '1',
-        visible: '0.5',
-        arrow: null,
-        arrowD: null,
-      },
-      {
-        key: 'B|C',
-        hit: '3',
-        casing: '3.5',
-        visible: '3',
-        arrow: '0.25',
-        arrowD: wideLineWithArrow.arrowPath,
-      },
-    ]);
-
-    applyMapCamera(svg, { ...center, k: 2 }, layout);
-    expect(lineWidths(svg)).toEqual([
-      {
-        key: 'A|B',
-        hit: '4',
-        casing: '2',
-        visible: '1',
-        arrow: null,
-        arrowD: null,
-      },
-      {
-        key: 'B|C',
-        hit: '6',
-        casing: '7',
-        visible: '6',
-        arrow: '0.5',
-        arrowD: wideLineWithArrow.arrowPath,
-      },
-    ]);
-
-    applyMapCamera(svg, { ...center, k: 1 }, layout);
-    expect(lineWidths(svg)).toEqual([
-      {
-        key: 'A|B',
-        hit: '8',
-        casing: '4',
-        visible: '2',
-        arrow: null,
-        arrowD: null,
-      },
-      {
-        key: 'B|C',
-        hit: '12',
-        casing: '14',
-        visible: '12',
-        arrow: '1',
-        arrowD: wideLineWithArrow.arrowPath,
-      },
-    ]);
+    for (const zoom of [4, 2, 2, 1]) {
+      applyMapCamera(svg, { ...center, cx: center.cx + zoom, k: zoom }, layout);
+      expect(linePaint(svg)).toEqual(marks.map((mark) => expectedLine(mark, zoom)));
+      center.cx += 2;
+    }
   });
 
-  it('leaves hand-built paths without valid data-base-stroke-width untouched', () => {
-    const layout = compileGeoMap(baseSpec(), SIZE);
-    const svg = renderMapSVG(layout, { animate: false });
-    const cameraGroup = svg.querySelector<SVGElement>('[data-oc-map-camera]')!;
-    renderLineMarks(cameraGroup, [thinLine], createRenderContext());
+  it('adds a screen-sized head when zoom makes an authored arrow long enough to fit', () => {
+    const centerline = cubicPath([
+      { x: 50, y: 100 },
+      { x: 52, y: 100 },
+      { x: 54, y: 100 },
+      { x: 56, y: 100 },
+    ]);
+    const options = { width: 2, startWidth: 0.75, arrow: true };
+    const rest = flowShapeFromPath(centerline, options);
+    const zoomed = flowShapeFromPath(centerline, { ...options, scale: 2 });
+    expect(rest.head).toBeUndefined();
+    expect(zoomed.head?.[1]).toEqual({ x: 56, y: 100 });
+    const short = { ...thinLine, ...rest, centerline, arrow: true };
+    const layout = { ...compileGeoMap(baseSpec(), SIZE), lineMarks: [short] };
+    const svg = renderMapSVG(layout);
+    expect(svg.querySelector('.oc-map-line')?.getAttribute('data-arrow')).toBe('true');
+    expect(linePaint(svg)).toEqual([expectedLine(short, 1)]);
 
-    const lineGroup = cameraGroup.querySelector('.oc-map-line')!;
-    const hitPath = lineGroup.querySelector('.oc-map-line-hit')!;
-    const casingPath = lineGroup.querySelector('.oc-map-line-casing')!;
-    const visiblePath = lineGroup.querySelector('.oc-map-line-path')!;
+    applyMapCamera(svg, { cx: 100, cy: 100, k: 2 }, layout);
+    expect(linePaint(svg)).toEqual([expectedLine(short, 2)]);
+    applyMapCamera(svg, { cx: 100, cy: 100, k: 1 }, layout);
+    expect(linePaint(svg)).toEqual([expectedLine(short, 1)]);
+  });
 
-    hitPath.removeAttribute('data-base-stroke-width');
-    casingPath.setAttribute('data-base-stroke-width', '');
-    const customInvalid = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    customInvalid.setAttribute('class', 'oc-map-line-extra');
-    customInvalid.setAttribute('stroke-width', '5');
-    customInvalid.setAttribute('data-base-stroke-width', 'not-a-number');
-    lineGroup.appendChild(customInvalid);
+  it.each([
+    ['data-width', 'NaN'],
+    ['data-start-width', 'NaN'],
+    ['data-start-width', ''],
+  ])('hides body and casing when %s is %j while keeping the hit path', (attr, value) => {
+    const layout = { ...compileGeoMap(baseSpec(), SIZE), lineMarks: [wideLineWithArrow] };
+    const svg = renderMapSVG(layout);
+    svg.querySelector('.oc-map-line')!.setAttribute(attr, value);
+    applyMapCamera(svg, { cx: 300, cy: 200, k: 2 }, layout);
+    expect(linePaint(svg)).toEqual([{ ...expectedLine(wideLineWithArrow, 1), hit: 6 }]);
+    expect(
+      [...svg.querySelectorAll('.oc-map-line-casing, .oc-map-line-path')].map((path) =>
+        path.getAttribute('display'),
+      ),
+    ).toEqual(['none', 'none']);
+  });
 
-    const negativeBase = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    negativeBase.setAttribute('class', 'oc-map-line-negative');
-    negativeBase.setAttribute('stroke-width', '3');
-    negativeBase.setAttribute('data-base-stroke-width', '-2');
-    lineGroup.appendChild(negativeBase);
+  it('hides invalid paint during a same-scale pan and restores it when the width is readable', () => {
+    const layout = { ...compileGeoMap(baseSpec(), SIZE), lineMarks: [wideLineWithArrow] };
+    const svg = renderMapSVG(layout);
+    const line = svg.querySelector('.oc-map-line')!;
+    const render = (cx: number) => applyMapCamera(svg, { cx, cy: 100, k: 2 }, layout);
+    const visibility = () =>
+      [...svg.querySelectorAll('.oc-map-line-casing, .oc-map-line-path')].map((path) =>
+        path.getAttribute('display'),
+      );
+    render(100);
+    line.setAttribute('data-width', 'NaN');
+    render(120);
+    expect(visibility()).toEqual(['none', 'none']);
+    expect(line.querySelector('.oc-map-line-hit')?.getAttribute('stroke-width')).toBe('6');
 
-    const center = { cx: layout.mapSize.width / 2, cy: layout.mapSize.height / 2 };
-    applyMapCamera(svg, { ...center, k: 4 }, layout);
+    line.setAttribute('data-width', '12');
+    render(140);
+    expect(visibility()).toEqual([null, null]);
+    expect(linePaint(svg)).toEqual([expectedLine(wideLineWithArrow, 2)]);
+  });
 
-    expect(hitPath.getAttribute('stroke-width')).toBe('8');
-    expect(casingPath.getAttribute('stroke-width')).toBe('4');
-    expect(visiblePath.getAttribute('stroke-width')).toBe('0.5');
-    expect(customInvalid.getAttribute('stroke-width')).toBe('5');
-    expect(negativeBase.getAttribute('stroke-width')).toBe('3');
+  it('preserves the last hit width when its base-width attribute is blank', () => {
+    const layout = { ...compileGeoMap(baseSpec(), SIZE), lineMarks: [thinLine] };
+    const svg = renderMapSVG(layout);
+    svg.querySelector('.oc-map-line-hit')!.setAttribute('data-base-stroke-width', '');
+    applyMapCamera(svg, { cx: 100, cy: 100, k: 2 }, layout);
+    expect(linePaint(svg)).toEqual([{ ...expectedLine(thinLine, 2), hit: 8 }]);
   });
 
   it('ignores non-positive or non-finite zoom values in counterScaleLines', () => {
-    const layout = compileGeoMap(baseSpec(), SIZE);
-    const svg = renderMapSVG(layout, { animate: false });
-    const cameraGroup = svg.querySelector<SVGElement>('[data-oc-map-camera]')!;
-    renderLineMarks(cameraGroup, [thinLine, wideLineWithArrow], createRenderContext());
-
-    const before = lineWidths(svg);
+    const layout = { ...compileGeoMap(baseSpec(), SIZE), lineMarks: [thinLine, wideLineWithArrow] };
+    const svg = renderMapSVG(layout);
+    const cameraGroup = svg.querySelector('[data-oc-map-camera]')!;
     for (const invalidZoom of [0, -2, Number.NaN, Number.POSITIVE_INFINITY]) {
       counterScaleLines(cameraGroup, invalidZoom);
-      expect(lineWidths(svg)).toEqual(before);
+      expect(linePaint(svg)).toEqual(layout.lineMarks.map((mark) => expectedLine(mark, 1)));
     }
   });
 
@@ -298,54 +306,16 @@ describe('map flow lines camera counter-scaling', () => {
     const rootScene = findGeoViewScene(svg, 'root')!;
     const islandScene = findGeoViewScene(svg, 'island')!;
 
-    // Root view focus fits 50x35 into 200x140 -> k = 4; island stays at k = 1.
-    expect(lineWidths(rootScene)).toEqual([
-      {
-        key: 'A|B',
-        hit: '2',
-        casing: '1',
-        visible: '0.5',
-        arrow: null,
-        arrowD: null,
-      },
-    ]);
-    expect(lineWidths(islandScene)).toEqual([
-      {
-        key: 'B|C',
-        hit: '12',
-        casing: '14',
-        visible: '12',
-        arrow: '1',
-        arrowD: wideLineWithArrow.arrowPath,
-      },
-    ]);
+    expect(linePaint(rootScene)).toEqual([expectedLine(thinLine, 4)]);
+    expect(linePaint(islandScene)).toEqual([expectedLine(wideLineWithArrow, 1)]);
 
-    // Zooming the island view leaves root untouched and counter-scales island to k = 2.
     applyMapCamera(
       islandScene,
       { cx: 100, cy: 70, k: 2 },
       geoViewMapLayout(layout, layout.views![1]),
     );
-    expect(lineWidths(rootScene)).toEqual([
-      {
-        key: 'A|B',
-        hit: '2',
-        casing: '1',
-        visible: '0.5',
-        arrow: null,
-        arrowD: null,
-      },
-    ]);
-    expect(lineWidths(islandScene)).toEqual([
-      {
-        key: 'B|C',
-        hit: '6',
-        casing: '7',
-        visible: '6',
-        arrow: '0.5',
-        arrowD: wideLineWithArrow.arrowPath,
-      },
-    ]);
+    expect(linePaint(rootScene)).toEqual([expectedLine(thinLine, 4)]);
+    expect(linePaint(islandScene)).toEqual([expectedLine(wideLineWithArrow, 2)]);
   });
 
   it('counter-scales flow lines during reader zoom (geo.zoom) and static export with geo.focus', () => {
@@ -377,44 +347,20 @@ describe('map flow lines camera counter-scaling', () => {
     const map = createGeoMap(container, flowSpec, { autoResize: false });
     cleanupMaps.push(map);
 
-    const strokeSummary = (root: ParentNode) =>
-      lineWidths(root).map((w) => ({
-        key: w.key,
-        hit: w.hit,
-        casing: w.casing,
-        visible: w.visible,
-        arrow: w.arrow,
-      }));
-
-    expect(strokeSummary(container)).toEqual([
-      { key: 'B|C', hit: '12', casing: '14', visible: '12', arrow: '1' },
-      { key: 'A|B', hit: '8', casing: '5', visible: '3', arrow: '1' },
-    ]);
-
-    // Reader zoom button zooms to 2x.
+    const { lineMarks } = compileGeoMap(flowSpec, SIZE);
+    const expectZoom = (zoom: number) => {
+      expect(map.getCamera().k).toBe(zoom);
+      expect(linePaint(container)).toEqual(lineMarks.map((mark) => expectedLine(mark, zoom)));
+    };
+    expectZoom(1);
     container.querySelector<HTMLButtonElement>('[data-zoom="in"]')!.click();
-    expect(map.getCamera().k).toBe(2);
-    expect(strokeSummary(container)).toEqual([
-      { key: 'B|C', hit: '6', casing: '7', visible: '6', arrow: '0.5' },
-      { key: 'A|B', hit: '4', casing: '2.5', visible: '1.5', arrow: '0.5' },
-    ]);
+    expectZoom(2);
 
-    // Keyboard '+' zooms to 4x.
     const svg = container.querySelector('svg')!;
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
-    expect(map.getCamera().k).toBe(4);
-    expect(strokeSummary(container)).toEqual([
-      { key: 'B|C', hit: '3', casing: '3.5', visible: '3', arrow: '0.25' },
-      { key: 'A|B', hit: '2', casing: '1.25', visible: '0.75', arrow: '0.25' },
-    ]);
-
-    // Keyboard '0' resets zoom back to 1.
+    expectZoom(4);
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
-    expect(map.getCamera().k).toBe(1);
-    expect(strokeSummary(container)).toEqual([
-      { key: 'B|C', hit: '12', casing: '14', visible: '12', arrow: '1' },
-      { key: 'A|B', hit: '8', casing: '5', visible: '3', arrow: '1' },
-    ]);
+    expectZoom(1);
     map.destroy();
 
     // Authored geo.focus via mounted createGeoMap and static SSR export (StaticElement path).
@@ -433,37 +379,16 @@ describe('map flow lines camera counter-scaling', () => {
     const focusedK = focusedMap.getCamera().k;
     expect(focusedK).toBeGreaterThan(1);
 
-    const numericSummary = (root: ParentNode) =>
-      lineWidths(root).map((w) => ({
-        key: w.key,
-        hit: Number(w.hit),
-        casing: Number(w.casing),
-        visible: Number(w.visible),
-        arrow: Number(w.arrow),
-      }));
-
-    const expectedFocused = [
-      {
-        key: 'B|C',
-        hit: 12 / focusedK,
-        casing: 14 / focusedK,
-        visible: 12 / focusedK,
-        arrow: 1 / focusedK,
-      },
-      {
-        key: 'A|B',
-        hit: 8 / focusedK,
-        casing: 5 / focusedK,
-        visible: 3 / focusedK,
-        arrow: 1 / focusedK,
-      },
-    ];
-    expect(numericSummary(focusedContainer)).toEqual(expectedFocused);
-    focusedMap.destroy();
-
-    const markup = renderStaticSVG(focusSpec, { ...SIZE, precision: null });
-    expect(markup).not.toMatch(/NaN|Infinity/);
-    const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
-    expect(numericSummary(parsed)).toEqual(expectedFocused);
+    const expected = compileGeoMap(focusSpec, SIZE).lineMarks.map((mark) =>
+      expectedLine(mark, focusedK),
+    );
+    expect(linePaint(focusedContainer)).toEqual(expected);
+    const liveExport = new DOMParser().parseFromString(focusedMap.export('svg'), 'image/svg+xml');
+    const ssr = new DOMParser().parseFromString(
+      renderStaticSVG(focusSpec, { ...SIZE, precision: null }),
+      'image/svg+xml',
+    );
+    expect(linePaint(liveExport)).toEqual(expected);
+    expect(linePaint(ssr)).toEqual(expected);
   });
 });

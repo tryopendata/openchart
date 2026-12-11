@@ -76,6 +76,10 @@ function mount(mapSpec = spec, options?: GeoMapMountOptions) {
     [...host.querySelectorAll('.oc-map-lines > .oc-map-line')].map((el) =>
       el.getAttribute('data-line-key'),
     );
+  const casingOrder = () =>
+    [...host.querySelectorAll('.oc-map-line-casings > .oc-map-line-casing')].map((el) =>
+      el.getAttribute('data-line-key'),
+    );
   const tooltip = () => {
     const element = host.querySelector<HTMLElement>('.oc-tooltip');
     if (element?.style.display !== 'block') return null;
@@ -84,7 +88,7 @@ function mount(mapSpec = spec, options?: GeoMapMountOptions) {
       row.querySelector('.oc-tooltip-value')?.textContent,
     ]);
   };
-  return { host, map, line, order, tooltip };
+  return { host, map, line, order, casingOrder, tooltip };
 }
 
 function hit(line: Element, event: 'mouseenter' | 'mouseleave' | 'click') {
@@ -215,26 +219,55 @@ it('treats non-function callback options from JavaScript as absent', () => {
   expect(tooltip()).toBeNull();
 });
 
-it('raises a hovered line once, shows its fields, and restores the original order on leave', () => {
+it('raises a hovered flow and its casing, shows its fields, and restores the original order on leave', () => {
   const hovers: Array<GeoMapMarkEvent | null> = [];
   const clicks: GeoMapMarkEvent[] = [];
-  const { line, order, tooltip } = mount(spec, {
+  const { line, order, casingOrder, tooltip } = mount(spec, {
     onMarkHover: (event) => hovers.push(event),
     onMarkClick: (event) => clicks.push(event),
   });
   expect(order()).toEqual(['A|B', 'B|C']);
+  expect(casingOrder()).toEqual(['A|B', 'B|C']);
   hit(line(), 'mouseenter');
   hit(line(), 'mouseenter'); // Browsers can re-enter after the raise.
   expect(line().classList.contains('oc-map-line--hover')).toBe(true);
   expect(order()).toEqual(['B|C', 'A|B']);
+  expect(casingOrder()).toEqual(['B|C', 'A|B']);
   expect(tooltip()).toEqual(firstFields);
   hit(line(), 'click');
   expect(clicks).toEqual([firstEvent]);
   hit(line(), 'mouseleave');
   expect(line().classList.contains('oc-map-line--hover')).toBe(false);
   expect(order()).toEqual(['A|B', 'B|C']);
+  expect(casingOrder()).toEqual(['A|B', 'B|C']);
   expect(tooltip()).toBeNull();
   expect(hovers).toEqual([firstEvent, null]);
+});
+
+it('activates an inspectable zero-width flow with the keyboard', () => {
+  const clicked: GeoMapMarkEvent[] = [];
+  const { host, line } = mount(
+    {
+      ...spec,
+      lines: {
+        ...lines,
+        size: {
+          field: 'people',
+          type: 'quantitative',
+          scale: { domain: [400, 1200], range: [0, 12] },
+        },
+      },
+    },
+    { onMarkClick: (event) => clicked.push(event) },
+  );
+  const zero = line('B|C');
+  zero.focus();
+  expect(document.activeElement?.getAttribute('data-line-key')).toBe('B|C');
+  expect(zero.querySelector('.oc-map-line-path')).toBeNull();
+  expect(zero.querySelector('.oc-map-line-hit')?.getAttribute('stroke-width')).toBe('8');
+  expect(host.querySelector('.oc-map-line-casing[data-line-key="B|C"]')).toBeNull();
+  zero.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(clicked).toEqual([{ kind: 'line', id: 'B|C', data: second }]);
 });
 
 it('reports root view scope on pointer hover and click and exposes the scoped navigation key', () => {
