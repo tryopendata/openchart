@@ -11,6 +11,7 @@ import type {
   GeoMapFocus,
   GeoMapFocusLayout,
   GeoMapLayout,
+  GeoMapLineSizeLegendLayout,
   GeoMapPointMark,
   GeoMapPointShape,
   GeoMapPointsLayer,
@@ -29,6 +30,8 @@ import {
   adaptTheme,
   buildD3Formatter,
   computeChrome,
+  computeFieldFormatContext,
+  defaultNumberFormatter,
   estimateTextWidth,
   formatNumber,
   formatRawNumber,
@@ -37,6 +40,8 @@ import {
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   pickLabelColor,
+  resolveNumberFormatter,
+  truncateToWidth,
 } from '@opendata-ai/openchart-core';
 import { type GeoPermissibleObjects, geoArea, geoPath } from 'd3-geo';
 import { mesh as topoMesh } from 'topojson-client';
@@ -53,8 +58,18 @@ import { validateGeoMapSpec } from '../compiler/validation/geo-map';
 import { localeWarnings } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { resolveChromeLayout } from '../layout/shared';
-import { type ClassScale, CONTINUOUS_BAR_HEIGHT, CONTINUOUS_LABEL_GAP } from '../legend/continuous';
-import { computeSizeLegendContent, sizeLegendTitleStyle } from '../legend/size';
+import {
+  type ClassScale,
+  CONTINUOUS_BAR_HEIGHT,
+  CONTINUOUS_LABEL_GAP,
+  type ContinuousLegendContent,
+} from '../legend/continuous';
+import { computeLineSizeLegendContent } from '../legend/line-size';
+import {
+  computeSizeLegendContent,
+  SIZE_LEGEND_STACK_GAP,
+  sizeLegendTitleStyle,
+} from '../legend/size';
 import { compileGeoMapAtPlayhead, hasMapTimeEncoding } from '../playback/map-playback';
 import type { GeoMapPlaybackScope } from '../playback/map-types';
 import { playbackWithoutTimeWarning } from '../playback/time-spec';
@@ -74,16 +89,19 @@ import {
   geoMapZoomControlsBounds,
   MIN_GEO_MAP_HEIGHT,
   markCoverage,
+  maxSideGeoMapKeyWidth,
   measureGeoContinuousKey,
   measureGeoKeyCaption,
   measureGeoKeyText,
   measureGeoSizeKey,
   moveGeoMapLegend,
   occupiedBoundsSizeKeyCandidate,
-  placeTopPointKeys,
+  overlapsGeoRegion,
+  placeTopOverlayKeys,
   planGeoMapFrame,
   planPointShapeKeyRow,
   reserveGeoCalloutNotes,
+  reserveSideGeoMapArea,
 } from './layout';
 import {
   classIntervalText,
@@ -136,6 +154,8 @@ import {
  * gap to the frame edge is OVERLAY_LEGEND_INSET - 10.
  */
 const OVERLAY_LEGEND_INSET = 18;
+/** Backdrops for top-left keys extend 8px past each box. */
+const OVERLAY_KEY_GAP = 16;
 
 /** Gap between the color bar and the detached "no data" swatch. */
 const NO_DATA_SWATCH_GAP = 12;
@@ -170,6 +190,100 @@ function categoricalEntryWidth(label: string, labelStyle: TextStyle): number {
     CATEGORICAL_ENTRY_GAP
   );
 }
+
+function placeOverlayContinuousKey(
+  content: ContinuousLegendContent,
+  bounds: Rect,
+  position: ContinuousLegendLayout['position'],
+  labelStyle: TextStyle,
+  inset: number,
+  headerHeight: number,
+  textRows: ContinuousLegendLayout['textRows'],
+): ContinuousLegendLayout {
+  const bar = {
+    x: bounds.x + inset,
+    y: bounds.y + headerHeight,
+    width: content.barWidth,
+    height: content.barHeight,
+  };
+  return {
+    type: 'continuous',
+    mode: content.mode,
+    position,
+    bounds,
+    labelStyle,
+    bar,
+    textRows,
+    colorStops: content.colorStops,
+    bins: content.bins.map((bin) => ({ ...bin, x: bin.x + bar.x })),
+    ticks: content.ticks.map((tick) => ({ ...tick, x: tick.x + bar.x })),
+    labelY: bar.y + bar.height + CONTINUOUS_LABEL_GAP + labelStyle.fontSize,
+  };
+}
+
+function placeOverlayCategoricalKey({
+  bounds,
+  position,
+  entries,
+  labelStyle,
+  swatchChipFill,
+  rowHeight,
+  rows,
+  widths,
+  entryTop,
+  textRows,
+}: {
+  bounds: Rect;
+  position: CategoricalLegendLayout['position'];
+  entries: LegendEntry[];
+  labelStyle: TextStyle;
+  swatchChipFill: string;
+  rowHeight: number;
+  rows: ReturnType<typeof wrapCategoricalEntries>;
+  widths: number[];
+  entryTop: (index: number) => number;
+  textRows: CategoricalLegendLayout['textRows'];
+}): CategoricalLegendLayout {
+  return {
+    type: 'categorical',
+    position,
+    bounds,
+    rowHeight,
+    entries,
+    entryPositions: rows.map(({ x, row }, index) => ({
+      x: bounds.x + x,
+      y: bounds.y + entryTop(index) + row * rowHeight,
+      labelX: bounds.x + x + CATEGORICAL_SWATCH_SIZE + CATEGORICAL_SWATCH_GAP,
+      labelY: bounds.y + entryTop(index) + row * rowHeight + CATEGORICAL_SWATCH_SIZE / 2,
+      width: widths[index],
+      row,
+    })),
+    textRows,
+    labelStyle,
+    swatchSize: CATEGORICAL_SWATCH_SIZE,
+    swatchGap: CATEGORICAL_SWATCH_GAP,
+    entryGap: CATEGORICAL_ENTRY_GAP,
+    swatchChipFill,
+  };
+}
+
+type SideKey =
+  | {
+      key: ContinuousLegendLayout;
+      height: number;
+      headerHeight: number;
+      scale?: ClassScale;
+      format: (value: number) => string;
+      extraHeight: number;
+      contextAdvance?: number;
+    }
+  | {
+      key: CategoricalLegendLayout;
+      height: number;
+      headerHeight: number;
+      entryTop: (index: number) => number;
+      textRows?: CategoricalLegendLayout['textRows'];
+    };
 
 /** Width of the detached "no data" block (swatch + gap + label, no trailing gap). */
 function noDataBlockWidth(labelStyle: TextStyle): number {
@@ -437,11 +551,32 @@ export function compileGeoMapFrame(
   scope?: GeoMapPlaybackScope,
 ): GeoMapLayout {
   const options = applySpecSize(spec, optionsInput);
+  const events: Array<() => void> = [];
+  // A width key can require a second fit once mark bounds are known. Publish
+  // diagnostics only for the frame the caller receives.
+  const canRetry = !!spec && typeof spec === 'object' && 'lines' in spec;
+  const { onDiagnostic } = options;
+  const fitOptions: CompileOptions = canRetry
+    ? {
+        ...options,
+        onDiagnostic: onDiagnostic && ((diagnostic) => events.push(() => onDiagnostic(diagnostic))),
+      }
+    : options;
   try {
-    return compileGeoMapImpl(spec, options, scope);
+    return compileGeoMapImpl(
+      spec,
+      fitOptions,
+      scope,
+      canRetry
+        ? () => {
+            events.length = 0;
+            return compileGeoMapImpl(spec, fitOptions, scope, undefined, true);
+          }
+        : undefined,
+    );
   } catch (error) {
     if (error instanceof GeoViewGeometryError)
-      options.onDiagnostic?.({
+      fitOptions.onDiagnostic?.({
         code: error.code,
         message: error.message,
         path: '/geo',
@@ -451,6 +586,8 @@ export function compileGeoMapFrame(
         viewport: { width: options.width, height: options.height },
       });
     throw error;
+  } finally {
+    for (const emit of events) emit();
   }
 }
 /** Feature id per data key, joining one row per key the way the choropleth joins its data. */
@@ -525,7 +662,9 @@ const SIZE_KEY_COVER_TOLERANCE = 0.02;
 function compileGeoMapImpl(
   spec: unknown,
   options: CompileOptions,
-  scope?: GeoMapPlaybackScope,
+  scope: GeoMapPlaybackScope | undefined,
+  retrySizeKey?: () => GeoMapLayout,
+  useSizeGutter = false,
 ): GeoMapLayout {
   // 1. Sugar expansion + validate + normalize
   assertKindType(spec, GEO_MAP_KIND.type, GEO_MAP_WRONG_TYPE);
@@ -534,14 +673,15 @@ function compileGeoMapImpl(
   const { spec: mapSpec, warnings } = compileKind(expandedSpec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
   const lines = mapSpec.lines;
   const colorEncoding = lines && mapSpec.data.length === 0 ? undefined : mapSpec.encoding.color;
-  emitSpecWarnings(
-    [
-      ...sugarWarnings,
-      ...warnings,
-      ...localeWarnings(mapSpec.locale ?? options.theme?.locale ?? mapSpec.theme?.locale),
-    ],
-    options.onWarn,
-  );
+  if (!useSizeGutter)
+    emitSpecWarnings(
+      [
+        ...sugarWarnings,
+        ...warnings,
+        ...localeWarnings(mapSpec.locale ?? options.theme?.locale ?? mapSpec.theme?.locale),
+      ],
+      options.onWarn,
+    );
 
   // 2. Infer from the authored extent before conversion can change the measured bounds.
   const projectionSpec = mapSpec.geo.projection ?? resolveDefaultProjection(mapSpec.geo.features);
@@ -1033,6 +1173,77 @@ function compileGeoMapImpl(
     lines &&
     resolveLineScales(lines, { theme, locale: theme.locale, fields: mapFields, dev: options.dev });
   if (lineScales) compileWarnings.push(...lineScales.warnings);
+  const requestedSide = mapSpec.legend?.position;
+  const sidePosition =
+    requestedSide === 'right' || requestedSide === 'bottom-right' ? requestedSide : undefined;
+  const sizeDefaults =
+    sizeShape === 'spike' ? SIZE_SCALE_DEFAULTS.mapSpike : SIZE_SCALE_DEFAULTS.mapPoint;
+  const sizeContent =
+    showPointSizeLegend && mapSpec.points?.size
+      ? computeSizeLegendContent(
+          {
+            ...mapSpec.points.size,
+            title: (() => {
+              const caption = mapLegendCaptionCandidate(
+                mapSpec.points.size!,
+                mapFields?.[mapSpec.points.size!.field],
+              );
+              return [caption.title, caption.unit].filter(Boolean).join('\n');
+            })(),
+          },
+          pointScaleRows,
+          theme,
+          {
+            ...sizeDefaults,
+            zeroBased: sizeShape === 'spike',
+          },
+        )
+      : null;
+  const sideLabelStyle: TextStyle = {
+    fontFamily: theme.fonts.family,
+    fontSize: theme.fonts.sizes.small,
+    fontWeight: theme.fonts.weights.normal,
+    fill: theme.colors.text,
+    lineHeight: 1.3,
+  };
+  const measureSideText =
+    options.measureText ??
+    ((text: string, size: number, weight?: number) => ({
+      width: estimateTextWidth(text, size, weight),
+      height: size,
+    }));
+  const sizeKeyWidth = fullArea.width - OVERLAY_LEGEND_INSET * 2;
+  const maxSizeKeyWidth = sidePosition ? Math.min(260, sizeKeyWidth) : sizeKeyWidth;
+  const measuredSizeContent = sizeContent
+    ? sizeKeyShape
+      ? measureGeoShapeSizeKey(
+          sizeContent,
+          sizeKeyShape,
+          sideLabelStyle,
+          measureSideText,
+          maxSizeKeyWidth,
+        )
+      : measureGeoSizeKey(sizeContent, sideLabelStyle, measureSideText, maxSizeKeyWidth)
+    : null;
+  const widthScale = lineScales?.widthScale;
+  const lineSizeContent =
+    showLegend && lines?.size && lines.size.legend !== null && lineScales?.sizeVaries && widthScale
+      ? computeLineSizeLegendContent(widthScale, lines.size, theme, {
+          locale: theme.locale,
+          fields: mapFields,
+          measureText: options.measureText,
+          maxWidth: Math.max(0, Math.min(260, maxSideGeoMapKeyWidth(fullArea.width))),
+        })
+      : null;
+  const sizeStackGap = measuredSizeContent && lineSizeContent ? SIZE_LEGEND_STACK_GAP : 0;
+  const sizeStackWidth = Math.max(measuredSizeContent?.width ?? 0, lineSizeContent?.width ?? 0);
+  const sizeStackHeight =
+    (measuredSizeContent?.height ?? 0) + (lineSizeContent?.height ?? 0) + sizeStackGap;
+  const overlayFrameWidth = useSizeGutter
+    ? (reserveSideGeoMapArea(fullArea, sizeStackWidth, sizeStackHeight, 'right')?.area.width ??
+      fullArea.width)
+    : fullArea.width;
+  const overlayWidth = overlayFrameWidth - OVERLAY_LEGEND_INSET * 2;
   const pointClasses = pointColorScale?.kind === 'classed' ? pointColorScale.classes : undefined;
   const pointContinuousContent = legendPointColorChannel
     ? mapColorLegendContent(
@@ -1040,22 +1251,32 @@ function compileGeoMapImpl(
         legendPointColorChannel,
         pointColorScale,
         theme,
-        fullArea.width,
+        pointLegendOverlay && useSizeGutter ? overlayWidth : fullArea.width,
       )
     : null;
 
-  const planPointCaption = (channel: EncodingChannel | undefined) =>
-    measureGeoKeyCaption(
-      channel ? mapLegendCaptionCandidate(channel, mapFields?.[channel.field]) : undefined,
+  const planOverlayCaption = (
+    channel: EncodingChannel | undefined,
+    width = pointLegendOverlay && useSizeGutter
+      ? Math.max(1, Math.min(overlayWidth, keyTextWidth))
+      : keyTextWidth,
+  ) => {
+    const caption = channel && mapLegendCaptionCandidate(channel, mapFields?.[channel.field]);
+    return measureGeoKeyCaption(
+      caption && {
+        title: typeof caption.title === 'string' ? caption.title : channel.field,
+        unit: typeof caption.unit === 'string' ? caption.unit : undefined,
+      },
       {
-        width: keyTextWidth,
+        width,
         style: keyStyle,
         titleWeight: theme.fonts.weights.medium,
         measure: measureKeyText,
       },
     );
-  const pointCaption = planPointCaption(legendPointColor ?? shapeChannel);
-  const shapeCaption = planPointCaption(
+  };
+  const pointCaption = planOverlayCaption(legendPointColor ?? shapeChannel);
+  const shapeCaption = planOverlayCaption(
     legendPointColor && shapeChannel && legendPointColor.field !== shapeChannel.field
       ? shapeChannel
       : undefined,
@@ -1063,7 +1284,7 @@ function compileGeoMapImpl(
   const pointTitleHeight = pointCaption.height;
   const pointTextRows = pointCaption.rows;
   const pointCategoryColorCaption = legendPointColorChannel
-    ? planPointCaption(undefined)
+    ? planOverlayCaption(undefined)
     : pointCaption;
   const pointCategoryRowHeight = Math.max(
     CATEGORICAL_ROW_HEIGHT,
@@ -1129,7 +1350,7 @@ function compileGeoMapImpl(
   const shapeCaptionAt = shapeCaption.height ? legendPointColorCategories.length : undefined;
   const pointCategoryRows = wrapCategoricalEntries(
     pointCategoryWidths,
-    shapeChannel && pointLegendOverlay ? fullArea.width - OVERLAY_LEGEND_INSET * 2 : fullArea.width,
+    (shapeChannel || useSizeGutter) && pointLegendOverlay ? overlayWidth : fullArea.width,
     shapeCaptionAt,
   );
   const pointCategoryEntryTop = (index: number) =>
@@ -1163,64 +1384,103 @@ function compileGeoMapImpl(
     pointCategoryRowCount * pointCategoryRowHeight +
     pointCategoryKeyExtra;
   const hasPointCategories = !!legendCategoricalPointColor || pointEntries.length > 0;
+  const lineColor = lineScales?.color;
+  const legendLineColor =
+    showLegend && lineColor && lineColor.kind !== 'fixed' && lineColor.channel.legend !== null
+      ? lineColor
+      : undefined;
+  const lineColorKeyWidth = pointLegendOverlay ? overlayWidth : fullArea.width;
+  const lineCaption = planOverlayCaption(
+    legendLineColor?.channel,
+    Math.max(1, Math.min(keyTextWidth, lineColorKeyWidth)),
+  );
+  const lineFormat =
+    typeof legendLineColor?.channel.format === 'string'
+      ? legendLineColor.channel.format
+      : undefined;
+  const lineContinuousContent =
+    legendLineColor?.kind === 'continuous'
+      ? mapColorLegendContent(
+          legendLineColor.values,
+          { ...legendLineColor.channel, format: lineFormat },
+          legendLineColor.scale,
+          theme,
+          lineColorKeyWidth,
+        )
+      : null;
+  const lineClasses =
+    legendLineColor?.kind === 'continuous' && legendLineColor.scale.kind === 'classed'
+      ? legendLineColor.scale.classes
+      : undefined;
+  const overlayCategoryStyle: TextStyle = {
+    fontFamily: theme.fonts.family,
+    fontSize: theme.fonts.sizes.small,
+    fontWeight: theme.fonts.weights.normal,
+    fill: theme.colors.text,
+    lineHeight: 1.2,
+  };
+  const fitLineLabel = (label: string, budget: number) => {
+    const { fontSize, fontWeight } = overlayCategoryStyle;
+    return measureKeyText('…', fontSize, fontWeight).width <= budget
+      ? truncateToWidth(
+          label,
+          budget,
+          fontSize,
+          fontWeight,
+          (text, size, weight) => measureKeyText(text, size, weight).width,
+        )
+      : '';
+  };
+  const lineSwatchSpace = CATEGORICAL_SWATCH_SIZE + CATEGORICAL_SWATCH_GAP + CATEGORICAL_ENTRY_GAP;
+  const lineEntries: LegendEntry[] =
+    legendLineColor?.kind === 'categorical' && lineColorKeyWidth > lineSwatchSpace
+      ? [...legendLineColor.colors].map(([label, color]) => ({
+          label: fitLineLabel(label, lineColorKeyWidth - lineSwatchSpace),
+          color,
+          shape: 'line',
+        }))
+      : [];
+  if (lineContinuousContent) {
+    const { barWidth } = lineContinuousContent;
+    for (const tick of lineContinuousContent.ticks) {
+      const budget =
+        tick.anchor === 'start'
+          ? barWidth - tick.x
+          : tick.anchor === 'end'
+            ? tick.x
+            : 2 * Math.min(tick.x, barWidth - tick.x);
+      if (
+        measureKeyText(tick.label, overlayCategoryStyle.fontSize, overlayCategoryStyle.fontWeight)
+          .width <= budget
+      )
+        continue;
+      tick.anchor = tick.x <= barWidth / 2 ? 'start' : 'end';
+      tick.label = fitLineLabel(tick.label, tick.anchor === 'start' ? barWidth - tick.x : tick.x);
+    }
+  }
+  const lineCategoryWidths = lineEntries.map(
+    ({ label }) =>
+      CATEGORICAL_SWATCH_SIZE +
+      CATEGORICAL_SWATCH_GAP +
+      measureKeyText(label, overlayCategoryStyle.fontSize, overlayCategoryStyle.fontWeight).width +
+      CATEGORICAL_ENTRY_GAP,
+  );
+  const lineCategoryRows = wrapCategoricalEntries(lineCategoryWidths, lineColorKeyWidth);
+  const lineContinuousHeight = lineContinuousContent
+    ? lineCaption.height +
+      lineContinuousContent.barHeight +
+      CONTINUOUS_LABEL_GAP +
+      Math.ceil(theme.fonts.sizes.small * 1.3) * (lineContinuousContent.labelRows ?? 1)
+    : 0;
+  const lineCategoryHeight = lineEntries.length
+    ? lineCaption.height + ((lineCategoryRows.at(-1)?.row ?? 0) + 1) * pointCategoryRowHeight
+    : 0;
 
-  const requestedSide = mapSpec.legend?.position;
-  const sidePosition =
-    requestedSide === 'right' || requestedSide === 'bottom-right' ? requestedSide : undefined;
   const sideRowHeight = Math.max(22, Math.ceil(theme.fonts.sizes.small * 1.3) + 6);
   const categoryHeight = (channel: EncodingChannel | undefined, rows: Record<string, unknown>[]) =>
     channel && channel.type !== 'quantitative'
       ? (collectCategories(rows, channel.field, channel.scale?.domain).length + 1) * sideRowHeight
       : 0;
-  const sizeDefaults =
-    sizeShape === 'spike' ? SIZE_SCALE_DEFAULTS.mapSpike : SIZE_SCALE_DEFAULTS.mapPoint;
-  const sizeContent =
-    showPointSizeLegend && mapSpec.points?.size
-      ? computeSizeLegendContent(
-          {
-            ...mapSpec.points.size,
-            title: (() => {
-              const caption = mapLegendCaptionCandidate(
-                mapSpec.points.size!,
-                mapFields?.[mapSpec.points.size!.field],
-              );
-              return [caption.title, caption.unit].filter(Boolean).join('\n');
-            })(),
-          },
-          pointScaleRows,
-          theme,
-          {
-            ...sizeDefaults,
-            zeroBased: sizeShape === 'spike',
-          },
-        )
-      : null;
-  const sideLabelStyle: TextStyle = {
-    fontFamily: theme.fonts.family,
-    fontSize: theme.fonts.sizes.small,
-    fontWeight: theme.fonts.weights.normal,
-    fill: theme.colors.text,
-    lineHeight: 1.3,
-  };
-  const measureSideText =
-    options.measureText ??
-    ((text: string, size: number, weight?: number) => ({
-      width: estimateTextWidth(text, size, weight),
-      height: size,
-    }));
-  const sizeKeyWidth = fullArea.width - OVERLAY_LEGEND_INSET * 2;
-  const maxSizeKeyWidth = sidePosition ? Math.min(260, sizeKeyWidth) : sizeKeyWidth;
-  const measuredSizeContent = sizeContent
-    ? sizeKeyShape
-      ? measureGeoShapeSizeKey(
-          sizeContent,
-          sizeKeyShape,
-          sideLabelStyle,
-          measureSideText,
-          maxSizeKeyWidth,
-        )
-      : measureGeoSizeKey(sizeContent, sideLabelStyle, measureSideText, maxSizeKeyWidth)
-    : null;
   // Missingness is known after joining; conservatively reserve its full key now,
   // just as categorical reservation counts the potential No data entry.
   const choroplethSideExtent =
@@ -1242,6 +1502,19 @@ function compileGeoMapImpl(
         measureText: measureSideText,
       })
     : undefined;
+  const lineKeyExtent = lineContinuousContent
+    ? measureGeoContinuousKey({
+        content: lineContinuousContent,
+        labelStyle: sideLabelStyle,
+        measureText: measureSideText,
+      })
+    : undefined;
+  const lineCaptionWidth = Math.max(
+    0,
+    ...lineCaption
+      .rows(0, 0)
+      .map((row) => measureSideText(row.text, row.style.fontSize, row.style.fontWeight).width),
+  );
   const pointKeyWidth = Math.max(
     pointKeyExtent?.width ?? 0,
     pointActivePlan.width,
@@ -1252,6 +1525,15 @@ function compileGeoMapImpl(
   const pointFormatter =
     buildD3Formatter(pointColor?.format, theme.locale) ??
     ((value) => formatNumber(value, theme.locale));
+  const lineFormatContext = {
+    ...computeFieldFormatContext(
+      legendLineColor?.kind === 'continuous' ? legendLineColor.values : [],
+    ),
+    locale: theme.locale,
+  };
+  const lineFormatter =
+    resolveNumberFormatter(lineFormat, lineFormatContext) ??
+    defaultNumberFormatter(lineFormatContext);
   const sideRangeLabel = (scale: ClassScale, index: number, format: (value: number) => string) => {
     const lo = index ? scale.breaks[index - 1] : undefined;
     const hi = scale.breaks[index];
@@ -1299,9 +1581,13 @@ function compileGeoMapImpl(
           : 0,
         rangeWidth(featureClasses, keyFormat ?? ((value) => formatNumber(value, theme.locale))),
         rangeWidth(legendPointColorChannel ? pointClasses : undefined, pointFormatter),
+        rangeWidth(lineClasses, lineFormatter),
         continuousContent?.mode === 'gradient' ? continuousContent.barWidth : 0,
         pointContinuousContent?.mode === 'gradient' ? pointContinuousContent.barWidth : 0,
-        measuredSizeContent?.width ?? 0,
+        lineContinuousContent?.mode === 'gradient' ? lineContinuousContent.barWidth : 0,
+        lineCaptionWidth,
+        lineCategoryWidths.reduce((max, width) => Math.max(max, width - CATEGORICAL_ENTRY_GAP), 0),
+        sizeStackWidth,
         ...(shapeChannel
           ? pointCategoryLabels.map(
               (label) =>
@@ -1356,11 +1642,21 @@ function compileGeoMapImpl(
         pointCategoryKeyExtra +
         (pointCategoryLabels.length + 1) * sideRowHeight
       : 0;
+  const lineContinuousSideHeight = lineContinuousContent
+    ? lineContinuousContent.mode === 'gradient'
+      ? lineContinuousHeight
+      : lineCaption.height + lineContinuousContent.bins.length * sideRangeRowHeight
+    : 0;
+  const lineCategoricalSideHeight = lineEntries.length
+    ? lineCaption.height + lineEntries.length * sideRowHeight
+    : 0;
   const sideKeyHeights = [
     showChoroplethLegend && colorEncoding ? choroplethSideHeight : 0,
     pointContinuousSideHeight,
     pointCategoricalSideHeight,
-    measuredSizeContent?.height ?? 0,
+    lineContinuousSideHeight,
+    lineCategoricalSideHeight,
+    sizeStackHeight,
   ].filter((height) => height > 0);
   const sideHeight =
     sideKeyHeights.reduce((sum, height) => sum + height, 0) +
@@ -1368,7 +1664,7 @@ function compileGeoMapImpl(
   const pointShapeKeyRow =
     pointContinuousContent && pointEntries.length
       ? planPointShapeKeyRow({
-          availableWidth: fullArea.width - (pointLegendOverlay ? OVERLAY_LEGEND_INSET * 2 : 0),
+          availableWidth: pointLegendOverlay ? overlayWidth : fullArea.width,
           colorWidth: pointKeyWidth,
           entryWidths: pointCategoryWidths,
           caption: shapeCaption.rows(0, 0),
@@ -1391,6 +1687,19 @@ function compileGeoMapImpl(
         : pointContinuousHeight) + 8;
   }
   legendBlockHeight += separateShapeRowHeight;
+  const lineColorHeight = lineContinuousHeight + lineCategoryHeight;
+  if (!pointLegendOverlay && lineColorHeight > 0) {
+    legendBlockHeight += lineColorHeight + (legendBlockHeight > 0 ? 8 : 0);
+  }
+  const zoom = mapSpec.geo.zoom;
+  const showZoomControls = zoom && (zoom === true || zoom.controls !== false);
+  const overlayZoomBounds =
+    pointLegendOverlay && lineColorHeight > 0 && showZoomControls
+      ? geoMapZoomControlsBounds(fullArea)
+      : undefined;
+  const overlayStartInset = overlayZoomBounds
+    ? overlayZoomBounds.y + overlayZoomBounds.height - fullArea.y + 8
+    : OVERLAY_LEGEND_INSET;
   // The caption wraps to the inset's drawn width, which the planner may scale down.
   const measureInsetCaption = (inset: GeoInset, width: number) => {
     const coverage = (insetSelection?.views.get(inset.id) ?? [])
@@ -1438,6 +1747,7 @@ function compileGeoMapImpl(
         sideWidth,
         sideHeight,
         { width: options.width, height: options.height },
+        useSizeGutter ? { width: sizeStackWidth, height: sizeStackHeight } : undefined,
       ),
     viewSources ? (mapSpec.geo.insets ?? []) : undefined,
     !!pointContinuousContent && separateShapeRowHeight > 0,
@@ -1458,11 +1768,7 @@ function compileGeoMapImpl(
   const drawPointLegend = showLegend && (pointLegendOverlay || !bandLegendDropped);
   const legendReserveGap = frame.legendReserveGap;
   const mapAreaHeight = frame.area.height;
-  const zoom = mapSpec.geo.zoom;
-  const zoomControlBounds =
-    zoom && (zoom === true || zoom.controls !== false)
-      ? geoMapZoomControlsBounds(frame.area)
-      : undefined;
+  const zoomControlBounds = showZoomControls ? geoMapZoomControlsBounds(frame.area) : undefined;
   if (mapAreaHeight <= 0) {
     // The planner already dropped (and reported) every inset; only the other views need a frame.
     if (nonInsetViewsEnabled)
@@ -1615,8 +1921,10 @@ function compileGeoMapImpl(
     const number = finiteNumber(value);
     if (number === undefined) return 'No data';
     return (
-      buildD3Formatter(channel.format, theme.locale) ??
-      ((value) => formatNumber(value, theme.locale))
+      buildD3Formatter(
+        typeof channel.format === 'string' ? channel.format : undefined,
+        theme.locale,
+      ) ?? ((value) => formatNumber(value, theme.locale))
     )(number);
   };
   // A solid neutral is indistinguishable from the middle class of a diverging
@@ -1632,6 +1940,7 @@ function compileGeoMapImpl(
   let featureMarks: GeoMapFeatureMark[];
   let continuousLegend: ContinuousLegendLayout | null = null;
   let categoricalLegend: CategoricalLegendLayout | null = null;
+  const sideKeys: SideKey[] = [];
 
   const isBasemapOnly =
     !colorEncoding || (mapSpec.data.length === 0 && !!(mapSpec.points || lines));
@@ -1792,6 +2101,16 @@ function compileGeoMapImpl(
           })) ?? []),
         ],
       };
+      if (sideFrame)
+        sideKeys.push({
+          key: continuousLegend,
+          height: choroplethSideHeight,
+          headerHeight: titleHeight,
+          scale: featureClasses,
+          format: formatter,
+          extraHeight: featureKeyExtra,
+          contextAdvance: contextPlan?.advance,
+        });
     }
   } else {
     const result = buildCategoricalMarks({
@@ -1845,6 +2164,13 @@ function compileGeoMapImpl(
           role: 'unit' as const,
         })) ?? []),
       ];
+      if (sideFrame)
+        sideKeys.push({
+          key,
+          height: choroplethSideHeight,
+          headerHeight: titleHeight,
+          entryTop: () => titleHeight,
+        });
     }
   }
 
@@ -1902,6 +2228,24 @@ function compileGeoMapImpl(
   let pointCategoricalLegend: CategoricalLegendLayout | null = null;
   let pointContinuousLegend: ContinuousLegendLayout | null = null;
   let pointSizeLegend: SizeLegendLayout | null = null;
+  let lineSizeLegend: GeoMapLineSizeLegendLayout | null = null;
+  let lineCategoricalLegend: CategoricalLegendLayout | null = null;
+  let lineContinuousLegend: ContinuousLegendLayout | null = null;
+  const overlayKeyPosition = pointLegendOverlay ? 'top-left' : 'bottom';
+  const overlayKeyX = pointLegendOverlay ? fullArea.x + OVERLAY_LEGEND_INSET : fullArea.x;
+  const featureKeyHeight =
+    legendPosition === 'bottom'
+      ? (continuousLegend?.bounds.height ?? categoricalLegend?.bounds.height ?? 0)
+      : 0;
+  const overlayKeyY = pointLegendOverlay
+    ? frame.area.y + overlayStartInset
+    : fullArea.y +
+      mapAreaHeight +
+      legendReserveGap +
+      featureKeyHeight +
+      (featureKeyHeight > 0 ? 8 : 0);
+  const swatchChipFill = isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+  const overlayRangeStyle: TextStyle = { ...sideLabelStyle, fontVariant: 'tabular-nums' };
 
   if (mapSpec.points) {
     const pts = mapSpec.points;
@@ -1969,225 +2313,280 @@ function compileGeoMapImpl(
 
     // Point categorical legend
     if (pointEntries.length > 0 && drawPointLegend && !shapeRowDropped) {
-      const labelStyle: TextStyle = {
-        fontFamily: theme.fonts.family,
-        fontSize: theme.fonts.sizes.small,
-        fontWeight: theme.fonts.weights.normal,
-        fill: theme.colors.text,
-        lineHeight: 1.2,
-      };
-
-      // Bottom-band placement is offset by the choropleth key. Top keys
-      // are moved into their measured band after all content is built. Overlay
-      // ('top-left'): float inside the map area's top-left corner — the
-      // renderer's backdrop keeps it readable over geography, and the inset
-      // clears the frame edge (plus the backdrop's own 10px x-padding).
-      const bottomChoroplethHeight =
-        legendPosition === 'bottom'
-          ? (continuousLegend?.bounds.height ?? categoricalLegend?.bounds.height ?? 0)
-          : 0;
-      const choroplethLegendGap = bottomChoroplethHeight > 0 ? 8 : 0;
-      const legendX = pointLegendOverlay ? fullArea.x + OVERLAY_LEGEND_INSET : fullArea.x;
-      const shapeKeyX = legendX + (inlineShapeKey?.offset ?? 0);
+      const shapeKeyX = overlayKeyX + (inlineShapeKey?.offset ?? 0);
       const colorKeyOffset =
         pointContinuousContent && !inlineShapeKey ? pointContinuousHeight + 8 : 0;
-      const legendY =
-        colorKeyOffset +
-        (pointLegendOverlay
-          ? fullArea.y + OVERLAY_LEGEND_INSET
-          : fullArea.y +
-            mapAreaHeight +
-            legendReserveGap +
-            bottomChoroplethHeight +
-            choroplethLegendGap);
+      const legendY = overlayKeyY + colorKeyOffset;
       const legendWidth =
-        inlineShapeKey?.width ??
-        (pointLegendOverlay ? fullArea.width - OVERLAY_LEGEND_INSET * 2 : fullArea.width);
-      const swatchSize = 10;
-      const swatchGap = 6;
-      const entryGap = 16;
-
-      pointCategoricalLegend = {
-        type: 'categorical',
-        position: pointLegendOverlay ? 'top-left' : 'bottom',
+        inlineShapeKey?.width ?? (pointLegendOverlay ? overlayWidth : fullArea.width);
+      pointCategoricalLegend = placeOverlayCategoricalKey({
+        position: overlayKeyPosition,
         bounds: {
           x: shapeKeyX,
           y: legendY,
           width: legendWidth,
           height: pointCategoryHeight,
         },
-        ...{
-          rowHeight: pointCategoryRowHeight,
-          entryPositions: pointCategoryRows.map((position, index) => ({
-            x: shapeKeyX + position.x,
-            y: legendY + pointCategoryEntryTop(index) + position.row * pointCategoryRowHeight,
-            labelX: shapeKeyX + position.x + swatchSize + swatchGap,
-            labelY:
-              legendY +
-              pointCategoryEntryTop(index) +
-              position.row * pointCategoryRowHeight +
-              swatchSize / 2,
-            width: pointCategoryWidths[index],
-            row: position.row,
-          })),
-        },
+        rows: pointCategoryRows,
+        widths: pointCategoryWidths,
+        rowHeight: pointCategoryRowHeight,
+        entryTop: pointCategoryEntryTop,
         textRows: pointCategoryTextRows(
           shapeKeyX,
           legendY,
           pointCategoryRows[shapeCaptionAt ?? 0]?.row ?? 0,
           pointCategoryRowHeight,
         ),
-        labelStyle,
+        labelStyle: overlayCategoryStyle,
         entries: pointEntries,
-        swatchSize,
-        swatchGap,
-        entryGap,
-        swatchChipFill: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-      };
+        swatchChipFill,
+      });
     }
 
     // Point continuous legend (quantitative color)
-    if (legendPointColorChannel && drawPointLegend) {
-      const ptContinuousContent = pointContinuousContent;
-      if (ptContinuousContent) {
-        const labelStyle: TextStyle = {
+    if (pointContinuousContent && drawPointLegend) {
+      pointContinuousLegend = placeOverlayContinuousKey(
+        pointContinuousContent,
+        {
+          x: overlayKeyX,
+          y: overlayKeyY,
+          width: sideFrame ? sideWidth : pointKeyWidth,
+          height: pointContinuousHeight,
+        },
+        overlayKeyPosition,
+        overlayRangeStyle,
+        pointKeyExtent?.inset ?? 0,
+        pointTitleHeight,
+        pointTextRows(overlayKeyX, overlayKeyY),
+      );
+    }
+  }
+
+  if (sideFrame) {
+    if (pointContinuousLegend)
+      sideKeys.push({
+        key: pointContinuousLegend,
+        height: pointContinuousSideHeight,
+        headerHeight: pointTitleHeight,
+        scale: pointClasses,
+        format: pointFormatter,
+        extraHeight: pointKeyExtra,
+      });
+    if (pointCategoricalLegend)
+      sideKeys.push({
+        key: pointCategoricalLegend,
+        height: pointCategoricalSideHeight,
+        headerHeight: pointCategoryTitleHeight,
+        entryTop: pointCategoryEntryTop,
+        textRows:
+          shapeCaptionAt === undefined
+            ? undefined
+            : pointCategoryTextRows(
+                pointCategoricalLegend.bounds.x,
+                pointCategoricalLegend.bounds.y,
+                shapeCaptionAt,
+                sideRowHeight,
+              ),
+      });
+  }
+  if (drawPointLegend && lineColorHeight > 0) {
+    const pointBottom = Math.max(
+      pointCategoricalLegend
+        ? pointCategoricalLegend.bounds.y + pointCategoricalLegend.bounds.height
+        : 0,
+      pointContinuousLegend
+        ? pointContinuousLegend.bounds.y + pointContinuousLegend.bounds.height
+        : 0,
+    );
+    const y = pointBottom ? pointBottom + (pointLegendOverlay ? OVERLAY_KEY_GAP : 8) : overlayKeyY;
+    const x = overlayKeyX;
+    if (
+      !pointLegendOverlay ||
+      y + lineColorHeight + 8 <= frame.area.y + rootViewport.y + rootViewport.height
+    ) {
+      if (lineContinuousContent) {
+        lineContinuousLegend = placeOverlayContinuousKey(
+          lineContinuousContent,
+          {
+            x,
+            y,
+            width: Math.max(lineKeyExtent?.width ?? 0, lineCaptionWidth),
+            height: lineContinuousHeight,
+          },
+          overlayKeyPosition,
+          overlayRangeStyle,
+          lineKeyExtent?.inset ?? 0,
+          lineCaption.height,
+          lineCaption.rows(x, y),
+        );
+        if (sideFrame)
+          sideKeys.push({
+            key: lineContinuousLegend,
+            height: lineContinuousSideHeight,
+            headerHeight: lineCaption.height,
+            scale: lineClasses,
+            format: lineFormatter,
+            extraHeight: 0,
+          });
+      } else {
+        lineCategoricalLegend = placeOverlayCategoricalKey({
+          bounds: { x, y, width: lineColorKeyWidth, height: lineCategoryHeight },
+          position: overlayKeyPosition,
+          entries: lineEntries,
+          labelStyle: overlayCategoryStyle,
+          swatchChipFill,
+          rowHeight: pointCategoryRowHeight,
+          rows: lineCategoryRows,
+          widths: lineCategoryWidths,
+          entryTop: () => lineCaption.height,
+          textRows: lineCaption.rows(x, y),
+        });
+        if (sideFrame)
+          sideKeys.push({
+            key: lineCategoricalLegend,
+            height: lineCategoricalSideHeight,
+            headerHeight: lineCaption.height,
+            entryTop: () => lineCaption.height,
+          });
+      }
+    }
+  }
+
+  if (sizeStackHeight > 0) {
+    const content = measuredSizeContent;
+    const insetObstacles = (viewFrame?.insets ?? []).map((view) => ({
+      ...view.frame,
+      x: frame.area.x + view.frame.x,
+      y: frame.area.y + view.frame.y,
+    }));
+    // Exact rects really are drawn over. Regions are scored by their bounding boxes,
+    // but only their filled outlines count as covered (#202).
+    const lineOverlayObstacles = pointLegendOverlay
+      ? [lineContinuousLegend?.bounds, lineCategoricalLegend?.bounds].filter(
+          (bounds): bounds is Rect => !!bounds,
+        )
+      : [];
+    const pointOverlayObstacles = pointLegendOverlay
+      ? [pointContinuousLegend?.bounds, pointCategoricalLegend?.bounds].filter(
+          (bounds): bounds is Rect => !!bounds,
+        )
+      : [];
+    const frameObstacles = [
+      ...insetObstacles,
+      ...lineOverlayObstacles,
+      ...(zoomControlBounds ? [zoomControlBounds] : []),
+    ];
+    const exactObstacles = [
+      ...frameObstacles,
+      ...pointOverlayObstacles,
+      ...pointMarks.map(({ shape, height, r, cx, cy }) =>
+        pointShapeBounds(shape, height ?? r, frame.area.x + cx, frame.area.y + cy),
+      ),
+      ...lineMarks.map((mark) => {
+        const bounds = lineMarkBounds(mark, true);
+        const casing = lineSizeContent ? 1 : 0;
+        return {
+          x: bounds.x + frame.area.x - casing,
+          y: bounds.y + frame.area.y - casing,
+          width: bounds.width + casing * 2,
+          height: bounds.height + casing * 2,
+        };
+      }),
+    ];
+    const regions = featureMarks.map(({ bounds, path }) => ({
+      path,
+      bounds: { ...bounds, x: bounds.x + frame.area.x, y: bounds.y + frame.area.y },
+    }));
+    const obstacles = [...exactObstacles, ...regions.map(({ bounds }) => bounds)];
+    // A declarative focus zooms through a render-time camera, so these unfocused
+    // shapes say nothing about what the key covers on screen.
+    const covers = mapSpec.geo.focus
+      ? undefined
+      : lineSizeContent
+        ? (rect: Rect) => regions.some((region) => overlapsGeoRegion(rect, region, frame.area))
+        : (rect: Rect) =>
+            markCoverage(rect, exactObstacles, regions, frame.area) > SIZE_KEY_COVER_TOLERANCE;
+    const sideBounds = sideFrame?.legend ?? frame.sizeLegend;
+    const corner =
+      sideBounds || (lineSizeContent && mapSpec.geo.focus)
+        ? null
+        : occupiedBoundsSizeKeyCandidate(
+            frame.area,
+            sizeStackWidth,
+            sizeStackHeight,
+            obstacles,
+            OVERLAY_LEGEND_INSET,
+            lineSizeContent ? exactObstacles : frameObstacles,
+            covers,
+          );
+    const overMarks = !!corner && !!covers?.(corner);
+    const placement = sideBounds ?? (lineSizeContent && overMarks ? null : corner);
+    if (
+      !placement &&
+      lineSizeContent &&
+      retrySizeKey &&
+      reserveSideGeoMapArea(frame.area, sizeStackWidth, sizeStackHeight, 'right')
+    ) {
+      return retrySizeKey();
+    }
+    const sizePosition =
+      sideFrame && sidePosition ? sidePosition : frame.sizeLegend ? 'right' : 'bottom-right';
+    if (!placement) {
+      options.onDiagnostic?.({
+        code: 'MAP_SIZE_LEGEND_UNFIT',
+        severity: 'warning',
+        status: 'failed',
+        path: lineSizeContent ? '/lines/size' : '/points/size',
+        origin: 'default',
+        viewport: { width: options.width, height: options.height },
+        message: 'The complete size key does not fit the map viewport; the key is omitted.',
+      });
+    }
+    if (placement && lineSizeContent) {
+      const { width, height, ...samples } = lineSizeContent;
+      lineSizeLegend = {
+        type: 'line-size',
+        position: sizePosition,
+        bounds: { x: placement.x, y: placement.y, width, height },
+        stroke:
+          lines?.color && !('value' in lines.color)
+            ? theme.colors.text
+            : lineColor?.kind === 'fixed'
+              ? lineColor.color
+              : theme.colors.text,
+        ...samples,
+      };
+    }
+    if (placement && content) {
+      const y = placement.y + (lineSizeContent?.height ?? 0) + sizeStackGap;
+      pointSizeLegend = {
+        type: 'size',
+        channel: 'size',
+        position: sizePosition,
+        bounds: { x: placement.x, y, width: content.width, height: content.height },
+        circles: content.circles,
+        ...(overMarks ? { overMarks: true } : {}),
+        ...(sizeKeyShape ? { shape: sizeKeyShape } : {}),
+        stroke: theme.colors.neutral[400],
+        labelStyle: {
           fontFamily: theme.fonts.family,
           fontSize: theme.fonts.sizes.small,
           fontWeight: theme.fonts.weights.normal,
-          fill: theme.colors.text,
-          lineHeight: 1.3,
+          fill: theme.colors.neutral.secondary,
+          lineHeight: 1.2,
           fontVariant: 'tabular-nums',
-        };
-        const bottomChoroplethH =
-          legendPosition === 'bottom'
-            ? (continuousLegend?.bounds.height ?? categoricalLegend?.bounds.height ?? 0)
-            : 0;
-        const choroplethLegendGap = bottomChoroplethH > 0 ? 8 : 0;
-        const legendX = pointLegendOverlay ? fullArea.x + OVERLAY_LEGEND_INSET : fullArea.x;
-        const legendY = pointLegendOverlay
-          ? fullArea.y + OVERLAY_LEGEND_INSET
-          : fullArea.y + mapAreaHeight + legendReserveGap + bottomChoroplethH + choroplethLegendGap;
-        const ptLegendHeight = pointContinuousHeight;
-        const bounds = {
-          x: legendX,
-          y: legendY,
-          width: sideFrame ? sideWidth : pointKeyWidth,
-          height: ptLegendHeight,
-        };
-        const bar = {
-          x: bounds.x + (pointKeyExtent?.inset ?? 0),
-          y: bounds.y + pointTitleHeight,
-          width: ptContinuousContent.barWidth,
-          height: ptContinuousContent.barHeight,
-        };
-        pointContinuousLegend = {
-          type: 'continuous' as const,
-          mode: ptContinuousContent.mode,
-          position: pointLegendOverlay ? ('top-left' as const) : ('bottom' as const),
-          bounds,
-          labelStyle,
-          bar,
-          textRows: pointTextRows(bounds.x, bounds.y),
-          colorStops: ptContinuousContent.colorStops,
-          bins: ptContinuousContent.bins.map((b) => ({ ...b, x: b.x + bar.x })),
-          ticks: ptContinuousContent.ticks.map((t) => ({ ...t, x: t.x + bar.x })),
-          labelY: bar.y + bar.height + CONTINUOUS_LABEL_GAP + labelStyle.fontSize,
-        };
-      }
-    }
-
-    // Point size key: nested circles, bottom-right over the map. Without it a
-    // bubble map asks the reader to guess what "twice the area" is worth.
-    if (pts.size && showPointSizeLegend) {
-      const content = measuredSizeContent;
-      if (content) {
-        const insetObstacles = (viewFrame?.insets ?? []).map((view) => ({
-          ...view.frame,
-          x: frame.area.x + view.frame.x,
-          y: frame.area.y + view.frame.y,
-        }));
-        // Exact rects really are drawn over. Regions are scored by their bounding boxes,
-        // but only their filled outlines count as covered (#202).
-        const exactObstacles = [
-          ...insetObstacles,
-          ...(zoomControlBounds ? [zoomControlBounds] : []),
-          ...(pointLegendOverlay
-            ? [pointContinuousLegend?.bounds, pointCategoricalLegend?.bounds].filter(
-                (bounds): bounds is NonNullable<typeof bounds> => !!bounds,
-              )
-            : []),
-          ...pointMarks.map(({ shape, height, r, cx, cy }) =>
-            pointShapeBounds(shape, height ?? r, frame.area.x + cx, frame.area.y + cy),
-          ),
-          ...lineMarks.map((mark) => {
-            const bounds = lineMarkBounds(mark, true);
-            return { ...bounds, x: bounds.x + frame.area.x, y: bounds.y + frame.area.y };
-          }),
-        ];
-        const regions = featureMarks.map(({ bounds, path }) => ({
-          path,
-          bounds: { ...bounds, x: bounds.x + frame.area.x, y: bounds.y + frame.area.y },
-        }));
-        const obstacles = [...exactObstacles, ...regions.map(({ bounds }) => bounds)];
-        // A declarative focus zooms through a render-time camera, so these unfocused
-        // shapes say nothing about what the key covers on screen.
-        const covers = mapSpec.geo.focus
-          ? undefined
-          : (rect: Rect) =>
-              markCoverage(rect, exactObstacles, regions, frame.area) > SIZE_KEY_COVER_TOLERANCE;
-        const placement = sideFrame
-          ? { ...sideFrame.legend, width: content.width, height: content.height }
-          : occupiedBoundsSizeKeyCandidate(
-              frame.area,
-              content.width,
-              content.height,
-              obstacles,
-              OVERLAY_LEGEND_INSET,
-              [...(zoomControlBounds ? [zoomControlBounds] : []), ...insetObstacles],
-              covers,
-            );
-        const overMarks = !sideFrame && !!placement && !!covers?.(placement);
-        if (!placement) {
-          options.onDiagnostic?.({
-            code: 'MAP_SIZE_LEGEND_UNFIT',
-            severity: 'warning',
-            status: 'failed',
-            path: '/points/size',
-            origin: 'default',
-            viewport: { width: options.width, height: options.height },
-            message: 'The complete size key does not fit the map viewport; the key is omitted.',
-          });
-        } else {
-          pointSizeLegend = {
-            type: 'size',
-            channel: 'size',
-            position: 'bottom-right',
-            bounds: placement,
-            circles: content.circles,
-            ...(overMarks ? { overMarks: true } : {}),
-            ...(sizeKeyShape ? { shape: sizeKeyShape } : {}),
-            stroke: theme.colors.neutral[400],
-            labelStyle: {
-              fontFamily: theme.fonts.family,
-              fontSize: theme.fonts.sizes.small,
-              fontWeight: theme.fonts.weights.normal,
-              fill: theme.colors.neutral.secondary,
-              lineHeight: 1.2,
-              fontVariant: 'tabular-nums',
-            },
-            title: content.title,
-            titleStyle: content.title ? sizeLegendTitleStyle(theme) : undefined,
-            titleY: content.titleY,
-            textRows: content.titleLines?.map((text, index) => ({
-              text,
-              x: placement.x,
-              y: placement.y + sideLabelStyle.fontSize + index * (content.titleAdvance ?? 0),
-              role: 'title' as const,
-              style: sizeLegendTitleStyle(theme),
-            })),
-          };
-        }
-      }
+        },
+        title: content.title,
+        titleStyle: content.title ? sizeLegendTitleStyle(theme) : undefined,
+        titleY: content.titleY,
+        textRows: content.titleLines?.map((text, index) => ({
+          text,
+          x: placement.x,
+          y: y + sideLabelStyle.fontSize + index * (content.titleAdvance ?? 0),
+          role: 'title' as const,
+          style: sizeLegendTitleStyle(theme),
+        })),
+      };
     }
   }
 
@@ -2279,9 +2678,10 @@ function compileGeoMapImpl(
   // The top band already includes point-color key height. Paint the key in
   // that reservation rather than over the lower part of the geography.
   if (!sideFrame && !pointLegendOverlay && legendPosition === 'top') {
-    placeTopPointKeys(
+    placeTopOverlayKeys(
       pointContinuousLegend,
       pointCategoricalLegend,
+      lineContinuousLegend ?? lineCategoricalLegend,
       fullArea.x,
       mapArea.y,
       inlineShapeKey?.offset,
@@ -2290,28 +2690,12 @@ function compileGeoMapImpl(
 
   if (sideFrame && sidePosition) {
     let keyY = sideFrame.legend.y;
-    const keys = [
-      continuousLegend,
-      categoricalLegend,
-      pointContinuousLegend,
-      pointCategoricalLegend,
-      pointSizeLegend,
-    ];
-    for (const key of keys) {
-      if (!key) continue;
-      if (key === continuousLegend) key.bounds.height = choroplethSideHeight;
-      if (key === pointContinuousLegend) key.bounds.height = pointContinuousSideHeight;
-      if (key.type !== 'continuous' && key.type !== 'size') {
+    for (const descriptor of sideKeys) {
+      descriptor.key.bounds.height = descriptor.height;
+      if ('entryTop' in descriptor) {
+        const { key, entryTop, headerHeight, textRows } = descriptor;
         const rowHeight = sideRowHeight;
-        const entryTop = (index: number) =>
-          key === categoricalLegend ? titleHeight : pointCategoryEntryTop(index);
-        if (key === pointCategoricalLegend && shapeCaptionAt !== undefined)
-          key.textRows = pointCategoryTextRows(
-            key.bounds.x,
-            key.bounds.y,
-            shapeCaptionAt,
-            rowHeight,
-          );
+        if (textRows) key.textRows = textRows;
         key.entryPositions = key.entries.map((_, index) => ({
           x: key.bounds.x,
           y: key.bounds.y + entryTop(index) + index * rowHeight,
@@ -2321,10 +2705,7 @@ function compileGeoMapImpl(
           row: index,
         }));
         if (key.noData) {
-          const noDataY =
-            key.bounds.y +
-            (key === categoricalLegend ? titleHeight : pointCategoryTitleHeight) +
-            key.entries.length * rowHeight;
+          const noDataY = key.bounds.y + headerHeight + key.entries.length * rowHeight;
           key.noData = {
             ...key.noData,
             x: key.bounds.x,
@@ -2333,20 +2714,16 @@ function compileGeoMapImpl(
             labelY: noDataY + key.swatchSize / 2,
           };
         }
-        key.bounds.height =
-          key === categoricalLegend ? choroplethSideHeight : pointCategoricalSideHeight;
         key.bounds.width = sideWidth;
-      }
-      if (key.type === 'continuous' && key.mode === 'gradient') {
+      } else if (descriptor.key.mode === 'gradient') {
+        const { key } = descriptor;
+        key.bounds.width = sideWidth;
         for (const tick of key.ticks)
           tick.x = key.bounds.x + ((tick.x - key.bar.x) / key.bar.width) * sideWidth;
         key.bar.x = key.bounds.x;
         key.bar.width = sideWidth;
-      }
-      if (key.type === 'continuous' && key.mode === 'binned') {
-        const scale = key === continuousLegend ? featureClasses : pointClasses;
-        const format = key === continuousLegend ? formatter : pointFormatter;
-        const headerHeight = key === continuousLegend ? titleHeight : pointTitleHeight;
+      } else {
+        const { key, scale, format, headerHeight, extraHeight, contextAdvance } = descriptor;
         key.bounds.width = sideWidth;
         key.rangeEntries = key.bins.map((_, index) => ({
           index,
@@ -2376,7 +2753,7 @@ function compileGeoMapImpl(
                   (scale?.colors.length ?? 0) * sideRangeRowHeight +
                   8 +
                   sideLabelStyle.fontSize +
-                  contextLine++ * (contextPlan?.advance ?? sideRangeRowHeight),
+                  contextLine++ * (contextAdvance ?? sideRangeRowHeight),
               }
             : row,
         );
@@ -2390,12 +2767,7 @@ function compileGeoMapImpl(
               role: 'context',
             });
         if (key.noData) {
-          const y =
-            key.bounds.y +
-            key.bounds.height -
-            (key === continuousLegend ? featureKeyExtra : pointKeyExtra) -
-            noDataRowHeight +
-            8;
+          const y = key.bounds.y + key.bounds.height - extraHeight - noDataRowHeight + 8;
           key.noData = {
             ...key.noData,
             x: key.bounds.x,
@@ -2405,8 +2777,13 @@ function compileGeoMapImpl(
           };
         }
       }
+      moveGeoMapLegend(descriptor.key, sideFrame.legend.x, keyY, sidePosition);
+      keyY += descriptor.height + 16;
+    }
+    for (const key of [lineSizeLegend, pointSizeLegend]) {
+      if (!key) continue;
       moveGeoMapLegend(key, sideFrame.legend.x, keyY, sidePosition);
-      keyY += key.bounds.height + 16;
+      keyY += key.bounds.height + sizeStackGap;
     }
   }
 
@@ -2887,6 +3264,9 @@ function compileGeoMapImpl(
           pointContinuousLegend?.bounds,
           pointCategoricalLegend?.bounds,
           pointSizeLegend?.bounds,
+          lineContinuousLegend?.bounds,
+          lineCategoricalLegend?.bounds,
+          lineSizeLegend?.bounds,
         ].filter((bounds): bounds is NonNullable<typeof bounds> => !!bounds),
         fullArea.y + fullArea.height - mapArea.y,
         labelDiagnostic,
@@ -2962,9 +3342,9 @@ function compileGeoMapImpl(
     pointContinuousLegend,
     pointSizeLegend,
     lineMarks,
-    lineSizeLegend: null,
-    lineCategoricalLegend: null,
-    lineContinuousLegend: null,
+    lineSizeLegend,
+    lineCategoricalLegend,
+    lineContinuousLegend,
     tooltipDescriptors,
     a11y,
     theme,
