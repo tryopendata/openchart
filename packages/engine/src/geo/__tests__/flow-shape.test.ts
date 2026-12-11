@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowShapeFromPath, type ScreenPoint } from '../line-geometry';
+import { firstOutlineCrossing, flowShapeFromPath, type ScreenPoint } from '../line-geometry';
 
 function outlines(shape: string): ScreenPoint[][] {
   return shape
@@ -93,6 +93,29 @@ function expectNoCrossings(outline: ScreenPoint[]) {
   }
   expect(crossings).toEqual([]);
 }
+
+it('checks only nearby outline edges for fifty long unfolded arcs', () => {
+  let reads = 0;
+  for (let y = 0; y < 50; y++) {
+    const path = `M 0 ${y} Q 300 ${y + 120} 600 ${y}`;
+    const { shape, head } = flowShapeFromPath(path, { width: 8, arrow: true });
+    expect(head?.[1]).toEqual({ x: 600, y });
+    const [outline] = outlines(shape);
+    const measured = outline.map(({ x, y }) => ({
+      get x() {
+        reads++;
+        return x;
+      },
+      get y() {
+        reads++;
+        return y;
+      },
+    }));
+    expect(firstOutlineCrossing(measured)).toBeUndefined();
+  }
+  // Count coordinate reads in the actual scan, independent of CPU speed and load.
+  expect(reads).toBeLessThan(1_000_000);
+});
 
 it('drops crossing offset points from a tight cubic', () => {
   const { shape } = flowShapeFromPath('M 0 0 C 65 0 -25 12 35 12', { width: 20, arrow: false });
@@ -200,5 +223,14 @@ describe('flowShapeFromPath under camera zoom', () => {
     );
     expect(flowShapeFromPath(line, { ...options, scale: 0 }).shape).toBe('');
     expect(flowShapeFromPath(line, { ...options, scale: Number.NaN }).shape).toBe('');
+  });
+
+  it('retains a 2 px screen-space body at camera k=256', () => {
+    const k = 256;
+    const { shape } = flowShapeFromPath(line, { width: 2, arrow: false, scale: k });
+    const [outline] = outlines(shape);
+    const [top, bottom] = section(outline, 200);
+    const screenWidth = (bottom - top) * k;
+    expect(Math.abs(screenWidth - 2)).toBeLessThanOrEqual(0.05);
   });
 });

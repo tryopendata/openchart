@@ -35,10 +35,22 @@ export interface GeoLineLabelGeometry {
   headRadius?: number;
   headCorners?: [Point, Point];
   strokeWidth: number;
-  /** Shared trunks scale their strokes with the map. */
+  /** Shared trunks scale their filled body with the map. */
   bundled?: boolean;
-  strokeBounds: Rect;
-  strokeSamples: [Point, Point][];
+  /** Closed map-local rings without repeated closing points. Empty means no paint. */
+  outline?: Point[][];
+  /** Maximum map-local deviation when the outline exceeds the vertex budget. */
+  outlineError?: number;
+  /** Path and origin width used to counter-scale the filled shape at camera settle. */
+  centerline?: string;
+  startWidth?: number;
+  /** Authored arrow setting. A short flow can first gain its head under zoom. */
+  arrow?: boolean;
+  /** Compact fallback for an unavailable outline. */
+  strokePath?: string;
+  /** Stroke geometry from layouts serialized before filled flow shapes. */
+  strokeBounds?: Rect;
+  strokeSamples?: [Point, Point][];
 }
 /** A constant-screen circle anchored to a map-local point. */
 export interface GeoSymbolObstacle {
@@ -118,7 +130,7 @@ export interface GeoLabelsInput {
   markerRadius?: number;
   /** Base-map centers with constant-screen quantitative symbol radii. */
   symbolObstacles?: GeoSymbolObstacle[];
-  /** Flow heads and sampled strokes retained for camera and playback layout. */
+  /** Flow heads and filled outlines retained for camera and playback layout. */
   lineGeometry?: GeoLineLabelGeometry[];
   /** Point symbols reserved for flow labels across all playback frames. */
   linePointObstacles?: GeoSymbolObstacle[];

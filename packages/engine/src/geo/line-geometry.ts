@@ -50,7 +50,7 @@ export interface FlowShapeOptions {
 }
 
 export interface FlowShapeGeometry {
-  /** Closed filled outline (one closed subpath per centerline subpath), map-local px, 2-decimal coordinates. */
+  /** Closed filled outline in map-local pixels, rounded to hundredths of a screen pixel. */
   shape: string;
   /** Arrowhead base-left, tip, base-right, when an arrow was drawn. */
   head?: [ScreenPoint, ScreenPoint, ScreenPoint];
@@ -554,6 +554,7 @@ type LineSegment = [ScreenPoint, ScreenPoint] | Cubic;
 interface LineSubpath {
   start: ScreenPoint;
   segments: LineSegment[];
+  closed?: boolean;
 }
 
 /** Read the absolute SVG commands used by flow centerlines and outlines. */
@@ -579,9 +580,10 @@ function readLinePath(path: string): LineSubpath[] {
       command = 'L';
       continue;
     }
-    if (!subpath || !last) return [];
+    if (!subpath || !last || subpath.closed) return [];
     if (command === 'Z') {
       subpath.segments.push([last, subpath.start]);
+      subpath.closed = true;
       last = subpath.start;
       command = '';
       continue;
@@ -637,8 +639,34 @@ function flattenSubpath({ start, segments }: LineSubpath, tolerance: number): Fl
 }
 
 /** Flatten a generated flow path for collision checks, retaining breaks and chord errors. */
-export function flattenLinePath(path: string): FlattenedPoint[][] {
-  return readLinePath(path).map((subpath) => flattenSubpath(subpath, 0.25));
+export function flattenLinePath(path: unknown): FlattenedPoint[][] {
+  return typeof path === 'string'
+    ? readLinePath(path).map((subpath) => flattenSubpath(subpath, 0.25))
+    : [];
+}
+
+/** Keep disconnected outlines separate. An empty shape is explicitly unpainted. */
+export function flattenFlowOutline(shape: unknown): ScreenPoint[][] | undefined {
+  if (shape === '') return [];
+  if (typeof shape !== 'string') return undefined;
+  const paths = readLinePath(shape);
+  if (!paths.length || paths.some((path) => !path.closed)) return undefined;
+  const rings = paths.map((path) => flattenSubpath(path, 0.25).slice(0, -1));
+  return rings.every((ring) => ring.length >= 3 && ring.every(finitePoint)) ? rings : undefined;
+}
+
+/** The endpoint and limiting arrival tangent of the last drawable subpath. */
+export function flowPathEnd(
+  path: unknown,
+): { tip: ScreenPoint; direction: ScreenPoint } | undefined {
+  if (typeof path !== 'string') return undefined;
+  const last = readLinePath(path).at(-1);
+  if (!last) return undefined;
+  const normal = endNormal(last, true);
+  return {
+    tip: last.segments.at(-1)?.at(-1) ?? last.start,
+    direction: normal ? { x: -normal.y, y: normal.x } : { x: 0, y: 0 },
+  };
 }
 
 const samePoint = (a: ScreenPoint, b: ScreenPoint) => a.x === b.x && a.y === b.y;
@@ -690,38 +718,67 @@ function segmentsIntersect(
   return ac * ad <= 0 && ca * cb <= 0;
 }
 
+/** Scan overlapping edge intervals along the outline's longest axis. */
+export function firstOutlineCrossing(outline: ScreenPoint[]): [number, number] | undefined {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const { x, y } of outline) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  const axis = maxX - minX >= maxY - minY ? 'x' : 'y';
+  const edges = outline.map((a, index) => {
+    const b = outline[(index + 1) % outline.length];
+    return { a, b, index, min: Math.min(a[axis], b[axis]), max: Math.max(a[axis], b[axis]) };
+  });
+  edges.sort((a, b) => a.min - b.min);
+  let first: [number, number] | undefined;
+  for (let i = 0; i < edges.length; i++) {
+    const edge = edges[i];
+    for (let j = i + 1; j < edges.length && edges[j].min <= edge.max; j++) {
+      const other = edges[j];
+      const low = Math.min(edge.index, other.index);
+      const high = Math.max(edge.index, other.index);
+      if (high === low + 1 || (low === 0 && high === edges.length - 1)) continue;
+      // Keep the original outline order when more than one loop needs removal.
+      if (first && (low > first[0] || (low === first[0] && high >= first[1]))) continue;
+      if (segmentsIntersect(edge.a, edge.b, other.a, other.b)) first = [low, high];
+    }
+  }
+  return first;
+}
+
 /** Remove loops from folded offsets, including intersections introduced by rounding. */
 function simpleOutline(points: ScreenPoint[], head: readonly ScreenPoint[] = []): ScreenPoint[] {
   let outline = points.filter((point, i) => !samePoint(point, points[(i + 1) % points.length]));
-  for (let crossing = true; crossing && outline.length >= 3; ) {
-    crossing = false;
-    findCrossing: for (let i = 0; i < outline.length - 2; i++) {
-      const a = outline[i];
-      const b = outline[i + 1];
-      for (let j = i + 2; j < outline.length; j++) {
-        if (i === 0 && j === outline.length - 1) break;
-        const c = outline[j];
-        const d = outline[(j + 1) % outline.length];
-        if (!segmentsIntersect(a, b, c, d)) continue;
-        const inner = outline.slice(i + 1, j + 1);
-        const outer = [...outline.slice(0, i + 1), ...outline.slice(j + 1)];
-        const innerKeepsHead = head.every((point) => inner.includes(point));
-        const outerKeepsHead = head.every((point) => outer.includes(point));
-        if (innerKeepsHead && outerKeepsHead) {
-          outline = inner.length > outer.length ? inner : outer;
-        } else if (innerKeepsHead || outerKeepsHead) {
-          outline = innerKeepsHead ? inner : outer;
-        } else {
-          // The crossing splits the head across the runs. Drop the body vertices
-          // of the crossing edges and keep the three head vertices together.
-          const crossingVertices = [a, b, c, d];
-          outline = outline.filter(
-            (point) => head.includes(point) || !crossingVertices.includes(point),
-          );
-        }
-        crossing = true;
-        break findCrossing;
-      }
+  while (outline.length >= 3) {
+    const crossing = firstOutlineCrossing(outline);
+    if (!crossing) break;
+    const [i, j] = crossing;
+    const inner = outline.slice(i + 1, j + 1);
+    const outer = [...outline.slice(0, i + 1), ...outline.slice(j + 1)];
+    const innerKeepsHead = head.every((point) => inner.includes(point));
+    const outerKeepsHead = head.every((point) => outer.includes(point));
+    if (innerKeepsHead && outerKeepsHead) {
+      outline = inner.length > outer.length ? inner : outer;
+    } else if (innerKeepsHead || outerKeepsHead) {
+      outline = innerKeepsHead ? inner : outer;
+    } else {
+      // The crossing splits the head across the runs. Drop the body vertices
+      // of the crossing edges and keep the three head vertices together.
+      const crossingVertices = [
+        outline[i],
+        outline[i + 1],
+        outline[j],
+        outline[(j + 1) % outline.length],
+      ];
+      outline = outline.filter(
+        (point) => head.includes(point) || !crossingVertices.includes(point),
+      );
     }
   }
   return outline;
@@ -738,16 +795,15 @@ export function flowShapeFromPath(
   const scale = options?.scale ?? 1;
   if (scale !== 1) {
     if (!Number.isFinite(scale) || scale <= 0) return { shape: '' };
-    const screen = flowShapeFromPath(scalePathNumbers(centerline, scale), { ...options, scale: 1 });
-    const back = (value: number) => Math.round((value / scale) * 100) / 100;
+    const screenPath = mapPathNumbers(centerline, (value) => Math.round(value * scale * 100) / 100);
+    const screen = flowShapeFromPath(screenPath, { ...options, scale: 1 });
+    // The vertices already have hundredth-pixel precision in screen space.
+    const back = (value: number) => value / scale;
+    const backPoint = ({ x, y }: ScreenPoint): ScreenPoint => ({ x: back(x), y: back(y) });
     return {
-      shape: scalePathNumbers(screen.shape, 1 / scale),
+      shape: mapPathNumbers(screen.shape, back),
       ...(screen.head && {
-        head: screen.head.map((point) => ({ x: back(point.x), y: back(point.y) })) as [
-          ScreenPoint,
-          ScreenPoint,
-          ScreenPoint,
-        ],
+        head: [backPoint(screen.head[0]), backPoint(screen.head[1]), backPoint(screen.head[2])],
       }),
     };
   }
@@ -834,11 +890,11 @@ export function flowShapeFromPath(
   return { shape: outlines.join(' '), ...(head ? { head } : {}) };
 }
 
-/** Multiply every coordinate of an absolute M/L/C/Z path by `factor`, keeping 2 decimals. */
-function scalePathNumbers(path: string, factor: number): string {
+/** Convert the coordinates of an absolute SVG path between map and screen pixels. */
+function mapPathNumbers(path: string, convert: (value: number) => number): string {
   if (typeof path !== 'string') return path;
   return path.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (token) => {
-    const value = Math.round(Number(token) * factor * 100) / 100;
+    const value = convert(Number(token));
     return String(Object.is(value, -0) ? 0 : value);
   });
 }

@@ -14,8 +14,9 @@ import type {
   TextStyle,
 } from '@opendata-ai/openchart-core';
 import { CONTINUOUS_LABEL_GAP, type ContinuousLegendContent } from '../legend/continuous';
+import { flowOutlineObstacle, ringBounds, segmentIntersectsBox } from './label-geometry';
 import { mapLegendCaptionCandidate } from './legend-semantics';
-import { flattenLinePath, lineMarkBounds, type ScreenPoint } from './line-geometry';
+import { flattenFlowOutline, flattenLinePath } from './line-geometry';
 import { pointShapeBounds } from './point-shapes';
 
 /**
@@ -436,19 +437,6 @@ export interface RegionShape {
   path: string;
 }
 
-function segmentOverlapsRect(start: ScreenPoint, end: ScreenPoint, rect: Rect): boolean {
-  const interval = (start: number, end: number, min: number, max: number) => {
-    if (start === end)
-      return start >= min && start <= max ? [-Infinity, Infinity] : [Infinity, -Infinity];
-    const a = (min - start) / (end - start);
-    const b = (max - start) / (end - start);
-    return [Math.min(a, b), Math.max(a, b)];
-  };
-  const [xMin, xMax] = interval(start.x, end.x, rect.x, rect.x + rect.width);
-  const [yMin, yMax] = interval(start.y, end.y, rect.y, rect.y + rect.height);
-  return Math.max(0, xMin, yMin) <= Math.min(1, xMax, yMax);
-}
-
 /** Check filled regions against a size key, including outlines smaller than a coverage sample. */
 export function overlapsGeoRegion(
   rect: Rect,
@@ -462,7 +450,7 @@ export function overlapsGeoRegion(
   return rings.some((ring) =>
     ring.some(([x, y], index) => {
       const [nextX, nextY] = ring[(index + 1) % ring.length];
-      return segmentOverlapsRect({ x, y }, { x: nextX, y: nextY }, local);
+      return segmentIntersectsBox({ x, y }, { x: nextX, y: nextY }, local);
     }),
   );
 }
@@ -474,31 +462,42 @@ const expandRect = (rect: Rect, radius: number): Rect => ({
   height: rect.height + 2 * radius,
 });
 
-/** A flow's visible stroke, its 1px casing and, when present, its filled arrowhead. */
+/** A flow's fill and one-pixel outline, with a stroke fallback for older layouts. */
 function lineStrokeObstacle(mark: GeoMapLineMark) {
+  const outline = flattenFlowOutline(mark.shape);
+  if (outline) {
+    const hits = flowOutlineObstacle(outline);
+    return (rect: Rect) => hits(rect, 1);
+  }
   const subpaths = flattenLinePath(mark.path);
-  const bounds = expandRect(lineMarkBounds(mark), 1);
-  const radius = mark.strokeWidth / 2 + 1;
-  const arrow = mark.arrowPath && { path: mark.arrowPath, bounds };
+  const strokePoints = subpaths.flat();
+  const radius = Number.isFinite(mark.strokeWidth) ? Math.max(0, mark.strokeWidth) / 2 + 1 : 1;
+  const chordError = strokePoints.reduce((max, point) => Math.max(max, point.chordError ?? 0), 0);
+  const bounds = strokePoints.length
+    ? expandRect(ringBounds(strokePoints), radius + chordError)
+    : undefined;
+  const arrowPoints = flattenLinePath(mark.arrowPath).flat();
+  const arrow =
+    mark.arrowPath && arrowPoints.length
+      ? { path: mark.arrowPath, bounds: ringBounds(arrowPoints) }
+      : undefined;
   return (rect: Rect) => {
-    if (
-      rect.x > bounds.x + bounds.width ||
-      rect.y > bounds.y + bounds.height ||
-      rect.x + rect.width < bounds.x ||
-      rect.y + rect.height < bounds.y
-    )
-      return false;
     const inflated = expandRect(rect, radius);
     return (
-      subpaths.some((points) =>
-        points.some((point, index) =>
-          segmentOverlapsRect(
-            points[index - 1] ?? point,
-            point,
-            point.chordError ? expandRect(inflated, point.chordError) : inflated,
+      (!!bounds &&
+        rect.x <= bounds.x + bounds.width &&
+        rect.y <= bounds.y + bounds.height &&
+        rect.x + rect.width >= bounds.x &&
+        rect.y + rect.height >= bounds.y &&
+        subpaths.some((points) =>
+          points.some((point, index) =>
+            segmentIntersectsBox(
+              points[index - 1] ?? point,
+              point,
+              point.chordError ? expandRect(inflated, point.chordError) : inflated,
+            ),
           ),
-        ),
-      ) ||
+        )) ||
       (!!arrow && overlapsGeoRegion(expandRect(rect, 0.5), arrow, { x: 0, y: 0 }))
     );
   };
@@ -577,7 +576,7 @@ export function occupiedBoundsSizeKeyCandidate(
   const best = eligible.reduce((top, candidate) =>
     score(candidate) < score(top) ? candidate : top,
   );
-  if (!covers || score(best) === 0 || !covers(best)) return best;
+  if (!covers || !covers(best)) return best;
   const clear = [...eligible]
     .sort((a, b) => score(a) - score(b))
     .find((candidate) => !covers(candidate));
@@ -636,10 +635,14 @@ export function placeSizeKeyStack({
   const regionBounds = frameRegions.map(({ bounds }) => bounds);
   const touchesRegion = (rect: Rect) =>
     frameRegions.some((region) => overlapsGeoRegion(rect, region, area));
+  const lineObstacles = lines.map(lineStrokeObstacle);
+  const touchesLine = (rect: Rect) => {
+    const local = { ...rect, x: rect.x - area.x, y: rect.y - area.y };
+    return lineObstacles.some((hits) => hits(local));
+  };
 
   if (hasLineSize) {
     if (!focus) {
-      const strokeObstacles = lines.map(lineStrokeObstacle);
       // Playback reserves a corner against every period's points before the
       // first frame draws, so moving points cannot trigger a later refit.
       const corner = occupiedBoundsSizeKeyCandidate(
@@ -650,10 +653,7 @@ export function placeSizeKeyStack({
         inset,
         [...overlayRects, ...pointRects(frozenPoints ?? points)],
         touchesRegion,
-        (rect) => {
-          const local = { ...rect, x: rect.x - area.x, y: rect.y - area.y };
-          return strokeObstacles.some((hits) => hits(local));
-        },
+        touchesLine,
       );
       if (corner && !touchesRegion(corner))
         return { placement: corner, overMarks: false, needsGutter: false, lineUnfit: false };
@@ -666,14 +666,11 @@ export function placeSizeKeyStack({
     return { placement: null, overMarks: false, needsGutter: false, lineUnfit: hasLineSize };
   // Keep the point-only scoring and coverage policy. An authored focus uses a
   // render-time camera, so the unfocused map cannot predict actual coverage.
-  const exactRects = [
-    ...overlayRects,
-    ...pointRects(points),
-    ...lines.map((mark) => toFrame(lineMarkBounds(mark, true))),
-  ];
+  const exactRects = [...overlayRects, ...pointRects(points)];
   const covers = focus
     ? undefined
-    : (rect: Rect) => markCoverage(rect, exactRects, frameRegions, area) > 0.02;
+    : (rect: Rect) =>
+        touchesLine(rect) || markCoverage(rect, exactRects, frameRegions, area) > 0.02;
   const placement = occupiedBoundsSizeKeyCandidate(
     area,
     pointSize.width,

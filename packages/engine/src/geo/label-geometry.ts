@@ -8,6 +8,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { GeoIdentityTransform, GeoPermissibleObjects, GeoProjection, GeoStream } from 'd3-geo';
 import { geoClipRectangle, geoPath, geoStream } from 'd3-geo';
+import { flattenFlowOutline, flowPathEnd } from './line-geometry';
 
 const EPS = 1e-7;
 export const GEO_LABEL_VERTEX_LIMIT = 50_000;
@@ -48,57 +49,76 @@ export function ringBounds(ring: Point[]): Rect {
   return { x, y, width: right - x, height: bottom - y };
 }
 
-/** Read the visible flow path, including any end gap, curve trim, and seam breaks. */
-export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelGeometry {
-  const tokens = (mark.head ? mark.path : mark.centerline).split(' ');
-  const samples: GeoLineLabelGeometry['strokeSamples'] = [];
-  const points: Point[] = [];
-  let last = { x: mark.x1, y: mark.y1 };
-  let direction = { x: 0, y: 0 };
-  let index = 0;
-  const read = () => ({ x: Number(tokens[++index]), y: Number(tokens[++index]) });
-  while (index < tokens.length) {
-    const command = tokens[index];
-    const start = last;
-    const controls = [start, read()];
-    if (command === 'Q' || command === 'C') controls.push(read());
-    if (command === 'C') controls.push(read());
-    last = controls[controls.length - 1];
-    index++;
-    if (command === 'M') continue;
-    let length = 0;
-    for (let i = 1; i < controls.length; i++) {
-      length += Math.hypot(controls[i].x - controls[i - 1].x, controls[i].y - controls[i - 1].y);
-    }
-    // Straight segments are exact. Sample curves into short chords.
-    const steps = command === 'L' ? 1 : Math.min(256, Math.ceil(length / 8));
-    let previous = start;
-    points.push(start);
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      const curve = [...controls];
-      for (let remaining = curve.length - 1; remaining > 0; remaining--) {
-        for (let j = 0; j < remaining; j++) {
-          const { x, y } = curve[j];
-          curve[j] = { x: x + (curve[j + 1].x - x) * t, y: y + (curve[j + 1].y - y) * t };
-        }
+const FLOW_OUTLINE_VERTEX_LIMIT = 256;
+
+/** Validate serialized rings before they are used as collision geometry. */
+export function isFlowOutline(value: unknown): value is Point[][] {
+  if (!Array.isArray(value) || value.length * 3 > FLOW_OUTLINE_VERTEX_LIMIT) return false;
+  let vertices = 0;
+  return Array.from(value).every((ring) => {
+    if (!Array.isArray(ring) || ring.length < 3) return false;
+    vertices += ring.length;
+    return (
+      vertices <= FLOW_OUTLINE_VERTEX_LIMIT &&
+      Array.from(ring).every(
+        (point) => point && Number.isFinite(point.x) && Number.isFinite(point.y),
+      )
+    );
+  });
+}
+
+/** Simplify only oversized outlines, keeping separate polygons on either side of a seam. */
+function captureFlowOutline(
+  shape: unknown,
+): Pick<GeoLineLabelGeometry, 'outline' | 'outlineError'> {
+  const rings = flattenFlowOutline(shape);
+  if (!rings || rings.length * 3 > FLOW_OUTLINE_VERTEX_LIMIT) return {};
+  const vertexCount = (outline: Point[][]) =>
+    outline.reduce((count, ring) => count + ring.length, 0);
+  if (vertexCount(rings) <= FLOW_OUTLINE_VERTEX_LIMIT) return { outline: rings };
+  const simplify = (ring: Point[], tolerance: number) => {
+    const first = Math.floor(ring.length / 3);
+    const second = Math.floor((2 * ring.length) / 3);
+    const keep = new Set([0, first, second]);
+    const spans = [
+      [0, first],
+      [first, second],
+      [second, ring.length],
+    ];
+    while (spans.length) {
+      const span = spans.pop()!;
+      const [start, end] = span;
+      let split = start;
+      let max = tolerance;
+      for (let i = start + 1; i < end; i++) {
+        const distance = segmentDistance(ring[i], ring[start], ring[end % ring.length]);
+        if (distance <= max) continue;
+        split = i;
+        max = distance;
       }
-      const point = curve[0];
-      points.push(point);
-      samples.push([previous, point]);
-      previous = point;
+      if (split === start) continue;
+      keep.add(split);
+      spans.push([start, split], [split, end]);
     }
-    for (let i = controls.length - 2; i >= 0; i--) {
-      const { x, y } = controls[i];
-      if (x === last.x && y === last.y) continue;
-      direction = { x: last.x - x, y: last.y - y };
-      break;
-    }
+    return ring.filter((_, i) => keep.has(i));
+  };
+  for (let tolerance = 0.0625; Number.isFinite(tolerance); tolerance *= 2) {
+    const outline = rings.map((ring) => simplify(ring, tolerance));
+    if (vertexCount(outline) <= FLOW_OUTLINE_VERTEX_LIMIT)
+      return { outline, outlineError: tolerance };
   }
-  let tip = last;
+  return {};
+}
+
+/** Retain filled geometry and the endpoint used to place direct flow labels. */
+export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelGeometry {
+  const strokePath = mark.head ? mark.path : (mark.centerline ?? mark.path);
+  const pathEnd = flowPathEnd(mark.centerline) ?? flowPathEnd(mark.path);
+  let tip = pathEnd?.tip ?? { x: mark.x2, y: mark.y2 };
+  let direction = pathEnd?.direction ?? { x: mark.x2 - mark.x1, y: mark.y2 - mark.y1 };
   let headRadius: number | undefined;
   let headCorners: GeoLineLabelGeometry['headCorners'];
-  if (mark.head) {
+  if (mark.head && mark.shape !== '') {
     const [left, end, right] = mark.head;
     tip = end;
     headCorners = [left, right];
@@ -114,10 +134,60 @@ export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelG
     headCorners,
     strokeWidth: mark.strokeWidth,
     ...(mark.bundled ? { bundled: true } : {}),
-    strokeBounds: ringBounds(points),
-    strokeSamples: samples,
+    ...captureFlowOutline(mark.shape),
+    centerline: mark.centerline,
+    startWidth: mark.startWidth,
+    arrow: mark.arrow,
+    ...(strokePath !== mark.centerline ? { strokePath } : {}),
   };
 }
+
+export function segmentIntersectsBox(a: Point, b: Point, box: Rect): boolean {
+  const [top, bottom] = a.y <= b.y ? [a, b] : [b, a];
+  const y0 = Math.max(top.y, box.y);
+  const y1 = Math.min(bottom.y, box.y + box.height);
+  if (y1 < y0) return false;
+  const dy = bottom.y - top.y;
+  if (dy === 0) return Math.min(a.x, b.x) <= box.x + box.width && Math.max(a.x, b.x) >= box.x;
+  const dx = bottom.x - top.x;
+  const x0 = top.x + ((y0 - top.y) / dy) * dx;
+  const x1 = top.x + ((y1 - top.y) / dy) * dx;
+  return Math.min(x0, x1) <= box.x + box.width && Math.max(x0, x1) >= box.x;
+}
+
+export function segmentClearsBox(a: Point, b: Point, box: Rect, radius: number): boolean {
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  const distanceToBox = (point: Point) =>
+    Math.hypot(
+      Math.max(0, box.x - point.x, point.x - right),
+      Math.max(0, box.y - point.y, point.y - bottom),
+    );
+  return (
+    !segmentIntersectsBox(a, b, box) &&
+    distanceToBox(a) > radius &&
+    distanceToBox(b) > radius &&
+    [box, { x: right, y: box.y }, { x: box.x, y: bottom }, { x: right, y: bottom }].every(
+      (corner) => segmentDistance(corner, a, b) > radius,
+    )
+  );
+}
+
+/** A box intersects the fill or lies within the outline's painted radius. */
+export function flowOutlineObstacle(outline: Point[][]) {
+  const polygons = outline.map((ring) => ({ ring, bounds: ringBounds(ring) }));
+  return (box: Rect, radius: number) =>
+    polygons.some(
+      ({ ring, bounds }) =>
+        box.x <= bounds.x + bounds.width + radius &&
+        box.y <= bounds.y + bounds.height + radius &&
+        box.x + box.width + radius >= bounds.x &&
+        box.y + box.height + radius >= bounds.y &&
+        (ringContains(ring, box) ||
+          ring.some((a, i) => !segmentClearsBox(a, ring[(i + 1) % ring.length], box, radius))),
+    );
+}
+
 export function segmentDistance(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
