@@ -1,7 +1,9 @@
 import type { GeoMapLinesLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { expect, it } from 'vitest';
+import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows';
 import { compileGeoMap } from '../compile-geo-map';
+import { lineMarkBounds } from '../line-geometry';
 
 const options = { width: 800, height: 500 };
 const channel = (field: string) => ({ field, type: 'nominal' as const });
@@ -72,7 +74,8 @@ it('draws lines on an inline, lines-only basemap without join warnings', () => {
       type: 'map-line',
       key: 'A|B',
       curve: 'arc',
-      path: expect.stringMatching(/^M .* Q /),
+      path: expect.stringMatching(/^M .* C /),
+      cubic: Array.from({ length: 4 }, () => ({ x: expect.any(Number), y: expect.any(Number) })),
       length: expect.any(Number),
       x1: expect.any(Number),
       y1: expect.any(Number),
@@ -116,7 +119,7 @@ it('draws albersUsa great circles as arcs on the root view, leaving the inset em
     options,
   );
   expect(layout.lineMarks.map(({ key, curve, path }) => [key, curve, path])).toEqual([
-    ['06|48', 'arc', expect.stringMatching(/^M [^MQ]+ Q [^MQ]+$/)],
+    ['06|48', 'arc', expect.stringMatching(/^M [^MC]+ C [^MC]+$/)],
   ]);
   expect(layout.views?.map(({ viewId, lineMarks }) => [viewId, lineMarks])).toEqual([
     ['root', layout.lineMarks],
@@ -366,14 +369,17 @@ it.each(
     { width, height: 280 },
   );
   const [mark] = layout.lineMarks;
-  const [x, y, cx, cy, x2, y2] = mark.path
-    .split(/[MQ\s]+/)
+  const [x, y, cx, cy, dx, dy, x2, y2] = mark.path
+    .split(/[MC\s]+/)
     .filter(Boolean)
     .map(Number);
   const samples = Array.from({ length: 51 }, (_, index) => {
     const t = index / 50;
     const s = 1 - t;
-    return [s * s * x + 2 * s * t * cx + t * t * x2, s * s * y + 2 * s * t * cy + t * t * y2];
+    return [
+      s ** 3 * x + 3 * s ** 2 * t * cx + 3 * s * t ** 2 * dx + t ** 3 * x2,
+      s ** 3 * y + 3 * s ** 2 * t * cy + 3 * s * t ** 2 * dy + t ** 3 * y2,
+    ];
   });
   expect(
     samples.every(
@@ -434,4 +440,168 @@ it('drops an antipodal great circle with its key in the placement warning', () =
   );
   expect(layout.lineMarks).toEqual([]);
   expect(layout.warnings).toEqual([warning(['antipodes'])]);
+});
+
+it('bundles the California IRS routes by projected direction and keeps the draw order and widths', () => {
+  const lines: GeoMapLinesLayer = {
+    ...featureEnds,
+    size: { ...measure('people'), title: 'People', format: ',' },
+    arrow: true,
+    data: irsStateFlows.data,
+  };
+  const map = spec(lines, { ...stateGeo, idField: 'name' });
+  const size = { width: 680, height: 420 };
+  const unbundled = compileGeoMap(map, size);
+  const bundled = compileGeoMap({ ...map, lines: { ...lines, bundle: true } }, size);
+  const order = ({ lineMarks }: typeof bundled) =>
+    lineMarks.map(({ key, strokeWidth, animationIndex }) => [key, strokeWidth, animationIndex]);
+  expect(order(bundled)).toEqual(order(unbundled));
+  expect(bundled.warnings).toEqual(unbundled.warnings);
+
+  const routes = bundled.lineMarks.filter(({ data }) => data.from === 'California');
+  expect(routes.map(({ data }) => data.to)).toEqual(['Texas', 'Arizona', 'Nevada', 'Washington']);
+  const controls = routes.map(({ cubic }) => {
+    const [p0, p1] = cubic!;
+    return { x: p1.x - p0.x, y: p1.y - p0.y };
+  });
+  // Texas and Arizona are at 23.8° and 31.6°. Nevada and Washington are at
+  // −55.3° and −79.9°. The two pairs pass the angular and width limits.
+  for (const [first, second] of [
+    [0, 1],
+    [2, 3],
+  ]) {
+    expect(controls[first]).toEqual({
+      x: expect.closeTo(controls[second].x, 9),
+      y: expect.closeTo(controls[second].y, 9),
+    });
+    const [a, b] = [routes[first], routes[second]];
+    const a0 = a.cubic![0];
+    const b0 = b.cubic![0];
+    expect(Math.hypot(a0.x - b0.x, a0.y - b0.y)).toBeCloseTo(
+      (a.strokeWidth + b.strokeWidth) / 2,
+      9,
+    );
+  }
+  expect(controls[0].y).toBeGreaterThan(0);
+  expect(controls[2].y).toBeLessThan(0);
+  for (const mark of bundled.lineMarks) {
+    expect(`${mark.path} ${mark.arrowPath ?? ''}`).not.toMatch(/NaN|Infinity/);
+    expect(mark.cubic!.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(true);
+    expect(Object.values(lineMarkBounds(mark)).every(Number.isFinite)).toBe(true);
+  }
+});
+
+it.each([
+  'straight',
+  'great-circle',
+] as const)('draws %s unbundled and reports one bundle warning', (curve) => {
+  const geo = curve === 'straight' ? inlineGeo : { ...stateGeo, projection: 'equalEarth' as const };
+  const lines: GeoMapLinesLayer = {
+    ...coordinateEnds,
+    curve,
+    data: [
+      { x: 5, y: 5, x2: 35, y2: 5 },
+      { x: 5, y: 5, x2: 45, y2: 5 },
+    ],
+  };
+  const plain = compileGeoMap(spec(lines, geo), options);
+  const bundled = compileGeoMap(spec({ ...lines, bundle: true }, geo), options);
+  expect(bundled.lineMarks).toEqual(plain.lineMarks);
+  expect(bundled.lineMarks.map(({ curve, cubic, key }) => [key, curve, cubic?.length])).toEqual(
+    ['5,5|35,5', '5,5|45,5'].map((key) => [key, curve, curve === 'straight' ? 4 : undefined]),
+  );
+  expect(bundled.warnings).toEqual([
+    ...plain.warnings,
+    expect.objectContaining({ code: 'LINE_BUNDLE_IGNORED', context: { curve } }),
+  ]);
+});
+
+it('honors the authored non-arc request when great circles fall back to arcs', () => {
+  const lines: GeoMapLinesLayer = {
+    ...featureEnds,
+    curve: 'great-circle',
+    data: [
+      { from: '06', to: '48' },
+      { from: '06', to: '48' },
+    ],
+  };
+  const plain = compileGeoMap(spec(lines, stateGeo), options);
+  const bundled = compileGeoMap(spec({ ...lines, bundle: true }, stateGeo), options);
+  expect(bundled.lineMarks).toEqual(plain.lineMarks);
+  expect(bundled.warnings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ code: 'LINE_CURVE_FALLBACK' }),
+      expect.objectContaining({ code: 'LINE_BUNDLE_IGNORED', context: { curve: 'great-circle' } }),
+    ]),
+  );
+});
+
+it('warns about bundling straight paths before an empty layer has rows', () => {
+  const layout = compileGeoMap(
+    spec({ ...coordinateEnds, curve: 'straight', bundle: true, data: [] }),
+    options,
+  );
+  expect(layout.lineMarks).toEqual([]);
+  expect(layout.warnings).toEqual([
+    expect.objectContaining({ code: 'LINE_BUNDLE_IGNORED', context: { curve: 'straight' } }),
+  ]);
+});
+
+it('retains zero-width coincident bundled rows with finite arrow paths and bounds', () => {
+  const row = { x: 5, y: 5, x2: 45, y2: 5, amount: 0 };
+  const lines: GeoMapLinesLayer = {
+    ...coordinateEnds,
+    size: { ...measure('amount'), scale: { range: [0, 0] } },
+    bundle: true,
+    arrow: true,
+    data: [row, { ...row }, { ...row, x2: 42, y2: 20 }],
+  };
+  const layout = compileGeoMap(spec(lines), options);
+  expect(layout.lineMarks.map(({ key, strokeWidth }) => [key, strokeWidth])).toEqual([
+    ['5,5|45,5', 0],
+    ['5,5|45,5#2', 0],
+    ['5,5|42,20', 0],
+  ]);
+  expect(layout.warnings).toEqual([]);
+  const [first, second, third] = layout.lineMarks;
+  expect(second.cubic).toEqual(first.cubic);
+  expect(third.cubic?.slice(0, 2)).toEqual(first.cubic?.slice(0, 2));
+  for (const mark of layout.lineMarks) {
+    expect(mark.path).toMatch(/^M .* C /);
+    expect(mark.arrowPath).toMatch(/^M .* Z$/);
+    expect(`${mark.path} ${mark.arrowPath}`).not.toMatch(/NaN|Infinity/);
+    expect(mark.cubic!.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(true);
+    expect(Object.values(lineMarkBounds(mark, true)).every(Number.isFinite)).toBe(true);
+  }
+});
+
+it('bundles only on the root view and keeps inset-end placement warnings', () => {
+  const layout = compileGeoMap(
+    spec(
+      {
+        ...featureEnds,
+        bundle: true,
+        data: [
+          { from: '06', to: '48' },
+          { from: '06', to: '48' },
+          { from: '06', to: '02' },
+        ],
+      },
+      { ...stateGeo, insets: [{ ...alaska, featureIds: [...alaska.featureIds] }] },
+    ),
+    options,
+  );
+  const [first, second] = layout.lineMarks;
+  expect(layout.lineMarks.map(({ key }) => key)).toEqual(['06|48', '06|48#2']);
+  expect(
+    Math.hypot(first.cubic![0].x - second.cubic![0].x, first.cubic![0].y - second.cubic![0].y),
+  ).toBeCloseTo(2, 9);
+  expect(layout.views?.map(({ viewId, lineMarks }) => [viewId, lineMarks])).toEqual([
+    ['root', layout.lineMarks],
+    ['alaska', undefined],
+  ]);
+  expect(layout.warnings.filter(({ code }) => code !== 'NULL_PROJECTION')).toEqual([
+    expect.objectContaining({ code: 'MAP_LINES_VIEWS' }),
+    warning(['06|02']),
+  ]);
 });

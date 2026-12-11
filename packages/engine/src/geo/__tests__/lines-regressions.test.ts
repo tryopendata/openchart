@@ -2,6 +2,7 @@ import type { GeoMapLinesLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { geoMercator } from 'd3-geo';
 import { expect, it } from 'vitest';
 import { compileGeoMap } from '../compile-geo-map';
+import { lineMarkBounds } from '../line-geometry';
 
 const options = { width: 450, height: 450 };
 const sizes = [330, 360, 680].flatMap((width) => [12, 14].map((axisTick) => ({ width, axisTick })));
@@ -465,4 +466,263 @@ it('ignores a non-array nominal color domain instead of throwing', () => {
       layout.theme.colors.categorical[0],
     ]);
   }
+});
+
+it.each(
+  sizes,
+)('refits bundled cubics and bounds their rendered extent at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const rows = [
+    { x: 40, y: 50, x2: 250, y2: 50 },
+    { x: 40, y: 50, x2: 240, y2: 20 },
+  ];
+  const map: GeoMapSpec = {
+    ...base,
+    theme: { fonts: { sizes: { axisTick } } },
+    lines: { ...startEnd, bundle: true, data: rows },
+  };
+  const dimensions = { width, height: 260 };
+  const plain = compileGeoMap(
+    { ...map, lines: { ...startEnd, data: [{ x: 40, y: 50, x2: 70, y2: 50 }] } },
+    dimensions,
+  );
+  const layout = compileGeoMap(map, dimensions);
+  expect(layout.lineMarks.map(({ key }) => key)).toEqual(['40,50|250,50', '40,50|240,20']);
+  expect(layout.warnings).toEqual([]);
+  expect(layout.features[0].bounds.width).toBeLessThan(plain.features[0].bounds.width);
+  const [first, second] = layout.lineMarks;
+  expect(
+    Math.hypot(first.cubic![0].x - second.cubic![0].x, first.cubic![0].y - second.cubic![0].y),
+  ).toBeCloseTo(2, 9);
+  for (const mark of layout.lineMarks) {
+    const path = mark.path
+      .split(/[MC\s]+/)
+      .filter(Boolean)
+      .map(Number);
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = path;
+    const xs = [mark.x1, mark.x2];
+    const ys = [mark.y1, mark.y2];
+    const r = mark.strokeWidth / 2;
+    for (let i = 0; i <= 4096; i++) {
+      const t = i / 4096;
+      const s = 1 - t;
+      const x = s ** 3 * x0 + 3 * s ** 2 * t * x1 + 3 * s * t ** 2 * x2 + t ** 3 * x3;
+      const y = s ** 3 * y0 + 3 * s ** 2 * t * y1 + 3 * s * t ** 2 * y2 + t ** 3 * y3;
+      xs.push(x - r, x + r);
+      ys.push(y - r, y + r);
+    }
+    const bounds = lineMarkBounds(mark);
+    expect(bounds.x).toBeCloseTo(Math.min(...xs), 4);
+    expect(bounds.y).toBeCloseTo(Math.min(...ys), 4);
+    expect(bounds.x + bounds.width).toBeCloseTo(Math.max(...xs), 4);
+    expect(bounds.y + bounds.height).toBeCloseTo(Math.max(...ys), 4);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(layout.area.width);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(layout.area.height);
+    const obstacle = lineMarkBounds(mark, true);
+    expect(obstacle.x).toBeCloseTo(Math.min(mark.x1, mark.x2, Math.min(x0, x1, x2, x3) - r), 9);
+    expect(obstacle.y).toBeCloseTo(Math.min(mark.y1, mark.y2, Math.min(y0, y1, y2, y3) - r), 9);
+    expect(obstacle.x + obstacle.width).toBeCloseTo(
+      Math.max(mark.x1, mark.x2, Math.max(x0, x1, x2, x3) + r),
+      9,
+    );
+    expect(obstacle.y + obstacle.height).toBeCloseTo(
+      Math.max(mark.y1, mark.y2, Math.max(y0, y1, y2, y3) + r),
+      9,
+    );
+  }
+});
+
+it.each(sizes)('steers the size key clear of a bundled fan at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const dimensions = { width, height: width };
+  const map: GeoMapSpec = {
+    ...base,
+    theme: { fonts: { sizes: { axisTick } } },
+    points: {
+      data: [
+        { x: 45, y: 45, trips: 10 },
+        { x: 55, y: 55, trips: 20 },
+      ],
+      longitude: field('x'),
+      latitude: field('y'),
+      size: field('trips'),
+    },
+  };
+  const plain = compileGeoMap(map, dimensions);
+  const corner = plain.pointSizeLegend!.bounds;
+  const left = Math.min(...plain.features.map(({ bounds }) => bounds.x)) + plain.area.x;
+  const top = Math.min(...plain.features.map(({ bounds }) => bounds.y)) + plain.area.y;
+  const scale =
+    (Math.max(...plain.features.map(({ bounds }) => bounds.x + bounds.width)) +
+      plain.area.x -
+      left) /
+    100;
+  const x = (corner.x - 15 - left) / scale;
+  const x2 = (corner.x + corner.width / 2 - left) / scale;
+  const y = (corner.y + corner.height / 2 - top) / scale;
+  const layout = compileGeoMap(
+    {
+      ...map,
+      lines: {
+        ...startEnd,
+        bundle: true,
+        data: [
+          { x, y, x2, y2: y },
+          { x, y, x2, y2: y + 2 },
+        ],
+      },
+    },
+    dimensions,
+  );
+  const [first, second] = layout.lineMarks;
+  expect(first.path).toMatch(/^M .* C /);
+  expect(second.path).toMatch(/^M .* C /);
+  expect(
+    Math.hypot(first.cubic![0].x - second.cubic![0].x, first.cubic![0].y - second.cubic![0].y),
+  ).toBeCloseTo(2, 9);
+  const moved = layout.pointSizeLegend!.bounds;
+  expect(moved.y).toBeLessThan(width / 2);
+  expect(layout.pointSizeLegend?.overMarks).toBeUndefined();
+});
+
+it('preserves bundled controls across playback frame compiles', () => {
+  const lines: GeoMapLinesLayer = {
+    ...startEnd,
+    bundle: true,
+    data: [
+      { x: 20, y: 30, x2: 70, y2: 60 },
+      { x: 20, y: 30, x2: 75, y2: 50 },
+    ],
+  };
+  const spec: GeoMapSpec = {
+    ...base,
+    data: [
+      { id: 'top-right', population: 4, year: 2020 },
+      { id: 'top-right', population: 8, year: 2022 },
+      { id: 'bottom-left', population: 2, year: 2020 },
+      { id: 'bottom-left', population: 2, year: 2022 },
+    ],
+    encoding: { key: { type: 'nominal', field: 'id' }, color: field('population') },
+    lines,
+  };
+  const timed = {
+    ...spec,
+    encoding: { ...spec.encoding, time: { type: 'ordinal', field: 'year' } },
+  };
+  const first = compileGeoMap(timed, { ...options, playbackT: 0 });
+  const last = compileGeoMap(timed, options);
+  expect(
+    [first, last].map(
+      (layout) => layout.features.find(({ id }) => id === 'top-right')?.data?.population,
+    ),
+  ).toEqual([4, 8]);
+  expect(first.lineMarks).toEqual(last.lineMarks);
+  expect(first.lineMarks.map(({ key }) => key)).toEqual(['20,30|70,60', '20,30|75,50']);
+  const [a, b] = first.lineMarks.map(({ cubic }) => cubic![0]);
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(2, 9);
+});
+
+it.each(sizes)('keeps arcs that leave a bundle after refit at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const dimensions = { width, height: 400 };
+  const map: GeoMapSpec = {
+    ...base,
+    theme: { fonts: { sizes: { axisTick } } },
+  };
+  const {
+    features: [{ bounds }],
+  } = compileGeoMap(
+    { ...map, lines: { ...startEnd, data: [{ x: 40, y: 50, x2: 60, y2: 50 }] } },
+    dimensions,
+  );
+  const scale = bounds.width / 10;
+  const y = -bounds.y / scale;
+  // The first fit leaves 40.01 px after the gaps, just enough to bundle 10 px of strokes.
+  const row = { x: 50, y, x2: 50 + 45.01 / scale, y2: y, trips: 5 };
+  const lines: GeoMapLinesLayer = {
+    ...startEnd,
+    key: { field: 'id', type: 'nominal' },
+    size: { ...field('trips'), scale: { range: [5, 5] } },
+    bundle: true,
+    data: [
+      { ...row, id: 'first' },
+      { ...row, id: 'second' },
+    ],
+  };
+  const layout = compileGeoMap({ ...map, lines }, dimensions);
+  expect(layout.lineMarks.map(({ key }) => key)).toEqual(['first', 'second']);
+  expect(layout.warnings).toEqual([]);
+  const [first, second] = layout.lineMarks;
+  expect(first.path).toBe(second.path);
+  for (const mark of layout.lineMarks) {
+    expect(lineMarkBounds(mark).y).toBeGreaterThanOrEqual(0);
+  }
+});
+
+it.each(sizes)('fits the fixed width of a wide trunk at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const rows = Array.from({ length: 6 }, (_, i) => ({
+    id: `line ${i}`,
+    x: 0,
+    y: 130,
+    x2: 240,
+    y2: 130,
+    trips: 5,
+  }));
+  const layout = compileGeoMap(
+    {
+      ...base,
+      theme: { fonts: { sizes: { axisTick } } },
+      lines: {
+        ...startEnd,
+        key: { field: 'id', type: 'nominal' },
+        bundle: true,
+        data: rows,
+        size: { ...field('trips'), scale: { range: [5, 5] } },
+      },
+    },
+    { width, height: 260 },
+  );
+  expect(layout.lineMarks.map(({ key, strokeWidth }) => [key, strokeWidth])).toEqual(
+    rows.map(({ id }) => [id, 5]),
+  );
+  expect(layout.warnings).toEqual([]);
+  const firstY = layout.lineMarks[0].cubic![0].y;
+  expect(layout.lineMarks.map(({ cubic }) => cubic![0].y - firstY)).toEqual([0, 5, 10, 15, 20, 25]);
+  for (const mark of layout.lineMarks) {
+    const bounds = lineMarkBounds(mark);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(layout.area.height);
+  }
+});
+
+it('preserves the arrow on a singleton immediately above the minimum length', () => {
+  const plain = compileGeoMap(
+    {
+      ...base,
+      lines: { ...startEnd, data: [{ x: 40, y: 50, x2: 60, y2: 50 }] },
+    },
+    options,
+  );
+  const scale = plain.features[0].bounds.width / 10;
+  const lines: GeoMapLinesLayer = {
+    ...startEnd,
+    arrow: true,
+    data: [{ x: 40, y: 50, x2: 40 + 7.796811 / scale, y2: 50 }],
+  };
+  const singleton = compileGeoMap({ ...base, lines }, options);
+  const bundled = compileGeoMap({ ...base, lines: { ...lines, bundle: true } }, options);
+  expect(singleton.lineMarks.map(({ arrowPath }) => arrowPath)).toEqual([
+    expect.stringMatching(/^M .* Z$/),
+  ]);
+  expect(bundled.lineMarks).toEqual(singleton.lineMarks);
 });
