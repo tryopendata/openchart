@@ -9,6 +9,7 @@ import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projection
 import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
+import { validateGeoMapLines, validateMapLayerColor } from './geo-map-lines';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
 
@@ -450,10 +451,13 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   // with a silent fallback to the theme's default sequential ramp (blue unless set);
   // reject unsupported names here instead.
   const pointsLayer = object(spec.points);
+  const linesLayer = object(spec.lines);
   const featureColor = object(object(spec.encoding)?.color);
   const pointColor = object(pointsLayer?.color);
+  const linesColor = object(linesLayer?.color);
   if (featureColor) checkMapColorScale(featureColor, spec.data, ['encoding', 'color'], errors);
   if (pointColor) checkMapColorScale(pointColor, pointsLayer?.data, ['points', 'color'], errors);
+  if (linesColor) checkMapColorScale(linesColor, linesLayer?.data, ['lines', 'color'], errors);
 
   // Validate geo.focus if present
   if ('focus' in geo && geo.focus !== undefined && geo.focus !== null) {
@@ -630,7 +634,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     if (points.feature !== undefined) validatePointFeature(points, errors);
     else validatePointCoordinates(points, errors);
     validatePointShape(points.shape, errors);
-    validatePointColor(points.color, errors);
+    validateMapLayerColor('points', points.color, errors);
     for (const ch of ['size', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
@@ -643,37 +647,10 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
       }
     }
   }
-}
 
-/**
- * Validate `points.color`: exactly one of a field channel or a fixed `value`
- * color. Empty values are caught here because the CSS denylist skips them.
- */
-function validatePointColor(color: unknown, errors: ValidationError[]): void {
-  if (color === undefined) return;
-  const channel = object(color);
-  if (!channel) {
-    errors.push({
-      message: 'Spec error: points.color must be an object: { field } or { value }',
-      path: '/points/color',
-      code: 'INVALID_VALUE',
-      suggestion:
-        'Use color: { value: "#c00" } for one fixed color, or color: { field: "myField" }',
-    });
-    return;
-  }
-  const hasField = typeof channel.field === 'string' && channel.field !== '';
-  const hasValue = typeof channel.value === 'string' && channel.value.trim() !== '';
-  const hasBoth = 'field' in channel && 'value' in channel;
-  if (hasBoth || hasField === hasValue) {
-    errors.push({
-      message: 'Spec error: points.color must have a "field" string or a "value" color',
-      path: jsonPointer('points', 'color', hasBoth || 'value' in channel ? 'value' : 'field'),
-      code: hasBoth ? 'INVALID_VALUE' : 'MISSING_FIELD',
-      suggestion: hasBoth
-        ? 'Keep one: color: { field: "myField" } for a scale, or color: { value: "#c00" } for one fixed color'
-        : 'Add a field name, e.g. color: { field: "myField" }, or a fixed color, e.g. color: { value: "#c00" }',
-    });
+  // Validate lines layer if present
+  if (spec.lines !== undefined) {
+    validateGeoMapLines(spec.lines, errors);
   }
 }
 
