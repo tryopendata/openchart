@@ -1,6 +1,6 @@
 /**
- * Identifies which landing page elements qualify for analytics and reads their
- * event properties from the DOM.
+ * Reads analytics properties for landing interactions and blog install copies
+ * from the DOM.
  */
 import type { EventProps } from "../lib/events";
 
@@ -10,12 +10,12 @@ export function sectionOf(element: Element): string | null {
 }
 
 /**
- * Reads where an install command was copied from. The hero's command sits in a
- * tab panel whose id ends in the package manager; the start section's bench
- * names its manager and framework on the command's wrapper.
+ * The hero and blog CTA use install tabs whose panel ids end in the package
+ * manager. The start section's bench names its manager and framework on the
+ * command's wrapper.
  */
 export function installCopiedProps(button: Element): EventProps | null {
-  const section = sectionOf(button);
+  const section = sectionOf(button) ?? (button.closest("[data-blog-cta]") ? "blog" : null);
   if (!section) return null;
   const bench = button.closest<HTMLElement>("[data-install-manager]");
   if (bench) {
@@ -24,7 +24,8 @@ export function installCopiedProps(button: Element): EventProps | null {
   }
   if (!button.matches("[data-copy-command]")) return null;
   const manager = button.closest('[role="tabpanel"]')?.id.match(/-install-([a-z0-9]+)$/)?.[1];
-  return manager ? { section, manager } : null;
+  if (manager) return { section, manager };
+  return section === "blog" ? { section } : null;
 }
 
 /** Reads the section and path for a link to this site's docs. */

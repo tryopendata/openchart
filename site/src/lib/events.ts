@@ -8,6 +8,7 @@
 export const Events = {
   exampleViewed: "example_viewed",
   installCopied: "install_copied",
+  outboundClicked: "outbound_clicked",
   docsLinkClicked: "docs_link_clicked",
   demoInteracted: "demo_interacted",
   /** Once per playground load; `source` is where the first text came from (spec, json, src, draft, sample). */

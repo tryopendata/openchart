@@ -92,7 +92,8 @@ Names are in `src/lib/events.ts` and go out through `track()`.
 | `playground_opened` | `source`: where the text came from | Once per load |
 | `playground_rendered` | `kind`: the spec kind | On the first successful render of a load |
 | `playground_problem` | `code`: the problem code | Once per code per load |
-| `playground_link_copied` | none | When Copy link is pressed |
+| `playground_link_copied` | none | After Copy link writes to the clipboard |
+| `outbound_clicked` | `destination`: `github`, `target_repo`: `tryopendata/openchart`, `product`: `openchart`, `surface`: `playground`, `link_kind`: `source` | When a reader opens the GitHub issue link |
 
 A property is a code or a kind, never text from the reader.
 

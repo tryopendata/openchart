@@ -28,3 +28,10 @@ import "../../styles/blog-cta.css";
     <a href="/examples/">Browse the gallery</a>
   </p>
 </aside>
+
+<script>
+  import { track } from "../../lib/analytics";
+  import { watchInstallCopies } from "../../scripts/landing-events";
+
+  if (import.meta.env.PUBLIC_POSTHOG_KEY) watchInstallCopies(document, track);
+</script>
