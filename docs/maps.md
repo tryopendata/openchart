@@ -469,7 +469,7 @@ Choose either a region or both coordinates for each endpoint. Region channels
 match through `geo.idField` and use the region's interior point. Coordinate
 channels use longitude and latitude in degrees on geographic projections.
 
-The filled body starts at `max(0.75, 0.25 × width)` px and reaches its full
+The filled body starts at `min(width, max(0.75, 0.25 × width))` px and reaches its full
 width at the destination. Short routes can omit the head even with
 `arrow: true`. A 1 px canvas-colored outline separates crossing flows.
 Individual flows keep their screen width and arrowhead size once zoom settles.
@@ -481,7 +481,7 @@ and can be hidden with `legend: null` on its channel. A fixed color needs no key
 Flows draw on from the origin on entrance. On `update()`, matched arcs and straight
 lines can morph within the same curve type. Great circles and changes between curve
 types snap to the new layout. Updates that change more than 60 existing flow outlines
-also snap those flows. Added and removed flows can still fade.
+also snap those outlines. Fill colors can still tween, and added and removed flows can still fade.
 
 | Warning | What to check |
 | --- | --- |

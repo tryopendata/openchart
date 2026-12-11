@@ -2230,11 +2230,11 @@ export interface GeoMapLineMark {
   /** Body width in px at the destination, before camera counter-scaling. */
   strokeWidth: number;
   /**
-   * Part of a shared trunk; its stroke scales with the map instead of holding
+   * Part of a shared trunk. Its body scales with the map instead of holding
    * a constant screen width, so trunk members stay abutting under zoom.
    */
   bundled?: boolean;
-  /** Stroke opacity (0-1). */
+  /** Fill opacity (0-1). */
   strokeOpacity: number;
   /** Canvas color of the outline, so crossing lines stay apart. */
   casing: string;

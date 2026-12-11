@@ -300,6 +300,51 @@ describe('map flow line update transitions', () => {
     expect(entering.getAttribute('opacity')).toBeNull();
   });
 
+  it('tweens a steady flow fill past the dense outline cutoff', () => {
+    const moving = Array.from({ length: 61 }, (_, i) => ({
+      id: `route-${i}`,
+      from: 'A',
+      to: 'C',
+      volume: 20,
+      group: 'steady',
+    }));
+    const steady = { id: 'steady', from: 'B', to: 'C', volume: 20, group: 'before' };
+    const color = {
+      field: 'group',
+      type: 'nominal' as const,
+      scale: { domain: ['steady', 'before', 'after'], range: ['#008800', '#ff0000', '#0000ff'] },
+    };
+    const { chart, container } = mount(planarFlowSpec([...moving, steady], { color }));
+    const before = markByKey(chart.layout, 'steady');
+    chart.update(
+      planarFlowSpec(
+        [...moving.map((row) => ({ ...row, volume: 90 })), { ...steady, group: 'after' }],
+        { color },
+      ),
+    );
+    const paint = () =>
+      chart.layout.lineMarks.map(({ key }) => {
+        const path = findLineGroup(container, key)?.querySelector('.oc-map-line-path');
+        return [path?.getAttribute('d'), path?.getAttribute('fill')];
+      });
+    const after = markByKey(chart.layout, 'steady');
+    const expectPaint = (fill: string) =>
+      expect(paint()).toEqual(
+        chart.layout.lineMarks.map((mark) => [
+          mark.shape,
+          mark.key === 'steady' ? fill : mark.stroke,
+        ]),
+      );
+    expect(after.shape).toBe(before.shape);
+    expect([before.stroke, after.stroke]).toEqual(['#ff0000', '#0000ff']);
+    expectPaint(interpolateRgb(before.stroke, after.stroke)(0));
+    clock.pump(0);
+    clock.pump(80);
+    expectPaint(interpolateRgb(before.stroke, after.stroke)(0.5));
+    clock.pump(400);
+    expectPaint(after.stroke);
+  });
+
   it.each([
     true,
     false,
@@ -418,6 +463,37 @@ describe('map flow line update transitions', () => {
       findLineGroup(container, mark.key)?.querySelector('.oc-map-line-path')?.getAttribute('d'),
       findLineCasing(container, mark.key)?.getAttribute('d'),
     ]).toEqual([shape, shape]);
+  });
+
+  it('paints an exiting flow at the new root zoom before its fade', () => {
+    const rows = Array.from({ length: 62 }, (_, i) => ({
+      id: `route-${i}`,
+      from: 'A',
+      to: 'C',
+      volume: 20,
+    }));
+    const { chart, container } = mount(planarFlowSpec(rows));
+    const mark = markByKey(chart.layout, 'route-0');
+    chart.setCamera({ ...chart.getCamera(), k: 4 });
+    expect(
+      findLineGroup(container, mark.key)?.querySelector('.oc-map-line-path')?.getAttribute('d'),
+    ).toBe(mark.shape);
+    chart.update(planarFlowSpec(rows.slice(1)));
+    const paint = () => [
+      container.querySelector('.oc-map-line-exit .oc-map-line-path')?.getAttribute('d'),
+      container.querySelector(GHOST_CASING)?.getAttribute('d'),
+      container.querySelector(GHOST_CASING)?.getAttribute('stroke-width'),
+    ];
+    const shape = flowShapeFromPath(mark.centerline, {
+      width: mark.strokeWidth,
+      startWidth: mark.startWidth,
+      arrow: mark.arrow,
+      scale: 4,
+    }).shape;
+    expect(paint()).toEqual([shape, shape, '0.5']);
+    clock.pump(0);
+    clock.pump(64);
+    expect(paint()).toEqual([shape, shape, '0.5']);
   });
 
   it('settles a dense set of exiting flows after the camera stops changing zoom', () => {

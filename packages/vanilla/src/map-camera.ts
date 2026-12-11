@@ -352,15 +352,22 @@ export function applyMapCamera(svg: SVGElement, camera: Camera, layout: GeoMapLa
   // The group transform scales both geometry and stroke back to screen size.
   const zoom = isZoomed ? camera.k : 1;
   counterScalePoints(cameraGroup, zoom);
+  const previousZoom = numAttr(cameraGroup, 'data-line-zoom');
   if (
     cameraGroup.isConnected &&
     typeof requestAnimationFrame === 'function' &&
-    (pendingLineZoom.has(cameraGroup) || hasDenseLineOutlines(cameraGroup))
+    previousZoom !== undefined &&
+    (pendingLineZoom.has(cameraGroup) ||
+      (previousZoom !== zoom && hasDenseLineOutlines(cameraGroup)))
   ) {
     counterScaleLineStrokes(cameraGroup, zoom);
     scheduleLineZoom(cameraGroup, zoom);
   } else {
     counterScaleLines(cameraGroup, zoom);
+  }
+  // A new camera group must paint at the current zoom before it can defer ticks.
+  if (cameraGroup.isConnected && previousZoom !== zoom) {
+    cameraGroup.setAttribute('data-line-zoom', String(zoom));
   }
 }
 

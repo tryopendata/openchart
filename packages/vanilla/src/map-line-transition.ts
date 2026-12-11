@@ -406,9 +406,11 @@ function registerExitZoom(
   const startWidth = drawn?.startWidth ?? mark.startWidth;
   const arrow = drawn?.arrow ?? mark.arrow;
   const counterScale = drawn?.counterScale ?? (mark.bundled ? 0 : 1);
+  const currentZoom = cameraZoomOf(ghosts.ghost);
+  ghosts.casing?.setAttribute('stroke-width', String(LINE_CASING_WIDTH / currentZoom));
   if (counterScale === 0) return;
-  let lastZoom = before?.outlineZoom ?? cameraZoomOf(ghosts.ghost);
-  registerLineExitOutline(ghosts.ghost, (zoom) => {
+  let lastZoom = before?.outlineZoom ?? currentZoom;
+  const draw = (zoom: number) => {
     if (zoom === lastZoom) return;
     lastZoom = zoom;
     const { shape } = flowShapeFromPath(centerline, {
@@ -419,7 +421,10 @@ function registerExitZoom(
     });
     ghosts.body?.setAttribute('d', shape);
     ghosts.casing?.setAttribute('d', shape);
-  });
+  };
+  // The snapshot may predate the latest dense camera tick.
+  draw(currentZoom);
+  registerLineExitOutline(ghosts.ghost, draw);
 }
 
 function outlineAtZoom(mark: GeoMapLineMark, zoom: number): string {
@@ -481,8 +486,7 @@ export function buildLineTweens(
   }
 
   const lineGroups = indexLineGroups(root);
-  const survivingTweens: ElementTween[] = [];
-  let movingOutlines = 0;
+  const outlineTweens: ElementTween[] = [];
   for (const [scopedKey, nextEntry] of nextMarks) {
     const lineGroup = lineGroups.get(scopedKey);
     if (!lineGroup) continue;
@@ -554,12 +558,11 @@ export function buildLineTweens(
       fromArrow !== arrow;
 
     if (geometryChanged) {
-      movingOutlines++;
       const alsoHold: Element[] = [bodyPath];
       if (casingPath) alsoHold.push(casingPath);
       if (hitPath) alsoHold.push(hitPath);
 
-      survivingTweens.push({
+      outlineTweens.push({
         kind: 'custom',
         el: lineGroup,
         alsoHold,
@@ -624,7 +627,7 @@ export function buildLineTweens(
     if (fromColor && toColor && fromColor !== toColor) {
       const interp = fillInterpolator(fromColor, toColor);
       if (interp) {
-        survivingTweens.push({
+        tweens.push({
           kind: 'custom',
           el: lineGroup,
           alsoHold: [bodyPath],
@@ -641,7 +644,7 @@ export function buildLineTweens(
       } else {
         // Hold the source paint, including old SVG defs, until the tween settles.
         let releaseFill: (() => void) | undefined;
-        survivingTweens.push({
+        tweens.push({
           kind: 'custom',
           el: lineGroup,
           alsoHold: [bodyPath],
@@ -660,10 +663,10 @@ export function buildLineTweens(
     }
   }
 
-  // Dense updates already have their final marks on the SVG. Keep the
-  // enter/exit fades, and leave the expensive surviving outlines settled.
-  if (movingOutlines <= MAX_ANIMATED_FLOW_LINES) {
-    for (const tween of survivingTweens) tweens.push(tween);
+  // The renderer already painted the final outlines. Color and opacity
+  // tweens can still run without rebuilding them.
+  if (outlineTweens.length <= MAX_ANIMATED_FLOW_LINES) {
+    for (const tween of outlineTweens) tweens.push(tween);
   }
 
   // Exiting lines: clone body (and separate casing when in a shared layer) as ghosts.

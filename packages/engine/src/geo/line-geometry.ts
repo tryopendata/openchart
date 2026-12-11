@@ -50,7 +50,7 @@ export interface FlowShapeGeometry {
 
 /** Default origin width for a destination width. */
 export function flowStartWidth(width: number): number {
-  return Math.max(0.75, width * 0.25);
+  return Math.min(width, Math.max(0.75, 0.25 * width));
 }
 
 type Cubic = NonNullable<LinePathGeometry['cubic']>;
@@ -157,16 +157,6 @@ export function arcControlPoint(start: ScreenPoint, end: ScreenPoint): ScreenPoi
     x: mid.x + (end.y - start.y) * ARC_BEND,
     y: mid.y - (end.x - start.x) * ARC_BEND,
   };
-}
-
-// Integrate the derivative magnitude in chord units for the standard arc.
-const ARC_LENGTH_RATIO =
-  (Math.hypot(1, 2 * ARC_BEND) + Math.asinh(2 * ARC_BEND) / (2 * ARC_BEND)) / 2;
-
-/** A quadratic arc from `start` to `end` bent by `arcControlPoint`. */
-export function arcLineGeometry(start: ScreenPoint, end: ScreenPoint): LinePathGeometry {
-  const cubic = arcCubic(start, end);
-  return { centerline: cubicPath(cubic), length: distance(start, end) * ARC_LENGTH_RATIO, cubic };
 }
 
 type LonLat = [number, number];
