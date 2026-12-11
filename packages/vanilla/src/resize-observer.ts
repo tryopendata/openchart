@@ -6,10 +6,17 @@
  * excessive re-renders during drag resizes.
  */
 
+import { layoutSize } from './layout-size';
+
 const DEBOUNCE_MS = 16;
 
 /**
  * Observe a container element for size changes.
+ *
+ * The callback receives the container's content-box size measured when the
+ * debounce fires, not the entry the observer saved 16 ms earlier: a render
+ * inside that window (an `update()` with a new height) would otherwise be
+ * answered with the size from before it (#209).
  *
  * @param container - The element to watch.
  * @param callback - Called with (width, height) when size changes.
@@ -22,24 +29,22 @@ export function observeResize(
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
   let lastDelivered: { width: number; height: number } | null = null;
 
-  const observer = new ResizeObserver((entries) => {
+  const observer = new ResizeObserver(() => {
     // Debounce to ~60fps
     if (timeoutId !== null) {
       clearTimeout(timeoutId);
     }
     timeoutId = setTimeout(() => {
-      for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        // Always deliver the first callback (the initial fire on insertion is
-        // load-bearing, see .claude/rules/svg-animation.md). Only dedupe
-        // subsequent deliveries whose size didn't actually change.
-        if (lastDelivered && lastDelivered.width === width && lastDelivered.height === height) {
-          continue;
-        }
-        lastDelivered = { width, height };
-        callback(width, height);
-      }
       timeoutId = null;
+      const { width, height } = layoutSize(container);
+      // Always deliver the first callback (the initial fire on insertion is
+      // load-bearing, see .claude/rules/svg-animation.md). Only dedupe
+      // subsequent deliveries whose size didn't actually change.
+      if (lastDelivered && lastDelivered.width === width && lastDelivered.height === height) {
+        return;
+      }
+      lastDelivered = { width, height };
+      callback(width, height);
     }, DEBOUNCE_MS);
   });
 

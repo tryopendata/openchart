@@ -32,20 +32,22 @@ export function createContainer(width = 600, height = 400): HTMLDivElement {
 /**
  * Create an auto-height container: its measured height is 0 until a chart
  * SVG is mounted, then tracks the SVG's own style.height — mimicking a real
- * DOM container with no explicit height that wraps its content.
+ * DOM container with no explicit height that wraps its content. Pass a
+ * function for `width` to let a test resize the host.
  */
-export function createAutoHeightContainer(width = 390): HTMLDivElement {
+export function createAutoHeightContainer(width: number | (() => number) = 390): HTMLDivElement {
   const container = document.createElement('div');
   Object.defineProperty(container, 'getBoundingClientRect', {
     value: () => {
+      const hostWidth = typeof width === 'function' ? width() : width;
       const svg = container.querySelector('svg');
       const height = svg ? Number.parseFloat((svg as SVGElement).style.height) || 0 : 0;
       return {
-        width,
+        width: hostWidth,
         height,
         top: 0,
         left: 0,
-        right: width,
+        right: hostWidth,
         bottom: height,
         x: 0,
         y: 0,

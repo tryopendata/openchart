@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Map specs take a `lines` layer for flows between regions or coordinates. Tapered lines show direction, and width can show volume. Add arrowheads, bundle arcs leaving the same place, or label the destinations. Flows draw on at entrance and can morph on update (#192).
 
+### Fixed
+
+- An auto-height chart (no `height` on the spec or the host) keeps growing with its chrome after two quick `update()` calls with explicit heights, as a drag that sets the height every frame makes. Before, a resize delivered 16 ms late could report the height from before the second render, the chart took it for a host resize and drew every later auto-height update at 400px until it was remounted. `observeResize`, which every mount except the race uses, now measures the host's content box when it calls back instead of passing on the observer's saved entry (#209).
+
 ## [9.16.1] - 2026-12-10
 
 ### Fixed
