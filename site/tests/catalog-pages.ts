@@ -22,7 +22,7 @@ export const catalogPages = {
   distribution: ["histogram", "density", "beeswarm", "tick-strip", "error-bars"],
   correlation: ["scatter", "bubble", "bubble-playback", "heatmap", "trendlines"],
   flow: ["sankey", "graph"],
-  maps: ["choropleth", "symbol-map", "tile-map", "geographic-labels", "time-lapse"],
+  maps: ["choropleth", "symbol-map", "flow-map", "tile-map", "geographic-labels", "time-lapse"],
   tables: ["data-table", "column-types", "row-inspection"],
   composition: ["layers", "facets", "dashboard-tiles"],
 } as const satisfies Record<string, readonly string[]>;

@@ -1,0 +1,117 @@
+---
+title: Flow map
+description: Draw tapered flows between regions or coordinates and use width to show how much moves.
+section: maps
+order: 4.5
+---
+
+import Demo from "../../../components/demo/Demo.astro";
+
+Use a flow map when each row connects two places and the geography matters, as with moves between states. Use a [Sankey diagram](/docs/flow/sankey/) to compare flows between categories when their locations are incidental. Use a [symbol map](/docs/maps/symbol-map/) for a total at each place, such as the number of people who moved into a state from anywhere.
+
+## Place flows between regions
+
+Put one row per origin and destination in `lines.data` on a `type: "map"` spec. Set `lines.feature` to the origin column and `lines.feature2` to the destination column. OpenChart matches each value against the boundary property named by `geo.idField` and places the endpoint inside that region.
+
+Use top-level `data: []` and `encoding: {}` for a plain basemap. See the [boundary guide](/docs/maps/boundaries/) for how to load the geography.
+
+Set `lines.size` to the volume field. The width at the destination grows linearly with volume, from 1 to 10 px by default on a zero-based scale. The width key samples that scale. At the origin the flow is a quarter as wide, with a minimum of 0.75 px. A 1 px canvas-colored outline separates crossing flows, and the default fill opacity is 0.85.
+
+Highlight one route by adding a `story` column with one category for California to Texas and another for the remaining rows. The nominal `lines.color` channel pairs those two categories with an accent and a muted gray-blue through `scale.domain` and `scale.range`. Set `lines.color.legend: null` when the title and direct label identify the highlight.
+
+Hover over a flow to see its details. With the map's marks focused, use the arrow keys to move between marks, Enter or Space to activate, and Escape to dismiss the tooltip. `lines.tooltip` sets the fields shown. If omitted, the tooltip uses the endpoint, size and color fields that are present.
+
+The example uses exemptions on tax returns with address changes to estimate moves between states in 2022–23. [IRS State-to-State Migration Data](https://www.irs.gov/statistics/soi-tax-stats-migration-data)
+
+<Demo id="maps/flow-migration" />
+
+## Place endpoints at coordinates
+
+Use `longitude` and `latitude` for the start and `longitude2` and `latitude2` for the end. Each end takes either a coordinate pair or its region channel, so one end can be a warehouse coordinate and the other a state. Use longitude and latitude in degrees on geographic projections.
+
+The default `curve: "arc"` bows left of the direction of travel, so A to B and B to A bend apart. Set `curve: "straight"` to join the projected endpoints directly. Set `arrow: true` to flare the filled shape into an arrowhead at its destination. Arrows are off by default, and short flows may have too little room for a head.
+
+<Demo id="maps/flow-coordinates" />
+
+## Follow a great circle
+
+Set `curve: "great-circle"` on a world map for the shortest route along the globe. A map with `albersUsa` falls back to arcs, and the planar `identity` projection falls back to straight lines. Both report `LINE_CURVE_FALLBACK`.
+
+The routes are illustrative and use city coordinates rounded to three decimal places. [Natural Earth Populated Places](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-populated-places/)
+
+<Demo id="maps/flow-great-circle" />
+
+## Bundle and label flows
+
+Set `bundle: true` to give arcs leaving the same place in similar directions a shared trunk. Its width combines the flows before they branch. Flows that only share a destination keep separate paths. Straight and great-circle lines draw individually and report `LINE_BUNDLE_IGNORED` when bundling is requested.
+
+Set `lines.text` to the field to print near each arrow tip or destination. Labels can be hidden to avoid other labels, points and arrowheads. Set `lines.textPriority` to a quantitative field to place higher values first. Without it, priority comes from `size` when present.
+
+On zoom, individual flows keep their screen width and arrowhead size. Bundled trunks scale with the map so the flows in them stay together.
+
+<Demo id="maps/flow-bundled" />
+
+## Color the flows
+
+Use `color: { value: "#367ca2" }` for one fill with no color key. Replace it in the `lines` layer with a nominal channel to give each origin a swatch.
+
+```json title="flow-color-by-origin"
+{
+  "color": { "field": "from", "type": "nominal", "title": "Origin" }
+}
+```
+
+Use a quantitative channel and `scale.type: "linear"` to show a continuous key for volume.
+
+```json title="flow-color-by-volume"
+{
+  "color": {
+    "field": "people",
+    "type": "quantitative",
+    "title": "Estimated movers",
+    "format": ",",
+    "scale": { "type": "linear", "scheme": "blue" }
+  }
+}
+```
+
+The flow color key uses its own scale, independent of any region colors. Set `lines.size.legend: null` to hide just the line width key.
+
+<Demo id="maps/flow-color" />
+
+## Animate changes
+
+Flows draw on from origin to destination on entrance. A stable `lines.key` lets `update()` match arcs and straight lines as their endpoints, width or color change. Great-circle updates and switches between curve types snap to the new shape.
+
+The **Week 2** button keeps both route IDs and sends the western route to Utah with more loads. Use the copied Week 1 spec and a mounted map instance to apply the same change.
+
+```ts
+if (spec.lines) {
+  map.update({
+    ...spec,
+    lines: {
+      ...spec.lines,
+      data: spec.lines.data.map((row) =>
+        row.route === "Western depot" ? { ...row, to: "Utah", loads: 24 } : row,
+      ),
+    },
+  });
+}
+```
+
+If an update would redraw more than 60 existing flow outlines, those flows snap to the new layout. Added and removed flows can still fade. For dense layers of more than 60 unbundled flows, the map waits until zoom settles to redraw their outlines. Use `animation.entrance` and `animation.update` to control motion.
+
+<Demo id="maps/flow-motion" />
+
+## Diagnose missing flows
+
+Read the mounted map's layout to find rows the map could not draw. `UNPLACED_LINES` includes a count and example keys. In this spec, `Calfornia` matches no region, so the westbound route is omitted.
+
+```ts
+const warning = map.layout.warnings.find(({ code }) => code === "UNPLACED_LINES");
+console.log(warning?.context); // { count: 1, keys: ["West"] }
+```
+
+Missing or unprojectable coordinates, coincident endpoints and invalid size values can also leave rows unplaced. Flows draw on the primary view only. Adding insets reports `MAP_LINES_VIEWS`. A route is omitted if either endpoint matches or falls inside a region moved out of the primary view. Map reader mode does not support the flow layer yet. See the [GeoMapSpec reference](/docs/spec/geomap-spec/#geomaplineslayer) for every field.
+
+<Demo id="maps/flow-unplaced" />

@@ -396,7 +396,19 @@ const spec = {
 
 Add a `points` layer for symbol overlays (`longitude`/`latitude` channels, optional `size` and `color`), and `geo.focus` to zoom the camera to a feature, a set of features, or the point cluster. `geo.zoom: true` lets readers zoom and pan (ctrl/cmd + wheel, pinch, drag, double-click, keyboard, and on-screen buttons). Vanilla uses `createGeoMap(container, spec)`.
 
-For the full field reference, see [GeoMapSpec in spec-reference.md](reference/geomap-spec.md#geomapspec-1).
+Add a `lines` layer to connect origins and destinations with tapered flows sized by volume. Set `geo.idField: "name"` to use this layer with state names.
+
+```ts
+lines: {
+  data: [{ from: "California", to: "Texas", people: 82481 }],
+  feature: { field: "from", type: "nominal" },
+  feature2: { field: "to", type: "nominal" },
+  size: { field: "people", type: "quantitative" },
+  arrow: true,
+}
+```
+
+For the full field reference, see [GeoMapSpec](reference/geomap-spec.md#geomapspec-1).
 
 **Live examples**: [US choropleth](https://tryopendata.github.io/openchart/?story=maps--maps#us-state-unemployment) | [World projections](https://tryopendata.github.io/openchart/?story=maps--maps#world-equal-earth) | [Zoom to feature](https://tryopendata.github.io/openchart/?story=maps--maps#zoom-to-feature) | [Point layer](https://tryopendata.github.io/openchart/?story=maps--maps#point-layer)
 
