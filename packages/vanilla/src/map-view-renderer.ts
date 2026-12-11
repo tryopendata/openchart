@@ -43,6 +43,7 @@ export function geoViewMapLayout(layout: GeoMapLayout, view: GeoViewLayout): Geo
     features: view.features,
     borders: view.borders,
     pointMarks: view.pointMarks,
+    lineMarks: view.lineMarks ?? [],
     labels: view.labels,
     focus: view.focus,
   };

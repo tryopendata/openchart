@@ -16563,6 +16563,10 @@
           "$ref": "#/definitions/GeoMapPointsLayer",
           "description": "Optional point/symbol layer rendered above choropleth features."
         },
+        "lines": {
+          "$ref": "#/definitions/GeoMapLinesLayer",
+          "description": "Optional origin-to-destination flow lines, drawn above the fills and below the points."
+        },
         "callouts": {
           "type": "array",
           "items": {
@@ -17079,6 +17083,110 @@
         "spike"
       ],
       "description": "Symbol drawn for a map point. The closed shapes (`circle`, `square`, `diamond`, `triangle`) are sized by area, so the size channel reads the same across them. A `spike` is a narrow triangle standing on the point whose height carries the size channel."
+    },
+    "GeoMapLinesLayer": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DataRow"
+          },
+          "description": "Rows, one per line. Independent of the region join and the points layer."
+        },
+        "longitude": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "Start longitude. Use `longitude` and `latitude`, or `feature`, not both."
+        },
+        "latitude": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "Start latitude."
+        },
+        "longitude2": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "End longitude. Use `longitude2` and `latitude2`, or `feature2`, not both."
+        },
+        "latitude2": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "End latitude."
+        },
+        "feature": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "Region id for the start, matched against `geo.idField` like `points.feature`."
+        },
+        "feature2": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "Region id for the end."
+        },
+        "size": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "Quantitative stroke width. Linear from zero, 1 to 12 px by default; keyed by a line width legend."
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EncodingChannel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Stroke color: a nominal or quantitative channel on its own scale, or `{ value: '#c00' }` for one fixed color with no color key."
+        },
+        "key": {
+          "$ref": "#/definitions/EncodingChannel",
+          "description": "Stable id for events and update tweens. Defaults to start, end and row index."
+        },
+        "curve": {
+          "$ref": "#/definitions/GeoMapLineCurve",
+          "description": "Path shape. `'arc'` (default) bows each line to the left of its direction of travel, so A to B and B to A never overlap; `'great-circle'` follows the shortest route on the globe; `'straight'` is a projected chord."
+        },
+        "arrow": {
+          "type": "boolean",
+          "description": "Draw an arrowhead at the end of each line. Default false."
+        },
+        "opacity": {
+          "type": "number",
+          "description": "Stroke opacity, 0 to 1. Default 0.7."
+        },
+        "tooltip": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EncodingChannel"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/EncodingChannel"
+              }
+            }
+          ],
+          "description": "Tooltip channel(s). Defaults to the start, end, size and color fields."
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false,
+      "description": "Origin-to-destination flow lines drawn between places on a map, above the region fills and below the points layer. Follows Vega-Lite's geographic rule convention: `longitude`/`latitude` place the start and `longitude2`/`latitude2` the end; `feature`/`feature2` anchor an end at a region's interior anchor the way `points.feature` does."
+    },
+    "GeoMapLineCurve": {
+      "type": "string",
+      "enum": [
+        "arc",
+        "straight",
+        "great-circle"
+      ],
+      "description": "Path shape for a map flow line."
     },
     "GeoCallout": {
       "type": "object",

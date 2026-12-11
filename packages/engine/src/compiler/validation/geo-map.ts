@@ -555,11 +555,14 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
 
   const encoding = spec.encoding as Record<string, unknown>;
   const hasPoints = spec.points && typeof spec.points === 'object' && !Array.isArray(spec.points);
+  const hasLines = spec.lines && typeof spec.lines === 'object' && !Array.isArray(spec.lines);
+  // A points or lines layer can stand on a basemap with no region fill.
+  const hasOverlayLayer = hasPoints || hasLines;
 
-  // key is required unless basemap-only mode: a points layer and no region fill to join
-  // (empty data, or rows that only describe the points and no encoding.color).
+  // key is required unless basemap-only mode: a points or lines layer and no region fill to join
+  // (empty data, or rows that only describe the overlay and no encoding.color).
   const specData = spec.data as unknown[] | undefined;
-  const isBasemapOnly = hasPoints && (!specData || specData.length === 0 || !encoding.color);
+  const isBasemapOnly = hasOverlayLayer && (!specData || specData.length === 0 || !encoding.color);
   const keyCh = encoding.key as Record<string, unknown> | undefined;
   // Only the missing-key error depends on basemap-only mode: a key that is given
   // is joined on, so its shape is checked either way.
@@ -581,13 +584,13 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     });
   }
 
-  // color is required UNLESS points is present (basemap-only mode)
+  // color is required UNLESS a points or lines layer is present (basemap-only mode)
   const colorCh = encoding.color as Record<string, unknown> | undefined;
-  if (!hasPoints) {
+  if (!hasOverlayLayer) {
     if (!colorCh || typeof colorCh !== 'object') {
       errors.push({
         message:
-          'Spec error: map encoding requires "color" channel (or add a "points" layer for basemap-only mode)',
+          'Spec error: map encoding requires "color" channel (or add a "points" or "lines" layer for basemap-only mode)',
         path: '/encoding/color',
         code: 'MISSING_FIELD',
         suggestion: 'Add encoding.color, e.g. color: { field: "value", type: "quantitative" }',

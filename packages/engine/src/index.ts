@@ -247,6 +247,14 @@ export { recommendCompositions } from './design/recommend';
 export { geoColorKeyPosition } from './geo/color-key';
 export type { MapTopologyOptions } from './geo/feature-source';
 export { toMapTopology } from './geo/feature-source';
+/** Flow line path geometry, shared by the compiler and the vanilla update tween. */
+export type { ArrowOptions, LinePathGeometry, ScreenPoint } from './geo/line-geometry';
+export {
+  arcControlPoint,
+  arcLineGeometry,
+  greatCircleLineGeometry,
+  straightLineGeometry,
+} from './geo/line-geometry';
 export { resolveGeoOverlay } from './geo/overlay-layout';
 /** Point symbol geometry in map-local coordinates. */
 export { pointShapeBounds, pointShapeContains, pointShapePath } from './geo/point-shapes';

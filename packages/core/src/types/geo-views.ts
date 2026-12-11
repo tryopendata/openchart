@@ -3,6 +3,7 @@ import type {
   GeoMapBorders,
   GeoMapFeatureMark,
   GeoMapFocusLayout,
+  GeoMapLineMark,
   GeoMapPointMark,
   Rect,
 } from './layout';
@@ -60,6 +61,8 @@ export interface GeoViewLayout {
   features: GeoMapFeatureMark[];
   borders: GeoMapBorders;
   pointMarks: GeoMapPointMark[];
+  /** Flow lines drawn in this view. Only the root view carries them; optional so hand-built views stay valid. */
+  lineMarks?: GeoMapLineMark[];
   labels?: GeoLabelsBundle;
   focus: GeoMapFocusLayout | null;
   detailLayers: GeoDetailLayerLayout[];

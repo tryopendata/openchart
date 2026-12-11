@@ -73,6 +73,15 @@ export function warnMapColorOptions(
   warnColorChannel(points, 'points.color', 'quantile', dev, warnings);
 }
 
+/** Report ignored options on a lines layer's color channel, which classes like points (quantile). */
+export function warnLineColorOptions(
+  lines: EncodingChannel | undefined,
+  dev: boolean | undefined,
+  warnings: CompileWarning[],
+): void {
+  warnColorChannel(lines, 'lines.color', 'quantile', dev, warnings);
+}
+
 function warnColorChannel(
   channel: EncodingChannel | undefined,
   path: string,

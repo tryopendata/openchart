@@ -3367,6 +3367,54 @@ export interface GeoMapPointsLayer {
   time?: EncodingChannel;
 }
 
+/** Path shape for a map flow line. */
+export type GeoMapLineCurve = 'arc' | 'straight' | 'great-circle';
+
+/**
+ * Origin-to-destination flow lines drawn between places on a map, above the
+ * region fills and below the points layer. Follows Vega-Lite's geographic rule
+ * convention: `longitude`/`latitude` place the start and `longitude2`/`latitude2`
+ * the end; `feature`/`feature2` anchor an end at a region's interior anchor the
+ * way `points.feature` does.
+ */
+export interface GeoMapLinesLayer {
+  /** Rows, one per line. Independent of the region join and the points layer. */
+  data: DataRow[];
+  /** Start longitude. Use `longitude` and `latitude`, or `feature`, not both. */
+  longitude?: EncodingChannel;
+  /** Start latitude. */
+  latitude?: EncodingChannel;
+  /** End longitude. Use `longitude2` and `latitude2`, or `feature2`, not both. */
+  longitude2?: EncodingChannel;
+  /** End latitude. */
+  latitude2?: EncodingChannel;
+  /** Region id for the start, matched against `geo.idField` like `points.feature`. */
+  feature?: EncodingChannel;
+  /** Region id for the end. */
+  feature2?: EncodingChannel;
+  /** Quantitative stroke width. Linear from zero, 1 to 12 px by default; keyed by a line width legend. */
+  size?: EncodingChannel;
+  /**
+   * Stroke color: a nominal or quantitative channel on its own scale, or
+   * `{ value: '#c00' }` for one fixed color with no color key.
+   */
+  color?: EncodingChannel | { value: string };
+  /** Stable id for events and update tweens. Defaults to start, end and row index. */
+  key?: EncodingChannel;
+  /**
+   * Path shape. `'arc'` (default) bows each line to the left of its direction
+   * of travel, so A to B and B to A never overlap; `'great-circle'` follows
+   * the shortest route on the globe; `'straight'` is a projected chord.
+   */
+  curve?: GeoMapLineCurve;
+  /** Draw an arrowhead at the end of each line. Default false. */
+  arrow?: boolean;
+  /** Stroke opacity, 0 to 1. Default 0.7. */
+  opacity?: number;
+  /** Tooltip channel(s). Defaults to the start, end, size and color fields. */
+  tooltip?: EncodingChannel | EncodingChannel[];
+}
+
 export interface GeoMapSpec {
   /** An author-written description for assistive technology. */
   a11y?: A11yDescriptionConfig;
@@ -3420,6 +3468,8 @@ export interface GeoMapSpec {
   watermark?: boolean;
   /** Optional point/symbol layer rendered above choropleth features. */
   points?: GeoMapPointsLayer;
+  /** Optional origin-to-destination flow lines, drawn above the fills and below the points. */
+  lines?: GeoMapLinesLayer;
   /** Authored labels with explicit feature, point, or coordinate anchors. */
   callouts?: GeoCallout[];
   /**
@@ -3706,8 +3756,9 @@ export type SankeySpecWithoutData = Omit<SankeySpec, 'data'>;
 /** TileMap spec without runtime data, for persistence/storage. */
 export type TileMapSpecWithoutData = Omit<TileMapSpec, 'data'>;
 /** Map spec without runtime data, for persistence/storage. */
-export type GeoMapSpecWithoutData = Omit<GeoMapSpec, 'data' | 'points'> & {
+export type GeoMapSpecWithoutData = Omit<GeoMapSpec, 'data' | 'points' | 'lines'> & {
   points?: Omit<GeoMapPointsLayer, 'data'>;
+  lines?: Omit<GeoMapLinesLayer, 'data'>;
 };
 /** BarList spec without runtime data, for persistence/storage. */
 export type BarListSpecWithoutData = Omit<BarListSpec, 'data'>;
