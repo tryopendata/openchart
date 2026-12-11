@@ -128,7 +128,7 @@ function buildRadiusScale(
 }
 
 /** Format a legend value: channel format wins, then the house number style. */
-function formatValue(value: number, formatStr?: string, locale?: string): string {
+export function formatValue(value: number, formatStr?: string, locale?: string): string {
   if (formatStr) {
     const fmt = buildD3Formatter(formatStr, locale);
     if (fmt) return fmt(value);
@@ -173,7 +173,7 @@ function niceFloor(value: number): number {
  * `niceFloor(95)` is 50, which on `[90, 100]` is a value the scale never renders.
  * Prettiness loses to being true.
  */
-function pickValues(domain: [number, number], scale: (v: number) => number): number[] {
+export function pickValues(domain: [number, number], scale: (v: number) => number): number[] {
   const [lo, hi] = domain;
   const rHi = scale(hi);
   const rLo = scale(lo);

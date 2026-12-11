@@ -2,8 +2,10 @@ import type {
   CategoricalLegendLayout,
   ChromeMode,
   ContinuousLegendLayout,
+  GeoMapLineSizeLegendLayout,
   MeasureTextFn,
   Rect,
+  SizeLegendLayout,
 } from '@opendata-ai/openchart-core';
 
 /**
@@ -91,19 +93,24 @@ export function reserveGeoMapArea(
 }
 
 /** A side gutter must leave a useful viewport and contain the entire key stack. */
+const SIDE_GUTTER_GAP = 16;
+
+export function maxSideGeoMapKeyWidth(width: number): number {
+  return width - SIDE_GUTTER_GAP - Math.min(240, width * 0.6);
+}
+
 export function reserveSideGeoMapArea(
   fullArea: Rect,
   keyWidth: number,
   keyHeight: number,
   position: 'right' | 'bottom-right',
 ): { area: Rect; legend: Rect } | null {
-  const gap = 16;
-  const remaining = fullArea.width - keyWidth - gap;
-  if (remaining < Math.min(240, fullArea.width * 0.6) || keyHeight > fullArea.height) return null;
+  const remaining = fullArea.width - keyWidth - SIDE_GUTTER_GAP;
+  if (keyWidth > maxSideGeoMapKeyWidth(fullArea.width) || keyHeight > fullArea.height) return null;
   return {
     area: { ...fullArea, width: remaining },
     legend: {
-      x: fullArea.x + remaining + gap,
+      x: fullArea.x + remaining + SIDE_GUTTER_GAP,
       y: position === 'bottom-right' ? fullArea.y + fullArea.height - keyHeight : fullArea.y,
       width: keyWidth,
       height: keyHeight,
@@ -114,17 +121,20 @@ export function reserveSideGeoMapArea(
 /** Translate resolved key geometry; renderers never infer a gutter. */
 export function moveGeoMapLegend(
   legend:
-    | import('@opendata-ai/openchart-core').ContinuousLegendLayout
-    | import('@opendata-ai/openchart-core').CategoricalLegendLayout
-    | import('@opendata-ai/openchart-core').SizeLegendLayout,
+    | ContinuousLegendLayout
+    | CategoricalLegendLayout
+    | SizeLegendLayout
+    | GeoMapLineSizeLegendLayout,
   x: number,
   y: number,
-  position: 'top' | 'bottom' | 'right' | 'bottom-right',
+  position: 'top' | 'top-left' | 'bottom' | 'right' | 'bottom-right',
 ): void {
   const dx = x - legend.bounds.x;
   const dy = y - legend.bounds.y;
   legend.bounds = { ...legend.bounds, x, y };
   legend.position = position;
+  // The stroke samples and their labels use coordinates relative to the box.
+  if (legend.type === 'line-size') return;
   if (legend.textRows)
     legend.textRows = legend.textRows.map((row) => ({
       ...row,
@@ -186,13 +196,18 @@ export function planPointShapeKeyRow({
 }
 
 /** Position the point keys in their top band, sharing a row when space allows. */
-export function placeTopPointKeys(
+export function placeTopOverlayKeys(
   color: ContinuousLegendLayout | null,
   shape: CategoricalLegendLayout | null,
+  lines: ContinuousLegendLayout | CategoricalLegendLayout | null,
   x: number,
   bottom: number,
   shapeOffset?: number,
 ): void {
+  if (lines) {
+    moveGeoMapLegend(lines, x, bottom - lines.bounds.height - 8, 'top');
+    bottom = lines.bounds.y;
+  }
   if (shapeOffset !== undefined && color && shape) {
     const y = bottom - Math.max(color.bounds.height, shape.bounds.height) - 8;
     moveGeoMapLegend(color, x, y, 'top');
@@ -249,6 +264,36 @@ function overlapArea(a: Rect, b: Rect): number {
 export interface RegionShape {
   bounds: Rect;
   path: string;
+}
+
+/** Check filled regions against a size key, including outlines smaller than a coverage sample. */
+export function overlapsGeoRegion(
+  rect: Rect,
+  region: RegionShape,
+  origin: { x: number; y: number },
+): boolean {
+  if (!overlapArea(rect, region.bounds)) return false;
+  const left = rect.x - origin.x;
+  const top = rect.y - origin.y;
+  const right = left + rect.width;
+  const bottom = top + rect.height;
+  const rings = polygonPathRings(region.path);
+  if (ringsContain(rings, left + rect.width / 2, top + rect.height / 2)) return true;
+  const interval = (start: number, end: number, min: number, max: number) => {
+    if (start === end)
+      return start >= min && start <= max ? [-Infinity, Infinity] : [Infinity, -Infinity];
+    const a = (min - start) / (end - start);
+    const b = (max - start) / (end - start);
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  return rings.some((ring) =>
+    ring.some(([x, y], index) => {
+      const [nextX, nextY] = ring[(index + 1) % ring.length];
+      const [xMin, xMax] = interval(x, nextX, left, right);
+      const [yMin, yMax] = interval(y, nextY, top, bottom);
+      return Math.max(0, xMin, yMin) <= Math.min(1, xMax, yMax);
+    }),
+  );
 }
 
 /**
@@ -337,8 +382,10 @@ export function planGeoMapFrame(
   sideWidth: number,
   sideHeight: number,
   viewport: { width: number; height: number },
+  sizeKey?: { width: number; height: number },
 ): GeoMapFrame & {
   sideLegend?: Rect;
+  sizeLegend?: Rect;
   /** The band legend yielded its reservation to the map; draw no band keys. */
   legendDropped?: boolean;
   diagnostics: import('@opendata-ai/openchart-core').DesignDiagnostic[];
@@ -369,6 +416,11 @@ export function planGeoMapFrame(
       message: 'Inline legends do not apply to maps; using the top band.',
     });
   }
+  const fitSizeKey = (frame: GeoMapFrame) => {
+    if (!sizeKey) return frame;
+    const gutter = reserveSideGeoMapArea(frame.area, sizeKey.width, sizeKey.height, 'right');
+    return gutter ? { ...frame, area: gutter.area, sizeLegend: gutter.legend } : frame;
+  };
   const band = reserveGeoMapArea(fullArea, legendBlockHeight, bandPosition);
   // The geography outranks its key, as a chart's marks outrank its legend:
   // a band that would squeeze the map under the plot minimum yields the frame.
@@ -382,9 +434,13 @@ export function planGeoMapFrame(
       origin: 'default',
       message: `The legend would leave the map under ${MIN_GEO_MAP_HEIGHT}px of height; drawing the map without it.`,
     });
-    return { ...reserveGeoMapArea(fullArea, 0, bandPosition), legendDropped: true, diagnostics };
+    return {
+      ...fitSizeKey(reserveGeoMapArea(fullArea, 0, bandPosition)),
+      legendDropped: true,
+      diagnostics,
+    };
   }
-  return { ...band, diagnostics };
+  return { ...fitSizeKey(band), diagnostics };
 }
 
 /** Complete continuous-key ink extent, measured before choosing a side gutter. */

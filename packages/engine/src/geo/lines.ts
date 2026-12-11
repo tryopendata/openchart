@@ -80,6 +80,8 @@ export type LineColorResolution =
 export interface LineScales {
   /** The stroke width scale, or null without a `size` channel. */
   widthScale: ResolvedSizeScale | null;
+  /** A zero-based scale can have a nonzero domain even if all rows are the same size. */
+  sizeVaries: boolean;
   color: LineColorResolution;
   /** Color-option and scale warnings. */
   warnings: CompileWarning[];
@@ -130,16 +132,34 @@ export interface PlacedLines {
 export function resolveLineScales(layer: GeoMapLinesLayer, ctx: LineScaleContext): LineScales {
   const { size, color, data } = layer;
   const sizeRows = size ? data.filter((row) => lineSizeValue(row?.[size.field]) !== undefined) : [];
-  const widthScale = buildSizeScale(size, sizeRows, {
+  const sizeRange = size?.scale?.range;
+  const widthChannel =
+    size?.scale &&
+    sizeRange !== undefined &&
+    (!Array.isArray(sizeRange) ||
+      sizeRange.length !== 2 ||
+      [...sizeRange].some(
+        (width) => typeof width !== 'number' || !Number.isFinite(width) || width < 0,
+      ))
+      ? { ...size, scale: { ...size.scale, range: undefined } }
+      : size;
+  const widthScale = buildSizeScale(widthChannel, sizeRows, {
     ...SIZE_SCALE_DEFAULTS.mapLine,
     zeroBased: true,
   });
+  const firstSize = size ? lineSizeValue(sizeRows[0]?.[size.field]) : undefined;
+  const sizeVaries = !!size && sizeRows.some((row) => lineSizeValue(row[size.field]) !== firstSize);
   const warnings: CompileWarning[] = [];
   const palette = ctx.theme.colors.categorical.length
     ? ctx.theme.colors.categorical
     : [ctx.theme.colors.text];
   if (!color || 'value' in color) {
-    return { widthScale, color: { kind: 'fixed', color: color?.value ?? palette[0] }, warnings };
+    return {
+      widthScale,
+      sizeVaries,
+      color: { kind: 'fixed', color: color?.value ?? palette[0] },
+      warnings,
+    };
   }
   if (data.length) warnLineColorOptions(color, ctx.dev, warnings);
   if (color.type === 'quantitative') {
@@ -147,11 +167,19 @@ export function resolveLineScales(layer: GeoMapLinesLayer, ctx: LineScaleContext
       const value = finiteNumber(row?.[color.field]);
       return value === undefined ? [] : [value];
     });
-    const scale = resolveMapColorScale(values, color, ctx.theme, 'quantile', warnings);
+    const domain = color.scale?.domain;
+    const channel =
+      color.scale?.type === 'threshold' &&
+      (!Array.isArray(domain) ||
+        [...domain].some((value) => typeof value !== 'number' || !Number.isFinite(value)))
+        ? { ...color, scale: { ...color.scale, domain: undefined } }
+        : color;
+    const scale = resolveMapColorScale(values, channel, ctx.theme, 'quantile', warnings);
     return {
       widthScale,
+      sizeVaries,
       color: scale
-        ? { kind: 'continuous', channel: color, scale, values }
+        ? { kind: 'continuous', channel, scale, values }
         : { kind: 'fixed', color: lineNeutral(ctx.theme) },
       warnings,
     };
@@ -167,14 +195,15 @@ export function resolveLineScales(layer: GeoMapLinesLayer, ctx: LineScaleContext
     const category = value == null ? undefined : lineValueText(value);
     if (category !== undefined) categories.add(category);
   }
-  const authored = color.scale?.range;
+  const authored = Array.isArray(color.scale?.range) ? [...color.scale.range] : [];
   const range =
-    authored?.length && authored.every((entry) => typeof entry === 'string') ? authored : palette;
+    authored.length && authored.every((entry) => typeof entry === 'string') ? authored : palette;
   const colors = new Map(
     [...categories].map((category, index) => [category, range[index % range.length]]),
   );
   return {
     widthScale,
+    sizeVaries,
     color: { kind: 'categorical', channel: color, categories: [...categories], colors },
     warnings,
   };
@@ -260,8 +289,10 @@ export function placeLineMarks(
   const paint = linePaint(scales.color, ctx.theme);
   const casing = resolveKnockoutColor(ctx.theme);
   const formatSize =
-    buildD3Formatter(layer.size?.format, ctx.locale) ??
-    ((value: number) => formatNumber(value, ctx.locale));
+    buildD3Formatter(
+      typeof layer.size?.format === 'string' ? layer.size.format : undefined,
+      ctx.locale,
+    ) ?? ((value: number) => formatNumber(value, ctx.locale));
   for (const [index, row] of layer.data.entries()) {
     const baseKey =
       (layer.key && row?.[layer.key.field] != null
