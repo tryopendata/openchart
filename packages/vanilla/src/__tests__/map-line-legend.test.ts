@@ -214,7 +214,11 @@ const SAMPLE_LINE_MARK: GeoMapLineMark = {
   type: 'map-line',
   key: 'W|E',
   curve: 'arc',
+  arrow: false,
   path: 'M120,200 Q260,160 400,200',
+  centerline: 'M120,200 Q260,160 400,200',
+  startWidth: 1,
+  shape: 'M120 199.5 L400 198 L400 202 L120 200.5 Z',
   x1: 120,
   y1: 200,
   x2: 400,
@@ -228,6 +232,12 @@ const SAMPLE_LINE_MARK: GeoMapLineMark = {
   aria: { label: 'West to East: 10,000' },
   animationIndex: 0,
 };
+
+function sampleWidth(path: Element, x: number): number {
+  const points = [...(path.getAttribute('d') ?? '').matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)];
+  const ys = points.filter((point) => Number(point[1]) === x).map((point) => Number(point[2]));
+  return Math.max(...ys) - Math.min(...ys);
+}
 
 function backdropRects(svg: ParentNode) {
   return [...svg.querySelectorAll('rect')]
@@ -283,7 +293,7 @@ function makeLineCategorical(
 }
 
 describe('map flow-line legends', () => {
-  it('draws the line width key group, title, sample strokes with exact widths, and labels in order', () => {
+  it('draws the line width key group, title, tapered samples with exact end widths, and labels in order', () => {
     const base = compileGeoMap(baseMapSpec(), SIZE);
     const lineSizeLegend = makeLineSizeLegend();
     const svg = renderMapSVG({ ...base, lineSizeLegend });
@@ -307,20 +317,30 @@ describe('map flow-line legends', () => {
     expect((title as SVGElement).style.getPropertyValue('font-weight')).toBe('600');
     expect((title as SVGElement).style.getPropertyValue('font-family')).toBe('Inter, sans-serif');
 
-    const lines = [...group!.querySelectorAll('line.oc-map-line-size-sample')].map((line) => ({
-      x1: Number(line.getAttribute('x1')),
-      y1: Number(line.getAttribute('y1')),
-      x2: Number(line.getAttribute('x2')),
-      y2: Number(line.getAttribute('y2')),
-      stroke: line.getAttribute('stroke'),
-      strokeWidth: Number(line.getAttribute('stroke-width')),
-      linecap: line.getAttribute('stroke-linecap'),
+    const samples = [...group!.querySelectorAll('.oc-map-line-size-sample')].map((body) => ({
+      start: sampleWidth(body, 450),
+      end: sampleWidth(body, 474),
+      fill: body.getAttribute('fill'),
+      stroke: body.getAttribute('stroke'),
+      casing: body.previousElementSibling?.getAttribute('stroke'),
+      casingWidth: body.previousElementSibling?.getAttribute('stroke-width'),
+      casingFollowsBody: body.previousElementSibling?.getAttribute('d') === body.getAttribute('d'),
     }));
-    expect(lines).toEqual([
-      { x1: 450, y1: 284, x2: 474, y2: 284, stroke: '#1f77b4', strokeWidth: 1, linecap: 'butt' },
-      { x1: 450, y1: 304, x2: 474, y2: 304, stroke: '#1f77b4', strokeWidth: 4, linecap: 'butt' },
-      { x1: 450, y1: 326, x2: 474, y2: 326, stroke: '#1f77b4', strokeWidth: 7, linecap: 'butt' },
-    ]);
+    expect(samples).toEqual(
+      [
+        [0.75, 1],
+        [1, 4],
+        [1.75, 7],
+      ].map(([start, end]) => ({
+        start,
+        end,
+        fill: '#1f77b4',
+        stroke: null,
+        casing: base.theme.colors.neutral.surface,
+        casingWidth: '2',
+        casingFollowsBody: true,
+      })),
+    );
 
     const labels = [...group!.querySelectorAll('text:not(.oc-legend-title)')].map((text) => ({
       text: text.textContent,
@@ -696,7 +716,7 @@ describe('map flow-line legends', () => {
     const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
     expect(
       [...parsed.querySelectorAll('.oc-map-line-size-sample')].map((line) =>
-        Number(line.getAttribute('stroke-width')),
+        sampleWidth(line, 474),
       ),
     ).toEqual([1, 4, 7]);
     expect(
@@ -735,7 +755,7 @@ describe('map flow-line legends', () => {
       });
       const group = svg.querySelector('.oc-map-line-size-legend');
       expect(group).not.toBeNull();
-      expect(group?.querySelectorAll('line')).toHaveLength(0);
+      expect(group?.querySelector('path')).toBeNull();
       expect(group?.querySelector('.oc-legend-title')?.textContent).toBe('Annual movers');
       expect(group?.querySelectorAll('text')).toHaveLength(1);
     });
@@ -751,7 +771,7 @@ describe('map flow-line legends', () => {
         }),
       });
       const line = svg.querySelector('.oc-map-line-size-sample');
-      expect(line?.getAttribute('stroke-width')).toBe('0');
+      expect(line?.getAttribute('d')).toBe('');
       expect(
         svg.querySelector('.oc-map-line-size-legend text:not(.oc-legend-title)')?.textContent,
       ).toBe('0');
@@ -772,7 +792,7 @@ describe('map flow-line legends', () => {
         expect(group?.querySelector('.oc-legend-title')).toBeNull();
         expect(
           [...group!.querySelectorAll('.oc-map-line-size-sample')].map((line) =>
-            Number(line.getAttribute('stroke-width')),
+            sampleWidth(line, 474),
           ),
         ).toEqual([1, 4, 7]);
       }

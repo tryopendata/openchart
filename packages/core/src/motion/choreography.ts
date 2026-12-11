@@ -39,7 +39,8 @@ export type KeyframeProperty =
   | 'transform'
   | 'fill'
   | 'r'
-  | 'fill-opacity';
+  | 'fill-opacity'
+  | 'stroke-dashoffset';
 
 export type KeyframeValue =
   | { type: 'number'; value: number }
@@ -142,6 +143,13 @@ export const KEYFRAMES = /* @__PURE__ */ (() =>
             opacity: css('var(--oc-feature-target-opacity, 1)'),
           },
         },
+      ],
+    },
+    'oc-enter-map-line': {
+      comment: 'Map flow reveal: draw the mask stroke along the centerline.',
+      stops: [
+        { offset: 0, values: { 'stroke-dashoffset': num(1) } },
+        { offset: 1, values: { 'stroke-dashoffset': num(0) } },
       ],
     },
     'oc-enter-map-point': {
@@ -377,6 +385,7 @@ export type EntranceRole =
   | 'map-bulk'
   | 'map-border'
   | 'map-point'
+  | 'map-line'
   | 'sankey-node'
   | 'sankey-link'
   | 'barlist-row'
@@ -428,6 +437,8 @@ export type StaggerRule =
   | 'row'
   /** `index * --oc-point-stagger` (60ms fallback); the map stamps clampStaggerDelay. */
   | 'map-point'
+  /** `index * --oc-line-stagger` (40ms fallback); the map stamps clampStaggerDelay. */
+  | 'map-line'
   /** Stamped `--oc-map-delay`; JS: shuffled slot index * map stagger (mapSweepTiming). */
   | 'map-sweep'
   /** Stamped `--oc-tile-delay`; JS: the context's delayMs (tilemapTileDelays). */
@@ -785,6 +796,18 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
     delay: { after: { kind: 'sweep', progress: 0.6 }, stagger: 'none' },
   },
   {
+    name: 'map-line',
+    scope: 'chart',
+    comment: 'Map flows: reveal the fill and outline together through a centerline mask.',
+    selectors: ['.oc-map-line-reveal'],
+    emit: 'shorthand',
+    keyframe: 'oc-enter-map-line',
+    timing: AUTHOR,
+    durationBasis: 'map',
+    duration: base(0.6),
+    delay: { after: { kind: 'sweep', progress: 0.6 }, stagger: 'map-line' },
+  },
+  {
     name: 'map-point',
     scope: 'chart',
     comment:
@@ -984,7 +1007,14 @@ export function roleVars(role: EntranceRole): { delay: string; duration: string;
   };
 }
 
-const NON_OPACITY: KeyframeProperty[] = ['clip-path', 'transform', 'fill', 'r', 'fill-opacity'];
+const NON_OPACITY: KeyframeProperty[] = [
+  'clip-path',
+  'transform',
+  'fill',
+  'r',
+  'fill-opacity',
+  'stroke-dashoffset',
+];
 
 /** Every entrance role, in CSS emission order (order matters for the cascade). */
 export const ENTRANCE_ROLES: readonly EntranceRoleRow[] = /* @__PURE__ */ ROLE_DEFS.map((def) => ({
@@ -1015,6 +1045,12 @@ export interface EntranceTimingContext {
   annotationDelayMs?: number;
   /** `--oc-point-stagger` for map points (clampStaggerDelay). Default 60. */
   pointStaggerMs?: number;
+  /** `--oc-line-stagger` for map flows (clampStaggerDelay). Default 40. */
+  lineStaggerMs?: number;
+  /** Cumulative fraction of the route already revealed at a seam fragment's start. Default 0. */
+  linePartStart?: number;
+  /** Share of the map-line role duration allotted to this seam fragment. Default 1. */
+  linePartFraction?: number;
   /** A per-element stamped delay (tilemap tiles: tilemapTileDelays). Default 0. */
   delayMs?: number;
   /**
@@ -1072,6 +1108,8 @@ function staggerMs(rule: StaggerRule, index: number, ctx: EntranceTimingContext)
       return index * (ctx.staggerMs ?? DEFAULT_STAGGER_MS);
     case 'map-point':
       return index * (ctx.pointStaggerMs ?? MAP_POINT_STAGGER_FALLBACK_MS);
+    case 'map-line':
+      return index * (ctx.lineStaggerMs ?? 40);
     case 'map-sweep':
       // Unstamped --oc-map-delay is 0ms, so no stagger without a context value.
       return index * (ctx.staggerMs ?? 0);
@@ -1088,6 +1126,7 @@ function parentContext(ctx: EntranceTimingContext): EntranceTimingContext {
     staggerMs: ctx.staggerMs,
     annotationDelayMs: ctx.annotationDelayMs,
     pointStaggerMs: ctx.pointStaggerMs,
+    lineStaggerMs: ctx.lineStaggerMs,
     afterMs: ctx.afterMs,
     lastMarkIndex: ctx.lastMarkIndex,
   };
@@ -1156,7 +1195,9 @@ export function entranceTiming(
   context: EntranceTimingContext = {},
 ): EntranceTiming {
   const row = entranceRole(role);
-  const durationMs = roleDurationMs(role, phase);
+  const wholeDuration = roleDurationMs(role, phase);
+  const durationMs =
+    role === 'map-line' ? wholeDuration * (context.linePartFraction ?? 1) : wholeDuration;
   let delayMs: number;
   if (context.stampedDelayMs !== undefined) {
     delayMs = context.stampedDelayMs;
@@ -1166,6 +1207,7 @@ export function entranceTiming(
       delayMs += context.annotationDelayMs ?? DEFAULT_ANNOTATION_DELAY_MS;
     }
   }
+  if (role === 'map-line') delayMs += wholeDuration * (context.linePartStart ?? 0);
   const fadeMs = row.fade?.ms ?? 0;
   return {
     delayMs: clean(delayMs),

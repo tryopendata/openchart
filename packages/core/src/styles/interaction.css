@@ -100,10 +100,6 @@
   }
 
   .oc-map-line--hover .oc-map-line-path {
-    stroke-opacity: 1;
-  }
-
-  .oc-map-line--hover .oc-map-line-arrow {
     fill-opacity: 1;
   }
 

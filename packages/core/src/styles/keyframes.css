@@ -100,6 +100,16 @@
     }
   }
 
+  /* Map flow reveal: draw the mask stroke along the centerline. */
+  @keyframes oc-enter-map-line {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
   /* Map point pop-in: gentle scale from 0.75 + fade. Uses transform-origin to
      scale from the circle's own center (cx/cy) rather than the SVG origin. */
   @keyframes oc-enter-map-point {

@@ -65,7 +65,7 @@ interface ViewPainters {
     context: ViewFeatureContext,
   ): void;
   borders(parent: SVGElement, borders: GeoMapBorders): void;
-  lines(parent: SVGElement, marks: GeoMapLineMark[]): void;
+  lines(parent: SVGElement, marks: GeoMapLineMark[], indexOffset: number): void;
   /** `indexOffset` puts this view's point indexes past every earlier view's. */
   points(parent: SVGElement, points: GeoMapPointMark[], indexOffset: number): void;
 }
@@ -94,6 +94,7 @@ export function renderGeoMapViews(
   let featurePosition = 0;
   let featureIndexOffset = 0;
   let pointIndexOffset = 0;
+  let lineIndexOffset = 0;
   for (const view of layout.views ?? []) {
     const frame = geoViewMapLayout(layout, view);
     const scene = element(
@@ -188,7 +189,9 @@ export function renderGeoMapViews(
       camera.appendChild(detail);
     }
     paint.borders(camera, view.borders);
-    paint.lines(camera, view.lineMarks ?? []);
+    const lines = view.lineMarks ?? [];
+    paint.lines(camera, lines, lineIndexOffset);
+    lineIndexOffset += indexSpan(lines);
     paint.points(camera, view.pointMarks, pointIndexOffset);
     pointIndexOffset += indexSpan(view.pointMarks);
     mapGroup.appendChild(camera);

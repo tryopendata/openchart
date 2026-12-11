@@ -9,9 +9,9 @@
  *
  * This module sidesteps that by *synthesizing* frames deterministically: it
  * takes the settled, final-state SVG plus the resolved animation config,
- * computes each animated element's value at time `t` in JS, stamps
- * `clip-path`/`opacity` as INLINE attributes on a clone (inline values DO
- * serialize), rasterizes that clone, and encodes each frame with gifenc.
+ * computes each animated element's value at time `t` in JS, applies inline
+ * styles on a clone so they serialize, rasterizes that clone, and encodes
+ * each frame with gifenc.
  *
  * Which elements animate, their keyframes, curves and delays all come from the
  * choreography table in core (`ENTRANCE_ROLES`, `KEYFRAMES`), the same source
@@ -89,6 +89,7 @@ export type AnimationKind =
   | 'bar-horizontal'
   | 'line-area'
   | 'map-fill'
+  | 'map-line'
   | 'map-point'
   | 'slide'
   | 'fade';
@@ -116,8 +117,15 @@ export interface AnimatedTarget {
 }
 
 /** Inline properties a frame writes. */
-type FrameProperty = 'opacity' | 'transform' | 'clip-path' | 'fill';
-const FRAME_PROPERTIES: readonly FrameProperty[] = ['opacity', 'transform', 'clip-path', 'fill'];
+const FRAME_PROPERTIES = [
+  'opacity',
+  'transform',
+  'clip-path',
+  'fill',
+  'stroke-dasharray',
+  'stroke-dashoffset',
+] as const;
+type FrameProperty = (typeof FRAME_PROPERTIES)[number];
 
 // ---------------------------------------------------------------------------
 // Target discovery
@@ -128,6 +136,7 @@ function kindOf(keyframe: KeyframeName): AnimationKind {
   if (keyframe === 'oc-enter-bar-h' || keyframe === 'oc-enter-stack-h') return 'bar-horizontal';
   if (keyframe === 'oc-enter-line') return 'line-area';
   if (keyframe === 'oc-enter-map-fill') return 'map-fill';
+  if (keyframe === 'oc-enter-map-line') return 'map-line';
   if (keyframe === 'oc-enter-map-point') return 'map-point';
   if (keyframe === 'oc-enter-slide') return 'slide';
   return 'fade';
@@ -335,6 +344,7 @@ const DEFAULT_ROLE: Record<AnimationKind, EntranceRole> = {
   'bar-horizontal': 'bar-h',
   'line-area': 'line-area',
   'map-fill': 'map-feature',
+  'map-line': 'map-line',
   'map-point': 'map-point',
   slide: 'barlist-row',
   fade: 'arc',
@@ -361,7 +371,8 @@ export function applyFrameState(
     duration: phase?.duration ?? target.durationMs,
     ease: phase?.ease ?? easeKind,
   };
-  const p = clamp01((nowMs - target.startMs) / target.durationMs);
+  const elapsed = nowMs - target.startMs;
+  const p = target.durationMs === 0 ? Number(elapsed >= 0) : clamp01(elapsed / target.durationMs);
   const ease = (t: number) => evalRoleEase(role, motion, t);
   const values = evalKeyframes(keyframe, p, ease);
   const style = target.el.style;
@@ -382,6 +393,10 @@ export function applyFrameState(
     switch (value.type) {
       case 'number':
         if (prop === 'opacity') style.opacity = String(clamp01(value.value));
+        if (prop === 'stroke-dashoffset') {
+          style.setProperty('stroke-dasharray', '1');
+          style.setProperty(prop, String(value.value));
+        }
         break;
       case 'inset':
         if (prop === 'clip-path') style.clipPath = formatInset(value);
@@ -467,12 +482,25 @@ export function createFrameSampler(
     scan.context.staggerMs = enter.staggerDelay;
   }
   const targets = collectTargets(scan, phase);
+  const flowMasks = Array.from(svg.querySelectorAll('.oc-map-lines [mask]'), (path) => ({
+    path,
+    mask: path.getAttribute('mask')!,
+  }));
+  let settled = false;
   return {
     endMs: scanEntranceEndMs(scan, phase),
     apply(nowMs) {
       for (const t of targets) {
         if (nowMs === null) clearFrameState(t);
         else applyFrameState(t, nowMs, easeKind, phase);
+      }
+      // A solid centerline mask can still clip the finished paint after camera zoom.
+      const nextSettled = nowMs === null;
+      if (settled === nextSettled) return;
+      settled = nextSettled;
+      for (const { path, mask } of flowMasks) {
+        if (settled) path.removeAttribute('mask');
+        else path.setAttribute('mask', mask);
       }
     },
   };

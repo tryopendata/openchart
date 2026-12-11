@@ -1,11 +1,13 @@
 /**
  * Line width key renderer for map flow-lines layers.
  *
- * Draws horizontal sample strokes at the exact widths resolved by the engine's
+ * Draws horizontal tapered samples at the exact widths resolved by the engine's
  * size scale, each paired with its formatted value label.
  */
 
 import type { GeoMapLineSizeLegendLayout } from '@opendata-ai/openchart-core';
+import { flowShapeFromPath } from '@opendata-ai/openchart-engine';
+import { LINE_CASING_WIDTH } from '../map-lines';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
@@ -19,6 +21,7 @@ import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 export function renderLineSizeLegend(
   parent: SVGElement,
   legend: GeoMapLineSizeLegendLayout,
+  casing: string,
   ctx: RenderContext = createRenderContext(),
 ): void {
   const g = createSVGElement('g', ctx.factory);
@@ -43,18 +46,23 @@ export function renderLineSizeLegend(
   }
 
   for (const sample of legend.samples) {
-    const line = createSVGElement('line', ctx.factory);
-    setAttrs(line, {
-      class: 'oc-map-line-size-sample',
-      x1: ox + sample.x1,
-      y1: oy + sample.y,
-      x2: ox + sample.x2,
-      y2: oy + sample.y,
-      stroke: legend.stroke,
-      'stroke-width': sample.strokeWidth,
-      'stroke-linecap': 'butt',
-    });
-    g.appendChild(line);
+    const y = oy + sample.y;
+    const centerline = `M${ox + sample.x1} ${y} L${ox + sample.x2} ${y}`;
+    const { shape } = flowShapeFromPath(centerline, { width: sample.strokeWidth, arrow: false });
+    if (shape) {
+      const outline = createSVGElement('path', ctx.factory);
+      setAttrs(outline, {
+        d: shape,
+        fill: 'none',
+        stroke: casing,
+        'stroke-width': LINE_CASING_WIDTH,
+        'stroke-linejoin': 'round',
+      });
+      g.appendChild(outline);
+    }
+    const body = createSVGElement('path', ctx.factory);
+    setAttrs(body, { class: 'oc-map-line-size-sample', d: shape, fill: legend.stroke });
+    g.appendChild(body);
 
     const label = createSVGElement('text', ctx.factory);
     setAttrs(label, {

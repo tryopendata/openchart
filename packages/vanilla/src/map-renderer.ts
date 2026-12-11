@@ -8,6 +8,7 @@ import {
 } from './map-labels';
 import { renderLineMarks } from './map-lines';
 import { renderGeoMapViews } from './map-view-renderer';
+import { prefersReducedMotion } from './motion/tween';
 import { NO_DATA_FILL_ATTRIBUTE } from './playback/map-frames';
 import { renderMapOverlays } from './playback/map-overlays';
 import { createRenderContext, type RenderContext } from './render-context';
@@ -433,6 +434,7 @@ export function renderMapGraphic(
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, features, borders, a11y, animation } = layout;
   const animate = opts?.animate && !!animation?.enter;
+  const animateLines = !!animate && !prefersReducedMotion();
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -477,6 +479,15 @@ export function renderMapGraphic(
         ? shuffledSweepDelays(sweptFeatures.length, sweep.budgetMs, sweptFeatures.length)
         : [];
     entrancePlan = { animation, bulk, delays };
+    if (animateLines) {
+      const count = layout.views
+        ? layout.views.reduce((total, view) => total + (view.lineMarks?.length ?? 0), 0)
+        : (layout.lineMarks?.length ?? 0);
+      if (count > 0) {
+        const gap = clampStaggerDelay(animation.enter.staggerDelay, count);
+        svg.style.setProperty('--oc-line-stagger', `${gap}ms`);
+      }
+    }
     // The shared per-point stagger (authored gap, total capped at 300ms) keeps
     // the spread bounded regardless of point count.
     if (sweptPointCount > 1) {
@@ -520,7 +531,8 @@ export function renderMapGraphic(
             ctx,
           ),
         borders: (parent, borders) => renderBorders(parent, borders, ctx),
-        lines: (parent, marks) => renderLineMarks(parent, marks, ctx),
+        lines: (parent, marks, indexOffset) =>
+          renderLineMarks(parent, marks, ctx, animateLines, indexOffset),
         points: (parent, marks, indexOffset) =>
           renderPointMarks(parent, marks, pointAnimation, indexOffset, ctx),
       },
@@ -582,7 +594,7 @@ export function renderMapGraphic(
     renderBorders(cameraGroup, borders, ctx);
 
     // Render flow lines inside camera group (above borders, below points).
-    renderLineMarks(cameraGroup, layout.lineMarks ?? [], ctx);
+    renderLineMarks(cameraGroup, layout.lineMarks ?? [], ctx, animateLines);
 
     // Render point marks inside camera group (above lines).
     renderPointMarks(cameraGroup, layout.pointMarks, pointAnimation, 0, ctx);
@@ -667,7 +679,7 @@ export function renderMapGraphic(
     renderMapPointLegend(svg, layout.pointSizeLegend, ctx);
   }
 
-  // Line width key: sample strokes with the same backdrop treatment as the point size key.
+  // The tapered width key uses the same backdrop as the point size key.
   if (layout.lineSizeLegend) {
     appendSizeLegendBackdrop(
       svg,
@@ -676,7 +688,7 @@ export function renderMapGraphic(
       layout.lineSizeLegend.overMarks,
       ctx,
     );
-    renderLineSizeLegend(svg, layout.lineSizeLegend, ctx);
+    renderLineSizeLegend(svg, layout.lineSizeLegend, resolvedSurface(layout.theme), ctx);
   }
 
   // Render watermark

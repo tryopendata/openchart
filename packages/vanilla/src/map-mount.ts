@@ -69,6 +69,7 @@ import {
 } from './map-camera';
 import { createMapHostHeight } from './map-host-height';
 import { restoreLineHover, scopeLineFocusKey, wireLineInteractions } from './map-line-interaction';
+import { clearLineEntrance, lineCasingFor } from './map-lines';
 import { renderMapGraphic } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
@@ -153,6 +154,10 @@ function raiseMark(el: Element, svg: SVGElement, selector: PaintSibling): void {
     markOrigin.set(el, nextPaintSibling(el, selector));
   }
   parent.append(...(selector === '.oc-map-feature' ? featurePaintGroup(el) : [el]));
+  if (selector === '.oc-map-line' && el.parentElement) {
+    const casing = lineCasingFor(el.parentElement, el.getAttribute('data-line-key') ?? '');
+    if (casing) casing.parentElement?.append(casing);
+  }
 }
 
 function restoreMarkOrder(el: Element, selector: PaintSibling): void {
@@ -166,6 +171,19 @@ function restoreMarkOrder(el: Element, selector: PaintSibling): void {
     for (const element of group) parent.insertBefore(element, anchor);
   } else if (!next) {
     parent.append(...group);
+  }
+  if (selector === '.oc-map-line' && el.parentElement) {
+    const layer = el.parentElement;
+    const casing = lineCasingFor(layer, el.getAttribute('data-line-key') ?? '');
+    if (!casing?.parentElement) return;
+    // Inspectable zero-width lines have no casing. Find the next painted line.
+    let sibling = el.nextElementSibling;
+    let anchor: SVGPathElement | null = null;
+    while (sibling && !anchor) {
+      anchor = lineCasingFor(layer, sibling.getAttribute('data-line-key') ?? '');
+      sibling = sibling.nextElementSibling;
+    }
+    casing.parentElement.insertBefore(casing, anchor);
   }
 }
 
@@ -1212,6 +1230,7 @@ export function createGeoMap(
         root: newSvg,
         trigger: currentLayout.animation.enter.trigger,
         onSettled: () => {
+          clearLineEntrance(newSvg);
           if (currentFocusIds && currentFocusIds.length > 0) applyFocusDim(currentFocusIds);
         },
       });

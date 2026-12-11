@@ -25,7 +25,7 @@ const cases = [
 ];
 
 for (const { story, id, fields, arrow } of cases) {
-  test(`${story}: a pointer can inspect and click the flow stroke`, async ({ page }) => {
+  test(`${story}: a pointer can inspect and click the filled flow`, async ({ page }) => {
     await page.goto(`/?story=testing--flow-lines--${story}&mode=preview`);
     const flow = page.locator(`.oc-map-line[data-line-key="${id}"]`);
     await expect(flow).toBeVisible();
@@ -48,8 +48,21 @@ for (const { story, id, fields, arrow } of cases) {
     });
     await page.mouse.move(target.x, target.y);
     await expect(flow).toHaveClass(/oc-map-line--hover/);
-    await expect(flow.locator('.oc-map-line-path')).toHaveCSS('stroke-opacity', '1');
-    if (arrow) await expect(flow.locator('.oc-map-line-arrow')).toHaveCSS('fill-opacity', '1');
+    const body = flow.locator('.oc-map-line-path');
+    await expect(body).toHaveCSS('fill-opacity', '1');
+    await expect(body).toHaveCSS('stroke', 'none');
+    expect(await flow.getAttribute('data-arrow')).toBe(arrow ? 'true' : null);
+    await expect(flow.locator('.oc-map-line-arrow, linearGradient')).toHaveCount(0);
+    const layers = await flow.evaluate((line) => {
+      const layer = line.parentElement!;
+      const outlines = layer.firstElementChild!;
+      const children = [...layer.children].slice(1).map((el) => el.getAttribute('data-line-key'));
+      const casings = [...outlines.children].map((el) => el.getAttribute('data-line-key'));
+      return { children, casings, className: outlines.getAttribute('class') };
+    });
+    expect(layers.className).toBe('oc-map-line-casings');
+    expect(layers.casings).toEqual(layers.children);
+    expect(layers.children.at(-1)).toBe(id);
 
     const tooltip = page.locator('.oc-tooltip');
     await expect(tooltip).toBeVisible();
@@ -60,6 +73,6 @@ for (const { story, id, fields, arrow } of cases) {
 
     await page.mouse.move(0, 0);
     await expect(tooltip).toBeHidden();
-    await expect(flow.locator('.oc-map-line-path')).toHaveCSS('stroke-opacity', '0.85');
+    await expect(body).toHaveCSS('fill-opacity', '0.85');
   });
 }
