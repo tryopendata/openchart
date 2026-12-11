@@ -35,11 +35,13 @@ import {
 } from './line-ends';
 import {
   arcCubic,
-  arrowheadSize,
   cubicLineGeometry,
+  cubicPath,
+  flowShapeFromPath,
+  flowStartWidth,
   greatCircleLineGeometry,
   type LinePathGeometry,
-  lineMarkBounds,
+  lineFitBounds,
   type ScreenPoint,
   straightLineGeometry,
   ZERO_LENGTH_EPSILON,
@@ -357,7 +359,7 @@ export function placeLineMarks(
       size === undefined
         ? UNSIZED_LINE_WIDTH
         : (scales.widthScale?.scale(size) ?? SIZE_SCALE_DEFAULTS.mapLine.range[0]);
-    if (!Number.isFinite(strokeWidth)) {
+    if (!Number.isFinite(strokeWidth) || strokeWidth < 0) {
       dropped.add(key);
       continue;
     }
@@ -382,7 +384,7 @@ export function placeLineMarks(
     const { row, key, size, strokeWidth, a, b, start, end, origin, destination } = placement;
     const arrow = layer.arrow === true ? { strokeWidth } : null;
     const cubic = cubics?.[index];
-    let geometry: LinePathGeometry | null;
+    let geometry: (LinePathGeometry & { centerline?: string }) | null;
     if (projectGreatCircle && origin && destination) {
       // The compiled mark needs both endpoints. Its interior can be clipped.
       geometry =
@@ -399,10 +401,22 @@ export function placeLineMarks(
       dropped.add(key);
       continue;
     }
+    const centerline = geometry.cubic
+      ? cubicPath(geometry.cubic)
+      : (geometry.centerline ?? geometry.path);
+    const startWidth = strokeWidth === 0 ? 0 : flowStartWidth(strokeWidth);
+    const shape = flowShapeFromPath(centerline, { width: strokeWidth, startWidth, arrow: !!arrow });
+    if (strokeWidth > 0 && !shape.shape) {
+      dropped.add(key);
+      continue;
+    }
     const label = `${lineEndText(row, from)} to ${lineEndText(row, to)}`;
     const mark: GeoMapLineMark = {
       type: 'map-line',
       ...geometry,
+      ...shape,
+      centerline,
+      startWidth,
       curve,
       key,
       data: row,
@@ -419,7 +433,7 @@ export function placeLineMarks(
       animationIndex: 0,
     };
     if (ctx.fittedViewport) {
-      const { x, y, width, height } = lineMarkBounds(mark);
+      const { x, y, width, height } = lineFitBounds(mark);
       if (
         x < -1e-7 ||
         y < -1e-7 ||
@@ -462,14 +476,23 @@ function bundleFitAllowance(mark: GeoMapLineMark) {
   const plain = arcCubic(start, end);
   // A shorter projected chord can leave the bundle after fitting. Reserve
   // room for that arc as well as the pixel-sized offsets of the current trunk.
-  const arc = cubicLineGeometry(
-    ...plain,
-    mark.arrowPath ? { strokeWidth: mark.strokeWidth } : null,
-  );
+  const arrow = !!(mark.head || mark.arrowPath);
+  const legacy = cubicLineGeometry(...plain, arrow ? { strokeWidth: mark.strokeWidth } : null);
+  const arc = flowShapeFromPath(cubicPath(plain), {
+    width: mark.strokeWidth,
+    startWidth: mark.startWidth,
+    arrow,
+  });
   return {
-    bounds: lineMarkBounds({ ...mark, ...arc, arrowPath: arc.arrowPath }),
+    bounds: lineFitBounds({ ...mark, ...legacy, ...arc, arrowPath: legacy.arrowPath }),
+    decoration: lineDecorationAllowance(mark.strokeWidth, arc.head),
     offset: Math.hypot(mark.cubic[0].x - start.x, mark.cubic[0].y - start.y),
   };
+}
+
+function lineDecorationAllowance(width: number, head: GeoMapLineMark['head']): number {
+  const halfWidth = head ? Math.hypot(head[0].x - head[2].x, head[0].y - head[2].y) / 2 : width / 2;
+  return halfWidth + 1;
 }
 
 /** Fit the current viewport plus line overflow together, preserving the map's aspect ratio. */
@@ -485,14 +508,17 @@ export function linePaddedInset(
   let bottom = height;
   let lineMargin = 0;
   for (const mark of marks) {
-    const bounds = lineMarkBounds(mark);
+    const bounds = lineFitBounds(mark);
     const allowance = bundleFitAllowance(mark);
     const plain = allowance?.bounds ?? bounds;
     left = Math.min(left, bounds.x, plain.x);
     top = Math.min(top, bounds.y, plain.y);
     right = Math.max(right, bounds.x + bounds.width, plain.x + plain.width);
     bottom = Math.max(bottom, bounds.y + bounds.height, plain.y + plain.height);
-    const decoration = mark.arrowPath ? arrowheadSize(mark.strokeWidth) : mark.strokeWidth / 2;
+    const decoration = Math.max(
+      lineDecorationAllowance(mark.strokeWidth, mark.head),
+      allowance?.decoration ?? 0,
+    );
     lineMargin = Math.max(lineMargin, decoration + (allowance?.offset ?? 0));
   }
   if (left === 0 && top === 0 && right === width && bottom === height) return undefined;

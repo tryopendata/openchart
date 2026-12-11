@@ -23,7 +23,7 @@ function outgoing(key: string, angle: number, strokeWidth: number, chord = 100):
   };
 }
 
-it('stacks fan-out slices by angle across the summed width', () => {
+it('stacks fan-out slices by angle across the summed origin widths', () => {
   const lines = [
     outgoing('a', 40, 5, 110),
     outgoing('b', 180, 4),
@@ -40,11 +40,11 @@ it('stacks fan-out slices by angle across the summed width', () => {
   const stacked = [low, middle, high];
   const offsets = stacked.map(([start]) => dot(start, normal));
   expect(offsets).toEqual([
-    expect.closeTo(-4, 10),
-    expect.closeTo(-1.5, 10),
-    expect.closeTo(2.5, 10),
+    expect.closeTo(-1, 10),
+    expect.closeTo(-0.25, 10),
+    expect.closeTo(0.75, 10),
   ]);
-  expect(offsets[2] + 2.5 - (offsets[0] - 1)).toBeCloseTo(10, 10);
+  expect(offsets[2] + 0.625 - (offsets[0] - 0.375)).toBeCloseTo(2.75, 10);
   for (const [start, control] of stacked) {
     expect(dot(start, unit)).toBeCloseTo(0, 10);
     expect(subtract(control, start)).toEqual({
@@ -82,7 +82,7 @@ it('keeps an outgoing trunk when one route shares its destination with another o
     x: expect.closeTo(through[1].x - through[0].x, 10),
     y: expect.closeTo(through[1].y - through[0].y, 10),
   });
-  expect(dot(subtract(outbound[0], through[0]), vector(95, 1))).toBeCloseTo(4, 10);
+  expect(dot(subtract(outbound[0], through[0]), vector(95, 1))).toBeCloseTo(1, 10);
   expect(through.slice(2)).toEqual(arcLineGeometry(shared.start, shared.end, null).cubic?.slice(2));
   expect(outbound.slice(2)).toEqual(
     arcLineGeometry(leaves.start, leaves.end, null).cubic?.slice(2),
@@ -117,8 +117,8 @@ it('leaves short chords out of a wide cluster and sizes the remaining trunk from
     expect.closeTo(30, 10),
   ]);
   expect(rest.map(([p0]) => dot(p0, vector(105, 1)))).toEqual([
-    expect.closeTo(-0.5, 10),
-    expect.closeTo(0.5, 10),
+    expect.closeTo(-0.375, 10),
+    expect.closeTo(0.375, 10),
   ]);
 });
 
@@ -131,12 +131,12 @@ it('groups coordinate anchors within half a pixel before the end gap', () => {
   }));
   const [a, b, c] = bundleLines(lines);
   expect(a.slice(0, 2)).toEqual([
-    { x: 2.5, y: -0.505 },
-    { x: 32.5, y: -0.505 },
+    { x: 2.5, y: 0.12 },
+    { x: 32.5, y: 0.12 },
   ]);
   expect(b.slice(0, 2)).toEqual([
-    { x: 2.5, y: 1.495 },
-    { x: 32.5, y: 1.495 },
+    { x: 2.5, y: 0.87 },
+    { x: 32.5, y: 0.87 },
   ]);
   expect(c).toEqual(arcLineGeometry(lines[2].start, lines[2].end, null).cubic);
 });
@@ -145,8 +145,8 @@ it('orders coincident departures by key and preserves their arrival controls', (
   const lines = ['a', 'b'].map((key) => ({ ...outgoing(key, 0, 2), endAnchor: 'destination' }));
   const routes = bundleLines(lines);
   expect(routes.map(([p0, p1]) => [p0.y, p1.y])).toEqual([
-    [expect.closeTo(-1, 10), expect.closeTo(-1, 10)],
-    [expect.closeTo(1, 10), expect.closeTo(1, 10)],
+    [expect.closeTo(-0.375, 10), expect.closeTo(-0.375, 10)],
+    [expect.closeTo(0.375, 10), expect.closeTo(0.375, 10)],
   ]);
   expect(routes.map((route) => route.slice(2))).toEqual(
     lines.map(({ start, end }) => arcLineGeometry(start, end, null).cubic?.slice(2)),
@@ -173,8 +173,8 @@ it('assigns repeated coordinates to the same group when two anchors are in range
   const [a, b, singleton, d] = bundleLines(lines);
   const normal = vector(100, 1);
   expect([dot(subtract(b[0], a[0]), normal), dot(subtract(d[0], b[0]), normal)]).toEqual([
-    expect.closeTo(2, 10),
-    expect.closeTo(2, 10),
+    expect.closeTo(0.75, 10),
+    expect.closeTo(0.75, 10),
   ]);
   expect(singleton).toEqual(arcLineGeometry(lines[2].start, lines[2].end, null).cubic);
 });
@@ -191,9 +191,9 @@ it('preserves the origin gap across the fan-out cross-section', () => {
   const axes = endpoints.map((point) => dot(point, vector(20, 1)));
   expect(axes).toEqual(Array.from({ length: 3 }, () => expect.closeTo(2.5, 10)));
   expect(endpoints.map((point) => dot(point, vector(110, 1)))).toEqual([
-    expect.closeTo(-2, 10),
+    expect.closeTo(-0.75, 10),
     expect.closeTo(0, 10),
-    expect.closeTo(2, 10),
+    expect.closeTo(0.75, 10),
   ]);
 });
 
@@ -227,5 +227,5 @@ it('removes the shorter crossing member and rebuilds the surviving fan', () => {
     x: expect.closeTo(vector(12.5, 60).x, 10),
     y: expect.closeTo(vector(12.5, 60).y, 10),
   });
-  expect(dot(subtract(wide[0], long[0]), vector(102.5, 1))).toBeCloseTo(2, 10);
+  expect(dot(subtract(wide[0], long[0]), vector(102.5, 1))).toBeCloseTo(0.75, 10);
 });

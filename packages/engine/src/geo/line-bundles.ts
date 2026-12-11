@@ -1,4 +1,10 @@
-import { arcCubic, cubicPoint, type LinePathGeometry, type ScreenPoint } from './line-geometry';
+import {
+  arcCubic,
+  cubicPoint,
+  flowStartWidth,
+  type LinePathGeometry,
+  type ScreenPoint,
+} from './line-geometry';
 
 /** A feature key or the projected coordinate before the line's end gap. */
 type AnchorKey = string | ScreenPoint;
@@ -25,6 +31,7 @@ interface Member {
   angle: number;
   chord: number;
   width: number;
+  startWidth: number;
   key: string;
   gap: number;
 }
@@ -63,6 +70,7 @@ function groupMembers(lines: BundleInput[]): Member[][] {
       angle: Math.atan2(dy, dx),
       chord: Math.hypot(dx, dy),
       width: line.strokeWidth,
+      startWidth: line.strokeWidth > 0 ? flowStartWidth(line.strokeWidth) : 0,
       key: line.key,
       gap: line.gap ?? 0,
     };
@@ -150,7 +158,7 @@ function angleClusters(members: Member[]): Member[][] {
 }
 
 function stackCluster(members: Member[], results: BundleResult[]): Trunk {
-  let width = 0;
+  const width = members.reduce((sum, member) => sum + member.startWidth, 0);
   let shortestChord = Infinity;
   let dx = 0;
   let dy = 0;
@@ -163,7 +171,6 @@ function stackCluster(members: Member[], results: BundleResult[]): Trunk {
     dy += Math.sin(member.angle) * weight;
     x += member.point.x / members.length;
     y += member.point.y / members.length;
-    width += member.width;
     shortestChord = Math.min(shortestChord, member.chord);
   }
   const direction = Math.atan2(dy, dx);
@@ -171,8 +178,9 @@ function stackCluster(members: Member[], results: BundleResult[]): Trunk {
   const uy = Math.sin(direction);
   let edge = -width / 2;
   const slices = members.map((member) => {
-    const offset = edge + member.width / 2;
-    edge += member.width;
+    const { startWidth } = member;
+    const offset = edge + startWidth / 2;
+    edge += startWidth;
     return { member, offset };
   });
   let shift = 0;

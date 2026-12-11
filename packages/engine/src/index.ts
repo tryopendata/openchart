@@ -248,11 +248,19 @@ export { geoColorKeyPosition } from './geo/color-key';
 export type { MapTopologyOptions } from './geo/feature-source';
 export { toMapTopology } from './geo/feature-source';
 /** Flow line path geometry, shared by the compiler and the vanilla update tween. */
-export type { ArrowOptions, LinePathGeometry, ScreenPoint } from './geo/line-geometry';
+export type {
+  ArrowOptions,
+  FlowShapeGeometry,
+  FlowShapeOptions,
+  LinePathGeometry,
+  ScreenPoint,
+} from './geo/line-geometry';
 export {
   arcControlPoint,
   arcLineGeometry,
   cubicLineGeometry,
+  flowShapeFromPath,
+  flowStartWidth,
   greatCircleLineGeometry,
   straightLineGeometry,
 } from './geo/line-geometry';

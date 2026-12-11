@@ -2210,6 +2210,14 @@ export interface GeoMapLineMark {
   path: string;
   /** Filled arrowhead path in map-local coordinates. Absent without `arrow` or on paths under 8 px. */
   arrowPath?: string;
+  /** Closed, filled flow outline in map-local coordinates. Empty for an inspectable zero-width flow. */
+  shape: string;
+  /** Untrimmed path used to build the shape, hit area and draw-on mask. */
+  centerline: string;
+  /** Width in px at the origin of the filled body. Zero when there is no fill. */
+  startWidth: number;
+  /** Base-left, tip and base-right of the integrated arrowhead, when drawn. */
+  head?: [Point, Point, Point];
   /** Projected start x. */
   x1: number;
   /** Projected start y. */
@@ -2222,7 +2230,7 @@ export interface GeoMapLineMark {
   curve: GeoMapLineCurve;
   /** CSS stroke color (also the arrowhead fill). */
   stroke: string;
-  /** Stroke width in px before camera counter-scaling. */
+  /** Body width in px at the destination, before camera counter-scaling. */
   strokeWidth: number;
   /**
    * Part of a shared trunk; its stroke scales with the map instead of holding

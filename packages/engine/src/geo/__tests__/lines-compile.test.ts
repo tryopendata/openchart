@@ -1,9 +1,10 @@
 import type { GeoMapLineMark, GeoMapLinesLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { expect, it } from 'vitest';
+import world from 'world-atlas/countries-110m.json';
 import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows';
 import { compileGeoMap } from '../compile-geo-map';
-import { cubicLineGeometry, lineMarkBounds } from '../line-geometry';
+import { cubicLineGeometry, flowStartWidth, lineMarkBounds } from '../line-geometry';
 
 const options = { width: 800, height: 500 };
 const channel = (field: string) => ({ field, type: 'nominal' as const });
@@ -75,6 +76,9 @@ it('draws lines on an inline, lines-only basemap without join warnings', () => {
       key: 'A|B',
       curve: 'arc',
       path: expect.stringMatching(/^M .* C /),
+      centerline: line.path,
+      shape: expect.stringMatching(/^M .* Z$/),
+      startWidth: 0.75,
       cubic: Array.from({ length: 4 }, () => ({ x: expect.any(Number), y: expect.any(Number) })),
       length: expect.any(Number),
       x1: expect.any(Number),
@@ -475,20 +479,69 @@ it('bundles the California IRS routes by projected direction and keeps the draw 
       y: expect.closeTo(controls[second].y, 9),
     });
     const [a, b] = [routes[first], routes[second]];
-    const a0 = a.cubic![0];
-    const b0 = b.cubic![0];
-    expect(Math.hypot(a0.x - b0.x, a0.y - b0.y)).toBeCloseTo(
-      (a.strokeWidth + b.strokeWidth) / 2,
-      9,
+    const closestEdges = Math.min(
+      ...originEdges(a).flatMap(([x, y]) =>
+        originEdges(b).map(([u, v]) => Math.hypot(x - u, y - v)),
+      ),
     );
+    expect(closestEdges).toBeLessThanOrEqual(0.05);
   }
   expect(controls[0].y).toBeGreaterThan(0);
   expect(controls[2].y).toBeLessThan(0);
   for (const mark of bundled.lineMarks) {
+    expect(mark.shape).toMatch(/^M .* Z$/);
+    expect(mark.startWidth).toBe(flowStartWidth(mark.strokeWidth));
+    expect(pathCoordinates(mark.centerline)).toEqual(mark.cubic!.flatMap(({ x, y }) => [x, y]));
+    expectCubicRoundTrip(mark);
     expect(`${mark.path} ${mark.arrowPath ?? ''}`).not.toMatch(/NaN|Infinity/);
-    expect(mark.cubic!.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(true);
-    expect(Object.values(lineMarkBounds(mark)).every(Number.isFinite)).toBe(true);
+    const coordinates = pathCoordinates(mark.shape);
+    const xs = coordinates.filter((_, i) => i % 2 === 0);
+    const ys = coordinates.filter((_, i) => i % 2 === 1);
+    expect(lineMarkBounds(mark)).toEqual({
+      x: Math.min(...xs) - 1,
+      y: Math.min(...ys) - 1,
+      width: Math.max(...xs) - Math.min(...xs) + 2,
+      height: Math.max(...ys) - Math.min(...ys) + 2,
+    });
   }
+});
+
+function originEdges(mark: GeoMapLineMark) {
+  const points = pathCoordinates(mark.shape);
+  return [points.slice(0, 2), points.slice(-2)];
+}
+
+it('compiles a continuous taper across the dateline with a single destination head', () => {
+  const { lineMarks, warnings } = compileGeoMap(
+    spec(
+      {
+        ...coordinateEnds,
+        arrow: true,
+        curve: 'great-circle',
+        data: [{ x: 165, y: 0, x2: -150, y2: 0 }],
+      },
+      { features: world, objectKey: 'countries', projection: 'equalEarth' },
+    ),
+    options,
+  );
+  expect(warnings).toEqual([]);
+  expect(lineMarks.map(({ key, curve }) => [key, curve])).toEqual([
+    ['165,0|-150,0', 'great-circle'],
+  ]);
+  const [mark] = lineMarks;
+  const [east, west] = mark.shape.split(' Z').filter(Boolean).map(pathCoordinates);
+  expect(mark.shape).toMatch(/^M [^Z]+Z M [^Z]+Z$/);
+  const [eastEnd] = east.slice(east.length / 2 - 2, east.length / 2);
+  const eastWidth =
+    Math.max(...east.filter((_, i) => i % 2 === 1 && east[i - 1] === eastEnd)) -
+    Math.min(...east.filter((_, i) => i % 2 === 1 && east[i - 1] === eastEnd));
+  const westWidth = Math.abs(west[1] - west[west.length - 1]);
+  expect(eastWidth).toBeCloseTo(westWidth, 1);
+  expect(westWidth).toBeGreaterThan(mark.startWidth);
+  expect(westWidth).toBeLessThan(mark.strokeWidth);
+  const [x, y] = pathCoordinates(mark.centerline).slice(-2);
+  expect(mark.head?.[1]).toEqual({ x: expect.closeTo(x, 2), y: expect.closeTo(y, 2) });
+  expect(pathCoordinates(mark.path).slice(-2)).not.toEqual([x, y]);
 });
 
 it('keeps three arrivals ten degrees apart on their unbundled arcs', () => {
@@ -543,6 +596,64 @@ function expectCubicRoundTrip({ key, path, arrowPath, cubic, strokeWidth }: GeoM
     arrowPath && pathCoordinates(arrowPath).map((coordinate) => expect.closeTo(coordinate, 6)),
   );
 }
+
+it('keeps the base legacy path, arrow, controls, length and width on a fixed projection', () => {
+  // Keep base values while allowing the last-bit math differences across JS engines.
+  const stablePath = (path: string | undefined) =>
+    path?.replace(/-?\d+\.\d+/g, (value) => String(Number(Number(value).toFixed(10))));
+  const routes = (['straight', 'arc'] as const).map((curve) => {
+    const { lineMarks } = compileGeoMap(
+      spec({
+        ...coordinateEnds,
+        curve,
+        arrow: true,
+        data: [{ x: 10, y: 5, x2: 40, y2: 5 }],
+      }),
+      { width: 220, height: 100 },
+    );
+    return lineMarks.map(({ path, arrowPath, cubic, length, strokeWidth }) => ({
+      path: stablePath(path),
+      arrowPath: stablePath(arrowPath),
+      cubic,
+      length,
+      strokeWidth,
+    }));
+  });
+  expect(routes).toEqual([
+    [
+      {
+        path: 'M 42.5 40 L 150.5 40',
+        arrowPath: 'M 157.5 40 L 150.5 42.975 L 150.5 37.025 Z',
+        cubic: [
+          { x: 42.5, y: 40 },
+          { x: 80.83333333333333, y: 40 },
+          { x: 119.16666666666666, y: 40 },
+          { x: 157.5, y: 40 },
+        ],
+        length: 108,
+        strokeWidth: 2,
+      },
+    ],
+    [
+      {
+        path: stablePath(
+          'M 42.5 40 C 78.65028926844866 25.53988429262053 114.80057853689735 24.71639551594557 150.95086780534604 37.529533669975116',
+        ),
+        arrowPath: stablePath(
+          'M 157.5 40 L 149.89742418037764 40.16314273239609 L 152.10719870468455 34.63870642162879 Z',
+        ),
+        cubic: [
+          { x: 42.5, y: 40 },
+          { x: 80.83333333333333, y: 24.666666666666668 },
+          { x: 119.16666666666667, y: 24.666666666666668 },
+          { x: 157.5, y: 40 },
+        ],
+        length: 110.99692905227424,
+        strokeWidth: 2,
+      },
+    ],
+  ]);
+});
 
 it.each([
   'arc',
@@ -637,30 +748,41 @@ it('warns about bundling straight paths before an empty layer has rows', () => {
   ]);
 });
 
-it('retains zero-width coincident bundled rows with finite arrow paths and bounds', () => {
+it.each([
+  false,
+  true,
+])('keeps zero-width rows inspectable with empty fills, bundle %s', (bundle) => {
   const row = { x: 5, y: 5, x2: 45, y2: 5, amount: 0 };
   const lines: GeoMapLinesLayer = {
     ...coordinateEnds,
     size: { ...measure('amount'), scale: { range: [0, 0] } },
-    bundle: true,
+    bundle,
     arrow: true,
     data: [row, { ...row }, { ...row, x2: 42, y2: 20 }],
   };
   const layout = compileGeoMap(spec(lines), options);
-  expect(layout.lineMarks.map(({ key, strokeWidth }) => [key, strokeWidth])).toEqual([
-    ['5,5|45,5', 0],
-    ['5,5|45,5#2', 0],
-    ['5,5|42,20', 0],
-  ]);
   expect(layout.warnings).toEqual([]);
+  expect(
+    layout.lineMarks.map(({ key, strokeWidth, startWidth, shape, head, aria }) => [
+      key,
+      strokeWidth,
+      startWidth,
+      shape,
+      head,
+      aria.label,
+    ]),
+  ).toEqual([
+    ['5,5|45,5', 0, 0, '', undefined, '5, 5 to 45, 5: 0'],
+    ['5,5|45,5#2', 0, 0, '', undefined, '5, 5 to 45, 5: 0'],
+    ['5,5|42,20', 0, 0, '', undefined, '5, 5 to 42, 20: 0'],
+  ]);
   const [first, second, third] = layout.lineMarks;
   expect(second.cubic).toEqual(first.cubic);
-  expect(third.cubic?.slice(0, 2)).toEqual(first.cubic?.slice(0, 2));
+  if (bundle) expect(third.cubic?.slice(0, 2)).toEqual(first.cubic?.slice(0, 2));
   for (const mark of layout.lineMarks) {
-    expect(mark.path).toMatch(/^M .* C /);
+    expect(pathCoordinates(mark.centerline)).toEqual(mark.cubic!.flatMap(({ x, y }) => [x, y]));
     expect(mark.arrowPath).toMatch(/^M .* Z$/);
-    expect(`${mark.path} ${mark.arrowPath}`).not.toMatch(/NaN|Infinity/);
-    expect(mark.cubic!.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(true);
+    expectCubicRoundTrip(mark);
     expect(Object.values(lineMarkBounds(mark, true)).every(Number.isFinite)).toBe(true);
   }
 });
@@ -685,7 +807,7 @@ it('bundles only on the root view and keeps inset-end placement warnings', () =>
   expect(layout.lineMarks.map(({ key }) => key)).toEqual(['06|48', '06|48#2']);
   expect(
     Math.hypot(first.cubic![0].x - second.cubic![0].x, first.cubic![0].y - second.cubic![0].y),
-  ).toBeCloseTo(2, 9);
+  ).toBeCloseTo(0.75, 9);
   expect(layout.views?.map(({ viewId, lineMarks }) => [viewId, lineMarks])).toEqual([
     ['root', layout.lineMarks],
     ['alaska', undefined],

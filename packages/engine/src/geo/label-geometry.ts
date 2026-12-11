@@ -8,7 +8,6 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { GeoIdentityTransform, GeoPermissibleObjects, GeoProjection, GeoStream } from 'd3-geo';
 import { geoClipRectangle, geoPath, geoStream } from 'd3-geo';
-import { arrowheadSize } from './line-geometry';
 
 const EPS = 1e-7;
 export const GEO_LABEL_VERTEX_LIMIT = 50_000;
@@ -51,7 +50,7 @@ export function ringBounds(ring: Point[]): Rect {
 
 /** Read the visible flow path, including any end gap, curve trim, and seam breaks. */
 export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelGeometry {
-  const tokens = mark.path.split(' ');
+  const tokens = (mark.head ? mark.path : mark.centerline).split(' ');
   const samples: GeoLineLabelGeometry['strokeSamples'] = [];
   const points: Point[] = [];
   let last = { x: mark.x1, y: mark.y1 };
@@ -99,19 +98,13 @@ export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelG
   let tip = last;
   let headRadius: number | undefined;
   let headCorners: GeoLineLabelGeometry['headCorners'];
-  if (mark.arrowPath) {
-    const [, x, y, , x1, y1, , x2, y2] = mark.arrowPath.split(' ');
-    tip = { x: Number(x), y: Number(y) };
-    headCorners = [
-      { x: Number(x1), y: Number(y1) },
-      { x: Number(x2), y: Number(y2) },
-    ];
-    // The base edge is perpendicular to the final tangent used to orient the head.
-    direction = { x: Number(y1) - Number(y2), y: Number(x2) - Number(x1) };
-    headRadius = Math.max(
-      arrowheadSize(mark.strokeWidth),
-      ...headCorners.map(({ x, y }) => Math.hypot(x - tip.x, y - tip.y)),
-    );
+  if (mark.head) {
+    const [left, end, right] = mark.head;
+    tip = end;
+    headCorners = [left, right];
+    // The head base is perpendicular to the tangent at the end of the body.
+    direction = { x: right.y - left.y, y: left.x - right.x };
+    headRadius = Math.max(...headCorners.map(({ x, y }) => Math.hypot(x - tip.x, y - tip.y)));
   }
   return {
     key: mark.key,
