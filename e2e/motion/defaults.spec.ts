@@ -56,7 +56,16 @@ test('map-line reveals both flow shapes on the map sweep and stagger', async ({ 
   await page.goto(url('map-flows-below-fold'));
   const map = page.locator(`${host} svg.oc-map`);
   await expect(map).toHaveClass(/oc-animate/);
-  const sampled = await map.evaluate((svg) => {
+  // CSS animations exist only after the next style recalc, and the first layout
+  // can re-render the map onto a new root that re-arms the waiting entrance, so
+  // sample until one root reports both reveals.
+  type Sample = { delay: number; duration: number | string; start: number[]; mid: number[]; end: number[] };
+  let sampled: Sample[] = [];
+  await expect.poll(async () => {
+    sampled = await sampleReveals();
+    return sampled.length;
+  }).toBe(2);
+  async function sampleReveals(): Promise<Sample[]> { return map.evaluate((svg) => {
     const animations = svg.getAnimations({ subtree: true }).filter(
       (animation): animation is CSSAnimation =>
         animation instanceof CSSAnimation && animation.animationName === 'oc-enter-map-line',
@@ -80,7 +89,7 @@ test('map-line reveals both flow shapes on the map sweep and stagger', async ({ 
       animation.currentTime = 0;
       return { delay, duration, start, mid, end };
     }).sort((a, b) => a.delay - b.delay);
-  });
+  }); }
   expect(sampled).toEqual([
     { delay: 324, duration: 300, start: [1, 1], mid: [1, expect.any(Number)], end: [1, 0] },
     { delay: 404, duration: 300, start: [1, 1], mid: [1, expect.any(Number)], end: [1, 0] },
