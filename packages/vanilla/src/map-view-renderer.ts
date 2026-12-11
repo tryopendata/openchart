@@ -4,6 +4,7 @@ import type {
   GeoMapFeatureMark,
   GeoMapFocusLayout,
   GeoMapLayout,
+  GeoMapLineMark,
   GeoMapPointMark,
   GeoViewLayout,
 } from '@opendata-ai/openchart-core';
@@ -64,6 +65,7 @@ interface ViewPainters {
     context: ViewFeatureContext,
   ): void;
   borders(parent: SVGElement, borders: GeoMapBorders): void;
+  lines(parent: SVGElement, marks: GeoMapLineMark[]): void;
   /** `indexOffset` puts this view's point indexes past every earlier view's. */
   points(parent: SVGElement, points: GeoMapPointMark[], indexOffset: number): void;
 }
@@ -186,6 +188,7 @@ export function renderGeoMapViews(
       camera.appendChild(detail);
     }
     paint.borders(camera, view.borders);
+    paint.lines(camera, view.lineMarks ?? []);
     paint.points(camera, view.pointMarks, pointIndexOffset);
     pointIndexOffset += indexSpan(view.pointMarks);
     mapGroup.appendChild(camera);

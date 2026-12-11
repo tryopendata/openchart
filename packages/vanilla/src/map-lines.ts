@@ -8,15 +8,85 @@
 
 import type { GeoMapLineMark } from '@opendata-ai/openchart-core';
 import type { RenderContext } from './render-context';
+import { createSVGElement, setAttrs } from './renderers/svg-dom';
+
+const MIN_HIT_STROKE_WIDTH = 8;
 
 /**
  * Append the lines group for `marks` to `parent`. Draws nothing for an empty list.
- * @throws {Error} Not implemented yet (scaffold stub).
  */
 export function renderLineMarks(
-  _parent: SVGElement,
-  _marks: GeoMapLineMark[],
-  _ctx: RenderContext,
+  parent: SVGElement,
+  marks: GeoMapLineMark[],
+  ctx: RenderContext,
 ): void {
-  throw new Error('not implemented');
+  if (marks.length === 0) return;
+
+  const group = createSVGElement('g', ctx.factory);
+  group.setAttribute('class', 'oc-map-lines');
+
+  for (const mark of marks) {
+    const lineGroup = createSVGElement('g', ctx.factory);
+    setAttrs(lineGroup, {
+      class: 'oc-map-line',
+      'data-line-key': mark.key,
+      'data-curve': mark.curve,
+      'data-x1': mark.x1,
+      'data-y1': mark.y1,
+      'data-x2': mark.x2,
+      'data-y2': mark.y2,
+      'data-line-length': mark.length,
+      role: 'img',
+    });
+    if (mark.arrowPath) {
+      lineGroup.setAttribute('data-arrow', 'true');
+    }
+    if (mark.aria?.label) {
+      lineGroup.setAttribute('aria-label', mark.aria.label);
+    }
+
+    const hitWidth = Math.max(MIN_HIT_STROKE_WIDTH, mark.strokeWidth);
+    const hitPath = createSVGElement('path', ctx.factory);
+    setAttrs(hitPath, {
+      class: 'oc-map-line-hit',
+      d: mark.path,
+      fill: 'none',
+      stroke: 'transparent',
+      'stroke-width': hitWidth,
+      'data-base-stroke-width': hitWidth,
+      'pointer-events': 'stroke',
+    });
+    lineGroup.appendChild(hitPath);
+
+    const visiblePath = createSVGElement('path', ctx.factory);
+    setAttrs(visiblePath, {
+      class: 'oc-map-line-path',
+      d: mark.path,
+      fill: 'none',
+      stroke: mark.stroke,
+      'stroke-width': mark.strokeWidth,
+      'stroke-opacity': mark.strokeOpacity,
+      'stroke-linecap': 'round',
+      'data-base-stroke-width': mark.strokeWidth,
+      'pointer-events': 'none',
+    });
+    lineGroup.appendChild(visiblePath);
+
+    if (mark.arrowPath) {
+      const arrow = createSVGElement('path', ctx.factory);
+      setAttrs(arrow, {
+        class: 'oc-map-line-arrow',
+        d: mark.arrowPath,
+        fill: mark.stroke,
+        'fill-opacity': mark.strokeOpacity,
+        stroke: 'none',
+        'pointer-events': 'none',
+      });
+      lineGroup.appendChild(arrow);
+    }
+
+    group.appendChild(lineGroup);
+  }
+
+  parent.appendChild(group);
 }

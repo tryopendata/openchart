@@ -6,6 +6,7 @@ import {
   renderGeoLabelOverlay,
   resolveMapLabelOverlay,
 } from './map-labels';
+import { renderLineMarks } from './map-lines';
 import { renderGeoMapViews } from './map-view-renderer';
 import { NO_DATA_FILL_ATTRIBUTE } from './playback/map-frames';
 import { renderMapOverlays } from './playback/map-overlays';
@@ -490,6 +491,7 @@ export function renderMapGraphic(
             ctx,
           ),
         borders: (parent, borders) => renderBorders(parent, borders, ctx),
+        lines: (parent, marks) => renderLineMarks(parent, marks, ctx),
         points: (parent, marks, indexOffset) =>
           renderPointMarks(parent, marks, pointAnimation, indexOffset, ctx),
       },
@@ -547,7 +549,10 @@ export function renderMapGraphic(
     // Render borders on top of features
     renderBorders(cameraGroup, borders, ctx);
 
-    // Render point marks inside camera group (above borders).
+    // Render flow lines inside camera group (above borders, below points).
+    renderLineMarks(cameraGroup, layout.lineMarks ?? [], ctx);
+
+    // Render point marks inside camera group (above lines).
     renderPointMarks(cameraGroup, layout.pointMarks, pointAnimation, 0, ctx);
 
     mapGroup.appendChild(cameraGroup);
