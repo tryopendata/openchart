@@ -4,18 +4,16 @@
  * over every period; frames then read fills, points and the period label from the frozen
  * scales, never compiling per period.
  */
-import {
-  type CompileOptions,
-  estimateTextWidth,
-  type GeoMapLayout,
-  type Rect,
-  type TileMapLayout,
-  type TileMapTileMark,
+import type {
+  CompileOptions,
+  GeoMapLayout,
+  Rect,
+  TileMapLayout,
+  TileMapTileMark,
 } from '@opendata-ai/openchart-core';
 import { resolveCompileTheme } from '../compile/chart';
 import { applySpecSize } from '../compile/prepare';
 import { compileGeoMapFrame } from '../geo/compile-geo-map';
-import { resolveGeoOverlay } from '../geo/overlay-layout';
 import { compileTileMapFrame } from '../tilemap/compile-tilemap';
 import {
   type GeoPlan,
@@ -27,7 +25,7 @@ import {
 import { geoFillsAt, geoPointsAt } from './map-geo-frames';
 import { geoNamedValues, geoTooltipAt } from './map-geo-tooltips';
 import { geoPaletteColors, tilePaletteColors } from './map-palette';
-import { mapPeriodLabelBounds } from './map-period-placement';
+import { widestMapPeriodLabelBounds } from './map-period-placement';
 import {
   collectWarnings,
   createMapPeriodOverlay,
@@ -68,34 +66,17 @@ function staticPlayhead(run: MapRunTiming, options: CompileOptions): number {
   return options.playbackT ?? Math.max(0, run.periods.length - 1);
 }
 
-/** Place the period label and reserve its full text width in the flow label overlay. */
-function geoPeriodOverlay(run: MapRunTiming, layout: GeoMapLayout) {
-  const { area } = layout;
-  const features = layout.features.map(({ bounds }) => ({
-    ...bounds,
-    x: bounds.x + area.x,
-    y: bounds.y + area.y,
-  }));
-  const overlaysAt = createMapPeriodOverlay(run, area, layout.theme, features);
-  const [period] = overlaysAt(0);
-  const { labels } = layout;
-  if (
-    period?.dominantBaseline &&
-    run.periodTexts &&
-    labels?.candidates.some(({ anchor }) => anchor.kind === 'line')
-  ) {
-    const width = run.periodTexts.reduce(
-      (max, text) => Math.max(max, estimateTextWidth(text, period.fontSize, period.fontWeight)),
-      0,
-    );
-    const bounds = mapPeriodLabelBounds(
-      { ...period, dominantBaseline: period.dominantBaseline },
-      width,
-    );
-    labels.obstacles.push({ ...bounds, x: bounds.x - area.x, y: bounds.y - area.y });
-    labels.initialOverlay = resolveGeoOverlay(labels, { k: 1, tx: 0, ty: 0 });
-  }
-  return overlaysAt;
+/** Place the period label against the geography of the frame the caller receives. */
+function geoPeriodOverlay(
+  run: MapRunTiming,
+  { area, features, theme }: Pick<GeoMapLayout, 'area' | 'features' | 'theme'>,
+) {
+  return createMapPeriodOverlay(
+    run,
+    area,
+    theme,
+    features.map(({ bounds }) => ({ ...bounds, x: bounds.x + area.x, y: bounds.y + area.y })),
+  );
 }
 
 /** The period label over a tile map's grid, clear of the tiles it can avoid. */
@@ -127,17 +108,40 @@ const UNDRAWN_GEO_SCALES: GeoMapFrozenScales = {
   pointFill: () => 'none',
 };
 
-function compileGeoBase(plan: GeoPlan, options: CompileOptions, run: MapRunTiming) {
+function compileGeoPlaybackFrame(
+  plan: GeoPlan,
+  options: CompileOptions,
+  run: MapRunTiming,
+  t: number,
+  includeEveryPoint: boolean,
+) {
   let scales: GeoMapFrozenScales | undefined;
-  const last = Math.max(0, run.periods.length - 1);
-  const layout = compileGeoMapFrame(
-    geoFrameSpec(plan, last, true),
-    options,
-    geoScope(plan, (captured) => {
-      scales = captured;
-    }),
-  );
-  return { layout, scales };
+  let overlaysAt: ReturnType<typeof geoPeriodOverlay> | undefined;
+  const layout = compileGeoMapFrame(geoFrameSpec(plan, t, includeEveryPoint), options, {
+    ...geoScope(
+      plan,
+      includeEveryPoint
+        ? (captured) => {
+            scales = captured;
+          }
+        : undefined,
+    ),
+    reservePeriodLabel(frame) {
+      if (!run.periodTexts) return undefined;
+      overlaysAt = geoPeriodOverlay(run, frame);
+      const [period] = overlaysAt(0);
+      return period?.dominantBaseline
+        ? widestMapPeriodLabelBounds(
+            { ...period, dominantBaseline: period.dominantBaseline },
+            run.periodTexts,
+            frame.theme.fonts.weights.bold,
+            options.measureText,
+          )
+        : undefined;
+    },
+  });
+  // An empty frame can return before the compiler reaches label placement.
+  return { layout, scales, overlaysAt: overlaysAt ?? geoPeriodOverlay(run, layout) };
 }
 
 /**
@@ -160,11 +164,14 @@ export function compileGeoMapPlayback(spec: unknown, optionsInput: CompileOption
     resolveCompileTheme(plan.prepared.normalized.theme, options, plan.prepared.normalized.locale)
       .locale,
   );
-  const { layout, scales: captured } = compileGeoBase(plan, collector.options, run);
-  const scales = captured ?? UNDRAWN_GEO_SCALES;
-  const overlaysAt = geoPeriodOverlay(run, layout);
-  const context = geoPlaybackContext(plan, scales, run.periodLabels, layout);
   const last = Math.max(0, run.periods.length - 1);
+  const {
+    layout,
+    scales: captured,
+    overlaysAt,
+  } = compileGeoPlaybackFrame(plan, collector.options, run, last, true);
+  const scales = captured ?? UNDRAWN_GEO_SCALES;
+  const context = geoPlaybackContext(plan, scales, run.periodLabels, layout);
 
   const pointsAt = (t: number) => geoPointsAt(context, t);
 
@@ -208,12 +215,8 @@ export function compileGeoMapAtPlayhead(
       .locale,
   );
   const t = staticPlayhead(run, options);
-  const layout = compileGeoMapFrame(
-    geoFrameSpec(plan, t, false),
-    collector.options,
-    geoScope(plan),
-  );
-  return { ...layout, playbackOverlays: geoPeriodOverlay(run, layout)(t) };
+  const { layout, overlaysAt } = compileGeoPlaybackFrame(plan, collector.options, run, t, false);
+  return { ...layout, playbackOverlays: overlaysAt(t) };
 }
 
 function compileTileBase(plan: TilePlan, options: CompileOptions, run: MapRunTiming) {

@@ -1,4 +1,4 @@
-import type { GeoMapLayout, Rect } from '@opendata-ai/openchart-core';
+import type { DesignDiagnostic, GeoMapLayout, Rect } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileGeoMap } from '../compile-geo-map';
 import { markCoverage, occupiedBoundsSizeKeyCandidate } from '../layout';
@@ -66,6 +66,40 @@ describe('a size key with no clear corner keeps the map full size (#202)', () =>
   it('leaves an authored side column unflagged', () => {
     const layout = compile(districtMap({ legend: { position: 'bottom-right' } }), 320);
     expect(layout.pointSizeLegend!.overMarks).toBeUndefined();
+  });
+
+  it('keeps the point size key over marks when the stacked size keys cannot fit', () => {
+    const lines = {
+      feature: { field: 'from', type: 'nominal' },
+      feature2: { field: 'to', type: 'nominal' },
+      data: [
+        { from: names[0], to: names[7], value: 10 },
+        { from: names[4], to: names[3], value: 50 },
+      ],
+    };
+    const options = { width: 320, height: 192 };
+    // This key fits over the map but is too wide for the compact side gutter.
+    const base = districtMap({ lines });
+    const spec = {
+      ...base,
+      points: {
+        ...base.points,
+        size: { ...base.points.size, title: 'Annual district passenger totals' },
+      },
+    };
+    const withoutLineSize = compileGeoMap(spec, options);
+    const diagnostics: DesignDiagnostic[] = [];
+    const layout = compileGeoMap(
+      { ...spec, lines: { ...lines, size: { field: 'value', type: 'quantitative' } } },
+      { ...options, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
+    );
+    expect(withoutLineSize.pointSizeLegend?.overMarks).toBe(true);
+    expect(layout.pointSizeLegend).toEqual(withoutLineSize.pointSizeLegend);
+    expect(layout.area).toEqual(withoutLineSize.area);
+    expect(layout.lineSizeLegend).toBeNull();
+    expect(diagnostics).toEqual([
+      expect.objectContaining({ code: 'MAP_SIZE_LEGEND_UNFIT', path: '/lines/size' }),
+    ]);
   });
 });
 
