@@ -14,9 +14,31 @@ import type {
   GeoMapLinesLayer,
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
-import type { ResolvedSizeScale } from '../compile/size-scale';
-import type { MapColorScale } from './color-scale';
+import { buildD3Formatter, formatNumber } from '@opendata-ai/openchart-core';
+import { buildSizeScale, type ResolvedSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
+import { finiteNumber } from '../data/finite-number';
+import {
+  type MapColorScale,
+  mapColorPaint,
+  resolveMapColorScale,
+  warnLineColorOptions,
+} from './color-scale';
 import type { LabelProjection } from './label-geometry';
+import {
+  createClippedLineProjector,
+  lineEndText,
+  lineSizeValue,
+  lineValueText,
+  resolveLineEnds,
+} from './line-ends';
+import {
+  arcLineGeometry,
+  greatCircleLineGeometry,
+  type LinePathGeometry,
+  lineMarkBounds,
+  straightLineGeometry,
+  ZERO_LENGTH_EPSILON,
+} from './line-geometry';
 
 /** What resolving a lines layer's scales needs; available before the map frame is planned. */
 export interface LineScaleContext {
@@ -72,6 +94,8 @@ export interface LineLayerContext {
   isRemovedLocation: (lonLat: [number, number]) => boolean;
   /** True when the map has `geo.insets`: adds the `MAP_LINES_VIEWS` warning. */
   hasInsets: boolean;
+  /** After refitting, exclude marks whose pixel-sized stroke still cannot fit. */
+  fittedViewport?: { width: number; height: number };
   theme: ResolvedTheme;
   locale?: string;
   fields?: Record<string, FieldMetadata>;
@@ -88,21 +112,224 @@ export interface PlacedLines {
 /**
  * Resolve the width and color scales of a lines layer from its rows. Needs no
  * projection, so the map compiler can size line keys before planning the frame.
- * @throws {Error} Not implemented yet (scaffold stub).
  */
-export function resolveLineScales(_layer: GeoMapLinesLayer, _ctx: LineScaleContext): LineScales {
-  throw new Error('not implemented');
+export function resolveLineScales(layer: GeoMapLinesLayer, ctx: LineScaleContext): LineScales {
+  const { size, color, data } = layer;
+  const sizeRows = size ? data.filter((row) => lineSizeValue(row?.[size.field]) !== undefined) : [];
+  const widthScale = buildSizeScale(size, sizeRows, {
+    ...SIZE_SCALE_DEFAULTS.mapLine,
+    zeroBased: true,
+  });
+  const warnings: CompileWarning[] = [];
+  const palette = ctx.theme.colors.categorical.length
+    ? ctx.theme.colors.categorical
+    : [ctx.theme.colors.text];
+  if (!color || 'value' in color) {
+    return { widthScale, color: { kind: 'fixed', color: color?.value ?? palette[0] }, warnings };
+  }
+  if (data.length) warnLineColorOptions(color, ctx.dev, warnings);
+  if (color.type === 'quantitative') {
+    const values = data.flatMap((row) => {
+      const value = finiteNumber(row?.[color.field]);
+      return value === undefined ? [] : [value];
+    });
+    const scale = resolveMapColorScale(values, color, ctx.theme, 'quantile', warnings);
+    return {
+      widthScale,
+      color: scale
+        ? { kind: 'continuous', channel: color, scale, values }
+        : { kind: 'fixed', color: lineNeutral(ctx.theme) },
+      warnings,
+    };
+  }
+  const categories = new Set<string>();
+  for (const value of color.scale?.domain ?? []) {
+    const category = lineValueText(value);
+    if (category !== undefined) categories.add(category);
+  }
+  for (const row of data) {
+    const value = row?.[color.field];
+    const category = value == null ? undefined : lineValueText(value);
+    if (category !== undefined) categories.add(category);
+  }
+  const authored = color.scale?.range;
+  const range =
+    authored?.length && authored.every((entry) => typeof entry === 'string') ? authored : palette;
+  const colors = new Map(
+    [...categories].map((category, index) => [category, range[index % range.length]]),
+  );
+  return {
+    widthScale,
+    color: { kind: 'categorical', channel: color, categories: [...categories], colors },
+    warnings,
+  };
+}
+
+function lineNeutral(theme: ResolvedTheme): string {
+  return theme.colors.mapNoDataFill ?? theme.colors.neutral[100];
+}
+
+function linePaint(
+  color: LineColorResolution,
+  theme: ResolvedTheme,
+): (row: GeoMapLineMark['data']) => string {
+  if (color.kind === 'fixed') return () => color.color;
+  const field = color.channel.field;
+  if (color.kind === 'categorical') {
+    return (row) => {
+      const raw = row?.[field];
+      const category = raw == null ? undefined : lineValueText(raw);
+      return (
+        (category === undefined ? undefined : color.colors.get(category)) ??
+        theme.colors.categorical[0] ??
+        theme.colors.text
+      );
+    };
+  }
+  const paint = mapColorPaint(color.scale);
+  return (row) => {
+    const value = finiteNumber(row?.[field]);
+    return value === undefined ? lineNeutral(theme) : paint(value);
+  };
 }
 
 /**
  * Place a lines layer in the primary view. Never throws on data: rows that
  * can't be drawn are dropped and reported in one `UNPLACED_LINES` warning.
- * @throws {Error} Not implemented yet (scaffold stub).
  */
 export function placeLineMarks(
-  _layer: GeoMapLinesLayer,
-  _scales: LineScales,
-  _ctx: LineLayerContext,
+  layer: GeoMapLinesLayer,
+  scales: LineScales,
+  ctx: LineLayerContext,
 ): PlacedLines {
-  throw new Error('not implemented');
+  const marks: GeoMapLineMark[] = [];
+  const warnings: CompileWarning[] = [];
+  if (!layer.data.length) return { marks, warnings };
+  if (ctx.hasInsets)
+    warnings.push({
+      code: 'MAP_LINES_VIEWS',
+      message:
+        'Flow lines draw on the primary map only. Ends in regions moved to insets are omitted.',
+    });
+  let curve = layer.curve ?? 'arc';
+  if (curve === 'great-circle' && ctx.planar) {
+    curve = 'straight';
+    warnings.push({
+      code: 'LINE_CURVE_FALLBACK',
+      message:
+        'Flow lines use straight paths with the identity projection, which has no geographic coordinates.',
+      context: { curve: 'great-circle', projection: 'identity' },
+    });
+  }
+
+  const {
+    channels: [from, to],
+    starts,
+    ends,
+    project,
+    lonLat,
+  } = resolveLineEnds(layer, ctx);
+  const projectGreatCircle =
+    curve === 'great-circle' ? createClippedLineProjector(ctx.projection) : undefined;
+  const keys = new Set<string>();
+  const suffixes = new Map<string, number>();
+  const dropped: string[] = [];
+  const paint = linePaint(scales.color, ctx.theme);
+  const formatSize =
+    buildD3Formatter(layer.size?.format, ctx.locale) ??
+    ((value: number) => formatNumber(value, ctx.locale));
+  for (const [index, row] of layer.data.entries()) {
+    const baseKey =
+      (layer.key ? lineValueText(row?.[layer.key.field]) : undefined) ??
+      `${lineEndText(row, from, ',')}|${lineEndText(row, to, ',')}`;
+    let key = baseKey;
+    let suffix = suffixes.get(baseKey) ?? 2;
+    while (keys.has(key)) key = `${baseKey}#${suffix++}`;
+    keys.add(key);
+    suffixes.set(baseKey, suffix);
+
+    const start = starts[index];
+    const end = ends[index];
+    const a = project(start);
+    const b = project(end);
+    const size = layer.size ? lineSizeValue(row?.[layer.size.field]) : undefined;
+    const chord = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : NaN;
+    if (
+      !start ||
+      !end ||
+      !a ||
+      !b ||
+      !Number.isFinite(chord) ||
+      chord <= ZERO_LENGTH_EPSILON ||
+      (layer.size && size === undefined)
+    ) {
+      dropped.push(key);
+      continue;
+    }
+    const strokeWidth =
+      size === undefined
+        ? 1.5
+        : (scales.widthScale?.scale(size) ?? SIZE_SCALE_DEFAULTS.mapLine.range[0]);
+    const arrow = layer.arrow === true ? { strokeWidth } : null;
+    let geometry: LinePathGeometry | null;
+    if (projectGreatCircle) {
+      const origin = lonLat(start, a);
+      const destination = lonLat(end, b);
+      // The compiled mark needs both endpoints. Its interior can be clipped.
+      geometry =
+        projectGreatCircle(origin) && projectGreatCircle(destination)
+          ? greatCircleLineGeometry(origin, destination, projectGreatCircle, arrow)
+          : null;
+    } else {
+      geometry =
+        curve === 'straight' ? straightLineGeometry(a, b, arrow) : arcLineGeometry(a, b, arrow);
+    }
+    if (!geometry || !Number.isFinite(geometry.length)) {
+      dropped.push(key);
+      continue;
+    }
+    const label = `${lineEndText(row, from)} to ${lineEndText(row, to)}`;
+    const mark: GeoMapLineMark = {
+      type: 'map-line',
+      ...geometry,
+      curve,
+      key,
+      data: row,
+      x1: a.x,
+      y1: a.y,
+      x2: b.x,
+      y2: b.y,
+      stroke: paint(row),
+      strokeWidth,
+      strokeOpacity: layer.opacity ?? 0.7,
+      aria: { label: size === undefined ? label : `${label}: ${formatSize(size)}` },
+      animationIndex: 0,
+    };
+    if (ctx.fittedViewport) {
+      const { x, y, width, height } = lineMarkBounds(mark);
+      if (
+        x < -1e-7 ||
+        y < -1e-7 ||
+        x + width > ctx.fittedViewport.width + 1e-7 ||
+        y + height > ctx.fittedViewport.height + 1e-7
+      ) {
+        dropped.push(key);
+        continue;
+      }
+    }
+    marks.push(mark);
+  }
+  if (dropped.length) {
+    const keys = dropped.slice(0, 5);
+    const remaining =
+      dropped.length > keys.length ? ` (and ${dropped.length - keys.length} more)` : '';
+    warnings.push({
+      code: 'UNPLACED_LINES',
+      message: `${dropped.length} flow line row(s) could not be drawn. Keys: ${keys.join(', ')}${remaining}.`,
+      context: { count: dropped.length, keys },
+    });
+  }
+  marks.sort((a, b) => b.strokeWidth - a.strokeWidth);
+  for (const [index, mark] of marks.entries()) mark.animationIndex = index;
+  return { marks, warnings };
 }
