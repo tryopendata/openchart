@@ -92,6 +92,9 @@ import {
   mapLegendCaptionCandidate,
   mapNeutralClassContext,
 } from './legend-semantics';
+import { lineEndChannels, lineEndText, lineValueText, removedLineLocation } from './line-ends';
+import { lineMarkBounds, linePaddedInset } from './line-geometry';
+import { placeLineMarks, resolveLineScales } from './lines';
 import { createPointProjector, type PointViewTemplate, pointLocations } from './point-anchors';
 import {
   comparePointMarkAreas,
@@ -497,15 +500,15 @@ function rowsColoringRegions(
 
 /**
  * Join warnings that say something true about this map. Unmatched keys and features
- * describe region fills, so they only apply with a region color; a points-only or
- * basemap-only map leaves every region unjoined on purpose (#194).
+ * describe region fills, so they only apply with a region color; an overlay-only
+ * map leaves every region unjoined on purpose (#194).
  */
 function regionJoinWarnings(
   mapSpec: NormalizedGeoMapSpec,
   warnings: CompileWarning[],
 ): CompileWarning[] {
   const fillsRegions = !!mapSpec.encoding.color;
-  const basemapOnly = mapSpec.data.length === 0 && !!mapSpec.points;
+  const basemapOnly = mapSpec.data.length === 0 && !!(mapSpec.points || mapSpec.lines);
   return warnings.filter((warning) => {
     if (warning.code === 'UNMATCHED_DATA_KEYS') return fillsRegions;
     if (warning.code === 'UNMATCHED_FEATURES') return fillsRegions && !basemapOnly;
@@ -529,6 +532,8 @@ function compileGeoMapImpl(
   const sugarWarnings: string[] = [];
   const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
   const { spec: mapSpec, warnings } = compileKind(expandedSpec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
+  const lines = mapSpec.lines;
+  const colorEncoding = lines && mapSpec.data.length === 0 ? undefined : mapSpec.encoding.color;
   emitSpecWarnings(
     [
       ...sugarWarnings,
@@ -704,7 +709,7 @@ function compileGeoMapImpl(
   // An empty frame fits no projection, so it can only count every decoded region.
   const emptyAltText =
     authoredDescription ??
-    describeGeoMap(geoFeatures.length, mapSpec.encoding.color, mapSpec.points?.data.length ?? 0);
+    describeGeoMap(geoFeatures.length, colorEncoding, mapSpec.points?.data.length ?? 0);
   if ((fullArea.width <= 0 || fullArea.height <= 0) && !hasGeoLabels(mapSpec)) {
     return emptyLayout(chrome, theme, options, watermark, emptyAltText, compileWarnings);
   }
@@ -787,7 +792,6 @@ function compileGeoMapImpl(
     return emptyWithLabels();
   }
   const showLegend = mapSpec.legend?.show !== false;
-  const colorEncoding = mapSpec.encoding.color;
   // Channel-level `legend: null` suppresses the choropleth legend (the VL
   // idiom) — without this, basemap-only maps (empty data + points layer)
   // reserved a phantom swatch row that letterboxed the map.
@@ -1025,6 +1029,10 @@ function compileGeoMapImpl(
   const pointColorScale = pointColorChannel
     ? resolveMapColorScale(pointColorValues, pointColorChannel, theme, 'quantile', compileWarnings)
     : undefined;
+  const lineScales =
+    lines &&
+    resolveLineScales(lines, { theme, locale: theme.locale, fields: mapFields, dev: options.dev });
+  if (lineScales) compileWarnings.push(...lineScales.warnings);
   const pointClasses = pointColorScale?.kind === 'classed' ? pointColorScale.classes : undefined;
   const pointContinuousContent = legendPointColorChannel
     ? mapColorLegendContent(
@@ -1527,13 +1535,43 @@ function compileGeoMapImpl(
       context: { projection: projectionType, rotate, parallels },
     });
   }
-  const projection = createPointPaddedProjection(
+  let projection = createPointPaddedProjection(
     projectionSpec,
     rootViewport.width,
     rootViewport.height,
     fitCollection,
     pointInset,
   );
+  let lineMarks: GeoMapLayout['lineMarks'] = [];
+  if (lines && lineScales) {
+    const planar = projectionType === 'identity';
+    const lineContext = {
+      planar,
+      features: insetSelection?.root ?? geoFeatures,
+      idField: mapSpec.geo.idField,
+      isRemovedLocation: removedLineLocation(
+        geoFeatures.filter((feature) => removedIds.has(String(feature.id))),
+        planar,
+      ),
+      hasInsets: !!mapSpec.geo.insets?.length,
+      theme,
+      locale: theme.locale,
+      fields: mapFields,
+    };
+    let placed = placeLineMarks(lines, lineScales, { ...lineContext, projection });
+    const { width, height } = rootViewport;
+    const inset = linePaddedInset(placed.marks, width, height, pointInset);
+    if (inset) {
+      projection = createPointPaddedProjection(projectionSpec, width, height, fitCollection, inset);
+      placed = placeLineMarks(lines, lineScales, {
+        ...lineContext,
+        projection,
+        fittedViewport: { width, height },
+      });
+    }
+    lineMarks = placed.marks;
+    compileWarnings.push(...placed.warnings);
+  }
   const pathGen = geoPath(projection);
 
   // 10. Check winding order (skip for identity: geoArea uses spherical math
@@ -1571,8 +1609,8 @@ function compileGeoMapImpl(
     const number = finiteNumber(value);
     return number === undefined ? 'No data' : formatter(number);
   };
-  /** A points-layer value in its own channel's format; the color format belongs to the regions. */
-  const formatPointValue = (channel: { format?: string }, value: unknown): string => {
+  /** Overlay values use their own channel formats. */
+  const formatOverlayValue = (channel: { format?: string }, value: unknown): string => {
     const number = finiteNumber(value);
     if (number === undefined) return 'No data';
     return (
@@ -1594,7 +1632,8 @@ function compileGeoMapImpl(
   let continuousLegend: ContinuousLegendLayout | null = null;
   let categoricalLegend: CategoricalLegendLayout | null = null;
 
-  const isBasemapOnly = !colorEncoding || (mapSpec.data.length === 0 && mapSpec.points != null);
+  const isBasemapOnly =
+    !colorEncoding || (mapSpec.data.length === 0 && !!(mapSpec.points || lines));
   if (isBasemapOnly) {
     // Basemap-only mode: all features get neutral fill, no legend
     featureMarks = buildBasemapMarks({
@@ -2079,6 +2118,10 @@ function compileGeoMapImpl(
           ...pointMarks.map(({ shape, height, r, cx, cy }) =>
             pointShapeBounds(shape, height ?? r, frame.area.x + cx, frame.area.y + cy),
           ),
+          ...lineMarks.map((mark) => {
+            const bounds = lineMarkBounds(mark, true);
+            return { ...bounds, x: bounds.x + frame.area.x, y: bounds.y + frame.area.y };
+          }),
         ];
         const regions = featureMarks.map(({ bounds, path }) => ({
           path,
@@ -2189,7 +2232,7 @@ function compileGeoMapImpl(
               ch.type !== 'quantitative'
                 ? String(val)
                 : ch.format
-                  ? formatPointValue(ch, val)
+                  ? formatOverlayValue(ch, val)
                   : formatQuantitative(val),
           });
         }
@@ -2421,6 +2464,7 @@ function compileGeoMapImpl(
         features: featureMarks,
         borders,
         pointMarks,
+        lineMarks,
         focus: resolveFocus(mapSpec.geo.focus, featureMarks, pointMarks, []),
         detailLayers: projectGeoDetailLayers(
           mapSpec.geo.detailLayers ?? [],
@@ -2535,6 +2579,60 @@ function compileGeoMapImpl(
     (quantitative && typeof value === 'string' && finiteNumber(value) !== undefined)
       ? formatRawNumber(value, theme.locale)
       : String(value ?? '');
+  const lineTableRows: string[][] = [];
+  if (lines && lineMarks.length) {
+    const ends = lineEndChannels(lines);
+    const colorChannel = lines.color && 'field' in lines.color ? lines.color : undefined;
+    const fixedColor = lines.color && 'value' in lines.color ? lines.color.value : '';
+    const tooltipChannels =
+      lines.tooltip && (Array.isArray(lines.tooltip) ? lines.tooltip : [lines.tooltip]);
+    const tooltipField = (
+      row: DataRow,
+      channel: EncodingChannel,
+      source: string,
+    ): TooltipField | undefined => {
+      const raw = row[channel.field];
+      const value =
+        channel.type === 'quantitative'
+          ? formatOverlayValue(channel, raw)
+          : raw == null
+            ? undefined
+            : lineValueText(raw);
+      if (value === undefined) return undefined;
+      return {
+        label: channel.title ?? channel.field,
+        role: 'value',
+        source: { field: channel.field, channel: source },
+        value,
+      };
+    };
+    for (const { data, key } of lineMarks) {
+      const [start, end] = ends.map((channel) => lineEndText(data, channel));
+      const size = lines.size && tooltipField(data, lines.size, 'size');
+      const color = colorChannel && tooltipField(data, colorChannel, 'color');
+      lineTableRows.push([start, end, size?.value ?? '', color?.value ?? fixedColor]);
+      const defaultFields: Array<TooltipField | undefined> = [
+        ...ends.map(
+          ({ feature }, index): TooltipField => ({
+            label: feature?.title ?? (index === 0 ? 'Start' : 'End'),
+            value: index === 0 ? start : end,
+            role: 'value',
+            ...(feature
+              ? { source: { field: feature.field, channel: index === 0 ? 'feature' : 'feature2' } }
+              : {}),
+          }),
+        ),
+        size,
+        color,
+      ];
+      const fields = (
+        tooltipChannels
+          ? tooltipChannels.map((channel) => tooltipField(data, channel, 'tooltip'))
+          : defaultFields
+      ).filter((field) => field !== undefined);
+      tooltipDescriptors.set(`line:${key}`, { fields });
+    }
+  }
   const a11y = {
     altText:
       authoredDescription ??
@@ -2542,6 +2640,7 @@ function compileGeoMapImpl(
         drawnRegionCount(views?.flatMap((view) => view.features) ?? featureMarks),
         colorEncoding,
         allPointMarks.length,
+        lineMarks.length,
       ),
     dataTableFallback: [
       ...featureMarksBeforeViews
@@ -2556,9 +2655,11 @@ function compileGeoMapImpl(
         pm.key,
         pointColor ? rawText(pm.data[pointColor.field], pointColor.type === 'quantitative') : '',
       ]),
+      ...lineTableRows,
     ],
     role: 'img' as const,
-    keyboardNavigable: featureMarksBeforeViews.length > 0 || allPointMarks.length > 0,
+    keyboardNavigable:
+      featureMarksBeforeViews.length > 0 || allPointMarks.length > 0 || lineMarks.length > 0,
   };
 
   if (!authoredDescription) {
@@ -2599,7 +2700,7 @@ function compileGeoMapImpl(
               label: ch.title ?? ch.field,
               role: 'value',
               source: { field: ch.field, channel: 'tooltip' },
-              value: ch.type === 'quantitative' ? formatPointValue(ch, val) : String(val),
+              value: ch.type === 'quantitative' ? formatOverlayValue(ch, val) : String(val),
             });
           }
         }
@@ -2625,7 +2726,7 @@ function compileGeoMapImpl(
               source: { field: pointColor.field, channel: 'color' },
               value:
                 pointColor.type === 'quantitative'
-                  ? formatPointValue(pointColor, val)
+                  ? formatOverlayValue(pointColor, val)
                   : String(val),
             });
         }
@@ -2633,7 +2734,7 @@ function compileGeoMapImpl(
           const val = pm.data[pts.size.field];
           fields.push({
             label: pts.size.title ?? pts.size.field,
-            value: formatPointValue(pts.size, val),
+            value: formatOverlayValue(pts.size, val),
             role: 'value',
             source: { field: pts.size.field, channel: 'size' },
           });
@@ -2859,7 +2960,7 @@ function compileGeoMapImpl(
     pointCategoricalLegend,
     pointContinuousLegend,
     pointSizeLegend,
-    lineMarks: [],
+    lineMarks,
     lineSizeLegend: null,
     lineCategoricalLegend: null,
     lineContinuousLegend: null,
@@ -3420,17 +3521,21 @@ function drawnRegionCount(marks: GeoMapFeatureMark[]): number {
   return new Set(marks.map((mark) => String(mark.id))).size;
 }
 
-/** Alt text naming what the map shows: its regions, color data and point markers. */
+/** Alt text naming the map's regions, color data, point markers and flow lines. */
 function describeGeoMap(
   regions: number,
   color: EncodingChannel | undefined,
   points: number,
+  lines = 0,
 ): string {
   const colorData = color
     ? ` with ${color.type === 'quantitative' ? 'quantitative' : 'categorical'} data`
     : '';
-  if (points === 0) return `Map showing ${regions} regions${colorData}`;
-  return `Map showing ${regions} regions${colorData}${color ? ' and' : ' with'} ${points} point markers`;
+  const pointText = points ? `${color ? ' and' : ' with'} ${points} point markers` : '';
+  const lineText = lines
+    ? `${color || points ? ' and' : ' with'} ${lines} flow ${lines === 1 ? 'line' : 'lines'}`
+    : '';
+  return `Map showing ${regions} regions${colorData}${pointText}${lineText}`;
 }
 
 function emptyLayout(
