@@ -720,12 +720,12 @@ describe("the visualization catalog", () => {
     expect.soft(markdown).toContain("from 1 to 10 px");
     const channels = Array.from(
       markdown.matchAll(/^```json title="flow-color-by-\w+"\n([\s\S]*?)^```$/gm),
-      ([, json]) => JSON.parse(json),
+      ([, json = ""]) => JSON.parse(json),
     );
     const states = coloredFlows.controls?.states?.others ?? [];
     expect.soft(channels).toEqual(
       states.map(({ spec }) => ({
-        color: spec.type === "map" ? spec.lines?.color : undefined,
+        color: "type" in spec && spec.type === "map" ? spec.lines?.color : undefined,
       })),
     );
     expect.soft(markdown).toContain("map.update(");

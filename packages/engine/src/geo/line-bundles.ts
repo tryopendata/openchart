@@ -50,9 +50,10 @@ interface Trunk {
 }
 
 const ANCHOR_TOLERANCE = 0.5;
-const MAX_NEIGHBOR_ANGLE = (35 * Math.PI) / 180;
-const MAX_CLUSTER_SPAN = (70 * Math.PI) / 180;
-const FULL_TURN = 2 * Math.PI;
+// 35 and 70 degrees, and 2 pi, as literals so a bare import of the engine can drop them.
+const MAX_NEIGHBOR_ANGLE = 0.6108652381980153;
+const MAX_CLUSTER_SPAN = 1.2217304763960306;
+const FULL_TURN = 6.283185307179586;
 const CROSSING_STEPS = 32;
 
 /** Group feature keys exactly and coordinate anchors within half a screen pixel. */

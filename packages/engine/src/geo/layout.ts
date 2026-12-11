@@ -188,7 +188,8 @@ export const CATEGORICAL_SWATCH_SIZE = 10;
 export const CATEGORICAL_SWATCH_GAP = 6;
 export const CATEGORICAL_ENTRY_GAP = 16;
 /** Row advance the renderer uses when a horizontal legend wraps. */
-export const CATEGORICAL_ROW_HEIGHT = CATEGORICAL_SWATCH_SIZE + 6;
+// Swatch size plus 6. Literal so a bare import of the engine can drop it.
+export const CATEGORICAL_ROW_HEIGHT = 16;
 
 export function placeOverlayContinuousKey(
   content: ContinuousLegendContent,

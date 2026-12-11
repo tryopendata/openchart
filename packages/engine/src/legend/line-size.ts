@@ -11,7 +11,8 @@ import type { ResolvedSizeScale } from '../compile/size-scale';
 import { formatValue, pickValues, sizeLegendTitleStyle } from './size';
 
 const SAMPLE_LENGTH = 28;
-const LABEL_X = SAMPLE_LENGTH + 8;
+// Sample length plus 8. Literal so a bare import of the engine can drop it.
+const LABEL_X = 36;
 const ROW_GAP = 4;
 
 /** Measure a stroke-width key using the same widths as the encoded flow lines. */
