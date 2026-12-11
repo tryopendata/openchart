@@ -68,7 +68,7 @@ import {
   resolveMapZoom,
 } from './map-camera';
 import { createMapHostHeight } from './map-host-height';
-import { wireLineInteractions } from './map-line-interaction';
+import { restoreLineHover, scopeLineFocusKey, wireLineInteractions } from './map-line-interaction';
 import { renderMapGraphic } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
@@ -627,59 +627,23 @@ export function createGeoMap(
     return { selector, keyAttribute, key, viewId, anchor: tooltipAnchor, line };
   }
 
+  /** Converts a captured tooltip anchor back to viewport coordinates after rendering. */
+  function pointerPosition(anchor: { x: number; y: number }) {
+    const rect = container.getBoundingClientRect();
+    const scale = layoutScale(container);
+    return { clientX: anchor.x * scale.x + rect.left, clientY: anchor.y * scale.y + rect.top };
+  }
+
   /** Re-enter the captured mark on the new SVG so hover, tooltip and its leave handler return together. */
-  function restoreHoveredMark(
-    hovered: NonNullable<ReturnType<typeof captureHoveredMark>>,
-  ): boolean {
-    if (!svgElement) return false;
-    const next = [...svgElement.querySelectorAll(hovered.selector)].find((el) => {
-      if (el.getAttribute(hovered.keyAttribute) !== hovered.key) return false;
-      const viewId = el.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null;
-      return hovered.line
-        ? (viewId ?? 'root') === (hovered.viewId ?? 'root')
-        : viewId === hovered.viewId;
-    });
-    const target = hovered.line ? next?.querySelector('.oc-map-line-hit') : next;
-    if (!target) return false;
-
-    if (hovered.line?.pointer !== false) {
-      const rect = container.getBoundingClientRect();
-      const scale = layoutScale(container);
-      const coords = {
-        clientX: hovered.anchor.x * scale.x + rect.left,
-        clientY: hovered.anchor.y * scale.y + rect.top,
-      };
-      target.dispatchEvent(new MouseEvent('mouseenter', coords));
-      if (hovered.line) {
-        // Focus restoration may already have entered the group at its centre.
-        target.dispatchEvent(new MouseEvent('mousemove', coords));
-        // A synthetic enter has no native leave if the stroke moved away from
-        // the pointer. Check the first real movement before normal tracking.
-        const doc = target.ownerDocument;
-        const checkPointer = (event: MouseEvent) => {
-          // A rebuild during mouseenter can finish the same move on the host.
-          if (
-            event.target !== target &&
-            event.clientX === coords.clientX &&
-            event.clientY === coords.clientY
-          )
-            return;
-          cleanupRestoredLineMove?.();
-          if (event.target !== target) target.dispatchEvent(new MouseEvent('mouseleave'));
-        };
-        doc.addEventListener('mousemove', checkPointer, true);
-        cleanupRestoredLineMove = () => {
-          doc.removeEventListener('mousemove', checkPointer, true);
-          cleanupRestoredLineMove = null;
-        };
-      }
-    }
-
-    if (hovered.line && !hovered.line.tooltipVisible && hoveredLine?.element === next) {
-      refreshHoveredTooltip = null;
-      tooltipManager?.hide();
-    }
-    return !hovered.line || hoveredLine?.element === next;
+  function restoreHoveredMark(hovered: NonNullable<ReturnType<typeof captureHoveredMark>>): void {
+    if (!svgElement) return;
+    const next = [...svgElement.querySelectorAll(hovered.selector)].find(
+      (el) =>
+        el.getAttribute(hovered.keyAttribute) === hovered.key &&
+        (el.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null) ===
+          hovered.viewId,
+    );
+    next?.dispatchEvent(new MouseEvent('mouseenter', pointerPosition(hovered.anchor)));
   }
 
   function wireTooltipAndInteraction(svg: SVGSVGElement, layout: GeoMapLayout): () => void {
@@ -1134,12 +1098,7 @@ export function createGeoMap(
     suppressEntrance = false,
     hovered = hoveredLine ? captureHoveredMark() : null,
   ): void {
-    let focusedMark = captureMarkFocus(svgElement);
-    if (focusedMark?.startsWith('line:') && currentLayout.views) {
-      focusedMark = `view:root:${focusedMark}`;
-    } else if (focusedMark?.startsWith('view:root:line:') && !currentLayout.views) {
-      focusedMark = focusedMark.slice('view:root:'.length);
-    }
+    const focusedMark = scopeLineFocusKey(captureMarkFocus(svgElement), !!currentLayout.views);
     const active = container.ownerDocument.activeElement;
     const focusedPlayback =
       active instanceof HTMLElement &&
@@ -1273,8 +1232,29 @@ export function createGeoMap(
     syncInsetZoomControllers();
     let restored = false;
     rebuildHoverSilently(!!hovered?.line, () => {
-      if (svgElement) restoreMarkFocus(svgElement, focusedMark);
-      if (hovered) restored = restoreHoveredMark(hovered);
+      if (!svgElement) return;
+      restoreMarkFocus(svgElement, focusedMark);
+      if (!hovered) return;
+      if (hovered.line) {
+        const { key, viewId, anchor, line } = hovered;
+        restored = restoreLineHover(
+          svgElement,
+          { key, viewId, anchor, ...line },
+          {
+            pointerPosition,
+            isHovered: (element) => hoveredLine?.element === element,
+            setPointerCleanup: (cleanup) => {
+              cleanupRestoredLineMove = cleanup;
+            },
+            dismissTooltip: () => {
+              refreshHoveredTooltip = null;
+              tooltipManager?.hide();
+            },
+          },
+        );
+      } else {
+        restoreHoveredMark(hovered);
+      }
     });
     settleLabels();
     emitReader('layout');

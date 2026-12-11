@@ -3,18 +3,115 @@ import type { NavigableMark } from './interactions/mark-navigation';
 import type { GeoMapMarkEvent } from './map-mount';
 
 interface LineInteractionDeps {
+  /** Shows the line's tooltip at a pointer or keyboard event's coordinates. */
   showTooltipAt: (content: () => TooltipContent | undefined, event: MouseEvent) => void;
+  /** Clears the tooltip and the mount's current hover state. */
   hideTooltip: () => void;
+  /** Reads the active mark's leave handler across features, lines and points. */
   getActiveLeave: () => (() => void) | null;
+  /** Registers the active mark's leave handler, or clears it on leave. */
   setActiveLeave: (leave: (() => void) | null) => void;
+  /**
+   * Records the hovered line so it can be restored after a render.
+   * @param line The hovered SVG group.
+   * @param pointer False means keyboard focus restores hover without a synthetic pointer enter.
+   */
   setHoveredLine: (line: Element, pointer: boolean) => void;
+  /** Raises the line within its paint group when entrance animation permits. */
   raise: (line: Element) => void;
+  /** Returns a raised line to its original paint order. */
   restoreOrder: (line: Element) => void;
+  /** Reports line hover, or null when it ends. */
   onMarkHover?: (event: GeoMapMarkEvent | null) => void;
+  /** Reports activation by pointer click or keyboard. */
   onMarkClick?: (event: GeoMapMarkEvent) => void;
+  /** Collects keyboard navigation entries for the mount to wire in order. */
   navigation: NavigableMark[];
 }
 
+interface CapturedLineHover {
+  /** The line key on the previous SVG. */
+  key: string;
+  /** The previous view ID, or null for the unscoped root. */
+  viewId: string | null;
+  /** The tooltip position in mount-relative layout coordinates. */
+  anchor: { x: number; y: number };
+  /** True for pointer hover. Keyboard hover returns through focus restoration. */
+  pointer: boolean;
+  /** Whether the tooltip was open when the hover was captured. */
+  tooltipVisible: boolean;
+}
+
+interface RestoreLineHoverDeps {
+  /** Projects the captured tooltip anchor into viewport coordinates. */
+  pointerPosition: (anchor: CapturedLineHover['anchor']) => { clientX: number; clientY: number };
+  /** Checks whether an enter or focus event restored hover to this line. */
+  isHovered: (line: Element) => boolean;
+  /** Lets the mount remove the pending document listener when hover is cleared. */
+  setPointerCleanup: (cleanup: (() => void) | null) => void;
+  /** Hides the tooltip and stops refreshing it while preserving the line highlight. */
+  dismissTooltip: () => void;
+}
+
+/** Adjusts captured root line focus to the next SVG's view scope. */
+export function scopeLineFocusKey(key: string | null, hasViews: boolean): string | null {
+  if (key?.startsWith('line:') && hasViews) return `view:root:${key}`;
+  if (key?.startsWith('view:root:line:') && !hasViews) return key.slice('view:root:'.length);
+  return key;
+}
+
+/**
+ * Restores the surviving line after keyboard focus has been restored. Pointer hover
+ * checks the first real mouse move because a stroke that moved during rendering may
+ * never receive a native leave. Returns whether the line regained hover.
+ */
+export function restoreLineHover(
+  svg: SVGElement,
+  captured: CapturedLineHover,
+  deps: RestoreLineHoverDeps,
+): boolean {
+  const line = [...svg.querySelectorAll('.oc-map-line')].find((el) => {
+    if (el.getAttribute('data-line-key') !== captured.key) return false;
+    const viewId = el.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id');
+    return (viewId ?? 'root') === (captured.viewId ?? 'root');
+  });
+  const hit = line?.querySelector('.oc-map-line-hit');
+  if (!line || !hit) return false;
+
+  if (captured.pointer) {
+    const coords = deps.pointerPosition(captured.anchor);
+    hit.dispatchEvent(new MouseEvent('mouseenter', coords));
+    // Focus restoration may already have entered the group at its centre.
+    hit.dispatchEvent(new MouseEvent('mousemove', coords));
+    const doc = hit.ownerDocument;
+    const cleanup = () => {
+      doc.removeEventListener('mousemove', checkPointer, true);
+      deps.setPointerCleanup(null);
+    };
+    const checkPointer = (event: MouseEvent) => {
+      // A rebuild during mouseenter can finish the same move on the host.
+      if (
+        event.target !== hit &&
+        event.clientX === coords.clientX &&
+        event.clientY === coords.clientY
+      )
+        return;
+      cleanup();
+      if (event.target !== hit) hit.dispatchEvent(new MouseEvent('mouseleave'));
+    };
+    doc.addEventListener('mousemove', checkPointer, true);
+    deps.setPointerCleanup(cleanup);
+  }
+
+  const restored = deps.isHovered(line);
+  if (restored && !captured.tooltipVisible) deps.dismissTooltip();
+  return restored;
+}
+
+/**
+ * Wires pointer hover and activation for each line and appends its keyboard entry.
+ * The returned cleanup removes the pointer listeners. The mount owns the navigation entries.
+ */
 export function wireLineInteractions(
   svg: SVGElement,
   layout: GeoMapLayout,
