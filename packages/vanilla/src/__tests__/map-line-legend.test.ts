@@ -215,7 +215,6 @@ const SAMPLE_LINE_MARK: GeoMapLineMark = {
   key: 'W|E',
   curve: 'arc',
   arrow: false,
-  path: 'M120,200 Q260,160 400,200',
   centerline: 'M120,200 Q260,160 400,200',
   startWidth: 1,
   shape: 'M120 199.5 L400 198 L400 202 L120 200.5 Z',

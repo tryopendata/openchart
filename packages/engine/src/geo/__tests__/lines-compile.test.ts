@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import world from 'world-atlas/countries-110m.json';
 import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows';
 import { compileGeoMap } from '../compile-geo-map';
-import { cubicLineGeometry, flowStartWidth, lineMarkBounds } from '../line-geometry';
+import { cubicPath, flowShapeFromPath, flowStartWidth, lineMarkBounds } from '../line-geometry';
 
 const options = { width: 800, height: 500 };
 const channel = (field: string) => ({ field, type: 'nominal' as const });
@@ -76,8 +76,7 @@ it('draws lines on an inline, lines-only basemap without join warnings', () => {
       key: 'A|B',
       arrow: false,
       curve: 'arc',
-      path: expect.stringMatching(/^M .* C /),
-      centerline: line.path,
+      centerline: expect.stringMatching(/^M .* C /),
       shape: expect.stringMatching(/^M .* Z$/),
       startWidth: 0.75,
       cubic: Array.from({ length: 4 }, () => ({ x: expect.any(Number), y: expect.any(Number) })),
@@ -123,7 +122,7 @@ it('draws albersUsa great circles as arcs on the root view, leaving the inset em
     ),
     options,
   );
-  expect(layout.lineMarks.map(({ key, curve, path }) => [key, curve, path])).toEqual([
+  expect(layout.lineMarks.map(({ key, curve, centerline }) => [key, curve, centerline])).toEqual([
     ['06|48', 'arc', expect.stringMatching(/^M [^MC]+ C [^MC]+$/)],
   ]);
   expect(layout.views?.map(({ viewId, lineMarks }) => [viewId, lineMarks])).toEqual([
@@ -155,11 +154,14 @@ it('uses straight paths for planar great circles and warns once', () => {
   // Straight chords that stop 2.5 px short of each anchor.
   const gapped = ({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) => {
     const t = 2.5 / Math.hypot(x2 - x1, y2 - y1);
-    return `M ${x1 + (x2 - x1) * t} ${y1 + (y2 - y1) * t} L ${x2 - (x2 - x1) * t} ${y2 - (y2 - y1) * t}`;
+    return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, x2 - (x2 - x1) * t, y2 - (y2 - y1) * t];
   };
-  expect(layout.lineMarks.map(({ curve, path }) => [curve, path])).toEqual(
-    layout.lineMarks.map((mark) => ['straight', gapped(mark)]),
-  );
+  expect(
+    layout.lineMarks.map(({ curve, centerline }) => {
+      const coords = pathCoordinates(centerline);
+      return [curve, [...coords.slice(0, 2), ...coords.slice(-2)]];
+    }),
+  ).toEqual(layout.lineMarks.map((mark) => ['straight', gapped(mark)]));
   expect(layout.lineMarks.map(({ key }) => key)).toEqual(['A|B', 'B|A']);
   expect(layout.warnings.map(({ code }) => code)).toEqual(['LINE_CURVE_FALLBACK']);
 });
@@ -374,7 +376,7 @@ it.each(
     { width, height: 280 },
   );
   const [mark] = layout.lineMarks;
-  const [x, y, cx, cy, dx, dy, x2, y2] = mark.path
+  const [x, y, cx, cy, dx, dy, x2, y2] = mark.centerline
     .split(/[MC\s]+/)
     .filter(Boolean)
     .map(Number);
@@ -494,7 +496,7 @@ it('bundles the California IRS routes by projected direction and keeps the draw 
     expect(mark.startWidth).toBe(flowStartWidth(mark.strokeWidth));
     expect(pathCoordinates(mark.centerline)).toEqual(mark.cubic!.flatMap(({ x, y }) => [x, y]));
     expectCubicRoundTrip(mark);
-    expect(`${mark.path} ${mark.arrowPath ?? ''}`).not.toMatch(/NaN|Infinity/);
+    expect(mark.shape).not.toMatch(/NaN|Infinity/);
     const coordinates = pathCoordinates(mark.shape);
     const xs = coordinates.filter((_, i) => i % 2 === 0);
     const ys = coordinates.filter((_, i) => i % 2 === 1);
@@ -542,7 +544,11 @@ it('compiles a continuous taper across the dateline with a single destination he
   expect(westWidth).toBeLessThan(mark.strokeWidth);
   const [x, y] = pathCoordinates(mark.centerline).slice(-2);
   expect(mark.head?.[1]).toEqual({ x: expect.closeTo(x, 2), y: expect.closeTo(y, 2) });
-  expect(pathCoordinates(mark.path).slice(-2)).not.toEqual([x, y]);
+  const head = mark.head!.flatMap(({ x, y }) => [x, y]);
+  const firstCorner = west.findIndex(
+    (value, i) => i % 2 === 0 && value === head[0] && west[i + 1] === head[1],
+  );
+  expect(west.slice(firstCorner, firstCorner + head.length)).toEqual(head);
 });
 
 it('keeps three arrivals ten degrees apart on their unbundled arcs', () => {
@@ -573,35 +579,17 @@ const pathCoordinates = (path: string) =>
     .filter(Boolean)
     .map(Number);
 
-function expectCubicRoundTrip({ key, path, arrowPath, cubic, strokeWidth }: GeoMapLineMark) {
-  // Every fixture requests arrows, even if compilation accidentally omits one.
-  const rebuilt = cubicLineGeometry(...cubic!, { strokeWidth });
-  const coordinates = pathCoordinates(path);
-  if (path.includes(' L ')) {
-    const [x1, y1, x2, y2] = coordinates;
-    // Express the visible straight chord as a cubic for the comparison.
-    coordinates.splice(
-      2,
-      0,
-      (2 * x1 + x2) / 3,
-      (2 * y1 + y2) / 3,
-      (x1 + 2 * x2) / 3,
-      (y1 + 2 * y2) / 3,
-    );
-  }
-  const rebuiltCoordinates = pathCoordinates(rebuilt.path);
-  expect(rebuiltCoordinates, key).toEqual(
-    coordinates.map((coordinate) => expect.closeTo(coordinate, 6)),
-  );
-  expect(rebuilt.arrowPath && pathCoordinates(rebuilt.arrowPath), key).toEqual(
-    arrowPath && pathCoordinates(arrowPath).map((coordinate) => expect.closeTo(coordinate, 6)),
-  );
+function expectCubicRoundTrip(mark: GeoMapLineMark) {
+  const { key, centerline, shape, head, cubic, strokeWidth, startWidth } = mark;
+  const rebuilt = cubicPath(cubic!);
+  expect(rebuilt, key).toBe(centerline);
+  expect(flowShapeFromPath(rebuilt, { width: strokeWidth, startWidth, arrow: true }), key).toEqual({
+    shape,
+    head,
+  });
 }
 
-it('keeps the base legacy path, arrow, controls, length and width on a fixed projection', () => {
-  // Keep base values while allowing the last-bit math differences across JS engines.
-  const stablePath = (path: string | undefined) =>
-    path?.replace(/-?\d+\.\d+/g, (value) => String(Number(Number(value).toFixed(10))));
+it('keeps the centerline, length and integrated head on a fixed projection', () => {
   const routes = (['straight', 'arc'] as const).map((curve) => {
     const { lineMarks } = compileGeoMap(
       spec({
@@ -612,10 +600,9 @@ it('keeps the base legacy path, arrow, controls, length and width on a fixed pro
       }),
       { width: 220, height: 100 },
     );
-    return lineMarks.map(({ path, arrowPath, cubic, length, strokeWidth }) => ({
-      path: stablePath(path),
-      arrowPath: stablePath(arrowPath),
-      cubic,
+    return lineMarks.map(({ centerline, head, length, strokeWidth }) => ({
+      centerline: pathCoordinates(centerline),
+      head,
       length,
       strokeWidth,
     }));
@@ -623,33 +610,28 @@ it('keeps the base legacy path, arrow, controls, length and width on a fixed pro
   expect(routes).toEqual([
     [
       {
-        path: 'M 42.5 40 L 150.5 40',
-        arrowPath: 'M 157.5 40 L 150.5 42.975 L 150.5 37.025 Z',
-        cubic: [
-          { x: 42.5, y: 40 },
-          { x: 80.83333333333333, y: 40 },
-          { x: 119.16666666666666, y: 40 },
+        centerline: [42.5, 40, 80.83333333333333, 40, 119.16666666666666, 40, 157.5, 40],
+        head: [
+          { x: 150.5, y: 37.02 },
           { x: 157.5, y: 40 },
+          { x: 150.5, y: 42.98 },
         ],
-        length: 108,
+        length: 115,
         strokeWidth: 2,
       },
     ],
     [
       {
-        path: stablePath(
-          'M 42.5 40 C 78.65028926844866 25.53988429262053 114.80057853689735 24.71639551594557 150.95086780534604 37.529533669975116',
-        ),
-        arrowPath: stablePath(
-          'M 157.5 40 L 149.89742418037764 40.16314273239609 L 152.10719870468455 34.63870642162879 Z',
-        ),
-        cubic: [
-          { x: 42.5, y: 40 },
-          { x: 80.83333333333333, y: 24.666666666666668 },
-          { x: 119.16666666666667, y: 24.666666666666668 },
-          { x: 157.5, y: 40 },
+        centerline: [
+          42.5, 40, 80.83333333333333, 24.666666666666668, 119.16666666666667, 24.666666666666668,
+          157.5, 40,
         ],
-        length: 110.99692905227424,
+        head: [
+          { x: expect.any(Number), y: expect.any(Number) },
+          { x: 157.5, y: 40 },
+          { x: expect.any(Number), y: expect.any(Number) },
+        ],
+        length: expect.closeTo(117.99692905227424, 7),
         strokeWidth: 2,
       },
     ],
@@ -659,7 +641,7 @@ it('keeps the base legacy path, arrow, controls, length and width on a fixed pro
 it.each([
   'arc',
   'straight',
-] as const)('rebuilds every IRS %s path and arrow from its cubic', (curve) => {
+] as const)('rebuilds every IRS %s filled shape from its cubic', (curve) => {
   const map = spec(
     { ...featureEnds, size: measure('people'), curve, arrow: true, data: irsStateFlows.data },
     { ...stateGeo, idField: 'name' },
@@ -782,9 +764,8 @@ it.each([
   if (bundle) expect(third.cubic?.slice(0, 2)).toEqual(first.cubic?.slice(0, 2));
   for (const mark of layout.lineMarks) {
     expect(pathCoordinates(mark.centerline)).toEqual(mark.cubic!.flatMap(({ x, y }) => [x, y]));
-    expect(mark.arrowPath).toMatch(/^M .* Z$/);
     expectCubicRoundTrip(mark);
-    expect(Object.values(lineMarkBounds(mark, true)).every(Number.isFinite)).toBe(true);
+    expect(Object.values(lineMarkBounds(mark)).every(Number.isFinite)).toBe(true);
   }
 });
 

@@ -7,6 +7,7 @@ import type {
 import { compileGeoMap, cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
+import { installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { applyMapCamera, counterScaleLines } from '../map-camera';
 import { createGeoMap, type GeoMapInstance } from '../map-mount';
 import { renderMapSVG } from '../map-renderer';
@@ -68,7 +69,6 @@ const thinLine: GeoMapLineMark = {
   key: 'A|B',
   curve: 'arc',
   arrow: false,
-  path: 'M50,200 Q150,150 250,200',
   centerline: 'M50,200 Q150,150 250,200',
   startWidth: 0.75,
   ...flowShapeFromPath('M50,200 Q150,150 250,200', { width: 2, arrow: false }),
@@ -91,11 +91,9 @@ const wideLineWithArrow: GeoMapLineMark = {
   key: 'B|C',
   curve: 'arc',
   arrow: true,
-  path: 'M250,200 Q350,150 450,200',
   centerline: 'M250,200 Q350,150 450,200',
   startWidth: 3,
   ...flowShapeFromPath('M250,200 Q350,150 450,200', { width: 12, arrow: true }),
-  arrowPath: 'M455,202 L442,194 L444,207 Z',
   x1: 250,
   y1: 200,
   x2: 450,
@@ -172,6 +170,105 @@ function mockReducedMotion() {
 }
 
 describe('map flow lines camera counter-scaling', () => {
+  it.each([60, 61])('settles centered wheel zoom for %i unbundled flow shapes', (count) => {
+    const clock = installFrameClock();
+    const host = createContainer(SIZE.width, SIZE.height);
+    const map = createGeoMap(
+      host,
+      baseSpec({
+        geo: { features: boundaries, projection: 'identity', zoom: true },
+        lines: {
+          feature: { field: 'from', type: 'nominal' },
+          feature2: { field: 'to', type: 'nominal' },
+          data: Array.from({ length: count }, () => ({ from: 'A', to: 'C' })),
+          arrow: true,
+        },
+      }),
+      { autoResize: false },
+    );
+    const svg = host.querySelector('svg')!;
+    const { area, lineMarks } = map.layout;
+    const expectPaint = (zoom: number, strokeZoom = zoom) =>
+      expect(linePaint(svg)).toEqual(
+        lineMarks.map((mark) => ({
+          ...expectedLine(mark, zoom),
+          hit: Math.max(8, mark.strokeWidth) / strokeZoom,
+          outline: 2 / strokeZoom,
+        })),
+      );
+    const wheel = (deltaY: number) => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY });
+      Object.defineProperties(event, {
+        ctrlKey: { value: true },
+        clientX: { value: area.x + area.width / 2 },
+        clientY: { value: area.y + area.height / 2 },
+      });
+      svg.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    };
+    try {
+      expectPaint(1);
+      wheel(-500);
+      wheel(-500);
+      expect(map.getCamera().k).toBe(4);
+      clock.pump(16);
+      expectPaint(count === 60 ? 4 : 1, 4);
+      wheel(-500);
+      clock.pump(32);
+      expectPaint(count === 60 ? 8 : 1, 8);
+      expect(map.getCamera().k).toBe(8);
+      const exported = new DOMParser().parseFromString(map.export('svg'), 'image/svg+xml');
+      expect(linePaint(exported.documentElement)).toEqual(
+        lineMarks.map((mark) => expectedLine(mark, 8)),
+      );
+      clock.pump(48);
+      expectPaint(8);
+      wheel(500);
+      map.destroy();
+      clock.pump(64);
+      expectPaint(count === 60 ? 4 : 8, 4);
+    } finally {
+      map.destroy();
+      host.remove();
+      clock.restore();
+    }
+  });
+
+  it('paints dense outlines after a camera flight stops changing zoom', () => {
+    const clock = installFrameClock();
+    const host = createContainer(SIZE.width, SIZE.height);
+    const map = createGeoMap(
+      host,
+      baseSpec({
+        lines: {
+          feature: { field: 'from', type: 'nominal' },
+          feature2: { field: 'to', type: 'nominal' },
+          data: Array.from({ length: 61 }, () => ({ from: 'A', to: 'C' })),
+          arrow: true,
+        },
+      }),
+      { autoResize: false },
+    );
+    const body = () => linePaint(host).map(({ body }) => body);
+    try {
+      const rest = body();
+      map.zoomTo('A', { duration: 96 });
+      for (const time of [16, 32, 48, 64, 80]) {
+        clock.pump(time);
+        expect(body()).toEqual(rest);
+      }
+      expect(map.getCamera().k).toBeGreaterThan(1);
+      for (const time of [96, 112, 128]) clock.pump(time);
+      expect(body()).toEqual(
+        map.layout.lineMarks.map((mark) => expectedLine(mark, map.getCamera().k).body),
+      );
+    } finally {
+      map.destroy();
+      host.remove();
+      clock.restore();
+    }
+  });
+
   it('counter-scales unbundled shapes and keeps bundled shapes intact through zoom, pan and reset', () => {
     const bundled = { ...wideLineWithArrow, key: 'bundle', bundled: true };
     const marks = [thinLine, wideLineWithArrow, bundled];

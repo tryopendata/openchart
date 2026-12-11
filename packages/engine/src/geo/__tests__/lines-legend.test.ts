@@ -380,7 +380,7 @@ it.each(
   };
   const obstacles = [
     ...layout.features.map(({ bounds }) => bounds),
-    ...layout.lineMarks.map((mark) => lineMarkBounds(mark, true)),
+    ...layout.lineMarks.map((mark) => lineMarkBounds(mark)),
     ...layout.pointMarks.map(({ shape, height, r, cx, cy }) =>
       pointShapeBounds(shape, height ?? r, cx, cy),
     ),

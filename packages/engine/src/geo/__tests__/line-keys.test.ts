@@ -3,22 +3,21 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { computeLineSizeLegendContent } from '../../legend/line-size';
 import { placeSizeKeyStack } from '../layout';
-import { flowShapeFromPath } from '../line-geometry';
+import { flowShapeFromPath, flowStartWidth } from '../line-geometry';
 
 const area = { x: 100, y: 200, width: 160, height: 160 };
 const stack = { width: 36, height: 36 };
 const bottomRight = { x: 206, y: 306, ...stack };
 const bottomLeft = { x: 118, y: 306, ...stack };
 
-function routeMark(path: string, strokeWidth: number, arrowPath?: string): GeoMapLineMark {
+function routeMark(centerline: string, strokeWidth: number, arrow = false): GeoMapLineMark {
+  const startWidth = strokeWidth ? flowStartWidth(strokeWidth) : 0;
   return {
     key: 'route',
     type: 'map-line',
-    path,
-    centerline: path,
-    startWidth: strokeWidth / 4,
-    ...flowShapeFromPath(path, { width: strokeWidth, arrow: false }),
-    arrowPath,
+    centerline,
+    startWidth,
+    ...flowShapeFromPath(centerline, { width: strokeWidth, startWidth, arrow }),
     x1: 0,
     y1: 0,
     x2: 0,
@@ -26,7 +25,7 @@ function routeMark(path: string, strokeWidth: number, arrowPath?: string): GeoMa
     curve: 'arc',
     stroke: 'black',
     strokeWidth,
-    arrow: !!arrowPath,
+    arrow,
     strokeOpacity: 1,
     casing: 'white',
     length: 1,
@@ -54,12 +53,6 @@ function place(lines: GeoMapLineMark[], frame = area, size = stack, hasLineSize 
   });
 }
 
-function placeWithPath(path: string, arrowPath?: string) {
-  const legacy = JSON.parse(JSON.stringify(routeMark(path, 2, arrowPath)));
-  delete legacy.shape;
-  return place([legacy]);
-}
-
 const corner = (placement: Rect) => ({
   placement,
   overMarks: false,
@@ -71,31 +64,31 @@ it.each([
   ['an isolated subpath point', 'M 104.5 120'],
   ['a zero-length segment', 'M 104.5 120 L 104.5 120'],
   ['a degenerate cubic', 'M 104.5 120 C 104.5 120 104.5 120 104.5 120'],
-])('treats %s as its endpoint, including the casing', (_, path) => {
-  expect(placeWithPath(path)).toEqual(corner(bottomLeft));
-  expect(placeWithPath(path.replaceAll('104.5', '104'))).toEqual(corner(bottomLeft));
-  expect(placeWithPath(path.replaceAll('104.5', '103.5'))).toEqual(corner(bottomRight));
+])('leaves the preferred corner open for %s with no paint', (_, centerline) => {
+  expect(place([routeMark(centerline, 2)])).toEqual(corner(bottomRight));
 });
 
 it('keeps a width key clear of the curved ink between endpoints', () => {
-  expect(placeWithPath('M 70 100 C 170 104 170 130 70 140')).toEqual(corner(bottomLeft));
-  expect(placeWithPath('M 70 100 Q 170 120 70 140')).toEqual(corner(bottomLeft));
+  expect(place([routeMark('M 70 100 C 170 104 170 130 70 140', 2)])).toEqual(corner(bottomLeft));
+  expect(place([routeMark('M 70 100 Q 170 120 70 140', 2)])).toEqual(corner(bottomLeft));
 });
 
-it('keeps the casing of a nearly straight cubic clear of the corner', () => {
-  expect(placeWithPath('M 103.9 110 C 104.1 116.667 104.1 123.333 103.9 130')).toEqual(
+it('keeps the outline of a nearly straight cubic clear of the corner', () => {
+  expect(place([routeMark('M 104.6 110 C 104.8 116.667 104.8 123.333 104.6 130', 2)])).toEqual(
     corner(bottomLeft),
   );
 });
 
 it('does not obstruct the corner across a gap between subpaths', () => {
-  expect(placeWithPath('M 100 120 L 100 123 M 150 123 L 150 120')).toEqual(corner(bottomRight));
+  expect(place([routeMark('M 100 120 L 100 123 M 150 123 L 150 120', 2)])).toEqual(
+    corner(bottomRight),
+  );
 });
 
-it('keeps a width key clear of the filled arrowhead beyond the visible stroke', () => {
-  expect(placeWithPath('M 180 117 L 146 117', 'M 130 117 L 146 112 L 146 122 Z')).toEqual(
-    corner(bottomLeft),
-  );
+it('moves the width key when only the integrated head reaches the corner', () => {
+  const centerline = 'M 175 99 L 125 99';
+  expect(place([routeMark(centerline, 8)])).toEqual(corner(bottomRight));
+  expect(place([routeMark(centerline, 8, true)])).toEqual(corner(bottomLeft));
 });
 
 it.each(
@@ -133,15 +126,13 @@ it('leaves the preferred width key corner open when only a zero-width hit path c
   expect(place([zeroWidth])).toEqual(corner(bottomRight));
 });
 
-it('uses the legacy path and casing when the supplied flow shape is malformed', () => {
+it('rebuilds the filled outline when the supplied flow shape is malformed', () => {
   const mark = { ...routeMark('M 106 120 L 150 120', 2), shape: 'M 0 0 L broken Z' };
   expect(place([mark])).toEqual(corner(bottomLeft));
 });
 
-it('ignores a serialized line with neither a usable shape nor a legacy path', () => {
-  const mark = JSON.parse(JSON.stringify(routeMark('M 106 120 L 150 120', 2)));
-  mark.shape = 123;
-  delete mark.path;
+it('ignores a serialized line with neither a usable shape nor a centerline', () => {
+  const mark = { ...routeMark('M 106 120 L 150 120', 2), shape: 'malformed', centerline: '' };
   expect(place([mark])).toEqual(corner(bottomRight));
 });
 

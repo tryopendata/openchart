@@ -2201,15 +2201,10 @@ export interface GeoMapPointMark {
 }
 
 /**
- * A resolved map flow line: one origin-to-destination path in map-local
- * coordinates, with its arrowhead already cut from the path's end.
+ * A resolved map flow line with a filled outline in map-local coordinates.
  */
 export interface GeoMapLineMark {
   type: 'map-line';
-  /** Visible path data in map-local coordinates (one or more subpaths for great circles). */
-  path: string;
-  /** Filled arrowhead path in map-local coordinates. Absent without `arrow` or on paths under 8 px. */
-  arrowPath?: string;
   /** Closed, filled flow outline in map-local coordinates. Empty for an inspectable zero-width flow. */
   shape: string;
   /** Untrimmed path used to build the shape, hit area and draw-on mask. */
@@ -2224,13 +2219,13 @@ export interface GeoMapLineMark {
   x1: number;
   /** Projected start y. */
   y1: number;
-  /** Projected end x, before the path is shortened for an arrowhead. */
+  /** Projected destination anchor x, before applying any end gap. */
   x2: number;
-  /** Projected end y, before the path is shortened for an arrowhead. */
+  /** Projected destination anchor y, before applying any end gap. */
   y2: number;
   /** Path shape actually drawn (after any fallback). */
   curve: GeoMapLineCurve;
-  /** CSS stroke color (also the arrowhead fill). */
+  /** CSS color of the filled flow. */
   stroke: string;
   /** Body width in px at the destination, before camera counter-scaling. */
   strokeWidth: number;
@@ -2241,15 +2236,15 @@ export interface GeoMapLineMark {
   bundled?: boolean;
   /** Stroke opacity (0-1). */
   strokeOpacity: number;
-  /** Canvas color of the outline drawn under the stroke and arrowhead, so crossing lines stay apart. */
+  /** Canvas color of the outline, so crossing lines stay apart. */
   casing: string;
-  /** Visible path length in px (sum over subpaths, after arrow shortening), for the draw-on entrance. */
+  /** Centerline length in map-local px, summed over drawable subpaths. */
   length: number;
   /**
    * Cubic control polygon `[p0, p1, p2, p3]` the path was built from, in
    * map-local px after end gaps and bundle offsets. Set for `arc` and
    * `straight` lines; unset for great circles. The update tween rebuilds the
-   * path from it with the engine's `cubicLineGeometry`.
+   * centerline from it with the engine's `cubicPath`.
    */
   cubic?: [Point, Point, Point, Point];
   /** Stable key for events, tooltips (`line:<key>`) and update tweens. */

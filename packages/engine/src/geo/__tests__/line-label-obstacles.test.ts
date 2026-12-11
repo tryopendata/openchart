@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { mapPeriodLabelBounds } from '../../playback/map-period-placement';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { compileGeoMap } from '../compile-geo-map';
-import { overlapsGeoRegion } from '../layout';
+import { flowOutlineObstacle } from '../label-geometry';
 
 const nominal = (field: string) => ({ field, type: 'nominal' as const });
 const quantitative = (field: string) => ({ field, type: 'quantitative' as const });
@@ -150,17 +150,12 @@ it('keeps region labels clear of arrowheads on routes with no line text', () => 
   expect(labels.map(({ block }) => block.lines.map(({ text }) => text))).toEqual([
     ['Central district'],
   ]);
-  const arrows = layout.lineMarks.flatMap(({ arrowPath }) => (arrowPath ? [arrowPath] : []));
-  expect(arrows).toEqual([expect.stringContaining('Z')]);
-  for (const { bounds } of labels) {
-    expect(
-      arrows.map((path) =>
-        overlapsGeoRegion(
-          bounds,
-          { path, bounds: { x: 0, y: 0, width: layout.area.width, height: layout.area.height } },
-          { x: 0, y: 0 },
-        ),
-      ),
-    ).toEqual([false]);
-  }
+  const [routeMark] = layout.lineMarks;
+  const head = routeMark.head!;
+  expect(head[1]).toEqual({
+    x: expect.closeTo(routeMark.x2 + 2.5, 2),
+    y: expect.closeTo(routeMark.y2, 2),
+  });
+  const hitsHead = flowOutlineObstacle([head]);
+  expect(labels.map(({ bounds }) => hitsHead(bounds, 1))).toEqual([false]);
 });

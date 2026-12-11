@@ -8,7 +8,6 @@ import {
 } from './map-labels';
 import { renderLineMarks } from './map-lines';
 import { renderGeoMapViews } from './map-view-renderer';
-import { prefersReducedMotion } from './motion/tween';
 import { NO_DATA_FILL_ATTRIBUTE } from './playback/map-frames';
 import { renderMapOverlays } from './playback/map-overlays';
 import { createRenderContext, type RenderContext } from './render-context';
@@ -434,7 +433,7 @@ export function renderMapGraphic(
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, features, borders, a11y, animation } = layout;
   const animate = opts?.animate && !!animation?.enter;
-  const animateLines = !!animate && !prefersReducedMotion();
+  const animateLines = !!animate;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);

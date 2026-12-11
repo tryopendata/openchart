@@ -12,7 +12,7 @@ import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows'
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { compileGeoMap, compileGeoMapFrame } from '../compile-geo-map';
 import { captureGeoLineLabelGeometry, segmentClearsBox, segmentDistance } from '../label-geometry';
-import { arrowheadSize, flowShapeFromPath } from '../line-geometry';
+import { flowPathEnd, flowShapeFromPath } from '../line-geometry';
 import { resolveGeoOverlay } from '../overlay-layout';
 
 const quantitative = (field: string) => ({ field, type: 'quantitative' as const });
@@ -40,10 +40,7 @@ const stateSpec = {
 } satisfies GeoMapSpec;
 
 function tip(mark: GeoMapLineMark) {
-  const coords = mark.arrowPath
-    ? mark.arrowPath.split(' ').slice(1, 3)
-    : mark.path.split(' ').slice(-2);
-  return { x: Number(coords[0]), y: Number(coords[1]) };
+  return mark.head?.[1] ?? flowPathEnd(mark.centerline)!.tip;
 }
 
 function overlaps(a: Rect, b: Rect): boolean {
@@ -91,9 +88,13 @@ function labelBesideFlow({
   path = `M ${reversed ? 100 : 24} ${y} L ${reversed ? 24 : 100} ${y}`,
   width = 16,
   startWidth = width / 4,
+  arrow = false,
   outline,
   malformedRecipe,
   boxOnMap = { x: 20 + 4 / k, y: 25 / k },
+  viewportWidth = 180,
+  labelWidth = 20,
+  labelHeight = 10,
 }: {
   k?: number;
   bundled?: boolean;
@@ -102,21 +103,24 @@ function labelBesideFlow({
   reversed?: boolean;
   width?: number;
   startWidth?: number;
+  arrow?: boolean;
   outline?: 'legacy' | 'malformed';
   malformedRecipe?: 'path' | 'width';
   boxOnMap?: { x: number; y: number };
+  viewportWidth?: number;
+  labelWidth?: number;
+  labelHeight?: number;
 }) {
   const start = reversed ? 100 : 24;
   const end = reversed ? 24 : 100;
   const obstacle = captureGeoLineLabelGeometry({
     type: 'map-line',
     key: 'obstacle',
-    path,
     centerline: path,
-    ...flowShapeFromPath(path, { width, startWidth, arrow: false }),
+    ...flowShapeFromPath(path, { width, startWidth, arrow }),
     startWidth,
     strokeWidth: width,
-    arrow: false,
+    arrow,
     bundled,
     x1: start,
     y1: y,
@@ -135,10 +139,11 @@ function labelBesideFlow({
   // own zero-width line is provided in the older serialized layout format.
   const tx = 24 - boxOnMap.x * k;
   const ty = 25 - boxOnMap.y * k;
-  const tip = { x: (20 - tx) / k, y: (30 - ty) / k };
-  const block = { width: 20, height: 10, lines: [] };
+  const anchorY = 25 + labelHeight / 2;
+  const tip = { x: (20 - tx) / k, y: (anchorY - ty) / k };
+  const block = { width: labelWidth, height: labelHeight, lines: [] };
   const input: GeoLabelsInput = {
-    viewport: { x: 0, y: 24.99, width: 180, height: 10.02 },
+    viewport: { x: 0, y: 24.99, width: viewportWidth, height: labelHeight + 0.02 },
     obstacles: [],
     geometries: [],
     noteSlots: [],
@@ -191,8 +196,8 @@ function labelBesideFlow({
     labels: [
       {
         id: 'line:label',
-        anchor: { x: 20, y: 30 },
-        bounds: { x: 24, y: 25, width: 20, height: 10 },
+        anchor: { x: 20, y: anchorY },
+        bounds: { x: 24, y: 25, width: labelWidth, height: labelHeight },
         block,
       },
     ],
@@ -210,6 +215,28 @@ it('places a label beside the tapered origin and rejects the same box beside the
   const body = labelBesideFlow({ y: 40, reversed: true });
   expect(origin.result).toEqual(origin.visible);
   expect(body.result).toEqual(body.hidden);
+});
+
+it.each(
+  [330, 360, 680].flatMap((viewportWidth) =>
+    [12, 14].map((axisTick) => ({ viewportWidth, axisTick })),
+  ),
+)('rejects the preferred label box when only the integrated head reaches it at $viewportWidth px with $axisTick px ticks', ({
+  viewportWidth,
+  axisTick,
+}) => {
+  const line = {
+    y: 32 + axisTick,
+    width: 8,
+    boxOnMap: { x: 80, y: 25 },
+    viewportWidth,
+    labelHeight: axisTick,
+    labelWidth: estimateTextWidth('Label', axisTick, 400),
+  };
+  const body = labelBesideFlow(line);
+  const arrow = labelBesideFlow({ ...line, arrow: true });
+  expect(body.result).toEqual(body.visible);
+  expect(arrow.result).toEqual(arrow.hidden);
 });
 
 it('uses the flat end of an arrowless flow where the legacy round cap would block a label', () => {
@@ -322,11 +349,11 @@ it.each(
   }
 });
 
-it('takes the flow label obstacle from the filled head even when the legacy arrow differs', () => {
+it('anchors the flow label and its clearance to the integrated head', () => {
   const { lineMarks } = compileGeoMap(stateSpec, options);
   const mark = lineMarks.find(({ key }) => key === 'California|Texas')!;
   const [left, end, right] = mark.head!;
-  const geometry = captureGeoLineLabelGeometry({ ...mark, arrowPath: 'M 0 0 L 1 1 L 2 2 Z' });
+  const geometry = captureGeoLineLabelGeometry(mark);
   expect({ tip: geometry.tip, corners: geometry.headCorners }).toEqual({
     tip: end,
     corners: [left, right],
@@ -942,9 +969,14 @@ it('keeps a region label clear of an arrow whose text is null', () => {
   const [mark] = layout.lineMarks;
   const labels = layout.labels!.initialOverlay.labels;
   expect(labels.map(({ id }) => id)).toEqual(['feature:frame']);
-  expect(distanceToBox(tip(mark), labels[0].bounds)).toBeGreaterThan(
-    arrowheadSize(mark.strokeWidth),
-  );
+  const head = mark.head!;
+  expect(
+    Math.min(
+      ...head.map((point, i) =>
+        segmentBoxGap(point, head[(i + 1) % head.length], labels[0].bounds),
+      ),
+    ),
+  ).toBeGreaterThan(1);
 });
 
 it('keeps the fallback note while hiding its marker over a painted flow head', () => {

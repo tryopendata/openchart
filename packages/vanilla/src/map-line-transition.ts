@@ -17,9 +17,10 @@
 import type { GeoMapLayout, GeoMapLineMark } from '@opendata-ai/openchart-core';
 import { cubicPath, flowShapeFromPath, type ScreenPoint } from '@opendata-ai/openchart-engine';
 import { interpolate, interpolateRgb } from 'd3-interpolate';
+import { lineOutlineZoom, MAX_ANIMATED_FLOW_LINES, registerLineExitOutline } from './map-camera';
 import { LINE_CASING_WIDTH, lineCasingFor } from './map-lines';
 import { findGeoViewScene } from './map-view-renderer';
-import { type ElementTween, makeGhost, retainTweenFill } from './motion/element-tween';
+import { type ElementTween, makeGhost, numAttr, retainTweenFill } from './motion/element-tween';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Minimum interpolated destination width (guards spring undershoot past zero). */
@@ -33,7 +34,7 @@ interface DrawnLineState {
   cubic: CubicPoints;
   strokeWidth: number;
   startWidth: number;
-  bundled: boolean;
+  counterScale: number;
   arrow: boolean;
 }
 
@@ -51,6 +52,8 @@ export interface MapLineSnapshot {
   casingEl: Element | null;
   /** Outline as painted, including any camera change since the last tween frame. */
   shape: string;
+  /** Camera zoom used when writing the captured outline. */
+  outlineZoom: number;
   /** Group `opacity` attribute as drawn (e.g. mid-enter fade). */
   opacity: string | null;
   /** Casing `opacity` attribute as drawn when the casing lives outside `el`. */
@@ -232,6 +235,7 @@ export function captureLineSnapshot(svg: SVGElement | null): MapLineTransitionSn
       el,
       casingEl,
       shape,
+      outlineZoom: numAttr(el, 'data-line-zoom') ?? 1,
       opacity: el.getAttribute('opacity'),
       casingOpacity: casingEl?.getAttribute('opacity') ?? null,
       fill: activeLineFills.get(el),
@@ -391,29 +395,31 @@ function synthesizeExitGhosts(
 }
 
 /** Exit geometry stays frozen in map coordinates, with screen-sized widths. */
-function syncExitZoom(
+function registerExitZoom(
   ghosts: LineGhosts,
   mark: GeoMapLineMark,
   before: MapLineSnapshot | undefined,
-): () => void {
+): void {
   const drawn = before?.drawn;
   const centerline = drawn ? cubicPath(drawn.cubic) : mark.centerline;
   const width = drawn?.strokeWidth ?? mark.strokeWidth;
   const startWidth = drawn?.startWidth ?? mark.startWidth;
   const arrow = drawn?.arrow ?? mark.arrow;
-  const bundled = drawn?.bundled ?? mark.bundled;
-  let lastZoom = cameraZoomOf(before?.el ?? ghosts.ghost);
-  return () => {
-    const zoom = cameraZoomOf(ghosts.ghost);
+  const counterScale = drawn?.counterScale ?? (mark.bundled ? 0 : 1);
+  if (counterScale === 0) return;
+  let lastZoom = before?.outlineZoom ?? cameraZoomOf(ghosts.ghost);
+  registerLineExitOutline(ghosts.ghost, (zoom) => {
     if (zoom === lastZoom) return;
     lastZoom = zoom;
-    if (!bundled) {
-      const { shape } = flowShapeFromPath(centerline, { width, startWidth, arrow, scale: zoom });
-      ghosts.body?.setAttribute('d', shape);
-      ghosts.casing?.setAttribute('d', shape);
-    }
-    ghosts.casing?.setAttribute('stroke-width', String(LINE_CASING_WIDTH / zoom));
-  };
+    const { shape } = flowShapeFromPath(centerline, {
+      width,
+      startWidth,
+      arrow,
+      scale: 1 + (zoom - 1) * counterScale,
+    });
+    ghosts.body?.setAttribute('d', shape);
+    ghosts.casing?.setAttribute('d', shape);
+  });
 }
 
 function outlineAtZoom(mark: GeoMapLineMark, zoom: number): string {
@@ -434,14 +440,19 @@ function writeCameraGeometry(
   width: number,
   startWidth: number,
   arrow: boolean,
-  bundled: boolean,
+  counterScale: number,
 ): void {
   group.setAttribute('data-width', String(width));
   group.setAttribute('data-start-width', String(startWidth));
   if (arrow) group.setAttribute('data-arrow', 'true');
   else group.removeAttribute('data-arrow');
-  if (bundled) group.setAttribute('data-bundled', 'true');
+  if (counterScale === 0) group.setAttribute('data-bundled', 'true');
   else group.removeAttribute('data-bundled');
+  if (counterScale > 0 && counterScale < 1) {
+    group.setAttribute('data-line-counter-scale', String(counterScale));
+  } else {
+    group.removeAttribute('data-line-counter-scale');
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -470,6 +481,8 @@ export function buildLineTweens(
   }
 
   const lineGroups = indexLineGroups(root);
+  const survivingTweens: ElementTween[] = [];
+  let movingOutlines = 0;
   for (const [scopedKey, nextEntry] of nextMarks) {
     const lineGroup = lineGroups.get(scopedKey);
     if (!lineGroup) continue;
@@ -528,8 +541,8 @@ export function buildLineTweens(
 
     const hitPath = lineGroup.querySelector('.oc-map-line-hit');
 
-    const fromBundled = drawn?.bundled ?? Boolean(prevMark.bundled);
-    const toBundled = Boolean(nextMark.bundled);
+    const fromCounterScale = drawn?.counterScale ?? (prevMark.bundled ? 0 : 1);
+    const toCounterScale = nextMark.bundled ? 0 : 1;
     const fromArrow = drawn?.arrow ?? Boolean(prevMark.arrow);
     const arrow = Boolean(nextMark.arrow);
 
@@ -537,51 +550,66 @@ export function buildLineTweens(
       !cubicsEqual(fromCubic, toCubic) ||
       fromWidth !== toWidth ||
       fromStartWidth !== toStartWidth ||
-      fromBundled !== toBundled ||
+      fromCounterScale !== toCounterScale ||
       fromArrow !== arrow;
 
     if (geometryChanged) {
+      movingOutlines++;
       const alsoHold: Element[] = [bodyPath];
       if (casingPath) alsoHold.push(casingPath);
       if (hitPath) alsoHold.push(hitPath);
 
-      tweens.push({
+      survivingTweens.push({
         kind: 'custom',
         el: lineGroup,
         alsoHold,
         apply(p) {
-          const cubic = interpolateCubic(fromCubic, toCubic, p);
+          const cubic = p === 1 ? toCubic : interpolateCubic(fromCubic, toCubic, p);
           const sampledWidth = fromWidth + (toWidth - fromWidth) * p;
-          const width = sampledWidth > 0 ? sampledWidth : MIN_TWEEN_WIDTH;
-          const startWidth = Math.max(0, fromStartWidth + (toStartWidth - fromStartWidth) * p);
-          const k = cameraZoomOf(lineGroup);
-          const centerline = cubicPath(cubic);
-          // Arrow and bundling are discrete camera policies. Keep the source
-          // policies until settlement so camera and tween draw the same outline.
-          const { shape } = flowShapeFromPath(centerline, {
-            width,
-            startWidth,
-            arrow: fromArrow,
-            scale: fromBundled ? 1 : k,
-          });
+          const width = p === 1 ? toWidth : sampledWidth > 0 ? sampledWidth : MIN_TWEEN_WIDTH;
+          const startWidth =
+            p === 1
+              ? toStartWidth
+              : Math.max(0, fromStartWidth + (toStartWidth - fromStartWidth) * p);
+          const opening = p === 0 && !activeLineStates.has(lineGroup) ? before : undefined;
+          const k = opening?.outlineZoom ?? lineOutlineZoom(lineGroup, cameraZoomOf(lineGroup));
+          const centerline = p === 1 ? nextMark.centerline : cubicPath(cubic);
+          const counterScale = Math.max(
+            0,
+            Math.min(1, fromCounterScale + (toCounterScale - fromCounterScale) * p),
+          );
+          const showArrow = p === 1 ? arrow : fromArrow;
+          const shape =
+            opening?.shape ??
+            (p === 1
+              ? outlineAtZoom(nextMark, k)
+              : flowShapeFromPath(centerline, {
+                  width,
+                  startWidth,
+                  arrow: showArrow,
+                  scale: 1 + (k - 1) * counterScale,
+                }).shape);
+          lineGroup.setAttribute('data-line-zoom', String(k));
           hitPath?.setAttribute('d', centerline);
-          writeCameraGeometry(lineGroup, width, startWidth, fromArrow, fromBundled);
+          writeCameraGeometry(lineGroup, width, startWidth, showArrow, counterScale);
           bodyPath.setAttribute('d', shape);
           casingPath?.setAttribute('d', shape);
           activeLineStates.set(lineGroup, {
             cubic,
             strokeWidth: width,
             startWidth,
-            bundled: fromBundled,
-            arrow: fromArrow,
+            counterScale,
+            arrow: showArrow,
           });
         },
         final() {
-          const finalShape = outlineAtZoom(nextMark, cameraZoomOf(lineGroup));
+          const k = lineOutlineZoom(lineGroup, cameraZoomOf(lineGroup));
+          const finalShape = outlineAtZoom(nextMark, k);
+          lineGroup.setAttribute('data-line-zoom', String(k));
           bodyPath.setAttribute('d', finalShape);
           casingPath?.setAttribute('d', finalShape);
           hitPath?.setAttribute('d', nextMark.centerline);
-          writeCameraGeometry(lineGroup, toWidth, toStartWidth, arrow, toBundled);
+          writeCameraGeometry(lineGroup, toWidth, toStartWidth, arrow, toCounterScale);
           activeLineStates.delete(lineGroup);
         },
       });
@@ -596,7 +624,7 @@ export function buildLineTweens(
     if (fromColor && toColor && fromColor !== toColor) {
       const interp = fillInterpolator(fromColor, toColor);
       if (interp) {
-        tweens.push({
+        survivingTweens.push({
           kind: 'custom',
           el: lineGroup,
           alsoHold: [bodyPath],
@@ -613,7 +641,7 @@ export function buildLineTweens(
       } else {
         // Hold the source paint, including old SVG defs, until the tween settles.
         let releaseFill: (() => void) | undefined;
-        tweens.push({
+        survivingTweens.push({
           kind: 'custom',
           el: lineGroup,
           alsoHold: [bodyPath],
@@ -632,6 +660,12 @@ export function buildLineTweens(
     }
   }
 
+  // Dense updates already have their final marks on the SVG. Keep the
+  // enter/exit fades, and leave the expensive surviving outlines settled.
+  if (movingOutlines <= MAX_ANIMATED_FLOW_LINES) {
+    for (const tween of survivingTweens) tweens.push(tween);
+  }
+
   // Exiting lines: clone body (and separate casing when in a shared layer) as ghosts.
   for (const [scopedKey, prevEntry] of prevMarks) {
     if (nextMarks.has(scopedKey)) continue;
@@ -644,11 +678,11 @@ export function buildLineTweens(
         ? undefined
         : synthesizeExitGhosts(prevEntry.mark, parents, root.ownerDocument);
     if (ghosts) {
+      registerExitZoom(ghosts, prevEntry.mark, before);
       tweens.push({
         kind: 'exit',
         ghost: ghosts.ghost,
         paired: ghosts.casing,
-        onFrame: syncExitZoom(ghosts, prevEntry.mark, before),
       });
     }
   }
