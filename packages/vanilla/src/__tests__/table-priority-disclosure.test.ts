@@ -116,13 +116,14 @@ describe('priority table row disclosures', () => {
   });
 
   it('reopens on the rebuilt row after a width change re-renders the table', () => {
-    const size = { height: 200 };
+    const size = { height: 200, width: 320 };
     const container = narrowContainer(size);
     const table = createTable(container, spec);
     fireResize(container, 320, 200);
     vi.advanceTimersByTime(200);
 
     openFirstDisclosure(container);
+    size.width = 330;
     fireResize(container, 330, 200);
     vi.advanceTimersByTime(200);
 

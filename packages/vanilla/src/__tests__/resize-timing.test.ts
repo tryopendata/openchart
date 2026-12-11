@@ -13,6 +13,7 @@
  * observer callback synchronously.
  */
 
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAutoHeightContainer, createContainer } from '../__test-fixtures__/dom';
 import { lineSpec, longChromeLineSpec } from '../__test-fixtures__/specs';
@@ -91,6 +92,12 @@ describe('chart resize timing', () => {
   });
 
   it('coalesces a rapid burst of resize events into a single render', async () => {
+    let width = 600;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    Object.defineProperty(container, 'getBoundingClientRect', {
+      value: () => ({ width, height: 400, x: 0, y: 0, left: 0, top: 0, right: width, bottom: 400 }),
+    });
     const chart = createChart(container, lineSpec);
     const initialSvg = container.querySelector('svg');
     expect(initialSvg).not.toBeNull();
@@ -98,10 +105,14 @@ describe('chart resize timing', () => {
     // Observable resize contract: the final viewport is used once and the
     // retained root never disappears during a burst.
     const initialGeneration = Number(container.dataset.ocRenderGen);
-    for (let i = 0; i < 20; i++) fireResize(container, 600 + i, 400);
+    for (let i = 1; i <= 20; i++) {
+      width = 600 + i;
+      fireResize(container, width, 400);
+    }
     expect(Number(container.dataset.ocRenderGen)).toBe(initialGeneration);
     await vi.runAllTimersAsync();
     expect(Number(container.dataset.ocRenderGen)).toBe(initialGeneration + 1);
+    expect(chart.layout.dimensions.width).toBe(620);
     expect(container.querySelector('svg')).toBe(initialSvg);
 
     chart.destroy();
@@ -197,16 +208,45 @@ describe('chart resize timing', () => {
       chart.destroy();
     });
 
+    it('keeps auto height after an update renders a new height inside the debounce (#209)', async () => {
+      const autoContainer = createAutoHeightContainer(768);
+      const auto: ChartSpec = { ...longChromeLineSpec, animation: false };
+      const chart = createChart(autoContainer, auto);
+      const svgHeight = () => autoContainer.querySelector('svg')?.style.height;
+      const autoHeight = chart.layout.dimensions.height;
+      expect(autoHeight).toBeGreaterThan(400);
+      fireResize(autoContainer, 768, autoHeight);
+      await vi.runAllTimersAsync();
+
+      // The browser reports the 534 render, and the 16 ms delivery is queued.
+      chart.update({ ...auto, height: 534 });
+      fireResize(autoContainer, 768, 534);
+      // A second explicit height renders before that delivery fires, as a
+      // drag does every frame.
+      chart.update({ ...auto, height: 594 });
+      vi.advanceTimersByTime(16);
+
+      chart.update(auto);
+      expect([chart.layout.dimensions.height, svgHeight()]).toEqual([
+        autoHeight,
+        `${autoHeight}px`,
+      ]);
+      chart.destroy();
+    });
+
     it('still re-renders when the width changes', async () => {
-      const autoContainer = createAutoHeightContainer(390);
+      let width = 390;
+      const autoContainer = createAutoHeightContainer(() => width);
       const chart = createChart(autoContainer, longChromeLineSpec);
 
       const grownHeight = chart.layout.dimensions.height;
       const genBefore = autoContainer.dataset.ocRenderGen;
 
+      width = 340;
       fireResize(autoContainer, 340, grownHeight);
       await vi.runAllTimersAsync();
       expect(autoContainer.dataset.ocRenderGen).not.toBe(genBefore);
+      expect(chart.layout.dimensions.width).toBe(340);
 
       chart.destroy();
     });
