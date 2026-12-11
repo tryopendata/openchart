@@ -38,6 +38,7 @@ import { buildPatternDefs, resolvePatternFill } from './pattern-utils';
 import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement } from './renderers/chrome';
 import { renderLegend, renderMapPointLegend } from './renderers/legend';
+import { renderLineSizeLegend } from './renderers/line-size-legend';
 import { resolvedSurface, stampThemeProperties } from './theme-tokens';
 
 // Above this count, skip per-feature CSS fill animations (not GPU-compositable)
@@ -86,6 +87,34 @@ function legendBackdrop(theme: GeoMapLayout['theme'], alpha = LEGEND_BACKDROP_AL
 function setAttrs(el: SVGElement, attrs: Record<string, string | number>): void {
   for (const [key, value] of Object.entries(attrs)) {
     el.setAttribute(key, String(value));
+  }
+}
+
+function appendSizeLegendBackdrop(
+  svg: SVGElement,
+  layout: GeoMapLayout,
+  bounds: GeoMapLayout['area'],
+  overMarks: boolean | undefined,
+  ctx: RenderContext,
+): void {
+  if (
+    bounds.x < layout.area.x + layout.area.width &&
+    bounds.y < layout.area.y + layout.area.height
+  ) {
+    const pad = 10;
+    const bg = createSVGElement('rect', ctx.factory);
+    setAttrs(bg, {
+      x: bounds.x - pad,
+      y: bounds.y - pad,
+      width: bounds.width + pad * 2,
+      height: bounds.height + pad * 2,
+      rx: 6,
+      fill: legendBackdrop(
+        layout.theme,
+        overMarks ? COVERING_BACKDROP_ALPHA : LEGEND_BACKDROP_ALPHA,
+      ),
+    });
+    svg.appendChild(bg);
   }
 }
 
@@ -509,6 +538,9 @@ export function renderMapGraphic(
       layout.pointContinuousLegend,
       layout.pointCategoricalLegend,
       layout.pointSizeLegend,
+      layout.lineContinuousLegend,
+      layout.lineCategoricalLegend,
+      layout.lineSizeLegend,
     ].some(
       (legend) =>
         legend?.position === 'right' ||
@@ -598,48 +630,53 @@ export function renderMapGraphic(
     );
   }
 
-  // Render point legends with a semi-transparent background so they read
-  // clearly over map geography (e.g. AK/HI insets in Albers USA).
-  for (const ptLegend of [layout.pointContinuousLegend, layout.pointCategoricalLegend]) {
-    if (!ptLegend) continue;
-    if (ptLegend.position === 'top-left') {
+  // Render point and line color legends with a semi-transparent background so
+  // they read clearly over map geography (e.g. AK/HI insets in Albers USA).
+  for (const overlayLegend of [
+    layout.pointContinuousLegend,
+    layout.pointCategoricalLegend,
+    layout.lineContinuousLegend,
+    layout.lineCategoricalLegend,
+  ]) {
+    if (!overlayLegend) continue;
+    if (overlayLegend.position === 'top-left') {
       const bg = createSVGElement('rect', ctx.factory);
       setAttrs(bg, {
-        x: ptLegend.bounds.x - 10,
-        y: ptLegend.bounds.y - 8,
-        width: ptLegend.bounds.width + 20,
-        height: ptLegend.bounds.height + 16,
+        x: overlayLegend.bounds.x - 10,
+        y: overlayLegend.bounds.y - 8,
+        width: overlayLegend.bounds.width + 20,
+        height: overlayLegend.bounds.height + 16,
         rx: 4,
         fill: legendBackdrop(layout.theme),
       });
       svg.appendChild(bg);
     }
-    renderMapPointLegend(svg, ptLegend, ctx);
+    renderMapPointLegend(svg, overlayLegend, ctx);
   }
 
   // Point size key: symbols bottom-right, on the same backdrop treatment
   // as the point color legend so it stays readable over geography.
   if (layout.pointSizeLegend) {
-    const sizeLegend = layout.pointSizeLegend;
-    const pad = 10;
-    const bg = createSVGElement('rect', ctx.factory);
-    setAttrs(bg, {
-      x: sizeLegend.bounds.x - pad,
-      y: sizeLegend.bounds.y - pad,
-      width: sizeLegend.bounds.width + pad * 2,
-      height: sizeLegend.bounds.height + pad * 2,
-      rx: 6,
-      fill: legendBackdrop(
-        layout.theme,
-        sizeLegend.overMarks ? COVERING_BACKDROP_ALPHA : LEGEND_BACKDROP_ALPHA,
-      ),
-    });
-    if (
-      sizeLegend.bounds.x < layout.area.x + layout.area.width &&
-      sizeLegend.bounds.y < layout.area.y + layout.area.height
-    )
-      svg.appendChild(bg);
-    renderMapPointLegend(svg, sizeLegend, ctx);
+    appendSizeLegendBackdrop(
+      svg,
+      layout,
+      layout.pointSizeLegend.bounds,
+      layout.pointSizeLegend.overMarks,
+      ctx,
+    );
+    renderMapPointLegend(svg, layout.pointSizeLegend, ctx);
+  }
+
+  // Line width key: sample strokes with the same backdrop treatment as the point size key.
+  if (layout.lineSizeLegend) {
+    appendSizeLegendBackdrop(
+      svg,
+      layout,
+      layout.lineSizeLegend.bounds,
+      layout.lineSizeLegend.overMarks,
+      ctx,
+    );
+    renderLineSizeLegend(svg, layout.lineSizeLegend, ctx);
   }
 
   // Render watermark
@@ -658,9 +695,15 @@ export function renderMapGraphic(
       : undefined;
   if (overlay) renderGeoLabelOverlay(svg, layout, overlay, ctx);
   renderStaticGeoColorKeys(svg, layout, ctx);
-  const navigable =
-    isGraphicNavigable(ctx, a11y.hidden) &&
-    (layout.views || features.length || layout.pointMarks.length);
+  const hasNavigableMarks = layout.views
+    ? layout.views.some(
+        (view) =>
+          view.features.length > 0 ||
+          view.pointMarks.length > 0 ||
+          (view.lineMarks?.length ?? 0) > 0,
+      )
+    : features.length > 0 || layout.pointMarks.length > 0 || (layout.lineMarks?.length ?? 0) > 0;
+  const navigable = isGraphicNavigable(ctx, a11y.hidden) && hasNavigableMarks;
   // Keep the chrome above the camera, including during zoom.
   const graphic = wrapGraphic(svg, ctx, {
     label: a11y.altText,
