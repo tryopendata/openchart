@@ -3392,14 +3392,14 @@ export interface GeoMapLinesLayer {
   feature?: EncodingChannel;
   /** Region id for the end. */
   feature2?: EncodingChannel;
-  /** Quantitative stroke width. Linear from zero, 1 to 12 px by default; keyed by a line width legend. */
+  /** Quantitative stroke width. Linear from zero, 1 to 10 px by default; keyed by a line width legend. */
   size?: EncodingChannel;
   /**
    * Stroke color: a nominal or quantitative channel on its own scale, or
    * `{ value: '#c00' }` for one fixed color with no color key.
    */
   color?: EncodingChannel | { value: string };
-  /** Stable id for events and update tweens. Defaults to start, end and row index. */
+  /** Stable id for events and update tweens. Defaults to `start|end` (the two endpoints), with `#2`, `#3`, ... added to repeats. */
   key?: EncodingChannel;
   /**
    * Path shape. `'arc'` (default) bows each line to the left of its direction

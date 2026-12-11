@@ -419,7 +419,7 @@ export const galleryEntries: readonly WallEntry[] = [
     keepKey: true,
     title: "Texas was the top destination for California movers",
     description:
-      "IRS data puts the California-to-Texas move at about 82,481 people in 2022–23. Flow width shows volume among the 15 largest interstate moves.",
+      "IRS data puts the California-to-Texas move at 82,481 people in 2022–23. Flow width shows volume among the 15 largest interstate moves.",
     docs: "/docs/maps/flow-map/",
     ladle: "maps--flow-lines#migration-flows",
   },

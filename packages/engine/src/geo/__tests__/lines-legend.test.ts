@@ -163,7 +163,7 @@ it.each(['nominal', 'ordinal'] as const)('keys %s stroke colors in the views lay
     ['Domestic', '#165582'],
   ]);
   expect(key.bounds.y).toBeLessThan(layout.area.y);
-  expect(layout.lineSizeLegend?.stroke).toBe(layout.theme.colors.text);
+  expect(layout.lineSizeLegend?.stroke).toBe(layout.theme.colors.neutral[400]);
 });
 
 const quantitativeLineColor = {

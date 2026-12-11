@@ -2362,9 +2362,10 @@ function compileGeoMapImpl(
         type: 'line-size',
         position: sizePosition,
         bounds: { x: placement.x, y: placement.y, width, height },
+        // Flows colored by data get a neutral sample, matching the circle size key.
         stroke:
           lines?.color && !('value' in lines.color)
-            ? theme.colors.text
+            ? theme.colors.neutral[400]
             : lineColor?.kind === 'fixed'
               ? lineColor.color
               : theme.colors.text,

@@ -17120,7 +17120,7 @@
         },
         "size": {
           "$ref": "#/definitions/EncodingChannel",
-          "description": "Quantitative stroke width. Linear from zero, 1 to 12 px by default; keyed by a line width legend."
+          "description": "Quantitative stroke width. Linear from zero, 1 to 10 px by default; keyed by a line width legend."
         },
         "color": {
           "anyOf": [
@@ -17144,7 +17144,7 @@
         },
         "key": {
           "$ref": "#/definitions/EncodingChannel",
-          "description": "Stable id for events and update tweens. Defaults to start, end and row index."
+          "description": "Stable id for events and update tweens. Defaults to `start|end` (the two endpoints), with `#2`, `#3`, ... added to repeats."
         },
         "curve": {
           "$ref": "#/definitions/GeoMapLineCurve",
