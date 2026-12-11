@@ -35,7 +35,6 @@ import {
 } from './line-ends';
 import {
   arcCubic,
-  arcLineGeometry,
   arrowheadSize,
   cubicLineGeometry,
   greatCircleLineGeometry,
@@ -384,9 +383,7 @@ export function placeLineMarks(
     const arrow = layer.arrow === true ? { strokeWidth } : null;
     const cubic = cubics?.[index];
     let geometry: LinePathGeometry | null;
-    if (cubic?.bundled) {
-      geometry = cubicLineGeometry(...cubic.cubic, arrow);
-    } else if (projectGreatCircle && origin && destination) {
+    if (projectGreatCircle && origin && destination) {
       // The compiled mark needs both endpoints. Its interior can be clipped.
       geometry =
         projectGreatCircle(origin) && projectGreatCircle(destination)
@@ -396,7 +393,7 @@ export function placeLineMarks(
       geometry =
         curve === 'straight'
           ? straightLineGeometry(start, end, arrow)
-          : arcLineGeometry(start, end, arrow);
+          : cubicLineGeometry(...(cubic?.cubic ?? arcCubic(start, end)), arrow);
     }
     if (!geometry || !Number.isFinite(geometry.length)) {
       dropped.add(key);
@@ -415,6 +412,7 @@ export function placeLineMarks(
       y2: b.y,
       stroke: paint(row),
       strokeWidth,
+      ...(cubic?.bundled ? { bundled: true } : {}),
       strokeOpacity: layer.opacity ?? 0.85,
       casing,
       aria: { label: size === undefined ? label : `${label}: ${formatSize(size)}` },
@@ -457,25 +455,20 @@ interface EdgeInsets {
 }
 
 function bundleFitAllowance(mark: GeoMapLineMark) {
-  if (mark.curve !== 'arc' || !mark.cubic) return undefined;
+  if (!mark.bundled || !mark.cubic) return undefined;
   const a = { x: mark.x1, y: mark.y1 };
   const b = { x: mark.x2, y: mark.y2 };
   const { start, end } = gappedLineEnds(a, b, Math.hypot(b.x - a.x, b.y - a.y));
   const plain = arcCubic(start, end);
-  const offsets = mark.cubic.map((point, i) =>
-    Math.hypot(point.x - plain[i].x, point.y - plain[i].y),
-  );
-  if (offsets.every((distance) => distance <= 1e-7)) return undefined;
   // A shorter projected chord can leave the bundle after fitting. Reserve
   // room for that arc as well as the pixel-sized offsets of the current trunk.
-  const arc = arcLineGeometry(
-    start,
-    end,
+  const arc = cubicLineGeometry(
+    ...plain,
     mark.arrowPath ? { strokeWidth: mark.strokeWidth } : null,
   );
   return {
     bounds: lineMarkBounds({ ...mark, ...arc, arrowPath: arc.arrowPath }),
-    offset: Math.max(offsets[0], offsets[3]),
+    offset: Math.hypot(mark.cubic[0].x - start.x, mark.cubic[0].y - start.y),
   };
 }
 

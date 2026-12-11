@@ -3410,7 +3410,7 @@ export interface GeoMapLinesLayer {
   /** Draw an arrowhead at the end of each line. Default false. */
   arrow?: boolean;
   /**
-   * Merge lines that leave one place (or reach one place) in similar
+   * Merge lines that leave one place in similar
    * directions into a shared trunk as wide as their combined strokes, which
    * then fans out. Arcs only: other curves draw unbundled with a
    * `LINE_BUNDLE_IGNORED` warning. Default false.

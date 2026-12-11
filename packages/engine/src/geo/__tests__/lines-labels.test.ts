@@ -1,10 +1,10 @@
-import type { GeoMapLineMark, GeoMapSpec, Rect } from '@opendata-ai/openchart-core';
+import type { GeoMapLineMark, GeoMapSpec, Point, Rect } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { expect, it } from 'vitest';
 import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap, compileGeoMapFrame } from '../compile-geo-map';
 import { arrowheadSize } from '../line-geometry';
 import { resolveGeoOverlay } from '../overlay-layout';
 
@@ -19,11 +19,16 @@ const stateSpec = {
   encoding: {},
   lines: {
     data: irsStateFlows.data,
-    feature: nominal('from'),
-    feature2: nominal('to'),
-    size: people,
+    feature: { ...nominal('from'), title: 'From' },
+    feature2: { ...nominal('to'), title: 'To' },
+    size: { ...people, title: 'People' },
     text: people,
     arrow: true,
+  },
+  chrome: {
+    title: "California's Biggest Exodus Heads to Texas",
+    subtitle: `The 15 largest state-to-state moves, IRS filing year ${irsStateFlows.year}. Line width shows people moving.`,
+    source: irsStateFlows.source,
   },
 } satisfies GeoMapSpec;
 
@@ -45,6 +50,15 @@ function distanceToBox(point: { x: number; y: number }, box: Rect): number {
   );
 }
 
+function headVertices(mark: GeoMapLineMark): Point[] {
+  const [, x, y, , x1, y1, , x2, y2] = mark.arrowPath!.split(' ').map(Number);
+  return [
+    { x, y },
+    { x: x1, y: y1 },
+    { x: x2, y: y2 },
+  ];
+}
+
 function inventoryEntry(key: string, text: string, visible = true) {
   return {
     id: `line:${key}`,
@@ -56,42 +70,33 @@ function inventoryEntry(key: string, text: string, visible = true) {
   };
 }
 
-it('labels IRS flows beside their arrow tips and clears every arrowhead', () => {
-  const layout = compileGeoMap(stateSpec, options);
-  const overlay = layout.labels!.initialOverlay;
-  const key = 'California|Texas';
-  const texas = layout.lineMarks.find((line) => line.key === key)!;
-  const texasLabel = overlay.labels.find((label) => label.id === `line:${key}`)!;
-  expect(texasLabel.block.lines.map(({ text }) => text)).toEqual(['82,481']);
-  expect(distanceToBox(tip(texas), texasLabel.bounds)).toBeLessThan(35);
-  expect(texasLabel.anchor).toEqual(tip(texas));
-  expect(overlay.inventory.find(({ id }) => id === texasLabel.id)).toEqual(
-    inventoryEntry(key, '82,481'),
-  );
-  for (const label of overlay.labels) {
-    for (const line of layout.lineMarks) {
-      const radius = line.arrowPath ? arrowheadSize(line.strokeWidth) : line.strokeWidth;
-      expect(distanceToBox(tip(line), label.bounds), `${label.id} vs ${line.key}`).toBeGreaterThan(
-        radius,
-      );
-    }
-  }
-});
-
 it.each(
   [330, 360, 680].flatMap((width) => [12, 14].map((axisTick) => ({ width, axisTick }))),
-)('keeps IRS label boxes separate and inside the map at $width, axisTick $axisTick', ({
+)('keeps bundled IRS labels at their own heads without leaders at $width, axisTick $axisTick', ({
   width,
   axisTick,
 }) => {
-  const layout = compileGeoMap(stateSpec, {
-    ...options,
-    width,
-    theme: { fonts: { sizes: { axisTick, small: axisTick } } },
-  });
-  const labels = layout.labels!.initialOverlay.labels;
-  expect(labels.map(({ id }) => id)).toContain('line:California|Texas');
-  for (const [index, { bounds }] of labels.entries()) {
+  const layout = compileGeoMap(
+    { ...stateSpec, lines: { ...stateSpec.lines, bundle: true } },
+    {
+      ...options,
+      width,
+      theme: { fonts: { sizes: { axisTick, small: axisTick } } },
+    },
+  );
+  const { labels, leaders, inventory } = layout.labels!.initialOverlay;
+  expect(leaders).toEqual([]);
+  const texas = labels.find(({ id }) => id === 'line:California|Texas');
+  expect(texas?.block.lines.map(({ text }) => text)).toEqual(['82,481']);
+  expect(inventory.find(({ id }) => id === texas?.id)).toEqual(
+    inventoryEntry('California|Texas', '82,481'),
+  );
+  for (const [index, { id, anchor, bounds }] of labels.entries()) {
+    const mark = layout.lineMarks.find(({ key }) => `line:${key}` === id)!;
+    expect(anchor).toEqual(tip(mark));
+    const gap = Math.min(...headVertices(mark).map((point) => distanceToBox(point, bounds)));
+    expect(gap, id).toBeGreaterThan(0);
+    expect(gap, id).toBeLessThanOrEqual(4);
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(layout.area.width);
@@ -153,12 +158,12 @@ function collisionSpec(priority = false, largePriority: unknown = 1): GeoMapSpec
       x: 50,
       y: 90,
       endX: 50,
-      endY: 10,
+      endY: 50,
       volume: 100,
       rank: largePriority,
       label: largeLabel,
     },
-    { id: 'small', x: 50, y: 90, endX: 50, endY: 10, volume: 1, rank: 2, label: smallLabel },
+    { id: 'small', x: 50, y: 90, endX: 50, endY: 50, volume: 1, rank: 2, label: smallLabel },
   ]);
   return {
     ...spec,
@@ -171,8 +176,8 @@ function collisionSpec(priority = false, largePriority: unknown = 1): GeoMapSpec
 }
 const collisionOptions = {
   width: 330,
-  height: 160,
-  // Only the centered position below the two arrowheads fits at this size.
+  height: 240,
+  // Both labels fit beyond their shared tip. There is no room to either side.
   theme: { fonts: { sizes: { small: 28 } } },
 };
 
@@ -263,9 +268,147 @@ it('labels the drawn end of a line without an arrow and favors the arriving dire
   const spec = planarSpec([{ id: 'east', x: 20, y: 50, endX: 50, endY: 50, label: 'East' }]);
   const layout = compileGeoMap({ ...spec, lines: { ...spec.lines!, arrow: false } }, options);
   const [mark] = layout.lineMarks;
-  const [label] = layout.labels!.initialOverlay.labels;
+  const {
+    labels: [label],
+    leaders,
+  } = layout.labels!.initialOverlay;
   expect(label.anchor).toEqual(tip(mark));
-  expect(label.bounds.x).toBeGreaterThan(tip(mark).x + mark.strokeWidth);
+  const radius = mark.strokeWidth / 2;
+  expect(label.bounds.x).toBeGreaterThan(label.anchor.x + radius);
+  expect(distanceToBox(label.anchor, label.bounds) - radius).toBeLessThanOrEqual(4);
+  expect(leaders).toEqual([]);
+});
+
+it('places a label beyond a wide diagonal round cap when the corner clears the stroke', () => {
+  const spec = planarSpec([
+    { id: 'southeast', x: 20, y: 20, endX: 50, endY: 50, label: 'Southeast', volume: 16 },
+  ]);
+  const layout = compileGeoMap(
+    {
+      ...spec,
+      lines: {
+        ...spec.lines!,
+        arrow: false,
+        size: { ...quantitative('volume'), scale: { range: [16, 16] }, legend: null },
+      },
+    },
+    options,
+  );
+  const [mark] = layout.lineMarks;
+  const { labels, leaders, inventory } = layout.labels!.initialOverlay;
+  expect(inventory).toEqual([inventoryEntry('southeast', 'Southeast')]);
+  expect(labels.map(({ id }) => id)).toEqual(['line:southeast']);
+  expect(leaders).toEqual([]);
+  const anchor = tip(mark);
+  const { bounds } = labels[0];
+  expect(bounds.x).toBeGreaterThan(anchor.x);
+  expect(bounds.y).toBeGreaterThan(anchor.y);
+  const gap = distanceToBox(anchor, bounds) - (mark.strokeWidth / 2 + 1);
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThanOrEqual(4);
+});
+
+it('keeps an arrowless bundled label outside its scaled stroke end at camera settle', () => {
+  const spec = planarSpec([
+    { id: 'east', x: 20, y: 45, endX: 70, endY: 50, label: 'East' },
+    { id: 'other', x: 20, y: 45, endX: 75, endY: 36, label: null },
+  ]);
+  const layout = compileGeoMap(
+    { ...spec, lines: { ...spec.lines!, arrow: false, bundle: true, curve: 'arc' } },
+    options,
+  );
+  const [mark] = layout.lineMarks;
+  expect([mark.key, mark.bundled]).toEqual(['east', true]);
+  const end = tip(mark);
+  const anchor = { x: layout.area.width / 2, y: layout.area.height / 2 };
+  const k = 4;
+  const overlay = resolveGeoOverlay(layout.labels!, {
+    k,
+    tx: anchor.x - end.x * k,
+    ty: anchor.y - end.y * k,
+  });
+  expect(overlay.labels.map(({ id }) => id)).toEqual(['line:east']);
+  expect(overlay.inventory).toEqual([inventoryEntry('east', 'East')]);
+  expect(overlay.leaders).toEqual([]);
+  const discRadius = (mark.strokeWidth / 2 + 1) * k;
+  const gap = distanceToBox(anchor, overlay.labels[0].bounds) - discRadius;
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThanOrEqual(4);
+});
+
+it('places a bundled arrow label beyond the painted casing at eight times zoom', () => {
+  const spec = planarSpec([
+    { id: 'east', x: 20, y: 45, endX: 70, endY: 50, label: 'East' },
+    { id: 'other', x: 20, y: 45, endX: 75, endY: 36, label: null },
+  ]);
+  const layout = compileGeoMap(
+    { ...spec, lines: { ...spec.lines!, bundle: true, curve: 'arc' } },
+    options,
+  );
+  const [mark] = layout.lineMarks;
+  expect([mark.key, mark.bundled]).toEqual(['east', true]);
+  const end = tip(mark);
+  const anchor = { x: layout.area.width / 2, y: layout.area.height / 2 };
+  const k = 8;
+  const { labels, leaders, inventory } = resolveGeoOverlay(layout.labels!, {
+    k,
+    tx: anchor.x - end.x * k,
+    ty: anchor.y - end.y * k,
+  });
+  expect(inventory).toEqual([inventoryEntry('east', 'East')]);
+  expect(labels.map(({ id }) => id)).toEqual(['line:east']);
+  expect(leaders).toEqual([]);
+  const gap = distanceToBox(anchor, labels[0].bounds) - k / 2;
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThanOrEqual(4);
+});
+
+it.each([
+  { description: 'an empty array', corners: [] },
+  { description: 'a null corner', corners: [null, { x: 1, y: 2 }] },
+  {
+    description: 'a nonnumeric corner',
+    corners: [
+      { x: '1', y: 2 },
+      { x: 2, y: 3 },
+    ],
+  },
+  { description: 'missing corners from an older layout', corners: undefined },
+])('uses the recorded head disc for $description in a serialized overlay', ({ corners }) => {
+  const spec = planarSpec([{ id: 'east', x: 20, y: 50, endX: 50, endY: 50, label: 'East' }]);
+  const layout = compileGeoMap(spec, options);
+  const payload = JSON.parse(JSON.stringify(layout.labels));
+  payload.lineGeometry[0].headCorners = corners;
+  const { labels, leaders, inventory } = resolveGeoOverlay(payload, { k: 1, tx: 0, ty: 0 });
+  expect(inventory).toEqual([inventoryEntry('east', 'East')]);
+  expect(labels.map(({ id }) => id)).toEqual(['line:east']);
+  expect(leaders).toEqual([]);
+  const gap =
+    distanceToBox(tip(layout.lineMarks[0]), labels[0].bounds) - payload.lineGeometry[0].headRadius;
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThanOrEqual(4);
+});
+
+it('keeps a flow with a blocked tip neighborhood only in the collision inventory', () => {
+  const spec = planarSpec([{ id: 'east', x: 20, y: 50, endX: 50, endY: 50, label: 'East' }]);
+  const layout = compileGeoMapFrame(spec, options);
+  const { x, y } = tip(layout.lineMarks[0]);
+  // The blocker covers the tip and both base corners with 4 px to spare.
+  // The wide legacy gap still leaves room for a label just outside it.
+  const result = resolveGeoOverlay(
+    {
+      ...layout.labels!,
+      obstacles: [{ x: x - 12, y: y - 8, width: 17, height: 16 }],
+    },
+    { k: 1, tx: 0, ty: 0 },
+  );
+  expect(result).toEqual({
+    labels: [],
+    leaders: [],
+    markers: [],
+    notes: [],
+    inventory: [inventoryEntry('east', 'East', false)],
+  });
 });
 
 it('chooses an alternative when another stroke crosses the preferred label position', () => {
@@ -297,8 +440,15 @@ it('places flow text clear of a point and its label beside the destination', () 
     options,
   );
   const [point] = layout.pointMarks;
-  const labels = layout.labels!.initialOverlay.labels;
+  const { labels, leaders } = layout.labels!.initialOverlay;
   expect(labels.map(({ id }) => id).sort()).toEqual(['line:east', 'point:Hub']);
+  expect(leaders).toEqual([
+    {
+      id: 'point:Hub',
+      from: { x: point.cx, y: point.cy },
+      to: { x: expect.any(Number), y: expect.any(Number) },
+    },
+  ]);
   expect(overlaps(labels[0].bounds, labels[1].bounds)).toBe(false);
   for (const { bounds } of labels) {
     expect(distanceToBox({ x: point.cx, y: point.cy }, bounds)).toBeGreaterThan(point.r);
@@ -354,6 +504,7 @@ it('keeps flow text and placement fixed across map playback frames', () => {
   expect(first.features.map(({ data }) => data)).toEqual([spec.data[0]]);
   expect(last.features.map(({ data }) => data)).toEqual([spec.data[1]]);
   expect(first.labels!.initialOverlay.inventory).toEqual([inventoryEntry('fixed', 'Fixed')]);
+  expect(first.labels!.initialOverlay.leaders).toEqual([]);
   expect(last.labels!.initialOverlay).toEqual(first.labels!.initialOverlay);
 });
 
@@ -442,14 +593,12 @@ it('clears the actual corners of a wide arrowhead when zoom clips the forward la
   const { mark, affine, overlay } = wideArrowAtRightEdge();
   const [label] = overlay.labels;
   expect(label.id).toBe('line:east');
-  const [, , , , x1, y1, , x2, y2] = mark.arrowPath!.split(' ');
-  for (const [x, y] of [
-    [x1, y1],
-    [x2, y2],
-  ]) {
-    const corner = { x: Number(x) * affine.k + affine.tx, y: Number(y) * affine.k + affine.ty };
-    expect(distanceToBox(corner, label.bounds)).toBeGreaterThan(0);
-  }
+  const distances = headVertices(mark).map(({ x, y }) =>
+    distanceToBox({ x: x * affine.k + affine.tx, y: y * affine.k + affine.ty }, label.bounds),
+  );
+  expect(Math.min(...distances)).toBeGreaterThan(0);
+  expect(Math.min(...distances)).toBeLessThanOrEqual(4);
+  expect(overlay.leaders).toEqual([]);
 });
 
 it('omits a backward leader through the arrowhead while keeping the fallback text', () => {

@@ -1,9 +1,9 @@
-import type { GeoMapLinesLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { GeoMapLineMark, GeoMapLinesLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { expect, it } from 'vitest';
 import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows';
 import { compileGeoMap } from '../compile-geo-map';
-import { lineMarkBounds } from '../line-geometry';
+import { cubicLineGeometry, lineMarkBounds } from '../line-geometry';
 
 const options = { width: 800, height: 500 };
 const channel = (field: string) => ({ field, type: 'nominal' as const });
@@ -489,6 +489,96 @@ it('bundles the California IRS routes by projected direction and keeps the draw 
     expect(mark.cubic!.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(true);
     expect(Object.values(lineMarkBounds(mark)).every(Number.isFinite)).toBe(true);
   }
+});
+
+it('keeps three arrivals ten degrees apart on their unbundled arcs', () => {
+  const lines: GeoMapLinesLayer = {
+    ...coordinateEnds,
+    key,
+    arrow: true,
+    data: [0, 10, 20].map((degrees) => {
+      const angle = (degrees * Math.PI) / 180;
+      return {
+        id: `arrival-${degrees}`,
+        x: 60 - 50 * Math.cos(angle),
+        y: 20 + 50 * Math.sin(angle),
+        x2: 60,
+        y2: 20,
+      };
+    }),
+  };
+  const plain = compileGeoMap(spec(lines), options).lineMarks;
+  const bundled = compileGeoMap(spec({ ...lines, bundle: true }), options).lineMarks;
+  expect(plain.map(({ key }) => key)).toEqual(['arrival-0', 'arrival-10', 'arrival-20']);
+  expect(bundled).toEqual(plain);
+});
+
+const pathCoordinates = (path: string) =>
+  path
+    .split(/[MCLZ\s]+/)
+    .filter(Boolean)
+    .map(Number);
+
+function expectCubicRoundTrip({ key, path, arrowPath, cubic, strokeWidth }: GeoMapLineMark) {
+  // Every fixture requests arrows, even if compilation accidentally omits one.
+  const rebuilt = cubicLineGeometry(...cubic!, { strokeWidth });
+  const coordinates = pathCoordinates(path);
+  if (path.includes(' L ')) {
+    const [x1, y1, x2, y2] = coordinates;
+    // Express the visible straight chord as a cubic for the comparison.
+    coordinates.splice(
+      2,
+      0,
+      (2 * x1 + x2) / 3,
+      (2 * y1 + y2) / 3,
+      (x1 + 2 * x2) / 3,
+      (y1 + 2 * y2) / 3,
+    );
+  }
+  const rebuiltCoordinates = pathCoordinates(rebuilt.path);
+  expect(rebuiltCoordinates, key).toEqual(
+    coordinates.map((coordinate) => expect.closeTo(coordinate, 6)),
+  );
+  expect(rebuilt.arrowPath && pathCoordinates(rebuilt.arrowPath), key).toEqual(
+    arrowPath && pathCoordinates(arrowPath).map((coordinate) => expect.closeTo(coordinate, 6)),
+  );
+}
+
+it.each([
+  'arc',
+  'straight',
+] as const)('rebuilds every IRS %s path and arrow from its cubic', (curve) => {
+  const map = spec(
+    { ...featureEnds, size: measure('people'), curve, arrow: true, data: irsStateFlows.data },
+    { ...stateGeo, idField: 'name' },
+  );
+  const { lineMarks } = compileGeoMap(map, { width: 680, height: 420 });
+  expect(lineMarks.map(({ data }) => data)).toEqual(irsStateFlows.data);
+  for (const mark of lineMarks) expectCubicRoundTrip(mark);
+});
+
+it('rebuilds shared-trunk and standalone arcs from their cubics and flags the trunk members', () => {
+  const { lineMarks } = compileGeoMap(
+    spec({
+      ...coordinateEnds,
+      key,
+      arrow: true,
+      bundle: true,
+      size: { ...measure('value'), scale: { range: [3, 3] } },
+      data: [
+        { id: 'first', x: 10, y: 10, x2: 40, y2: 15, value: 10 },
+        { id: 'second', x: 10, y: 10, x2: 42, y2: 10, value: 10 },
+        { id: 'standalone', x: 10, y: 30, x2: 40, y2: 35, value: 10 },
+      ],
+    }),
+    options,
+  );
+  for (const mark of lineMarks) expectCubicRoundTrip(mark);
+  expect(lineMarks.map(({ key, bundled }) => [key, bundled])).toEqual([
+    ['first', true],
+    ['second', true],
+    ['standalone', undefined],
+  ]);
 });
 
 it.each([

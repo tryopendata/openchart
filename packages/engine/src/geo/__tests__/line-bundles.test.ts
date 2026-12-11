@@ -62,7 +62,7 @@ it('stacks fan-out slices by angle across the summed width', () => {
   expect(singleton).toEqual(arcLineGeometry(lines[1].start, lines[1].end, null).cubic);
 });
 
-it('bundles both ends independently and preserves the unshared controls', () => {
+it('keeps an outgoing trunk when one route shares its destination with another origin', () => {
   const shared = { ...outgoing('through', 0, 4), endAnchor: 'destination' };
   const leaves = outgoing('leaves', 10, 4);
   const arrives: BundleInput = {
@@ -82,22 +82,12 @@ it('bundles both ends independently and preserves the unshared controls', () => 
     x: expect.closeTo(through[1].x - through[0].x, 10),
     y: expect.closeTo(through[1].y - through[0].y, 10),
   });
-  expect(subtract(through[2], through[3])).toEqual({
-    x: expect.closeTo(vector(185, 30).x, 10),
-    y: expect.closeTo(vector(185, 30).y, 10),
-  });
-  expect(subtract(inbound[2], inbound[3])).toEqual({
-    x: expect.closeTo(through[2].x - through[3].x, 10),
-    y: expect.closeTo(through[2].y - through[3].y, 10),
-  });
   expect(dot(subtract(outbound[0], through[0]), vector(95, 1))).toBeCloseTo(4, 10);
-  expect(dot(subtract(inbound[3], through[3]), vector(275, 1))).toBeCloseTo(4, 10);
+  expect(through.slice(2)).toEqual(arcLineGeometry(shared.start, shared.end, null).cubic?.slice(2));
   expect(outbound.slice(2)).toEqual(
     arcLineGeometry(leaves.start, leaves.end, null).cubic?.slice(2),
   );
-  expect(inbound.slice(0, 2)).toEqual(
-    arcLineGeometry(arrives.start, arrives.end, null).cubic?.slice(0, 2),
-  );
+  expect(inbound).toEqual(arcLineGeometry(arrives.start, arrives.end, null).cubic);
 });
 
 it('sweeps across the angle seam and stops a cluster at 70 degrees', () => {
@@ -151,17 +141,16 @@ it('groups coordinate anchors within half a pixel before the end gap', () => {
   expect(c).toEqual(arcLineGeometry(lines[2].start, lines[2].end, null).cubic);
 });
 
-it('gives coincident flows the same slice order at both ends', () => {
+it('orders coincident departures by key and preserves their arrival controls', () => {
   const lines = ['a', 'b'].map((key) => ({ ...outgoing(key, 0, 2), endAnchor: 'destination' }));
-  expect(bundleLines(lines).map((cubic) => cubic.map(({ y }) => y))).toEqual([
-    [
-      expect.closeTo(-1, 10),
-      expect.closeTo(-1, 10),
-      expect.closeTo(-1, 10),
-      expect.closeTo(-1, 10),
-    ],
-    [expect.closeTo(1, 10), expect.closeTo(1, 10), expect.closeTo(1, 10), expect.closeTo(1, 10)],
+  const routes = bundleLines(lines);
+  expect(routes.map(([p0, p1]) => [p0.y, p1.y])).toEqual([
+    [expect.closeTo(-1, 10), expect.closeTo(-1, 10)],
+    [expect.closeTo(1, 10), expect.closeTo(1, 10)],
   ]);
+  expect(routes.map((route) => route.slice(2))).toEqual(
+    lines.map(({ start, end }) => arcLineGeometry(start, end, null).cubic?.slice(2)),
+  );
 });
 
 it('splits a cluster when a removed short chord had connected distant angles', () => {
@@ -190,17 +179,15 @@ it('assigns repeated coordinates to the same group when two anchors are in range
   expect(singleton).toEqual(arcLineGeometry(lines[2].start, lines[2].end, null).cubic);
 });
 
-it('preserves the destination gap across the fan-in cross-section', () => {
+it('preserves the origin gap across the fan-out cross-section', () => {
   const lines = [0, 20, 40].map((angle, i) => ({
     ...outgoing(String(i), angle, 2),
-    startAnchor: String(i),
-    endAnchor: 'destination',
-    start: vector(angle, 102.5),
-    end: vector(angle, 2.5),
+    start: vector(angle, 2.5),
+    end: vector(angle, 102.5),
     gap: 2.5,
   }));
   const results = bundleLines(lines);
-  const endpoints = results.map((cubic) => cubic[3]);
+  const endpoints = results.map((cubic) => cubic[0]);
   const axes = endpoints.map((point) => dot(point, vector(20, 1)));
   expect(axes).toEqual(Array.from({ length: 3 }, () => expect.closeTo(2.5, 10)));
   expect(endpoints.map((point) => dot(point, vector(110, 1)))).toEqual([
@@ -210,23 +197,21 @@ it('preserves the destination gap across the fan-in cross-section', () => {
   ]);
 });
 
-it('keeps each arrival on its own side of the destination in an uneven trunk', () => {
+it('keeps each departure beyond its origin gap in an uneven trunk', () => {
   const angles = [0, 1, 35, 70];
   const widths = [60, 1, 1, 38];
   const lines = angles.map((angle, i) => ({
     ...outgoing(String(i), angle, widths[i]),
-    startAnchor: String(i),
-    endAnchor: 'destination',
-    start: vector(angle, 502.5),
-    end: vector(angle, 2.5),
+    start: vector(angle, 2.5),
+    end: vector(angle, 502.5),
     gap: 2.5,
   }));
   const results = bundle(lines);
   expect(results.map(({ bundled }) => bundled)).toEqual([true, true, true, true]);
   for (const [i, { cubic }] of results.entries()) {
-    const end = cubic[3];
-    expect(dot(end, vector(angles[i], 1))).toBeGreaterThanOrEqual(-1e-9);
-    expect(Math.hypot(end.x, end.y)).toBeGreaterThanOrEqual(2.5 - 1e-9);
+    const start = cubic[0];
+    expect(dot(start, vector(angles[i], 1))).toBeGreaterThanOrEqual(-1e-9);
+    expect(Math.hypot(start.x, start.y)).toBeGreaterThanOrEqual(2.5 - 1e-9);
   }
 });
 
