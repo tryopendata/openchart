@@ -108,3 +108,14 @@ function ClickableMap({ spec }: { spec: GeoMapSpec }) {
 export const StateFlows = () => <ClickableMap spec={stateFlowsSpec} />;
 export const StraightColoredFlows = () => <ClickableMap spec={straightFlowsSpec} />;
 export const GreatCircleRoutes = () => <ClickableMap spec={greatCircleSpec} />;
+
+const bundledLabeledSpec: GeoMapSpec = {
+  ...stateFlowsSpec,
+  lines: {
+    ...stateFlowsSpec.lines!,
+    bundle: true,
+    text: { field: 'people', type: 'quantitative', format: ',' },
+  },
+};
+
+export const BundledLabeledFlows = () => <ClickableMap spec={bundledLabeledSpec} />;
