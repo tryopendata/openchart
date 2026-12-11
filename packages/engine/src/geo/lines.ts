@@ -417,6 +417,7 @@ export function placeLineMarks(
       ...shape,
       centerline,
       startWidth,
+      arrow: !!arrow,
       curve,
       key,
       data: row,
@@ -476,7 +477,7 @@ function bundleFitAllowance(mark: GeoMapLineMark) {
   const plain = arcCubic(start, end);
   // A shorter projected chord can leave the bundle after fitting. Reserve
   // room for that arc as well as the pixel-sized offsets of the current trunk.
-  const arrow = !!(mark.head || mark.arrowPath);
+  const arrow = mark.arrow;
   const legacy = cubicLineGeometry(...plain, arrow ? { strokeWidth: mark.strokeWidth } : null);
   const arc = flowShapeFromPath(cubicPath(plain), {
     width: mark.strokeWidth,

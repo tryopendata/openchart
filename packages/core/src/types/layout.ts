@@ -2216,6 +2216,8 @@ export interface GeoMapLineMark {
   centerline: string;
   /** Width in px at the origin of the filled body. Zero when there is no fill. */
   startWidth: number;
+  /** True when the layer draws arrows, even if this line is too short for a head. */
+  arrow: boolean;
   /** Base-left, tip and base-right of the integrated arrowhead, when drawn. */
   head?: [Point, Point, Point];
   /** Projected start x. */

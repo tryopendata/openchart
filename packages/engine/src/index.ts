@@ -259,6 +259,7 @@ export {
   arcControlPoint,
   arcLineGeometry,
   cubicLineGeometry,
+  cubicPath,
   flowShapeFromPath,
   flowStartWidth,
   greatCircleLineGeometry,

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { flowShapeFromPath, type ScreenPoint } from '../line-geometry';
 
 function outlines(shape: string): ScreenPoint[][] {
@@ -165,4 +165,40 @@ it('skips degenerate subpaths next to a drawable flow', () => {
   expect(flowShapeFromPath(`M 2 3 ${straight} M 4 5 L 4 5`, options)).toEqual(
     flowShapeFromPath(straight, options),
   );
+});
+
+describe('flowShapeFromPath under camera zoom', () => {
+  const line = 'M 0 0 L 200 0';
+  const headSize = (head: { x: number; y: number }[] | undefined, k: number) => {
+    if (!head) throw new Error('expected a head');
+    const [left, tip, right] = head;
+    return {
+      length: (tip.x - (left.x + right.x) / 2) * k,
+      halfWidth: (Math.abs(left.y - right.y) / 2) * k,
+    };
+  };
+
+  it('keeps the head the same size on screen at any zoom', () => {
+    const base = headSize(
+      flowShapeFromPath(line, { width: 7, startWidth: 1.75, arrow: true }).head,
+      1,
+    );
+    for (const k of [2, 4]) {
+      const zoomed = headSize(
+        flowShapeFromPath(line, { width: 7, startWidth: 1.75, arrow: true, scale: k }).head,
+        k,
+      );
+      expect(zoomed.length).toBeCloseTo(base.length, 1);
+      expect(zoomed.halfWidth).toBeCloseTo(base.halfWidth, 1);
+    }
+  });
+
+  it('equals the unscaled shape at scale 1 and rejects a bad scale', () => {
+    const options = { width: 7, startWidth: 1.75, arrow: true };
+    expect(flowShapeFromPath(line, { ...options, scale: 1 })).toEqual(
+      flowShapeFromPath(line, options),
+    );
+    expect(flowShapeFromPath(line, { ...options, scale: 0 }).shape).toBe('');
+    expect(flowShapeFromPath(line, { ...options, scale: Number.NaN }).shape).toBe('');
+  });
 });

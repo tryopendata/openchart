@@ -41,6 +41,12 @@ export interface FlowShapeOptions {
   startWidth?: number;
   /** Flare into an arrowhead at the end. */
   arrow: boolean;
+  /**
+   * Camera zoom the shape is drawn under. Widths, head size and the short-line
+   * threshold are screen px; the centerline and the result are map-local, so
+   * the shape keeps a constant on-screen size at any zoom. Default 1.
+   */
+  scale?: number;
 }
 
 export interface FlowShapeGeometry {
@@ -729,6 +735,22 @@ export function flowShapeFromPath(
   centerline: string,
   options: FlowShapeOptions,
 ): FlowShapeGeometry {
+  const scale = options?.scale ?? 1;
+  if (scale !== 1) {
+    if (!Number.isFinite(scale) || scale <= 0) return { shape: '' };
+    const screen = flowShapeFromPath(scalePathNumbers(centerline, scale), { ...options, scale: 1 });
+    const back = (value: number) => Math.round((value / scale) * 100) / 100;
+    return {
+      shape: scalePathNumbers(screen.shape, 1 / scale),
+      ...(screen.head && {
+        head: screen.head.map((point) => ({ x: back(point.x), y: back(point.y) })) as [
+          ScreenPoint,
+          ScreenPoint,
+          ScreenPoint,
+        ],
+      }),
+    };
+  }
   const width = options?.width;
   if (typeof centerline !== 'string' || !Number.isFinite(width) || width <= 0) return { shape: '' };
   const startWidth = options.startWidth ?? flowStartWidth(width);
@@ -810,4 +832,13 @@ export function flowShapeFromPath(
     outlines.push(`M ${outline.map(xy).join(' L ')} Z`);
   }
   return { shape: outlines.join(' '), ...(head ? { head } : {}) };
+}
+
+/** Multiply every coordinate of an absolute M/L/C/Z path by `factor`, keeping 2 decimals. */
+function scalePathNumbers(path: string, factor: number): string {
+  if (typeof path !== 'string') return path;
+  return path.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (token) => {
+    const value = Math.round(Number(token) * factor * 100) / 100;
+    return String(Object.is(value, -0) ? 0 : value);
+  });
 }

@@ -74,6 +74,7 @@ it('draws lines on an inline, lines-only basemap without join warnings', () => {
     {
       type: 'map-line',
       key: 'A|B',
+      arrow: false,
       curve: 'arc',
       path: expect.stringMatching(/^M .* C /),
       centerline: line.path,
@@ -816,4 +817,19 @@ it('bundles only on the root view and keeps inset-end placement warnings', () =>
     expect.objectContaining({ code: 'MAP_LINES_VIEWS' }),
     warning(['06|02']),
   ]);
+});
+
+it('marks every line of an arrow layer, even one too short for a head', () => {
+  const data = [
+    { x: 0, y: 5, x2: 50, y2: 5 },
+    { x: 20, y: 5, x2: 20.2, y2: 5 },
+  ];
+  const withArrows = compileGeoMap(spec({ ...coordinateEnds, data, arrow: true }), options);
+  const [long, short] = withArrows.lineMarks;
+  expect(long.head).toBeDefined();
+  expect(short.head).toBeUndefined();
+  expect(withArrows.lineMarks.map((mark) => mark.arrow)).toEqual([true, true]);
+
+  const plain = compileGeoMap(spec({ ...coordinateEnds, data }), options);
+  expect(plain.lineMarks.map((mark) => mark.arrow)).toEqual([false, false]);
 });
