@@ -2,11 +2,21 @@ import type {
   CategoricalLegendLayout,
   ChromeMode,
   ContinuousLegendLayout,
+  EncodingChannel,
+  FieldMetadata,
+  GeoMapLineMark,
   GeoMapLineSizeLegendLayout,
+  GeoMapPointMark,
+  LegendEntry,
   MeasureTextFn,
   Rect,
   SizeLegendLayout,
+  TextStyle,
 } from '@opendata-ai/openchart-core';
+import { CONTINUOUS_LABEL_GAP, type ContinuousLegendContent } from '../legend/continuous';
+import { mapLegendCaptionCandidate } from './legend-semantics';
+import { flattenLinePath, lineMarkBounds, type ScreenPoint } from './line-geometry';
+import { pointShapeBounds } from './point-shapes';
 
 /**
  * Least map height a reservation may leave: the same 40px floor a chart keeps
@@ -172,6 +182,166 @@ export function moveGeoMapLegend(
   }
 }
 
+/** Categorical legend geometry. Must match `renderCategoricalLegend` in vanilla. */
+export const CATEGORICAL_SWATCH_SIZE = 10;
+export const CATEGORICAL_SWATCH_GAP = 6;
+export const CATEGORICAL_ENTRY_GAP = 16;
+/** Row advance the renderer uses when a horizontal legend wraps. */
+export const CATEGORICAL_ROW_HEIGHT = CATEGORICAL_SWATCH_SIZE + 6;
+
+export function placeOverlayContinuousKey(
+  content: ContinuousLegendContent,
+  bounds: Rect,
+  position: ContinuousLegendLayout['position'],
+  labelStyle: TextStyle,
+  inset: number,
+  headerHeight: number,
+  textRows: ContinuousLegendLayout['textRows'],
+): ContinuousLegendLayout {
+  const bar = {
+    x: bounds.x + inset,
+    y: bounds.y + headerHeight,
+    width: content.barWidth,
+    height: content.barHeight,
+  };
+  return {
+    type: 'continuous',
+    mode: content.mode,
+    position,
+    bounds,
+    labelStyle,
+    bar,
+    textRows,
+    colorStops: content.colorStops,
+    bins: content.bins.map((bin) => ({ ...bin, x: bin.x + bar.x })),
+    ticks: content.ticks.map((tick) => ({ ...tick, x: tick.x + bar.x })),
+    labelY: bar.y + bar.height + CONTINUOUS_LABEL_GAP + labelStyle.fontSize,
+  };
+}
+
+export function placeOverlayCategoricalKey({
+  bounds,
+  position,
+  entries,
+  labelStyle,
+  swatchChipFill,
+  rowHeight,
+  rows,
+  widths,
+  entryTop,
+  textRows,
+}: {
+  bounds: Rect;
+  position: CategoricalLegendLayout['position'];
+  entries: LegendEntry[];
+  labelStyle: TextStyle;
+  swatchChipFill: string;
+  rowHeight: number;
+  rows: ReturnType<typeof wrapCategoricalEntries>;
+  widths: number[];
+  entryTop: (index: number) => number;
+  textRows: CategoricalLegendLayout['textRows'];
+}): CategoricalLegendLayout {
+  return {
+    type: 'categorical',
+    position,
+    bounds,
+    rowHeight,
+    entries,
+    entryPositions: rows.map(({ x, row }, index) => ({
+      x: bounds.x + x,
+      y: bounds.y + entryTop(index) + row * rowHeight,
+      labelX: bounds.x + x + CATEGORICAL_SWATCH_SIZE + CATEGORICAL_SWATCH_GAP,
+      labelY: bounds.y + entryTop(index) + row * rowHeight + CATEGORICAL_SWATCH_SIZE / 2,
+      width: widths[index],
+      row,
+    })),
+    textRows,
+    labelStyle,
+    swatchSize: CATEGORICAL_SWATCH_SIZE,
+    swatchGap: CATEGORICAL_SWATCH_GAP,
+    entryGap: CATEGORICAL_ENTRY_GAP,
+    swatchChipFill,
+  };
+}
+
+/**
+ * Wrap entry slots across rows the way the renderer does: an entry that would
+ * run past the legend's right edge starts a new row. Returns row-relative x
+ * offsets so the engine and the renderer can never disagree about where an
+ * entry lands.
+ */
+export function wrapCategoricalEntries(
+  widths: number[],
+  legendWidth: number,
+  breakBefore?: number,
+): { x: number; row: number }[] {
+  const placed: { x: number; row: number }[] = [];
+  let x = 0;
+  let row = 0;
+  for (let i = 0; i < widths.length; i++) {
+    if (i > 0 && (i === breakBefore || x + widths[i] > legendWidth)) {
+      x = 0;
+      row += 1;
+    }
+    placed.push({ x, row });
+    x += widths[i];
+  }
+  return placed;
+}
+
+/** Span of a floating categorical panel, including its caption and all wrapped rows. */
+export function categoricalOverlayWidth(
+  rows: ReturnType<typeof wrapCategoricalEntries>,
+  widths: readonly number[],
+  captionWidth: number,
+): number {
+  return rows.reduce(
+    (right, { x }, index) => Math.max(right, x + widths[index] - CATEGORICAL_ENTRY_GAP),
+    captionWidth,
+  );
+}
+
+/** Fit top-left panels with the same backdrop extents the map renderer paints. */
+export function planFloatingKeyStack(
+  area: Rect,
+  x: number,
+  pointKeys: Pick<Rect, 'width' | 'height'>,
+  lineKey: Pick<Rect, 'width' | 'height'> | null,
+  inset: number,
+  zoom?: Rect,
+): { y: number; lineY: number | null } {
+  const panelY = (width: number) =>
+    zoom && width > 0 && x - 10 < zoom.x + zoom.width && x + width + 10 > zoom.x
+      ? zoom.y + zoom.height + 8
+      : area.y + inset;
+  if (lineKey) {
+    const y = panelY(Math.max(pointKeys.width, lineKey.width));
+    const lineY = pointKeys.height > 0 ? y + pointKeys.height + 16 : y;
+    if (
+      x + lineKey.width + 10 <= area.x + area.width &&
+      lineY + lineKey.height + 8 <= area.y + area.height
+    )
+      return { y, lineY };
+  }
+  return { y: panelY(pointKeys.width), lineY: null };
+}
+
+export function measureOverlayKeyCaption(
+  channel: EncodingChannel | undefined,
+  field: FieldMetadata | undefined,
+  options: Parameters<typeof measureGeoKeyCaption>[1],
+): ReturnType<typeof measureGeoKeyCaption> {
+  const caption = channel && mapLegendCaptionCandidate(channel, field);
+  return measureGeoKeyCaption(
+    caption && {
+      title: typeof caption.title === 'string' ? caption.title : channel.field,
+      unit: typeof caption.unit === 'string' ? caption.unit : undefined,
+    },
+    options,
+  );
+}
+
 /** Measure a single row of point shapes beside a horizontal color key. */
 export function planPointShapeKeyRow({
   availableWidth,
@@ -266,19 +436,7 @@ export interface RegionShape {
   path: string;
 }
 
-/** Check filled regions against a size key, including outlines smaller than a coverage sample. */
-export function overlapsGeoRegion(
-  rect: Rect,
-  region: RegionShape,
-  origin: { x: number; y: number },
-): boolean {
-  if (!overlapArea(rect, region.bounds)) return false;
-  const left = rect.x - origin.x;
-  const top = rect.y - origin.y;
-  const right = left + rect.width;
-  const bottom = top + rect.height;
-  const rings = polygonPathRings(region.path);
-  if (ringsContain(rings, left + rect.width / 2, top + rect.height / 2)) return true;
+function segmentOverlapsRect(start: ScreenPoint, end: ScreenPoint, rect: Rect): boolean {
   const interval = (start: number, end: number, min: number, max: number) => {
     if (start === end)
       return start >= min && start <= max ? [-Infinity, Infinity] : [Infinity, -Infinity];
@@ -286,14 +444,64 @@ export function overlapsGeoRegion(
     const b = (max - start) / (end - start);
     return [Math.min(a, b), Math.max(a, b)];
   };
+  const [xMin, xMax] = interval(start.x, end.x, rect.x, rect.x + rect.width);
+  const [yMin, yMax] = interval(start.y, end.y, rect.y, rect.y + rect.height);
+  return Math.max(0, xMin, yMin) <= Math.min(1, xMax, yMax);
+}
+
+/** Check filled regions against a size key, including outlines smaller than a coverage sample. */
+export function overlapsGeoRegion(
+  rect: Rect,
+  region: RegionShape,
+  origin: { x: number; y: number },
+): boolean {
+  if (!overlapArea(rect, region.bounds)) return false;
+  const local = { ...rect, x: rect.x - origin.x, y: rect.y - origin.y };
+  const rings = polygonPathRings(region.path);
+  if (ringsContain(rings, local.x + rect.width / 2, local.y + rect.height / 2)) return true;
   return rings.some((ring) =>
     ring.some(([x, y], index) => {
       const [nextX, nextY] = ring[(index + 1) % ring.length];
-      const [xMin, xMax] = interval(x, nextX, left, right);
-      const [yMin, yMax] = interval(y, nextY, top, bottom);
-      return Math.max(0, xMin, yMin) <= Math.min(1, xMax, yMax);
+      return segmentOverlapsRect({ x, y }, { x: nextX, y: nextY }, local);
     }),
   );
+}
+
+const expandRect = (rect: Rect, radius: number): Rect => ({
+  x: rect.x - radius,
+  y: rect.y - radius,
+  width: rect.width + 2 * radius,
+  height: rect.height + 2 * radius,
+});
+
+/** A flow's visible stroke, its 1px casing and, when present, its filled arrowhead. */
+function lineStrokeObstacle(mark: GeoMapLineMark) {
+  const subpaths = flattenLinePath(mark.path);
+  const bounds = expandRect(lineMarkBounds(mark), 1);
+  const radius = mark.strokeWidth / 2 + 1;
+  const arrow = mark.arrowPath && { path: mark.arrowPath, bounds };
+  return (rect: Rect) => {
+    if (
+      rect.x > bounds.x + bounds.width ||
+      rect.y > bounds.y + bounds.height ||
+      rect.x + rect.width < bounds.x ||
+      rect.y + rect.height < bounds.y
+    )
+      return false;
+    const inflated = expandRect(rect, radius);
+    return (
+      subpaths.some((points) =>
+        points.some((point, index) =>
+          segmentOverlapsRect(
+            points[index - 1] ?? point,
+            point,
+            point.chordError ? expandRect(inflated, point.chordError) : inflated,
+          ),
+        ),
+      ) ||
+      (!!arrow && overlapsGeoRegion(expandRect(rect, 0.5), arrow, { x: 0, y: 0 }))
+    );
+  };
 }
 
 /**
@@ -346,6 +554,7 @@ export function occupiedBoundsSizeKeyCandidate(
   inset = 18,
   hardObstacles: readonly Rect[] = [],
   covers?: (rect: Rect) => boolean,
+  hitsStroke?: (rect: Rect) => boolean,
 ): Rect | null {
   if (width + inset * 2 > area.width || height + inset * 2 > area.height) return null;
   const candidates = [
@@ -357,8 +566,10 @@ export function occupiedBoundsSizeKeyCandidate(
   const overlap = (a: Rect, b: Rect) =>
     Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
     Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
-  const eligible = candidates.filter((candidate) =>
-    hardObstacles.every((obstacle) => overlap(candidate, obstacle) === 0),
+  const eligible = candidates.filter(
+    (candidate) =>
+      hardObstacles.every((obstacle) => overlap(candidate, obstacle) === 0) &&
+      !hitsStroke?.(candidate),
   );
   if (!eligible.length) return null;
   const score = (rect: Rect) =>
@@ -371,6 +582,113 @@ export function occupiedBoundsSizeKeyCandidate(
     .sort((a, b) => score(a) - score(b))
     .find((candidate) => !covers(candidate));
   return clear ?? best;
+}
+
+/**
+ * A stack with a line width key requires a clear corner or a side gutter.
+ * If both fail, the point key still has its original over-marks fallback.
+ */
+export function placeSizeKeyStack({
+  area,
+  stack,
+  pointSize,
+  hasLineSize,
+  side,
+  allowGutter,
+  inset,
+  focus,
+  frameObstacles,
+  insetFrames,
+  pointOverlayBounds,
+  points,
+  frozenPoints,
+  regions,
+  lines,
+}: {
+  area: Rect;
+  stack: Pick<Rect, 'width' | 'height'>;
+  pointSize: Pick<Rect, 'width' | 'height'> | null;
+  hasLineSize: boolean;
+  side?: Rect;
+  allowGutter: boolean;
+  inset: number;
+  focus: boolean;
+  frameObstacles: (Rect | undefined)[];
+  insetFrames: Rect[];
+  pointOverlayBounds: (Rect | undefined)[];
+  points: GeoMapPointMark[];
+  frozenPoints?: Pick<GeoMapPointMark, 'shape' | 'height' | 'r' | 'cx' | 'cy'>[];
+  regions: RegionShape[];
+  lines: GeoMapLineMark[];
+}): { placement: Rect | null; overMarks: boolean; needsGutter: boolean; lineUnfit: boolean } {
+  if (side) return { placement: side, overMarks: false, needsGutter: false, lineUnfit: false };
+  const toFrame = (rect: Rect) => ({ ...rect, x: rect.x + area.x, y: rect.y + area.y });
+  const hardRects = [
+    ...frameObstacles.filter((rect): rect is Rect => !!rect),
+    ...insetFrames.map(toFrame),
+  ];
+  const overlayRects = [...hardRects, ...pointOverlayBounds.filter((rect): rect is Rect => !!rect)];
+  const pointRects = (marks: NonNullable<typeof frozenPoints>) =>
+    marks.map(({ shape, height, r, cx, cy }) =>
+      pointShapeBounds(shape, height ?? r, area.x + cx, area.y + cy),
+    );
+  const frameRegions = regions.map(({ path, bounds }) => ({ path, bounds: toFrame(bounds) }));
+  const regionBounds = frameRegions.map(({ bounds }) => bounds);
+  const touchesRegion = (rect: Rect) =>
+    frameRegions.some((region) => overlapsGeoRegion(rect, region, area));
+
+  if (hasLineSize) {
+    if (!focus) {
+      const strokeObstacles = lines.map(lineStrokeObstacle);
+      // Playback reserves a corner against every period's points before the
+      // first frame draws, so moving points cannot trigger a later refit.
+      const corner = occupiedBoundsSizeKeyCandidate(
+        area,
+        stack.width,
+        stack.height,
+        regionBounds,
+        inset,
+        [...overlayRects, ...pointRects(frozenPoints ?? points)],
+        touchesRegion,
+        (rect) => {
+          const local = { ...rect, x: rect.x - area.x, y: rect.y - area.y };
+          return strokeObstacles.some((hits) => hits(local));
+        },
+      );
+      if (corner && !touchesRegion(corner))
+        return { placement: corner, overMarks: false, needsGutter: false, lineUnfit: false };
+    }
+    if (allowGutter && reserveSideGeoMapArea(area, stack.width, stack.height, 'right'))
+      return { placement: null, overMarks: false, needsGutter: true, lineUnfit: true };
+  }
+
+  if (!pointSize)
+    return { placement: null, overMarks: false, needsGutter: false, lineUnfit: hasLineSize };
+  // Keep the point-only scoring and coverage policy. An authored focus uses a
+  // render-time camera, so the unfocused map cannot predict actual coverage.
+  const exactRects = [
+    ...overlayRects,
+    ...pointRects(points),
+    ...lines.map((mark) => toFrame(lineMarkBounds(mark, true))),
+  ];
+  const covers = focus
+    ? undefined
+    : (rect: Rect) => markCoverage(rect, exactRects, frameRegions, area) > 0.02;
+  const placement = occupiedBoundsSizeKeyCandidate(
+    area,
+    pointSize.width,
+    pointSize.height,
+    [...exactRects, ...regionBounds],
+    inset,
+    hardRects,
+    covers,
+  );
+  return {
+    placement,
+    overMarks: !!placement && !!covers?.(placement),
+    needsGutter: false,
+    lineUnfit: hasLineSize,
+  };
 }
 
 /** Decide every reservation and fallback before any projection is fitted. */

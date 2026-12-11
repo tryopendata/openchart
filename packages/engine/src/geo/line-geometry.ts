@@ -474,3 +474,64 @@ export function lineMarkBounds(mark: GeoMapLineMark, includeControl = false): Re
   const bottom = Math.max(path.y + path.height + radius, arrow.y + arrow.height, mark.y1, mark.y2);
   return { x, y, width: right - x, height: bottom - y };
 }
+
+/**
+ * Flatten a generated flow path, retaining subpath breaks and isolated points.
+ * Use the visible path since an arrow can trim the cubic stored on the mark.
+ * Each curved segment records how far the curve can stray from its chord.
+ */
+export function flattenLinePath(path: string): (ScreenPoint & { chordError?: number })[][] {
+  const subpaths: (ScreenPoint & { chordError?: number })[][] = [];
+  const tokens = path.trim().split(/\s+/);
+  let points: (typeof subpaths)[number] = [];
+  let index = 0;
+  const readPoint = () => ({ x: Number(tokens[index++]), y: Number(tokens[index++]) });
+  const flattenCubic = (cubic: Cubic, depth = 0): void => {
+    const [start, first, second, end] = cubic;
+    // These control deviations bound the distance from the curve to its chord,
+    // including a collinear curve that reverses direction.
+    const chordError = Math.max(
+      distance(first, interpolate(start, end, 1 / 3)),
+      distance(second, interpolate(start, end, 2 / 3)),
+    );
+    if (depth === 12 || chordError <= 0.25) {
+      points.push({ ...end, chordError });
+      return;
+    }
+    flattenCubic(splitCubic(cubic, 0.5), depth + 1);
+    const [last, next, control, middle] = splitCubic([end, second, first, start], 0.5);
+    flattenCubic([middle, control, next, last], depth + 1);
+  };
+  while (index < tokens.length) {
+    const command = tokens[index++];
+    if (command === 'M') {
+      const start = readPoint();
+      points = finitePoint(start) ? [start] : [];
+      if (points.length) subpaths.push(points);
+      continue;
+    }
+    const start = points.at(-1);
+    if (!start) break;
+    if (command === 'Z') {
+      points.push(points[0]);
+      continue;
+    }
+    if (command !== 'L' && command !== 'Q' && command !== 'C') break;
+    const first = readPoint();
+    if (!finitePoint(first)) break;
+    if (command === 'L') {
+      points.push(first);
+      continue;
+    }
+    const second = readPoint();
+    if (!finitePoint(second)) break;
+    if (command === 'Q') {
+      flattenCubic(elevateQuadratic(start, first, second));
+      continue;
+    }
+    const end = readPoint();
+    if (!finitePoint(end)) break;
+    flattenCubic([start, first, second, end]);
+  }
+  return subpaths;
+}

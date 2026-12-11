@@ -1,10 +1,12 @@
 import type {
+  DesignDiagnostic,
   EncodingChannel,
   GeoMapLayout,
   GeoMapLinesLayer,
   GeoMapSpec,
   Rect,
 } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { expect, it, vi } from 'vitest';
 import { compileGeoMap } from '../compile-geo-map';
@@ -802,6 +804,7 @@ it('keeps a floating categorical key inside the map after reserving a size gutte
 });
 
 it('leaves the inset shelf clear when the floating key is taller than the root viewport', () => {
+  const diagnostics: DesignDiagnostic[] = [];
   const layout = compileGeoMap(
     {
       ...stateMap,
@@ -827,10 +830,363 @@ it('leaves the inset shelf clear when the floating key is taller than the root v
         })),
       },
     },
-    { width: 360, height: 310 },
+    { width: 360, height: 310, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
   );
   expect(layout.views?.map(({ viewId }) => viewId)).toEqual(['root', 'alaska']);
   expect(layout.lineCategoricalLegend).toBeNull();
+  expect(diagnostics.filter(({ path }) => path === '/lines/color')).toEqual([
+    expect.objectContaining({ code: 'MAP_SIZE_LEGEND_UNFIT', path: '/lines/color' }),
+  ]);
+});
+
+const overlaySweep = [330, 360, 680].flatMap((width) =>
+  [12, 14].map((axisTick) => ({ width, axisTick })),
+);
+
+const diagonalRoute: GeoMapLinesLayer = {
+  ...lines,
+  curve: 'arc',
+  color: undefined,
+  data: [
+    { from: '53', to: '12', volume: 100 },
+    // The scale needs two values. The second row has no drawable route.
+    { from: '53', to: '53', volume: 0 },
+  ],
+};
+
+it.each(
+  overlaySweep,
+)('places the Washington–Florida width key at $width px with $axisTick px text', ({
+  width,
+  axisTick,
+}) => {
+  const spec = {
+    ...stateMap,
+    lines: diagonalRoute,
+    theme: { fonts: { sizes: { axisTick, small: axisTick } } },
+  };
+  const options = { width, height: 420 };
+  const layout = compileGeoMap(spec, options);
+  const withoutKey = compileGeoMap(
+    { ...spec, lines: { ...diagonalRoute, size: { ...diagonalRoute.size, legend: null } } },
+    options,
+  );
+  expect(layout.lineMarks.map(({ data }) => data)).toEqual([diagonalRoute.data[0]]);
+  if (width === 360 && axisTick === 14) {
+    // The taller key reaches Maine in the only corner clear at 12px.
+    const key = layout.lineSizeLegend!;
+    expect(key.position).toBe('right');
+    expect(key.bounds.x).toBe(right(layout.area) + 16);
+    expect(right(key.bounds)).toBe(right(withoutKey.area));
+    return;
+  }
+  expect(layout.area).toEqual(withoutKey.area);
+  expect(layout.lineSizeLegend?.position).toBe('bottom-right');
+});
+
+it('keeps the width key and area steady as points play back over the diagonal arc', () => {
+  const spec: GeoMapSpec = {
+    ...stateMap,
+    lines: diagonalRoute,
+    points: {
+      feature: nominal('state'),
+      key: nominal('state'),
+      time: quantitative('year'),
+      data: [
+        { state: '53', year: 2020 },
+        { state: '12', year: 2021 },
+      ],
+    },
+  };
+  const options = { width: 360, height: 420 };
+  const withoutKey = compileGeoMap(
+    { ...spec, lines: { ...diagonalRoute, size: { ...diagonalRoute.size, legend: null } } },
+    options,
+  );
+  const early = compileGeoMap(spec, { ...options, playbackT: 0 });
+  const late = compileGeoMap(spec, { ...options, playbackT: 1 });
+  expect([early.pointMarks.map(({ key }) => key), late.pointMarks.map(({ key }) => key)]).toEqual([
+    ['53'],
+    ['12'],
+  ]);
+  expect([early.area, late.area]).toEqual([withoutKey.area, withoutKey.area]);
+  expect(early.lineSizeLegend?.position).toBe('bottom-right');
+  expect(late.lineSizeLegend).toEqual(early.lineSizeLegend);
+});
+
+const cornerRoutes: GeoMapSpec = {
+  ...inlineMap(10),
+  geo: {
+    projection: 'identity',
+    features: {
+      type: 'FeatureCollection',
+      features: [
+        square('left-top', 0, 0.1, 0.1, 4),
+        square('right-top', 99.9, 0.1, 0.1, 4),
+        square('left-bottom', 0, 0.1, 0.1, 49),
+        square('right-bottom', 99.9, 0.1, 0.1, 49),
+        square('extent-top', 50, 0.1, 0.1),
+        square('extent-bottom', 50, 0.1, 0.1, 52.9),
+      ],
+    },
+  },
+  lines: {
+    ...lines,
+    color: undefined,
+    curve: 'straight',
+    data: [
+      { from: 'left-top', to: 'right-top', volume: 10 },
+      { from: 'left-bottom', to: 'right-bottom', volume: 100 },
+    ],
+  },
+};
+
+it('moves the width key to a gutter when line ink crosses every corner', () => {
+  const spec = cornerRoutes;
+  const options = { width: 680, height: 420 };
+  const layout = compileGeoMap(spec, options);
+  const withoutRoutes = compileGeoMap(
+    {
+      ...spec,
+      lines: {
+        ...spec.lines,
+        data: [
+          { from: 'left-top', to: 'left-top', volume: 10 },
+          { from: 'left-bottom', to: 'left-bottom', volume: 100 },
+        ],
+      },
+    },
+    options,
+  );
+  expect(withoutRoutes.lineSizeLegend?.position).toBe('bottom-right');
+  expect(layout.lineSizeLegend?.position).toBe('right');
+  expect(layout.lineSizeLegend?.bounds.x).toBe(right(layout.area) + 16);
+  expect(right(layout.lineSizeLegend!.bounds)).toBe(right(withoutRoutes.area));
+});
+
+it('reserves the same gutter before and after a timed point fills the last open corner', () => {
+  const spec: GeoMapSpec = {
+    ...cornerRoutes,
+    geo: {
+      projection: 'identity',
+      features: {
+        type: 'FeatureCollection',
+        features: [
+          square('top', 50, 0.1, 0.1),
+          square('bottom', 50, 0.1, 0.1, 52.9),
+          square('left', 0, 0.1, 0.1, 26),
+          square('right', 99.9, 0.1, 0.1, 26),
+        ],
+      },
+    },
+    lines: {
+      ...cornerRoutes.lines,
+      longitude: quantitative('x'),
+      latitude: quantitative('y'),
+      longitude2: quantitative('x2'),
+      latitude2: quantitative('y2'),
+      feature: undefined,
+      feature2: undefined,
+      data: [
+        { x: 0.05, y: 4.05, x2: 99.95, y2: 4.05, volume: 10 },
+        { x: 90, y: 49.05, x2: 99.95, y2: 49.05, volume: 100 },
+      ],
+    },
+    points: {
+      longitude: quantitative('x'),
+      latitude: quantitative('y'),
+      key: nominal('id'),
+      time: quantitative('year'),
+      data: [
+        { id: 'station', x: 50, y: 26, year: 2020 },
+        { id: 'station', x: 4, y: 47, year: 2021 },
+      ],
+    },
+  };
+  const options = { width: 680, height: 420 };
+  const early = compileGeoMap(spec, { ...options, playbackT: 0 });
+  const late = compileGeoMap(spec, { ...options, playbackT: 1 });
+  expect(early.area).toEqual(late.area);
+  expect(early.lineSizeLegend).toEqual(late.lineSizeLegend);
+  expect(late.lineSizeLegend?.position).toBe('right');
+  expect(late.lineSizeLegend?.bounds.x).toBe(right(late.area) + 16);
+});
+
+it.each(
+  overlaySweep,
+)('keeps narrow point and line overlays at the same zoom inset at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const spec: GeoMapSpec = {
+    ...stateMap,
+    geo: { ...stateMap.geo, zoom: true },
+    points: { ...points, data: [{ state: '06', kind: 'A' }] },
+    legend: { position: 'top-left' },
+    theme: { fonts: { sizes: { axisTick, small: axisTick } } },
+  };
+  const options = { width, height: 420 };
+  const withoutLines = compileGeoMap({ ...spec, lines: undefined }, options);
+  const layout = compileGeoMap(
+    {
+      ...spec,
+      lines: { ...lines, size: undefined, data: [{ ...lineRows[0], kind: 'B' }] },
+    },
+    options,
+  );
+  const point = layout.pointCategoricalLegend!;
+  const line = layout.lineCategoricalLegend!;
+  const zoom = geoMapZoomControlsBounds(layout.area);
+  expect(point.bounds.y).toBe(withoutLines.pointCategoricalLegend?.bounds.y);
+  expect(point.bounds.y).toBe(layout.area.y + 18);
+  expect(line.bounds.y).toBe(bottom(point.bounds) + 16);
+  expect(Math.max(right(point.bounds), right(line.bounds)) + 10).toBeLessThan(zoom.x);
+});
+
+it('measures the entire frozen point overlay when playback shows one category at a time', () => {
+  const spec: GeoMapSpec = {
+    ...stateMap,
+    geo: { ...stateMap.geo, zoom: true },
+    points: {
+      ...points,
+      key: nominal('state'),
+      time: quantitative('year'),
+      data: [
+        { state: '06', kind: 'Hub', year: 2020 },
+        { state: '36', kind: 'Long-distance arrivals by rail and by sea', year: 2021 },
+      ],
+    },
+    legend: { position: 'top-left' },
+    lines: undefined,
+  };
+  const options = { width: 315, height: 450 };
+  const early = compileGeoMap(spec, { ...options, playbackT: 0 });
+  const late = compileGeoMap(spec, { ...options, playbackT: 1 });
+  expect(early.pointCategoricalLegend).toEqual(late.pointCategoricalLegend);
+  expect(early.pointCategoricalLegend?.entries.map(({ label }) => label)).toEqual([
+    'Hub',
+    'Long-distance arrivals by rail and by sea',
+  ]);
+  expect(early.pointCategoricalLegend!.bounds.y - 8).toBe(
+    bottom(geoMapZoomControlsBounds(early.area)),
+  );
+});
+
+it('offsets a wide point overlay that reaches the zoom controls even without a line key', () => {
+  const spec: GeoMapSpec = {
+    ...stateMap,
+    geo: { ...stateMap.geo, zoom: true },
+    points: {
+      ...points,
+      data: [{ state: '06', kind: 'Long-distance arrivals by rail and by sea' }],
+    },
+    legend: { position: 'top-left' },
+  };
+  const options = { width: 315, height: 450 };
+  const layout = compileGeoMap({ ...spec, lines: undefined }, options);
+  const zoom = geoMapZoomControlsBounds(layout.area);
+  const key = layout.pointCategoricalLegend!;
+  expect(right(key.bounds) + 10).toBeGreaterThan(zoom.x);
+  expect(key.bounds.y - 8).toBe(bottom(zoom));
+});
+
+it('clears the zoom controls when a ramp and shape key share a row', () => {
+  const layout = compileGeoMap(
+    {
+      ...stateMap,
+      geo: { ...stateMap.geo, zoom: true },
+      lines: undefined,
+      legend: { position: 'top-left' },
+      points: {
+        ...points,
+        data: [
+          { state: '06', rate: 1, mode: 'A' },
+          { state: '48', rate: 5, mode: 'B' },
+        ],
+        color: { ...quantitative('rate'), scale: { type: 'linear' } },
+        shape: nominal('mode'),
+      },
+    },
+    { width: 330, height: 450 },
+  );
+  const ramp = layout.pointContinuousLegend!;
+  const shape = layout.pointCategoricalLegend!;
+  const zoom = geoMapZoomControlsBounds(layout.area);
+  expect(shape.bounds.x).toBeGreaterThan(right(ramp.bounds));
+  expect(right(shape.bounds) + 10).toBeGreaterThan(zoom.x);
+  expect(shape.bounds.y).toBe(ramp.bounds.y);
+  expect(shape.bounds.y - 8).toBe(bottom(zoom));
+});
+
+it('keeps a narrow point key at the top when a wider line key is omitted', () => {
+  const spec: GeoMapSpec = {
+    ...stateMap,
+    geo: { ...stateMap.geo, zoom: true },
+    legend: { position: 'top-left' },
+    points: { ...points, data: [{ state: '06', kind: 'Hub' }] },
+    lines: undefined,
+  };
+  const diagnostics: DesignDiagnostic[] = [];
+  const options = { width: 330, height: 260 };
+  const baseline = compileGeoMap(spec, options);
+  const layout = compileGeoMap(
+    {
+      ...spec,
+      lines: {
+        ...lines,
+        size: undefined,
+        data: Array.from({ length: 8 }, (_, index) => ({
+          ...lineRows[index % lineRows.length],
+          kind: `Route ${index} ${'by regional connection '.repeat(4)}`,
+        })),
+      },
+    },
+    { ...options, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
+  );
+  expect(layout.lineCategoricalLegend).toBeNull();
+  expect(layout.pointCategoricalLegend).toEqual(baseline.pointCategoricalLegend);
+  expect(diagnostics).toEqual([
+    expect.objectContaining({ code: 'MAP_SIZE_LEGEND_UNFIT', path: '/lines/color' }),
+  ]);
+});
+
+it('sizes a floating categorical point panel with the supplied font metrics', () => {
+  const label = 'Airport shuttle';
+  const layout = compileGeoMap(
+    {
+      ...stateMap,
+      geo: { ...stateMap.geo, zoom: true },
+      lines: undefined,
+      points: { ...points, data: [{ state: '06', kind: label }] },
+      legend: { position: 'top-left' },
+    },
+    {
+      width: 330,
+      height: 450,
+      measureText: (text, size, weight) => ({
+        width: text === label ? 250 : estimateTextWidth(text, size, weight),
+        height: size,
+      }),
+    },
+  );
+  const key = layout.pointCategoricalLegend!;
+  expect(key.bounds.width).toBe(key.swatchSize + key.swatchGap + 250);
+  expect(key.bounds.y - 8).toBe(bottom(geoMapZoomControlsBounds(layout.area)));
+});
+
+it.each([
+  ['a floating ramp with no width', 52, quantitative('rate')],
+  ['floating categorical swatches without labels', 75, nominal('kind')],
+] as const)('reports %s as unfit', (_, width, color) => {
+  const diagnostics: DesignDiagnostic[] = [];
+  const layout = compileGeoMap(
+    { ...stateMap, legend: { position: 'top-left' }, lines: { ...lines, color, size: undefined } },
+    { width, height: 420, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
+  );
+  expect(allLineKeys(layout)).toEqual([null, null, null]);
+  expect(diagnostics.filter(({ path }) => path === '/lines/color')).toEqual([
+    expect.objectContaining({ code: 'MAP_SIZE_LEGEND_UNFIT', path: '/lines/color' }),
+  ]);
 });
 
 it('fits an overlong width title and a categorical label on a compact map', () => {
