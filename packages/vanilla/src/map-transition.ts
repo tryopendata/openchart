@@ -14,7 +14,13 @@
  * removed points leave a fading ghost.
  */
 
+import type { GeoMapLayout } from '@opendata-ai/openchart-core';
 import { mapPointPathAtZoom, readMapPointPath } from './map-camera';
+import {
+  buildLineTweens,
+  captureLineSnapshot,
+  type MapLineTransitionSnapshot,
+} from './map-line-transition';
 import { findGeoViewScene } from './map-view-renderer';
 import {
   type ElementTween,
@@ -50,6 +56,14 @@ export interface MapTransitionSnapshot {
   fills: Map<string, string>;
   /** Point fill + geometry, keyed by view and point key. */
   points: Map<string, MapPointSnapshot>;
+  /** Flow line DOM + in-flight drawn state, keyed by view and line key. */
+  lines?: MapLineTransitionSnapshot;
+}
+
+/** Optional previous and next compiled layouts for layout-driven layer transitions. */
+export interface MapTransitionLayouts {
+  prevLayout?: GeoMapLayout | null;
+  nextLayout?: GeoMapLayout | null;
 }
 
 const POINT_GEOMETRY = ['r', 'cx', 'cy'] as const;
@@ -71,10 +85,13 @@ function scopedPointKey(key: string, viewId: string | null): string {
  * feature map, so a point and a feature that happen to share an id can't
  * collide.
  */
-export function captureMapSnapshot(svg: SVGElement | null): MapTransitionSnapshot {
+export function captureMapSnapshot(
+  svg: SVGElement | null,
+): MapTransitionSnapshot & { lines: MapLineTransitionSnapshot } {
   const fills = new Map<string, string>();
   const points = new Map<string, MapPointSnapshot>();
-  if (!svg) return { fills, points };
+  const lines = captureLineSnapshot(svg);
+  if (!svg) return { fills, points, lines };
 
   const paths = svg.querySelectorAll('.oc-map-feature[data-key]');
   for (const p of paths) {
@@ -102,7 +119,7 @@ export function captureMapSnapshot(svg: SVGElement | null): MapTransitionSnapsho
     });
   }
 
-  return { fills, points };
+  return { fills, points, lines };
 }
 
 function restoreDrawn(ghost: Element, drawn: MapPointSnapshot): void {
@@ -242,6 +259,7 @@ export function runMapFillTransition(
   svg: SVGElement,
   snapshot: MapTransitionSnapshot,
   opts: ElementTweenOptions,
+  layouts?: MapTransitionLayouts,
 ): ElementTweenHandle {
   const tweens: ElementTween[] = [];
   const moving: MovingPointPath[] = [];
@@ -290,5 +308,8 @@ export function runMapFillTransition(
     tweens.push({ kind: 'exit', ghost });
   }
 
-  return drawMovingPointPaths(moving, runElementTweens(tweens, opts));
+  const lineTweens = layouts
+    ? buildLineTweens(layouts.prevLayout, layouts.nextLayout, svg, { snapshot: snapshot.lines })
+    : [];
+  return drawMovingPointPaths(moving, runElementTweens(tweens.concat(lineTweens), opts));
 }

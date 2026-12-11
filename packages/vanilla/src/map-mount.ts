@@ -112,13 +112,17 @@ function focusSignature(focus: GeoMapLayout['focus']): string | null {
   return `${ids}|${Math.round(t.x)},${Math.round(t.y)},${Math.round(t.width)},${Math.round(t.height)},${t.padding}`;
 }
 
+function hasLineMarks(layout: GeoMapLayout): boolean {
+  if (layout.lineMarks.length > 0) return true;
+  return Boolean(layout.views?.some((view) => (view.lineMarks?.length ?? 0) > 0));
+}
+
 /**
  * Whether a map has anything to enter with: points, lines, or features that aren't
  * all holes in a color join (a choropleth mounted before its data arrives).
  */
 function layoutHasContent(layout: GeoMapLayout): boolean {
-  if (layout.pointMarks.length > 0 || layout.lineMarks.length > 0) return true;
-  if (layout.views?.some((view) => view.lineMarks?.length)) return true;
+  if (layout.pointMarks.length > 0 || hasLineMarks(layout)) return true;
   return layout.features.some((feature) => !feature.noData);
 }
 
@@ -1292,14 +1296,15 @@ export function createGeoMap(
     fontFamily = nextFont;
     measureText = nextMeasure;
 
-    // Capture paint + point geometry optimistically; gate the tween on the
-    // *new* layout's animation config after compile
+    // Capture the drawn features, points and flows before render settles any
+    // in-flight tween. The new layout controls whether the next tween runs.
     const canAnimate =
       !entrance.playing &&
       !entrance.waiting &&
       !prefersReducedMotion() &&
       !playback.isPlaybackSpec(newSpec);
     const prevPaint = canAnimate ? captureMapSnapshot(svgElement) : null;
+    const prevLayout = currentLayout;
 
     // Remember previous focus to detect changes. The signature includes the
     // target rect, not just ids+padding, so a points-focus ({ points: true },
@@ -1322,16 +1327,24 @@ export function createGeoMap(
       !entrance.waiting &&
       !entrance.playing &&
       prevPaint &&
-      (prevPaint.fills.size > 0 || prevPaint.points.size > 0) &&
+      (prevPaint.fills.size > 0 ||
+        prevPaint.points.size > 0 ||
+        hasLineMarks(prevLayout) ||
+        hasLineMarks(currentLayout)) &&
       svgElement &&
       currentLayout.animation?.update
     ) {
       const update = currentLayout.animation.update;
-      fillTransitionHandle = runMapFillTransition(svgElement, prevPaint, {
-        update,
-        exit: currentLayout.animation.exit,
-        maxMarks: update.maxMarks,
-      });
+      fillTransitionHandle = runMapFillTransition(
+        svgElement,
+        prevPaint,
+        {
+          update,
+          exit: currentLayout.animation.exit,
+          maxMarks: update.maxMarks,
+        },
+        { prevLayout, nextLayout: currentLayout },
+      );
     }
 
     // Declarative focus from spec: tween camera if focus changed

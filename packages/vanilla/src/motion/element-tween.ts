@@ -35,10 +35,19 @@ export type ElementTween =
   | { kind: 'path'; el: Element; attr: 'd'; from: string; to: string }
   /** The element starts displaced by (dx, dy) and slides home. Composes with its own `transform`. */
   | { kind: 'offset'; el: Element; dx: number; dy: number }
-  /** Fades in over the update's enter slot. */
-  | { kind: 'enter'; el: Element }
+  /** Custom per-frame writer on the update slot; owns its own from-state and final snap. */
+  | {
+      kind: 'custom';
+      el: Element;
+      /** Additional driven elements whose CSS transitions are held off while running. */
+      alsoHold?: readonly Element[];
+      apply: (p: number) => void;
+      final: () => void;
+    }
+  /** Fades in during the enter slot, or continues a previously sampled fade. */
+  | { kind: 'enter'; el: Element; paired?: Element; fromOpacity?: number }
   /** Fades out over the exit phase, then is removed. */
-  | { kind: 'exit'; ghost: Element };
+  | { kind: 'exit'; ghost: Element; paired?: Element; onFrame?: () => void };
 
 export interface ElementTweenOptions {
   update: MotionPhase;
@@ -131,23 +140,44 @@ function toTrack(tween: ElementTween): Track {
         final: () => restoreAttr(el, 'transform', base),
       };
     }
+    case 'custom': {
+      return { slot: 'update', apply: tween.apply, final: tween.final };
+    }
     case 'enter': {
-      const { el } = tween;
-      const base = el.getAttribute('opacity');
-      const target = baseOpacity(el);
+      const { el, paired, fromOpacity } = tween;
+      const elements = paired ? [el, paired] : [el];
+      const opacity = elements.map((node) => ({
+        node,
+        base: node.getAttribute('opacity'),
+        to: baseOpacity(node),
+      }));
+      const from = fromOpacity ?? 0;
       return {
-        slot: 'enter',
-        apply: (p) => el.setAttribute('opacity', String(target * p)),
-        final: () => restoreAttr(el, 'opacity', base),
+        slot: fromOpacity === undefined ? 'enter' : 'update',
+        apply: (p) => {
+          for (const { node, to } of opacity) {
+            node.setAttribute('opacity', String(from + (to - from) * Math.max(0, Math.min(1, p))));
+          }
+        },
+        final: () => {
+          for (const { node, base } of opacity) restoreAttr(node, 'opacity', base);
+        },
       };
     }
     case 'exit': {
-      const { ghost } = tween;
-      const start = baseOpacity(ghost);
+      const { ghost, paired, onFrame } = tween;
+      const elements = paired ? [ghost, paired] : [ghost];
+      const opacity = elements.map((node) => ({ node, from: baseOpacity(node) }));
       return {
         slot: 'exit',
-        apply: (p) => ghost.setAttribute('opacity', String(start * (1 - p))),
-        final: () => removeGhost(ghost),
+        apply: (p) => {
+          onFrame?.();
+          for (const { node, from } of opacity)
+            node.setAttribute('opacity', String(from * (1 - p)));
+        },
+        final: () => {
+          for (const node of elements) removeGhost(node);
+        },
       };
     }
   }
@@ -206,11 +236,20 @@ export function runElementTweens(
   // nodes) would trail every frame we write, so hold transitions off on the
   // tweened elements until the tween ends, then restore what was inline.
   const held = new Map<ElementCSSInlineStyle, string>();
-  for (const tween of tweens) {
-    const el = targetOf(tween) as Element & Partial<ElementCSSInlineStyle>;
-    if (!el.style || held.has(el as ElementCSSInlineStyle)) continue;
+  const holdTransition = (node: Element) => {
+    const el = node as Element & Partial<ElementCSSInlineStyle>;
+    if (!el.style || held.has(el as ElementCSSInlineStyle)) return;
     held.set(el as ElementCSSInlineStyle, el.style.transition);
     el.style.transition = 'none';
+  };
+  for (const tween of tweens) {
+    holdTransition(targetOf(tween));
+    if (tween.kind === 'custom' && tween.alsoHold) {
+      for (const extra of tween.alsoHold) holdTransition(extra);
+    }
+    if ((tween.kind === 'enter' || tween.kind === 'exit') && tween.paired) {
+      holdTransition(tween.paired);
+    }
   }
   const release = () => {
     for (const [el, transition] of held) el.style.transition = transition;
@@ -345,6 +384,31 @@ function rehomeRefs(
       }
     }
   }
+}
+
+/** Keep a live fill's referenced definitions available until its tween settles. */
+export function retainTweenFill(
+  el: Element,
+  value: string,
+  fromSvg?: Element,
+  ghost?: Element,
+): () => void {
+  const copies: Element[] = [];
+  const toSvg = svgOf(el);
+  if (fromSvg && toSvg && fromSvg !== toSvg && value.includes('url(')) {
+    // Run the same reference copier as exit ghosts, scoped to just this fill.
+    const paint = el.ownerDocument.createElementNS(el.namespaceURI, el.localName);
+    paint.setAttribute('fill', value);
+    rehomeRefs(paint, fromSvg, toSvg, new Map(), copies);
+    value = paint.getAttribute('fill') ?? value;
+  }
+  el.setAttribute('fill', value);
+  if (ghost && copies.length > 0) {
+    ghostDefs.set(ghost, [...(ghostDefs.get(ghost) ?? []), ...copies]);
+  }
+  return () => {
+    for (const copy of copies) copy.remove();
+  };
 }
 
 /**
