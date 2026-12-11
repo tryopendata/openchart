@@ -1,5 +1,44 @@
 # Changelog
 
+## [9.17.0](https://github.com/tryopendata/openchart/compare/core-v9.16.1...core-v9.17.0) (2026-12-11)
+
+
+### Features
+
+* track GitHub repo clicks and blog install copies ([82bdcda](https://github.com/tryopendata/openchart/commit/82bdcda))
+* tween map flow lines on update (#192) ([94f9a6c](https://github.com/tryopendata/openchart/commit/94f9a6c))
+* render map flow lines as tapered filled shapes (#192) ([802d97b](https://github.com/tryopendata/openchart/commit/802d97b))
+* flow labels and size keys avoid the filled flow shapes (#192) ([c2c04ba](https://github.com/tryopendata/openchart/commit/c2c04ba))
+* flow shape contract for zoom and tweens ([5a3948e](https://github.com/tryopendata/openchart/commit/5a3948e))
+* tapered filled flow shapes for map flow lines (#192) ([a72ec6e](https://github.com/tryopendata/openchart/commit/a72ec6e))
+* bundle map flow lines that share an origin or destination (#192) ([ca086e0](https://github.com/tryopendata/openchart/commit/ca086e0))
+* direct value labels on map flow lines (#192) ([4630152](https://github.com/tryopendata/openchart/commit/4630152))
+* width and color keys for map flow lines (#192) ([2a2b36d](https://github.com/tryopendata/openchart/commit/2a2b36d))
+* fade flow lines from origin to destination (#192) ([13e9fcf](https://github.com/tryopendata/openchart/commit/13e9fcf))
+* hover, click and keyboard for map flow lines (#192) ([46fd136](https://github.com/tryopendata/openchart/commit/46fd136))
+* draw the map line width key and line color keys (#192) ([3ea8380](https://github.com/tryopendata/openchart/commit/3ea8380))
+* keep flow line strokes at screen width under map zoom (#192) ([86982c8](https://github.com/tryopendata/openchart/commit/86982c8))
+* compile map flow lines (#192) ([03003c4](https://github.com/tryopendata/openchart/commit/03003c4))
+* validate the map lines layer (#192) ([30f3352](https://github.com/tryopendata/openchart/commit/30f3352))
+* draw map flow line marks (#192) ([e322df4](https://github.com/tryopendata/openchart/commit/e322df4))
+
+
+### Bug Fixes
+
+* measure the host when a debounced resize fires (#209) ([6db899f](https://github.com/tryopendata/openchart/commit/6db899f))
+* main CI after the flow-lines merge ([7ed60d7](https://github.com/tryopendata/openchart/commit/7ed60d7))
+* final review fixes for map flow lines (#192) ([693a486](https://github.com/tryopendata/openchart/commit/693a486))
+* neutral width-key samples for data-colored flows; spec comment fixes ([182a51d](https://github.com/tryopendata/openchart/commit/182a51d))
+* flow line key placement and label obstacles (#192) ([481ee80](https://github.com/tryopendata/openchart/commit/481ee80))
+* flow labels hug their arrowheads; bundling is fan-out only (#192) ([a7a4488](https://github.com/tryopendata/openchart/commit/a7a4488))
+* point and line color keys no longer dim the regions on hover ([131ea40](https://github.com/tryopendata/openchart/commit/131ea40))
+
+
+### Refactoring
+
+* drop legacy flow stroke fields; phase 5 review fixes (#192) ([f4ce124](https://github.com/tryopendata/openchart/commit/f4ce124))
+* extract line hover restoration ([455d785](https://github.com/tryopendata/openchart/commit/455d785))
+
 ## [9.16.1](https://github.com/tryopendata/openchart/compare/core-v9.16.0...core-v9.16.1) (2026-12-10)
 
 ### Fixed
