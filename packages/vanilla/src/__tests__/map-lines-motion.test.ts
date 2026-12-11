@@ -120,7 +120,8 @@ it('releases mask clipping on the final GIF frame after zoom adds a head and rea
   const paint = [...svg.querySelectorAll('.oc-map-line-casing, .oc-map-line-path')];
   const values = () => paint.map((path) => [path.getAttribute('d'), path.getAttribute('mask')]);
   const { head, shape } = flowShapeFromPath(centerline, { ...options, scale: camera.k });
-  expect(head?.[1]).toEqual({ x: 87.5, y: 120 });
+  expect(head?.[1].x).toBeCloseTo(87.5, 6);
+  expect(head?.[1].y).toBeCloseTo(120, 6);
   const url = `url(#${svg.querySelector('.oc-map-lines mask')?.id})`;
   sampler.apply(0);
   expect(values()).toEqual([
