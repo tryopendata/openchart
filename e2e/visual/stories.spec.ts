@@ -443,6 +443,11 @@ const stories: Array<{ name: string; slug: string; query?: string; note?: string
     note: 'The cards-mode table at desktop width, where it renders as a normal table. The collapse itself is pinned by the mobile project.',
   },
   {
+    name: 'interstate-migration-flows',
+    slug: 'maps--flow-lines',
+    note: 'Tapered arrows size the 15 largest routes, with California to Texas highlighted and directly labeled.',
+  },
+  {
     name: 'us-bubbles',
     slug: 'testing--fixtures-maps--us-bubbles',
     note: 'Symbol overlay on an albersUsa basemap: sqrt-area circles, knockout strokes, large drawn under small, nested size legend.',

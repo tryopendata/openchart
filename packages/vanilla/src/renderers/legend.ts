@@ -96,6 +96,7 @@ function renderContinuousLegend(
   parent: SVGElement,
   legend: ContinuousLegendLayout,
   ctx: RenderContext = createRenderContext(),
+  indexBins = true,
 ): void {
   if (legend.bounds.width <= 0 || legend.bounds.height <= 0) return;
 
@@ -170,7 +171,7 @@ function renderContinuousLegend(
         fill: bin.color,
         'shape-rendering': 'crispEdges',
       });
-      rect.setAttribute('data-bin-index', String(i));
+      if (indexBins) rect.setAttribute('data-bin-index', String(i));
       g.appendChild(rect);
     }
   }
@@ -327,9 +328,20 @@ function shapeSwatchPath(
   return geometry.path(shape, size, centerX, centerY - bounds.y - bounds.height / 2);
 }
 
-/** Render a map point key with geographic symbol geometry. */
+/**
+ * Render a map point or line key with geographic symbol geometry. Its class
+ * swatches carry no `data-bin-index`: the map mount wires bin hover to the
+ * choropleth, and these classes are not the regions' classes.
+ */
 export function renderMapPointLegend(parent: SVGElement, legend: LegendLayout, ctx: RenderContext) {
-  renderLegend(parent, legend, undefined, ctx, { bounds: pointShapeBounds, path: pointShapePath });
+  renderLegend(
+    parent,
+    legend,
+    undefined,
+    ctx,
+    { bounds: pointShapeBounds, path: pointShapePath },
+    false,
+  );
 }
 
 /** Render an encoded color, shape, or size key. */
@@ -339,10 +351,12 @@ export function renderLegend(
   interactive = true,
   ctx: RenderContext = createRenderContext(),
   geometry?: LegendPointGeometry,
+  /** Stamp `data-bin-index` on binned swatches, for choropleth class hover. */
+  indexBins = true,
 ): void {
   interactive = interactive && ctx.interactive;
   if (legend.type === 'continuous') {
-    renderContinuousLegend(parent, legend, ctx);
+    renderContinuousLegend(parent, legend, ctx, indexBins);
     return;
   }
   if (legend.type === 'size') {

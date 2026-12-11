@@ -9,7 +9,7 @@ import Demo from "../../../components/demo/Demo.astro";
 
 A map spec, the settings OpenChart uses to draw a map, takes its shapes from a boundary file. Your table supplies the rows, such as one unemployment rate per state. For a map that colors regions, a key joins each row to its shape by a matching name or code.
 
-Each shape is a feature. A TopoJSON file stores shared borders once and groups features under names such as `states`. A GeoJSON file stores each feature with its own coordinates. Put the loaded file in `geo.features` and the rows in `data`, or in `points.data` for symbols. The fragments below set the fields that change for each map. If the shapes are gray, compare a value in the table's key column with the ID or property on its shape. [Find and load map boundaries](/docs/maps/boundaries/) shows how to inspect the file and diagnose a blank map.
+Each shape is a feature. A TopoJSON file stores shared borders once and groups features under names such as `states`. A GeoJSON file stores each feature with its own coordinates. Put the boundary file in `geo.features`. Use `data` for rows that color regions, `points.data` for symbols, and `lines.data` for flows. If the shapes are gray, compare a value in the table's key column with the ID or property on its shape. [Find and load map boundaries](/docs/maps/boundaries/) shows how to inspect the file and diagnose a blank map.
 
 ## Color regions by a value
 
@@ -67,6 +67,12 @@ You can give a symbol a second value through its color. This state map sizes cir
 The same kind of map works with country names in place of state names. In this example, circle size shows each country's population.
 
 <Demo id="maps/symbol-world" />
+
+## Connect two places
+
+### I have an origin and a destination for each row
+
+Use a [flow map](/docs/maps/flow-map/) to show where people or goods move. For interstate moves, use the states in `us-atlas/states-10m.json`, set `geo.idField` to `"name"`, and map the origin and destination columns to `lines.feature` and `lines.feature2`. Set `lines.size` to the number of movers for each pair. Use a [Sankey diagram](/docs/flow/sankey/) if the connections matter more than their location.
 
 ## Maps below the state level
 
@@ -240,6 +246,7 @@ Use the file you already have, such as the pre-projected `us-atlas/states-albers
 | US state rates | `us-atlas/states-10m.json` | [Choropleth](/docs/maps/choropleth/) |
 | Events at coordinates | `world-atlas/countries-110m.json` for context | [Symbol map](/docs/maps/symbol-map/) |
 | Totals by state | `us-atlas/states-10m.json` | [Symbol map](/docs/maps/symbol-map/) |
+| Moves between states | `us-atlas/states-10m.json` | [Flow map](/docs/maps/flow-map/) |
 | All US counties | `us-atlas/counties-10m.json` | [County and city maps](/docs/maps/county-map/) |
 | One state's counties | County file filtered by state | [County and city maps](/docs/maps/county-map/) |
 | City or metro counties | County file filtered to the area | [County and city maps](/docs/maps/county-map/) |

@@ -8,7 +8,8 @@ import { createRenderContext, type RenderContext } from './render-context';
  */
 
 import type { GeoMapLayout, GeoMapPointShape, GeoMapZoomConfig } from '@opendata-ai/openchart-core';
-import { pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
+import { flowShapeFromPath, pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
+import { LINE_CASING_WIDTH } from './map-lines';
 import { numAttr } from './motion/element-tween';
 import type { Camera, CameraTarget, ViewBoxSize } from './story/camera-math';
 import { cameraTransform, FULL_VIEW, fitTarget } from './story/camera-math';
@@ -17,6 +18,9 @@ export type { Camera } from './story/camera-math';
 
 /** Resting opacity for features outside the current focus set. */
 export const FOCUS_DIM_OPACITY = 0.25;
+
+/** Maximum number of flow outlines to rebuild on consecutive animation frames. */
+export const MAX_ANIMATED_FLOW_LINES = 60;
 
 export interface GeoMapCameraOptions {
   /** Explicit camera scope for an authored inset or the root view. */
@@ -195,6 +199,130 @@ function counterScalePoints(cameraGroup: Element, zoom: number): void {
   }
 }
 
+function lineWidthAttr(el: Element, name: string): number | undefined {
+  return el.getAttribute(name)?.trim() ? numAttr(el, name) : undefined;
+}
+
+const EXIT_FLOW_SELECTOR = '.oc-map-line-exit, .oc-map-line-path.oc-ghost';
+const exitOutlines = new WeakMap<Element, (zoom: number) => void>();
+const pendingLineZoom = new WeakMap<Element, { zoom: number }>();
+
+/** A fading outline participates in the same camera batch as live flows. */
+export function registerLineExitOutline(ghost: Element, draw: (zoom: number) => void): void {
+  exitOutlines.set(ghost, draw);
+}
+
+/** Keep a tween at the last painted zoom while the camera is skipping outline rebuilds. */
+export function lineOutlineZoom(line: Element, cameraZoom: number): number {
+  const camera = line.closest('[data-oc-map-camera]');
+  return camera && pendingLineZoom.has(camera)
+    ? (numAttr(line, 'data-line-zoom') ?? 1)
+    : cameraZoom;
+}
+
+function counterScaleLineStrokes(cameraGroup: Element, zoom: number): void {
+  for (const path of cameraGroup.querySelectorAll('.oc-map-line-hit, .oc-map-line-casing')) {
+    if (path.getAttribute('display') === 'none') continue;
+    const width = path.classList.contains('oc-map-line-hit')
+      ? lineWidthAttr(path, 'data-base-stroke-width')
+      : LINE_CASING_WIDTH;
+    if (width === undefined || width < 0) continue;
+    const stroke = String(width / zoom);
+    if (path.getAttribute('stroke-width') !== stroke) path.setAttribute('stroke-width', stroke);
+  }
+}
+
+function counterScaleLineOutlines(cameraGroup: Element, zoom: number): void {
+  for (const layer of cameraGroup.querySelectorAll('.oc-map-lines')) {
+    const casings = new Map(
+      Array.from(layer.querySelectorAll('.oc-map-line-casing'), (casing) => [
+        casing.getAttribute('data-line-key'),
+        casing,
+      ]),
+    );
+    for (const line of layer.querySelectorAll('.oc-map-line')) {
+      const body = line.querySelector('.oc-map-line-path');
+      if (!body) continue;
+      const casing = casings.get(line.getAttribute('data-line-key'));
+      const centerline = line.querySelector('.oc-map-line-hit')?.getAttribute('d');
+      const width = lineWidthAttr(line, 'data-width');
+      const startWidth = lineWidthAttr(line, 'data-start-width');
+      if (
+        !centerline?.trim() ||
+        width === undefined ||
+        width <= 0 ||
+        startWidth === undefined ||
+        startWidth < 0
+      ) {
+        body.setAttribute('display', 'none');
+        casing?.setAttribute('display', 'none');
+        continue;
+      }
+
+      if (body.hasAttribute('display')) {
+        body.removeAttribute('display');
+        casing?.removeAttribute('display');
+      }
+      const previousZoom = numAttr(line, 'data-line-zoom') ?? 1;
+      if (previousZoom === zoom || line.hasAttribute('data-bundled')) continue;
+      // An active tween can blend between map-scaled and screen-sized geometry.
+      const counterScale = numAttr(line, 'data-line-counter-scale') ?? 1;
+      const { shape } = flowShapeFromPath(centerline, {
+        width,
+        startWidth,
+        arrow: line.hasAttribute('data-arrow'),
+        scale: 1 + (zoom - 1) * counterScale,
+      });
+      body.setAttribute('d', shape);
+      casing?.setAttribute('d', shape);
+      line.setAttribute('data-line-zoom', String(zoom));
+    }
+  }
+  for (const ghost of cameraGroup.querySelectorAll(EXIT_FLOW_SELECTOR)) {
+    exitOutlines.get(ghost)?.(zoom);
+  }
+}
+
+/** Keep unbundled lines and the casing/hit strokes at a constant screen width. */
+export function counterScaleLines(cameraGroup: Element, zoom: number): void {
+  if (!Number.isFinite(zoom) || zoom <= 0) return;
+  counterScaleLineOutlines(cameraGroup, zoom);
+  counterScaleLineStrokes(cameraGroup, zoom);
+}
+
+function hasDenseLineOutlines(cameraGroup: Element): boolean {
+  let count = cameraGroup.querySelectorAll(
+    '.oc-map-line:not([data-bundled]) > .oc-map-line-path',
+  ).length;
+  for (const ghost of cameraGroup.querySelectorAll(EXIT_FLOW_SELECTOR)) {
+    if (exitOutlines.has(ghost)) count++;
+  }
+  return count > MAX_ANIMATED_FLOW_LINES;
+}
+
+function scheduleLineZoom(cameraGroup: Element, zoom: number): void {
+  const pending = pendingLineZoom.get(cameraGroup);
+  if (pending) {
+    pending.zoom = zoom;
+    return;
+  }
+  const next = { zoom };
+  pendingLineZoom.set(cameraGroup, next);
+  let sampled: number | undefined;
+  const draw = () => {
+    if (cameraGroup.isConnected && sampled !== next.zoom) {
+      // Compare two frames so a camera tick queued later in this frame can
+      // publish its zoom before we decide the camera has stopped moving.
+      sampled = next.zoom;
+      requestAnimationFrame(draw);
+      return;
+    }
+    pendingLineZoom.delete(cameraGroup);
+    if (cameraGroup.isConnected) counterScaleLineOutlines(cameraGroup, next.zoom);
+  };
+  requestAnimationFrame(draw);
+}
+
 /**
  * Apply a camera transform to the map's camera group.
  * Toggles vector-effect="non-scaling-stroke" on features/borders while zoomed.
@@ -222,7 +350,25 @@ export function applyMapCamera(svg: SVGElement, camera: Camera, layout: GeoMapLa
     }
   }
   // The group transform scales both geometry and stroke back to screen size.
-  counterScalePoints(cameraGroup, isZoomed ? camera.k : 1);
+  const zoom = isZoomed ? camera.k : 1;
+  counterScalePoints(cameraGroup, zoom);
+  const previousZoom = numAttr(cameraGroup, 'data-line-zoom');
+  if (
+    cameraGroup.isConnected &&
+    typeof requestAnimationFrame === 'function' &&
+    previousZoom !== undefined &&
+    (pendingLineZoom.has(cameraGroup) ||
+      (previousZoom !== zoom && hasDenseLineOutlines(cameraGroup)))
+  ) {
+    counterScaleLineStrokes(cameraGroup, zoom);
+    scheduleLineZoom(cameraGroup, zoom);
+  } else {
+    counterScaleLines(cameraGroup, zoom);
+  }
+  // A new camera group must paint at the current zoom before it can defer ticks.
+  if (cameraGroup.isConnected && previousZoom !== zoom) {
+    cameraGroup.setAttribute('data-line-zoom', String(zoom));
+  }
 }
 
 /** Define the map viewport clip for both live zoom and terminal exports. */

@@ -4,6 +4,7 @@ import type {
   GeoCallout,
   GeoMapEncoding,
   GeoMapGeo,
+  GeoMapLinesLayer,
   GeoMapPointsLayer,
   GeoMapProjectionSpec,
   LegendConfig,
@@ -33,6 +34,7 @@ export interface NormalizedGeoMapSpec {
   watermark: boolean;
   animation?: AnimationSpec;
   points?: GeoMapPointsLayer;
+  lines?: GeoMapLinesLayer;
   fields?: Record<string, FieldMetadata>;
   callouts?: GeoCallout[];
   colorKey?: { activeValue?: boolean; distribution?: boolean };

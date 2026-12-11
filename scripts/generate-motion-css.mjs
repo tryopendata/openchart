@@ -69,6 +69,7 @@ const STAGGER_CSS = {
   none: null,
   mark: 'var(--oc-animation-stagger) * var(--oc-mark-index, 0)',
   row: 'var(--oc-animation-stagger) * var(--oc-row-index, 0)',
+  'map-line': 'var(--oc-mark-index, 0) * var(--oc-line-stagger, 40ms)',
   'map-point': 'var(--oc-mark-index, 0) * var(--oc-point-stagger, 60ms)',
   'map-sweep': 'var(--oc-map-delay, 0ms)',
   'tilemap-tile': 'var(--oc-tile-delay, 0ms)',
@@ -106,8 +107,15 @@ function delayFallback(role) {
 }
 
 function roleDeclarations(role) {
-  const duration = `var(${role.vars.duration}, ${durationFallback(role.duration)})`;
-  const delay = `var(${role.vars.delay}, ${delayFallback(role)})`;
+  const wholeDuration = `var(${role.vars.duration}, ${durationFallback(role.duration)})`;
+  const line = role.name === 'map-line';
+  const duration = line
+    ? `calc(${wholeDuration} * var(--oc-map-line-part-fraction, 1))`
+    : wholeDuration;
+  const roleDelay = `var(${role.vars.delay}, ${delayFallback(role)})`;
+  const delay = line
+    ? `calc(${roleDelay} + ${wholeDuration} * var(--oc-map-line-part-start, 0))`
+    : roleDelay;
   const timing = timingCSS(role.timing);
   if (role.fade && role.emit !== 'shorthand') {
     throw new Error(`Role ${role.name} has a fade track but does not emit the shorthand`);
@@ -122,6 +130,7 @@ function roleDeclarations(role) {
       `animation: ${role.keyframe} ${duration} ${timing} both${fade};`,
       `animation-delay: ${delay};`,
       PLAY_STATE,
+      ...(line ? ['stroke-dasharray: 1;'] : []),
     ];
   }
   const decls = [];

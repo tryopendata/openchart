@@ -731,6 +731,7 @@ export function normalizeGeoMapSpec(spec: GeoMapSpec, _warnings: string[]): Norm
     watermark: spec.watermark ?? true,
     animation: spec.animation,
     points: spec.points,
+    lines: spec.lines,
     fields: spec.fields,
     callouts: spec.callouts,
     colorKey: spec.colorKey,

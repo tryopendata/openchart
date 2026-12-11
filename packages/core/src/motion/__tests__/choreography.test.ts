@@ -52,6 +52,7 @@ const ROLE_NAMES: EntranceRole[] = [
   'map-feature',
   'map-bulk',
   'map-border',
+  'map-line',
   'map-point',
   'sankey-node',
   'sankey-link',
@@ -226,6 +227,7 @@ function goldens(D: number, reach: (p: number) => number): Record<EntranceRole, 
     'map-feature': [I * S, M, M, M],
     'map-bulk': [0, M, 0, M],
     'map-border': [0.6 * 540, 0.4 * M, 0, 0.4 * M],
+    'map-line': [0.6 * 540 + I * 25, 0.6 * M, 0.6 * M, 0],
     'map-point': [0.65 * 540 + I * POINT_STAGGER, 0.4 * M, 0.4 * M, 0.4 * M],
     'sankey-node': [S * I, D, 0, D],
     'sankey-link': [S * I + D * reach(0.5), D, 0, D],
@@ -247,6 +249,7 @@ const CONTEXT: EntranceTimingContext = {
   staggerMs: S,
   annotationDelayMs: ANNOTATION,
   pointStaggerMs: POINT_STAGGER,
+  lineStaggerMs: 25,
   delayMs: TILE_DELAY,
   lastMarkIndex: LAST,
 };
@@ -351,6 +354,7 @@ describe('entranceTiming defaults', () => {
       600 * invertCurve('smooth', 0.9) + 150,
       6,
     );
+    expect(entranceTiming('map-line', 2, phase).delayMs).toBe(0.6 * 540 + 80);
     expect(entranceTiming('map-point', 2, phase).delayMs).toBeCloseTo(0.65 * 540 + 120, 6); // 60ms
     expect(entranceTiming('map-feature', 5, phase).delayMs).toBe(0); // --oc-map-delay: 0ms
   });

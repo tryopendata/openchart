@@ -10,7 +10,13 @@
  */
 
 import type { GeoLabelsBundle } from './geo-labels';
-import type { GeoMapPointShape, GradientDef, LogoPosition, MarkType } from './spec';
+import type {
+  GeoMapLineCurve,
+  GeoMapPointShape,
+  GradientDef,
+  LogoPosition,
+  MarkType,
+} from './spec';
 import type { ResolvedTheme } from './theme';
 
 // ---------------------------------------------------------------------------
@@ -2194,6 +2200,110 @@ export interface GeoMapPointMark {
   animationIndex: number;
 }
 
+/**
+ * A resolved map flow line with a filled outline in map-local coordinates.
+ */
+export interface GeoMapLineMark {
+  type: 'map-line';
+  /** Closed, filled flow outline in map-local coordinates. Empty for an inspectable zero-width flow. */
+  shape: string;
+  /** Untrimmed path used to build the shape, hit area and draw-on mask. */
+  centerline: string;
+  /** Width in px at the origin of the filled body. Zero when there is no fill. */
+  startWidth: number;
+  /** True when the layer draws arrows, even if this line is too short for a head. */
+  arrow: boolean;
+  /** Base-left, tip and base-right of the integrated arrowhead, when drawn. */
+  head?: [Point, Point, Point];
+  /** Projected start x. */
+  x1: number;
+  /** Projected start y. */
+  y1: number;
+  /** Projected destination anchor x, before applying any end gap. */
+  x2: number;
+  /** Projected destination anchor y, before applying any end gap. */
+  y2: number;
+  /** Path shape actually drawn (after any fallback). */
+  curve: GeoMapLineCurve;
+  /** CSS color of the filled flow. */
+  stroke: string;
+  /** Body width in px at the destination, before camera counter-scaling. */
+  strokeWidth: number;
+  /**
+   * Part of a shared trunk. Its body scales with the map instead of holding
+   * a constant screen width, so trunk members stay abutting under zoom.
+   */
+  bundled?: boolean;
+  /** Fill opacity (0-1). */
+  strokeOpacity: number;
+  /** Canvas color of the outline, so crossing lines stay apart. */
+  casing: string;
+  /** Centerline length in map-local px, summed over drawable subpaths. */
+  length: number;
+  /**
+   * Cubic control polygon `[p0, p1, p2, p3]` the path was built from, in
+   * map-local px after end gaps and bundle offsets. Set for `arc` and
+   * `straight` lines; unset for great circles. The update tween rebuilds the
+   * centerline from it with the engine's `cubicPath`.
+   */
+  cubic?: [Point, Point, Point, Point];
+  /** Stable key for events, tooltips (`line:<key>`) and update tweens. */
+  key: string;
+  /** Original data row. */
+  data: Record<string, unknown>;
+  /** Accessibility attributes. */
+  aria: MarkAria;
+  /** Index for stagger animation ordering. */
+  animationIndex: number;
+}
+
+/** One sample stroke in a line width key, drawn at the width its value resolves to. */
+export interface GeoMapLineSizeSample {
+  /** The data value this sample stands for. */
+  value: number;
+  /** Formatted label text. */
+  label: string;
+  /** Stroke width in px, from the same scale the lines use. */
+  strokeWidth: number;
+  /** Sample stroke start x, relative to the legend bounds. */
+  x1: number;
+  /** Sample stroke end x, relative to the legend bounds. */
+  x2: number;
+  /** Sample stroke y, relative to the legend bounds. */
+  y: number;
+  /** Label x, relative to the legend bounds. */
+  labelX: number;
+  /** Label baseline y, relative to the legend bounds. */
+  labelY: number;
+}
+
+/**
+ * Line width key for a map lines layer's `size` channel: one horizontal sample
+ * stroke per keyed value, thinnest first, each labeled to its right. Map-only,
+ * so it is not part of `LegendLayout`.
+ */
+export interface GeoMapLineSizeLegendLayout {
+  type: 'line-size';
+  /** Where the key sits relative to the map area. */
+  position: BaseLegendLayout['position'];
+  /** Bounding box (pixel coordinates). */
+  bounds: Rect;
+  /** Sample strokes, thinnest first. */
+  samples: GeoMapLineSizeSample[];
+  /** Stroke color for the samples. */
+  stroke: string;
+  /** Text style for the value labels. */
+  labelStyle: TextStyle;
+  /** The size channel's title, else its field name. */
+  title?: string;
+  /** Text style for the title. */
+  titleStyle?: TextStyle;
+  /** Title baseline y, relative to the legend bounds. */
+  titleY?: number;
+  /** The key sits over drawn marks; renderers back it with a near-opaque panel. */
+  overMarks?: boolean;
+}
+
 /** Border paths for the map (interior borders and coastline/outline). */
 export interface GeoMapBorders {
   /** SVG path `d` for interior borders between features. */
@@ -2244,6 +2354,14 @@ export interface GeoMapLayout {
    * occupied feature/point bounds; bottom-right wins clear or tied candidates.
    */
   pointSizeLegend: SizeLegendLayout | null;
+  /** Resolved flow line marks, widest first (empty array if no lines layer). */
+  lineMarks: GeoMapLineMark[];
+  /** Line width key for the lines layer's `size` channel (null when absent or hidden). */
+  lineSizeLegend: GeoMapLineSizeLegendLayout | null;
+  /** Categorical key for a nominal lines `color` channel (null when absent or hidden). */
+  lineCategoricalLegend: CategoricalLegendLayout | null;
+  /** Continuous key for a quantitative lines `color` channel (null when absent or hidden). */
+  lineContinuousLegend: ContinuousLegendLayout | null;
   /** Continuous color legend for quantitative mode (null if hidden or categorical). */
   continuousLegend: ContinuousLegendLayout | null;
   /** Categorical swatch legend for nominal mode (null if hidden or quantitative). */

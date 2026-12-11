@@ -1,6 +1,14 @@
-import type { GeoLabelComponent, GeoLabelGeometry, Point, Rect } from '@opendata-ai/openchart-core';
+import type {
+  GeoLabelComponent,
+  GeoLabelGeometry,
+  GeoLineLabelGeometry,
+  GeoMapLineMark,
+  Point,
+  Rect,
+} from '@opendata-ai/openchart-core';
 import type { GeoIdentityTransform, GeoPermissibleObjects, GeoProjection, GeoStream } from 'd3-geo';
 import { geoClipRectangle, geoPath, geoStream } from 'd3-geo';
+import { flattenFlowOutline, flowPathEnd } from './line-geometry';
 
 const EPS = 1e-7;
 export const GEO_LABEL_VERTEX_LIMIT = 50_000;
@@ -40,7 +48,145 @@ export function ringBounds(ring: Point[]): Rect {
   }
   return { x, y, width: right - x, height: bottom - y };
 }
-function segmentDistance(p: Point, a: Point, b: Point): number {
+
+const FLOW_OUTLINE_VERTEX_LIMIT = 256;
+
+/** Validate serialized rings before they are used as collision geometry. */
+export function isFlowOutline(value: unknown): value is Point[][] {
+  if (!Array.isArray(value) || value.length * 3 > FLOW_OUTLINE_VERTEX_LIMIT) return false;
+  let vertices = 0;
+  return Array.from(value).every((ring) => {
+    if (!Array.isArray(ring) || ring.length < 3) return false;
+    vertices += ring.length;
+    return (
+      vertices <= FLOW_OUTLINE_VERTEX_LIMIT &&
+      Array.from(ring).every(
+        (point) => point && Number.isFinite(point.x) && Number.isFinite(point.y),
+      )
+    );
+  });
+}
+
+/** Simplify only oversized outlines, keeping separate polygons on either side of a seam. */
+function captureFlowOutline(
+  shape: unknown,
+): Pick<GeoLineLabelGeometry, 'outline' | 'outlineError'> {
+  const rings = flattenFlowOutline(shape);
+  if (!rings || rings.length * 3 > FLOW_OUTLINE_VERTEX_LIMIT) return {};
+  const vertexCount = (outline: Point[][]) =>
+    outline.reduce((count, ring) => count + ring.length, 0);
+  if (vertexCount(rings) <= FLOW_OUTLINE_VERTEX_LIMIT) return { outline: rings };
+  const simplify = (ring: Point[], tolerance: number) => {
+    const first = Math.floor(ring.length / 3);
+    const second = Math.floor((2 * ring.length) / 3);
+    const keep = new Set([0, first, second]);
+    const spans = [
+      [0, first],
+      [first, second],
+      [second, ring.length],
+    ];
+    while (spans.length) {
+      const span = spans.pop()!;
+      const [start, end] = span;
+      let split = start;
+      let max = tolerance;
+      for (let i = start + 1; i < end; i++) {
+        const distance = segmentDistance(ring[i], ring[start], ring[end % ring.length]);
+        if (distance <= max) continue;
+        split = i;
+        max = distance;
+      }
+      if (split === start) continue;
+      keep.add(split);
+      spans.push([start, split], [split, end]);
+    }
+    return ring.filter((_, i) => keep.has(i));
+  };
+  for (let tolerance = 0.0625; Number.isFinite(tolerance); tolerance *= 2) {
+    const outline = rings.map((ring) => simplify(ring, tolerance));
+    if (vertexCount(outline) <= FLOW_OUTLINE_VERTEX_LIMIT)
+      return { outline, outlineError: tolerance };
+  }
+  return {};
+}
+
+/** Retain filled geometry and the endpoint used to place direct flow labels. */
+export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelGeometry {
+  const pathEnd = flowPathEnd(mark.centerline);
+  let tip = pathEnd?.tip ?? { x: mark.x2, y: mark.y2 };
+  let direction = pathEnd?.direction ?? { x: mark.x2 - mark.x1, y: mark.y2 - mark.y1 };
+  let headRadius: number | undefined;
+  let headCorners: GeoLineLabelGeometry['headCorners'];
+  if (mark.head && mark.shape !== '') {
+    const [left, end, right] = mark.head;
+    tip = end;
+    headCorners = [left, right];
+    // The head base is perpendicular to the tangent at the end of the body.
+    direction = { x: right.y - left.y, y: left.x - right.x };
+    headRadius = Math.max(...headCorners.map(({ x, y }) => Math.hypot(x - tip.x, y - tip.y)));
+  }
+  return {
+    key: mark.key,
+    tip,
+    direction,
+    headRadius,
+    headCorners,
+    strokeWidth: mark.strokeWidth,
+    ...(mark.bundled ? { bundled: true } : {}),
+    ...captureFlowOutline(mark.shape),
+    centerline: mark.centerline,
+    startWidth: mark.startWidth,
+    arrow: mark.arrow,
+  };
+}
+
+export function segmentIntersectsBox(a: Point, b: Point, box: Rect): boolean {
+  const [top, bottom] = a.y <= b.y ? [a, b] : [b, a];
+  const y0 = Math.max(top.y, box.y);
+  const y1 = Math.min(bottom.y, box.y + box.height);
+  if (y1 < y0) return false;
+  const dy = bottom.y - top.y;
+  if (dy === 0) return Math.min(a.x, b.x) <= box.x + box.width && Math.max(a.x, b.x) >= box.x;
+  const dx = bottom.x - top.x;
+  const x0 = top.x + ((y0 - top.y) / dy) * dx;
+  const x1 = top.x + ((y1 - top.y) / dy) * dx;
+  return Math.min(x0, x1) <= box.x + box.width && Math.max(x0, x1) >= box.x;
+}
+
+export function segmentClearsBox(a: Point, b: Point, box: Rect, radius: number): boolean {
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  const distanceToBox = (point: Point) =>
+    Math.hypot(
+      Math.max(0, box.x - point.x, point.x - right),
+      Math.max(0, box.y - point.y, point.y - bottom),
+    );
+  return (
+    !segmentIntersectsBox(a, b, box) &&
+    distanceToBox(a) > radius &&
+    distanceToBox(b) > radius &&
+    [box, { x: right, y: box.y }, { x: box.x, y: bottom }, { x: right, y: bottom }].every(
+      (corner) => segmentDistance(corner, a, b) > radius,
+    )
+  );
+}
+
+/** A box intersects the fill or lies within the outline's painted radius. */
+export function flowOutlineObstacle(outline: Point[][]) {
+  const polygons = outline.map((ring) => ({ ring, bounds: ringBounds(ring) }));
+  return (box: Rect, radius: number) =>
+    polygons.some(
+      ({ ring, bounds }) =>
+        box.x <= bounds.x + bounds.width + radius &&
+        box.y <= bounds.y + bounds.height + radius &&
+        box.x + box.width + radius >= bounds.x &&
+        box.y + box.height + radius >= bounds.y &&
+        (ringContains(ring, box) ||
+          ring.some((a, i) => !segmentClearsBox(a, ring[(i + 1) % ring.length], box, radius))),
+    );
+}
+
+export function segmentDistance(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const t =

@@ -31,6 +31,7 @@ import {
   createTileMap,
 } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, useEffect, useRef } from 'react';
+import worldTopo from 'world-atlas/countries-110m.json';
 
 export default { title: 'Testing / Motion Parity' };
 
@@ -166,6 +167,19 @@ const map = (la: number): GeoMapSpec =>
       key: { field: 'fips', type: 'nominal' },
       color: { field: 'value', type: 'quantitative' },
     },
+    lines: {
+      data: [
+        { id: 'LA-HOU', lon: -118, lat: 34, endLon: -95.4, endLat: 29.8 },
+        { id: 'SF-HOU', lon: -122.4, lat: 37.7, endLon: -95.4, endLat: 29.8 },
+      ],
+      key: { field: 'id', type: 'nominal' },
+      longitude: { field: 'lon', type: 'quantitative' },
+      latitude: { field: 'lat', type: 'quantitative' },
+      longitude2: { field: 'endLon', type: 'quantitative' },
+      latitude2: { field: 'endLat', type: 'quantitative' },
+      color: { value: '#ac2169' },
+      arrow: true,
+    },
     points: {
       data: [
         { name: 'LA', lat: 34, lon: -118, value: la },
@@ -298,6 +312,19 @@ export const TileMapCategorical = () => (
 const mapFrom = map(100);
 const mapTo = map(20);
 export const GeoMap = () => <Fixture kind="map" spec={mapFrom} next={mapTo} />;
+export const MapFlowsBelowFold = () => <Fixture kind="map" spec={mapFrom} spacer={1200} />;
+const mapSeam: GeoMapSpec = {
+  type: 'map',
+  geo: { features: worldTopo, objectKey: 'countries', projection: 'equalEarth' },
+  data: [],
+  encoding: {},
+  lines: {
+    ...mapFrom.lines,
+    data: [{ id: 'LA-Tokyo', lon: -118.41, lat: 33.94, endLon: 140.39, endLat: 35.77 }],
+    curve: 'great-circle',
+  },
+};
+export const MapSeamBelowFold = () => <Fixture kind="map" spec={mapSeam} spacer={1200} />;
 
 const barlistFrom = barlist(40);
 const barlistTo = barlist(80);

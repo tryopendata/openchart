@@ -6,6 +6,7 @@
  */
 import {
   estimateTextWidth,
+  type MeasureTextFn,
   type PlaybackPeriodPosition,
   type Rect,
 } from '@opendata-ai/openchart-core';
@@ -47,14 +48,36 @@ function cornerPlacement(corner: Corner, area: Rect): PeriodLabelPlacement {
 }
 
 /** The label's box at a placement, for the widest period text. */
-function labelBox(placement: PeriodLabelPlacement, width: number): Rect {
+export function mapPeriodLabelBounds(placement: PeriodLabelPlacement, width: number): Rect {
   const height = placement.fontSize;
+  const { textAnchor, dominantBaseline } = placement;
   return {
-    x: placement.textAnchor === 'start' ? placement.x : placement.x - width,
-    y: placement.dominantBaseline === 'hanging' ? placement.y : placement.y - height,
+    x: placement.x - (textAnchor === 'middle' ? width / 2 : textAnchor === 'end' ? width : 0),
+    y:
+      placement.y -
+      (dominantBaseline === 'central' ? height / 2 : dominantBaseline === 'hanging' ? 0 : height),
     width,
     height,
   };
+}
+
+/** Reserve the same space at every playhead, using the widest formatted period. */
+export function widestMapPeriodLabelBounds(
+  placement: PeriodLabelPlacement,
+  texts: readonly string[],
+  fontWeight: number,
+  measureText?: MeasureTextFn,
+): Rect {
+  const width = texts.reduce(
+    (max, text) =>
+      Math.max(
+        max,
+        measureText?.(text, placement.fontSize, fontWeight).width ??
+          estimateTextWidth(text, placement.fontSize, fontWeight),
+      ),
+    0,
+  );
+  return mapPeriodLabelBounds(placement, width);
 }
 
 function overlapArea(a: Rect, b: Rect): number {
@@ -82,11 +105,7 @@ export function mapPeriodPlacement(
   let bestOverlap = Number.POSITIVE_INFINITY;
   for (const corner of AUTO_CORNERS) {
     const placement = cornerPlacement(corner, area);
-    const width = Math.max(
-      0,
-      ...texts.map((text) => estimateTextWidth(text, placement.fontSize, fontWeight)),
-    );
-    const box = labelBox(placement, width);
+    const box = widestMapPeriodLabelBounds(placement, texts, fontWeight);
     const overlap = obstacles.reduce((sum, obstacle) => sum + overlapArea(box, obstacle), 0);
     if (overlap < bestOverlap) {
       best = placement;

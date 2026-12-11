@@ -27,11 +27,47 @@ export interface GeoLabelGeometry {
   searchLimited?: boolean;
   captureLimited?: boolean;
 }
+/** Map-local flow geometry for resolving the overlay at a camera scale. */
+export interface GeoLineLabelGeometry {
+  key: string;
+  tip: Point;
+  direction: Point;
+  headRadius?: number;
+  headCorners?: [Point, Point];
+  strokeWidth: number;
+  /** Shared trunks scale their filled body with the map. */
+  bundled?: boolean;
+  /** Closed map-local rings without repeated closing points. Empty means no paint. */
+  outline?: Point[][];
+  /** Maximum map-local deviation when the outline exceeds the vertex budget. */
+  outlineError?: number;
+  /** Path and origin width used to counter-scale the filled shape at camera settle. */
+  centerline?: string;
+  startWidth?: number;
+  /** Authored arrow setting. A short flow can first gain its head under zoom. */
+  arrow?: boolean;
+  /** Compact fallback for an unavailable outline. */
+  strokePath?: string;
+  /** Stroke geometry from layouts serialized before filled flow shapes. */
+  strokeBounds?: Rect;
+  strokeSamples?: [Point, Point][];
+}
+/** A constant-screen circle anchored to a map-local point. */
+export interface GeoSymbolObstacle {
+  center: Point;
+  radius: number;
+  /** Vertical offset from the projected point to the circle center in screen pixels. */
+  offsetY?: number;
+}
+/** What a label is anchored to: an authored anchor, or a placed flow line's arrow tip by its mark key. */
+export type GeoLabelAnchor =
+  | GeoAnchor
+  | { kind: 'line'; key: string; viewId?: string; layerId?: string };
 export interface GeoLabelCandidate {
   /** Stable tagged identity, distinct from authored callout and entity IDs. */
   id: string;
   kind: 'text' | 'callout';
-  anchor: GeoAnchor;
+  anchor: GeoLabelAnchor;
   text: string;
   subtitle?: string;
   priority: number;
@@ -63,7 +99,7 @@ export type GeoLabelVisibility =
 export interface GeoLabelInventoryEntry {
   id: string;
   kind: 'text' | 'callout';
-  anchor: GeoAnchor;
+  anchor: GeoLabelAnchor;
   text: string;
   subtitle?: string;
   visibility: GeoLabelVisibility;
@@ -93,7 +129,11 @@ export interface GeoLabelsInput {
   /** Measured screen radius for fallback note markers. */
   markerRadius?: number;
   /** Base-map centers with constant-screen quantitative symbol radii. */
-  symbolObstacles?: Array<{ center: Point; radius: number }>;
+  symbolObstacles?: GeoSymbolObstacle[];
+  /** Flow heads and filled outlines retained for camera and playback layout. */
+  lineGeometry?: GeoLineLabelGeometry[];
+  /** Point symbols reserved for flow labels across all playback frames. */
+  linePointObstacles?: GeoSymbolObstacle[];
   noteSlots: GeoCalloutNoteSlot[];
 }
 export interface GeoLabelsBundle extends GeoLabelsInput {

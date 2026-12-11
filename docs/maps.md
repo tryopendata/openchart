@@ -1,9 +1,9 @@
 # Maps
 
-Choropleth and point (bubble) maps compiled from TopoJSON or GeoJSON boundaries.
+Choropleth, symbol and flow maps compiled from TopoJSON or GeoJSON boundaries.
 This page covers boundary sources, projection inference, the class scale shared
 between fills and the legend, continuous ramps, legend anatomy, hover semantics,
-and point layers.
+point layers and flow lines.
 For US state tile grids (not geographic projections), see the tilemap
 section at the end of this page.
 
@@ -441,6 +441,56 @@ Source: `packages/engine/src/geo/compile-geo-map.ts`,
 `packages/engine/src/geo/projections.ts`,
 `packages/engine/src/legend/continuous.ts`,
 `packages/vanilla/src/map-renderer.ts`, `packages/vanilla/src/map-mount.ts`.
+
+## Flow lines
+
+Use the `lines` layer to connect places, such as origins and destinations for
+migration. The layer has its own rows and scales, and draws between region
+fills and points. Set the map's `data: []` and `encoding: {}` for a plain basemap.
+See the [flow map examples](https://openchart.steamfield.io/docs/maps/flow-map/).
+
+| Field | What it does |
+| --- | --- |
+| `lines.data` | One row per origin and destination. |
+| `lines.feature`, `lines.feature2` | Region ID channels for the origin and destination. |
+| `lines.longitude`, `lines.latitude` | Coordinate channels for the origin. |
+| `lines.longitude2`, `lines.latitude2` | Coordinate channels for the destination. |
+| `lines.size` | Maps a number to destination width. The default linear scale starts at zero and spans 1–10 px. Without `size`, the destination width is 2 px. |
+| `lines.color` | Fixed fill (`{ value: '#3c7594' }`), nominal categories, or a quantitative scale. |
+| `lines.curve` | `'arc'` (default) bows left of travel so opposite directions separate. `'straight'` joins the projected endpoints. `'great-circle'` follows the shortest route on the globe. |
+| `lines.arrow` | Adds an integrated arrowhead at the destination. Defaults to `false`. |
+| `lines.bundle` | Routes arcs from a shared origin through a common trunk when they leave in similar directions. Defaults to `false`. |
+| `lines.text`, `lines.textPriority` | Labels the destination. Higher priority gets first placement when labels would collide. Priority defaults to the size value. |
+| `lines.key` | Stable ID for mark events and matching flows on update. Without it, OpenChart derives keys from the endpoints and distinguishes duplicates by order. |
+| `lines.opacity` | Fill opacity, from 0 to 1. Defaults to 0.85. |
+| `lines.tooltip` | One channel or an array of channels for hover and keyboard focus. Defaults to the endpoints and any size or encoded color fields. |
+
+Choose either a region or both coordinates for each endpoint. Region channels
+match through `geo.idField` and use the region's interior point. Coordinate
+channels use longitude and latitude in degrees on geographic projections.
+
+The filled body starts at `min(width, max(0.75, 0.25 × width))` px and reaches its full
+width at the destination. Short routes can omit the head even with
+`arrow: true`. A 1 px canvas-colored outline separates crossing flows.
+Individual flows keep their screen width and arrowhead size once zoom settles.
+Bundled trunks scale with the map.
+
+Varying sizes draw a width key. Nominal colors draw swatches and quantitative
+colors draw a binned or continuous key. Each key uses the layer's own scale
+and can be hidden with `legend: null` on its channel. A fixed color needs no key.
+Flows draw on from the origin on entrance. On `update()`, matched arcs and straight
+lines can morph within the same curve type. Great circles and changes between curve
+types snap to the new layout. Updates that change more than 60 existing flow outlines
+also snap those outlines. Fill colors can still tween, and added and removed flows can still fade.
+
+| Warning | What to check |
+| --- | --- |
+| `UNPLACED_LINES` | The warning gives the count and example keys of skipped rows. Check the region IDs, coordinates, endpoints that coincide, and missing or invalid size values. |
+| `MAP_LINES_VIEWS` | Flows draw only on the primary view. A route is omitted if either endpoint matches or falls inside a region moved out of that view. |
+| `LINE_BUNDLE_IGNORED` | Bundling works with arcs. Other curves draw individually. |
+| `LINE_CURVE_FALLBACK` | Great circles fall back to arcs with `albersUsa`, or to straight lines with `identity`. |
+
+The map reader does not include flow marks yet. The [GeoMapSpec reference](reference/geomap-spec.md#geomaplineslayer) lists the layer's spec and layout fields.
 
 ## TileMap
 

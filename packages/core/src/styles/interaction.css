@@ -95,6 +95,14 @@
     vector-effect: non-scaling-stroke;
   }
 
+  .oc-map-line-hit {
+    cursor: pointer;
+  }
+
+  .oc-map-line--hover .oc-map-line-path {
+    fill-opacity: 1;
+  }
+
   /* Legend-bin hover IS where dim-the-rest belongs: pointing at one class is a
    * deliberate "show me these" gesture, and the answer is the set of features in
    * that class. Static rules per class index keep it to one attribute write on

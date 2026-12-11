@@ -1,19 +1,19 @@
 ---
 title: "GeoMapSpec"
-description: "GeoMapSpec fields for choropleth and symbol maps: geography, encoding, point layers, focus and zoom."
+description: "GeoMapSpec fields for choropleths, symbol maps and flow maps, including geography, encoding and zoom."
 section: spec
 order: 15
 ---
 
 # GeoMapSpec
 
-A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer adds symbols at latitude and longitude, sized or colored by value (a symbol map). Points can also sit on regions through `points.feature`.
+A `GeoMapSpec` (`type: 'map'`) draws TopoJSON or GeoJSON boundaries and fills each feature from a joined data row (a choropleth). A points layer sizes or colors symbols at coordinates or regions. A lines layer draws tapered flows between places.
 
-See it: [Choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [Symbol map](https://openchart.steamfield.io/docs/maps/symbol-map/) and [Geographic labels](https://openchart.steamfield.io/docs/maps/geographic-labels/).
+See the [choropleth](https://openchart.steamfield.io/docs/maps/choropleth/), [symbol map](https://openchart.steamfield.io/docs/maps/symbol-map/), [flow map](https://openchart.steamfield.io/docs/maps/flow-map/) and [geographic labels](https://openchart.steamfield.io/docs/maps/geographic-labels/) examples.
 
 ## GeoMapSpec
 
-Input for choropleth and symbol map visualizations. Source: `core/src/types/spec.ts`.
+Input for choropleths, symbol maps and flow maps. Defined in `core/src/types/spec.ts`.
 
 Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Both render maps as SVG.
 
@@ -21,9 +21,10 @@ Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Bo
 | ------------- | ----------------- | ----------- | ------------------------------------------------------------------------------------ |
 | `type`        | `'map'`           | (required)  | Discriminant. Always `'map'`.                                                        |
 | `geo`         | `GeoMapGeo`          | (required)  | Boundary source and map settings. See below.                                       |
-| `data`        | `DataRow[]`       | (required)  | Tabular data to join to geo features. Can be `[]` for a basemap-only map (e.g. under a points layer). |
+| `data`        | `DataRow[]`       | (required)  | Tabular data to join to geo features. Use `[]` for a plain basemap under points or lines. |
 | `encoding`    | `GeoMapEncoding`     | (required)  | Maps data fields to the join key and fill color. See below.                          |
 | `points`      | `GeoMapPointsLayer`  | `undefined` | Point/symbol layer rendered above the features. See below.                           |
+| `lines`       | `GeoMapLinesLayer`   | `undefined` | [Flow layer](#geomaplineslayer) rendered above regions and below points. |
 | `chrome`      | `Chrome`          | `undefined` | Editorial text (title, subtitle, source, byline, footer).                            |
 | `chromeLayout`| `'subtract' \| 'grow'` | note-band growth | How chrome height interacts with the height budget. `'subtract'` keeps the figure fixed; `'grow'` adds chrome height on top. |
 | `width`, `height` | `number`      | container size | Fixed render size in pixels (must be positive and finite). Overrides container-derived dimensions. `height` sets the compiled SVG height (excluding any playback controls strip). Maps do not read `responsive`. |
@@ -127,6 +128,47 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 
 `shape` accepts `circle`, `square`, `diamond`, `triangle` or `spike`, or a nominal or ordinal channel with a string `field` and only those shape names in any `scale.range`.
 
+### GeoMapLinesLayer
+
+Provide a `feature` channel or a complete coordinate pair for the start, and
+a `feature2` channel or a complete coordinate pair for the end. Each region
+channel matches the ID selected by `geo.idField` and uses the region's
+interior point.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `data` | `DataRow[]` | required | One row per flow. Independent of map `data`. |
+| `feature`, `feature2` | `EncodingChannel` | — | Region ID at the origin or destination. |
+| `longitude`, `latitude` | `EncodingChannel` | — | Coordinate pair at the origin. |
+| `longitude2`, `latitude2` | `EncodingChannel` | — | Coordinate pair at the destination. |
+| `size` | quantitative `EncodingChannel` | 2 px at destination | By default, maps a zero-based domain linearly to 1–10 px at the destination. Varying sizes draw a width key. |
+| `color` | `EncodingChannel \| { value: string }` | first categorical color | Nominal or quantitative values use their own scale and key. A fixed fill has no key. |
+| `key` | `EncodingChannel` | endpoints, with suffixes for duplicates | ID for events and update matching. |
+| `curve` | `'arc' \| 'straight' \| 'great-circle'` | `'arc'` | Left-bowing arc, projected straight segment, or shortest route on the globe. |
+| `arrow` | `boolean` | `false` | Draws a head as part of the filled shape when the route is long enough. |
+| `bundle` | `boolean` | `false` | Shares a trunk among eligible arcs leaving the same place in similar directions. |
+| `text` | `EncodingChannel` | — | Direct label near the destination or arrow tip. |
+| `textPriority` | quantitative `EncodingChannel` | size value, if present | Places higher-priority labels first. Requires `text`. |
+| `opacity` | `number` | `0.85` | Fill opacity from 0 to 1. |
+| `tooltip` | `EncodingChannel \| EncodingChannel[]` | endpoints, size and encoded color | Fields shown on hover and keyboard focus. |
+
+Set `legend: null` on `lines.color` or `lines.size` to hide that channel's
+key. See [flow placement warnings](https://openchart.steamfield.io/docs/maps/flow-map/#diagnose-missing-flows) for skipped rows,
+insets and curve fallbacks.
+
+`GeoMapLayout.lineMarks` contains the resolved flow geometry.
+
+| Field | Description |
+| --- | --- |
+| `shape` | Closed SVG path for the filled outline. |
+| `centerline` | Untrimmed SVG path used for the shape, hit area and draw-on entrance. |
+| `length` | Full drawable centerline length in map-local pixels, summed across its subpaths. |
+| `startWidth`, `strokeWidth` | Body widths at the origin and destination in pixels before camera scaling. |
+| `head` | Base-left, tip and base-right points of the integrated head, when drawn. |
+| `arrow` | Whether the layer requests heads, including on routes too short to draw one. |
+| `bundled` | Whether a flow shares a trunk and scales with the map. |
+| `cubic` | Four control points for arcs and straight lines, used to rebuild the shape on update. Great circles omit it. |
+
 ### Focus
 
 `geo.focus` zooms and pans the camera. Features outside the focus set are dimmed. Changing focus via `.update()` (or a scrollytelling story step) animates the camera between states.
@@ -178,7 +220,9 @@ A points-layer color legend renders below the map by default; `legend: { positio
 
 ### Map events and updates
 
-`onMarkClick` and `onMarkHover` (via `MountOptions`/component props) receive a `GeoMapMarkEvent` discriminated by `kind: 'feature' | 'point'`. Calling `.update()` with new data animates feature fills (recolor transition) and the points layer: points keyed by `encoding.key` move, resize and recolour, entering points fade in and removed points fade out. Both honour `animation.update`.
+`onMarkClick` and `onMarkHover` (via mount options or component props) receive a `GeoMapMarkEvent` with `kind: 'feature' | 'point' | 'line'`. A line event's `id` is its resolved key. Hover callbacks receive `null` on leave.
+
+Calling `update()` with new data animates feature fills and moves, resizes and recolors points matched by `points.key`. Matched arcs and straight flows can morph within the same curve type using `lines.key`. Great-circle updates and changes in curve type snap those flows to the new layout. When more than 60 existing outlines would change, the outlines snap and fill colors can still tween. Added and removed marks can still fade. These transitions honor `animation.update`.
 
 ### Map example
 

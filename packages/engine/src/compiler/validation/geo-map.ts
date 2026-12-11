@@ -9,8 +9,10 @@ import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projection
 import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
+import { validateGeoMapLines } from './geo-map-lines';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
+import { validateMapLayerColor } from './map-layer-color';
 
 // ---------------------------------------------------------------------------
 // Map validation
@@ -450,10 +452,13 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   // with a silent fallback to the theme's default sequential ramp (blue unless set);
   // reject unsupported names here instead.
   const pointsLayer = object(spec.points);
+  const linesLayer = object(spec.lines);
   const featureColor = object(object(spec.encoding)?.color);
   const pointColor = object(pointsLayer?.color);
+  const linesColor = object(linesLayer?.color);
   if (featureColor) checkMapColorScale(featureColor, spec.data, ['encoding', 'color'], errors);
   if (pointColor) checkMapColorScale(pointColor, pointsLayer?.data, ['points', 'color'], errors);
+  if (linesColor) checkMapColorScale(linesColor, linesLayer?.data, ['lines', 'color'], errors);
 
   // Validate geo.focus if present
   if ('focus' in geo && geo.focus !== undefined && geo.focus !== null) {
@@ -555,11 +560,14 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
 
   const encoding = spec.encoding as Record<string, unknown>;
   const hasPoints = spec.points && typeof spec.points === 'object' && !Array.isArray(spec.points);
+  const hasLines = spec.lines && typeof spec.lines === 'object' && !Array.isArray(spec.lines);
+  // A points or lines layer can stand on a basemap with no region fill.
+  const hasOverlayLayer = hasPoints || hasLines;
 
-  // key is required unless basemap-only mode: a points layer and no region fill to join
-  // (empty data, or rows that only describe the points and no encoding.color).
+  // key is required unless basemap-only mode: a points or lines layer and no region fill to join
+  // (empty data, or rows that only describe the overlay and no encoding.color).
   const specData = spec.data as unknown[] | undefined;
-  const isBasemapOnly = hasPoints && (!specData || specData.length === 0 || !encoding.color);
+  const isBasemapOnly = hasOverlayLayer && (!specData || specData.length === 0 || !encoding.color);
   const keyCh = encoding.key as Record<string, unknown> | undefined;
   // Only the missing-key error depends on basemap-only mode: a key that is given
   // is joined on, so its shape is checked either way.
@@ -581,13 +589,13 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     });
   }
 
-  // color is required UNLESS points is present (basemap-only mode)
+  // color is required UNLESS a points or lines layer is present (basemap-only mode)
   const colorCh = encoding.color as Record<string, unknown> | undefined;
-  if (!hasPoints) {
+  if (!hasOverlayLayer) {
     if (!colorCh || typeof colorCh !== 'object') {
       errors.push({
         message:
-          'Spec error: map encoding requires "color" channel (or add a "points" layer for basemap-only mode)',
+          'Spec error: map encoding requires "color" channel (or add a "points" or "lines" layer for basemap-only mode)',
         path: '/encoding/color',
         code: 'MISSING_FIELD',
         suggestion: 'Add encoding.color, e.g. color: { field: "value", type: "quantitative" }',
@@ -627,7 +635,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     if (points.feature !== undefined) validatePointFeature(points, errors);
     else validatePointCoordinates(points, errors);
     validatePointShape(points.shape, errors);
-    validatePointColor(points.color, errors);
+    validateMapLayerColor('points', points.color, errors);
     for (const ch of ['size', 'key'] as const) {
       const enc = points[ch] as Record<string, unknown> | undefined;
       if (enc && typeof enc === 'object' && (!enc.field || typeof enc.field !== 'string')) {
@@ -640,37 +648,10 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
       }
     }
   }
-}
 
-/**
- * Validate `points.color`: exactly one of a field channel or a fixed `value`
- * color. Empty values are caught here because the CSS denylist skips them.
- */
-function validatePointColor(color: unknown, errors: ValidationError[]): void {
-  if (color === undefined) return;
-  const channel = object(color);
-  if (!channel) {
-    errors.push({
-      message: 'Spec error: points.color must be an object: { field } or { value }',
-      path: '/points/color',
-      code: 'INVALID_VALUE',
-      suggestion:
-        'Use color: { value: "#c00" } for one fixed color, or color: { field: "myField" }',
-    });
-    return;
-  }
-  const hasField = typeof channel.field === 'string' && channel.field !== '';
-  const hasValue = typeof channel.value === 'string' && channel.value.trim() !== '';
-  const hasBoth = 'field' in channel && 'value' in channel;
-  if (hasBoth || hasField === hasValue) {
-    errors.push({
-      message: 'Spec error: points.color must have a "field" string or a "value" color',
-      path: jsonPointer('points', 'color', hasBoth || 'value' in channel ? 'value' : 'field'),
-      code: hasBoth ? 'INVALID_VALUE' : 'MISSING_FIELD',
-      suggestion: hasBoth
-        ? 'Keep one: color: { field: "myField" } for a scale, or color: { value: "#c00" } for one fixed color'
-        : 'Add a field name, e.g. color: { field: "myField" }, or a fixed color, e.g. color: { value: "#c00" }',
-    });
+  // Validate lines layer if present
+  if (spec.lines !== undefined) {
+    validateGeoMapLines(spec.lines, errors);
   }
 }
 

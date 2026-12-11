@@ -247,6 +247,9 @@ export { recommendCompositions } from './design/recommend';
 export { geoColorKeyPosition } from './geo/color-key';
 export type { MapTopologyOptions } from './geo/feature-source';
 export { toMapTopology } from './geo/feature-source';
+/** Flow outlines and centerlines for vanilla camera and update motion. */
+export type { FlowShapeGeometry, ScreenPoint } from './geo/line-geometry';
+export { cubicPath, flowShapeFromPath } from './geo/line-geometry';
 export { resolveGeoOverlay } from './geo/overlay-layout';
 /** Point symbol geometry in map-local coordinates. */
 export { pointShapeBounds, pointShapeContains, pointShapePath } from './geo/point-shapes';

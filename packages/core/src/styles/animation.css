@@ -262,6 +262,30 @@
       animation-play-state: var(--oc-play-state, running);
     }
 
+    /* Map flows: reveal the fill and outline together through a centerline mask. */
+    & .oc-map-line-reveal {
+      animation: oc-enter-map-line
+        calc(
+          var(--oc-map-line-dur, calc(var(--oc-animation-duration) * 0.6)) *
+          var(--oc-map-line-part-fraction, 1)
+        )
+        var(--oc-animation-ease, var(--oc-ease-smooth)) both;
+      animation-delay: calc(
+        var(
+          --oc-map-line-delay,
+          calc(
+            var(--oc-map-line-after, 324ms) +
+            var(--oc-mark-index, 0) *
+            var(--oc-line-stagger, 40ms)
+          )
+        ) +
+        var(--oc-map-line-dur, calc(var(--oc-animation-duration) * 0.6)) *
+        var(--oc-map-line-part-start, 0)
+      );
+      animation-play-state: var(--oc-play-state, running);
+      stroke-dasharray: 1;
+    }
+
     /* Map points: gentle scale (0.75->1) + fade pop-in just after the borders.
        transform-origin set per-circle in the renderer so scale happens
        around each circle's own center, not the SVG origin. */

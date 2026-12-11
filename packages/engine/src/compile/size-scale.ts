@@ -50,6 +50,8 @@ export const SIZE_SCALE_DEFAULTS = {
   mapPoint: { curve: 'sqrt', range: [3, 20] },
   /** Map spikes. Linear: a spike reads by its height, where a disc reads by its area. */
   mapSpike: { curve: 'linear', range: [0, 60] },
+  /** Map flow line stroke widths. */
+  mapLine: { curve: 'linear', range: [1, 10] },
 } as const satisfies Record<string, { curve: SizeCurve; range: readonly [number, number] }>;
 
 /** Size-scale options for a mark, or null when the mark has no size channel. */

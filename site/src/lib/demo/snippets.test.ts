@@ -7,6 +7,7 @@ import { fixtureTable } from "../../demos/fixtures/table";
 import { basicGraph } from "../../demos/flow/graph";
 import { basicSankey } from "../../demos/flow/sankey";
 import { basicChoropleth } from "../../demos/maps/choropleth";
+import { migrationFlows } from "../../demos/maps/flow-migration";
 import { basicSymbolMap } from "../../demos/maps/symbol-map";
 import { basicTileMap } from "../../demos/maps/tile-map";
 import { fillFolds } from "./fold-fill";
@@ -145,6 +146,11 @@ describe("foldedFrameworkSnippets", () => {
       name: "a points layer's rows",
       spec: basicSymbolMap.spec,
       folded: [/"points": \{\n {4}"data": \[\/\* \d+ rows,/],
+    },
+    {
+      name: "a flow layer's rows",
+      spec: migrationFlows.spec,
+      folded: [/"lines": \{\n {4}"data": \[\/\* 15 rows; Copy includes them \*\/\]/],
     },
     {
       name: "a graph's nodes and edges",

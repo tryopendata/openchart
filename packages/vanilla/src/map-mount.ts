@@ -68,6 +68,8 @@ import {
   resolveMapZoom,
 } from './map-camera';
 import { createMapHostHeight } from './map-host-height';
+import { restoreLineHover, scopeLineFocusKey, wireLineInteractions } from './map-line-interaction';
+import { clearLineEntrance, lineCasingFor } from './map-lines';
 import { renderMapGraphic } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
@@ -110,36 +112,41 @@ function focusSignature(focus: GeoMapLayout['focus']): string | null {
   return `${ids}|${Math.round(t.x)},${Math.round(t.y)},${Math.round(t.width)},${Math.round(t.height)},${t.padding}`;
 }
 
+function hasLineMarks(layout: GeoMapLayout): boolean {
+  if (layout.lineMarks.length > 0) return true;
+  return Boolean(layout.views?.some((view) => (view.lineMarks?.length ?? 0) > 0));
+}
+
 /**
- * Whether a map has anything to enter with: points, or features that aren't
+ * Whether a map has anything to enter with: points, lines, or features that aren't
  * all holes in a color join (a choropleth mounted before its data arrives).
  */
 function layoutHasContent(layout: GeoMapLayout): boolean {
-  if (layout.pointMarks.length > 0) return true;
+  if (layout.pointMarks.length > 0 || hasLineMarks(layout)) return true;
   return layout.features.some((feature) => !feature.noData);
 }
 
 /**
- * Where a raised feature came from, so leaving puts it back.
+ * Where a raised mark came from, so leaving puts it back.
  *
- * SVG has no z-index: the only way to draw a hovered feature's outline over its
- * neighbours is to move it to the end of the group. That destroys paint order,
+ * SVG has no z-index: moving a hovered mark to the end of its group draws it
+ * over its neighbours. That changes paint order,
  * which the entrance animation and the border meshes both depend on, so the
  * original next sibling is remembered and restored on leave.
  */
-const featureOrigin = new WeakMap<Element, Element | null>();
+const markOrigin = new WeakMap<Element, Element | null>();
+type PaintSibling = '.oc-map-feature' | '.oc-map-line';
 
 /**
- * The next feature after `el`, skipping crossfade underlays: an underlay comes and goes
- * with its feature's fade, so it can't mark where `el` goes back to.
+ * The next mark after `el`, skipping transient feature crossfade underlays.
  */
-function nextFeature(el: Element): Element | null {
+function nextPaintSibling(el: Element, selector: PaintSibling): Element | null {
   let next = el.nextElementSibling;
-  while (next && !next.classList.contains('oc-map-feature')) next = next.nextElementSibling;
+  while (next && !next.matches(selector)) next = next.nextElementSibling;
   return next;
 }
 
-function raiseFeature(el: Element, svg: SVGElement): void {
+function raiseMark(el: Element, svg: SVGElement, selector: PaintSibling): void {
   // Re-appending restarts the element's CSS entrance keyframe. While the map is
   // still animating in, keep paint order and settle for the outline class
   // alone -- a hover this early is worth less than the entrance stuttering.
@@ -147,23 +154,46 @@ function raiseFeature(el: Element, svg: SVGElement): void {
   if (svg.classList.contains('oc-animate') && !prefersReducedMotion()) return;
   const parent = el.parentNode;
   if (!parent || el === parent.lastChild) return;
-  if (!featureOrigin.has(el)) {
-    featureOrigin.set(el, nextFeature(el));
+  if (!markOrigin.has(el)) {
+    markOrigin.set(el, nextPaintSibling(el, selector));
   }
-  parent.append(...featurePaintGroup(el));
+  parent.append(...(selector === '.oc-map-feature' ? featurePaintGroup(el) : [el]));
+  if (selector === '.oc-map-line' && el.parentElement) {
+    const casing = lineCasingFor(el.parentElement, el.getAttribute('data-line-key') ?? '');
+    if (casing) casing.parentElement?.append(casing);
+  }
 }
 
-function restoreFeatureOrder(el: Element): void {
+function restoreMarkOrder(el: Element, selector: PaintSibling): void {
   const parent = el.parentNode;
-  if (!parent || !featureOrigin.has(el)) return;
-  const next = featureOrigin.get(el) ?? null;
-  featureOrigin.delete(el);
-  const group = featurePaintGroup(el);
+  if (!parent || !markOrigin.has(el)) return;
+  const next = markOrigin.get(el) ?? null;
+  markOrigin.delete(el);
+  const group = selector === '.oc-map-feature' ? featurePaintGroup(el) : [el];
   if (next && next.parentNode === parent) {
-    const anchor = featurePaintAnchor(next);
+    const anchor = selector === '.oc-map-feature' ? featurePaintAnchor(next) : next;
     for (const element of group) parent.insertBefore(element, anchor);
   } else if (!next) {
     parent.append(...group);
+  }
+  if (selector === '.oc-map-line' && el.parentElement) {
+    const layer = el.parentElement;
+    const casing = lineCasingFor(layer, el.getAttribute('data-line-key') ?? '');
+    if (!casing?.parentElement) return;
+    // Inspectable zero-width lines have no casing. Find the next painted line.
+    let sibling = el.nextElementSibling;
+    let anchor: SVGPathElement | null = null;
+    while (sibling && !anchor) {
+      anchor = lineCasingFor(layer, sibling.getAttribute('data-line-key') ?? '');
+      sibling = sibling.nextElementSibling;
+    }
+    casing.parentElement.insertBefore(casing, anchor);
+  }
+}
+
+function setLineHitTesting(svg: SVGElement, enabled: boolean): void {
+  for (const hit of svg.querySelectorAll('.oc-map-line-hit')) {
+    hit.setAttribute('pointer-events', enabled ? 'stroke' : 'none');
   }
 }
 
@@ -172,7 +202,7 @@ function restoreFeatureOrder(el: Element): void {
 // ---------------------------------------------------------------------------
 
 export type GeoMapMarkEvent = {
-  kind: 'feature' | 'point';
+  kind: 'feature' | 'point' | 'line';
   id: string | number;
   name?: string;
   data: Record<string, unknown> | null;
@@ -197,9 +227,9 @@ export interface GeoMapMountOptions {
   watermark?: boolean;
   /** Show tooltips on hover. Defaults to true. */
   tooltip?: boolean;
-  /** Callback when a feature or point is clicked. */
+  /** Callback when a feature, line or point is clicked. */
   onMarkClick?: (event: GeoMapMarkEvent) => void;
-  /** Callback when a feature or point is hovered (null on mouse leave). */
+  /** Callback when a feature, line or point is hovered (null on mouse leave). */
   onMarkHover?: (event: GeoMapMarkEvent | null) => void;
   /**
    * Called whenever the camera moves: reader zoom/pan (`geo.zoom`), the
@@ -333,10 +363,13 @@ export function createGeoMap(
   const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
   // Re-shows the hovered mark's tooltip; playback calls it when the period changes.
   let refreshHoveredTooltip: (() => void) | null = null;
-  // Where the open tooltip is anchored, relative to the SVG; setTheme re-shows it there.
+  // Where the open tooltip is anchored, relative to the SVG, for re-renders.
   let tooltipAnchor: { x: number; y: number } | null = null;
   // The symbol point under the pointer; points carry no hover class to query for.
   let hoveredPoint: Element | null = null;
+  let hoveredLine: { element: Element; pointer: boolean } | null = null;
+  let cleanupRestoredLineMove: (() => void) | null = null;
+  let suppressHoverEvents = false;
   // A time spec's motion is the playback itself: no entrance, no update tween.
   const playback = createMapPlaybackHost(
     container,
@@ -564,34 +597,67 @@ export function createGeoMap(
   }
 
   function hideTooltip(): void {
+    cleanupRestoredLineMove?.();
     refreshHoveredTooltip = null;
     tooltipAnchor = null;
     hoveredPoint = null;
+    hoveredLine = null;
     tooltipManager?.hide();
   }
 
-  /** The hovered mark (feature or symbol point), its view and tooltip anchor, or null when no tooltip is open. */
+  function notifyMarkHover(event: GeoMapMarkEvent | null): void {
+    if (!suppressHoverEvents && typeof options?.onMarkHover === 'function') {
+      options.onMarkHover(event);
+    }
+  }
+
+  function notifyMarkClick(event: GeoMapMarkEvent): void {
+    if (typeof options?.onMarkClick === 'function') options.onMarkClick(event);
+  }
+
+  /** Rebuilding a line's hover should not call back into a consumer's update. */
+  function rebuildHoverSilently(restoringLine: boolean, rebuild: () => void): void {
+    const previous = suppressHoverEvents;
+    suppressHoverEvents = previous || restoringLine;
+    try {
+      rebuild();
+    } finally {
+      suppressHoverEvents = previous;
+    }
+  }
+
+  /** The hovered mark, its view and its tooltip anchor. */
   function captureHoveredMark() {
-    if (!svgElement || !tooltipAnchor || !refreshHoveredTooltip) return null;
+    if (!svgElement || !tooltipAnchor) return null;
     const feature = svgElement.querySelector('.oc-map-feature--hover');
-    const featureId = feature?.getAttribute('data-feature-id');
-    const point =
-      !featureId && hoveredPoint && svgElement.contains(hoveredPoint) ? hoveredPoint : null;
-    const hovered = featureId ? feature : point;
-    const key = featureId ?? point?.getAttribute('data-point-key');
-    if (!hovered || !key) return null;
+    const hovered = hoveredLine?.element ?? feature ?? hoveredPoint;
+    if (!hovered || !svgElement.contains(hovered)) return null;
+    const selector = hoveredLine ? '.oc-map-line' : feature ? '.oc-map-feature' : '.oc-map-point';
+    const keyAttribute = hoveredLine
+      ? 'data-line-key'
+      : feature
+        ? 'data-feature-id'
+        : 'data-point-key';
+    const key = hovered.getAttribute(keyAttribute);
+    if (key === null) return null;
     const viewId = hovered.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null;
-    return {
-      selector: featureId ? '.oc-map-feature' : '.oc-map-point',
-      keyAttribute: featureId ? 'data-feature-id' : 'data-point-key',
-      key,
-      viewId,
-      anchor: tooltipAnchor,
+    const line = hoveredLine && {
+      pointer: hoveredLine.pointer,
+      tooltipVisible:
+        container.querySelector<HTMLElement>(':scope > .oc-tooltip')?.style.display === 'block',
     };
+    return { selector, keyAttribute, key, viewId, anchor: tooltipAnchor, line };
+  }
+
+  /** Converts a captured tooltip anchor back to viewport coordinates after rendering. */
+  function pointerPosition(anchor: { x: number; y: number }) {
+    const rect = container.getBoundingClientRect();
+    const scale = layoutScale(container);
+    return { clientX: anchor.x * scale.x + rect.left, clientY: anchor.y * scale.y + rect.top };
   }
 
   /** Re-enter the captured mark on the new SVG so hover, tooltip and its leave handler return together. */
-  function restoreHoveredMark(hovered: NonNullable<ReturnType<typeof captureHoveredMark>>) {
+  function restoreHoveredMark(hovered: NonNullable<ReturnType<typeof captureHoveredMark>>): void {
     if (!svgElement) return;
     const next = [...svgElement.querySelectorAll(hovered.selector)].find(
       (el) =>
@@ -599,15 +665,7 @@ export function createGeoMap(
         (el.closest('[data-geo-view-id]')?.getAttribute('data-geo-view-id') ?? null) ===
           hovered.viewId,
     );
-    if (!next) return;
-    const rect = container.getBoundingClientRect();
-    const scale = layoutScale(container);
-    next.dispatchEvent(
-      new MouseEvent('mouseenter', {
-        clientX: hovered.anchor.x * scale.x + rect.left,
-        clientY: hovered.anchor.y * scale.y + rect.top,
-      }),
-    );
+    next?.dispatchEvent(new MouseEvent('mouseenter', pointerPosition(hovered.anchor)));
   }
 
   function wireTooltipAndInteraction(svg: SVGSVGElement, layout: GeoMapLayout): () => void {
@@ -648,11 +706,11 @@ export function createGeoMap(
         const mouseEvent = e as MouseEvent;
         (el as SVGElement & ElementCSSInlineStyle).style.setProperty('cursor', 'pointer');
         // Reparenting a focused SVG node drops native keyboard focus.
-        if (document.activeElement !== el) raiseFeature(el, svg);
+        if (document.activeElement !== el) raiseMark(el, svg, '.oc-map-feature');
         el.classList.add('oc-map-feature--hover');
         showTooltipAt(tooltipContent, mouseEvent);
         if (feature) {
-          options?.onMarkHover?.({
+          notifyMarkHover({
             kind: 'feature',
             ...scope,
             id: feature.id,
@@ -671,14 +729,14 @@ export function createGeoMap(
         activeLeave = null;
         (el as SVGElement & ElementCSSInlineStyle).style.removeProperty('cursor');
         el.classList.remove('oc-map-feature--hover');
-        restoreFeatureOrder(el);
+        restoreMarkOrder(el, '.oc-map-feature');
         hideTooltip();
-        options?.onMarkHover?.(null);
+        notifyMarkHover(null);
       };
 
       const handleClick = () => {
         if (feature) {
-          options?.onMarkClick?.({
+          notifyMarkClick({
             kind: 'feature',
             ...scope,
             id: feature.id,
@@ -729,6 +787,25 @@ export function createGeoMap(
       }
     }
 
+    cleanups.push(
+      wireLineInteractions(svg, layout, {
+        showTooltipAt,
+        hideTooltip,
+        getActiveLeave: () => activeLeave,
+        setActiveLeave: (leave) => {
+          activeLeave = leave;
+        },
+        setHoveredLine: (element, pointer) => {
+          hoveredLine = { element, pointer };
+        },
+        raise: (line) => raiseMark(line, svg, '.oc-map-line'),
+        restoreOrder: (line) => restoreMarkOrder(line, '.oc-map-line'),
+        onMarkHover: notifyMarkHover,
+        onMarkClick: notifyMarkClick,
+        navigation,
+      }),
+    );
+
     // Wire point interactions
     const pointMarksByKey = new Map(layout.pointMarks.map((p) => [p.key, p]));
     const pointElements = svg.querySelectorAll('.oc-map-point');
@@ -753,7 +830,7 @@ export function createGeoMap(
         (el as SVGElement & ElementCSSInlineStyle).style.setProperty('filter', 'brightness(1.15)');
         showTooltipAt(tooltipContent, mouseEvent);
         if (pointMark) {
-          options?.onMarkHover?.({
+          notifyMarkHover({
             kind: 'point',
             ...scope,
             id: pointKey,
@@ -772,12 +849,12 @@ export function createGeoMap(
         (el as SVGElement & ElementCSSInlineStyle).style.removeProperty('cursor');
         (el as SVGElement & ElementCSSInlineStyle).style.removeProperty('filter');
         hideTooltip();
-        options?.onMarkHover?.(null);
+        notifyMarkHover(null);
       };
 
       const handlePointClick = () => {
         if (pointMark) {
-          options?.onMarkClick?.({
+          notifyMarkClick({
             kind: 'point',
             ...scope,
             id: pointKey,
@@ -1039,8 +1116,11 @@ export function createGeoMap(
     },
   );
 
-  function render(suppressEntrance = false): void {
-    const focusedMark = captureMarkFocus(svgElement);
+  function render(
+    suppressEntrance = false,
+    hovered = hoveredLine ? captureHoveredMark() : null,
+  ): void {
+    const focusedMark = scopeLineFocusKey(captureMarkFocus(svgElement), !!currentLayout.views);
     const active = container.ownerDocument.activeElement;
     const focusedPlayback =
       active instanceof HTMLElement &&
@@ -1077,8 +1157,9 @@ export function createGeoMap(
 
     if (oldSvg) {
       if (cleanupTooltipEvents) {
-        cleanupTooltipEvents();
+        const cleanup = cleanupTooltipEvents;
         cleanupTooltipEvents = null;
+        rebuildHoverSilently(!!hovered?.line, cleanup);
       }
       container.replaceChild(newSvg, oldSvg);
     } else {
@@ -1105,18 +1186,14 @@ export function createGeoMap(
         ?.focus({ preventScroll: true });
 
     // Wire interactions
-    cleanupTooltipEvents = readerOwned ? null : wireTooltipAndInteraction(newSvg, currentLayout);
+    if (readerOwned) setLineHitTesting(newSvg, false);
+    else cleanupTooltipEvents = wireTooltipAndInteraction(newSvg, currentLayout);
 
     // Setup tooltips if enabled
     if (options?.tooltip !== false) {
       if (!tooltipManager) {
         tooltipManager = createTooltipManager(container);
       }
-    }
-
-    // Re-apply camera transform after render if zoomed or focused
-    if (currentCamera.k > 1 + 1e-3 || (currentFocusIds && currentFocusIds.length > 0)) {
-      applyMapCamera(newSvg, currentCamera, currentLayout);
     }
 
     renderGen += 1;
@@ -1133,15 +1210,16 @@ export function createGeoMap(
       if (currentLayout.focus) {
         const target = currentLayout.focus.target;
         currentFocusIds = [...currentLayout.focus.ids];
-        const cam = cameraForTarget(currentLayout, target);
-        currentCamera = cam;
-        if (svgElement) applyMapCamera(svgElement, cam, currentLayout);
+        currentCamera = cameraForTarget(currentLayout, target);
         if (!animate) applyFocusDim(currentFocusIds);
       } else {
         currentCamera = cameraForTarget(currentLayout, null);
       }
     }
     isFirstRender = false;
+    // Initialize the new camera group even at full view so dense outlines can
+    // defer subsequent zoom ticks.
+    applyMapCamera(newSvg, currentCamera, currentLayout);
 
     // Armed after the focus block so onSettled sees the focus ids even when it
     // fires synchronously (reduced motion). The entrance holds paused until
@@ -1152,6 +1230,7 @@ export function createGeoMap(
         root: newSvg,
         trigger: currentLayout.animation.enter.trigger,
         onSettled: () => {
+          clearLineEntrance(newSvg);
           if (currentFocusIds && currentFocusIds.length > 0) applyFocusDim(currentFocusIds);
         },
       });
@@ -1170,10 +1249,36 @@ export function createGeoMap(
 
     syncZoomController(oldSvgHadFocus);
     syncInsetZoomControllers();
-    if (svgElement) restoreMarkFocus(svgElement, focusedMark);
+    let restored = false;
+    rebuildHoverSilently(!!hovered?.line, () => {
+      if (!svgElement) return;
+      restoreMarkFocus(svgElement, focusedMark);
+      if (!hovered) return;
+      if (hovered.line) {
+        const { key, viewId, anchor, line } = hovered;
+        restored = restoreLineHover(
+          svgElement,
+          { key, viewId, anchor, ...line },
+          {
+            pointerPosition,
+            isHovered: (element) => hoveredLine?.element === element,
+            setPointerCleanup: (cleanup) => {
+              cleanupRestoredLineMove = cleanup;
+            },
+            dismissTooltip: () => {
+              refreshHoveredTooltip = null;
+              tooltipManager?.hide();
+            },
+          },
+        );
+      } else {
+        restoreHoveredMark(hovered);
+      }
+    });
     settleLabels();
     emitReader('layout');
     watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
+    if (hovered?.line && !restored) notifyMarkHover(null);
   }
 
   function update(newSpec: GeoMapSpec): void {
@@ -1187,25 +1292,34 @@ export function createGeoMap(
     fontFamily = nextFont;
     measureText = nextMeasure;
 
-    // Capture paint + point geometry optimistically; gate the tween on the
-    // *new* layout's animation config after compile
+    // Capture the drawn features, points and flows before render settles any
+    // in-flight tween. The new layout controls whether the next tween runs.
+    const reducedMotion = prefersReducedMotion();
     const canAnimate =
-      !entrance.playing &&
-      !entrance.waiting &&
-      !prefersReducedMotion() &&
-      !playback.isPlaybackSpec(newSpec);
+      !entrance.playing && !entrance.waiting && !reducedMotion && !playback.isPlaybackSpec(newSpec);
     const prevPaint = canAnimate ? captureMapSnapshot(svgElement) : null;
+    const prevLayout = currentLayout;
 
     // Remember previous focus to detect changes. The signature includes the
     // target rect, not just ids+padding, so a points-focus ({ points: true },
     // which resolves to empty ids) still re-fits the camera when the fitted
     // cluster moves between steps.
-    const prevFocusIds = currentFocusIds ? currentFocusIds.map(String).sort().join(',') : null;
-    const prevFocusSig = focusSignature(currentLayout.focus);
+    const nextFocus = nextLayout.focus;
+    const focusChanged = focusSignature(nextFocus) !== focusSignature(currentLayout.focus);
+    const focusCamera =
+      focusChanged && (nextFocus || currentFocusIds !== null)
+        ? cameraForTarget(nextLayout, nextFocus?.target)
+        : null;
+    const focusIds = nextFocus ? [...nextFocus.ids] : null;
     const prevMapSize = currentLayout.mapSize;
 
     currentLayout = nextLayout;
     if (!currentFocusIds) rescaleFreeCamera(prevMapSize);
+    if (focusCamera && reducedMotion) {
+      // Paint the replacement SVG at the snapped focus zoom on its first frame.
+      currentFocusIds = focusIds;
+      currentCamera = focusCamera;
+    }
     // An update while the entrance waits to be seen re-arms it on the new
     // data; one while it plays snaps.
     render();
@@ -1217,34 +1331,30 @@ export function createGeoMap(
       !entrance.waiting &&
       !entrance.playing &&
       prevPaint &&
-      (prevPaint.fills.size > 0 || prevPaint.points.size > 0) &&
+      (prevPaint.fills.size > 0 ||
+        prevPaint.points.size > 0 ||
+        hasLineMarks(prevLayout) ||
+        hasLineMarks(currentLayout)) &&
       svgElement &&
       currentLayout.animation?.update
     ) {
       const update = currentLayout.animation.update;
-      fillTransitionHandle = runMapFillTransition(svgElement, prevPaint, {
-        update,
-        exit: currentLayout.animation.exit,
-        maxMarks: update.maxMarks,
-      });
+      fillTransitionHandle = runMapFillTransition(
+        svgElement,
+        prevPaint,
+        {
+          update,
+          exit: currentLayout.animation.exit,
+          maxMarks: update.maxMarks,
+        },
+        { prevLayout, nextLayout: currentLayout },
+      );
     }
 
-    // Declarative focus from spec: tween camera if focus changed
-    const nextFocus = currentLayout.focus;
-    const nextFocusSig = focusSignature(nextFocus);
-
-    if (nextFocusSig !== prevFocusSig) {
-      if (nextFocus) {
-        currentFocusIds = [...nextFocus.ids];
-        const cam = cameraForTarget(currentLayout, nextFocus.target);
-        driveCamera(cam, prefersReducedMotion() ? 0 : storyMotion.camera);
-        applyFocusDim(currentFocusIds);
-      } else if (prevFocusIds !== null) {
-        currentFocusIds = null;
-        const cam = cameraForTarget(currentLayout, null);
-        driveCamera(cam, prefersReducedMotion() ? 0 : storyMotion.camera);
-        applyFocusDim(null);
-      }
+    if (focusCamera) {
+      currentFocusIds = focusIds;
+      driveCamera(focusCamera, reducedMotion ? 0 : storyMotion.camera);
+      applyFocusDim(currentFocusIds);
     }
   }
 
@@ -1260,18 +1370,15 @@ export function createGeoMap(
     const prevMapSize = currentLayout.mapSize;
     currentLayout = compile();
     if (!currentFocusIds) rescaleFreeCamera(prevMapSize);
-    render();
-
     // Re-resolve camera against new layout dimensions.
     // Imperative focus (set via zoomTo/panTo) takes precedence over declarative.
     if (currentFocusIds && currentFocusIds.length > 0) {
       currentCamera = resolveCamera();
-      if (svgElement) applyMapCamera(svgElement, currentCamera, currentLayout);
     } else if (currentLayout.focus) {
       currentFocusIds = [...currentLayout.focus.ids];
       currentCamera = cameraForTarget(currentLayout, currentLayout.focus.target);
-      if (svgElement) applyMapCamera(svgElement, currentCamera, currentLayout);
     }
+    render();
     applyFocusDim(currentFocusIds);
     zoomController?.onCamera();
     if (currentLayout.views) {
@@ -1511,8 +1618,7 @@ export function createGeoMap(
       const hovered = captureHoveredMark();
       currentLayout = compile();
       container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
-      render(true);
-      if (hovered) restoreHoveredMark(hovered);
+      render(true, hovered);
     },
     resize,
     export: exportChart,
@@ -1637,13 +1743,16 @@ export function createGeoMap(
     },
     suspendNavigation() {
       readerOwned = true;
+      if (svgElement) setLineHitTesting(svgElement, false);
       cleanupTooltipEvents?.();
       cleanupTooltipEvents = null;
       hideTooltip();
       return () => {
         readerOwned = false;
-        if (!destroyed && svgElement)
+        if (!destroyed && svgElement) {
+          setLineHitTesting(svgElement, true);
           cleanupTooltipEvents = wireTooltipAndInteraction(svgElement, currentLayout);
+        }
       };
     },
   });

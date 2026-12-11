@@ -20,7 +20,9 @@ export function geographicInventoryText(entry: GeoLabelInventoryEntry): string {
   const anchor =
     entry.anchor.kind === 'coordinate'
       ? `${entry.anchor.space} coordinate ${entry.anchor.x}, ${entry.anchor.y}`
-      : `${entry.anchor.kind} ${entry.anchor.id}`;
+      : entry.anchor.kind === 'line'
+        ? `line ${entry.anchor.key}`
+        : `${entry.anchor.kind} ${entry.anchor.id}`;
   return `${entry.id}: ${entry.text}${entry.subtitle ? `. ${entry.subtitle}` : ''}. ${anchor}. ${explanations[entry.visibility]}${entry.presentation === 'note' ? '; available in map notes' : ''}${entry.limitation ? `. ${limitations[entry.limitation]}` : ''}.`;
 }
 /** One authored place/note stays one inventory entry across duplicated views. */

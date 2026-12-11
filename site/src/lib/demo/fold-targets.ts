@@ -1,5 +1,5 @@
 /**
- * Finds the bulky values in a spec (data rows, a points layer's rows, graph
+ * Finds the bulky values in a spec (data rows, map layer rows, graph
  * nodes and edges, TopoJSON under `geo`) and writes JSON with each one folded:
  * as a marker for a copy template, or for the code a panel shows, as a
  * one-line comment naming what was folded and its size. A long list folded as
@@ -41,6 +41,7 @@ const BULK_KEYS: readonly { path: SpecPath; unit: string }[] = [
   { path: ["nodes"], unit: "node" },
   { path: ["edges"], unit: "edge" },
   { path: ["points", "data"], unit: "row" },
+  { path: ["lines", "data"], unit: "row" },
 ];
 
 const counted = (count: number, one: string, many = `${one}s`) =>

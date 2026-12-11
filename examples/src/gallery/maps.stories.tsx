@@ -1,5 +1,5 @@
 /**
- * Maps — geographic choropleths on TopoJSON and GeoJSON geometries.
+ * Maps — geographic choropleths, symbols and flows on TopoJSON and GeoJSON geometries.
  *
  * US states (pre-projected Albers), US counties, and world countries under
  * different projections. The interactive demo wires onMarkHover into a live
@@ -17,6 +17,7 @@ import usStatesTopo from 'us-atlas/states-albers-10m.json';
 import worldTopo from 'world-atlas/countries-110m.json';
 import { Demo, GalleryPage, Section, useOcMode } from '../components';
 import { usUnemployment, usUnemploymentPrior, worldGdp } from '../data';
+import { irsStateFlows } from '../data/irs-state-flows';
 
 // ---------------------------------------------------------------------------
 // 1. US state unemployment — pre-projected Albers
@@ -1006,6 +1007,70 @@ export const Maps = () => (
         description="zoom: { maxZoom: 8 } over a focused point layer. Points keep their screen radius and tooltips track the zoomed geometry."
         spec={readerZoomPointsSpec}
         height={500}
+      />
+    </Section>
+  </GalleryPage>
+);
+
+const migrationTitle = 'Texas was the top destination for California movers';
+const highlightedRoute = 'California to Texas';
+const migrationFlowsSpec: GeoMapSpec = {
+  type: 'map',
+  geo: {
+    features: usStatesUnprojected,
+    objectKey: 'states',
+    projection: 'albersUsa',
+    idField: 'name',
+    zoom: true,
+  },
+  data: [],
+  encoding: {},
+  lines: {
+    data: irsStateFlows.data.map((row) => {
+      const route = `${row.from} to ${row.to}`;
+      return {
+        ...row,
+        route,
+        story: route === highlightedRoute ? highlightedRoute : 'Other moves',
+        label: route === highlightedRoute ? row.people.toLocaleString('en-US') : '',
+      };
+    }),
+    feature: { field: 'from', type: 'nominal', title: 'From' },
+    feature2: { field: 'to', type: 'nominal', title: 'To' },
+    key: { field: 'route', type: 'nominal' },
+    size: { field: 'people', type: 'quantitative', title: 'People', format: ',' },
+    color: {
+      field: 'story',
+      type: 'nominal',
+      scale: { domain: [highlightedRoute, 'Other moves'], range: ['#b74925', '#718394'] },
+      legend: null,
+    },
+    arrow: true,
+    text: { field: 'label', type: 'nominal' },
+    tooltip: [
+      { field: 'from', type: 'nominal', title: 'From' },
+      { field: 'to', type: 'nominal', title: 'To' },
+      { field: 'people', type: 'quantitative', title: 'Estimated movers', format: ',' },
+    ],
+  },
+  legend: { position: 'bottom' },
+  chrome: {
+    title: migrationTitle,
+    subtitle: `15 largest interstate moves, IRS filing year ${irsStateFlows.year}`,
+    source: irsStateFlows.source,
+  },
+};
+
+/** Flow map gallery story with the largest interstate move in the IRS data highlighted. */
+export const FlowLines = () => (
+  <GalleryPage title="Flow lines">
+    <Section id="migration-flows" title="Interstate migration">
+      <Demo
+        id="state-migration"
+        title="The 15 largest interstate moves"
+        description="The width at each arrow tip shows how many people moved. The highlighted flow marks 82,481 estimated movers from California to Texas."
+        spec={migrationFlowsSpec}
+        height={465}
       />
     </Section>
   </GalleryPage>
