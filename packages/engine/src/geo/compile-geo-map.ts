@@ -82,7 +82,7 @@ import {
 } from './color-scale';
 import { mapTopologyOptions, resolveMapTopology } from './feature-source';
 import { joinDataToFeatures, keysNamingFeatures } from './join';
-import { compilePreparedGeoLabels, hasGeoLabels, prepareGeoLabels } from './labels';
+import { compilePreparedGeoLabels, pointLabelObstacle, prepareGeoLabels } from './labels';
 import {
   fitGeoMapChrome,
   geoMapFullArea,
@@ -850,7 +850,10 @@ function compileGeoMapImpl(
   const emptyAltText =
     authoredDescription ??
     describeGeoMap(geoFeatures.length, colorEncoding, mapSpec.points?.data.length ?? 0);
-  if ((fullArea.width <= 0 || fullArea.height <= 0) && !hasGeoLabels(mapSpec)) {
+  // Only labels that can remain in the inventory warrant compiling an empty map.
+  const retainEmptyInventory =
+    mapSpec.encoding.text || mapSpec.points?.text || mapSpec.callouts?.length;
+  if ((fullArea.width <= 0 || fullArea.height <= 0) && !retainEmptyInventory) {
     return emptyLayout(chrome, theme, options, watermark, emptyAltText, compileWarnings);
   }
 
@@ -903,7 +906,7 @@ function compileGeoMapImpl(
     });
   const emptyWithLabels = () => {
     const empty = emptyLayout(chrome, theme, options, watermark, emptyAltText, compileWarnings);
-    if (preparedLabels) {
+    if (preparedLabels && retainEmptyInventory) {
       labelDiagnostic(
         'MAP_LABEL_FRAME_UNFIT',
         'The authored labels or note capacity leave no map viewport; complete authored text remains in the inventory and note slots.',
@@ -914,6 +917,7 @@ function compileGeoMapImpl(
         preparedLabels,
         geoFeatures,
         undefined,
+        [],
         [],
         area,
         [],
@@ -3201,6 +3205,7 @@ function compileGeoMapImpl(
       points = new Set(view.pointMarks.map((mark) => String(mark.key)));
     return {
       ...preparedLabels,
+      lineCandidates: viewId === 'root' ? preparedLabels.lineCandidates : [],
       candidates: preparedLabels.candidates.filter((candidate) => {
         if (candidate.anchor.viewId)
           return (
@@ -3249,6 +3254,61 @@ function compileGeoMapImpl(
       }),
     ];
   };
+  const playbackPointObstacles = () => {
+    const points = mapSpec.points;
+    const rows = scope?.pointRows;
+    if (!preparedLabels?.lineCandidates.length || !rows || !points?.key) return [];
+    const keyField = points.key.field;
+    const sizeField = points.size?.field;
+    const sizes = new Map<unknown, { r: number; height?: number }>();
+    // A playback point draws at its held anchor and can grow to its largest
+    // size in any period. Use that clearance at every recorded position.
+    for (const row of rows) {
+      const value = sizeField ? finiteNumber(row[sizeField]) : undefined;
+      if (sizeField && value === undefined) continue;
+      const key = row[keyField];
+      const previous = sizes.get(key);
+      const height = pointSizes.pointHeight?.(value);
+      sizes.set(key, {
+        r: Math.max(previous?.r ?? 0, pointSizes.pointRadius(value)),
+        height: height === undefined ? undefined : Math.max(previous?.height ?? 0, height),
+      });
+    }
+    const { locations } = pointLocations(
+      { ...points, data: rows },
+      geoFeatures,
+      mapSpec.geo.idField,
+    );
+    const projectPoint = createPointProjector(projection);
+    const insetKeys = new Set(
+      (mapSpec.geo.insets ?? [])
+        .filter((inset) => inset.removeFromMain !== false && !points.feature)
+        .flatMap((inset) => (inset.pointIds ?? []).map(String)),
+    );
+    const obstacles = new Map<string, ReturnType<typeof pointLabelObstacle>>();
+    for (const [index, row] of rows.entries()) {
+      const location = locations[index];
+      const size = sizes.get(row[keyField]);
+      if (!size || !location || insetKeys.has(String(row[keyField]))) continue;
+      if (!Array.isArray(location) && removedIds.has(String(location.id))) continue;
+      const center = projectPoint(location);
+      if (!center) continue;
+      const category = shapeChannel ? shapeCategory(row[shapeChannel.field]) : undefined;
+      const shape =
+        category === undefined
+          ? fixedPointShape
+          : (categoryShapes.get(category) ?? fixedPointShape);
+      const obstacle = pointLabelObstacle({
+        r: size.r,
+        height: shape === 'spike' ? size.height : undefined,
+        cx: center.x,
+        cy: center.y,
+        shape,
+      });
+      obstacles.set(JSON.stringify(obstacle), obstacle);
+    }
+    return [...obstacles.values()];
+  };
   const rootPrepared = scopedPrepared('root');
   const labels = rootPrepared
     ? compilePreparedGeoLabels(
@@ -3256,6 +3316,7 @@ function compileGeoMapImpl(
         labelFeatures('root'),
         projection,
         pointMarks,
+        mapSpec.lines?.text ? lineMarks : [],
         { ...mapArea, width: rootViewport.width, height: rootViewport.height },
         [
           zoomControlBounds,
@@ -3272,6 +3333,7 @@ function compileGeoMapImpl(
         labelDiagnostic,
         'root',
         new Set((mapSpec.geo.detailLayers ?? []).map((layer) => layer.id)),
+        playbackPointObstacles(),
       )
     : undefined;
   if (views) {
@@ -3284,6 +3346,7 @@ function compileGeoMapImpl(
           labelFeatures(view.viewId),
           viewProjections.get(view.viewId),
           view.pointMarks,
+          [],
           {
             x: mapArea.x + view.viewport.x,
             y: mapArea.y + view.viewport.y,
