@@ -2,9 +2,8 @@ import type { GeoMapLineMark, Rect } from '@opendata-ai/openchart-core';
 import { geoDistance, geoInterpolate } from 'd3-geo';
 
 /**
- * Pure path geometry for map flow lines: straight chords, cubic arcs,
- * projected great circles, arrowheads and the path shortening that keeps a
- * stroke from poking through its arrowhead. Inputs and outputs are pixels in
+ * Centerlines and filled outlines for map flow lines: straight chords,
+ * cubic arcs and projected great circles. Inputs and outputs are pixels in
  * map-local coordinates (great circles take lon/lat plus a projector). Nothing
  * here reads a spec, a theme or the DOM, so the vanilla update tween can rebuild
  * the same paths frame by frame.
@@ -16,18 +15,11 @@ export interface ScreenPoint {
   y: number;
 }
 
-/** Arrowhead sizing input: the line's stroke width in px. */
-export interface ArrowOptions {
-  strokeWidth: number;
-}
-
-/** A drawable line: visible path, optional arrowhead and the visible length. */
+/** Projected centerline geometry, before adding the flow's width and head. */
 export interface LinePathGeometry {
-  /** Visible path data; great circles split at clip/antimeridian breaks into several subpaths. */
-  path: string;
-  /** Closed triangle path at the end, when an arrow was requested and fits. */
-  arrowPath?: string;
-  /** Visible length in px after arrow shortening, summed over subpaths. */
+  /** Centerline path, with a subpath for each visible section of a great circle. */
+  centerline: string;
+  /** Centerline length in px, summed over drawable subpaths. */
   length: number;
   /** Untrimmed cubic control polygon, for arc and straight lines. */
   cubic?: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
@@ -95,16 +87,6 @@ export function cubicPoint([p0, p1, p2, p3]: Cubic, t: number): ScreenPoint {
   };
 }
 
-/** The first portion of a cubic, split at t by de Casteljau. */
-function splitCubic([p0, p1, p2, p3]: Cubic, t: number): Cubic {
-  const a = interpolate(p0, p1, t);
-  const b = interpolate(p1, p2, t);
-  const c = interpolate(p2, p3, t);
-  const d = interpolate(a, b, t);
-  const e = interpolate(b, c, t);
-  return [p0, a, d, interpolate(d, e, t)];
-}
-
 const CUBIC_LENGTH_STEPS = 256;
 
 function cubicLength(cubic: Cubic, stride: number): number {
@@ -124,86 +106,23 @@ function correctedCubicLength(cubic: Cubic, length: number): number {
   return length + (length - cubicLength(cubic, 2)) / 3;
 }
 
-/**
- * A cubic Bezier line, trimmed at the arrow base when an arrow fits.
- * Sample arc length from the tip so the same samples locate the split.
- */
+/** A cubic Bézier centerline with its sampled length. */
 export function cubicLineGeometry(
   p0: ScreenPoint,
   p1: ScreenPoint,
   p2: ScreenPoint,
   p3: ScreenPoint,
-  arrow: ArrowOptions | null,
 ): LinePathGeometry {
   const cubic: Cubic = [p0, p1, p2, p3];
-  const tailLengths = [0];
-  let previous = p3;
-  let length = 0;
-  for (let step = 1; step <= CUBIC_LENGTH_STEPS; step++) {
-    const point = cubicPoint(cubic, 1 - step / CUBIC_LENGTH_STEPS);
-    length += distance(previous, point);
-    tailLengths.push(length);
-    previous = point;
-  }
-  const eligibilityLength =
-    arrow && length < MIN_ARROW_PATH_LENGTH ? correctedCubicLength(cubic, length) : length;
-  let trim = arrowLength(arrow, eligibilityLength);
-  if (!trim) return { path: cubicPath(cubic), length, cubic };
-
-  const step = tailLengths.findIndex((tail) => tail >= trim);
-  const before = tailLengths[step - 1];
-  const fraction = (trim - before) / (tailLengths[step] - before);
-  let t = 1 - (step - 1 + fraction) / CUBIC_LENGTH_STEPS;
-  // When the endpoint derivative vanishes, the nearest distinct control
-  // gives the limiting tangent. A nonzero length guarantees one exists.
-  const tangentStart = distance(p2, p3) > 0 ? p2 : distance(p1, p3) > 0 ? p1 : p0;
-  const tangentLength = distance(tangentStart, p3);
-  const tx = (p3.x - tangentStart.x) / tangentLength;
-  const ty = (p3.y - tangentStart.y) / tangentLength;
-  const depthOf = (point: ScreenPoint) => (p3.x - point.x) * tx + (p3.y - point.y) * ty;
-  let visible = splitCubic(cubic, t);
-  let depth = depthOf(visible[3]);
-  if (depth <= 0) {
-    // A reversal inside the requested trim can put the base ahead of the
-    // tip. In that case keep the arrow on the portion that approaches it.
-    const requestedT = t;
-    for (const candidate of cubicExtrema(depthOf(p0), depthOf(p1), depthOf(p2), 0)) {
-      if (candidate <= requestedT || candidate >= 1) continue;
-      const split = splitCubic(cubic, candidate);
-      const candidateDepth = depthOf(split[3]);
-      if (candidateDepth > depth) {
-        depth = candidateDepth;
-        visible = split;
-        t = candidate;
-      }
-    }
-    if (depth <= 0) return { path: cubicPath(cubic), length, cubic };
-    const position = (1 - t) * CUBIC_LENGTH_STEPS;
-    const i = Math.floor(position);
-    trim = tailLengths[i] + (position - i) * (tailLengths[i + 1] - tailLengths[i]);
-  }
-  const base = { x: p3.x - depth * tx, y: p3.y - depth * ty };
-  return {
-    path: cubicPath(visible),
-    // Center the triangle on the tangent and keep the end of the stroke
-    // on its base even when the curve approaches it from the side.
-    arrowPath: arrowhead(p3, base, tangentStart, trim, distance(base, visible[3])),
-    length: length - trim,
-    cubic,
-  };
+  return { centerline: cubicPath(cubic), length: cubicLength(cubic, 1), cubic };
 }
 
 /** Arrowhead width as a share of its length: a slim head that still clears the stroke. */
 const ARROW_WIDTH_RATIO = 0.85;
 
 /** Arrowhead length for a stroke, before the 40% cap on short paths. */
-export function arrowheadSize(strokeWidth: number): number {
+function arrowheadSize(strokeWidth: number): number {
   return Math.max(6, 4 + strokeWidth * 1.5);
-}
-
-function arrowLength(arrow: ArrowOptions | null, length: number): number {
-  if (!arrow || !Number.isFinite(arrow.strokeWidth) || length < MIN_ARROW_PATH_LENGTH) return 0;
-  return Math.min(arrowheadSize(arrow.strokeWidth), 0.4 * length);
 }
 
 /** Half-width of a filled head, with enough flare to clear its body. */
@@ -211,37 +130,10 @@ function flowHeadHalfWidth(width: number, length: number): number {
   return Math.max(width / 2 + 1.5, (length * ARROW_WIDTH_RATIO) / 2);
 }
 
-function arrowhead(
-  tip: ScreenPoint,
-  base: ScreenPoint,
-  tangentStart: ScreenPoint,
-  length: number,
-  minimumHalfWidth = 0,
-): string {
-  const halfWidth = Math.max((length * ARROW_WIDTH_RATIO) / 2, minimumHalfWidth);
-  const tangentLength = distance(tangentStart, tip);
-  const dx = ((tangentStart.y - tip.y) / tangentLength) * halfWidth;
-  const dy = ((tip.x - tangentStart.x) / tangentLength) * halfWidth;
-  return `M ${xy(tip)} L ${base.x + dx} ${base.y + dy} L ${base.x - dx} ${base.y - dy} Z`;
-}
-
-/** A straight chord from `start` to `end`. */
-export function straightLineGeometry(
-  start: ScreenPoint,
-  end: ScreenPoint,
-  arrow: ArrowOptions | null,
-): LinePathGeometry {
+/** A straight chord from `start` to `end`, expressed as a cubic for motion. */
+export function straightLineGeometry(start: ScreenPoint, end: ScreenPoint): LinePathGeometry {
   const cubic: Cubic = [start, interpolate(start, end, 1 / 3), interpolate(start, end, 2 / 3), end];
-  const length = distance(start, end);
-  const trim = arrowLength(arrow, length);
-  if (!trim) return { path: `M ${xy(start)} L ${xy(end)}`, length, cubic };
-  const base = interpolate(start, end, (length - trim) / length);
-  return {
-    path: `M ${xy(start)} L ${xy(base)}`,
-    arrowPath: arrowhead(end, base, start, trim),
-    length: length - trim,
-    cubic,
-  };
+  return { centerline: cubicPath(cubic), length: distance(start, end), cubic };
 }
 
 function elevateQuadratic(start: ScreenPoint, control: ScreenPoint, end: ScreenPoint): Cubic {
@@ -267,44 +159,14 @@ export function arcControlPoint(start: ScreenPoint, end: ScreenPoint): ScreenPoi
   };
 }
 
-// In chord units the derivative has constant forward speed 1 and sideways
-// speed 2 * ARC_BEND * (2t - 1). Integrate its magnitude to measure the arc.
-function arcLengthFraction(t: number): number {
-  const bend = 2 * ARC_BEND;
-  const integral = (u: number) => (u * Math.hypot(1, u) + Math.asinh(u)) / 2;
-  return (integral(bend * (2 * t - 1)) + integral(bend)) / (2 * bend);
-}
+// Integrate the derivative magnitude in chord units for the standard arc.
+const ARC_LENGTH_RATIO =
+  (Math.hypot(1, 2 * ARC_BEND) + Math.asinh(2 * ARC_BEND) / (2 * ARC_BEND)) / 2;
 
 /** A quadratic arc from `start` to `end` bent by `arcControlPoint`. */
-export function arcLineGeometry(
-  start: ScreenPoint,
-  end: ScreenPoint,
-  arrow: ArrowOptions | null,
-): LinePathGeometry {
-  const control = arcControlPoint(start, end);
-  const cubic = elevateQuadratic(start, control, end);
-  const chord = distance(start, end);
-  const length = chord * arcLengthFraction(1);
-  const trim = arrowLength(arrow, length);
-  if (!trim) return { path: cubicPath(cubic), length, cubic };
-
-  let lo = 0;
-  let hi = 1;
-  for (let index = 0; index < 32; index++) {
-    const t = (lo + hi) / 2;
-    if (chord * arcLengthFraction(t) < length - trim) lo = t;
-    else hi = t;
-  }
-  const t = (lo + hi) / 2;
-  // De Casteljau's first half is the same curve up to t.
-  const firstControl = interpolate(start, control, t);
-  const base = interpolate(firstControl, interpolate(control, end, t), t);
-  return {
-    path: cubicPath(elevateQuadratic(start, firstControl, base)),
-    arrowPath: arrowhead(end, base, control, trim),
-    length: chord * arcLengthFraction(t),
-    cubic,
-  };
+export function arcLineGeometry(start: ScreenPoint, end: ScreenPoint): LinePathGeometry {
+  const cubic = arcCubic(start, end);
+  return { centerline: cubicPath(cubic), length: distance(start, end) * ARC_LENGTH_RATIO, cubic };
 }
 
 type LonLat = [number, number];
@@ -357,28 +219,6 @@ function seamEdges(
   return [before, after];
 }
 
-function trimPolyline(points: ScreenPoint[], trim: number): string | undefined {
-  const tip = points.at(-1);
-  if (!trim || !tip) return undefined;
-  let tangentStart: ScreenPoint | undefined;
-  let remaining = trim;
-  for (let index = points.length - 1; index > 0; index--) {
-    const from = points[index - 1];
-    const to = points[index];
-    const span = distance(from, to);
-    if (span === 0) continue;
-    tangentStart ??= from;
-    if (remaining > span) {
-      remaining -= span;
-      continue;
-    }
-    const base = interpolate(to, from, remaining / span);
-    points.splice(index, points.length - index, base);
-    return arrowhead(tip, base, tangentStart, trim);
-  }
-  return undefined;
-}
-
 /**
  * A great-circle route between two lon/lat positions, sampled and projected.
  * Returns null when there is no drawable subpath or no unique great circle.
@@ -387,8 +227,7 @@ export function greatCircleLineGeometry(
   start: LonLat,
   end: LonLat,
   project: Project,
-  arrow: ArrowOptions | null,
-): (LinePathGeometry & { centerline: string }) | null {
+): LinePathGeometry | null {
   const angle = geoDistance(start, end);
   if (!Number.isFinite(angle) || Math.PI - angle < 1e-12) return null;
   const circle = geoInterpolate(start, end);
@@ -419,23 +258,11 @@ export function greatCircleLineGeometry(
   }
   const length = paths.reduce((sum, points) => sum + polylineLength(points), 0);
   if (!Number.isFinite(length) || length === 0) return null;
-  const lastLength = polylineLength(segment);
-  const requestedTrim = arrowLength(arrow, length);
-  // A seam may leave a short final fragment. Keep its arrow on that side of the cut.
-  const trim = requestedTrim < lastLength ? requestedTrim : 0.4 * lastLength;
-  const pathOf = () =>
-    paths
-      .filter((points) => points.length > 1)
-      .map((points) => `M ${points.map(xy).join(' L ')}`)
-      .join(' ');
-  const centerline = pathOf();
-  const arrowPath = trimPolyline(segment, trim);
-  return {
-    centerline,
-    path: arrowPath ? pathOf() : centerline,
-    ...(arrowPath ? { arrowPath } : {}),
-    length: arrowPath ? length - trim : length,
-  };
+  const centerline = paths
+    .filter((points) => points.length > 1)
+    .map((points) => `M ${points.map(xy).join(' L ')}`)
+    .join(' ');
+  return { centerline, length };
 }
 
 /** Interior parameters where one component of the cubic derivative vanishes. */
@@ -454,8 +281,11 @@ function cubicExtrema(p0: number, p1: number, p2: number, p3: number): number[] 
   return [q / a, d0 / q];
 }
 
-/** Bounds for SVG line paths. Control points optionally count as obstacles. */
-function linePathBounds(path: string, includeControl = false): Rect {
+/** Fit the painted outline and casing, or the centerline of a zero-width flow. */
+export function lineMarkBounds({
+  shape,
+  centerline,
+}: Pick<GeoMapLineMark, 'shape' | 'centerline'>): Rect {
   let x = Infinity;
   let y = Infinity;
   let right = -Infinity;
@@ -466,88 +296,23 @@ function linePathBounds(path: string, includeControl = false): Rect {
     right = Math.max(right, point.x);
     bottom = Math.max(bottom, point.y);
   };
-  const tokens = path.split(' ');
-  let start: ScreenPoint = { x: 0, y: 0 };
-  for (let index = 0; index < tokens.length; ) {
-    const command = tokens[index++];
-    if (command === 'Z') continue;
-    const point = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
-    if (command === 'C') {
-      const second = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
-      const end = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
-      include(end);
-      if (includeControl) {
-        include(point);
-        include(second);
-      } else {
-        const cubic: Cubic = [start, point, second, end];
+  for (const { start, segments } of readLinePath(shape || centerline)) {
+    include(start);
+    for (const segment of segments) {
+      if (segment.length === 2) include(segment[1]);
+      else {
+        include(segment[3]);
         for (const axis of ['x', 'y'] as const) {
-          for (const t of cubicExtrema(start[axis], point[axis], second[axis], end[axis])) {
-            if (t > 0 && t < 1) include(cubicPoint(cubic, t));
+          const [a, b, c, d] = segment;
+          for (const t of cubicExtrema(a[axis], b[axis], c[axis], d[axis])) {
+            if (t > 0 && t < 1) include(cubicPoint(segment, t));
           }
         }
       }
-      start = end;
-      continue;
     }
-    if (command !== 'Q') {
-      include(point);
-      start = point;
-      continue;
-    }
-    const end = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
-    include(end);
-    if (includeControl) include(point);
-    else {
-      for (const axis of ['x', 'y'] as const) {
-        const t = (start[axis] - point[axis]) / (start[axis] - 2 * point[axis] + end[axis]);
-        if (t > 0 && t < 1)
-          include(interpolate(interpolate(start, point, t), interpolate(point, end, t), t));
-      }
-    }
-    start = end;
   }
-  return { x, y, width: right - x, height: bottom - y };
-}
-
-function legacyLineMarkBounds(mark: GeoMapLineMark, includeControl: boolean): Rect {
-  const path = linePathBounds(mark.path, includeControl);
-  const arrow = mark.arrowPath ? linePathBounds(mark.arrowPath) : path;
-  const radius = mark.strokeWidth / 2;
-  const x = Math.min(path.x - radius, arrow.x, mark.x1, mark.x2);
-  const y = Math.min(path.y - radius, arrow.y, mark.y1, mark.y2);
-  const right = Math.max(path.x + path.width + radius, arrow.x + arrow.width, mark.x1, mark.x2);
-  const bottom = Math.max(path.y + path.height + radius, arrow.y + arrow.height, mark.y1, mark.y2);
-  return { x, y, width: right - x, height: bottom - y };
-}
-
-/** Bounds of the filled shape, with one pixel for its outline. */
-export function lineMarkBounds(mark: GeoMapLineMark, includeControl = false): Rect {
-  // Older layouts can still supply only the drawn stroke and separate arrow.
-  if (!mark.shape) return legacyLineMarkBounds(mark, includeControl);
-  const { x, y, width, height } = linePathBounds(mark.shape);
-  return { x: x - 1, y: y - 1, width: width + 2, height: height + 2 };
-}
-
-/** Refit for the filled outline and the legacy paint retained until the renderer switches. */
-export function lineFitBounds(mark: GeoMapLineMark): Rect {
-  const shape = lineMarkBounds(mark);
-  const path = linePathBounds(mark.path);
-  const arrow = mark.arrowPath ? linePathBounds(mark.arrowPath) : undefined;
-  const radius = mark.strokeWidth / 2 + 1;
-  const x = Math.min(shape.x, path.x - radius, arrow ? arrow.x - 0.5 : Infinity);
-  const y = Math.min(shape.y, path.y - radius, arrow ? arrow.y - 0.5 : Infinity);
-  const right = Math.max(
-    shape.x + shape.width,
-    path.x + path.width + radius,
-    arrow ? arrow.x + arrow.width + 0.5 : -Infinity,
-  );
-  const bottom = Math.max(
-    shape.y + shape.height,
-    path.y + path.height + radius,
-    arrow ? arrow.y + arrow.height + 0.5 : -Infinity,
-  );
-  return { x, y, width: right - x, height: bottom - y };
+  if (x === Infinity) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: x - 1, y: y - 1, width: right - x + 2, height: bottom - y + 2 };
 }
 
 type LineSegment = [ScreenPoint, ScreenPoint] | Cubic;
@@ -558,7 +323,7 @@ interface LineSubpath {
 }
 
 /** Read the absolute SVG commands used by flow centerlines and outlines. */
-function readLinePath(path: string): LineSubpath[] {
+function readLinePath(path: string, scale = 1): LineSubpath[] {
   const subpaths: LineSubpath[] = [];
   const tokens = path.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[^\s,]/g) ?? [];
   let subpath: LineSubpath | undefined;
@@ -566,7 +331,14 @@ function readLinePath(path: string): LineSubpath[] {
   let index = 0;
   let command = '';
   const readPoint = (): ScreenPoint | null => {
-    const point = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
+    let x = Number(tokens[index++]);
+    let y = Number(tokens[index++]);
+    if (scale !== 1) {
+      // Keep the same screen-space precision when subdividing the centerline.
+      x = Math.round(x * scale * 100) / 100 / scale;
+      y = Math.round(y * scale * 100) / 100 / scale;
+    }
+    const point = { x, y };
     return finitePoint(point) ? point : null;
   };
   while (index < tokens.length) {
@@ -611,25 +383,32 @@ function readLinePath(path: string): LineSubpath[] {
   return subpaths;
 }
 
-type FlattenedPoint = ScreenPoint & { chordError?: number };
-
-function flattenSubpath({ start, segments }: LineSubpath, tolerance: number): FlattenedPoint[] {
-  const points: FlattenedPoint[] = [start];
+function flattenSubpath({ start, segments }: LineSubpath, tolerance: number): ScreenPoint[] {
+  const points = [start];
+  const toleranceSquared = tolerance * tolerance;
   const flattenCubic = (cubic: Cubic, depth = 0): void => {
     const [start, first, second, end] = cubic;
     // These control deviations bound the distance from the curve to its chord,
     // including a collinear curve that reverses direction.
-    const chordError = Math.max(
-      distance(first, interpolate(start, end, 1 / 3)),
-      distance(second, interpolate(start, end, 2 / 3)),
-    );
-    if (depth === 12 || chordError <= tolerance) {
-      points.push({ ...end, chordError });
+    const dx = (end.x - start.x) / 3;
+    const dy = (end.y - start.y) / 3;
+    if (
+      depth === 12 ||
+      ((first.x - (start.x + dx)) ** 2 + (first.y - (start.y + dy)) ** 2 <= toleranceSquared &&
+        (second.x - (start.x + 2 * dx)) ** 2 + (second.y - (start.y + 2 * dy)) ** 2 <=
+          toleranceSquared)
+    ) {
+      points.push(end);
       return;
     }
-    flattenCubic(splitCubic(cubic, 0.5), depth + 1);
-    const [last, next, control, middle] = splitCubic([end, second, first, start], 0.5);
-    flattenCubic([middle, control, next, last], depth + 1);
+    const a = interpolate(start, first, 0.5);
+    const b = interpolate(first, second, 0.5);
+    const c = interpolate(second, end, 0.5);
+    const d = interpolate(a, b, 0.5);
+    const e = interpolate(b, c, 0.5);
+    const middle = interpolate(d, e, 0.5);
+    flattenCubic([start, a, d, middle], depth + 1);
+    flattenCubic([middle, e, c, end], depth + 1);
   };
   for (const segment of segments) {
     if (segment.length === 2) points.push(segment[1]);
@@ -638,8 +417,8 @@ function flattenSubpath({ start, segments }: LineSubpath, tolerance: number): Fl
   return points;
 }
 
-/** Flatten a generated flow path for collision checks, retaining breaks and chord errors. */
-export function flattenLinePath(path: unknown): FlattenedPoint[][] {
+/** Flatten a generated flow path for collision checks, retaining breaks. */
+export function flattenLinePath(path: unknown): ScreenPoint[][] {
   return typeof path === 'string'
     ? readLinePath(path).map((subpath) => flattenSubpath(subpath, 0.25))
     : [];
@@ -686,8 +465,17 @@ function endNormal(path: LineSubpath, reversed: boolean): ScreenPoint | undefine
   }
 }
 
+function roundScreenCoordinate(value: number): number {
+  const hundredths = value * 100;
+  const rounded = Math.round(hundredths);
+  // At an exact half in the scaled number, use the original double to round.
+  return Math.abs(hundredths - rounded) === 0.5 || !Number.isSafeInteger(rounded)
+    ? Number(value.toFixed(2))
+    : rounded / 100;
+}
+
 function roundedPoint({ x, y }: ScreenPoint): ScreenPoint {
-  return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
+  return { x: roundScreenCoordinate(x), y: roundScreenCoordinate(y) };
 }
 
 function offsetPoint(point: ScreenPoint, normal: ScreenPoint, amount: number): ScreenPoint {
@@ -793,33 +581,31 @@ export function flowShapeFromPath(
   options: FlowShapeOptions,
 ): FlowShapeGeometry {
   const scale = options?.scale ?? 1;
-  if (scale !== 1) {
-    if (!Number.isFinite(scale) || scale <= 0) return { shape: '' };
-    const screenPath = mapPathNumbers(centerline, (value) => Math.round(value * scale * 100) / 100);
-    const screen = flowShapeFromPath(screenPath, { ...options, scale: 1 });
-    // The vertices already have hundredth-pixel precision in screen space.
-    const back = (value: number) => value / scale;
-    const backPoint = ({ x, y }: ScreenPoint): ScreenPoint => ({ x: back(x), y: back(y) });
-    return {
-      shape: mapPathNumbers(screen.shape, back),
-      ...(screen.head && {
-        head: [backPoint(screen.head[0]), backPoint(screen.head[1]), backPoint(screen.head[2])],
-      }),
-    };
-  }
   const width = options?.width;
-  if (typeof centerline !== 'string' || !Number.isFinite(width) || width <= 0) return { shape: '' };
+  if (
+    typeof centerline !== 'string' ||
+    !Number.isFinite(width) ||
+    width <= 0 ||
+    !Number.isFinite(scale) ||
+    scale <= 0
+  )
+    return { shape: '' };
   const startWidth = options.startWidth ?? flowStartWidth(width);
   if (!Number.isFinite(startWidth) || startWidth < 0) return { shape: '' };
-  const paths = readLinePath(centerline).flatMap((path) => {
-    const points = flattenSubpath(path, 0.02).filter(
-      (point, index, all) => index === 0 || !samePoint(point, all[index - 1]),
-    );
-    const lengths = [0];
-    for (let i = 1; i < points.length; i++) {
-      lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
+  const paths = readLinePath(centerline, scale).flatMap((path) => {
+    const points: ScreenPoint[] = [];
+    const lengths: number[] = [];
+    let length = 0;
+    for (const point of flattenSubpath(path, 0.02 / scale)) {
+      const screen = scale === 1 ? point : { x: point.x * scale, y: point.y * scale };
+      const previous = points[points.length - 1];
+      if (previous) {
+        if (samePoint(previous, screen)) continue;
+        length += distance(previous, screen);
+      }
+      points.push(screen);
+      lengths.push(length);
     }
-    const length = lengths[lengths.length - 1];
     return Number.isFinite(length) && length > 0 ? [{ path, points, lengths, length }] : [];
   });
   const last = paths.at(-1);
@@ -831,19 +617,22 @@ export function flowShapeFromPath(
     for (const { path } of paths) {
       for (const segment of path.segments) {
         eligibilityLength +=
-          segment.length === 2
+          scale *
+          (segment.length === 2
             ? distance(...segment)
-            : correctedCubicLength(segment, cubicLength(segment, 1));
+            : correctedCubicLength(segment, cubicLength(segment, 1)));
       }
     }
   }
-  const requestedTrim = arrowLength(
-    options.arrow === true ? { strokeWidth: width } : null,
-    eligibilityLength,
-  );
+  const requestedTrim =
+    options.arrow === true && eligibilityLength >= MIN_ARROW_PATH_LENGTH
+      ? Math.min(arrowheadSize(width), 0.4 * eligibilityLength)
+      : 0;
   // Leave body on the destination side of a seam, even when its fragment is very short.
   const trim = Math.min(requestedTrim, 0.4 * last.length);
   const bodyLength = totalLength - trim;
+  const mapPoint = ({ x, y }: ScreenPoint): ScreenPoint => ({ x: x / scale, y: y / scale });
+  const mapXY = ({ x, y }: ScreenPoint) => `${x / scale} ${y / scale}`;
   const outlines: string[] = [];
   let head: FlowShapeGeometry['head'];
   let traveled = 0;
@@ -855,17 +644,20 @@ export function flowShapeFromPath(
     const right: ScreenPoint[] = [];
     let corner: FlowShapeGeometry['head'];
     let j = 1;
+    let segmentNormal = unitNormal(points[0], points[1]);
     for (let i = 0; i <= steps; i++) {
       const along = i === steps ? body : (body * i) / steps;
+      const previousSegment = j;
       while (j < points.length - 1 && lengths[j] <= along) j++;
       const from = points[j - 1];
       const to = points[j];
+      if (j !== previousSegment) segmentNormal = unitNormal(from, to);
       const point = interpolate(from, to, (along - lengths[j - 1]) / (lengths[j] - lengths[j - 1]));
       const end = i === steps && part === last && trim > 0;
       // Use the limiting tangent at each original cap so adjacent trunk slices abut.
       const capNormal =
         i === 0 ? endNormal(path, false) : along === length ? endNormal(path, true) : undefined;
-      const normal = capNormal ?? unitNormal(from, to);
+      const normal = capNormal ?? segmentNormal;
       const progress = Math.min(1, (traveled + along) / bodyLength);
       const halfWidth = (startWidth + (width - startWidth) * progress) / 2;
       left.push(offsetPoint(point, normal, halfWidth));
@@ -884,17 +676,10 @@ export function flowShapeFromPath(
     if (!vertices.every(finitePoint)) continue;
     const outline = simpleOutline(vertices, corner);
     if (outline.length < 3) continue;
-    if (corner?.every((point) => outline.includes(point))) head = corner;
-    outlines.push(`M ${outline.map(xy).join(' L ')} Z`);
+    if (corner?.every((point) => outline.includes(point))) {
+      head = scale === 1 ? corner : [mapPoint(corner[0]), mapPoint(corner[1]), mapPoint(corner[2])];
+    }
+    outlines.push(`M ${outline.map(scale === 1 ? xy : mapXY).join(' L ')} Z`);
   }
   return { shape: outlines.join(' '), ...(head ? { head } : {}) };
-}
-
-/** Convert the coordinates of an absolute SVG path between map and screen pixels. */
-function mapPathNumbers(path: string, convert: (value: number) => number): string {
-  if (typeof path !== 'string') return path;
-  return path.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (token) => {
-    const value = convert(Number(token));
-    return String(Object.is(value, -0) ? 0 : value);
-  });
 }

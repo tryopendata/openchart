@@ -14,9 +14,9 @@ import type {
   TextStyle,
 } from '@opendata-ai/openchart-core';
 import { CONTINUOUS_LABEL_GAP, type ContinuousLegendContent } from '../legend/continuous';
-import { flowOutlineObstacle, ringBounds, segmentIntersectsBox } from './label-geometry';
+import { flowOutlineObstacle, segmentIntersectsBox } from './label-geometry';
 import { mapLegendCaptionCandidate } from './legend-semantics';
-import { flattenFlowOutline, flattenLinePath } from './line-geometry';
+import { flattenFlowOutline, flowShapeFromPath } from './line-geometry';
 import { pointShapeBounds } from './point-shapes';
 
 /**
@@ -455,52 +455,20 @@ export function overlapsGeoRegion(
   );
 }
 
-const expandRect = (rect: Rect, radius: number): Rect => ({
-  x: rect.x - radius,
-  y: rect.y - radius,
-  width: rect.width + 2 * radius,
-  height: rect.height + 2 * radius,
-});
-
-/** A flow's fill and one-pixel outline, with a stroke fallback for older layouts. */
-function lineStrokeObstacle(mark: GeoMapLineMark) {
-  const outline = flattenFlowOutline(mark.shape);
-  if (outline) {
-    const hits = flowOutlineObstacle(outline);
-    return (rect: Rect) => hits(rect, 1);
-  }
-  const subpaths = flattenLinePath(mark.path);
-  const strokePoints = subpaths.flat();
-  const radius = Number.isFinite(mark.strokeWidth) ? Math.max(0, mark.strokeWidth) / 2 + 1 : 1;
-  const chordError = strokePoints.reduce((max, point) => Math.max(max, point.chordError ?? 0), 0);
-  const bounds = strokePoints.length
-    ? expandRect(ringBounds(strokePoints), radius + chordError)
-    : undefined;
-  const arrowPoints = flattenLinePath(mark.arrowPath).flat();
-  const arrow =
-    mark.arrowPath && arrowPoints.length
-      ? { path: mark.arrowPath, bounds: ringBounds(arrowPoints) }
-      : undefined;
-  return (rect: Rect) => {
-    const inflated = expandRect(rect, radius);
-    return (
-      (!!bounds &&
-        rect.x <= bounds.x + bounds.width &&
-        rect.y <= bounds.y + bounds.height &&
-        rect.x + rect.width >= bounds.x &&
-        rect.y + rect.height >= bounds.y &&
-        subpaths.some((points) =>
-          points.some((point, index) =>
-            segmentIntersectsBox(
-              points[index - 1] ?? point,
-              point,
-              point.chordError ? expandRect(inflated, point.chordError) : inflated,
-            ),
-          ),
-        )) ||
-      (!!arrow && overlapsGeoRegion(expandRect(rect, 0.5), arrow, { x: 0, y: 0 }))
-    );
-  };
+/** A flow's fill and one-pixel outline, rebuilt from its centerline if needed. */
+function lineOutlineObstacle(mark: GeoMapLineMark) {
+  const outline =
+    flattenFlowOutline(mark.shape) ??
+    flattenFlowOutline(
+      flowShapeFromPath(mark.centerline, {
+        width: mark.strokeWidth,
+        startWidth: mark.startWidth,
+        arrow: mark.arrow,
+      }).shape,
+    ) ??
+    [];
+  const hits = flowOutlineObstacle(outline);
+  return (rect: Rect) => hits(rect, 1);
 }
 
 /**
@@ -635,7 +603,7 @@ export function placeSizeKeyStack({
   const regionBounds = frameRegions.map(({ bounds }) => bounds);
   const touchesRegion = (rect: Rect) =>
     frameRegions.some((region) => overlapsGeoRegion(rect, region, area));
-  const lineObstacles = lines.map(lineStrokeObstacle);
+  const lineObstacles = lines.map(lineOutlineObstacle);
   const touchesLine = (rect: Rect) => {
     const local = { ...rect, x: rect.x - area.x, y: rect.y - area.y };
     return lineObstacles.some((hits) => hits(local));

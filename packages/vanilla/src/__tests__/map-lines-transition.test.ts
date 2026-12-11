@@ -265,6 +265,199 @@ afterEach(() => {
 });
 
 describe('map flow line update transitions', () => {
+  it.each([
+    60, 61,
+  ])('updates %i moving surviving shapes and still fades the entering flow', (count) => {
+    const rows = Array.from({ length: count }, (_, i) => ({
+      id: `route-${i}`,
+      from: 'A',
+      to: 'C',
+      volume: 20,
+    }));
+    const { chart, container } = mount(planarFlowSpec(rows));
+    const before = chart.layout.lineMarks;
+    chart.update(
+      planarFlowSpec([
+        ...rows.map((row) => ({ ...row, to: 'D', volume: 90 })),
+        { id: 'entering', from: 'B', to: 'D', volume: 10 },
+      ]),
+    );
+    const paint = () =>
+      chart.layout.lineMarks
+        .filter(({ key }) => key !== 'entering')
+        .map(({ key }) => [
+          findLineGroup(container, key)?.querySelector('.oc-map-line-path')?.getAttribute('d'),
+          findLineCasing(container, key)?.getAttribute('d'),
+        ]);
+    const survivors = chart.layout.lineMarks.filter(({ key }) => key !== 'entering');
+    const shapes = (marks: GeoMapLineMark[]) => marks.map(({ shape }) => [shape, shape]);
+    const entering = findLineGroup(container, 'entering')!;
+    expect(paint()).toEqual(shapes(count === 60 ? before : survivors));
+    expect(entering.getAttribute('opacity')).toBe('0');
+    clock.pump(0);
+    clock.pump(500);
+    expect(paint()).toEqual(shapes(survivors));
+    expect(entering.getAttribute('opacity')).toBeNull();
+  });
+
+  it.each([
+    true,
+    false,
+  ])('interpolates the bundle zoom scale at k=2 when starting bundled=%s', (bundled) => {
+    const layout = compileGeoMap(
+      planarFlowSpec([{ id: 'route', from: 'A', to: 'C', volume: 40 }]),
+      SIZE,
+    );
+    const [mark] = layout.lineMarks;
+    const previous = { ...layout, lineMarks: [{ ...mark, bundled }] };
+    const next = { ...layout, lineMarks: [{ ...mark, bundled: !bundled }] };
+    const svg = renderMapSVG(next, { animate: false });
+    applyMapCamera(svg, { cx: 100, cy: 100, k: 2 }, next);
+    const group = findLineGroup(svg, 'route')!;
+    const body = group.querySelector('.oc-map-line-path')!;
+    const casing = findLineCasing(svg, 'route')!;
+    const settled = [body.getAttribute('d'), casing.getAttribute('d')];
+    const [tween] = buildLineTweens(previous, next, svg);
+    if (tween?.kind !== 'custom') throw new Error('expected a flow geometry tween');
+    const draw = () => [body.getAttribute('d'), casing.getAttribute('d')];
+    tween.apply(0.5);
+    const midpoint = flowShapeFromPath(mark.centerline, {
+      width: mark.strokeWidth,
+      startWidth: mark.startWidth,
+      arrow: mark.arrow,
+      scale: 1.5,
+    }).shape;
+    expect(draw()).toEqual([midpoint, midpoint]);
+    tween.apply(1);
+    expect(draw()).toEqual(settled);
+    tween.final();
+    expect(draw()).toEqual(settled);
+  });
+
+  it.each([
+    60, 61,
+  ])('keeps a bundle morph and its interrupted drawing stable with %i other unbundled flows', (count) => {
+    const layout = compileGeoMap(
+      planarFlowSpec([{ id: 'route', from: 'A', to: 'C', volume: 40 }]),
+      SIZE,
+    );
+    const [mark] = layout.lineMarks;
+    const others = Array.from({ length: count }, (_, i) => ({ ...mark, key: `other-${i}` }));
+    const previous = { ...layout, lineMarks: [mark, ...others] };
+    const next = { ...layout, lineMarks: [{ ...mark, bundled: true }, ...others] };
+    const svg = renderMapSVG(next);
+    const host = createContainer(SIZE.width, SIZE.height);
+    const paint = (root: SVGElement) => [
+      findLineGroup(root, 'route')?.querySelector('.oc-map-line-path')?.getAttribute('d'),
+      findLineCasing(root, 'route')?.getAttribute('d'),
+    ];
+    host.appendChild(svg);
+    try {
+      applyMapCamera(svg, { cx: 100, cy: 100, k: 2 }, next);
+      clock.pump(0);
+      clock.pump(16);
+      const [morph] = buildLineTweens(previous, next, svg);
+      if (morph?.kind !== 'custom') throw new Error('expected bundle morph');
+      morph.apply(0.5);
+      const drawn = paint(svg);
+      applyMapCamera(svg, { cx: 100, cy: 100, k: 4 }, next);
+      expect(paint(svg)).toEqual(drawn);
+      const snapshot = captureLineSnapshot(svg);
+
+      const interrupted = renderMapSVG(previous);
+      svg.replaceWith(interrupted);
+      applyMapCamera(interrupted, { cx: 100, cy: 100, k: 4 }, previous);
+      const [returnTween] = buildLineTweens(next, previous, interrupted, { snapshot });
+      if (returnTween?.kind !== 'custom') throw new Error('expected interrupted bundle morph');
+      returnTween.apply(0);
+      expect(paint(interrupted)).toEqual(drawn);
+      clock.pump(32);
+      clock.pump(48);
+      returnTween.final();
+      const settled = flowShapeFromPath(mark.centerline, {
+        width: mark.strokeWidth,
+        startWidth: mark.startWidth,
+        arrow: mark.arrow,
+        scale: 4,
+      }).shape;
+      expect(paint(interrupted)).toEqual([settled, settled]);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('returns a moving survivor to its earlier outline zoom after a dense wheel burst', () => {
+    const rows = Array.from({ length: 61 }, (_, i) => ({
+      id: `route-${i}`,
+      from: 'A',
+      to: 'C',
+      volume: 20,
+    }));
+    const { chart, container } = mount(planarFlowSpec(rows));
+    const zoom = (k: number) => chart.setCamera({ ...chart.getCamera(), k });
+    zoom(2);
+    clock.pump(0);
+    clock.pump(16);
+    chart.update(planarFlowSpec([{ ...rows[0], to: 'D' }, ...rows.slice(1)]));
+    clock.pump(32);
+    clock.pump(48);
+    zoom(3);
+    zoom(4);
+    clock.pump(500);
+    zoom(2);
+    clock.pump(516);
+    clock.pump(532);
+    const mark = markByKey(chart.layout, 'route-0');
+    const shape = flowShapeFromPath(mark.centerline, {
+      width: mark.strokeWidth,
+      startWidth: mark.startWidth,
+      arrow: mark.arrow,
+      scale: 2,
+    }).shape;
+    expect([
+      findLineGroup(container, mark.key)?.querySelector('.oc-map-line-path')?.getAttribute('d'),
+      findLineCasing(container, mark.key)?.getAttribute('d'),
+    ]).toEqual([shape, shape]);
+  });
+
+  it('settles a dense set of exiting flows after the camera stops changing zoom', () => {
+    const rows = Array.from({ length: 61 }, (_, i) => ({
+      id: `route-${i}`,
+      from: 'A',
+      to: 'C',
+      volume: 20,
+    }));
+    const { chart, container } = mount(planarFlowSpec(rows));
+    const marks = chart.layout.lineMarks;
+    chart.update(planarFlowSpec([]));
+    const paint = (selector: string) =>
+      [...container.querySelectorAll(selector)].map((path) => path.getAttribute('d'));
+    const ghosts = '.oc-map-line-exit .oc-map-line-path';
+    expect(paint(ghosts)).toEqual(marks.map(({ shape }) => shape));
+    chart.setCamera({ ...chart.getCamera(), k: 2 });
+    chart.setCamera({ ...chart.getCamera(), k: 4 });
+    clock.pump(0);
+    expect(paint(ghosts)).toEqual(marks.map(({ shape }) => shape));
+    expect(paint(GHOST_CASING)).toEqual(paint(ghosts));
+    clock.pump(16);
+    expect(paint(ghosts)).toEqual(
+      marks.map(
+        (mark) =>
+          flowShapeFromPath(mark.centerline, {
+            width: mark.strokeWidth,
+            startWidth: mark.startWidth,
+            arrow: mark.arrow,
+            scale: 4,
+          }).shape,
+      ),
+    );
+    expect(paint(GHOST_CASING)).toEqual(paint(ghosts));
+    const { update, exit } = chart.layout.animation!;
+    clock.pump(updateTimeline(update!, exit ?? { duration: 0 }, true).totalMs + 1);
+    expect(paint(ghosts)).toEqual([]);
+    expect(paint(GHOST_CASING)).toEqual([]);
+  });
+
   it('tweens a lines-only data update on a basemap without a region join or points', () => {
     const before: GeoMapSpec = {
       ...planarFlowSpec([{ id: 'flight', from: 'A', to: 'C', volume: 20 }]),
@@ -1005,6 +1198,7 @@ describe('map flow line update transitions', () => {
     expect(drawn()).toEqual([start, start]);
 
     clock.pump(0);
+    expect(drawn()).toEqual([start, start]);
     clock.pump(80);
     chart.setCamera({ ...chart.getCamera(), k: 3 });
     const midpoint = flowShapeFromPath(cubicPath(lerpCubic(from.cubic!, to.cubic!, 0.5)), {
@@ -1288,7 +1482,6 @@ describe('map flow line update transitions', () => {
           centerline: longCenter,
           shape: longGeo.shape,
           head: undefined, // Even if head were omitted, mark.arrow: true drives the head.
-          arrowPath: undefined,
           arrow: true,
           strokeWidth: 4,
           startWidth: 1,

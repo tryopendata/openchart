@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { geoLabelSpec } from '../__test-fixtures__/geo-label-spec';
 import { createFakeObserver, stubPageLayout } from '../__test-fixtures__/visibility';
+import * as mapExport from '../export';
 import { createFrameSampler } from '../export-gif';
 import { applyMapCamera } from '../map-camera';
 import { createGeoMap } from '../map-mount';
@@ -27,15 +28,59 @@ const spec: GeoMapSpec = {
 
 it('renders fully painted flows without entrance stamps at construction under reduced motion', () => {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }));
+  const host = createContainer(size.width, size.height);
+  const map = createGeoMap(host, spec, { autoResize: false });
   try {
-    const layout = compileGeoMap(spec, size);
-    const svg = renderMapSVG(layout, { animate: true });
+    const svg = host.querySelector('svg')!;
     expect(svg.querySelector('.oc-map-line-path')?.getAttribute('d')).toBe(
-      layout.lineMarks[0].shape,
+      map.layout.lineMarks[0].shape,
     );
     expect(svg.querySelector('mask, [mask], .oc-map-line[style]')).toBeNull();
     expect(svg.style.getPropertyValue('--oc-line-stagger')).toBe('');
+    expect(svg.getAnimations?.({ subtree: true }) ?? []).toEqual([]);
   } finally {
+    map.destroy();
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('masks the flow body at GIF frame zero even under reduced motion', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }));
+  const frames: string[] = [];
+  const rasterize = vi
+    .spyOn(mapExport, 'rasterizeSVGToCanvas')
+    .mockImplementation(async (markup) => {
+      frames.push(markup);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      Object.defineProperty(canvas, 'getContext', {
+        value: () => ({ getImageData: () => ({ data: new Uint8ClampedArray(4) }) }),
+      });
+      return canvas;
+    });
+  const host = createContainer(size.width, size.height);
+  const map = createGeoMap(host, spec, { autoResize: false });
+  try {
+    const gif = await map.export('gif', { embedFonts: false, fps: 10, durationMs: 100 });
+    expect(gif.type).toBe('image/gif');
+    // First rasterization seeds the palette with the settled scene.
+    const [opening, settled] = frames
+      .slice(1)
+      .map((markup) => new DOMParser().parseFromString(markup, 'image/svg+xml'));
+    const mask = opening.querySelector('mask')!;
+    expect(opening.querySelector('.oc-map-line-path')?.getAttribute('mask')).toBe(
+      `url(#${mask.id})`,
+    );
+    expect(mask.querySelector('path')?.getAttribute('style')).toContain('stroke-dashoffset: 1');
+    expect(settled.querySelector('.oc-map-line-path')?.getAttribute('mask')).toBeNull();
+    expect(settled.querySelector('.oc-map-line-path')?.getAttribute('d')).toBe(
+      map.layout.lineMarks[0].shape,
+    );
+  } finally {
+    map.destroy();
+    host.remove();
+    rasterize.mockRestore();
     vi.unstubAllGlobals();
   }
 });

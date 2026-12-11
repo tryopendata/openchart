@@ -112,8 +112,7 @@ function captureFlowOutline(
 
 /** Retain filled geometry and the endpoint used to place direct flow labels. */
 export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelGeometry {
-  const strokePath = mark.head ? mark.path : (mark.centerline ?? mark.path);
-  const pathEnd = flowPathEnd(mark.centerline) ?? flowPathEnd(mark.path);
+  const pathEnd = flowPathEnd(mark.centerline);
   let tip = pathEnd?.tip ?? { x: mark.x2, y: mark.y2 };
   let direction = pathEnd?.direction ?? { x: mark.x2 - mark.x1, y: mark.y2 - mark.y1 };
   let headRadius: number | undefined;
@@ -138,7 +137,6 @@ export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelG
     centerline: mark.centerline,
     startWidth: mark.startWidth,
     arrow: mark.arrow,
-    ...(strokePath !== mark.centerline ? { strokePath } : {}),
   };
 }
 

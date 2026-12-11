@@ -60,27 +60,50 @@ const base: GeoMapSpec = {
   geo: { features, projection: 'identity' },
 };
 
-it('refits the legacy round casing when the tapered origin already fits', () => {
-  const layout = compileGeoMap(
-    {
-      ...base,
-      lines: {
-        ...startEnd,
-        curve: 'straight',
-        size: { ...field('trips'), scale: { range: [8, 8] } },
-        data: [{ x: 50, y: 0.4, x2: 85, y2: 14, trips: 10 }],
-      },
-    },
-    { width: 450, height: 450 },
+it('keeps the fitted projection when the tapered origin and its outline already fit', () => {
+  const lines: GeoMapLinesLayer = {
+    ...startEnd,
+    curve: 'straight',
+    size: { ...field('trips'), scale: { range: [8, 8] }, legend: null },
+    data: [{ x: 50, y: 0.4, x2: 85, y2: 14, trips: 10 }],
+  };
+  const layout = compileGeoMap({ ...base, lines }, options);
+  const withoutLines = compileGeoMap({ ...base, lines: { ...lines, data: [] } }, options);
+  expect(layout.features.map(({ bounds }) => bounds)).toEqual(
+    withoutLines.features.map(({ bounds }) => bounds),
   );
   expect(layout.warnings).toEqual([]);
   expect(layout.lineMarks.map(({ key }) => key)).toEqual(['50,0.4|85,14']);
-  const [mark] = layout.lineMarks;
-  const [origin, , , destination] = mark.cubic!;
-  const casingRadius = mark.strokeWidth / 2 + 1;
-  expect(origin.y - casingRadius).toBeGreaterThanOrEqual(0);
-  expect(destination.x + casingRadius).toBeLessThanOrEqual(layout.area.width);
-  expect(lineMarkBounds(mark).y).toBeGreaterThanOrEqual(0);
+  expect(lineMarkBounds(layout.lineMarks[0]).y).toBeGreaterThanOrEqual(0);
+});
+
+it.each(
+  sizes,
+)('refits when only the integrated head extends past the viewport at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const dimensions = { width, height: width };
+  const map: GeoMapSpec = { ...base, theme: { fonts: { sizes: { axisTick } } } };
+  const original = compileGeoMap({ ...map, lines: { ...startEnd, data: [] } }, dimensions);
+  const { bounds } = original.features.find(({ id }) => id === 'bottom-left')!;
+  const x = (6 - bounds.x) / (bounds.width / 10);
+  const lines: GeoMapLinesLayer = {
+    ...startEnd,
+    curve: 'straight',
+    size: { ...field('trips'), scale: { range: [8, 8] }, legend: null },
+    data: [{ x, y: 20, x2: x, y2: 80, trips: 10 }],
+  };
+  const body = compileGeoMap({ ...map, lines }, dimensions);
+  const arrow = compileGeoMap({ ...map, lines: { ...lines, arrow: true } }, dimensions);
+  expect(body.features).toEqual(original.features);
+  expect(arrow.warnings).toEqual([]);
+  expect(arrow.lineMarks.map(({ key }) => key)).toEqual(body.lineMarks.map(({ key }) => key));
+  const [mark] = arrow.lineMarks;
+  expect(Math.min(...mark.head!.map((point) => point.x))).toBeGreaterThanOrEqual(1);
+  expect(arrow.features.map((feature) => feature.bounds)).not.toEqual(
+    original.features.map((feature) => feature.bounds),
+  );
 });
 
 it.each(
@@ -164,7 +187,7 @@ it('skips great-circle samples outside the Mercator stream clip', () => {
     options,
   );
   const [mark] = layout.lineMarks;
-  const paths = mark.path.split('M ').filter(Boolean);
+  const paths = mark.centerline.split('M ').filter(Boolean);
   expect(paths.map((path) => path.includes(' L '))).toEqual([true, true]);
   const points = paths.flatMap((path) =>
     path
@@ -364,18 +387,16 @@ it('fits coordinate lines that extend beyond the basemap, including the arrow an
     { width: options.width, height: 260 },
   );
   const [line] = layout.lineMarks;
-  const numbers = line
-    .arrowPath!.split(/[MLZ\s]+/)
-    .filter(Boolean)
-    .map(Number);
-  const [tipX, tipY, side1X, side1Y, side2X, side2Y] = numbers;
-  // The tip stops 2.5 px short of the destination anchor.
-  expect([tipX, tipY]).toEqual([line.x2 - 2.5, line.y2]);
-  expect(Math.max(tipX, side1X, side2X)).toBeLessThanOrEqual(layout.area.width);
-  expect(Math.min(tipY, side1Y, side2Y, line.y1 - line.strokeWidth / 2)).toBeGreaterThanOrEqual(0);
-  expect(Math.max(tipY, side1Y, side2Y, line.y1 + line.strokeWidth / 2)).toBeLessThanOrEqual(
-    layout.area.height,
-  );
+  // The integrated tip stops 2.5 px short of the destination anchor.
+  expect(line.head?.[1]).toEqual({
+    x: expect.closeTo(line.x2 - 2.5, 2),
+    y: expect.closeTo(line.y2, 2),
+  });
+  const { x, y, width, height } = lineMarkBounds(line);
+  expect(x).toBeGreaterThanOrEqual(0);
+  expect(y).toBeGreaterThanOrEqual(0);
+  expect(x + width).toBeLessThanOrEqual(layout.area.width);
+  expect(y + height).toBeLessThanOrEqual(layout.area.height);
 });
 
 it('falls back to start|end keys for missing, null and unstringifiable authored key cells', () => {
@@ -537,7 +558,6 @@ it.each(
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(layout.area.width);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(layout.area.height);
-    expect(lineMarkBounds(mark, true)).toEqual(bounds);
   }
 });
 
@@ -586,8 +606,8 @@ it.each(sizes)('steers the size key clear of a bundled fan at $width px with $ax
     dimensions,
   );
   const [first, second] = layout.lineMarks;
-  expect(first.path).toMatch(/^M .* C /);
-  expect(second.path).toMatch(/^M .* C /);
+  expect(first.centerline).toMatch(/^M .* C /);
+  expect(second.centerline).toMatch(/^M .* C /);
   expect(
     Math.hypot(first.cubic![0].x - second.cubic![0].x, first.cubic![0].y - second.cubic![0].y),
   ).toBeCloseTo(0.75, 9);
@@ -666,7 +686,7 @@ it.each(sizes)('keeps arcs that leave a bundle after refit at $width px with $ax
   expect(layout.lineMarks.map(({ key }) => key)).toEqual(['first', 'second']);
   expect(layout.warnings).toEqual([]);
   const [first, second] = layout.lineMarks;
-  expect(first.path).toBe(second.path);
+  expect(first.centerline).toBe(second.centerline);
   for (const mark of layout.lineMarks) {
     expect(lineMarkBounds(mark).y).toBeGreaterThanOrEqual(0);
   }
@@ -728,11 +748,12 @@ it('preserves the arrow on a singleton immediately above the minimum length', ()
   };
   const singleton = compileGeoMap({ ...base, lines }, options);
   const bundled = compileGeoMap({ ...base, lines: { ...lines, bundle: true } }, options);
-  expect(singleton.lineMarks.map(({ arrowPath }) => arrowPath)).toEqual([
-    expect.stringMatching(/^M .* Z$/),
-  ]);
-  expect(singleton.lineMarks.map(({ head }) => head)).toEqual([
-    [expect.any(Object), expect.any(Object), expect.any(Object)],
-  ]);
+  const [mark] = singleton.lineMarks;
+  const head = mark.head!;
+  expect(head[1]).toEqual({
+    x: expect.closeTo(mark.x2, 2),
+    y: expect.closeTo(mark.y2, 2),
+  });
+  expect(mark.shape).toContain(head.map(({ x, y }) => `L ${x} ${y}`).join(' '));
   expect(bundled.lineMarks).toEqual(singleton.lineMarks);
 });

@@ -41,7 +41,7 @@ import {
   flowStartWidth,
   greatCircleLineGeometry,
   type LinePathGeometry,
-  lineFitBounds,
+  lineMarkBounds,
   type ScreenPoint,
   straightLineGeometry,
   ZERO_LENGTH_EPSILON,
@@ -382,30 +382,27 @@ export function placeLineMarks(
   const cubics = bundle ? bundleLines(placements) : undefined;
   for (const [index, placement] of placements.entries()) {
     const { row, key, size, strokeWidth, a, b, start, end, origin, destination } = placement;
-    const arrow = layer.arrow === true ? { strokeWidth } : null;
+    const arrow = layer.arrow === true;
     const cubic = cubics?.[index];
-    let geometry: (LinePathGeometry & { centerline?: string }) | null;
+    let geometry: LinePathGeometry | null;
     if (projectGreatCircle && origin && destination) {
       // The compiled mark needs both endpoints. Its interior can be clipped.
       geometry =
         projectGreatCircle(origin) && projectGreatCircle(destination)
-          ? greatCircleLineGeometry(origin, destination, projectGreatCircle, arrow)
+          ? greatCircleLineGeometry(origin, destination, projectGreatCircle)
           : null;
     } else {
       geometry =
         curve === 'straight'
-          ? straightLineGeometry(start, end, arrow)
-          : cubicLineGeometry(...(cubic?.cubic ?? arcCubic(start, end)), arrow);
+          ? straightLineGeometry(start, end)
+          : cubicLineGeometry(...(cubic?.cubic ?? arcCubic(start, end)));
     }
     if (!geometry || !Number.isFinite(geometry.length)) {
       dropped.add(key);
       continue;
     }
-    const centerline = geometry.cubic
-      ? cubicPath(geometry.cubic)
-      : (geometry.centerline ?? geometry.path);
     const startWidth = strokeWidth === 0 ? 0 : flowStartWidth(strokeWidth);
-    const shape = flowShapeFromPath(centerline, { width: strokeWidth, startWidth, arrow: !!arrow });
+    const shape = flowShapeFromPath(geometry.centerline, { width: strokeWidth, startWidth, arrow });
     if (strokeWidth > 0 && !shape.shape) {
       dropped.add(key);
       continue;
@@ -415,9 +412,8 @@ export function placeLineMarks(
       type: 'map-line',
       ...geometry,
       ...shape,
-      centerline,
       startWidth,
-      arrow: !!arrow,
+      arrow,
       curve,
       key,
       data: row,
@@ -434,7 +430,7 @@ export function placeLineMarks(
       animationIndex: 0,
     };
     if (ctx.fittedViewport) {
-      const { x, y, width, height } = lineFitBounds(mark);
+      const { x, y, width, height } = lineMarkBounds(mark);
       if (
         x < -1e-7 ||
         y < -1e-7 ||
@@ -474,18 +470,16 @@ function bundleFitAllowance(mark: GeoMapLineMark) {
   const a = { x: mark.x1, y: mark.y1 };
   const b = { x: mark.x2, y: mark.y2 };
   const { start, end } = gappedLineEnds(a, b, Math.hypot(b.x - a.x, b.y - a.y));
-  const plain = arcCubic(start, end);
   // A shorter projected chord can leave the bundle after fitting. Reserve
   // room for that arc as well as the pixel-sized offsets of the current trunk.
-  const arrow = mark.arrow;
-  const legacy = cubicLineGeometry(...plain, arrow ? { strokeWidth: mark.strokeWidth } : null);
-  const arc = flowShapeFromPath(cubicPath(plain), {
+  const centerline = cubicPath(arcCubic(start, end));
+  const arc = flowShapeFromPath(centerline, {
     width: mark.strokeWidth,
     startWidth: mark.startWidth,
-    arrow,
+    arrow: mark.arrow,
   });
   return {
-    bounds: lineFitBounds({ ...mark, ...legacy, ...arc, arrowPath: legacy.arrowPath }),
+    bounds: lineMarkBounds({ shape: arc.shape, centerline }),
     decoration: lineDecorationAllowance(mark.strokeWidth, arc.head),
     offset: Math.hypot(mark.cubic[0].x - start.x, mark.cubic[0].y - start.y),
   };
@@ -509,7 +503,7 @@ export function linePaddedInset(
   let bottom = height;
   let lineMargin = 0;
   for (const mark of marks) {
-    const bounds = lineFitBounds(mark);
+    const bounds = lineMarkBounds(mark);
     const allowance = bundleFitAllowance(mark);
     const plain = allowance?.bounds ?? bounds;
     left = Math.min(left, bounds.x, plain.x);
