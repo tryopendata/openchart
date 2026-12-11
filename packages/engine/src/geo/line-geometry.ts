@@ -100,7 +100,20 @@ export function cubicLineGeometry(
     tailLengths.push(length);
     previous = point;
   }
-  let trim = arrowLength(arrow, length);
+  let eligibilityLength = length;
+  if (arrow && length < MIN_ARROW_PATH_LENGTH) {
+    // Chord sums underestimate a curved path's length. Cancel the leading
+    // error near the arrow threshold using the half-resolution chord sum.
+    let coarseLength = 0;
+    previous = p3;
+    for (let step = 2; step <= CUBIC_LENGTH_STEPS; step += 2) {
+      const point = cubicPoint(cubic, 1 - step / CUBIC_LENGTH_STEPS);
+      coarseLength += distance(previous, point);
+      previous = point;
+    }
+    eligibilityLength += (length - coarseLength) / 3;
+  }
+  let trim = arrowLength(arrow, eligibilityLength);
   if (!trim) return { path: cubicPath(cubic), length, cubic };
 
   const step = tailLengths.findIndex((tail) => tail >= trim);

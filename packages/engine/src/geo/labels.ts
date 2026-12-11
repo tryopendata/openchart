@@ -4,8 +4,10 @@ import type {
   EncodingChannel,
   GeoCalloutNoteSlot,
   GeoLabelCandidate,
+  GeoLabelsInput,
   GeoMapLineMark,
   GeoMapPointMark,
+  GeoSymbolObstacle,
   GeoTextBlock,
   MeasureTextFn,
   ResolvedTheme,
@@ -23,8 +25,6 @@ import { measureGeoKeyText } from './layout';
 import {
   GEO_CALLOUT_CANDIDATE_LIMIT,
   GEO_TEXT_CANDIDATE_LIMIT,
-  type GeoOverlayInput,
-  type GeoSymbolObstacle,
   resolveGeoOverlay,
 } from './overlay-layout';
 import { pointShapeBounds } from './point-shapes';
@@ -380,7 +380,7 @@ export function compilePreparedGeoLabels(
         onDiagnostic: (message) => diagnostic('MAP_LABEL_GEOMETRY_BUDGET', message),
       })
     : [];
-  const input: GeoOverlayInput = {
+  const input: GeoLabelsInput = {
     candidates,
     geometries,
     ...(lineGeometry.length ? { lineGeometry } : {}),

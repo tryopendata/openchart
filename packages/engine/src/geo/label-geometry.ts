@@ -1,6 +1,7 @@
 import type {
   GeoLabelComponent,
   GeoLabelGeometry,
+  GeoLineLabelGeometry,
   GeoMapLineMark,
   Point,
   Rect,
@@ -46,17 +47,6 @@ export function ringBounds(ring: Point[]): Rect {
     bottom = Math.max(bottom, p.y);
   }
   return { x, y, width: right - x, height: bottom - y };
-}
-
-/** Map-local geometry for labels. Arrow fills scale with the map; strokes do not. */
-export interface GeoLineLabelGeometry {
-  key: string;
-  tip: Point;
-  direction: Point;
-  headRadius?: number;
-  strokeWidth: number;
-  strokeBounds: Rect;
-  strokeSamples: [Point, Point][];
 }
 
 /** Read the visible flow path, including any end gap, curve trim, and seam breaks. */
@@ -108,15 +98,19 @@ export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelG
   }
   let tip = last;
   let headRadius: number | undefined;
+  let headCorners: GeoLineLabelGeometry['headCorners'];
   if (mark.arrowPath) {
     const [, x, y, , x1, y1, , x2, y2] = mark.arrowPath.split(' ');
     tip = { x: Number(x), y: Number(y) };
+    headCorners = [
+      { x: Number(x1), y: Number(y1) },
+      { x: Number(x2), y: Number(y2) },
+    ];
     // The base edge is perpendicular to the final tangent used to orient the head.
     direction = { x: Number(y1) - Number(y2), y: Number(x2) - Number(x1) };
     headRadius = Math.max(
       arrowheadSize(mark.strokeWidth),
-      Math.hypot(Number(x1) - tip.x, Number(y1) - tip.y),
-      Math.hypot(Number(x2) - tip.x, Number(y2) - tip.y),
+      ...headCorners.map(({ x, y }) => Math.hypot(x - tip.x, y - tip.y)),
     );
   }
   return {
@@ -124,12 +118,14 @@ export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelG
     tip,
     direction,
     headRadius,
+    headCorners,
     strokeWidth: mark.strokeWidth,
+    ...(mark.bundled ? { bundled: true } : {}),
     strokeBounds: ringBounds(points),
     strokeSamples: samples,
   };
 }
-function segmentDistance(p: Point, a: Point, b: Point): number {
+export function segmentDistance(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const t =

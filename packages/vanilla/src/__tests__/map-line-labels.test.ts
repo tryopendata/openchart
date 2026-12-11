@@ -26,5 +26,8 @@ it('exports flow text in the SVG label overlay and Map places description', () =
   expect(
     Array.from(svg.querySelectorAll('[data-geo-label-id] text'), (text) => text.textContent),
   ).toEqual(['82,481']);
+  expect(Array.from(svg.querySelectorAll('.oc-map-labels line'), (line) => line.outerHTML)).toEqual(
+    [],
+  );
   expect(svg.querySelector('desc[data-geo-label-inventory]')?.textContent).toContain('82,481');
 });

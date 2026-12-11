@@ -27,6 +27,26 @@ export interface GeoLabelGeometry {
   searchLimited?: boolean;
   captureLimited?: boolean;
 }
+/** Map-local flow geometry for resolving the overlay at a camera scale. */
+export interface GeoLineLabelGeometry {
+  key: string;
+  tip: Point;
+  direction: Point;
+  headRadius?: number;
+  headCorners?: [Point, Point];
+  strokeWidth: number;
+  /** Shared trunks scale their strokes with the map. */
+  bundled?: boolean;
+  strokeBounds: Rect;
+  strokeSamples: [Point, Point][];
+}
+/** A constant-screen circle anchored to a map-local point. */
+export interface GeoSymbolObstacle {
+  center: Point;
+  radius: number;
+  /** Vertical offset from the projected point to the circle center in screen pixels. */
+  offsetY?: number;
+}
 /** What a label is anchored to: an authored anchor, or a placed flow line's arrow tip by its mark key. */
 export type GeoLabelAnchor =
   | GeoAnchor
@@ -97,7 +117,11 @@ export interface GeoLabelsInput {
   /** Measured screen radius for fallback note markers. */
   markerRadius?: number;
   /** Base-map centers with constant-screen quantitative symbol radii. */
-  symbolObstacles?: Array<{ center: Point; radius: number }>;
+  symbolObstacles?: GeoSymbolObstacle[];
+  /** Flow heads and sampled strokes retained for camera and playback layout. */
+  lineGeometry?: GeoLineLabelGeometry[];
+  /** Point symbols reserved for flow labels across all playback frames. */
+  linePointObstacles?: GeoSymbolObstacle[];
   noteSlots: GeoCalloutNoteSlot[];
 }
 export interface GeoLabelsBundle extends GeoLabelsInput {
