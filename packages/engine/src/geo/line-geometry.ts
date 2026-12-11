@@ -2,7 +2,7 @@ import type { GeoMapLineMark, Rect } from '@opendata-ai/openchart-core';
 import { geoDistance, geoInterpolate } from 'd3-geo';
 
 /**
- * Pure path geometry for map flow lines: straight chords, quadratic arcs,
+ * Pure path geometry for map flow lines: straight chords, cubic arcs,
  * projected great circles, arrowheads and the path shortening that keeps a
  * stroke from poking through its arrowhead. Inputs and outputs are pixels in
  * map-local coordinates (great circles take lon/lat plus a projector). Nothing
@@ -33,22 +33,7 @@ export interface LinePathGeometry {
   cubic?: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
 }
 
-/**
- * A cubic Bezier line `M p0 C p1 p2 p3`, trimmed at the arrow base when an
- * arrow fits. Phase 3 scaffold: lane 3a implements it.
- *
- * @throws Error until implemented.
- */
-export function cubicLineGeometry(
-  p0: ScreenPoint,
-  p1: ScreenPoint,
-  p2: ScreenPoint,
-  p3: ScreenPoint,
-  arrow: ArrowOptions | null,
-): LinePathGeometry {
-  void [p0, p1, p2, p3, arrow];
-  throw new Error('cubicLineGeometry is not implemented yet (phase 3 lane a)');
-}
+type Cubic = NonNullable<LinePathGeometry['cubic']>;
 
 /** Bend factor for arcs: the control point sits this fraction of the chord length off the midpoint. */
 export const ARC_BEND = 0.2;
@@ -64,6 +49,101 @@ const distance = (a: ScreenPoint, b: ScreenPoint) => Math.hypot(b.x - a.x, b.y -
 
 function interpolate(a: ScreenPoint, b: ScreenPoint, t: number): ScreenPoint {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function cubicPath([p0, p1, p2, p3]: Cubic): string {
+  return `M ${xy(p0)} C ${xy(p1)} ${xy(p2)} ${xy(p3)}`;
+}
+
+export function cubicPoint([p0, p1, p2, p3]: Cubic, t: number): ScreenPoint {
+  const s = 1 - t;
+  const a = s * s * s;
+  const b = 3 * s * s * t;
+  const c = 3 * s * t * t;
+  const d = t * t * t;
+  return {
+    x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+    y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
+  };
+}
+
+/** The first portion of a cubic, split at t by de Casteljau. */
+function splitCubic([p0, p1, p2, p3]: Cubic, t: number): Cubic {
+  const a = interpolate(p0, p1, t);
+  const b = interpolate(p1, p2, t);
+  const c = interpolate(p2, p3, t);
+  const d = interpolate(a, b, t);
+  const e = interpolate(b, c, t);
+  return [p0, a, d, interpolate(d, e, t)];
+}
+
+const CUBIC_LENGTH_STEPS = 256;
+
+/**
+ * A cubic Bezier line, trimmed at the arrow base when an arrow fits.
+ * Sample arc length from the tip so the same samples locate the split.
+ */
+export function cubicLineGeometry(
+  p0: ScreenPoint,
+  p1: ScreenPoint,
+  p2: ScreenPoint,
+  p3: ScreenPoint,
+  arrow: ArrowOptions | null,
+): LinePathGeometry {
+  const cubic: Cubic = [p0, p1, p2, p3];
+  const tailLengths = [0];
+  let previous = p3;
+  let length = 0;
+  for (let step = 1; step <= CUBIC_LENGTH_STEPS; step++) {
+    const point = cubicPoint(cubic, 1 - step / CUBIC_LENGTH_STEPS);
+    length += distance(previous, point);
+    tailLengths.push(length);
+    previous = point;
+  }
+  let trim = arrowLength(arrow, length);
+  if (!trim) return { path: cubicPath(cubic), length, cubic };
+
+  const step = tailLengths.findIndex((tail) => tail >= trim);
+  const before = tailLengths[step - 1];
+  const fraction = (trim - before) / (tailLengths[step] - before);
+  let t = 1 - (step - 1 + fraction) / CUBIC_LENGTH_STEPS;
+  // When the endpoint derivative vanishes, the nearest distinct control
+  // gives the limiting tangent. A nonzero length guarantees one exists.
+  const tangentStart = distance(p2, p3) > 0 ? p2 : distance(p1, p3) > 0 ? p1 : p0;
+  const tangentLength = distance(tangentStart, p3);
+  const tx = (p3.x - tangentStart.x) / tangentLength;
+  const ty = (p3.y - tangentStart.y) / tangentLength;
+  const depthOf = (point: ScreenPoint) => (p3.x - point.x) * tx + (p3.y - point.y) * ty;
+  let visible = splitCubic(cubic, t);
+  let depth = depthOf(visible[3]);
+  if (depth <= 0) {
+    // A reversal inside the requested trim can put the base ahead of the
+    // tip. In that case keep the arrow on the portion that approaches it.
+    const requestedT = t;
+    for (const candidate of cubicExtrema(depthOf(p0), depthOf(p1), depthOf(p2), 0)) {
+      if (candidate <= requestedT || candidate >= 1) continue;
+      const split = splitCubic(cubic, candidate);
+      const candidateDepth = depthOf(split[3]);
+      if (candidateDepth > depth) {
+        depth = candidateDepth;
+        visible = split;
+        t = candidate;
+      }
+    }
+    if (depth <= 0) return { path: cubicPath(cubic), length, cubic };
+    const position = (1 - t) * CUBIC_LENGTH_STEPS;
+    const i = Math.floor(position);
+    trim = tailLengths[i] + (position - i) * (tailLengths[i + 1] - tailLengths[i]);
+  }
+  const base = { x: p3.x - depth * tx, y: p3.y - depth * ty };
+  return {
+    path: cubicPath(visible),
+    // Center the triangle on the tangent and keep the end of the stroke
+    // on its base even when the curve approaches it from the side.
+    arrowPath: arrowhead(p3, base, tangentStart, trim, distance(base, visible[3])),
+    length: length - trim,
+    cubic,
+  };
 }
 
 /** Arrowhead width as a share of its length: a slim head that still clears the stroke. */
@@ -84,8 +164,9 @@ function arrowhead(
   base: ScreenPoint,
   tangentStart: ScreenPoint,
   length: number,
+  minimumHalfWidth = 0,
 ): string {
-  const halfWidth = (length * ARROW_WIDTH_RATIO) / 2;
+  const halfWidth = Math.max((length * ARROW_WIDTH_RATIO) / 2, minimumHalfWidth);
   const tangentLength = distance(tangentStart, tip);
   const dx = ((tangentStart.y - tip.y) / tangentLength) * halfWidth;
   const dy = ((tip.x - tangentStart.x) / tangentLength) * halfWidth;
@@ -98,15 +179,26 @@ export function straightLineGeometry(
   end: ScreenPoint,
   arrow: ArrowOptions | null,
 ): LinePathGeometry {
+  const cubic: Cubic = [start, interpolate(start, end, 1 / 3), interpolate(start, end, 2 / 3), end];
   const length = distance(start, end);
   const trim = arrowLength(arrow, length);
-  if (!trim) return { path: `M ${xy(start)} L ${xy(end)}`, length };
+  if (!trim) return { path: `M ${xy(start)} L ${xy(end)}`, length, cubic };
   const base = interpolate(start, end, (length - trim) / length);
   return {
     path: `M ${xy(start)} L ${xy(base)}`,
     arrowPath: arrowhead(end, base, start, trim),
     length: length - trim,
+    cubic,
   };
+}
+
+function elevateQuadratic(start: ScreenPoint, control: ScreenPoint, end: ScreenPoint): Cubic {
+  return [start, interpolate(start, control, 2 / 3), interpolate(end, control, 2 / 3), end];
+}
+
+/** The untrimmed cubic polygon of the standard quadratic arc. */
+export function arcCubic(start: ScreenPoint, end: ScreenPoint): Cubic {
+  return elevateQuadratic(start, arcControlPoint(start, end), end);
 }
 
 /**
@@ -138,10 +230,11 @@ export function arcLineGeometry(
   arrow: ArrowOptions | null,
 ): LinePathGeometry {
   const control = arcControlPoint(start, end);
+  const cubic = elevateQuadratic(start, control, end);
   const chord = distance(start, end);
   const length = chord * arcLengthFraction(1);
   const trim = arrowLength(arrow, length);
-  if (!trim) return { path: `M ${xy(start)} Q ${xy(control)} ${xy(end)}`, length };
+  if (!trim) return { path: cubicPath(cubic), length, cubic };
 
   let lo = 0;
   let hi = 1;
@@ -155,9 +248,10 @@ export function arcLineGeometry(
   const firstControl = interpolate(start, control, t);
   const base = interpolate(firstControl, interpolate(control, end, t), t);
   return {
-    path: `M ${xy(start)} Q ${xy(firstControl)} ${xy(base)}`,
+    path: cubicPath(elevateQuadratic(start, firstControl, base)),
     arrowPath: arrowhead(end, base, control, trim),
     length: chord * arcLengthFraction(t),
+    cubic,
   };
 }
 
@@ -285,7 +379,23 @@ export function greatCircleLineGeometry(
   return { path, ...(arrowPath ? { arrowPath } : {}), length: arrowPath ? length - trim : length };
 }
 
-/** Bounds for the M/L/Q/Z commands emitted here. Control points optionally count as obstacles. */
+/** Interior parameters where one component of the cubic derivative vanishes. */
+function cubicExtrema(p0: number, p1: number, p2: number, p3: number): number[] {
+  const d0 = p1 - p0;
+  const d1 = p2 - p1;
+  const d2 = p3 - p2;
+  const a = d0 - 2 * d1 + d2;
+  const b = 2 * (d1 - d0);
+  if (a === 0) return b === 0 ? [] : [-d0 / b];
+  const discriminant = b * b - 4 * a * d0;
+  if (discriminant < 0) return [];
+  if (discriminant === 0) return [-b / (2 * a)];
+  // Avoid cancellation when the two roots are far apart in magnitude.
+  const q = (-b - (b < 0 ? -1 : 1) * Math.sqrt(discriminant)) / 2;
+  return [q / a, d0 / q];
+}
+
+/** Bounds for SVG line paths. Control points optionally count as obstacles. */
 function linePathBounds(path: string, includeControl = false): Rect {
   let x = Infinity;
   let y = Infinity;
@@ -303,6 +413,24 @@ function linePathBounds(path: string, includeControl = false): Rect {
     const command = tokens[index++];
     if (command === 'Z') continue;
     const point = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
+    if (command === 'C') {
+      const second = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
+      const end = { x: Number(tokens[index++]), y: Number(tokens[index++]) };
+      include(end);
+      if (includeControl) {
+        include(point);
+        include(second);
+      } else {
+        const cubic: Cubic = [start, point, second, end];
+        for (const axis of ['x', 'y'] as const) {
+          for (const t of cubicExtrema(start[axis], point[axis], second[axis], end[axis])) {
+            if (t > 0 && t < 1) include(cubicPoint(cubic, t));
+          }
+        }
+      }
+      start = end;
+      continue;
+    }
     if (command !== 'Q') {
       include(point);
       start = point;

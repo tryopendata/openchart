@@ -25,6 +25,7 @@ import {
   warnLineColorOptions,
 } from './color-scale';
 import type { LabelProjection } from './label-geometry';
+import { type BundleInput, bundleLines } from './line-bundles';
 import {
   createClippedLineProjector,
   lineEndText,
@@ -33,11 +34,14 @@ import {
   resolveLineEnds,
 } from './line-ends';
 import {
+  arcCubic,
   arcLineGeometry,
   arrowheadSize,
+  cubicLineGeometry,
   greatCircleLineGeometry,
   type LinePathGeometry,
   lineMarkBounds,
+  type ScreenPoint,
   straightLineGeometry,
   ZERO_LENGTH_EPSILON,
 } from './line-geometry';
@@ -121,7 +125,7 @@ export interface LineLayerContext {
 export interface PlacedLines {
   /** Drawable marks, widest first, `animationIndex` in draw order. */
   marks: GeoMapLineMark[];
-  /** `UNPLACED_LINES`, `MAP_LINES_VIEWS` and `LINE_CURVE_FALLBACK`. */
+  /** Placement warnings, including curve and bundling fallbacks. */
   warnings: CompileWarning[];
 }
 
@@ -237,6 +241,16 @@ function linePaint(
   };
 }
 
+function gappedLineEnds(a: ScreenPoint, b: ScreenPoint, chord: number) {
+  const gap = chord > 4 * LINE_END_GAP ? LINE_END_GAP : 0;
+  const fraction = gap / chord;
+  return {
+    gap,
+    start: { x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction },
+    end: { x: b.x - (b.x - a.x) * fraction, y: b.y - (b.y - a.y) * fraction },
+  };
+}
+
 /**
  * Place a lines layer in the primary view. Never throws on data: rows that
  * can't be drawn are dropped and reported in one `UNPLACED_LINES` warning.
@@ -248,6 +262,15 @@ export function placeLineMarks(
 ): PlacedLines {
   const marks: GeoMapLineMark[] = [];
   const warnings: CompileWarning[] = [];
+  const requestedCurve = layer.curve ?? 'arc';
+  const bundle = layer.bundle === true && requestedCurve === 'arc';
+  if (layer.bundle === true && !bundle) {
+    warnings.push({
+      code: 'LINE_BUNDLE_IGNORED',
+      message: 'Flow lines can only bundle with the arc curve.',
+      context: { curve: requestedCurve },
+    });
+  }
   if (!layer.data.length) return { marks, warnings };
   if (ctx.hasInsets)
     warnings.push({
@@ -255,7 +278,7 @@ export function placeLineMarks(
       message:
         'Flow lines draw on the primary map only. Ends in regions moved to insets are omitted.',
     });
-  let curve = layer.curve ?? 'arc';
+  let curve = requestedCurve;
   if (curve === 'great-circle' && ctx.composite) {
     curve = 'arc';
     warnings.push({
@@ -273,7 +296,6 @@ export function placeLineMarks(
       context: { curve: 'great-circle', projection: 'identity' },
     });
   }
-
   const {
     channels: [from, to],
     starts,
@@ -285,7 +307,17 @@ export function placeLineMarks(
     curve === 'great-circle' ? createClippedLineProjector(ctx.projection) : undefined;
   const keys = new Set<string>();
   const suffixes = new Map<string, number>();
-  const dropped: string[] = [];
+  const dropped = new Set<string>();
+  const placements: Array<
+    BundleInput & {
+      row: GeoMapLineMark['data'];
+      size: number | undefined;
+      a: ScreenPoint;
+      b: ScreenPoint;
+      origin?: [number, number];
+      destination?: [number, number];
+    }
+  > = [];
   const paint = linePaint(scales.color, ctx.theme);
   const casing = resolveKnockoutColor(ctx.theme);
   const formatSize =
@@ -319,35 +351,55 @@ export function placeLineMarks(
       chord <= ZERO_LENGTH_EPSILON ||
       (layer.size && size === undefined)
     ) {
-      dropped.push(key);
+      dropped.add(key);
       continue;
     }
     const strokeWidth =
       size === undefined
         ? UNSIZED_LINE_WIDTH
         : (scales.widthScale?.scale(size) ?? SIZE_SCALE_DEFAULTS.mapLine.range[0]);
+    if (!Number.isFinite(strokeWidth)) {
+      dropped.add(key);
+      continue;
+    }
+    // Pull both ends off the anchor so lines meeting at a hub stay apart.
+    placements.push({
+      row,
+      key,
+      size,
+      strokeWidth,
+      a,
+      b,
+      startAnchor: from.feature ? lineEndText(row, from) : a,
+      endAnchor: to.feature ? lineEndText(row, to) : b,
+      ...gappedLineEnds(a, b, chord),
+      origin: projectGreatCircle ? lonLat(start, a) : undefined,
+      destination: projectGreatCircle ? lonLat(end, b) : undefined,
+    });
+  }
+
+  const cubics = bundle ? bundleLines(placements) : undefined;
+  for (const [index, placement] of placements.entries()) {
+    const { row, key, size, strokeWidth, a, b, start, end, origin, destination } = placement;
     const arrow = layer.arrow === true ? { strokeWidth } : null;
+    const cubic = cubics?.[index];
     let geometry: LinePathGeometry | null;
-    if (projectGreatCircle) {
-      const origin = lonLat(start, a);
-      const destination = lonLat(end, b);
+    if (cubic?.bundled) {
+      geometry = cubicLineGeometry(...cubic.cubic, arrow);
+    } else if (projectGreatCircle && origin && destination) {
       // The compiled mark needs both endpoints. Its interior can be clipped.
       geometry =
         projectGreatCircle(origin) && projectGreatCircle(destination)
           ? greatCircleLineGeometry(origin, destination, projectGreatCircle, arrow)
           : null;
     } else {
-      // Pull both ends off the anchor so lines meeting at a hub stay apart.
-      const gap = chord > 4 * LINE_END_GAP ? LINE_END_GAP / chord : 0;
-      const from = { x: a.x + (b.x - a.x) * gap, y: a.y + (b.y - a.y) * gap };
-      const to = { x: b.x - (b.x - a.x) * gap, y: b.y - (b.y - a.y) * gap };
       geometry =
         curve === 'straight'
-          ? straightLineGeometry(from, to, arrow)
-          : arcLineGeometry(from, to, arrow);
+          ? straightLineGeometry(start, end, arrow)
+          : arcLineGeometry(start, end, arrow);
     }
     if (!geometry || !Number.isFinite(geometry.length)) {
-      dropped.push(key);
+      dropped.add(key);
       continue;
     }
     const label = `${lineEndText(row, from)} to ${lineEndText(row, to)}`;
@@ -376,20 +428,20 @@ export function placeLineMarks(
         x + width > ctx.fittedViewport.width + 1e-7 ||
         y + height > ctx.fittedViewport.height + 1e-7
       ) {
-        dropped.push(key);
+        dropped.add(key);
         continue;
       }
     }
     marks.push(mark);
   }
-  if (dropped.length) {
-    const keys = dropped.slice(0, 5);
+  if (dropped.size) {
+    const examples = [...keys].filter((key) => dropped.has(key)).slice(0, 5);
     const remaining =
-      dropped.length > keys.length ? ` (and ${dropped.length - keys.length} more)` : '';
+      dropped.size > examples.length ? ` (and ${dropped.size - examples.length} more)` : '';
     warnings.push({
       code: 'UNPLACED_LINES',
-      message: `${dropped.length} flow line row(s) could not be drawn. Keys: ${keys.join(', ')}${remaining}.`,
-      context: { count: dropped.length, keys },
+      message: `${dropped.size} flow line row(s) could not be drawn. Keys: ${examples.join(', ')}${remaining}.`,
+      context: { count: dropped.size, keys: examples },
     });
   }
   marks.sort((a, b) => b.strokeWidth - a.strokeWidth);
@@ -402,6 +454,29 @@ interface EdgeInsets {
   top: number;
   right: number;
   bottom: number;
+}
+
+function bundleFitAllowance(mark: GeoMapLineMark) {
+  if (mark.curve !== 'arc' || !mark.cubic) return undefined;
+  const a = { x: mark.x1, y: mark.y1 };
+  const b = { x: mark.x2, y: mark.y2 };
+  const { start, end } = gappedLineEnds(a, b, Math.hypot(b.x - a.x, b.y - a.y));
+  const plain = arcCubic(start, end);
+  const offsets = mark.cubic.map((point, i) =>
+    Math.hypot(point.x - plain[i].x, point.y - plain[i].y),
+  );
+  if (offsets.every((distance) => distance <= 1e-7)) return undefined;
+  // A shorter projected chord can leave the bundle after fitting. Reserve
+  // room for that arc as well as the pixel-sized offsets of the current trunk.
+  const arc = arcLineGeometry(
+    start,
+    end,
+    mark.arrowPath ? { strokeWidth: mark.strokeWidth } : null,
+  );
+  return {
+    bounds: lineMarkBounds({ ...mark, ...arc, arrowPath: arc.arrowPath }),
+    offset: Math.max(offsets[0], offsets[3]),
+  };
 }
 
 /** Fit the current viewport plus line overflow together, preserving the map's aspect ratio. */
@@ -418,12 +493,14 @@ export function linePaddedInset(
   let lineMargin = 0;
   for (const mark of marks) {
     const bounds = lineMarkBounds(mark);
-    left = Math.min(left, bounds.x);
-    top = Math.min(top, bounds.y);
-    right = Math.max(right, bounds.x + bounds.width);
-    bottom = Math.max(bottom, bounds.y + bounds.height);
+    const allowance = bundleFitAllowance(mark);
+    const plain = allowance?.bounds ?? bounds;
+    left = Math.min(left, bounds.x, plain.x);
+    top = Math.min(top, bounds.y, plain.y);
+    right = Math.max(right, bounds.x + bounds.width, plain.x + plain.width);
+    bottom = Math.max(bottom, bounds.y + bounds.height, plain.y + plain.height);
     const decoration = mark.arrowPath ? arrowheadSize(mark.strokeWidth) : mark.strokeWidth / 2;
-    lineMargin = Math.max(lineMargin, decoration);
+    lineMargin = Math.max(lineMargin, decoration + (allowance?.offset ?? 0));
   }
   if (left === 0 && top === 0 && right === width && bottom === height) return undefined;
 
