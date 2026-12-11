@@ -27,11 +27,15 @@ export interface GeoLabelGeometry {
   searchLimited?: boolean;
   captureLimited?: boolean;
 }
+/** What a label is anchored to: an authored anchor, or a placed flow line's arrow tip by its mark key. */
+export type GeoLabelAnchor =
+  | GeoAnchor
+  | { kind: 'line'; key: string; viewId?: string; layerId?: string };
 export interface GeoLabelCandidate {
   /** Stable tagged identity, distinct from authored callout and entity IDs. */
   id: string;
   kind: 'text' | 'callout';
-  anchor: GeoAnchor;
+  anchor: GeoLabelAnchor;
   text: string;
   subtitle?: string;
   priority: number;
@@ -63,7 +67,7 @@ export type GeoLabelVisibility =
 export interface GeoLabelInventoryEntry {
   id: string;
   kind: 'text' | 'callout';
-  anchor: GeoAnchor;
+  anchor: GeoLabelAnchor;
   text: string;
   subtitle?: string;
   visibility: GeoLabelVisibility;

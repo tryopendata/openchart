@@ -252,6 +252,7 @@ export type { ArrowOptions, LinePathGeometry, ScreenPoint } from './geo/line-geo
 export {
   arcControlPoint,
   arcLineGeometry,
+  cubicLineGeometry,
   greatCircleLineGeometry,
   straightLineGeometry,
 } from './geo/line-geometry';

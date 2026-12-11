@@ -2230,6 +2230,13 @@ export interface GeoMapLineMark {
   casing: string;
   /** Visible path length in px (sum over subpaths, after arrow shortening), for the draw-on entrance. */
   length: number;
+  /**
+   * Cubic control polygon `[p0, p1, p2, p3]` the path was built from, in
+   * map-local px after end gaps and bundle offsets. Set for `arc` and
+   * `straight` lines; unset for great circles. The update tween rebuilds the
+   * path from it with the engine's `cubicLineGeometry`.
+   */
+  cubic?: [Point, Point, Point, Point];
   /** Stable key for events, tooltips (`line:<key>`) and update tweens. */
   key: string;
   /** Original data row. */

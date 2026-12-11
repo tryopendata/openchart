@@ -29,6 +29,25 @@ export interface LinePathGeometry {
   arrowPath?: string;
   /** Visible length in px after arrow shortening, summed over subpaths. */
   length: number;
+  /** Untrimmed cubic control polygon, for arc and straight lines. */
+  cubic?: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
+}
+
+/**
+ * A cubic Bezier line `M p0 C p1 p2 p3`, trimmed at the arrow base when an
+ * arrow fits. Phase 3 scaffold: lane 3a implements it.
+ *
+ * @throws Error until implemented.
+ */
+export function cubicLineGeometry(
+  p0: ScreenPoint,
+  p1: ScreenPoint,
+  p2: ScreenPoint,
+  p3: ScreenPoint,
+  arrow: ArrowOptions | null,
+): LinePathGeometry {
+  void [p0, p1, p2, p3, arrow];
+  throw new Error('cubicLineGeometry is not implemented yet (phase 3 lane a)');
 }
 
 /** Bend factor for arcs: the control point sits this fraction of the chord length off the midpoint. */

@@ -674,6 +674,48 @@ describe('map lines layer validation', () => {
     });
   });
 
+  describe('bundle, text and textPriority', () => {
+    it.each(['yes', 1, null, {}])('rejects bundle %j at /lines/bundle', (bundle) => {
+      expect(validateSpec(basemapLinesSpec(validFeatureLines({ bundle }))).errors).toEqual([
+        expect.objectContaining({ path: '/lines/bundle', code: 'INVALID_TYPE' }),
+      ]);
+    });
+
+    it('accepts bundle with text and a quantitative textPriority', () => {
+      const lines = validFeatureLines({
+        bundle: true,
+        text: { field: 'volume', type: 'quantitative' },
+        textPriority: { field: 'volume', type: 'quantitative' },
+      });
+      expect(validateSpec(basemapLinesSpec(lines)).errors).toEqual([]);
+    });
+
+    it('rejects a text field that is not a column, with a did-you-mean', () => {
+      const lines = validFeatureLines({ text: { field: 'volum', type: 'quantitative' } });
+      expect(validateSpec(basemapLinesSpec(lines)).errors).toEqual([
+        expect.objectContaining({
+          path: '/lines/text/field',
+          suggestion: expect.stringContaining('volume'),
+        }),
+      ]);
+    });
+
+    it.each([
+      ['without text', { textPriority: { field: 'volume', type: 'quantitative' } }],
+      [
+        'with a nominal channel',
+        {
+          text: { field: 'volume', type: 'quantitative' },
+          textPriority: { field: 'from', type: 'nominal' },
+        },
+      ],
+    ])('rejects textPriority %s at /lines/textPriority', (_, overrides) => {
+      expect(validateSpec(basemapLinesSpec(validFeatureLines(overrides))).errors).toEqual([
+        expect.objectContaining({ path: '/lines/textPriority', code: 'INVALID_VALUE' }),
+      ]);
+    });
+  });
+
   describe('rule 9: opacity must be a finite number in [0, 1]', () => {
     it.each([
       '0.5',

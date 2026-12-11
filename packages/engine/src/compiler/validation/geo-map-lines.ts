@@ -178,6 +178,39 @@ export function validateGeoMapLines(lines: unknown, errors: ValidationError[]): 
     validateChannelField(obj.key, 'lines.key', ['lines', 'key'], columns, errors);
   }
 
+  if (obj.text !== undefined) {
+    validateChannelField(obj.text, 'lines.text', ['lines', 'text'], columns, errors);
+  }
+
+  if (obj.textPriority !== undefined) {
+    validateChannelField(
+      obj.textPriority,
+      'lines.textPriority',
+      ['lines', 'textPriority'],
+      columns,
+      errors,
+    );
+    const priority = object(obj.textPriority);
+    if (obj.text === undefined || (priority && priority.type !== 'quantitative')) {
+      errors.push({
+        message: 'Spec error: lines.textPriority requires lines.text and a quantitative channel',
+        path: jsonPointer('lines', 'textPriority'),
+        code: 'INVALID_VALUE',
+        suggestion:
+          'Add lines.text, and give lines.textPriority type "quantitative", or omit textPriority (labels then rank by size).',
+      });
+    }
+  }
+
+  if (obj.bundle !== undefined && typeof obj.bundle !== 'boolean') {
+    errors.push({
+      message: 'Spec error: lines.bundle must be a boolean',
+      path: jsonPointer('lines', 'bundle'),
+      code: 'INVALID_TYPE',
+      suggestion: 'Set lines.bundle to true or false, or omit it (defaults to false).',
+    });
+  }
+
   validateMapLayerColor('lines', obj.color, errors);
   const colorCh = object(obj.color);
   if (

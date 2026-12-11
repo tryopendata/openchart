@@ -3409,7 +3409,22 @@ export interface GeoMapLinesLayer {
   curve?: GeoMapLineCurve;
   /** Draw an arrowhead at the end of each line. Default false. */
   arrow?: boolean;
-  /** Stroke opacity, 0 to 1. Default 0.7. */
+  /**
+   * Merge lines that leave one place (or reach one place) in similar
+   * directions into a shared trunk as wide as their combined strokes, which
+   * then fans out. Arcs only: other curves draw unbundled with a
+   * `LINE_BUNDLE_IGNORED` warning. Default false.
+   */
+  bundle?: boolean;
+  /**
+   * Direct label at each line's arrow tip, such as the flow's value. Labels
+   * avoid each other, points and arrowheads; on a collision the line with the
+   * higher `textPriority` keeps its label.
+   */
+  text?: EncodingChannel;
+  /** Quantitative label priority; defaults to the `size` value. Requires text. */
+  textPriority?: EncodingChannel;
+  /** Stroke opacity, 0 to 1. Default 0.85. */
   opacity?: number;
   /** Tooltip channel(s). Defaults to the start, end, size and color fields. */
   tooltip?: EncodingChannel | EncodingChannel[];
