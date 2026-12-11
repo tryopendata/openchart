@@ -241,9 +241,11 @@ function checkSpec(spec: SpecRecord, path: SpecPath, errors: ValidationError[]):
   checkGraphStyles(spec, path, errors);
   // Tile map category colors; no other spec kind has a top-level `colors`.
   if (isRecord(spec.colors)) checkColorTree(spec.colors, [...path, 'colors'], errors);
-  // A geo map points layer holds its channels inline next to its own data rows.
+  // Geo map overlay layers hold their channels inline next to their own data rows.
   if (isRecord(spec.points))
     checkChannel('color', spec.points.color, [...path, 'points', 'color'], errors);
+  if (isRecord(spec.lines))
+    checkChannel('color', spec.lines.color, [...path, 'lines', 'color'], errors);
   checkNestedSpecs(spec, path, errors);
 }
 
@@ -254,7 +256,7 @@ function checkSpec(spec: SpecRecord, path: SpecPath, errors: ValidationError[]):
  * Covers marks, encodings (constant values, conditions, color scale ranges,
  * axis label colors), annotations, chrome, labels, endpoint labels, theme
  * palettes and fonts, table columns, graph node styles, tile map colors, geo
- * map points, responsive overrides and layer children. Non-string and empty
+ * map points and lines, responsive overrides and layer children. Non-string and empty
  * values are left to the type checks.
  */
 export function validateColorValues(
