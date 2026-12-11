@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { compileGeoMap, compileGeoMapFrame } from '../compile-geo-map';
+import { captureGeoLineLabelGeometry } from '../label-geometry';
 import { arrowheadSize } from '../line-geometry';
 import { resolveGeoOverlay } from '../overlay-layout';
 
@@ -93,8 +94,8 @@ it.each(
   );
   for (const [index, { id, anchor, bounds }] of labels.entries()) {
     const mark = layout.lineMarks.find(({ key }) => `line:${key}` === id)!;
-    expect(anchor).toEqual(tip(mark));
-    const gap = Math.min(...headVertices(mark).map((point) => distanceToBox(point, bounds)));
+    expect(anchor).toEqual(mark.head?.[1]);
+    const gap = Math.min(...mark.head!.map((point) => distanceToBox(point, bounds)));
     expect(gap, id).toBeGreaterThan(0);
     expect(gap, id).toBeLessThanOrEqual(4);
     expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -103,6 +104,17 @@ it.each(
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(layout.area.height);
     expect(labels.slice(index + 1).some((other) => overlaps(bounds, other.bounds))).toBe(false);
   }
+});
+
+it('takes the flow label obstacle from the filled head even when the legacy arrow differs', () => {
+  const { lineMarks } = compileGeoMap(stateSpec, options);
+  const mark = lineMarks.find(({ key }) => key === 'California|Texas')!;
+  const [left, end, right] = mark.head!;
+  const geometry = captureGeoLineLabelGeometry({ ...mark, arrowPath: 'M 0 0 L 1 1 L 2 2 Z' });
+  expect({ tip: geometry.tip, corners: geometry.headCorners }).toEqual({
+    tip: end,
+    corners: [left, right],
+  });
 });
 
 function planarSpec(data: NonNullable<GeoMapSpec['lines']>['data']): GeoMapSpec {

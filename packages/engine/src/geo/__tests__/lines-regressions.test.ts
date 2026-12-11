@@ -60,6 +60,29 @@ const base: GeoMapSpec = {
   geo: { features, projection: 'identity' },
 };
 
+it('refits the legacy round casing when the tapered origin already fits', () => {
+  const layout = compileGeoMap(
+    {
+      ...base,
+      lines: {
+        ...startEnd,
+        curve: 'straight',
+        size: { ...field('trips'), scale: { range: [8, 8] } },
+        data: [{ x: 50, y: 0.4, x2: 85, y2: 14, trips: 10 }],
+      },
+    },
+    { width: 450, height: 450 },
+  );
+  expect(layout.warnings).toEqual([]);
+  expect(layout.lineMarks.map(({ key }) => key)).toEqual(['50,0.4|85,14']);
+  const [mark] = layout.lineMarks;
+  const [origin, , , destination] = mark.cubic!;
+  const casingRadius = mark.strokeWidth / 2 + 1;
+  expect(origin.y - casingRadius).toBeGreaterThanOrEqual(0);
+  expect(destination.x + casingRadius).toBeLessThanOrEqual(layout.area.width);
+  expect(lineMarkBounds(mark).y).toBeGreaterThanOrEqual(0);
+});
+
 it.each(
   sizes,
 )('moves the point size key when a line crosses its preferred corner at $width px with $axisTick px ticks', ({
@@ -495,44 +518,26 @@ it.each(
   const [first, second] = layout.lineMarks;
   expect(
     Math.hypot(first.cubic![0].x - second.cubic![0].x, first.cubic![0].y - second.cubic![0].y),
-  ).toBeCloseTo(2, 9);
+  ).toBeCloseTo(0.75, 9);
   for (const mark of layout.lineMarks) {
-    const path = mark.path
-      .split(/[MC\s]+/)
+    const vertices = mark.shape
+      .split(/[MLZ\s]+/)
       .filter(Boolean)
       .map(Number);
-    const [x0, y0, x1, y1, x2, y2, x3, y3] = path;
-    const xs = [mark.x1, mark.x2];
-    const ys = [mark.y1, mark.y2];
-    const r = mark.strokeWidth / 2;
-    for (let i = 0; i <= 4096; i++) {
-      const t = i / 4096;
-      const s = 1 - t;
-      const x = s ** 3 * x0 + 3 * s ** 2 * t * x1 + 3 * s * t ** 2 * x2 + t ** 3 * x3;
-      const y = s ** 3 * y0 + 3 * s ** 2 * t * y1 + 3 * s * t ** 2 * y2 + t ** 3 * y3;
-      xs.push(x - r, x + r);
-      ys.push(y - r, y + r);
-    }
+    const xs = vertices.filter((_, i) => i % 2 === 0);
+    const ys = vertices.filter((_, i) => i % 2 === 1);
     const bounds = lineMarkBounds(mark);
-    expect(bounds.x).toBeCloseTo(Math.min(...xs), 4);
-    expect(bounds.y).toBeCloseTo(Math.min(...ys), 4);
-    expect(bounds.x + bounds.width).toBeCloseTo(Math.max(...xs), 4);
-    expect(bounds.y + bounds.height).toBeCloseTo(Math.max(...ys), 4);
+    expect(bounds).toEqual({
+      x: Math.min(...xs) - 1,
+      y: Math.min(...ys) - 1,
+      width: Math.max(...xs) - Math.min(...xs) + 2,
+      height: Math.max(...ys) - Math.min(...ys) + 2,
+    });
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(layout.area.width);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(layout.area.height);
-    const obstacle = lineMarkBounds(mark, true);
-    expect(obstacle.x).toBeCloseTo(Math.min(mark.x1, mark.x2, Math.min(x0, x1, x2, x3) - r), 9);
-    expect(obstacle.y).toBeCloseTo(Math.min(mark.y1, mark.y2, Math.min(y0, y1, y2, y3) - r), 9);
-    expect(obstacle.x + obstacle.width).toBeCloseTo(
-      Math.max(mark.x1, mark.x2, Math.max(x0, x1, x2, x3) + r),
-      9,
-    );
-    expect(obstacle.y + obstacle.height).toBeCloseTo(
-      Math.max(mark.y1, mark.y2, Math.max(y0, y1, y2, y3) + r),
-      9,
-    );
+    expect(lineMarkBounds(mark, true)).toEqual(bounds);
   }
 });
 
@@ -585,7 +590,7 @@ it.each(sizes)('steers the size key clear of a bundled fan at $width px with $ax
   expect(second.path).toMatch(/^M .* C /);
   expect(
     Math.hypot(first.cubic![0].x - second.cubic![0].x, first.cubic![0].y - second.cubic![0].y),
-  ).toBeCloseTo(2, 9);
+  ).toBeCloseTo(0.75, 9);
   const moved = layout.pointSizeLegend!.bounds;
   expect(moved.y).toBeLessThan(width / 2);
   expect(layout.pointSizeLegend?.overMarks).toBeUndefined();
@@ -625,7 +630,7 @@ it('preserves bundled controls across playback frame compiles', () => {
   expect(first.lineMarks).toEqual(last.lineMarks);
   expect(first.lineMarks.map(({ key }) => key)).toEqual(['20,30|70,60', '20,30|75,50']);
   const [a, b] = first.lineMarks.map(({ cubic }) => cubic![0]);
-  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(2, 9);
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(0.75, 9);
 });
 
 it.each(sizes)('keeps arcs that leave a bundle after refit at $width px with $axisTick px ticks', ({
@@ -698,7 +703,9 @@ it.each(sizes)('fits the fixed width of a wide trunk at $width px with $axisTick
   );
   expect(layout.warnings).toEqual([]);
   const firstY = layout.lineMarks[0].cubic![0].y;
-  expect(layout.lineMarks.map(({ cubic }) => cubic![0].y - firstY)).toEqual([0, 5, 10, 15, 20, 25]);
+  expect(layout.lineMarks.map(({ cubic }) => cubic![0].y - firstY)).toEqual([
+    0, 1.25, 2.5, 3.75, 5, 6.25,
+  ]);
   for (const mark of layout.lineMarks) {
     const bounds = lineMarkBounds(mark);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(layout.area.height);
@@ -723,6 +730,9 @@ it('preserves the arrow on a singleton immediately above the minimum length', ()
   const bundled = compileGeoMap({ ...base, lines: { ...lines, bundle: true } }, options);
   expect(singleton.lineMarks.map(({ arrowPath }) => arrowPath)).toEqual([
     expect.stringMatching(/^M .* Z$/),
+  ]);
+  expect(singleton.lineMarks.map(({ head }) => head)).toEqual([
+    [expect.any(Object), expect.any(Object), expect.any(Object)],
   ]);
   expect(bundled.lineMarks).toEqual(singleton.lineMarks);
 });
