@@ -47,11 +47,14 @@ function cornerPlacement(corner: Corner, area: Rect): PeriodLabelPlacement {
 }
 
 /** The label's box at a placement, for the widest period text. */
-function labelBox(placement: PeriodLabelPlacement, width: number): Rect {
+export function mapPeriodLabelBounds(placement: PeriodLabelPlacement, width: number): Rect {
   const height = placement.fontSize;
+  const { textAnchor, dominantBaseline } = placement;
   return {
-    x: placement.textAnchor === 'start' ? placement.x : placement.x - width,
-    y: placement.dominantBaseline === 'hanging' ? placement.y : placement.y - height,
+    x: placement.x - (textAnchor === 'middle' ? width / 2 : textAnchor === 'end' ? width : 0),
+    y:
+      placement.y -
+      (dominantBaseline === 'central' ? height / 2 : dominantBaseline === 'hanging' ? 0 : height),
     width,
     height,
   };
@@ -86,7 +89,7 @@ export function mapPeriodPlacement(
       0,
       ...texts.map((text) => estimateTextWidth(text, placement.fontSize, fontWeight)),
     );
-    const box = labelBox(placement, width);
+    const box = mapPeriodLabelBounds(placement, width);
     const overlap = obstacles.reduce((sum, obstacle) => sum + overlapArea(box, obstacle), 0);
     if (overlap < bestOverlap) {
       best = placement;

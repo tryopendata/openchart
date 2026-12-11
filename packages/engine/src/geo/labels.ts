@@ -1,8 +1,10 @@
 /** Opt-in geographic text preparation. No placement, camera state or DOM reads. */
 import type {
+  DataRow,
   EncodingChannel,
   GeoCalloutNoteSlot,
   GeoLabelCandidate,
+  GeoMapLineMark,
   GeoMapPointMark,
   GeoTextBlock,
   MeasureTextFn,
@@ -16,20 +18,23 @@ import {
 } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
-import { captureGeoLabelGeometries } from './label-geometry';
+import { captureGeoLabelGeometries, captureGeoLineLabelGeometry } from './label-geometry';
 import { measureGeoKeyText } from './layout';
 import {
   GEO_CALLOUT_CANDIDATE_LIMIT,
   GEO_TEXT_CANDIDATE_LIMIT,
+  type GeoOverlayInput,
   type GeoSymbolObstacle,
   resolveGeoOverlay,
 } from './overlay-layout';
-import { pointMarkBounds } from './point-shapes';
+import { pointShapeBounds } from './point-shapes';
 import type { NormalizedGeoMapSpec } from './types';
 
 export interface PreparedGeoLabels {
   /** Complete source inventory, including unresolved and over-cap candidates. */
   candidates: GeoLabelCandidate[];
+  /** Flow mark keys are assigned after placement, so keep the original row until then. */
+  lineCandidates: Array<Pick<GeoLabelCandidate, 'text' | 'priority' | 'block'> & { row: DataRow }>;
   /** Positions are relative to the eventual start of the note band. */
   noteSlots: GeoCalloutNoteSlot[];
   noteHeight: number;
@@ -37,7 +42,7 @@ export interface PreparedGeoLabels {
 }
 
 export function hasGeoLabels(spec: NormalizedGeoMapSpec): boolean {
-  return !!(spec.encoding.text || spec.points?.text || spec.callouts?.length);
+  return !!(spec.encoding.text || spec.points?.text || spec.lines?.text || spec.callouts?.length);
 }
 
 function textBlock(
@@ -73,13 +78,19 @@ function fieldText(
   rows: Record<string, unknown>[],
   locale: string,
 ): (row: Record<string, unknown>) => string | undefined {
+  const channelFormat = typeof channel.format === 'string' ? channel.format : undefined;
   const format =
     channel.type === 'quantitative'
       ? resolveFieldFormatter({
-          context: { ...computeFieldFormatContext(rows.map((row) => row[channel.field])), locale },
-          channelFormat: channel.format,
+          context: {
+            ...computeFieldFormatContext(rows.map((row) => row?.[channel.field])),
+            locale,
+          },
+          channelFormat,
         })
       : undefined;
+  const timeFormat =
+    channel.type === 'temporal' ? buildTemporalFormatter(channelFormat, locale) : null;
   return (row) => {
     const value = row[channel.field];
     if (value === null || value === undefined) return undefined;
@@ -88,11 +99,15 @@ function fieldText(
       return number === undefined ? undefined : format!(number);
     }
     if (channel.type === 'temporal') {
-      const date = value instanceof Date ? value : new Date(value as string | number);
+      const date =
+        value instanceof Date
+          ? value
+          : typeof value === 'string' || typeof value === 'number'
+            ? new Date(value)
+            : undefined;
+      if (!date) return undefined;
       if (!Number.isFinite(date.getTime())) return undefined;
-      return channel.format
-        ? buildTemporalFormatter(channel.format, locale)!(date)
-        : formatDate(date, locale);
+      return timeFormat ? timeFormat(date) : formatDate(date, locale);
     }
     const text = String(value);
     return text.trim() ? text : undefined;
@@ -111,6 +126,7 @@ export function prepareGeoLabels(
 ): PreparedGeoLabels | undefined {
   if (!hasGeoLabels(spec)) return undefined;
   const candidates: GeoLabelCandidate[] = [];
+  const lineCandidates: PreparedGeoLabels['lineCandidates'] = [];
   const noteSlots: GeoCalloutNoteSlot[] = [];
   const style: TextStyle = {
     fontFamily: theme.fonts.family,
@@ -156,6 +172,30 @@ export function prepareGeoLabels(
         id: `point:${String(id)}`,
         kind: 'text',
         anchor: { kind: 'point', id },
+        text,
+        priority: finitePriority(priority ? row[priority.field] : 0),
+        block: textBlock(text, undefined, Math.min(180, width), style, measure),
+      });
+    }
+  }
+  const lines = spec.lines;
+  if (lines?.text) {
+    const format = fieldText(lines.text, lines.data, theme.locale);
+    const priority = lines.textPriority ?? lines.size;
+    for (const row of lines.data) {
+      const value = row?.[lines.text.field];
+      if (
+        value == null ||
+        (typeof value !== 'string' &&
+          typeof value !== 'number' &&
+          typeof value !== 'boolean' &&
+          !(value instanceof Date))
+      )
+        continue;
+      const text = format(row);
+      if (text === undefined) continue;
+      lineCandidates.push({
+        row,
         text,
         priority: finitePriority(priority ? row[priority.field] : 0),
         block: textBlock(text, undefined, Math.min(180, width), style, measure),
@@ -215,16 +255,24 @@ export function prepareGeoLabels(
   }
   return {
     candidates,
+    lineCandidates,
     noteSlots,
     noteHeight: noteSlots.length ? noteY : 0,
     markerRadius: (7 * theme.fonts.sizes.small) / 12,
   };
 }
 
-function pointLabelObstacle(point: GeoMapPointMark): GeoSymbolObstacle {
+export function pointLabelObstacle(
+  point: Pick<GeoMapPointMark, 'cx' | 'cy' | 'r' | 'shape' | 'height'>,
+): GeoSymbolObstacle {
   const center = { x: point.cx, y: point.cy };
   if (point.shape === 'circle') return { center, radius: point.r };
-  const { width, height, y } = pointMarkBounds(point);
+  const { width, height, y } = pointShapeBounds(
+    point.shape,
+    point.height ?? point.r,
+    point.cx,
+    point.cy,
+  );
   return {
     center,
     radius: Math.hypot(width, height) / 2,
@@ -240,12 +288,14 @@ export function compilePreparedGeoLabels(
   features: GeoJSON.Feature[],
   projection: import('./label-geometry').LabelProjection | undefined,
   points: GeoMapPointMark[],
+  lines: GeoMapLineMark[],
   area: import('@opendata-ai/openchart-core').Rect,
   obstacles: import('@opendata-ai/openchart-core').Rect[],
   noteY: number,
   diagnostic: (code: string, message: string, path?: string) => void,
   viewId = 'root',
   layerIds: ReadonlySet<string> = new Set(),
+  linePointObstacles: GeoSymbolObstacle[] = [],
 ): import('@opendata-ai/openchart-core').GeoLabelsBundle {
   const pointObstacles = points.map((point) => ({
     point,
@@ -278,6 +328,28 @@ export function compilePreparedGeoLabels(
     }
     return candidate;
   });
+  const lineGeometry = lines.map(captureGeoLineLabelGeometry);
+  if (lineGeometry.length) {
+    const byRow = new Map<DataRow, typeof lineGeometry>();
+    // Repeated references can occupy several rows and receive distinct mark keys.
+    for (let index = lineGeometry.length - 1; index >= 0; index--) {
+      const row = lines[index].data;
+      const matches = byRow.get(row);
+      if (matches) matches.push(lineGeometry[index]);
+      else byRow.set(row, [lineGeometry[index]]);
+    }
+    for (const { row, ...candidate } of prepared.lineCandidates) {
+      const line = byRow.get(row)?.pop();
+      if (!line) continue;
+      candidates.push({
+        ...candidate,
+        id: `line:${line.key}`,
+        kind: 'text',
+        anchor: { kind: 'line', key: line.key },
+        resolvedAnchor: line.tip,
+      });
+    }
+  }
   const ordered = [...candidates].sort(
     (a, b) =>
       (a.kind === 'callout' ? 0 : 1) - (b.kind === 'callout' ? 0 : 1) ||
@@ -286,11 +358,13 @@ export function compilePreparedGeoLabels(
   );
   let texts = 0;
   let callouts = 0;
-  const selected = ordered.filter((candidate) =>
-    candidate.kind === 'callout'
-      ? ++callouts <= GEO_CALLOUT_CANDIDATE_LIMIT
-      : ++texts <= GEO_TEXT_CANDIDATE_LIMIT,
-  );
+  let lineOverBudget = false;
+  const selected = ordered.filter((candidate) => {
+    if (candidate.kind === 'callout') return ++callouts <= GEO_CALLOUT_CANDIDATE_LIMIT;
+    const fits = ++texts <= GEO_TEXT_CANDIDATE_LIMIT;
+    if (!fits && candidate.anchor.kind === 'line') lineOverBudget = true;
+    return fits;
+  });
   const wanted = new Set(
     selected
       .map((candidate) => candidate.geometryId)
@@ -306,9 +380,11 @@ export function compilePreparedGeoLabels(
         onDiagnostic: (message) => diagnostic('MAP_LABEL_GEOMETRY_BUDGET', message),
       })
     : [];
-  const input: import('@opendata-ai/openchart-core').GeoLabelsInput = {
+  const input: GeoOverlayInput = {
     candidates,
     geometries,
+    ...(lineGeometry.length ? { lineGeometry } : {}),
+    ...(linePointObstacles.length ? { linePointObstacles } : {}),
     markerRadius: prepared.markerRadius,
     ...(points.length
       ? {
@@ -327,6 +403,7 @@ export function compilePreparedGeoLabels(
     diagnostic(
       'MAP_LABEL_CANDIDATE_BUDGET',
       'Visual label candidates exceed the placement budget; every candidate remains in the accessible inventory and callouts retain their note slots.',
+      lineOverBudget ? '/lines/text' : undefined,
     );
   const candidatesById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
   for (const entry of initialOverlay.inventory) {

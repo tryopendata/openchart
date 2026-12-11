@@ -1,6 +1,13 @@
-import type { GeoLabelComponent, GeoLabelGeometry, Point, Rect } from '@opendata-ai/openchart-core';
+import type {
+  GeoLabelComponent,
+  GeoLabelGeometry,
+  GeoMapLineMark,
+  Point,
+  Rect,
+} from '@opendata-ai/openchart-core';
 import type { GeoIdentityTransform, GeoPermissibleObjects, GeoProjection, GeoStream } from 'd3-geo';
 import { geoClipRectangle, geoPath, geoStream } from 'd3-geo';
+import { arrowheadSize } from './line-geometry';
 
 const EPS = 1e-7;
 export const GEO_LABEL_VERTEX_LIMIT = 50_000;
@@ -39,6 +46,88 @@ export function ringBounds(ring: Point[]): Rect {
     bottom = Math.max(bottom, p.y);
   }
   return { x, y, width: right - x, height: bottom - y };
+}
+
+/** Map-local geometry for labels. Arrow fills scale with the map; strokes do not. */
+export interface GeoLineLabelGeometry {
+  key: string;
+  tip: Point;
+  direction: Point;
+  headRadius?: number;
+  strokeWidth: number;
+  strokeBounds: Rect;
+  strokeSamples: [Point, Point][];
+}
+
+/** Read the visible flow path, including any end gap, curve trim, and seam breaks. */
+export function captureGeoLineLabelGeometry(mark: GeoMapLineMark): GeoLineLabelGeometry {
+  const tokens = mark.path.split(' ');
+  const samples: GeoLineLabelGeometry['strokeSamples'] = [];
+  const points: Point[] = [];
+  let last = { x: mark.x1, y: mark.y1 };
+  let direction = { x: 0, y: 0 };
+  let index = 0;
+  const read = () => ({ x: Number(tokens[++index]), y: Number(tokens[++index]) });
+  while (index < tokens.length) {
+    const command = tokens[index];
+    const start = last;
+    const controls = [start, read()];
+    if (command === 'Q' || command === 'C') controls.push(read());
+    if (command === 'C') controls.push(read());
+    last = controls[controls.length - 1];
+    index++;
+    if (command === 'M') continue;
+    let length = 0;
+    for (let i = 1; i < controls.length; i++) {
+      length += Math.hypot(controls[i].x - controls[i - 1].x, controls[i].y - controls[i - 1].y);
+    }
+    // Straight segments are exact. Sample curves into short chords.
+    const steps = command === 'L' ? 1 : Math.min(256, Math.ceil(length / 8));
+    let previous = start;
+    points.push(start);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const curve = [...controls];
+      for (let remaining = curve.length - 1; remaining > 0; remaining--) {
+        for (let j = 0; j < remaining; j++) {
+          const { x, y } = curve[j];
+          curve[j] = { x: x + (curve[j + 1].x - x) * t, y: y + (curve[j + 1].y - y) * t };
+        }
+      }
+      const point = curve[0];
+      points.push(point);
+      samples.push([previous, point]);
+      previous = point;
+    }
+    for (let i = controls.length - 2; i >= 0; i--) {
+      const { x, y } = controls[i];
+      if (x === last.x && y === last.y) continue;
+      direction = { x: last.x - x, y: last.y - y };
+      break;
+    }
+  }
+  let tip = last;
+  let headRadius: number | undefined;
+  if (mark.arrowPath) {
+    const [, x, y, , x1, y1, , x2, y2] = mark.arrowPath.split(' ');
+    tip = { x: Number(x), y: Number(y) };
+    // The base edge is perpendicular to the final tangent used to orient the head.
+    direction = { x: Number(y1) - Number(y2), y: Number(x2) - Number(x1) };
+    headRadius = Math.max(
+      arrowheadSize(mark.strokeWidth),
+      Math.hypot(Number(x1) - tip.x, Number(y1) - tip.y),
+      Math.hypot(Number(x2) - tip.x, Number(y2) - tip.y),
+    );
+  }
+  return {
+    key: mark.key,
+    tip,
+    direction,
+    headRadius,
+    strokeWidth: mark.strokeWidth,
+    strokeBounds: ringBounds(points),
+    strokeSamples: samples,
+  };
 }
 function segmentDistance(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;

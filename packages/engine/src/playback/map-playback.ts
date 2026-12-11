@@ -4,16 +4,18 @@
  * over every period; frames then read fills, points and the period label from the frozen
  * scales, never compiling per period.
  */
-import type {
-  CompileOptions,
-  GeoMapLayout,
-  Rect,
-  TileMapLayout,
-  TileMapTileMark,
+import {
+  type CompileOptions,
+  estimateTextWidth,
+  type GeoMapLayout,
+  type Rect,
+  type TileMapLayout,
+  type TileMapTileMark,
 } from '@opendata-ai/openchart-core';
 import { resolveCompileTheme } from '../compile/chart';
 import { applySpecSize } from '../compile/prepare';
 import { compileGeoMapFrame } from '../geo/compile-geo-map';
+import { resolveGeoOverlay } from '../geo/overlay-layout';
 import { compileTileMapFrame } from '../tilemap/compile-tilemap';
 import {
   type GeoPlan,
@@ -25,6 +27,7 @@ import {
 import { geoFillsAt, geoPointsAt } from './map-geo-frames';
 import { geoNamedValues, geoTooltipAt } from './map-geo-tooltips';
 import { geoPaletteColors, tilePaletteColors } from './map-palette';
+import { mapPeriodLabelBounds } from './map-period-placement';
 import {
   collectWarnings,
   createMapPeriodOverlay,
@@ -65,7 +68,7 @@ function staticPlayhead(run: MapRunTiming, options: CompileOptions): number {
   return options.playbackT ?? Math.max(0, run.periods.length - 1);
 }
 
-/** The period label over a geo map's area, clear of the features it can avoid. */
+/** Place the period label and reserve its full text width in the flow label overlay. */
 function geoPeriodOverlay(run: MapRunTiming, layout: GeoMapLayout) {
   const { area } = layout;
   const features = layout.features.map(({ bounds }) => ({
@@ -73,7 +76,26 @@ function geoPeriodOverlay(run: MapRunTiming, layout: GeoMapLayout) {
     x: bounds.x + area.x,
     y: bounds.y + area.y,
   }));
-  return createMapPeriodOverlay(run, area, layout.theme, features);
+  const overlaysAt = createMapPeriodOverlay(run, area, layout.theme, features);
+  const [period] = overlaysAt(0);
+  const { labels } = layout;
+  if (
+    period?.dominantBaseline &&
+    run.periodTexts &&
+    labels?.candidates.some(({ anchor }) => anchor.kind === 'line')
+  ) {
+    const width = run.periodTexts.reduce(
+      (max, text) => Math.max(max, estimateTextWidth(text, period.fontSize, period.fontWeight)),
+      0,
+    );
+    const bounds = mapPeriodLabelBounds(
+      { ...period, dominantBaseline: period.dominantBaseline },
+      width,
+    );
+    labels.obstacles.push({ ...bounds, x: bounds.x - area.x, y: bounds.y - area.y });
+    labels.initialOverlay = resolveGeoOverlay(labels, { k: 1, tx: 0, ty: 0 });
+  }
+  return overlaysAt;
 }
 
 /** The period label over a tile map's grid, clear of the tiles it can avoid. */

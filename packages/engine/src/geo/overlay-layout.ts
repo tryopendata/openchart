@@ -7,7 +7,12 @@ import type {
   Point,
   Rect,
 } from '@opendata-ai/openchart-core';
-import { clipGeoLabelComponent, componentArea, findInteriorAnchor } from './label-geometry';
+import {
+  clipGeoLabelComponent,
+  componentArea,
+  findInteriorAnchor,
+  type GeoLineLabelGeometry,
+} from './label-geometry';
 
 export const GEO_TEXT_CANDIDATE_LIMIT = 200;
 export const GEO_CALLOUT_CANDIDATE_LIMIT = 128;
@@ -16,15 +21,33 @@ const within = (p: Point, r: Rect) =>
   p.x >= r.x && p.y >= r.y && p.x <= r.x + r.width && p.y <= r.y + r.height;
 const boxWithin = (b: Rect, r: Rect) =>
   within(b, r) && within({ x: b.x + b.width, y: b.y + b.height }, r);
-const overlaps = (a: Rect, b: Rect) =>
-  a.x < b.x + b.width + 2 &&
-  a.x + a.width + 2 > b.x &&
-  a.y < b.y + b.height + 2 &&
-  a.y + a.height + 2 > b.y;
+const overlaps = (a: Rect, b: Rect, gap = 2) =>
+  a.x < b.x + b.width + gap &&
+  a.x + a.width + gap > b.x &&
+  a.y < b.y + b.height + gap &&
+  a.y + a.height + gap > b.y;
+const nearestPoint = (box: Rect, point: Point): Point => ({
+  x: Math.max(box.x, Math.min(point.x, box.x + box.width)),
+  y: Math.max(box.y, Math.min(point.y, box.y + box.height)),
+});
 const transform = (p: Point, a: GeoLabelAffine): Point => ({
   x: p.x * a.k + a.tx,
   y: p.y * a.k + a.ty,
 });
+
+function strokeIntersectsBox([a, b]: [Point, Point], box: Rect): boolean {
+  const [top, bottom] = a.y <= b.y ? [a, b] : [b, a];
+  const y0 = Math.max(top.y, box.y);
+  const y1 = Math.min(bottom.y, box.y + box.height);
+  if (y1 < y0) return false;
+  const dy = bottom.y - top.y;
+  if (dy === 0) return Math.min(a.x, b.x) <= box.x + box.width && Math.max(a.x, b.x) >= box.x;
+  // Look only at the part of the segment crossing the box's vertical band.
+  const dx = bottom.x - top.x;
+  const x0 = top.x + ((y0 - top.y) / dy) * dx;
+  const x1 = top.x + ((y1 - top.y) / dy) * dx;
+  return Math.min(x0, x1) <= box.x + box.width && Math.max(x0, x1) >= box.x;
+}
 function visibleAnchor(
   geometry: GeoLabelGeometry,
   a: GeoLabelAffine,
@@ -89,13 +112,15 @@ function visibleAnchor(
   }
   return undefined;
 }
-function boxes(candidate: GeoLabelCandidate, anchor: Point): Rect[] {
+function boxes(
+  candidate: GeoLabelCandidate,
+  anchor: Point,
+  line?: { direction: Point; radius: number; clearance: number },
+): Rect[] {
   const { width: w, height: h } = candidate.block;
   const radius = Math.max(0, candidate.anchorRadius ?? 0);
-  const gap = radius + 5;
   const centered = { x: anchor.x - w / 2, y: anchor.y - h / 2, width: w, height: h };
-  const positions = [
-    centered,
+  const around = (gap: number) => [
     { ...centered, x: anchor.x + gap },
     { ...centered, x: anchor.x - w - gap },
     { ...centered, y: anchor.y - h - gap },
@@ -105,6 +130,21 @@ function boxes(candidate: GeoLabelCandidate, anchor: Point): Rect[] {
     { ...centered, x: anchor.x + gap, y: anchor.y + gap },
     { ...centered, x: anchor.x - w - gap, y: anchor.y + gap },
   ];
+  if (line) {
+    const score = (box: Rect) => {
+      const to = nearestPoint(box, anchor);
+      const x = to.x - anchor.x;
+      const y = to.y - anchor.y;
+      return (x * line.direction.x + y * line.direction.y) / Math.hypot(x, y);
+    };
+    const alongLine = (a: Rect, b: Rect) => score(b) - score(a);
+    const positions = around(line.radius + 5).sort(alongLine);
+    // Nearby heads can block every position at this line's own gap. Try just
+    // outside their clearance too, so a smaller line can still win on priority.
+    if (line.clearance > line.radius) positions.push(...around(line.clearance + 5).sort(alongLine));
+    return positions;
+  }
+  const positions = [centered, ...around(radius + 5)];
   if (candidate.kind === 'callout') positions.push(positions.shift()!);
   if (candidate.offset)
     positions.unshift({
@@ -114,9 +154,8 @@ function boxes(candidate: GeoLabelCandidate, anchor: Point): Rect[] {
     });
   return radius > 0
     ? positions.filter((box) => {
-        const x = Math.max(box.x, Math.min(anchor.x, box.x + box.width));
-        const y = Math.max(box.y, Math.min(anchor.y, box.y + box.height));
-        return Math.hypot(x - anchor.x, y - anchor.y) > radius + 2;
+        const to = nearestPoint(box, anchor);
+        return Math.hypot(to.x - anchor.x, to.y - anchor.y) > radius + 2;
       })
     : positions;
 }
@@ -128,11 +167,14 @@ export interface GeoSymbolObstacle {
   offsetY?: number;
 }
 
+export type GeoOverlayInput = Omit<GeoLabelsInput, 'symbolObstacles'> & {
+  symbolObstacles?: GeoSymbolObstacle[];
+  lineGeometry?: GeoLineLabelGeometry[];
+  linePointObstacles?: GeoSymbolObstacle[];
+};
+
 /** Stateless settle/export layout. Measurements and authored inventory arrive precompiled. */
-export function resolveGeoOverlay(
-  input: Omit<GeoLabelsInput, 'symbolObstacles'> & { symbolObstacles?: GeoSymbolObstacle[] },
-  affine: GeoLabelAffine,
-): GeoLabelOverlay {
+export function resolveGeoOverlay(input: GeoOverlayInput, affine: GeoLabelAffine): GeoLabelOverlay {
   const output: GeoLabelOverlay = {
     labels: [],
     leaders: [],
@@ -149,7 +191,12 @@ export function resolveGeoOverlay(
     })),
   };
   const reported = new Set<string>();
-  const report = (code: string, message: string, severity: 'warning' | 'error' = 'warning') => {
+  const report = (
+    code: string,
+    message: string,
+    severity: 'warning' | 'error' = 'warning',
+    path = '/callouts',
+  ) => {
     if (reported.has(code)) return;
     reported.add(code);
     (output.diagnostics ??= []).push({
@@ -157,7 +204,7 @@ export function resolveGeoOverlay(
       message,
       severity,
       status: 'uncheckable',
-      path: '/callouts',
+      path,
       viewport: { width: input.viewport.width, height: input.viewport.height },
       origin: 'author',
     });
@@ -165,16 +212,49 @@ export function resolveGeoOverlay(
   const inventory = new Map(output.inventory.map((entry) => [entry.id, entry]));
   const geometries = new Map(input.geometries.map((g) => [g.featureId, g]));
   const occupied = [...input.obstacles];
-  const symbols = (input.symbolObstacles ?? []).map(({ center, radius, offsetY }) => {
+  const projectSymbol = ({ center, radius, offsetY }: GeoSymbolObstacle) => {
     const projected = transform(center, affine);
     if (offsetY !== undefined) projected.y += offsetY;
     return { center: projected, radius };
+  };
+  const symbols = (input.symbolObstacles ?? []).map(projectSymbol);
+  const linePointSymbols = (input.linePointObstacles ?? []).map(projectSymbol);
+  const lines = input.lineGeometry ?? [];
+  const heads = lines.map((geometry) => {
+    const { tip, headRadius, strokeWidth } = geometry;
+    const radius = headRadius === undefined ? strokeWidth : headRadius * affine.k;
+    return {
+      key: geometry.key,
+      center: transform(tip, affine),
+      radius,
+      direction: geometry.direction,
+      hasArrow: headRadius !== undefined,
+    };
   });
-  const clearsSymbols = (box: Rect) =>
-    symbols.every(({ center, radius }) => {
-      const dx = Math.max(box.x, Math.min(center.x, box.x + box.width)) - center.x;
-      const dy = Math.max(box.y, Math.min(center.y, box.y + box.height)) - center.y;
+  for (const head of heads) symbols.push(head);
+  const lineByKey = new Map(heads.map((head) => [head.key, head]));
+  const clearsSymbols = (box: Rect, obstacles = symbols) =>
+    obstacles.every(({ center, radius }) => {
+      const to = nearestPoint(box, center);
+      const dx = to.x - center.x;
+      const dy = to.y - center.y;
       return dx * dx + dy * dy > (radius + 2) * (radius + 2);
+    });
+  const clearsOtherStrokes = (box: Rect, ownKey: string | undefined) =>
+    lines.every(({ key, strokeWidth, strokeBounds, strokeSamples }) => {
+      if (key === ownKey) return true;
+      // Check against map-local samples, expanding by the constant-screen casing radius.
+      const radius = (strokeWidth / 2 + 1) / affine.k;
+      const padded = {
+        x: (box.x - affine.tx) / affine.k - radius,
+        y: (box.y - affine.ty) / affine.k - radius,
+        width: box.width / affine.k + 2 * radius,
+        height: box.height / affine.k + 2 * radius,
+      };
+      return (
+        !overlaps(padded, strokeBounds, 0) ||
+        !strokeSamples.some((sample) => strokeIntersectsBox(sample, padded))
+      );
     });
   const ordered = [...input.candidates].sort(
     (a, b) =>
@@ -244,6 +324,8 @@ export function resolveGeoOverlay(
         candidate.kind === 'text'
           ? 'The map text candidate limit is 200; all omitted names remain in the accessible inventory.'
           : 'The map callout visual-work limit is 128; overflow callouts use their complete fixed note slots.',
+        'warning',
+        candidate.anchor.kind === 'line' ? '/lines/text' : undefined,
       );
       note();
       continue;
@@ -300,12 +382,29 @@ export function resolveGeoOverlay(
       note();
       continue;
     }
-    const placement = boxes(candidate, anchor).find(
-      (box) =>
-        boxWithin(box, input.viewport) &&
-        clearsSymbols(box) &&
-        !occupied.some((obstacle) => overlaps(box, obstacle)),
-    );
+    const head = candidate.anchor.kind === 'line' ? lineByKey.get(candidate.anchor.key) : undefined;
+    const line = head && {
+      ...head,
+      clearance: heads.reduce((clearance, other) => {
+        const distance = Math.hypot(anchor.x - other.center.x, anchor.y - other.center.y);
+        return distance <= other.radius ? Math.max(clearance, distance + other.radius) : clearance;
+      }, head.radius),
+    };
+    let placement: Rect | undefined;
+    for (const box of boxes(candidate, anchor, line)) {
+      if (
+        !boxWithin(box, input.viewport) ||
+        !clearsSymbols(box) ||
+        (line && !clearsSymbols(box, linePointSymbols)) ||
+        occupied.some((obstacle) => overlaps(box, obstacle))
+      )
+        continue;
+      placement ??= box;
+      if (clearsOtherStrokes(box, line?.key)) {
+        placement = box;
+        break;
+      }
+    }
     if (!placement) {
       entry.visibility = 'collision';
       note();
@@ -315,11 +414,12 @@ export function resolveGeoOverlay(
     occupied.push(placement);
     entry.visibility = 'visible';
     entry.presentation = 'label';
-    const to = {
-      x: Math.max(placement.x, Math.min(anchor.x, placement.x + placement.width)),
-      y: Math.max(placement.y, Math.min(anchor.y, placement.y + placement.height)),
-    };
-    if (candidate.kind === 'callout' || Math.hypot(to.x - anchor.x, to.y - anchor.y) > 2)
+    const to = nearestPoint(placement, anchor);
+    const dx = to.x - anchor.x;
+    const dy = to.y - anchor.y;
+    // A leader back toward the origin would paint over the filled head.
+    if (line?.hasArrow && dx * line.direction.x + dy * line.direction.y < 0) continue;
+    if (candidate.kind === 'callout' || Math.hypot(dx, dy) > 2)
       output.leaders.push({ id: candidate.id, from: anchor, to });
   }
   return output;
