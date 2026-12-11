@@ -196,6 +196,21 @@ function counterScalePoints(cameraGroup: Element, zoom: number): void {
 }
 
 /**
+ * Counter-scale flow line strokes (hit, casing, visible path, and arrowhead casing)
+ * so they keep their on-screen width under the camera transform.
+ */
+export function counterScaleLines(cameraGroup: Element, zoom: number): void {
+  if (!Number.isFinite(zoom) || zoom <= 0) return;
+  for (const el of cameraGroup.querySelectorAll('.oc-map-line [data-base-stroke-width]')) {
+    const raw = el.getAttribute('data-base-stroke-width');
+    if (raw === null || raw.trim() === '') continue;
+    const baseStrokeWidth = Number(raw);
+    if (!Number.isFinite(baseStrokeWidth) || baseStrokeWidth < 0) continue;
+    el.setAttribute('stroke-width', String(baseStrokeWidth / zoom));
+  }
+}
+
+/**
  * Apply a camera transform to the map's camera group.
  * Toggles vector-effect="non-scaling-stroke" on features/borders while zoomed.
  */
@@ -222,7 +237,9 @@ export function applyMapCamera(svg: SVGElement, camera: Camera, layout: GeoMapLa
     }
   }
   // The group transform scales both geometry and stroke back to screen size.
-  counterScalePoints(cameraGroup, isZoomed ? camera.k : 1);
+  const zoom = isZoomed ? camera.k : 1;
+  counterScalePoints(cameraGroup, zoom);
+  counterScaleLines(cameraGroup, zoom);
 }
 
 /** Define the map viewport clip for both live zoom and terminal exports. */
