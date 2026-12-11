@@ -1,8 +1,7 @@
 /**
- * The landing page's analytics events: an install command copied, a docs link
- * followed, and the first use of each section's demo. Delegated listeners on
- * the document; what qualifies and what each event says is in
- * landing-event-props.ts.
+ * Delegated analytics listeners for install copies on the landing page and blog,
+ * and for docs links and demo use on the landing page. The event properties are
+ * read in landing-event-props.ts.
  */
 import type { track } from "../lib/analytics";
 import { Events } from "../lib/events";
@@ -28,13 +27,8 @@ function isPassingKey(event: KeyboardEvent): boolean {
   return PASSING_KEYS.has(event.key) || /^F\d+$/.test(event.key);
 }
 
-/** Listens for landing interactions and returns a function to remove the listeners. */
-export function watchLandingEvents(root: Document, send: typeof track): () => void {
-  const interactedSections = new Set<string>();
-  /** Touches that are down on a demo control and may still turn into a page scroll. */
-  const touches = new Map<number, { section: string }>();
-
-  // Copy buttons report the clipboard's answer, so a refused copy is not counted.
+/** Listens for successful install copies and returns a function to remove the listener. */
+export function watchInstallCopies(root: Document, send: typeof track): () => void {
   function onCopy(event: Event) {
     const { target } = event;
     if (!(target instanceof Element) || !(event instanceof CustomEvent)) return;
@@ -42,6 +36,16 @@ export function watchLandingEvents(root: Document, send: typeof track): () => vo
     const copied = installCopiedProps(target);
     if (copied) send(Events.installCopied, copied);
   }
+
+  root.addEventListener("sf:copy", onCopy);
+  return () => root.removeEventListener("sf:copy", onCopy);
+}
+
+/** Listens for landing interactions and returns a function to remove the listeners. */
+export function watchLandingEvents(root: Document, send: typeof track): () => void {
+  const interactedSections = new Set<string>();
+  /** Touches that are down on a demo control and may still turn into a page scroll. */
+  const touches = new Map<number, { section: string }>();
 
   // Counted however the link is opened: a new tab is still a reader going to the docs.
   function onClick({ target }: MouseEvent) {
@@ -90,13 +94,13 @@ export function watchLandingEvents(root: Document, send: typeof track): () => vo
     ["pointercancel", onPointerCancel],
     ["keydown", onKeyDown],
   ] as const;
-  root.addEventListener("sf:copy", onCopy);
+  const stopCopies = watchInstallCopies(root, send);
   root.addEventListener("click", onClick);
   for (const [type, listener] of captured) {
     root.addEventListener(type, listener as EventListener, true);
   }
   return () => {
-    root.removeEventListener("sf:copy", onCopy);
+    stopCopies();
     root.removeEventListener("click", onClick);
     for (const [type, listener] of captured) {
       root.removeEventListener(type, listener as EventListener, true);

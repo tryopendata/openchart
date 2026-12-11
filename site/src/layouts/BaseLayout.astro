@@ -108,8 +108,10 @@ const pageTitle = path === "/" ? `${site.name}: ${title}` : `${title} | ${site.n
     <script>
       import { enhanceStarButtons } from "@steamfield/ui/github-star";
       import { initReveal } from "@steamfield/ui/reveal";
-      import { initAnalytics } from "../lib/analytics";
+      import { initAnalytics, track } from "../lib/analytics";
       import { createSiteConsent, showConsentBanner } from "../lib/consent";
+      import { Events } from "../lib/events";
+      import { watchOutboundClicks } from "../lib/outbound";
       import "../scripts/site";
       import "../scripts/demos";
       import "../scripts/dashboards";
@@ -132,6 +134,7 @@ const pageTitle = path === "/" ? `${site.name}: ${title}` : `${title} | ${site.n
           site: "openchart",
           consent,
         });
+        watchOutboundClicks(document, (props) => track(Events.outboundClicked, props));
         showConsentBanner(consent);
       }
     </script>

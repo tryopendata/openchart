@@ -2,13 +2,16 @@
 /**
  * Two InstallCommands on one page, rendered from the real component and wired
  * by its script: each switches on its own, Copy copies the command on show, and
- * switching clears a failed copy's message. The clipboard is the one thing
+ * switching clears a failed copy's message. The blog CTA also reports successful
+ * copies through the shared listener. The clipboard is the one thing
  * faked, since the browser owns it. Astro renders the component only in the
  * node environment, so the DOM is a happy-dom Window installed as the globals.
  */
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { Window } from "happy-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { watchInstallCopies } from "../../scripts/landing-events";
+import BlogCta from "../blog/BlogCta.astro";
 import InstallCommand from "./InstallCommand.astro";
 import { wireInstallCommands } from "./install-command";
 
@@ -19,12 +22,14 @@ const COMMANDS = [
 ];
 
 let markup = "";
+let blogMarkup = "";
 
 beforeAll(async () => {
   const container = await AstroContainer.create();
   const render = (id: string) =>
     container.renderToString(InstallCommand, { props: { id, commands: COMMANDS } });
   markup = (await render("first")) + (await render("second"));
+  blogMarkup = await container.renderToString(BlogCta);
 });
 
 let unwire = () => {};
@@ -118,5 +123,30 @@ describe("InstallCommand", () => {
     tab(first, "bun")?.click();
     expect(failedPanel?.dataset.state).toBeUndefined();
     expect(failedPanel?.textContent).toBe("");
+  });
+});
+
+describe("blog install CTA analytics", () => {
+  it.each([
+    { status: "copied", events: [["install_copied", { section: "blog", manager: "npm" }]] },
+    { status: "failed", events: [] },
+  ])("reports the clipboard outcome when it is $status", async ({ status, events }) => {
+    installDom();
+    document.body.innerHTML = blogMarkup;
+    unwire = wireInstallCommands(document);
+    stubClipboard(async () => {
+      if (status === "failed") throw new Error("Clipboard blocked");
+    });
+    const send = vi.fn();
+    const stop = watchInstallCopies(document, send);
+    try {
+      const button = copyButton(document.body);
+      if (!button) throw new Error("Expected the blog CTA's copy button.");
+      button.click();
+      await vi.waitFor(() => expect(button.dataset.state).toBe(status));
+      expect(send.mock.calls).toEqual(events);
+    } finally {
+      stop();
+    }
   });
 });
