@@ -2226,6 +2226,8 @@ export interface GeoMapLineMark {
   strokeWidth: number;
   /** Stroke opacity (0-1). */
   strokeOpacity: number;
+  /** Canvas color of the outline drawn under the stroke and arrowhead, so crossing lines stay apart. */
+  casing: string;
   /** Visible path length in px (sum over subpaths, after arrow shortening), for the draw-on entrance. */
   length: number;
   /** Stable key for events, tooltips (`line:<key>`) and update tweens. */

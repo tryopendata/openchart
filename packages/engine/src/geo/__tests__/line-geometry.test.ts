@@ -33,8 +33,8 @@ describe('map flow path geometry', () => {
 
   it('bends west-to-east arcs upward and reversed arcs to the opposite side', () => {
     expect([arcControlPoint(start, end), arcControlPoint(end, start)]).toEqual([
-      { x: 60, y: -10 },
-      { x: 60, y: 40 },
+      { x: 60, y: -5 },
+      { x: 60, y: 35 },
     ]);
   });
 
@@ -46,11 +46,11 @@ describe('map flow path geometry', () => {
     const t = (last.x - start.x) / (end.x - start.x);
     expect(origin).toEqual(start);
     expect(tip).toEqual(end);
-    expect(control).toEqual({ x: 10 + 50 * t, y: 15 - 25 * t });
-    expect(last.y).toBeCloseTo(15 - 50 * t * (1 - t), 8);
+    expect(control).toEqual({ x: 10 + 50 * t, y: 15 - 20 * t });
+    expect(last.y).toBeCloseTo(15 - 40 * t * (1 - t), 8);
     expect((side1.x + side2.x) / 2).toBeCloseTo(last.x, 2);
     expect((side1.y + side2.y) / 2).toBeCloseTo(last.y, 2);
-    expect(Math.abs((side1.x - side2.x) / (side1.y - side2.y))).toBeCloseTo(0.5, 8);
+    expect(Math.abs((side1.x - side2.x) / (side1.y - side2.y))).toBeCloseTo(0.4, 8);
     expect(arc.length).toBeCloseTo(uncut.length - 10, 6);
   });
 
@@ -67,8 +67,8 @@ describe('map flow path geometry', () => {
     ]);
     expect(vertices(result.arrowPath!)).toEqual([
       { x: 8, y: 0 },
-      { x: 4.8, y: 1.6 },
-      { x: 4.8, y: -1.6 },
+      { x: 4.8, y: 1.36 },
+      { x: 4.8, y: -1.36 },
     ]);
     expect(result.length).toBeCloseTo(4.8);
   });
@@ -145,8 +145,8 @@ describe('map flow path geometry', () => {
     expect(vertices(line.path).at(-1)).toEqual({ x: 290, y: 0 });
     expect(vertices(line.arrowPath!)).toEqual([
       { x: 300, y: 0 },
-      { x: 290, y: 5 },
-      { x: 290, y: -5 },
+      { x: 290, y: 4.25 },
+      { x: 290, y: -4.25 },
     ]);
     expect(line.length).toBeCloseTo(uncut.length - 10);
   });

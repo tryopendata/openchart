@@ -32,7 +32,7 @@ export interface LinePathGeometry {
 }
 
 /** Bend factor for arcs: the control point sits this fraction of the chord length off the midpoint. */
-export const ARC_BEND = 0.25;
+export const ARC_BEND = 0.2;
 
 /** Paths shorter than this get no arrowhead. */
 export const MIN_ARROW_PATH_LENGTH = 8;
@@ -47,9 +47,17 @@ function interpolate(a: ScreenPoint, b: ScreenPoint, t: number): ScreenPoint {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
+/** Arrowhead width as a share of its length: a slim head that still clears the stroke. */
+const ARROW_WIDTH_RATIO = 0.85;
+
+/** Arrowhead length for a stroke, before the 40% cap on short paths. */
+export function arrowheadSize(strokeWidth: number): number {
+  return Math.max(6, 4 + strokeWidth * 1.5);
+}
+
 function arrowLength(arrow: ArrowOptions | null, length: number): number {
   if (!arrow || !Number.isFinite(arrow.strokeWidth) || length < MIN_ARROW_PATH_LENGTH) return 0;
-  return Math.min(Math.max(6, arrow.strokeWidth * 2.5), 0.4 * length);
+  return Math.min(arrowheadSize(arrow.strokeWidth), 0.4 * length);
 }
 
 function arrowhead(
@@ -58,7 +66,7 @@ function arrowhead(
   tangentStart: ScreenPoint,
   length: number,
 ): string {
-  const halfWidth = length / 2;
+  const halfWidth = (length * ARROW_WIDTH_RATIO) / 2;
   const tangentLength = distance(tangentStart, tip);
   const dx = ((tangentStart.y - tip.y) / tangentLength) * halfWidth;
   const dy = ((tip.x - tangentStart.x) / tangentLength) * halfWidth;
@@ -305,61 +313,4 @@ export function lineMarkBounds(mark: GeoMapLineMark, includeControl = false): Re
   const right = Math.max(path.x + path.width + radius, arrow.x + arrow.width, mark.x1, mark.x2);
   const bottom = Math.max(path.y + path.height + radius, arrow.y + arrow.height, mark.y1, mark.y2);
   return { x, y, width: right - x, height: bottom - y };
-}
-
-interface EdgeInsets {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-/** Fit the current viewport plus line overflow together, preserving the map's aspect ratio. */
-export function linePaddedInset(
-  marks: GeoMapLineMark[],
-  width: number,
-  height: number,
-  pointInset: number | EdgeInsets,
-): EdgeInsets | undefined {
-  let left = 0;
-  let top = 0;
-  let right = width;
-  let bottom = height;
-  let lineMargin = 0;
-  for (const mark of marks) {
-    const bounds = lineMarkBounds(mark);
-    left = Math.min(left, bounds.x);
-    top = Math.min(top, bounds.y);
-    right = Math.max(right, bounds.x + bounds.width);
-    bottom = Math.max(bottom, bounds.y + bounds.height);
-    const decoration = mark.arrowPath ? Math.max(6, mark.strokeWidth * 2.5) : mark.strokeWidth / 2;
-    lineMargin = Math.max(lineMargin, decoration);
-  }
-  if (left === 0 && top === 0 && right === width && bottom === height) return undefined;
-
-  const inset =
-    typeof pointInset === 'number'
-      ? { left: pointInset, top: pointInset, right: pointInset, bottom: pointInset }
-      : pointInset;
-  // Strokes, arrow sizes and points are pixel-sized after the refit. Keep room
-  // for their unscaled share, and a pixel for the recomputed feature anchors.
-  const margin = Math.min(
-    Math.max(lineMargin, inset.left, inset.right, inset.top, inset.bottom),
-    width / 4,
-    height / 4,
-  );
-  const spanX = right - left + 2;
-  const spanY = bottom - top + 2;
-  const scale = Math.min(
-    (width - 2 * margin) / (spanX - 2 * margin),
-    (height - 2 * margin) / (spanY - 2 * margin),
-  );
-  const x = (width - spanX * scale) / 2 - (left - 1) * scale;
-  const y = (height - spanY * scale) / 2 - (top - 1) * scale;
-  return {
-    left: x + scale * inset.left,
-    top: y + scale * inset.top,
-    right: width - x - scale * (width - inset.right),
-    bottom: height - y - scale * (height - inset.bottom),
-  };
 }

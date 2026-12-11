@@ -79,8 +79,9 @@ it('draws lines on an inline, lines-only basemap without join warnings', () => {
       x2: expect.any(Number),
       y2: expect.any(Number),
       stroke: layout.theme.colors.categorical[0],
-      strokeWidth: 1.5,
-      strokeOpacity: 0.7,
+      strokeWidth: 2,
+      strokeOpacity: 0.85,
+      casing: expect.any(String),
       data: { from: 'A', to: 'B' },
       aria: { label: 'A to B' },
       animationIndex: 0,
@@ -99,7 +100,7 @@ it('draws lines on an inline, lines-only basemap without join warnings', () => {
   ]).toEqual([null, null, null]);
 });
 
-it('places feature-end great circles on the root view and layout, leaving the inset empty', () => {
+it('draws albersUsa great circles as arcs on the root view, leaving the inset empty', () => {
   const layout = compileGeoMap(
     spec(
       {
@@ -115,7 +116,7 @@ it('places feature-end great circles on the root view and layout, leaving the in
     options,
   );
   expect(layout.lineMarks.map(({ key, curve, path }) => [key, curve, path])).toEqual([
-    ['06|48', 'great-circle', expect.stringMatching(/^M [^ML]+(?: L [^ML]+){2}/)],
+    ['06|48', 'arc', expect.stringMatching(/^M [^MQ]+ Q [^MQ]+$/)],
   ]);
   expect(layout.views?.map(({ viewId, lineMarks }) => [viewId, lineMarks])).toEqual([
     ['root', layout.lineMarks],
@@ -123,6 +124,10 @@ it('places feature-end great circles on the root view and layout, leaving the in
   ]);
   expect(layout.warnings.filter(({ code }) => code !== 'NULL_PROJECTION')).toEqual([
     expect.objectContaining({ code: 'MAP_LINES_VIEWS' }),
+    expect.objectContaining({
+      code: 'LINE_CURVE_FALLBACK',
+      context: { curve: 'great-circle', projection: 'albersUsa' },
+    }),
     warning(['02|48']),
   ]);
 });
@@ -139,18 +144,13 @@ it('uses straight paths for planar great circles and warns once', () => {
     }),
     options,
   );
-  expect(
-    layout.lineMarks.map(({ curve, path, x1, y1, x2, y2 }) => [
-      curve,
-      path,
-      `M ${x1} ${y1} L ${x2} ${y2}`,
-    ]),
-  ).toEqual(
-    layout.lineMarks.map(({ x1, y1, x2, y2 }) => [
-      'straight',
-      `M ${x1} ${y1} L ${x2} ${y2}`,
-      `M ${x1} ${y1} L ${x2} ${y2}`,
-    ]),
+  // Straight chords that stop 2.5 px short of each anchor.
+  const gapped = ({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) => {
+    const t = 2.5 / Math.hypot(x2 - x1, y2 - y1);
+    return `M ${x1 + (x2 - x1) * t} ${y1 + (y2 - y1) * t} L ${x2 - (x2 - x1) * t} ${y2 - (y2 - y1) * t}`;
+  };
+  expect(layout.lineMarks.map(({ curve, path }) => [curve, path])).toEqual(
+    layout.lineMarks.map((mark) => ['straight', gapped(mark)]),
   );
   expect(layout.lineMarks.map(({ key }) => key)).toEqual(['A|B', 'B|A']);
   expect(layout.warnings.map(({ code }) => code)).toEqual(['LINE_CURVE_FALLBACK']);
@@ -175,15 +175,15 @@ it('uses zero-based widths, draws widest first, and gives ties their input order
       animationIndex,
     ]);
   expect(widths(lines)).toEqual([
-    ['large', 12, 0],
-    ['also large', 12, 1],
-    ['medium', 6.5, 2],
+    ['large', 7, 0],
+    ['also large', 7, 1],
+    ['medium', 4, 2],
     ['zero', 1, 3],
   ]);
   expect(widths({ ...lines, data: lines.data.filter(({ count }) => count > 0) })).toEqual([
-    ['large', 12, 0],
-    ['also large', 12, 1],
-    ['medium', 6.5, 2],
+    ['large', 7, 0],
+    ['also large', 7, 1],
+    ['medium', 4, 2],
   ]);
   expect(
     widths({ ...lines, size: { ...lines.size, scale: { domain: [0, 40], range: [2, 10] } } }),

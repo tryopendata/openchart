@@ -93,8 +93,8 @@ import {
   mapNeutralClassContext,
 } from './legend-semantics';
 import { lineEndChannels, lineEndText, lineValueText, removedLineLocation } from './line-ends';
-import { lineMarkBounds, linePaddedInset } from './line-geometry';
-import { placeLineMarks, resolveLineScales } from './lines';
+import { lineMarkBounds } from './line-geometry';
+import { linePaddedInset, placeLineMarks, resolveLineScales } from './lines';
 import { createPointProjector, type PointViewTemplate, pointLocations } from './point-anchors';
 import {
   comparePointMarkAreas,
@@ -1547,6 +1547,7 @@ function compileGeoMapImpl(
     const planar = projectionType === 'identity';
     const lineContext = {
       planar,
+      composite: projectionType === 'albersUsa',
       features: insetSelection?.root ?? geoFeatures,
       idField: mapSpec.geo.idField,
       isRemovedLocation: removedLineLocation(

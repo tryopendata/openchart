@@ -15,6 +15,7 @@ import type {
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
 import { buildD3Formatter, formatNumber } from '@opendata-ai/openchart-core';
+import { resolveKnockoutColor } from '../charts/utils';
 import { buildSizeScale, type ResolvedSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { finiteNumber } from '../data/finite-number';
 import {
@@ -33,6 +34,7 @@ import {
 } from './line-ends';
 import {
   arcLineGeometry,
+  arrowheadSize,
   greatCircleLineGeometry,
   type LinePathGeometry,
   lineMarkBounds,
@@ -41,6 +43,12 @@ import {
 } from './line-geometry';
 
 /** What resolving a lines layer's scales needs; available before the map frame is planned. */
+
+/** Px each line end stops short of its anchor, so lines meeting at a hub don't merge. */
+const LINE_END_GAP = 2.5;
+
+/** Stroke width of every line when the layer has no `size` channel. */
+const UNSIZED_LINE_WIDTH = 2;
 export interface LineScaleContext {
   theme: ResolvedTheme;
   locale?: string;
@@ -83,6 +91,12 @@ export interface LineLayerContext {
   projection: LabelProjection;
   /** True for `projection: 'identity'` (planar coordinates): great circles fall back to straight. */
   planar: boolean;
+  /**
+   * True for composite projections (`albersUsa`) that draw Alaska and Hawaii
+   * with their own sub-projections: a sampled great circle would jump between
+   * them, so great circles fall back to arcs.
+   */
+  composite?: boolean;
   /** Features drawn in the primary view; `feature`/`feature2` match against these only. */
   features: GeoJSON.Feature[];
   /** The map's `geo.idField`. */
@@ -143,7 +157,8 @@ export function resolveLineScales(layer: GeoMapLinesLayer, ctx: LineScaleContext
     };
   }
   const categories = new Set<string>();
-  for (const value of color.scale?.domain ?? []) {
+  const domain = color.scale?.domain;
+  for (const value of Array.isArray(domain) ? domain : []) {
     const category = lineValueText(value);
     if (category !== undefined) categories.add(category);
   }
@@ -212,7 +227,15 @@ export function placeLineMarks(
         'Flow lines draw on the primary map only. Ends in regions moved to insets are omitted.',
     });
   let curve = layer.curve ?? 'arc';
-  if (curve === 'great-circle' && ctx.planar) {
+  if (curve === 'great-circle' && ctx.composite) {
+    curve = 'arc';
+    warnings.push({
+      code: 'LINE_CURVE_FALLBACK',
+      message:
+        'Flow lines use arcs with the albersUsa projection, which draws Alaska and Hawaii apart from the lower 48.',
+      context: { curve: 'great-circle', projection: 'albersUsa' },
+    });
+  } else if (curve === 'great-circle' && ctx.planar) {
     curve = 'straight';
     warnings.push({
       code: 'LINE_CURVE_FALLBACK',
@@ -235,13 +258,15 @@ export function placeLineMarks(
   const suffixes = new Map<string, number>();
   const dropped: string[] = [];
   const paint = linePaint(scales.color, ctx.theme);
+  const casing = resolveKnockoutColor(ctx.theme);
   const formatSize =
     buildD3Formatter(layer.size?.format, ctx.locale) ??
     ((value: number) => formatNumber(value, ctx.locale));
   for (const [index, row] of layer.data.entries()) {
     const baseKey =
-      (layer.key ? lineValueText(row?.[layer.key.field]) : undefined) ??
-      `${lineEndText(row, from, ',')}|${lineEndText(row, to, ',')}`;
+      (layer.key && row?.[layer.key.field] != null
+        ? lineValueText(row[layer.key.field])
+        : undefined) ?? `${lineEndText(row, from, ',')}|${lineEndText(row, to, ',')}`;
     let key = baseKey;
     let suffix = suffixes.get(baseKey) ?? 2;
     while (keys.has(key)) key = `${baseKey}#${suffix++}`;
@@ -268,7 +293,7 @@ export function placeLineMarks(
     }
     const strokeWidth =
       size === undefined
-        ? 1.5
+        ? UNSIZED_LINE_WIDTH
         : (scales.widthScale?.scale(size) ?? SIZE_SCALE_DEFAULTS.mapLine.range[0]);
     const arrow = layer.arrow === true ? { strokeWidth } : null;
     let geometry: LinePathGeometry | null;
@@ -281,8 +306,14 @@ export function placeLineMarks(
           ? greatCircleLineGeometry(origin, destination, projectGreatCircle, arrow)
           : null;
     } else {
+      // Pull both ends off the anchor so lines meeting at a hub stay apart.
+      const gap = chord > 4 * LINE_END_GAP ? LINE_END_GAP / chord : 0;
+      const from = { x: a.x + (b.x - a.x) * gap, y: a.y + (b.y - a.y) * gap };
+      const to = { x: b.x - (b.x - a.x) * gap, y: b.y - (b.y - a.y) * gap };
       geometry =
-        curve === 'straight' ? straightLineGeometry(a, b, arrow) : arcLineGeometry(a, b, arrow);
+        curve === 'straight'
+          ? straightLineGeometry(from, to, arrow)
+          : arcLineGeometry(from, to, arrow);
     }
     if (!geometry || !Number.isFinite(geometry.length)) {
       dropped.push(key);
@@ -301,7 +332,8 @@ export function placeLineMarks(
       y2: b.y,
       stroke: paint(row),
       strokeWidth,
-      strokeOpacity: layer.opacity ?? 0.7,
+      strokeOpacity: layer.opacity ?? 0.85,
+      casing,
       aria: { label: size === undefined ? label : `${label}: ${formatSize(size)}` },
       animationIndex: 0,
     };
@@ -332,4 +364,61 @@ export function placeLineMarks(
   marks.sort((a, b) => b.strokeWidth - a.strokeWidth);
   for (const [index, mark] of marks.entries()) mark.animationIndex = index;
   return { marks, warnings };
+}
+
+interface EdgeInsets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Fit the current viewport plus line overflow together, preserving the map's aspect ratio. */
+export function linePaddedInset(
+  marks: GeoMapLineMark[],
+  width: number,
+  height: number,
+  pointInset: number | EdgeInsets,
+): EdgeInsets | undefined {
+  let left = 0;
+  let top = 0;
+  let right = width;
+  let bottom = height;
+  let lineMargin = 0;
+  for (const mark of marks) {
+    const bounds = lineMarkBounds(mark);
+    left = Math.min(left, bounds.x);
+    top = Math.min(top, bounds.y);
+    right = Math.max(right, bounds.x + bounds.width);
+    bottom = Math.max(bottom, bounds.y + bounds.height);
+    const decoration = mark.arrowPath ? arrowheadSize(mark.strokeWidth) : mark.strokeWidth / 2;
+    lineMargin = Math.max(lineMargin, decoration);
+  }
+  if (left === 0 && top === 0 && right === width && bottom === height) return undefined;
+
+  const inset =
+    typeof pointInset === 'number'
+      ? { left: pointInset, top: pointInset, right: pointInset, bottom: pointInset }
+      : pointInset;
+  // Strokes, arrow sizes and points are pixel-sized after the refit. Keep room
+  // for their unscaled share, and a pixel for the recomputed feature anchors.
+  const margin = Math.min(
+    Math.max(lineMargin, inset.left, inset.right, inset.top, inset.bottom),
+    width / 4,
+    height / 4,
+  );
+  const spanX = right - left + 2;
+  const spanY = bottom - top + 2;
+  const scale = Math.min(
+    (width - 2 * margin) / (spanX - 2 * margin),
+    (height - 2 * margin) / (spanY - 2 * margin),
+  );
+  const x = (width - spanX * scale) / 2 - (left - 1) * scale;
+  const y = (height - spanY * scale) / 2 - (top - 1) * scale;
+  return {
+    left: x + scale * inset.left,
+    top: y + scale * inset.top,
+    right: width - x - scale * (width - inset.right),
+    bottom: height - y - scale * (height - inset.bottom),
+  };
 }

@@ -9,9 +9,10 @@ import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projection
 import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
-import { validateGeoMapLines, validateMapLayerColor } from './geo-map-lines';
+import { validateGeoMapLines } from './geo-map-lines';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
+import { validateMapLayerColor } from './map-layer-color';
 
 // ---------------------------------------------------------------------------
 // Map validation

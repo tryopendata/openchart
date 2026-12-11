@@ -852,5 +852,29 @@ describe('map lines layer validation', () => {
         }),
       ]);
     });
+
+    it('rejects a whitespace-only color field on points and lines alike', () => {
+      const points = {
+        type: 'map',
+        geo: { features: REGIONS, idField: 'name', projection: 'mercator' },
+        data: [],
+        encoding: {},
+        points: {
+          data: [{ name: 'Alpha', lon: -7.5, lat: 2.5 }],
+          longitude: { field: 'lon', type: 'quantitative' },
+          latitude: { field: 'lat', type: 'quantitative' },
+          color: { field: '  ' },
+        },
+      };
+      const lines = basemapLinesSpec(validFeatureLines({ color: { field: '  ' } }));
+      for (const [spec, path] of [
+        [points, '/points/color/field'],
+        [lines, '/lines/color/field'],
+      ] as const) {
+        expect(validateSpec(spec).errors).toContainEqual(
+          expect.objectContaining({ path, code: 'MISSING_FIELD' }),
+        );
+      }
+    });
   });
 });

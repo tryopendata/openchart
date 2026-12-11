@@ -53,6 +53,16 @@ const longHaulRoutes = [
   { route: 'Johannesburg to Sao Paulo', lon: 28.24, lat: -26.14, lon2: -46.47, lat2: -23.43 },
 ];
 
+// Each route's two airports as dots, so a route cut by the map edge still reads
+// as ending at a city.
+const routeAirports = longHaulRoutes.flatMap(({ route, lon, lat, lon2, lat2 }) => {
+  const [from, to] = route.split(' to ');
+  return [
+    { city: from, lon, lat },
+    { city: to, lon: lon2, lat: lat2 },
+  ];
+});
+
 type GeoMapMarkEvent = Parameters<NonNullable<GeoMapProps['onMarkClick']>>[0];
 
 const greatCircleSpec: GeoMapSpec = {
@@ -68,6 +78,13 @@ const greatCircleSpec: GeoMapSpec = {
     latitude2: { field: 'lat2', type: 'quantitative' },
     key: { field: 'route', type: 'nominal' },
     curve: 'great-circle',
+    color: { value: '#c2410c' },
+  },
+  points: {
+    data: routeAirports,
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    key: { field: 'city', type: 'nominal' },
     color: { value: '#c2410c' },
   },
   chrome: {

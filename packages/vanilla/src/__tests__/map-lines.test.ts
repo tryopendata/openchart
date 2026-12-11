@@ -124,6 +124,7 @@ const wideWithArrow: GeoMapLineMark = {
   strokeOpacity: 0.7,
   data: { from: 'CA', to: 'TX', volume: 102000 },
   aria: { label: 'California to Texas: 102,000' },
+  casing: '#ffffff',
   animationIndex: 0,
 };
 
@@ -142,6 +143,7 @@ const mediumNoArrow: GeoMapLineMark = {
   strokeOpacity: 0.85,
   data: { from: 'NY', to: 'FL', volume: 54000 },
   aria: { label: 'New York to Florida: 54,000' },
+  casing: '#ffffff',
   animationIndex: 1,
 };
 
@@ -160,6 +162,7 @@ const thinEmptyAria: GeoMapLineMark = {
   strokeOpacity: 0.5,
   data: { from: 'WA', to: 'OR', volume: 4000 },
   aria: { label: '' },
+  casing: '#101418',
   animationIndex: 2,
 };
 
@@ -182,6 +185,7 @@ function readLineMarks(scope: ParentNode) {
 
 function expectedLineMark(mark: GeoMapLineMark) {
   const hitWidth = String(Math.max(8, mark.strokeWidth));
+  const casingWidth = String(mark.strokeWidth + 2);
   const hasArrow = Boolean(mark.arrowPath);
   return {
     tag: 'g',
@@ -214,6 +218,19 @@ function expectedLineMark(mark: GeoMapLineMark) {
       {
         tag: 'path',
         attributes: {
+          class: 'oc-map-line-casing',
+          d: mark.path,
+          fill: 'none',
+          stroke: mark.casing,
+          'stroke-width': casingWidth,
+          'stroke-linecap': 'round',
+          'data-base-stroke-width': casingWidth,
+          'pointer-events': 'none',
+        },
+      },
+      {
+        tag: 'path',
+        attributes: {
           class: 'oc-map-line-path',
           d: mark.path,
           fill: 'none',
@@ -234,7 +251,11 @@ function expectedLineMark(mark: GeoMapLineMark) {
                 d: mark.arrowPath!,
                 fill: mark.stroke,
                 'fill-opacity': String(mark.strokeOpacity),
-                stroke: 'none',
+                stroke: mark.casing,
+                'stroke-width': '1',
+                'stroke-linejoin': 'round',
+                'paint-order': 'stroke',
+                'data-base-stroke-width': '1',
                 'pointer-events': 'none',
               },
             },

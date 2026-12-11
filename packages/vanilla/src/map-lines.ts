@@ -1,6 +1,7 @@
 /**
  * Draws map flow line marks: one `<g class="oc-map-line">` per mark holding a
- * transparent hit-area path, the visible stroke and an optional arrowhead,
+ * transparent hit-area path, a canvas-colored casing, the visible stroke and
+ * an optional arrowhead,
  * inside a single `<g class="oc-map-lines">`. Geometry comes from the engine's
  * marks; this module only turns them into SVG and stamps the data attributes
  * the camera, interaction and update tween read.
@@ -11,6 +12,8 @@ import type { RenderContext } from './render-context';
 import { createSVGElement, setAttrs } from './renderers/svg-dom';
 
 const MIN_HIT_STROKE_WIDTH = 8;
+/** Extra width of the canvas-colored outline under each stroke: 1 px a side. */
+const CASING_WIDTH = 2;
 
 /**
  * Append the lines group for `marks` to `parent`. Draws nothing for an empty list.
@@ -58,6 +61,20 @@ export function renderLineMarks(
     });
     lineGroup.appendChild(hitPath);
 
+    const casingWidth = mark.strokeWidth + CASING_WIDTH;
+    const casingPath = createSVGElement('path', ctx.factory);
+    setAttrs(casingPath, {
+      class: 'oc-map-line-casing',
+      d: mark.path,
+      fill: 'none',
+      stroke: mark.casing,
+      'stroke-width': casingWidth,
+      'stroke-linecap': 'round',
+      'data-base-stroke-width': casingWidth,
+      'pointer-events': 'none',
+    });
+    lineGroup.appendChild(casingPath);
+
     const visiblePath = createSVGElement('path', ctx.factory);
     setAttrs(visiblePath, {
       class: 'oc-map-line-path',
@@ -79,7 +96,11 @@ export function renderLineMarks(
         d: mark.arrowPath,
         fill: mark.stroke,
         'fill-opacity': mark.strokeOpacity,
-        stroke: 'none',
+        stroke: mark.casing,
+        'stroke-width': CASING_WIDTH / 2,
+        'stroke-linejoin': 'round',
+        'paint-order': 'stroke',
+        'data-base-stroke-width': CASING_WIDTH / 2,
         'pointer-events': 'none',
       });
       lineGroup.appendChild(arrow);

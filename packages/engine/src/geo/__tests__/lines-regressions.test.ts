@@ -235,7 +235,7 @@ it('reports a line whose stroke cannot fit a positive drawing area', () => {
       lines: {
         ...startEnd,
         curve: 'straight',
-        size: field('w'),
+        size: { ...field('w'), scale: { range: [1, 12] } },
         data: [
           { x: 5, y: 50, x2: 95, y2: 50, w: 100 },
           { x: 5, y: 50, x2: 95, y2: 50, w: 0 },
@@ -345,7 +345,8 @@ it('fits coordinate lines that extend beyond the basemap, including the arrow an
     .filter(Boolean)
     .map(Number);
   const [tipX, tipY, side1X, side1Y, side2X, side2Y] = numbers;
-  expect([tipX, tipY]).toEqual([line.x2, line.y2]);
+  // The tip stops 2.5 px short of the destination anchor.
+  expect([tipX, tipY]).toEqual([line.x2 - 2.5, line.y2]);
   expect(Math.max(tipX, side1X, side2X)).toBeLessThanOrEqual(layout.area.width);
   expect(Math.min(tipY, side1Y, side2Y, line.y1 - line.strokeWidth / 2)).toBeGreaterThanOrEqual(0);
   expect(Math.max(tipY, side1Y, side2Y, line.y1 + line.strokeWidth / 2)).toBeLessThanOrEqual(
@@ -353,7 +354,7 @@ it('fits coordinate lines that extend beyond the basemap, including the arrow an
   );
 });
 
-it('preserves string coercion for authored keys and handles an unstringifiable row cell', () => {
+it('falls back to start|end keys for missing, null and unstringifiable authored key cells', () => {
   const lines = {
     ...startEnd,
     key: { type: 'nominal' as const, field: 'id' },
@@ -367,7 +368,10 @@ it('preserves string coercion for authored keys and handles an unstringifiable r
   };
   const layout = compileGeoMap({ ...base, lines }, options);
   expect(layout.lineMarks.map(({ key, stroke }) => [key, stroke])).toEqual(
-    ['null', 'undefined', '20,30|70,60'].map((key) => [key, layout.theme.colors.categorical[0]]),
+    ['20,30|70,60', '20,30|70,60#2', '20,30|70,60#3'].map((key) => [
+      key,
+      layout.theme.colors.categorical[0],
+    ]),
   );
   expect([...layout.tooltipDescriptors.values()]).toEqual([
     { fields: [] },
@@ -442,4 +446,23 @@ it('carries static flow lines through map playback frames', () => {
     ['20,30|70,60', 'straight'],
   ]);
   expect(first.lineMarks).toEqual(last.lineMarks);
+});
+
+it('ignores a non-array nominal color domain instead of throwing', () => {
+  for (const domain of [5, {}]) {
+    const layout = compileGeoMap(
+      {
+        ...base,
+        lines: {
+          ...startEnd,
+          color: { type: 'nominal', field: 'g', scale: { domain } } as never,
+          data: [{ x: 20, y: 30, x2: 70, y2: 60, g: 'x' }],
+        },
+      },
+      options,
+    );
+    expect(layout.lineMarks.map(({ stroke }) => stroke)).toEqual([
+      layout.theme.colors.categorical[0],
+    ]);
+  }
 });
