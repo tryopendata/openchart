@@ -103,7 +103,7 @@ const inSvg = (layout: GeoMapLayout, box: Rect) => ({
 });
 
 it.each([
-  ['default', undefined, [1, 4, 7]],
+  ['default', undefined, [1, 5.5, 10]],
   ['authored', [2, 8], [2, 5, 8]],
 ] as const)('keys the resolved %s stroke widths and domain', (_, range, widths) => {
   const spec = inlineMap(10);
@@ -413,8 +413,8 @@ it('hides all line keys with the map legend switch', () => {
   const layout = compileGeoMap({ ...stateMap, legend: { show: false } }, viewport);
   expect(allLineKeys(layout)).toEqual([null, null, null]);
   expect(layout.lineMarks.map(({ key, strokeWidth }) => [key, strokeWidth])).toEqual([
-    ['36|06', 7],
-    ['48|36', 4],
+    ['36|06', 10],
+    ['48|36', 5.5],
     ['06|48', 1],
   ]);
 });
@@ -433,7 +433,7 @@ it.each([0, 5])('omits the width key when every width value is %i', (volume) => 
     null,
   ]);
   expect(layout.lineMarks.map(({ strokeWidth }) => strokeWidth)).toEqual(
-    Array(3).fill(volume === 0 ? 1 : 7),
+    Array(3).fill(volume === 0 ? 1 : 10),
   );
 });
 
@@ -476,8 +476,8 @@ it('keeps keys for the scales even when all routes are unplaced', () => {
     layout.lineSizeLegend?.samples.map(({ label, strokeWidth }) => [label, strokeWidth]),
   ).toEqual([
     ['0', 1],
-    ['50', 4],
-    ['100', 7],
+    ['50', 5.5],
+    ['100', 10],
   ]);
 });
 
@@ -567,12 +567,12 @@ it('falls back to the default paint and widths for malformed ranges', () => {
     layout.lineSizeLegend?.samples.map(({ label, strokeWidth }) => [label, strokeWidth]),
   ).toEqual([
     ['0', 1],
-    ['50', 4],
-    ['100', 7],
+    ['50', 5.5],
+    ['100', 10],
   ]);
   expect(layout.lineMarks.map(({ stroke, strokeWidth }) => [stroke, strokeWidth])).toEqual([
-    [international, 7],
-    [domestic, 4],
+    [international, 10],
+    [domestic, 5.5],
     [domestic, 1],
   ]);
 });
@@ -704,8 +704,8 @@ it('keys the default width and paints when authored ranges contain empty slots',
     layout.lineSizeLegend?.samples.map(({ value, strokeWidth }) => [value, strokeWidth]),
   ).toEqual([
     [0, 1],
-    [50, 4],
-    [100, 7],
+    [50, 5.5],
+    [100, 10],
   ]);
   expect(layout.lineCategoricalLegend?.entries).toEqual([
     { label: 'Domestic', color: a, shape: 'line' },
