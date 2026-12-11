@@ -175,15 +175,15 @@ it('uses zero-based widths, draws widest first, and gives ties their input order
       animationIndex,
     ]);
   expect(widths(lines)).toEqual([
-    ['large', 7, 0],
-    ['also large', 7, 1],
-    ['medium', 4, 2],
+    ['large', 10, 0],
+    ['also large', 10, 1],
+    ['medium', 5.5, 2],
     ['zero', 1, 3],
   ]);
   expect(widths({ ...lines, data: lines.data.filter(({ count }) => count > 0) })).toEqual([
-    ['large', 7, 0],
-    ['also large', 7, 1],
-    ['medium', 4, 2],
+    ['large', 10, 0],
+    ['also large', 10, 1],
+    ['medium', 5.5, 2],
   ]);
   expect(
     widths({ ...lines, size: { ...lines.size, scale: { domain: [0, 40], range: [2, 10] } } }),

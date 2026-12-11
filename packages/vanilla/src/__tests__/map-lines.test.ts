@@ -228,13 +228,14 @@ function expectedLineMark(mark: GeoMapLineMark) {
           'pointer-events': 'none',
         },
       },
+      { tag: 'defs', attributes: {} },
       {
         tag: 'path',
         attributes: {
           class: 'oc-map-line-path',
           d: mark.path,
           fill: 'none',
-          stroke: mark.stroke,
+          stroke: expect.stringMatching(/^url\(#oc-map-line-fade/),
           'stroke-width': String(mark.strokeWidth),
           'stroke-opacity': String(mark.strokeOpacity),
           'stroke-linecap': 'round',
@@ -418,5 +419,37 @@ describe('map flow lines rendering', () => {
     expect(markup).not.toMatch(/NaN|Infinity/);
     const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
     expect(readLineMarks(parsed)).toEqual(sampleMarks.map(expectedLineMark));
+  });
+});
+
+describe('map flow line fade', () => {
+  it('paints each single-path line with a gradient from a faded origin to its full color', () => {
+    const base = compileGeoMap(singleViewSpec(), SINGLE_VIEW_SIZE);
+    const svg = renderMapSVG({ ...base, lineMarks: [wideWithArrow] });
+    const path = svg.querySelector('.oc-map-line-path')!;
+    const id = path.getAttribute('stroke')!.slice(5, -1);
+    const gradient = svg.querySelector(`linearGradient#${id}`)!;
+    expect(readAttrs(gradient)).toMatchObject({
+      gradientUnits: 'userSpaceOnUse',
+      x1: '120',
+      y1: '210',
+      x2: '340',
+      y2: '260',
+    });
+    expect([...gradient.querySelectorAll('stop')].map(readAttrs)).toEqual([
+      { offset: '0', 'stop-color': '#0a879e', 'stop-opacity': '0.3' },
+      { offset: '1', 'stop-color': '#0a879e', 'stop-opacity': '1' },
+    ]);
+  });
+
+  it('keeps a flat stroke for a path split at the seam and for url() paints', () => {
+    const split = { ...mediumNoArrow, path: 'M480,140 L468,225 M10,20 L30,40' };
+    const patterned = { ...thinEmptyAria, stroke: 'url(#hatch)' };
+    const base = compileGeoMap(singleViewSpec(), SINGLE_VIEW_SIZE);
+    const svg = renderMapSVG({ ...base, lineMarks: [split, patterned] });
+    expect(
+      [...svg.querySelectorAll('.oc-map-line-path')].map((path) => path.getAttribute('stroke')),
+    ).toEqual(['#d97706', 'url(#hatch)']);
+    expect(svg.querySelector('.oc-map-line-fade')).toBeNull();
   });
 });

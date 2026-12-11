@@ -12,6 +12,8 @@ import type { RenderContext } from './render-context';
 import { createSVGElement, setAttrs } from './renderers/svg-dom';
 
 const MIN_HIT_STROKE_WIDTH = 8;
+/** Stroke opacity at a line's origin; it ramps to full at the destination, so direction reads without the arrowhead. */
+const ORIGIN_FADE = 0.3;
 /** Extra width of the canvas-colored outline under each stroke: 1 px a side. */
 const CASING_WIDTH = 2;
 
@@ -80,7 +82,7 @@ export function renderLineMarks(
       class: 'oc-map-line-path',
       d: mark.path,
       fill: 'none',
-      stroke: mark.stroke,
+      stroke: fadeStroke(lineGroup, mark, ctx),
       'stroke-width': mark.strokeWidth,
       'stroke-opacity': mark.strokeOpacity,
       'stroke-linecap': 'round',
@@ -110,4 +112,37 @@ export function renderLineMarks(
   }
 
   parent.appendChild(group);
+}
+
+/**
+ * Paint for a line's visible stroke: a gradient along the chord from a faded
+ * origin to the full color at the destination. A path split at the projection
+ * seam, or a paint that is already a `url()` reference, keeps its flat stroke.
+ */
+function fadeStroke(lineGroup: SVGElement, mark: GeoMapLineMark, ctx: RenderContext): string {
+  const split = mark.path.indexOf('M', 1) !== -1;
+  if (split || mark.stroke.startsWith('url(')) return mark.stroke;
+  const id = ctx.ids.next('oc-map-line-fade');
+  const defs = createSVGElement('defs', ctx.factory);
+  const gradient = createSVGElement('linearGradient', ctx.factory);
+  setAttrs(gradient, {
+    id,
+    class: 'oc-map-line-fade',
+    gradientUnits: 'userSpaceOnUse',
+    x1: mark.x1,
+    y1: mark.y1,
+    x2: mark.x2,
+    y2: mark.y2,
+  });
+  for (const [offset, opacity] of [
+    [0, ORIGIN_FADE],
+    [1, 1],
+  ] as const) {
+    const stop = createSVGElement('stop', ctx.factory);
+    setAttrs(stop, { offset, 'stop-color': mark.stroke, 'stop-opacity': opacity });
+    gradient.appendChild(stop);
+  }
+  defs.appendChild(gradient);
+  lineGroup.appendChild(defs);
+  return `url(#${id})`;
 }
