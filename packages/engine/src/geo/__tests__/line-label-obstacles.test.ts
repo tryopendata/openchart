@@ -91,16 +91,30 @@ it.each([
 });
 
 it('keeps region labels in place when the playback map gains line text', () => {
-  const without = compileGeoMapPlayback({ ...playbackSpec, lines: route }, options).base;
+  const without = compileGeoMapPlayback({ ...playbackSpec, lines: route }, options);
   const withText = compileGeoMapPlayback(
     { ...playbackSpec, lines: { ...route, text: nominal('route') } },
     options,
-  ).base;
-  expect(withText.labels?.initialOverlay.inventory.map(({ text }) => text)).toEqual([
+  );
+  expect(withText.base.labels?.initialOverlay.inventory.map(({ text }) => text)).toEqual([
     'Central district',
     'Eastbound',
   ]);
-  expect(regionLabels(withText)).toEqual(regionLabels(without));
+  expect(regionLabels(withText.base)).toEqual(regionLabels(without.base));
+  for (const { base, overlaysAt } of [without, withText]) {
+    const [period] = overlaysAt(1);
+    expect(period.text).toBe('2021');
+    const width = estimateTextWidth(period.text, period.fontSize, period.fontWeight);
+    const periodBounds = mapPeriodLabelBounds({ ...period, dominantBaseline: 'central' }, width);
+    const [label] = regionLabels(base);
+    expect(label.id).toBe('feature:district');
+    expect(
+      overlaps(
+        { ...label.bounds, x: label.bounds.x + base.area.x, y: label.bounds.y + base.area.y },
+        periodBounds,
+      ),
+    ).toBe(false);
+  }
 });
 
 it('reserves the widest period using the font metrics supplied by the host', () => {

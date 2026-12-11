@@ -1,12 +1,18 @@
-import type { GeoMapLineMark, GeoMapSpec, Point, Rect } from '@opendata-ai/openchart-core';
+import type {
+  GeoLabelsInput,
+  GeoMapLineMark,
+  GeoMapSpec,
+  Point,
+  Rect,
+} from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { expect, it } from 'vitest';
 import { irsStateFlows } from '../../../../../examples/src/data/irs-state-flows';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { compileGeoMap, compileGeoMapFrame } from '../compile-geo-map';
-import { captureGeoLineLabelGeometry } from '../label-geometry';
-import { arrowheadSize } from '../line-geometry';
+import { captureGeoLineLabelGeometry, segmentClearsBox, segmentDistance } from '../label-geometry';
+import { arrowheadSize, flowShapeFromPath } from '../line-geometry';
 import { resolveGeoOverlay } from '../overlay-layout';
 
 const quantitative = (field: string) => ({ field, type: 'quantitative' as const });
@@ -51,15 +57,6 @@ function distanceToBox(point: { x: number; y: number }, box: Rect): number {
   );
 }
 
-function headVertices(mark: GeoMapLineMark): Point[] {
-  const [, x, y, , x1, y1, , x2, y2] = mark.arrowPath!.split(' ').map(Number);
-  return [
-    { x, y },
-    { x: x1, y: y1 },
-    { x: x2, y: y2 },
-  ];
-}
-
 function inventoryEntry(key: string, text: string, visible = true) {
   return {
     id: `line:${key}`,
@@ -70,6 +67,225 @@ function inventoryEntry(key: string, text: string, visible = true) {
     presentation: visible ? 'label' : 'none',
   };
 }
+
+function segmentBoxGap(a: Point, b: Point, box: Rect): number {
+  if (!segmentClearsBox(a, b, box, 0)) return 0;
+  const corners = [
+    box,
+    { x: box.x + box.width, y: box.y },
+    { x: box.x, y: box.y + box.height },
+    { x: box.x + box.width, y: box.y + box.height },
+  ];
+  return Math.min(
+    distanceToBox(a, box),
+    distanceToBox(b, box),
+    ...corners.map((corner) => segmentDistance(corner, a, b)),
+  );
+}
+
+function labelBesideFlow({
+  k = 1,
+  bundled = false,
+  y,
+  reversed = false,
+  path = `M ${reversed ? 100 : 24} ${y} L ${reversed ? 24 : 100} ${y}`,
+  width = 16,
+  startWidth = width / 4,
+  outline,
+  malformedRecipe,
+  boxOnMap = { x: 20 + 4 / k, y: 25 / k },
+}: {
+  k?: number;
+  bundled?: boolean;
+  y: number;
+  path?: string;
+  reversed?: boolean;
+  width?: number;
+  startWidth?: number;
+  outline?: 'legacy' | 'malformed';
+  malformedRecipe?: 'path' | 'width';
+  boxOnMap?: { x: number; y: number };
+}) {
+  const start = reversed ? 100 : 24;
+  const end = reversed ? 24 : 100;
+  const obstacle = captureGeoLineLabelGeometry({
+    type: 'map-line',
+    key: 'obstacle',
+    path,
+    centerline: path,
+    ...flowShapeFromPath(path, { width, startWidth, arrow: false }),
+    startWidth,
+    strokeWidth: width,
+    arrow: false,
+    bundled,
+    x1: start,
+    y1: y,
+    x2: end,
+    y2: y,
+    curve: 'straight',
+    stroke: 'black',
+    strokeOpacity: 1,
+    casing: 'white',
+    length: Math.abs(end - start),
+    animationIndex: 0,
+    aria: { role: 'img', label: 'Route' },
+    data: {},
+  });
+  // The host only has vertical room for the forward position. The candidate's
+  // own zero-width line is provided in the older serialized layout format.
+  const tx = 24 - boxOnMap.x * k;
+  const ty = 25 - boxOnMap.y * k;
+  const tip = { x: (20 - tx) / k, y: (30 - ty) / k };
+  const block = { width: 20, height: 10, lines: [] };
+  const input: GeoLabelsInput = {
+    viewport: { x: 0, y: 24.99, width: 180, height: 10.02 },
+    obstacles: [],
+    geometries: [],
+    noteSlots: [],
+    candidates: [
+      {
+        id: 'line:label',
+        kind: 'text',
+        anchor: { kind: 'line', key: 'label' },
+        text: 'Label',
+        block,
+        priority: 0,
+        resolvedAnchor: tip,
+      },
+    ],
+    lineGeometry: [
+      {
+        key: 'label',
+        tip,
+        direction: { x: 1, y: 0 },
+        strokeWidth: 0,
+        strokeSamples: [],
+        strokeBounds: { ...tip, width: 0, height: 0 },
+      },
+      obstacle,
+    ],
+  };
+  const payload = JSON.parse(JSON.stringify(input));
+  if (outline === 'legacy') {
+    payload.lineGeometry[1] = {
+      key: 'obstacle',
+      tip: { x: end, y },
+      direction: { x: end - start, y: 0 },
+      strokeWidth: width,
+      bundled,
+      strokeBounds: { x: Math.min(start, end), y, width: Math.abs(end - start), height: 0 },
+      strokeSamples: [
+        [
+          { x: start, y },
+          { x: end, y },
+        ],
+      ],
+    };
+  }
+  if (outline === 'malformed')
+    payload.lineGeometry[1].outline = [[null, { x: 1, y: 2 }, { x: 4, y: 3 }]];
+  if (malformedRecipe === 'path') payload.lineGeometry[1].centerline = 'M 24 15 L invalid';
+  if (malformedRecipe === 'width') payload.lineGeometry[1].startWidth = -1;
+  const result = resolveGeoOverlay(payload, { k, tx, ty });
+  const visible = {
+    labels: [
+      {
+        id: 'line:label',
+        anchor: { x: 20, y: 30 },
+        bounds: { x: 24, y: 25, width: 20, height: 10 },
+        block,
+      },
+    ],
+    leaders: [],
+    markers: [],
+    notes: [],
+    inventory: [inventoryEntry('label', 'Label')],
+  };
+  const hidden = { ...visible, labels: [], inventory: [inventoryEntry('label', 'Label', false)] };
+  return { result, visible, hidden, outline: obstacle.outline };
+}
+
+it('places a label beside the tapered origin and rejects the same box beside the wider body', () => {
+  const origin = labelBesideFlow({ y: 40 });
+  const body = labelBesideFlow({ y: 40, reversed: true });
+  expect(origin.result).toEqual(origin.visible);
+  expect(body.result).toEqual(body.hidden);
+});
+
+it('uses the flat end of an arrowless flow where the legacy round cap would block a label', () => {
+  const { result, visible } = labelBesideFlow({ y: 37, path: 'M 30 90 L 30 37' });
+  expect(result).toEqual(visible);
+});
+
+it('rejects a label entirely enclosed by the flow fill', () => {
+  const { result, hidden } = labelBesideFlow({
+    y: 30,
+    path: 'M 0 30 L 100 30',
+    width: 80,
+    startWidth: 80,
+  });
+  expect(result).toEqual(hidden);
+});
+
+it('keeps a one-pixel outline at k=2 while only the bundled fill scales', () => {
+  const line = { y: 18.875, width: 2, startWidth: 2 };
+  // At k=2 the line center is 2.75 px from the box, then 3.25 px from it.
+  const base = labelBesideFlow({ ...line, y: 37.75, bundled: true });
+  const zoom = labelBesideFlow({ ...line, k: 2 });
+  const covered = labelBesideFlow({ ...line, k: 2, bundled: true });
+  const clear = labelBesideFlow({ ...line, y: 19.125, k: 2, bundled: true });
+  expect(base.result).toEqual(base.visible);
+  expect(zoom.result).toEqual(zoom.visible);
+  expect(covered.result).toEqual(covered.hidden);
+  expect(clear.result).toEqual(clear.visible);
+});
+
+it('keeps the bundled legacy stroke casing to one screen pixel at k=2', () => {
+  const line = { k: 2, bundled: true, width: 2, outline: 'legacy' } as const;
+  const covered = labelBesideFlow({ ...line, y: 18.875 });
+  const clear = labelBesideFlow({ ...line, y: 19.125 });
+  expect(covered.result).toEqual(covered.hidden);
+  expect(clear.result).toEqual(clear.visible);
+});
+
+it('ignores an empty flow shape even when the hit path crosses the label', () => {
+  const { result, visible } = labelBesideFlow({ y: 30, width: 0 });
+  expect(result).toEqual(visible);
+});
+
+it('keeps a zoomed label out of the full curve when the saved outline needs simplification', () => {
+  const line = {
+    k: 12,
+    y: 20,
+    path: 'M 0 20 Q 300 140 600 20',
+    width: 8,
+    startWidth: 2,
+    bundled: true,
+  };
+  // These boxes straddle the one-pixel edge at k=12. The first also falls
+  // outside the simplified outline's casing, so it needs the full curve.
+  const covered = labelBesideFlow({ ...line, boxOnMap: { x: 24, y: 31.11328125 } });
+  const clear = labelBesideFlow({ ...line, boxOnMap: { x: 24, y: 31.125 } });
+  expect(covered.outline!.flat().length).toBeLessThanOrEqual(256);
+  expect(covered.result).toEqual(covered.hidden);
+  expect(clear.result).toEqual(clear.visible);
+});
+
+it.each([
+  'legacy',
+  'malformed',
+] as const)('falls back to the width and stroke for a %s overlay payload', (outline) => {
+  const { result, hidden } = labelBesideFlow({ y: 40, outline });
+  expect(result).toEqual(hidden);
+});
+
+it.each([
+  'path',
+  'width',
+] as const)('preserves the painted obstacle when a serialized camera recipe has a malformed %s', (malformedRecipe) => {
+  const { result, hidden } = labelBesideFlow({ k: 2, y: 15, width: 2, malformedRecipe });
+  expect(result).toEqual(hidden);
+});
 
 it.each(
   [330, 360, 680].flatMap((width) => [12, 14].map((axisTick) => ({ width, axisTick }))),
@@ -285,13 +501,47 @@ it('labels the drawn end of a line without an arrow and favors the arriving dire
     leaders,
   } = layout.labels!.initialOverlay;
   expect(label.anchor).toEqual(tip(mark));
-  const radius = mark.strokeWidth / 2;
-  expect(label.bounds.x).toBeGreaterThan(label.anchor.x + radius);
-  expect(distanceToBox(label.anchor, label.bounds) - radius).toBeLessThanOrEqual(4);
+  expect(label.bounds.x).toBeGreaterThan(label.anchor.x + 1);
+  expect(distanceToBox(label.anchor, label.bounds)).toBeLessThanOrEqual(4);
   expect(leaders).toEqual([]);
 });
 
-it('places a label beyond a wide diagonal round cap when the corner clears the stroke', () => {
+it('fits text immediately beyond a wide flat cap at the viewport edge', () => {
+  const spec = planarSpec([
+    { id: 'east', x: 20, y: 50, endX: 50, endY: 50, label: 'East', size: 16 },
+  ]);
+  const layout = compileGeoMap(
+    {
+      ...spec,
+      lines: {
+        ...spec.lines!,
+        arrow: false,
+        size: { ...quantitative('size'), scale: { range: [16, 16] }, legend: null },
+      },
+    },
+    options,
+  );
+  const [candidate] = layout.labels!.candidates;
+  const end = tip(layout.lineMarks[0]);
+  const result = resolveGeoOverlay(
+    {
+      ...layout.labels!,
+      viewport: {
+        ...layout.labels!.viewport,
+        width: end.x + candidate.block.width + 5,
+      },
+    },
+    { k: 1, tx: 0, ty: 0 },
+  );
+  expect(result.inventory).toEqual([inventoryEntry('east', 'East')]);
+  const [label] = result.labels;
+  expect(label.anchor).toEqual(end);
+  expect(label.bounds.x - end.x).toBeGreaterThan(1);
+  expect(label.bounds.x - end.x).toBeLessThanOrEqual(4);
+  expect(label.bounds.y + label.bounds.height / 2).toBeCloseTo(end.y);
+});
+
+it('places a label beyond a wide diagonal flat cap', () => {
   const spec = planarSpec([
     { id: 'southeast', x: 20, y: 20, endX: 50, endY: 50, label: 'Southeast', volume: 16 },
   ]);
@@ -315,12 +565,12 @@ it('places a label beyond a wide diagonal round cap when the corner clears the s
   const { bounds } = labels[0];
   expect(bounds.x).toBeGreaterThan(anchor.x);
   expect(bounds.y).toBeGreaterThan(anchor.y);
-  const gap = distanceToBox(anchor, bounds) - (mark.strokeWidth / 2 + 1);
-  expect(gap).toBeGreaterThan(0);
+  const gap = distanceToBox(anchor, bounds);
+  expect(gap).toBeGreaterThan(1);
   expect(gap).toBeLessThanOrEqual(4);
 });
 
-it('keeps an arrowless bundled label outside its scaled stroke end at camera settle', () => {
+it('keeps an arrowless bundled label outside its scaled flat cap at camera settle', () => {
   const spec = planarSpec([
     { id: 'east', x: 20, y: 45, endX: 70, endY: 50, label: 'East' },
     { id: 'other', x: 20, y: 45, endX: 75, endY: 36, label: null },
@@ -342,8 +592,7 @@ it('keeps an arrowless bundled label outside its scaled stroke end at camera set
   expect(overlay.labels.map(({ id }) => id)).toEqual(['line:east']);
   expect(overlay.inventory).toEqual([inventoryEntry('east', 'East')]);
   expect(overlay.leaders).toEqual([]);
-  const discRadius = (mark.strokeWidth / 2 + 1) * k;
-  const gap = distanceToBox(anchor, overlay.labels[0].bounds) - discRadius;
+  const gap = distanceToBox(anchor, overlay.labels[0].bounds) - 1;
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThanOrEqual(4);
 });
@@ -370,7 +619,7 @@ it('places a bundled arrow label beyond the painted casing at eight times zoom',
   expect(inventory).toEqual([inventoryEntry('east', 'East')]);
   expect(labels.map(({ id }) => id)).toEqual(['line:east']);
   expect(leaders).toEqual([]);
-  const gap = distanceToBox(anchor, labels[0].bounds) - k / 2;
+  const gap = distanceToBox(anchor, labels[0].bounds) - 1;
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThanOrEqual(4);
 });
@@ -577,7 +826,7 @@ it('keeps the centered playback period clear of the flow label at both playheads
   }
 });
 
-function wideArrowAtRightEdge() {
+function wideArrowAtRightEdge(k = 4, width = options.width, axisTick = 12) {
   const spec = planarSpec([
     { id: 'east', x: 17, y: 33, endX: 92, endY: 65, label: 'Wide', size: 30 },
   ]);
@@ -589,27 +838,74 @@ function wideArrowAtRightEdge() {
         size: { ...quantitative('size'), legend: null, scale: { range: [30, 30] } },
       },
     },
-    { ...options, height: 330 },
+    { ...options, width, height: 330, theme: { fonts: { sizes: { axisTick, small: axisTick } } } },
   );
   const [mark] = layout.lineMarks;
   const anchor = tip(mark);
   const affine = {
-    k: 4,
-    tx: layout.area.width - 7 - 4 * anchor.x,
-    ty: layout.area.height / 2 - 4 * anchor.y,
+    k,
+    tx: layout.area.width - 7 - k * anchor.x,
+    ty: layout.area.height / 2 - k * anchor.y,
   };
   return { mark, affine, overlay: resolveGeoOverlay(layout.labels!, affine) };
 }
 
-it('clears the actual corners of a wide arrowhead when zoom clips the forward label positions', () => {
-  const { mark, affine, overlay } = wideArrowAtRightEdge();
+it.each(
+  [2, 4].flatMap((k) =>
+    [330, 360, 680].flatMap((width) => [12, 14].map((axisTick) => ({ k, width, axisTick }))),
+  ),
+)('keeps a label within 4 px of the non-bundled head at k=$k, $width px, axisTick $axisTick', ({
+  k,
+  width,
+  axisTick,
+}) => {
+  const { mark, affine, overlay } = wideArrowAtRightEdge(k, width, axisTick);
   const [label] = overlay.labels;
   expect(label.id).toBe('line:east');
-  const distances = headVertices(mark).map(({ x, y }) =>
-    distanceToBox({ x: x * affine.k + affine.tx, y: y * affine.k + affine.ty }, label.bounds),
+  const paintedHead = flowShapeFromPath(mark.centerline, {
+    width: mark.strokeWidth,
+    startWidth: mark.startWidth,
+    arrow: mark.arrow,
+    scale: affine.k,
+  }).head!;
+  const head = paintedHead.map(({ x, y }) => ({
+    x: x * affine.k + affine.tx,
+    y: y * affine.k + affine.ty,
+  }));
+  const gap = Math.min(
+    ...head.map((point, i) => segmentBoxGap(point, head[(i + 1) % head.length], label.bounds)),
   );
-  expect(Math.min(...distances)).toBeGreaterThan(0);
-  expect(Math.min(...distances)).toBeLessThanOrEqual(4);
+  expect(gap).toBeGreaterThan(1);
+  expect(gap).toBeLessThanOrEqual(4);
+  expect(overlay.leaders).toEqual([]);
+});
+
+it('positions text beside an authored arrow that first gains a head at camera settle', () => {
+  const spec = planarSpec([{ id: 'short', x: 45, y: 50, endX: 46.5, endY: 50, label: 'Short' }]);
+  const layout = compileGeoMap(spec, options);
+  const [mark] = layout.lineMarks;
+  expect(mark.head).toBeUndefined();
+  const k = 2;
+  const glyph = flowShapeFromPath(mark.centerline, {
+    width: mark.strokeWidth,
+    startWidth: mark.startWidth,
+    arrow: true,
+    scale: k,
+  });
+  const [, end, lowerCorner] = glyph.head!;
+  const affine = {
+    k,
+    tx: layout.area.width - 22 - k * end.x,
+    ty: layout.area.height / 2 - k * end.y,
+  };
+  const overlay = resolveGeoOverlay(layout.labels!, affine);
+  expect(overlay.inventory).toEqual([inventoryEntry('short', 'Short')]);
+  const [{ anchor, bounds }] = overlay.labels;
+  const corner = { x: lowerCorner.x * k + affine.tx, y: lowerCorner.y * k + affine.ty };
+  expect(anchor).toEqual({ x: end.x * k + affine.tx, y: end.y * k + affine.ty });
+  expect(bounds.x + bounds.width / 2).toBeCloseTo(corner.x);
+  expect(bounds.y - corner.y).toBeGreaterThan(1);
+  expect(bounds.y - corner.y).toBeLessThanOrEqual(4);
   expect(overlay.leaders).toEqual([]);
 });
 
@@ -649,6 +945,45 @@ it('keeps a region label clear of an arrow whose text is null', () => {
   expect(distanceToBox(tip(mark), labels[0].bounds)).toBeGreaterThan(
     arrowheadSize(mark.strokeWidth),
   );
+});
+
+it('keeps the fallback note while hiding its marker over a painted flow head', () => {
+  const spec = planarSpec([{ id: 'east', x: 20, y: 50, endX: 50, endY: 50, label: null }]);
+  const layout = compileGeoMap(
+    {
+      ...spec,
+      callouts: [
+        {
+          id: 'port',
+          text: 'The destination port',
+          anchor: { kind: 'coordinate', space: 'source', x: 50, y: 50 },
+        },
+      ],
+    },
+    options,
+  );
+  const [candidate] = layout.labels!.candidates;
+  const anchor = candidate.resolvedAnchor!;
+  const input = {
+    ...layout.labels!,
+    viewport: { x: anchor.x - 7, y: anchor.y - 7, width: 14, height: 14 },
+    markerRadius: 5,
+    obstacles: [],
+  };
+  const affine = { k: 1, tx: 0, ty: 0 };
+  const clear = resolveGeoOverlay({ ...input, lineGeometry: [] }, affine);
+  expect(clear.markers).toEqual([{ id: candidate.id, anchor, number: 1 }]);
+  expect(clear.inventory).toEqual([
+    {
+      id: candidate.id,
+      kind: 'callout',
+      anchor: candidate.anchor,
+      text: candidate.text,
+      presentation: 'note',
+      visibility: 'collision',
+    },
+  ]);
+  expect(resolveGeoOverlay(input, affine)).toEqual({ ...clear, markers: [] });
 });
 
 it('points both candidate budget diagnostics to the flow text channel', () => {
