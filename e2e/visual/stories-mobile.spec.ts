@@ -56,6 +56,14 @@ for (const story of stories) {
   });
 }
 
+test.describe('flow map at 375px', () => {
+  test.use({ viewport: { width: 375, height: 844 } });
+
+  test('visual mobile: interstate-migration-flows', async ({ page }) => {
+    await captureStory(page, 'maps--flow-lines', 'interstate-migration-flows-mobile.png');
+  });
+});
+
 test.describe('race at 360px', () => {
   test.use({ viewport: { width: 360, height: 844 } });
 

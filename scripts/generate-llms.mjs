@@ -285,6 +285,11 @@ type GeoMapPointShape = "circle" | "square" | "diamond" | "triangle" | "spike";
     data, longitude?, latitude?, feature?, key?, size?, color?, tooltip?, text?, textPriority?,
     shape?: GeoMapPointShape | EncodingChannel,
   },
+  lines?: {
+    data, feature?, feature2?, longitude?, latitude?, longitude2?, latitude2?,
+    size?, color?, key?, curve?: "arc" | "straight" | "great-circle", arrow?, bundle?,
+    text?, textPriority?, tooltip?, opacity?,
+  },
   callouts?: [{ id, anchor, text, subtitle?, priority?, minZoom?, maxZoom?, offset?, maxWidth? }],
   colorKey?: { activeValue?: boolean, distribution?: boolean },
   chrome?, chromeLayout?: "subtract" | "grow", width?: number, height?: number,
@@ -293,6 +298,8 @@ type GeoMapPointShape = "circle" | "square" | "diamond" | "triangle" | "spike";
 \`\`\`
 
 \`geo.features\` takes a TopoJSON topology or a GeoJSON \`FeatureCollection\`, \`Feature\` or geometry. \`objectKey\` and \`fitObjectKey\` apply only to TopoJSON. For GeoJSON, \`feature.id\` takes precedence over a string or number in \`properties[idField]\`. A feature with neither uses its zero-based position as a string.
+
+Use \`lines\` to draw tapered flows between regions or coordinates. Use one row per origin and destination, and map volume to width with \`lines.size\`. See [Flow lines](./docs/maps.md#flow-lines).
 
 OpenChart converts GeoJSON to TopoJSON on first render and reuses the result for the same source object and options. Use \`toMapTopology(geojson, { idField })\` to convert at load time and pass the result as \`geo.features\`. Import \`toMapTopology\` and its \`MapTopologyOptions\` type from the package you render with. TopoJSON is the smaller file to ship.
 

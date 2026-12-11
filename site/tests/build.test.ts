@@ -41,6 +41,7 @@ import { githubLanguageDevelopers } from "@datasets/github-language-developers";
 import { greenCardsByCountry } from "@datasets/green-cards-by-country";
 import { hudPitHomelessnessNational } from "@datasets/hud-pit-homelessness-national";
 import { insuredUnemployment2020 } from "@datasets/insured-unemployment-2020";
+import { irsStateFlows } from "@datasets/irs-state-flows";
 import { irsStateMigration } from "@datasets/irs-state-migration";
 import { japanPopulation } from "@datasets/japan-population";
 import { mlbHitsVsStrikeouts } from "@datasets/mlb-hits-vs-strikeouts";
@@ -74,6 +75,8 @@ import { PIN_VIEWPORTS } from "../src/components/landing/styles/preset-pin";
 import { DOCS_HOME, docsAreas, site } from "../src/config";
 import { statePopulation } from "../src/demos/blog/when-to-use-a-bar-chart-race";
 import { nationalCountyMap } from "../src/demos/maps/county-map";
+import { coloredFlows } from "../src/demos/maps/flow-color";
+import { greatCircleFlows } from "../src/demos/maps/flow-great-circle";
 import { sourceOf } from "../src/demos/source";
 import { LANDING_SECTION_IDS, type LandingSectionId, landingCopy } from "../src/landing/copy";
 import {
@@ -708,6 +711,25 @@ describe("the visualization catalog", () => {
 
   it("builds every page in the catalog list", () => {
     expect(catalogPageIds.filter((id) => !built(id))).toEqual([]);
+  });
+
+  it("exports the flow map's sources, alternate color channels, update, and diagnostics", () => {
+    const markdown = read("dist", "docs/maps/flow-map.md");
+    expect.soft(markdown).toContain(irsStateFlows.url);
+    expect.soft(markdown).toContain(greatCircleFlows.source.url);
+    expect.soft(markdown).toContain("from 1 to 10 px");
+    const channels = Array.from(
+      markdown.matchAll(/^```json title="flow-color-by-\w+"\n([\s\S]*?)^```$/gm),
+      ([, json]) => JSON.parse(json),
+    );
+    const states = coloredFlows.controls?.states?.others ?? [];
+    expect.soft(channels).toEqual(
+      states.map(({ spec }) => ({
+        color: spec.type === "map" ? spec.lines?.color : undefined,
+      })),
+    );
+    expect.soft(markdown).toContain("map.update(");
+    expect.soft(markdown).toContain("map.layout.warnings");
   });
 
   it.each(catalogPageIds.filter(built))("%s shows at least three sourced demos", (id) => {
@@ -1388,6 +1410,7 @@ const TIER_1_LABELS = [
   githubLanguageDevelopers,
   greenCardsByCountry,
   hudPitHomelessnessNational,
+  irsStateFlows,
   irsStateMigration,
   mlbHitsVsStrikeouts,
   mortgageRateWeekly,

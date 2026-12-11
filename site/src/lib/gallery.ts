@@ -397,7 +397,6 @@ export const galleryEntries: readonly WallEntry[] = [
     slug: "state-birth-spikes",
     demo: "gallery/state-birth-spikes",
     kind: "maps",
-    shape: "wide",
     keepKey: true,
     title: "California and Texas recorded 792,903 births combined",
     description:
@@ -412,6 +411,17 @@ export const galleryEntries: readonly WallEntry[] = [
     description:
       "Circles show net gains from interstate moves in 2022-23. Use points.feature to place each circle within its state.",
     docs: "/docs/maps/symbol-map/",
+  },
+  {
+    slug: "interstate-migration-flows",
+    demo: "maps/flow-migration",
+    kind: "maps",
+    keepKey: true,
+    title: "Texas was the top destination for California movers",
+    description:
+      "IRS data puts the California-to-Texas move at about 82,481 people in 2022–23. Flow width shows volume among the 15 largest interstate moves.",
+    docs: "/docs/maps/flow-map/",
+    ladle: "maps--flow-lines#migration-flows",
   },
 ];
 

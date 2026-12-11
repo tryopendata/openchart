@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Map specs take a `lines` layer for flows between regions or coordinates. Tapered lines show direction, and width can show volume. Add arrowheads, bundle arcs leaving the same place, or label the destinations. Flows draw on at entrance and can morph on update (#192).
+
 ## [9.16.1] - 2026-12-10
 
 ### Fixed
