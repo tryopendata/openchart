@@ -2,9 +2,9 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-14 22:46 CST. Timebox: none. Landing branch: deliver/chart-sequences.
+Started: 2026-12-14 22:46 CST. Timebox: none. Landing branch: deliver/chart-sequences. Done: 2026-12-15.
 Base: b7e809e6ac44af323a0403f1bc718648a95f4f44 (main, origin/main, 9.17.0).
-Plan: /Users/riley/Projects/openchart-worktrees/chart-sequences/plans/chart-sequences.md
+Plan: plans/done/chart-sequences.md
 Gate: `bun run build && bun run test && bun run lint && bun run typecheck` (56.4s on base). Filtered tests: `bun run test -- <path>`. Typecheck: `bun run typecheck`.
 Runner: plain commands. Worktree setup: `bun install --frozen-lockfile && bun run build`. Use one Ladle/Playwright checkout at a time on 61000. No shared database.
 Source: [OpenChart #210](https://github.com/tryopendata/openchart/issues/210) and OpenStudio plan 29, `~/Projects/openstudio/.claude/worktrees/animation-sequences/plans/29-timed-chart-sequences.md` (local draft).
@@ -276,6 +276,7 @@ Run the demo through the built vanilla entry and replace the private proof host.
 
 ### Phase 4: finish the portable contract and runnable example (public release ready)
 Scaffold: 8dd2138796f675a848a5a2da3d8661118f98a3ef
+Tag: chart-sequences-phase-4
 
 Depends on: phase 3
 Demo: consume the built packages as an external app. Paste the issue JSON, check support, read Zoom by ID, seek to 7500, delay Zoom alone by 500 ms, see the same halfway picture at 8000 and export Zoom at 8500. Return still starts at 10000.
