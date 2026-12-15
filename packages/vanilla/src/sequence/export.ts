@@ -2,6 +2,7 @@
 import type { SequenceDiagnostic, SequenceResult } from '@opendata-ai/openchart-core';
 import type { PreparedSequence, SequenceTarget } from '@opendata-ai/openchart-engine';
 import { exportSVG } from '../export';
+import { createRenderContext } from '../render-context';
 import { renderChartSVG } from '../svg-renderer';
 import { prepareSettledExportTheme } from '../theme-style-block';
 
@@ -13,7 +14,7 @@ export function exportTargetSVG(
 ): SequenceResult<string> {
   try {
     const svg = renderChartSVG(target.layout, host.ownerDocument.createElement('div'), {
-      interactive: false,
+      context: createRenderContext({ interactive: false }),
       plotClip: target.layout === plan.base.layout ? undefined : target.plotClip,
     });
     const live = host.querySelector<SVGElement>('svg.oc-chart');

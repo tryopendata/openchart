@@ -1,5 +1,9 @@
 /** Render a single prepared destination in a browser-free, isolated SVG tree. */
-import type { SequenceDiagnostic, SequenceResult } from '@opendata-ai/openchart-core';
+import {
+  resolveTheme,
+  type SequenceDiagnostic,
+  type SequenceResult,
+} from '@opendata-ai/openchart-core';
 import {
   readStaticPrecision,
   type StaticRenderOptions,
@@ -40,6 +44,18 @@ function validateStaticOptions(options: StaticRenderOptions): SequenceResult<num
     return invalidOption('options.watermark', 'Use true or false.');
   if (theme !== undefined && !isObject(theme))
     return invalidOption('options.theme', 'Supply a theme object.');
+  if (theme) {
+    try {
+      resolveTheme(theme);
+    } catch (cause) {
+      const result = invalidOption(
+        'options.theme',
+        cause instanceof Error ? cause.message : 'Check the supplied theme overrides.',
+      );
+      if (!result.ok) Object.defineProperty(result.diagnostics[0], 'cause', { value: cause });
+      return result;
+    }
+  }
   if (idPrefix !== undefined && typeof idPrefix !== 'string')
     return invalidOption('options.idPrefix', 'Supply an XML-safe string.');
   let path = 'options.idPrefix';

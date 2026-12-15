@@ -29,8 +29,9 @@ function figure(xml: string) {
   };
 }
 
-function scrub(width: number) {
+function scrub(width: number, described = false) {
   const base = rates(width === 640);
+  if (described) base.encoding.description = { field: 'Region', type: 'nominal' };
   const input = { ...sequence(), start: 'manual' as const };
   const binding = chartSequence(input)[sequenceKey];
   const plan = value(binding.stage(base, { width, height: 420, darkMode: true }));
@@ -175,6 +176,7 @@ it.each([
   [{ renderer: 'webgl' }, 'options.renderer'],
   [{ darkMode: true }, 'options.darkMode'],
   [{ theme: [] }, 'options.theme'],
+  [{ theme: { chrome: { title: 'red' } } }, 'options.theme'],
   [{ watermark: 'yes' }, 'options.watermark'],
   [{ measureText: 5 }, 'options.measureText'],
 ] as const)('reports invalid static settings %j at %s', (options, path) => {
@@ -235,4 +237,14 @@ it('reports static ID serialization failures without exposing chart data', () =>
     ],
   });
   expect(JSON.stringify(result)).not.toContain('cause');
+});
+
+it('retains the line description in browser and Node report figures', () => {
+  const { control, base, input } = scrub(640, true);
+  const title = (xml: string) =>
+    new DOMParser()
+      .parseFromString(xml, 'image/svg+xml')
+      .querySelector('path[data-mark="line"] title')?.textContent;
+  expect(title(value(renderSequenceStepSVG(base, input, 'zoom')))).toBe('North');
+  expect(title(value(control.exportSVG('zoom')))).toBe('North');
 });
