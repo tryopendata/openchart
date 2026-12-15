@@ -113,6 +113,7 @@ Read the full documentation at [openchart.steamfield.io/docs](https://openchart.
 | [Design system](docs/design-system.md) | Palette, type, spacing, motion, and interaction language behind every default |
 | [Ranking and change](docs/ranking-and-change.md) | Patterns for showing movement, deltas, and rank shifts |
 | [Generating specs](docs/generating-specs.md) | Building specs programmatically and from LLM output |
+| [Chart sequences](docs/chart-sequences.md) | Play and scrub a line chart, inspect named steps, and export a still |
 | [Integration guide](docs/integration-guide.md) | Events, controlled tables, export, responsive behavior, vanilla JS lifecycle |
 | [Accessibility](docs/accessibility.md) | What's automatic, what's opt-in (alt text, pattern fills, contrast warnings), WCAG mapping |
 | [Agent patterns](docs/agent-patterns.md) | Visualization patterns and cookbook for LLM-generated charts |
@@ -130,7 +131,7 @@ To work on the library, run `bun run dev` at the repository root. It starts [Lad
 @opendata-ai/openchart-core       Types, theme, colors, a11y, locale (no DOM)
 @opendata-ai/openchart-engine     Headless compiler: spec in, layout out (no DOM)
 @opendata-ai/openchart-vanilla    DOM rendering: SVG charts, maps, sankey, tilemaps,
-                                  HTML tables, bar lists, canvas graphs (+ ./story, ./gif)
+                                  HTML tables, bar lists, canvas graphs (+ ./story, ./sequence, ./gif)
 @opendata-ai/openchart-react      React wrappers with lifecycle management
 @opendata-ai/openchart-vue        Vue 3 wrappers with lifecycle management
 @opendata-ai/openchart-svelte     Svelte 5 wrappers with lifecycle management
