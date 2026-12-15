@@ -9,7 +9,7 @@ it('keeps the selected zoom through a restyle and removes a binding on its own',
   const spec = rates();
   const binding = chartSequence({ ...sequence(), start: 'manual' });
   const props = { spec, sequence: binding, autoResize: false };
-  const view = mount(Chart, { props });
+  const view = mount(Chart, { props, attachTo: document.body });
   await flushPromises();
   const host = view.element;
   const getChart = () => (view.vm as unknown as { instance: ChartInstance }).instance;
