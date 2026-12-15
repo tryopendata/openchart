@@ -6,6 +6,7 @@ import { finiteNumber } from '../data/finite-number';
 import { flattenLinePath } from '../geo/line-geometry';
 import { computeScales } from '../layout/scales';
 import { failure, success } from './diagnostics';
+import { isoDate } from './predicates';
 import type { Selection, SequenceContext, SequenceDomains, SequenceFields } from './types';
 
 type Pair = [number, number];
@@ -23,24 +24,13 @@ function increasing(pair: unknown): pair is Pair {
   );
 }
 
-// JavaScript normalizes some impossible dates into the next month. Check
-// the written calendar day before applying the timestamp's offset.
-function isoTime(value: unknown): number {
-  if (
-    typeof value !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)
-  )
-    return NaN;
-  const date = value.slice(0, 10);
-  const midnight = new Date(date);
-  if (!Number.isFinite(+midnight) || midnight.toISOString().slice(0, 10) !== date) return NaN;
-  return Date.parse(value);
-}
-
 function xDomain(context: SequenceContext, view: SequenceViewSpec): SequenceResult<Pair> {
   const dates = view.encoding?.x?.scale.domain;
   if (dates === undefined) return success(context.base.domains.x);
-  const bounds = Array.isArray(dates) && dates.length === 2 && dates.map(isoTime);
+  const bounds =
+    Array.isArray(dates) &&
+    dates.length === 2 &&
+    dates.map((v) => (isoDate(v) ? Date.parse(v) : NaN));
   if (increasing(bounds)) return success(bounds);
   return failure(
     'invalid-domain',

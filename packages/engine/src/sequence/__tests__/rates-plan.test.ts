@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { prepareSequence } from '../../index';
+import { prepareSequence, sequenceCapability } from '../../index';
 import { rates, sequence, value, zoom } from './rates';
 
 it.each([true, false])('resolves independent destinations without playback (long=%s)', (long) => {
@@ -81,4 +81,30 @@ it('refuses a later moving pair whose per-series point keys would change after f
     diagnostics: [{ code: 'unsupported-transition', stepId: 'focus', path: 'steps[1].spec' }],
   });
   expect(value(prepareSequence({ ...base, animation: false }, sequence())).motion).toBe(false);
+});
+
+it('rechecks effective references when the host narrows and preserves the original plan', () => {
+  const base = rates();
+  base.annotations = [{ id: 'full', type: 'refline', y: 50 }];
+  base.overrides = { compact: { annotations: [] } };
+  const input = sequence();
+  input.intro!.spec = { annotations: [{ ref: 'full', visible: false }] };
+  const wide = value(prepareSequence(base, input));
+  expect(prepareSequence(base, input, { width: 320, height: 420 })).toMatchObject({
+    ok: false,
+    diagnostics: [
+      { code: 'unknown-annotation', stepId: 'intro', path: 'intro.spec.annotations[0].ref' },
+    ],
+  });
+  expect(value(wide.resolveStep('intro')).annotations).toEqual([]);
+  expect(value(wide.resolveStep('return')).annotations.map((n) => n.id)).toEqual(['full']);
+});
+
+it('reports invalid base note IDs during authoring discovery', () => {
+  const base = rates();
+  base.annotations = [{ type: 'refline', y: 50 }];
+  expect(sequenceCapability(base)).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'invalid-annotation-id', path: 'base.annotations[0].id' }],
+  });
 });

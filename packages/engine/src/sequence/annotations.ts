@@ -51,13 +51,18 @@ function annotationIds(notes: { id?: string }[], path: string): SequenceResult<S
   return success(ids);
 }
 
+/** Active notes need stable identities even before a companion has been authored. */
+export function activeAnnotationIds(context: SequenceContext): SequenceResult<Set<string>> {
+  const { breakpoint, annotationsInline } = context.prepared;
+  const path = annotationsInline ? `base.overrides.${breakpoint}.annotations` : 'base.annotations';
+  return annotationIds(context.base.annotations, path);
+}
+
 function availableIds(
   context: SequenceContext,
   definitions: SequenceAnnotation[],
 ): SequenceResult<Set<string>> {
-  const { breakpoint, annotationsInline } = context.prepared;
-  const path = annotationsInline ? `base.overrides.${breakpoint}.annotations` : 'base.annotations';
-  const base = annotationIds(context.base.annotations, path);
+  const base = activeAnnotationIds(context);
   if (!base.ok) return base;
   const temporary = annotationIds(definitions, 'annotations');
   if (!temporary.ok) return temporary;
