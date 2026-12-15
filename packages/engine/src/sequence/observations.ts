@@ -6,6 +6,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
 import { countColorSeries, resolveSuppression } from '../legend/suppression';
 import type { Selection, SequenceContext, SequenceDomains } from './types';
+import { placementMarks } from './window';
 
 /** Retain observations on either edge using the line renderer's date and number semantics. */
 export function visibleRows(
@@ -131,6 +132,7 @@ export function observationWindow(
       highlight,
       endpointLabels: showEndpointLabels ? chart.endpointLabels : false,
     },
+    placementMarks,
     marks: (marks) => windowMarks(marks, visible, pointKeys),
   };
 }

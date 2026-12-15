@@ -79,5 +79,6 @@ export interface InternalCompileOptions extends CompileOptions {
     renderSpec: NormalizedChartSpec;
     spec: NormalizedChartSpec;
     marks: (drawMarks: Mark[]) => Mark[];
+    placementMarks: (marks: Mark[], area: Rect) => Mark[];
   };
 }

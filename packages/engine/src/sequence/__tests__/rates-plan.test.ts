@@ -157,3 +157,31 @@ it('reports responsive warnings at the authored definition, even for a subset of
     expect.objectContaining({ stepId: 'zoom', code: 'annotation-hidden', path: 'annotations[1]' }),
   );
 });
+
+it('places a label clear of a line crossing the frame with both observations off screen', () => {
+  const base = rates(true);
+  base.data = ['2024-01-01', '2024-02-01'].map((date) => ({ Date: date, Region: 'A', Rate: 50 }));
+  base.encoding.y!.scale = { domain: [0, 100] };
+  const plan = value(
+    prepareSequence(base, {
+      version: 1,
+      annotations: [{ id: 'a', type: 'text', text: 'January note', x: '2024-01-13', y: 40 }],
+      steps: [
+        {
+          atMs: 1,
+          durationMs: 0,
+          id: 'step',
+          spec: {
+            encoding: { x: { scale: { domain: ['2024-01-06', '2024-01-20'] } } },
+            annotations: [{ ref: 'a' }],
+          },
+        },
+      ],
+    }),
+  );
+  const target = value(plan.resolveStep('step'));
+  const y = target.drawMarks.find((m) => m.type === 'line')!.points[0].y;
+  const bounds = target.layout.annotations[0].label!.bounds;
+  expect(bounds.y > y || bounds.y + bounds.height < y).toBe(true);
+  expect(target.layout.marks.find((m) => m.type === 'line')!.data).toEqual([]);
+});

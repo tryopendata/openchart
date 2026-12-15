@@ -582,7 +582,9 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   // Compute annotations from spec, passing legend + mark + brand bounds as obstacles
   const obstacles = collectAnnotationObstacles({
     legend: finalLegend,
-    marks,
+    marks: chartSpec.annotations.length
+      ? (options.observationWindow?.placementMarks(marks, chartArea) ?? marks)
+      : marks,
     scales,
     dims,
     watermark,

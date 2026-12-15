@@ -9,6 +9,7 @@ import { failure, success } from './diagnostics';
 import { visibleRows } from './observations';
 import { isoDate } from './predicates';
 import type { Selection, SequenceContext, SequenceDomains, SequenceFields } from './types';
+import { clippedInterval } from './window';
 
 type Pair = [number, number];
 const xPath = 'encoding.x.scale.domain';
@@ -89,27 +90,6 @@ function yDomain(context: SequenceContext, selection: Selection, view: SequenceV
   return scales.y!.scale.domain() as Pair;
 }
 
-// Clip the segment's parameter interval to both axes. Separate overlaps
-// with x and y can happen at different points and miss the window entirely.
-function intersects(from: Pair, to: Pair, domains: SequenceDomains): boolean {
-  let enter = 0;
-  let leave = 1;
-  for (const axis of [0, 1] as const) {
-    const [lo, hi] = axis === 0 ? domains.x : domains.y;
-    const delta = to[axis] - from[axis];
-    if (delta === 0) {
-      if (from[axis] < lo || from[axis] > hi) return false;
-      continue;
-    }
-    const a = (lo - from[axis]) / delta;
-    const b = (hi - from[axis]) / delta;
-    enter = Math.max(enter, Math.min(a, b));
-    leave = Math.min(leave, Math.max(a, b));
-    if (enter > leave) return false;
-  }
-  return true;
-}
-
 function drawable(context: SequenceContext, rows: DataRow[], domains: SequenceDomains): boolean {
   const { fields, base, prepared } = context;
   const { width, height } = base.plotClip;
@@ -128,7 +108,7 @@ function drawable(context: SequenceContext, rows: DataRow[], domains: SequenceDo
         points.some((point, i) => {
           if (!i) return false;
           const prev = points[i - 1];
-          return intersects([prev.x, prev.y], [point.x, point.y], bounds);
+          return clippedInterval([prev.x, prev.y], [point.x, point.y], bounds);
         }),
       );
     };
@@ -139,7 +119,7 @@ function drawable(context: SequenceContext, rows: DataRow[], domains: SequenceDo
         segment.length = 0;
         continue;
       }
-      if (visible ? visible.has(row) : intersects(point, point, domains)) return true;
+      if (visible ? visible.has(row) : clippedInterval(point, point, domains)) return true;
       // Check crossings at the requested pixel scale using the same interpolator
       // as the renderer. A step or spline can miss a window its chord crosses.
       segment.push({
