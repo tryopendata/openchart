@@ -278,3 +278,24 @@ it('rejects an overflowing note projection without returning nonfinite coordinat
     }),
   );
 });
+
+it('clips a retained range before label placement and hides wholly offscreen anchors', () => {
+  const notes: Annotation[] = [
+    { id: 'jan', type: 'text', x: '2024-01-01', y: 51, text: 'January' },
+    { id: 'floor', type: 'refline', y: 12 },
+    { id: 'winter', type: 'range', x1: '2024-01-01', x2: '2024-02-01' },
+    { id: 'year', type: 'range', x1: '2024-01-01', x2: '2024-12-01', label: 'Year' },
+  ];
+  const result = compileTarget(context(), 'zoom', north(), zoom, notes);
+  const { layout, plotClip } = value(result);
+  expect(layout.annotations.map((n) => n.id)).toEqual(['year']);
+  const band = layout.annotations[0];
+  expect(band.rect!.x).toBeCloseTo(plotClip.x);
+  expect(band.rect!.width).toBeCloseTo(plotClip.width);
+  expect(band.label!.x).toBeCloseTo(plotClip.x + plotClip.width / 2);
+  expect(result.ok && result.warnings.map((w) => [w.code, w.path])).toEqual([
+    ['annotation-hidden', 'annotations[0]'],
+    ['annotation-hidden', 'annotations[1]'],
+    ['annotation-hidden', 'annotations[2]'],
+  ]);
+});

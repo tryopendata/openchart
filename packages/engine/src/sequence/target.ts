@@ -11,6 +11,7 @@ import type {
 import { compilePreparedChart } from '../compile/chart';
 import type { FrameCapture, InternalCompileOptions } from '../compile/internal-options';
 import { failure, success } from './diagnostics';
+import { noteWindow } from './note-window';
 import { observationWindow, visibleRows } from './observations';
 import type { Selection, SequenceContext, SequenceDomains, SequenceTarget } from './types';
 
@@ -141,10 +142,21 @@ function settledTarget(
     );
   }
   const invalid = layout.annotations.find((note) => !finiteAnnotation(note));
-  if (invalid)
+  // Hidden anchors still have to be projectable during the approach to this view.
+  const [lo, hi] = target.domains.y;
+  const overflow = annotations.findIndex((note) => {
+    const ys = note.type === 'range' ? [note.y1, note.y2] : [note.y];
+    return ys.some(
+      (y) =>
+        y !== undefined &&
+        Number.isFinite(+y) &&
+        !Number.isFinite(((+y - lo) / (hi - lo)) * clip.height),
+    );
+  });
+  if (invalid || overflow !== -1)
     return failure(
       'invalid-annotation-layout',
-      source(invalid.specIndex ?? layout.annotations.indexOf(invalid)),
+      source(invalid ? (invalid.specIndex ?? layout.annotations.indexOf(invalid)) : overflow),
       'The annotation cannot be projected to finite coordinates.',
       'Move the annotation closer to the visible scale limits.',
       id,
@@ -179,19 +191,23 @@ export function compileTarget(
       id,
     );
   }
-  const chartSpec = destinationSpec(context, selection, domains, annotations);
+  const notes = noteWindow(annotations, domains);
+  const chartSpec = destinationSpec(context, selection, domains, notes.annotations);
   const warnings: SequenceDiagnostic[] = [];
   const frameCapture: FrameCapture = {};
   const options: InternalCompileOptions = {
     ...prepared.options,
     frameCapture,
-    observationWindow: observationWindow(
-      chartSpec,
-      base.renderSpec,
-      selection,
-      color.scale.domain().map(String),
-      context.base.drawMarks,
-    ),
+    observationWindow: {
+      hiddenNotes: notes.hiddenNotes,
+      ...observationWindow(
+        chartSpec,
+        base.renderSpec,
+        selection,
+        color.scale.domain().map(String),
+        context.base.drawMarks,
+      ),
+    },
     onWarn: (message) =>
       warnings.push({
         code: 'chart-warning',

@@ -39,8 +39,8 @@ it('installs the source immediately, tracks exits and restores a clean destinati
     segment.paint(p);
     expect(Number(north.getAttribute('cy'))).toBeCloseTo(y + (end - y) * p);
     expect(textPaint(svg, exits)).toEqual([
-      ['South128', 1 - p],
-      ['West23', 1 - p],
+      ['South128', 0],
+      ['West23', 0],
     ]);
   }
   segment.dispose();
@@ -189,9 +189,9 @@ it('returns all endpoint labels within the interval and cleans up when reversed'
   for (const p of [0.75, 0.25, 1]) {
     segment.paint(p);
     expect(labels()).toEqual([
-      ['South', p],
+      ['South', p === 1 ? 1 : 0],
       ['North', 1],
-      ['West', p],
+      ['West', p === 1 ? 1 : 0],
     ]);
     expect(textPaint(svg, '[data-endpoint-key="North"] .oc-endpoint-value')).toEqual([
       ['58', Math.max(0, 2 * p - 1)],

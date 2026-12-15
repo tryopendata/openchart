@@ -13,7 +13,7 @@ Source: [OpenChart #210](https://github.com/tryopendata/openchart/issues/210) an
 
 The user approved all four phases, local merge and push of main once verified. Use Astra for implementation and review. Include a live demo on the docs site. Each stage builds on the previous tag. Check a box only after its demo, tests and review pass. Record the tag, evidence and remaining issues in the Log.
 
-- [ ] **Proof of concept (PoC) · phases 1 and 2** · `chart-sequences-phase-2`. Play the complete 10.9-second example in Ladle using the real engine and a private player. Verify the motion and seek fidelity below before settling the public API.
+- [x] **Proof of concept (PoC) · phases 1 and 2** · `chart-sequences-phase-2`. Play the complete 10.9-second example in Ladle using the real engine and a private player. Verify the motion and seek fidelity below before settling the public API.
 - [ ] **Minimum viable product (MVP) · phase 3** · `chart-sequences-phase-3`. A vanilla consumer can mount, control, replace and export a sequence through the optional binding. OpenStudio can integrate against the built packages.
 - [ ] **Public release ready · phase 4** · `chart-sequences-phase-4`. Verify the published package surface, schema, framework adapters, accessible example, documentation and bundle isolation. Complete the full review and pre-merge checks. Publishing requires a separate request.
 
@@ -302,6 +302,12 @@ Exercise the built packages from a clean consumer, including the retiming exampl
 6. Accepted. Separated manual idle, time zero, settled intro and final return by observable state and tests.
 7. Accepted. Corrected the stale race clock path in docs/codebase-map.md and distinguished multi-spec GIF export in the docs work.
 8. Accepted. Added live theme, competing driver and detached GIF regressions.
+
+### Motion review and proof
+
+- Testing / Chart sequences / Rates at `/?story=testing--chart-sequences--rates&mode=preview`. All eight Chromium and WebKit comparisons passed at 320 and 640 px, folded and long. A deliberate 5px error failed all four Chromium cases. Reviewed intro, zoom, leader, disappearing range, endpoints, Return and frame-by-frame seeks. Removed the overlap between old and new endpoint digits and delayed names that floated ahead of returning lines.
+- Accepted all three review findings. A note leaving the plot now fades near the edge, crossing bands are bounded before placement and offscreen notes keep their authored warning paths. The camera has one moving viewport. The ordinary compact fixture kept its height, so the regression uses two measured heights to demonstrate the stale destination clip. Footnotes and summary values follow the intro. All four added regressions failed before their fixes.
+- Real-speed 10.9s on Apple M3 Max. Chromium 147, 640 px, p95 frame interval 10.3 ms. WebKit 26.4, 320 px, p95 19 ms. Five series of 100 points in Chromium, p95 callback 0.90 ms and longest frame interval 16.70 ms. No interval above 33.5 ms. These are local measurements, not physical phone results. No pending API decision. Wire the optional companion into the existing mount next.
 
 ## Follow-ups
 

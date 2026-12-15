@@ -186,12 +186,19 @@ export function renderChartSVG(
   const clipTop = Math.min(layout.area.y - clipPad, mirrorHalfLabelsTop(layout.marks));
   const clipBottom = layout.area.y + layout.area.height + clipPad;
   const clipRect = createSVGElement('rect', ctx.factory);
-  setAttrs(clipRect, {
-    x: 0,
-    y: clipTop,
-    width,
-    height: clipBottom - clipTop,
-  });
+  // A sequence moves this viewport with the axes. A second, fixed clip
+  // would cut off geometry when the two layouts have different heights.
+  setAttrs(
+    clipRect,
+    opts?.plotClip
+      ? { ...opts.plotClip, 'data-oc-plot-clip': 'true' }
+      : {
+          x: 0,
+          y: clipTop,
+          width,
+          height: clipBottom - clipTop,
+        },
+  );
   clipPath.appendChild(clipRect);
   defs.appendChild(clipPath);
 
@@ -239,19 +246,7 @@ export function renderChartSVG(
     clipGroup.setAttribute('clip-path', `url(#${clipId})`);
     const clippedGroup = createSVGElement('g', ctx.factory);
     clippedGroup.setAttribute('data-oc-marks-group', 'true');
-    if (opts?.plotClip) {
-      const id = ctx.ids.next('oc-plot');
-      const viewport = createSVGElement('clipPath', ctx.factory);
-      viewport.setAttribute('id', id);
-      const rect = createSVGElement('rect', ctx.factory);
-      setAttrs(rect, { ...opts.plotClip, 'data-oc-plot-clip': 'true' });
-      viewport.appendChild(rect);
-      defs.appendChild(viewport);
-      const fixed = createSVGElement('g', ctx.factory);
-      fixed.setAttribute('clip-path', `url(#${id})`);
-      fixed.appendChild(clippedGroup);
-      clipGroup.appendChild(fixed);
-    } else clipGroup.appendChild(clippedGroup);
+    clipGroup.appendChild(clippedGroup);
     const markLabelsOverlay = renderMarks(clippedGroup, layout, { skipPoints: canvasMarks }, ctx);
     if (enterPhase) wrapStackReveals(clippedGroup, layout, ctx);
 

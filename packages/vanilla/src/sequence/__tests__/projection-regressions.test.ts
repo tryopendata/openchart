@@ -1,4 +1,5 @@
 /** Exercise actual prepared SVG pairs, including direct samples after a later frame. */
+
 import type { LineMark, SequenceSpec } from '@opendata-ai/openchart-core';
 import { prepareSequence, type SequenceTarget } from '@opendata-ai/openchart-engine';
 import { expect, it } from 'vitest';
@@ -6,16 +7,24 @@ import { rates, sequence } from '../../../../../examples/src/data/chart-sequence
 import { scene, value } from '../../../test/sequence-scenes';
 import { renderChartSVG } from '../../svg-renderer';
 import { prepareAnnotations } from '../annotations';
+import { prepareClip } from '../clip';
+import { prepareIntro } from '../intro';
 import type { MotionScene } from '../types';
 
-function custom(spec: SequenceSpec, width = 640, axisTick = 12, axes = true): MotionScene {
+function custom(
+  spec: SequenceSpec,
+  width = 640,
+  axisTick = 12,
+  axes = true,
+  height = 420,
+): MotionScene {
   const chart = rates(true);
   if (!axes && chart.mark === 'line') {
     chart.encoding.x!.axis = false;
     chart.encoding.y!.axis = false;
   }
   const plan = value(
-    prepareSequence(chart, spec, { width, height: 420, theme: { fonts: { sizes: { axisTick } } } }),
+    prepareSequence(chart, spec, { width, height, theme: { fonts: { sizes: { axisTick } } } }),
   );
   const from = value(plan.resolveStep('focus'));
   const to = value(plan.resolveStep('zoom'));
@@ -273,4 +282,72 @@ it('draws the curve from the arrow base without adding a ring or moving the tip 
   }
   frames.dispose();
   expect(group.outerHTML).toBe(before);
+});
+
+it('hides a departing January note and band at the moving left edge, including on rewind', () => {
+  const spec = sequence();
+  spec.annotations!.push(
+    { type: 'text', id: 'jan', x: '2024-01-01', y: 51, text: 'Start' },
+    { type: 'range', id: 'early', x1: '2024-01-01', x2: '2024-02-01', label: 'Winter' },
+  );
+  spec.steps[1].spec.annotations = [{ ref: 'jan' }, { ref: 'early' }];
+  spec.steps[2].spec.annotations = [];
+  const pair = custom(spec);
+  const frames = prepareAnnotations(pair);
+  const dot = pair.svg.querySelector('.oc-annotation-dot')!;
+  const band = pair.svg.querySelector('rect.oc-annotation-range')!;
+  for (const p of [0.7, 0, 0.55]) {
+    frames.paint(p);
+    expect(attr(dot, 'opacity')).toBe(p === 0 ? 1 : 0);
+    expect(attr(band, 'opacity')).toBe(p === 0 ? 1 : 0);
+    expect(attr(band, 'x')).toBeGreaterThanOrEqual(
+      pair.from.plotClip.x * (1 - p) + pair.to.plotClip.x * p - 0.01,
+    );
+  }
+  frames.dispose();
+});
+
+it('uses only the moving clip when interpolating between different plot heights', () => {
+  const spec = sequence();
+  const pair = custom(spec, 330);
+  const taller = custom(spec, 330, 12, true, 470);
+  pair.from = taller.from;
+  pair.source = taller.source;
+  expect(pair.from.plotClip.height).toBeGreaterThan(pair.to.plotClip.height);
+  const moving = prepareClip(pair);
+  moving.paint(0);
+  const mark = pair.svg.querySelector('.oc-mark-line path')!;
+  const bottom = pair.from.plotClip.y + pair.from.plotClip.height;
+  for (
+    let group = mark.closest('[clip-path]');
+    group;
+    group = group.parentElement?.closest('[clip-path]') ?? null
+  ) {
+    const rect = pair.svg.querySelector(`${group.getAttribute('clip-path')!.slice(4, -1)} rect`)!;
+    expect(attr(rect, 'y') + attr(rect, 'height')).toBeGreaterThanOrEqual(bottom - 0.01);
+  }
+  moving.dispose();
+});
+
+it('reveals a compact footnote with its marker on a seekable fade intro', () => {
+  const spec = sequence();
+  spec.annotations!.push({
+    id: 'other',
+    type: 'text',
+    x: '2024-05-01',
+    y: 45,
+    text: 'Another note',
+    priority: -1,
+  });
+  spec.steps[2].spec.annotations!.push({ ref: 'other' });
+  const { svg, to } = custom(spec, 330);
+  const foot = svg.querySelector<SVGElement>('.oc-footnotes')!;
+  const notes = svg.querySelector<SVGElement>('.oc-annotations')!;
+  const fade = prepareIntro(svg, to, 'fade');
+  for (const p of [0, 0.8, 0.2]) {
+    fade.paint(p);
+    expect([foot.style.opacity, notes.style.opacity]).toEqual([String(p), String(p)]);
+  }
+  fade.dispose();
+  expect([foot.style.opacity, notes.style.opacity]).toEqual(['', '']);
 });

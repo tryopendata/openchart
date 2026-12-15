@@ -54,6 +54,8 @@ function projectAnchor(labels: Labels, el: Element, entering: boolean, fadeAncho
   const otherY = reproject(y, own.layout.yInvert!, other.layout.yInvert!);
   const a = own.plotClip;
   const b = other.plotClip;
+  const row = !fadeAnchor && !leader ? el.parentElement : null;
+  const rowOpacity = row ? (numAttr(row, 'opacity') ?? 1) : 1;
   const margin = Math.max(1, numAttr(el, 'r') ?? 4);
   labels.samples.push((p) => {
     const t = entering ? 1 - p : p;
@@ -72,6 +74,10 @@ function projectAnchor(labels: Labels, el: Element, entering: boolean, fadeAncho
     );
     const visibility = Math.max(0, 1 - outside / margin);
     const opacity = entering ? p : 1 - p;
+    // Fade an entering or departing series name within one label row of
+    // the plot edge. Otherwise the name can precede its line by half a zoom.
+    if (row && t > 0)
+      row.setAttribute('opacity', String(rowOpacity * opacity * Math.max(0, 1 - outside / 36)));
     if (t === 0) el.removeAttribute('opacity');
     else el.setAttribute('opacity', String(visibility * (fadeAnchor ? opacity : 1)));
   });

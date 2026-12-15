@@ -76,6 +76,7 @@ export interface InternalCompileOptions extends CompileOptions {
   frameCapture?: FrameCapture;
   /** Keep the full drawing population separate from the rows available to readers. */
   observationWindow?: {
+    hiddenNotes?: ReadonlySet<number>;
     renderSpec: NormalizedChartSpec;
     spec: NormalizedChartSpec;
     marks: (drawMarks: Mark[]) => Mark[];

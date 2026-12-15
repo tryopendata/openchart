@@ -81,6 +81,31 @@ function textDelta(note: ResolvedAnnotation, own: SequenceTarget, other: Sequenc
   };
 }
 
+// The annotation layer extends into the margins so labels can clear the axes.
+// A departing anchor must still fade as it crosses the moving plot boundary.
+function viewport(own: SequenceTarget, other: SequenceTarget, t: number) {
+  const a = own.plotClip,
+    b = other.plotClip;
+  const left = mix(a.x, b.x, t),
+    top = mix(a.y, b.y, t);
+  const right = left + mix(a.width, b.width, t),
+    bottom = top + mix(a.height, b.height, t);
+  return {
+    x: (x: number) => Math.min(right, Math.max(left, x)),
+    y: (y: number) => Math.min(bottom, Math.max(top, y)),
+    visibility(x: number, y: number, x2 = x, y2 = y) {
+      const outside = Math.max(
+        left - Math.max(x, x2),
+        Math.min(x, x2) - right,
+        top - Math.max(y, y2),
+        Math.min(y, y2) - bottom,
+        0,
+      );
+      return clamp01(1 - outside / 12);
+    },
+  };
+}
+
 function bandMotion(
   group: SVGElement,
   note: ResolvedAnnotation,
@@ -123,8 +148,14 @@ function bandMotion(
         y = mix(a.y, c.y, t);
       const x2 = mix(b.x, d.x, t),
         y2 = mix(b.y, d.y, t);
-      if (rect) setAttrs(shape, { x, y, width: x2 - x, height: y2 - y });
-      else setAttrs(shape, { x1: x, y1: y, x2, y2 });
+      const clip = viewport(own, other, t);
+      const left = clip.x(x),
+        top = clip.y(y),
+        right = clip.x(x2),
+        bottom = clip.y(y2);
+      if (rect) setAttrs(shape, { x: left, y: top, width: right - left, height: bottom - top });
+      else setAttrs(shape, { x1: left, y1: top, x2: right, y2: bottom });
+      return clip.visibility(x, y, x2, y2);
     },
   };
 }
@@ -147,9 +178,12 @@ function bindNote(
   const label = note.bounds && peer?.bounds ? delta(note.bounds, peer.bounds) : movement;
   return {
     paint(t: number) {
-      const { settle, trace } = reveal?.sample(1 - t) ?? { settle: 0, trace: 1 };
-      band?.paint(t);
-      geometry(offset(movement, t), offset(label, t), settle, trace);
+      const shift = offset(movement, t);
+      const visibility =
+        band?.paint(t) ??
+        (reveal && at ? viewport(own, other, t).visibility(at.x + shift.x, at.y + shift.y) : 1);
+      const { settle, trace } = reveal?.sample((1 - t) * visibility) ?? { settle: 0, trace: 1 };
+      geometry(shift, offset(label, t), settle, trace);
     },
     dispose() {
       reveal?.dispose();

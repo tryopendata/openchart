@@ -599,6 +599,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const unplaced: number[] = [];
   let annotations: ResolvedAnnotation[] = computeAnnotations(chartSpec, {
     onUnplaced: (i) => unplaced.push(i),
+    hiddenNotes: options.observationWindow?.hiddenNotes,
     scales,
     chartArea,
     strategy,
