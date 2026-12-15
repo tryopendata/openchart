@@ -295,3 +295,19 @@ it('drops an inset view without throwing when a resize leaves no room for it', (
   map.destroy();
   container.remove();
 });
+
+it.each(['root', 'island'])('snaps invalid camera durations in the %s view', (viewId) => {
+  const container = createContainer();
+  const map = createGeoMap(container, authoredViews, { autoResize: false });
+  try {
+    const original = map.getCamera(viewId);
+    for (const duration of [Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+      map.setCamera({ ...original, k: 3 }, { viewId });
+      map.resetView({ viewId, duration });
+      expect(map.getCamera(viewId)).toEqual(original);
+    }
+  } finally {
+    map.destroy();
+    container.remove();
+  }
+});

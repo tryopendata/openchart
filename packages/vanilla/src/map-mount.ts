@@ -58,6 +58,7 @@ import {
   wireMarkNavigation,
 } from './interactions/mark-navigation';
 import {
+  animateMapCamera,
   applyMapCamera,
   cameraForTarget,
   clampMapCamera,
@@ -65,7 +66,6 @@ import {
   FOCUS_DIM_OPACITY,
   focusTargetForFeatures,
   type GeoMapCameraOptions,
-  interpolateMapCamera,
   resolveMapZoom,
 } from './map-camera';
 import { createMapHostHeight } from './map-host-height';
@@ -94,8 +94,7 @@ import type { PlaybackController } from './playback/types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import type { Camera } from './story/camera-math';
-import type { Tween } from './story/tween';
-import { createTween, easingFns, storyMotion } from './story/tween';
+import { storyMotion } from './story/tween';
 import { prepareSettledExportTheme } from './theme-style-block';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
@@ -384,7 +383,7 @@ export function createGeoMap(
   // Camera state
   let currentCamera: Camera = { cx: 0, cy: 0, k: 1 };
   let currentFocusIds: Array<string | number> | null = null;
-  let cameraTween: Tween<Camera> | null = null;
+  let cameraTween: ReturnType<typeof animateMapCamera> | null = null;
   const viewOverlays = new Map<string, { overlay: GeoLabelOverlay; affine: GeoLabelAffine }>();
   const viewCameras = createMapViewCameras(
     (viewId, cam) => {
@@ -705,8 +704,20 @@ export function createGeoMap(
         activeLeave = handleMouseLeave;
         const mouseEvent = e as MouseEvent;
         (el as SVGElement & ElementCSSInlineStyle).style.setProperty('cursor', 'pointer');
-        // Reparenting a focused SVG node drops native keyboard focus.
-        if (document.activeElement !== el) raiseMark(el, svg, '.oc-map-feature');
+        // Raising a parent region would hide its districts and steal their
+        // pointer events. Keep the outline in place for nested geography.
+        const parent = feature?.bounds;
+        const containsRegion =
+          parent &&
+          (scoped?.features ?? layout.features).some(
+            ({ bounds }) =>
+              bounds !== parent &&
+              bounds.x >= parent.x &&
+              bounds.y >= parent.y &&
+              bounds.x + bounds.width <= parent.x + parent.width &&
+              bounds.y + bounds.height <= parent.y + parent.height,
+          );
+        if (document.activeElement !== el && !containsRegion) raiseMark(el, svg, '.oc-map-feature');
         el.classList.add('oc-map-feature--hover');
         showTooltipAt(tooltipContent, mouseEvent);
         if (feature) {
@@ -968,24 +979,14 @@ export function createGeoMap(
 
   function animateCamera(target: Camera, duration: number): void {
     if (cameraTween) cameraTween.cancel();
-    cameraTween = createTween<Camera>({
-      initial: currentCamera,
-      lerp: interpolateMapCamera,
-      duration,
-      ease: easingFns.easeInOutCubic,
-      onFrame(cam) {
-        commitCamera(cam);
-      },
-      onComplete() {
-        cameraTween = null;
-        settleLabels();
-      },
+    cameraTween = animateMapCamera(currentCamera, target, duration, commitCamera, () => {
+      cameraTween = null;
+      settleLabels();
     });
-    cameraTween.to(target);
   }
 
   function driveCamera(cam: Camera, duration: number): void {
-    if (duration === 0 || prefersReducedMotion()) {
+    if (!Number.isFinite(duration) || duration <= 0 || prefersReducedMotion()) {
       cancelCameraTween();
       commitCamera(cam);
     } else {
@@ -1308,10 +1309,7 @@ export function createGeoMap(
     const focusChanged =
       focusSignature(nextFocus) !== focusSignature(currentLayout.focus) ||
       (nextFocus && nextLayout.maxZoom !== currentLayout.maxZoom);
-    const focusCamera =
-      focusChanged && (nextFocus || currentFocusIds !== null)
-        ? cameraForTarget(nextLayout, nextFocus?.target)
-        : null;
+    const focusCamera = focusChanged ? cameraForTarget(nextLayout, nextFocus?.target) : null;
     const focusIds = nextFocus ? [...nextFocus.ids] : null;
     const prevMapSize = currentLayout.mapSize;
 
@@ -1378,13 +1376,21 @@ export function createGeoMap(
       prev.mapSize.height !== currentLayout.mapSize.height ||
       focusSignature(prev.focus) !== focusSignature(currentLayout.focus)
     ) {
+      const target = cameraTween?.target;
       cancelCameraTween();
-      if (!currentFocusIds) rescaleFreeCamera(prev.mapSize);
-      // Imperative focus takes precedence over declarative focus.
-      if (currentFocusIds && currentFocusIds.length > 0) {
+      // A return to full view has no feature IDs. Finish at its destination
+      // instead of treating a frame halfway through the zoom as a reader pan.
+      if (
+        target?.k === 1 &&
+        target.cx === prev.mapSize.width / 2 &&
+        target.cy === prev.mapSize.height / 2
+      ) {
+        currentCamera = cameraForTarget(currentLayout, null);
+      } else if (!currentFocusIds) {
+        rescaleFreeCamera(prev.mapSize);
+      } else if (currentFocusIds.length > 0) {
         currentCamera = resolveCamera();
       } else if (currentLayout.focus) {
-        currentFocusIds = [...currentLayout.focus.ids];
         currentCamera = cameraForTarget(currentLayout, currentLayout.focus.target);
       }
     }
@@ -1611,7 +1617,8 @@ export function createGeoMap(
     return id;
   }
   function driveInset(viewId: string, camera: Camera, duration: number) {
-    if (prefersReducedMotion() || duration === 0) viewCameras.set(viewId, camera);
+    if (!Number.isFinite(duration) || duration <= 0 || prefersReducedMotion())
+      viewCameras.set(viewId, camera);
     else viewCameras.animate(viewId, camera, duration);
   }
   const instance: GeoMapInstance = {

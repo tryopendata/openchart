@@ -1,6 +1,6 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
-import { createContainer } from '../__test-fixtures__/dom';
+import { createAutoHeightContainer, createContainer } from '../__test-fixtures__/dom';
 import { installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { createGeoMap } from '../map-mount';
 import { renderStaticSVG } from '../static';
@@ -124,6 +124,30 @@ it('keeps the city in view through a deep zoom and its reversal', () => {
       check();
     }
     expect(instance.getCamera().k).toBeCloseTo(1);
+  } finally {
+    instance.destroy();
+    host.remove();
+    clock.restore();
+  }
+});
+
+it('finishes returning to the world if the viewport changes during the flight', () => {
+  const clock = installFrameClock();
+  let width = 640;
+  const host = createAutoHeightContainer(() => width);
+  const city = spec(250);
+  const instance = createGeoMap(host, city);
+  try {
+    instance.update({ ...city, geo: { ...city.geo, focus: null } });
+    clock.pump(330);
+    expect(instance.getCamera().k).toBeGreaterThan(1);
+    expect(instance.getCamera().k).toBeLessThan(250);
+    width = 360;
+    instance.resize();
+    clock.pump(1800);
+    const frame = instance.layout.mapSize;
+    expect(instance.getCamera()).toEqual({ cx: frame.width / 2, cy: frame.height / 2, k: 1 });
+    expect(host.querySelector('[data-oc-map-camera]')!.hasAttribute('transform')).toBe(false);
   } finally {
     instance.destroy();
     host.remove();

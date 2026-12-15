@@ -163,10 +163,7 @@ const base: GeoMapSpec = {
       type: "nominal",
       scale: { domain: groups, range: ["#d8e0e5", "#8fcacb", "#248792", "#66c0c3", "#d47728"] },
     },
-    tooltip: [
-      { field: "name", type: "nominal", title: "Place" },
-      { field: "requests", type: "quantitative", format: ",.0f", title: "311 requests" },
-    ],
+    tooltip: [{ field: "requests", type: "quantitative", format: ",.0f", title: "311 requests" }],
   },
   points: marker("Austin"),
   legend: { show: false },

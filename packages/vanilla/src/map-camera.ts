@@ -13,6 +13,7 @@ import { LINE_CASING_WIDTH } from './map-lines';
 import { numAttr } from './motion/element-tween';
 import type { Camera, CameraTarget, ViewBoxSize } from './story/camera-math';
 import { cameraTransform, FULL_VIEW, fitTarget, interpolateCamera } from './story/camera-math';
+import { createTween, easingFns } from './story/tween';
 
 export type { Camera } from './story/camera-math';
 
@@ -25,7 +26,7 @@ export const MAX_ANIMATED_FLOW_LINES = 60;
 export interface GeoMapCameraOptions {
   /** Explicit camera scope for an authored inset or the root view. */
   viewId?: string;
-  /** Transition duration in ms. 0 snaps instantly. Default 600. */
+  /** Transition duration in ms. Nonpositive or nonfinite values snap instantly. Default 600. */
   duration?: number;
   /** Padding in map-local units around the target. Default 16. */
   padding?: number;
@@ -79,13 +80,48 @@ export function cameraForTarget(
 /** On a deep flight, interpolate the edges of the visible rectangle. With a
  * linear pan and exponential zoom, the destination leaves the screen mid-flight.
  * The viewport width is proportional to 1/k, so use that for pan progress. */
-export function interpolateMapCamera(a: Camera, b: Camera, t: number): Camera {
+function interpolateMapCamera(a: Camera, b: Camera, t: number): Camera {
   if (t <= 0) return a;
   if (t >= 1) return b;
   const camera = interpolateCamera(a, b, t);
   if (Math.max(a.k, b.k) <= 40 || Math.abs(a.k / b.k - 1) < 1e-6) return camera;
   const pan = (1 / camera.k - 1 / a.k) / (1 / b.k - 1 / a.k);
   return { cx: a.cx + (b.cx - a.cx) * pan, cy: a.cy + (b.cy - a.cy) * pan, k: camera.k };
+}
+
+/** One owner for the frame loop and its temporary motion-preference listener. */
+export function animateMapCamera(
+  initial: Camera,
+  target: Camera,
+  duration: number,
+  onFrame: (camera: Camera) => void,
+  onComplete: () => void,
+) {
+  const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const finish = () => {
+    if (media?.matches) tween.to(target, { snap: true });
+  };
+  const detach = () => media?.removeEventListener?.('change', finish);
+  const tween = createTween({
+    initial,
+    lerp: interpolateMapCamera,
+    duration,
+    ease: easingFns.easeInOutCubic,
+    onFrame,
+    onComplete() {
+      detach();
+      onComplete();
+    },
+  });
+  media?.addEventListener?.('change', finish);
+  tween.to(target);
+  return {
+    target,
+    cancel() {
+      detach();
+      tween.cancel();
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

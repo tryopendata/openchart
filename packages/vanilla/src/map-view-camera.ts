@@ -1,12 +1,11 @@
 import type { GeoViewLayout } from '@opendata-ai/openchart-core';
-import { cameraForTarget, interpolateMapCamera } from './map-camera';
+import { animateMapCamera, cameraForTarget } from './map-camera';
 import type { Camera, CameraTarget } from './story/camera-math';
-import { createTween, easingFns, type Tween } from './story/tween';
 
 interface ViewState {
   view: GeoViewLayout;
   camera: Camera;
-  tween?: Tween<Camera>;
+  tween?: ReturnType<typeof animateMapCamera>;
   settleFrame?: number;
 }
 export function cameraForGeoView(
@@ -108,21 +107,19 @@ export function createMapViewCameras(
       const state = get(id);
       state.tween?.cancel();
       cancelSettle(state);
-      state.tween = createTween({
-        initial: state.camera,
-        lerp: interpolateMapCamera,
+      state.tween = animateMapCamera(
+        state.camera,
+        camera,
         duration,
-        ease: easingFns.easeInOutCubic,
-        onFrame(next) {
+        (next) => {
           state.camera = next;
           onFrame(id, { ...next });
         },
-        onComplete() {
+        () => {
           state.tween = undefined;
           onSettle(id);
         },
-      });
-      state.tween.to(camera);
+      );
     },
     settle(id: string) {
       const state = get(id);

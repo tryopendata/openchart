@@ -573,6 +573,30 @@ describe('GeoMap reader zoom (geo.zoom)', () => {
     inst.destroy();
   });
 
+  it('keeps a reader zoom until the author removes the focus', () => {
+    mockReducedMotion();
+    const base = zoomSpec({ maxZoom: 512, controls: false });
+    const city = { ...base, geo: { ...base.geo, focus: { features: ['36'], padding: 0 } } };
+    const inst = createGeoMap(container, city, { autoResize: false });
+    try {
+      const start = inst.getCamera();
+      wheel(container.querySelector('svg')!, { deltaY: 100, ctrlKey: true, ...mapCenter(inst) });
+      const reader = inst.getCamera();
+      expect(reader.k).toBeGreaterThan(1);
+      expect(reader.k).toBeLessThan(start.k);
+      inst.resize();
+      expect(inst.getCamera()).toEqual(reader);
+      inst.update(base);
+      const { width, height } = inst.layout.mapSize;
+      expect(inst.getCamera()).toEqual({ cx: width / 2, cy: height / 2, k: 1 });
+      expect(container.querySelector('[data-oc-map-camera]')!.hasAttribute('transform')).toBe(
+        false,
+      );
+    } finally {
+      inst.destroy();
+    }
+  });
+
   it('keeps the reader view across a data update and survives re-render focus', () => {
     const inst = createGeoMap(container, zoomSpec(), { autoResize: false });
     const svg = container.querySelector('svg')!;

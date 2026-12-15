@@ -191,7 +191,16 @@ function mountMapDemo(
     update(next: VizSpec) {
       if (!isGeoMapSpec(next))
         throw new DemoMountError("A map demo can only update to a map spec.");
+      const previous = map.layout.focus;
       map.update(withoutWatermark(next));
+      // A state button is an explicit request to restore the authored view,
+      // even when a reader has moved the camera within the same state.
+      const focus = map.layout.focus;
+      if (next.geo.zoom && JSON.stringify(previous) === JSON.stringify(focus)) {
+        if (focus?.ids.length)
+          map.zoomTo(focus.ids, { padding: focus.target.padding, viewId: "root" });
+        else if (!focus) map.resetView();
+      }
     },
   };
 }
