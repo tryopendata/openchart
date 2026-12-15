@@ -1,42 +1,99 @@
 /** Connect a prepared companion to one live chart. */
-
-import { type SequenceBinding, sequenceKey } from './bridge';
+import type { SequenceResult } from '@opendata-ai/openchart-core';
+import type { PreparedSequence } from '@opendata-ai/openchart-engine';
+import {
+  type ChartSequenceController,
+  type SequenceBinding,
+  type SequenceHost,
+  type SequenceSession,
+  sequenceKey,
+} from './bridge';
 import { exportTargetSVG } from './export';
-import { createSequencePlayer } from './player';
+import { createSequencePlayer, disposed, playbackDisabled } from './player';
 import { prepareSequenceScene } from './preflight';
 import { sequenceFrames } from './render';
+import type { SequencePlayer } from './types';
+import { SequenceVisibility } from './visibility';
 
 /** Bind portable JSON to a chart. The base and final viewport are supplied by the mount. */
 export function chartSequence(input: unknown): SequenceBinding {
   return {
     [sequenceKey]: {
       stage: (base, options) => prepareSequenceScene(base, input, options),
-      attach(host, plan) {
-        const player = createSequencePlayer(plan, sequenceFrames(plan, host.install), {
-          canPlay: host.canPlay,
-        });
-        const controller = {
-          play: () => player.play(),
-          pause: () => player.pause(),
-          replay: () => player.replay(),
-          seek: (ms: number) => player.seek(ms),
-          goTo: (id: string) => player.goTo(id),
-          showBase: () => player.showBase(),
-          subscribe: player.subscribe,
-          exportSVG(id: string) {
-            const target = plan.resolveStep(id);
-            return target.ok ? exportTargetSVG(host.container, plan, target.value) : target;
-          },
-        };
-        return {
-          controller,
-          destroy: () => player.destroy(),
-          rebind(next) {
-            plan = next;
-            player.rebind(next, sequenceFrames(next, host.install));
-          },
-        };
-      },
+      attach: (host, plan) => new Session(host, plan),
     },
   };
+}
+
+class Session implements SequenceSession {
+  private player: SequencePlayer;
+  private visibility: SequenceVisibility;
+  private destroyed = false;
+
+  constructor(
+    private host: SequenceHost,
+    private plan: PreparedSequence,
+  ) {
+    this.player = createSequencePlayer(plan, sequenceFrames(plan, host.install), {
+      canPlay: this.canPlay,
+    });
+    this.visibility = new SequenceVisibility(
+      host,
+      this.player,
+      plan.schedule.start === 'visible' && plan.motion && host.canPlay(),
+    );
+  }
+
+  private canPlay = () => this.host.canPlay() && this.host.container.isConnected;
+
+  private manual(command: SequenceResult<void>) {
+    if (command.ok) this.visibility.cancelStart();
+    return command;
+  }
+
+  private navigate(command: () => SequenceResult<void>) {
+    if (this.destroyed) return disposed();
+    if (!this.canPlay()) return playbackDisabled();
+    return this.manual(command());
+  }
+
+  readonly controller: ChartSequenceController = {
+    play: () => this.manual(this.player.play()),
+    pause: () => this.manual(this.player.pause()),
+    replay: () => this.manual(this.player.replay()),
+    seek: (ms) => this.navigate(() => this.player.seek(ms)),
+    goTo: (id) => this.navigate(() => this.player.goTo(id)),
+    showBase: () => this.manual(this.player.showBase()),
+    subscribe: (listener) => {
+      if (this.destroyed) return () => {};
+      if (typeof listener === 'function') return this.player.subscribe(listener);
+      this.host.report({
+        code: 'invalid-listener',
+        path: 'subscribe',
+        message: 'The sequence listener must be a function.',
+        suggestion: 'Pass a callback that receives the current sequence state.',
+      });
+      return () => {};
+    },
+    exportSVG: (id) => {
+      if (this.destroyed) return disposed();
+      const target = this.plan.resolveStep(id);
+      return target.ok ? exportTargetSVG(this.host.container, this.plan, target.value) : target;
+    },
+  };
+
+  destroy = () => {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.visibility.destroy();
+    this.player.destroy();
+  };
+
+  rebind(plan: PreparedSequence) {
+    if (this.destroyed) return;
+    this.plan = plan;
+    if (!plan.motion) this.visibility.cancelStart();
+    this.player.rebind(plan, sequenceFrames(plan, this.host.install));
+    this.visibility.check();
+  }
 }
