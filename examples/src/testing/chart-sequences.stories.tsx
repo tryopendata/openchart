@@ -1,8 +1,8 @@
 /** The reference sequence, with one controllable clock and repeatable viewport fixtures. */
 import type { Story } from '@ladle/react';
-import { prepareSequence } from '@opendata-ai/openchart-engine';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createSequencePlayer } from '../../../packages/vanilla/src/sequence/player';
+import { prepareSequenceScene } from '../../../packages/vanilla/src/sequence/preflight';
 import { movingLayout, sequenceFrames } from '../../../packages/vanilla/src/sequence/render';
 import type { SequenceController } from '../../../packages/vanilla/src/sequence/types';
 import { renderChartSVG } from '../../../packages/vanilla/src/svg-renderer';
@@ -28,7 +28,7 @@ function SequenceExample() {
   const [long, setLong] = useState(false);
   useLayoutEffect(() => {
     const host = container.current!;
-    const result = prepareSequence(
+    const result = prepareSequenceScene(
       rates(long),
       { ...sequence(), start: 'manual' },
       { width, height: 420 },

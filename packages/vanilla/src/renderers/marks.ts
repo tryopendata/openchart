@@ -502,6 +502,13 @@ const markRenderers: Record<string, MarkRenderer<Mark>> = {
   tick: renderTickMark as MarkRenderer<Mark>,
 };
 
+/** The sequence painter relies on the built-in path, key and point structure. */
+export function hasSequenceRenderer(type: 'line' | 'point'): boolean {
+  return type === 'line'
+    ? markRenderers.line === renderLineMark
+    : markRenderers.point === renderPointMark;
+}
+
 /** Mark provenance belongs to the geometry, never the label wrapper. */
 function stampMarkMetadata(mark: Mark, el: SVGElement, ctx: RenderContext): void {
   if (mark.aria?.decorative || !mark.markType) return;
