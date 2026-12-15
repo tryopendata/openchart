@@ -11,9 +11,10 @@ export function failure(
   message: string,
   suggestion: string,
   stepId?: string,
+  cause?: unknown,
 ): Extract<SequenceResult<never>, { ok: false }> {
-  return {
-    ok: false,
-    diagnostics: [{ code, path, message, suggestion, ...(stepId === undefined ? {} : { stepId }) }],
-  };
+  const problem: SequenceDiagnostic = { code, path, message, suggestion };
+  if (stepId !== undefined) problem.stepId = stepId;
+  if (cause !== undefined) Object.defineProperty(problem, 'cause', { value: cause });
+  return { ok: false, diagnostics: [problem] };
 }

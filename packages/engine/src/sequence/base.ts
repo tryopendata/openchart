@@ -61,13 +61,13 @@ export function prepareBase(
         ok: false,
         diagnostics: invalid.map((e) => ({
           ...e,
-          path: 'base' + e.path,
+          path: `base${e.path}`,
           suggestion: e.suggestion ?? 'Check the base mark.',
         })),
       };
     const prepared = prepareChartSpec(base, {
       ...options,
-      renderer: 'svg',
+      renderer: options.renderer === 'svg' ? 'svg' : 'auto',
       onWarn: (message) =>
         warnings.push({
           code: 'chart-warning',
@@ -114,8 +114,11 @@ export function prepareBase(
     if (
       !rows?.length ||
       !layout.marks.length ||
-      xi.bottomData <= xi.topData ||
-      yi.bottomData <= yi.topData
+      ![xi, yi].every((axis) => {
+        const span = axis.bottomData - axis.topData;
+        const range = Math.abs(axis.bottomPixel - axis.topPixel);
+        return Number.isFinite(span) && span > 0 && Number.isFinite(range) && range > 0;
+      })
     )
       return failure(
         'empty-chart',
@@ -124,7 +127,34 @@ export function prepareBase(
         'Provide finite observations on distinct dates.',
       );
     const fields = { x: x.field, y: y.field, color: color.field };
-    const series = [...new Set(rows.map((row) => String(row[fields.color])))];
+    if (layout.markRenderMode === 'canvas' || layout.youDrawIt || layout.seriesSearch)
+      return failure(
+        'unsupported-layout',
+        'base',
+        'This layout has a competing renderer or interactive overlay.',
+        'Use a plain SVG line panel.',
+      );
+    const identities = new Map<string, unknown>();
+    for (const row of rows) {
+      const value = row[fields.color];
+      const name = String(value);
+      if (
+        !(
+          typeof value === 'boolean' ||
+          Number.isFinite(value) ||
+          (typeof value === 'string' && value.trim())
+        ) ||
+        (identities.has(name) && identities.get(name) !== value)
+      )
+        return failure(
+          'invalid-series',
+          'base.encoding.color.field',
+          'The color field needs distinct, nonempty series names.',
+          'Use a string, finite number or boolean for every series and avoid names that stringify alike.',
+        );
+      identities.set(name, value);
+    }
+    const series = [...identities.keys()];
     const target: SequenceTarget = {
       id: null,
       series,
@@ -164,6 +194,8 @@ export function prepareBase(
       'base',
       cause instanceof Error ? cause.message : 'Could not compile the base chart.',
       'Correct the base chart before adding a sequence.',
+      undefined,
+      cause,
     );
   }
 }

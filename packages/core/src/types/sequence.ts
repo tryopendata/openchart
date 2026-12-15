@@ -59,6 +59,8 @@ export interface SequenceDiagnostic {
   stepId?: string;
   message: string;
   suggestion: string;
+  /** Original exception on unexpected compiler failures. Omitted from JSON logs. */
+  cause?: unknown;
 }
 /** Preparation never hands back partially playable plans. */
 export type SequenceResult<T> =
