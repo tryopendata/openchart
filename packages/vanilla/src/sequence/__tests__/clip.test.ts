@@ -29,10 +29,25 @@ it('reveals the entire gapped stroke through one edge without changing path pain
   const draw = prepareIntro(svg, to, 'draw');
   for (const p of [0, 0.8, 0.2]) {
     draw.paint(p);
-    expect(Number(plotRect(svg).getAttribute('width'))).toBeCloseTo(to.plotClip.width * p, 4);
+    expect(Number(plotRect(svg).getAttribute('width'))).toBeCloseTo(
+      (to.plotClip.width * p) / 0.94,
+      4,
+    );
     expect(svg.querySelector<SVGElement>('.oc-endpoint-labels')!.style.opacity).toBe('0');
     expect(svg.querySelector('.oc-mark-line path')!.outerHTML).toBe(d);
   }
   draw.dispose();
   expect(svg.querySelector<SVGElement>('.oc-endpoint-labels')!.style.opacity).toBe('');
+});
+
+it('finishes the line before showing the endpoint rings and label column', () => {
+  const { svg, to } = scene('intro', 'intro');
+  const draw = prepareIntro(svg, to, 'draw');
+  draw.paint(0.96);
+  const width = Number(plotRect(svg).getAttribute('width'));
+  const opacity = Number(svg.querySelector<SVGElement>('.oc-endpoint-labels')!.style.opacity);
+  expect(width).toBeCloseTo(to.plotClip.width, 3);
+  expect(opacity).toBeGreaterThan(0);
+  expect(opacity).toBeLessThan(1);
+  draw.dispose();
 });

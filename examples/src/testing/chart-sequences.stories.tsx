@@ -71,7 +71,7 @@ function SequenceExample() {
       style={{
         width,
         maxWidth: '100%',
-        margin: '24px auto',
+        margin: '56px auto 24px',
         fontFamily: 'system-ui',
         fontVariantNumeric: 'tabular-nums',
       }}

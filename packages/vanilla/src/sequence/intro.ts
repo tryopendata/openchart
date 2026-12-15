@@ -15,13 +15,14 @@ export function prepareIntro(
   );
   const marks = svg.querySelector<SVGElement>('[data-oc-marks-group]')!;
   const draw = style === 'draw';
+  const lineEnd = 0.94;
   return {
     paint(p) {
-      if (draw) rect.setAttribute('width', String(width * p));
+      if (draw) rect.setAttribute('width', String(width * Math.min(1, p / lineEnd)));
       else marks.style.opacity = String(p);
-      // A short overlap at the leading edge keeps the final label legible as the stroke lands.
+      // The ring must never float ahead of the drawing edge.
       for (const label of labels)
-        label.style.opacity = String(draw ? Math.max(0, (p - 0.94) / 0.06) : p);
+        label.style.opacity = String(draw ? Math.max(0, (p - lineEnd) / (1 - lineEnd)) : p);
     },
     dispose() {
       rect.setAttribute('width', String(width));
