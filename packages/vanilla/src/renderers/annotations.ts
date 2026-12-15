@@ -1,10 +1,15 @@
-import { syncNoteTargetGeometry } from '../a11y/graphic-root';
+import { findNoteTarget, syncNoteTargetGeometry } from '../a11y/graphic-root';
 import { createRenderContext, type RenderContext } from '../render-context';
 /**
  * Annotation rendering: range rects, reference lines, labels with connectors.
  */
 
-import type { ChartLayout, Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
+import type {
+  ChartLayout,
+  Point,
+  ResolvedAnnotation,
+  ResolvedLabel,
+} from '@opendata-ai/openchart-core';
 import {
   ARROWHEAD_LENGTH,
   automaticControlPoint,
@@ -13,12 +18,22 @@ import {
   DEFAULT_ANNOTATION_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
   parseAnnotationSpans,
+  refreshConnector,
 } from '@opendata-ai/openchart-engine';
 import { resolvedSurface } from '../theme-tokens';
 import { applyKnockoutHalo, applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
 /** Stroke width shared by every connector voice except the drop-line hairline. */
 const CONNECTOR_STROKE_WIDTH = 1.25;
+
+function arrowPoints(tip: Point, dx: number, dy: number): string {
+  const head = computeArrowheadPoints(tip.x, tip.y, dx, dy);
+  return [
+    `${head.baseLeft.x},${head.baseLeft.y}`,
+    `${head.tip.x},${head.tip.y}`,
+    `${head.baseRight.x},${head.baseRight.y}`,
+  ].join(' ');
+}
 
 /**
  * Render an open-V arrowhead at the given tip with tangent direction. A stroked
@@ -33,7 +48,6 @@ function renderArrowhead(
   stroke: string,
   ctx: RenderContext = createRenderContext(),
 ): void {
-  const head = computeArrowheadPoints(tipX, tipY, tangentX, tangentY);
   const arrow = createSVGElement('polyline', ctx.factory);
   // `oc-annotation-arrowhead` is what edit mode selects on to find the tip. Both
   // the straight and the curved connector draw their head through here, and both
@@ -42,11 +56,7 @@ function renderArrowhead(
   // and rely on no other polyline existing in the group.
   arrow.setAttribute('class', 'oc-annotation-connector oc-annotation-arrowhead');
   setAttrs(arrow, {
-    points: [
-      `${head.baseLeft.x},${head.baseLeft.y}`,
-      `${head.tip.x},${head.tip.y}`,
-      `${head.baseRight.x},${head.baseRight.y}`,
-    ].join(' '),
+    points: arrowPoints({ x: tipX, y: tipY }, tangentX, tangentY),
     fill: 'none',
     stroke,
     'stroke-width': CONNECTOR_STROKE_WIDTH,
@@ -487,4 +497,83 @@ export function updateAnnotationGeometry(
   for (const handle of [...group.querySelectorAll('.oc-connector-handle, .oc-anchor-handle')])
     group.appendChild(handle);
   syncNoteTargetGeometry(group);
+}
+
+type Connector = NonNullable<ResolvedLabel['connector']>;
+
+function along(a: Point, b: Point, t: number): Point {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+/** Keep the data end of the line or quadratic, including its tangent at the arrow. */
+function traceConnector(el: SVGElement, arrow: SVGElement | null, c: Connector, reveal: number) {
+  const { from, to, control } = c;
+  const dx = to.x - (control ?? from).x;
+  const dy = to.y - (control ?? from).y;
+  const inset = arrow ? ARROWHEAD_LENGTH / (Math.hypot(dx, dy) || 1) : 0;
+  const end = { x: to.x - dx * inset, y: to.y - dy * inset };
+  arrow?.setAttribute('points', arrowPoints(to, dx, dy));
+  if (control) {
+    // Split the quadratic instead of replacing any authored dash pattern.
+    const bend = along(end, control, reveal);
+    const start = along(bend, along(control, from, reveal), reveal);
+    el.setAttribute('d', `M ${start.x} ${start.y} Q ${bend.x} ${bend.y} ${end.x} ${end.y}`);
+  } else {
+    const start = along(end, from, reveal);
+    setAttrs(el, { x1: start.x, y1: start.y, x2: end.x, y2: end.y });
+  }
+}
+
+/** Cache the positional attributes without rebuilding rich text or touching its style. */
+function bindLabel(group: SVGElement) {
+  const parts = Array.from(
+    group.querySelectorAll<SVGElement>(
+      '.oc-annotation-label, .oc-annotation-subtitle, .oc-annotation-bg, tspan[x]',
+    ),
+    (el) => ({
+      el,
+      x: Number(el.getAttribute('x')),
+      y: el.hasAttribute('y') ? Number(el.getAttribute('y')) : undefined,
+    }),
+  );
+  return (dx: number, dy: number) => {
+    for (const { el, x, y } of parts) {
+      el.setAttribute('x', String(x + dx));
+      if (y !== undefined) el.setAttribute('y', String(y + dy));
+    }
+  };
+}
+
+/** Bind a fixed note shape once. Offsets are relative to its canonical SVG, in pixels. */
+export function bindAnnotationGeometry(group: SVGElement, note: ResolvedAnnotation) {
+  const moveLabel = bindLabel(group);
+  const marker = group.querySelector<SVGElement>(
+    '.oc-annotation-dot, .oc-annotation-footnote-marker',
+  );
+  const number = group.querySelector<SVGElement>('.oc-annotation-footnote-number');
+  const hit = findNoteTarget(group)?.querySelector<SVGElement>('.oc-note-hit');
+  const cx = Number(marker?.getAttribute('cx'));
+  const cy = Number(marker?.getAttribute('cy'));
+  const line = group.querySelector<SVGElement>(
+    'line.oc-annotation-connector,path.oc-annotation-connector',
+  );
+  const arrow = group.querySelector<SVGElement>('.oc-annotation-arrowhead');
+  const c = note.label?.connector;
+  const { bounds, dot } = note;
+  const clearance = dot ? dot.radius + dot.strokeWidth / 2 : 0;
+  return (anchor: Point, label: Point, settle: number, reveal: number) => {
+    moveLabel(label.x, label.y);
+    if (marker) {
+      const x = cx + anchor.x;
+      const y = cy + anchor.y;
+      setAttrs(marker, { cx: x, cy: y });
+      if (hit) setAttrs(hit, { cx: x, cy: y });
+      if (number) setAttrs(number, { x, y });
+    }
+    if (!line || !c?.endpoint || !bounds) return;
+    const endpoint = { x: c.endpoint.x + anchor.x, y: c.endpoint.y + anchor.y };
+    const box = { ...bounds, x: bounds.x + label.x, y: bounds.y + label.y + settle };
+    const rebuilt = refreshConnector({ ...c, endpoint }, box, clearance, true);
+    if (rebuilt) traceConnector(line, arrow, rebuilt, reveal);
+  };
 }
