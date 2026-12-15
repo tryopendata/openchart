@@ -44,7 +44,21 @@
             "style",
             "durationMs"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "style": {
+                "const": "none"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "durationMs": {
+                "const": 0
+              }
+            }
+          }
         },
         "annotations": {
           "type": "array",
@@ -64,7 +78,33 @@
         "steps"
       ],
       "additionalProperties": false,
-      "description": "A timed companion to a chart. This can be saved separately from ordinary animation settings."
+      "description": "A timed companion to a chart. This can be saved separately from ordinary animation settings.",
+      "anyOf": [
+        {
+          "properties": {
+            "steps": {
+              "type": "array",
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "intro"
+          ],
+          "properties": {
+            "intro": {
+              "type": "object",
+              "properties": {
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "SequenceViewSpec": {
       "type": "object",
@@ -1016,6 +1056,9 @@
       "properties": {
         "id": {
           "type": "string",
+          "not": {
+            "const": "intro"
+          },
           "pattern": "\\S"
         },
         "name": {

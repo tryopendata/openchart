@@ -114,6 +114,17 @@ it('rejects unsupported discriminators and misplaced chart or playback keys', ()
   ]);
 });
 
+it('distinguishes an opening alone from an empty timeline and reserves its ID', () => {
+  expect(accepts({ version: 1, steps: [], intro: { style: 'draw', durationMs: 1 } })).toBe(true);
+  expect(accepts({ ...base, intro: { style: 'none', durationMs: 0 } })).toBe(true);
+  expectRejected([
+    { version: 1, steps: [] },
+    { version: 1, steps: [], intro: { style: 'draw', durationMs: 0 } },
+    { ...base, intro: { style: 'none', durationMs: 120 } },
+    { ...base, steps: [{ ...step, id: 'intro' }] },
+  ]);
+});
+
 it('requires whole nonnegative safe milliseconds and nonblank step identifiers and names', () => {
   expectRejected([
     { ...base, intro: { style: 'fade' } },
@@ -150,6 +161,7 @@ it('requires complete, unambiguous coordinates and an ID on each note', () => {
   const notes = [
     { type: 'text', text: 'April', ...position },
     { ...note, ...position, id: '' },
+    { ...note, ...position, text: ' ' },
     { ...note, ...position, point: north },
     { ...note, x: position.x },
     { id: 'target', type: 'refline' },

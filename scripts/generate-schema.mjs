@@ -137,6 +137,18 @@ function constrainSequence(schema) {
   const defs = schema.definitions;
   const step = defs.SequenceStep.properties;
   const intro = defs.SequenceSpec.properties.intro.properties;
+  step.id.not = { const: 'intro' };
+  defs.SequenceSpec.properties.intro.if = { properties: { style: { const: 'none' } } };
+  defs.SequenceSpec.properties.intro.then = { properties: { durationMs: { const: 0 } } };
+  defs.SequenceSpec.anyOf = [
+    { properties: { steps: { type: 'array', minItems: 1 } } },
+    {
+      required: ['intro'],
+      properties: {
+        intro: { type: 'object', properties: { durationMs: { type: 'integer', minimum: 1 } } },
+      },
+    },
+  ];
   const milliseconds = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
   for (const field of [intro.durationMs, step.atMs, step.durationMs]) {
     Object.assign(field, milliseconds);
