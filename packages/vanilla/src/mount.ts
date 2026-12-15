@@ -1049,6 +1049,7 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   const instance: ChartInstance = {
+    sequence: null,
     setInteraction,
     getInteraction: () => interaction,
     setPlacementTool(tool) {

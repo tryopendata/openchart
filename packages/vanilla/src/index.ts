@@ -154,6 +154,14 @@ export { observeResize } from './resize-observer';
 export type { SankeyInstance, SankeyMountOptions } from './sankey-mount';
 // Sankey mount API
 export { createSankey } from './sankey-mount';
+export type {
+  ChartSequenceController,
+  SequenceBinding,
+  SequenceDiagnostic,
+  SequenceResult,
+  SequenceSnapshot,
+  SequenceSpec,
+} from './sequence';
 // SVG renderer (for advanced usage / custom rendering)
 export { registerMarkRenderer, renderChartSVG } from './svg-renderer';
 export type { KeyboardNavOptions } from './table-keyboard';

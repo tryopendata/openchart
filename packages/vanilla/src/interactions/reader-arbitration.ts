@@ -6,6 +6,8 @@ export type ReaderHostEvent = {
 export interface ReaderInteractionHost {
   suspendNavigation(): () => void;
   isEditing(): boolean;
+  /** Sequence views allow inspection only while settled. */
+  sequenceMode?(): 'moving' | 'settled' | undefined;
   getSpec?(): ChartSpec | LayerSpec | GeoMapSpec;
   subscribe(listener: (event: ReaderHostEvent) => void): () => void;
 }

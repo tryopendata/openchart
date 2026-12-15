@@ -7,6 +7,7 @@ export default defineConfig({
     'src/index.ts',
     'src/static.ts',
     'src/static-png-entry.ts',
+    'src/sequence/index.ts',
     'src/story/index.ts',
     'src/export-gif.ts',
     'src/graph-3d/index.ts',

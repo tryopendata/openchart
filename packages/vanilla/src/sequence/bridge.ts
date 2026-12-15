@@ -1,0 +1,42 @@
+/** The ordinary mount knows only this opaque opt-in contract. The factory lives in /sequence. */
+import type {
+  ChartSpec,
+  CompileOptions,
+  LayerSpec,
+  SequenceDiagnostic,
+  SequenceResult,
+} from '@opendata-ai/openchart-core';
+import type { PreparedSequence } from '@opendata-ai/openchart-engine';
+import type { InstallView, SequenceController } from './types';
+
+/** Only the subpath's factory can supply a binding. */
+export const sequenceKey = Symbol('OpenChart sequence');
+
+/** An opaque companion for createChart and chart.update. */
+export interface SequenceBinding {
+  readonly [sequenceKey]: {
+    stage(base: ChartSpec | LayerSpec, options: CompileOptions): SequenceResult<PreparedSequence>;
+    attach(host: SequenceHost, plan: PreparedSequence): SequenceSession;
+  };
+}
+
+/** Everything supplied by the chart that owns this session. */
+export interface SequenceHost {
+  container: HTMLElement;
+  install: InstallView;
+  canPlay(): boolean;
+  report(problem: SequenceDiagnostic): void;
+}
+
+/** Commands exposed on chart.sequence. */
+export interface ChartSequenceController extends SequenceController {
+  /** Render a settled destination without moving the playhead. */
+  exportSVG(id: string): SequenceResult<string>;
+}
+
+/** Private lifetime of an accepted binding. */
+export interface SequenceSession {
+  controller: ChartSequenceController;
+  rebind(plan: PreparedSequence): void;
+  destroy(): void;
+}
