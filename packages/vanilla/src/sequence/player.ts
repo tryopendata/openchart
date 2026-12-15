@@ -17,12 +17,23 @@ function success(): Command {
   return { ok: true, value: undefined, warnings: [] };
 }
 
-function refused(code: string, path: string, message: string, suggestion: string): Command {
-  return { ok: false, diagnostics: [{ code, path, message, suggestion }] };
+function refused(code: string, path: string, message: string, suggestion: string) {
+  return { ok: false as const, diagnostics: [{ code, path, message, suggestion }] };
 }
 
-function disposed(): Command {
+/** Reject calls through a controller retained after replacement or teardown. */
+export function disposed() {
   return refused('disposed', 'sequence', 'This player was destroyed.', 'Use the current player.');
+}
+
+/** Navigation and playback must both respect the chart's interaction mode. */
+export function playbackDisabled() {
+  return refused(
+    'play-disabled',
+    'play',
+    'The host has disabled playback.',
+    'Leave edit mode and try again.',
+  );
 }
 
 class Player implements SequencePlayer {
@@ -69,6 +80,10 @@ class Player implements SequencePlayer {
     this.pending = this.scheduler.request((now) => {
       if (generation !== this.generation) return;
       this.pending = undefined;
+      if (this.options.canPlay && !this.options.canPlay()) {
+        this.pause();
+        return;
+      }
       // Subtract the timestamps first so the anchor frame cannot round up into a cut.
       this.anchor ??= { now, timeMs: this.state.timeMs };
       const timeMs = this.anchor.timeMs + (now - this.anchor.now);
@@ -114,13 +129,7 @@ class Player implements SequencePlayer {
 
   private start(replay: boolean): Command {
     if (this.destroyed) return disposed();
-    if (this.options.canPlay && !this.options.canPlay())
-      return refused(
-        'play-disabled',
-        'play',
-        'The host has disabled playback.',
-        'Leave edit mode and try again.',
-      );
+    if (this.options.canPlay && !this.options.canPlay()) return playbackDisabled();
     if (!this.motion && !replay)
       return refused(
         'motion-disabled',
