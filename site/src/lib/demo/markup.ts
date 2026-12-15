@@ -89,6 +89,7 @@ export const DEMO_ATTR = {
   /** On the `<li>` of the story step the chart shows now, "true"; the others carry "false" once the story runs. */
   storyCurrent: "data-demo-story-current",
   /** On the Replay button. */
+  sequence: "data-demo-sequence",
   replay: "data-demo-replay",
   /** On each download button, holding its format ("svg", "png" or "csv"). */
   exportFormat: "data-demo-export",

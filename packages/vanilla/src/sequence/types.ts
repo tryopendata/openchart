@@ -39,6 +39,7 @@ export interface SequenceController {
 }
 export interface SequencePlayer extends SequenceController {
   getState(): SequenceSnapshot;
+  suspend(): void;
   setMotion(enabled: boolean): void;
   rebind(plan: PreparedSequence, frames: FrameSink): void;
   destroy(): void;

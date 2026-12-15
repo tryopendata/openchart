@@ -229,6 +229,26 @@
     @apply flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1;
   }
 
+  .demo-sequence {
+    @apply pt-2;
+  }
+
+  .demo-sequence .demo-controls-row {
+    @apply gap-1.5;
+  }
+
+  .demo-sequence input {
+    @apply min-w-24 flex-1 cursor-pointer accent-ink;
+  }
+
+  .demo-sequence output {
+    @apply min-w-24 text-right text-sm text-ink-2 tabular-nums;
+  }
+
+  .demo-sequence [role="status"] {
+    @apply min-h-12 px-4 py-2 text-sm text-muted;
+  }
+
   .demo-states,
   .demo-actions {
     @apply flex flex-wrap items-center gap-1.5;
@@ -341,6 +361,7 @@
     visibility: hidden;
   }
 
+  :root[data-demo-gate] .demo-controls .demo-sequence[hidden],
   :root[data-demo-gate] .demo-controls .demo-events[hidden] {
     /* biome-ignore lint/complexity/noImportantStyles: only !important beats preflight's [hidden] rule. */
     display: block !important;

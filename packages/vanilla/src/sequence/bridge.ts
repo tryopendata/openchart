@@ -39,6 +39,8 @@ export interface ChartSequenceController extends SequenceController {
 /** Private lifetime of an accepted binding. */
 export interface SequenceSession {
   controller: ChartSequenceController;
+  readonly blocked: boolean;
+  resetForEdit(): void;
   suspend(cause?: unknown): void;
   rebind(plan: PreparedSequence): void;
   destroy(): void;

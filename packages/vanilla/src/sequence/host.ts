@@ -83,8 +83,8 @@ export function createSequenceHost(
     get base() {
       return plan?.base.layout;
     },
-    get controller() {
-      return session?.controller ?? null;
+    get session() {
+      return session;
     },
   };
 }

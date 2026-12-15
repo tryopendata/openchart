@@ -13,6 +13,7 @@ import {
 } from "@opendata-ai/openchart-core";
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
+import { electricitySequence } from "../../demos/behavior/sequence";
 import { gdpRace } from "../../demos/change-over-time/race";
 import { fixtureBar } from "../../demos/fixtures/bar";
 import {
@@ -393,4 +394,34 @@ describe("validateDemoControls", () => {
     expect(validate).toThrow(/state "Broken rows"/);
     expect(validate).toThrow(reason);
   });
+});
+
+it("embeds the step labels and captions before the interactive timeline loads", async () => {
+  const figure = await render(electricitySequence);
+  const timeline = figure.querySelector("[data-demo-sequence]");
+  if (!timeline) throw new Error("Missing chart timeline");
+  expect(timeline.hasAttribute("hidden")).toBe(true);
+  expect(
+    Array.from(timeline.querySelectorAll("[data-step]"), (b) => [
+      b.textContent,
+      b.getAttribute("data-caption"),
+    ]),
+  ).toEqual([
+    ["Full chart", "Gas, coal and wind from 2016 to 2023"],
+    ["Mark 2019–22", "The band covers 2019 through 2022."],
+    ["Only coal", "Coal alone. The vertical scale fits its share across all eight years."],
+    ["Zoom in", "Coal rose from 19.6% in 2020 to 22.2% in 2021, then fell to 19.9% in 2022."],
+    ["Return to chart", "All three sources are visible again, from 2016 to 2023."],
+  ]);
+});
+
+it("reports an overlapping step at build time before the page can embed it", () => {
+  const controls = structuredClone(electricitySequence.controls);
+  if (!controls?.sequence) throw new Error("Missing chart sequence");
+  const zoom = controls.sequence.spec.steps.find((step) => step.id === "zoom");
+  if (!zoom) throw new Error("Missing zoom");
+  zoom.atMs = 5500;
+  expect(() => validateDemoControls({ ...electricitySequence, controls })).toThrow(
+    /steps\[2\]\.atMs/,
+  );
 });

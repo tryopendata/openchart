@@ -250,7 +250,7 @@
 | Dashboard gallery stories | `examples/src/gallery/dashboards.stories.tsx` + demo index `dashboards.demos.ts`. The five composed dashboard layouts (SaaS analytics, ops/monitoring, finance/markets, incident intelligence, marketing funnel) plus shared tile primitives (`Panel`, `StatCard`, `TileTitle`), the `dashTokens`/`pctChange`/`sparklineSpec` helpers, and the live-data simulation layer (`useSimTick`/`useLiveSeries`, mean-reverting walks ticking every ~5s, paused under prefers-reduced-motion) live in `examples/src/gallery/dashboards.layouts.tsx`, a non-story module — Ladle turns every named export in a `*.stories.tsx` file into a story, so the layout components are split out to avoid that. |
 | Framework Graph wrappers (full instance API, `suppressEntrance` on theme remount) | `packages/{react,vue,svelte}/src/Graph.*` + `.../composables|hooks/useGraph.*`. Function-valued options (`tooltip.formatter`, event callbacks) ride a ref-trampoline (stable wrapper reading the latest handler), never the dep array — pinning a formatter would stale-close; recreating on it would remount. Theme/darkMode-only recreation passes `suppressEntrance: true` so the entrance doesn't replay. |
 | Release script | `scripts/release.mjs` |
-| Published JSON Schema (LLM tool-use) | `packages/core/schema/{vizspec,chart,table}.schema.json` — generated, committed, exported via the core `./schema` subpath (NOT the barrel). Generator: `scripts/generate-schema.mjs` (ts-json-schema-generator over `packages/core/src/types/schema-roots.ts`; hoists a shared `ChartSpecBase` def). |
+| Published JSON Schema (LLM tool-use) | `packages/core/schema/{vizspec,chart,table,sequence}.schema.json` — generated, committed, exported via the core `./schema` subpath (NOT the barrel). Generator: `scripts/generate-schema.mjs` (ts-json-schema-generator over `packages/core/src/types/schema-roots.ts`; hoists a shared `ChartSpecBase` def). |
 | `llms.txt` generator | `scripts/generate-llms.mjs` — hand-written narrative + a mark-encoding table generated from the built core's `MARK_ENCODING_RULES`/`MARK_DISPLAY_NAMES`. Build core first. |
 | Freshness CI (schema + llms.txt) | `bun run check:generated` (both generators in `--check` mode); wired into `.github/workflows/ci.yml` after typecheck. Editing spec types without regenerating fails CI. |
 | Schema/artifact tests | `packages/core/src/schema/__tests__/{schema,generated-artifacts}.test.ts` (ajv-validates all 19 marks, rejects hallucinated fields, asserts artifacts cover every mark). |
@@ -413,6 +413,17 @@ Shared scales means shared **domains**, not just a shared plot rect. `compileLay
 | Mount | Shared: `vanilla/src/playback/playback-mount.ts` (session + frame writer + strip, survives re-renders via `rebind()`), `playback-run.ts` (restart, relay that keeps `chart.playback` stable), `strip.ts`, `session.ts` (clock, controls, announcer, autoplay, reduced motion). Charts: `chart-playback-host.ts`, `chart-session.ts` (`createChartWriters`, shared with GIF export), `chart-frames.ts` (points and overlays), `chart-bar-frames.ts` (bar shapes and value labels: geometry lives on the inner `<rect>`/`<path>`, not the keyed `<g>`), `chart-trails.ts`. Update rules for both hosts (carried playhead, same-shape check): `update-rules.ts`. Maps: `map-playback-host.ts`, `map-session.ts`, `map-frames.ts`, `map-feature-paint.ts` (no-data crossfade underlay). |
 | Export | `vanilla/src/playback/export-gif.ts` (frame-stepped GIF shared with the race), `chart-export-gif.ts`; `frame-layout.ts` gives `chart.layout` and SVG/PNG exports the frame on screen. |
 | Examples | `examples/src/testing/playback.stories.tsx`, `pyramid.stories.tsx`, `pyramid-playback.stories.tsx`, `map-playback.stories.tsx`. |
+
+## Timed chart sequences
+
+| Concern | Where to look |
+|---------|---------------|
+| Portable v1 document and absolute clock | `packages/core/src/types/sequence.ts` and `motion/sequence.ts`. `sequenceSchedule` checks intervals and `sequenceAt` samples a millisecond. |
+| Headless preflight and settled views | `packages/engine/src/sequence/`. `validateSequence` checks a document, `sequenceCapability` checks a chart and `prepareSequence` resolves all views. `target.ts` and `observations.ts` separate crossing paths from visible observations. `note-window.ts` bounds annotation geometry. |
+| Live chart | `packages/vanilla/src/mount.ts` and `sequence/host.ts` stage replacements. The optional `/sequence` entry exposes `chartSequence`. `binding.ts` connects the host to `player.ts` and `frames.ts`. |
+| Reversible SVG motion | `packages/vanilla/src/sequence/`. `intro.ts` reveals the opening view. `segment.ts` coordinates labels, `lines.ts`, `axes.ts`, `annotations.ts` and `clip.ts`. `renderers/annotations.ts` binds the connector geometry. |
+| Export | `packages/vanilla/src/sequence/static.ts` serves `renderSequenceStepSVG` on `/static`. `sequence/export.ts` renders a requested live still. `chart-export.ts` exports the base. |
+| Examples and verification | `examples/src/data/chart-sequences.ts`, `examples/src/testing/chart-sequences.stories.tsx`, `e2e/motion/sequence*.spec.ts` and `site/src/content/docs/behavior/sequences.mdx`. |
 
 ## Chart playback overlays
 

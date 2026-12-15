@@ -1,0 +1,109 @@
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { rates, sequence } from '../../../../../examples/src/data/chart-sequences';
+import { createAutoHeightContainer } from '../../__test-fixtures__/dom';
+import { createChart } from '../../mount';
+import { chartSequence } from '..';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function setup() {
+  vi.useFakeTimers();
+  let fire: () => void;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        fire = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', () => media);
+  let width = 640;
+  const container = createAutoHeightContainer(() => width);
+  const base: ChartSpec = {
+    ...rates(),
+    annotations: [{ type: 'text', id: 'anchor', text: 'Anchor', x: '2024-01-01', y: 51 }],
+    overrides: { compact: { annotations: [] } },
+  };
+  base.encoding.tooltip = [
+    { field: 'Rate', type: 'quantitative' },
+    { field: 'South', type: 'quantitative' },
+  ];
+  const story = sequence();
+  story.steps[0].spec.annotations!.push({ ref: 'anchor', visible: false });
+  const errors: string[] = [];
+  const chart = createChart(container, base, {
+    sequence: chartSequence({ ...story, start: 'manual' }),
+    onSequenceDiagnostic: (problem) => errors.push(problem.code),
+    interaction: 'read',
+    onEdit: () => {},
+  });
+  onTestFinished(() => {
+    chart.destroy();
+    container.remove();
+  });
+  const control = chart.sequence!;
+  function resize(next: number) {
+    width = next;
+    fire();
+    vi.advanceTimersByTime(16);
+  }
+  function suspend() {
+    control.seek(7500);
+    resize(320);
+    expect(errors).toContain('unknown-annotation');
+    expect(control.play().ok).toBe(false);
+  }
+  return { chart, control, container, media, resize, suspend };
+}
+
+it('recovers when the observer reports exactly the last accepted auto size', () => {
+  const { control, resize, suspend } = setup();
+  suspend();
+  resize(640);
+  expect(control.play()).toMatchObject({ ok: true });
+});
+
+it('resets the accepted view before enabling annotation edits during a refusal', () => {
+  const { control, chart, container, resize, suspend } = setup();
+  suspend();
+  chart.setInteraction('edit');
+  resize(680);
+  expect(chart.getInteraction()).toBe('edit');
+  expect(container.querySelector('[data-annotation-id="anchor"]')).not.toBeNull();
+  expect(container.querySelector('[data-annotation-id="low"]')).toBeNull();
+  expect(control.play().ok).toBe(false);
+});
+
+it('applies a changed motion preference only when a new size succeeds', () => {
+  const { control, media, container, resize, suspend } = setup();
+  suspend();
+  const before = container.innerHTML;
+  media.matches = true;
+  media.dispatchEvent(new Event('change'));
+  expect(container.innerHTML === before).toBe(true);
+  resize(680);
+  expect(container.querySelector('table')).not.toBeNull();
+  expect(control.play()).toMatchObject({ ok: false, diagnostics: [{ code: 'motion-disabled' }] });
+});
+
+it('restores the same series on theme change when each has two tooltip fields', () => {
+  const { chart, container } = setup();
+  const press = (key: string) => container.dispatchEvent(new KeyboardEvent('keydown', { key }));
+  press('ArrowRight');
+  press('ArrowDown');
+  press('ArrowDown');
+  const raised = () =>
+    Array.from(container.querySelectorAll('.oc-tooltip-row--emphasis'), (row) => row.textContent);
+  const before = raised();
+  expect(before).toEqual([expect.stringContaining('North'), expect.stringContaining('North')]);
+  chart.setTheme({ darkMode: 'force' });
+  expect(raised()).toEqual(before);
+});

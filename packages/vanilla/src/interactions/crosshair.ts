@@ -47,10 +47,12 @@ export interface CrosshairController {
    * left off instead of restarting at the first x.
    */
   readonly currentIndex: number;
+  /** A single group can supply several rows in the slice tooltip. */
+  readonly emphasisKey: string | null;
   /** Observation and series currently selected by keyboard navigation. */
   readonly focusedMark: { markId: string; datum: Record<string, unknown>; series: string } | null;
   /** Show the slice at a snap index (wraps). Used by keyboard nav. */
-  stepTo(index: number): void;
+  stepTo(index: number, emphasisKey?: string | null): void;
   /** Cycle the emphasized series at the current x by `delta` (wraps). */
   cycleSeries(delta: number): void;
   /** Re-show the current slice. */
@@ -395,14 +397,14 @@ export function wireVoronoiTooltipEvents(
   const hideOnPointerOut = () => hideAll();
 
   /** Show the slice at a snap index (wraps). Shared by pointer and keyboard. */
-  function stepTo(index: number): void {
+  function stepTo(index: number, emphasisKey = currentEmphasis): void {
     if (snapXs.length === 0) return;
     const wrapped = ((index % snapXs.length) + snapXs.length) % snapXs.length;
     currentIndex = wrapped;
     const snappedX = snapXs[wrapped];
     // Keep the raised series across steps when it still has a point here.
     const keys = keysAt(snappedX);
-    const keep = currentEmphasis && keys.includes(currentEmphasis) ? currentEmphasis : null;
+    const keep = emphasisKey && keys.includes(emphasisKey) ? emphasisKey : null;
     showAt(snappedX, keep, screenGeometry());
   }
 
@@ -432,6 +434,9 @@ export function wireVoronoiTooltipEvents(
     },
     get currentIndex() {
       return currentIndex;
+    },
+    get emphasisKey() {
+      return currentEmphasis;
     },
     get focusedMark() {
       if (currentIndex < 0) return null;

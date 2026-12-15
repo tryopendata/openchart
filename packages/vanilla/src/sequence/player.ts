@@ -202,17 +202,25 @@ class Player implements SequencePlayer {
     else this.sample(timeMs, playing);
   }
 
+  private suspended = false;
+
+  suspend() {
+    this.suspended = true;
+    this.pause();
+  }
+
   setMotion(enabled: boolean) {
     if (this.destroyed) return;
     const previous = this.motion;
     this.motionEnabled = enabled;
-    if (this.motion !== previous) this.refresh();
+    if (!this.suspended && this.motion !== previous) this.refresh();
   }
 
   rebind(plan: PreparedSequence, frames: FrameSink) {
     if (this.destroyed) return;
     this.frames.dispose();
     this.frames = frames;
+    this.suspended = false;
     this.plan = plan;
     this.refresh();
   }

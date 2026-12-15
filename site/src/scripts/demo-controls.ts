@@ -25,6 +25,7 @@ import type { InteractionMode } from "@opendata-ai/openchart-vanilla";
 import { DEMO_ATTR, type EmbeddedDemoState } from "../lib/demo/markup";
 import { setValueAt, valueAt } from "../lib/demo/spec-path";
 import type { ExportFormat } from "./demo-mount";
+import type { DemoSequence } from "./demo-sequence";
 import { DemoSpecError, fillSharedValues, loadSharedValues, readMountOptions } from "./demo-spec";
 
 /** What demos.ts gives the controls: the demo's current spec, two ways to redraw it, and its export. */
@@ -43,6 +44,7 @@ export type LiveHandle = {
 export type WiredControls = {
   /** Set whenever handlers are attached, so attaching them never switches the mode. */
   interaction?: InteractionMode;
+  sequence?: DemoSequence;
   handlers: ChartEventHandlers;
   /** Shows the controls. demos.ts calls it each time the stage goes live. */
   reveal(): void;
@@ -348,6 +350,8 @@ export async function wireDemoControls(
 ): Promise<WiredControls> {
   const bar = demo.querySelector(`[${DEMO_ATTR.controls}]`);
   if (!bar) throw new DemoSpecError("The demo has no controls bar.");
+  const group = bar.querySelector<HTMLElement>(`[${DEMO_ATTR.sequence}]`);
+  const sequence = group ? (await import("./demo-sequence")).wireSequence(group) : undefined;
   const announce = announcer(bar);
   const logElement = bar.querySelector<HTMLOListElement>(`[${DEMO_ATTR.events}]`);
   const log = eventLogger(logElement);
@@ -361,6 +365,7 @@ export async function wireDemoControls(
   const handlers: ChartEventHandlers = logElement ? loggingHandlers(log) : {};
   if (interaction === "edit") handlers.onEdit = editHandler(handle, log, announce);
   return {
+    ...(sequence ? { sequence } : {}),
     interaction: interaction ?? (logElement ? "read" : undefined),
     handlers,
     reveal: () => revealControls(bar),

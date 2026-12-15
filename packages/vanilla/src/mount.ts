@@ -823,7 +823,7 @@ export function createChart<TData extends DataRow = DataRow>(
       placement.setTool(null);
       options?.onPlacementToolChange?.(null);
     }
-    if (selectable) sequence.controller?.showBase();
+    if (selectable) sequence.session?.resetForEdit();
     if (!destroyed) render(true, undefined, true);
   }
 
@@ -854,14 +854,9 @@ export function createChart<TData extends DataRow = DataRow>(
       container.querySelector<HTMLElement>('[role=tooltip]')?.style.display !== 'block'
     )
       return commit();
-    const emphasis = [...container.querySelectorAll('.oc-tooltip-row')].findIndex((row) =>
-      row.classList.contains('oc-tooltip-row--emphasis'),
-    );
+    const emphasis = activeSlice?.emphasisKey;
     commit();
-    if (activeSlice && index < activeSlice.snapCount) {
-      activeSlice.stepTo(index);
-      if (emphasis >= 0) activeSlice.cycleSeries(emphasis + 1);
-    }
+    if (activeSlice && index < activeSlice.snapCount) activeSlice.stepTo(index, emphasis);
   }
 
   function doUpdate(
@@ -1135,13 +1130,13 @@ export function createChart<TData extends DataRow = DataRow>(
   // Set up responsive resize
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, (width, height) => {
-      if (sizer.shouldResize(width, height)) resize();
+      if (sizer.shouldResize(width, height) || sequence.session?.blocked) resize();
     });
   }
 
   const instance: ChartInstance = {
     get sequence() {
-      return sequence.controller;
+      return sequence.session?.controller ?? null;
     },
     setInteraction,
     getInteraction: () => interaction,

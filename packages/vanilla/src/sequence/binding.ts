@@ -30,12 +30,17 @@ class Session implements SequenceSession {
   private visibility: SequenceVisibility;
   private destroyed = false;
   private installed = false;
-  private blocked = false;
+  blocked = false;
+
+  // Edits always target the accepted base, even while playback is suspended.
+  resetForEdit() {
+    this.manual(this.player.showBase());
+  }
 
   suspend(cause?: unknown) {
     this.blocked = true;
     this.visibility.cancelStart();
-    this.player.pause();
+    this.player.suspend();
     if (cause !== undefined) {
       const problem = {
         code: 'invalid-reflow',

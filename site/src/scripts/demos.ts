@@ -186,6 +186,7 @@ function mountNow(
       ownTheme,
       renderer,
       interaction: demo.controls?.interaction ?? interaction,
+      ...(demo.controls?.sequence ? { sequence: demo.controls.sequence } : {}),
       handlers: demo.controls?.handlers,
     });
     removePlaceholder(demo);
