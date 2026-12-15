@@ -57,14 +57,14 @@ it('keeps the incoming marker on June while December leaves the plot', () => {
   const before = Number(pair.source.querySelector('.oc-endpoint-value')!.getAttribute('y'));
   const after = Number(svg.querySelector('.oc-endpoint-value')!.getAttribute('y'));
   const segment = createSegment(pair, example().schedule.intervals[3], []);
-  for (const p of [0, 0.75, 0.25, 1]) {
+  for (const p of [0, 0.75, 0.5, 0.25, 1]) {
     segment.paint(p);
     expect(Number(marker.getAttribute('cx'))).toBeCloseTo(start.x + (end.x - start.x) * p);
     expect(Number(marker.getAttribute('cy'))).toBeCloseTo(start.y + (end.y - start.y) * p);
     expect(opacity(marker)).toBe(p);
     expect(textPaint(svg, '.oc-endpoint-value')).toEqual([
-      ['51', p],
-      ['58', 1 - p],
+      ['51', Math.max(0, 2 * p - 1)],
+      ['58', Math.max(0, 1 - 2 * p)],
     ]);
     for (const value of svg.querySelectorAll('.oc-endpoint-value')) {
       if (opacity(value) > 0)
@@ -116,16 +116,16 @@ it('keeps dates beside their values and separates leading and trailing observati
     expect(leader.getAttribute(`${axis}2`)).toEqual(marker.getAttribute(`c${axis}`));
   }
   expect(textPaint(svg, `${trailing}.oc-endpoint-date`)).toEqual([
-    ['May 2024', 0.25],
-    ['Nov 2024', 0.75],
+    ['May 2024', 0],
+    ['Nov 2024', 0.5],
   ]);
   expect(textPaint(svg, `${trailing}.oc-endpoint-value`)).toEqual([
-    ['10', 0.25],
-    ['22', 0.75],
+    ['10', 0],
+    ['22', 0.5],
   ]);
   expect(textPaint(svg, `${west}[data-endpoint-side="leading"] .oc-endpoint-value`)).toEqual([
-    ['12', 0.25],
-    ['16', 0.75],
+    ['12', 0],
+    ['16', 0.5],
   ]);
   segment.dispose();
 });
@@ -194,8 +194,8 @@ it('returns all endpoint labels within the interval and cleans up when reversed'
       ['West', p],
     ]);
     expect(textPaint(svg, '[data-endpoint-key="North"] .oc-endpoint-value')).toEqual([
-      ['58', p],
-      ['51', 1 - p],
+      ['58', Math.max(0, 2 * p - 1)],
+      ['51', Math.max(0, 1 - 2 * p)],
     ]);
   }
   segment.paint(0.2);

@@ -120,10 +120,17 @@ function moveLabel(labels: Labels, before: Element, after: Element, parent: Elem
     before.childElementCount === after.childElementCount
   )
     return move(labels, before, after);
-  // Both strings use the same moving baseline throughout the cross-fade.
+  // Two numbers on one baseline can read as a third value. Clear the old
+  // glyphs before the new ones become legible, keeping the baseline moving.
   const copy = ghost(labels, before, parent);
-  fade(labels, copy, false);
-  fade(labels, after, true);
+  const original = after.getAttribute('opacity');
+  const incoming = numAttr(after, 'opacity') ?? 1;
+  const outgoing = numAttr(copy, 'opacity') ?? 1;
+  labels.samples.push((p) => {
+    copy.setAttribute('opacity', String(outgoing * Math.max(0, 1 - 2 * p)));
+    if (p === 1 && original === null) after.removeAttribute('opacity');
+    else after.setAttribute('opacity', String(incoming * Math.max(0, 2 * p - 1)));
+  });
   move(labels, before, after, copy);
 }
 
