@@ -1,0 +1,1099 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$ref": "#/definitions/SequenceSpecSchema",
+  "definitions": {
+    "SequenceSpecSchema": {
+      "$ref": "#/definitions/SequenceSpec",
+      "description": "A separate companion document for a single chart."
+    },
+    "SequenceSpec": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "start": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "visible"
+          ]
+        },
+        "intro": {
+          "type": "object",
+          "properties": {
+            "style": {
+              "type": "string",
+              "enum": [
+                "none",
+                "fade",
+                "draw"
+              ]
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "spec": {
+              "$ref": "#/definitions/SequenceViewSpec"
+            }
+          },
+          "required": [
+            "style",
+            "durationMs"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "style": {
+                "const": "none"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "durationMs": {
+                "const": 0
+              }
+            }
+          }
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SequenceAnnotation"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SequenceStep"
+          }
+        }
+      },
+      "required": [
+        "version",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "description": "A timed companion to a chart. This can be saved separately from ordinary animation settings.",
+      "anyOf": [
+        {
+          "properties": {
+            "steps": {
+              "type": "array",
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "intro"
+          ],
+          "properties": {
+            "intro": {
+              "type": "object",
+              "properties": {
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SequenceViewSpec": {
+      "type": "object",
+      "properties": {
+        "transform": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "filter": {
+                "$ref": "#/definitions/SequenceFilter"
+              }
+            },
+            "required": [
+              "filter"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "object",
+              "properties": {
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "domain": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "required": [
+                    "domain"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scale"
+              ],
+              "additionalProperties": false
+            },
+            "y": {
+              "type": "object",
+              "properties": {
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "domain": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        {
+                          "type": "string",
+                          "const": "filtered"
+                        }
+                      ]
+                    },
+                    "zero": {
+                      "type": "boolean"
+                    },
+                    "nice": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "domain"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scale"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SequenceReference"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Only framing, series selection and annotation visibility may vary."
+    },
+    "SequenceFilter": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "equal": {
+              "$ref": "#/definitions/SequenceValue"
+            }
+          },
+          "required": [
+            "field",
+            "equal"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "oneOf": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/SequenceValue"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "field",
+            "oneOf"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Select whole series without changing the base transformation pipeline."
+    },
+    "SequenceValue": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
+      "description": "Portable values compared with the chart's field predicate semantics."
+    },
+    "SequenceReference": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false,
+      "description": "An existing note's visibility in a single destination."
+    },
+    "SequenceAnnotation": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Stable identifier for selection and edit callbacks. When provided, edit events include this ID for reliable element matching.",
+              "pattern": "\\S"
+            },
+            "fill": {
+              "type": "string",
+              "description": "Fill color for the annotation element."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "Stroke color for the annotation element."
+            },
+            "opacity": {
+              "type": "number",
+              "description": "Opacity from 0 to 1."
+            },
+            "zIndex": {
+              "type": "number",
+              "description": "Z-index for render ordering. Higher values render on top."
+            },
+            "responsive": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "hide"
+                }
+              ],
+              "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
+            },
+            "type": {
+              "type": "string",
+              "const": "text"
+            },
+            "x": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "X-axis data value or position."
+            },
+            "y": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "Y-axis data value or position."
+            },
+            "text": {
+              "type": "string",
+              "description": "The annotation text. Required for text annotations.\n\nSupports inline `**bold**` spans, so emphasis lands on the key phrase rather than the whole block: `'Inflation peaked at **8.5%**'`. Unmatched `**` (and empty `****`) render literally. `\\n` starts a new line.",
+              "pattern": "\\S"
+            },
+            "priority": {
+              "type": "number",
+              "description": "Thinning priority (lower = kept longer at narrow widths). When omitted, spec order is used."
+            },
+            "subtitle": {
+              "type": "string",
+              "description": "Optional muted second-tone text rendered below the primary `text`. Used for supporting context (e.g. methodology, source). Newlines in `text` still produce multi-line primary; subtitle is a separate block.\n\nSupports the same inline `**bold**` spans as `text`. The primary `text` keeps its own weight (default 400); use `fontWeight` or `**bold**` spans for a bold lede."
+            },
+            "subtitleFontSize": {
+              "type": "number",
+              "description": "Subtitle size in pixels. Default: round(fontSize * 12 / 13)."
+            },
+            "maxWidth": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Display wrap width in pixels. Omitted uses min(240, plot width minus twice the padding); null disables wrapping."
+            },
+            "dot": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/definitions/AnnotationDot"
+                }
+              ],
+              "description": "Open-ring marker drawn on the data point itself (not on the pulled-back connector tip).\n\nLeft unset, a default marker appears whenever a connector is enabled and carries no arrowhead — the leader points, the ring lands. An arrowed connector gets no marker unless you ask for one: the head already marks the spot. `dot: false` is always bare; an explicit `dot` always wins.\n\n`true` uses the default style; pass an object to override radius, fill, stroke, or strokeWidth."
+            },
+            "fontSize": {
+              "type": "number",
+              "description": "Font size override."
+            },
+            "fontWeight": {
+              "type": "number",
+              "description": "Font weight override."
+            },
+            "offset": {
+              "$ref": "#/definitions/AnnotationOffset",
+              "description": "Pixel offset from the computed position."
+            },
+            "anchor": {
+              "$ref": "#/definitions/AnnotationAnchor",
+              "description": "Anchor direction for label placement relative to the data point."
+            },
+            "connector": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/definitions/ConnectorType"
+                },
+                {
+                  "$ref": "#/definitions/ConnectorConfig"
+                }
+              ],
+              "description": "Connector from label to anchor point.\n- `true` (default): straight line, no arrow\n- `'straight'`: straight line, no arrow\n- `'curve'`: curved leader; set arrow: true for an arrowhead\n- `'drop-line'`: vertical line through the data point's x\n- `{ type, arrow? }`: object form for explicit arrow control\n- `false`: no connector\n\nThe connector leaves the text block on the side facing the data point, with a small standoff gap. A leader shorter than 8px is dropped as noise (the marker alone reads better), as is a connector whose target sits inside the text block. Widen `offset` if you want the line back."
+            },
+            "connectorOffset": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "$ref": "#/definitions/AnnotationOffset",
+                  "description": "Offset for the label-end of the connector."
+                },
+                "to": {
+                  "$ref": "#/definitions/AnnotationOffset",
+                  "description": "Offset for the data-point-end of the connector."
+                }
+              },
+              "additionalProperties": false,
+              "description": "Per-endpoint offsets for the connector line. Allows fine-tuning where the connector starts and ends."
+            },
+            "background": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean",
+                  "const": true
+                }
+              ],
+              "description": "Background plate behind the text, for readability over chart lines.\n\n`true` uses the theme surface, so the plate follows light/dark mode. A color string sets it explicitly. Prefer `true`: a hardcoded '#ffffff' stays white in dark mode and the text turns light-gray-on-white."
+            },
+            "halo": {
+              "type": "boolean",
+              "description": "Whether to show the paint-order stroke halo behind text. Default true. Set false for white text on colored backgrounds."
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "type",
+            "x",
+            "y"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Stable identifier for selection and edit callbacks. When provided, edit events include this ID for reliable element matching.",
+              "pattern": "\\S"
+            },
+            "fill": {
+              "type": "string",
+              "description": "Fill color for the annotation element."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "Stroke color for the annotation element."
+            },
+            "opacity": {
+              "type": "number",
+              "description": "Opacity from 0 to 1."
+            },
+            "zIndex": {
+              "type": "number",
+              "description": "Z-index for render ordering. Higher values render on top."
+            },
+            "responsive": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "hide"
+                }
+              ],
+              "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
+            },
+            "type": {
+              "type": "string",
+              "const": "range"
+            },
+            "label": {
+              "type": "string",
+              "description": "Text drawn with the range band."
+            },
+            "x1": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "Start of the range on the x-axis."
+            },
+            "x2": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "End of the range on the x-axis."
+            },
+            "y1": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "Start of the range on the y-axis."
+            },
+            "y2": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "End of the range on the y-axis."
+            },
+            "extendToEdges": {
+              "type": "boolean",
+              "description": "For band/point (ordinal) x or y scales, whether the range extends from the data point's center out to the band/step edge. Default `true`: a range on a bar chart spans full columns, and a range on a line chart extends half a step past the first/last point so the band reaches the plot edge. Set `false` to anchor the range exactly at the data point centers instead — useful when you want the band inset from the axis (e.g. starting at the first data point rather than flush against the y-axis guide). No effect on linear/time scales."
+            },
+            "labelOffset": {
+              "$ref": "#/definitions/AnnotationOffset",
+              "description": "Pixel offset for the range label."
+            },
+            "labelAnchor": {
+              "$ref": "#/definitions/AnnotationAnchor",
+              "description": "Anchor direction for the range label."
+            },
+            "fontSize": {
+              "type": "number",
+              "description": "Font size override for the range label (px). Default: theme small (12px)."
+            },
+            "fontWeight": {
+              "type": "number",
+              "description": "Font weight override for the range label. Default: 500."
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "x1",
+                "x2"
+              ]
+            },
+            {
+              "required": [
+                "y1",
+                "y2"
+              ]
+            }
+          ],
+          "dependencies": {
+            "x1": [
+              "x2"
+            ],
+            "x2": [
+              "x1"
+            ],
+            "y1": [
+              "y2"
+            ],
+            "y2": [
+              "y1"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Stable identifier for selection and edit callbacks. When provided, edit events include this ID for reliable element matching.",
+              "pattern": "\\S"
+            },
+            "fill": {
+              "type": "string",
+              "description": "Fill color for the annotation element."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "Stroke color for the annotation element."
+            },
+            "opacity": {
+              "type": "number",
+              "description": "Opacity from 0 to 1."
+            },
+            "zIndex": {
+              "type": "number",
+              "description": "Z-index for render ordering. Higher values render on top."
+            },
+            "responsive": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "hide"
+                }
+              ],
+              "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
+            },
+            "type": {
+              "type": "string",
+              "const": "refline",
+              "description": "Reference-line annotation discriminant. Older rule aliases require migrateSpecV8."
+            },
+            "label": {
+              "type": "string",
+              "description": "Text drawn with the reference line."
+            },
+            "x": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "X-axis value for a vertical reference line."
+            },
+            "y": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "Y-axis value for a horizontal reference line."
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "solid",
+                "dashed",
+                "dotted"
+              ],
+              "description": "Line style."
+            },
+            "strokeDash": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Raw SVG dash pattern override, e.g. [4, 4]. Takes precedence over style."
+            },
+            "strokeWidth": {
+              "type": "number",
+              "description": "Line width in pixels."
+            },
+            "labelOffset": {
+              "$ref": "#/definitions/AnnotationOffset",
+              "description": "Pixel offset for the reference line label."
+            },
+            "labelPlacement": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "start",
+                "end",
+                "outside"
+              ],
+              "description": "Screen-space label placement. Outside reserves a right gutter or top lane; omission uses auto unless labelAnchor is authored."
+            },
+            "labelAnchor": {
+              "$ref": "#/definitions/AnnotationAnchor",
+              "description": "Anchor direction for the reference line label."
+            },
+            "fontSize": {
+              "type": "number",
+              "description": "Label font size in pixels. Default: theme small (12px)."
+            },
+            "fontWeight": {
+              "type": "number",
+              "description": "Label font weight. Default: 400."
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "x"
+              ]
+            },
+            {
+              "required": [
+                "y"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Stable identifier for selection and edit callbacks. When provided, edit events include this ID for reliable element matching.",
+              "pattern": "\\S"
+            },
+            "point": {
+              "$ref": "#/definitions/SequencePoint"
+            },
+            "type": {
+              "type": "string",
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "description": "The annotation text. Required for text annotations.\n\nSupports inline `**bold**` spans, so emphasis lands on the key phrase rather than the whole block: `'Inflation peaked at **8.5%**'`. Unmatched `**` (and empty `****`) render literally. `\\n` starts a new line.",
+              "pattern": "\\S"
+            },
+            "priority": {
+              "type": "number",
+              "description": "Thinning priority (lower = kept longer at narrow widths). When omitted, spec order is used."
+            },
+            "subtitle": {
+              "type": "string",
+              "description": "Optional muted second-tone text rendered below the primary `text`. Used for supporting context (e.g. methodology, source). Newlines in `text` still produce multi-line primary; subtitle is a separate block.\n\nSupports the same inline `**bold**` spans as `text`. The primary `text` keeps its own weight (default 400); use `fontWeight` or `**bold**` spans for a bold lede."
+            },
+            "subtitleFontSize": {
+              "type": "number",
+              "description": "Subtitle size in pixels. Default: round(fontSize * 12 / 13)."
+            },
+            "maxWidth": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Display wrap width in pixels. Omitted uses min(240, plot width minus twice the padding); null disables wrapping."
+            },
+            "dot": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/definitions/AnnotationDot"
+                }
+              ],
+              "description": "Open-ring marker drawn on the data point itself (not on the pulled-back connector tip).\n\nLeft unset, a default marker appears whenever a connector is enabled and carries no arrowhead — the leader points, the ring lands. An arrowed connector gets no marker unless you ask for one: the head already marks the spot. `dot: false` is always bare; an explicit `dot` always wins.\n\n`true` uses the default style; pass an object to override radius, fill, stroke, or strokeWidth."
+            },
+            "fontSize": {
+              "type": "number",
+              "description": "Font size override."
+            },
+            "fontWeight": {
+              "type": "number",
+              "description": "Font weight override."
+            },
+            "offset": {
+              "$ref": "#/definitions/AnnotationOffset",
+              "description": "Pixel offset from the computed position."
+            },
+            "anchor": {
+              "$ref": "#/definitions/AnnotationAnchor",
+              "description": "Anchor direction for label placement relative to the data point."
+            },
+            "connector": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/definitions/ConnectorType"
+                },
+                {
+                  "$ref": "#/definitions/ConnectorConfig"
+                }
+              ],
+              "description": "Connector from label to anchor point.\n- `true` (default): straight line, no arrow\n- `'straight'`: straight line, no arrow\n- `'curve'`: curved leader; set arrow: true for an arrowhead\n- `'drop-line'`: vertical line through the data point's x\n- `{ type, arrow? }`: object form for explicit arrow control\n- `false`: no connector\n\nThe connector leaves the text block on the side facing the data point, with a small standoff gap. A leader shorter than 8px is dropped as noise (the marker alone reads better), as is a connector whose target sits inside the text block. Widen `offset` if you want the line back."
+            },
+            "connectorOffset": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "$ref": "#/definitions/AnnotationOffset",
+                  "description": "Offset for the label-end of the connector."
+                },
+                "to": {
+                  "$ref": "#/definitions/AnnotationOffset",
+                  "description": "Offset for the data-point-end of the connector."
+                }
+              },
+              "additionalProperties": false,
+              "description": "Per-endpoint offsets for the connector line. Allows fine-tuning where the connector starts and ends."
+            },
+            "background": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean",
+                  "const": true
+                }
+              ],
+              "description": "Background plate behind the text, for readability over chart lines.\n\n`true` uses the theme surface, so the plate follows light/dark mode. A color string sets it explicitly. Prefer `true`: a hardcoded '#ffffff' stays white in dark mode and the text turns light-gray-on-white."
+            },
+            "halo": {
+              "type": "boolean",
+              "description": "Whether to show the paint-order stroke halo behind text. Default true. Set false for white text on colored backgrounds."
+            },
+            "fill": {
+              "type": "string",
+              "description": "Fill color for the annotation element."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "Stroke color for the annotation element."
+            },
+            "opacity": {
+              "type": "number",
+              "description": "Opacity from 0 to 1."
+            },
+            "zIndex": {
+              "type": "number",
+              "description": "Z-index for render ordering. Higher values render on top."
+            },
+            "responsive": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "hide"
+                }
+              ],
+              "description": "At compact widths (below 400 px): true (default) thins or demotes the note to a footnote, false always shows it, 'hide' leaves it out entirely."
+            }
+          },
+          "required": [
+            "id",
+            "point",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "description": "Temporary notes may follow one plotted observation instead of literal coordinates."
+    },
+    "AnnotationDot": {
+      "type": "object",
+      "properties": {
+        "radius": {
+          "type": "number",
+          "description": "Circle radius in pixels. Default 4."
+        },
+        "fill": {
+          "type": "string",
+          "description": "Fill color. Defaults to `theme.colors.annotationMarkerFill`, which resolves to the theme's opaque surface. A default dot on an endpoint marker takes the marker's fill and stroke."
+        },
+        "stroke": {
+          "type": "string",
+          "description": "Stroke color. Defaults to the connector's resolved stroke, so marker and leader read as one system."
+        },
+        "strokeWidth": {
+          "type": "number",
+          "description": "Stroke width in pixels. Default 1.5."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Style overrides for the dot marker drawn at the data point."
+    },
+    "AnnotationOffset": {
+      "type": "object",
+      "properties": {
+        "dx": {
+          "type": "number",
+          "description": "Horizontal pixel offset."
+        },
+        "dy": {
+          "type": "number",
+          "description": "Vertical pixel offset."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Pixel offset for fine-grained annotation positioning."
+    },
+    "AnnotationAnchor": {
+      "type": "string",
+      "enum": [
+        "top",
+        "bottom",
+        "left",
+        "right",
+        "auto"
+      ],
+      "description": "Anchor direction for annotation label placement relative to the data point."
+    },
+    "ConnectorType": {
+      "type": "string",
+      "enum": [
+        "straight",
+        "curve",
+        "drop-line"
+      ],
+      "description": "Connector type for annotation labels."
+    },
+    "ConnectorConfig": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/ConnectorType",
+          "description": "Connector style."
+        },
+        "bend": {
+          "type": "number",
+          "description": "Curve displacement along the chord normal, from -1 to 1. Omitted or zero preserves the automatic curve. Ignored for other connector types."
+        },
+        "arrow": {
+          "type": "boolean",
+          "description": "Whether to draw an arrowhead at the data-point end. Default: false for both curve and straight. Drop-line never takes a head."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Object form of the connector config, allowing arrow control."
+    },
+    "SequencePoint": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SequenceFilter"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "lt": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "field",
+            "lt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "lte": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "field",
+            "lte"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "gt": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "field",
+            "gt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "gte": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "field",
+            "gte"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "range": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "field",
+            "range"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "valid": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "field",
+            "valid"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "and": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/SequencePoint"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "and"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Identify a single observation in transformed data."
+    },
+    "SequenceStep": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "not": {
+            "const": "intro"
+          },
+          "pattern": "\\S"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "atMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ease": {
+          "type": "string",
+          "enum": [
+            "smooth",
+            "gentle"
+          ]
+        },
+        "spec": {
+          "$ref": "#/definitions/SequenceViewSpec"
+        }
+      },
+      "required": [
+        "id",
+        "atMs",
+        "durationMs",
+        "spec"
+      ],
+      "additionalProperties": false,
+      "description": "The clock and destination for one change."
+    }
+  }
+}
