@@ -1,0 +1,218 @@
+---
+title: "Chart sequences"
+description: "Play a series of changes on one line chart. Filter a series, zoom the axes, follow an observation with a note and export a settled view."
+section: behavior
+order: 7
+---
+
+import Demo from "../../../components/demo/Demo.astro";
+
+Press **Play** to see why a steady decline can be misleading. Coal’s share of US electricity generation fell between 2016 and 2023. Zoom in on the middle years and you’ll see it rose briefly in 2021. Drag the slider backward to follow the note as the scale changes.
+
+<Demo id="behavior/chart-sequence" />
+
+The chart shows three of the six sources in the dataset. Each percentage uses the total generation from coal, gas, nuclear, hydro, wind and solar. The Code panel contains the base chart. Save the companion below alongside it to describe the timing and the views.
+
+## Mount the player
+
+Install `@opendata-ai/openchart-vanilla` and import the player from its sequence entry. The chart prepares every destination at the current dimensions. The page supplies the controls.
+
+```js title="player.js"
+import { createChart } from "@opendata-ai/openchart-vanilla";
+import { chartSequence } from "@opendata-ai/openchart-vanilla/sequence";
+import "@opendata-ai/openchart-vanilla/styles.css";
+import base from "./chart.json";
+import companion from "./sequence.json";
+
+const chart = createChart(document.querySelector("#chart"), base, {
+  sequence: chartSequence(companion),
+  onSequenceDiagnostic(problem) {
+    console.warn(problem.path, problem.message, problem.suggestion);
+  },
+});
+
+const player = chart.sequence;
+if (player) {
+  const slider = document.querySelector("#time");
+  const stop = player.subscribe(({ timeMs, durationMs }) => {
+    slider.max = String(durationMs);
+    slider.value = String(timeMs);
+  });
+  slider.oninput = () => player.seek(slider.valueAsNumber);
+  document.querySelector("#play")?.addEventListener("click", () => player.play());
+  document.querySelector("#pause")?.addEventListener("click", () => player.pause());
+  document.querySelector("#replay")?.addEventListener("click", () => player.replay());
+
+  // On teardown, call stop() and chart.destroy().
+}
+```
+
+Use a single SVG [line chart](/docs/change-over-time/line/) with temporal x, linear quantitative y and a categorical color field. Here, the color field identifies the energy source. A chart using `encoding.time` already has a playback clock and cannot take a sequence.
+
+## Describe each destination
+
+Each step starts from the base. Removing Focus leaves Zoom intact because Zoom declares its own filter and bounds. An empty `spec` restores the chart. Annotations defined in the companion stay hidden until a step names them.
+
+```json title="sequence.json"
+{
+  "version": 1,
+  "start": "manual",
+  "intro": {
+    "style": "draw",
+    "durationMs": 1200
+  },
+  "annotations": [
+    {
+      "id": "period",
+      "type": "range",
+      "x1": "2019-01-01",
+      "x2": "2022-01-01",
+      "label": "2019–22"
+    },
+    {
+      "id": "rebound",
+      "type": "text",
+      "text": "2021 rebound",
+      "point": {
+        "and": [
+          {
+            "field": "source",
+            "equal": "Coal"
+          },
+          {
+            "field": "date",
+            "equal": "2021-01-01"
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "band",
+      "name": "Mark 2019–22",
+      "atMs": 3000,
+      "durationMs": 400,
+      "spec": {
+        "annotations": [
+          {
+            "ref": "period"
+          }
+        ]
+      }
+    },
+    {
+      "id": "focus",
+      "name": "Only coal",
+      "atMs": 5000,
+      "durationMs": 800,
+      "spec": {
+        "transform": [
+          {
+            "filter": {
+              "field": "source",
+              "equal": "Coal"
+            }
+          }
+        ],
+        "encoding": {
+          "y": {
+            "scale": {
+              "domain": "filtered",
+              "zero": false,
+              "nice": false
+            }
+          }
+        },
+        "annotations": [
+          {
+            "ref": "period"
+          }
+        ]
+      }
+    },
+    {
+      "id": "zoom",
+      "name": "Zoom in",
+      "atMs": 7000,
+      "durationMs": 1000,
+      "spec": {
+        "transform": [
+          {
+            "filter": {
+              "field": "source",
+              "equal": "Coal"
+            }
+          }
+        ],
+        "encoding": {
+          "y": {
+            "scale": {
+              "domain": "filtered",
+              "zero": false,
+              "nice": false
+            }
+          },
+          "x": {
+            "scale": {
+              "domain": [
+                "2019-01-01",
+                "2022-01-01"
+              ]
+            }
+          }
+        },
+        "annotations": [
+          {
+            "ref": "period"
+          },
+          {
+            "ref": "rebound"
+          }
+        ]
+      }
+    },
+    {
+      "id": "return",
+      "name": "Return to chart",
+      "atMs": 10000,
+      "durationMs": 900,
+      "spec": {}
+    }
+  ]
+}
+```
+
+Coal’s share ranges from 16.2% to 31.2%. Focus fits the vertical scale to those values with 5% padding at each end. Zoom keeps that scale while changing the visible dates. The note’s `point` predicate must match one plotted observation. When the value changes, the note moves with it.
+
+## Seek, pause and replay
+
+Times are absolute milliseconds. Changing Zoom's `atMs` to 7500 moves its end to 8500. Return still starts at 10000. A gap holds the last view. A duration of zero makes an instant cut.
+
+- `showBase()` stops on the full chart. `seek(0)` pauses at the first frame of the opening reveal.
+- `seek(7500)` pauses halfway through Zoom in time. `goTo("zoom")` shows its settled view.
+- `play()` resumes from the playhead. `replay()` starts over. `subscribe` reports `stepId`, `timeMs`, `durationMs`, `playing` and `ended`. The base has a null step ID.
+
+Manual start leaves the base visible until a command. Use `"start": "visible"` to start once when the chart is ready and visible. Leaving the viewport pauses playback. Readers who prefer reduced motion can jump straight to a step. The same applies when the chart sets `animation: false`.
+
+## Inspect and export
+
+Use the engine to inspect a view on a server without running a clock. Check `result.ok` before using its value. A failed result includes the authored path, a message and a suggested repair.
+
+```ts
+import { prepareSequence } from "@opendata-ai/openchart-engine";
+import { renderSequenceStepSVG } from "@opendata-ai/openchart-vanilla/static";
+
+const result = prepareSequence(base, companion, { width: 640, height: 420 });
+if (result.ok) {
+  const zoom = result.value.resolveStep("zoom");
+  if (zoom.ok) console.log(zoom.value.domains, zoom.value.series);
+}
+
+const still = renderSequenceStepSVG(base, companion, "zoom");
+if (still.ok) console.log(still.value);
+```
+
+On a live chart, `player.exportSVG("zoom")` gives the settled step without moving the playhead. Ordinary `chart.export("svg")` uses the base. To change both inputs together, call `chart.update(nextBase, { sequence: chartSequence(nextCompanion) })`. An invalid replacement preserves the last working chart. Pass `{ sequence: null }` to remove playback.
+
+For a single data edit, see [Motion](/docs/behavior/motion/) and the [animation settings](/docs/spec/animation/). For changes driven by scroll position, see [Scrollytelling](/docs/behavior/scrollytelling/).

@@ -6,7 +6,9 @@ import { finiteNumber } from '../data/finite-number';
 import { isStackedArea, seriesField } from '../legend/suppression';
 
 /** Source rows eligible for endpoint display before geometry exists. */
-export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataRow[]> {
+export function endpointSourceRows(
+  spec: NormalizedChartSpec & { endpointRows?: DataRow[] },
+): Map<string, DataRow[]> {
   const field = seriesField(spec);
   const x = spec.encoding.x;
   const y = spec.encoding.y;
@@ -15,7 +17,7 @@ export function endpointSourceRows(spec: NormalizedChartSpec): Map<string, DataR
   const stacked = isStackedArea(spec);
   // Measure identification against every series so a legend toggle cannot
   // remove the only control for restoring a hidden band.
-  const data = filterClippedDomains(spec.data, spec.encoding);
+  const data = spec.endpointRows ?? filterClippedDomains(spec.data, spec.encoding);
   const gaps = new Set<string>();
   if (stacked) {
     for (const row of data) {

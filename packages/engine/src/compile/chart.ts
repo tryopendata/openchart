@@ -106,7 +106,21 @@ export function compileChartInternal(
   optionsInput: InternalCompileOptions,
   hideArcLabels = false,
 ): ChartLayout {
-  const prepared = prepareChartSpec(spec, optionsInput);
+  return compilePreparedChart(
+    spec,
+    optionsInput,
+    prepareChartSpec(spec, optionsInput),
+    hideArcLabels,
+  );
+}
+
+/** Lay out an already transformed, breakpoint-specific chart without replaying its transforms. */
+export function compilePreparedChart(
+  spec: unknown,
+  optionsInput: InternalCompileOptions,
+  prepared: PreparedChart,
+  hideArcLabels = false,
+): ChartLayout {
   const { options } = prepared;
   let { chartSpec } = prepared;
   if (hideArcLabels && chartSpec.markType === 'arc') {
@@ -148,7 +162,10 @@ export function compileChartInternal(
     chartSpec = applySparklineDefaults(chartSpec, theme);
   }
 
-  const desugared = desugarRowColumn(chartSpec, buildRenderSpec(chartSpec));
+  const desugared = desugarRowColumn(
+    chartSpec,
+    options.observationWindow?.renderSpec ?? buildRenderSpec(chartSpec),
+  );
   chartSpec = desugared.chartSpec;
   const renderSpec = desugared.renderSpec;
 
@@ -458,7 +475,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     computeGridlines(axes, chartArea);
   }
 
-  const { marks, markRenderMode } = computeChartMarks(
+  const { marks: drawMarks, markRenderMode } = computeChartMarks(
     chartSpec,
     renderSpec,
     scales,
@@ -470,6 +487,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   );
   if (options.frameCapture) {
     Object.assign(options.frameCapture, {
+      ...(options.observationWindow ? { drawMarks } : {}),
       scales,
       chartArea,
       labelPlan: plan.valueLabelPlan,
@@ -477,6 +495,9 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       strategy,
     });
   }
+
+  const observationSpec = options.observationWindow?.spec ?? chartSpec;
+  const marks = options.observationWindow?.marks(drawMarks) ?? drawMarks;
 
   // Resolve "you draw it" geometry (pixel fromX, x-sample positions, target
   // line color/key). Reads marks so it must run after they're computed.
@@ -490,7 +511,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   // charts. Reads `mark.dataPoints` so it must run AFTER marks are computed.
   // dimensions.ts already reserved the right margin via predictEndpointLabelsWidth.
   const endpointLabels = computeEndpointLabels(
-    chartSpec,
+    observationSpec,
     marks,
     theme,
     chartArea,
@@ -561,7 +582,9 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   // Compute annotations from spec, passing legend + mark + brand bounds as obstacles
   const obstacles = collectAnnotationObstacles({
     legend: finalLegend,
-    marks,
+    marks: chartSpec.annotations.length
+      ? (options.observationWindow?.placementMarks(marks, chartArea) ?? marks)
+      : marks,
     scales,
     dims,
     watermark,
@@ -576,6 +599,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const unplaced: number[] = [];
   let annotations: ResolvedAnnotation[] = computeAnnotations(chartSpec, {
     onUnplaced: (i) => unplaced.push(i),
+    hiddenNotes: options.observationWindow?.hiddenNotes,
     scales,
     chartArea,
     strategy,
@@ -638,7 +662,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     wantsSummary && endpointLabels.entries.length === 0
       ? buildSeriesSummary(
           computeEndpointLabels(
-            chartSpec,
+            observationSpec,
             marks,
             theme,
             chartArea,
@@ -654,8 +678,13 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       : [];
 
   // Compute tooltip descriptors from marks and encoding
-  const tooltipDescriptors = computeTooltipDescriptors(chartSpec, marks, theme.locale);
-  const a11y = buildChartA11y(chartSpec, marks, undefined, theme.locale);
+  const tooltipDescriptors = computeTooltipDescriptors(observationSpec, marks, theme.locale);
+  const a11y = buildChartA11y(
+    observationSpec,
+    options.observationWindow && !observationSpec.data.length ? [] : marks,
+    undefined,
+    theme.locale,
+  );
 
   // Assign animationIndex for stagger ordering when animation is enabled
   assignAnimationIndices(marks, prepared.resolvedAnimation);

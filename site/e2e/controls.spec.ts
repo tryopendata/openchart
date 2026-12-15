@@ -238,3 +238,29 @@ test.describe("without JavaScript", () => {
     }
   });
 });
+
+test("the chart sequence navigates by time and step without remounting @controls", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const id = "behavior/chart-sequence";
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/docs/behavior/sequences/");
+  await goLive(page, id);
+  const group = demo(page, id).getByRole("group", { name: "Chart timeline" });
+  const time = group.getByRole("slider");
+  await expect(time).toHaveAttribute("max", "10900");
+  await group.getByRole("button", { name: "Play", exact: true }).click();
+  await group.getByRole("button", { name: "Pause", exact: true }).click();
+  await group.getByRole("button", { name: /zoom/i }).click();
+  await expect(time).toHaveValue("8000");
+  await expect(liveChart(page, id).locator(".oc-annotation-label")).toHaveText([
+    "2019–22",
+    "2021 rebound",
+  ]);
+  await time.press("Home");
+  await expect(time).toHaveValue("0");
+  await group.getByRole("button", { name: "Full chart" }).click();
+  await expect(liveChart(page, id).locator(".oc-annotation-label")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

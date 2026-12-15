@@ -26,6 +26,7 @@
       "import": "./dist/index.js"
     },
     "./styles.css": "./dist/styles.css",
+    "./schema/sequence.schema.json": "./schema/sequence.schema.json",
     "./schema": "./schema/vizspec.schema.json",
     "./schema/vizspec.schema.json": "./schema/vizspec.schema.json",
     "./schema/chart.schema.json": "./schema/chart.schema.json",

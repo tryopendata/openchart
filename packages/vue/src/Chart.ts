@@ -40,6 +40,7 @@ import {
   onUnmounted,
   type PropType,
   ref,
+  toRaw,
   watch,
 } from 'vue';
 import { VizDarkModeKey, VizThemeKey } from './context';
@@ -53,6 +54,10 @@ export interface ChartProps {
   darkMode?: DarkMode;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Optional binding from chartSequence. Replace it to change the sequence. */
+  sequence?: MountOptions['sequence'];
+  /** Receives diagnostics from the active chart. */
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
   /** Quiet row inspection for simple horizontal bars. */
@@ -94,6 +99,11 @@ export const Chart = /* @__PURE__ */ defineComponent({
     },
     renderer: {
       type: String as PropType<'auto' | 'svg' | 'canvas'>,
+      default: undefined,
+    },
+    sequence: { type: Object as PropType<MountOptions['sequence']>, default: undefined },
+    onSequenceDiagnostic: {
+      type: Function as PropType<MountOptions['onSequenceDiagnostic']>,
       default: undefined,
     },
     onWarn: {
@@ -156,7 +166,6 @@ export const Chart = /* @__PURE__ */ defineComponent({
   setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
     let instance: ChartInstance | null = null;
-    let prevSpec = '';
     const readerBinding = createChartReaderBinding();
     function syncReader() {
       if (containerRef.value && instance)
@@ -196,6 +205,10 @@ export const Chart = /* @__PURE__ */ defineComponent({
         theme: resolveTheme(),
         darkMode: resolveDarkMode(),
         renderer: props.renderer,
+        sequence: toRaw(props.sequence),
+        get onSequenceDiagnostic() {
+          return props.onSequenceDiagnostic;
+        },
         onWarn,
         selectionColor: props.selectionColor,
         onMarkClick: (event: MarkEvent) => emit('mark-click', event),
@@ -220,7 +233,6 @@ export const Chart = /* @__PURE__ */ defineComponent({
       };
 
       instance = createChart(container, props.spec, options);
-      prevSpec = JSON.stringify(props.spec);
       syncReader();
       if (props.highlight !== undefined) {
         instance.setHighlight(props.highlight ?? null);
@@ -231,7 +243,6 @@ export const Chart = /* @__PURE__ */ defineComponent({
       readerBinding.detach();
       instance?.destroy();
       instance = null;
-      prevSpec = '';
     }
 
     // Expose imperative methods for parent ref access
@@ -269,19 +280,32 @@ export const Chart = /* @__PURE__ */ defineComponent({
       destroyChart();
     });
 
-    // Watch spec and revision together so an undo that changes both updates once
+    // A structural change mounts the new base and companion together. Otherwise
+    // send both to vanilla as one candidate, including a simultaneous revision.
     watch(
-      () => [JSON.stringify(props.spec), props.revision] as const,
-      ([newSpec, newRevision], [, oldRevision]) => {
+      [
+        () => JSON.stringify(props.spec),
+        () => props.revision,
+        () => toRaw(props.sequence),
+        () =>
+          JSON.stringify([props.rowHover, props.autoResize, props.renderer, props.selectionColor]),
+      ],
+      ([, revision, sequence, config], [, , previousSequence, previousConfig]) => {
         if (!instance) return;
-        if (newSpec !== prevSpec || newRevision !== oldRevision) {
-          prevSpec = newSpec;
-          instance.update(props.spec, {
-            selectedElement: props.selectedElement,
-            revision: props.revision,
-          });
-          syncReader();
+        if (config !== previousConfig) {
+          destroyChart();
+          mountChart();
+          return;
         }
+        instance.update(props.spec, {
+          highlight: props.highlight,
+          sequence: sequence ?? (sequence !== previousSequence ? null : undefined),
+          ...(props.selectedElement !== undefined
+            ? { selectedElement: props.selectedElement }
+            : {}),
+          revision,
+        });
+        syncReader();
       },
     );
 
@@ -320,21 +344,6 @@ export const Chart = /* @__PURE__ */ defineComponent({
       // Structural, so an inline theme object that is re-created each render does not re-apply.
       [() => JSON.stringify(resolveTheme()), () => resolveDarkMode()],
       () => instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() }),
-    );
-
-    // Recreate chart when mount options change.
-    watch(
-      [
-        () => props.rowHover,
-        () => props.autoResize,
-        () => props.renderer,
-        () => props.selectionColor,
-      ],
-      () => {
-        if (!containerRef.value) return;
-        destroyChart();
-        mountChart();
-      },
     );
 
     const rootClass = () => {

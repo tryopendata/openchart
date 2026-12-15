@@ -29,6 +29,10 @@
       "types": "./dist/static.d.ts",
       "import": "./dist/static.js"
     },
+    "./sequence": {
+      "types": "./dist/sequence/index.d.ts",
+      "import": "./dist/sequence/index.js"
+    },
     "./story": {
       "types": "./dist/story/index.d.ts",
       "import": "./dist/story/index.js"

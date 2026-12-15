@@ -150,6 +150,7 @@ export type {
 } from './layout';
 export type * from './race';
 export type * from './reader-slices';
+export type * from './sequence';
 // Spec types (user input)
 export type {
   A11yConfig,

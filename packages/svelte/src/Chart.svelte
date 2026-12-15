@@ -42,6 +42,8 @@ let {
   theme,
   darkMode,
   renderer,
+  sequence,
+  onSequenceDiagnostic,
   onWarn,
   rowHover,
   autoResize,
@@ -72,6 +74,10 @@ let {
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Optional binding from chartSequence. Replace it to change the sequence. */
+  sequence?: MountOptions['sequence'];
+  /** Receives diagnostics from the active chart. */
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
   /** Quiet row inspection for simple horizontal bars. */
@@ -102,7 +108,7 @@ let {
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance: ChartInstance | null = null;
+let instance = $state.raw<ChartInstance | null>(null);
 const readerBinding = createChartReaderBinding();
 function syncReader() {
   if (instance && containerEl)
@@ -155,6 +161,7 @@ const stableOnEdit = (tx: EditTransaction) => untrack(() => onedit)?.(tx);
 const hasEditListener = $derived(Boolean(onedit));
 
 let prevSpec = '';
+let prevSequence: MountOptions['sequence'];
 let mountedConfig = '';
 let prevRevision: string | number | undefined;
 let previousSelectedElement: ElementRef | undefined;
@@ -188,6 +195,10 @@ $effect(() => {
     theme: resolvedTheme,
     darkMode: resolvedDarkMode,
     renderer: resolvedRenderer,
+    sequence: untrack(() => sequence),
+    get onSequenceDiagnostic() {
+      return untrack(() => onSequenceDiagnostic);
+    },
     onWarn: stableOnWarn,
     selectionColor,
     rowHover,
@@ -205,6 +216,7 @@ $effect(() => {
   untrack(() => syncReader());
   prevSpec = JSON.stringify(currentSpec);
   prevRevision = options.revision;
+  prevSequence = options.sequence;
 });
 
 $effect(() => {
@@ -243,17 +255,24 @@ $effect(() => {
 $effect(() => {
   const currentSpec = spec;
   const currentRevision = revision;
+  const currentSequence = sequence;
   if (!instance) return;
 
   const specString = JSON.stringify(currentSpec);
-  if (specString !== prevSpec || currentRevision !== prevRevision) {
+  const sequenceChanged = currentSequence !== prevSequence;
+  if (specString !== prevSpec || currentRevision !== prevRevision || sequenceChanged) {
+    prevSequence = currentSequence;
     prevSpec = specString;
     prevRevision = currentRevision;
-    instance.update(currentSpec, {
-      selectedElement: untrack(() => selectedElementProp),
-      revision: currentRevision,
+    untrack(() => {
+      instance?.update(currentSpec, {
+        highlight,
+        sequence: currentSequence ?? (sequenceChanged ? null : undefined),
+        ...(selectedElementProp !== undefined ? { selectedElement: selectedElementProp } : {}),
+        revision: currentRevision,
+      });
+      syncReader();
     });
-    untrack(() => syncReader());
   }
 });
 
@@ -277,9 +296,7 @@ $effect(() => {
 $effect(() => {
   const h = highlight;
   if (h === undefined) return;
-  const inst = untrack(() => instance);
-  if (!inst) return;
-  inst.setHighlight(h ?? null);
+  instance?.setHighlight(h);
 });
 
 // Imperative methods exposed via component exports

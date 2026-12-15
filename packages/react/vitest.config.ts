@@ -26,6 +26,10 @@ export default defineConfig({
       { find: '@opendata-ai/openchart-engine', replacement: `${packages}/engine/src/index.ts` },
       // Subpath first so the exact-string vanilla alias below doesn't swallow it.
       {
+        find: '@opendata-ai/openchart-vanilla/sequence',
+        replacement: `${packages}/vanilla/src/sequence/index.ts`,
+      },
+      {
         find: '@opendata-ai/openchart-vanilla/story',
         replacement: `${packages}/vanilla/src/story/index.ts`,
       },

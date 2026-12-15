@@ -420,6 +420,7 @@ The published JSON Schema for structured LLM outputs (Anthropic tools, etc.) shi
 - \`@opendata-ai/openchart-core/schema\` - full VizSpec schema (plain, non-strict tool \`input_schema\`).
 - \`@opendata-ai/openchart-core/schema/chart.schema.json\` - ChartSpec subset (all 19 marks).
 - \`@opendata-ai/openchart-core/schema/table.schema.json\` - TableSpec subset.
+- \`@opendata-ai/openchart-core/schema/sequence.schema.json\` - standalone version 1 SequenceSpec companion.
 
 Fetch-capable agents without a local install can pull the schema from unpkg or GitHub raw. See \`docs/generating-specs.md\` for tool-use and strict-mode guidance.
 
@@ -449,6 +450,16 @@ function App() {
   return <div style={{ width: 600, height: 400 }}><Chart spec={spec} /></div>;
 }
 \`\`\`
+
+## Chart sequences
+
+Pair one unchanged ChartSpec with a separate \`SequenceSpec\` for timed views of a single SVG line panel. Use temporal x, linear quantitative y and a categorical color field. Give each step a unique \`id\`, an absolute start time \`atMs\` and a \`durationMs\` in whole milliseconds. Each step's \`spec\` resolves independently against the base chart. Repeat any series filter, scale domain or annotation reference you want to keep. An empty \`spec: {}\` restores the base.
+
+1. Call \`sequenceCapability(base, { width, height })\` from \`@opendata-ai/openchart-engine\` to check support and discover series, axes and note IDs.
+2. Use the companion schema for JSON structure. In the engine, \`validateSequence(input)\` also checks timing and unique IDs. Use \`const plan = prepareSequence(base, input, { width, height })\` to check the data, references and layout. On success, \`plan.value.resolveStep(id)\` reads a settled view without playback. Check \`ok\` on each result. Read \`warnings\` on success or use each failure's \`diagnostics\` to report the \`path\`, \`message\` and \`suggestion\`.
+3. Import \`chartSequence\` from \`@opendata-ai/openchart-vanilla/sequence\` and \`createChart\` from \`@opendata-ai/openchart-vanilla\`. Mount with \`const chart = createChart(el, base, { sequence: chartSequence(input), onSequenceDiagnostic: report })\`. If \`chart.sequence\` is available, wire host controls to \`play()\`, \`pause()\`, \`seek(ms)\` and \`goTo(id)\`. Call \`chart.destroy()\` on teardown.
+
+See [Chart sequences](./docs/chart-sequences.md) for a working example. For a GIF made from multiple chart specs, use the separate \`exportSpecSequence\` API with \`SpecSequenceOptions\`.
 
 ## Scrollytelling
 

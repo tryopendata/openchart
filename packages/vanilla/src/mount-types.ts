@@ -9,11 +9,13 @@ import type {
   DarkMode,
   ElementRef,
   LayerSpec,
+  SequenceDiagnostic,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
 import type { PlaybackController } from './playback/types';
+import type { ChartSequenceController, SequenceBinding } from './sequence/bridge';
 import type { TransitionHandle } from './transition';
 
 /**
@@ -45,6 +47,10 @@ export function resolveInteractionMode(opts?: {
 }
 
 export interface MountOptions extends ChartEventHandlers {
+  /** Optional playback binding created by chartSequence from the sequence subpath. */
+  sequence?: SequenceBinding;
+  /** Receives preparation errors and layout warnings, with their authored paths. */
+  onSequenceDiagnostic?: (diagnostic: SequenceDiagnostic) => void;
   /** Outline color for the selected element in select and edit modes. Defaults to the theme's first categorical color. */
   selectionColor?: string;
   /** Quiet row inspection for simple horizontal bars. Runtime only; omitted by default. */
@@ -80,6 +86,11 @@ export interface MountOptions extends ChartEventHandlers {
 }
 
 export interface UpdateOptions {
+  /** Apply a controlled series highlight in the same update. Null clears it.
+   * Omitted or malformed values keep the incoming spec's highlight. */
+  highlight?: string[] | null;
+  /** Omit to keep and revalidate the companion. Pass null to remove it. */
+  sequence?: SequenceBinding | null;
   /** Source revision for subsequent edit transactions. */
   revision?: string | number;
   /** Override the selected element after update. When omitted, preserves current selection. */
@@ -96,6 +107,8 @@ export interface SelectOptions {
 export interface ExportOptions extends LossyExportOptions {}
 
 export interface ChartInstance {
+  /** Controller of the accepted companion, or null on an ordinary chart. */
+  readonly sequence: ChartSequenceController | null;
   /** Switches read, select or edit mode in place: no remount, no entrance replay, reader state kept. */
   setInteraction(mode: InteractionMode): void;
   /** The current interaction mode. */

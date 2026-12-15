@@ -36,7 +36,7 @@ describe('published static subpaths with optional PNG peers unavailable', () => 
     `,
     );
     expect(actual).toEqual({
-      exports: ['renderRaceStaticSVG', 'renderStaticSVG'],
+      exports: ['renderRaceStaticSVG', 'renderSequenceStepSVG', 'renderStaticSVG'],
       svg: renderStaticSVG(barSpec, size),
     });
   });

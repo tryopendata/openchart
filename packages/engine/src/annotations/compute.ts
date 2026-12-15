@@ -49,6 +49,7 @@ import {
 } from './resolve-text';
 
 export interface AnnotationContext {
+  hiddenNotes?: ReadonlySet<number>;
   scales: ResolvedScales;
   chartArea: Rect;
   referenceContainer?: Rect;
@@ -144,6 +145,7 @@ export function computeAnnotations(
 
   // ---- Pass 1: resolve explicit annotations and queue auto ones ----
   for (const [specIndex, sourceAnnotation] of spec.annotations.entries()) {
+    if (ctx.hiddenNotes?.has(specIndex)) continue;
     const annotation =
       sourceAnnotation.type === 'text'
         ? {

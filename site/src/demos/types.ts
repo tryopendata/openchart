@@ -2,7 +2,7 @@
  * The demo contract: one definition of a live visualization that MDX pages, the
  * gallery and the landing page all render through the same figure.
  */
-import type { VizSpec } from "@opendata-ai/openchart-core";
+import type { SequenceSpec, VizSpec } from "@opendata-ai/openchart-core";
 
 /** Where a demo's data came from. Use the label "Illustrative data" when it is invented. */
 export type DemoSource = { label: string; url?: string };
@@ -25,6 +25,8 @@ export type DemoControls = {
    * Its layout is styled on docs pages (demo-story.css, loaded by DocsLayout).
    */
   story?: { initialText: string; steps: readonly DemoStoryStep[] };
+  /** A portable timeline driven by the reader controls. */
+  sequence?: { spec: SequenceSpec; opening: string; captions: Record<string, string> };
   /** A Replay button: remount and play the entrance (no animation under reduced motion). */
   replay?: boolean;
   /** A list under the stage of the events the chart emits, newest first, at most eight. */

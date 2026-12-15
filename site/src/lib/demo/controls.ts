@@ -15,6 +15,7 @@ import {
   isRaceSpec,
   type VizSpec,
 } from "@opendata-ai/openchart-core";
+import { prepareSequence } from "@opendata-ai/openchart-engine";
 import type { DemoControls, DemoDef, DemoState } from "../../demos/types";
 import { escapeHtml } from "./escape-html";
 import { foldTargets } from "./fold-targets";
@@ -45,6 +46,27 @@ function stateButtons(states: NonNullable<DemoControls["states"]>): string {
   return `<div class="demo-states" role="group" aria-label="Chart states" hidden>${buttons.join("")}</div>`;
 }
 
+function sequenceControls({
+  spec,
+  opening,
+  captions,
+}: NonNullable<DemoControls["sequence"]>): string {
+  const choices = spec.steps.map(
+    (step) =>
+      `<button class="demo-control" type="button" data-step="${escapeHtml(step.id)}" data-caption="${escapeHtml(captions[step.id] ?? step.name ?? step.id)}">${escapeHtml(step.name ?? step.id)}</button>`,
+  );
+  return `<div class="demo-sequence" role="group" aria-label="Chart timeline" ${DEMO_ATTR.sequence}="${escapeHtml(JSON.stringify(spec))}" hidden>
+    <div class="demo-controls-row">
+      <button class="demo-control" type="button" data-play>Play</button>
+      <button class="demo-control" type="button" data-restart>Replay</button>
+      <input type="range" min="0" step="1" value="0" aria-label="Time in milliseconds" />
+      <output aria-live="off"></output>
+    </div>
+    <div class="demo-controls-row"><button class="demo-control" type="button" data-step="" data-caption="${escapeHtml(opening)}">Full chart</button>${choices.join("")}</div>
+    <div role="status"></div>
+  </div>`;
+}
+
 function actionButtons(controls: DemoControls): string {
   const replay = controls.replay
     ? `<button type="button" class="demo-control" ${DEMO_ATTR.replay} hidden>Replay</button>`
@@ -59,6 +81,7 @@ function actionButtons(controls: DemoControls): string {
 
 /** The row of buttons, or nothing when the demo has none. */
 function buttonRow(controls: DemoControls): string {
+  if (controls.sequence) return sequenceControls(controls.sequence);
   const states = controls.states ? stateButtons(controls.states) : "";
   const actions = actionButtons(controls);
   if (!states && !actions) return "";
@@ -195,7 +218,8 @@ function storyError(id: string): InvalidDemoError {
 /** Whether the demo asks for anything beyond state buttons. */
 function hasMoreThanStates({ controls, mount }: ControlsDemo): boolean {
   return Boolean(
-    controls?.replay ||
+    controls?.sequence ||
+      controls?.replay ||
       controls?.eventLog ||
       controls?.exports?.length ||
       mount?.interaction ||
@@ -226,6 +250,30 @@ export function validateDemoControls(
 ): void {
   const { id, spec, controls } = demo;
   const kind = controlsKind(spec);
+  if (controls?.sequence) {
+    if (
+      controls.states ||
+      controls.replay ||
+      controls.story ||
+      controls.eventLog ||
+      controls.exports ||
+      demo.mount
+    )
+      throw new InvalidDemoError(id, [
+        {
+          path: "controls.sequence",
+          code: "INVALID_TYPE",
+          message: "A sequence needs exclusive control of a chart.",
+          suggestion: "Use the sequence controls on their own.",
+        },
+      ]);
+    const plan = prepareSequence(spec, controls.sequence.spec);
+    if (!plan.ok)
+      throw new InvalidDemoError(
+        id,
+        plan.diagnostics.map((d) => ({ ...d, code: "INVALID_TYPE" as const })),
+      );
+  }
   if (controls?.story && (controls.states || hasMoreThanStates(demo))) throw storyError(id);
   if (kind === "race" && (hasMoreThanStates(demo) || controls?.story)) {
     throw statesOnlyError(id, "Race", "Use the built-in race player for playback.");

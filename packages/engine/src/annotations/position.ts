@@ -54,7 +54,7 @@ const MIN_EPOCH_MS = 10_000;
  * versions of the editing API wrote epoch-ms numbers, and specs saved from
  * those edits still need to place their annotations.
  */
-function parseTemporalAnchor(value: string | number): Date {
+export function parseTemporalAnchor(value: string | number): Date {
   if (typeof value === 'number' && Math.abs(value) >= MIN_EPOCH_MS) return new Date(value);
   return new Date(String(value));
 }

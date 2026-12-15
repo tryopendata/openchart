@@ -1,6 +1,7 @@
 import type { RaceSpec } from '@opendata-ai/openchart-core';
 import { renderStaticParts, type StaticRenderOptions, type StaticSpec } from './static-render';
 
+export { renderSequenceStepSVG } from './sequence/static';
 export type { StaticRenderOptions, StaticSpec } from './static-render';
 
 /** Render standalone SVG using a per-call element tree and id scope. */

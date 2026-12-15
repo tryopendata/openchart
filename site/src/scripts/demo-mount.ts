@@ -4,6 +4,7 @@
  * and destroying the mount leaves the stage as the build wrote it. demos.ts
  * loads this module with `import()`, so pages without demos never fetch the library.
  */
+
 import {
   type ChartEventHandlers,
   type DarkMode,
@@ -29,6 +30,7 @@ import {
 } from "@opendata-ai/openchart-vanilla";
 import { chartTheme } from "../lib/demo/chart-theme";
 import { DEMO_CLASS } from "../lib/demo/markup";
+import type { DemoSequence } from "./demo-sequence";
 
 /** Thrown when a spec cannot be mounted. `cause` is the original error. */
 export class DemoMountError extends Error {}
@@ -51,6 +53,7 @@ export type DemoMountRequest = {
   renderer?: "svg" | "canvas";
   /** What the reader may do with the chart's elements. Pass it whenever `handlers` are given, so they never decide it. */
   interaction?: InteractionMode;
+  sequence?: DemoSequence;
   /** Event handlers for a chart or layer spec, such as the controls' event log. */
   handlers?: ChartEventHandlers;
   /** Receives a chart or layer spec's compile warnings instead of the console. Other kinds ignore it. */
@@ -123,7 +126,8 @@ function mountVisualization(
   if (isRaceSpec(unbranded)) return mountRaceDemo(host, unbranded, options);
   const theme = options.ownTheme ? undefined : chartTheme(options.dark);
   const darkMode: DarkMode = options.dark ? "force" : "off";
-  const playable: VizSpec = options.entrance ? unbranded : { ...unbranded, animation: false };
+  const playable: VizSpec =
+    options.sequence || options.entrance ? unbranded : { ...unbranded, animation: false };
   const mountOptions = {
     theme,
     darkMode,
@@ -133,11 +137,29 @@ function mountVisualization(
   if (isChart(playable)) {
     const chart = createChart(host, playable, {
       ...mountOptions,
+      ...(options.sequence ? { sequence: options.sequence.binding } : {}),
       onWarn: options.onWarn,
       ...options.handlers,
     });
+    if (options.sequence && !chart.sequence) {
+      chart.destroy();
+      throw new DemoMountError("The chart declined its sequence. Check the viewport and series.");
+    }
+    const detach = chart.sequence ? options.sequence?.connect(chart.sequence) : undefined;
     return {
-      destroy: chart.destroy,
+      ...(options.sequence
+        ? {
+            setTheme: (dark: boolean) =>
+              chart.setTheme({
+                theme: options.ownTheme ? undefined : chartTheme(dark),
+                darkMode: dark ? "force" : "off",
+              }),
+          }
+        : {}),
+      destroy() {
+        detach?.();
+        chart.destroy();
+      },
       update(next: VizSpec) {
         if (!isChart(next))
           throw new DemoMountError("A chart demo can only update to a chart or layer spec.");

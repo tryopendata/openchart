@@ -1,0 +1,19 @@
+/* Annotation paint follows the seekable sequence clock. SVG writes keep
+   positions and opacity usable on pages that omit the optional stylesheet. */
+@layer oc.animation {
+  [data-oc-note-motion] .oc-annotation-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: var(--oc-note-scale, 1);
+    opacity: var(--oc-note-dot, 1);
+  }
+
+  [data-oc-note-motion] :is(.oc-annotation-label, .oc-annotation-subtitle, .oc-annotation-bg) {
+    translate: 0 var(--oc-note-dy, 0px);
+    opacity: var(--oc-note-label, 1);
+  }
+
+  [data-oc-note-motion] .oc-annotation-connector {
+    opacity: var(--oc-note-leader, 1);
+  }
+}

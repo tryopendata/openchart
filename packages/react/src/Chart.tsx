@@ -72,6 +72,10 @@ export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEv
    * option). `'auto'` (default) promotes dense scatters to canvas.
    */
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Optional binding from chartSequence. Replace it to change the sequence. */
+  sequence?: MountOptions['sequence'];
+  /** Receives diagnostics from the active chart. */
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
   /** Quiet row inspection for simple horizontal bars. */
@@ -126,6 +130,8 @@ function ChartInner(
     theme: themeProp,
     darkMode,
     renderer,
+    sequence,
+    onSequenceDiagnostic,
     onWarn,
     rowHover,
     autoResize,
@@ -161,6 +167,7 @@ function ChartInner(
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ChartInstance | null>(null);
   const mountedAppearance = useRef({ theme, darkMode: resolvedDarkMode });
+  const sequenceRef = useRef(sequence);
   const specRef = useRef<string>('');
   const readerBinding = useRef<ReturnType<typeof createChartReaderBinding> | null>(null);
   readerBinding.current ??= createChartReaderBinding();
@@ -195,6 +202,7 @@ function ChartInner(
   // Inline arrow functions create new references every render, which would
   // destroy and recreate the entire chart instance without this pattern.
   const handlersRef = useRef<{
+    onSequenceDiagnostic?: ChartProps['onSequenceDiagnostic'];
     onMarkClick?: ChartProps['onMarkClick'];
     onMarkHover?: ChartProps['onMarkHover'];
     onMarkFocus?: ChartProps['onMarkFocus'];
@@ -209,6 +217,7 @@ function ChartInner(
     onPlacementToolChange?: ChartProps['onPlacementToolChange'];
   }>({});
   handlersRef.current = {
+    onSequenceDiagnostic,
     onEdit,
     onMarkClick,
     onMarkHover,
@@ -308,6 +317,10 @@ function ChartInner(
       theme,
       darkMode: resolvedDarkMode,
       renderer,
+      sequence,
+      get onSequenceDiagnostic() {
+        return handlersRef.current.onSequenceDiagnostic;
+      },
       onWarn: stableOnWarn,
       selectionColor,
       onMarkClick: stableOnMarkClick,
@@ -332,6 +345,8 @@ function ChartInner(
     chartRef.current = createChart(container, spec, options);
     mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
     specRef.current = JSON.stringify(spec);
+    sequenceRef.current = sequence;
+    revisionRef.current = revision;
     syncReader();
 
     return () => {
@@ -391,22 +406,26 @@ function ChartInner(
     syncReader();
   }, [reader, readerSelection, onReaderChange]);
 
-  // Update chart when spec changes
+  // Submit the base and its companion in one update.
   // biome-ignore lint/correctness/useExhaustiveDependencies: sync reads current reader refs after the committed spec update
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
 
     const specString = JSON.stringify(spec);
-    if (specString !== specRef.current || revisionRef.current !== revision) {
+    const sequenceChanged = sequenceRef.current !== sequence;
+    if (specString !== specRef.current || revisionRef.current !== revision || sequenceChanged) {
+      chart.update(spec, {
+        highlight,
+        ...(revision !== undefined || revisionRef.current !== revision ? { revision } : {}),
+        sequence: sequence ?? (sequenceChanged ? null : undefined),
+      });
       specRef.current = specString;
-      const revisionChanged = revisionRef.current !== revision;
+      sequenceRef.current = sequence;
       revisionRef.current = revision;
-      if (revision !== undefined || revisionChanged) chart.update(spec, { revision });
-      else chart.update(spec);
       syncReader();
     }
-  }, [spec, revision]);
+  }, [spec, revision, sequence]);
 
   // Handle selectedElement prop changes separately (like Vue/Svelte adapters)
   useEffect(() => {
@@ -421,12 +440,12 @@ function ChartInner(
     previousSelectedElement.current = selectedElementProp;
   }, [selectedElementProp, mode]);
 
-  // Handle highlight prop changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount options recreate the instance and its highlight.
   useEffect(() => {
     if (chartRef.current && highlight !== undefined) {
       chartRef.current.setHighlight(highlight);
     }
-  }, [highlight]);
+  }, [highlight, renderer, rowHover, autoResize, selectionColor]);
 
   return (
     <div

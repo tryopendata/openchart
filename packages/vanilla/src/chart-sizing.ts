@@ -29,7 +29,12 @@ export const FALLBACK_HEIGHT = 400;
 
 type MountSpec = ChartSpec | LayerSpec;
 
+/** Measurement state for one mounted chart. */
 export interface ChartSizer {
+  /** Inputs used by the last pass of auto-height convergence. */
+  readonly options: CompileOptions;
+  /** Restore the measurements associated with the last accepted layout. */
+  restore(): void;
   /** Container size to compile against. Latches auto-height on first real measure. */
   dimensions(candidate: MountSpec): { width: number; height: number };
   /**
@@ -92,6 +97,8 @@ export function createChartSizer(
   let lastHostHeight = FALLBACK_HEIGHT;
   // Strip height reserved at the last measure; the mount's output is SVG plus this.
   let lastReserved = 0;
+  let finalOptions: CompileOptions;
+  let restore = () => {};
 
   /** Whether `height` is the mount's own output (the last SVG plus its strip). */
   function isOwnHeight(height: number): boolean {
@@ -169,8 +176,14 @@ export function createChartSizer(
     compileSpec: ChartCompiler,
   ): ChartLayout {
     const compileOpts: CompileOptions = { width, height, ...options };
-    if (isLayerSpec(candidate)) return compileLayer(candidate, compileOpts);
-    return compileSpec(candidate, compileOpts);
+    finalOptions = compileOpts;
+    try {
+      if (isLayerSpec(candidate)) return compileLayer(candidate, compileOpts);
+      return compileSpec(candidate, compileOpts);
+    } catch (error) {
+      restore();
+      throw error;
+    }
   }
 
   function compile(
@@ -208,6 +221,14 @@ export function createChartSizer(
   }
 
   function rendered(layout: ChartLayout): void {
+    const auto = isAutoHeight;
+    const hostHeight = lastHostHeight;
+    const reserved = lastReserved;
+    restore = () => {
+      isAutoHeight = auto;
+      lastHostHeight = hostHeight;
+      lastReserved = reserved;
+    };
     lastRenderedWidth = layout.dimensions.width;
     lastRenderedSvgHeight = layout.dimensions.height;
   }
@@ -229,7 +250,16 @@ export function createChartSizer(
     return true;
   }
 
-  return { dimensions, compile, rendered, shouldResize };
+  return {
+    dimensions,
+    compile,
+    rendered,
+    shouldResize,
+    get options() {
+      return finalOptions;
+    },
+    restore: () => restore(),
+  };
 }
 
 /**

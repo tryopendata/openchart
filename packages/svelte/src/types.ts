@@ -23,12 +23,15 @@ import type {
   TileMapSpec,
   VizSpec,
 } from '@opendata-ai/openchart-core';
-import type { InteractionMode } from '@opendata-ai/openchart-vanilla';
+import type { InteractionMode, MountOptions } from '@opendata-ai/openchart-vanilla';
 import type { Snippet } from 'svelte';
 
 export interface ChartProps {
   /** The chart spec. Graph specs render through `<Graph />` or `<Visualization />`. */
   spec: ChartSpec | LayerSpec;
+  /** Chart only. Attach a companion from the vanilla sequence entry. */
+  sequence?: MountOptions['sequence'];
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
@@ -149,6 +152,9 @@ export interface BarListProps {
 
 export interface VisualizationProps {
   spec: VizSpec;
+  /** Chart only. Attach a companion from the vanilla sequence entry. */
+  sequence?: MountOptions['sequence'];
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   class?: string;

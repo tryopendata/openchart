@@ -301,6 +301,7 @@ export {
   sampleMotion,
   springDuration,
 } from './motion/sample';
+export { sequenceAt, sequenceSchedule } from './motion/sequence';
 export type { MapSweepTiming } from './motion/stagger';
 export {
   CELL_SWEEP_BUDGET_MS,

@@ -219,6 +219,14 @@ Static chart exports render the terminal layout rather than serializing hover or
 
 Both adapters use `ResizeObserver` to detect container size changes and trigger recompilation at the new dimensions; every mount takes `autoResize: false` to opt out. The responsive system uses breakpoints to adjust layout strategy (label density, legend position, annotation placement).
 
+### Timed chart sequences
+
+A `SequenceSpec` accompanies one SVG line chart. Core checks its absolute intervals and evaluates the easing once per sample. The engine prepares the chart at the requested dimensions and resolves every destination independently from that base. Each destination retains the paths that cross its plot boundary. Only observations inside the current window contribute to inspection, accessible tables and endpoint values. A point annotation binds to exactly one of those observations.
+
+The optional vanilla `/sequence` entry creates a binding. The chart stages a candidate against the measured viewport before replacing a working session. A resize or theme change rebinds the session at its current time. A failed proposal leaves the last good view available and reports the authored path. A chart with period playback already has a clock and cannot accept a sequence.
+
+The player installs a settled layout during a hold. During a transition it prepares a source and destination SVG, binds their marks once and paints the requested progress synchronously. Only the player schedules frames. CSS handles the note’s local scale and offset using sampled variables so a seek can stop partway through a reveal. Readers resume at the next settled view. The controller’s `exportSVG(id)` and the static entry’s `renderSequenceStepSVG` draw a prepared destination without moving the clock. Ordinary chart exports use the base.
+
 ### Update flow
 
 ```mermaid

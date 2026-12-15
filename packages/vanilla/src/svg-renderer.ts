@@ -15,6 +15,7 @@ import type {
   ChartLayout,
   FacetPanelLayout,
   Mark,
+  Rect,
   ResolvedFillPattern,
 } from '@opendata-ai/openchart-core';
 import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
@@ -67,6 +68,8 @@ export function renderChartSVG(
   container: HTMLElement,
   opts?: {
     animate?: boolean;
+    /** Optional data-space viewport inside the chart's ordinary vertical clip. */
+    plotClip?: Rect;
     crosshair?: boolean;
     canvasMarks?: boolean;
     interactive?: boolean;
@@ -183,12 +186,19 @@ export function renderChartSVG(
   const clipTop = Math.min(layout.area.y - clipPad, mirrorHalfLabelsTop(layout.marks));
   const clipBottom = layout.area.y + layout.area.height + clipPad;
   const clipRect = createSVGElement('rect', ctx.factory);
-  setAttrs(clipRect, {
-    x: 0,
-    y: clipTop,
-    width,
-    height: clipBottom - clipTop,
-  });
+  // A sequence moves this viewport with the axes. A second, fixed clip
+  // would cut off geometry when the two layouts have different heights.
+  setAttrs(
+    clipRect,
+    opts?.plotClip
+      ? { ...opts.plotClip, 'data-oc-plot-clip': 'true' }
+      : {
+          x: 0,
+          y: clipTop,
+          width,
+          height: clipBottom - clipTop,
+        },
+  );
   clipPath.appendChild(clipRect);
   defs.appendChild(clipPath);
 
