@@ -416,14 +416,13 @@ function ChartInner(
     const sequenceChanged = sequenceRef.current !== sequence;
     if (specString !== specRef.current || revisionRef.current !== revision || sequenceChanged) {
       chart.update(spec, {
+        highlight,
         ...(revision !== undefined || revisionRef.current !== revision ? { revision } : {}),
         sequence: sequence ?? (sequenceChanged ? null : undefined),
       });
       specRef.current = specString;
       sequenceRef.current = sequence;
       revisionRef.current = revision;
-      if (highlight !== undefined && (sequenceChanged || chart.sequence))
-        chart.setHighlight(highlight);
       syncReader();
     }
   }, [spec, revision, sequence]);

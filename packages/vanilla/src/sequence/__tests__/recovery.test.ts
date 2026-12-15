@@ -158,3 +158,33 @@ it('reports an unserializable companion without replacing the accepted controlle
   expect(problems).toMatchObject([{ code: 'invalid-sequence', path: 'sequence', cause }]);
   expect(player.goTo('zoom').ok).toBe(true);
 });
+
+it('stages a controlled highlight with the incoming base and ignores malformed overrides', () => {
+  const host = createAutoHeightContainer(() => 640);
+  const base = rates();
+  const chart = createChart(host, base, {
+    autoResize: false,
+    sequence: chartSequence({ ...sequence(), start: 'manual' }),
+  });
+  onTestFinished(() => {
+    chart.destroy();
+    host.remove();
+  });
+  const lines = () => chart.layout.marks.flatMap((m) => (m.type === 'line' ? [m.key] : []));
+  chart.update(base, { highlight: ['North'] });
+  expect(lines()).toEqual(['South', 'West', 'North']);
+  const authored = {
+    ...base,
+    encoding: {
+      ...base.encoding,
+      color: { field: 'Region', type: 'nominal' as const, highlight: 'North' },
+    },
+  };
+  for (const value of [false, {}, 'West', [4]]) {
+    chart.update(authored, { highlight: value as never });
+    expect(lines()).toEqual(['South', 'West', 'North']);
+  }
+  chart.update(authored, { highlight: null });
+  expect(lines()).toEqual(['South', 'North', 'West']);
+  expect(authored.encoding.color.highlight).toBe('North');
+});

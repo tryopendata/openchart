@@ -51,8 +51,8 @@ export function createSequenceHost(
       report({
         code: 'invalid-binding',
         path: 'sequence',
-        message: 'Expected a chart sequence binding.',
-        suggestion: 'Use chartSequence(spec) from the sequence entry.',
+        message: 'Invalid sequence binding.',
+        suggestion: 'Use chartSequence(spec).',
       });
       return null;
     }

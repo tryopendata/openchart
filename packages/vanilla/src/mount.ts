@@ -96,14 +96,31 @@ export {
 // Series search helpers
 // ---------------------------------------------------------------------------
 
+function fieldColor(spec: ChartSpec | LayerSpec) {
+  if (isLayerSpec(spec)) return;
+  const color = spec.encoding?.color;
+  return color && typeof color === 'object' && 'field' in color ? color : undefined;
+}
+
 /** The authored encoding.color.highlight as an array (empty when unset). */
 function authoredHighlight(spec: ChartSpec | LayerSpec): string[] {
-  if (isLayerSpec(spec)) return [];
-  const colorEnc = (spec as ChartSpec).encoding?.color;
-  if (!colorEnc || typeof colorEnc !== 'object' || !('field' in colorEnc)) return [];
-  const raw = (colorEnc as { highlight?: string | string[] }).highlight;
+  const raw = fieldColor(spec)?.highlight;
   if (raw == null) return [];
   return Array.isArray(raw) ? [...raw] : [raw];
+}
+
+// Compile the controlled highlight with the data. Restyling afterward would
+// cancel the transition that update just started.
+function withHighlight(spec: ChartSpec | LayerSpec, values?: string[] | null) {
+  if (values !== null && (!Array.isArray(values) || !values.every((v) => typeof v === 'string')))
+    return spec;
+  const color = fieldColor(spec);
+  if (!color) return spec;
+  const next = { ...color };
+  if (values?.length) next.highlight = values;
+  else if (next.highlight) delete next.highlight;
+  else return spec;
+  return { ...spec, encoding: { ...(spec as ChartSpec).encoding, color: next } } as ChartSpec;
 }
 
 /** True when the spec enables the series search input. */
@@ -828,7 +845,7 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   function update(newSpec: ChartSpec | LayerSpec, updateOpts?: UpdateOptions): void {
-    doUpdate(newSpec, updateOpts, false);
+    doUpdate(withHighlight(newSpec, updateOpts?.highlight), updateOpts, false);
   }
 
   /**
@@ -1037,22 +1054,9 @@ export function createChart<TData extends DataRow = DataRow>(
 
   function setHighlight(values: string[] | null): void {
     if (destroyed) return;
-    if (isLayerSpec(currentSpec)) return;
-    const spec = pendingHighlight ?? (currentSpec as ChartSpec);
-    const colorEnc = spec.encoding?.color;
-    if (!colorEnc || typeof colorEnc !== 'object' || !('field' in colorEnc)) return;
-    const current = (colorEnc as { highlight?: string | string[] }).highlight;
-    if (!values?.length && !current) return;
-    const updatedColor = { ...colorEnc };
-    if (values && values.length > 0) {
-      updatedColor.highlight = values;
-    } else {
-      delete updatedColor.highlight;
-    }
-    const next = {
-      ...spec,
-      encoding: { ...spec.encoding, color: updatedColor },
-    } as ChartSpec;
+    const spec = pendingHighlight ?? currentSpec;
+    const next = withHighlight(spec, values);
+    if (next === spec || isLayerSpec(next)) return;
     if (sequenceMode) {
       pendingHighlight = next;
       doUpdate(next, undefined, false, true);

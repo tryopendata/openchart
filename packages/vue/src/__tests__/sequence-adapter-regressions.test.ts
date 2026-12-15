@@ -206,6 +206,7 @@ it.each([
   false,
 ])('respects triggerRef after an in-place data edit (sequence=%s)', async (bound) => {
   const spec = shallowRef(rates());
+  spec.value.data[0].metadata = 1n;
   const Host = defineComponent({
     setup() {
       const { containerRef } = useChart(spec, {

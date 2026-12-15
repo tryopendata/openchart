@@ -15,7 +15,7 @@ The user approved all four phases, local merge and push of main once verified. U
 
 - [x] **Proof of concept (PoC) · phases 1 and 2** · `chart-sequences-phase-2`. Play the complete 10.9-second example in Ladle using the real engine and a private player. Verify the motion and seek fidelity below before settling the public API.
 - [x] **Minimum viable product (MVP) · phase 3** · `chart-sequences-phase-3`. A vanilla consumer can mount, control, replace and export a sequence through the optional binding. OpenStudio can integrate against the built packages.
-- [ ] **Public release ready · phase 4** · `chart-sequences-phase-4`. Verify the published package surface, schema, framework adapters, accessible example, documentation and bundle isolation. Complete the full review and pre-merge checks. Publishing requires a separate request.
+- [x] **Public release ready · phase 4** · `chart-sequences-phase-4`. Verify the published package surface, schema, framework adapters, accessible example, documentation and bundle isolation. Complete the full review and pre-merge checks. Publishing requires a separate request.
 
 When a session targets one stage, finish its review and fixes on `deliver/chart-sequences` before handing back. Stop at its boundary even if the graph lists later work as ready. Keep the worktree and plan in place for the next session.
 
@@ -388,8 +388,15 @@ Accepted all 13 findings across the three reviews.
 
 - Engine. Reserve the renderer's unnamed series key. Preserve hidden and unplaced note warnings when reusing the base for Intro or Return. Refuse moving pairs with nonfinite cross-projections while allowing cuts.
 - Browser. Snapshot validated companion JSON at binding creation. This prevents draft edits from changing the last accepted plan during reflow. Clip a moving range after projecting its authored edges, keeping its centered label on the visible portion. Restore slices by date, preserve folded pins on highlight and update readers when reduced motion cancels the pending intro.
-- Frameworks. React now skips only equivalent bindings during layout publication. Vue watches the serialized spec to support triggerRef. Both Vue and Svelte notify subscriptions when replacing the controller. Restore controlled Svelte highlights on recreation. Restrict post-update highlight reapplication to sequence changes and active sequences so ordinary data transitions run uninterrupted.
+- Frameworks. React now skips only equivalent bindings during layout publication. Vue tracks invalidations of the spec ref to support triggerRef. Both Vue and Svelte notify subscriptions when replacing the controller. Restore controlled Svelte highlights on recreation. Restrict post-update highlight reapplication to sequence changes and active sequences so ordinary data transitions run uninterrupted.
 - Each fix has a regression witnessed before the fix or under mutation. The packaging check caught an emitted computed symbol class field retaining code on a bare /sequence import. A type-only declaration brought the bare import back to 31 bytes. No existing budgets were raised.
+
+### Fix review and release verification
+
+- The fix review confirmed the 13 fixes and found two more regressions. Both failed before correction. A controlled highlight could stop an ordinary data transition. The adapters now pass it into `chart.update` so the transition starts with the intended highlight. Null clears it and an invalid value leaves the incoming spec alone. A mutation caught the missing guard. Vue now batches spec invalidations with other options without serializing rows. This handles `triggerRef` and unused bigint metadata.
+- All 32 focused adapter and recovery tests passed. The full suite passed 14,803 tests with three expected failures and four skips. Visual comparisons passed all 160 cases without changing baselines. All 91 motion, accessibility and GIF checks passed together. After the final fixes all 16 sequence browser cases passed again. Across 644 forward and backward samples in Chromium and WebKit the ring stayed within one pixel of its data point.
+- Installed all six packed packages in a clean project. Strict TypeScript, schema validation of the original issue JSON, retiming, settled SVG, visibility, replay and teardown checks passed. Browser checks used desktop Chromium and WebKit at 320 and 640 px. No physical phone was tested.
+- The plain chart went 27 bytes over budget with the update fix. Sharing the color guard and shortening the invalid binding diagnostic brought it under the existing limit. Build, lint, typecheck, package boundaries, library bundle, tree shaking, generated files, nine static tests and 41 script checks all passed. Site lint, check, unit tests, build and local Pages checks passed. No review findings remain open.
 
 ## Follow-ups
 

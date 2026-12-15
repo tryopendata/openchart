@@ -86,6 +86,9 @@ export interface MountOptions extends ChartEventHandlers {
 }
 
 export interface UpdateOptions {
+  /** Apply a controlled series highlight in the same update. Null clears it.
+   * Omitted or malformed values keep the incoming spec's highlight. */
+  highlight?: string[] | null;
   /** Omit to keep and revalidate the companion. Pass null to remove it. */
   sequence?: SequenceBinding | null;
   /** Source revision for subsequent edit transactions. */

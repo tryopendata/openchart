@@ -266,12 +266,11 @@ $effect(() => {
     prevRevision = currentRevision;
     untrack(() => {
       instance?.update(currentSpec, {
+        highlight,
         sequence: currentSequence ?? (sequenceChanged ? null : undefined),
         ...(selectedElementProp !== undefined ? { selectedElement: selectedElementProp } : {}),
         revision: currentRevision,
       });
-      if (highlight !== undefined && (sequenceChanged || instance?.sequence))
-        instance?.setHighlight(highlight);
       syncReader();
     });
   }

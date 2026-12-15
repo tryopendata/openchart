@@ -298,14 +298,13 @@ export const Chart = /* @__PURE__ */ defineComponent({
           return;
         }
         instance.update(props.spec, {
+          highlight: props.highlight,
           sequence: sequence ?? (sequence !== previousSequence ? null : undefined),
           ...(props.selectedElement !== undefined
             ? { selectedElement: props.selectedElement }
             : {}),
           revision,
         });
-        if (props.highlight !== undefined && (sequence !== previousSequence || instance.sequence))
-          instance.setHighlight(props.highlight);
         syncReader();
       },
     );

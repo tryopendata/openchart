@@ -210,6 +210,11 @@ function dispose() {
   the reader reconciles pins with visible observations and drops unavailable
   ones. Keep controls outside the chart container so they retain keyboard focus.
 
+If the host controls series highlights, pass `chart.update(base, { highlight: ['North'] })`
+to apply the highlight and the data in one transition. Pass `null` to clear it.
+Omitting the option or passing an invalid value keeps the incoming chart's highlight.
+All three `Chart` adapters do this for the `highlight` prop.
+
 A rejected initial companion leaves an ordinary chart with `chart.sequence === null`.
 An invalid base chart still follows the usual compile error path. A rejected
 replacement leaves the previous controller and subscriptions intact. Omit

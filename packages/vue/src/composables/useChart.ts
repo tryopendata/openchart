@@ -101,10 +101,19 @@ export function useChart(
   onMounted(mount);
   onUnmounted(destroy);
 
+  // A shallowRef may report an in-place edit. Track that notification without
+  // serializing rows, and still batch it with a companion or appearance change.
+  const revision = ref(0);
+  watch(
+    spec,
+    () => {
+      revision.value++;
+    },
+    { flush: 'sync' },
+  );
   watch(
     [
-      // A shallowRef can signal an in-place data edit with triggerRef.
-      () => JSON.stringify(spec.value),
+      revision,
       () => toRaw(options?.sequence),
       () => JSON.stringify([options?.theme, options?.darkMode]),
       () => options?.renderer,

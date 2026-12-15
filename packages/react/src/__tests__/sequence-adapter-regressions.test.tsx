@@ -223,7 +223,7 @@ it.each([
 
 it('keeps an ordinary data transition running with a stable controlled highlight', async () => {
   const spec = { ...rates(true), animation: { enter: false, update: true, exit: true } };
-  const { host, change, unmount } = mountChart(
+  const { host, chart, change, unmount } = mountChart(
     { spec, highlight: ['North'], autoResize: false },
     false,
   );
@@ -237,6 +237,11 @@ it('keeps an ordinary data transition running with a stable controlled highlight
     await change({ spec: next });
     expect(host.querySelector('.oc-transitioning')).not.toBeNull();
     expect(path()).toEqual(start);
+    expect(chart().layout.marks.flatMap((m) => (m.type === 'line' ? [m.key] : []))).toEqual([
+      'South',
+      'West',
+      'North',
+    ]);
   } finally {
     unmount();
   }
