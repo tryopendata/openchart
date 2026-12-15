@@ -15,6 +15,7 @@ import {
   isTableSpec,
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
+import type { MountOptions } from '@opendata-ai/openchart-vanilla';
 import type { CSSProperties } from 'react';
 import { BarList } from './BarList';
 import { Chart } from './Chart';
@@ -28,6 +29,9 @@ import { TileMap } from './TileMap';
 export interface VisualizationProps {
   /** The visualization spec to render. */
   spec: VizSpec;
+  /** Chart only. Use Chart directly to control playback through its instance. */
+  sequence?: MountOptions['sequence'];
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -44,7 +48,15 @@ export interface VisualizationProps {
  * Accepts any VizSpec and renders it with the correct component based on the
  * spec's type field. For event handlers, use Chart, DataTable, or Graph directly.
  */
-export function Visualization({ spec, theme, darkMode, className, style }: VisualizationProps) {
+export function Visualization({
+  spec,
+  sequence,
+  onSequenceDiagnostic,
+  theme,
+  darkMode,
+  className,
+  style,
+}: VisualizationProps) {
   if (isTableSpec(spec)) {
     return (
       <DataTable
@@ -87,6 +99,14 @@ export function Visualization({ spec, theme, darkMode, className, style }: Visua
     );
   }
   return (
-    <Chart spec={spec} theme={theme} darkMode={darkMode} className={className} style={style} />
+    <Chart
+      spec={spec}
+      sequence={sequence}
+      onSequenceDiagnostic={onSequenceDiagnostic}
+      theme={theme}
+      darkMode={darkMode}
+      className={className}
+      style={style}
+    />
   );
 }

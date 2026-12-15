@@ -1,18 +1,31 @@
 <script lang="ts">
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { ChartInstance } from '@opendata-ai/openchart-vanilla';
-import { chartSequence } from '@opendata-ai/openchart-vanilla/sequence';
-import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
+import type { SequenceBinding } from '@opendata-ai/openchart-vanilla/sequence';
+import { untrack } from 'svelte';
 import Chart from '../Chart.svelte';
 
-const spec = rates();
-const binding = chartSequence({ ...sequence(), start: 'manual' });
-let options = $state({ sequence: binding, dark: false });
+let { spec, initial }: { spec: ChartSpec; initial: SequenceBinding } = $props();
+const highlight = ['North'];
+const binding = untrack(() => initial);
+let options = $state<{ sequence?: SequenceBinding; dark: boolean }>({
+  sequence: binding,
+  dark: false,
+});
 let component: { getInstance(): ChartInstance | null };
 
 function restyle() {
   options = { sequence: binding, dark: true };
 }
 </script>
-<button type="button" onclick={()=>component.getInstance()?.sequence?.goTo('zoom')}>Zoom</button>
+<button type="button" onclick={() => component.getInstance()?.sequence?.goTo('zoom')}>Zoom</button>
 <button type="button" onclick={restyle}>Restyle</button>
-<Chart bind:this={component} {spec} sequence={options.sequence} darkMode={options.dark ? 'force' : 'off'} autoResize={false} />
+<button type="button" onclick={() => (options = { dark: true })}>Remove</button>
+<Chart
+  bind:this={component}
+  {spec}
+  {highlight}
+  sequence={options.sequence}
+  darkMode={options.dark ? 'force' : 'off'}
+  autoResize={false}
+/>

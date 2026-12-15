@@ -200,7 +200,8 @@ function dispose() {
   including `intro`. `showBase()` restores the idle chart at zero with a null ID.
   Unknown IDs and nonfinite times return diagnostics and leave the view intact.
 - Manual start is the default. The gallery uses `start: 'visible'` to play once
-  when visible and ready. Leaving the viewport or hiding the tab pauses playback.
+  when visible and ready. A pending draw or fade holds its opening frame.
+  Pausing before entry restores the base. Leaving the viewport or hiding the tab pauses playback.
   Resume explicitly. With reduced motion or `animation: false`, use step buttons
   or seek to show the latest started destination immediately. Replay returns to
   the opening view.
@@ -222,7 +223,9 @@ Pass the same stable `sequence={binding}` and `onSequenceDiagnostic` to the
 framework's `Chart` component or provide them in `useChart` options. Read the
 controller after mount and check for null. The wrapper owns chart destruction.
 Unsubscribe your own listeners when the instance or controller changes and on
-unmount.
+unmount. Create the binding once per companion. In React, memoize it by the
+companion value. `Visualization` also forwards both props for a chart spec.
+Use `Chart` or `useChart` when you need its playback controls.
 
 | Framework | Chart component | useChart result |
 | --- | --- | --- |

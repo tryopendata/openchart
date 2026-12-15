@@ -15,6 +15,7 @@ import {
   isTableSpec,
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
+import type { MountOptions } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, defineComponent, h, type PropType } from 'vue';
 import { BarList } from './BarList';
 import { Chart } from './Chart';
@@ -27,6 +28,9 @@ import { TileMap } from './TileMap';
 
 export interface VisualizationProps {
   spec: VizSpec;
+  /** Chart only. Use Chart directly to control playback through its instance. */
+  sequence?: MountOptions['sequence'];
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   class?: string;
@@ -36,6 +40,8 @@ export interface VisualizationProps {
 export const Visualization = /* @__PURE__ */ defineComponent({
   name: 'Visualization',
   props: {
+    sequence: Object as PropType<MountOptions['sequence']>,
+    onSequenceDiagnostic: Function as PropType<MountOptions['onSequenceDiagnostic']>,
     spec: {
       type: Object as PropType<VizSpec>,
       required: true,
@@ -83,7 +89,12 @@ export const Visualization = /* @__PURE__ */ defineComponent({
       if (isRaceSpec(spec)) {
         return h(Race, { ...sharedProps, spec });
       }
-      return h(Chart, { ...sharedProps, spec });
+      return h(Chart, {
+        ...sharedProps,
+        spec,
+        sequence: props.sequence,
+        onSequenceDiagnostic: props.onSequenceDiagnostic,
+      });
     };
   },
 });

@@ -13,9 +13,22 @@ import type {
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import { type ChartInstance, createChart, type MountOptions } from '@opendata-ai/openchart-vanilla';
-import { onMounted, onUnmounted, type Ref, ref, type ShallowRef, shallowRef, watch } from 'vue';
+import {
+  onMounted,
+  onUnmounted,
+  type Ref,
+  ref,
+  type ShallowRef,
+  shallowRef,
+  toRaw,
+  watch,
+} from 'vue';
 
 export interface UseChartOptions {
+  /** Optional binding from chartSequence. Replace it to change the sequence. */
+  sequence?: MountOptions['sequence'];
+  /** Receives diagnostics from the active chart. */
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode setting. */
@@ -67,6 +80,10 @@ export function useChart(
       autoResize: options?.autoResize,
       renderer: options?.renderer,
       onWarn,
+      sequence: toRaw(options?.sequence),
+      get onSequenceDiagnostic() {
+        return options?.onSequenceDiagnostic;
+      },
     };
 
     const instance = createChart(container, spec.value, mountOpts);
@@ -80,21 +97,37 @@ export function useChart(
     layout.value = null;
   }
 
-  onMounted(() => {
-    mount();
-  });
+  onMounted(mount);
+  onUnmounted(destroy);
 
-  onUnmounted(() => {
-    destroy();
-  });
-
-  // Update on spec change
-  watch(spec, (newSpec) => {
-    const instance = chart.value;
-    if (!instance) return;
-    instance.update(newSpec);
-    layout.value = instance.layout;
-  });
+  watch(
+    [
+      spec,
+      () => toRaw(options?.sequence),
+      () => JSON.stringify([options?.theme, options?.darkMode]),
+      () => options?.renderer,
+      () => options?.autoResize,
+    ],
+    ([base, sequence, appearance, renderer, autoResize], previous) => {
+      const instance = chart.value;
+      if (!instance) return;
+      const [oldBase, oldSequence, oldAppearance, oldRenderer, oldResize] = previous;
+      if (renderer !== oldRenderer || autoResize !== oldResize) {
+        destroy();
+        mount();
+        return;
+      }
+      if (appearance !== oldAppearance) {
+        instance.setTheme({ theme: options?.theme, darkMode: options?.darkMode });
+      }
+      if (base !== oldBase || sequence !== oldSequence) {
+        instance.update(base, {
+          sequence: sequence ?? (sequence !== oldSequence ? null : undefined),
+        });
+      }
+      layout.value = instance.layout;
+    },
+  );
 
   return {
     containerRef,

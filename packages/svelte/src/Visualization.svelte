@@ -15,6 +15,7 @@ import {
   isTableSpec,
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
+import type { MountOptions } from '@opendata-ai/openchart-vanilla';
 import BarList from './BarList.svelte';
 import Chart from './Chart.svelte';
 import DataTable from './DataTable.svelte';
@@ -26,12 +27,17 @@ import TileMap from './TileMap.svelte';
 
 let {
   spec,
+  sequence,
+  onSequenceDiagnostic,
   theme,
   darkMode,
   class: className,
   style,
 }: {
   spec: VizSpec;
+  /** Chart only. Use Chart directly to control playback through its instance. */
+  sequence?: MountOptions['sequence'];
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   class?: string;
@@ -54,5 +60,5 @@ let {
 {:else if isRaceSpec(spec)}
   <Race {spec} {theme} {darkMode} class={className} {style} />
 {:else}
-  <Chart {spec} {theme} {darkMode} class={className} {style} />
+  <Chart {spec} {sequence} {onSequenceDiagnostic} {theme} {darkMode} class={className} {style} />
 {/if}
