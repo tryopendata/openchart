@@ -252,11 +252,13 @@ Exercise the built packages from a clean consumer, including the retiming exampl
 - 2026-12-14. Matched local and remote main to the issue's 9.17.0 commit. Frozen install and baseline gate passed (734 test files, 14389 passing, 3 expected failures, 4 skipped). No product changes yet.
 - The built engine probe using #210's folded rows and hiddenSeries kept North at #8a5b16 at 320 and 640. Zoom still exposed South and West in the accessible table. North's last x was 848 at 320 and 1505 at 640. The desktop endpoint label disappeared. The mobile legend kept both excluded entries inactive. Tests must cover each responsive presentation.
 
-### Phase 1 review decisions
+### Headless review decisions
 
 - Lane 1a accepted year and month literal anchors. Two failing examples now pass. Documented structural checks in authored order followed by timing checks, which keep invalid JSON away from the timing evaluator.
 - Lane 1b accepted the step and monotone counterexamples. Both now pass with crossings checked against the chart's actual curve at the requested scale, with gaps retained. Base preparation rejects missing and ambiguous series names and invalid scale spans.
 - Lane 1c covered 27 annotation and binding cases. All 16 deliberate faults failed their tests.
+
+- Phase review accepted both cross-lane findings. An isolated observation with no marker no longer admits an empty window. A warning on the second definition now still refers to that definition when it is the only displayed note. Both were reproduced before fixes.
 
 ### Plan critique disposition
 

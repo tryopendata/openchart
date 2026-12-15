@@ -94,6 +94,7 @@ function noteWarnings(
   id: string,
   annotations: Annotation[],
   layout: ChartLayout,
+  source: (index: number) => string,
 ): SequenceDiagnostic[] {
   const resolved = new Map(layout.annotations.map((note) => [note.specIndex, note]));
   const unplaced = new Set(layout.unplacedAnnotations);
@@ -104,7 +105,7 @@ function noteWarnings(
     return [
       {
         code: `annotation-${status}`,
-        path: `annotations[${index}]`,
+        path: source(index),
         stepId: id,
         message: `Annotation "${note.id ?? index}" is ${status} at this size.`,
         suggestion:
@@ -120,6 +121,7 @@ function settledTarget(
   target: Omit<SequenceTarget, 'drawMarks' | 'plotClip'> & { id: string },
   capture: FrameCapture,
   warnings: SequenceDiagnostic[],
+  source: (index: number) => string,
 ): SequenceResult<SequenceTarget> {
   const { id, annotations, layout } = target;
   const clip = plotClip(layout);
@@ -142,14 +144,14 @@ function settledTarget(
   if (invalid)
     return failure(
       'invalid-annotation-layout',
-      `annotations[${invalid.specIndex}]`,
+      source(invalid.specIndex ?? layout.annotations.indexOf(invalid)),
       'The annotation cannot be projected to finite coordinates.',
       'Move the annotation closer to the visible scale limits.',
       id,
     );
   return success({ ...target, drawMarks, plotClip: clip }, [
     ...warnings,
-    ...noteWarnings(id, annotations, layout),
+    ...noteWarnings(id, annotations, layout, source),
   ]);
 }
 
@@ -163,6 +165,7 @@ export function compileTarget(
   selection: Selection,
   domains: SequenceDomains,
   annotations: Annotation[],
+  source: (index: number) => string = (index) => `annotations[${index}]`,
 ): SequenceResult<SequenceTarget> {
   const { prepared } = context;
   const base = prepared.options.frameCapture;
@@ -203,5 +206,6 @@ export function compileTarget(
     { id, series: selection.series, domains, annotations, layout },
     frameCapture,
     warnings,
+    source,
   );
 }

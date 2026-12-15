@@ -6,6 +6,7 @@ import { finiteNumber } from '../data/finite-number';
 import { flattenLinePath } from '../geo/line-geometry';
 import { computeScales } from '../layout/scales';
 import { failure, success } from './diagnostics';
+import { visibleRows } from './observations';
 import { isoDate } from './predicates';
 import type { Selection, SequenceContext, SequenceDomains, SequenceFields } from './types';
 
@@ -113,6 +114,10 @@ function drawable(context: SequenceContext, rows: DataRow[], domains: SequenceDo
   const { fields, base, prepared } = context;
   const { width, height } = base.plotClip;
   const bounds: SequenceDomains = { x: [0, width], y: [0, height] };
+  const visible =
+    prepared.chartSpec.markDef.point === false
+      ? new Set(visibleRows(rows, context, domains))
+      : undefined;
   const groups = groupByField(rows, fields.color);
   for (const group of groups.values()) {
     const segment: { x: number; y: number }[] = [];
@@ -134,7 +139,7 @@ function drawable(context: SequenceContext, rows: DataRow[], domains: SequenceDo
         segment.length = 0;
         continue;
       }
-      if (intersects(point, point, domains)) return true;
+      if (visible ? visible.has(row) : intersects(point, point, domains)) return true;
       // Check crossings at the requested pixel scale using the same interpolator
       // as the renderer. A step or spline can miss a window its chord crosses.
       segment.push({

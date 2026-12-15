@@ -36,7 +36,17 @@ function destination(
   );
   if (!notes.ok) return notes;
   if (!Object.keys(view).length) return success({ ...context.base, id }, notes.warnings);
-  const target = compileTarget(context, id, selection.value, bounds.value, notes.value);
+  const source = (index: number) => {
+    const note = notes.value[index];
+    const authored = spec.annotations?.findIndex((item) => item.id === note?.id) ?? -1;
+    if (authored >= 0) return `annotations[${authored}]`;
+    const base = context.base.annotations.findIndex((item) => item.id === note?.id);
+    const { annotationsInline, breakpoint } = context.prepared;
+    return annotationsInline
+      ? `base.overrides.${breakpoint}.annotations[${base}]`
+      : `base.annotations[${base}]`;
+  };
+  const target = compileTarget(context, id, selection.value, bounds.value, notes.value, source);
   if (!target.ok) return target;
   return success(target.value, [
     ...selection.warnings,

@@ -129,3 +129,31 @@ it('reports invalid base note IDs during authoring discovery', () => {
     diagnostics: [{ code: 'invalid-annotation-id', path: 'base.annotations[0].id' }],
   });
 });
+
+it('rejects a window whose only observation is an isolated point with markers off', () => {
+  const base = rates();
+  base.mark = { type: 'line', point: false };
+  for (const row of base.data)
+    if (row.Date === '2024-03-01' || row.Date === '2024-05-01') row.North = null;
+  const input = sequence();
+  const view = input.steps[2].spec;
+  view.annotations = [];
+  view.encoding!.x!.scale.domain = ['2024-04-01', '2024-04-02'];
+  expect(prepareSequence(base, input)).toMatchObject({
+    ok: false,
+    diagnostics: [
+      { stepId: 'zoom', code: 'empty-window', path: 'steps[2].spec.encoding.x.scale.domain' },
+    ],
+  });
+});
+
+it('reports responsive warnings at the authored definition, even for a subset of notes', () => {
+  const input = sequence();
+  input.steps[2].spec.annotations = [{ ref: 'low' }];
+  input.annotations![1].responsive = 'hide';
+  const result = prepareSequence(rates(), input, { width: 320, height: 420 });
+  if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+  expect(result.warnings).toContainEqual(
+    expect.objectContaining({ stepId: 'zoom', code: 'annotation-hidden', path: 'annotations[1]' }),
+  );
+});
