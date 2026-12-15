@@ -108,7 +108,7 @@ let {
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance: ChartInstance | null = null;
+let instance = $state.raw<ChartInstance | null>(null);
 const readerBinding = createChartReaderBinding();
 function syncReader() {
   if (instance && containerEl)
@@ -270,7 +270,8 @@ $effect(() => {
         ...(selectedElementProp !== undefined ? { selectedElement: selectedElementProp } : {}),
         revision: currentRevision,
       });
-      if (highlight !== undefined) instance?.setHighlight(highlight);
+      if (highlight !== undefined && (sequenceChanged || instance?.sequence))
+        instance?.setHighlight(highlight);
       syncReader();
     });
   }

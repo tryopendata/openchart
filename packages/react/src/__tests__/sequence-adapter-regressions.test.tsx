@@ -5,7 +5,7 @@ import {
   chartSequence,
 } from '@opendata-ai/openchart-vanilla/sequence';
 import { render } from '@testing-library/react';
-import { createRef, StrictMode, useEffect, useImperativeHandle } from 'react';
+import { createRef, StrictMode, useEffect, useImperativeHandle, useState } from 'react';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import { Chart, type ChartHandle } from '../Chart';
@@ -184,6 +184,86 @@ it('publishes a replacement controller and base layout even when the spec is unc
     view.rerender(<Host binding={fresh()} />);
     expect(view.getByRole('status').textContent).toBe('South,North,West');
     expect(active!.goTo('zoom').ok).toBe(true);
+    expect(view.container.textContent).toContain('April low');
+  } finally {
+    view.unmount();
+  }
+});
+
+it.each([
+  false,
+  true,
+])('applies a companion changed in the same commit as initial layout (bound=%s)', (bound) => {
+  const spec = rates();
+  const next = chartSequence({ ...sequence(), start: 'manual' });
+  const initial = bound
+    ? chartSequence({ ...sequence(), start: 'manual', steps: sequence().steps.slice(0, 1) })
+    : undefined;
+  function Host() {
+    const [binding, setBinding] = useState(initial);
+    const { chart, ref } = useChart(spec, { sequence: binding, autoResize: false });
+    useEffect(() => setBinding(next), []);
+    return (
+      <>
+        <div ref={ref} />
+        <button type="button" onClick={() => chart?.sequence?.goTo('zoom')}>
+          Inspect
+        </button>
+      </>
+    );
+  }
+  const view = render(<Host />);
+  try {
+    view.getByText('Inspect').click();
+    expect(view.container.textContent).toContain('April low');
+  } finally {
+    view.unmount();
+  }
+});
+
+it('keeps an ordinary data transition running with a stable controlled highlight', async () => {
+  const spec = { ...rates(true), animation: { enter: false, update: true, exit: true } };
+  const { host, change, unmount } = mountChart(
+    { spec, highlight: ['North'], autoResize: false },
+    false,
+  );
+  try {
+    const path = () =>
+      host.querySelector('.oc-mark-line[data-key="North"] path')?.getAttribute('d');
+    const start = path();
+    expect(start).toMatch(/^M/);
+    const next = structuredClone(spec);
+    next.data[10].Rate = 70;
+    await change({ spec: next });
+    expect(host.querySelector('.oc-transitioning')).not.toBeNull();
+    expect(path()).toEqual(start);
+  } finally {
+    unmount();
+  }
+});
+
+it('publishes the layout once per change when a render creates an equivalent inline companion', () => {
+  const spec = rates();
+  let attempts = 0;
+  function Host() {
+    if (++attempts > 20)
+      throw new Error('Publishing the layout restarted the same sequence repeatedly');
+    const { ref, chart } = useChart(spec, {
+      autoResize: false,
+      sequence: chartSequence({ ...sequence(), start: 'manual' }),
+    });
+    return (
+      <>
+        <div ref={ref} />
+        <button type="button" onClick={() => chart?.sequence?.goTo('zoom')}>
+          Inspect
+        </button>
+      </>
+    );
+  }
+  const view = render(<Host />);
+  try {
+    view.getByText('Inspect').click();
     expect(view.container.textContent).toContain('April low');
   } finally {
     view.unmount();

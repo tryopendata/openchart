@@ -185,3 +185,65 @@ it('places a label clear of a line crossing the frame with both observations off
   expect(bounds.y > y || bounds.y + bounds.height < y).toBe(true);
   expect(target.layout.marks.find((m) => m.type === 'line')!.data).toEqual([]);
 });
+
+it.each([
+  'base',
+  'compact',
+])('reports the disposition of %s notes on the opening and empty return view', (source) => {
+  const base = rates();
+  const note = {
+    id: 'peak',
+    type: 'text',
+    text: 'Peak',
+    x: '2024-01-01',
+    y: 51,
+    responsive: 'hide',
+  } as const;
+  // A breakpoint replacement is always inline, so exercise an unplaceable anchor there.
+  if (source === 'compact')
+    base.overrides = { compact: { annotations: [{ ...note, x: 'not a date' }] } };
+  else base.annotations = [note];
+  const result = prepareSequence(
+    base,
+    { version: 1, steps: [{ id: 'return', atMs: 100, durationMs: 100, spec: {} }] },
+    { width: 320, height: 420 },
+  );
+  if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+  const path =
+    source === 'compact' ? 'base.overrides.compact.annotations[0]' : 'base.annotations[0]';
+  const code = source === 'compact' ? 'annotation-unplaced' : 'annotation-hidden';
+  expect(result.warnings.filter((d) => d.code === code)).toMatchObject([
+    { stepId: 'intro', path },
+    { stepId: 'return', path },
+  ]);
+  expect(value(result.value.resolveStep('return'))).toEqual({ ...result.value.base, id: 'return' });
+});
+
+it.each([
+  'entering',
+  'leaving',
+])('refuses nonfinite projection for a line %s the plot but allows a cut', (direction) => {
+  const base = rates(true);
+  base.data = ['2024-01-01', '2024-02-01'].flatMap((date, i) => [
+    { Date: date, Region: 'A', Rate: i },
+    { Date: date, Region: 'B', Rate: 1e307 },
+  ]);
+  base.encoding.y!.scale = { domain: [0, 1e307] };
+  const focus = {
+    transform: [{ filter: { field: 'Region', equal: 'A' } }],
+    encoding: { y: { scale: { domain: [0, 1] } } },
+  };
+  const entering = direction === 'entering';
+  const prepare = (durationMs: number) =>
+    prepareSequence(base, {
+      version: 1,
+      intro: { style: 'none', durationMs: 0, spec: entering ? focus : {} },
+      steps: [{ id: 'swap', atMs: 100, durationMs, spec: entering ? {} : focus }],
+    });
+  const cut = value(prepare(0));
+  expect(value(cut.resolveStep('swap')).series).toEqual(entering ? ['A', 'B'] : ['A']);
+  const moving = prepare(500);
+  expect(!moving.ok && moving.diagnostics).toMatchObject([
+    { code: 'unsupported-transition', stepId: 'swap', path: 'steps[0].spec' },
+  ]);
+});

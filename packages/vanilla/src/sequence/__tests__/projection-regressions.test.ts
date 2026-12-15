@@ -351,3 +351,41 @@ it('reveals a compact footnote with its marker on a seekable fade intro', () => 
   fade.dispose();
   expect([foot.style.opacity, notes.style.opacity]).toEqual(['', '']);
 });
+
+it('keeps partially clipped range bounds on the projected dates when seeking in either direction', () => {
+  const spec = sequence();
+  spec.steps[2].spec.encoding!.x!.scale!.domain = ['2024-04-01', '2024-07-01'];
+  const pair = custom(spec);
+  const rect = pair.svg.querySelector('rect.oc-annotation-range')!;
+  const frames = prepareAnnotations(pair);
+  for (const p of [0.15, 0.93, 0.35, 0, 1]) {
+    frames.paint(p);
+    const left = Math.max(
+      north(pair, 3, p).x,
+      (1 - p) * pair.from.plotClip.x + p * pair.to.plotClip.x,
+    );
+    expect(attr(rect, 'x')).toBeCloseTo(left);
+    expect(attr(rect, 'width')).toBeCloseTo(north(pair, 6, p).x - left);
+    const label = pair.svg.querySelector('.oc-annotation-range text tspan')!;
+    expect(attr(label, 'x')).toBeCloseTo((left + north(pair, 6, p).x) / 2);
+  }
+});
+
+it('projects the authored y band before clipping either end to the moving viewport', () => {
+  const spec = sequence();
+  spec.annotations![0] = { id: 'spring', type: 'range', y1: 42, y2: 51 };
+  spec.steps[2].spec.encoding!.y = { scale: { domain: [43, 50] } };
+  spec.steps[2].spec.annotations = [{ ref: 'spring' }];
+  const pair = custom(spec);
+  const rect = pair.svg.querySelector('rect.oc-annotation-range')!;
+  const frames = prepareAnnotations(pair);
+  for (const p of [0.04, 0.2, 0.94, 0.06]) {
+    frames.paint(p);
+    const a = pair.from.plotClip,
+      b = pair.to.plotClip;
+    const top = Math.max(north(pair, 6, p).y, (1 - p) * a.y + p * b.y);
+    const bottom = Math.min(north(pair, 4, p).y, (1 - p) * (a.y + a.height) + p * (b.y + b.height));
+    expect(attr(rect, 'y')).toBeCloseTo(top);
+    expect(attr(rect, 'height')).toBeCloseTo(bottom - top);
+  }
+});

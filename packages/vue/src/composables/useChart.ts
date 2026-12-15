@@ -21,6 +21,7 @@ import {
   type ShallowRef,
   shallowRef,
   toRaw,
+  triggerRef,
   watch,
 } from 'vue';
 
@@ -102,7 +103,8 @@ export function useChart(
 
   watch(
     [
-      spec,
+      // A shallowRef can signal an in-place data edit with triggerRef.
+      () => JSON.stringify(spec.value),
       () => toRaw(options?.sequence),
       () => JSON.stringify([options?.theme, options?.darkMode]),
       () => options?.renderer,
@@ -121,9 +123,11 @@ export function useChart(
         instance.setTheme({ theme: options?.theme, darkMode: options?.darkMode });
       }
       if (base !== oldBase || sequence !== oldSequence) {
-        instance.update(base, {
+        const previousPlayer = instance.sequence;
+        instance.update(spec.value, {
           sequence: sequence ?? (sequence !== oldSequence ? null : undefined),
         });
+        if (instance.sequence !== previousPlayer) triggerRef(chart);
       }
       layout.value = instance.layout;
     },

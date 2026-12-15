@@ -1,5 +1,5 @@
 /** Project notes between two views and sample their overlapping reveals from one eased clock. */
-import type { Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
+import type { Annotation, Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
 import type { SequenceTarget } from '@opendata-ai/openchart-engine';
 import { clamp01 } from '../motion/easing';
 import { makeGhost } from '../motion/element-tween';
@@ -63,6 +63,11 @@ function anchor(note: ResolvedAnnotation) {
   return note.label?.connector?.endpoint ?? note.dot ?? note.label;
 }
 
+// Epoch milliseconds and calendar years follow the engine's temporal anchor convention.
+function dateValue(x: unknown) {
+  return typeof x === 'number' && Math.abs(x) >= 10_000 ? x : Date.parse(String(x));
+}
+
 /** A position offset belongs to the artwork, not to the scale being projected. */
 function textDelta(note: ResolvedAnnotation, own: SequenceTarget, other: SequenceTarget): Point {
   const spec = own.annotations[note.specIndex!];
@@ -70,9 +75,7 @@ function textDelta(note: ResolvedAnnotation, own: SequenceTarget, other: Sequenc
   const at = note.label?.connector?.endpoint ?? note.dot;
   const x = own.layout.xInvert!;
   const y = own.layout.yInvert!;
-  // Match the engine's temporal anchor convention for bare text without a dot.
-  const date =
-    typeof spec.x === 'number' && Math.abs(spec.x) >= 10_000 ? spec.x : Date.parse(String(spec.x));
+  const date = dateValue(spec.x);
   const px = at ? at.x - (spec.connectorOffset?.to?.dx ?? 0) : project(x, date);
   const py = at ? at.y - (spec.connectorOffset?.to?.dy ?? 0) : project(y, Number(spec.y));
   return {
@@ -106,6 +109,27 @@ function viewport(own: SequenceTarget, other: SequenceTarget, t: number) {
   };
 }
 
+// The engine clips settled bands for label placement. During zoom, project
+// both authored edges first and clip only after interpolating the frame.
+function authoredBounds(target: SequenceTarget, spec: Annotation | undefined, a: Point, b: Point) {
+  if (spec?.type !== 'range') return [a, b];
+  const start = { ...a },
+    end = { ...b };
+  if (spec.x1 !== undefined && spec.x2 !== undefined) {
+    const x1 = dateValue(spec.x1),
+      x2 = dateValue(spec.x2);
+    start.x = project(target.layout.xInvert!, Math.min(x1, x2));
+    end.x = project(target.layout.xInvert!, Math.max(x1, x2));
+  }
+  if (spec.y1 !== undefined && spec.y2 !== undefined) {
+    const y1 = Number(spec.y1),
+      y2 = Number(spec.y2);
+    start.y = project(target.layout.yInvert!, Math.max(y1, y2));
+    end.y = project(target.layout.yInvert!, Math.min(y1, y2));
+  }
+  return [start, end];
+}
+
 function bandMotion(
   group: SVGElement,
   note: ResolvedAnnotation,
@@ -134,6 +158,8 @@ function bandMotion(
   const d =
     peer?.line?.end ??
     (peer?.rect ? { x: c.x + peer.rect.width, y: c.y + peer.rect.height } : to(b, true));
+  const [start, end] = authoredBounds(own, spec, a, b);
+  const [otherStart, otherEnd] = authoredBounds(other, spec, c, d);
   const align = note.label?.style.textAnchor;
   const dx =
     align === 'middle' ? (c.x - a.x + d.x - b.x) / 2 : align === 'end' ? d.x - b.x : c.x - a.x;
@@ -143,16 +169,18 @@ function bandMotion(
   };
   return {
     shift,
-    paint(t: number) {
-      const x = mix(a.x, c.x, t),
-        y = mix(a.y, c.y, t);
-      const x2 = mix(b.x, d.x, t),
-        y2 = mix(b.y, d.y, t);
+    paint(t: number, label: Point) {
+      const x = mix(start.x, otherStart.x, t),
+        y = mix(start.y, otherStart.y, t);
+      const x2 = mix(end.x, otherEnd.x, t),
+        y2 = mix(end.y, otherEnd.y, t);
       const clip = viewport(own, other, t);
       const left = clip.x(x),
         top = clip.y(y),
         right = clip.x(x2),
         bottom = clip.y(y2);
+      if (rect && peer?.rect && align === 'middle')
+        label.x += (left + right - mix(a.x + b.x, c.x + d.x, t)) / 2;
       if (rect) setAttrs(shape, { x: left, y: top, width: right - left, height: bottom - top });
       else setAttrs(shape, { x1: left, y1: top, x2: right, y2: bottom });
       return clip.visibility(x, y, x2, y2);
@@ -179,11 +207,12 @@ function bindNote(
   return {
     paint(t: number) {
       const shift = offset(movement, t);
+      const ink = offset(label, t);
       const visibility =
-        band?.paint(t) ??
+        band?.paint(t, ink) ??
         (reveal && at ? viewport(own, other, t).visibility(at.x + shift.x, at.y + shift.y) : 1);
       const { settle, trace } = reveal?.sample((1 - t) * visibility) ?? { settle: 0, trace: 1 };
-      geometry(shift, offset(label, t), settle, trace);
+      geometry(shift, ink, settle, trace);
     },
     dispose() {
       reveal?.dispose();

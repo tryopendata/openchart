@@ -52,7 +52,9 @@ export interface CrosshairController {
   /** Observation and series currently selected by keyboard navigation. */
   readonly focusedMark: { markId: string; datum: Record<string, unknown>; series: string } | null;
   /** Show the slice at a snap index (wraps). Used by keyboard nav. */
-  stepTo(index: number, emphasisKey?: string | null): void;
+  stepTo(index: number): void;
+  /** Restore a surviving date and any raised series after a sequence reflow. */
+  restoreSlice(field: string, value: unknown, emphasis: string | null): void;
   /** Cycle the emphasized series at the current x by `delta` (wraps). */
   cycleSeries(delta: number): void;
   /** Re-show the current slice. */
@@ -450,6 +452,15 @@ export function wireVoronoiTooltipEvents(
         : null;
     },
     stepTo,
+    restoreSlice(field, value, emphasis) {
+      const index = snapXs.findIndex((x) =>
+        groups.some(
+          (group) =>
+            (!emphasis || group.key === emphasis) && group.pointsByX.get(x)?.datum[field] === value,
+        ),
+      );
+      if (index >= 0) stepTo(index, emphasis);
+    },
     cycleSeries(delta: number) {
       if (currentIndex < 0) {
         stepTo(0);

@@ -1,6 +1,6 @@
 /** Connect a prepared companion to one live chart. */
 import type { SequenceResult } from '@opendata-ai/openchart-core';
-import type { PreparedSequence } from '@opendata-ai/openchart-engine';
+import { type PreparedSequence, validateSequence } from '@opendata-ai/openchart-engine';
 import {
   type ChartSequenceController,
   type SequenceBinding,
@@ -18,17 +18,41 @@ import { SequenceVisibility } from './visibility';
 // A plain object can acquire a fresh proxy when a Svelte host replaces deep
 // state. Keep the binding opaque so a restyle preserves the same controller.
 class Binding implements SequenceBinding {
-  readonly [sequenceKey]: SequenceBinding[typeof sequenceKey];
+  declare readonly [sequenceKey]: SequenceBinding[typeof sequenceKey];
+  private readonly json?: string;
 
   constructor(input: unknown) {
-    this[sequenceKey] = {
-      stage: (base, options) => prepareSequenceScene(base, input, options),
-      attach: (host, plan) => new Session(host, plan),
-    };
+    // A host can keep editing its draft after this binding is accepted. Validate
+    // before serialization so invalid JSON values cannot silently disappear.
+    let stage: SequenceBinding[typeof sequenceKey]['stage'];
+    try {
+      const validated = validateSequence(input);
+      if (validated.ok) {
+        this.json = JSON.stringify(validated.value);
+        const snapshot: unknown = JSON.parse(this.json);
+        stage = (base, options) => prepareSequenceScene(base, snapshot, options);
+      } else {
+        stage = () => validated;
+      }
+    } catch (cause) {
+      const problem = {
+        code: 'invalid-sequence',
+        path: 'sequence',
+        message: 'The companion could not be read as JSON.',
+        suggestion: 'Pass a portable sequence object.',
+      };
+      Object.defineProperty(problem, 'cause', { value: cause });
+      stage = () => ({ ok: false, diagnostics: [problem] });
+    }
+    this[sequenceKey] = { stage, attach: (host, plan) => new Session(host, plan) };
+  }
+
+  matches(other: unknown) {
+    return other instanceof Binding && this.json !== undefined && this.json === other.json;
   }
 }
 
-/** Bind portable JSON to a chart. The base and final viewport are supplied by the mount. */
+/** Snapshot portable JSON for a chart. Create a new binding to apply edits. */
 export function chartSequence(input: unknown): SequenceBinding {
   return new Binding(input);
 }

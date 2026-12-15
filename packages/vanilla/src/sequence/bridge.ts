@@ -14,6 +14,8 @@ export const sequenceKey = Symbol('OpenChart sequence');
 
 /** An opaque companion for createChart and chart.update. */
 export interface SequenceBinding {
+  /** Check for an equivalent companion during reactive layout publication. */
+  matches(other: unknown): boolean;
   readonly [sequenceKey]: {
     stage(base: ChartSpec | LayerSpec, options: CompileOptions): SequenceResult<PreparedSequence>;
     attach(host: SequenceHost, plan: PreparedSequence): SequenceSession;

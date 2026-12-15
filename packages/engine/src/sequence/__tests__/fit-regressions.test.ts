@@ -287,3 +287,13 @@ it.each([
   expect(value(probe([...window])).y).toEqual(window);
   expect(probe([4.9, 5.1])).toEqual(problem('empty-window', xPath));
 });
+
+it('rejects the reserved fallback identity before two series can share one line key', () => {
+  const chart = rates(true);
+  chart.data = chart.data
+    .filter((row) => row.Region !== 'West')
+    .map((row) => ({ ...row, Region: row.Region === 'North' ? '__default__' : 'series' }));
+  expect(sequenceCapability(chart)).toMatchObject(
+    problem('invalid-series', 'base.encoding.color.field'),
+  );
+});

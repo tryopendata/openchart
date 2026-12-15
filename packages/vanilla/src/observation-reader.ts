@@ -60,6 +60,13 @@ export function createObservationReader(
   const originalLabel = container.getAttribute('aria-label');
   const originalRole = container.getAttribute('aria-roledescription');
   const sequenceMode = () => readerSequenceMode(instance);
+  // A sequence highlight restyles the same transformed observations.
+  function grouping({ mark, encoding, transform }: ChartSpec) {
+    const { color } = encoding;
+    if (sequenceMode() && color && 'highlight' in color)
+      encoding = { ...encoding, color: { ...color, highlight: undefined } };
+    return JSON.stringify([mark, encoding, transform]);
+  }
   const owner = {};
   let lease = acquireReaderHost(instance, owner);
   if ('layer' in initial) lease?.release();
@@ -207,7 +214,7 @@ export function createObservationReader(
     );
     return group
       ? {
-          observation: `aggregate:${JSON.stringify([spec.mark, spec.encoding, spec.transform])}:${group.key ?? JSON.stringify(datum)}`,
+          observation: `aggregate:${grouping(spec)}:${group.key ?? JSON.stringify(datum)}`,
           persistent: false,
           datum: group.datum,
           kind: 'aggregate',
@@ -470,10 +477,7 @@ export function createObservationReader(
         emit(visibilityOverride ? 'filter' : 'data');
         return;
       }
-      const meaningChanged =
-        !spec ||
-        JSON.stringify([next.mark, next.encoding, next.transform]) !==
-          JSON.stringify([spec.mark, spec.encoding, spec.transform]);
+      const meaningChanged = !spec || grouping(next) !== grouping(spec);
       if (
         meaningChanged &&
         (state.pinned.some((item) => item.kind === 'aggregate') ||

@@ -17,6 +17,12 @@ const chart = useChart(
   () => ({ ...options, sequence: binding }),
 );
 const { action } = chart;
+let time = $state(0);
+$effect(() =>
+  chart.chart?.sequence?.subscribe((frame) => {
+    time = frame.timeMs;
+  }),
+);
 
 /** Expose the current action instance to the host. */
 export function getInstance(): ChartInstance | null {
@@ -25,3 +31,4 @@ export function getInstance(): ChartInstance | null {
 </script>
 
 <div use:action></div>
+<output>{time}</output>

@@ -13,7 +13,7 @@ import { failure, success } from './diagnostics';
 import { resolveDomains } from './domains';
 import { preflight } from './preflight';
 import { selectSeries } from './selection';
-import { compileTarget } from './target';
+import { compileTarget, noteWarnings } from './target';
 import type { PreparedSequence, SequenceContext, SequenceTarget } from './types';
 import { validateSequence } from './validate';
 
@@ -35,7 +35,6 @@ function destination(
     view.annotations ?? [],
   );
   if (!notes.ok) return notes;
-  if (!Object.keys(view).length) return success({ ...context.base, id }, notes.warnings);
   const source = (index: number) => {
     const note = notes.value[index];
     const authored = spec.annotations?.findIndex((item) => item.id === note?.id) ?? -1;
@@ -46,6 +45,12 @@ function destination(
       ? `base.overrides.${breakpoint}.annotations[${base}]`
       : `base.annotations[${base}]`;
   };
+  if (!Object.keys(view).length) {
+    return success({ ...context.base, id }, [
+      ...notes.warnings,
+      ...noteWarnings(id, context.base.annotations, context.base.layout, source),
+    ]);
+  }
   const target = compileTarget(context, id, selection.value, bounds.value, notes.value, source);
   if (!target.ok) return target;
   const annotationPaths = notes.value.map((_, index) => {

@@ -847,16 +847,14 @@ export function createChart<TData extends DataRow = DataRow>(
 
   // Only the same settled destination can carry a keyboard or pointer slice.
   function commitSequence(commit: () => void, reflow: boolean) {
-    const index = reflow ? activeSlice?.currentIndex : undefined;
-    if (
-      index === undefined ||
-      index < 0 ||
-      container.querySelector<HTMLElement>('[role=tooltip]')?.style.display !== 'block'
-    )
+    const focus = reflow && activeSlice?.focusedMark;
+    if (!focus || container.querySelector<HTMLElement>('[role=tooltip]')?.style.display !== 'block')
       return commit();
-    const emphasis = activeSlice?.emphasisKey;
+    // Responsive clipping can insert or remove dates before the active slice.
+    const field = (currentSpec as ChartSpec).encoding.x!.field;
+    const emphasis = activeSlice!.emphasisKey;
     commit();
-    if (activeSlice && index < activeSlice.snapCount) activeSlice.stepTo(index, emphasis);
+    activeSlice?.restoreSlice(field, focus.datum[field], emphasis);
   }
 
   function doUpdate(

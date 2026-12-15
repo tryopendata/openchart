@@ -2,6 +2,7 @@
 import type { ChartSpec, SequenceDiagnostic } from '@opendata-ai/openchart-core';
 import { chartSequence } from '@opendata-ai/openchart-vanilla/sequence';
 import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import Chart from '../Chart.svelte';
@@ -131,6 +132,26 @@ it('removes a retained action binding after an invalid falsy option', async () =
     expect(chart().sequence!.goTo('zoom').ok).toBe(true);
     await change({ sequence: undefined });
     expect(chart().sequence).toBeNull();
+  } finally {
+    unmount();
+  }
+});
+
+it('updates a subscribed clock when only its controller changes', async () => {
+  const fresh = () => chartSequence({ ...sequence(), start: 'manual' });
+  const { host, chart, change, unmount } = mountChart(
+    { spec: rates(), sequence: fresh(), autoResize: false },
+    true,
+  );
+  try {
+    await tick();
+    chart().sequence!.goTo('zoom');
+    await tick();
+    expect(host.querySelector('output')?.textContent).toBe('8000');
+    await change({ sequence: fresh() });
+    chart().sequence!.seek(3200);
+    await tick();
+    expect(host.querySelector('output')?.textContent).toBe('3200');
   } finally {
     unmount();
   }

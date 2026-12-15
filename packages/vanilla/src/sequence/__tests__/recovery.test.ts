@@ -107,3 +107,54 @@ it('restores the same series on theme change when each has two tooltip fields', 
   chart.setTheme({ darkMode: 'force' });
   expect(raised()).toEqual(before);
 });
+
+it('reflows the accepted companion after a caller edits and resubmits its draft', () => {
+  const draft = sequence();
+  const host = createAutoHeightContainer(() => 640);
+  const problems: string[] = [];
+  const chart = createChart(host, rates(), {
+    autoResize: false,
+    sequence: chartSequence(draft),
+    onSequenceDiagnostic: (d) => problems.push(d.path),
+  });
+  onTestFinished(() => {
+    chart.destroy();
+    host.remove();
+  });
+  const player = chart.sequence!;
+  player.goTo('zoom');
+  draft.steps[2].id = 'detail';
+  chart.setTheme({ darkMode: 'force' });
+  expect(host.textContent).toContain('April low');
+  draft.steps[2].atMs = 5500;
+  chart.update(rates(), { sequence: chartSequence(draft) });
+  chart.resize();
+  expect(problems).toEqual(['steps[2].atMs']);
+  expect(player.goTo('zoom').ok).toBe(true);
+  expect(host.textContent).toContain('April low');
+});
+
+it('reports an unserializable companion without replacing the accepted controller', () => {
+  const host = createAutoHeightContainer(() => 640);
+  const problems: unknown[] = [];
+  const chart = createChart(host, rates(), {
+    autoResize: false,
+    sequence: chartSequence({ ...sequence(), start: 'manual' }),
+    onSequenceDiagnostic: (d) => problems.push(d),
+  });
+  onTestFinished(() => {
+    chart.destroy();
+    host.remove();
+  });
+  const player = chart.sequence!;
+  const broken = sequence();
+  const cause = new Error('Draft is no longer available');
+  Object.defineProperty(broken, 'toJSON', {
+    value: () => {
+      throw cause;
+    },
+  });
+  chart.update(rates(), { sequence: chartSequence(broken) });
+  expect(problems).toMatchObject([{ code: 'invalid-sequence', path: 'sequence', cause }]);
+  expect(player.goTo('zoom').ok).toBe(true);
+});

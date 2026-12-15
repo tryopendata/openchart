@@ -120,7 +120,12 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
     // during that render must not trigger a second replacement and render loop.
     const publishing = publishedLayout.current !== layout;
     publishedLayout.current = layout;
-    const sequenceChanged = sequenceRef.current !== sequence && !publishing;
+    const previousBinding = sequenceRef.current;
+    const duplicate =
+      publishing &&
+      typeof previousBinding?.matches === 'function' &&
+      previousBinding.matches(sequence);
+    const sequenceChanged = previousBinding !== sequence && !duplicate;
     const specChanged = specString !== specRef.current;
     if (specChanged || sequenceChanged) {
       const previous = chart.sequence;

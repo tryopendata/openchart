@@ -24,7 +24,7 @@ it('keeps the zoom when deep state is reassigned with the same binding and a new
   }
 });
 
-it('retains a stable controlled highlight when the binding is removed', async () => {
+it('retains a stable controlled highlight through recreation and binding removal', async () => {
   const view = render(Harness, {
     props: { spec: rates(), initial: chartSequence({ ...sequence(), start: 'manual' }) },
   });
@@ -34,6 +34,8 @@ it('retains a stable controlled highlight when the binding is removed', async ()
         el.getAttribute('data-key'),
       );
     await waitFor(() => expect(order()).toEqual(['South', 'West', 'North']));
+    await fireEvent.click(view.getByText('Recreate'));
+    expect(order()).toEqual(['South', 'West', 'North']);
     await fireEvent.click(view.getByText('Remove'));
     expect(order()).toEqual(['South', 'West', 'North']);
   } finally {

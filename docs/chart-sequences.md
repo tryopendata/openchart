@@ -56,7 +56,8 @@ console.log(sequenceAt(plan.schedule, 7500)); // 500 ms into Zoom
 - `sequenceCapability` checks the base. Version 1 needs one SVG line panel with
   temporal x (time or UTC), linear quantitative y and a nominal or ordinal color
   field. Use the built-in renderers. Layers, facets, canvas, a playback time
-  channel, series search and You Draw It are unsupported.
+  channel, series search and You Draw It are unsupported. Choose nonblank,
+  distinct category names. The renderer reserves `__default__` for an unnamed series.
 - `@opendata-ai/openchart-core/schema/sequence.schema.json` describes the JSON
   shape. Pass parsed JSON to `validateSequence` to check structure and timing.
   `prepareSequence` includes validation and checks every view and moving pair
@@ -223,8 +224,8 @@ Pass the same stable `sequence={binding}` and `onSequenceDiagnostic` to the
 framework's `Chart` component or provide them in `useChart` options. Read the
 controller after mount and check for null. The wrapper owns chart destruction.
 Unsubscribe your own listeners when the instance or controller changes and on
-unmount. Create the binding once per companion. In React, memoize it by the
-companion value. `Visualization` also forwards both props for a chart spec.
+unmount. The binding snapshots the companion when you call `chartSequence`.
+Create a new binding to apply edits. In React, memoize it by the companion value. `Visualization` also forwards both props for a chart spec.
 Use `Chart` or `useChart` when you need its playback controls.
 
 | Framework | Chart component | useChart result |

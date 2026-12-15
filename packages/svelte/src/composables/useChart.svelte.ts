@@ -51,6 +51,7 @@ export function useChart(
   options?: () => UseChartOptions | undefined,
 ): UseChartReturn {
   let chart = $state.raw<ChartInstance | null>(null);
+  let player = $state.raw<ChartInstance['sequence']>(null);
   let layout = $state.raw<ChartLayout | null>(null);
 
   function action(node: HTMLElement) {
@@ -101,6 +102,7 @@ export function useChart(
         mountedAppearance = appearance;
         prevSpec = specString;
         prevSequence = sequence;
+        player = chart.sequence;
         layout = chart.layout;
       });
     });
@@ -109,6 +111,7 @@ export function useChart(
       destroy() {
         chart?.destroy();
         chart = null;
+        player = null;
         layout = null;
       },
     };
@@ -117,6 +120,8 @@ export function useChart(
   return {
     action,
     get chart() {
+      // Re-run subscriptions when an update replaces the player in place.
+      void player;
       return chart;
     },
     get layout() {

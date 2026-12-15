@@ -138,6 +138,13 @@ export function prepareBase(
     for (const row of rows) {
       const value = row[fields.color];
       const name = String(value);
+      if (name === '__default__')
+        return failure(
+          'invalid-series',
+          'base.encoding.color.field',
+          'The series name "__default__" is reserved for ungrouped lines.',
+          'Rename this category before preparing a sequence.',
+        );
       if (
         !(
           typeof value === 'boolean' ||

@@ -382,6 +382,15 @@ Exercise the built packages from a clean consumer, including the retiming exampl
 - The gallery uses the same control implementation as the deterministic fixture. Verified 16 browser cases and inspected the Zoom and April annotation at both widths. Deferred visible starts now hold the opening pose until entry and restore the base on cancellation. Verified in both packaged browsers and with a late font, reflow and reduced motion in unit tests. A sweep of 1,160 malformed inputs produced no uncaught exception.
 - The site passed 3,158 unit tests, 1,034 built-page checks, 14 local Pages checks and 1,232 browser checks on the first run. Two analytics tests hit a temporary Astro build collision. All seven passed in isolation. Checked the new timeline with axe in both color schemes at 320 and 1,280 pixels, with no violations or overflow. Library layout invariants passed 485 checks with 23 skips.
 
+### Final review
+
+Accepted all 13 findings across the three reviews.
+
+- Engine. Reserve the renderer's unnamed series key. Preserve hidden and unplaced note warnings when reusing the base for Intro or Return. Refuse moving pairs with nonfinite cross-projections while allowing cuts.
+- Browser. Snapshot validated companion JSON at binding creation. This prevents draft edits from changing the last accepted plan during reflow. Clip a moving range after projecting its authored edges, keeping its centered label on the visible portion. Restore slices by date, preserve folded pins on highlight and update readers when reduced motion cancels the pending intro.
+- Frameworks. React now skips only equivalent bindings during layout publication. Vue watches the serialized spec to support triggerRef. Both Vue and Svelte notify subscriptions when replacing the controller. Restore controlled Svelte highlights on recreation. Restrict post-update highlight reapplication to sequence changes and active sequences so ordinary data transitions run uninterrupted.
+- Each fix has a regression witnessed before the fix or under mutation. The packaging check caught an emitted computed symbol class field retaining code on a bare /sequence import. A type-only declaration brought the bare import back to 31 bytes. No existing budgets were raised.
+
 ## Follow-ups
 
 Closed the phase 1 follow-up on note collisions during a zoom. A January window containing only a crossing line reproduced a collision. Placement now uses clipped visible path segments and keeps offscreen observations out of inspection. The regression failed before the fix and all 233 engine sequence cases passed after it.

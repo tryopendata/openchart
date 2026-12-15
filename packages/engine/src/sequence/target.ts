@@ -91,7 +91,8 @@ function finiteAnnotation(note: ResolvedAnnotation): boolean {
   );
 }
 
-function noteWarnings(
+/** Report the disposition of each authored note in a settled layout. */
+export function noteWarnings(
   id: string,
   annotations: Annotation[],
   layout: ChartLayout,

@@ -4,7 +4,17 @@ import type { ChartInstance } from '@opendata-ai/openchart-vanilla';
 import { chartSequence } from '@opendata-ai/openchart-vanilla/sequence';
 import { mount } from '@vue/test-utils';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { defineComponent, h, nextTick, reactive, toRef } from 'vue';
+import {
+  defineComponent,
+  h,
+  nextTick,
+  reactive,
+  ref,
+  shallowRef,
+  toRef,
+  triggerRef,
+  watch,
+} from 'vue';
 import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import { Chart } from '../Chart';
 import { type UseChartOptions, useChart } from '../composables/useChart';
@@ -21,12 +31,24 @@ function mountChart(initial: Props, hook: boolean) {
   const Hook = defineComponent({
     setup(_, { expose }) {
       const { containerRef, chart } = useChart(toRef(props, 'spec'), props);
+      const time = ref(0);
+      watch(
+        () => chart.value?.sequence,
+        (player, _, cleanup) => {
+          if (player)
+            cleanup(
+              player.subscribe((frame) => {
+                time.value = frame.timeMs;
+              }),
+            );
+        },
+      );
       expose({
         get instance() {
           return chart.value;
         },
       });
-      return () => h('div', { ref: containerRef });
+      return () => h('div', [h('div', { ref: containerRef }), h('output', time.value)]);
     },
   });
   const view = hook
@@ -174,6 +196,56 @@ it.each([
     expect(chart().sequence!.goTo('zoom').ok).toBe(true);
     await change({ sequence: undefined });
     expect(chart().sequence).toBeNull();
+  } finally {
+    unmount();
+  }
+});
+
+it.each([
+  true,
+  false,
+])('respects triggerRef after an in-place data edit (sequence=%s)', async (bound) => {
+  const spec = shallowRef(rates());
+  const Host = defineComponent({
+    setup() {
+      const { containerRef } = useChart(spec, {
+        autoResize: false,
+        sequence: bound ? chartSequence({ ...sequence(), start: 'manual' }) : undefined,
+      });
+      return () => h('div', { ref: containerRef });
+    },
+  });
+  const view = mount(Host, { attachTo: document.body });
+  try {
+    const point = () =>
+      Array.from(view.element.querySelectorAll('tbody tr')).find(
+        (row) => row.textContent?.includes('North') && row.textContent.includes('2024-04-01'),
+      )?.textContent;
+    expect(point()).toContain('42');
+    spec.value.data[3].North = 44;
+    triggerRef(spec);
+    await nextTick();
+    expect(point()).toContain('44');
+  } finally {
+    view.unmount();
+  }
+});
+
+it('updates a subscribed clock when only its controller changes', async () => {
+  const fresh = () => chartSequence({ ...sequence(), start: 'manual' });
+  const { host, chart, change, unmount } = mountChart(
+    { spec: rates(), sequence: fresh(), autoResize: false },
+    true,
+  );
+  try {
+    await nextTick();
+    chart().sequence!.goTo('zoom');
+    await nextTick();
+    expect(host.querySelector('output')?.textContent).toBe('8000');
+    await change({ sequence: fresh() });
+    chart().sequence!.seek(3200);
+    await nextTick();
+    expect(host.querySelector('output')?.textContent).toBe('3200');
   } finally {
     unmount();
   }

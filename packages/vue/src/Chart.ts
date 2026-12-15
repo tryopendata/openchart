@@ -304,7 +304,8 @@ export const Chart = /* @__PURE__ */ defineComponent({
             : {}),
           revision,
         });
-        if (props.highlight !== undefined) instance.setHighlight(props.highlight);
+        if (props.highlight !== undefined && (sequence !== previousSequence || instance.sequence))
+          instance.setHighlight(props.highlight);
         syncReader();
       },
     );

@@ -217,7 +217,10 @@ class Player implements SequencePlayer {
     if (this.destroyed) return;
     const previous = this.motion;
     this.motionEnabled = enabled;
-    if (!this.suspended && this.motion !== previous) this.refresh();
+    if (!this.suspended && this.motion !== previous) {
+      this.refresh();
+      this.options.painted?.();
+    }
   }
 
   rebind(plan: PreparedSequence, frames: FrameSink) {

@@ -422,7 +422,8 @@ function ChartInner(
       specRef.current = specString;
       sequenceRef.current = sequence;
       revisionRef.current = revision;
-      if (highlight !== undefined) chart.setHighlight(highlight);
+      if (highlight !== undefined && (sequenceChanged || chart.sequence))
+        chart.setHighlight(highlight);
       syncReader();
     }
   }, [spec, revision, sequence]);
