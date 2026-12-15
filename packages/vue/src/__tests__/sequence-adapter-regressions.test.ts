@@ -9,7 +9,12 @@ import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import { Chart } from '../Chart';
 import { type UseChartOptions, useChart } from '../composables/useChart';
 
-type Props = { spec: ChartSpec; selectionColor?: string } & UseChartOptions;
+type Props = {
+  highlight?: string[];
+  interaction?: 'select';
+  spec: ChartSpec;
+  selectionColor?: string;
+} & UseChartOptions;
 
 function mountChart(initial: Props, hook: boolean) {
   const props = reactive(initial);
@@ -105,4 +110,71 @@ it.each([
     unmount();
   }
   expect(current.seek(0)).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+});
+
+it('retains controlled highlighting through a new companion, recreation and removal', async () => {
+  const { chart, change, unmount } = mountChart(
+    {
+      spec: rates(),
+      highlight: ['North'],
+      sequence: chartSequence({ ...sequence(), start: 'manual' }),
+      autoResize: false,
+    },
+    false,
+  );
+  const series = () => chart().layout.marks.flatMap((m) => (m.type === 'line' ? [m.key] : []));
+  try {
+    expect(series()).toEqual(['South', 'West', 'North']);
+    await change({ sequence: chartSequence({ ...sequence(), start: 'manual' }) });
+    expect(series()).toEqual(['South', 'West', 'North']);
+    await change({ selectionColor: '#336699' });
+    expect(series()).toEqual(['South', 'West', 'North']);
+    await change({ sequence: undefined });
+    expect(series()).toEqual(['South', 'West', 'North']);
+  } finally {
+    unmount();
+  }
+});
+
+it('keeps the selected title when attaching and removing a companion', async () => {
+  const { chart, change, unmount } = mountChart(
+    { spec: { ...rates(), chrome: { title: 'Rates' } }, interaction: 'select', autoResize: false },
+    false,
+  );
+  const title = { type: 'chrome', key: 'title' } as const;
+  try {
+    chart().select(title);
+    expect(chart().getSelectedElement()).toEqual({ ...title, path: '/chrome/title' });
+    await change({ sequence: chartSequence({ ...sequence(), start: 'manual' }) });
+    expect(chart().getSelectedElement()).toEqual({ ...title, path: '/chrome/title' });
+    await change({ sequence: undefined });
+    expect(chart().getSelectedElement()).toEqual({ ...title, path: '/chrome/title' });
+  } finally {
+    unmount();
+  }
+});
+
+it.each([
+  true,
+  false,
+])('removes a retained binding after an invalid falsy option (hook=%s)', async (hook) => {
+  const errors: SequenceDiagnostic[] = [];
+  const { chart, change, unmount } = mountChart(
+    {
+      spec: rates(),
+      sequence: chartSequence({ ...sequence(), start: 'manual' }),
+      autoResize: false,
+      onSequenceDiagnostic: (d) => errors.push(d),
+    },
+    hook,
+  );
+  try {
+    await change({ sequence: false as unknown as UseChartOptions['sequence'] });
+    expect(errors).toContainEqual(expect.objectContaining({ code: 'invalid-binding' }));
+    expect(chart().sequence!.goTo('zoom').ok).toBe(true);
+    await change({ sequence: undefined });
+    expect(chart().sequence).toBeNull();
+  } finally {
+    unmount();
+  }
 });

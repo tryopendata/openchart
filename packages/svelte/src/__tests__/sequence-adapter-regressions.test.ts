@@ -8,7 +8,12 @@ import Chart from '../Chart.svelte';
 import type { UseChartOptions } from '../composables/useChart.svelte.js';
 import SequenceHook from './SequenceHook.svelte';
 
-type Props = { spec: ChartSpec; selectionColor?: string } & UseChartOptions;
+type Props = {
+  highlight?: string[];
+  interaction?: 'select';
+  spec: ChartSpec;
+  selectionColor?: string;
+} & UseChartOptions;
 
 function mountChart(props: Props, hook: boolean) {
   const view = hook ? render(SequenceHook, { props }) : render(Chart, { props });
@@ -89,4 +94,44 @@ it.each([
     unmount();
   }
   expect(current.seek(0)).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+});
+
+it('keeps the selected title when attaching and removing a companion', async () => {
+  const { chart, change, unmount } = mountChart(
+    { spec: { ...rates(), chrome: { title: 'Rates' } }, interaction: 'select', autoResize: false },
+    false,
+  );
+  const title = { type: 'chrome', key: 'title' } as const;
+  try {
+    chart().select(title);
+    expect(chart().getSelectedElement()).toEqual({ ...title, path: '/chrome/title' });
+    await change({ sequence: chartSequence({ ...sequence(), start: 'manual' }) });
+    expect(chart().getSelectedElement()).toEqual({ ...title, path: '/chrome/title' });
+    await change({ sequence: undefined });
+    expect(chart().getSelectedElement()).toEqual({ ...title, path: '/chrome/title' });
+  } finally {
+    unmount();
+  }
+});
+
+it('removes a retained action binding after an invalid falsy option', async () => {
+  const errors: SequenceDiagnostic[] = [];
+  const { chart, change, unmount } = mountChart(
+    {
+      spec: rates(),
+      sequence: chartSequence({ ...sequence(), start: 'manual' }),
+      autoResize: false,
+      onSequenceDiagnostic: (d) => errors.push(d),
+    },
+    true,
+  );
+  try {
+    await change({ sequence: false as unknown as UseChartOptions['sequence'] });
+    expect(errors).toContainEqual(expect.objectContaining({ code: 'invalid-binding' }));
+    expect(chart().sequence!.goTo('zoom').ok).toBe(true);
+    await change({ sequence: undefined });
+    expect(chart().sequence).toBeNull();
+  } finally {
+    unmount();
+  }
 });

@@ -92,7 +92,9 @@ export function useChart(
         } else {
           if (appearance !== mountedAppearance) chart.setTheme({ theme, darkMode });
           if (specString !== prevSpec || sequence !== prevSequence) {
-            chart.update(currentSpec, { sequence: sequence ?? (prevSequence ? null : undefined) });
+            chart.update(currentSpec, {
+              sequence: sequence ?? (sequence !== prevSequence ? null : undefined),
+            });
           }
         }
         mountedConfig = config;

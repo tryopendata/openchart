@@ -56,6 +56,7 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
   const specRef = useRef<string>('');
   const { sequence, theme, darkMode } = options ?? {};
   const sequenceRef = useRef(sequence);
+  const publishedLayout = useRef<ChartLayout | null>(null);
   const appearanceRef = useRef('');
   const diagnosticRef = useRef(options?.onSequenceDiagnostic);
   diagnosticRef.current = options?.onSequenceDiagnostic;
@@ -115,18 +116,20 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
     if (!chart) return;
 
     const specString = JSON.stringify(spec);
-    const sequenceChanged = sequenceRef.current !== sequence;
+    // Publishing a layout renders the caller again. An inline binding created
+    // during that render must not trigger a second replacement and render loop.
+    const publishing = publishedLayout.current !== layout;
+    publishedLayout.current = layout;
+    const sequenceChanged = sequenceRef.current !== sequence && !publishing;
     const specChanged = specString !== specRef.current;
     if (specChanged || sequenceChanged) {
-      const wasBound = Boolean(chart.sequence);
+      const previous = chart.sequence;
       chart.update(spec, { sequence: sequence ?? (sequenceChanged ? null : undefined) });
       specRef.current = specString;
       sequenceRef.current = sequence;
-      // Publishing a new layout for every inline binding would feed another
-      // replacement back into the hook. A replacement uses the same base.
-      if (specChanged || wasBound !== Boolean(chart.sequence)) setLayout(chart.layout);
+      if (specChanged || previous !== chart.sequence) setLayout(chart.layout);
     }
-  }, [spec, sequence]);
+  }, [spec, sequence, layout]);
 
   return {
     ref,

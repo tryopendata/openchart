@@ -11,7 +11,12 @@ import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import { Chart, type ChartHandle } from '../Chart';
 import { type UseChartOptions, type UseChartReturn, useChart } from '../hooks';
 
-type Props = { spec: ChartSpec; selectionColor?: string } & UseChartOptions;
+type Props = {
+  highlight?: string[];
+  interaction?: 'select';
+  spec: ChartSpec;
+  selectionColor?: string;
+} & UseChartOptions;
 
 function mountChart(props: Props, hook: boolean) {
   const ref = createRef<ChartHandle>();
@@ -128,4 +133,59 @@ it('stops interrupted playback before the StrictMode remount takes over', () => 
   expect(view.container.textContent).toContain('April low');
   view.unmount();
   expect(players[1].play()).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+});
+
+it('retains controlled highlighting through a new companion, recreation and removal', async () => {
+  const { chart, change, unmount } = mountChart(
+    {
+      spec: rates(),
+      highlight: ['North'],
+      sequence: chartSequence({ ...sequence(), start: 'manual' }),
+      autoResize: false,
+    },
+    false,
+  );
+  const series = () => chart().layout.marks.flatMap((m) => (m.type === 'line' ? [m.key] : []));
+  try {
+    expect(series()).toEqual(['South', 'West', 'North']);
+    await change({ sequence: chartSequence({ ...sequence(), start: 'manual' }) });
+    expect(series()).toEqual(['South', 'West', 'North']);
+    await change({ selectionColor: '#336699' });
+    expect(series()).toEqual(['South', 'West', 'North']);
+    await change({ sequence: undefined });
+    expect(series()).toEqual(['South', 'West', 'North']);
+  } finally {
+    unmount();
+  }
+});
+
+it('publishes a replacement controller and base layout even when the spec is unchanged', () => {
+  const spec = rates();
+  let active: ChartSequenceController | null | undefined;
+  function Host({ binding }: { binding: UseChartOptions['sequence'] }) {
+    const { chart, ref, layout } = useChart(spec, { sequence: binding, autoResize: false });
+    const run = chart?.sequence;
+    useEffect(() => {
+      active = run;
+    }, [run]);
+    return (
+      <>
+        <div ref={ref} />
+        <output>
+          {layout?.marks.flatMap((m) => (m.type === 'line' ? [m.key] : [])).join(',')}
+        </output>
+      </>
+    );
+  }
+  const fresh = () => chartSequence({ ...sequence(), start: 'manual' });
+  const view = render(<Host binding={fresh()} />);
+  try {
+    active!.goTo('zoom');
+    view.rerender(<Host binding={fresh()} />);
+    expect(view.getByRole('status').textContent).toBe('South,North,West');
+    expect(active!.goTo('zoom').ok).toBe(true);
+    expect(view.container.textContent).toContain('April low');
+  } finally {
+    view.unmount();
+  }
 });

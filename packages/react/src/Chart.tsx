@@ -422,6 +422,7 @@ function ChartInner(
       specRef.current = specString;
       sequenceRef.current = sequence;
       revisionRef.current = revision;
+      if (highlight !== undefined) chart.setHighlight(highlight);
       syncReader();
     }
   }, [spec, revision, sequence]);
@@ -439,12 +440,12 @@ function ChartInner(
     previousSelectedElement.current = selectedElementProp;
   }, [selectedElementProp, mode]);
 
-  // Handle highlight prop changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount options recreate the instance and its highlight.
   useEffect(() => {
     if (chartRef.current && highlight !== undefined) {
       chartRef.current.setHighlight(highlight);
     }
-  }, [highlight]);
+  }, [highlight, renderer, rowHover, autoResize, selectionColor]);
 
   return (
     <div

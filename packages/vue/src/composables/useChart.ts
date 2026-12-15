@@ -121,7 +121,9 @@ export function useChart(
         instance.setTheme({ theme: options?.theme, darkMode: options?.darkMode });
       }
       if (base !== oldBase || sequence !== oldSequence) {
-        instance.update(base, { sequence: sequence ?? (oldSequence ? null : undefined) });
+        instance.update(base, {
+          sequence: sequence ?? (sequence !== oldSequence ? null : undefined),
+        });
       }
       layout.value = instance.layout;
     },

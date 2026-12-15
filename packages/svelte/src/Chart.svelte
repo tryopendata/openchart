@@ -267,9 +267,10 @@ $effect(() => {
     untrack(() => {
       instance?.update(currentSpec, {
         sequence: currentSequence ?? (sequenceChanged ? null : undefined),
-        selectedElement: selectedElementProp,
+        ...(selectedElementProp !== undefined ? { selectedElement: selectedElementProp } : {}),
         revision: currentRevision,
       });
+      if (highlight !== undefined) instance?.setHighlight(highlight);
       syncReader();
     });
   }
@@ -295,9 +296,7 @@ $effect(() => {
 $effect(() => {
   const h = highlight;
   if (h === undefined) return;
-  const inst = untrack(() => instance);
-  if (!inst) return;
-  inst.setHighlight(h ?? null);
+  instance?.setHighlight(h);
 });
 
 // Imperative methods exposed via component exports
