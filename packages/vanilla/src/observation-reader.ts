@@ -1,3 +1,4 @@
+/** Inspect and pin individual chart observations across layout changes. */
 import type {
   ChartLayout,
   ChartSpec,
@@ -12,12 +13,18 @@ import {
   reconcileReaderSelection,
   resolveObservationIdentities,
 } from '@opendata-ai/openchart-engine';
-import { acquireReaderHost, readerEventExcluded } from './interactions/reader-arbitration';
+import {
+  acquireReaderHost,
+  readerEventExcluded,
+  readerSequenceMode,
+} from './interactions/reader-arbitration';
 import type { ChartInstance } from './mount';
 import type { ReaderPresentationOptions, ReaderSetOptions } from './reader-options';
 import { createReaderPanel } from './reader-panel';
 import { observationPanelModel } from './reader-view-model';
+import { validSelection, visibleSelection } from './sequence/inspection';
 
+/** Controls for a reader bound to individual observations. */
 export interface ReaderController {
   readonly selection: ReaderSelection;
   /** Call after chart.update(). Without an override, visibility follows compiled marks. */
@@ -52,6 +59,7 @@ export function createObservationReader(
   const originalTabindex = container.getAttribute('tabindex');
   const originalLabel = container.getAttribute('aria-label');
   const originalRole = container.getAttribute('aria-roledescription');
+  const sequenceMode = () => readerSequenceMode(instance);
   const owner = {};
   let lease = acquireReaderHost(instance, owner);
   if ('layer' in initial) lease?.release();
@@ -100,8 +108,9 @@ export function createObservationReader(
     emitted = signature;
     onChange({ ...state, pinned: [...state.pinned] }, { reason });
   };
+  const inspectionLayout = () => (sequenceMode() ? instance.layout : instance.sampleLayout());
   const visibleData = (
-    layout: ChartLayout = instance.sampleLayout(),
+    layout: ChartLayout = inspectionLayout(),
   ): Array<{ datum: DataRow; key?: string }> => {
     const rows = (
       layout.facet ? layout.facet.panels.flatMap((panel) => panel.marks) : layout.marks
@@ -155,15 +164,20 @@ export function createObservationReader(
     }
     return keys;
   };
-  const resolve = (datum: DataRow): ReaderObservation | null => {
-    if (!spec) return null;
+  const resolveDatum = (datum: DataRow): ReaderObservation | null => {
+    if (!spec || !datum) return null;
     const keyField = spec.encoding.key?.field;
+    const mode = sequenceMode();
+    const series = mode && seriesField(spec);
     let index = spec.data.indexOf(datum);
     if (index >= 0 && spec.data.lastIndexOf(datum) !== index) return null;
     if (index < 0 && keyField)
       index = spec.data.findIndex(
-        (_row, i) =>
-          identities[i].persistent && identities[i].observation === observationKey(datum[keyField]),
+        (row, i) =>
+          identities[i].persistent &&
+          identities[i].observation === observationKey(datum[keyField]) &&
+          // A fold can produce multiple series with the same source key.
+          (!series || datum[series] === row[series]),
       );
     // Compilers may normalize a row. Within one revision, a unique exact row
     // match is safe; an ambiguous match must never pick the first observation.
@@ -177,10 +191,11 @@ export function createObservationReader(
     if (index >= 0) {
       const source = spec.data[index];
       const candidates = visibleData(instance.layout).filter((row) =>
-        keyField
+        keyField && (!mode || identities[index].persistent)
           ? observationKey(row.datum[keyField]) === identities[index].observation
           : Object.keys(source).every((field) => row.datum[field] === source[field]),
       );
+      if (mode && candidates.length !== 1) return null;
       const destination = candidates.length === 1 ? candidates[0].datum : datum;
       return { ...identities[index], datum: destination, state: 'visible' };
     }
@@ -200,14 +215,31 @@ export function createObservationReader(
         }
       : null;
   };
+  const resolve = (datum: DataRow) => {
+    const observation = resolveDatum(datum);
+    if (
+      sequenceMode() &&
+      observation &&
+      visibilityOverride &&
+      !visibilityOverride.has(observation.observation)
+    )
+      return null;
+    return observation;
+  };
+  const currentObservation = (item: ReaderObservation) => {
+    const current = resolve(item.datum);
+    return current?.observation === item.observation ? current : null;
+  };
   const pin = (datum: DataRow) => {
+    if (destroyed || (sequenceMode() && !active())) return;
     const observation = resolve(datum);
     if (!observation) return;
-    observation.state = (visibilityOverride ?? compiledVisibleKeys([observation])).has(
-      observation.observation,
-    )
-      ? 'visible'
-      : 'filtered';
+    if (
+      !sequenceMode() &&
+      !(visibilityOverride ?? compiledVisibleKeys([observation])).has(observation.observation)
+    ) {
+      observation.state = 'filtered';
+    }
     state = {
       ...state,
       preview: observation,
@@ -234,7 +266,7 @@ export function createObservationReader(
     if (!svg) return null;
     const bounds = usableBounds();
     if (!bounds.width || !bounds.height) return null;
-    const layout = instance.sampleLayout();
+    const layout = inspectionLayout();
     const x = ((event.clientX - bounds.left) * layout.dimensions.width) / bounds.width;
     const y = ((event.clientY - bounds.top) * layout.dimensions.height) / bounds.height;
     if (
@@ -348,6 +380,7 @@ export function createObservationReader(
     press = { x: event.clientX, y: event.clientY, id: event.pointerId };
   };
   const move = (event: PointerEvent) => {
+    if (!active()) return;
     if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5)
       cancelledTap = true;
     pointerEvent = event;
@@ -407,15 +440,25 @@ export function createObservationReader(
     clear,
     update(next, visibleKeys) {
       if (destroyed) return;
+      if (settleFrame !== null) {
+        cancelAnimationFrame(settleFrame);
+        settleFrame = null;
+      }
+      const mode = sequenceMode();
+      if (mode) {
+        cancel();
+        keyboardIndex = -1;
+        if (mode === 'moving') {
+          state = { ...state, preview: null, announcement: '' };
+          emit('data');
+          return;
+        }
+      }
       refreshBounds();
       if (lease?.active && !instance.layout.a11y.hidden) {
         container.setAttribute('aria-label', instance.layout.a11y.altText);
         container.setAttribute('aria-roledescription', 'chart');
         container.setAttribute('tabindex', '0');
-      }
-      if (settleFrame !== null) {
-        cancelAnimationFrame(settleFrame);
-        settleFrame = null;
       }
       visibilityOverride = visibleKeys;
       if ('layer' in next) {
@@ -483,6 +526,11 @@ export function createObservationReader(
             state: effectiveVisibility.has(item.observation) ? 'visible' : 'filtered',
           })),
         };
+      if (mode) {
+        state = visibleSelection(state, currentObservation);
+        emit(visibilityOverride ? 'filter' : 'data');
+        return;
+      }
       state.pinned = state.pinned.map((item) =>
         item.state === 'visible' && item.kind !== 'aggregate'
           ? { ...item, datum: resolve(item.datum)?.datum ?? item.datum }
@@ -499,7 +547,7 @@ export function createObservationReader(
       emit(visibilityOverride ? 'filter' : 'data');
       const settle = () => {
         settleFrame = null;
-        if (!state.pinned.some((item) => item.previous)) return;
+        if (destroyed || sequenceMode() || !state.pinned.some((item) => item.previous)) return;
         if (instance.sampleLayout() !== instance.layout) {
           settleFrame = requestAnimationFrame(settle);
           return;
@@ -510,7 +558,11 @@ export function createObservationReader(
       settleFrame = requestAnimationFrame(settle);
     },
     setSelection(next, settings) {
-      if (destroyed || JSON.stringify(next) === JSON.stringify(state)) return;
+      if (destroyed) return;
+      const mode = sequenceMode();
+      if (mode && (!active() || !validSelection(next))) return;
+      if (mode) next = visibleSelection(next, currentObservation);
+      if (JSON.stringify(next) === JSON.stringify(state)) return;
       state = { ...next, pinned: [...next.pinned].slice(-2) };
       if (settings?.notify) emit('programmatic');
       else {

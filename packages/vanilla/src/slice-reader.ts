@@ -1,3 +1,4 @@
+/** Inspect and compare observed values at a shared domain position. */
 import type {
   ChartSpec,
   LayerSpec,
@@ -11,11 +12,18 @@ import {
   readerSliceByKey,
   reconcileReaderSlices,
 } from '@opendata-ai/openchart-engine';
-import { acquireReaderHost, readerEventExcluded } from './interactions/reader-arbitration';
+import {
+  acquireReaderHost,
+  readerEventExcluded,
+  readerSequenceMode,
+} from './interactions/reader-arbitration';
 import type { ChartInstance } from './mount';
 import type { ReaderPresentationOptions, ReaderSetOptions } from './reader-options';
 import { createReaderPanel } from './reader-panel';
 import { slicePanelModel } from './reader-view-model';
+import { validSelection, visibleSelection, visibleSlices } from './sequence/inspection';
+
+/** Controls for a reader bound to date slices. */
 export interface SliceReaderController {
   readonly selection: ReaderSliceSelection;
   update(spec: ChartSpec | LayerSpec, visibleObservationKeys?: ReadonlySet<string>): void;
@@ -26,6 +34,7 @@ export interface SliceReaderController {
   destroy(): void;
 }
 const NS = 'http://www.w3.org/2000/svg';
+/** Attach a date reader to a mounted chart and follow its layout updates. */
 export function createSliceReader(
   container: HTMLElement,
   instance: ChartInstance,
@@ -37,10 +46,15 @@ export function createSliceReader(
     spec = initial,
     revision = 0,
     destroyed = false;
-  let index = buildReaderSliceIndex(spec, instance.layout, {
-    revision: options.revision ?? String(revision),
-    binding: options.binding,
-  });
+  const sequenceMode = () => readerSequenceMode(instance);
+  function buildIndex(keys?: ReadonlySet<string>) {
+    const current = buildReaderSliceIndex(spec, instance.layout, {
+      revision: options.revision ?? String(revision),
+      binding: options.binding,
+    });
+    return sequenceMode() ? visibleSlices(current, keys) : current;
+  }
+  let index = buildIndex();
   let state: ReaderSliceSelection = {
     kind: 'slices',
     preview: null,
@@ -82,7 +96,7 @@ export function createSliceReader(
     guide?.remove();
     guide = null;
     const svg = container.querySelector('svg');
-    if (!svg || !index.supported) return;
+    if (!svg || !index.supported || sequenceMode() === 'moving') return;
     guide = document.createElementNS(NS, 'g');
     guide.setAttribute('class', 'oc-reader-guides');
     guide.setAttribute('pointer-events', 'none');
@@ -163,7 +177,7 @@ export function createSliceReader(
     onChange({ ...state, pinned: [...state.pinned] }, { reason });
   };
   function pin(slice: ReaderSlice) {
-    if (destroyed) return;
+    if (destroyed || !slice || (sequenceMode() && !active())) return;
     const current = readerSliceByKey(index, slice.key);
     if (!current) return;
     const existing = state.pinned.findIndex((pin) => pin.key === current.key);
@@ -333,6 +347,7 @@ export function createSliceReader(
   function diagnostics() {
     for (const diagnostic of index.diagnostics) options.onDiagnostic?.(diagnostic);
   }
+  const currentSlice = (item: ReaderSlice) => readerSliceByKey(index, item.key);
   const controller: SliceReaderController = {
     get selection() {
       return state;
@@ -341,17 +356,23 @@ export function createSliceReader(
     clear,
     update(next, visibleKeys) {
       if (destroyed) return;
+      const mode = sequenceMode();
+      if (mode) {
+        cancel();
+        if (mode === 'moving') {
+          state = { ...state, preview: null, announcement: '' };
+          emit('data');
+          return;
+        }
+      }
       const previousState = state;
       const dataReplaced = 'layer' in spec || 'layer' in next || next.data !== spec.data;
       spec = next;
       if (dataReplaced) revision++;
-      const nextIndex = buildReaderSliceIndex(spec, instance.layout, {
-        revision: options.revision ?? String(revision),
-        binding: options.binding,
-      });
+      const nextIndex = buildIndex(visibleKeys);
       state = reconcileReaderSlices(state, nextIndex, {
         dataReplaced,
-        visibleObservationKeys: visibleKeys,
+        visibleObservationKeys: mode ? undefined : visibleKeys,
       });
       if (!dataReplaced && !state.announcement) {
         const preview = previousState.preview
@@ -364,6 +385,7 @@ export function createSliceReader(
         };
       }
       index = nextIndex;
+      if (mode) state = { ...state, ...visibleSelection(state, currentSlice) };
       refreshBounds();
       acquire();
       diagnostics();
@@ -373,7 +395,11 @@ export function createSliceReader(
       emit(visibleKeys || (!dataReplaced && visibilityChanged) ? 'filter' : 'data');
     },
     setSelection(next, settings) {
-      if (destroyed || JSON.stringify(state) === JSON.stringify(next)) return;
+      if (destroyed) return;
+      const mode = sequenceMode();
+      if (mode && (!active() || !validSelection(next))) return;
+      if (mode) next = { ...next, ...visibleSelection(next, currentSlice) };
+      if (JSON.stringify(state) === JSON.stringify(next)) return;
       state = { ...next, kind: 'slices', pinned: next.pinned.slice(0, 2) };
       if (settings?.notify) emit('programmatic');
       else {
