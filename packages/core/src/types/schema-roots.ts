@@ -11,6 +11,7 @@
  * from the package barrel and add no runtime surface.
  */
 
+import type { SequenceSpec } from './sequence';
 import type { ChartSpec, TableSpec, VizSpec } from './spec';
 
 /**
@@ -30,3 +31,6 @@ export type ChartSpecSchema = ChartSpec;
  * visualization spec.
  */
 export type TableSpecSchema = TableSpec;
+
+/** A separate companion document for a single chart. */
+export type SequenceSpecSchema = SequenceSpec;

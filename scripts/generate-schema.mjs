@@ -42,6 +42,7 @@ const ROOTS = [
   ['vizspec.schema.json', 'VizSpecSchema'],
   ['chart.schema.json', 'ChartSpecSchema'],
   ['table.schema.json', 'TableSpecSchema'],
+  ['sequence.schema.json', 'SequenceSpecSchema'],
 ];
 
 /**
