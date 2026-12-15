@@ -15,14 +15,22 @@ import { sequenceFrames } from './render';
 import type { SequencePlayer } from './types';
 import { SequenceVisibility } from './visibility';
 
-/** Bind portable JSON to a chart. The base and final viewport are supplied by the mount. */
-export function chartSequence(input: unknown): SequenceBinding {
-  return {
-    [sequenceKey]: {
+// A plain object can acquire a fresh proxy when a Svelte host replaces deep
+// state. Keep the binding opaque so a restyle preserves the same controller.
+class Binding implements SequenceBinding {
+  readonly [sequenceKey]: SequenceBinding[typeof sequenceKey];
+
+  constructor(input: unknown) {
+    this[sequenceKey] = {
       stage: (base, options) => prepareSequenceScene(base, input, options),
       attach: (host, plan) => new Session(host, plan),
-    },
-  };
+    };
+  }
+}
+
+/** Bind portable JSON to a chart. The base and final viewport are supplied by the mount. */
+export function chartSequence(input: unknown): SequenceBinding {
+  return new Binding(input);
 }
 
 class Session implements SequenceSession {
