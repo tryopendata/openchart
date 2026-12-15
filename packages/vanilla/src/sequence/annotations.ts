@@ -1,4 +1,271 @@
+/** Project notes between two views and sample their overlapping reveals from one eased clock. */
+import type { Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
+import type { SequenceTarget } from '@opendata-ai/openchart-engine';
+import { clamp01 } from '../motion/easing';
+import { makeGhost } from '../motion/element-tween';
+import { bindAnnotationGeometry } from '../renderers/annotations';
+import { createSVGElement, setAttrs } from '../renderers/svg-dom';
+import { prepareAxes } from './axes';
+import { mix, project, reproject } from './projection';
 import type { MotionScene, Painter } from './types';
-export function prepareAnnotations(_scene: MotionScene): Painter {
-  throw new Error('not implemented');
+
+function between(p: number, start: number, end: number) {
+  return clamp01((p - start) / (end - start));
+}
+
+function bindReveal(group: SVGElement, text: boolean) {
+  const dot = group.querySelectorAll(
+    '.oc-annotation-dot, .oc-annotation-footnote-marker, .oc-annotation-footnote-number',
+  );
+  const labels = group.querySelectorAll(
+    '.oc-annotation-label, .oc-annotation-subtitle, .oc-annotation-bg',
+  );
+  const leaders = group.querySelectorAll('.oc-annotation-connector');
+  const fill = group.querySelector('rect.oc-annotation-range, .oc-annotation-line');
+  const style = group.getAttribute('style');
+  group.setAttribute('data-oc-note-motion', '');
+  return {
+    sample(p: number) {
+      const ring = between(p, 0, 0.45);
+      const trace = between(p, 0.08, 0.8);
+      const label = between(p, text ? 0.22 : 0.1, 1);
+      const settle = text ? 3 * (1 - label) : 0;
+      group.style.setProperty('--oc-note-dot', String(ring));
+      group.style.setProperty('--oc-note-scale', String(mix(0.85, 1, ring)));
+      group.style.setProperty('--oc-note-leader', String(trace));
+      group.style.setProperty('--oc-note-label', String(label));
+      group.style.setProperty('--oc-note-dy', `${settle}px`);
+      for (const el of dot) el.setAttribute('opacity', String(ring));
+      for (const el of labels) el.setAttribute('opacity', String(label));
+      for (const el of leaders) el.setAttribute('opacity', String(trace));
+      fill?.setAttribute('opacity', String(p));
+      return { settle, trace };
+    },
+    dispose() {
+      group.removeAttribute('data-oc-note-motion');
+      if (style === null) group.removeAttribute('style');
+      else group.setAttribute('style', style);
+      for (const el of [...dot, ...labels, ...leaders]) el.removeAttribute('opacity');
+      fill?.removeAttribute('opacity');
+    },
+  };
+}
+
+function delta(a: Point, b: Point): Point {
+  return { x: b.x - a.x, y: b.y - a.y };
+}
+
+function offset(d: Point, t: number): Point {
+  return { x: d.x * t, y: d.y * t };
+}
+
+function anchor(note: ResolvedAnnotation) {
+  return note.label?.connector?.endpoint ?? note.dot ?? note.label;
+}
+
+/** A position offset belongs to the artwork, not to the scale being projected. */
+function textDelta(note: ResolvedAnnotation, own: SequenceTarget, other: SequenceTarget): Point {
+  const spec = own.annotations[note.specIndex!];
+  if (spec?.type !== 'text') return { x: 0, y: 0 };
+  const at = note.label?.connector?.endpoint ?? note.dot;
+  const x = own.layout.xInvert!;
+  const y = own.layout.yInvert!;
+  // Match the engine's temporal anchor convention for bare text without a dot.
+  const date =
+    typeof spec.x === 'number' && Math.abs(spec.x) >= 10_000 ? spec.x : Date.parse(String(spec.x));
+  const px = at ? at.x - (spec.connectorOffset?.to?.dx ?? 0) : project(x, date);
+  const py = at ? at.y - (spec.connectorOffset?.to?.dy ?? 0) : project(y, Number(spec.y));
+  return {
+    x: reproject(px, x, other.layout.xInvert!) - px,
+    y: reproject(py, y, other.layout.yInvert!) - py,
+  };
+}
+
+function bandMotion(
+  group: SVGElement,
+  note: ResolvedAnnotation,
+  own: SequenceTarget,
+  other: SequenceTarget,
+  peer?: ResolvedAnnotation,
+) {
+  const rect = note.rect;
+  const line = note.line;
+  const shape = group.querySelector<SVGElement>('rect.oc-annotation-range, .oc-annotation-line');
+  if (!shape || (!rect && !line)) return;
+  const spec = own.annotations[note.specIndex!];
+  const a = line?.start ?? rect!;
+  const b = line?.end ?? { x: a.x + rect!.width, y: a.y + rect!.height };
+  const dataX = spec?.type === 'range' ? spec.x1 !== undefined : a.x === b.x;
+  const dataY = spec?.type === 'range' ? spec.y1 !== undefined : a.y === b.y;
+  const to = (pt: Point, end: boolean) => ({
+    x: dataX
+      ? reproject(pt.x, own.layout.xInvert!, other.layout.xInvert!)
+      : other.layout.area.x + (end ? other.layout.area.width : 0),
+    y: dataY
+      ? reproject(pt.y, own.layout.yInvert!, other.layout.yInvert!)
+      : other.layout.area.y + (end ? other.layout.area.height : 0),
+  });
+  const c = peer?.line?.start ?? peer?.rect ?? to(a, false);
+  const d =
+    peer?.line?.end ??
+    (peer?.rect ? { x: c.x + peer.rect.width, y: c.y + peer.rect.height } : to(b, true));
+  const align = note.label?.style.textAnchor;
+  const dx =
+    align === 'middle' ? (c.x - a.x + d.x - b.x) / 2 : align === 'end' ? d.x - b.x : c.x - a.x;
+  const shift = {
+    x: dx,
+    y: spec?.type === 'refline' && spec.labelAnchor === 'bottom' ? d.y - b.y : c.y - a.y,
+  };
+  return {
+    shift,
+    paint(t: number) {
+      const x = mix(a.x, c.x, t),
+        y = mix(a.y, c.y, t);
+      const x2 = mix(b.x, d.x, t),
+        y2 = mix(b.y, d.y, t);
+      if (rect) setAttrs(shape, { x, y, width: x2 - x, height: y2 - y });
+      else setAttrs(shape, { x1: x, y1: y, x2, y2 });
+    },
+  };
+}
+
+function bindNote(
+  group: SVGElement,
+  note: ResolvedAnnotation,
+  own: SequenceTarget,
+  other: SequenceTarget,
+  peer?: ResolvedAnnotation,
+) {
+  const geometry = bindAnnotationGeometry(group, note);
+  const reveal = peer ? undefined : bindReveal(group, note.type === 'text');
+  const band = bandMotion(group, note, own, other, peer);
+  const at = anchor(note);
+  const otherAnchor = peer && anchor(peer);
+  const movement =
+    at && otherAnchor ? delta(at, otherAnchor) : (band?.shift ?? textDelta(note, own, other));
+  // A placement change can swap text anchors. The ink box has a stable left edge.
+  const label = note.bounds && peer?.bounds ? delta(note.bounds, peer.bounds) : movement;
+  return {
+    paint(t: number) {
+      const { settle, trace } = reveal?.sample(1 - t) ?? { settle: 0, trace: 1 };
+      band?.paint(t);
+      geometry(offset(movement, t), offset(label, t), settle, trace);
+    },
+    dispose() {
+      reveal?.dispose();
+    },
+  };
+}
+
+function indexNotes(root: SVGElement, target: SequenceTarget) {
+  const byId = new Map(target.layout.annotations.map((n) => [n.id, n]));
+  const notes = new Map<string, { note: ResolvedAnnotation; group: SVGElement }>();
+  for (const group of root.querySelectorAll<SVGElement>(
+    '.oc-annotation[data-annotation-id]:not(.oc-note-target)',
+  )) {
+    const id = group.getAttribute('data-annotation-id')!;
+    const note = byId.get(id);
+    if (note) notes.set(id, { note, group });
+  }
+  return notes;
+}
+
+function ghost(source: SVGElement, layer: SVGElement) {
+  const el = makeGhost(source, layer) as SVGElement;
+  el.removeAttribute('role');
+  el.removeAttribute('aria-label');
+  for (const key of el.getAttributeNames()) {
+    if (key.startsWith('data-annotation-') || key.startsWith('data-note-')) el.removeAttribute(key);
+  }
+  return el;
+}
+
+function footnotes({ source, svg }: MotionScene, ghosts: SVGElement[]) {
+  const notes = new Map(
+    Array.from(source.querySelectorAll<SVGElement>('.oc-footnotes'), (el) => [
+      el.getAttribute('data-note-id'),
+      el,
+    ]),
+  );
+  const paints: ((p: number) => void)[] = [];
+  const enters: SVGElement[] = [];
+  for (const el of svg.querySelectorAll<SVGElement>('.oc-footnotes')) {
+    const id = el.getAttribute('data-note-id');
+    const before = notes.get(id);
+    if (before && before.textContent === el.textContent) {
+      notes.delete(id);
+      const y = Number(before.getAttribute('y')),
+        end = Number(el.getAttribute('y'));
+      paints.push((p) => el.setAttribute('y', String(mix(y, end, p))));
+    } else {
+      enters.push(el);
+      paints.push((p) => el.setAttribute('opacity', String(between(p, 0.22, 1))));
+    }
+  }
+  for (const el of notes.values()) {
+    const copy = ghost(el, svg.querySelector<SVGElement>('.oc-chrome') ?? svg);
+    ghosts.push(copy);
+    paints.push((p) => copy.setAttribute('opacity', String(between(1 - p, 0.22, 1))));
+  }
+  return {
+    paint(p: number) {
+      for (const paint of paints) paint(p);
+    },
+    dispose() {
+      for (const el of enters) el.removeAttribute('opacity');
+    },
+  };
+}
+
+function exitLayer(svg: SVGElement, ghosts: SVGElement[]) {
+  const current = svg.querySelector<SVGElement>('.oc-annotations');
+  if (current) return current;
+  const layer = createSVGElement('g');
+  layer.setAttribute('class', 'oc-annotations');
+  (svg.querySelector('.oc-graphic') ?? svg).appendChild(layer);
+  ghosts.push(layer);
+  return layer;
+}
+
+/** Sample both the annotation layer and its axes from canonical endpoint scenes. */
+export function prepareAnnotations(scene: MotionScene): Painter {
+  const { source, svg, from, to } = scene;
+  const axes = prepareAxes(scene);
+  const before = indexNotes(source, from);
+  const ghosts: SVGElement[] = [];
+  const footer = footnotes(scene, ghosts);
+  const live: Painter[] = [],
+    exits: Painter[] = [];
+  for (const [id, { note, group }] of indexNotes(svg, to)) {
+    const peer = before.get(id)?.note;
+    const retained =
+      peer &&
+      note.footnoteIndex === peer.footnoteIndex &&
+      note.label?.visible === peer.label?.visible;
+    live.push(bindNote(group, note, to, from, retained ? peer : undefined));
+    if (retained) before.delete(id);
+  }
+  let layer: SVGElement | undefined;
+  for (const { note, group } of before.values()) {
+    layer ??= exitLayer(svg, ghosts);
+    const copy = ghost(group, layer);
+    ghosts.push(copy);
+    exits.push(bindNote(copy, note, from, to));
+  }
+  function paint(p: number) {
+    axes.paint(p);
+    footer.paint(p);
+    for (const note of live) note.paint(1 - p);
+    for (const note of exits) note.paint(p);
+  }
+  return {
+    paint,
+    dispose() {
+      paint(1);
+      axes.dispose();
+      footer.dispose();
+      for (const note of live) note.dispose();
+      for (const el of ghosts) el.remove();
+    },
+  };
 }
