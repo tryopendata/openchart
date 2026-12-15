@@ -3,14 +3,14 @@
  * Generate JSON Schema files for the openchart spec surface.
  *
  * Reads the hand-written TypeScript types in
- * `packages/core/src/types/schema-roots.ts` (concrete, non-generic aliases over
- * `VizSpec` / `ChartSpec` / `TableSpec`) and emits three schema files into
+ * `packages/core/src/types/schema-roots.ts` and emits four schema files into
  * `packages/core/schema/`:
  *
  *   - vizspec.schema.json  Full VizSpec union (every spec kind). Usable as a
  *                          plain, non-strict Anthropic tool `input_schema`.
  *   - chart.schema.json    ChartSpec subset (all 16 marks). The LLM workhorse.
  *   - table.schema.json    TableSpec subset.
+ *   - sequence.schema.json Separate SequenceSpec companion for a chart.
  *
  * The generator applies one mechanical dedup pass: the ChartSpec union repeats
  * an identical block of shared chart properties across all 16 mark members
@@ -116,6 +116,45 @@ function hoistChartBase(schema) {
   return schema;
 }
 
+/** Require complete bounds for a band and exactly one axis for a reference line. */
+function constrainSequenceAnnotations(annotations) {
+  for (const annotation of annotations.anyOf) {
+    const fields = annotation.properties;
+    fields.id.pattern = '\\S';
+    if (fields.text) fields.text.pattern = '\\S';
+    if (fields.type.const === 'refline') {
+      annotation.oneOf = [{ required: ['x'] }, { required: ['y'] }];
+    }
+    if (fields.type.const === 'range') {
+      annotation.anyOf = [{ required: ['x1', 'x2'] }, { required: ['y1', 'y2'] }];
+      annotation.dependencies = { x1: ['x2'], x2: ['x1'], y1: ['y2'], y2: ['y1'] };
+    }
+  }
+}
+
+/** Refine shapes that ordinary TypeScript strings, numbers and arrays leave open. */
+function constrainSequence(schema) {
+  const defs = schema.definitions;
+  const step = defs.SequenceStep.properties;
+  const intro = defs.SequenceSpec.properties.intro.properties;
+  const milliseconds = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
+  for (const field of [intro.durationMs, step.atMs, step.durationMs]) {
+    Object.assign(field, milliseconds);
+  }
+  for (const field of [step.id, step.name, defs.SequenceReference.properties.ref]) {
+    field.pattern = '\\S';
+  }
+  for (const predicate of [...defs.SequenceFilter.anyOf, ...defs.SequencePoint.anyOf]) {
+    const fields = predicate.properties;
+    if (!fields) continue; // Point predicates also reference the shared filter union.
+    if (fields.field) fields.field.pattern = '\\S';
+    if (fields.oneOf) fields.oneOf.minItems = 1;
+    if (fields.and) fields.and.minItems = 1;
+  }
+  constrainSequenceAnnotations(defs.SequenceAnnotation);
+  return schema;
+}
+
 function generateSchema(rootType) {
   const generator = createGenerator({
     path: rootsFile,
@@ -129,7 +168,8 @@ function generateSchema(rootType) {
     jsDoc: 'extended',
     additionalProperties: false,
   });
-  return hoistChartBase(generator.createSchema(rootType));
+  const schema = generator.createSchema(rootType);
+  return rootType === 'SequenceSpecSchema' ? constrainSequence(schema) : hoistChartBase(schema);
 }
 
 /** Stable, human-readable serialization (generator insertion order, 2-space indent). */
