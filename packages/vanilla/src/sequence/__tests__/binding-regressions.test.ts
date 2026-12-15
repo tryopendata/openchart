@@ -290,3 +290,24 @@ it('releases observers and rejects stale commands even when fonts resolve after 
   );
   expect([control.play(), control.exportSVG('zoom')]).toEqual([disposed, disposed]);
 });
+
+it.each([
+  'tab',
+  'viewport',
+])('rejects external play while hidden by the %s without disabling navigation', (kind) => {
+  const { control, history, see, hide } = attach({ manual: true });
+  see();
+  control.play();
+  if (kind === 'tab') hide(true);
+  else see(0);
+  expect(control.goTo('zoom').ok).toBe(true);
+  expect(control.play().ok).toBe(false);
+  expect(control.replay().ok).toBe(false);
+  vi.advanceTimersToNextFrame();
+  hide(false);
+  see();
+  vi.advanceTimersToNextFrame();
+  expect(history).toEqual([idle, playing, { ...playing, playing: false }, settled]);
+  expect(control.play().ok).toBe(true);
+  expect(history.at(-1)).toEqual({ ...settled, playing: true });
+});

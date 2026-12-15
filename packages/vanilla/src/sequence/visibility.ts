@@ -8,6 +8,13 @@ export class SequenceVisibility {
   private observer?: IntersectionObserver;
   private media?: MediaQueryList;
   private seen = false;
+  // A manual start can precede the observer's first callback. A reported
+  // viewport exit, on the other hand, blocks the clock until re-entry.
+  private outside = false;
+
+  get hidden() {
+    return this.outside || document.hidden || document.visibilityState === 'hidden';
+  }
   private waiting?: Promise<FontFaceSet>;
   private ready?: Promise<FontFaceSet>;
   private destroyed = false;
@@ -45,6 +52,7 @@ export class SequenceVisibility {
     if (this.destroyed) return;
     for (const entry of entries) {
       if (entry.target !== this.host.container) continue;
+      this.outside = !entry.isIntersecting;
       this.seen = isSeen(entry);
       if (!entry.isIntersecting) this.player.pause();
     }
@@ -77,11 +85,7 @@ export class SequenceVisibility {
 
   check = () => {
     if (this.destroyed) return;
-    if (
-      document.hidden ||
-      document.visibilityState === 'hidden' ||
-      !this.host.container.isConnected
-    ) {
+    if (this.hidden || !this.host.container.isConnected) {
       this.player.pause();
       return;
     }

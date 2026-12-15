@@ -35,7 +35,7 @@ class Session implements SequenceSession {
     private plan: PreparedSequence,
   ) {
     this.player = createSequencePlayer(plan, sequenceFrames(plan, host.install), {
-      canPlay: this.canPlay,
+      canPlay: () => this.canPlay() && !this.visibility?.hidden,
     });
     this.visibility = new SequenceVisibility(
       host,
@@ -51,6 +51,23 @@ class Session implements SequenceSession {
     return command;
   }
 
+  private start(replay: boolean): SequenceResult<void> {
+    if (this.destroyed) return disposed();
+    if (this.visibility.hidden)
+      return {
+        ok: false,
+        diagnostics: [
+          {
+            code: 'play-disabled',
+            path: replay ? 'replay' : 'play',
+            message: 'The chart is hidden.',
+            suggestion: 'Bring the chart into view before playing.',
+          },
+        ],
+      };
+    return this.manual(replay ? this.player.replay() : this.player.play());
+  }
+
   private navigate(command: () => SequenceResult<void>) {
     if (this.destroyed) return disposed();
     if (!this.canPlay()) return playbackDisabled();
@@ -58,9 +75,9 @@ class Session implements SequenceSession {
   }
 
   readonly controller: ChartSequenceController = {
-    play: () => this.manual(this.player.play()),
+    play: () => this.start(false),
     pause: () => this.manual(this.player.pause()),
-    replay: () => this.manual(this.player.replay()),
+    replay: () => this.start(true),
     seek: (ms) => this.navigate(() => this.player.seek(ms)),
     goTo: (id) => this.navigate(() => this.player.goTo(id)),
     showBase: () => this.manual(this.player.showBase()),
