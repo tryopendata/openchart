@@ -105,7 +105,8 @@ function renderLineMark(
   g.setAttribute('class', 'oc-mark oc-mark-line');
   stampAnimationAttrs(g, mark, index, ctx);
 
-  if (mark.points.length > 1) {
+  // A windowed line can cross the entire plot without any in-window observations.
+  if (mark.path || mark.points.length > 1) {
     const path = createSVGElement('path', ctx.factory);
     // Use the pre-computed D3 curve path when available (smooth monotone),
     // otherwise fall back to straight M/L segments.

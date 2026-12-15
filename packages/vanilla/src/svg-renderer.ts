@@ -15,6 +15,7 @@ import type {
   ChartLayout,
   FacetPanelLayout,
   Mark,
+  Rect,
   ResolvedFillPattern,
 } from '@opendata-ai/openchart-core';
 import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
@@ -67,6 +68,8 @@ export function renderChartSVG(
   container: HTMLElement,
   opts?: {
     animate?: boolean;
+    /** Optional data-space viewport inside the chart's ordinary vertical clip. */
+    plotClip?: Rect;
     crosshair?: boolean;
     canvasMarks?: boolean;
     interactive?: boolean;
@@ -236,7 +239,19 @@ export function renderChartSVG(
     clipGroup.setAttribute('clip-path', `url(#${clipId})`);
     const clippedGroup = createSVGElement('g', ctx.factory);
     clippedGroup.setAttribute('data-oc-marks-group', 'true');
-    clipGroup.appendChild(clippedGroup);
+    if (opts?.plotClip) {
+      const id = ctx.ids.next('oc-plot');
+      const viewport = createSVGElement('clipPath', ctx.factory);
+      viewport.setAttribute('id', id);
+      const rect = createSVGElement('rect', ctx.factory);
+      setAttrs(rect, { ...opts.plotClip, 'data-oc-plot-clip': 'true' });
+      viewport.appendChild(rect);
+      defs.appendChild(viewport);
+      const fixed = createSVGElement('g', ctx.factory);
+      fixed.setAttribute('clip-path', `url(#${id})`);
+      fixed.appendChild(clippedGroup);
+      clipGroup.appendChild(fixed);
+    } else clipGroup.appendChild(clippedGroup);
     const markLabelsOverlay = renderMarks(clippedGroup, layout, { skipPoints: canvasMarks }, ctx);
     if (enterPhase) wrapStackReveals(clippedGroup, layout, ctx);
 
