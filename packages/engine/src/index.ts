@@ -257,4 +257,13 @@ export type { GeoReaderIndex, GeoReaderRecord } from './geo/reader-index';
 export { buildGeoReaderIndex, queryGeoReaderRecords } from './geo/reader-index';
 export type { SpecRepair } from './migration/v8';
 export { migrateSpecV8 } from './migration/v8';
+export { sequenceCapability } from './sequence/capability';
+export { prepareSequence } from './sequence/prepare';
+export type {
+  PreparedSequence,
+  SequenceCapability,
+  SequenceDomains,
+  SequenceTarget,
+} from './sequence/types';
+export { validateSequence } from './sequence/validate';
 export { sharedTooltipFields } from './tooltips/metadata';

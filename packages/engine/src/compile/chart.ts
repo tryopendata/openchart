@@ -106,7 +106,21 @@ export function compileChartInternal(
   optionsInput: InternalCompileOptions,
   hideArcLabels = false,
 ): ChartLayout {
-  const prepared = prepareChartSpec(spec, optionsInput);
+  return compilePreparedChart(
+    spec,
+    optionsInput,
+    prepareChartSpec(spec, optionsInput),
+    hideArcLabels,
+  );
+}
+
+/** Lay out an already transformed, breakpoint-specific chart without replaying its transforms. */
+export function compilePreparedChart(
+  spec: unknown,
+  optionsInput: InternalCompileOptions,
+  prepared: PreparedChart,
+  hideArcLabels = false,
+): ChartLayout {
   const { options } = prepared;
   let { chartSpec } = prepared;
   if (hideArcLabels && chartSpec.markType === 'arc') {
