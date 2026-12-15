@@ -311,3 +311,36 @@ it.each([
   expect(control.play().ok).toBe(true);
   expect(history.at(-1)).toEqual({ ...settled, playing: true });
 });
+
+it('holds the actual draw opening through a pending resize without flashing the completed lines', () => {
+  const { container, see, resize, history } = attach();
+  const edge = () => container.querySelector('[data-oc-plot-clip]')?.getAttribute('width');
+  expect(edge()).toBe('0');
+  resize();
+  expect(edge()).toBe('0');
+  see();
+  expect([edge(), history]).toEqual(['0', [idle, playing]]);
+  vi.advanceTimersToNextFrame();
+  vi.advanceTimersToNextFrame();
+  expect(Number(edge())).toBeGreaterThan(0);
+});
+
+it.each([
+  'pause',
+  'reduce',
+  'fonts',
+])('restores the complete base when %s cancels the waiting draw', async (reason) => {
+  const fonts = loadingFonts();
+  const { container, see, control, reduce, history } = attach();
+  const edge = () => Number(container.querySelector('[data-oc-plot-clip]')?.getAttribute('width'));
+  see();
+  expect(edge()).toBe(0);
+  if (reason === 'pause') control.pause();
+  else if (reason === 'reduce') reduce(true);
+  else fonts.reject(new Error('font load'));
+  if (reason !== 'fonts') fonts.resolve();
+  await Promise.allSettled([fonts.ready]);
+  see();
+  expect(edge()).toBeGreaterThan(100);
+  expect(history).toEqual([idle]);
+});

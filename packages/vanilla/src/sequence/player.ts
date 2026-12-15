@@ -61,7 +61,7 @@ class Player implements SequencePlayer {
       playing: false,
       ended: false,
     };
-    frames.still(plan.base);
+    this.refresh();
   }
 
   private get motion() {
@@ -197,8 +197,12 @@ class Player implements SequencePlayer {
 
   private refresh() {
     const { stepId, timeMs, playing } = this.state;
-    if (stepId === null) this.frames.still(this.plan.base);
-    else if (this.pinned) this.frames.still(scheduledTarget(this.plan, stepId));
+    if (stepId === null) {
+      // Keep the opening pose on screen while waiting, without starting the clock.
+      if (this.motion && this.options.waitingForStart?.() && this.plan.introStyle !== 'none')
+        this.frames.sample(sequenceAt(this.plan.schedule, 0));
+      else this.frames.still(this.plan.base);
+    } else if (this.pinned) this.frames.still(scheduledTarget(this.plan, stepId));
     else this.sample(timeMs, playing);
   }
 

@@ -83,16 +83,14 @@ class Session implements SequenceSession {
     private host: SequenceHost,
     private plan: PreparedSequence,
   ) {
+    const pending = plan.schedule.start === 'visible' && plan.motion && host.canPlay();
     this.player = createSequencePlayer(plan, this.frames(plan), {
+      waitingForStart: () => this.visibility?.pendingStart ?? pending,
       painted: this.painted,
       canPlay: () => this.canPlay() && !this.visibility?.hidden,
     });
     this.installed = false;
-    this.visibility = new SequenceVisibility(
-      host,
-      this.player,
-      plan.schedule.start === 'visible' && plan.motion && host.canPlay(),
-    );
+    this.visibility = new SequenceVisibility(host, this.player, pending);
   }
 
   private canPlay = () => this.host.canPlay() && this.host.container.isConnected;
@@ -129,7 +127,8 @@ class Session implements SequenceSession {
 
   readonly controller: ChartSequenceController = {
     play: () => this.start(false),
-    pause: () => this.manual(this.player.pause()),
+    pause: () =>
+      this.manual(this.visibility.pendingStart ? this.player.showBase() : this.player.pause()),
     replay: () => this.start(true),
     seek: (ms) => this.navigate(() => this.player.seek(ms)),
     goTo: (id) => this.navigate(() => this.player.goTo(id)),

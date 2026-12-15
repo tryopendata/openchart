@@ -37,6 +37,10 @@ export class SequenceVisibility {
     }
   }
 
+  get pendingStart() {
+    return this.pending;
+  }
+
   cancelStart() {
     this.pending = false;
     this.waiting = undefined;
@@ -71,6 +75,7 @@ export class SequenceVisibility {
       (cause) => {
         if (this.waiting !== ready) return;
         this.cancelStart();
+        this.player.showBase();
         const problem = {
           code: 'fonts-unavailable',
           path: 'start',
