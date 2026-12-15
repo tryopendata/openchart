@@ -41,6 +41,7 @@ const paint: Check = (input, path) => {
 };
 
 function timeAnchor(input: unknown): number {
+  if (typeof input === 'string' && /^\d{4}(-\d{2})?$/.test(input)) return Date.parse(input);
   if (isoDate(input)) return Date.parse(input);
   if (!finite(input)) return NaN;
   // As in annotations/position, numbers below 10,000 represent years.
@@ -199,7 +200,7 @@ function destination(check: Check): Check {
   };
 }
 
-/** Check the full companion and timing rules, returning the original authored values on success. */
+/** Check structural errors in authored order, then timing. Return the original values on success. */
 export function validateSequence(input: unknown): SequenceResult<SequenceSpec> {
   const intro = destination(
     shape({ style: text, durationMs: number, spec: view }, ['style', 'durationMs']),

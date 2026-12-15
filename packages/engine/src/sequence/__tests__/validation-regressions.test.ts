@@ -392,3 +392,9 @@ it('rejects excessive point nesting before the recursive evaluator can exhaust i
     `annotations[0].point${'.and[0]'.repeat(129)}`,
   );
 });
+
+it.each(['2024', '2024-04'])('accepts a chart literal temporal anchor %s', (x) => {
+  const input = sequence();
+  input.annotations = [{ type: 'text', id: 'a', text: 'Target', x, y: 20 }];
+  expect(validateSequence(input)).toEqual({ ok: true, value: input, warnings: [] });
+});
