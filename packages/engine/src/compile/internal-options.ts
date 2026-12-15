@@ -2,6 +2,7 @@ import type {
   CompileOptions,
   LayoutStrategy,
   LegendEntry,
+  Mark,
   Rect,
 } from '@opendata-ai/openchart-core';
 import type { BarLabelPlan } from '../charts/bar/label-plan';
@@ -38,6 +39,8 @@ export interface LeafContext {
  * renderer needs to draw any frame against the same scales and plot area.
  */
 export interface FrameCapture {
+  /** Complete geometry before an observation window limits inspection. */
+  drawMarks?: Mark[];
   scales?: ResolvedScales;
   chartArea?: Rect;
   labelPlan?: BarLabelPlan;
@@ -71,4 +74,10 @@ export interface InternalCompileOptions extends CompileOptions {
   leafContext?: LeafContext;
   /** Receives the renderer inputs of a non-faceted compile, for the playback freeze. */
   frameCapture?: FrameCapture;
+  /** Keep the full drawing population separate from the rows available to readers. */
+  observationWindow?: {
+    renderSpec: NormalizedChartSpec;
+    spec: NormalizedChartSpec;
+    marks: (drawMarks: Mark[]) => Mark[];
+  };
 }
