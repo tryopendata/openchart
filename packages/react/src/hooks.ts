@@ -14,6 +14,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // ---------------------------------------------------------------------------
 
 export interface UseChartOptions {
+  /** Optional binding from chartSequence. Replace it to change the sequence. */
+  sequence?: MountOptions['sequence'];
+  /** Receives diagnostics from the active chart. */
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Theme overrides. */
   theme?: MountOptions['theme'];
   /** Dark mode setting. */
@@ -50,6 +54,11 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
   const chartRef = useRef<ChartInstance | null>(null);
   const [layout, setLayout] = useState<ChartLayout | null>(null);
   const specRef = useRef<string>('');
+  const { sequence, theme, darkMode } = options ?? {};
+  const sequenceRef = useRef(sequence);
+  const appearanceRef = useRef('');
+  const diagnosticRef = useRef(options?.onSequenceDiagnostic);
+  diagnosticRef.current = options?.onSequenceDiagnostic;
   // Read through a ref so a new function identity never recreates the chart.
   const onWarnRef = useRef(options?.onWarn);
   onWarnRef.current = options?.onWarn;
@@ -65,8 +74,12 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
     if (!container) return;
 
     const mountOpts: MountOptions = {
-      theme: options?.theme,
-      darkMode: options?.darkMode,
+      theme,
+      darkMode,
+      sequence,
+      get onSequenceDiagnostic() {
+        return diagnosticRef.current;
+      },
       autoResize: options?.autoResize,
       renderer: options?.renderer,
       onWarn: stableOnWarn,
@@ -76,6 +89,8 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
     chartRef.current = chart;
     setLayout(chart.layout);
     specRef.current = JSON.stringify(spec);
+    sequenceRef.current = sequence;
+    appearanceRef.current = JSON.stringify([theme, darkMode]);
 
     return () => {
       chart.destroy();
@@ -83,25 +98,42 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
       setLayout(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options?.theme, options?.darkMode, options?.autoResize, options?.renderer, stableOnWarn]);
+  }, [options?.autoResize, options?.renderer, stableOnWarn]);
 
-  // Update on spec change
+  useEffect(() => {
+    const chart = chartRef.current;
+    const appearance = JSON.stringify([theme, darkMode]);
+    if (!chart || appearance === appearanceRef.current) return;
+    chart.setTheme({ theme, darkMode });
+    appearanceRef.current = appearance;
+    setLayout(chart.layout);
+  }, [theme, darkMode]);
+
+  // Sequence bindings are opaque. A fresh binding is a replacement, even with the same base.
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
 
     const specString = JSON.stringify(spec);
-    if (specString !== specRef.current) {
+    const sequenceChanged = sequenceRef.current !== sequence;
+    const specChanged = specString !== specRef.current;
+    if (specChanged || sequenceChanged) {
+      const wasBound = Boolean(chart.sequence);
+      chart.update(spec, { sequence: sequence ?? (sequenceChanged ? null : undefined) });
       specRef.current = specString;
-      chart.update(spec);
-      setLayout(chart.layout);
+      sequenceRef.current = sequence;
+      // Publishing a new layout for every inline binding would feed another
+      // replacement back into the hook. A replacement uses the same base.
+      if (specChanged || wasBound !== Boolean(chart.sequence)) setLayout(chart.layout);
     }
-  }, [spec]);
+  }, [spec, sequence]);
 
   return {
     ref,
     chart: chartRef.current,
-    layout,
+    get layout() {
+      return chartRef.current?.layout ?? layout;
+    },
   };
 }
 

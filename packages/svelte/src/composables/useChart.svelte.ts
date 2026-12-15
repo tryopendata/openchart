@@ -21,6 +21,10 @@ import { type ChartInstance, createChart, type MountOptions } from '@opendata-ai
 import { untrack } from 'svelte';
 
 export interface UseChartOptions {
+  /** Optional binding from chartSequence. Replace it to change the sequence. */
+  sequence?: MountOptions['sequence'];
+  /** Receives diagnostics from the active chart. */
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Theme overrides. */
   theme?: MountOptions['theme'];
   /** Dark mode setting. */
@@ -46,11 +50,14 @@ export function useChart(
   spec: () => ChartSpec | LayerSpec,
   options?: () => UseChartOptions | undefined,
 ): UseChartReturn {
-  let chart = $state<ChartInstance | null>(null);
-  let layout = $state<ChartLayout | null>(null);
+  let chart = $state.raw<ChartInstance | null>(null);
+  let layout = $state.raw<ChartLayout | null>(null);
 
   function action(node: HTMLElement) {
     let prevSpec = '';
+    let prevSequence: MountOptions['sequence'];
+    let mountedConfig = '';
+    let mountedAppearance = '';
 
     // Stable per action and read untracked at call time, so a new function never remounts the chart.
     const onWarn = (message: string) => {
@@ -59,49 +66,48 @@ export function useChart(
       else console.warn(message);
     };
 
-    // Effect 1: Mount/recreate on option changes
+    // A getter can return a fresh options object on any change. Only structural
+    // changes require replacing the instance and its playback controller.
     $effect(() => {
-      const opts = options?.();
-
-      const mountOpts: MountOptions = {
-        theme: opts?.theme,
-        darkMode: opts?.darkMode,
-        autoResize: opts?.autoResize ?? true,
-        renderer: opts?.renderer,
-        onWarn,
-      };
-
-      // Read spec without tracking
-      const currentSpec = untrack(() => spec());
-
-      const instance = createChart(node, currentSpec, mountOpts);
-      chart = instance;
-      layout = instance.layout;
-      prevSpec = JSON.stringify(currentSpec);
-
-      return () => {
-        instance.destroy();
-        chart = null;
-        layout = null;
-      };
-    });
-
-    // Effect 2: Update on spec change
-    $effect(() => {
+      const { sequence, theme, darkMode, renderer, autoResize = true } = options?.() ?? {};
       const currentSpec = spec();
-      if (!chart) return;
-
       const specString = JSON.stringify(currentSpec);
-      if (specString !== prevSpec) {
+      const config = JSON.stringify([renderer, autoResize]);
+      const appearance = JSON.stringify([theme, darkMode]);
+
+      untrack(() => {
+        if (!chart || mountedConfig !== config) {
+          chart?.destroy();
+          chart = createChart(node, currentSpec, {
+            theme,
+            darkMode,
+            renderer,
+            autoResize,
+            sequence,
+            onWarn,
+            get onSequenceDiagnostic() {
+              return untrack(() => options?.()?.onSequenceDiagnostic);
+            },
+          });
+        } else {
+          if (appearance !== mountedAppearance) chart.setTheme({ theme, darkMode });
+          if (specString !== prevSpec || sequence !== prevSequence) {
+            chart.update(currentSpec, { sequence: sequence ?? (prevSequence ? null : undefined) });
+          }
+        }
+        mountedConfig = config;
+        mountedAppearance = appearance;
         prevSpec = specString;
-        chart.update(currentSpec);
+        prevSequence = sequence;
         layout = chart.layout;
-      }
+      });
     });
 
     return {
       destroy() {
-        // $effect cleanup handles teardown
+        chart?.destroy();
+        chart = null;
+        layout = null;
       },
     };
   }

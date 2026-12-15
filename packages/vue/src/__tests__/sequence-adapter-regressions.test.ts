@@ -1,0 +1,108 @@
+/** Exercise real sequence lifetimes through the Vue component and composable. */
+import type { ChartSpec, SequenceDiagnostic } from '@opendata-ai/openchart-core';
+import type { ChartInstance } from '@opendata-ai/openchart-vanilla';
+import { chartSequence } from '@opendata-ai/openchart-vanilla/sequence';
+import { mount } from '@vue/test-utils';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { defineComponent, h, nextTick, reactive, toRef } from 'vue';
+import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
+import { Chart } from '../Chart';
+import { type UseChartOptions, useChart } from '../composables/useChart';
+
+type Props = { spec: ChartSpec; selectionColor?: string } & UseChartOptions;
+
+function mountChart(initial: Props, hook: boolean) {
+  const props = reactive(initial);
+  const Hook = defineComponent({
+    setup(_, { expose }) {
+      const { containerRef, chart } = useChart(toRef(props, 'spec'), props);
+      expose({
+        get instance() {
+          return chart.value;
+        },
+      });
+      return () => h('div', { ref: containerRef });
+    },
+  });
+  const view = hook
+    ? mount(Hook, { attachTo: document.body })
+    : mount(Chart, { props, attachTo: document.body });
+  return {
+    host: view.element,
+    chart: () => (view.vm as unknown as { instance: ChartInstance }).instance,
+    async change(patch: Partial<Props>) {
+      if (!hook) return view.setProps(patch);
+      Object.assign(props, patch);
+      await nextTick();
+    },
+    unmount: () => view.unmount(),
+  };
+}
+
+it.each([
+  { name: 'Chart', width: 320, hook: false },
+  { name: 'useChart', width: 640, hook: true },
+])('$name keeps the last valid view and disposes replaced players at $width', async ({
+  width,
+  hook,
+}) => {
+  const size = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, width, 420));
+  onTestFinished(() => size.mockRestore());
+  const binding = chartSequence({ ...sequence(), start: 'manual' });
+  const problems: SequenceDiagnostic[] = [];
+  const { host, chart, change, unmount } = mountChart(
+    {
+      spec: rates(),
+      sequence: binding,
+      autoResize: false,
+    },
+    hook,
+  );
+  const player = chart().sequence!;
+  let current = player;
+  try {
+    player.goTo('zoom');
+    expect(host.textContent).toContain('April low');
+    await change({ onSequenceDiagnostic: (problem) => problems.push(problem) });
+    await change({ darkMode: 'force' });
+    expect(chart().layout.theme.isDark).toBe(true);
+    expect(host.textContent).toContain('April low');
+
+    const spec = { ...rates(true), chrome: { title: 'Revised rates' } };
+    await change({ spec, sequence: chartSequence({ ...sequence(), version: 2 }) });
+    expect(problems).toEqual([
+      {
+        code: 'invalid-sequence',
+        path: 'version',
+        message: 'Invalid value at version.',
+        suggestion: 'Use 1.',
+      },
+    ]);
+    expect(host.textContent).not.toContain('Revised rates');
+    expect(host.textContent).toContain('April low');
+    expect(player.goTo('return').ok).toBe(true);
+    await change({ sequence: binding });
+    expect(host.textContent).toContain('Revised rates');
+    expect(player.play()).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+
+    const replacement = chart().sequence!;
+    await change({ sequence: undefined });
+    expect(chart().sequence).toBeNull();
+    expect(replacement.play()).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+    await change({ sequence: binding });
+    const attached = chart().sequence!;
+    attached.goTo('zoom');
+    expect(host.textContent).toContain('April low');
+
+    await change(hook ? { renderer: 'svg' } : { selectionColor: '#336699' });
+    expect(attached.play()).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+    current = chart().sequence!;
+    current.goTo('zoom');
+    expect(host.textContent).toContain('April low');
+  } finally {
+    unmount();
+  }
+  expect(current.seek(0)).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+});
