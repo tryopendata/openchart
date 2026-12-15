@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { prepareSequence, sequenceCapability } from '../../index';
+import { preflight } from '../preflight';
 import { rates, sequence, value, zoom } from './rates';
 
 it.each([true, false])('resolves independent destinations without playback (long=%s)', (long) => {
@@ -71,16 +72,36 @@ it('preserves the measurement failure for diagnosis without publishing a partial
   });
 });
 
-it('refuses a later moving pair whose per-series point keys would change after filtering', () => {
+it('preserves explicit point keys across filtering and refuses an ambiguous pair', () => {
   const base = rates();
   base.mark = { type: 'line', point: true };
   base.encoding.key = { field: 'Date', type: 'temporal' };
-  const result = prepareSequence(base, sequence());
-  expect(result).toMatchObject({
+  const plan = value(prepareSequence(base, sequence()));
+  const focus = value(plan.resolveStep('focus'));
+  const keys = (target: typeof focus) =>
+    target.drawMarks.flatMap((mark) =>
+      mark.type === 'point' && mark.data.Region === 'North' ? [mark.key] : [],
+    );
+  expect(keys(focus)).toEqual(keys(plan.base));
+  const first = plan.base.drawMarks.find((mark) => mark.type === 'point')!;
+  const incorrect = focus.drawMarks.map((mark) =>
+    mark.type === 'point' && mark.data.Date === '2024-01-01' ? { ...mark, key: first.key } : mark,
+  );
+  expect(preflight(plan.base, { ...focus, drawMarks: incorrect })).toMatchObject({
     ok: false,
-    diagnostics: [{ code: 'unsupported-transition', stepId: 'focus', path: 'steps[1].spec' }],
+    diagnostics: [{ code: 'unsupported-transition', path: 'spec' }],
   });
-  expect(value(prepareSequence({ ...base, animation: false }, sequence())).motion).toBe(false);
+});
+
+it('will not bind a point that is isolated by gaps when markers are disabled', () => {
+  const base = rates();
+  base.mark = { type: 'line', point: false };
+  for (const row of base.data)
+    if (row.Date === '2024-03-01' || row.Date === '2024-05-01') row.North = null;
+  expect(prepareSequence(base, sequence())).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'unresolved-point', stepId: 'zoom', path: 'annotations[1].point' }],
+  });
 });
 
 it('rechecks effective references when the host narrows and preserves the original plan', () => {

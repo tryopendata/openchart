@@ -10,7 +10,8 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { normalizeAnnotations } from '../compiler/normalize';
 import { failure, success } from './diagnostics';
-import { plottedRows, resolvePoint } from './point';
+import { visibleRows } from './observations';
+import { resolvePoint } from './point';
 import type { Selection, SequenceContext, SequenceDomains } from './types';
 
 /** Reserve IDs at every width, including base notes replaced at the current breakpoint. */
@@ -142,7 +143,7 @@ export function resolveSequenceAnnotations(
     const path = `annotations[${index}]`;
     let annotation: Annotation;
     if ('point' in note) {
-      rows ??= plottedRows(selection.rows, context.fields, domains);
+      rows ??= visibleRows(selection.rows, context, domains);
       const bound = resolvePoint(note, rows, context.fields);
       if (!bound.ok) {
         return {

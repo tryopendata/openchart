@@ -6,27 +6,11 @@ import type {
   SequenceResult,
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
-import { finiteNumber } from '../data/finite-number';
-import { temporalDate } from '../layout/temporal-interval';
 import { evaluatePredicate } from '../transforms/predicates';
 import { failure, success } from './diagnostics';
-import type { SequenceDomains, SequenceFields } from './types';
+import type { SequenceFields } from './types';
 
 type PointNote = Extract<SequenceAnnotation, { point: SequencePoint }>;
-
-/** Exclude gaps and off-screen observations without clipping the source line. */
-export function plottedRows(
-  rows: DataRow[],
-  fields: SequenceFields,
-  domains: SequenceDomains,
-): DataRow[] {
-  return rows.filter((row) => {
-    const y = finiteNumber(row[fields.y]);
-    if (y === undefined || y < domains.y[0] || y > domains.y[1]) return false;
-    const x = temporalDate(row[fields.x]).getTime();
-    return x >= domains.x[0] && x <= domains.x[1];
-  });
-}
 
 /** Replace a point predicate with literal coordinates from the matching plotted row. */
 export function resolvePoint(
