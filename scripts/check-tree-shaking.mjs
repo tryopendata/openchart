@@ -19,9 +19,11 @@
  *   node scripts/check-tree-shaking.mjs --package core --show
  *       # also print the surviving top-level code of that package
  */
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { checkSequenceBundle, consumerMap } from './check-library-bundle.mjs';
 import { forbidStaticPNGPeers, STATIC_PNG_PEERS } from './static-png-peers.mjs';
 
 const require = createRequire(import.meta.resolve('tsup'));
@@ -41,6 +43,7 @@ const EXTERNAL = [
   'react-dom',
   'react/jsx-runtime',
   'vue',
+  'svelte',
 ];
 
 /** Bytes of its own code a package may leave behind in a bare import. */
@@ -56,6 +59,7 @@ const RESIDUE_ENTRIES = [
   // typed missing-peer failures. Only this opt-in entry gets a larger residue budget.
   ['vanilla', `${SCOPE}vanilla/static-png`, 1280],
   ['vanilla', `${SCOPE}vanilla/story`],
+  ['vanilla', `${SCOPE}vanilla/sequence`],
   ['react', `${SCOPE}react`],
   ['vue', `${SCOPE}vue`],
 ];
@@ -102,6 +106,20 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
 const IMPORT_BUDGETS = [
   {
     pkg: 'vanilla',
+    specifier: `${SCOPE}vanilla/sequence`,
+    name: 'chartSequence',
+    maxBytes: kB(690),
+    forbid: MAP_SIZE_KEY_ONLY,
+  },
+  {
+    pkg: 'vanilla',
+    specifier: `${SCOPE}vanilla/static`,
+    name: 'renderSequenceStepSVG',
+    maxBytes: kB(670),
+    forbid: MAP_SIZE_KEY_ONLY,
+  },
+  {
+    pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
     maxBytes: kB(990),
@@ -141,6 +159,7 @@ const IMPORT_BUDGETS = [
   wrapper('react', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
   wrapper('vue', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('vue', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
+  wrapper('svelte', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
 ];
 
 function packageOf(inputPath) {
@@ -232,11 +251,25 @@ async function residue(pkg, specifier) {
   return { own: Buffer.byteLength(code), pulled, code };
 }
 
+// Svelte publishes components and rune modules for the consumer to compile.
+const svelteComponents = {
+  name: 'svelte-components',
+  setup(b) {
+    const fromSvelte = createRequire(resolve('packages/svelte/package.json'));
+    const { compile, compileModule } = fromSvelte('svelte/compiler');
+    b.onLoad({ filter: /\.svelte(\.js)?$/ }, async ({ path }) => {
+      const compiler = path.endsWith('.js') ? compileModule : compile;
+      return { contents: compiler(await readFile(path, 'utf8'), { filename: path }).js.code };
+    });
+  },
+};
+
 /** Bundle one named import the way a consumer's bundler would. */
 async function singleImport({ pkg, specifier, name }, minify) {
   const result = await build({
     ...BUNDLE,
     minify,
+    ...(minify ? consumerMap : {}),
     stdin: {
       contents: `import { ${name} } from '${specifier}'; console.log(${name});`,
       resolveDir: resolve('packages', pkg),
@@ -244,9 +277,12 @@ async function singleImport({ pkg, specifier, name }, minify) {
     plugins: [
       ...(specifier.endsWith('/static-png') ? [] : [forbidStaticPNGPeers]),
       lazyImportsExternal,
+      ...(pkg === 'svelte' ? [svelteComponents] : []),
     ],
   });
-  return result.outputFiles[0];
+  if (!minify) return result.outputFiles[0];
+  await checkSequenceBundle(name, result.outputFiles, specifier);
+  return result.outputFiles.find((file) => file.path.endsWith('.js'));
 }
 
 async function measure(budget) {
