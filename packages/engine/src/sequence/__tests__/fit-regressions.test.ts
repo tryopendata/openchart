@@ -263,3 +263,27 @@ it('reports an unplottable series at its filter when both limits are inherited',
     problem('empty-window', 'transform[0].filter'),
   );
 });
+
+it.each([
+  ['step-after', [-0.5, 0.5]],
+  ['monotone', [6.8, 6.9]],
+] as const)('checks the actual %s curve between observations', (interpolate, window) => {
+  const base = rates(true);
+  base.data = [0, 10, 10].map((Rate, i) => ({
+    Date: ['2024-01-01', '2024-01-11', '2024-01-21'][i],
+    Rate,
+    Region: 'North',
+  }));
+  base.mark = { type: 'line', interpolate };
+  const c = value(prepareBase(base));
+  const selected = value(selectSeries(c, {}));
+  const probe = (domain: [number, number]) =>
+    resolveDomains(c, selected, {
+      encoding: {
+        x: { scale: { domain: ['2024-01-05T23:00:00Z', '2024-01-06T01:00:00Z'] } },
+        y: { scale: { domain } },
+      },
+    });
+  expect(value(probe([...window])).y).toEqual(window);
+  expect(probe([4.9, 5.1])).toEqual(problem('empty-window', xPath));
+});

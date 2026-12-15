@@ -1,7 +1,9 @@
 /** Resolve exact scale limits and check for visible line geometry. */
 import type { DataRow, SequenceResult, SequenceViewSpec } from '@opendata-ai/openchart-core';
+import { buildLinePath } from '../charts/line/curves';
 import { groupByField, sortByField } from '../charts/utils';
 import { finiteNumber } from '../data/finite-number';
+import { flattenLinePath } from '../geo/line-geometry';
 import { computeScales } from '../layout/scales';
 import { failure, success } from './diagnostics';
 import type { Selection, SequenceContext, SequenceDomains, SequenceFields } from './types';
@@ -117,15 +119,40 @@ function intersects(from: Pair, to: Pair, domains: SequenceDomains): boolean {
   return true;
 }
 
-function drawable(rows: DataRow[], fields: SequenceFields, domains: SequenceDomains): boolean {
+function drawable(context: SequenceContext, rows: DataRow[], domains: SequenceDomains): boolean {
+  const { fields, base, prepared } = context;
+  const { width, height } = base.plotClip;
+  const bounds: SequenceDomains = { x: [0, width], y: [0, height] };
   const groups = groupByField(rows, fields.color);
   for (const group of groups.values()) {
-    let previous: Pair | undefined;
+    const segment: { x: number; y: number }[] = [];
+    const crosses = () => {
+      if (segment.length < 2) return false;
+      const path = buildLinePath(segment, prepared.chartSpec.markDef.interpolate);
+      return flattenLinePath(path).some((points) =>
+        points.some((point, i) => {
+          if (!i) return false;
+          const prev = points[i - 1];
+          return intersects([prev.x, prev.y], [point.x, point.y], bounds);
+        }),
+      );
+    };
     for (const row of sortByField(group, fields.x)) {
       const point = observation(row, fields);
-      if (point && intersects(previous ?? point, point, domains)) return true;
-      previous = point;
+      if (!point) {
+        if (crosses()) return true;
+        segment.length = 0;
+        continue;
+      }
+      if (intersects(point, point, domains)) return true;
+      // Check crossings at the requested pixel scale using the same interpolator
+      // as the renderer. A step or spline can miss a window its chord crosses.
+      segment.push({
+        x: width * ((point[0] - domains.x[0]) / (domains.x[1] - domains.x[0])),
+        y: height * ((point[1] - domains.y[0]) / (domains.y[1] - domains.y[0])),
+      });
     }
+    if (crosses()) return true;
   }
   return false;
 }
@@ -156,7 +183,7 @@ export function resolveDomains(
       'Provide two increasing finite values or rescale the observations.',
     );
   }
-  if (!drawable(selection.rows, context.fields, { x, y })) {
+  if (!drawable(context, selection.rows, { x, y })) {
     return failure(
       'empty-window',
       view.encoding?.x ? xPath : view.encoding?.y ? yPath : 'transform[0].filter',
