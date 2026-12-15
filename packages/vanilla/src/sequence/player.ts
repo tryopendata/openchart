@@ -107,9 +107,12 @@ class Player implements SequencePlayer {
       previous.playing === next.playing &&
       previous.durationMs === durationMs &&
       previous.ended === ended
-    )
+    ) {
+      this.options.painted?.();
       return success();
+    }
     this.state = next;
+    this.options.painted?.();
     for (const listener of [...this.listeners]) {
       // A listener can synchronously replace this state or destroy the player.
       if (this.state !== next || this.destroyed) break;

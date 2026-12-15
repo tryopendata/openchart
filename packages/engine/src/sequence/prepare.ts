@@ -48,7 +48,13 @@ function destination(
   };
   const target = compileTarget(context, id, selection.value, bounds.value, notes.value, source);
   if (!target.ok) return target;
-  return success(target.value, [
+  const annotationPaths = notes.value.map((_, index) => {
+    const path = source(index);
+    return (path.startsWith('base.') ? path.slice(4) : `.sequence.${path}`)
+      .replaceAll('.', '/')
+      .replace(/\[(\d+)\]$/, '/$1');
+  });
+  return success({ ...target.value, annotationPaths }, [
     ...selection.warnings,
     ...bounds.warnings,
     ...notes.warnings,

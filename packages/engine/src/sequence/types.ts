@@ -31,6 +31,8 @@ export interface SequenceTarget {
   series: string[];
   domains: SequenceDomains;
   annotations: Annotation[];
+  /** JSON pointers to the base or its companion when note visibility changes the indices. */
+  annotationPaths?: string[];
   layout: ChartLayout;
   drawMarks: Mark[];
   plotClip: Rect;

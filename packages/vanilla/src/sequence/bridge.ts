@@ -24,6 +24,8 @@ export interface SequenceBinding {
 export interface SequenceHost {
   container: HTMLElement;
   install: InstallView;
+  /** Reconcile readers synchronously once the requested frame is painted. */
+  layout?(): void;
   canPlay(): boolean;
   report(problem: SequenceDiagnostic): void;
 }
@@ -37,6 +39,7 @@ export interface ChartSequenceController extends SequenceController {
 /** Private lifetime of an accepted binding. */
 export interface SequenceSession {
   controller: ChartSequenceController;
+  suspend(cause?: unknown): void;
   rebind(plan: PreparedSequence): void;
   destroy(): void;
 }

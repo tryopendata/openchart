@@ -47,6 +47,7 @@ export interface PlayerOptions {
   scheduler?: PlaybackFrameScheduler;
   motion?: boolean;
   canPlay?: () => boolean;
+  painted?: () => void;
 }
 export interface FrameFactory {
   install: InstallView;

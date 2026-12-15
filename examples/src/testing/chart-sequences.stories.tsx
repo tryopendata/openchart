@@ -1,11 +1,11 @@
 /** The reference sequence, with one controllable clock and repeatable viewport fixtures. */
 import type { Story } from '@ladle/react';
+import { createChart } from '@opendata-ai/openchart-vanilla';
+import {
+  type ChartSequenceController,
+  chartSequence,
+} from '@opendata-ai/openchart-vanilla/sequence';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { createSequencePlayer } from '../../../packages/vanilla/src/sequence/player';
-import { prepareSequenceScene } from '../../../packages/vanilla/src/sequence/preflight';
-import { movingLayout, sequenceFrames } from '../../../packages/vanilla/src/sequence/render';
-import type { SequenceController } from '../../../packages/vanilla/src/sequence/types';
-import { renderChartSVG } from '../../../packages/vanilla/src/svg-renderer';
 import { rates, sequence } from '../data/chart-sequences';
 
 export default { title: 'Testing / Chart sequences' };
@@ -23,28 +23,15 @@ function SequenceExample() {
   const scrub = useRef<HTMLInputElement>(null);
   const time = useRef<HTMLOutputElement>(null);
   const cue = useRef<HTMLParagraphElement>(null);
-  const player = useRef<SequenceController | null>(null);
+  const player = useRef<ChartSequenceController | null>(null);
   const [width, setWidth] = useState(640);
   const [long, setLong] = useState(false);
   useLayoutEffect(() => {
     const host = container.current!;
-    const result = prepareSequenceScene(
-      rates(long),
-      { ...sequence(), start: 'manual' },
-      { width, height: 420 },
-    );
-    if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
-    const plan = result.value;
-    const frames = sequenceFrames(plan, (view, mode) => {
-      host.replaceChildren();
-      return renderChartSVG(mode === 'moving' ? movingLayout(view) : view.layout, host, {
-        plotClip: mode === 'moving' || view.layout !== plan.base.layout ? view.plotClip : undefined,
-        interactive: mode === 'settled',
-      });
+    const chart = createChart(host, rates(long), {
+      sequence: chartSequence({ ...sequence(), start: 'manual' }),
     });
-    const control = createSequencePlayer(plan, frames, {
-      motion: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    });
+    const control = chart.sequence!;
     player.current = control;
     const unsubscribe = control.subscribe(({ timeMs, stepId, playing, durationMs }) => {
       scrub.current!.max = String(durationMs);
@@ -60,11 +47,10 @@ function SequenceExample() {
     });
     return () => {
       unsubscribe();
-      control.destroy();
+      chart.destroy();
       player.current = null;
-      host.replaceChildren();
     };
-  }, [width, long]);
+  }, [long]);
   return (
     <section
       aria-label="Monthly rates"

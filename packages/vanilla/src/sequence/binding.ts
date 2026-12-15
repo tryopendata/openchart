@@ -29,14 +29,60 @@ class Session implements SequenceSession {
   private player: SequencePlayer;
   private visibility: SequenceVisibility;
   private destroyed = false;
+  private installed = false;
+  private blocked = false;
+
+  suspend(cause?: unknown) {
+    this.blocked = true;
+    this.visibility.cancelStart();
+    this.player.pause();
+    if (cause !== undefined) {
+      const problem = {
+        code: 'invalid-reflow',
+        path: 'options',
+        message: 'Cannot resize or restyle this chart.',
+        suggestion: 'Check the chart size and theme.',
+      };
+      Object.defineProperty(problem, 'cause', { value: cause });
+      this.host.report(problem);
+    }
+  }
+
+  private unavailable(): SequenceResult<void> {
+    return {
+      ok: false,
+      diagnostics: [
+        {
+          code: 'play-disabled',
+          path: 'sequence',
+          message: 'The sequence does not fit this chart.',
+          suggestion: 'Resolve the last reflow diagnostic or replace the sequence.',
+        },
+      ],
+    };
+  }
+
+  private frames(plan: PreparedSequence) {
+    return sequenceFrames(plan, (target, mode) => {
+      this.installed = true;
+      return this.host.install(target, mode);
+    });
+  }
+  private painted = () => {
+    if (!this.installed) return;
+    this.installed = false;
+    this.host.layout?.();
+  };
 
   constructor(
     private host: SequenceHost,
     private plan: PreparedSequence,
   ) {
-    this.player = createSequencePlayer(plan, sequenceFrames(plan, host.install), {
+    this.player = createSequencePlayer(plan, this.frames(plan), {
+      painted: this.painted,
       canPlay: () => this.canPlay() && !this.visibility?.hidden,
     });
+    this.installed = false;
     this.visibility = new SequenceVisibility(
       host,
       this.player,
@@ -53,6 +99,7 @@ class Session implements SequenceSession {
 
   private start(replay: boolean): SequenceResult<void> {
     if (this.destroyed) return disposed();
+    if (this.blocked) return this.unavailable();
     if (this.visibility.hidden)
       return {
         ok: false,
@@ -70,6 +117,7 @@ class Session implements SequenceSession {
 
   private navigate(command: () => SequenceResult<void>) {
     if (this.destroyed) return disposed();
+    if (this.blocked) return this.unavailable();
     if (!this.canPlay()) return playbackDisabled();
     return this.manual(command());
   }
@@ -80,7 +128,7 @@ class Session implements SequenceSession {
     replay: () => this.start(true),
     seek: (ms) => this.navigate(() => this.player.seek(ms)),
     goTo: (id) => this.navigate(() => this.player.goTo(id)),
-    showBase: () => this.manual(this.player.showBase()),
+    showBase: () => (this.blocked ? this.unavailable() : this.manual(this.player.showBase())),
     subscribe: (listener) => {
       if (this.destroyed) return () => {};
       if (typeof listener === 'function') return this.player.subscribe(listener);
@@ -102,15 +150,18 @@ class Session implements SequenceSession {
   destroy = () => {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.blocked = false;
     this.visibility.destroy();
     this.player.destroy();
   };
 
   rebind(plan: PreparedSequence) {
     if (this.destroyed) return;
+    this.blocked = false;
     this.plan = plan;
     if (!plan.motion) this.visibility.cancelStart();
-    this.player.rebind(plan, sequenceFrames(plan, this.host.install));
+    this.player.rebind(plan, this.frames(plan));
+    this.painted();
     this.visibility.check();
   }
 }

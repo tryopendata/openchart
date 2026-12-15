@@ -24,13 +24,14 @@ import type {
   LayerSpec,
 } from '@opendata-ai/openchart-core';
 import { isLayerSpec } from '@opendata-ai/openchart-core';
-import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
+import { resolveLayerTheme, type SequenceTarget } from '@opendata-ai/openchart-engine';
 import { cancelAnimations, computeAnimationDuration } from './animation';
 import { createEditSession } from './chart-editing';
 import { createChartExporter } from './chart-export';
 import { createChartSizer } from './chart-sizing';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import {
+  type CrosshairController,
   createHoverEmphasis,
   createScreenReaderTable,
   wireAnchorDrag,
@@ -72,6 +73,7 @@ import { resolveDarkMode } from './resolve-dark-mode';
 import type { EntranceHandle } from './scatter-canvas/entrance';
 import { wireCanvasInteractions } from './scatter-canvas/interactions';
 import { createScatterCanvasLayer, type ScatterCanvasLayer } from './scatter-canvas/layer';
+import { createSequenceHost } from './sequence/host';
 import { createSeriesSearch, type SeriesSearchController } from './series-search';
 import { createSeriesVisibility } from './series-visibility';
 import { renderChartSVG } from './svg-renderer';
@@ -161,6 +163,9 @@ export function createChart<TData extends DataRow = DataRow>(
   let isDragging = false;
   let pendingRender = false;
   let pendingThemeRender = false;
+  let pendingStyle: typeof appearance | undefined;
+  let pendingHighlight: ChartSpec | undefined;
+  let activeSlice: CrosshairController | null = null;
   let gestureWidth = 0;
 
   // Animation state
@@ -184,6 +189,28 @@ export function createChart<TData extends DataRow = DataRow>(
 
   const sizer = createChartSizer(container, { reservedHeight: playbackStripHeight });
   const visibility = createSeriesVisibility();
+  let sequenceMode: 'moving' | 'settled' | undefined;
+  const sequence = createSequenceHost(
+    {
+      container,
+      canPlay: () => !selectable && !destroyed,
+      layout: () => readerEvent('layout'),
+      install(target, mode) {
+        sequenceMode = mode;
+        const moving = mode === 'moving';
+        render(
+          false,
+          moving ? { ...target.layout, marks: target.drawMarks } : target.layout,
+          true,
+          false,
+          target,
+        );
+        return svgElement!;
+      },
+    },
+    sizer.restore,
+    options,
+  );
 
   // Series search state. The control persists across renders (so focus and
   // chips survive the re-render each selection triggers); the baseline is the
@@ -205,10 +232,10 @@ export function createChart<TData extends DataRow = DataRow>(
 
   // Use the compiler's primary leaf ownership before the host override so
   // measurement and font readiness agree with the rendered layer theme.
-  function resolveEffectiveFont(candidate = currentSpec): string {
+  function resolveEffectiveFont(candidate = currentSpec, style = appearance): string {
     const theme = isLayerSpec(candidate) ? resolveLayerTheme(candidate) : candidate.theme;
     return (
-      appearance.theme?.fonts?.family ??
+      style.theme?.fonts?.family ??
       theme?.fonts?.family ??
       readWithoutThemeStamp(container, '--oc-font-family', () => resolveFontFamily(container))
     );
@@ -232,7 +259,15 @@ export function createChart<TData extends DataRow = DataRow>(
     renderDisposers.push(dispose);
   }
   function disposeRender(): void {
+    // Release the entrance before the layer that owns its point buffers.
+    canvasEntrance?.cancel();
+    canvasEntrance = null;
+    cancelAnimations(svgElement);
     for (let dispose = renderDisposers.pop(); dispose; dispose = renderDisposers.pop()) dispose();
+    tooltipManager?.destroy();
+    tooltipManager = null;
+    srTableWrapper?.remove();
+    srTableWrapper = null;
   }
 
   // ---------------------------------------------------------------------------
@@ -253,15 +288,18 @@ export function createChart<TData extends DataRow = DataRow>(
     measure = measureText,
     runtime = true,
     stableNoteBand = reservesNoteBand(candidate),
+    style = appearance,
+    sizingOnly = false,
   ): ChartLayout {
     return sizer.compile(
       runtime ? visibility.apply(candidate) : candidate,
       {
-        theme: appearance.theme,
-        darkMode: resolveDarkMode(appearance.darkMode),
+        theme: style.theme,
+        darkMode: resolveDarkMode(style.darkMode),
         renderer: options?.renderer,
         watermark: options?.watermark,
-        onWarn: options?.onWarn,
+        // The accepted plan reports chart warnings once, after sizing has converged.
+        onWarn: sizingOnly ? () => {} : options?.onWarn,
         measureText: measure,
         stableNoteBand,
       },
@@ -321,6 +359,7 @@ export function createChart<TData extends DataRow = DataRow>(
     prepared?: ChartLayout,
     suppressEntrance = false,
     replayEntrance = false,
+    target?: SequenceTarget,
   ): void {
     const retainedSVG = retainScene ? svgElement : null;
     const focusedMark = svgElement?.querySelector('.oc-mark-focused')?.getAttribute('data-mark-id');
@@ -329,6 +368,11 @@ export function createChart<TData extends DataRow = DataRow>(
       return;
     }
 
+    if (!prepared && sequenceMode) {
+      doUpdate(currentSpec, undefined, false, true);
+      return;
+    }
+    const moving = sequenceMode === 'moving';
     const nextLayout = prepared ?? compile();
 
     // Cancel any in-progress data-update transition
@@ -341,23 +385,9 @@ export function createChart<TData extends DataRow = DataRow>(
     // entrance waits to be seen (resize, font reload, highlight, update)
     // re-arms it on the new SVG.
     const wasWaiting = entrance.reset();
-    canvasEntrance?.cancel();
-    canvasEntrance = null;
-    cancelAnimations(svgElement);
-
-    // Clean up previous render
     disposeRender();
     edits.detach();
-    if (!retainedSVG && svgElement?.parentNode) {
-      svgElement.parentNode.removeChild(svgElement);
-    }
-    if (tooltipManager) {
-      tooltipManager.destroy();
-    }
-    if (srTableWrapper?.parentNode) {
-      srTableWrapper.parentNode.removeChild(srTableWrapper);
-      srTableWrapper = null;
-    }
+    if (!retainedSVG) svgElement?.remove();
 
     currentLayout = nextLayout;
     // Recorded for the ResizeObserver's self-induced-resize guard.
@@ -367,7 +397,8 @@ export function createChart<TData extends DataRow = DataRow>(
     // chart's motion is the playback itself.
     const shouldAnimate = entrance.claim(
       hasMarks,
-      !!currentLayout.animation?.enter &&
+      !sequenceMode &&
+        !!currentLayout.animation?.enter &&
         (!editing || replayEntrance) &&
         !isPlaybackSpec(currentSpec) &&
         (!suppressEntrance || wasWaiting),
@@ -406,6 +437,8 @@ export function createChart<TData extends DataRow = DataRow>(
     svgElement = renderChartSVG(currentLayout, sceneHost, {
       context: createRenderContext({ ids: pageIdScope }),
       animate: shouldAnimate,
+      interactive: !moving,
+      plotClip: moving || target?.layout !== sequence.base ? target?.plotClip : undefined,
       crosshair,
       canvasMarks: canvasMode,
     });
@@ -421,12 +454,12 @@ export function createChart<TData extends DataRow = DataRow>(
         darkMode: currentLayout.theme.isDark,
       });
     }
-    tooltipManager = createTooltipManager(container);
+    tooltipManager = moving ? null : createTooltipManager(container);
 
     // Canvas hit-testing replaces per-element listeners for point marks.
     // wireTooltipEvents below still runs and is simply inert for points --
     // canvas mode emits no [data-mark-id] circles for it to bind to.
-    if (canvasMode && canvasLayer) {
+    if (canvasMode && canvasLayer && tooltipManager) {
       track(
         wireCanvasInteractions({
           layer: canvasLayer,
@@ -461,6 +494,7 @@ export function createChart<TData extends DataRow = DataRow>(
       const crosshairController = playing
         ? null
         : wireVoronoiTooltipEvents(svgElement, currentLayout, tooltipManager, hoverEmphasis);
+      activeSlice = crosshairController;
       if (crosshairController) cleanups.push(() => crosshairController.cleanup());
       const keyboardEditing = !wantsSeriesSearch(currentSpec) && editing;
       if (!currentLayout.a11y.hidden && !keyboardEditing)
@@ -481,6 +515,7 @@ export function createChart<TData extends DataRow = DataRow>(
           ),
         );
       disposeNavigation = () => {
+        activeSlice = null;
         for (const cleanup of cleanups.splice(0)) cleanup();
         tooltipManager?.hide();
         hoverEmphasis.clear();
@@ -493,8 +528,10 @@ export function createChart<TData extends DataRow = DataRow>(
       disposeNavigation?.();
       restoreNavigation = undefined;
     });
-    track(wireEndpointLabelHover(svgElement, hoverEmphasis));
-    track(wireMirrorHalfLabelHover(svgElement, hoverEmphasis));
+    if (!moving) {
+      track(wireEndpointLabelHover(svgElement, hoverEmphasis));
+      track(wireMirrorHalfLabelHover(svgElement, hoverEmphasis));
+    }
 
     if (
       options?.rowHover &&
@@ -518,39 +555,43 @@ export function createChart<TData extends DataRow = DataRow>(
     }
 
     const authoredAnnotations = annotationSource(currentSpec);
-    for (const el of svgElement.querySelectorAll('[data-annotation-index]')) {
+    const notePath = (index: number) =>
+      target?.annotationPaths?.[index] ?? `${authoredAnnotations.path}/${index}`;
+    for (const el of svgElement.querySelectorAll('[data-annotation-index]'))
       el.setAttribute(
         'data-annotation-path',
-        `${authoredAnnotations.path}/${el.getAttribute('data-annotation-index')}`,
+        notePath(Number(el.getAttribute('data-annotation-index'))),
+      );
+    for (const el of svgElement.querySelectorAll('[data-note-spec-index]'))
+      el.setAttribute('data-note-path', notePath(Number(el.getAttribute('data-note-spec-index'))));
+
+    // The sequence owns visibility for the lifetime of a companion.
+    if (sequenceMode) {
+      for (const entry of svgElement.querySelectorAll('.oc-legend-entry[role=button]')) {
+        entry.setAttribute('aria-disabled', 'true');
+        entry.removeAttribute('tabindex');
+      }
+    } else {
+      track(
+        wireLegendInteraction(
+          svgElement,
+          currentLayout,
+          toggleSeriesVisibility,
+          options?.onLegendToggle,
+          hoverEmphasis,
+        ),
       );
     }
-
-    for (const el of svgElement.querySelectorAll('[data-note-spec-index]')) {
-      el.setAttribute(
-        'data-note-path',
-        `${authoredAnnotations.path}/${el.getAttribute('data-note-spec-index')}`,
-      );
-    }
-
-    // Wire legend interactivity
-    track(
-      wireLegendInteraction(
-        svgElement,
-        currentLayout,
-        toggleSeriesVisibility,
-        options?.onLegendToggle,
-        hoverEmphasis,
-      ),
-    );
 
     // Wire chart event handlers (mark click/hover/leave, annotation click)
     if (
-      options?.onMarkClick ||
-      options?.onMarkHover ||
-      options?.onMarkLeave ||
-      options?.onAnnotationClick
+      !moving &&
+      (options?.onMarkClick ||
+        options?.onMarkHover ||
+        options?.onMarkLeave ||
+        options?.onAnnotationClick)
     ) {
-      const specAnnotations = edits.annotations();
+      const specAnnotations = target?.annotations ?? edits.annotations();
       track(wireChartEvents(svgElement, currentLayout, specAnnotations, options));
     }
 
@@ -561,7 +602,7 @@ export function createChart<TData extends DataRow = DataRow>(
         playback.pause();
       }
       isDragging = dragging;
-      if (!dragging && pendingRender) {
+      if (!dragging && pendingRender && !destroyed) {
         pendingRender = false;
         const themeRender = pendingThemeRender;
         pendingThemeRender = false;
@@ -622,6 +663,7 @@ export function createChart<TData extends DataRow = DataRow>(
     // Create hidden data table for screen readers (not when the author hid
     // the chart from assistive technology)
     if (
+      !moving &&
       !currentLayout.a11y.hidden &&
       (!('a11y' in currentSpec) || currentSpec.a11y?.table !== false)
     ) {
@@ -677,12 +719,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     // Apply container classes for CSS variable scoping and dark mode
     container.classList.add('oc-root');
-    const isDark = resolveDarkMode(appearance.darkMode);
-    if (isDark) {
-      container.classList.add('oc-dark');
-    } else {
-      container.classList.remove('oc-dark');
-    }
+    container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
 
     // Stamp resolved theme as CSS custom properties on the container
     // so CSS consumers read from the same source of truth as the JS engine.
@@ -729,7 +766,8 @@ export function createChart<TData extends DataRow = DataRow>(
     // full recompile, including the post-font-load one.
     renderGen += 1;
     container.dataset.ocRenderGen = String(renderGen);
-    readerEvent('layout');
+    // The sequence flushes this after painting and before notifying subscribers.
+    if (!sequenceMode) readerEvent('layout');
 
     // This render recompiled with the loaded webfonts, so the layout now
     // reflects final font metrics. Publish 'ready' only now (not right after
@@ -746,15 +784,24 @@ export function createChart<TData extends DataRow = DataRow>(
   // Public API methods
   // ---------------------------------------------------------------------------
 
+  function cancelDrag() {
+    if (!isDragging) return;
+    pendingRender = false;
+    pendingThemeRender = false;
+    svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
+  }
+
+  function canReplay() {
+    return (
+      !destroyed && !sequenceMode && currentLayout.animation?.enter && !isPlaybackSpec(currentSpec)
+    );
+  }
+
   function replayEntrance(): void {
-    if (destroyed || !currentLayout.animation?.enter || isPlaybackSpec(currentSpec)) return;
+    if (!canReplay()) return;
     edits.flush();
-    if (destroyed || !currentLayout.animation?.enter || isPlaybackSpec(currentSpec)) return;
-    if (isDragging) {
-      pendingRender = false;
-      pendingThemeRender = false;
-      svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
-    }
+    if (!canReplay()) return;
+    cancelDrag();
     entrance.owe();
     render(false, undefined, false, true);
   }
@@ -763,11 +810,7 @@ export function createChart<TData extends DataRow = DataRow>(
     if (destroyed || mode === interaction) return;
     edits.flush();
     if (destroyed) return;
-    if (isDragging) {
-      pendingRender = false;
-      pendingThemeRender = false;
-      svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
-    }
+    cancelDrag();
     const selected = edits.selected;
     const leavingEdit = editing;
     edits.destroy();
@@ -780,6 +823,7 @@ export function createChart<TData extends DataRow = DataRow>(
       placement.setTool(null);
       options?.onPlacementToolChange?.(null);
     }
+    if (selectable) sequence.controller?.showBase();
     if (!destroyed) render(true, undefined, true);
   }
 
@@ -796,8 +840,28 @@ export function createChart<TData extends DataRow = DataRow>(
    * A playback chart pauses first and gets null: it has no update tween.
    */
   function beginManualUpdate(newSpec: ChartSpec | LayerSpec): TransitionHandle | null {
+    if (destroyed || sequenceMode) return null;
     playback.pause();
     return doUpdate(newSpec, undefined, true);
+  }
+
+  // Only the same settled destination can carry a keyboard or pointer slice.
+  function commitSequence(commit: () => void, reflow: boolean) {
+    const index = reflow ? activeSlice?.currentIndex : undefined;
+    if (
+      index === undefined ||
+      index < 0 ||
+      container.querySelector<HTMLElement>('[role=tooltip]')?.style.display !== 'block'
+    )
+      return commit();
+    const emphasis = [...container.querySelectorAll('.oc-tooltip-row')].findIndex((row) =>
+      row.classList.contains('oc-tooltip-row--emphasis'),
+    );
+    commit();
+    if (activeSlice && index < activeSlice.snapCount) {
+      activeSlice.stepTo(index);
+      if (emphasis >= 0) activeSlice.cycleSeries(emphasis + 1);
+    }
   }
 
   function doUpdate(
@@ -811,27 +875,47 @@ export function createChart<TData extends DataRow = DataRow>(
     edits.flush();
     if (destroyed) return null;
     // A controlled host may commit the flushed nudge synchronously.
-    if (layoutOnly) newSpec = currentSpec;
-    if (isDragging) {
-      if (layoutOnly && sizer.dimensions(currentSpec).width === gestureWidth) {
-        pendingRender = true;
-        return null;
-      }
-      pendingRender = false;
-      pendingThemeRender = false;
-      svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
+    if (layoutOnly) newSpec = pendingHighlight ?? currentSpec;
+    if (isDragging && layoutOnly && sizer.dimensions(currentSpec).width === gestureWidth) {
+      pendingRender = true;
+      return null;
     }
+    const style = pendingStyle ?? appearance;
+    // A refused edit leaves any work queued by the active drag intact.
+    if (layoutOnly) {
+      pendingStyle = undefined;
+      pendingHighlight = undefined;
+    }
+    const nextFont = resolveEffectiveFont(newSpec, style);
+    const nextMeasure = nextFont !== fontFamily ? createMeasureText(nextFont) : measureText;
+    const binding = updateOpts?.sequence;
+    const bound = binding !== null && (!!sequenceMode || binding !== undefined);
+    let nextLayout: ChartLayout;
+    try {
+      nextLayout = compile(
+        newSpec,
+        nextMeasure,
+        layoutOnly,
+        reservesNoteBand(newSpec),
+        style,
+        bound,
+      );
+    } catch (cause) {
+      if (!bound || !layoutOnly) throw cause;
+      sequence.suspend(cause);
+      return null;
+    }
+    const commit = bound ? sequence.stage(newSpec, sizer.options, binding, layoutOnly) : undefined;
+    if (commit === null) return null;
+    pendingStyle = undefined;
+    pendingHighlight = undefined;
+    cancelDrag();
 
-    // Capture pre-update state for transition gating
     const prevSpec = currentSpec;
     const prevLayout = currentLayout;
     const entranceWasRunning = entrance.playing;
     const settledAnnotations = edits.takeSettled(prevLayout, layoutOnly);
-
-    const nextFont = resolveEffectiveFont(newSpec);
-    const fontChanged = nextFont !== fontFamily;
-    const nextMeasure = fontChanged ? createMeasureText(nextFont) : measureText;
-    const nextLayout = compile(newSpec, nextMeasure, layoutOnly);
+    appearance = style;
     // Capture only after compilation succeeds, before render() cancels the
     // current motion. A rejected edit must not leave geometry for a later update.
     const snapshot = transitionHandle?.running ? transitionHandle.snapshot() : undefined;
@@ -857,6 +941,16 @@ export function createChart<TData extends DataRow = DataRow>(
     editSuppressWarned = false;
     if (updateOpts && 'selectedElement' in updateOpts) {
       edits.setSelection(updateOpts.selectedElement);
+    }
+    if (commit) {
+      commitSequence(commit, layoutOnly);
+      return null;
+    }
+    if (sequenceMode) {
+      sequence.destroy();
+      sequenceMode = undefined;
+      render(false, nextLayout);
+      return null;
     }
     // An update while the entrance still waits to be seen re-arms it on the
     // new data (the common "mount empty, update when the fetch resolves"
@@ -951,7 +1045,7 @@ export function createChart<TData extends DataRow = DataRow>(
   function setHighlight(values: string[] | null): void {
     if (destroyed) return;
     if (isLayerSpec(currentSpec)) return;
-    const spec = currentSpec as ChartSpec;
+    const spec = pendingHighlight ?? (currentSpec as ChartSpec);
     const colorEnc = spec.encoding?.color;
     if (!colorEnc || typeof colorEnc !== 'object' || !('field' in colorEnc)) return;
     const current = (colorEnc as { highlight?: string | string[] }).highlight;
@@ -962,19 +1056,27 @@ export function createChart<TData extends DataRow = DataRow>(
     } else {
       delete updatedColor.highlight;
     }
-    currentSpec = {
+    const next = {
       ...spec,
       encoding: { ...spec.encoding, color: updatedColor },
     } as ChartSpec;
-    render();
+    if (sequenceMode) {
+      pendingHighlight = next;
+      doUpdate(next, undefined, false, true);
+    } else {
+      currentSpec = next;
+      render();
+    }
   }
 
   const doExport = createChartExporter(() => {
     // A file carries the figure a reader sees, not the editor's empty note reserve. A
     // playback chart exports the frame on screen.
-    const settled = reservesNoteBand(currentSpec)
-      ? compile(currentSpec, measureText, true, false)
-      : currentLayout;
+    const settled =
+      sequence.base ??
+      (reservesNoteBand(currentSpec)
+        ? compile(currentSpec, measureText, true, false)
+        : currentLayout);
     return {
       svgElement,
       canvasLayer,
@@ -988,6 +1090,8 @@ export function createChart<TData extends DataRow = DataRow>(
     edits.flush();
     if (destroyed) return;
     destroyed = true;
+    sequence.destroy();
+    sequenceMode = undefined;
     readerEvent('destroy');
     unregisterReaderHost?.();
     readerListeners.clear();
@@ -998,14 +1102,6 @@ export function createChart<TData extends DataRow = DataRow>(
       transitionHandle = null;
     }
     entrance.destroy();
-    cancelAnimations(svgElement);
-
-    // Cancel before destroying the layer, matching render()/resize(). The
-    // layer's own destroy() stops the scheduler, so this is not a live timer;
-    // what it drops is this closure's reference to the layer state, whose
-    // typed arrays scale with the point count.
-    canvasEntrance?.cancel();
-    canvasEntrance = null;
     disposeRender();
     playback.destroy();
     edits.destroy();
@@ -1022,24 +1118,19 @@ export function createChart<TData extends DataRow = DataRow>(
       disconnectResize();
       disconnectResize = null;
     }
-    if (tooltipManager) {
-      tooltipManager.destroy();
-      tooltipManager = null;
-    }
-    if (svgElement?.parentNode) {
-      svgElement.parentNode.removeChild(svgElement);
-      svgElement = null;
-    }
-    if (srTableWrapper?.parentNode) {
-      srTableWrapper.parentNode.removeChild(srTableWrapper);
-      srTableWrapper = null;
-    }
+    svgElement?.remove();
+    svgElement = null;
     container.classList.remove('oc-dark');
     container.classList.remove('oc-root');
   }
 
-  // Initial render
-  render();
+  // Validate the base first. A refused companion leaves an ordinary chart.
+  if (options?.sequence !== undefined) {
+    compile(currentSpec, measureText, false, undefined, appearance, true);
+    const attach = sequence.stage(currentSpec, sizer.options, options.sequence);
+    if (attach) attach();
+    else render(false, undefined, true);
+  } else render();
 
   // Set up responsive resize
   if (options?.autoResize !== false) {
@@ -1049,7 +1140,9 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   const instance: ChartInstance = {
-    sequence: null,
+    get sequence() {
+      return sequence.controller;
+    },
     setInteraction,
     getInteraction: () => interaction,
     setPlacementTool(tool) {
@@ -1065,16 +1158,24 @@ export function createChart<TData extends DataRow = DataRow>(
       const hoveredMark = svgElement
         ?.querySelector('.oc-mark--hover')
         ?.getAttribute('data-mark-id');
-      appearance = { theme: next.theme, darkMode: next.darkMode };
-      const nextFont = resolveEffectiveFont();
-      const changed = nextFont !== fontFamily;
-      if (changed) {
-        fontFamily = nextFont;
-        measureText = createMeasureText(nextFont);
+      const style = { theme: next.theme, darkMode: next.darkMode };
+      if (sequenceMode) {
+        pendingStyle = style;
+        const generation = renderGen;
+        doUpdate(currentSpec, undefined, false, true);
+        if (generation === renderGen || (activeSlice && activeSlice.currentIndex >= 0)) return;
+      } else {
+        appearance = style;
+        const nextFont = resolveEffectiveFont();
+        const changed = nextFont !== fontFamily;
+        if (changed) {
+          fontFamily = nextFont;
+          measureText = createMeasureText(nextFont);
+        }
+        playback.invalidate();
+        if (isDragging) pendingThemeRender = true;
+        render(true, undefined, true);
       }
-      playback.invalidate();
-      if (isDragging) pendingThemeRender = true;
-      render(true, undefined, true);
       if (!isDragging && svgElement && tooltipManager && (hoveredSeries || hoveredMark)) {
         const mark = [...svgElement.querySelectorAll('[data-mark-id]')].find((element) => {
           const id = element.getAttribute('data-mark-id');
@@ -1144,6 +1245,7 @@ export function createChart<TData extends DataRow = DataRow>(
     },
   };
   unregisterReaderHost = registerReaderHost(instance, {
+    sequenceMode: () => sequenceMode,
     isEditing: () => selectable || edits.isTextEditing,
     getSpec: () => currentSpec,
     suspendNavigation() {

@@ -19,3 +19,20 @@ it('renders a requested still in Node and locates a missing step', () => {
     diagnostics: [{ code: 'unknown-step', path: 'id' }],
   });
 });
+
+it('bounds a retained annotation to a narrower report window without clipping its label', () => {
+  const spec = sequence();
+  const zoom = spec.steps.find((step) => step.id === 'zoom')!;
+  zoom.spec.encoding!.x!.scale.domain = ['2024-04-01', '2024-05-01'];
+  const rendered = renderSequenceStepSVG(rates(), spec, 'zoom', { width: 640, height: 420 });
+  if (!rendered.ok) throw new Error(JSON.stringify(rendered.diagnostics));
+  const rects = rendered.value.match(/<rect\s[^>]*>/g) ?? [];
+  const attr = (rect: string | undefined, key: string) =>
+    rect?.match(new RegExp(` ${key}="([^"]+)"`))?.[1];
+  const clip = rects.find((rect) => rect.includes('data-oc-plot-clip'));
+  const band = rects.find((rect) => rect.includes('oc-annotation-range'));
+  expect(clip).toBeDefined();
+  expect(band).toBeDefined();
+  expect([attr(band, 'x'), attr(band, 'width')]).toEqual([attr(clip, 'x'), attr(clip, 'width')]);
+  expect(rendered.value).toContain('Spring');
+});
