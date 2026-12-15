@@ -2386,6 +2386,8 @@ export interface GeoMapLayout {
   warnings: CompileWarning[];
   /** The (width, height) passed to the projection's fitSize -- camera fits against this, not the SVG viewBox. */
   mapSize: { width: number; height: number };
+  /** Explicit reader zoom limit, when provided, for fitting small features. */
+  maxZoom?: number;
   /** Resolved focus target for camera framing (null if no focus). */
   focus: GeoMapFocusLayout | null;
 }

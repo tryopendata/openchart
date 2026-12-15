@@ -12,7 +12,7 @@ import { flowShapeFromPath, pointShapeBounds, pointShapePath } from '@opendata-a
 import { LINE_CASING_WIDTH } from './map-lines';
 import { numAttr } from './motion/element-tween';
 import type { Camera, CameraTarget, ViewBoxSize } from './story/camera-math';
-import { cameraTransform, FULL_VIEW, fitTarget } from './story/camera-math';
+import { cameraTransform, FULL_VIEW, fitTarget, interpolateCamera } from './story/camera-math';
 
 export type { Camera } from './story/camera-math';
 
@@ -65,11 +65,27 @@ export function focusTargetForFeatures(
  * Compute the Camera for a target, fitting against mapSize.
  * Returns the full-view camera if no target provided.
  */
-export function cameraForTarget(layout: GeoMapLayout, target?: CameraTarget | null): Camera {
+export function cameraForTarget(
+  layout: Pick<GeoMapLayout, 'mapSize' | 'maxZoom'>,
+  target?: CameraTarget | null,
+): Camera {
   const vb = layout.mapSize;
   if (!target) return fitTarget(FULL_VIEW(vb), vb);
   const cam = fitTarget(target, vb);
-  return { ...cam, k: Math.max(1, Math.min(40, cam.k)) };
+  const limit = Math.max(40, layout.maxZoom ?? 0);
+  return { ...cam, k: Math.max(1, Math.min(limit, cam.k)) };
+}
+
+/** On a deep flight, interpolate the edges of the visible rectangle. With a
+ * linear pan and exponential zoom, the destination leaves the screen mid-flight.
+ * The viewport width is proportional to 1/k, so use that for pan progress. */
+export function interpolateMapCamera(a: Camera, b: Camera, t: number): Camera {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const camera = interpolateCamera(a, b, t);
+  if (Math.max(a.k, b.k) <= 40 || Math.abs(a.k / b.k - 1) < 1e-6) return camera;
+  const pan = (1 / camera.k - 1 / a.k) / (1 / b.k - 1 / a.k);
+  return { cx: a.cx + (b.cx - a.cx) * pan, cy: a.cy + (b.cy - a.cy) * pan, k: camera.k };
 }
 
 // ---------------------------------------------------------------------------

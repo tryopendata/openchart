@@ -13,15 +13,42 @@ Coal’s share of US electricity generation fell between 2016 and 2023, but it r
 
 The chart shows three of the six sources in the dataset. Each percentage uses the total generation from coal, gas, nuclear, hydro, wind and solar. The step buttons move through the animation in either direction, skipping the pauses. Each stops at the selected view.
 
-## Pan and zoom a map
+## From the world to Austin’s council districts
 
 The timed player supports line charts. For a map or bar chart, each button can pass a new view to `update()`. OpenChart animates the change.
+
+Choose **United States** to see the state lines, then **Texas** to locate Austin. Choose **Austin** to see the ten council districts. The orange district received the most 311 requests in 2025. You can also go straight from **World** to **Austin** and back.
+
+<Demo id="maps/world-to-austin" />
+
+Keep one projection throughout the trip. This map combines simplified Natural Earth countries, Texas and the City of Austin’s district boundaries in one TopoJSON file. A second file supplies the state lines. OpenChart draws those lines only between 2.5× and 65× zoom, when they help orient the reader.
+
+The camera fits the ten district IDs together. At world scale, their combined footprint is less than a pixel across. The map uses a small `padding` in the original map coordinates and raises `geo.zoom.maxZoom` above the default 40× focus limit. Changing the limit leaves the starting view alone.
+
+```js
+map.update({
+  ...world,
+  geo: {
+    ...world.geo,
+    zoom: { maxZoom: 1024, controls: false },
+    detailLayers: [{ id: "states", features: states, minZoom: 2.5, maxZoom: 65 }],
+    focus: {
+      features: Array.from({ length: 10 }, (_, i) => `austin-${i + 1}`),
+      padding: 0.035,
+    },
+  },
+});
+```
+
+For a closer look at the data, see [Austin’s district boundaries](/docs/maps/boundaries/).
+
+## Fit a group of points
 
 Choose **Western Pacific**, then **Mainland Asia**. The camera pans and zooms to fit the earthquakes in each region. Choose **World** to see all the events again.
 
 <Demo id="maps/earthquake-tour" />
 
-Each region sets `geo.focus`. The map leaves 40 pixels between the fitted points and the edge of the plot. Increase `padding` to show more of the surrounding area.
+Each region sets `geo.focus`. This tour adds 40 map units of padding around each group before zooming. Increase `padding` to show more of the surrounding area.
 
 ```js
 map.update({

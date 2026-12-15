@@ -65,6 +65,7 @@ import {
   FOCUS_DIM_OPACITY,
   focusTargetForFeatures,
   type GeoMapCameraOptions,
+  interpolateMapCamera,
   resolveMapZoom,
 } from './map-camera';
 import { createMapHostHeight } from './map-host-height';
@@ -93,7 +94,6 @@ import type { PlaybackController } from './playback/types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import type { Camera } from './story/camera-math';
-import { interpolateCamera } from './story/camera-math';
 import type { Tween } from './story/tween';
 import { createTween, easingFns, storyMotion } from './story/tween';
 import { prepareSettledExportTheme } from './theme-style-block';
@@ -101,7 +101,7 @@ import { createTooltipManager, type TooltipManager } from './tooltip';
 
 /**
  * A stable string for a resolved focus, used to detect focus changes between
- * `update()` calls. Includes the target rect (rounded) so a points focus
+ * `update()` calls. Includes the full target rect so a points focus
  * (which has empty ids) still re-fits when the fitted cluster moves; ids alone
  * would miss that. `null` focus -> null (no camera target).
  */
@@ -109,7 +109,7 @@ function focusSignature(focus: GeoMapLayout['focus']): string | null {
   if (!focus) return null;
   const t = focus.target;
   const ids = focus.ids.map(String).sort().join(',');
-  return `${ids}|${Math.round(t.x)},${Math.round(t.y)},${Math.round(t.width)},${Math.round(t.height)},${t.padding}`;
+  return `${ids}|${t.x},${t.y},${t.width},${t.height},${t.padding}`;
 }
 
 function hasLineMarks(layout: GeoMapLayout): boolean {
@@ -970,7 +970,7 @@ export function createGeoMap(
     if (cameraTween) cameraTween.cancel();
     cameraTween = createTween<Camera>({
       initial: currentCamera,
-      lerp: interpolateCamera,
+      lerp: interpolateMapCamera,
       duration,
       ease: easingFns.easeInOutCubic,
       onFrame(cam) {
@@ -1305,7 +1305,9 @@ export function createGeoMap(
     // which resolves to empty ids) still re-fits the camera when the fitted
     // cluster moves between steps.
     const nextFocus = nextLayout.focus;
-    const focusChanged = focusSignature(nextFocus) !== focusSignature(currentLayout.focus);
+    const focusChanged =
+      focusSignature(nextFocus) !== focusSignature(currentLayout.focus) ||
+      (nextFocus && nextLayout.maxZoom !== currentLayout.maxZoom);
     const focusCamera =
       focusChanged && (nextFocus || currentFocusIds !== null)
         ? cameraForTarget(nextLayout, nextFocus?.target)
@@ -1353,7 +1355,10 @@ export function createGeoMap(
 
     if (focusCamera) {
       currentFocusIds = focusIds;
-      driveCamera(focusCamera, reducedMotion ? 0 : storyMotion.camera);
+      // Allow more time for a world-to-city move than a nearby pan.
+      const ratio = focusCamera.k / currentCamera.k;
+      const duration = Math.max(storyMotion.camera, Math.abs(Math.log2(ratio)) * 150);
+      driveCamera(focusCamera, reducedMotion ? 0 : duration);
       applyFocusDim(currentFocusIds);
     }
   }
@@ -1363,20 +1368,25 @@ export function createGeoMap(
     // If the entrance is playing, queue the resize for after it settles
     if (!entrance.admitResize()) return;
 
-    // Cancel any running camera tween: the resize recomputes the camera for the
-    // new dimensions, and a stale tween would overwrite it on the next frame.
-    cancelCameraTween();
-
-    const prevMapSize = currentLayout.mapSize;
+    // The initial ResizeObserver delivery can arrive after the first update.
+    // Keep the flight if its viewport and destination still match.
+    const prev = currentLayout;
     currentLayout = compile();
-    if (!currentFocusIds) rescaleFreeCamera(prevMapSize);
-    // Re-resolve camera against new layout dimensions.
-    // Imperative focus (set via zoomTo/panTo) takes precedence over declarative.
-    if (currentFocusIds && currentFocusIds.length > 0) {
-      currentCamera = resolveCamera();
-    } else if (currentLayout.focus) {
-      currentFocusIds = [...currentLayout.focus.ids];
-      currentCamera = cameraForTarget(currentLayout, currentLayout.focus.target);
+    if (
+      !cameraTween ||
+      prev.mapSize.width !== currentLayout.mapSize.width ||
+      prev.mapSize.height !== currentLayout.mapSize.height ||
+      focusSignature(prev.focus) !== focusSignature(currentLayout.focus)
+    ) {
+      cancelCameraTween();
+      if (!currentFocusIds) rescaleFreeCamera(prev.mapSize);
+      // Imperative focus takes precedence over declarative focus.
+      if (currentFocusIds && currentFocusIds.length > 0) {
+        currentCamera = resolveCamera();
+      } else if (currentLayout.focus) {
+        currentFocusIds = [...currentLayout.focus.ids];
+        currentCamera = cameraForTarget(currentLayout, currentLayout.focus.target);
+      }
     }
     render();
     applyFocusDim(currentFocusIds);

@@ -1,6 +1,6 @@
 import type { GeoViewLayout } from '@opendata-ai/openchart-core';
+import { cameraForTarget, interpolateMapCamera } from './map-camera';
 import type { Camera, CameraTarget } from './story/camera-math';
-import { FULL_VIEW, fitTarget, interpolateCamera } from './story/camera-math';
 import { createTween, easingFns, type Tween } from './story/tween';
 
 interface ViewState {
@@ -10,11 +10,10 @@ interface ViewState {
   settleFrame?: number;
 }
 export function cameraForGeoView(
-  view: Pick<GeoViewLayout, 'mapSize' | 'focus'>,
+  view: Pick<GeoViewLayout, 'mapSize' | 'focus' | 'maxZoom'>,
   target?: CameraTarget | null,
 ): Camera {
-  const camera = fitTarget(target ?? view.focus?.target ?? FULL_VIEW(view.mapSize), view.mapSize);
-  return { ...camera, k: Math.max(1, Math.min(40, camera.k)) };
+  return cameraForTarget(view, target ?? view.focus?.target);
 }
 /** Inset cameras share the existing tween math; root continues through its legacy owner. */
 export function createMapViewCameras(
@@ -111,7 +110,7 @@ export function createMapViewCameras(
       cancelSettle(state);
       state.tween = createTween({
         initial: state.camera,
-        lerp: interpolateCamera,
+        lerp: interpolateMapCamera,
         duration,
         ease: easingFns.easeInOutCubic,
         onFrame(next) {

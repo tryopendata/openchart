@@ -16924,7 +16924,7 @@
       "properties": {
         "maxZoom": {
           "type": "number",
-          "description": "Largest zoom factor, relative to the full map. Default 12, minimum 1."
+          "description": "Largest reader zoom factor, relative to the full map. Default 12, minimum 1. Values above 40 also raise the focus limit."
         },
         "controls": {
           "type": "boolean",

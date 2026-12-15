@@ -1476,6 +1476,8 @@ function compileGeoMapImpl(
     legendBlockHeight += lineKeys.height + (legendBlockHeight > 0 ? 8 : 0);
   }
   const zoom = mapSpec.geo.zoom;
+  const zoomLimit =
+    typeof zoom === 'object' && zoom?.maxZoom !== undefined ? { maxZoom: zoom.maxZoom } : {};
   const showZoomControls = zoom && (zoom === true || zoom.controls !== false);
   // The caption wraps to the inset's drawn width, which the planner may scale down.
   const measureInsetCaption = (inset: GeoInset, width: number) => {
@@ -2648,6 +2650,7 @@ function compileGeoMapImpl(
         frame: rootViewport,
         viewport: rootViewport,
         mapSize: { width: rootViewport.width, height: rootViewport.height },
+        ...zoomLimit,
         features: featureMarks,
         borders,
         pointMarks,
@@ -2735,6 +2738,7 @@ function compileGeoMapImpl(
         label: caption.label,
         coverage: `${authored.label}. Separate scale. Coverage: ${caption.coverage}.`,
         mapSize: { width: placement.viewport.width, height: placement.viewport.height },
+        ...zoomLimit,
         features: marks,
         borders: viewBorders(source, path),
         pointMarks: points.sort(comparePointMarkAreas).map((mark, index) => ({
@@ -3131,6 +3135,7 @@ function compileGeoMapImpl(
       ((text, fontSize) => ({ width: estimateTextWidth(text, fontSize), height: fontSize })),
     warnings: compileWarnings,
     mapSize: views ? views[0].mapSize : { width: frame.area.width, height: mapAreaHeight },
+    ...zoomLimit,
     focus: views ? views[0].focus : resolvedFocus,
   };
 }

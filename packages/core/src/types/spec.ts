@@ -3222,7 +3222,7 @@ export type GeoMapFocus =
  * shows the on-screen zoom in / zoom out / reset buttons.
  */
 export interface GeoMapZoomConfig {
-  /** Largest zoom factor, relative to the full map. Default 12, minimum 1. */
+  /** Largest reader zoom factor, relative to the full map. Default 12, minimum 1. Values above 40 also raise the focus limit. */
   maxZoom?: number;
   /** Show on-screen zoom in / zoom out / reset buttons. Default true. */
   controls?: boolean;

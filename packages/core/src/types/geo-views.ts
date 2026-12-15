@@ -58,6 +58,8 @@ export interface GeoViewLayout {
   coverage?: string;
   /** Everything below is viewport-local, in CSS pixels before camera transform. */
   mapSize: { width: number; height: number };
+  /** Explicit reader zoom limit, when provided, for fitting small features. */
+  maxZoom?: number;
   features: GeoMapFeatureMark[];
   borders: GeoMapBorders;
   pointMarks: GeoMapPointMark[];
