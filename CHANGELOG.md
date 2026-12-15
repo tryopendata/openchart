@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [9.18.0] - 2026-12-15
+
+### Added
+
+- [Chart sequences](https://openchart.steamfield.io/docs/behavior/sequences/) let readers play, pause, replay and scrub through timed views of an SVG line chart. Use a separate `SequenceSpec` to highlight series, zoom the axes and reveal annotations without changing the base chart. Version 1 supports a single panel with a time axis, a linear y-axis and series identified by color (#210).
+- Import `chartSequence` from `@opendata-ai/openchart-vanilla/sequence` to attach a sequence to a chart. React, Vue and Svelte also accept `sequence` and `onSequenceDiagnostic`. Step navigation remains available with reduced motion.
+- Validate and prepare sequences without a browser using `sequenceCapability`, `validateSequence` and `prepareSequence`. Export a settled step with `renderSequenceStepSVG` from `@opendata-ai/openchart-vanilla/static`. The core package includes the [sequence JSON schema](https://github.com/tryopendata/openchart/blob/core-v9.18.0/packages/core/schema/sequence.schema.json).
+- Maps can [zoom from the world to city districts](https://openchart.steamfield.io/docs/behavior/sequences/#from-the-world-to-austins-council-districts). Set `geo.zoom.maxZoom` above 40 to raise the focus limit. Deep zooms keep the destination in view as the camera moves.
+
+### Fixed
+
+- Map tooltips remain accessible when the pointer crosses a larger region into a district inside it. Returning to the full map works after manual zoom and during a resize. Turning on reduced motion ends an active camera move at its destination.
+
+## [9.17.0] - 2026-12-11
+
 ### Added
 
 - Map specs take a `lines` layer for flows between regions or coordinates. Tapered lines show direction, and width can show volume. Add arrowheads, bundle arcs leaving the same place, or label the destinations. Flows draw on at entrance and can morph on update (#192).
