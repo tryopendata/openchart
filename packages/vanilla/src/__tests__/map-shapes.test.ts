@@ -83,6 +83,7 @@ const point = (root: ParentNode, key: string) =>
 function expectedPoint(mark: GeoMapPointMark, shape: GeoMapPointShape, live = true) {
   const common = {
     class: 'oc-map-point',
+    role: 'listitem',
     'data-point-key': mark.key,
     'data-base-stroke-width': String(mark.strokeWidth),
     ...(live ? { 'data-navigation-key': `point:${mark.key}`, tabindex: '-1' } : {}),
@@ -121,6 +122,7 @@ const allShapes = ['circle', 'square', 'diamond', 'triangle', 'spike'] satisfies
 
 it.each(allShapes)('renders fixed %s points with stable keys, geometry and paint', (shape) => {
   const { container, map } = mount(spec(shape));
+  expect(container.querySelector('.oc-map-points')?.getAttribute('role')).toBe('list');
   expect(elements(container)).toEqual(
     map.layout.pointMarks.map((mark) => expectedPoint(mark, shape)),
   );
@@ -132,6 +134,7 @@ it.each(allShapes)('exports fixed %s points to finite static SVG geometry', (sha
   const markup = renderStaticSVG(input, { ...options, precision: null });
   expect(markup).not.toMatch(/NaN|Infinity/);
   const svg = new DOMParser().parseFromString(markup, 'image/svg+xml');
+  expect(svg.querySelector('.oc-map-points')?.getAttribute('role')).toBe('list');
   expect(elements(svg)).toEqual(layout.pointMarks.map((mark) => expectedPoint(mark, shape, false)));
 });
 
@@ -146,6 +149,7 @@ it('preserves the original SVG circle element and attributes when shape is omitt
       tag: 'circle',
       attributes: {
         class: 'oc-map-point',
+        role: 'listitem',
         cx: String(cx),
         cy: String(cy),
         r: String(r),

@@ -1,21 +1,47 @@
 ---
 title: "Chart sequences"
-description: "Play a series of changes on one line chart. Filter a series, zoom the axes, follow an observation with a note and export a settled view."
+description: "Play a timed line chart, move a map camera between regions and compare years on a bar chart."
 section: behavior
 order: 7
 ---
 
 import Demo from "../../../components/demo/Demo.astro";
 
-Press **Play** to see why a steady decline can be misleading. Coal’s share of US electricity generation fell between 2016 and 2023. Zoom in on the middle years and you’ll see it rose briefly in 2021. Drag the slider backward to follow the note as the scale changes.
+Coal’s share of US electricity generation fell between 2016 and 2023, but it rose briefly in 2021. Press **Play** to see the whole sequence or choose **Zoom in** to see the rebound. Drag the slider backward to follow the note as the scale changes.
 
 <Demo id="behavior/chart-sequence" />
 
-The chart shows three of the six sources in the dataset. Each percentage uses the total generation from coal, gas, nuclear, hydro, wind and solar. The Code panel contains the base chart. Save the companion below alongside it to describe the timing and the views.
+The chart shows three of the six sources in the dataset. Each percentage uses the total generation from coal, gas, nuclear, hydro, wind and solar. The step buttons move through the animation in either direction, skipping the pauses. Each stops at the selected view.
+
+## Pan and zoom a map
+
+The timed player supports line charts. For a map or bar chart, each button can pass a new view to `update()`. OpenChart animates the change.
+
+Choose **Western Pacific**, then **Mainland Asia**. The camera pans and zooms to fit the earthquakes in each region. Choose **World** to see all the events again.
+
+<Demo id="maps/earthquake-tour" />
+
+Each region sets `geo.focus`. The map leaves 40 pixels between the fitted points and the edge of the plot. Increase `padding` to show more of the surrounding area.
+
+```js
+map.update({
+  ...world,
+  geo: {
+    ...world.geo,
+    focus: { points: { field: "region", value: "Mainland Asia" }, padding: 40 },
+  },
+});
+```
+
+## Compare years on a bar chart
+
+Choose **2020**, then **2021**. Coal overtook nuclear power again that year. By **2023**, nuclear was back ahead. Each button changes the data while keeping the six sources in the same order and the axis fixed at 0–50%.
+
+<Demo id="behavior/generation-by-year" />
 
 ## Mount the player
 
-Install `@opendata-ai/openchart-vanilla` and import the player from its sequence entry. The chart prepares every destination at the current dimensions. The page supplies the controls.
+For the line chart at the top of the page, save the base spec from its Code panel alongside the companion below. Install `@opendata-ai/openchart-vanilla` and import the player from its sequence entry. The chart prepares every destination at the current dimensions. The page supplies the controls.
 
 ```js title="player.js"
 import { createChart } from "@opendata-ai/openchart-vanilla";

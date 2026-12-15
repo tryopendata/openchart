@@ -60,7 +60,7 @@ export const docsPages = {
     { slug: "edit-mode", title: "Edit mode", minDemos: 2, lane: "b" },
     { slug: "scrollytelling", title: "Scrollytelling", minDemos: 2, lane: "b" },
     { slug: "you-draw-it", title: "You draw it", minDemos: 2, lane: "d" },
-    { slug: "sequences", title: "Chart sequences", minDemos: 1, lane: "b" },
+    { slug: "sequences", title: "Chart sequences", minDemos: 3, lane: "b" },
   ],
   output: [
     { slug: "accessibility", title: "Accessibility", minDemos: 2, lane: "d" },

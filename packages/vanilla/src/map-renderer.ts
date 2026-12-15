@@ -373,11 +373,13 @@ function renderPointMarks(
 
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', 'oc-map-points');
+  g.setAttribute('role', 'list');
 
   for (const pt of points) {
     const shape = pt.shape ?? 'circle';
     const point = createSVGElement(shape === 'circle' ? 'circle' : 'path', ctx.factory);
     point.setAttribute('class', 'oc-map-point');
+    point.setAttribute('role', 'listitem');
     const size = pt.height ?? pt.r;
     setAttrs(point, {
       ...(shape === 'circle'

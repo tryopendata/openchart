@@ -264,3 +264,162 @@ test("the chart sequence navigates by time and step without remounting @controls
   await expect(liveChart(page, id).locator(".oc-annotation-label")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("chart sequence buttons animate, reverse and yield to the slider @controls", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+  await page.goto("/docs/behavior/sequences/");
+  const id = "behavior/chart-sequence";
+  await goLive(page, id);
+  const group = demo(page, id).getByRole("group", { name: "Chart timeline" });
+  const slider = group.getByRole("slider");
+  const button = (name: string) => group.getByRole("button", { name, exact: true });
+  const coal = liveChart(page, id).locator('.oc-mark-line[data-key="Coal"] path');
+  const start = await coal.getAttribute("d");
+  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+  // Reverse before the first frame. The player is still on the base, so it
+  // won't emit another snapshot to update the selected button.
+  await button("Zoom in").press("Enter");
+  await button("Full chart").press("Enter");
+  await expect(button("Full chart")).toHaveAttribute("aria-pressed", "true");
+  await expect(slider).toHaveValue("0");
+  await button("Mark 2019–22").press("Enter");
+  await page.clock.runFor(192);
+  const opacity = Number(
+    await liveChart(page, id).locator("rect.oc-annotation-range").getAttribute("opacity"),
+  );
+  expect(opacity).toBeGreaterThan(0);
+  expect(opacity).toBeLessThan(1);
+  await page.clock.fastForward(1100);
+  await expect(slider).toHaveValue("3400");
+  await button("Only coal").press("Enter");
+  await page.clock.runFor(384);
+  const halfway = await coal.getAttribute("d");
+  expect(halfway).not.toBe(start);
+  await page.clock.fastForward(1100);
+  await expect(slider).toHaveValue("5800");
+  expect(await coal.getAttribute("d")).not.toBe(halfway);
+  await button("Zoom in").press("Enter");
+  await page.clock.runFor(400);
+  const moving = Number(await slider.inputValue());
+  expect(moving).toBeGreaterThan(7000);
+  expect(moving).toBeLessThan(8000);
+  await button("Only coal").press("Enter");
+  await page.clock.runFor(160);
+  expect(Number(await slider.inputValue())).toBeLessThan(moving);
+  await slider.press("End");
+  await page.clock.fastForward(2000);
+  await expect(slider).toHaveValue("10900");
+  await expect(button("Return to chart")).toHaveAttribute("aria-pressed", "true");
+  await button("Zoom in").press("Enter");
+  await page.clock.runFor(192);
+  expect(Number(await slider.inputValue())).toBeGreaterThan(10000);
+  expect(Number(await slider.inputValue())).toBeLessThan(10900);
+  await page.clock.fastForward(1200);
+  await expect(slider).toHaveValue("8000");
+  await button("Full chart").press("Enter");
+  await page.clock.runFor(240);
+  expect(await coal.getAttribute("d")).not.toBe(start);
+  await page.clock.fastForward(1500);
+  await expect(slider).toHaveValue("0");
+  expect(await coal.getAttribute("d")).toBe(start);
+  await expect(button("Full chart")).toBeFocused();
+});
+
+test("chart sequence buttons settle immediately with reduced motion @controls", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/docs/behavior/sequences/");
+  const id = "behavior/chart-sequence";
+  await goLive(page, id);
+  const group = demo(page, id).getByRole("group", { name: "Chart timeline" });
+  await group.getByRole("button", { name: "Zoom in" }).press("Enter");
+  expect(await group.getByRole("slider").inputValue()).toBe("8000");
+  await expect(group.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+  await expect(liveChart(page, id).locator(".oc-annotation-label")).toHaveText([
+    "2019–22",
+    "2021 rebound",
+  ]);
+});
+
+test("the sequence guide pans between regions and resizes yearly bars @controls", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+  await page.goto("/docs/behavior/sequences/");
+  const map = "maps/earthquake-tour";
+  const camera = demo(page, map).locator(".demo-live [data-oc-map-camera]");
+  await goLive(page, map);
+  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+  await demo(page, map).getByRole("button", { name: "Mainland Asia" }).press("Enter");
+  await page.clock.runFor(160);
+  const midway = await camera.getAttribute("transform");
+  expect(midway).toContain("scale");
+  await page.clock.runFor(1400);
+  await expect(camera).toHaveAttribute("transform", /scale/);
+  expect(await camera.getAttribute("transform")).not.toBe(midway);
+  await demo(page, map).getByRole("button", { name: "World", exact: true }).press("Enter");
+  await page.clock.runFor(1400);
+  await expect(camera).not.toHaveAttribute("transform");
+  await page.clock.resume();
+
+  const bars = "behavior/generation-by-year";
+  await goLive(page, bars);
+  await page.clock.pauseAt(new Date("2026-01-01T12:02:00Z"));
+  const width = () =>
+    liveChart(page, bars)
+      .locator(".oc-mark-rect")
+      .first()
+      .evaluate((mark) => mark.getBoundingClientRect().width);
+  const before = await width();
+  await demo(page, bars).getByRole("button", { name: "2023", exact: true }).press("Enter");
+  await page.clock.runFor(160);
+  const moving = await width();
+  await page.clock.runFor(1400);
+  const after = await width();
+  expect(moving).toBeLessThan(before);
+  expect(moving).toBeGreaterThan(after);
+  expect(after / before).toBeCloseTo(16.2 / 31.2, 2);
+  await expect(liveChart(page, bars).locator(".oc-mark-label")).toHaveText([
+    "16.2",
+    "43.5",
+    "18.6",
+    "5.8",
+    "10.1",
+    "5.8",
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test("the sequence clock advances to Zoom from the opening and Pause holds the frame @controls", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+  await page.goto("/docs/behavior/sequences/");
+  const id = "behavior/chart-sequence";
+  await goLive(page, id);
+  const group = demo(page, id).getByRole("group", { name: "Chart timeline" });
+  const slider = group.getByRole("slider");
+  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+  await group.getByRole("button", { name: "Zoom in" }).press("Enter");
+  await page.clock.runFor(240);
+  const first = Number(await slider.inputValue());
+  expect(first).toBeGreaterThan(0);
+  await page.clock.runFor(240);
+  const second = Number(await slider.inputValue());
+  expect(second).toBeGreaterThan(first);
+  expect(second).toBeLessThan(8000);
+  await group.getByRole("button", { name: "Pause" }).press("Enter");
+  await page.clock.fastForward(2000);
+  await expect(slider).toHaveValue(String(second));
+  await expect(group.getByRole("button", { name: "Only coal" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
