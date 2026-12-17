@@ -40,7 +40,7 @@ a11y: { description: 'Revenue by region, with year-over-year growth in the final
 | `responsive`        | `boolean`                         | `true`         | Whether the table adapts to container width.                                      |
 | `watermark`         | `boolean`                         | `true`         | Whether to show the OpenChart watermark. Mount/compile options take precedence over spec and active breakpoint values. |
 
-The total label fills the first cell when it is free. If that column has a sum, the label appears above the sums in the table and its image exports. Each sum stays under its column heading.
+The totals label goes in the first cell when it is visible, empty and wide enough. Otherwise, the label wraps above the sums in the table and its image exports. Each sum stays under its column heading.
 
 ### ColumnConfig
 

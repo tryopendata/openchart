@@ -35,6 +35,7 @@ const cases: {
   totalRow: TableSpec['totalRow'];
   label: string;
   values: string[];
+  width?: number;
 }[] = [
   {
     name: 'summed first column',
@@ -50,13 +51,17 @@ const cases: {
     label: 'All trips',
     values: ['All trips', '2,000'],
   },
-  {
-    name: 'a long label and a free first column',
-    columns: [route, trips],
+  ...[330, 360, 480, 768].map((width) => ({
+    name: `a long label at ${width}px and a free first column`,
+    width,
+    columns: [
+      { ...route, priority: 1 as const },
+      { ...trips, priority: 1 as const },
+    ],
     totalRow: { label: longLabel },
     label: longLabel,
     values: ['', '2,000'],
-  },
+  })),
   { name: 'one column', columns: [trips], totalRow: true, label: 'Total', values: ['2,000'] },
   {
     name: 'all numeric',
@@ -86,13 +91,14 @@ it.each(cases)('keeps totals aligned in the live, static and exported table with
   totalRow,
   label,
   values,
+  width = size.width,
 }) => {
   const spec: TableSpec = { type: 'table', animation: false, data, columns, totalRow };
-  const host = createContainer(size.width, size.height);
+  const host = createContainer(width, size.height);
   const table = createTable(host, spec, { autoResize: false });
   try {
     const images = [
-      parse(renderStaticSVG(spec, size)),
+      parse(renderStaticSVG(spec, { ...size, width })),
       parse(await table.export('svg', { embedFonts: false })),
     ];
     const text = (label + values.filter((value) => value !== label).join('')).replace(/\s/g, '');

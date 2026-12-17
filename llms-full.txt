@@ -2796,9 +2796,11 @@ a11y: { description: 'Revenue by region, with year-over-year growth in the final
 | `density`           | `'condensed' \| 'regular' \| 'relaxed'` | `'regular'` | Row height: condensed 40px, regular 48px, relaxed 56px. An explicit value always wins over the responsive auto-condense. |
 | `striped`           | `boolean`                         | `false`        | Zebra striping on body rows. Hairlines only by default.                           |
 | `sort`              | `SortState`                       | first inline-bar column, descending | Initial sort applied before the user touches a header. `{ column: string, direction: 'asc' \| 'desc' }`. |
-| `totalRow`          | `boolean \| { label?: string }`   | `false`        | Sticky footer summing every quantitative column over the filtered rows (the whole result set, not just the current page). `true` uses the label `'Total'`. |
+| `totalRow`          | `boolean \| { label?: string }`   | `false`        | Sticky footer with sums for eligible columns across all filtered pages. Set a column's `total` to `false` to exclude it. The label defaults to `'Total'`. Use `{ label: '' }` to hide it. |
 | `responsive`        | `boolean`                         | `true`         | Whether the table adapts to container width.                                      |
 | `watermark`         | `boolean`                         | `true`         | Whether to show the OpenChart watermark. Mount/compile options take precedence over spec and active breakpoint values. |
+
+The totals label goes in the first cell when it is visible, empty and wide enough. Otherwise, the label wraps above the sums in the table and its image exports. Each sum stays under its column heading.
 
 ### ColumnConfig
 
@@ -3400,6 +3402,8 @@ Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Bo
 | `animation`   | `AnimationSpec`   | on          | Animation configuration. On by default; `false` disables it.                         |
 | `a11y` | `A11yDescriptionConfig` | `undefined` | Author-written `description` for assistive technology. |
 
+On a choropleth with partial coverage, the generated description gives both the number of regions drawn and the number with color data. Zero is a value. A region shown on the main map and in an inset counts once.
+
 `a11y?: A11yDescriptionConfig` accepts `{ description?: string }`. A non-empty `a11y.description` replaces the map's generated alt text, including the color-range sentence. Omitted or whitespace-only text keeps the generated description. Maps do not accept the top-level `description` shorthand or the chart-only `a11y.table` and `a11y.hidden` fields.
 
 ```ts
@@ -3837,7 +3841,7 @@ interface AnnotationPlacementTool {
 }
 ```
 
-For text, click or tap the plot to open a text box. For a range, drag across the plot; without `axis`, the drag direction chooses x or y. For a reference line, click or tap; without `axis`, it uses y when y is continuous, otherwise x. `axis` is ignored for text. Band axes snap to categories and temporal anchors use ISO strings.
+For text, click or tap the plot to open a focused text box. While a placement tool is armed, clicking the plot skips mark selection and `onMarkClick`. For a range, drag across the plot; without `axis`, the drag direction chooses x or y. For a reference line, click or tap; without `axis`, it uses y when y is continuous, otherwise x. `axis` is ignored for text. Band axes snap to categories and temporal anchors use ISO strings.
 
 Arming a tool focuses the plot. Arrow keys move a cursor by one category or 2% of the plot on continuous axes; Shift moves five steps. Enter places text or a reference line. For a range, Enter sets the start, arrows move the end, and Enter opens the label box. Enter in the box commits one `add` through `onEdit` and disarms the tool; text requires non-empty text, while a range or line can have no label. Apply the transaction and update the spec to keep the annotation.
 
