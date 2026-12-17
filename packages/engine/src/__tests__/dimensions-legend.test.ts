@@ -1,4 +1,5 @@
 import type { LegendLayout } from '@opendata-ai/openchart-core';
+import { resolveTheme } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';
@@ -251,17 +252,20 @@ describe('bottom legend placement (defect-3 regression)', () => {
     });
 
     it('narrow plot width share is no worse than desktop', () => {
+      // The v9 12px ticks this slack was tuned for. A wider 13px gutter costs
+      // the 375px plot proportionally more, which the 85% floor above covers.
+      const twelvePx = resolveTheme({ fonts: { sizes: { axisTick: 12 } } });
       const narrow = computeDimensions(
         titledSpec,
         { width: 375, height: 500 },
         emptyLegend,
-        lightTheme,
+        twelvePx,
       );
       const desktop = computeDimensions(
         titledSpec,
         { width: 700, height: 500 },
         emptyLegend,
-        lightTheme,
+        twelvePx,
       );
       // Narrow viewports must not waste more horizontal space than desktop:
       // the halved horizontal padding keeps the share on par (allow 2pt slack).

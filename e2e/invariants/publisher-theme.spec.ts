@@ -280,3 +280,19 @@ test('chart and table report a publisher problem once until it clears', async ({
   const diagnostic = 'theme.invalid-override ' + path + ' 680';
   expect(results).toEqual([[diagnostic,diagnostic],[path,path],[diagnostic,diagnostic],[path,path]]);
 });
+
+test('table controls keep a publisher border until a gridline role wins', async ({ page }) => {
+  const mount = await publisher(page);
+  const colors = await mount.evaluate(({ section, table, grid, tab }) => {
+    section.style.setProperty('--oc-border', '#234567');
+    table.update({ ...tab, search: true });
+    const color = () => getComputedStyle(grid.querySelector('.oc-table-search input')!).borderTopColor;
+    const border = color();
+    section.style.setProperty('--oc-gridline', '#315432');
+    table.refreshTheme();
+    const gridline = color();
+    table.setTheme({ theme: { colors: { gridline: '#341225' } } });
+    return [border, gridline, color()];
+  });
+  expect(colors).toEqual(['rgb(35, 69, 103)', 'rgb(49, 84, 50)', 'rgb(52, 18, 37)']);
+});

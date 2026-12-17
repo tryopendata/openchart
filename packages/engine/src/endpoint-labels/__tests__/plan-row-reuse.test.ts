@@ -4,7 +4,12 @@
  * Expected values were recorded from the implementation that prepared the
  * rows afresh on every fit attempt.
  */
-import type { ChartLayout, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type {
+  ChartLayout,
+  ChartSpec,
+  CompileOptions,
+  LayerSpec,
+} from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../../compile';
 
@@ -80,12 +85,53 @@ function observable(layout: ChartLayout) {
 }
 
 type Observable = ReturnType<typeof observable>;
+
+/**
+ * Compile options carrying the v9 type sizes and title weight the recorded
+ * geometry was measured with. Options win over spec themes per leaf.
+ */
+function v9Typography(size: { width: number; height: number }, axisTick = 12): CompileOptions {
+  return {
+    ...size,
+    theme: {
+      fonts: { sizes: { subtitle: 14, axisTick } },
+      chrome: { title: { fontWeight: 600 } },
+    },
+  };
+}
 const SIX_SERIES = ['North', 'South', 'East', 'West', 'Central', 'Coastal'];
 
 const cases: Array<[string, () => ChartLayout, Observable]> = [
   [
-    'a 200px column keeps every name and value',
+    'a 200px column keeps every name and value on the promoted defaults',
     () => compileChart(sixMarkets(), { width: 200, height: 320 }),
+    {
+      area: [11, 45, 45.78, 199.4],
+      entries: [
+        ['North', 'North 0.43', '', null, 218.89],
+        ['South', 'South 2.96', '', null, 185.26],
+        ['East', 'East 5.48', '', null, 151.76],
+        ['West', 'West 8.00', '', null, 118.26],
+        ['Central', 'Central 10.53', '', null, 84.63],
+        ['Coastal', 'Coastal 13.05', '', null, 51.13],
+      ],
+      legend: [],
+      series: SIX_SERIES,
+    },
+  ],
+  [
+    'a short plot hands identification to the legend on the promoted defaults',
+    () => compileChart(sixMarkets(), { width: 680, height: 230 }),
+    {
+      area: [17, 76, 646, 76.4],
+      entries: [],
+      legend: SIX_SERIES.map((name) => [name, true]),
+      series: SIX_SERIES,
+    },
+  ],
+  [
+    'a 200px column keeps every name and value',
+    () => compileChart(sixMarkets(), v9Typography({ width: 200, height: 320 })),
     {
       area: [11, 44, 45.78, 201.4],
       entries: [
@@ -102,11 +148,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
   ],
   [
     'a 330px phone with 14px ticks',
-    () =>
-      compileChart(sixMarkets({ theme: { fonts: { sizes: { axisTick: 14 } } } }), {
-        width: 330,
-        height: 360,
-      }),
+    () => compileChart(sixMarkets(), v9Typography({ width: 330, height: 360 }, 14)),
     {
       area: [13, 98.1, 171.78, 177.3],
       entries: [
@@ -124,10 +166,10 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
   [
     'both ends reserve a mirrored column',
     () =>
-      compileChart(sixMarkets({ endpointLabels: { ends: 'both', content: 'label value' } }), {
-        width: 680,
-        height: 400,
-      }),
+      compileChart(
+        sixMarkets({ endpointLabels: { ends: 'both', content: 'label value' } }),
+        v9Typography({ width: 680, height: 400 }),
+      ),
     {
       area: [155.22, 113.2, 369.56, 198.2],
       entries: [
@@ -144,7 +186,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
   ],
   [
     'a short plot hands identification to the legend',
-    () => compileChart(sixMarkets(), { width: 680, height: 230 }),
+    () => compileChart(sixMarkets(), v9Typography({ width: 680, height: 230 })),
     {
       area: [17, 75, 646, 78.4],
       entries: [],
@@ -166,7 +208,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
           },
           endpointLabels: { content: 'label value' },
         },
-        { width: 480, height: 300 },
+        v9Typography({ width: 480, height: 300 }),
       ),
     {
       area: [19, 47, 323.3, 172.4],
@@ -183,7 +225,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
     () =>
       compileChart(
         { mark: 'line', data: regionsWithGaps, encoding: regionEncoding, endpointLabels: true },
-        { width: 480, height: 300 },
+        v9Typography({ width: 480, height: 300 }),
       ),
     {
       area: [19, 47, 345.46, 172.4],
@@ -200,7 +242,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
     () =>
       compileChart(
         { mark: 'area', data: stackedBands, encoding: stackedEncoding, endpointLabels: true },
-        { width: 480, height: 300 },
+        v9Typography({ width: 480, height: 300 }),
       ),
     {
       area: [19, 47, 345.46, 172.4],
@@ -226,7 +268,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
           },
           endpointLabels: true,
         },
-        { width: 480, height: 300 },
+        v9Typography({ width: 480, height: 300 }),
       ),
     {
       area: [19, 47, 365.92, 172.4],
@@ -238,7 +280,10 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
   [
     'hidden series',
     () =>
-      compileChart(sixMarkets({ hiddenSeries: ['South', 'West'] }), { width: 680, height: 400 }),
+      compileChart(
+        sixMarkets({ hiddenSeries: ['South', 'West'] }),
+        v9Typography({ width: 680, height: 400 }),
+      ),
     {
       area: [23, 113.2, 501.78, 198.2],
       entries: [
@@ -261,7 +306,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
             color: { field: 'market', type: 'nominal', highlight: ['East'] },
           },
         }),
-        { width: 680, height: 400 },
+        v9Typography({ width: 680, height: 400 }),
       ),
     {
       area: [23, 113.2, 501.78, 198.2],
@@ -287,7 +332,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
             y: { field: 'change', type: 'quantitative', scale: { domain: [0, 9], clip: true } },
           },
         }),
-        { width: 680, height: 400 },
+        v9Typography({ width: 680, height: 400 }),
       ),
     {
       area: [23, 113.2, 542.01, 198.2],
@@ -321,7 +366,7 @@ const cases: Array<[string, () => ChartLayout, Observable]> = [
             },
           ],
         } as LayerSpec,
-        { width: 480, height: 300 },
+        v9Typography({ width: 480, height: 300 }),
       ),
     {
       area: [19, 47, 345.46, 172.4],
@@ -360,7 +405,7 @@ describe('endpoint rows prepared once per layout plan', () => {
   it('prepares rows for a changed input instead of reusing the previous compile', () => {
     // Six names are too tall for a 230px chart and yield to the legend; two fit.
     // Rows carried over from the first compile would demote the second as well.
-    const size = { width: 680, height: 230 };
+    const size = v9Typography({ width: 680, height: 230 });
     const crowded = compileChart(sixMarkets(), size);
     const twoMarkets = daily.filter((row) => row.market === 'North' || row.market === 'South');
     const sparse = compileChart(sixMarkets({ data: twoMarkets }), size);

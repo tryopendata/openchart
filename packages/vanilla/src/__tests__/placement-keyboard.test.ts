@@ -163,11 +163,13 @@ describe('placement keyboard', () => {
     m.key('ArrowRight');
     m.key('Enter');
     m.finish();
-    expect(m.onEdit.mock.calls[0][0].ops[0].value).toMatchObject({
-      type: 'range',
-      x1: 2,
-      x2: 2.08,
-    });
+    // A 2% pixel step on the 0..4 scale can round either side of 2.08.
+    const { x, width } = m.chart.layout.area;
+    const end = x + width / 2 + width * 0.02;
+    const value = { type: 'range', x1: 2, x2: ((end - x) / width) * 4, label: 'Keyboard' };
+    expect(m.onEdit.mock.calls).toEqual([
+      [{ ops: [{ op: 'add', path: '/annotations/-', value }] }],
+    ]);
   });
   it('announces dates as calendar days', () => {
     const m = mount({

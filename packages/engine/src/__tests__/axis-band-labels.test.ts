@@ -1,8 +1,10 @@
 import type { AxisTick, LayoutStrategy } from '@opendata-ai/openchart-core';
+import { resolveTheme } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAxes } from '../layout/axes';
+import { fitBandTicks } from '../layout/axes/band-fit';
 import { computeScales } from '../layout/scales';
 import { chartArea, minimalStrategy, theme } from './axes.test-support';
 
@@ -73,13 +75,36 @@ describe('horizontal bar y-axis label thinning regression', () => {
     };
     const narrowArea = { x: 50, y: 50, width: 200, height: 300 };
     const scales = computeScales(vBarSpec, narrowArea, vBarSpec.data);
-    const axes = computeAxes(scales, narrowArea, minimalStrategy, theme);
+    // The v9 12px tick size: the geometry this case was written for.
+    const twelvePx = resolveTheme({ fonts: { sizes: { axisTick: 12 } } });
+    const axes = computeAxes(scales, narrowArea, minimalStrategy, twelvePx);
 
     // 10 categories at ~19px steps: -45° ribbons would touch (19·sin45 ≈ 14px
     // < one line height), so the ladder escalates to vertical, where the 19px
     // step separation fits — every bar keeps its label.
     expect(axes.x!.tickAngle).toBe(-90);
     expect(axes.x!.ticks.length).toBe(countries.length);
+  });
+
+  it('fits the automatic 13px default down to 12px to keep every vertical column label', () => {
+    const vBarSpec: NormalizedChartSpec = {
+      ...hBarSpec,
+      markDef: { type: 'bar', orient: 'vertical' },
+      encoding: {
+        x: { field: 'country', type: 'nominal' },
+        y: { field: 'value', type: 'quantitative' },
+      },
+    };
+    const narrowArea = { x: 50, y: 50, width: 200, height: 300 };
+    const scales = computeScales(vBarSpec, narrowArea, vBarSpec.data);
+
+    const unfitted = computeAxes(scales, narrowArea, minimalStrategy, theme);
+    expect(unfitted.x!.ticks.length).toBe(countries.length / 2);
+
+    const fitted = fitBandTicks(scales.x!, theme, undefined, true);
+    expect(fitted.size).toBe(12);
+    expect(fitted.angle).toBe(-90);
+    expect(fitted.ticks.map((tick) => tick.label)).toEqual(countries);
   });
 });
 
