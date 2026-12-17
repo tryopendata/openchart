@@ -40,6 +40,8 @@ for (const [name, accepts] of [['chart', charts], ['vizspec', viz]]) {
     assert.equal(accepts({ ...chart, encoding: { x, y, color: { value: '#246' } } }), true);
     assert.equal(accepts({ ...chart, title: { text: 'A', subtitle: 'B' } }), true);
     assert.equal(accepts({ ...chart, title: { text: 'A', subtitel: 'B' } }), false);
+    assert.equal(accepts({ ...chart, chrome: { title: 'A', subtitle: 'B' } }), true);
+    assert.equal(accepts({ ...chart, chrome: { title: 'A', subtitel: 'B' } }), false);
   });
 }
 

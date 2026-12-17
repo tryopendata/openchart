@@ -14,7 +14,7 @@ import {
   validateSequence,
 } from '@opendata-ai/openchart-engine';
 import { chartSequence } from '@opendata-ai/openchart-vanilla/sequence';
-import { renderSequenceStepSVG } from '@opendata-ai/openchart-vanilla/static';
+import { renderSequenceStepSVG, renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import ts from 'typescript';
 import { checkSequenceBundle, consumerMap } from '../check-library-bundle.mjs';
 
@@ -53,10 +53,13 @@ test('the portable JSON, headless target and settled step travel through built p
   assert.equal(sequenceAt(plan.value.schedule, 700).stepId, 'north');
   assert.deepEqual(sequenceSchedule(sequence).value, plan.value.schedule);
   assert.equal(typeof chartSequence(sequence), 'object');
+  const lineKeys = (svg) => [...svg.matchAll(/class="[^"]*\boc-mark-line\b[^"]*" data-key="([^"]+)"/g)].map((m) => m[1]);
+  // The base draws both regions, so the step's single line comes from its filter.
+  assert.deepEqual(lineKeys(renderStaticSVG(base, { width: 600, height: 400 })), ['North', 'South']);
   const svg = renderSequenceStepSVG(base, sequence, 'north');
-  assert.equal(svg.ok, true);
-  assert.match(svg.value, /data-key="North"/);
-  assert.doesNotMatch(svg.value, /class="oc-mark-line[^"]*"[^>]*data-key="South"/);
+  assert.equal(svg.ok, true, JSON.stringify(svg.diagnostics));
+  assert.deepEqual(svg.warnings, []);
+  assert.deepEqual(lineKeys(svg.value), ['North']);
 });
 
 const { build } = createRequire(import.meta.resolve('tsup'))('esbuild');
@@ -83,7 +86,7 @@ const typedConsumer = `
     chartSequence, type SequenceBinding, type SequenceDiagnostic, type SequenceResult,
     type SequenceSnapshot, type SequenceSpec, type ChartSequenceController,
   } from '@opendata-ai/openchart-vanilla/sequence';
-  import { renderSequenceStepSVG } from '@opendata-ai/openchart-vanilla/static';
+  import { renderSequenceStepSVG, renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 
   declare const base: ChartSpec;
   const spec: SequenceSpec = {
