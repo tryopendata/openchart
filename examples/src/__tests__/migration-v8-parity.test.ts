@@ -621,41 +621,46 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     expect(broken).toEqual([]);
   });
 
-  it('grouped horizontal values stay on their own row and hide only the approved values', () => {
+  it('horizontal values stay on their own row and hide only the approved values', () => {
     // Values that cannot fit their own row are hidden, never led into another
     // series. At 390px the 4.1px manyRowsSpec bars leave 4.6px rows for 9px text, so
     // a value is hidden where it would cover a neighbor or run past the plot.
-    const hidden: Record<string, number[]> = {
-      'manyRowsSpec @390': [3, 4, 11, 14, 20, 22, 24, 27, 29, 30],
-      'manyRowsSpec @1280': [3],
-      'domainScoresSpec @390': [3, 6, 10, 12],
-      'domainScoresSpec @1280': [],
-    };
-    for (const [fixture, expected] of Object.entries(hidden)) {
-      const [name, width] = fixture.split(' @');
-      const entry = capture.entries.find(
-        (entry) =>
-          entry.name === `../charts/mobile-regression.stories.tsx.${name}` &&
-          entry.width === Number(width),
-      )!;
-      const { spec } = migrateSpecV9(migrateSpecV8(hydrate(entry.spec)).spec);
-      const layout = compileChart(spec as Parameters<typeof compileChart>[0], {
-        width: entry.width,
-        height: 400,
-        onWarn: () => {},
-      });
-      const marks = layout.marks.filter((mark) => mark.type === 'rect');
-      expect(marks.length, fixture).toBeGreaterThan(0);
-      for (const [i, mark] of marks.entries()) {
-        const label = mark.label!;
-        expect(label.y, `${fixture} ${i} row`).toBeGreaterThanOrEqual(mark.y);
-        expect(label.y, `${fixture} ${i} row`).toBeLessThanOrEqual(mark.y + mark.height);
-        expect(label.connector, `${fixture} ${i} leader`).toBeUndefined();
+    const fixtures = [
+      ['charts/mobile-regression', 'manyRowsSpec', 33, [3, 4, 11, 14, 20, 22, 24, 27, 29, 30], [3]],
+      ['charts/mobile-regression', 'domainScoresSpec', 15, [3, 6, 10, 12], []],
+      ['gallery/charts-bar-column', 'simpleBarsSpec', 10, [], []],
+      ['gallery/charts-bar-column', 'stackedBarsSpec', 25, [4, 17, 22, 23], []],
+      ['gallery/showcase', 'fullChromeSpec', 10, [1, 3, 5, 7, 9], []],
+      ['testing/fixtures-bars', 'simpleBarSpec', 10, [1, 5, 7, 9], []],
+    ] as const;
+    for (const [story, id, count, mobile, desktop] of fixtures) {
+      const name = `../${story}.stories.tsx.${id}`;
+      for (const [width, expected] of [
+        [390, mobile],
+        [1280, desktop],
+      ] as const) {
+        const fixture = `${name} @${width}`;
+        const entry = capture.entries.find(
+          (entry) => entry.name === name && entry.width === width,
+        )!;
+        const { spec } = migrateSpecV9(migrateSpecV8(hydrate(entry.spec)).spec);
+        const layout = compileChart(spec as Parameters<typeof compileChart>[0], {
+          width: entry.width,
+          height: 400,
+          onWarn: () => {},
+        });
+        const marks = layout.marks.filter((mark) => mark.type === 'rect');
+        expect(marks, fixture).toHaveLength(count);
+        for (const [i, mark] of marks.entries()) {
+          const label = mark.label!;
+          expect(label.y, `${fixture} ${i} row`).toBeCloseTo(mark.y + mark.height / 2, 6);
+          expect(label.connector, `${fixture} ${i} leader`).toBeUndefined();
+        }
+        expect(
+          marks.flatMap((mark, i) => (mark.label!.visible ? [] : [i])),
+          fixture,
+        ).toEqual(expected);
       }
-      expect(
-        marks.flatMap((mark, i) => (mark.label!.visible ? [] : [i])),
-        fixture,
-      ).toEqual(expected);
     }
   });
 

@@ -1,4 +1,5 @@
 import type { APPROVED_MAP_KEY_PLACEMENT } from './migration-v8-approved-changes';
+import { APPROVED_V10_BAR_ROWS } from './migration-v8-bar-rows';
 
 /**
  * Integrated v10 design changes that a migrated v8 spec cannot opt out of.
@@ -7429,6 +7430,7 @@ for (const fixture of [
 
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
   APPROVED_V10_GROUPED_VALUES,
+  APPROVED_V10_BAR_ROWS,
   overflow,
   sankeyLabels,
   APPROVED_V10_VALUE_LABEL_INK,

@@ -109,10 +109,7 @@ export function computeBarLabels(
     };
   });
   // Moving a value off its row can associate it with another series.
-  const rows =
-    grouped ||
-    (options.placement !== 'column' && !marks.some((mark) => mark.stackGroup !== undefined));
-  return placeValues(boxes, rows);
+  return placeValues(boxes, true);
 }
 
 function barPosition(
