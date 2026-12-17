@@ -9,7 +9,6 @@
  */
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, it as base, describe, expect } from "vitest";
 import {
@@ -100,7 +99,8 @@ const it = base.extend("siteDir", { scope: "file" }, resolve(".")).extend<{
   /** The real site built with BUILD_KEY into a temporary folder. */
   keyedDist: [
     async ({ siteDir }, use) => {
-      const out = mkdtempSync(join(tmpdir(), "openchart-analytics-"));
+      // Astro renames assets into outDir, so it must share a filesystem with the build.
+      const out = mkdtempSync(join(siteDir, "..", ".site-probe-analytics-"));
       try {
         astroBuild(siteDir, { PUBLIC_POSTHOG_KEY: BUILD_KEY }, out);
         await use(out);
