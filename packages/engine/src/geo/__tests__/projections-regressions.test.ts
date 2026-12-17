@@ -5,6 +5,7 @@ import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { createProjection, resolveProjectionParams } from '../projections';
 import { boxPolygon, EUROPE_TOPO, FRANCE } from './fixtures/region-topologies';
+import { mapCompileErrors } from './fixtures/rejection';
 
 it('fits the path with the authored parallels and rotation', () => {
   const france = boxPolygon(FRANCE);
@@ -42,7 +43,10 @@ describe('projection validation with a source-space callout', () => {
         type: 'map',
         geo: { features: EUROPE_TOPO, projection },
         data: [{ id: 'FR', value: 1 }],
-        encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+        encoding: {
+          key: { field: 'id', type: 'nominal' },
+          color: { field: 'value', type: 'quantitative' },
+        },
         callouts: [
           {
             id: 'fr',
@@ -92,7 +96,10 @@ describe('a null projection', () => {
           }),
     },
     data: [{ id: 'FR', value: 1 }],
-    encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+    encoding: {
+      key: { field: 'id', type: 'nominal' },
+      color: { field: 'value', type: 'quantitative' },
+    },
   });
 
   it('validates as omitted on the main map and on an inset', () => {
@@ -101,10 +108,12 @@ describe('a null projection', () => {
     expect(errors).toEqual([]);
   });
 
-  it('draws the same map as no projection at all', () => {
+  it('is rejected at compile on the main map and on an inset, where omission is not', () => {
     const size = { width: 600, height: 400 };
-    const paths = (projection: unknown) =>
-      compileGeoMap(spec(projection), size).features.map((feature) => feature.path);
-    expect(paths(null)).toEqual(paths(undefined));
+    expect(mapCompileErrors(spec(null, null), size)).toEqual([
+      'Expected string or object at /geo/projection, got null',
+      'Expected string or object at /geo/insets/0/projection, got null',
+    ]);
+    expect(compileGeoMap(spec(undefined), size).features.length).toBeGreaterThan(0);
   });
 });

@@ -9,10 +9,11 @@ import type {
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { expect, it, vi } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap, GEO_MAP_KIND } from '../compile-geo-map';
 import { geoMapZoomControlsBounds } from '../layout';
 import { lineMarkBounds } from '../line-geometry';
 import { pointShapeBounds } from '../point-shapes';
+import { mapCompileErrors } from './fixtures/rejection';
 
 const viewport = { width: 680, height: 560 };
 const nominal = (field: string): EncodingChannel => ({ field, type: 'nominal' });
@@ -170,7 +171,7 @@ const quantitativeLineColor = {
   ...quantitative('rate'),
   title: 'Route rate',
   format: '.1f',
-  scale: { bins: 2, range: ['#165582', '#903c69'] },
+  scale: { range: ['#165582', '#903c69'] },
 };
 
 it('uses the same quantile boundary and colors for the line key and marks', () => {
@@ -547,53 +548,34 @@ it('keeps both overlay keys beneath the feature band legend', () => {
   expect(line.bounds.y).toBeGreaterThanOrEqual(bottom(point.bounds) + 16);
 });
 
-it('falls back to the default paint and widths for malformed ranges', () => {
+it('rejects line ranges that are not arrays at their authored paths', () => {
   const { lines: inlineLines, ...map } = inlineMap(10);
-  const layout = compileGeoMap(
-    {
-      ...map,
-      lines: {
-        ...inlineLines,
-        size: { ...lines.size, scale: { range: { wrong: 'shape' } } },
-        color: { ...nominal('kind'), scale: { range: '#165582' } },
-      },
+  const spec = {
+    ...map,
+    lines: {
+      ...inlineLines,
+      size: { ...lines.size, scale: { range: { wrong: 'shape' } } },
+      color: { ...nominal('kind'), scale: { range: '#165582' } },
     },
-    viewport,
-  );
-  const [domestic, international] = layout.theme.colors.categorical;
-  expect(layout.lineCategoricalLegend?.entries).toEqual([
-    { label: 'Domestic', color: domestic, shape: 'line' },
-    { label: 'International', color: international, shape: 'line' },
-  ]);
-  expect(
-    layout.lineSizeLegend?.samples.map(({ label, strokeWidth }) => [label, strokeWidth]),
-  ).toEqual([
-    ['0', 1],
-    ['50', 5.5],
-    ['100', 10],
-  ]);
-  expect(layout.lineMarks.map(({ stroke, strokeWidth }) => [stroke, strokeWidth])).toEqual([
-    [international, 10],
-    [domestic, 5.5],
-    [domestic, 1],
+  };
+  expect(mapCompileErrors(spec, viewport)).toEqual([
+    'Expected array at /lines/size/scale/range, got an object',
+    'Expected array at /lines/color/scale/range, got "#165582"',
   ]);
 });
 
-it('uses field names when line legend titles are not text', () => {
-  const layout = compileGeoMap(
-    {
-      ...stateMap,
-      lines: {
-        ...lines,
-        size: { ...quantitative('volume'), title: { value: 'Trips' } },
-        color: { ...nominal('kind'), title: 42 },
-      },
+it('rejects line legend titles that are not text', () => {
+  const spec = {
+    ...stateMap,
+    lines: {
+      ...lines,
+      size: { ...quantitative('volume'), title: { value: 'Trips' } },
+      color: { ...nominal('kind'), title: 42 },
     },
-    viewport,
-  );
-  expect(layout.lineSizeLegend?.title).toBe('volume');
-  expect(layout.lineCategoricalLegend?.textRows?.map(({ text, role }) => [text, role])).toEqual([
-    ['kind', 'title'],
+  };
+  expect(mapCompileErrors(spec, viewport)).toEqual([
+    'Expected string at /lines/size/title, got an object',
+    'Expected string at /lines/color/title, got 42',
   ]);
 });
 
@@ -620,26 +602,20 @@ it('keeps the floating color panels clear of zoom controls', () => {
   expect(overlaps(panels[0], panels[1])).toBe(false);
 });
 
-it('uses default number labels when line formats are not strings', () => {
+it('rejects line formats that are not strings', () => {
   const { lines: routes, ...map } = inlineMap(10);
-  const valid = {
+  const spec = {
     ...map,
-    lines: { ...routes, size: quantitative('volume'), color: quantitative('rate') },
-  };
-  const expected = compileGeoMap(valid, viewport);
-  const layout = compileGeoMap(
-    {
-      ...valid,
-      lines: {
-        ...valid.lines,
-        size: { ...valid.lines.size, format: 42 },
-        color: { ...valid.lines.color, format: { toString: null } },
-      },
+    lines: {
+      ...routes,
+      size: { ...quantitative('volume'), format: 42 },
+      color: { ...quantitative('rate'), format: { toString: null } },
     },
-    viewport,
-  );
-  expect(allLineKeys(layout)).toEqual(allLineKeys(expected));
-  expect(layout.tooltipDescriptors).toEqual(expected.tooltipDescriptors);
+  };
+  expect(mapCompileErrors(spec, viewport)).toEqual([
+    'Expected string at /lines/size/format, got 42',
+    'Expected string at /lines/color/format, got an object',
+  ]);
 });
 
 it('reports an unsupported locale once when the size stack needs a second fit', () => {
@@ -665,24 +641,57 @@ it('reports an unsupported locale once when the size stack needs a second fit', 
   }
 });
 
-it('keys the fallback threshold when the authored threshold domain is not an array', () => {
-  const layout = compileGeoMap(
-    {
-      ...stateMap,
-      lines: {
-        ...lines,
-        color: {
-          ...quantitative('rate'),
-          scale: { type: 'threshold', domain: '20', range: ['#165582', '#903c69'] },
-        },
+it('checks the authored document once when the size stack needs a second fit', () => {
+  const check = GEO_MAP_KIND.check;
+  const checked: unknown[] = [];
+  GEO_MAP_KIND.check = (input) => {
+    checked.push(input);
+    return check(input);
+  };
+  try {
+    const spec = {
+      ...inlineMap(48),
+      points: {
+        ...points,
+        data: points.data.slice(0, 2),
+        color: undefined,
+        size: quantitative('rate'),
+      },
+    };
+    expect(compileGeoMap(spec, viewport).lineSizeLegend?.position).toBe('right');
+    expect(checked).toEqual([spec]);
+  } finally {
+    GEO_MAP_KIND.check = check;
+  }
+});
+
+it('rejects a threshold domain that is not an array', () => {
+  const spec = {
+    ...stateMap,
+    lines: {
+      ...lines,
+      color: {
+        ...quantitative('rate'),
+        scale: { type: 'threshold', domain: '20', range: ['#165582', '#903c69'] },
       },
     },
-    viewport,
-  );
-  const key = layout.lineContinuousLegend!;
-  expect(key.ticks.map(({ value, label }) => [value, label])).toEqual([[0.5, '0.50']]);
-  expect(key.bins.map(({ color }) => color)).toEqual(['#165582', '#903c69']);
-  expect(layout.lineMarks.map(({ stroke }) => stroke)).toEqual(Array(3).fill('#903c69'));
+  };
+  expect(mapCompileErrors(spec, viewport)).toEqual([
+    'Expected array at /lines/color/scale/domain, got "20"',
+  ]);
+});
+
+it('rejects a line color scale bin count, which map scales do not have', () => {
+  const spec = {
+    ...stateMap,
+    lines: {
+      ...lines,
+      color: { ...quantitativeLineColor, scale: { ...quantitativeLineColor.scale, bins: 2 } },
+    },
+  };
+  expect(mapCompileErrors(spec, viewport)).toEqual([
+    '/lines/color/scale/bins: Unknown field "bins" at /lines/color/scale',
+  ]);
 });
 
 it('keys the default width and paints when authored ranges contain empty slots', () => {

@@ -8,7 +8,10 @@ const spec = {
   type: 'map',
   data: [{ id: '06', value: 1 }],
   geo: { features: states, objectKey: 'states', projection: 'albersUsa' },
-  encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'value', type: 'quantitative' },
+  },
 };
 const altText = (map: unknown, options: { width: number; height: number } = OPTIONS) =>
   compileGeoMap(map, options).a11y.altText;

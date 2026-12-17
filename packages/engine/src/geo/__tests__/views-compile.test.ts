@@ -199,9 +199,9 @@ it('reuses point sizes/colors in explicit inset membership without changing obse
       { id: 'p', x: 105, y: 5, v: 10 },
       { id: 'q', x: 5, y: 5, v: 1 },
     ],
-    key: { field: 'id' },
-    longitude: { field: 'x' },
-    latitude: { field: 'y' },
+    key: { field: 'id', type: 'nominal' },
+    longitude: { field: 'x', type: 'quantitative' },
+    latitude: { field: 'y', type: 'quantitative' },
     size: { field: 'v', type: 'quantitative' },
     color: { field: 'v', type: 'quantitative' },
   };
@@ -383,10 +383,10 @@ it('rejects invalid explicit coordinate scope before mutation while known-layer 
 it('reserves each inset control rectangle in its own label coordinate space', () => {
   const points = {
     data: [{ id: 'p', x: 108, y: 2, name: 'Remote point' }],
-    key: { field: 'id' },
-    longitude: { field: 'x' },
-    latitude: { field: 'y' },
-    text: { field: 'name' },
+    key: { field: 'id', type: 'nominal' },
+    longitude: { field: 'x', type: 'quantitative' },
+    latitude: { field: 'y', type: 'quantitative' },
+    text: { field: 'name', type: 'nominal' },
   };
   const spec = {
     ...base,

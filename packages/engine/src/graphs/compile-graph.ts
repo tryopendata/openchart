@@ -31,7 +31,7 @@ import { adaptTheme, computeChrome, defaultNumberFormatter } from '@opendata-ai/
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { compileKind } from '../compiler/kind';
 import { normalizeGraphSpec } from '../compiler/normalize';
-import type { NormalizedGraphSpec } from '../compiler/types';
+import type { NormalizedGraphSpec, ValidationError } from '../compiler/types';
 import { validateGraphSpec } from '../compiler/validation/graph';
 import { resolveGraphAnimation } from './animation';
 import { applyCommunityColors, assignCommunities, buildCommunityColorMap } from './community';
@@ -301,10 +301,23 @@ export function buildEdgeTooltip(edge: CompiledGraphEdge, locale?: string): Tool
 // Public API
 // ---------------------------------------------------------------------------
 
+/** The graph validator plus the dimensions rule, so a bad value keeps its targeted message. */
+function validateGraphKind(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  validateGraphSpec(spec, errors);
+  const requested = spec.dimensions;
+  if (requested !== undefined && requested !== 2 && requested !== 3)
+    errors.push({
+      code: 'INVALID_VALUE',
+      path: '/dimensions',
+      message: `Spec error: graph "dimensions" must be 2 or 3, received ${JSON.stringify(requested)}.`,
+      suggestion: 'Use 2 or 3.',
+    });
+}
+
 export const GRAPH_KIND = {
   check: checkGraph,
   type: 'graph',
-  validate: validateGraphSpec,
+  validate: validateGraphKind,
   normalize: normalizeGraphSpec,
 };
 
@@ -568,13 +581,8 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
  * have to strip them).
  */
 function resolveNumDimensions(spec: NormalizedGraphSpec, onWarn: CompileOptions['onWarn']): 2 | 3 {
-  const requested = spec.dimensions;
-  if (requested !== undefined && requested !== 2 && requested !== 3) {
-    throw new Error(
-      `Spec error: graph "dimensions" must be 2 or 3, received ${JSON.stringify(requested)}.`,
-    );
-  }
-  if (requested !== 3) return 2;
+  // Validation rejects any value other than 2 or 3 (validateGraphKind).
+  if (spec.dimensions !== 3) return 2;
 
   if (spec.nodes.length > MAX_3D_NODES) {
     onWarn?.(

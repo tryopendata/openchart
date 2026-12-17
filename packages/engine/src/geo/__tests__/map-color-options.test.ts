@@ -4,6 +4,7 @@ import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { compileGeoMap } from '../compile-geo-map';
 import { colorValidationSpec, MAP_OPTIONS, RAMP_COLORS } from './fixtures/color-regions';
+import { mapCompileErrors } from './fixtures/rejection';
 
 function compileLayout(spec: unknown, dev = false) {
   const { measureText: _measureText, ...layout } = compileGeoMap(spec, { ...MAP_OPTIONS, dev });
@@ -52,12 +53,18 @@ describe.each([
     ]);
   });
 
-  it.each(['linaer', 7, null])('preserves the fallback for unrecognized scale type %j', (type) => {
+  it.each([
+    ['linaer', 'Invalid value "linaer" at {path}/type'],
+    [7, 'Expected string at {path}/type, got 7'],
+    [null, 'Expected string at {path}/type, got null'],
+  ])('rejects the unrecognized scale type %j at its authored path', (type, message) => {
     const spec = colorSpec({ type });
     const errors: ValidationError[] = [];
     validateGeoMapSpec(spec, errors);
+    // The map validator has no rule for it; the published grammar rejects it.
     expect(errors).toEqual([]);
-    expect(compileLayout(spec)).toEqual(compileLayout(colorSpec({})));
+    const path = layer === 'features' ? '/encoding/color/scale' : '/points/color/scale';
+    expect(mapCompileErrors(spec, MAP_OPTIONS)).toEqual([message.replace('{path}', path)]);
   });
 
   it('warns once for band in a playback compile', () => {

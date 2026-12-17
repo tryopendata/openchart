@@ -13,6 +13,7 @@ import {
   pointRegions,
   RAMP_COLORS,
 } from './fixtures/color-regions';
+import { mapCompileErrors } from './fixtures/rejection';
 
 it('paints point classes and labels their breaks using the authored type or default quantile', () => {
   const [first, , third] = RAMP_COLORS;
@@ -206,21 +207,23 @@ describe.each(['features', 'points'])('map color on %s', (layer) => {
     'quantile',
     'threshold',
     undefined,
-  ])('ignores invalid or unordered bounds on the %s class scale', (type) => {
+  ])('ignores unordered bounds and rejects non-finite ones on the %s class scale', (type) => {
     const scale = { type, range: RAMP_COLORS };
     const expected = layoutFor(scale);
-    const invalid = [
+    const unordered = [
       { ...scale, domainMin: 10, domainMax: 5 },
       { ...scale, domainMin: 10, domainMax: 10 },
+    ];
+    const malformed = [
       { ...scale, domainMax: '50' },
       { ...scale, domainMin: -Infinity, domainMax: Infinity },
       { ...scale, domainMin: NaN, domainMax: NaN },
     ];
-    expect(invalid.map(errorsFor)).toEqual(invalid.map(() => []));
+    expect([...unordered, ...malformed].map(errorsFor)).toEqual([[], [], [], [], []]);
     const quantize = type === 'quantize' || (type === undefined && layer === 'features');
-    expect(invalid.map(layoutFor)).toEqual(
-      invalid.map((_, index) =>
-        quantize && index < 2
+    expect(unordered.map(layoutFor)).toEqual(
+      unordered.map(() =>
+        quantize
           ? {
               ...expected,
               warnings: [
@@ -231,6 +234,17 @@ describe.each(['features', 'points'])('map color on %s', (layer) => {
           : expected,
       ),
     );
+    expect(malformed.map((bounds) => mapCompileErrors(specWith(bounds), MAP_OPTIONS))).toEqual([
+      [`Expected number at ${path}/domainMax, got "50"`],
+      [
+        `Expected number at ${path}/domainMin, got -Infinity`,
+        `Expected number at ${path}/domainMax, got Infinity`,
+      ],
+      [
+        `Expected number at ${path}/domainMin, got NaN`,
+        `Expected number at ${path}/domainMax, got NaN`,
+      ],
+    ]);
   });
 
   it('applies one-sided bounds when centering quantize classes on a midpoint', () => {
@@ -240,15 +254,15 @@ describe.each(['features', 'points'])('map color on %s', (layer) => {
     expect(layoutFor(withBounds)).toEqual(layoutFor({ ...scale, domain: [-1000, 1000] }));
   });
 
-  it('uses the default palette for a malformed class range without a validation error', () => {
+  it('rejects a class range that is not an array and paints a mixed one with the default palette', () => {
     const scale = { type: 'quantile' };
-    const malformed = [
-      { ...scale, range: '#dddddd' },
-      { ...scale, range: ['#dddddd', 1] },
-    ];
-    expect(malformed.map(errorsFor)).toEqual([[], []]);
-    const expected = layoutFor(scale);
-    expect(malformed.map(layoutFor)).toEqual([expected, expected]);
+    const single = { ...scale, range: '#dddddd' };
+    const mixed = { ...scale, range: ['#dddddd', 1] };
+    expect([single, mixed].map(errorsFor)).toEqual([[], []]);
+    expect(mapCompileErrors(specWith(single), MAP_OPTIONS)).toEqual([
+      `Expected array at ${path}/range, got "#dddddd"`,
+    ]);
+    expect(layoutFor(mixed)).toEqual(layoutFor(scale));
   });
 
   it.each([

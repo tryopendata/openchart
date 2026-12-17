@@ -722,7 +722,10 @@ describe('tilemap numeric observations', () => {
           { state: 'TX', value: 0 },
           { state: 'NY', value: ' 20 ' },
         ],
-        encoding: { state: { field: 'state' }, value: { field: 'value' } },
+        encoding: {
+          state: { field: 'state', type: 'nominal' },
+          value: { field: 'value', type: 'quantitative' },
+        },
       },
       defaultOptions,
     );

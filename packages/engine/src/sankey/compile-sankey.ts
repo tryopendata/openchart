@@ -41,7 +41,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { compileKind } from '../compiler/kind';
 import { normalizeSankeySpec } from '../compiler/normalize';
 import { validateSankeySpec } from '../compiler/validation/sankey';
 import { finiteNumber } from '../data/finite-number';
@@ -249,17 +249,14 @@ const WRONG_TYPE =
  * @throws Error if spec is invalid or not a sankey type.
  */
 export function compileSankey(spec: unknown, options: CompileOptions): SankeyLayout {
-  // 1. Expand deprecated top-level sugar (valueFormat -> encoding.value.format)
-  // before validation, then validate + normalize via the shared compiler pipeline.
-  assertKindType(spec, SANKEY_KIND.type, WRONG_TYPE);
+  // 1. Check the authored spec, overrides included, before anything rewrites it. Then the
+  // active breakpoint's override block merges in, so semantic validation sees the spec as
+  // it applies at this width, and deprecated top-level sugar expands
+  // (valueFormat -> encoding.value.format).
   const sugarWarnings: string[] = [];
-  // The active breakpoint's override block merges in first, so everything
-  // after (validation included) sees the spec as it applies at this width.
-  const expandedSpec = expandTypedSpecSugar(
-    applySankeyOverride(spec, options.width),
-    sugarWarnings,
+  const { spec: sankeySpec, warnings } = compileKind(spec, SANKEY_KIND, WRONG_TYPE, (authored) =>
+    expandTypedSpecSugar(applySankeyOverride(authored, options.width), sugarWarnings),
   );
-  const { spec: sankeySpec, warnings } = compileKind(expandedSpec, SANKEY_KIND, WRONG_TYPE);
   emitSpecWarnings(
     [
       ...sugarWarnings,
@@ -273,7 +270,7 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   const resolvedValueFormat = sankeySpec.encoding.value.format;
 
   // Resolve watermark: explicit spec value wins, then options fallback, then default true.
-  const rawWatermark = spec.watermark;
+  const rawWatermark = (spec as Record<string, unknown>).watermark;
   const watermark = rawWatermark !== undefined ? sankeySpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
