@@ -1376,14 +1376,14 @@ export function createGeoMap(
       applyFocusDim(currentFocusIds);
     }
     look.rebind();
-    look.report(currentLayout);
+    look.report(currentLayout, true);
   }
 
   function resize(): void {
     if (destroyed) return;
     // If the entrance is playing, queue the resize for after it settles
     if (!entrance.admitResize()) return;
-    reflow(look.committed);
+    reflow(look.prepare(currentSpec));
   }
 
   /**
@@ -1395,7 +1395,7 @@ export function createGeoMap(
     const hovered = restyle ? captureHoveredMark() : undefined;
     const nextLayout = look.attempt((sinks) => compile(next, sinks));
     look.commit(next);
-    if (restyle) container.classList.toggle('oc-dark', next.darkMode);
+    container.classList.toggle('oc-dark', next.darkMode);
 
     // The initial ResizeObserver delivery can arrive after the first update.
     // Keep the flight if its viewport and destination still match.
@@ -1441,6 +1441,12 @@ export function createGeoMap(
   /** Restyle from an explicit or observed appearance change, then track the host again. */
   function restyle(next: Appearance<GeoMapSpec>, rebind: boolean): void {
     if (destroyed) return;
+    if (
+      next.options === look.committed.options &&
+      next.faces !== look.committed.faces &&
+      !entrance.admitResize()
+    )
+      return;
     reflow(next, true);
     if (rebind) look.rebind();
   }

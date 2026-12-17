@@ -68,6 +68,7 @@ export function createMountBinding<
   let instance: I | undefined;
   let accepted: Draft<S, U, T> | undefined;
   let held: Held<S, U> | undefined;
+  let failedReplacement: Draft<S, U, T> | undefined;
   let entered = false;
   const callbacks = createLatestCallbacks<C>();
 
@@ -146,15 +147,30 @@ export function createMountBinding<
     try {
       create(base);
     } catch (error) {
-      if (base !== draft || !accepted) throw error;
-      // Creation can reject a draft even after a successful structural preflight.
-      hold(draft);
-      try {
-        create({ ...accepted, structure: draft.structure });
-      } catch (restoreError) {
-        throw new AggregateError([error, restoreError], 'Mount replacement and recovery failed');
+      if (!accepted) throw error;
+      const previous = accepted;
+      const failures = [error];
+      // First try the accepted content under the requested structure. A held
+      // draft already tried that combination above.
+      if (base === draft) {
+        try {
+          create({ ...previous, structure: draft.structure });
+          hold(draft);
+        } catch (recoveryError) {
+          failures.push(recoveryError);
+        }
       }
-      throw error;
+      // If the structure itself failed, restore the complete working view.
+      if (!instance && !samePlainData(previous.structure, draft.structure)) {
+        try {
+          create(previous);
+          failedReplacement = snapshotDraft(draft);
+        } catch (restoreError) {
+          failures.push(restoreError);
+        }
+      }
+      if (failures.length === 1) throw error;
+      throw new AggregateError(failures, 'Mount replacement failed');
     }
     if (failed) throw failed.error;
     if (content === 'held') held = { ...held!, appearance: snapshotAppearance(draft.appearance) };
@@ -224,6 +240,14 @@ export function createMountBinding<
     sync(input) {
       callbacks.set(input.callbacks);
       const draft = readDraft(input);
+      if (
+        instance &&
+        failedReplacement &&
+        samePlainData(draft, failedReplacement) &&
+        sameMountAppearance(draft.appearance, failedReplacement.appearance)
+      )
+        return 'keep';
+      failedReplacement = undefined;
       release(draft);
       const content = classify(draft);
       // Returning to the accepted content forgets the rejection, so retyping it reports again.
@@ -242,7 +266,7 @@ export function createMountBinding<
     callback: callbacks.get,
     dispose() {
       teardown();
-      accepted = held = undefined;
+      failedReplacement = accepted = held = undefined;
       entered = false;
       callbacks.set(undefined);
     },

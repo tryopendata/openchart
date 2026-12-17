@@ -57,6 +57,7 @@ export interface FlowAppearance<S> {
     candidate: Appearance<S>,
     viewport: Viewport,
     run: (spec: S, options: FlowCompileOptions) => L,
+    authoredUpdate?: boolean,
   ): FlowCompilation<S, L>;
   /** Stop observing the host. Later calls to `compile` still work but never subscribe again. */
   dispose(): void;
@@ -92,12 +93,18 @@ export function createFlowAppearance<S extends { theme?: ThemeConfig }>(
   spec: S,
   options: AppearanceOptions,
   diagnostics: FlowDiagnosticOptions,
+  admitResize: () => boolean,
   onObserved: (candidate: Appearance<S>) => void,
 ): FlowAppearance<S> {
   let accepted = readAppearance(host, spec, options);
   let committed: Appearance<S> | undefined;
   let subscription: HostSubscription | undefined;
   let disposed = false;
+
+  function observe(next: Appearance<S>) {
+    // A late font is a resize. The lifecycle will sample again after the entrance.
+    if (next.faces === accepted.faces || admitResize()) onObserved(next);
+  }
 
   function commit(candidate: Appearance<S>, viewport: Viewport, deliver?: () => void) {
     const previous = committed;
@@ -112,7 +119,7 @@ export function createFlowAppearance<S extends { theme?: ThemeConfig }>(
     if (disposed) return;
     // The first accepted view starts the subscription; later commits drop stale queued samples.
     if (subscription) subscription.rebind();
-    else subscription = watchAppearance(host, () => accepted, onObserved);
+    else subscription = watchAppearance(host, () => accepted, observe);
   }
 
   return {
@@ -126,11 +133,11 @@ export function createFlowAppearance<S extends { theme?: ThemeConfig }>(
       if (disposed) return;
       const next = readAppearance(host, accepted.source, accepted.options, accepted);
       if (sameAppearance(accepted, next)) subscription?.rebind();
-      else onObserved(next);
+      else observe(next);
     },
-    compile(candidate, viewport, run) {
+    compile(candidate, viewport, run, authoredUpdate = false) {
       const held = holdDiagnostics(diagnostics);
-      const repeat = redrawsAppearance(candidate, committed);
+      const repeat = !authoredUpdate && redrawsAppearance(candidate, committed);
       const layout = run(candidate.spec, { ...candidate.compile, ...held.sinks });
       return {
         appearance: candidate,

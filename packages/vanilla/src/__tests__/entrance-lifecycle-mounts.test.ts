@@ -119,6 +119,7 @@ function stubReducedMotion(): void {
 // ---------------------------------------------------------------------------
 
 interface Instance {
+  refreshTheme(): void;
   hasEntered(): boolean;
   update(spec: never): void;
   resize(): void;
@@ -433,6 +434,43 @@ describe.each(cases)('$name entrance lifecycle', (c) => {
     expect(rootOf(container, c).classList.contains('oc-animate')).toBe(false);
     expect(fake.observedCount()).toBe(0);
     instance.destroy();
+  });
+
+  it('defers a newly loaded face and draws the latest publisher sample when the entrance settles', () => {
+    const previous = Object.getOwnPropertyDescriptor(document, 'fonts');
+    const faces = new Set<{ family: string; status: string }>();
+    Object.defineProperty(document, 'fonts', { configurable: true, value: faces });
+    const container = createContainer();
+    container.style.setProperty('--oc-title-size', '25px');
+    const spec = {
+      ...(c.initial() as object),
+      chrome: { title: 'Test' },
+      theme: { fonts: { family: 'News' } },
+    };
+    const title = () =>
+      c.name === 'table'
+        ? (rootOf(container, c) as HTMLElement).style.getPropertyValue('--oc-title-computed-size')
+        : container.querySelector<SVGElement>('.oc-title')?.style.fontSize;
+    let instance: Instance | undefined;
+    try {
+      instance = c.mount(container, spec);
+      fake.fire(container, 1, 400);
+      const animating = () => rootOf(container, c).classList.contains('oc-animate');
+      expect(animating()).toBe(true);
+      expect(title()).toBe('25px');
+      faces.add({ family: 'News', status: 'loaded' });
+      container.style.setProperty('--oc-title-size', '31px');
+      instance.refreshTheme();
+      expect(animating()).toBe(true);
+      expect(title()).toBe('25px');
+      vi.advanceTimersByTime(10_000);
+      expect(animating()).toBe(false);
+      expect(title()).toBe('31px');
+    } finally {
+      instance?.destroy();
+      if (previous) Object.defineProperty(document, 'fonts', previous);
+      else Reflect.deleteProperty(document, 'fonts');
+    }
   });
 
   it('defers a resize while the entrance plays and replays it once', () => {

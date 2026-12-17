@@ -278,6 +278,7 @@ export function createTileMap(
     spec,
     appearanceOptions(options),
     options ?? {},
+    () => entrance.admitResize(),
     (candidate) => render(compile(candidate)),
   );
   let renderGen = 0;
@@ -330,18 +331,24 @@ export function createTileMap(
   /** Compile a candidate at the current size; nothing commits until it is drawn. */
   function compile(
     candidate = look.prepare(look.accepted.source),
+    authoredUpdate = false,
   ): FlowCompilation<TileMapSpec, TileMapLayout> {
     const viewport = getContainerDimensions(candidate.spec);
-    return look.compile(candidate, viewport, (concrete, appearance) => {
-      const compileOpts: CompileOptions = {
-        ...viewport,
-        ...appearance,
-        watermark: options?.watermark,
-      };
-      return playback.isPlaybackSpec(concrete)
-        ? playback.compile(concrete, compileOpts)
-        : compileTileMap(concrete, compileOpts);
-    });
+    return look.compile(
+      candidate,
+      viewport,
+      (concrete, appearance) => {
+        const compileOpts: CompileOptions = {
+          ...viewport,
+          ...appearance,
+          watermark: options?.watermark,
+        };
+        return playback.isPlaybackSpec(concrete)
+          ? playback.compile(concrete, compileOpts)
+          : compileTileMap(concrete, compileOpts);
+      },
+      authoredUpdate,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -556,6 +563,7 @@ export function createTileMap(
     // resize/export calls intact.
     const next = compile(
       look.prepare(newSpec, appearanceOptions(updateOptions?.appearance, look.accepted.options)),
+      true,
     );
     const nextLayout = next.layout;
 

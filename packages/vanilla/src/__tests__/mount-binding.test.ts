@@ -101,9 +101,7 @@ function chartBinding(container: HTMLElement, options?: { validate?: boolean }) 
 }
 
 function title(container: HTMLElement): string | undefined {
-  return [...container.querySelectorAll('svg text')]
-    .map((node) => node.textContent ?? '')
-    .find((text) => text.startsWith('Title'));
+  return container.querySelector('.oc-title')?.textContent?.trim();
 }
 
 /** Fill per series, as drawn. A series outside the highlight is muted. */
@@ -337,8 +335,33 @@ describe('createMountBinding with a chart', () => {
       expect(() => binding.sync({ spec: bars('Changed'), structure: { rowHover: true } })).toThrow(
         expect.objectContaining({ errors: [new Error('Changed'), new Error('Original')] }),
       );
+      expect(title(container)).toBe('Original');
+      expect(binding.sync({ spec: bars('Changed'), structure: { rowHover: true } })).toBe('keep');
+      expect(title(container)).toBe('Original');
       binding.sync({ spec: bars('Title recovered') });
       expect(title(container)).toBe('Title recovered');
+    });
+
+    it('keeps a working structure after a rejected option change on a held draft', () => {
+      const container = createContainer();
+      const family = chartFamily(container);
+      const binding = createMountBinding({
+        ...family,
+        create(m) {
+          if (m.structure?.rowHover) throw new Error('Unsupported structure');
+          return family.create(m);
+        },
+      });
+      binding.sync({ spec: bars('Accepted') });
+      const draft = misspelled('Invalid');
+      expectInvalidSpec(() => binding.sync({ spec: draft }));
+      const changed = { spec: draft, structure: { rowHover: true } };
+      expect(() => binding.sync(changed)).toThrow('Unsupported structure');
+      expect(title(container)).toBe('Accepted');
+      expect(binding.sync(changed)).toBe('keep');
+      binding.sync({ spec: bars('Corrected') });
+      expect(title(container)).toBe('Corrected');
+      binding.dispose();
     });
 
     it('restores the view after a mount rejects recreation and retries only a corrected edit', () => {

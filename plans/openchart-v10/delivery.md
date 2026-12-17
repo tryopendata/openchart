@@ -533,4 +533,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. Pass invalid roots through to each family compiler before reading mount defaults. Remove Svelte's duplicate preflight for non-object roots. The integrated Svelte and lifecycle run passed 352 cases, including undefined inputs, auto-height maps, reuse after rejection, export and retry.
 
+- 8. Phase 7 recheck. Restore the prior working structure if a replacement cannot use the new options even on the accepted spec, then hold that rejected edit. Explicit same-object edits deliver diagnostics across both temporal and all three flow mounts. A font registration arriving during an entrance follows deferred resize across all six CSS mounts. Regression runs failed on the old behavior, including all six entrances with the guard removed. After restoration 587 passed and 4 skipped. The first integrated browser run passed 612 with 23 skips. Site lint, check, tests and build and the OpenStudio consumer passed.
+
 ## Follow-ups

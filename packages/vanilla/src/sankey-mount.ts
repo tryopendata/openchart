@@ -411,6 +411,7 @@ export function createSankey(
     spec,
     appearanceOptions(options),
     options ?? {},
+    () => entrance.admitResize(),
     (candidate) => render(compile(candidate)),
   );
   let renderGen = 0;
@@ -430,10 +431,15 @@ export function createSankey(
   /** Compile a candidate at the current size; nothing commits until it is drawn. */
   function compile(
     candidate = look.prepare(look.accepted.source),
+    authoredUpdate = false,
   ): FlowCompilation<SankeySpec, SankeyLayout> {
     const viewport = getContainerDimensions();
-    return look.compile(candidate, viewport, (concrete, appearance) =>
-      compileSankey(concrete, { ...viewport, ...appearance, watermark: options?.watermark }),
+    return look.compile(
+      candidate,
+      viewport,
+      (concrete, appearance) =>
+        compileSankey(concrete, { ...viewport, ...appearance, watermark: options?.watermark }),
+      authoredUpdate,
     );
   }
 
@@ -802,6 +808,7 @@ export function createSankey(
     // valid view, its appearance, interactions, and future resize/export calls intact.
     const next = compile(
       look.prepare(newSpec, appearanceOptions(updateOptions?.appearance, look.accepted.options)),
+      true,
     );
     const nextLayout = next.layout;
 
