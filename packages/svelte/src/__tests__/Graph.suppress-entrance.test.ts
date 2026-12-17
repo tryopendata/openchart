@@ -1,5 +1,5 @@
 /**
- * Svelte Graph wrapper: a theme recreation suppresses the entrance only when
+ * Svelte Graph wrapper: a structural recreation suppresses the entrance only when
  * the previous instance's entrance played.
  *
  * Renders the real vanilla graph. Whether the entrance played is read off the
@@ -58,26 +58,28 @@ async function renderGraph(props: Record<string, unknown>) {
   return result;
 }
 
-async function recreateDark(result: Awaited<ReturnType<typeof renderGraph>>): Promise<void> {
-  await result.rerender({ darkMode: 'force' });
-  await waitFor(() =>
-    expect(result.container.querySelector('.oc-graph-wrapper')?.classList.contains('oc-dark')).toBe(
-      true,
-    ),
-  );
+/** A structural prop change recreates the graph; theme changes restyle it in place. */
+async function recreate(result: Awaited<ReturnType<typeof renderGraph>>): Promise<void> {
+  const before = result.container.querySelector('canvas');
+  await result.rerender({ legend: false });
+  await waitFor(() => {
+    const now = result.container.querySelector('canvas');
+    expect(now).not.toBeNull();
+    expect(now).not.toBe(before);
+  });
 }
 
 describe('Graph suppressEntrance', () => {
-  it('a theme change after the entrance played recreates without replaying it', async () => {
+  it('a recreation after the entrance played does not replay it', async () => {
     const result = await renderGraph({ spec, darkMode: 'off' });
     const api = result.component as unknown as Api;
     expect(await playsEntrance(clock, () => api.getCamera().k)).toBe(true);
 
-    await recreateDark(result);
+    await recreate(result);
     expect(await playsEntrance(clock, () => api.getCamera().k, 2000)).toBe(false);
   });
 
-  it('a theme change while the entrance still waits to be seen replays it on the new graph', async () => {
+  it('a recreation while the entrance still waits to be seen replays it on the new graph', async () => {
     // Default trigger ('visible'), held by a fake observer the test drives.
     const observer = createFakeObserver();
     setObserverFactory(observer.factory);
@@ -88,7 +90,7 @@ describe('Graph suppressEntrance', () => {
     // Armed and unseen.
     expect(observer.observed.size).toBe(1);
 
-    await recreateDark(result);
+    await recreate(result);
     expect(await playsEntranceOnSeen(clock, observer, () => api.getCamera().k, 100)).toBe(true);
   });
 });

@@ -64,8 +64,9 @@ it.each(views)('$name keeps the view for a handled rejection and retries', ({ ki
   view.rerender(<View spec={bad} onInvalidSpec={handler} />);
   expect(problems).toEqual(['/locale']);
   expect(view.container.innerHTML).toEqual(before);
+  // An equivalent copy of the refused draft is the same rejection; it is not reported again.
   view.rerender(<View spec={{ ...bad }} onInvalidSpec={handler} />);
-  expect(problems).toEqual(['/locale', '/locale']);
+  expect(problems).toEqual(['/locale']);
   expect(view.container.innerHTML).toEqual(before);
   view.rerender(<View spec={fixture(kind, next)} onInvalidSpec={handler} />);
   expect(view.container.textContent).toContain(next);

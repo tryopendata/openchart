@@ -124,7 +124,6 @@ export { createChart, resolveInteractionMode } from './mount';
 export {
   type AcceptedMount,
   type BindableInstance,
-  type BindingCues,
   type CallbackRecord,
   createMountBinding,
   type MountAction,
@@ -132,7 +131,6 @@ export {
   type MountBindingInput,
   type MountCreation,
   type MountFamily,
-  type MountUpdate,
   type StableCallback,
 } from './mount-binding';
 export type { PlaybackController, PlaybackPeriod, PlaybackState } from './playback/types';

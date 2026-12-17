@@ -93,7 +93,7 @@ export { Chart } from './Chart';
 export type { ChartStoryHandle, ChartStoryProps } from './ChartStory';
 // Scrollytelling
 export { ChartStory } from './ChartStory';
-export type { DataTableProps } from './DataTable';
+export type { DataTableHandle, DataTableProps } from './DataTable';
 export { DataTable } from './DataTable';
 export type { GeoMapHandle, GeoMapProps } from './GeoMap';
 export { GeoMap } from './GeoMap';

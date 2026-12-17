@@ -63,16 +63,26 @@ describe('<Graph /> suppressEntrance', () => {
     expect(await playsEntrance(clock, () => ref.current!.getCamera().k)).toBe(true);
   });
 
-  it('a theme change recreates the graph without replaying the entrance', async () => {
+  it('a theme change restyles the graph in place without replaying the entrance', async () => {
     const ref = createRef<GraphHandle>();
     const { container, rerender } = render(<Graph ref={ref} spec={spec} darkMode="off" />);
     expect(await playsEntrance(clock, () => ref.current!.getCamera().k)).toBe(true);
     const first = wrapperEl(container);
 
     rerender(<Graph ref={ref} spec={spec} darkMode="force" />);
-    // Recreated: a new wrapper, now dark.
-    expect(wrapperEl(container)).not.toBe(first);
+    expect(wrapperEl(container)).toBe(first);
     expect(wrapperEl(container)?.classList.contains('oc-dark')).toBe(true);
+    expect(await playsEntrance(clock, () => ref.current!.getCamera().k, 2000)).toBe(false);
+  });
+
+  it('a structural change recreates the graph without replaying a played entrance', async () => {
+    const ref = createRef<GraphHandle>();
+    const { container, rerender } = render(<Graph ref={ref} spec={spec} legend />);
+    expect(await playsEntrance(clock, () => ref.current!.getCamera().k)).toBe(true);
+    const first = wrapperEl(container);
+
+    rerender(<Graph ref={ref} spec={spec} legend={false} />);
+    expect(wrapperEl(container)).not.toBe(first);
     expect(await playsEntrance(clock, () => ref.current!.getCamera().k, 2000)).toBe(false);
   });
 

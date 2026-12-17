@@ -271,9 +271,9 @@ Demo: bun run test -- adapter-appearance strict-update invalid-spec binding-sequ
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/react/ | contracts | | opus | running | deliver/openchart-v10-8a | React components and hooks |
-| b | M | packages/vue/ | contracts | | opus | running | deliver/openchart-v10-8b | Vue components and composables |
-| c | M | packages/svelte/ | contracts | | opus | running | deliver/openchart-v10-8c | Svelte components and stores |
+| a | M | packages/react/ | contracts | | opus | merged | deliver/openchart-v10-8a | React components and hooks |
+| b | M | packages/vue/ | contracts | | opus | merged | deliver/openchart-v10-8b | Vue components and composables |
+| c | M | packages/svelte/ | contracts | | opus | merged | deliver/openchart-v10-8c | Svelte components and stores |
 
 Phase 4 review requirements for the shared binding and each adapter. A held invalid draft must not replace the last committed spec during structural changes, a graph dimension edit, theme replacement or a generic Visualization family switch. React must route an invalid type discriminator to onInvalidSpec before selecting a new child. For each framework, apply appearance changes to the accepted Race when the rejected draft is unchanged, without replaying the rejected update. A single rejected combined update leaves both accepted inputs intact. Prove corrected retry, exported output and reader state. Test components and hooks, including useTable controlled sort, search, page and selected element updates without losing cell focus. The first three are release blockers.
 
@@ -518,5 +518,15 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 8. The pre-design Playwright run passed 139 of 160. Astra inspected the 21 pairs. Five dark hosts had lost their background after public tokens became inputs. Fix those wrappers with cssTokenDefault and supply fallbacks for nested dashboard references. Both card tests failed before the change. The 400 example checks now pass and all five dark backgrounds are restored. Four screenshots match their v9 baselines. Only title and footer rows differ in the heatmap table. Carry the two stranded title words and mobile lower-edge coverage into design review. No snapshots changed.
 
 - 8. Four stale wraps in the 36-case face trial reproduced with Inter as a fallback on both browser engines. WebKit emitted loading and resolved fonts.ready without emitting loadingdone. Refresh only when the active loaded faces change, and include already-loaded registrations on explicit refresh. Chromium and WebKit passed all 10 font probes. The 225 focused checks passed. A leaked listener failed the new teardown check, restored to 32 passing subscription cases.
+
+- 7 export review. Accepted the five fixes from 8665c766. Standalone files resolve explicit roles and fallbacks or refuse missing references with typed paths. Omitted leaves inherit committed values and GIFs skip pending root paint and fonts. Layered sequence bases still receive the existing unsupported-chart diagnostic before their theme could affect an image. Direct export with an unreadable getter next to a reference remained broken. Reproduced, projected the checked leaves, and shared the engine parser through the version-locked entry. All 235 focused cases and the build pass.
+
+- 8/a. React added the shared binding, preflight before family switches, controlled table and hook updates and handled rejection. Preserve the default React boundary when onInvalidSpec is absent. Remove diagnostic presence from structure before acceptance.
+
+- 8/b. Vue added deep post-flush binding, provider resolution, family-switch protection, handle forwarding and reactive controlled state. Keep diagnostic handler changes in place before acceptance.
+
+- 8/c. Svelte added tracked input reads, live warning sinks, typed preflight and accepted layout and reader synchronization. Exercise null roots at the vanilla boundary as well.
+
+- 8. Reviewed the adapter declaration changes and removed unused BindingCues and MountUpdate exports. The emitted declaration and publication checks pass 28 cases. In the packed app all three providers now supply 27px after the invalid local edit. The first transparent chart exposes the expected background diagnostic. A white surface keeps later comparisons specific to the changed inputs. Removing each provider or the WebGL refresh individually failed the test. The restored run passed.
 
 ## Follow-ups

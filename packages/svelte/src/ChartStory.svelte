@@ -19,6 +19,7 @@ import {
   createChartStory,
 } from '@opendata-ai/openchart-vanilla/story';
 import { onMount, type Snippet, untrack } from 'svelte';
+import { providedAppearance } from './binding/appearance.js';
 
 let {
   spec,
@@ -44,6 +45,7 @@ let sectionEl: HTMLElement;
 let mountEl: HTMLDivElement;
 const stepEls: Array<HTMLElement | null> = $state([]);
 let story: ChartStoryInstance | null = null;
+const appearanceOf = providedAppearance();
 
 onMount(() => {
   if (narrative.length !== steps.length) {
@@ -60,7 +62,8 @@ onMount(() => {
       triggerPosition: untrack(() => triggerPosition),
       cameraMode: untrack(() => cameraMode),
     },
-    untrack(() => mountOptions),
+    // The story reads its options once, so the provider theme is composed at creation.
+    untrack(() => ({ ...mountOptions, ...appearanceOf(mountOptions ?? {}) })),
   );
   story.setContainer(sectionEl);
   stepEls.forEach((el, i) => {

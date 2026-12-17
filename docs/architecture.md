@@ -211,7 +211,11 @@ Visual features are computed per-column based on the column config: heatmap buil
 
 ## Rendering strategy
 
-The vanilla adapter compiles a candidate layout before committing an update. Rejected chart, map, tile map, bar list, Sankey and table specifications leave the last valid view and its interactions usable. Cartesian charts reconcile compatible SVG scenes by stable mark keys; incompatible scenes and specialized renderers rebuild from their compiled layouts. This keeps the engine independent of DOM lifetime.
+The vanilla adapter compiles a candidate layout before committing an update. Rejected chart, graph, map, tile map, bar list, Sankey, race and table specifications leave the last valid view and its interactions usable. Cartesian charts reconcile compatible SVG scenes by stable mark keys; incompatible scenes and specialized renderers rebuild from their compiled layouts. This keeps the engine independent of DOM lifetime.
+
+React, Vue and Svelte pass the current props to `createMountBinding`. It compares them with a snapshot of the accepted inputs. A change to the spec and appearance travels in one update. A theme change alone restyles the instance. Changing a structural option such as the chart renderer requires a replacement, so the binding checks a new draft before teardown and carries forward the entrance state. A rejected draft remains on hold while callbacks and subsequent theme changes reach the accepted view.
+
+`composeMountTheme` checks the provider and component separately. A malformed component leaf leaves a valid provider value intact. The mounted view reports the issue with its original path after accepting the layout. React's optional `onInvalidSpec` handles spec rejection in place. Without it, the error follows React's error boundary behavior. Vue and Svelte use their native error channels.
 
 Line and area geometry can morph when point identity and path topology permit it. Paths with missing-observation breaks use an opacity crossfade of the canonical paths, including interrupted updates, so motion never connects absent evidence. Entrance completion releases the resize gate and replays any deferred resize. Motion is on by default for every spec type (`animation: false` opts out): the engine resolves an omitted `animation` to the default config, and entrances play when the chart is first seen rather than at mount. A resize cancels an in-flight update tween and snaps.
 

@@ -50,6 +50,7 @@ Drive real Ladle stories, including the pending table query cleared by Escape, m
 
 ### Phase 2: Compiler results and fixtures
 Scaffold: 706453f2
+Tag: openchart-test-quality-phase-2
 
 Depends on: phase 1
 Demo: `bun run test -- packages/engine packages/core examples && bun run test:scripts`.
@@ -117,6 +118,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | pending | | real render and export paths, isolated fixtures |
 | c | M | site/src/, site/vitest.config.ts | site/AGENTS.md | | opus | pending | | site behavior and saved links, review: lane |
 | d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | pending | | build coverage, isolated probes and discovery |
+| g | M | packages/react/src/__tests__/, packages/svelte/src/__tests__/, packages/vue/src/__tests__/ | v10 phase 8 | | opus | pending | | newly added adapter tests prove the binding through the public hooks |
 | e | M | packages/engine/src/compile/__tests__/headless-paint.test.ts, packages/engine/src/sequence/__tests__/sequence-paint.test.ts | headless color resolution | | opus | pending | | frame membership and resolved paints survive updates |
 | f | M | packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/layout-capacity.test.ts, packages/engine/src/sequence/__tests__/sequence-validation.test.ts | integrated label and sequence suites | | opus | pending | | observable label defaults, retained facets and rejection codes |
 
@@ -138,6 +140,10 @@ Split analytics by behavior. Consolidate copied demo checks. Remove internal mot
 #### Lane 3/d brief
 
 Split the build acceptance file by behavior, preserving actual built-page discovery including the alternate key and docs builds. Update vitest.build.config.ts to discover all the acceptance files. Check that source inventory still drives expected routes. The analytics and playground CSP cases currently build the same keyed site twice (build.test.ts:2213,2233). Share that keyed build across both cases with reliable cleanup on failure. Keep one explicit keyless result and consider using the docs probe with the key explicitly unset. Isolate the probes. Do not run competing Astro builds against one cache. Await happy-dom close rather than sleeping. Measure first, preserve configured-key and explicit keyless coverage even for local env files. Mutate a lost sitemap entry, missing analytics and incorrect code shipping without a key. Run the site build and compare collection with the original 100 declarations.
+
+#### Lane 3/g brief
+
+Check adapter tests v10 added after phase 1 in 3g-input.txt, including the harnesses. Svelte appearance and hook tests spy on creator functions to recover the latest instance. Use the actual public hook or retained view to observe changes, resize, pending edits, invalid updates and cleanup. Keep any necessary work budget only where it proves feedback or redundant work invisible in rendered results. Replace weak callbacks in React adapter-lifecycle and Vue bindings with full payloads, and verify the active instance delivers them after changes. Keep host measurement and real WebGL boundaries. Preserve v10's fallback and diagnostic rules, including the provider paths. Mutate stale callbacks, lost layout refresh and stale hook state. Check all three adapter suites and each changed case alone.
 
 #### Lane 3/e brief
 
@@ -264,5 +270,11 @@ The 2/f review found that chart.schema.json could accept categorical and the cre
 2/g Integrated b5dbb3a3. Of 103 candidates, 37 were strengthened and 66 retained with rationale. All 476 affected tests passed. Removing the symbol clamp and ignoring the column budget failed their cases. Reproduced a fourth row with maxRows 3 and assigned the overflow fix to 4/d. Kept the negative legacy-label check alongside exact endpoint, legend and warning checks to catch a reintroduction.
 
 2/i Verified the three input files against 74ceb3c5 before taking the two add/add outputs from 96d0b1d4. Restoring the missing gutter condition failed the overlay case. Confirmed visually at 330px that the final word wraps intact. All 1,306 integrated geo tests passed. The isolated run counted 1,361 because it still had the unsplit v10 cases alongside the new files. The 200px tile probes bar width only. Very narrow tiles can exceed the inset for unbreakable category text and active-value rows.
+
+Phase 2 tagged 427e7769. All six phase commands passed. Root Vitest reported 16,820 including three expected failures, plus six skips. The demo reported 12,162 passes and one expected failure, scripts 321 and dist 9. Compared discovery and expanded runs. All 23 changed or retired leaf titles since ac-landed are covered by the map, graph, playback and compiler audits or the upstream mount validation changes. All 40 map sizing and font browser checks passed. Generated files, boundaries and library bundle passed.
+
+The isolated e88e0cd4 control produced the same 17 screenshot failures out of 160, with byte-identical actual images in both runs. It exceeded the same ten tree-shaking budgets. Eight byte counts were identical. Static PNG increased by 20 bytes with the singular noun and createGeoMap shrank by six. No budgets or baselines updated. Recheck after v10 phase 8 and design integration.
+
+Phase 3 includes v10 binding tests that appeared after phase 1. Git reapplied the revised React controller test to Chart.sequence.test.tsx on the merge. Include new export tests and host font changes in the vanilla audit.
 
 ## Follow-ups

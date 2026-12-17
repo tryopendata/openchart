@@ -7,14 +7,10 @@
 -->
 <script lang="ts">
 import type { DarkMode, ThemeConfig, TileMapSpec } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  createTileMap,
-  type TileMapInstance,
-  type TileMapMountOptions,
-} from '@opendata-ai/openchart-vanilla';
-import { onMount, untrack } from 'svelte';
-import { getVizDarkMode, getVizTheme } from './context.js';
+import type { TileMapMountOptions } from '@opendata-ai/openchart-vanilla';
+import { providedAppearance } from './binding/appearance.js';
+import { bindMount } from './binding/mount.svelte.js';
+import { tileMapFamily } from './binding/tilemap.js';
 
 let {
   spec,
@@ -22,6 +18,8 @@ let {
   darkMode,
   ontileclick,
   ontilehover,
+  onWarn,
+  onDiagnostic,
   class: className,
   style,
 }: {
@@ -42,68 +40,30 @@ let {
       data: Record<string, unknown>;
     } | null,
   ) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: TileMapMountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: TileMapMountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance: TileMapInstance | null = null;
+const appearanceOf = providedAppearance();
 
-const ctxTheme = getVizTheme();
-const ctxDarkMode = getVizDarkMode();
+const mount = bindMount(
+  (latest) => tileMapFamily(latest, () => containerEl),
+  () => ({
+    spec,
+    appearance: appearanceOf({ theme, darkMode }),
+    callbacks: { onTileClick: ontileclick, onTileHover: ontilehover, onWarn, onDiagnostic },
+  }),
+);
 
-onMount(() => {
-  return () => {
-    instance?.destroy();
-    instance = null;
-  };
-});
-
-let prevSpec = '';
-
-// Effect 1: Mount/recreate tilemap on theme/darkMode changes.
-$effect(() => {
-  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
-  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
-  const currentSpec = untrack(() => spec);
-
-  instance?.destroy();
-
-  const options: TileMapMountOptions = {
-    theme: resolvedTheme,
-    darkMode: resolvedDarkMode,
-    onTileClick: (tile: {
-      stateCode: string;
-      stateName: string;
-      value: number | null;
-      data: Record<string, unknown>;
-    }) => untrack(() => ontileclick)?.(tile),
-    onTileHover: (
-      tile: {
-        stateCode: string;
-        stateName: string;
-        value: number | null;
-        data: Record<string, unknown>;
-      } | null,
-    ) => untrack(() => ontilehover)?.(tile),
-    autoResize: true,
-  };
-
-  instance = createTileMap(containerEl, currentSpec, options);
-  prevSpec = JSON.stringify(currentSpec);
-});
-
-// Effect 2: Update tilemap when spec changes (no destroy/recreate).
-$effect(() => {
-  const currentSpec = spec;
-  if (!instance) return;
-
-  const specString = JSON.stringify(currentSpec);
-  if (specString !== prevSpec) {
-    instance.update(currentSpec);
-    prevSpec = specString;
-  }
-});
+/** Re-read publisher CSS the tile map can't observe, keeping explicit theme props. */
+export function refreshTheme(): void {
+  mount.instance?.refreshTheme();
+}
 </script>
 
 <div

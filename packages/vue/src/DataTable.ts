@@ -1,30 +1,23 @@
 /**
- * DataTable component: Vue wrapper around the vanilla table adapter.
+ * DataTable component: Vue wrapper around the vanilla table mount.
  *
- * Mounts a table instance on render, updates when spec changes,
- * and cleans up on unmount. Supports both controlled and uncontrolled modes
- * for sort, search, and pagination state.
+ * The shared mount binding decides whether a prop change updates, restyles or recreates the
+ * table. Sort, search and page can be controlled through props and are applied in place.
  */
 
-import type { DarkMode, SortState, TableSpec, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  createTable,
-  type TableInstance,
-  type TableMountOptions,
-} from '@opendata-ai/openchart-vanilla';
-import {
-  type CSSProperties,
-  defineComponent,
-  h,
-  inject,
-  onMounted,
-  onUnmounted,
-  type PropType,
-  ref,
-  watch,
-} from 'vue';
-import { VizDarkModeKey, VizThemeKey } from './context';
+import type {
+  CompileOptions,
+  DarkMode,
+  SortState,
+  TableSpec,
+  ThemeConfig,
+} from '@opendata-ai/openchart-core';
+import type { TableState } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, defineComponent, h, type PropType, ref, watch } from 'vue';
+import { useMountAppearance } from './binding/appearance';
+import { diagnosticCallbacks, listensForDiagnostics } from './binding/diagnostics';
+import { tableFamily } from './binding/table-family';
+import { useMountBinding } from './binding/use-mount-binding';
 
 export interface DataTableProps {
   spec: TableSpec;
@@ -35,6 +28,10 @@ export interface DataTableProps {
   sort?: SortState | null;
   search?: string;
   page?: number;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: (message: string) => void;
+  /** Receives structured theme and compile diagnostics in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
 }
 
 export const DataTable = /* @__PURE__ */ defineComponent({
@@ -72,6 +69,11 @@ export const DataTable = /* @__PURE__ */ defineComponent({
       type: Number,
       default: undefined,
     },
+    onWarn: { type: Function as PropType<(message: string) => void>, default: undefined },
+    onDiagnostic: {
+      type: Function as PropType<CompileOptions['onDiagnostic']>,
+      default: undefined,
+    },
   },
   emits: {
     'row-click': (_row: Record<string, unknown>) => true,
@@ -79,96 +81,56 @@ export const DataTable = /* @__PURE__ */ defineComponent({
     'update:search': (_query: string) => true,
     'update:page': (_page: number) => true,
   },
-  setup(props, { emit }) {
+  setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
-    let instance: TableInstance | null = null;
-
-    // Inject theme/darkMode from provider as fallbacks
-    const contextTheme = inject(VizThemeKey, undefined);
-    const contextDarkMode = inject(VizDarkModeKey, undefined);
-
-    function resolveTheme(): ThemeConfig | undefined {
-      return mergeThemeConfig(contextTheme?.value, props.theme);
-    }
-
-    function resolveDarkMode(): DarkMode | undefined {
-      return props.darkMode ?? contextDarkMode?.value;
-    }
+    const appearance = useMountAppearance(() => props);
 
     function isControlled(): boolean {
       return props.sort !== undefined || props.search !== undefined || props.page !== undefined;
     }
 
-    let prevSpec = '';
+    function controlledState() {
+      return { sort: props.sort ?? null, search: props.search ?? '', page: props.page ?? 0 };
+    }
 
-    function mountTable() {
-      const container = containerRef.value;
-      if (!container) return;
+    const family = tableFamily(containerRef, () => ({
+      autoResize: true,
+      ...(isControlled() ? { externalState: controlledState() } : {}),
+    }));
 
-      const mountOptions: TableMountOptions = {
-        theme: resolveTheme(),
-        darkMode: resolveDarkMode(),
-        onRowClick: (row: Record<string, unknown>) => emit('row-click', row),
-        autoResize: true,
-        onStateChange: (state) => {
-          if (state.sort !== undefined) emit('update:sort', state.sort);
-          if (state.search !== undefined) emit('update:search', state.search);
-          if (state.page !== undefined) emit('update:page', state.page);
+    const { instance } = useMountBinding(family, {
+      container: containerRef,
+      deep: true,
+      read: () => ({
+        spec: props.spec,
+        appearance: appearance(),
+        structure: { diagnostics: listensForDiagnostics(props) },
+        callbacks: {
+          ...diagnosticCallbacks(props),
+          onRowClick: (row: Record<string, unknown>) => emit('row-click', row),
+          onStateChange: (state: TableState) => {
+            if (state.sort !== undefined) emit('update:sort', state.sort);
+            if (state.search !== undefined) emit('update:search', state.search);
+            if (state.page !== undefined) emit('update:page', state.page);
+          },
         },
-      };
-
-      if (isControlled()) {
-        mountOptions.externalState = {
-          sort: props.sort ?? null,
-          search: props.search ?? '',
-          page: props.page ?? 0,
-        };
-      }
-
-      instance = createTable(container, props.spec, mountOptions);
-      prevSpec = JSON.stringify(props.spec);
-    }
-
-    function destroyTable() {
-      instance?.destroy();
-      instance = null;
-      prevSpec = '';
-    }
-
-    onMounted(() => {
-      mountTable();
+      }),
     });
 
-    onUnmounted(() => {
-      destroyTable();
-    });
-
-    // Watch spec changes via JSON.stringify comparison (consistent with Chart/Graph)
-    watch([() => JSON.stringify(props.spec), () => props.spec], ([newVal]) => {
-      if (!instance) return;
-      if (newVal !== prevSpec) {
-        instance.update(props.spec);
-        prevSpec = newVal;
-      }
-    });
-
-    // Apply theme and dark mode changes in place
-    watch(
-      // Structural, so an inline theme object that is re-created each render does not re-apply.
-      [() => JSON.stringify(resolveTheme()), () => resolveDarkMode()],
-      () => {
-        instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() });
+    expose({
+      /** Resample publisher CSS without changing explicit appearance. */
+      refreshTheme(): void {
+        instance.value?.refreshTheme();
       },
-    );
+      get instance() {
+        return instance.value ?? null;
+      },
+    });
 
-    // Sync controlled state without remounting
+    // Controlled reader state applies in place, keeping the focused cell.
     watch([() => props.sort, () => props.search, () => props.page], () => {
-      if (!instance || !isControlled()) return;
-      instance.setState({
-        sort: props.sort ?? null,
-        search: props.search ?? '',
-        page: props.page ?? 0,
-      });
+      if (!instance.value || !isControlled()) return;
+      instance.value.setState(controlledState());
     });
 
     const rootClass = () => {
