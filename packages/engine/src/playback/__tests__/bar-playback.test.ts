@@ -300,10 +300,15 @@ describe('the Japan pyramid, 1950 to 2100', () => {
     const weight = narrow.frame.theme.fonts.weights.bold;
     const labelLeft = label.x - estimateTextWidth('2100', label.fontSize, weight);
     const labelBottom = label.y + label.fontSize * 0.8;
+    // Bars level with the label in some year, so the clearance check below has rows to check.
+    let barsBesideLabel = 0;
     for (let period = 0; period < narrow.periods.length; period++) {
       for (const { mark } of narrow.marksAt(period)) {
         if (mark.type !== 'rect') continue;
-        if (mark.y < labelBottom) expect(mark.x + mark.width).toBeLessThanOrEqual(labelLeft);
+        if (mark.y < labelBottom) {
+          barsBesideLabel++;
+          expect(mark.x + mark.width).toBeLessThanOrEqual(labelLeft);
+        }
         const value = mark.label;
         if (!value?.visible || value.style.textAnchor === 'end') continue;
         const { fontSize, fontWeight, dominantBaseline } = value.style;
@@ -315,6 +320,7 @@ describe('the Japan pyramid, 1950 to 2100', () => {
         );
       }
     }
+    expect(barsBesideLabel).toBeGreaterThan(0);
   });
 
   it('stacks the oldest group on top and the youngest at the bottom', () => {

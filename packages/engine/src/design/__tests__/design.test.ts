@@ -319,6 +319,7 @@ describe('design contracts', () => {
       category: 'category',
     });
     expect(result.recommendations[0].spec).toMatchObject({ data: spec.data });
+    expect(result.recommendations).toHaveLength(2);
     expect(result.recommendations.every((item) => item.tradeoff.length > 0)).toBe(true);
     expect(
       recommendCompositions([...spec.data, spec.data[0]], 'composition', {
