@@ -395,7 +395,10 @@ describe('stacked area endpoint labels', () => {
     const spec = { ...stacked(sources, 'Renewables'), frame: { left: 340 } };
     const narrow = compile(spec, 500);
     expect(narrow.endpointLabels).toBeUndefined();
-    expect(legendNames(narrow)).toEqual(sources);
+    // The legend starts at the 340px plot edge, so two rows of the 160px left
+    // hold three names and the chip; Renewables used to be drawn past the frame.
+    expect(legendNames(narrow)).toEqual(['Oil', 'Coal', 'Gas', '+1 more']);
+    expect(narrow.legend.bounds.x + narrow.legend.bounds.width).toBeLessThanOrEqual(500);
     expectColumn(compile({ ...spec, responsive: false }, 500), ['Renewables']);
   });
 

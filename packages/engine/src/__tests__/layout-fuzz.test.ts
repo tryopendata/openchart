@@ -294,40 +294,6 @@ function generateSpec(rand: () => number): {
 // Fuzz test
 // ---------------------------------------------------------------------------
 
-// Legend labels are measured and drawn at full length (legend/compute.ts and
-// vanilla's renderers/legend.ts), so an entry whose own label is wider than its
-// legend starts a row at the legend's left edge and runs past the legend's right
-// edge, and near the SVG edge past the viewport. Seed 42 shows both causes: the
-// 120px cap on right legends (case 53, 960x400) and bottom legends left a few
-// pixels wide by the 130px brand reserve at 280px (case 15). Only that geometry
-// is exempt: an entry in the middle of a row, any escape upward, downward or to
-// the left, and every other invariant still fail.
-function entriesOverflowingRight(layout: ChartLayout, height: number): Set<number> {
-  const exempt = new Set<number>();
-  const legend = layout.legend;
-  if (!('entryPositions' in legend) || !legend.entryPositions) return exempt;
-  const { bounds } = legend;
-  const rowHeight = legend.rowHeight ?? 16;
-  legend.entryPositions.forEach((entry, i) => {
-    const top = entry.y;
-    const bottom = entry.y + rowHeight;
-    const startsRow = Math.abs(entry.x - bounds.x) <= 0.5;
-    const insideLegend = top >= bounds.y - 0.5 && bottom <= bounds.y + bounds.height + 0.5;
-    const insideViewport = entry.x >= 0 && top >= 0 && bottom <= height;
-    const overflowsRight = entry.x + entry.width > bounds.x + bounds.width;
-    if (startsRow && insideLegend && insideViewport && overflowsRight) exempt.add(i);
-  });
-  return exempt;
-}
-
-function isExemptViolation(violation: string, exempt: Set<number>): boolean {
-  for (const i of exempt) {
-    if (violation.startsWith(`legend entry ${i} outside legend bounds:`)) return true;
-    if (violation.startsWith(`legend-entry-${i} outside SVG viewport:`)) return true;
-  }
-  return false;
-}
-
 function axisTickFills(layout: ChartLayout): string[] {
   return [layout.axes.x?.tickLabelStyle.fill, layout.axes.y?.tickLabelStyle.fill].filter(
     (fill): fill is string => fill !== undefined,
@@ -368,10 +334,8 @@ describe('layout fuzz', () => {
         }
       }
 
-      const exempt = entriesOverflowingRight(layout, height);
-      const violations = checkLayoutInvariants(layout, { svgWidth: width, svgHeight: height });
       expect(
-        violations.filter((v) => !isExemptViolation(v, exempt)),
+        checkLayoutInvariants(layout, { svgWidth: width, svgHeight: height }),
         context,
       ).toEqual([]);
     });

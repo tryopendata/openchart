@@ -5,8 +5,9 @@
  */
 
 import type { CategoricalLegendLayout, ChartSpec } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import { compileChart } from '@opendata-ai/openchart-engine';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
 import { renderLegend } from '../renderers/legend';
@@ -146,5 +147,166 @@ describe('fallback legend wrap', () => {
     const ys = drawnEntries(svg).map(([, , y]) => y);
     const first = legend.entryPositions![0].labelY;
     expect(ys).toEqual(legend.entryPositions?.map(({ row }) => first + row * 24));
+  });
+});
+
+describe('names wider than their room', () => {
+  const SERIES = [
+    'Información demográfica',
+    'Renseignements généraux',
+    'Données économiques',
+    'Sales Q1',
+    'United Kingdom Economic Growth Summary',
+    'Federal Republic of Germany Statistics',
+  ];
+  const barSpec = (legend: ChartSpec['legend']): ChartSpec => ({
+    mark: 'bar',
+    data: ['North', 'South', 'East'].flatMap((name, i) =>
+      SERIES.map((series, k) => ({ name, value: 10 + i + k, series })),
+    ),
+    encoding: {
+      x: { field: 'value', type: 'quantitative' },
+      y: { field: 'name', type: 'nominal' },
+      color: { field: 'series', type: 'nominal' },
+    },
+    legend,
+  });
+
+  /** Name, accessible name, drawn text, hover title and drawn text end of every entry. */
+  function shown(root: Element) {
+    return [...root.querySelectorAll('.oc-legend-entry')].map((entry) => {
+      const text = entry.querySelector('text') as SVGTextElement;
+      const drawn = text.firstChild?.nodeValue ?? '';
+      return {
+        name: entry.getAttribute('data-legend-label'),
+        aria: entry.getAttribute('aria-label'),
+        drawn,
+        title: text.querySelector('title')?.textContent ?? null,
+        end: Number(text.getAttribute('x')) + estimateTextWidth(drawn, 12, 400),
+      };
+    });
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it.each([
+    'right',
+    'bottom-right',
+  ] as const)('shortens names past the %s column and keeps each full name for hover and aria', (position) => {
+    const layout = compileChart(barSpec({ position }), { width: 960, height: 400 });
+    const { bounds } = layout.legend as CategoricalLegendLayout;
+    const entries = shown(renderChartSVG(layout, document.createElement('div')));
+    expect(entries.map((entry) => entry.name)).toEqual(SERIES);
+    expect(entries.map((entry) => entry.aria)).toEqual(SERIES.map((name) => `${name}: visible`));
+    // Sales Q1 fits the 120px column and is drawn whole, with no title.
+    expect(entries[3]).toMatchObject({ drawn: 'Sales Q1', title: null });
+    for (const entry of entries.filter((_, i) => i !== 3)) {
+      expect(entry.drawn).toMatch(/…$/);
+      expect(entry.name?.startsWith(entry.drawn.slice(0, -1).trimEnd())).toBe(true);
+      expect(entry.drawn.length).toBeGreaterThan(8);
+      expect(entry.title).toBe(entry.name);
+    }
+    for (const entry of entries) expect(entry.end).toBeLessThanOrEqual(bounds.x + bounds.width);
+    expect(new Set(entries.map((entry) => entry.drawn)).size).toBe(SERIES.length);
+  });
+
+  it('draws names that fit their row whole, without a title', () => {
+    const layout = compileChart(barSpec({ position: 'top' }), { width: 960, height: 400 });
+    const entries = shown(renderChartSVG(layout, document.createElement('div')));
+    expect(entries.map((entry) => [entry.drawn, entry.title])).toEqual(
+      SERIES.map((name) => [name, null]),
+    );
+  });
+
+  it('shortens the one kept name beside the chip for maxRows: 1', () => {
+    const names = [
+      'Organization for Economic Cooperation and Development average',
+      ...COUNTRIES.slice(0, 5),
+    ];
+    const layout = compileChart(
+      {
+        ...lineSpec({ position: 'top', maxRows: 1 }),
+        data: names.flatMap((country, i) => [
+          { date: '2020-01-01', value: 10 + i, country },
+          { date: '2021-01-01', value: 20 + i, country },
+        ]),
+      },
+      { width: 330, height: 400 },
+    );
+    const svg = renderChartSVG(layout, document.createElement('div'));
+    const entries = shown(svg);
+    expect(entries.map((entry) => [entry.name, entry.title])).toEqual([
+      [names[0], names[0]],
+      ['+5 more', null],
+    ]);
+    expect(entries[0].drawn).toMatch(/^Organization for Economic .+…$/);
+    const ys = drawnEntries(svg.querySelector('.oc-legend') as Element).map(([, , y]) => y);
+    expect(new Set(ys).size).toBe(1);
+    const chipX = (layout.legend as CategoricalLegendLayout).entryPositions?.[1]?.x ?? 0;
+    expect(entries[0].end).toBeLessThanOrEqual(chipX - 10);
+    // The click target ends with the drawn name, short of the chip.
+    const hit = svg.querySelector('.oc-legend-entry .oc-legend-hit') as Element;
+    expect(Number(hit.getAttribute('x')) + Number(hit.getAttribute('width'))).toBeLessThan(chipX);
+  });
+
+  it('fits a multiline series name as one SVG line and keeps its original identity', () => {
+    const name = 'United Kingdom\nEnergy demand';
+    const layout = compileChart(
+      {
+        mark: 'area',
+        data: ['2024', '2025'].flatMap((year) =>
+          [name, 'Sales'].map((series, i) => ({ year, series, value: i + 1 })),
+        ),
+        encoding: {
+          x: { field: 'year', type: 'ordinal' },
+          y: { field: 'value', type: 'quantitative', stack: 'zero' },
+          color: { field: 'series', type: 'nominal' },
+        },
+        legend: { position: 'right' },
+      },
+      { width: 960, height: 400 },
+    );
+    const entries = shown(renderChartSVG(layout, document.createElement('div')));
+    expect(entries.map(({ name, drawn, title, aria }) => ({ name, drawn, title, aria }))).toEqual([
+      { name, drawn: 'United Kingdom…', title: name, aria: `${name}: visible` },
+      { name: 'Sales', drawn: 'Sales', title: null, aria: 'Sales: visible' },
+    ]);
+  });
+
+  it('fits names with the measure the layout was sized with', () => {
+    // A face a quarter wider than the estimate: the column must hold its text.
+    const measureText = (text: string, size: number, weight?: number) => ({
+      width: estimateTextWidth(text, size, weight) * 1.25,
+      height: size,
+    });
+    const layout = compileChart(barSpec({ position: 'right' }), {
+      width: 960,
+      height: 400,
+      measureText,
+    });
+    const { bounds } = layout.legend as CategoricalLegendLayout;
+    const entries = shown(renderChartSVG(layout, document.createElement('div')));
+    expect(entries.map((entry) => entry.title)).toEqual(
+      SERIES.map((name, i) => (i === 3 ? null : name)),
+    );
+    for (const entry of entries) {
+      const x = entry.end - estimateTextWidth(entry.drawn, 12, 400);
+      expect(x + measureText(entry.drawn, 12).width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    }
+  });
+
+  it('toggles the full series when a shortened entry is clicked', () => {
+    const onLegendToggle = vi.fn();
+    createChart(createContainer(960, 400), barSpec({ position: 'right' }), { onLegendToggle });
+    const name = SERIES[4];
+    const entry = () => document.querySelector(`.oc-legend [data-legend-label="${name}"]`);
+    expect(shown(document.body)[4].drawn).toMatch(/…$/);
+    entry()?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onLegendToggle).toHaveBeenLastCalledWith(name, false);
+    expect(entry()?.getAttribute('aria-pressed')).toBe('false');
+    expect(entry()?.getAttribute('aria-label')).toBe(`${name}: hidden`);
+    expect(entry()?.querySelector('title')?.textContent).toBe(name);
   });
 });

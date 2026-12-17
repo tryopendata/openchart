@@ -141,9 +141,18 @@ describe('legend row limit', () => {
     });
   });
 
-  it('keeps one entry when even the first name and the chip cannot share a row', () => {
-    // A 200px area is compact: a 196px row with 10px gaps fits one name alone.
+  it('shortens the one kept name so it shares the row with the chip', () => {
+    // A 200px area is compact: a 196px row with 10px gaps fits one name alone,
+    // so the name is measured at the room the chip leaves it.
     expect(rows(legendFor({ maxRows: 1 }, 200))).toEqual({
+      entries: [...shown(1, () => 0), ['+7 more', true, 0]],
+      height: 16 + 4,
+    });
+  });
+
+  it('keeps one entry when even a shortened first name and the chip cannot share a row', () => {
+    // At 150px the chip would leave the name less than four ems.
+    expect(rows(legendFor({ maxRows: 1 }, 150))).toEqual({
       entries: [...shown(1, () => 0), ['+7 more', true, 1]],
       height: 2 * 16 + 4,
     });
