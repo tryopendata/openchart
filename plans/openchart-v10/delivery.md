@@ -219,6 +219,7 @@ Use the signatures in packages/vanilla/src/theme/contract.ts, host.ts, subscript
 - d tests: bun run test -- table-appearance table-mount table-export lifecycle-contracts strict-update. Break sort preservation, theme removal and export forwarding individually. Current and initial exports must retain the same accepted host snapshot until refresh.
 ### Phase 7: Carry appearance through all mounts and exports
 Scaffold: ed398b29f409e5fdc828f6854cffe9e2d37c1691
+Tag: openchart-v10-phase-7
 
 Depends on: phase 6
 Demo: bun run test -- publisher-families settled-export mount-binding
@@ -265,7 +266,7 @@ Implement the browser paint sample in theme/paint.ts using engine/internal norma
 ### Phase 8: Unify adapter updates and preserve interaction state
 
 Depends on: phase 7
-Demo: verify unify adapter updates and preserve interaction state with the linked verification matrix.
+Demo: bun run test -- adapter-appearance strict-update invalid-spec binding-sequence
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -274,6 +275,30 @@ Demo: verify unify adapter updates and preserve interaction state with the linke
 | c | M | packages/svelte/ | contracts | | opus | pending | | Svelte components and stores |
 
 Phase 4 review requirements for the shared binding and each adapter. A held invalid draft must not replace the last committed spec during structural changes, a graph dimension edit, theme replacement or a generic Visualization family switch. React must route an invalid type discriminator to onInvalidSpec before selecting a new child. For each framework, apply appearance changes to the accepted Race when the rejected draft is unchanged, without replaying the rejected update. A single rejected combined update leaves both accepted inputs intact. Prove corrected retry, exported output and reader state. Test components and hooks, including useTable controlled sort, search, page and selected element updates without losing cell focus. The first three are release blockers.
+
+#### Shared adapter contract
+
+Use vanilla's public createMountBinding, composeMountTheme and their types. The binding owns accepted inputs, retry, equality, cue clears, stable callbacks, entrance handoff and choosing between update, setTheme and recreation. Use one synchronization effect or watcher for those inputs per instance. Keep imperative reader interactions and subscriptions in their framework. Clean up on teardown. Keep rendering in vanilla. Remove duplicate JSON keys and lifecycle decisions. Use the same framework-local logic for hooks and components that mount the same family. Respect strict initialization, server rendering, component types, supported generic rows and tree shaking.
+
+Apply this to Chart, DataTable, Graph, Sankey, BarList, TileMap, GeoMap and Race, including alternate mount paths. Preflight a changed spec before structural teardown with the corresponding typed engine compiler or preparation function, using silent sinks. Avoid importing validateSpec into specialized components. Use structureOf for graph dimensions. Cover Visualization before switching children, including a malformed discriminator, without imposing generic dispatch on a single-family bundle. For the same family forward drafts to the mounted child. Avoid committing a refused draft when switching the family. Invalid inputs must have the existing framework error channel. Do not hide other failures. Protect against null roots and nested misspellings. Keep state through rejected changes, callbacks, providers and replacement, including chart reader/selection, maps, graph dimensions and Race time. Use the accepted spec for reader synchronization.
+
+Pass composeMountTheme(nearestProvider, local) as the explicit theme at the binding boundary, with local mode before provider mode. Keep the composed object intact so issue paths survive. Test malformed provider and component leaves exposing the next valid value. Support onDiagnostic and onWarn, including late handler changes and warning fallback when no structured handler is installed. Preserve existing callback conventions. Pass the current callbacks even if absent on first render. Keep public handles useful for refreshTheme. Make atomic updates when spec and appearance both change. If just the theme changes while a rejected draft is held, restyle the accepted instance without reporting the same rejection again.
+
+Chart cues include highlight and the opaque sequence binding (normalize sequence removal to null). Undefined highlight releases control, null clears once. Keep revision, interactions, deferred rendering, reader events, edit events and controlled state in step. Pass suppressEntrance from the binding to every mount with an entrance when recreating (all except Race, which has initialState). Read graph dimensions safely from an unvalidated draft. Test both a waiting and a completed entrance, an equivalent companion that must keep its step and a changed companion. Publish committed useChart layouts through onLayoutChange, reading the initial layout once, avoiding feedback or stale mounts. Test resize, font load, CSS refresh, explicit restyle and rejected changes. Keep reader state and controlled table options out of the structural keys.
+
+Write behavioral tests covering all eight families in each framework, including equivalent inline themes, changed provider, a rejected combined edit and retry, held draft plus independent restyle, retained focus or equivalent reader state, actual output and supported exports. Cover the hooks. Keep existing behavior assertions. Replace brittle call-count checks with rendered output when applying the new protocol. Break combined appearance forwarding, fallback, callback freshness, held-draft handling, layout publication, focus and entrance handoff independently, observe failing cases and restore. Use bun run typecheck, bun run lint and the framework's package tests. Before promotion, the landing branch checks which binding symbols the adapters import or expose in declarations, then removes unused plumbing and its approvals from the vanilla root. The landing branch owns all shared code, public inventory, budgets, docs and cross-framework gates.
+
+#### Lane a brief
+
+Apply the shared adapter contract throughout packages/react including useChart, useGraph, useTable, Visualization, providers and the ChartStory path where relevant. Preserve explicit onInvalidSpec handling and default React error boundaries. Cover StrictMode, ref freshness, controlled table search, sorting, paging and selection without resetting focus. Demonstrate that changing a BarList type to barlis under Visualization reaches onInvalidSpec and the bars remain. Verify a late onReveal, valid retry after a rejected structural update and the last good SVG. Run bun run test -- packages/react/src.
+
+#### Lane b brief
+
+Apply the shared adapter contract throughout packages/vue including useChart, useGraph, useTable, Visualization, providers and the ChartStory path where relevant. Preserve Vue error handling, exposed getters, emitted events, in-place edits and post-flush host styles. Align highlight release and null clear. Demonstrate the composable layout updates after direct instance resize and setTheme. Run bun run test -- packages/vue/src.
+
+#### Lane c brief
+
+Apply the shared adapter contract throughout packages/svelte including useChart, useGraph, useTable, Visualization, providers and the ChartStory path where relevant. Preserve Svelte errors, handles and subscriptions, server rendering and in-place reactive edits. Avoid stale closures, removing dependencies under untrack and state loops on layout notifications. Keep emitted package types working through svelte-package. Run bun run test -- packages/svelte/src.
 
 ### Phase 9: Choose and implement the publication design
 
@@ -478,5 +503,9 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 7. Landed the Race progress correction from Astra b69726bc after seeing the two failing cases, then 714 passing tests. The scrubber inherits neutral ink and honors publisher overrides. The period and grid fitting in the same commit intentionally changes six frozen static cases, so merge b69726bc at the phase 9 design scaffold after the adapter equivalence gate. Reviewed the 330px before and after. At 881 sampled positions per width and mode, minimum Brazil clearance rises to 22.20px, with no overlapping tick labels. Evidence in /private/tmp/oc10/race-readability. Palette A is the leading candidate on the phase 9 trial, subject to testing live color adjustments and longer palettes.
 
 - 7 budget review. All eleven ceiling changes independently verified, with no avoidable major payload. Split the source attribution between host observation and probes. Retained both phases of chart API rationale. Phase 8 will prune binding symbols without a consumer before promotion. A deliberate live Sankey import tripped each of three new host-only exclusions on each of the three standalone entries. The unmodified gate passed.
+
+- 7. All ten checks passed again in the detached checkout, including 16,623 passing unit tests, three expected failures and six skips. The browser sweep passed 599 with 23 skips and one interrupted navigation. That mobile y title passed three independent reruns. All 109 demo checks passed.
+
+- 8. Phase 7 lifecycle review. Reproduced lost views on creation failure and missing entrance handoff in table, Sankey, bar list, tile and geo map. Restore the accepted spec on failure, hold the draft and surface both errors if recovery fails. Preflight structural replacements only. Race uses playback state and has no entrance lifecycle. Five suites pass 144 cases, four skips. Removing either handoff, recovery or the original error fails the new checks. Remaining review work on warnings, refresh and export refusal stays with the landing branch.
 
 ## Follow-ups
