@@ -14,7 +14,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { getBreakpoint, resolveChromeEconomy } from '@opendata-ai/openchart-core';
 import { mirrorSidesWarning } from '../charts/bar/mirror-sides';
-import { assertChartFamily, compileChartFamily } from '../compiler/chart-kind';
+import { assertChartInput, normalizeCheckedChart } from '../compiler/chart-kind';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { validatePreparedLabelPlacement } from '../compiler/validation/label-placement';
 import { runTransforms } from '../transforms';
@@ -30,7 +30,7 @@ import {
   watermarkResolver,
 } from './display-defaults';
 import type { InternalCompileOptions } from './internal-options';
-import { emitSpecWarnings, expandSpecSugar } from './spec-sugar';
+import { emitSpecWarnings, expandCheckedSpecSugar } from './spec-sugar';
 
 /** A chart spec resolved up to (but not including) theme and layout. */
 export interface PreparedChart {
@@ -81,34 +81,50 @@ function warnOnTransformedMirrorSides(
   if (warning) emitSpecWarnings([warning], onWarn);
 }
 
+/**
+ * Prepare an authored chart or layer document: validate it as written, then expand and
+ * normalize it. Public entry points and direct callers with authored input use this.
+ *
+ * @throws {Error} The wrong-compiler error for another typed family, or "Invalid spec:" with
+ *   one line per authored or semantic error.
+ */
 export function prepareChartSpec(
   spec: unknown,
   optionsInput: InternalCompileOptions,
 ): PreparedChart {
-  assertChartFamily(spec);
+  assertChartInput(spec);
+  return prepareCheckedChart(spec, optionsInput);
+}
+
+/**
+ * Prepare a chart whose authored input already passed `assertChartInput` at a public
+ * boundary, or a spec the engine derived from one: a layer leaf, a playback envelope or a
+ * replanned pie. It is not validated again.
+ */
+export function prepareCheckedChart(
+  spec: unknown,
+  optionsInput: InternalCompileOptions,
+): PreparedChart {
   // Expand VL-idiom and encoding-level sugar (data {values}, top-level title,
   // sort-by-value, value defs, scheme names, theta, bin/timeUnit, ...) before
   // validation + normalization, surfacing any deprecation warnings.
   const sugarWarnings: string[] = [];
-  const expandedSpec =
-    spec && typeof spec === 'object' && !Array.isArray(spec)
-      ? expandSpecSugar(spec as Record<string, unknown>, sugarWarnings, false)
-      : spec;
+  const expandedSpec = expandCheckedSpecSugar(spec as Record<string, unknown>, sugarWarnings);
 
   // Top-level width/height are fixed-size overrides (VL alignment): the
   // authored size wins over the container-derived compile options.
   const options = applySpecSize(expandedSpec, optionsInput);
 
-  // Validate + normalize. Normalize-stage warnings (type mismatches,
+  // Normalize. Normalize-stage warnings (type mismatches,
   // beeswarm point budget, sparkline mark advice) surface through the same
   // console channel as the sugar warnings. Emit both together in one call so
   // dedup spans the whole compile: a message produced by both a sugar pass and
   // a normalize pass prints once, not once per stage.
-  const { spec: normalized, warnings: normalizeWarnings } = compileChartFamily(expandedSpec);
+  const { spec: normalized, warnings: normalizeWarnings } = normalizeCheckedChart(expandedSpec);
   emitSpecWarnings([...sugarWarnings, ...normalizeWarnings], options.onWarn);
 
   let chartSpec = normalized;
-  const rawSpec = expandedSpec as Record<string, unknown>;
+  const rawSpec = expandedSpec;
 
   // Host mount/compile options override authored spec values.
   let watermark =

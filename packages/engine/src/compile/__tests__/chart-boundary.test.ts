@@ -89,9 +89,14 @@ describe('chart preparation rejects other typed families', () => {
     );
   });
 
-  it('compiles a chart whose type names no other family', () => {
-    const prepared = prepareChartSpec({ type: 'chart', mark: 'bar', data, encoding }, size);
-    expect(prepared.chartSpec.markType).toBe('bar');
+  it('rejects an explicit chart type, which charts never declare, and compiles without it', () => {
+    const typed = { type: 'chart', mark: 'bar', data, encoding };
+    const line = '/type: Unknown field "type" at the top level';
+    expect(preparedError(typed)).toEqual(['Invalid spec:', line]);
+    expect(invalidSpecError(validateSpec(typed).errors).message).toBe(`Invalid spec:\n${line}`);
+    // The v10 migration drops the key; what remains is an ordinary bar chart.
+    const { type: _dropped, ...migrated } = typed;
+    expect(prepareChartSpec(migrated, size).chartSpec.markType).toBe('bar');
   });
 });
 

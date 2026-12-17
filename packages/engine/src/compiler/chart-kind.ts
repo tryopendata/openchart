@@ -5,16 +5,19 @@
  */
 
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import { checkChart, checkLayer } from './authored';
 import { normalizeChartFamilySpec, warnAboutAnnotationIds } from './normalize';
 import { specFamily, wrongChartFamilyError } from './spec-family';
-import type { NormalizedChartSpec } from './types';
-import { validateChartFamilySpec } from './validation/chart-family';
+import type { NormalizedChartSpec, ValidationError } from './types';
+import { chartDispatchDiagnostics } from './validation/chart-family';
 import {
   collectAuthoredSpecErrors,
   invalidSpecError,
   isSpecObject,
   nonObjectSpecError,
 } from './validation/collect';
+import { explainChartInput } from './validation/raw-chart';
+import { preferTargeted, structuralErrors } from './validation/structural';
 
 /**
  * Reject a spec object that names another typed family. Call it before sugar
@@ -31,26 +34,65 @@ export function assertChartFamily(spec: unknown): void {
 }
 
 /**
- * Validate and normalize a chart or layer spec after sugar expansion.
- *
- * @throws {Error} The wrong-compiler error for another typed family, or
- *   "Invalid spec:" with one line per validation error.
+ * Errors in an authored chart or layer document before any shorthand expansion: its grammar,
+ * retired fields, mark options, and the targeted mark and layer dispatch errors.
  */
-export function compileChartFamily(spec: unknown): {
+function chartInputErrors(
+  spec: Record<string, unknown>,
+  family: 'chart' | 'layer',
+): ValidationError[] {
+  const check = family === 'layer' ? checkLayer : checkChart;
+  const explain = (raw: Record<string, unknown>) => explainChartInput(raw, family);
+  return preferTargeted(
+    structuralErrors(spec, check, explain),
+    chartDispatchDiagnostics(spec, family),
+  );
+}
+
+/**
+ * Every error validateSpec reports for an authored chart or layer document: its grammar and
+ * targeted input errors merged with the semantic rules, all at authored JSON Pointers. The
+ * semantic rules read the raw document with data wrappers opened, so a field that sugar later
+ * moves is still reported where it was written.
+ */
+export function authoredChartErrors(
+  spec: Record<string, unknown>,
+  family: 'chart' | 'layer',
+): ValidationError[] {
+  const inputErrors = chartInputErrors(spec, family);
+  return inputErrors.length ? inputErrors : explainChartInput(spec, family);
+}
+
+/**
+ * Reject an authored chart or layer document before sugar can discard or rewrite a field. This
+ * is the only validation a chart compile runs: specs derived from a checked document (layer
+ * leaves, playback envelopes, facet panels) are normalized without another pass.
+ *
+ * @throws {Error} "Invalid spec:" for a non-object or with one line per authored error, including
+ *   the unsupported-shape error for an object that names no family; the wrong-compiler error for
+ *   another typed family.
+ */
+export function assertChartInput(spec: unknown): asserts spec is Record<string, unknown> {
+  if (!isSpecObject(spec)) throw invalidSpecError([nonObjectSpecError()]);
+  assertChartFamily(spec);
+  const family = specFamily(spec);
+  const errors =
+    family === 'chart' || family === 'layer'
+      ? authoredChartErrors(spec, family)
+      : collectAuthoredSpecErrors(spec, undefined, () => undefined);
+  if (errors.length) throw invalidSpecError(errors);
+}
+
+/**
+ * Normalize a chart or layer spec that `assertChartInput` already accepted, after sugar
+ * expansion, or one the engine derived from such a spec.
+ */
+export function normalizeCheckedChart(spec: Record<string, unknown>): {
   spec: NormalizedChartSpec;
   warnings: string[];
 } {
-  if (!isSpecObject(spec)) throw invalidSpecError([nonObjectSpecError()]);
-  assertChartFamily(spec);
-  const family = specFamily(spec) as 'chart' | 'layer' | undefined;
-  const errors = collectAuthoredSpecErrors(spec, family, (obj, bodyErrors) =>
-    validateChartFamilySpec(obj, family as 'chart' | 'layer', bodyErrors),
-  );
-  if (errors.length) throw invalidSpecError(errors);
-
   const warnings: string[] = [];
   warnAboutAnnotationIds(spec.annotations, warnings);
-  // The family check and validation establish the authored type.
   return {
     spec: normalizeChartFamilySpec(spec as unknown as ChartSpec | LayerSpec, warnings),
     warnings,

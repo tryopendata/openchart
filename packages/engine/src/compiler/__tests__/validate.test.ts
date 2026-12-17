@@ -936,16 +936,23 @@ describe('animation.update.maxMarks validation', () => {
     expect(maxMarksErrors(specWith({ maxMarks: 1 }))).toHaveLength(0);
   });
 
-  it('does not flag maxMarks on a graph spec (GraphAnimationSpec has no such field)', () => {
-    // Graph carries GraphAnimationSpec, and the generated JSON schema rejects
-    // maxMarks there outright. Emitting a "must be >= 1" error would imply the
-    // field is otherwise legal on a graph, contradicting the schema.
+  it('rejects maxMarks on a graph spec as an unknown field, not as a bad count', () => {
+    // Graph carries GraphAnimationSpec, which has no maxMarks. A "must be >= 1" error would
+    // imply the field is otherwise legal on a graph.
     const graph = {
       type: 'graph',
-      data: { nodes: [{ id: 'a' }, { id: 'b' }], links: [{ source: 'a', target: 'b' }] },
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ source: 'a', target: 'b' }],
       animation: { update: { maxMarks: -5 } },
     };
-    expect(maxMarksErrors(graph)).toHaveLength(0);
+    expect(validateSpec(graph).errors).toEqual([
+      {
+        code: 'INVALID_VALUE',
+        path: '/animation/update/maxMarks',
+        message: 'Unknown field "maxMarks" at /animation/update',
+        suggestion: 'Remove it. Allowed fields: duration, ease or spring.',
+      },
+    ]);
   });
 
   it('ignores an absent maxMarks', () => {

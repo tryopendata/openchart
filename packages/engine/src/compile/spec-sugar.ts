@@ -990,10 +990,23 @@ export function expandSpecSugar(
 ): Record<string, unknown> {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
   if (spec.type === 'race') return spec;
-  if (typeof spec.type === 'string' && !('mark' in spec)) {
-    return expandTypedSpecSugar(spec, warnings, checkMarkOptions);
-  }
   checkSugarInput(spec, checkMarkOptions);
+  return expandCheckedSpecSugar(spec, warnings);
+}
+
+/**
+ * `expandSpecSugar` for authored input whose structure, retired fields and mark options were
+ * already checked, so the expansion never repeats those checks.
+ */
+export function expandCheckedSpecSugar(
+  spec: Record<string, unknown>,
+  warnings: string[] = [],
+): Record<string, unknown> {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
+  if (spec.type === 'race') return spec;
+  if (typeof spec.type === 'string' && !('mark' in spec)) {
+    return expandValueFormatSugar(spec, warnings);
+  }
   if (Array.isArray(spec.layer) && typeof spec.type !== 'string') {
     return expandLayerSugar(spec, warnings);
   }

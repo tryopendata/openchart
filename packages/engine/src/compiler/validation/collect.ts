@@ -178,6 +178,15 @@ function unsupportedShapeError(obj: Record<string, unknown>): ValidationError {
         'Use the facet encoding channel on a regular chart spec instead: encoding.facet = { field: "category", type: "nominal" }',
     };
   }
+  if (obj.type !== undefined) {
+    return {
+      message: `Spec error: type ${JSON.stringify(obj.type)} is not a spec type`,
+      path: '/type',
+      code: 'INVALID_VALUE',
+      suggestion:
+        'Use type "table", "graph", "sankey", "tilemap", "map", "barlist" or "race". Charts take no type: set mark (e.g. mark: "bar") or a layer array.',
+    };
+  }
   return {
     message:
       'Spec error: spec must have a "mark" field for charts, a "layer" array for layered charts, or a "type" field for tables/graphs/sankey/tilemap/map/barlist/race',

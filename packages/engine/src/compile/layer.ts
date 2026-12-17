@@ -42,7 +42,7 @@ import { scopeTooltipContent } from '../tooltips/metadata';
 import { resolveCompileTheme } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { type DomainSources, layerDiagnosticRouter } from './layer-diagnostics';
-import { prepareChartSpec } from './prepare';
+import { prepareCheckedChart } from './prepare';
 import { buildRenderSpec } from './render-spec';
 import { emitSpecWarnings } from './spec-sugar';
 
@@ -1229,7 +1229,7 @@ function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptio
   // Use the same transformed observations and domain rules as the leaf
   // compiles. Raw extents cannot represent stacked or normalized marks.
   const prepared = leaves.map((leaf) =>
-    buildRenderSpec(prepareChartSpec(leaf, { ...options, onWarn: () => {} }).chartSpec),
+    buildRenderSpec(prepareCheckedChart(leaf, { ...options, onWarn: () => {} }).chartSpec),
   );
   const domains = prepared.map((spec) =>
     computeScales(spec, { x: 0, y: 0, width: 1, height: 1 }, spec.data),

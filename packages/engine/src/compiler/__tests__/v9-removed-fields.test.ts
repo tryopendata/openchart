@@ -202,7 +202,16 @@ it('validates the shape of shared order only on area leaves that inherit it', ()
     data: base.data,
     encoding: { ...base.encoding, x: { field: 'x', type: 'ordinal' }, order: 'x' },
   };
-  expect(orderErrors({ ...layered, layer: [{ mark: 'line' }] })).toEqual([]);
+  // The grammar rejects a string order wherever it is authored; the area leaf that inherits it
+  // still gets the targeted shape message.
+  expect(validateSpec({ ...layered, layer: [{ mark: 'line' }] }).errors).toEqual([
+    {
+      code: 'INVALID_TYPE',
+      path: '/encoding/order',
+      message: 'Expected object at /encoding/order, got "x"',
+      suggestion: 'Provide object here.',
+    },
+  ]);
   expect(orderErrors({ ...layered, layer: [{ mark: 'area' }, { mark: 'line' }] })).toEqual([
     { path: '/encoding/order', message: 'encoding.order must be an object.' },
   ]);

@@ -104,6 +104,13 @@ describe('theme chrome validation', () => {
         suggestion: 'Use left, center or right, or omit align.',
         message: 'theme.chrome.a/b~c.align must be left, center or right.',
       },
+      {
+        code: 'INVALID_VALUE',
+        path: '/layer/0/theme/chrome/a~1b~0c',
+        message: 'Unknown field "a/b~c" at /layer/0/theme/chrome',
+        suggestion:
+          'Remove it. Allowed fields: eyebrow, title, subtitle, source, byline or footer.',
+      },
     ]);
   });
   it('accepts an absent or cleared logo', () => {
