@@ -168,14 +168,21 @@ export function renderRaceStaticParts(
   ctx: RenderContext,
 ) {
   const { factory } = ctx;
-  const model = prepareRace(spec, { onWarn: () => {}, theme: options.theme });
+  const darkMode = options.darkMode === 'force';
+  // Prepare in the layout's theme scope. Only layoutRace reports, so each issue arrives once.
+  const model = prepareRace(spec, {
+    onWarn: () => {},
+    theme: options.theme,
+    hostTheme: options.hostTheme,
+    darkMode,
+  });
   const width = options.width ?? model.spec.width ?? 640;
   const height = options.height ?? model.spec.height ?? 520;
   const controls = model.playback.controls ? RACE_CONTROLS_HEIGHT : 0;
   const layout = layoutRace(model, {
     width,
     height: Math.max(0, height - controls),
-    darkMode: options.darkMode === 'force',
+    darkMode,
     theme: options.theme,
     hostTheme: options.hostTheme,
     onDiagnostic: options.onDiagnostic,
