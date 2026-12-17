@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { electricityMixMatrix } from "@datasets/electricity-mix-matrix";
 import { usStateUnemployment } from "@datasets/us-state-unemployment";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { accessiblePaletteLines, accessibleSequentialMap } from "./colorblind-safe-chart-palettes";
 
 const post = readFileSync(
@@ -43,19 +41,5 @@ describe("the colorblind-safe palettes post's figures", () => {
     expect(titleOf(accessibleSequentialMap)).toBe(
       "State unemployment runs from 2.3% in South Dakota to 5.7% in DC",
     );
-  });
-
-  it("validates both demos and renders light and dark static SVGs cleanly", () => {
-    for (const demo of [accessiblePaletteLines, accessibleSequentialMap]) {
-      expect(() => validateDemo(demo.id, demo.spec)).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replace("/", "-"),
-        width: 720,
-        height: demo.height ?? 400,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

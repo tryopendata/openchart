@@ -8,8 +8,6 @@ import { worldGdpRace } from "@datasets/world-gdp-race";
 import type { RaceSpec } from "@opendata-ai/openchart-core";
 import { prepareRace, raceFrameAt } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   everInTop,
   gdpRace,
@@ -124,18 +122,5 @@ describe("the bar chart race post's figures", () => {
     expect(raceOf(gdpTopFiveRace).chrome?.title).toBe(
       "Only 8 economies have been in the top five since 1980",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of demos) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

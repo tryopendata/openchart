@@ -9,8 +9,6 @@ import { join } from "node:path";
 import { cdcFertilityByState } from "@datasets/cdc-fertility-by-state";
 import { uflVepTurnout } from "@datasets/ufl-vep-turnout";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { fertilityDrops, turnoutGains } from "./export-a-chart-as-png-svg-or-gif";
 
 const post = readFileSync(
@@ -76,19 +74,5 @@ describe("the export post's figures", () => {
   it("gives the turnout chart download buttons and the layout size the post measured", () => {
     expect(turnoutGains.controls?.exports).toEqual(["svg", "png", "csv"]);
     expect(turnoutGains.height).toBe(420);
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [turnoutGains, fertilityDrops]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 420,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { co2MaunaLoa } from "@datasets/co2-mauna-loa";
 import { greenCardsByCountry } from "@datasets/green-cards-by-country";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   co2Cells,
   co2Departures,
@@ -123,20 +121,5 @@ describe("the heatmap post's figures", () => {
     expect(specOf(co2Trend).chrome?.title).toBe(
       "The lowest month of 2025 was 104 ppm above the highest month of 1960",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of demos) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      expect(demo.height, demo.id).toBeTypeOf("number");
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

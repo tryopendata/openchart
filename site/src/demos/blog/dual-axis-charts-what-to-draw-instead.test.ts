@@ -7,8 +7,6 @@ import { join } from "node:path";
 import { nhtsaTrafficFatalities } from "@datasets/nhtsa-traffic-fatalities";
 import { nifcWildfires } from "@datasets/nifc-wildfires";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   deathsToLowPct,
   dualAxisTrimmed,
@@ -108,19 +106,5 @@ describe("the dual-axis post's figures", () => {
     expect(titleOf(fatalitiesIndexed)).toBe(
       "Since 1966, deaths fell 23% and the death rate fell 78%",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [dualAxisZeroBased, dualAxisTrimmed, wildfirePanels, fatalitiesIndexed]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

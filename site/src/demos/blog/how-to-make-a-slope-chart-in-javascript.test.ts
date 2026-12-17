@@ -7,8 +7,6 @@ import { join } from "node:path";
 import { airlineSafety } from "@datasets/airline-safety";
 import { arcticSeaIce } from "@datasets/arctic-sea-ice";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   airlineBars,
   airlineSlope,
@@ -82,20 +80,5 @@ describe("the slope-chart post's figures", () => {
     expect(specOf(seaIceLine).chrome?.title).toBe(
       "September ice reached its record low in 2012 and has stayed above it since",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of demos) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      expect(demo.height, demo.id).toBeTypeOf("number");
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

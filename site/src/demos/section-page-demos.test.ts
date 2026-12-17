@@ -1,13 +1,31 @@
 // @vitest-environment node
-/** Every correlation page demo has a spec the engine accepts, a named source and a small payload. */
-import { validateSpec } from "@opendata-ai/openchart-engine";
+/**
+ * Every correlation and distribution page's demos: at least three with distinct ids, a
+ * named source and a small inline payload. Whether each spec validates is checked for
+ * every registered demo in catalog.test.ts.
+ */
 import { describe, expect, it } from "vitest";
-import * as bubble from "./bubble";
-import * as heatmap from "./heatmap";
-import * as scatter from "./scatter";
-import * as trendlines from "./trendlines";
+import * as bubble from "./correlation/bubble";
+import * as heatmap from "./correlation/heatmap";
+import * as scatter from "./correlation/scatter";
+import * as trendlines from "./correlation/trendlines";
+import * as beeswarm from "./distribution/beeswarm";
+import * as density from "./distribution/density";
+import * as errorBars from "./distribution/error-bars";
+import * as histogram from "./distribution/histogram";
+import * as tickStrip from "./distribution/tick-strip";
 
-const pages = { bubble, heatmap, scatter, trendlines };
+const pages = {
+  bubble,
+  heatmap,
+  scatter,
+  trendlines,
+  beeswarm,
+  density,
+  "error-bars": errorBars,
+  histogram,
+  "tick-strip": tickStrip,
+};
 
 /** The most rows one demo may inline, to keep each built page small. */
 const MAX_ROWS = 150;
@@ -18,12 +36,6 @@ describe.each(Object.entries(pages))("%s page demos", (_page, module) => {
   it("defines at least three demos with distinct ids", () => {
     expect(demos.length).toBeGreaterThanOrEqual(3);
     expect(new Set(demos.map((demo) => demo.id)).size).toBe(demos.length);
-  });
-
-  it.each(demos.map((demo) => [demo.id, demo] as const))("%s passes validateSpec", (_id, demo) => {
-    const result = validateSpec(demo.spec);
-    expect(result.errors).toEqual([]);
-    expect(result.valid).toBe(true);
   });
 
   it.each(demos.map((demo) => [demo.id, demo] as const))("%s names its source", (_id, demo) => {

@@ -1,10 +1,12 @@
 // @vitest-environment node
 /**
- * Behavior tests for the `#spec=` and `#json=` fragment formats. Fixtures are
- * built with Node's zlib so a bug shared by encode and decode cannot hide.
+ * Behavior tests for the `#spec=` and `#json=` fragment formats: round trips, the
+ * encodings other tools write, every refused payload with its full error, and how
+ * little of a deflate bomb is inflated. Fixtures are built with Node's zlib so a
+ * bug shared by encode and decode cannot hide.
  */
 import { deflateRawSync, inflateRawSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   decodeJsonPayload,
   decodeSpecPayload,
@@ -30,6 +32,37 @@ async function decodeFailure(payload: string): Promise<LinkDecodeError> {
   expect(error).toBeInstanceOf(LinkDecodeError);
   return error as LinkDecodeError;
 }
+
+const RealDecompressionStream = globalThis.DecompressionStream;
+
+/** Installs a DecompressionStream that counts the bytes it hands to the reader. */
+function countInflatedBytes(): { bytes: number } {
+  const seen = { bytes: 0 };
+  class CountingDecompressionStream {
+    readonly writable: WritableStream<BufferSource>;
+    readonly readable: ReadableStream<Uint8Array>;
+    constructor(format: CompressionFormat) {
+      const inner = new RealDecompressionStream(format);
+      this.writable = inner.writable;
+      this.readable = inner.readable.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            seen.bytes += chunk.byteLength;
+            controller.enqueue(chunk);
+          },
+        }),
+      );
+    }
+  }
+  vi.stubGlobal("DecompressionStream", CountingDecompressionStream);
+  return seen;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const NOT_BASE64 = "The link's spec payload is not base64url. Copy the whole link again.";
 
 /** Deflates `size` zero bytes: a few KB of input that inflate to `size` bytes. */
 function zerosPayload(size: number): string {
@@ -92,32 +125,40 @@ describe("decodeSpecPayload", () => {
     ["a character outside the base64 alphabet", "abc$def"],
     ["an empty payload", ""],
     ["whitespace inside the payload", "abcd efgh"],
+    // A link cut short can leave 4n+1 characters, 6 stray bits no encoder writes.
+    ["a length that leaves stray bits", "abcde"],
   ])("rejects %s with reason base64", async (_name, payload) => {
     const error = await decodeFailure(payload);
-    expect(error.reason).toBe("base64");
-    expect(error.message).not.toBe("");
+    expect(error).toMatchObject({ name: "LinkDecodeError", reason: "base64", message: NOT_BASE64 });
   });
 
   it("rejects valid base64 that is not deflate with reason deflate and keeps the cause", async () => {
     // First byte 0x07 is a final block of the reserved type 3.
     const error = await decodeFailure(base64url(Buffer.from([0x07, 0x00, 0x00, 0x00])));
 
-    expect(error.reason).toBe("deflate");
-    expect(error.cause).toBeDefined();
+    expect(error).toMatchObject({
+      name: "LinkDecodeError",
+      reason: "deflate",
+      message: "The link's spec payload is not valid deflate data. The link may be cut short.",
+    });
+    expect(error.cause).toBeInstanceOf(Error);
   });
 
   it("rejects a truncated deflate stream with reason deflate", async () => {
     const whole = deflateRawSync(Buffer.from(JSON.stringify({ rows: Array(200).fill("abc") })));
     const error = await decodeFailure(base64url(whole.subarray(0, Math.floor(whole.length / 2))));
 
-    expect(error.reason).toBe("deflate");
+    expect(error).toMatchObject({
+      reason: "deflate",
+      message: "The link's spec payload is not valid deflate data. The link may be cut short.",
+    });
   });
 
   it("rejects deflated bytes that are not UTF-8 with reason utf8", async () => {
     const error = await decodeFailure(base64url(deflateRawSync(Buffer.from([0xff, 0xfe, 0x80]))));
 
-    expect(error.reason).toBe("utf8");
-    expect(error.cause).toBeDefined();
+    expect(error).toMatchObject({ reason: "utf8", message: "The link's spec is not UTF-8 text." });
+    expect(error.cause).toBeInstanceOf(TypeError);
   });
 
   it("accepts output of exactly MAX_INFLATED_BYTES", async () => {
@@ -129,16 +170,22 @@ describe("decodeSpecPayload", () => {
   it("rejects output one byte past MAX_INFLATED_BYTES with reason too-large", async () => {
     const error = await decodeFailure(zerosPayload(MAX_INFLATED_BYTES + 1));
 
-    expect(error.reason).toBe("too-large");
+    expect(error).toMatchObject({
+      reason: "too-large",
+      message: `The link's spec inflates past ${MAX_INFLATED_BYTES} bytes, the most the playground opens.`,
+    });
   });
 
-  it("rejects a 50 MB deflate bomb with reason too-large without inflating it all", async () => {
+  it("rejects a 50 MB deflate bomb with reason too-large, stopping soon after the limit", async () => {
     const payload = zerosPayload(50 * 1024 * 1024);
     expect(payload.length).toBeLessThan(100_000);
+    const seen = countInflatedBytes();
 
     const error = await decodeFailure(payload);
 
     expect(error.reason).toBe("too-large");
+    expect(seen.bytes).toBeGreaterThan(MAX_INFLATED_BYTES);
+    expect(seen.bytes).toBeLessThan(2 * MAX_INFLATED_BYTES);
   });
 });
 
@@ -150,6 +197,10 @@ describe("decodeJsonPayload", () => {
   it("falls back to the raw text when percent-decoding throws", () => {
     const raw = '{"title":"100%"}';
     expect(decodeJsonPayload(raw)).toBe(raw);
+  });
+
+  it("decodes the quotes a browser encoded in a hand-written link and keeps a stray %", () => {
+    expect(decodeJsonPayload("{%22t%22:%22100%%22}")).toBe('{"t":"100%"}');
   });
 
   it("returns an empty payload as empty text", () => {

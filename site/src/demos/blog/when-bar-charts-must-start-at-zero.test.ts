@@ -8,8 +8,7 @@ import { join } from "node:path";
 import { populationByCountry } from "@datasets/population";
 import { usInflation } from "@datasets/us-inflation";
 import { describe, expect, it } from "vitest";
-import { staticSvg, staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
+import { staticSvg } from "../../lib/demo/static-svg";
 import {
   baselineBarsTruncated,
   baselineBarsZero,
@@ -62,19 +61,6 @@ describe("the zero-baseline post's figures", () => {
     expect(title(baselineLineZoomed)).toBe(
       "US inflation peaked at 8.5% in 2022 and eased to 2.6% by late 2024",
     );
-  });
-
-  it("validates all three demos and renders non-null static SVG pairs", () => {
-    for (const demo of [baselineBarsTruncated, baselineBarsZero, baselineLineZoomed]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const pair = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replace("/", "-"),
-        width: 720,
-        height: demo.height ?? 400,
-      });
-      expect(pair, demo.id).not.toBeNull();
-      expect(pair?.match(/<svg\b/g)?.length, demo.id).toBe(2);
-    }
   });
 
   it("actually truncates the first bar chart at 100M and keeps zero off the zoomed line", () => {

@@ -7,8 +7,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { electricityMixMatrix } from "@datasets/electricity-mix-matrix";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { directLabelsEndpoints, directLabelsLegend } from "./direct-labels-vs-legends";
 
 const post = readFileSync(
@@ -36,19 +34,5 @@ describe("the direct labels vs legends post's figures", () => {
     expect(title(directLabelsEndpoints)).toBe(
       "Coal fell from 31.2% to 16.2% between 2016 and 2023",
     );
-  });
-
-  it("passes spec validation and renders non-null static light/dark SVGs", () => {
-    for (const demo of [directLabelsLegend, directLabelsEndpoints]) {
-      expect(() => validateDemo(demo.id, demo.spec)).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: "test",
-        width: 720,
-        height: demo.height ?? 400,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs).toContain('data-theme="light"');
-      expect(svgs).toContain('data-theme="dark"');
-    }
   });
 });
