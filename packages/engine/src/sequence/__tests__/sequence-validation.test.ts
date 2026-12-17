@@ -14,10 +14,10 @@ it('accepts a portable companion and refuses overlaps at the authored step', () 
     diagnostics: [
       {
         stepId: 'zoom',
-        code: expect.any(String),
+        code: 'invalid-timing',
         path: 'steps[2].atMs',
-        message: expect.any(String),
-        suggestion: expect.stringContaining('5800'),
+        message: 'The start at 5500 ms overlaps or precedes focus.',
+        suggestion: 'Set atMs to 5800 or later.',
       },
     ],
   });
@@ -31,17 +31,34 @@ function freeze<T>(input: T): T {
   return input;
 }
 
+/** A structural error: the value at `path` has the wrong shape, type or key. */
 function rejects(input: unknown, path: string, stepId?: string) {
   expect(validateSequence(freeze(input))).toStrictEqual({
     ok: false,
     diagnostics: [
       {
-        code: expect.stringMatching(/^invalid-/),
+        code: 'invalid-sequence',
         path,
         ...(stepId ? { stepId } : {}),
-        message: expect.stringMatching(/\S/),
+        message: `Invalid value at ${path}.`,
         suggestion: expect.stringMatching(/\S/),
       },
+    ],
+  });
+}
+
+/** A well-formed companion whose timeline the scheduler refuses, with its stated reason. */
+function mistimed(
+  input: unknown,
+  path: string,
+  stepId: string | undefined,
+  message: string,
+  suggestion: string,
+) {
+  expect(validateSequence(freeze(input))).toStrictEqual({
+    ok: false,
+    diagnostics: [
+      { code: 'invalid-timing', path, ...(stepId ? { stepId } : {}), message, suggestion },
     ],
   });
 }
@@ -234,8 +251,78 @@ it('preserves names, literal notes, point filters and dates without a chart', ()
 it.each([
   [null, 'sequence'],
   [{ ...timeline, steps: [{ id: 'b', atMs: 1, durationMs: 0 }] }, 'steps[0].spec', 'b'],
-  [{ ...timeline, intro: { style: 'none', durationMs: 0 }, steps: [] }, 'steps'],
-  [{ ...timeline, intro: { style: 'fade', durationMs: -1 } }, 'intro.durationMs', 'intro'],
+  [[], 'sequence'],
+  [{}, 'version'],
+  [{ version: 1 }, 'steps'],
+  [{ ...timeline, steps: null }, 'steps'],
+  [{ ...timeline, version: 2 }, 'version'],
+  [{ ...timeline, exitMs: 5 }, 'exitMs'],
+  [{ ...timeline, steps: [null] }, 'steps[0]'],
+  [{ ...timeline, intro: [] }, 'intro', 'intro'],
+  [{ ...timeline, intro: { style: 'draw' } }, 'intro.durationMs', 'intro'],
+  [
+    { ...timeline, intro: { style: 'none', durationMs: 0, spec: { mark: 'bar' } } },
+    'intro.spec.mark',
+    'intro',
+  ],
+  [{ ...timeline, annotations: [literal, literal] }, 'annotations[1].id'],
+] as const)('rejects invalid companion %# %j', rejects);
+
+const whole = `Use an integer from 0 to ${Number.MAX_SAFE_INTEGER}.`;
+const unique = [
+  'Destination IDs must be unique.',
+  'Choose an unused ID other than intro.',
+] as const;
+it.each([
+  [
+    { ...timeline, intro: { style: 'none', durationMs: 0 }, steps: [] },
+    'steps',
+    undefined,
+    'The timeline has no effect.',
+    'Add a step or give the opening a positive duration.',
+  ],
+  [
+    { version: 1, steps: [] },
+    'steps',
+    undefined,
+    'The timeline has no effect.',
+    'Add a step or give the opening a positive duration.',
+  ],
+  [
+    { ...timeline, start: 'auto' },
+    'start',
+    undefined,
+    'Unknown start mode.',
+    'Choose manual or visible.',
+  ],
+  [
+    { ...timeline, intro: { style: 'grow', durationMs: 0 } },
+    'intro.style',
+    'intro',
+    'Unknown opening style.',
+    'Choose none, fade or draw.',
+  ],
+  [
+    { ...timeline, intro: { style: 'fade', durationMs: -1 } },
+    'intro.durationMs',
+    'intro',
+    'Expected nonnegative whole milliseconds.',
+    whole,
+  ],
+  [
+    { ...timeline, intro: { style: 'draw', durationMs: 2 ** 53 } },
+    'intro.durationMs',
+    'intro',
+    'Expected nonnegative whole milliseconds.',
+    whole,
+  ],
+  [
+    { ...timeline, intro: { style: 'none', durationMs: 1 } },
+    'intro.durationMs',
+    'intro',
+    'An opening without motion takes zero time.',
+    'Set durationMs to 0 or choose fade or draw.',
+  ],
   [
     {
       ...timeline,
@@ -246,28 +333,23 @@ it.each([
     },
     'steps[1].id',
     '__proto__',
+    ...unique,
   ],
-  [[], 'sequence'],
-  [{}, 'version'],
-  [{ version: 1 }, 'steps'],
-  [{ ...timeline, steps: null }, 'steps'],
-  [{ ...timeline, version: 2 }, 'version'],
-  [{ ...timeline, start: 'auto' }, 'start'],
-  [{ ...timeline, exitMs: 5 }, 'exitMs'],
-  [{ version: 1, steps: [] }, 'steps'],
-  [{ ...timeline, steps: [null] }, 'steps[0]'],
-  [{ ...timeline, intro: [] }, 'intro', 'intro'],
-  [{ ...timeline, intro: { style: 'draw' } }, 'intro.durationMs', 'intro'],
-  [{ ...timeline, intro: { style: 'grow', durationMs: 0 } }, 'intro.style', 'intro'],
-  [{ ...timeline, intro: { style: 'none', durationMs: 1 } }, 'intro.durationMs', 'intro'],
-  [{ ...timeline, intro: { style: 'draw', durationMs: 2 ** 53 } }, 'intro.durationMs', 'intro'],
-  [{ ...timeline, intro: { style: 'draw', durationMs: 1 } }, 'steps[0].atMs', 'cut'],
+  [{ ...timeline, steps: [cut, { ...cut, atMs: 1 }] }, 'steps[1].id', 'cut', ...unique],
   [
-    { ...timeline, intro: { style: 'none', durationMs: 0, spec: { mark: 'bar' } } },
-    'intro.spec.mark',
-    'intro',
+    { ...timeline, intro: { style: 'draw', durationMs: 1 } },
+    'steps[0].atMs',
+    'cut',
+    'The start at 0 ms overlaps or precedes intro.',
+    'Set atMs to 1 or later.',
   ],
-  [{ ...timeline, steps: [cut, { ...cut, id: 'b' }] }, 'steps[1].atMs', 'b'],
+  [
+    { ...timeline, steps: [cut, { ...cut, id: 'b' }] },
+    'steps[1].atMs',
+    'b',
+    'The start at 0 ms overlaps or precedes cut.',
+    'Set atMs to 1 or later.',
+  ],
   [
     {
       ...timeline,
@@ -278,25 +360,19 @@ it.each([
     },
     'steps[1].atMs',
     'b',
+    'The start at 1 ms overlaps or precedes cut.',
+    'Set atMs to 3 or later.',
   ],
-  [{ ...timeline, steps: [cut, { ...cut, atMs: 1 }] }, 'steps[1].id', 'cut'],
-  [{ ...timeline, annotations: [literal, literal] }, 'annotations[1].id'],
-] as const)('rejects invalid companion %# %j', rejects);
+] as const)('refuses a mistimed companion %# %j', mistimed);
 
 it.each([
   [{ id: '  ' }, 'id'],
-  [{ id: 'intro' }, 'id'],
   [{ id: 1 }, 'id'],
   [{ name: false }, 'name'],
-  [{ ease: 'snap' }, 'ease'],
-  [{ atMs: -1 }, 'atMs'],
   [{ atMs: NaN }, 'atMs'],
   [{ atMs: '0' }, 'atMs'],
-  [{ atMs: 2 ** 53 }, 'atMs'],
-  [{ durationMs: 0.1 }, 'durationMs'],
   [{ durationMs: Infinity }, 'durationMs'],
   [{ durationMs: null }, 'durationMs'],
-  [{ atMs: Number.MAX_SAFE_INTEGER, durationMs: 1 }, 'durationMs'],
   [{ spec: null }, 'spec'],
   [{ exitMs: 5 }, 'exitMs'],
 ] as const)('rejects invalid step %# %j', (patch, path) => {
@@ -306,6 +382,23 @@ it.each([
     `steps[0].${path}`,
     typeof step.id === 'string' && step.id.trim() ? step.id : undefined,
   );
+});
+
+it.each([
+  [{ id: 'intro' }, 'id', ...unique],
+  [{ ease: 'snap' }, 'ease', 'Unknown motion curve.', 'Choose smooth or gentle.'],
+  [{ atMs: -1 }, 'atMs', 'Expected nonnegative whole milliseconds.', whole],
+  [{ atMs: 2 ** 53 }, 'atMs', 'Expected nonnegative whole milliseconds.', whole],
+  [{ durationMs: 0.1 }, 'durationMs', 'Expected nonnegative whole milliseconds.', whole],
+  [
+    { atMs: Number.MAX_SAFE_INTEGER, durationMs: 1 },
+    'durationMs',
+    'The end time exceeds the safe integer limit.',
+    'Use at most 0 ms.',
+  ],
+] as const)('refuses a mistimed step %# %j', (patch, path, message, suggestion) => {
+  const step = { ...cut, ...patch };
+  mistimed({ ...timeline, steps: [step] }, `steps[0].${path}`, step.id, message, suggestion);
 });
 
 const transform = (filter: unknown) => ({ transform: [{ filter }] });

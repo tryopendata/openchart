@@ -122,8 +122,9 @@ Demo: `bun run test:scripts`, library and site gates.
 | h | M | packages/engine/src/transforms/bin.ts, packages/engine/src/transforms/__tests__/bin.test.ts | Phase 2 bin review | | opus | merged | t3/fix-nice-bin-boundaries | nice boundaries for linear bins, preserving explicit opt-outs and logarithmic behavior |
 | g | M | packages/react/src/__tests__/, packages/svelte/src/__tests__/, packages/vue/src/__tests__/ | v10 phase 8 | | opus | running | deliver/openchart-test-quality-3g | newly added adapter tests prove the binding through the public hooks |
 | e | M | packages/engine/src/compile/__tests__/headless-paint.test.ts, packages/engine/src/sequence/__tests__/sequence-paint.test.ts | headless color resolution | | opus | merged | t3/paint-sequence-tests | frame membership and resolved paints survive updates |
-| f | M | packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/layout-capacity.test.ts, packages/engine/src/sequence/__tests__/sequence-validation.test.ts | integrated label and sequence suites | | opus | running | deliver/openchart-test-quality-3f | observable label defaults, retained facets and rejection codes |
+| f | M | packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/layout-capacity.test.ts, packages/engine/src/sequence/__tests__/sequence-validation.test.ts | integrated label and sequence suites | | opus | merged | t3/input-test-quality | observable label defaults, retained facets and rejection codes |
 | i | M | packages/engine/src/playback/__tests__/chart-playback-warnings.test.ts, packages/engine/src/compile/chart.ts, packages/engine/src/design/diagnostics.ts, packages/engine/src/playback/freeze.ts | playback and reader identity | | opus | pending | | valid playback keys produce no false error, malformed static keys still report the real problem |
+| j | M | site/e2e/analytics.spec.ts, site/e2e/playground-analytics.spec.ts, site/e2e/analytics.test-support.ts, site/e2e/catalog.spec.ts | site usage events and color | | opus | pending | | deduplicate isolated analytics setup and verify rendered Race control colors |
 
 
 #### Lane 3/a brief
@@ -163,6 +164,10 @@ Use the already integrated 2/a and 2/c versions of the three owned test files. T
 #### Lane 3/i brief
 
 The playback paint probe revealed a false identity.invalid-key error. A point key may recur once per year. The validated matrix rejects same-period collisions, but its combined plot envelope has no time encoding, so ordinary chart diagnostics treat it as invalid. Show the failure on compileChart and compileChartPlayback, then fix at the appropriate internal boundary. Keep static identity checks and same-period collision rejections. Check the full diagnostic list, including an unrelated diagnostic that must survive. Preserve the reader's separate persistence rules. No public API or new option. Keep frame and paint behavior intact. Use chart-playback-warnings.test.ts. Run playback, validation/time, design and headless paint tests.
+
+#### Lane 3/j brief
+
+The site browser run found a stale token check on the five Race demos in catalog.spec.ts. The public --oc-text is now an optional input. Check each visible Play button's computed color against the site chart theme in light and dark mode, while keeping pause, view and scrubber assertions. At fcbd84a1 these colors were rgb(16, 16, 16) and rgb(242, 242, 238). Verify the actual current defaults. The two analytics Playwright suites duplicate the local keyed build, host and PostHog stub. Share the identical machinery, keeping each scenario's keys, route behavior, asset serving and privacy assertions. Clean up on throw, pass through spawn errors and use the actual site directory. Diagnose the failure waiting for data-editor after the fixture stage appeared and fix any reproducible defect. No timeout, retry or baseline changes. Run both browser projects for the modified files. Preserve the corrected analytics-remote-config.test.ts comment.
 
 ### Phase 4: Enforce the coverage map and close visual regressions
 
@@ -305,5 +310,9 @@ Integrated v10 through e0b1e53b, including its measured phase 8 size budgets and
 3/e Integrated 93def31f. All four playback mutations escaped the previous test. The restored combined tree passed 214 tests. Returning an empty frame failed at t=0. Existing sequence coverage caught all four sequence mutations. A valid key repeating across periods triggers a false identity.invalid-key diagnostic in the internal envelope. See 3/i.
 
 Merged the v10 design through 5ccc0bac. The isolated v10 control failed 260 tests in 12 files. All failures matched the integration, which had six more failures in four files. Corrected all six by exercising the new contrast rules. Cyan now distinguishes light and dark in all adapters. A forced darkening mutation failed each parity case. A missing adjustment failed all three adapter checks. The named graph ramp now accounts for edge contrast. Two hundred thirty-five affected cases passed. The publisher migration probe found the square bar drawn as a rect. Querying its data-mark checks both shapes in eight browser cases and caught a wrong CSS fill in both modes. No approvals or baselines changed. Recheck the shared failures as v10 integrates its design.
+
+3/f Integrated 04a31aa8 after matching all three 9efdfc86 inputs exactly. Preserved the 117 rejected inputs. Relabeling scheduler issues invalid-sequence failed 19 cases. All 422 bar and sequence cases passed, including 178 in the three files. Narrowing data to rectangle marks resolved the three reported country type errors. Both all and auto submit every bar label to the collision pass. Check the density documentation and crowded rows in the final pass.
+
+Synced v10 fcbd84a1 and 49fb9da4. At fcbd84a1 the parity dump matched untouched v10 byte for byte across 526 entries with the same 233 failed comparisons. Tree-shaking had the same 11 overages. Static PNG and SVG were each 366 bytes larger, geo six bytes smaller. No limits changed. Packed publishers, 339 scripts, 1565 affected tests, 32 motion and map cases, 1036 site acceptance cases and 14 deployment checks passed. The later v10 commit supplied reviewed static output. Its 226 affected checks passed. Preserved the migration check that asserts the full set of painted bars.
 
 ## Follow-ups
