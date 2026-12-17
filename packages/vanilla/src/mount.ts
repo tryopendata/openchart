@@ -30,7 +30,6 @@ import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import { assertChartInput } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations, computeAnimationDuration } from './animation';
 import { type SequenceBinding, sequenceKey } from './sequence/bridge';
-import { companionIssues, paintDiagnostics } from './sequence/paint';
 import {
   type Appearance,
   type AppearanceOptions,
@@ -42,7 +41,7 @@ import { readPaint } from './theme/paint';
 
 type AppearanceCandidate = Appearance<ChartSpec | LayerSpec> & {
   notes?: SequenceSpec['annotations'];
-  noteIssues?: ReturnType<typeof companionIssues>;
+  noteIssues?: Appearance<ChartSpec>['unresolved'];
 };
 
 import { createEditSession } from './chart-editing';
@@ -233,8 +232,7 @@ export function createChart<TData extends DataRow = DataRow>(
     {
       container,
       canPlay: () => !selectable && !destroyed,
-      paintDiagnostics: (id) =>
-        paintDiagnostics([...accepted.unresolved, ...(accepted.noteIssues ?? [])], id),
+      paintIssues: () => ({ base: accepted.unresolved, annotations: accepted.noteIssues ?? [] }),
       layout: () => readerEvent('layout'),
       install(target, mode) {
         sequenceMode = mode;
@@ -289,7 +287,7 @@ export function createChart<TData extends DataRow = DataRow>(
     return {
       ...look,
       notes: notes.spec.annotations,
-      noteIssues: companionIssues(notes.unresolved),
+      noteIssues: notes.unresolved,
       paintKey: JSON.stringify([look.paintKey, notes.paintKey]),
     };
   }

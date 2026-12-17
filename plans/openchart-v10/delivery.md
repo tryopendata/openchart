@@ -459,4 +459,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7/e. Integrated 6bc81774. Enabled all seven map cases. Restored the 28 legacy export cases to the committed host contract, with a pending SVG edit excluded. Five new cases showed throwing getters escaping the invalid-leaf fallback. Export now reads only checked scalar leaves over the committed theme. Chart and both map GIF paths share that check. All 289 focused export and playback checks passed.
 
+- 7. The new graph wrapper lost prototype methods of external renderers. A class using private state reproduced the missing search method. Bind each operation to its owner. The bundle guard also caught sequence diagnostics in ordinary charts. Keep these with sequence preflight behind the opt-in binding. All 432 focused checks and check:library-bundle passed without changing the boundary.
+
 ## Follow-ups

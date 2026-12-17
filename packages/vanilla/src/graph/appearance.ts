@@ -197,16 +197,25 @@ export function createGraphAppearance(
     // The registry rechecks liveness before each delivery, and destroy disposes this.
     subscription = watchAppearance(container, () => committed, restyle);
 
-    // The renderer's own update, restyle, resize and destroy stay behind this instance.
-    const {
-      update: _update,
-      restyle: _restyle,
-      resize: _resize,
-      destroy: _destroy,
-      ...methods
-    } = renderer;
+    // A registered renderer may implement its public methods on a class prototype.
+    // Retain the receiver, including any private state, across appearance updates.
     return {
-      ...methods,
+      search: renderer.search.bind(renderer),
+      clearSearch: renderer.clearSearch.bind(renderer),
+      getSearchMatches: renderer.getSearchMatches.bind(renderer),
+      zoomToFit: renderer.zoomToFit.bind(renderer),
+      zoomToNode: renderer.zoomToNode.bind(renderer),
+      flyTo: renderer.flyTo.bind(renderer),
+      centerAt: renderer.centerAt.bind(renderer),
+      getCamera: renderer.getCamera.bind(renderer),
+      selectNode: renderer.selectNode.bind(renderer),
+      getSelectedNodes: renderer.getSelectedNodes.bind(renderer),
+      highlight: renderer.highlight.bind(renderer),
+      clearHighlight: renderer.clearHighlight.bind(renderer),
+      getHighlight: renderer.getHighlight.bind(renderer),
+      getLegend: renderer.getLegend.bind(renderer),
+      setActiveCategories: renderer.setActiveCategories.bind(renderer),
+      getActiveCategories: renderer.getActiveCategories.bind(renderer),
       update,
       setTheme,
       refreshTheme,

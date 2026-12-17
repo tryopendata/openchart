@@ -99,7 +99,17 @@ describe('createGraph dimension dispatch', () => {
 
   it('hands a mounted shell to the registered 3D factory and serves its methods', () => {
     container = makeContainer();
-    const instance = fakeInstance();
+    class Renderer {
+      #matches: string[] = [];
+      search(query: string) {
+        this.#matches = [query];
+      }
+      getSearchMatches() {
+        return this.#matches;
+      }
+    }
+    const { search: _search, getSearchMatches: _matches, ...stub } = fakeInstance();
+    const instance = Object.assign(new Renderer(), stub);
     let received: GraphRendererContext | null = null;
     registerGraphRenderer(3, (ctx) => {
       received = ctx;
@@ -109,8 +119,9 @@ describe('createGraph dimension dispatch', () => {
     const returned = createGraph(container, spec3d);
 
     // createGraph owns the appearance methods; everything else is the renderer's.
-    expect(returned.search).toBe(instance.search);
-    expect(returned.getCamera).toBe(instance.getCamera);
+    returned.search('Ada');
+    expect(returned.getSearchMatches()).toEqual(['Ada']);
+    expect(returned.getCamera()).toEqual({ x: 0, y: 0, k: 1 });
     expect(typeof returned.setTheme).toBe('function');
     expect(typeof returned.refreshTheme).toBe('function');
 

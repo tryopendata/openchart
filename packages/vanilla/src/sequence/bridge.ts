@@ -8,6 +8,7 @@ import type {
   SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import type { PreparedSequence } from '@opendata-ai/openchart-engine';
+import type { UnresolvedPaint } from '@opendata-ai/openchart-engine/internal';
 import type { BrowserInstance, InstallView, SequenceController } from './types';
 
 /** Only the subpath's factory can supply a binding. */
@@ -35,7 +36,7 @@ export interface SequenceHost {
   /** Reconcile readers synchronously once the requested frame is painted. */
   layout?(): void;
   canPlay(): boolean;
-  paintDiagnostics?(stepId: string): SequenceDiagnostic[];
+  paintIssues?(): { base: readonly UnresolvedPaint[]; annotations: readonly UnresolvedPaint[] };
   report(problem: SequenceDiagnostic): void;
 }
 

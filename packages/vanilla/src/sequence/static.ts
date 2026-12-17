@@ -9,8 +9,7 @@ import {
 import { staticFactory } from '../static-dom';
 import { resolveStaticPaint } from '../static-paint';
 import { renderStaticChartParts, staticCompileOptions } from '../static-render';
-import { companionIssues, paintDiagnostics } from './paint';
-import { prepareSequenceScene } from './preflight';
+import { companionIssues, paintDiagnostics, prepareSequenceScene } from './preflight';
 
 function invalidOption(path: string, suggestion: string): SequenceResult<never> {
   return {

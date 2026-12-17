@@ -10,7 +10,7 @@ import {
 } from './bridge';
 import { exportTargetSVG } from './export';
 import { createSequencePlayer, disposed, playbackDisabled } from './player';
-import { prepareSequenceScene } from './preflight';
+import { companionIssues, paintDiagnostics, prepareSequenceScene } from './preflight';
 import { sequenceFrames } from './render';
 import type { SequencePlayer } from './types';
 import { SequenceVisibility } from './visibility';
@@ -187,7 +187,9 @@ class Session implements SequenceSession {
       if (this.destroyed) return disposed();
       const target = this.plan.resolveStep(id);
       if (!target.ok) return target;
-      const diagnostics = this.host.paintDiagnostics?.(id);
+      const issues = this.host.paintIssues?.();
+      const diagnostics =
+        issues && paintDiagnostics([...issues.base, ...companionIssues(issues.annotations)], id);
       if (diagnostics?.length) return { ok: false, diagnostics };
       return exportTargetSVG(this.host.container, this.plan, target.value);
     },
