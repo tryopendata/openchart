@@ -19,6 +19,9 @@ const MODES = { light: resolveTheme(), dark: adaptTheme(resolveTheme()) };
 function typedDefault(theme: (typeof MODES)['light'], name: string): unknown {
   const def = THEME_ROLES.find((role) => role.name === name);
   const path = def?.resolved ?? def?.path ?? [];
+  // Relative tracking scales with the actual role size. A host snapshot supplies px.
+  if (name === '--oc-title-tracking') return -0.022 * theme.chrome.title.fontSize;
+  if (name === '--oc-eyebrow-tracking') return 0.08 * theme.chrome.eyebrow.fontSize;
   return path.reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], theme);
 }
 
@@ -27,7 +30,7 @@ const INVALID: Record<HostRole['kind'], unknown[]> = {
   color: ['var(--brand)', 'color-mix(in srgb, red, blue)', 'not-a-color', 'rgb(300 0 0)', '', 12],
   surface: ['transparent', 'rgba(255, 255, 255, 0.5)', 'var(--paper)', '#fff0'],
   family: ['var(--font-sans)', '"Inter', 'Inter, url(x.woff)', 'Inter;}</style>', ''],
-  length: ['2rem', '24px', Number.NaN, Number.POSITIVE_INFINITY, -1, null],
+  length: ['2rem', '24px', Number.NaN, Number.POSITIVE_INFINITY, null],
   weight: ['bold', 0, 1001, Number.NaN],
   number: ['1', Number.NaN],
 };

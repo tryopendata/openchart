@@ -321,7 +321,7 @@ test('a declaration that no longer compiles is a broken entry', (t) => {
 
 test('a renamed stylesheet token and a narrowed schema definition are reported, schema prose is not', (t) => {
   const root = coreWorkspace(t, ({ edit }) => {
-    edit('dist/styles.css', '--oc-font-mono:"J', '--oc-font-code:"J');
+    edit('dist/styles.css', '--oc-font-mono,"J', '--oc-font-code,"J');
     edit(
       'schema/chart.schema.json',
       '"description": "Chart display mode.',
@@ -337,8 +337,8 @@ test('a renamed stylesheet token and a narrowed schema definition are reported, 
   assert.deepEqual({ problems, stale }, { problems: [], stale: [] });
   assert.equal(unapproved.length, 3, unapproved.join('\n'));
   assert.deepEqual(unapproved.slice(0, 2), [
-    `+ ${CORE}/styles.css css-token --oc-font-code`,
-    `- ${CORE}/styles.css css-token --oc-font-mono`,
+    `+ ${CORE}/styles.css css-input --oc-font-code`,
+    `- ${CORE}/styles.css css-input --oc-font-mono`,
   ]);
   assert.match(
     unapproved[2],

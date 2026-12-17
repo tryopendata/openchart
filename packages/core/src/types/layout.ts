@@ -51,6 +51,8 @@ export interface Point {
 
 /** Resolved text style with all computed values. */
 export interface TextStyle {
+  /** Additional space between characters in CSS pixels. */
+  letterSpacing?: number;
   /** Font family. */
   fontFamily: string;
   /** Font size in pixels. */

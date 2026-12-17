@@ -77,6 +77,7 @@
 
   .oc-table-title {
     margin-bottom: 4px;
+    letter-spacing: var(--_oc-title-tracking);
     font-size: var(--oc-title-computed-size, var(--_oc-title-size));
     font-weight: var(--oc-title-computed-weight, var(--_oc-title-weight));
     color: var(--oc-title-computed-color, var(--_oc-text));

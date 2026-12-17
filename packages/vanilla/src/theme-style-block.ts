@@ -17,7 +17,7 @@
 
 import type { ResolvedTheme } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
-import { CSS_TOKEN_NAMES } from '@opendata-ai/openchart-core/internal';
+import { CSS_TOKEN_NAMES, chromeTracking } from '@opendata-ai/openchart-core/internal';
 import { PROPORTIONAL_CHROME_ROLES, SVG_NS } from './renderers/svg-dom';
 
 /**
@@ -42,7 +42,7 @@ export function buildThemeStyleBlock(
     `--oc-font-mono: ${theme.fonts.mono}`,
     `--oc-title-size: ${theme.chrome.title.fontSize}px`,
     `--oc-title-weight: ${theme.chrome.title.fontWeight}`,
-    `--oc-title-tracking: ${cssTokenDefault('--oc-title-tracking', 'light')}`,
+    `--oc-title-tracking: ${chromeTracking('title', theme.chrome.title.letterSpacing)}`,
     `--oc-subtitle-size: ${theme.chrome.subtitle.fontSize}px`,
     `--oc-subtitle-weight: ${theme.chrome.subtitle.fontWeight}`,
     `--oc-source-size: ${theme.chrome.source.fontSize}px`,
@@ -50,7 +50,7 @@ export function buildThemeStyleBlock(
     `--oc-body-size: ${theme.fonts.sizes.body}px`,
     `--oc-eyebrow-size: ${theme.chrome.eyebrow.fontSize}px`,
     `--oc-eyebrow-weight: ${theme.chrome.eyebrow.fontWeight}`,
-    `--oc-eyebrow-tracking: ${cssTokenDefault('--oc-eyebrow-tracking', 'light')}`,
+    `--oc-eyebrow-tracking: ${chromeTracking('eyebrow', theme.chrome.eyebrow.letterSpacing)}`,
     `--oc-bg: ${bg}`,
     `--oc-text: ${theme.colors.text}`,
     `--oc-text-muted: ${theme.colors.axis}`,

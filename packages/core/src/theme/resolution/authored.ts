@@ -89,11 +89,12 @@ function chromeLayer(chrome: NonNullable<ThemeConfig['chrome']>, mode: ThemeMode
     if (typeof value === 'string')
       throw new Error('theme.chrome string colors were removed in v9; use { color }.');
     const override: Partial<ChromeDefaults> = {};
-    const { color, fontSize, fontWeight, lineHeight, fontFamily, align, prefix } =
+    const { color, fontSize, fontWeight, letterSpacing, lineHeight, fontFamily, align, prefix } =
       value as ChromeThemeOverride;
     if (color !== undefined) override.color = selectToken(color, mode);
     if (fontSize !== undefined) override.fontSize = fontSize;
     if (fontWeight !== undefined) override.fontWeight = fontWeight;
+    if (letterSpacing !== undefined) override.letterSpacing = letterSpacing;
     if (lineHeight !== undefined) override.lineHeight = lineHeight;
     if (fontFamily !== undefined) override.fontFamily = fontFamily;
     if (align !== undefined) override.align = align;

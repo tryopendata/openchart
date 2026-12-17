@@ -10,7 +10,7 @@
 import { isSafeLogoSource } from '../../layout/logo-source';
 import { SCALAR_COLOR_KEYS, SPACING_KEYS } from '../resolution/roles';
 import type { Bounds } from './bounds';
-import { FONT_SIZE, FONT_WEIGHT, LINE_HEIGHT, LOGO_SIZE, SPACE } from './bounds';
+import { FONT_SIZE, FONT_WEIGHT, LINE_HEIGHT, LOGO_SIZE, SPACE, TRACKING } from './bounds';
 import { type Check, isRecord, leaf, list, nullable, REJECT, record, recordOf } from './shape';
 import { authoredColorProblem, authoredFontProblem, numberProblem } from './values';
 
@@ -121,6 +121,7 @@ function buildThemeCheck(): Check {
     color: tokenValue,
     fontSize: pixels,
     fontWeight: weight,
+    letterSpacing: number(TRACKING, 'Use a character spacing from -16 to 64 CSS pixels.'),
     lineHeight: number(LINE_HEIGHT, 'Use a line height multiplier such as 1.2.'),
   });
   return record({

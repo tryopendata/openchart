@@ -15,6 +15,9 @@ export interface Bounds {
 /** Font sizes in CSS pixels. Zero would hide the text and break line measurement. */
 export const FONT_SIZE: Bounds = { min: 1, max: 512 };
 
+/** Signed character spacing in CSS pixels. */
+export const TRACKING: Bounds = { min: -16, max: 64 };
+
 /** Font weights, the range CSS accepts for `font-weight`. */
 export const FONT_WEIGHT: Bounds = { min: 1, max: 1000 };
 

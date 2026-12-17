@@ -389,4 +389,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 5 review in 6. Effective text ink now reaches the light headline unless a more specific color wins. Dark adaptation without a fresh host snapshot retains sizing and type but drops light paint. Both tests failed before the fixes. All 459 related tests and 294 controls pass. Exactly nine controls (three light presets at three widths) changed only the inline headline fill to match the existing SVG attribute. The check asserts both and verifies every other byte against v9. A wrong ink fails it. Direct race frames are under separate review.
 
+- 6. Title and eyebrow tracking now accept signed publisher lengths. Chrome measurement and SVG wrapping use one proportional run with responsive em defaults and explicit pixel overrides. Three new failures turned green and dropping measurement spacing fails both wrap cases. 337 targeted tests, 33 script controls and 22 API checks passed. The approved stylesheet changes are 71 exact public input, former declaration and private output triples on each of five entries. The frozen baseline stays intact.
+
 ## Follow-ups

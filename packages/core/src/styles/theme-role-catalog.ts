@@ -10,7 +10,7 @@
  * generator.
  */
 
-import { type Bounds, FONT_SIZE, FONT_WEIGHT, SPACE } from '../theme/validation/bounds';
+import { type Bounds, FONT_SIZE, FONT_WEIGHT, SPACE, TRACKING } from '../theme/validation/bounds';
 import type { HostRole } from './host-roles';
 
 /** How a role takes part in theming. */
@@ -323,8 +323,26 @@ export const THEME_ROLES: readonly ThemeRoleDef[] = [
     [STAMP, EXPORT],
     'Interface accent. Stamped from colors.categorical[0] when a palette is authored; never sets the data palette.',
   ),
-  ui('--oc-title-tracking', [EXPORT, 'vanilla/src/renderers/svg-dom.ts']),
-  ui('--oc-eyebrow-tracking', [EXPORT, 'vanilla/src/renderers/svg-dom.ts']),
+  shared(
+    '--oc-title-tracking',
+    ['chrome', 'title', 'letterSpacing'],
+    'length',
+    [CHROME, STAMP, EXPORT, 'vanilla/src/renderers/svg-dom.ts'],
+    {
+      bounds: TRACKING,
+      derivation: 'The default scales with the rendered font. Explicit lengths use CSS pixels.',
+    },
+  ),
+  shared(
+    '--oc-eyebrow-tracking',
+    ['chrome', 'eyebrow', 'letterSpacing'],
+    'length',
+    [CHROME, STAMP, EXPORT, 'vanilla/src/renderers/svg-dom.ts'],
+    {
+      bounds: TRACKING,
+      derivation: 'The default scales with the rendered font. Explicit lengths use CSS pixels.',
+    },
+  ),
   ui('--oc-card', ['core/src/styles/series-search.css']),
   ui('--oc-secondary', ['core/src/styles/series-search.css']),
   ui('--oc-radius-sm', ['core/src/styles/base.css']),

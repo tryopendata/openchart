@@ -382,9 +382,11 @@ const r1c: Rule = { t: 32, i: r1b };
 const r1d: Rule = { t: 64, a: r1c };
 const r1e: Rule = { e: ['left', 'center', 'right'] };
 const r1f: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties({ fontFamily: r3, align: r1e, prefix: r3, color: r1b }, s4, {
-    lineHeight: r1,
-  }),
+  /* @__PURE__ */ joinProperties(
+    { letterSpacing: r1, fontFamily: r3, align: r1e, prefix: r3, color: r1b },
+    s4,
+    { lineHeight: r1 },
+  ),
 );
 const r1g: Rule = /* @__PURE__ */ closedObject({
   logo: {

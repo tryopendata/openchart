@@ -68,6 +68,8 @@ the publisher supplies it.
 | `--oc-series-5-fill` | `colors.categoricalFill[4]` | color |  | `#57a072` / `#82ba95` | paint | Omit to use the next lower source. No null clear. A fill alone leaves the slot's stroke unchanged. | Dark mode uses the dark fill slot unless an authored pair applies. | `core/src/theme/resolution/host.ts` |
 | `--oc-series-6` | `colors.categorical[5]` | color |  | `#9c7bd2` / `#bca1ed` | paint | Omit to use the next lower source. No null clear. A stroke supplies this slot's fill unless a fill is supplied. | Dark mode uses the dark palette slot unless an authored pair applies. | `core/src/theme/resolution/host.ts` |
 | `--oc-series-6-fill` | `colors.categoricalFill[5]` | color |  | `#9981c3` / `#c2afe7` | paint | Omit to use the next lower source. No null clear. A fill alone leaves the slot's stroke unchanged. | Dark mode uses the dark fill slot unless an authored pair applies. | `core/src/theme/resolution/host.ts` |
+| `--oc-title-tracking` | `chrome.title.letterSpacing` | length -16–64 | `-0.022em` |  | layout | Omit to use the next lower source. No null clear. | The default scales with the rendered font. Explicit lengths use CSS pixels. | `core/src/layout/chrome.ts`<br>`vanilla/src/theme-tokens.ts`<br>`vanilla/src/theme-style-block.ts`<br>`vanilla/src/renderers/svg-dom.ts` |
+| `--oc-eyebrow-tracking` | `chrome.eyebrow.letterSpacing` | length -16–64 | `0.08em` |  | layout | Omit to use the next lower source. No null clear. | The default scales with the rendered font. Explicit lengths use CSS pixels. | `core/src/layout/chrome.ts`<br>`vanilla/src/theme-tokens.ts`<br>`vanilla/src/theme-style-block.ts`<br>`vanilla/src/renderers/svg-dom.ts` |
 
 ## Derived roles
 
@@ -99,8 +101,6 @@ Interactive and decorative styling. Never measured, never in the typed theme or 
 | CSS name | Stylesheet default (light / dark) | Resolved mirror | Mirror default (light / dark) | Derivation | Consumers |
 | --- | --- | --- | --- | --- | --- |
 | `--oc-accent` | `#06b6d4` |  |  | Interface accent. Stamped from colors.categorical[0] when a palette is authored; never sets the data palette. | `vanilla/src/theme-tokens.ts`<br>`vanilla/src/theme-style-block.ts` |
-| `--oc-title-tracking` | `-0.022em` |  |  | Stylesheet only; no typed counterpart. | `vanilla/src/theme-style-block.ts`<br>`vanilla/src/renderers/svg-dom.ts` |
-| `--oc-eyebrow-tracking` | `0.08em` |  |  | Stylesheet only; no typed counterpart. | `vanilla/src/theme-style-block.ts`<br>`vanilla/src/renderers/svg-dom.ts` |
 | `--oc-card` | `#ffffff` / `#111113` |  |  | Stylesheet only; no typed counterpart. | `core/src/styles/series-search.css` |
 | `--oc-secondary` | `#f4f4f5` / `#27272a` |  |  | Stylesheet only; no typed counterpart. | `core/src/styles/series-search.css` |
 | `--oc-radius-sm` | `2px` |  |  | Stylesheet only; no typed counterpart. | `core/src/styles/base.css` |

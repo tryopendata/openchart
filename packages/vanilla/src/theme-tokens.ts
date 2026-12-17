@@ -7,6 +7,7 @@
 
 import type { ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
+import { chromeTracking } from '@opendata-ai/openchart-core/internal';
 
 /**
  * The opaque surface a theme paints on. A transparent theme background has no
@@ -179,6 +180,8 @@ export function stampThemeProperties(
   const publisher = kind === 'table' || el.classList.contains('oc-root');
   if (publisher) {
     props.push(
+      ['--oc-title-tracking', chromeTracking('title', theme.chrome.title.letterSpacing)],
+      ['--oc-eyebrow-tracking', chromeTracking('eyebrow', theme.chrome.eyebrow.letterSpacing)],
       ['--oc-gridline-zero', theme.colors.gridlineZero ?? theme.colors.gridline],
       ['--oc-legend-text', n.secondary],
       ['--oc-tooltip-text', theme.colors.text],

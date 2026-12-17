@@ -14,6 +14,7 @@ export const HOST_ROLES = /* @__PURE__ */ (() => {
   const lengthRole3 = <const P extends HostRole['path']>(path: P) => ({ kind: 'length', path, min: 0, max: 4096 } as const);
   const surfaceRole4 = <const P extends HostRole['path']>(path: P) => ({ kind: 'surface', path } as const);
   const colorRole5 = <const P extends HostRole['path']>(path: P) => ({ kind: 'color', path } as const);
+  const lengthRole6 = <const P extends HostRole['path']>(path: P) => ({ kind: 'length', path, min: -16, max: 64 } as const);
   return {
     '--oc-font-family': familyRole0(['fonts', 'family']),
     '--oc-font-mono': familyRole0(['fonts', 'mono']),
@@ -64,5 +65,7 @@ export const HOST_ROLES = /* @__PURE__ */ (() => {
     '--oc-series-5-fill': colorRole5(['colors', 'categoricalFill', 4]),
     '--oc-series-6': colorRole5(['colors', 'categorical', 5]),
     '--oc-series-6-fill': colorRole5(['colors', 'categoricalFill', 5]),
+    '--oc-title-tracking': lengthRole6(['chrome', 'title', 'letterSpacing']),
+    '--oc-eyebrow-tracking': lengthRole6(['chrome', 'eyebrow', 'letterSpacing']),
   } as const satisfies Record<string, HostRole>;
 })();

@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { color } from 'd3-color';
 import { describe, expect, it } from 'vitest';
+import { chromeTracking } from '../../layout/chrome-tracking';
 import { adaptTheme } from '../../theme/dark-mode';
 import { DEFAULT_THEME } from '../../theme/defaults';
 import { resolveTheme } from '../../theme/resolve';
@@ -202,7 +203,10 @@ describe('theme role registry', () => {
         ['light', light],
         ['dark', dark],
       ] as const) {
-        const expected = `${at(theme, path)}${role.kind === 'length' ? 'px' : ''}`;
+        const expected =
+          path.at(-1) === 'letterSpacing'
+            ? chromeTracking(path[1] as 'title' | 'eyebrow', at(theme, path) as number | undefined)
+            : `${at(theme, path)}${role.kind === 'length' ? 'px' : ''}`;
         const actual = cssTokenDefault(role.name, mode);
         if (sameValue(actual, expected)) continue;
         mismatches.push(`${role.name} ${mode}: ${actual} != ${expected}`);
