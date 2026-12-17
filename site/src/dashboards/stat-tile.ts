@@ -6,7 +6,11 @@ import type { ChartSpec } from "@opendata-ai/openchart-core";
 import { percentDelta, sparkRows } from "./fixture";
 import type { StatTile } from "./types";
 
-/** The library palette's first series color, for every sparkline. */
+/**
+ * The sparkline teal, OpenChart's first series color before v10. One stroke serves
+ * both page themes: it clears 4.2:1 on the light and dark panels, where the v10
+ * first series blue drops to 2.9:1 on the dark panel.
+ */
 const SPARK_STROKE = "#0a879e";
 
 /**

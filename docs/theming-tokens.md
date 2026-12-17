@@ -7,9 +7,9 @@ order: 1
 
 # Theming tokens
 
-`ThemeConfig` fields (set in a spec, a theme provider or a mount option) and `--oc-*` CSS custom properties (set by the host page) control a chart's colors, type, spacing and surfaces, and they share one set of defaults. This page lists both, with the named presets and the derived color ramps. Only the fields you author are written inline, so a token you leave out can still be set from your own stylesheet.
+`ThemeConfig` fields (set in a spec, a theme provider or a mount option) and `--oc-*` CSS custom properties (set by the host page) control a chart's colors, type, spacing and surfaces, and they share one set of defaults. This page lists both, with the named presets and the derived color ramps. Set the CSS properties on the element a chart mounts into or on an ancestor. A theme value from the spec, a provider or a mount option takes priority over the stylesheet for that role.
 
-[Theme](reference/theme.md) has the field-by-field reference and the merge order. For removed forms and legacy styling, see [Migrating to v9](migrating-v9.md).
+[Theme](reference/theme.md) has the field-by-field reference and the merge order, and [Theme roles](theme-roles.md) lists each CSS input with its typed path and default. For the v10 default changes and a recipe that restores the v9 look, see [Migrating to v10](migrating-v10.md). For removed forms and v8 styling, see [Migrating to v9](migrating-v9.md).
 
 See it: [Theming and tokens](https://openchart.steamfield.io/docs/style/theming/) and [Presets](https://openchart.steamfield.io/docs/style/presets/).
 
@@ -150,8 +150,8 @@ fixed zinc ladder. A warm or cool custom theme gets warm or cool grays for
 free instead of zinc showing up uninvited beside the palette. The ramp lives
 on `ResolvedTheme.colors.neutral` (`100`/`200`/`300`/`400`/`600`/`800`, plus
 `secondary` = `800`, `faint` = `300`, `border` = `100`, plus `surface`) and is
-computed once in `resolveTheme`/`adaptTheme`. Mounts stamp derived tokens when
-the relevant theme colors are authored; omitted tokens use the CSS cascade. `surface` is the opaque color the theme paints on (the background itself
+computed once in `resolveTheme`/`adaptTheme`. Live mounts write every resolved
+role, derived grays included, as private `--_oc-*` properties on their own root. `surface` is the opaque color the theme paints on (the background itself
 when it is opaque, otherwise the mode's `--oc-bg` token) and is the single
 source for knockout rings, stacked-segment seams, table cell fills, graph node
 rings, annotation marker/plate fills, and authored background tokens. When the
@@ -172,8 +172,8 @@ never disagree.
 | `--oc-map-hover-dim` | 0.75 | map-local override; dimming 3000 county paths at 0.3 reads as a blackout, so maps use a lighter dim and only on legend-bin hover, never on feature hover |
 | `--oc-positive-tint` / `--oc-negative-tint` | 10% color-mix toward `--oc-bg` | delta chip backgrounds |
 
-`--oc-border-radius` (8px) drives containers and tooltips. In v9, CSS overrides
-work when `theme.borderRadius` is omitted. An authored `theme.borderRadius`
+`--oc-border-radius` (8px) drives containers and tooltips. A CSS value on the
+host applies when `theme.borderRadius` is omitted. An authored `theme.borderRadius`
 takes precedence. Mark geometry uses the fixed `--oc-radius-sm`
 regardless, so a theme with `borderRadius: 0` still draws a 2px bar-end
 radius.
@@ -203,11 +203,40 @@ as `chrome.*.color` and needs no dark-mode branch. `computeChrome` reserves
 
 ### CSS custom properties
 
-Defaults remain in `tokens.css` and `dark.css`. The shared renderer helper stamps
-only authored theme leaves and values derived from them. A host stylesheet can
-override omitted tokens, including `--oc-border-radius`; an authored theme value
-wins via its inline style. Removing a theme override restores the host value.
-SVG and raster exports retain the live CSS token values before leaving the page.
+The public `--oc-*` properties are inputs from the page. Defaults live in
+`tokens.css` and `dark.css` as fallbacks inside private `--_oc-*` properties, so
+setting a public property never fights the library's own declarations. Set
+them on the element passed to the mount or on any ancestor:
+
+```css
+.publication {
+  --oc-title-size: 24px;
+  --oc-series-1: #064983;
+}
+.publication[data-mode="dark"] {
+  --oc-series-1: #75c2f2;
+}
+```
+
+Before it measures, a mount reads each shared role in [Theme roles](theme-roles.md)
+from its host's cascade. It accepts px, rem, em and `calc()` lengths, numeric
+weights, font lists and any color the browser can resolve, and converts colors
+such as `oklch()` to sRGB. A value it can't use is skipped: the role falls back to
+the next lower source and the mount reports `theme.invalid-override` at a path
+such as `/hostTheme/--oc-title-size` through `onDiagnostic` (or `onWarn` without
+it). The resolved values are written as private `--_oc-*` properties on the
+chart's root, tooltip and controls; the public properties are never written on a
+live chart, so read resolved values from `chart.layout.theme` rather than from
+computed style. A rule that sets a public property on `.oc-root` or another
+library element has no effect on a measured role.
+
+The mount follows attribute changes on its host and ancestors (a class, an inline
+style, a `data-mode` switch), font loads, and the system color scheme under
+`darkMode: 'auto'`. Call `refreshTheme()` after a change it can't observe, such
+as a stylesheet that loads or is edited later. Removing a property restores the
+next lower source. SVG and raster exports serialize the committed values, so a
+detached file needs no page CSS. On a server, pass the same values as `hostTheme`
+([Static rendering](static-rendering.md#publisher-defaults-in-a-report)).
 
 Theme layers deep-merge in this order: spec theme, provider theme, component prop
 (or mount/compile option). For layered charts, chrome, axes and legend use the
@@ -220,8 +249,12 @@ preset values; without a preset, width is 40px, thickness is 3px, and color is
 theme text ink. Authored `chrome.<element>.fontSize` overrides the general
 `fonts.sizes` scale. Chrome color shorthand is now `{ color: '...' }`.
 
-The default small/axis tick/source/byline/footer size is 12px; chrome-to-chart
-spacing is 16px and chart-to-footer spacing is 12px. The background remains
+The default headline is Schibsted Grotesk at 26px and weight 700 over Inter
+body text; a theme or stylesheet family replaces both unless
+`chrome.title.fontFamily` is set. The subtitle is 15px (14px in Sankey), axis
+ticks are 13px (12px where a category axis needs it), and small, source, byline
+and footer text is 12px. Padding is 20px, the chrome gap 6px, chrome-to-chart
+spacing 16px and chart-to-footer spacing 12px. The background remains
 transparent. The empty `editorial` preset was removed (omit `theme` instead).
 `clarity` is deprecated and retains only its background, axis, and eyebrow
 colors. Use `ThemeConfig` for input and `ResolvedTheme` for output; the `Theme`
@@ -243,4 +276,4 @@ neutral surface unless explicitly authored.
 
 ## Categorical palette slots
 
-`ThemeConfig.colors.categorical` and `categoricalFill` accept arrays of CSS color strings or `{ light, dark }` color pairs. Arrays replace inherited palettes as a whole. Omitted `categoricalFill` inherits the categorical palette, including its pairs; resolved theme colors remain plain strings for the selected mode. Use paired slots when preserving a light palette while retaining a different dark palette. Default v8 migration writes the released v8 colors this way; migration with `{ styling: 'v9' }` adopts the current defaults.
+`ThemeConfig.colors.categorical` and `categoricalFill` accept arrays of CSS color strings or `{ light, dark }` color pairs. Arrays replace inherited palettes as a whole. Omitted `categoricalFill` inherits the categorical palette, including its pairs; resolved theme colors remain plain strings for the selected mode. Use paired slots when preserving a light palette while retaining a different dark palette. Default v8 migration writes the released v8 colors this way; migration with `{ styling: 'v9' }` adopts the current defaults. The CSS equivalents are `--oc-series-1` through `--oc-series-6` and their `-fill` variants, numbered from one. A stroke alone also supplies its slot's fill; a fill alone leaves the stroke unchanged. An authored `categorical` array without `categoricalFill` replaces the CSS fills too.

@@ -184,13 +184,25 @@ function renderChrome(
 // Border rendering
 // ---------------------------------------------------------------------------
 
+// A shared mesh needs one weight per view. Use the typical short side in
+// projected pixels so neither a lone island nor a wide, short frame decides it.
+function boundaryScale(features: GeoMapFeatureMark[]): number {
+  const spans = features
+    .map(({ bounds }) => Math.min(bounds.width, bounds.height))
+    .sort((a, b) => a - b);
+  const span = spans[Math.floor(spans.length / 2)];
+  // Keep a hairline on the smallest maps and the full 2.1px cased outline
+  // once it covers only about a tenth of a typical region.
+  return Math.max(0.2, Math.min(1, span / 20));
+}
+
 function drawBoundary(
   group: SVGElement,
   role: 'interior' | 'outline',
   geometry: string,
   stroke: string,
   width: number,
-  casing: string | undefined,
+  casing: { color: string; extraWidth: number } | undefined,
   ctx: RenderContext,
 ): void {
   const path = createSVGElement('path', ctx.factory);
@@ -215,7 +227,7 @@ function drawBoundary(
   defs.appendChild(path);
   band.appendChild(defs);
   for (const [color, size] of [
-    [casing, width + 1],
+    [casing.color, width + casing.extraWidth],
     [stroke, width],
   ] as const) {
     const line = createSVGElement('use', ctx.factory);
@@ -235,11 +247,14 @@ function renderBorders(parent: SVGElement, layout: GeoMapLayout, ctx: RenderCont
   group.setAttribute('class', 'oc-map-borders');
   const { theme, features, borders } = layout;
   const basemap = features.every((feature) => feature.data == null && !feature.noData);
+  const scale = basemap ? 1 : boundaryScale(features);
   const ink = theme.colors.neutral.secondary;
-  const surface = resolvedSurface(theme);
-  const casing = features.some((feature) => contrastRatio(ink, feature.fill) < 3)
-    ? surface
-    : undefined;
+  // At hairline sizes the two inks blend together and obscure the fill.
+  // Grow the casing from zero to one pixel over the upper half of the scale.
+  const casing =
+    scale > 0.5 && features.some((feature) => contrastRatio(ink, feature.fill) < 3)
+      ? { color: resolvedSurface(theme), extraWidth: 2 * scale - 1 }
+      : undefined;
   if (borders.interiorPath) {
     const preserve = basemap || hasExplicitColor(theme, 'mapInteriorBorder');
     drawBoundary(
@@ -247,7 +262,7 @@ function renderBorders(parent: SVGElement, layout: GeoMapLayout, ctx: RenderCont
       'interior',
       borders.interiorPath,
       borders.interiorStroke,
-      borders.interiorWidth,
+      preserve ? borders.interiorWidth : borders.interiorWidth * scale,
       preserve ? undefined : casing,
       ctx,
     );
@@ -259,7 +274,7 @@ function renderBorders(parent: SVGElement, layout: GeoMapLayout, ctx: RenderCont
       'outline',
       borders.outlinePath,
       borders.outlineStroke,
-      borders.outlineWidth,
+      preserve ? borders.outlineWidth : borders.outlineWidth * scale,
       preserve ? undefined : casing,
       ctx,
     );

@@ -60,7 +60,7 @@ describe("the theme lines a stop changes", () => {
       before: '"Source Serif 4"',
       after: '"JetBrains Mono"',
     });
-    // Broadsheet sets no family, so the chart goes back to the library's sans.
+    // Broadsheet names Inter, the library's body sans, so the family goes back to it.
     expect(diffs[2]).toContainEqual({
       path: "fonts.family",
       before: '"JetBrains Mono"',

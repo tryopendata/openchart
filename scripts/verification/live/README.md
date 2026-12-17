@@ -15,6 +15,15 @@ No server or site theme is involved. Chromium stays in light OS mode with reduce
 1 CSS pixel per image pixel, en-US and UTC. Each fresh page uses explicit `off` or `force`
 on white or #09090b. The frozen specs retain their authored overrides.
 
+For a second pass with the display face available, supply your local Schibsted Grotesk
+variable font. The manifest records the font bytes by hash. Leave the variable unset for
+the Inter fallback run.
+
+```sh
+OPENCHART_SCHIBSTED_WOFF2=/path/to/SchibstedGrotesk-Variable.woff2 \
+  node scripts/verification/live/capture.mjs "$out/display"
+```
+
 The [review cases](../../../plans/openchart-v10/verification.md#first-design-review) plus
 tile map and bar list produce 84 PNGs. Compare the same filename at actual size across runs.
 `manifest.json` records input, asset and image hashes, runtime versions, dimensions, observed

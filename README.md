@@ -56,6 +56,20 @@ That's the whole interface. `encoding` maps data fields to visual channels. `chr
 
 The fixed-height wrapper is optional. Without one, the chart sizes itself: a 400px budget for the visualization (axes + plot), and titles, legends, and other chrome grow the figure on top of that. Give the wrapper an explicit height and set `chromeLayout: 'subtract'` when the chart must fit an exact slot; otherwise annotation notes can grow the figure.
 
+## Match your publication
+
+Set the theme on a container shared by charts and tables. For example, wrap the chart above in an element with class `report`.
+
+```css
+.report {
+  --oc-font-family: "Inter Variable", system-ui, sans-serif;
+  --oc-text: #1c303e;
+  --oc-series-1: #0066a7;
+}
+```
+
+A theme in the spec overrides these defaults. A theme passed to the mount or component takes priority over the spec. For server rendering, pass the same values as `hostTheme` with lengths in pixels. See the [publisher variables](docs/theme-roles.md) and the [upgrade guide](docs/migrating-v10.md).
+
 ## Features
 
 | Category    | What you get                                                                        |
@@ -118,7 +132,7 @@ Read the full documentation at [openchart.steamfield.io/docs](https://openchart.
 | [Accessibility](docs/accessibility.md) | What's automatic, what's opt-in (alt text, pattern fills, contrast warnings), WCAG mapping |
 | [Agent patterns](docs/agent-patterns.md) | Visualization patterns and cookbook for LLM-generated charts |
 | [Architecture](docs/architecture.md) | Compilation pipeline, package boundaries, design decisions |
-| [Migrating to v10](docs/migrating-v10.md) | Audit imports and use public layout and annotation APIs |
+| [Migrating to v10](docs/migrating-v10.md) | Check saved specs, audit imports and preserve v9 styling |
 | [Migrating to v9](docs/migrating-v9.md) | Annotation defaults, transaction editing, theme precedence, and retired APIs |
 | [Migrating to v8](docs/migrating-v8.md) | Breaking changes, before/after specs, and jq codemod recipes for the v8 upgrade |
 | [Theming tokens](docs/theming-tokens.md) | Design token system, `TokenValue` light/dark pairs, `seriesStrategy`, named presets |

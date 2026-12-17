@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 import { sha256 } from './controls.mjs';
 
 const root = new URL('../../../', import.meta.url);
+const displayFont = process.env.OPENCHART_SCHIBSTED_WOFF2;
 const origin = 'https://openchart.test';
 const settings = {
   colorScheme: 'light',
@@ -35,7 +36,7 @@ function assets() {
       maxBuffer: 16 * 1024 * 1024,
     },
   );
-  return new Map([
+  const files = new Map([
     ['/', ['text/html', html]],
     ['/mounts.js', ['text/javascript', bundle]],
     ['/styles.css', ['text/css', readFileSync(new URL('packages/vanilla/dist/styles.css', root))]],
@@ -51,6 +52,8 @@ function assets() {
       ['font/woff2', readFileSync(new URL('examples/public/fonts/InterVariable.woff2', root))],
     ],
   ]);
+  if (displayFont) files.set('/display.woff2', ['font/woff2', readFileSync(displayFont)]);
+  return files;
 }
 
 /**
@@ -93,11 +96,17 @@ export async function replay(run) {
 async function prepare(page, width) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(origin);
-  await page.evaluate(async () => {
+  await page.evaluate(async (includeDisplay) => {
+    if (includeDisplay) {
+      const face = new FontFace('Schibsted Grotesk Variable', 'url(/display.woff2)', {
+        weight: '400 900',
+      });
+      document.fonts.add(await face.load());
+    }
     await document.fonts.load('600 26px "Inter Variable"');
     await document.fonts.ready;
     window.live = await import('/mounts.js');
-  });
+  }, Boolean(displayFont));
 }
 
 /**

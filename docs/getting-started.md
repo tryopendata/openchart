@@ -295,7 +295,7 @@ Three annotation types are available:
 
 ## Dark mode
 
-Three modes: `"auto"` follows system preference, `"force"` always renders dark, `"off"` (default) always renders light.
+Three modes: `"auto"` follows the system preference and restyles when it changes, `"force"` always renders dark, `"off"` (default) always renders light.
 
 ```tsx
 // System preference
@@ -305,11 +305,11 @@ Three modes: `"auto"` follows system preference, `"force"` always renders dark, 
 <Chart spec={spec} darkMode="force" />
 ```
 
-Dark mode adapts the theme automatically: background, text colors, gridlines, axis colors, and palette brightness are all adjusted. You don't need to define a separate dark theme.
+Dark mode adapts the theme automatically: background, text colors, gridlines and axis colors are adjusted, and the series colors switch to a dark palette tuned for contrast on the dark background. You don't need to define a separate dark theme.
 
 ## Custom theme
 
-Override any part of the default theme with a `ThemeConfig` object. Spec, provider, and component themes deep-merge in that order; nested fields survive and arrays/color pairs replace atomically. Mount options have highest precedence. Only authored overrides are stamped inline, so omitted CSS tokens remain available to host styles.
+Override any part of the default theme with a `ThemeConfig` object. Spec, provider, and component themes deep-merge in that order; nested fields survive and arrays/color pairs replace atomically. Mount options have highest precedence. Publisher CSS (`--oc-*` custom properties on the chart's container or an ancestor) sits below all of them, so a value you leave out of the theme can still come from your stylesheet. See [Publisher CSS](./integration-guide.md#publisher-css).
 
 ```tsx
 import { Chart, VizThemeProvider } from "@opendata-ai/openchart-react";

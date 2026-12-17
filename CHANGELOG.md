@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Upgrade the OpenChart packages you use together. The [v10 migration guide](docs/migrating-v10.md) covers the 25 retired root exports, the import audit and the supported layout and geometry APIs.
+- Validation now reports unrecognized fields and invalid values at their authored paths. Run `migrateSpecV9` on copies of saved documents and review its proposed repairs.
+- Standalone image exports refuse unresolved page colors with `UNRESOLVED_PAINT`. Provide concrete colors or a fallback inside `var()`. Invalid option theme leaves fall back individually and can report diagnostics.
+
+### Added
+
+- Publishers can set [CSS variables](docs/theme-roles.md) on an ancestor and pass the same resolved defaults to headless renders through `hostTheme`. Live instances observe class, style and data changes. Call `refreshTheme()` after changing stylesheet rules.
+- React, Vue and Svelte apply theme changes in place and retain the last accepted view through rejected updates. React supports `onInvalidSpec` for editors that handle rejections.
+
+### Changed
+
+- The default headline uses Schibsted Grotesk at 700 with Inter and system fallbacks. Subtitles start at 15px and axis labels at 13px. The categorical palettes and blue ramp now have separate light and dark colors.
+- Rankings align measured values when space permits. Narrow figures fit labels and axes to the available width. Range labels clear line peaks and keep their displayed position on the first edit.
+
 ## [9.18.1] - 2026-12-17
 
 ### Fixed

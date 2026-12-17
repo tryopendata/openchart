@@ -170,7 +170,9 @@ const mapFillProbe: Probe = (svg, animation) => {
   let between = false;
   let sample: unknown = null;
   sweep(svg, animation, (clone) => {
-    const neutral = rgb(clone.style.getPropertyValue('--oc-secondary'));
+    const surface = clone.style.getPropertyValue('--_oc-secondary');
+    if (!surface) throw new Error('The GIF sampler did not set the neutral map fill');
+    const neutral = rgb(surface);
     for (const el of clone.querySelectorAll<SVGElement>('.oc-map-feature')) {
       const target = el.style.getPropertyValue('--oc-feature-fill');
       if (!target || target.startsWith('url(') || !el.style.fill) continue;

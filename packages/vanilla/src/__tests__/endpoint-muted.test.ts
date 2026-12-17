@@ -111,7 +111,7 @@ describe('endpoint name contrast', () => {
       document.body.appendChild(host);
       const chart = createChart(host, chartSpec, {
         autoResize: false,
-        darkMode: darkMode ? 'on' : 'off',
+        darkMode: darkMode ? 'force' : 'off',
       });
       try {
         check(host);
