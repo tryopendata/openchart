@@ -29,6 +29,7 @@ import {
   type VNode,
   watch,
 } from 'vue';
+import { useMountAppearance } from './binding/appearance';
 
 export interface ChartStoryProps {
   spec: ChartSpec | LayerSpec | GeoMapSpec;
@@ -99,6 +100,7 @@ export const ChartStory = /* @__PURE__ */ defineComponent({
     const sectionRef = ref<HTMLElement | null>(null);
     const mountRef = ref<HTMLDivElement | null>(null);
     const stepEls = ref<Array<HTMLElement | null>>([]);
+    const appearance = useMountAppearance(() => props.mountOptions ?? {});
     let story: ChartStoryInstance | null = null;
 
     onMounted(() => {
@@ -120,7 +122,7 @@ export const ChartStory = /* @__PURE__ */ defineComponent({
           triggerPosition: props.triggerPosition,
           cameraMode: props.cameraMode,
         },
-        props.mountOptions,
+        { ...props.mountOptions, ...appearance() },
       );
       if (sectionRef.value) story.setContainer(sectionRef.value);
       stepEls.value.forEach((el, i) => {

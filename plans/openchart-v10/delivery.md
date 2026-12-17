@@ -586,4 +586,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9/a. Move one word only where two remain and the final pair fits. Retain explicit breaks, caps, unusual spaces and unmeasured behavior. Chromium found 42 changes among 130 cases, no extra rows or unrelated geometry changes. Review the ordinary palette and eyebrow contrast through the portable candidate before promotion.
 
+- 8/b and 8/c review. Corrected reactive table state and selection, combined family-switch refusal and nested retry, listener costs and fallback messages. The packaged Vue and Svelte filter passed 525 with ten unavailable recreation cases, and svelte-check was clean. Vue ChartStory also needed provider composition on creation. Its two new cases failed with a 26px title instead of 31px and all 16 story cases pass after composition. Like React and Svelte, it reads options at creation only. A non-JSON chart diagnostic still needs to omit its unsafe patch at the engine boundary.
+
 ## Follow-ups
