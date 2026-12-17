@@ -604,4 +604,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. Inspected 84 three-way browser comparisons. Rank values, grouped years, phone Race, table controls and maps improved. Repeated the matrix without the trial's accidental explicit frame gap. This restored all eight guides at 680px and moved the phone unit onto the preceding word in both modes. The other 80 renders matched. The check caught the explicit gap before removing it. Updated layout snapshots after checking positions, strokes and labels. No text was lost across the 13 changed standalone SVGs. Tile snapshot changes were fill and stroke only. Compared the 28 browser PNGs with the same static thresholds and inspected bar, rich and typography pairs. The legacy renderer comparison retains the map geometry, label binding and tile geometry checks. Sequence and migration tests now read square rectangles as well as rounded paths. The frame case covers the actual title threshold with and without a gutter at both 12 and 13px. The packed React, Vue, Svelte and WebGL checks and test:static passed.
 
+- 9. The zero-baseline article test read widths from arc commands and failed on the square ranking rectangles. Measure those actual bars instead. The focused five and all 3,178 site tests pass. Site lint and 198-page generation passed.
+
 ## Follow-ups

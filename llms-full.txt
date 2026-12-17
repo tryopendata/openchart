@@ -2178,12 +2178,12 @@ For stacked bars, `label` is the series name; for simple bars it is the category
 
 ### LabelDensity
 
-| Value         | Behavior                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `'all'`       | Show every label. No collision detection. Can overlap.                                                                   |
-| `'auto'`      | Show labels with collision detection. Overlapping labels are hidden and only appear in tooltips.                         |
-| `'endpoints'` | Show only the first and last label per series. Good for line charts where the trend matters more than individual values. |
-| `'none'`      | Hide all labels. Rely on tooltips and the legend for value readout.                                                      |
+| Value | Behavior |
+| --- | --- |
+| `'all'` | Consider every label. Bars and columns still check for collisions and hide labels that cannot fit. |
+| `'auto'` | Let the chart place labels and hide overlaps. The values remain available in tooltips. |
+| `'endpoints'` | Consider the first and last marks for value labels. For names at the ends of lines and areas, use [endpoint labels](#endpoint-labels). |
+| `'none'` | Hide all value labels. |
 
 ---
 

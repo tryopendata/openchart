@@ -4726,7 +4726,7 @@
         "endpoints",
         "none"
       ],
-      "description": "Label density mode controlling how many data labels are shown.\n- 'all': show every label, skip collision detection\n- 'auto': show labels with collision detection (default)\n- 'endpoints': show only first and last per series\n\nLine and area marks draw no value labels; identify their series with `endpointLabels` or the legend.\n- 'none': hide all labels (rely on tooltips and legend)"
+      "description": "Label density mode controlling how many data labels are shown.\n- 'all': consider every label. Bars and columns still check for collisions and available space.\n- 'auto': show labels with collision detection (default)\n- 'endpoints': consider the first and last marks\n- 'none': hide all value labels\n\nLine and area marks draw no value labels; identify their series with `endpointLabels` or the legend."
     },
     "EndpointLabelsConfig": {
       "type": "object",

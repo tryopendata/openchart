@@ -1607,13 +1607,13 @@ export interface ThemeConfig {
 
 /**
  * Label density mode controlling how many data labels are shown.
- * - 'all': show every label, skip collision detection
+ * - 'all': consider every label. Bars and columns still check for collisions and available space.
  * - 'auto': show labels with collision detection (default)
- * - 'endpoints': show only first and last per series
+ * - 'endpoints': consider the first and last marks
+ * - 'none': hide all value labels
  *
  * Line and area marks draw no value labels; identify their series with
  * `endpointLabels` or the legend.
- * - 'none': hide all labels (rely on tooltips and legend)
  */
 export type LabelDensity = 'all' | 'auto' | 'endpoints' | 'none';
 

@@ -25,10 +25,10 @@ const recentInflation = usInflation.data.filter(
   (row) => row.date >= "2021-04-01" && row.date <= "2024-10-01",
 );
 
-/** Pixel widths of horizontal bar `<path>` marks (rounded-right bars) in a static SVG. */
+/** Measured rankings use square bar ends. Read the painted rect, excluding its label. */
 function barWidths(svg: string): number[] {
-  return [...svg.matchAll(/<path\b[^>]*d="M([\d.]+),[\d.]+\s+H([\d.]+)\s+A([\d.]+),/g)].map(
-    ([, startX, flatEndX, radius]) => Number(flatEndX) + Number(radius) - Number(startX),
+  return [...svg.matchAll(/<g\b[^>]*oc-mark-rect[^>]*><rect\b[^>]*\bwidth="([\d.]+)"/g)].map(
+    ([, width]) => Number(width),
   );
 }
 
