@@ -54,10 +54,27 @@ test('all frozen widths, modes and render routes reproduce the v9 reference', t 
   ]);
   const { inputsSha256, results } = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8'));
   assert.equal(inputsSha256, reference.inputsSha256);
+  // The three light presets used to paint the default ink over the already
+  // correct presentation attribute. Verify the correction, then compare
+  // every other byte, including that attribute, against the frozen control.
+  const headlineInks = new Map([
+    ['style/presets-broadsheet', '#1a1714'],
+    ['style/presets-essay', '#1c1917'],
+    ['style/presets-wire', '#171717'],
+  ]);
   const cases = {};
   for (const result of results) {
     const key = [result.demo, result.route, result.width, result.darkMode].join(' ');
     assert.ok(!Object.hasOwn(cases, key), 'Duplicate render case ' + key);
+    const ink = headlineInks.get(result.demo);
+    if (ink && result.darkMode === 'off') {
+      const svg = readFileSync(join(output, result.file), 'utf8');
+      const title = svg.match(/<text [^>]*class="oc-title"[^>]*>/)?.[0];
+      assert.ok(title?.includes('style="fill: ' + ink + ';'), key);
+      assert.ok(title.includes('fill="' + ink + '"'), key);
+      const control = svg.replace(title, title.replace('fill: ' + ink, 'fill: #09090b'));
+      result.svgSha256 = createHash('sha256').update(control).digest('hex');
+    }
     cases[key] = createHash('sha256').update(JSON.stringify(result)).digest('hex');
   }
   assert.deepEqual(cases, reference.cases);

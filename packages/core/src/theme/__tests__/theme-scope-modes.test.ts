@@ -24,6 +24,17 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe('theme scope modes', () => {
+  it('uses effective publisher ink for a light headline unless the headline has its own ink', () => {
+    const theme = { colors: { text: '#163848' } };
+    const title = { chrome: { title: { color: '#722244' } } };
+    expect(resolveThemeScope({ hostTheme: host }).chrome.title.color).toBe('#314159');
+    expect(resolveThemeScope({ theme }).chrome.title.color).toBe('#163848');
+    expect(resolveThemeScope({ hostTheme: host, theme }).chrome.title.color).toBe('#163848');
+    expect(resolveThemeScope({ hostTheme: host, specTheme: title, theme }).chrome.title.color).toBe(
+      '#722244',
+    );
+  });
+
   it('uses host values as given in dark mode and derives dependent ink from them', () => {
     const theme = resolveThemeScope({ hostTheme: host, darkMode: true });
     expect(theme.colors.text).toBe('#314159');
@@ -49,7 +60,7 @@ describe('theme scope modes', () => {
     expect(dark.colors.background).toBe('#12181f');
   });
 
-  it('adapts a light scope to exactly the dark scope, host leaves included', () => {
+  it('keeps typography but drops mode-specific host paint when adapting without a fresh snapshot', () => {
     for (const specTheme of [
       undefined,
       broadsheet,
@@ -57,9 +68,9 @@ describe('theme scope modes', () => {
       terminal,
       { colors: { text: '#09090b' } },
     ]) {
-      const scope = { hostTheme: host, specTheme };
+      const scope = { hostTheme: { ...host, '--oc-bg': '#ffdddd' }, specTheme };
       expect(adaptTheme(resolveThemeScope(scope))).toEqual(
-        resolveThemeScope({ ...scope, darkMode: true }),
+        resolveThemeScope({ specTheme, darkMode: true, hostTheme: { '--oc-title-size': 32 } }),
       );
     }
   });
@@ -176,7 +187,12 @@ describe('theme scope rebuilds from current sources', () => {
     for (const darkMode of [false, true]) {
       const resolved = resolveThemeScope({ specTheme, theme, hostTheme, darkMode });
       expect(adaptTheme(resolved)).toEqual(
-        resolveThemeScope({ specTheme, theme, hostTheme, darkMode: true }),
+        resolveThemeScope({
+          specTheme,
+          theme,
+          hostTheme: darkMode ? hostTheme : { '--oc-title-size': 32 },
+          darkMode: true,
+        }),
       );
     }
     expect({ specTheme, theme, hostTheme, DEFAULT_THEME }).toEqual(before);

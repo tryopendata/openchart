@@ -42,17 +42,26 @@ function muteInk(hex: string, opacity: number): string {
   return `#${mix(0)}${mix(2)}${mix(4)}`;
 }
 
-function chromeInk(theme: ThemeBase, explicit: Explicit, mode: ThemeMode, darkCanvas: boolean) {
+function chromeInk(
+  theme: ThemeBase,
+  explicit: Explicit,
+  mode: ThemeMode,
+  darkCanvas: boolean,
+  lightText: string,
+) {
   const chrome = { ...theme.chrome };
   const text = theme.colors.text;
   for (const element of DERIVED_CHROME) {
     const current = chrome[element];
     if (explicit(['chrome', element, 'color'])) continue;
-    if (current.color !== DEFAULT_THEME.chrome[element].color) continue;
+    const followsText = element === 'title' && current.color === lightText;
+    if (!followsText && current.color !== DEFAULT_THEME.chrome[element].color) continue;
     // The eyebrow keeps its accent tint; the rest follow the canvas or mode.
     const strength = element === 'title' ? 1 : element === 'subtitle' ? 0.7 : 0.5;
     if (darkCanvas)
       chrome[element] = { ...current, color: strength === 1 ? text : muteInk(text, strength) };
+    else if (element === 'title' && explicit(['colors', 'text']))
+      chrome[element] = { ...current, color: text };
     else if (mode === 'dark')
       chrome[element] = { ...current, color: strength === 1 ? text : ACHROMATIC_RAMP.fgMuted };
   }
@@ -116,7 +125,7 @@ export function deriveRoles(merged: ThemeBase, ctx: DeriveContext): ResolvedThem
     ...theme,
     _authored: ctx.authored,
     colors: { ...colors, neutral, defaultSequential: validSequential(colors) },
-    chrome: chromeInk(theme, explicit, ctx.mode, darkCanvas),
+    chrome: chromeInk(theme, explicit, ctx.mode, darkCanvas, ctx.lightText),
     rule: ruleInk(theme, ctx),
     isDark: dark || darkCanvas,
     _tokenPairs: ctx.authored ? collectTokenPairs(ctx.authored) : undefined,

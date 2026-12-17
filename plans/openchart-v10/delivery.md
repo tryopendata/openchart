@@ -387,4 +387,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 6. Publisher variables remain untouched on charts and tables. The generated styles consume public inputs through private effective variables. Both publisher output tests failed before the change and now pass. WebKit proportional digits differed by 1.55 px on canvas, so explicit variants use SVG measurement. All 36 Chromium desktop and narrow checks passed, as did the targeted WebKit numeral checks.
 
+- 5 review in 6. Effective text ink now reaches the light headline unless a more specific color wins. Dark adaptation without a fresh host snapshot retains sizing and type but drops light paint. Both tests failed before the fixes. All 459 related tests and 294 controls pass. Exactly nine controls (three light presets at three widths) changed only the inline headline fill to match the existing SVG attribute. The check asserts both and verifies every other byte against v9. A wrong ink fails it. Direct race frames are under separate review.
+
 ## Follow-ups

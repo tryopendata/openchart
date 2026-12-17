@@ -88,13 +88,19 @@ export function adaptColorForDarkMode(color: string, lightBg: string, darkBg: st
  *
  * A theme from `resolveTheme` or `resolveThemeScope` is rebuilt from its own
  * sources for dark mode, so nothing is adapted twice and an already dark
- * theme comes back unchanged. A theme built or copied elsewhere adapts from
+ * theme comes back unchanged. A light host snapshot has no dark color
+ * information. Keep typography and spacing, and let the dark palette fill
+ * in until the caller supplies a fresh snapshot via resolveThemeScope.
+ * A theme built or copied elsewhere adapts from
  * its values: authored leaves keep their dark half or their value, and leaves
  * still at a light default take the dark default.
  */
 export function adaptTheme(theme: ResolvedTheme): ResolvedTheme {
   const sources = sourcesOf(theme);
-  return sources ? resolveSources(sources, 'dark', false) : adaptResolvedValues(theme);
+  if (!sources) return adaptResolvedValues(theme);
+  if (sources.mode === 'dark') return theme;
+  const { colors: _lightPaint, ...tree } = sources.host.tree;
+  return resolveSources({ ...sources, host: { tree } }, 'dark', false);
 }
 
 // ---------------------------------------------------------------------------

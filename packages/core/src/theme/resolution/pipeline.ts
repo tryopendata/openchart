@@ -30,10 +30,13 @@ export interface ThemeSources {
   host: HostLayer;
 }
 
-const recordedSources = /* @__PURE__ */ new WeakMap<ResolvedTheme, ThemeSources>();
+const recordedSources = /* @__PURE__ */ new WeakMap<
+  ResolvedTheme,
+  ThemeSources & { mode: ThemeMode }
+>();
 
 /** The sources a theme was resolved from, when it came from this module unchanged. */
-export function sourcesOf(theme: ResolvedTheme): ThemeSources | undefined {
+export function sourcesOf(theme: ResolvedTheme) {
   return recordedSources.get(theme);
 }
 
@@ -106,7 +109,7 @@ export function resolveSources(
       : base.colors.background,
     lightText: colors.text ? selectToken(colors.text, 'light') : base.colors.text,
   });
-  recordedSources.set(theme, sources);
+  recordedSources.set(theme, { ...sources, mode });
   return theme;
 }
 
