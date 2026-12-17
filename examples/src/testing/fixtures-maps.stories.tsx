@@ -9,7 +9,7 @@
  */
 
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { DIVERGING_PALETTES } from '@opendata-ai/openchart-core';
+import { cssTokenDefault, DIVERGING_PALETTES } from '@opendata-ai/openchart-core';
 import { GeoMap } from '@opendata-ai/openchart-react';
 import usStatesUnprojected from 'us-atlas/states-10m.json';
 import usStatesTopo from 'us-atlas/states-albers-10m.json';
@@ -136,7 +136,10 @@ export const UsStatesLight = () => (
 );
 
 export const UsStatesDark = () => (
-  <div className="tfix-chart tfix-h-500 oc-dark" style={{ background: 'var(--oc-bg)' }}>
+  <div
+    className="tfix-chart tfix-h-500 oc-dark"
+    style={{ background: cssTokenDefault('--oc-bg', 'dark') }}
+  >
     <GeoMap spec={usStatesSpec} darkMode="force" />
   </div>
 );

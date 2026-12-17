@@ -39,7 +39,6 @@ import {
 } from '../data';
 import {
   DeltaChip,
-  dashTokens,
   funnelSankeySpec,
   IncidentDashboard,
   incidentErrorSpec,
@@ -54,6 +53,7 @@ import {
   saasMrrSpec,
   sparklineSpec,
   useDashRootClass,
+  useDashTokens,
   useLiveSectorReturns,
   useLiveSeries,
 } from './dashboards.layouts';
@@ -66,12 +66,12 @@ const ACCENT = DEFAULT_THEME.colors.categorical[0];
 // 1. Sparkline card grid — display: 'sparkline'
 // ---------------------------------------------------------------------------
 
-// `dashTokens`, `pctChange`, `sparklineSpec`, and the single-card renderer
+// `useDashTokens`, `pctChange`, `sparklineSpec`, and the single-card renderer
 // (`SparklineCard`) live in ./dashboards.layouts.tsx so the composed
 // dashboards in the Layouts section can reuse them. The markup below is
 // unchanged; only the per-card body moved.
 function SparklineCards() {
-  const t = dashTokens();
+  const t = useDashTokens();
 
   return (
     <div
@@ -239,7 +239,7 @@ const tileTitleStyle: React.CSSProperties = {
 
 /** KPI pill row rendered as a compact custom card (not a full chart). */
 function KpiTile() {
-  const t = dashTokens();
+  const t = useDashTokens();
   const pills = [
     { label: 'Revenue', value: '$60.9B', delta: '+94% YoY' },
     { label: 'Net margin', value: '55.6%', delta: '+12pp' },
@@ -277,7 +277,7 @@ function KpiTile() {
 
 /** A single sparkline tile for the composed grid. Live like the cards above. */
 function SparkTile() {
-  const t = dashTokens();
+  const t = useDashTokens();
   const idx = marketIndices.indices[1]; // Nasdaq
   const series = useLiveSeries(idx.series, 600);
   const change = pctChange(series);
@@ -358,7 +358,7 @@ const COMPOSED_GRID_CSS = `
 `;
 
 function ComposedDashboard() {
-  const t = dashTokens();
+  const t = useDashTokens();
   const rootClass = useDashRootClass('oc-dash-2x2');
   const sectors = useLiveSectorReturns(1800);
   // Memoized on the ticking rows so unrelated re-renders (e.g. a dark-mode
@@ -370,7 +370,7 @@ function ComposedDashboard() {
   const panelStyle: React.CSSProperties = {
     padding: 16,
     border: t.border,
-    borderRadius: 'var(--oc-radius-lg)',
+    borderRadius: t.radius,
     background: t.surface,
   };
   // The 2x2 grid fills its Demo card. The `.oc-bleed` breakout wraps the whole

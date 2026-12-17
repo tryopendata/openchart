@@ -7,6 +7,7 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { cssTokenDefault } from '@opendata-ai/openchart-core';
 import { DataTable } from '@opendata-ai/openchart-react';
 import './testing.css';
 
@@ -176,11 +177,9 @@ const heatmapSpec: TableSpec = {
 };
 
 // The Ladle host page is light, and a table paints no full-bleed background of
-// its own, so the fixture container carries the dark surface. `oc-dark` pulls
-// the dark token values in, and the background reads --oc-bg from them rather
-// than pinning a hex.
+// its own, so the fixture container carries the dark surface.
 export const HeatmapDark = () => (
-  <div className="tfix-chart oc-dark" style={{ background: 'var(--oc-bg)' }}>
+  <div className="tfix-chart oc-dark" style={{ background: cssTokenDefault('--oc-bg', 'dark') }}>
     <DataTable spec={heatmapSpec} darkMode="force" />
   </div>
 );
