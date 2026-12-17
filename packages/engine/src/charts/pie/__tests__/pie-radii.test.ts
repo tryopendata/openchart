@@ -336,10 +336,9 @@ describe('authored arc radii and label space', () => {
         );
       }
       expect(layout.legend).toEqual(unlabelled.legend);
-      expect(layout.legend?.entries.map((entry) => entry.label)).toEqual(
-        legend
-          ? ['Coal', 'Natural Gas', '+4 more']
-          : ['Coal', 'Natural Gas', 'Hydro', 'Nuclear', '+2 more'],
+      if (!('entries' in layout.legend)) throw new Error('Expected a categorical pie legend');
+      expect(layout.legend.entries.map((entry) => entry.label)).toEqual(
+        legend ? ['Coal', '+5 more'] : ['Coal', 'Natural Gas', 'Hydro', '+3 more'],
       );
       expect(input.labels).toBeUndefined();
     }

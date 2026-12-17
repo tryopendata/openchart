@@ -7429,7 +7429,25 @@ for (const fixture of [
   }
 }
 
+const radialLegendBounds: DesignApproval = {
+  change: 'Horizontal legend bounds on axisless charts account for the inset at the plot edge.',
+  promotion: 'No authored option restores bounds extending past the viewport.',
+  approvals: {
+    '../gallery/charts-pie-donut.stories.tsx.interactiveSpec @390': {
+      reason: 'The pie legend starts at x=16 and ends at 390. Its entries keep their positions.',
+      changes: { legend: { 'legends.0.bounds.width': [386, 374] } },
+      style: {},
+    },
+    '../testing/fixtures-parliament.stories.tsx.euSpec @390': {
+      reason: 'The chamber legend also starts at x=16. Its two rows now fit the 390px frame.',
+      changes: { legend: { 'legends.0.bounds.width': [386, 374] } },
+      style: {},
+    },
+  },
+};
+
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
+  radialLegendBounds,
   APPROVED_V10_GROUPED_VALUES,
   APPROVED_V10_BAR_ROWS,
   APPROVED_V10_ARC_LABELS,

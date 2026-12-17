@@ -361,6 +361,7 @@ function emptyContent(position: LegendContent['position'], theme: ResolvedTheme)
  * @param availableHeight - Height constraint for right-legend truncation.
  * @param watermark - Whether the brand watermark is shown (reserves space for bottom legends).
  * @param measure - Optional text measurement function; defaults to estimateTextWidth.
+ * @param inset - How far into `availableWidth` a horizontal legend starts.
  * @returns LegendContent with entries, dimensions, but no bounds.
  */
 export function computeLegendContent(
@@ -372,6 +373,7 @@ export function computeLegendContent(
   watermark: boolean = true,
   measure?: MeasureFn,
   endpointLabelsDemoted?: boolean,
+  inset?: number,
 ): LegendContent {
   const measureWidth = measure ?? estimateTextWidth;
 
@@ -513,6 +515,7 @@ export function computeLegendContent(
     availableHeight,
     watermark,
     measureWidth,
+    inset,
   );
 }
 
@@ -526,6 +529,7 @@ export function measureCategoricalLegendContent(
   availableHeight: number,
   watermark = true,
   measureWidth: MeasureFn = estimateTextWidth,
+  inset = 0,
 ): LegendContent {
   const labelStyle: TextStyle = {
     fontFamily: theme.fonts.family,
@@ -621,36 +625,34 @@ export function measureCategoricalLegendContent(
   const isCompact = availableWidth < COMPACT_WIDTH;
   const effectivePadding = isCompact ? 2 : LEGEND_PADDING;
   const effectiveEntryGap = isCompact ? ENTRY_GAP_COMPACT : ENTRY_GAP;
+  // The plot inset and legend padding share the same margin.
   const contentWidth =
-    availableWidth - effectivePadding * 2 - (reserveBrand ? BRAND_RESERVE_WIDTH : 0);
+    availableWidth -
+    Math.max(inset, effectivePadding * 2 + (reserveBrand ? BRAND_RESERVE_WIDTH : 0));
+
+  // Axisless charts can use the space up to the frame edge. The last
+  // entry in each row needs no gap after it, so allow that gap to overhang.
+  const wrapWidth = contentWidth + (inset && !reserveBrand ? effectiveEntryGap : 0);
 
   // Apply symbolLimit first if set (minimum 1), then fit remaining entries to available rows.
-  if (legend?.symbolLimit != null) {
-    const limit = Math.max(1, legend.symbolLimit);
-    if (limit < entries.length) {
-      entries = truncateEntries(entries, limit);
-    }
-  }
+  const all = entries;
+  let kept = legend?.symbolLimit != null ? Math.max(1, legend.symbolLimit) : all.length;
+  entries = truncateEntries(all, kept);
 
   // Resolve max rows: explicit maxRows wins, then columns-derived, then default.
+  const columns = legend?.columns != null ? Math.max(1, legend.columns) : undefined;
   const maxRows =
     legend?.maxRows != null
       ? Math.max(1, legend.maxRows)
-      : legend?.columns != null
-        ? Math.ceil(entries.length / legend.columns)
+      : columns != null
+        ? Math.ceil(entries.length / columns)
         : TOP_LEGEND_MAX_ROWS;
-  const { fittingCount } = measureLegendWrap(
-    entries,
-    contentWidth,
-    labelStyle,
-    maxRows,
-    effectiveEntryGap,
-    measureWidth,
-  );
-
-  if (fittingCount < entries.length) {
-    entries = truncateEntries(entries, fittingCount);
-  }
+  const wrap = (list: LegendEntry[], rows?: number) =>
+    measureLegendWrap(list, wrapWidth, labelStyle, rows, effectiveEntryGap, measureWidth, columns);
+  kept = Math.min(kept, wrap(entries, maxRows).fittingCount);
+  entries = truncateEntries(all, kept);
+  // The "+N more" chip takes a slot too: drop entries until it fits the row limit.
+  while (kept > 1 && wrap(entries).rowCount > maxRows) entries = truncateEntries(all, --kept);
 
   const totalWidth = entries.reduce((sum, entry) => {
     const labelWidth = measureWidth(entry.label, labelStyle.fontSize, labelStyle.fontWeight);
@@ -658,14 +660,7 @@ export function measureCategoricalLegendContent(
   }, 0);
 
   // Calculate actual row count for height (recompute after truncation).
-  const finalWrap = measureLegendWrap(
-    entries,
-    contentWidth,
-    labelStyle,
-    undefined,
-    effectiveEntryGap,
-    measureWidth,
-  );
+  const finalWrap = wrap(entries);
   const { rowCount } = finalWrap;
 
   const rowHeight = SWATCH_SIZE + 4;
@@ -679,12 +674,13 @@ export function measureCategoricalLegendContent(
     const ex = placement.xOffset;
     const ey = placement.row * rowHeight;
     const labelWidth = measureWidth(entries[i].label, labelStyle.fontSize, labelStyle.fontWeight);
+    const width = SWATCH_SIZE + SWATCH_GAP + labelWidth;
     relativePositions.push({
       x: ex,
       y: ey,
       labelX: ex + SWATCH_SIZE + SWATCH_GAP,
       labelY: ey + SWATCH_SIZE / 2,
-      width: SWATCH_SIZE + SWATCH_GAP + labelWidth + effectiveEntryGap,
+      width: width + Math.max(0, Math.min(effectiveEntryGap, contentWidth - ex - width)),
       row: placement.row,
     });
   }
