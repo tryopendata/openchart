@@ -1,5 +1,10 @@
 /** Render a single prepared destination in a browser-free, isolated SVG tree. */
-import type { SequenceDiagnostic, SequenceResult } from '@opendata-ai/openchart-core';
+import {
+  isLayerSpec,
+  type SequenceDiagnostic,
+  type SequenceResult,
+} from '@opendata-ai/openchart-core';
+import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import {
   readStaticPrecision,
   StaticIdError,
@@ -59,6 +64,17 @@ function validateStaticOptions(options: StaticRenderOptions): SequenceResult<num
   }
 }
 
+/**
+ * The theme a base chart's annotations paint in, as the live mount reads it: a
+ * layer's own theme, else its first leaf's. A malformed base reads no theme and
+ * reaches compilation for its normal diagnostic.
+ */
+function chartTheme(base: unknown): unknown {
+  if (!isObject(base)) return undefined;
+  const spec = base as Record<string, unknown>;
+  return isLayerSpec(spec) ? resolveLayerTheme(spec) : spec.theme;
+}
+
 /** Render the named settled destination, including intro, without starting playback. */
 export function renderSequenceStepSVG(
   base: unknown,
@@ -80,8 +96,10 @@ export function renderSequenceStepSVG(
       'annotations' in sequence &&
       Array.isArray(sequence.annotations)
     ) {
-      const theme = base && typeof base === 'object' && 'theme' in base ? base.theme : undefined;
-      const notes = resolveStaticPaint({ theme, annotations: sequence.annotations }, options);
+      const notes = resolveStaticPaint(
+        { theme: chartTheme(base), annotations: sequence.annotations },
+        options,
+      );
       if (notes.spec.annotations !== sequence.annotations)
         companion = { ...sequence, annotations: notes.spec.annotations };
       missing.push(...companionIssues(notes.unresolved));

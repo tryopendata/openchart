@@ -324,6 +324,52 @@ it('resolves companion annotation paint against the base theme and reports its o
   });
 });
 
+it('reports a layered base with companion paint as the live mount does', () => {
+  // The first leaf's theme is the layer's theme; its text needs page CSS.
+  const layered = { layer: [{ ...rates(), theme: { colors: { text: 'var(--ink)' } } }] };
+  const input = sequence();
+  input.annotations![0].fill = 'var(--oc-text)';
+  const reported: unknown[] = [];
+  const chart = createChart(
+    createContainer(640, 420),
+    layered as never,
+    {
+      autoResize: false,
+      sequence: chartSequence(input),
+      onSequenceDiagnostic: (diagnostic: unknown) => {
+        reported.push(diagnostic);
+      },
+    } as never,
+  );
+  onTestFinished(() => chart.destroy());
+  const result = renderSequenceStepSVG(layered, input, 'zoom');
+  expect(result).toEqual({ ok: false, diagnostics: reported });
+  expect(reported).toMatchObject([{ code: 'unsupported-chart', path: 'base.mark' }]);
+  expect(input.annotations![0].fill).toBe('var(--oc-text)');
+});
+
+it.each([
+  ['no base', null],
+  ['a layer that is not a list', { layer: 'line' }],
+  ['a null first layer', { layer: [null] }],
+  [
+    'a layer cycle',
+    (() => {
+      const node: Record<string, unknown> = {};
+      node.layer = [node];
+      return node;
+    })(),
+  ],
+])('reports %s as an invalid base, not an export failure', (_label, base) => {
+  const input = sequence();
+  input.annotations![0].fill = 'var(--oc-text)';
+  const result = renderSequenceStepSVG(base, input, 'zoom');
+  expect(result.ok).toBe(false);
+  expect(
+    !result.ok && result.diagnostics.filter((diagnostic) => diagnostic.code === 'export-failed'),
+  ).toEqual([]);
+});
+
 it('samples live companion paints on acceptance and keeps them stable until refresh', () => {
   const host = createContainer(640, 420);
   const input = sequence();
