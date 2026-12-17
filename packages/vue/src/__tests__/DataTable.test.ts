@@ -220,7 +220,10 @@ it('only presents interactive rows while a handler is bound', async () => {
   expect(clicked).toEqual([tableSpec.data[0]]);
   expect(view.emitted('row-click')).toEqual([[tableSpec.data[0]]]);
   await view.setProps({ onRowClickOnce: handler });
+  expect(row().closest('.oc-table--clickable')).not.toBeNull();
   row().click();
+  await flushPromises();
+  expect(row().closest('.oc-table--clickable')).toBeNull();
   row().click();
   expect(clicked).toEqual([tableSpec.data[0], tableSpec.data[0]]);
   view.unmount();

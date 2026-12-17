@@ -348,4 +348,8 @@
     --_oc-tooltip-text: var(--oc-tooltip-text, #09090b);
     --_oc-legend-text: var(--oc-legend-text, #3f3f46);
   }
+
+  .oc-table-wrapper {
+    --_oc-table-control-border: var(--oc-border, var(--_oc-text-muted));
+  }
 }

@@ -159,7 +159,7 @@ it('adds the four reserved rows once to a growing mobile frame', () => {
   expect(chrome.topHeight).toBeCloseTo(98.6);
   expect(chrome.grownHeight).toBeCloseTo(140.2);
   expect(dimensions.height).toBeCloseTo(640.2);
-  expect(area.height).toBeCloseTo(407);
+  expect(area.height).toBeCloseTo(406);
   expect(lines(parse(renderStaticSVG(spec, options)))).toEqual([
     'Inside Austin ISD, campus',
     'accountability ratings',

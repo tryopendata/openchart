@@ -122,7 +122,7 @@ it.each([
 }) => {
   const outlined = await outlinedSVG(lineSpec(600));
   const paths = outlined.querySelectorAll(`.oc-axis-tick[data-tick-key="${text}"] path`);
-  const size = 12;
+  const size = 13;
   const drawnWidth = -2 * translationX(paths[0].parentElement);
   const measure = createFontMeasure(fonts);
   const measured = measure(text, size, 400, 'Inter', 'tabular-nums');

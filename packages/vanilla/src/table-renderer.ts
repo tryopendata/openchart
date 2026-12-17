@@ -445,9 +445,6 @@ export function renderTable(
   const { theme, chrome } = layout;
   if (theme) {
     stampThemeProperties(wrapper, theme, 'table');
-    const colors = theme._authored?.colors;
-    if (!Array.isArray(colors) && colors?.gridline !== undefined)
-      wrapper.style.setProperty('--_oc-table-control-border', theme.colors.gridline);
   }
   // Paint the theme background like a chart does: transparent by default, so
   // the table sits on the host surface instead of the mode's canvas token.

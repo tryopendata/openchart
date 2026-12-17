@@ -1,4 +1,3 @@
-import { CATEGORICAL_PALETTE_DARK } from '@opendata-ai/openchart-core';
 import { migrateSpecV8 } from '@opendata-ai/openchart-engine';
 import { expect, it, vi } from 'vitest';
 import { createChart } from '../index';
@@ -26,9 +25,7 @@ it.each([
   const chart = createChart(host, spec, { darkMode, autoResize: false });
   try {
     expect(chart.layout.theme.isDark).toBe(dark);
-    expect(chart.layout.theme.colors.categorical[0]).toBe(
-      dark ? CATEGORICAL_PALETTE_DARK[0] : '#06b6d4',
-    );
+    expect(chart.layout.theme.colors.categorical[0]).toBe(dark ? '#22d3ee' : '#06b6d4');
   } finally {
     chart.destroy();
     media.mockRestore();

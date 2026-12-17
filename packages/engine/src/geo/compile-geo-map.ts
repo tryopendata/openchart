@@ -30,14 +30,18 @@ import type {
 import {
   buildD3Formatter,
   computeChrome,
+  contrastRatio,
   estimateTextWidth,
-  findAccessibleColor,
   formatNumber,
   formatRawNumber,
   getBreakpoint,
   getHeightClass,
 } from '@opendata-ai/openchart-core';
-import { HPAD_COMPACT_FRACTION, HPAD_COMPACT_MIN } from '@opendata-ai/openchart-core/internal';
+import {
+  HPAD_COMPACT_FRACTION,
+  HPAD_COMPACT_MIN,
+  hasExplicitColor,
+} from '@opendata-ai/openchart-core/internal';
 import { type GeoPermissibleObjects, geoArea, geoPath } from 'd3-geo';
 import { mesh as topoMesh } from 'topojson-client';
 import type { GeometryCollection } from 'topojson-specification';
@@ -1723,7 +1727,12 @@ function compileGeoMapImpl(
     type: 'diagonal',
     base: neutralFill,
     line:
-      theme.colors.mapNoDataHatch ?? findAccessibleColor(theme.colors.neutral[300], neutralFill, 3),
+      theme.colors.mapNoDataHatch ??
+      // The hatch is translucent. Use the stronger of the two endpoint inks.
+      (contrastRatio(theme.colors.text, neutralFill) >=
+      contrastRatio(theme.colors.neutral.surface, neutralFill)
+        ? theme.colors.text
+        : theme.colors.neutral.surface),
   };
 
   let featureMarks: GeoMapFeatureMark[];
@@ -1998,9 +2007,15 @@ function compileGeoMapImpl(
   // divisions inside one shape; the outline is heavier and darker so the country
   // (or state set) reads as a single silhouette against the page.
   const interiorStroke =
-    theme.colors.mapInteriorBorder ?? (isDarkMode ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.25)');
+    !isBasemapOnly && !hasExplicitColor(theme, 'mapInteriorBorder')
+      ? theme.colors.neutral.secondary
+      : (theme.colors.mapInteriorBorder ??
+        (isDarkMode ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.25)'));
   const outlineStroke =
-    theme.colors.mapOutlineBorder ?? (isDarkMode ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.55)');
+    !isBasemapOnly && !hasExplicitColor(theme, 'mapOutlineBorder')
+      ? theme.colors.neutral.secondary
+      : (theme.colors.mapOutlineBorder ??
+        (isDarkMode ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.55)'));
   const borders: GeoMapBorders = {
     interiorPath,
     outlinePath,

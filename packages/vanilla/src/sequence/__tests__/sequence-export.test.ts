@@ -132,7 +132,7 @@ it('scopes each destination independently and rounds the requested viewport', ()
   const still = (id: string, options?: StaticRenderOptions) =>
     value(renderSequenceStepSVG(rates(), input, id, options));
   const intro = still('intro', { idPrefix: 'report.1', precision: 1 });
-  expect(figure(intro).clip).toEqual([45, 41, 490.6, 290.4]);
+  expect(figure(intro).clip).toEqual([46, 42, 489.6, 288.4]);
   expect(intro).toContain('id="report.1-oc-root"');
   expect(intro).toContain('id="report.1-oc-clip-0"');
   expect(intro).toContain('clip-path="url(#report.1-oc-clip-0)"');

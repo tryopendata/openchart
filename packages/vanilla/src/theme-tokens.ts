@@ -7,7 +7,7 @@
 
 import type { ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
-import { chromeTracking } from '@opendata-ai/openchart-core/internal';
+import { chromeTracking, hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 
 /**
  * The opaque surface a theme paints on. A transparent theme background has no
@@ -98,8 +98,7 @@ export function stampThemeProperties(
   token('--oc-text-muted', colors.axis, colorAuthored('axis'));
   token('--oc-text-secondary', n.secondary, neutralAuthored);
   token('--oc-text-faint', n.faint, neutralAuthored);
-  const tableGrid = kind === 'table' && colorAuthored('gridline');
-  token('--oc-border', tableGrid ? colors.gridline : n.border, neutralAuthored);
+  token('--oc-border', n.border, neutralAuthored);
   for (const level of [100, 200, 300, 400, 600, 800] as const) {
     token(`--oc-gray-${level}`, n[level], neutralAuthored);
   }
@@ -143,6 +142,10 @@ export function stampThemeProperties(
     next.set('--_oc-gridline-zero', colors.gridlineZero ?? colors.gridline);
     next.set('--_oc-legend-text', n.secondary);
     next.set('--_oc-tooltip-text', colors.text);
+  }
+  if (kind === 'table' && hasExplicitColor(theme, 'gridline')) {
+    next.set('--_oc-border', theme.colors.gridline);
+    next.set('--_oc-table-control-border', theme.colors.gridline);
   }
   const previous = stamped.get(el) ?? new Map();
   for (const [name, entry] of previous) {

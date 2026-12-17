@@ -92,8 +92,11 @@ export const DataTable = /* @__PURE__ */ defineComponent({
   },
   setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
-    const sendRow = (row: Record<string, unknown>) =>
+    const rowEmitted = ref(false);
+    const sendRow = (row: Record<string, unknown>) => {
+      if (props.onRowClickOnce) rowEmitted.value = true;
       (emit as (name: string, value: unknown) => void)('row-click', row);
+    };
     const appearance = useMountAppearance(() => props);
 
     function isControlled(): boolean {
@@ -117,7 +120,8 @@ export const DataTable = /* @__PURE__ */ defineComponent({
         appearance: appearance(),
         callbacks: {
           ...diagnosticCallbacks(props),
-          onRowClick: props.onRowClick || props.onRowClickOnce ? sendRow : undefined,
+          onRowClick:
+            props.onRowClick || (props.onRowClickOnce && !rowEmitted.value) ? sendRow : undefined,
           onStateChange: (state: TableState) => {
             if (state.sort !== undefined) emit('update:sort', state.sort);
             if (state.search !== undefined) emit('update:search', state.search);

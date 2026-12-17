@@ -1,3 +1,4 @@
+export { hasExplicitColor } from './explicit-color';
 export { chromeTracking, measureChromeRun } from './layout/chrome-tracking';
 export { ENTRANCE_MATCHERS } from './motion/choreography';
 /** Pixel metrics shared by the version-matched compiler and renderers. */
