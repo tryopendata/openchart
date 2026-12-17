@@ -138,7 +138,11 @@ describe('endpoint labels taller than the plot (#182)', () => {
 
     it('stay when they are only wide', () => {
       const endpointLabels = { width: 240 };
-      const layout = compile(education({ endpointLabels, autoThin: true }), 680, 520);
+      const layout = compile(
+        education({ endpointLabels, responsive: { autoThin: true } }),
+        680,
+        520,
+      );
       expect(columnNames(layout)).toEqual(names);
       expect(legendNames(layout)).toEqual([]);
       expectNoOverlap(layout);

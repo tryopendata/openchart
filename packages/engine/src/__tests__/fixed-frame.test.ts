@@ -98,14 +98,29 @@ describe('authored fixed gutters', () => {
         expect(warnings.filter((warning) => warning.includes('shortened'))).toHaveLength(1);
       });
 
+  it('rejects a top-level highlight instead of rendering the chart unhighlighted', () => {
+    const spec = {
+      mark: 'line',
+      data,
+      encoding: { ...encoding, y: { field: 'rate', type: 'quantitative' } },
+      highlight: ['First'],
+    } as unknown as ChartSpec;
+    expect(() => compileChart(spec, { width: 680, height: 360 })).toThrow(
+      '/highlight: Unknown field "highlight" at the top level',
+    );
+  });
+
   it('demotes even explicit highlighted endpoints when the fixed gutter cannot fit them', () => {
     const spec: ChartSpec = {
       mark: 'line',
       data,
       frame: { left: 48, right: 12 },
-      encoding: { ...encoding, y: { field: 'rate', type: 'quantitative' } },
+      encoding: {
+        ...encoding,
+        color: { ...encoding.color, highlight: ['First'] },
+        y: { field: 'rate', type: 'quantitative' },
+      },
       endpointLabels: true,
-      highlight: ['First'],
     };
     const layout = compileChart(spec, { width: 680, height: 360 });
     expect(layout.area.x).toBe(48);

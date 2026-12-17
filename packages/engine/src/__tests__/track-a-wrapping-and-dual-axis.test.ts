@@ -2,6 +2,7 @@ import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { computeNoteBandHeight, estimateTextWidth } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../compile';
+import { validateSpec } from '../compiler/validate';
 import { migrateSpecV8 } from '../migration/v8';
 
 const noteSpec: ChartSpec = {
@@ -117,6 +118,23 @@ describe('secondary-axis endpoint migration', () => {
   });
 });
 
+it('rejects the unlisted endpoint content "label+value" and suggests "label value"', () => {
+  const spec = {
+    ...secondaryLineSpec,
+    endpointLabels: { content: 'label+value' },
+  } as unknown as LayerSpec;
+  expect(() => compileLayer(spec, { width: 1280, height: 500 })).toThrow(
+    'Invalid value "label+value" at /endpointLabels/content',
+  );
+  expect(validateSpec(spec).errors).toContainEqual(
+    expect.objectContaining({
+      path: '/endpointLabels/content',
+      code: 'INVALID_VALUE',
+      suggestion: expect.stringContaining('Did you mean "label value"?'),
+    }),
+  );
+});
+
 it('merges both axes without losing formats and resolves cross-axis label collisions', () => {
   const line = secondaryLineSpec.layer[1] as ChartSpec;
   const first: ChartSpec = {
@@ -129,7 +147,7 @@ it('merges both axes without losing formats and resolves cross-axis label collis
   };
   const spec: LayerSpec = {
     ...secondaryLineSpec,
-    endpointLabels: { content: 'label+value', showLeader: true },
+    endpointLabels: { content: 'label value', showLeader: true },
     layer: [first, line],
   };
   const layout = compileLayer(spec, { width: 1280, height: 500 });

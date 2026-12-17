@@ -473,7 +473,7 @@ describe('auto-thinning in faceted charts', () => {
   // position, which is the whole point of these two tests.
   const independentDomainSpec: ChartSpec = {
     mark: 'bar',
-    autoThin: true,
+    responsive: { autoThin: true },
     resolve: { scale: { x: 'independent' } },
     data: [
       { region: 'North', cat: 'A', v: 10 },
