@@ -11,6 +11,7 @@ import {
 } from '../map-camera';
 import { createGeoMap, type GeoMapInstance } from '../map-mount';
 import type { Camera } from '../story/camera-math';
+import { mockReducedMotion } from './motion.test-support';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -69,22 +70,6 @@ function zoomSpec(zoom: GeoMapSpec['geo']['zoom'] = true): GeoMapSpec {
       tooltip: [{ field: 'name', type: 'nominal' }],
     },
   };
-}
-
-function mockReducedMotion() {
-  return vi.spyOn(window, 'matchMedia').mockImplementation(
-    (q) =>
-      ({
-        matches: q.includes('reduced-motion'),
-        media: '',
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }) as MediaQueryList,
-  );
 }
 
 /** Client coordinates of a map-frame point (the test container maps 1:1). */

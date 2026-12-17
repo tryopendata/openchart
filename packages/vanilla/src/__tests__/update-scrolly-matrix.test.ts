@@ -25,43 +25,12 @@
  * normalizePointArrays); this file stays on the public API surface.
  */
 
-import type { ChartLayout, ChartSpec } from '@opendata-ai/openchart-core';
-import { compileChart } from '@opendata-ai/openchart-engine';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
 import { renderChartSVG } from '../svg-renderer';
-
-// ---------------------------------------------------------------------------
-// rAF mock (same pattern as transition.test.ts)
-// ---------------------------------------------------------------------------
-
-let rafCallbacks: Map<number, FrameRequestCallback>;
-let nextRafId: number;
-
-function setupRafMock() {
-  rafCallbacks = new Map();
-  nextRafId = 1;
-
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback): number => {
-    const id = nextRafId++;
-    rafCallbacks.set(id, cb);
-    return id;
-  });
-
-  vi.stubGlobal('cancelAnimationFrame', (id: number): void => {
-    rafCallbacks.delete(id);
-  });
-}
-
-/** Pump all pending rAF callbacks at the given timestamp. */
-function pumpRaf(timestamp: number) {
-  const cbs = Array.from(rafCallbacks.entries());
-  rafCallbacks.clear();
-  for (const [, cb] of cbs) {
-    cb(timestamp);
-  }
-}
+import { compile, pumpRaf, rafCallbacks, setupRafMock } from './transition.test-support';
 
 /** Run any in-flight transition to completion. */
 function runToCompletion(totalMs = 5000) {
@@ -165,10 +134,6 @@ const LINE_A_ONLY = seriesData({ A: [10, 20, 15, 30] });
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function compile(spec: ChartSpec, width = 600, height = 400): ChartLayout {
-  return compileChart(spec, { width, height });
-}
 
 function mountChart(spec: ChartSpec) {
   const container = createContainer();

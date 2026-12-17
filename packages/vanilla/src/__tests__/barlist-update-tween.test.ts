@@ -5,10 +5,11 @@
  */
 
 import type { AnimationSpec, BarListSpec } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { type FrameClock, installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { type BarListInstance, createBarList } from '../barlist-mount';
+import { stubReducedMotion } from './motion.test-support';
 
 const MOTION: AnimationSpec = { enter: false, update: { duration: 400 } };
 
@@ -54,15 +55,6 @@ const ghosts = (c: HTMLElement) => c.querySelectorAll('.oc-ghost');
 /** The rendered SVG with page-scoped ids normalized, for comparing renders. */
 const markup = (c: HTMLElement) =>
   c.querySelector('svg')!.outerHTML.replace(/oc-[a-z-]+-\d+/g, 'ID');
-
-function stubReducedMotion(): void {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(prefers-reduced-motion: reduce)',
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
 
 beforeEach(() => {
   clock = installFrameClock();

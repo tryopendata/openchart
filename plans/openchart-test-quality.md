@@ -115,8 +115,8 @@ Demo: `bun run test:scripts`, library and site gates.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | running | deliver/openchart-test-quality-3a | group long DOM suites and sidecars by behavior |
-| b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | running | deliver/openchart-test-quality-3b | real render and export paths, isolated fixtures |
+| a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | merged | t3/vanilla-test-quality-3a | group long DOM suites and sidecars by behavior |
+| b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | running | t3/test-quality-3b | real render and export paths, isolated fixtures |
 | c | M | site/src/, site/vitest.config.ts, site/tests/helpers/posthog-pipeline.ts | site/AGENTS.md | | opus | merged | t3/openchart-test-quality-3c | site behavior and saved links, review: lane |
 | d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | merged | t3/split-build-acceptance-tests | build coverage, isolated probes and discovery |
 | h | M | packages/engine/src/transforms/bin.ts, packages/engine/src/transforms/__tests__/bin.test.ts | Phase 2 bin review | | opus | merged | t3/fix-nice-bin-boundaries | nice boundaries for linear bins, preserving explicit opt-outs and logarithmic behavior |
@@ -349,5 +349,7 @@ Synced v10 through 22fb2437, including its exact design approvals and publisher 
 The separate test-file type scan against 22fb2437 caught a TableState import from the wrong package and two contextual spread errors after sharing the React fixture. Fixed the import and constrained the helper to objects. All 97 affected cases passed. The six-package comparison has 975 diagnostics against 1,082 upstream, with no new messages found on added lines. Package typechecks exclude these test files.
 
 The integrated Vitest run identified two mismatches. Restored v10’s literal named ramp expectation because cef097c7 protects authored edge colors. Kept full CSS token names in the shared property writer so the role registry can find both spacing consumers. All 888 output checks and 55 focused tests passed.
+
+3/a Merged 632d6107. The four conflicting preimages were identical to the 1862ca1f inputs, so the split versions keep both sets of behavior. Verified all 466 declarations before assertion changes by AST. Integrated 230 files with 3062 passes, two v10 expected failures and six existing skips plus nine dist cases. Kept the newer mount-binding and export contracts. Proof in 3a-proof.md.
 
 ## Follow-ups

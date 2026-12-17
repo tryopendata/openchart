@@ -302,6 +302,13 @@ describe('2D canvas graph', () => {
       autoResize: false,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     });
+    // A live graph in the same document shows when the next delivery has rendered.
+    const control = host();
+    const controlDiagnostics: DesignDiagnostic[] = [];
+    createGraph(control, network, {
+      autoResize: false,
+      onDiagnostic: (diagnostic) => controlDiagnostics.push(diagnostic),
+    });
     el.style.setProperty('--oc-title-size', '24px');
     await deliverMutations();
     pump(now + 16);
@@ -309,8 +316,12 @@ describe('2D canvas graph', () => {
 
     graph.destroy();
     el.style.setProperty('--oc-title-weight', 'heavy');
+    control.style.setProperty('--oc-title-weight', 'heavy');
+    control.style.setProperty('--oc-title-size', '20px');
     await deliverMutations();
-    expect(() => pump(now + 16)).not.toThrow();
+    pump(now + 16);
+    expect(titleSize(control)).toBe('20px');
+    expect(controlDiagnostics.map((d) => d.path)).toEqual(['/hostTheme/--oc-title-weight']);
     expect(diagnostics).toEqual([]);
     expect(el.innerHTML).toBe('');
     expect(el.classList.contains('oc-dark')).toBe(false);

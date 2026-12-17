@@ -261,7 +261,8 @@ describe('table select mode', () => {
     age.focus();
     pressKey(age, 'Escape');
 
-    expect(onDeselect).toHaveBeenCalledTimes(1);
+    // A table's onDeselect carries no ref: exactly one call with no arguments.
+    expect(onDeselect.mock.calls).toEqual([[]]);
     expectNothingMarked(container);
   });
 
@@ -618,7 +619,7 @@ describe('Escape and the search box in select mode', () => {
 
     pressKey(searchInput(container), 'Escape');
 
-    expect(onDeselect).toHaveBeenCalledTimes(1);
+    expect(onDeselect.mock.calls).toEqual([[]]);
     expectNothingMarked(container);
   });
 

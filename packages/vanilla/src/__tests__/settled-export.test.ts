@@ -511,7 +511,7 @@ it('refuses chart paint only a page could resolve with its pointer, after format
       'Static rendering cannot resolve /labels/color ("var(--unavailable)"): a standalone file has no page CSS. ' +
       'Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).',
   });
-  expect(instance.export('csv')).toContain('Alpha');
+  expect(instance.export('csv')).toBe('name,value\nAlpha,10\nBeta,20');
   instance.destroy();
   expect(refusal('svg')).toMatchObject({ code: 'NOT_READY' });
 });

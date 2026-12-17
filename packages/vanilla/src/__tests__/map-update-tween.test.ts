@@ -5,10 +5,11 @@
  */
 
 import type { AnimationSpec, GeoMapSpec } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { type FrameClock, installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { createGeoMap, type GeoMapInstance } from '../map-mount';
+import { stubReducedMotion } from './motion.test-support';
 
 const MINI_TOPO = {
   type: 'Topology',
@@ -94,15 +95,6 @@ const ghosts = (c: HTMLElement) => c.querySelectorAll('.oc-ghost');
 /** Generated ids differ between renders; normalize them for comparison. */
 const markup = (c: HTMLElement) =>
   c.querySelector('svg')!.outerHTML.replace(/oc-[a-z-]+-\d+/g, 'ID');
-
-function stubReducedMotion(): void {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(prefers-reduced-motion: reduce)',
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
 
 beforeEach(() => {
   clock = installFrameClock();

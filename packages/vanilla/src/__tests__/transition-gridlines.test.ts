@@ -20,42 +20,23 @@
  *   duration (shorter than the update duration) and is then removed.
  */
 
-import type { ChartLayout, ChartSpec } from '@opendata-ai/openchart-core';
-import { compileChart } from '@opendata-ai/openchart-engine';
+import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { renderChartSVG } from '../svg-renderer';
 import { runTransition } from '../transition';
+import {
+  columnSpec,
+  compile,
+  compileAndRender,
+  pumpRaf,
+  runToCompletion,
+  setupRafMock,
+} from './transition.test-support';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/** Build a column chart spec with animation enabled. */
-function columnSpec(data: Array<{ category: string; value: number }>): ChartSpec {
-  return {
-    animation: true,
-    mark: 'bar',
-    data,
-    encoding: {
-      x: { field: 'category', type: 'nominal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
-  };
-}
-
-/** Compile a spec to layout. */
-function compile(spec: ChartSpec, width = 600, height = 400): ChartLayout {
-  return compileChart(spec, { width, height });
-}
-
-/** Compile and render to SVG, returning both. */
-function compileAndRender(spec: ChartSpec, width = 600, height = 400) {
-  const container = createContainer(width, height);
-  const layout = compile(spec, width, height);
-  const svg = renderChartSVG(layout, container);
-  return { svg: svg as SVGSVGElement, container, layout };
-}
 
 /** Render a layout into a fresh container (mount.ts renders the NEXT layout). */
 function render(layout: ChartLayout, width = 600, height = 400): SVGSVGElement {
@@ -92,43 +73,6 @@ function gridlineKeys(layout: ChartLayout): Set<string> {
 /** Read a numeric attribute. */
 function num(el: Element | null, attr: string): number {
   return Number(el?.getAttribute(attr));
-}
-
-// ---------------------------------------------------------------------------
-// rAF mock (mirrors transition.test.ts)
-// ---------------------------------------------------------------------------
-
-let rafCallbacks: Map<number, FrameRequestCallback>;
-let nextRafId: number;
-
-function setupRafMock() {
-  rafCallbacks = new Map();
-  nextRafId = 1;
-
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback): number => {
-    const id = nextRafId++;
-    rafCallbacks.set(id, cb);
-    return id;
-  });
-
-  vi.stubGlobal('cancelAnimationFrame', (id: number): void => {
-    rafCallbacks.delete(id);
-  });
-}
-
-/** Pump all pending rAF callbacks at the given timestamp. */
-function pumpRaf(timestamp: number) {
-  const cbs = Array.from(rafCallbacks.entries());
-  rafCallbacks.clear();
-  for (const [, cb] of cbs) {
-    cb(timestamp);
-  }
-}
-
-/** Run rAF loop to completion by advancing past total duration. */
-function runToCompletion(totalMs = 2000) {
-  pumpRaf(0);
-  pumpRaf(totalMs);
 }
 
 beforeEach(() => {

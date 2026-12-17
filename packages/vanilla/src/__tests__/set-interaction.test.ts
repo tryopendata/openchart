@@ -192,7 +192,10 @@ describe('switching interaction in place', () => {
     });
     try {
       el('[data-voronoi-overlay]').dispatchEvent(createMouseEvent('click'));
-      expect(onClick).toHaveBeenCalledTimes(1);
+      // One click reaches the host, and it is the covered mark's, not the overlay's.
+      expect(onClick.mock.calls.map(([event]) => (event as MouseEvent).target)).toEqual([
+        el('[data-mark-id]'),
+      ]);
     } finally {
       Reflect.deleteProperty(document, 'elementsFromPoint');
     }

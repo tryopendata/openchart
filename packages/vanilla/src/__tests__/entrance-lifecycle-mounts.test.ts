@@ -30,6 +30,7 @@ import { createSankey } from '../sankey-mount';
 import { createTable } from '../table-mount';
 import { createTileMap } from '../tilemap-mount';
 import { setObserverFactory } from '../visibility';
+import { stubReducedMotion } from './motion.test-support';
 
 // Capture the SVG each raster export receives (happy-dom can't rasterize).
 const rasterized: SVGElement[] = [];
@@ -103,15 +104,6 @@ function stubComputedTokens(): void {
       },
     });
   });
-}
-
-function stubReducedMotion(): void {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(prefers-reduced-motion: reduce)',
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
 }
 
 // ---------------------------------------------------------------------------

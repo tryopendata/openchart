@@ -1,3 +1,8 @@
+/**
+ * Path-shaped map points (spikes, diamonds, squares) through the camera,
+ * playback, insets, the reader panel and static export: finite geometry, kept
+ * screen widths, retargeted shape changes and their own key backdrops.
+ */
 import type { GeoMapPointsLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap, pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
 import { afterEach, beforeEach, expect, it } from 'vitest';

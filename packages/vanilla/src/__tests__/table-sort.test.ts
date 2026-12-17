@@ -1,3 +1,8 @@
+/**
+ * Table reader sorting: the engine default versus a caller override, header
+ * clicks and keys cycling the drawn direction, controlled hosts, updates that
+ * replace or keep the reader sort, and sorted year text in HTML and CSV.
+ */
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import * as engine from '@opendata-ai/openchart-engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

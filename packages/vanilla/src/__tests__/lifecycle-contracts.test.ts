@@ -13,6 +13,7 @@ import { createChart } from '../mount';
 import { createSankey } from '../sankey-mount';
 import { createTable } from '../table-mount';
 import { createTileMap } from '../tilemap-mount';
+import { mockReducedMotion } from './motion.test-support';
 
 const rows = [
   { name: 'Alpha', value: 10 },
@@ -186,22 +187,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-function mockReducedMotion() {
-  return vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query) =>
-      ({
-        matches: query.includes('reduced-motion'),
-        media: query,
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }) as MediaQueryList,
-  );
-}
 
 describe.each(fixtures)('$name lifecycle contract', ({ mount, selector, name, diagnostic }) => {
   it('keeps the last valid view and export usable after a rejected update', () => {
