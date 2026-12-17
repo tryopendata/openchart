@@ -39,10 +39,12 @@ export interface FlowAppearance<S> {
   /** The candidate behind the view on screen, holding the raw spec and options. */
   readonly accepted: Appearance<S>;
   /**
-   * Read the publisher scope for one action. Omitted inputs keep the committed raw spec and
-   * options, so a refresh never clears an explicit option.
+   * Read the publisher scope for one action. Omitted options keep the committed ones, so a
+   * refresh never clears an explicit option. The spec is always passed: an update's spec is
+   * unchecked input, so a missing one must reach the compiler and be rejected, never be read
+   * as the accepted spec.
    */
-  prepare(spec?: S, options?: AppearanceOptions): Appearance<S>;
+  prepare(spec: S, options?: AppearanceOptions): Appearance<S>;
   /** Rebind observer targets and only redraw a changed publisher sample. */
   refresh(): void;
   /**
@@ -117,7 +119,7 @@ export function createFlowAppearance<S extends { theme?: ThemeConfig }>(
     get accepted() {
       return accepted;
     },
-    prepare(nextSpec = accepted.source, nextOptions = accepted.options) {
+    prepare(nextSpec, nextOptions = accepted.options) {
       return readAppearance(host, nextSpec, nextOptions, accepted);
     },
     refresh() {

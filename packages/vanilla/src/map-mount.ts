@@ -546,7 +546,8 @@ export function createGeoMap(
     const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
 
     // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
-    if (typeof candidate.height === 'number') return { width, height: candidate.height };
+    // It is unchecked here: a null or missing root sizes nothing, and the compiler rejects it.
+    if (typeof candidate?.height === 'number') return { width, height: candidate.height };
 
     // Explicit host height is a hard budget: return it as-is so the
     // compiler keeps the SVG inside its box.
@@ -556,7 +557,7 @@ export function createGeoMap(
     }
 
     // Auto-height host: pick our own budget.
-    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    const budgetWidth = typeof candidate?.width === 'number' ? candidate.width : width;
     return { width, height: Math.round(budgetWidth * 0.625) };
   }
 
@@ -575,7 +576,7 @@ export function createGeoMap(
       // The aspect-ratio budget grows around wrapped titles and sources. With
       // an authored height, let the engine resolve the spec's chrome layout.
       chromeLayout:
-        typeof candidate.height === 'number'
+        typeof candidate?.height === 'number'
           ? undefined
           : isAutoHeight === true
             ? 'grow'

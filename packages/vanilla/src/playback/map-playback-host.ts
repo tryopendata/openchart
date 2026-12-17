@@ -133,7 +133,9 @@ export function createMapPlaybackHost<Spec, Layout extends TooltipLayout>(
       return run.controller;
     },
     stripHeight(spec) {
-      return stripHeight(hasMapTimeEncoding(spec), (spec as { playback?: unknown }).playback);
+      // Sizes unchecked update input too, so read `playback` only from a spec that plays.
+      const plays = hasMapTimeEncoding(spec);
+      return stripHeight(plays, plays ? (spec as { playback?: unknown }).playback : undefined);
     },
     isPlaybackSpec: (spec) => hasMapTimeEncoding(spec),
     compile(spec, options) {

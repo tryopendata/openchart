@@ -428,7 +428,9 @@ export function createSankey(
   }
 
   /** Compile a candidate at the current size; nothing commits until it is drawn. */
-  function compile(candidate = look.prepare()): FlowCompilation<SankeySpec, SankeyLayout> {
+  function compile(
+    candidate = look.prepare(look.accepted.source),
+  ): FlowCompilation<SankeySpec, SankeyLayout> {
     const viewport = getContainerDimensions();
     return look.compile(candidate, viewport, (concrete, appearance) =>
       compileSankey(concrete, { ...viewport, ...appearance, watermark: options?.watermark }),
@@ -834,7 +836,7 @@ export function createSankey(
   /** Redraw with new appearance inputs; a played entrance stays played and nothing tweens. */
   function restyle(next: AppearanceOptions): void {
     if (destroyed) return;
-    render(compile(look.prepare(undefined, next)));
+    render(compile(look.prepare(look.accepted.source, next)));
   }
 
   function doExport(

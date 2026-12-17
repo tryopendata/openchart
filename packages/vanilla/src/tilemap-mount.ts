@@ -296,7 +296,8 @@ export function createTileMap(
     const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
 
     // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
-    if (typeof candidate.height === 'number') return { width, height: candidate.height };
+    // It is unchecked here: a null or missing root sizes nothing, and the compiler rejects it.
+    if (typeof candidate?.height === 'number') return { width, height: candidate.height };
 
     // An explicit host height is a hard budget: the compiler derives a tight
     // content height from whatever we pass, so handing it the container's own
@@ -314,7 +315,7 @@ export function createTileMap(
     // the grid after chrome, so give it a height budget sized to a comfortable
     // target tile instead — the map then grows taller as needed rather than
     // shrinking the tiles.
-    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    const budgetWidth = typeof candidate?.width === 'number' ? candidate.width : width;
     if (budgetWidth >= BREAKPOINT_MEDIUM_MAX) {
       return { width, height: budgetWidth };
     }
@@ -327,7 +328,9 @@ export function createTileMap(
   }
 
   /** Compile a candidate at the current size; nothing commits until it is drawn. */
-  function compile(candidate = look.prepare()): FlowCompilation<TileMapSpec, TileMapLayout> {
+  function compile(
+    candidate = look.prepare(look.accepted.source),
+  ): FlowCompilation<TileMapSpec, TileMapLayout> {
     const viewport = getContainerDimensions(candidate.spec);
     return look.compile(candidate, viewport, (concrete, appearance) => {
       const compileOpts: CompileOptions = {
@@ -588,7 +591,7 @@ export function createTileMap(
   /** Redraw with new appearance inputs; a played entrance stays played and nothing tweens. */
   function restyle(next: AppearanceOptions): void {
     if (destroyed) return;
-    render(compile(look.prepare(undefined, next)));
+    render(compile(look.prepare(look.accepted.source, next)));
   }
 
   // ---------------------------------------------------------------------------
