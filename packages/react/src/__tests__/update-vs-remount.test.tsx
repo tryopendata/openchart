@@ -93,6 +93,14 @@ function annotationCursor(container: HTMLElement): string {
   return (container.querySelector('.oc-annotation-text') as SVGElement | null)?.style.cursor ?? '';
 }
 
+/** What dragAnnotation emits for the Peak note: re-anchor it, move it, and pin its placement. */
+const peak = { type: 'text', text: 'Peak' };
+const dragOps = [
+  { op: 'set', path: '/annotations/0/anchor', value: 'right', expect: peak },
+  { op: 'set', path: '/annotations/0/offset', value: { dx: 60, dy: 38 }, expect: peak },
+  { op: 'set', path: '/annotations/0/responsive', value: false, expect: peak },
+];
+
 function cellValues(container: HTMLElement): string[] {
   return [...container.querySelectorAll('tbody tr')].map(
     (row) => row.querySelector('td')?.textContent ?? '',
@@ -176,8 +184,7 @@ describe('transaction wrapper options', () => {
     const svg = rootSvg(container);
 
     dragAnnotation(container);
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(first.mock.calls[0][0].revision).toBe('one');
+    expect(first).toHaveBeenCalledExactlyOnceWith({ revision: 'one', ops: dragOps });
 
     rerender(<Chart spec={annotatedSpec} autoResize={false} revision="two" onEdit={second} />);
     await waitFor(() => expect(container.querySelector('.oc-annotation-text')).not.toBeNull());
@@ -186,8 +193,7 @@ describe('transaction wrapper options', () => {
 
     dragAnnotation(container);
     expect(first).toHaveBeenCalledTimes(1);
-    expect(second).toHaveBeenCalledTimes(1);
-    expect(second.mock.calls[0][0].revision).toBe('two');
+    expect(second).toHaveBeenCalledExactlyOnceWith({ revision: 'two', ops: dragOps });
   });
 });
 

@@ -1,6 +1,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import Chart from '../Chart.svelte';
 
 const spec: ChartSpec = {
@@ -26,21 +26,25 @@ function renderCount(records: MutationRecord[]): number {
 afterEach(() => cleanup());
 
 describe('mount with revision', () => {
-  it('does not issue a redundant update right after mount', async () => {
+  it('renders once at mount and once more when spec and revision change together', async () => {
     const target = document.body.appendChild(document.createElement('div'));
     const records: MutationRecord[] = [];
     const observer = new MutationObserver((batch) => records.push(...batch));
     observer.observe(target, { childList: true, subtree: true });
+    onTestFinished(() => observer.disconnect());
 
-    const { container } = render(Chart, {
+    const { container, rerender } = render(Chart, {
       target,
       props: { spec, revision: 1, autoResize: false },
     });
     await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(container.querySelector('.oc-mark-label')?.textContent).toBe('10');
 
-    // The mount render only; a redundant update() would render a second time.
-    expect(renderCount([...records, ...observer.takeRecords()])).toBe(1);
-    observer.disconnect();
+    // The update queues behind any redundant post-mount update, so once its label shows, the
+    // count includes everything the mount itself caused.
+    await rerender({ spec: { ...spec, data: [{ name: 'B', value: 5 }] }, revision: 2 });
+    await waitFor(() => expect(container.querySelector('.oc-mark-label')?.textContent).toBe('5'));
+
+    expect(renderCount([...records, ...observer.takeRecords()])).toBe(2);
   });
 });

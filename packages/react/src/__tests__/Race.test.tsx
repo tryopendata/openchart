@@ -1,8 +1,7 @@
 import type { RaceFrame, RaceSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef, StrictMode } from 'react';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { installFrameClock } from '../../../vanilla/src/__test-fixtures__/graph-frame-clock';
 import { createFakeObserver } from '../../../vanilla/src/__test-fixtures__/visibility';
 import { setObserverFactory } from '../../../vanilla/src/visibility';
@@ -82,20 +81,27 @@ it('replays from the start after a completed race remounts', () => {
   expect(current?.getState().t).toBe(1);
 });
 
-it('reuses the chart and controls for an equal inline spec', () => {
+it('reuses the chart, controls and Play focus for an equal inline spec', () => {
+  // top: 2 over one key warns on every compile, so a redundant update would warn again.
+  const warns: RaceSpec = { ...spec, race: { ...spec.race, top: 2 } };
+  const warnings: string[] = [];
+  const onWarn = (message: string) => warnings.push(message);
   const ref = createRef<RaceHandle>();
-  const { rerender } = render(<Race ref={ref} spec={spec} />);
-  const instance = ref.current?.instance;
-  if (!instance) throw new Error('Race did not mount');
-  const update = vi.spyOn(instance, 'update');
+  const { rerender } = render(<Race ref={ref} spec={warns} onWarn={onWarn} />);
   const chart = screen.getByRole('img');
   const play = screen.getByRole('button', { name: 'Play' });
+  play.focus();
+  ref.current?.instance?.seek(1.25);
+  const warning = 'race.top is 2 but the data has 1 distinct keys. Showing at most 1.';
+  expect(warnings).toEqual([warning]);
 
-  rerender(<Race ref={ref} spec={structuredClone(spec)} />);
+  rerender(<Race ref={ref} spec={structuredClone(warns)} onWarn={onWarn} />);
 
-  expect(update).not.toHaveBeenCalled();
   expect(screen.getByRole('img')).toBe(chart);
   expect(screen.getByRole('button', { name: 'Play' })).toBe(play);
+  expect(play).toHaveFocus();
+  expect(screen.getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '2021');
+  expect(warnings).toEqual([warning]);
 });
 
 it('keeps the instance and Play focus for an equal inline theme', () => {
@@ -127,43 +133,24 @@ it('preserves the speed set before playback starts after a theme change', () => 
 });
 
 it('moves the initial period subscription to the new instance on remount', () => {
-  const subscriptions: Array<{
-    instance: vanilla.RaceInstance;
-    events: string[];
-    removed: number;
-  }> = [];
-  const createRace = vanilla.createRace;
-  const mountSpy = vi.spyOn(vanilla, 'createRace').mockImplementation((...args) => {
-    const instance = createRace(...args);
-    const record: (typeof subscriptions)[number] = { instance, events: [], removed: 0 };
-    subscriptions.push(record);
-    const listen = instance.on;
-    vi.spyOn(instance, 'on').mockImplementation((event, callback) => {
-      record.events.push(event);
-      const unsubscribe = listen(event, callback);
-      return () => {
-        record.removed++;
-        unsubscribe();
-      };
-    });
-    return instance;
-  });
-  try {
-    const onPeriod = (_period: RaceFrame['period']) => {};
-    const ref = createRef<RaceHandle>();
-    const { rerender } = render(<Race ref={ref} spec={spec} onPeriod={onPeriod} />);
-    expect(ref.current?.instance).toBe(subscriptions[0]?.instance);
+  const periods: RaceFrame['period'][] = [];
+  const onPeriod = (period: RaceFrame['period']) => periods.push(period);
+  const ref = createRef<RaceHandle>();
+  const { container, rerender } = render(<Race ref={ref} spec={spec} onPeriod={onPeriod} />);
+  const previous = ref.current?.instance;
+  if (!previous) throw new Error('Race did not mount');
+  previous.seek(1);
+  const period2021 = { index: 1, value: 2021, label: '2021' };
+  expect(periods).toEqual([period2021]);
 
-    rerender(<Race ref={ref} spec={spec} watermark={false} onPeriod={onPeriod} />);
+  rerender(<Race ref={ref} spec={spec} watermark={false} onPeriod={onPeriod} />);
 
-    expect(ref.current?.instance).toBe(subscriptions[1]?.instance);
-    expect(subscriptions.map(({ events, removed }) => ({ events, removed }))).toEqual([
-      { events: ['period'], removed: 1 },
-      { events: ['period'], removed: 0 },
-    ]);
-  } finally {
-    mountSpy.mockRestore();
-  }
+  const current = ref.current?.instance;
+  expect(current).not.toBe(previous);
+  expect(container.querySelectorAll('svg[role="group"]')).toHaveLength(1);
+  current?.seek(2);
+  previous.seek(0);
+  expect(periods).toEqual([period2021, { index: 2, value: 2022, label: '2022' }]);
 });
 
 it('mounts one playable race in Strict Mode and forwards the wrapper props', () => {

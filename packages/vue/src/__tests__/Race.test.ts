@@ -1,8 +1,7 @@
 import type { RaceFrame, RaceSpec } from '@opendata-ai/openchart-core';
 import type { RaceInstance } from '@opendata-ai/openchart-vanilla';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { enableAutoUnmount, mount } from '@vue/test-utils';
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished } from 'vitest';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import { installFrameClock } from '../../../vanilla/src/__test-fixtures__/graph-frame-clock';
 import { createFakeObserver } from '../../../vanilla/src/__test-fixtures__/visibility';
@@ -79,17 +78,27 @@ it('replays from the start after a completed race remounts', async () => {
   expect(current.getState().t).toBe(1);
 });
 
-it('reuses the chart and controls for an equal inline spec', async () => {
-  const { getInstance, setProps, wrapper } = renderRace({ spec });
-  const update = vi.spyOn(getInstance(), 'update');
+it('reuses the chart, controls and Play focus for an equal inline spec', async () => {
+  // top: 2 over one key warns on every compile, so a redundant update would warn again.
+  const warns: RaceSpec = { ...spec, race: { ...spec.race, top: 2 } };
+  const warnings: string[] = [];
+  const onWarn = (message: string) => warnings.push(message);
+  const { getInstance, setProps, wrapper } = renderRace({ spec: warns, onWarn });
+  document.body.append(wrapper.element);
   const chart = wrapper.get('svg[role="group"]').element;
-  const play = wrapper.get('button[aria-label="Play"]').element;
+  const play = wrapper.get<HTMLButtonElement>('button[aria-label="Play"]').element;
+  play.focus();
+  getInstance().seek(1.25);
+  const warning = 'race.top is 2 but the data has 1 distinct keys. Showing at most 1.';
+  expect(warnings).toEqual([warning]);
 
-  await setProps({ spec: structuredClone(spec) });
+  await setProps({ spec: structuredClone(warns) });
 
-  expect(update).not.toHaveBeenCalled();
   expect(wrapper.get('svg[role="group"]').element).toBe(chart);
   expect(wrapper.get('button[aria-label="Play"]').element).toBe(play);
+  expect(document.activeElement).toBe(play);
+  expect(wrapper.get('input[type="range"]').attributes('aria-valuetext')).toBe('2021');
+  expect(warnings).toEqual([warning]);
 });
 
 it('keeps the instance and Play focus for an equal inline theme', async () => {
@@ -120,42 +129,22 @@ it('preserves the speed set before playback starts after a theme change', async 
 });
 
 it('moves the initial period subscription to the new instance on remount', async () => {
-  const subscriptions: Array<{
-    instance: vanilla.RaceInstance;
-    events: string[];
-    removed: number;
-  }> = [];
-  const createRace = vanilla.createRace;
-  const mountSpy = vi.spyOn(vanilla, 'createRace').mockImplementation((...args) => {
-    const instance = createRace(...args);
-    const record: (typeof subscriptions)[number] = { instance, events: [], removed: 0 };
-    subscriptions.push(record);
-    const listen = instance.on;
-    vi.spyOn(instance, 'on').mockImplementation((event, callback) => {
-      record.events.push(event);
-      const unsubscribe = listen(event, callback);
-      return () => {
-        record.removed++;
-        unsubscribe();
-      };
-    });
-    return instance;
-  });
-  try {
-    const onPeriod = (_period: RaceFrame['period']) => {};
-    const { getInstance, setProps } = renderRace({ spec, onPeriod });
-    expect(getInstance()).toBe(subscriptions[0]?.instance);
+  const periods: RaceFrame['period'][] = [];
+  const onPeriod = (period: RaceFrame['period']) => periods.push(period);
+  const { getInstance, setProps, wrapper } = renderRace({ spec, onPeriod });
+  const previous = getInstance();
+  previous.seek(1);
+  const period2021 = { index: 1, value: 2021, label: '2021' };
+  expect(periods).toEqual([period2021]);
 
-    await setProps({ watermark: false });
+  await setProps({ watermark: false });
 
-    expect(getInstance()).toBe(subscriptions[1]?.instance);
-    expect(subscriptions.map(({ events, removed }) => ({ events, removed }))).toEqual([
-      { events: ['period'], removed: 1 },
-      { events: ['period'], removed: 0 },
-    ]);
-  } finally {
-    mountSpy.mockRestore();
-  }
+  const current = getInstance();
+  expect(current).not.toBe(previous);
+  expect(wrapper.findAll('svg[role="group"]')).toHaveLength(1);
+  current.seek(2);
+  previous.seek(0);
+  expect(periods).toEqual([period2021, { index: 2, value: 2022, label: '2022' }]);
 });
 
 enableAutoUnmount(afterEach);

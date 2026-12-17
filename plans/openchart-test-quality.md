@@ -26,7 +26,7 @@ Demo: `bun run test -- packages/react packages/vue packages/svelte` , `bun run t
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/react/src/__tests__/, packages/vue/src/__tests__/, packages/svelte/src/__tests__/ | adapter contracts | | opus | running | deliver/openchart-test-quality-1a | all frameworks assert visible updates |
+| a | M | packages/react/src/__tests__/, packages/vue/src/__tests__/, packages/svelte/src/__tests__/ | adapter contracts | | opus | merged | t3/adapter-behavior-tests | all frameworks assert visible updates |
 | b | M | site/e2e/ | site/AGENTS.md | | opus | running | deliver/openchart-test-quality-1b | real readiness and ordered requests |
 | c | M | packages/vanilla/src/__tests__/ | mount contracts | | opus | merged | t3/strengthen-vanilla-lifecycle-tests | interactions and transitions prove outcomes |
 | d | M | e2e/, playwright.config.ts | browser fixtures | | opus | running | deliver/openchart-test-quality-1d | observable browser conditions |
@@ -63,7 +63,7 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 
 #### Lane 2/a brief
 
-Check chart and layer compilation through compileChart, compileLayer and validateSpec. Replace weak success checks, conditional assertions and count-only checks where incorrect series, channels or diagnostics get through. Preserve v10 negative fixtures, input immutability, layer ordering and the full snapshot oracle. Check sequence anchor, fit, target and validation variants and the color validation sidecar. Consolidate actual repeats only. Mutate a swapped series, incorrect validation path and lost layer. Split axes, compile-chart, compile-layer, dimensions, locale-surfaces, locale-geo-race, annotation-behavior, validate and lines-validation by behavior. Preserve the layout-invariants legend case for phase 4. Run affected Vitest files and isolate changed behaviors.
+Check chart and layer compilation through compileChart, compileLayer and validateSpec. In compile-chart.test.ts:430 the negative check reads mark.series which does not exist. Assert full visible seriesKey and data rows and both legend states. Mutate ignored hiddenSeries with that single case filtered. Replace weak success checks, conditional assertions and count-only checks where incorrect series, channels or diagnostics get through. Preserve v10 negative fixtures, input immutability, layer ordering and the full snapshot oracle. Check sequence anchor, fit, target and validation variants and the color validation sidecar. Consolidate actual repeats only. Mutate a swapped series, incorrect validation path and lost layer. Split axes, compile-chart, compile-layer, dimensions, locale-surfaces, locale-geo-race, annotation-behavior, validate and lines-validation by behavior. Preserve the layout-invariants legend case for phase 4. Run affected Vitest files and isolate changed behaviors.
 
 #### Lane 2/b brief
 
@@ -100,7 +100,7 @@ Demo: `bun run test:scripts`, library and site gates.
 
 #### Lane 3/a brief
 
-Split transition, map-lines-transition, edit-events, selection-events, svg-renderer and map by behavior. Use shared local frame, motion and map fixtures where duplicated. Fold map, mount, placement, table and total-label sidecars. Preserve 1/c edits. Prove the duplicate reduced-motion checks in transition can be combined, replace guarded assertions with concrete outcomes, ensure teardown restores globals on failure. Mutate reduced-motion detection, selection payload and wrong map outline. Run changed Vitest suites with discovery comparison.
+Split transition, map-lines-transition, edit-events, selection-events, svg-renderer and map by behavior. Use shared local frame, motion and map fixtures where duplicated. Fold map, mount, placement, table and total-label sidecars. Preserve 1/c edits, including the stricter full transactions. The original split candidates have type issues (see the separate vanilla-types.log diagnostics). Correct stale inputs and guards on touched cases where possible. Relocate the lineSpec JSDoc currently just before expectSuppressedPointStaysHidden. Prove the duplicate reduced-motion checks in transition can be combined, replace guarded assertions with concrete outcomes, ensure teardown restores globals on failure. Mutate reduced-motion detection, selection payload and wrong map outline. Run changed Vitest suites with discovery comparison.
 
 #### Lane 3/b brief
 
@@ -154,5 +154,7 @@ The site baseline on f946a530 built 197 pages and passed 1,034 of 1,035 acceptan
 The same keyless case passed alone in 37.9s. The root timing report with six workers under concurrent load passed. Nine of its ten longest cases were migration or gallery tests. Keep migration-v8-parity capture processing in one test file, extracting fixture declarations instead of recomputing the capture from each split file.
 
 1/c c339f4a3 covers selection, edit transactions, animation shutdown, playback and rejected updates. Replaying a leaked entrance timer and reset on update failed the intended cases. All nine files passed after restoring both changes (342 passed, four conditional skips). Keep instrumentation for the documented recompile budget and raster export boundary. The report identified 22 pre-existing type errors in test files that the normal typecheck excludes. Recheck split suites in phase 3. Clearing a removed selection sends a live announcement without a host deselect event. The docs leave that case unspecified, so no new callback contract was imposed.
+
+1/a eee16b63 replaces constructor and lifecycle spies with visible state and ordered public events. I reproduced lost table focus after a forced remount and stale focus handlers. All 529 cases passed again (209 React, 195 Vue, 125 Svelte), including all 31 original sequence titles across three consolidated files. A destroyed race ignores seek, so the remount test checks public event delivery. It cannot observe whether the dead instance still holds a listener.
 
 ## Follow-ups
