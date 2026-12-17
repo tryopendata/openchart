@@ -23,6 +23,7 @@ import {
   tokenRules,
   useRaceExport,
 } from './race-export.test-support';
+import { drawnStandings } from './race-standings.test-support';
 
 vi.mock('gifenc', async () => {
   const fake = await import('./race-export.test-support');
@@ -397,6 +398,15 @@ describe('race GIF export', () => {
         }
       }
     }
+    // The engine geometry above is the parity oracle; the standings come from the data itself.
+    expect(drawnStandings(frames[1])).toEqual([
+      ['A', '40'],
+      ['B', '10'],
+    ]);
+    expect(drawnStandings(frames[5])).toEqual([
+      ['B', '100'],
+      ['A', '80'],
+    ]);
   });
 
   it('embeds the mounted period label font in every rasterized frame', async () => {

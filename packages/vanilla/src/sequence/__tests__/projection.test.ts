@@ -197,6 +197,25 @@ it('keeps date labels inside the view as tick spacing changes across widths and 
     }
 });
 
+it('holds an incoming date label until the projected axis has room for it', () => {
+  // At 330px the zoom's monthly labels arrive packed into the focus scale's
+  // span; May and June wait while their projected gap is too tight, March doesn't.
+  const pair = scene('focus', 'zoom', 330);
+  const frames = prepareAnnotations(pair);
+  const label = (text: string) =>
+    Array.from(pair.svg.querySelectorAll<SVGElement>('.oc-axis-x text.oc-axis-tick')).find(
+      (el) => el.textContent === text && !el.classList.contains('oc-ghost'),
+    )!;
+  frames.paint(0.3);
+  expect(attr(label('Mar 2024'), 'opacity')).toBeGreaterThan(0.2);
+  expect(attr(label('May 2024'), 'opacity')).toBe(0);
+  expect(attr(label('Jun 2024'), 'opacity')).toBe(0);
+  frames.paint(0.7);
+  expect(attr(label('May 2024'), 'opacity')).toBeGreaterThan(0.3);
+  expect(attr(label('Jun 2024'), 'opacity')).toBeGreaterThan(0.3);
+  frames.dispose();
+});
+
 it('keeps the compact number and its footnote in sync on entry and departure', () => {
   const spec = sequence();
   spec.annotations!.push({

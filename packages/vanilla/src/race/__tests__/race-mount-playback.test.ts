@@ -19,6 +19,7 @@ import {
   tick,
   useRaceHost,
 } from './race-mount.test-support';
+import { drawnStandings } from './race-standings.test-support';
 
 vi.mock('../renderers', async (importOriginal) => {
   const original = await importOriginal<typeof import('../renderers')>();
@@ -181,11 +182,18 @@ describe('createRace', () => {
   it('updates the row order, period, scrubber and readout as the clock advances', () => {
     mount();
     expect(rowKeys()).toEqual(['A', 'B']);
+    expect(drawnStandings(host)).toEqual([
+      ['A', '100'],
+      ['B', '40'],
+    ]);
     button().click();
     tick(0);
     tick(1500);
     expect(rowKeys()).toEqual(['B', 'A']);
-    expect(host.querySelector('[data-key="B"] text:last-child')?.textContent).toBe('165');
+    expect(drawnStandings(host)).toEqual([
+      ['B', '165'],
+      ['A', '70'],
+    ]);
     expect(host.querySelector('.oc-race-period')?.textContent).toBe('2021');
     expect(host.querySelector('.oc-race-readout')?.textContent).toBe('2021');
     expect(scrub().value).toBe('1.5');

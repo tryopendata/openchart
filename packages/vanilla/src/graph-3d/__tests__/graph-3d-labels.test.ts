@@ -75,6 +75,23 @@ describe('labels', () => {
     expect(shown).toHaveLength(1);
   });
 
+  it('shows every forced label even when their screen boxes overlap', () => {
+    const { fake } = mount(
+      spec({ nodeOverrides: { a: { alwaysShowLabel: true }, b: { alwaysShowLabel: true } } }),
+    );
+    for (const n of fake.graph.nodes as unknown as Node3D[]) {
+      n.x = 0;
+      n.y = 0;
+      n.z = 0;
+    }
+    (fake.handlers.onEngineTick as () => void)();
+    const shown = (['a', 'b', 'c'] as const).filter(
+      (id) =>
+        (nodeGroup(fake, id).children[1] as unknown as { visible: boolean } | undefined)?.visible,
+    );
+    expect(shown).toEqual(['a', 'b']);
+  });
+
   it('builds sprites only for labels that win a slot', () => {
     const many = Array.from({ length: 60 }, (_, i) => ({
       id: `n${i}`,

@@ -130,4 +130,12 @@ describe('label declutter', () => {
     expect(drawn).toContain('pinned');
     expect(drawn).not.toContain('bulk');
   });
+
+  it('keeps a search match labelled over a higher-priority label in the same spot', () => {
+    const nodes = [
+      makeNode({ id: 'hub', x: 100, y: 100, label: 'hub', labelPriority: 0.9 }),
+      makeNode({ id: 'match', x: 100, y: 100, label: 'match', labelPriority: 0.1 }),
+    ];
+    expect(labelsDrawn(nodes, 1, { searchMatches: new Set(['match']) })).toEqual(['match']);
+  });
 });
