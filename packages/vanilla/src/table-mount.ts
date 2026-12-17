@@ -32,7 +32,6 @@ import { observeResize } from './resize-observer';
 import {
   appearanceCompileOptions,
   createTableAppearance,
-  sameHostSample,
   type TableAppearanceOptions,
   type TableAppearanceState,
 } from './table-appearance';
@@ -41,7 +40,7 @@ import { resolveTablePresentation } from './table-presentation';
 import { markSelectedColumn, positionTotalLabel, renderTable } from './table-renderer';
 import type { HostSample, HostSubscription } from './theme/contract';
 import { readHostTheme } from './theme/host';
-import { reportHostIssues } from './theme/publisher';
+import { reportHostIssues, sameHostSample } from './theme/publisher';
 import { subscribeHostTheme } from './theme/subscription';
 
 // ---------------------------------------------------------------------------

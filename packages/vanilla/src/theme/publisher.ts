@@ -1,4 +1,5 @@
 import type { CompileOptions, ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
+import type { ThemeIssue } from '@opendata-ai/openchart-core/internal';
 import { checkThemeOverrides, resolveThemeScope } from '@opendata-ai/openchart-core/internal';
 import type { HostSample } from './contract';
 
@@ -35,4 +36,25 @@ export function reportHostIssues(
       });
     else if (typeof options?.onWarn === 'function') options.onWarn(`${path}: ${message}`);
   }
+}
+
+const issueKey = (issue: ThemeIssue) => `${issue.path}\u0000${issue.message}`;
+
+/** Whether two samples would compile identically: same mode, roles and issues. */
+export function sameHostSample(a: HostSample, b: HostSample): boolean {
+  if (a.darkMode !== b.darkMode) return false;
+  const roles = Object.keys(a.hostTheme) as (keyof typeof a.hostTheme)[];
+  if (roles.length !== Object.keys(b.hostTheme).length) return false;
+  if (roles.some((role) => !Object.is(a.hostTheme[role], b.hostTheme[role]))) return false;
+  if (a.issues.length !== b.issues.length) return false;
+  return a.issues.every((issue, index) => issueKey(issue) === issueKey(b.issues[index]!));
+}
+
+/** Issues in `next` that `previous` did not already carry, so each is reported once. */
+export function newHostIssues(
+  next: HostSample,
+  previous: HostSample | undefined,
+): HostSample['issues'] {
+  const seen = new Set(previous?.issues.map(issueKey));
+  return next.issues.filter((issue) => !seen.has(issueKey(issue)));
 }
