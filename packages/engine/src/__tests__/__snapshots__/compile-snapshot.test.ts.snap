@@ -88,16 +88,16 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "bounds": {
         "height": 16.9,
         "width": 98.98200000000001,
-        "x": 203.7197171459506,
-        "y": 310.7560101267767,
+        "x": 204.9328080550415,
+        "y": 309.8660101267767,
       },
       "dot": {
         "fill": "#ffffff",
         "radius": 4,
         "stroke": "#8f8f8f",
         "strokeWidth": 1.5,
-        "x": 183.92072727272728,
-        "y": 347.455,
+        "x": 185.13381818181819,
+        "y": 346.565,
       },
       "fill": undefined,
       "id": "auto",
@@ -106,26 +106,26 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "bounds": {
           "height": 16.9,
           "width": 98.98200000000001,
-          "x": 203.7197171459506,
-          "y": 310.7560101267767,
+          "x": 204.9328080550415,
+          "y": 309.8660101267767,
         },
         "connector": {
           "arrow": false,
           "endpoint": {
-            "x": 183.92072727272728,
-            "y": 347.455,
+            "x": 185.13381818181819,
+            "y": 346.565,
           },
           "exit": "vertical",
           "from": {
-            "x": 222.02263515688892,
-            "y": 331.9211485455619,
+            "x": 223.23572606597983,
+            "y": 331.0311485455619,
           },
           "fromOffset": undefined,
           "stroke": "#8f8f8f",
           "style": "straight",
           "to": {
-            "x": 191.0972286610762,
-            "y": 344.5291962090691,
+            "x": 192.3103195701671,
+            "y": 343.6391962090691,
           },
         },
         "halo": undefined,
@@ -142,8 +142,8 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         },
         "text": "Automatic callout",
         "visible": true,
-        "x": 203.7197171459506,
-        "y": 323.7560101267767,
+        "x": 204.9328080550415,
+        "y": 322.8660101267767,
       },
       "opacity": undefined,
       "specIndex": 0,
@@ -156,16 +156,16 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "bounds": {
         "height": 35.5,
         "width": 81.65300000000002,
-        "x": 334.46036363636364,
-        "y": 187.89500000000004,
+        "x": 335.0669090909091,
+        "y": 187.485,
       },
       "dot": {
         "fill": "#ffffff",
         "radius": 4,
         "stroke": "#8f8f8f",
         "strokeWidth": 1.5,
-        "x": 366.46036363636364,
-        "y": 222.89500000000004,
+        "x": 367.0669090909091,
+        "y": 222.485,
       },
       "fill": undefined,
       "id": "pinned",
@@ -174,8 +174,8 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "bounds": {
           "height": 16.9,
           "width": 81.65300000000003,
-          "x": 334.46036363636364,
-          "y": 187.89500000000004,
+          "x": 335.0669090909091,
+          "y": 187.485,
         },
         "connector": undefined,
         "halo": undefined,
@@ -192,8 +192,8 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         },
         "text": "Pinned callout",
         "visible": true,
-        "x": 334.46036363636364,
-        "y": 200.89500000000004,
+        "x": 335.0669090909091,
+        "y": 200.485,
       },
       "opacity": undefined,
       "specIndex": 1,
@@ -211,8 +211,8 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
           "textAnchor": "start",
         },
         "text": "with a subtitle",
-        "x": 334.46036363636364,
-        "y": 219.79500000000004,
+        "x": 335.0669090909091,
+        "y": 219.38500000000002,
       },
       "type": "text",
       "zIndex": undefined,
@@ -222,7 +222,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "height": 15.6,
         "width": 34.68,
         "x": 588,
-        "y": 238.45,
+        "y": 237.95,
       },
       "id": "target",
       "label": {
@@ -231,25 +231,25 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
           "height": 15.6,
           "width": 34.68,
           "x": 588,
-          "y": 238.45,
+          "y": 237.95,
         },
         "connector": {
           "arrow": false,
           "endpoint": {
             "x": 549,
-            "y": 246.25,
+            "y": 245.75,
           },
           "exit": "horizontal",
           "from": {
             "x": 580,
-            "y": 246.25,
+            "y": 245.75,
           },
           "labelAttachment": "left-center",
           "stroke": "#888888",
           "style": "straight",
           "to": {
             "x": 553,
-            "y": 246.25,
+            "y": 245.75,
           },
         },
         "lines": [
@@ -266,16 +266,16 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "text": "Target",
         "visible": true,
         "x": 588,
-        "y": 250.45,
+        "y": 249.95,
       },
       "line": {
         "end": {
           "x": 549,
-          "y": 246.25,
+          "y": 245.75,
         },
         "start": {
-          "x": 47.016000000000005,
-          "y": 246.25,
+          "x": 48.684,
+          "y": 245.75,
         },
       },
       "opacity": undefined,
@@ -290,7 +290,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "bounds": {
         "height": 15.6,
         "width": 74.69999999999999,
-        "x": 192.2056363636364,
+        "x": 193.26709090909094,
         "y": 68.9,
       },
       "id": "event",
@@ -299,24 +299,24 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "bounds": {
           "height": 15.6,
           "width": 74.69999999999999,
-          "x": 192.2056363636364,
+          "x": 193.26709090909094,
           "y": 68.9,
         },
         "connector": {
           "arrow": false,
           "endpoint": {
-            "x": 229.55563636363638,
+            "x": 230.61709090909093,
             "y": 116.5,
           },
           "exit": "vertical",
           "from": {
-            "x": 229.55563636363638,
+            "x": 230.61709090909093,
             "y": 92.5,
           },
           "stroke": "#888888",
           "style": "straight",
           "to": {
-            "x": 229.55563636363638,
+            "x": 230.61709090909093,
             "y": 112.5,
           },
         },
@@ -333,16 +333,16 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         },
         "text": "Policy change",
         "visible": true,
-        "x": 192.2056363636364,
+        "x": 193.26709090909094,
         "y": 80.9,
       },
       "line": {
         "end": {
-          "x": 229.55563636363638,
-          "y": 376,
+          "x": 230.61709090909093,
+          "y": 375,
         },
         "start": {
-          "x": 229.55563636363638,
+          "x": 230.61709090909093,
           "y": 116.5,
         },
       },
@@ -358,7 +358,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "bounds": {
         "height": 15.6,
         "width": 47.6136,
-        "x": 433.9233818181818,
+        "x": 434.22665454545455,
         "y": 118.5,
       },
       "fill": "#f0c040",
@@ -374,14 +374,14 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         },
         "text": "Forecast",
         "visible": true,
-        "x": 457.7301818181818,
+        "x": 458.03345454545456,
         "y": 130.5,
       },
       "opacity": 0.1,
       "rect": {
-        "height": 259.5,
-        "width": 91.26981818181815,
-        "x": 412.09527272727274,
+        "height": 258.5,
+        "width": 90.96654545454538,
+        "x": 412.55018181818184,
         "y": 116.5,
       },
       "specIndex": 4,
@@ -391,9 +391,9 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
     },
   ],
   "area": {
-    "height": 259.5,
-    "width": 501.98400000000004,
-    "x": 47.016000000000005,
+    "height": 258.5,
+    "width": 500.31600000000003,
+    "x": 48.684,
     "y": 116.5,
   },
   "axes": {
@@ -401,22 +401,22 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "domainLine": false,
       "end": {
         "x": 549,
-        "y": 376,
+        "y": 375,
       },
-      "extent": 27,
+      "extent": 28,
       "gridlines": [
         {
           "color": "rgba(0,0,0,0.22)",
           "major": true,
-          "position": 47.016000000000005,
+          "position": 48.684,
         },
         {
           "major": true,
-          "position": 275.19054545454543,
+          "position": 276.1003636363636,
         },
         {
           "major": true,
-          "position": 503.3650909090909,
+          "position": 503.5167272727272,
         },
       ],
       "label": undefined,
@@ -433,14 +433,14 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "offset": undefined,
       "orient": undefined,
       "start": {
-        "x": 47.016000000000005,
-        "y": 376,
+        "x": 48.684,
+        "y": 375,
       },
       "tickAngle": undefined,
       "tickLabelStyle": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
+        "fontSize": 13,
         "fontVariant": "tabular-nums",
         "fontWeight": 400,
         "lineHeight": 1.2,
@@ -450,17 +450,17 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "ticks": [
         {
           "label": "0",
-          "position": 47.016000000000005,
+          "position": 48.684,
           "value": 0,
         },
         {
           "label": "50",
-          "position": 275.19054545454543,
+          "position": 276.1003636363636,
           "value": 50,
         },
         {
           "label": "100",
-          "position": 503.3650909090909,
+          "position": 503.5167272727272,
           "value": 100,
         },
       ],
@@ -469,30 +469,30 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
     "y": {
       "domainLine": undefined,
       "end": {
-        "x": 47.016000000000005,
-        "y": 376,
+        "x": 48.684,
+        "y": 375,
       },
       "gridlines": [
         {
           "color": "rgba(0,0,0,0.22)",
           "major": true,
-          "position": 376,
+          "position": 375,
         },
         {
           "major": true,
-          "position": 324.1,
+          "position": 323.3,
         },
         {
           "major": true,
-          "position": 272.2,
+          "position": 271.6,
         },
         {
           "major": true,
-          "position": 220.3,
+          "position": 219.89999999999998,
         },
         {
           "major": true,
-          "position": 168.39999999999998,
+          "position": 168.2,
         },
         {
           "major": true,
@@ -513,14 +513,14 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "offset": undefined,
       "orient": undefined,
       "start": {
-        "x": 47.016000000000005,
+        "x": 48.684,
         "y": 116.5,
       },
       "tickAngle": undefined,
       "tickLabelStyle": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
+        "fontSize": 13,
         "fontVariant": "tabular-nums",
         "fontWeight": 400,
         "lineHeight": 1.2,
@@ -530,27 +530,27 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "ticks": [
         {
           "label": "0",
-          "position": 376,
+          "position": 375,
           "value": 0,
         },
         {
           "label": "20",
-          "position": 324.1,
+          "position": 323.3,
           "value": 20,
         },
         {
           "label": "40",
-          "position": 272.2,
+          "position": 271.6,
           "value": 40,
         },
         {
           "label": "60",
-          "position": 220.3,
+          "position": 219.89999999999998,
           "value": 60,
         },
         {
           "label": "80",
-          "position": 168.39999999999998,
+          "position": 168.2,
           "value": 80,
         },
         {
@@ -570,9 +570,9 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "maxWidth": 601,
       "style": {
         "fill": "#09090b",
-        "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
         "textAnchor": "start",
       },
@@ -642,12 +642,12 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "data": [],
       "points": [
         {
-          "x": 47.016000000000005,
-          "y": 282.846153846154,
+          "x": 48.684,
+          "y": 282.2051282051285,
         },
         {
           "x": 549,
-          "y": 234.73884615384605,
+          "y": 234.28320512820505,
         },
       ],
       "stroke": "#71717a",
@@ -659,13 +659,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=0, y=0",
       },
-      "cx": 47.016000000000005,
-      "cy": 376,
+      "cx": 48.684,
+      "cy": 375,
       "data": {
         "x": 0,
         "y": 0,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "0",
@@ -679,13 +679,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=10, y=37",
       },
-      "cx": 92.6509090909091,
-      "cy": 279.985,
+      "cx": 94.16727272727273,
+      "cy": 279.355,
       "data": {
         "x": 10,
         "y": 37,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "10",
@@ -699,13 +699,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=20, y=74",
       },
-      "cx": 138.2858181818182,
-      "cy": 183.97,
+      "cx": 139.65054545454547,
+      "cy": 183.70999999999998,
       "data": {
         "x": 20,
         "y": 74,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "20",
@@ -719,13 +719,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=30, y=11",
       },
-      "cx": 183.92072727272728,
-      "cy": 347.455,
+      "cx": 185.13381818181819,
+      "cy": 346.565,
       "data": {
         "x": 30,
         "y": 11,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "30",
@@ -739,13 +739,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=40, y=48",
       },
-      "cx": 229.55563636363638,
-      "cy": 251.44,
+      "cx": 230.61709090909093,
+      "cy": 250.92,
       "data": {
         "x": 40,
         "y": 48,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "40",
@@ -759,13 +759,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=50, y=85",
       },
-      "cx": 275.19054545454543,
-      "cy": 155.425,
+      "cx": 276.1003636363636,
+      "cy": 155.275,
       "data": {
         "x": 50,
         "y": 85,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "50",
@@ -779,13 +779,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=60, y=22",
       },
-      "cx": 320.82545454545453,
-      "cy": 318.91,
+      "cx": 321.58363636363634,
+      "cy": 318.13,
       "data": {
         "x": 60,
         "y": 22,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "60",
@@ -799,13 +799,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=70, y=59",
       },
-      "cx": 366.46036363636364,
-      "cy": 222.89500000000004,
+      "cx": 367.0669090909091,
+      "cy": 222.485,
       "data": {
         "x": 70,
         "y": 59,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "70",
@@ -819,13 +819,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=80, y=96",
       },
-      "cx": 412.09527272727274,
-      "cy": 126.88,
+      "cx": 412.55018181818184,
+      "cy": 126.84,
       "data": {
         "x": 80,
         "y": 96,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "80",
@@ -839,13 +839,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=90, y=33",
       },
-      "cx": 457.73018181818185,
-      "cy": 290.36499999999995,
+      "cx": 458.03345454545456,
+      "cy": 289.695,
       "data": {
         "x": 90,
         "y": 33,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "90",
@@ -859,13 +859,13 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "aria": {
         "label": "Data point: x=100, y=70",
       },
-      "cx": 503.3650909090909,
-      "cy": 194.35000000000002,
+      "cx": 503.5167272727272,
+      "cy": 194.05,
       "data": {
         "x": 100,
         "y": 70,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "100",
@@ -880,12 +880,12 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "label": "Data point: x=110, y=7",
       },
       "cx": 549,
-      "cy": 357.8349999999999,
+      "cy": 356.905,
       "data": {
         "x": 110,
         "y": 7,
       },
-      "fill": "#0a879e",
+      "fill": "#0066a7",
       "fillOpacity": 0.85,
       "identity": {},
       "key": "110",
@@ -909,7 +909,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "lineHeight": 1.4,
       },
       "eyebrow": {
-        "color": "#06b6d4",
+        "color": "#0e7490",
         "fontSize": 11,
         "fontWeight": 500,
         "lineHeight": 1.4,
@@ -928,14 +928,15 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       },
       "subtitle": {
         "color": "#71717a",
-        "fontSize": 14,
+        "fontSize": 15,
         "fontWeight": 400,
         "lineHeight": 1.45,
       },
       "title": {
         "color": "#09090b",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
       },
     },
@@ -952,20 +953,20 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "axis": "#71717a",
       "background": "transparent",
       "categorical": [
-        "#0a879e",
-        "#bf7e1f",
-        "#4170cb",
-        "#b2417f",
-        "#3ca368",
-        "#9c7bd2",
+        "#0066a7",
+        "#9b6d1d",
+        "#0b4c39",
+        "#83628d",
+        "#4d5c1d",
+        "#6e1957",
       ],
       "categoricalFill": [
-        "#1390a0",
-        "#b58245",
-        "#587fc8",
-        "#bf6291",
-        "#57a072",
-        "#9981c3",
+        "#2278ae",
+        "#b08652",
+        "#06593f",
+        "#987e9c",
+        "#5a6725",
+        "#6c345b",
       ],
       "defaultSequential": "blue",
       "diverging": {
@@ -1010,12 +1011,12 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "positive": "#15803d",
       "sequential": {
         "blue": [
-          "#deebf7",
-          "#c6dbef",
-          "#9ecae1",
-          "#6baed6",
-          "#3182bd",
-          "#08519c",
+          "#e2eff5",
+          "#b7d8ea",
+          "#84bbd9",
+          "#509bc5",
+          "#2176a9",
+          "#08456e",
         ],
         "green": [
           "#e5f5e0",
@@ -1057,14 +1058,14 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       "family": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
       "mono": ""JetBrains Mono", "Fira Code", "Cascadia Code", monospace",
       "sizes": {
-        "axisTick": 12,
+        "axisTick": 13,
         "body": 13,
         "endpointLabel": 13,
         "endpointValue": 12,
         "metricLabel": 11,
         "metricValue": 22,
         "small": 12,
-        "subtitle": 14,
+        "subtitle": 15,
         "title": 26,
       },
       "weights": {
@@ -1098,7 +1099,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1125,7 +1126,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1152,7 +1153,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1179,7 +1180,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1206,7 +1207,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1233,7 +1234,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1260,7 +1261,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1287,7 +1288,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1314,7 +1315,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1341,7 +1342,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1368,7 +1369,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1395,7 +1396,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
       {
         "fields": [
           {
-            "color": "#0a879e",
+            "color": "#0066a7",
             "label": "y",
             "role": "value",
             "source": {
@@ -1425,14 +1426,14 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
     "bottomPixel": 549,
     "scaleType": "linear",
     "topData": 0,
-    "topPixel": 47.016000000000005,
+    "topPixel": 48.684,
   },
   "yInvert": {
     "bottomData": 100,
     "bottomPixel": 116.5,
     "scaleType": "linear",
     "topData": 0,
-    "topPixel": 376,
+    "topPixel": 375,
   },
 }
 `;
@@ -1494,9 +1495,9 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
   },
   "annotations": [],
   "area": {
-    "height": 287.1,
-    "width": 510.9896,
-    "x": 37.664,
+    "height": 286.1,
+    "width": 510.2676,
+    "x": 38.385999999999996,
     "y": 68.9,
   },
   "axes": {
@@ -1504,9 +1505,9 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "domainLine": undefined,
       "end": {
         "x": 548.6536,
-        "y": 356,
+        "y": 355,
       },
-      "extent": 27,
+      "extent": 28,
       "gridlines": [],
       "label": undefined,
       "labelFlush": undefined,
@@ -1522,14 +1523,14 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "offset": undefined,
       "orient": undefined,
       "start": {
-        "x": 37.664,
-        "y": 356,
+        "x": 38.385999999999996,
+        "y": 355,
       },
       "tickAngle": undefined,
       "tickLabelStyle": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
+        "fontSize": 13,
         "fontVariant": "tabular-nums",
         "fontWeight": 400,
         "lineHeight": 1.2,
@@ -1539,17 +1540,17 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "ticks": [
         {
           "label": "0",
-          "position": 37.664,
+          "position": 38.385999999999996,
           "value": 0,
         },
         {
           "label": "20",
-          "position": 242.05984,
+          "position": 242.49304,
           "value": 20,
         },
         {
           "label": "40",
-          "position": 446.45568000000003,
+          "position": 446.60008,
           "value": 40,
         },
       ],
@@ -1558,21 +1559,21 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
     "y": {
       "domainLine": undefined,
       "end": {
-        "x": 37.664,
-        "y": 356,
+        "x": 38.385999999999996,
+        "y": 355,
       },
       "gridlines": [
         {
           "major": true,
-          "position": 124.11153846153847,
+          "position": 123.91923076923078,
         },
         {
           "major": true,
-          "position": 212.45000000000002,
+          "position": 211.95000000000002,
         },
         {
           "major": true,
-          "position": 300.78846153846155,
+          "position": 299.9807692307692,
         },
       ],
       "label": undefined,
@@ -1589,14 +1590,14 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "offset": undefined,
       "orient": undefined,
       "start": {
-        "x": 37.664,
+        "x": 38.385999999999996,
         "y": 68.9,
       },
       "tickAngle": undefined,
       "tickLabelStyle": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
+        "fontSize": 13,
         "fontVariant": "tabular-nums",
         "fontWeight": 400,
         "lineHeight": 1.2,
@@ -1606,17 +1607,17 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "ticks": [
         {
           "label": "A",
-          "position": 124.11153846153847,
+          "position": 123.91923076923078,
           "value": "A",
         },
         {
           "label": "B",
-          "position": 212.45000000000002,
+          "position": 211.95000000000002,
           "value": "B",
         },
         {
           "label": "C",
-          "position": 300.78846153846155,
+          "position": 299.9807692307692,
           "value": "C",
         },
       ],
@@ -1631,9 +1632,9 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "maxWidth": 561,
       "style": {
         "fill": "#09090b",
-        "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
         "textAnchor": "start",
       },
@@ -1700,7 +1701,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "aria": {
         "label": "A: 10",
       },
-      "baseline": 37.664,
+      "baseline": 38.385999999999996,
       "cornerRadius": 0,
       "cornerRadiusSides": {
         "bl": false,
@@ -1712,8 +1713,8 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "name": "A",
         "value": 10,
       },
-      "fill": "#1390a0",
-      "height": 66.25384615384615,
+      "fill": "#2278ae",
+      "height": 66.02307692307693,
       "identity": {
         "name": "A",
       },
@@ -1722,7 +1723,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "connector": undefined,
         "style": {
           "dominantBaseline": "central",
-          "fill": "#118291",
+          "fill": "#2278ae",
           "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
           "fontSize": 14,
           "fontVariant": "tabular-nums",
@@ -1733,20 +1734,20 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "text": "10",
         "visible": true,
         "x": 577,
-        "y": 124.11153846153849,
+        "y": 123.91923076923078,
       },
       "markType": "bar",
       "orient": "horizontal",
       "type": "rect",
-      "width": 102.19792,
-      "x": 37.664,
-      "y": 90.9846153846154,
+      "width": 102.05352000000002,
+      "x": 38.385999999999996,
+      "y": 90.90769230769232,
     },
     {
       "aria": {
         "label": "B: 25",
       },
-      "baseline": 37.664,
+      "baseline": 38.385999999999996,
       "cornerRadius": 0,
       "cornerRadiusSides": {
         "bl": false,
@@ -1758,8 +1759,8 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "name": "B",
         "value": 25,
       },
-      "fill": "#1390a0",
-      "height": 66.25384615384615,
+      "fill": "#2278ae",
+      "height": 66.02307692307693,
       "identity": {
         "name": "B",
       },
@@ -1768,7 +1769,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "connector": undefined,
         "style": {
           "dominantBaseline": "central",
-          "fill": "#118291",
+          "fill": "#2278ae",
           "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
           "fontSize": 14,
           "fontVariant": "tabular-nums",
@@ -1779,20 +1780,20 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "text": "25",
         "visible": true,
         "x": 577,
-        "y": 212.45000000000002,
+        "y": 211.95000000000002,
       },
       "markType": "bar",
       "orient": "horizontal",
       "type": "rect",
-      "width": 255.4948,
-      "x": 37.664,
-      "y": 179.32307692307694,
+      "width": 255.13379999999998,
+      "x": 38.385999999999996,
+      "y": 178.93846153846155,
     },
     {
       "aria": {
         "label": "C: 40",
       },
-      "baseline": 37.664,
+      "baseline": 38.385999999999996,
       "cornerRadius": 0,
       "cornerRadiusSides": {
         "bl": false,
@@ -1804,8 +1805,8 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "name": "C",
         "value": 40,
       },
-      "fill": "#1390a0",
-      "height": 66.25384615384615,
+      "fill": "#2278ae",
+      "height": 66.02307692307693,
       "identity": {
         "name": "C",
       },
@@ -1814,7 +1815,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "connector": undefined,
         "style": {
           "dominantBaseline": "central",
-          "fill": "#118291",
+          "fill": "#2278ae",
           "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
           "fontSize": 14,
           "fontVariant": "tabular-nums",
@@ -1825,14 +1826,14 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "text": "40",
         "visible": true,
         "x": 577,
-        "y": 300.78846153846155,
+        "y": 299.9807692307692,
       },
       "markType": "bar",
       "orient": "horizontal",
       "type": "rect",
-      "width": 408.79168000000004,
-      "x": 37.664,
-      "y": 267.6615384615385,
+      "width": 408.21407999999997,
+      "x": 38.385999999999996,
+      "y": 266.96923076923076,
     },
   ],
   "metrics": undefined,
@@ -1848,7 +1849,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
         "lineHeight": 1.4,
       },
       "eyebrow": {
-        "color": "#06b6d4",
+        "color": "#0e7490",
         "fontSize": 11,
         "fontWeight": 500,
         "lineHeight": 1.4,
@@ -1867,14 +1868,15 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       },
       "subtitle": {
         "color": "#71717a",
-        "fontSize": 14,
+        "fontSize": 15,
         "fontWeight": 400,
         "lineHeight": 1.45,
       },
       "title": {
         "color": "#09090b",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
       },
     },
@@ -1891,20 +1893,20 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "axis": "#71717a",
       "background": "transparent",
       "categorical": [
-        "#0a879e",
-        "#bf7e1f",
-        "#4170cb",
-        "#b2417f",
-        "#3ca368",
-        "#9c7bd2",
+        "#0066a7",
+        "#9b6d1d",
+        "#0b4c39",
+        "#83628d",
+        "#4d5c1d",
+        "#6e1957",
       ],
       "categoricalFill": [
-        "#1390a0",
-        "#b58245",
-        "#587fc8",
-        "#bf6291",
-        "#57a072",
-        "#9981c3",
+        "#2278ae",
+        "#b08652",
+        "#06593f",
+        "#987e9c",
+        "#5a6725",
+        "#6c345b",
       ],
       "defaultSequential": "blue",
       "diverging": {
@@ -1949,12 +1951,12 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "positive": "#15803d",
       "sequential": {
         "blue": [
-          "#deebf7",
-          "#c6dbef",
-          "#9ecae1",
-          "#6baed6",
-          "#3182bd",
-          "#08519c",
+          "#e2eff5",
+          "#b7d8ea",
+          "#84bbd9",
+          "#509bc5",
+          "#2176a9",
+          "#08456e",
         ],
         "green": [
           "#e5f5e0",
@@ -1996,14 +1998,14 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
       "family": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
       "mono": ""JetBrains Mono", "Fira Code", "Cascadia Code", monospace",
       "sizes": {
-        "axisTick": 12,
+        "axisTick": 13,
         "body": 13,
         "endpointLabel": 13,
         "endpointValue": 12,
         "metricLabel": 11,
         "metricValue": 22,
         "small": 12,
-        "subtitle": 14,
+        "subtitle": 15,
         "title": 26,
       },
       "weights": {
@@ -2091,20 +2093,20 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
     "bottomPixel": 548.6536,
     "scaleType": "linear",
     "topData": 0,
-    "topPixel": 37.664,
+    "topPixel": 38.385999999999996,
   },
   "yInvert": {
     "bottomData": 0,
-    "bottomPixel": 356,
+    "bottomPixel": 355,
     "domain": [
       "A",
       "B",
       "C",
     ],
     "positions": [
-      124.11153846153847,
-      212.45000000000002,
-      300.78846153846155,
+      123.91923076923078,
+      211.95000000000002,
+      299.9807692307692,
     ],
     "topData": 0,
     "topPixel": 68.9,
@@ -2190,10 +2192,10 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
   },
   "annotations": [],
   "area": {
-    "height": 248,
+    "height": 244.55,
     "width": 681.04015,
     "x": 26,
-    "y": 156.2,
+    "y": 158.65,
   },
   "axes": {
     "x": undefined,
@@ -2201,36 +2203,36 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "domainLine": false,
       "end": {
         "x": 26,
-        "y": 404.2,
+        "y": 403.20000000000005,
       },
       "gridlines": [
         {
           "major": true,
-          "position": 388.7,
+          "position": 387.91562500000003,
         },
         {
           "major": true,
-          "position": 349.95,
+          "position": 349.70468750000003,
         },
         {
           "major": true,
-          "position": 311.2,
+          "position": 311.49375000000003,
         },
         {
           "major": true,
-          "position": 272.45,
+          "position": 273.28281250000003,
         },
         {
           "major": true,
-          "position": 233.7,
+          "position": 235.07187500000003,
         },
         {
           "major": true,
-          "position": 194.95,
+          "position": 196.8609375,
         },
         {
           "major": true,
-          "position": 156.2,
+          "position": 158.65,
         },
       ],
       "label": undefined,
@@ -2248,13 +2250,13 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "orient": undefined,
       "start": {
         "x": 26,
-        "y": 156.2,
+        "y": 158.65,
       },
       "tickAngle": undefined,
       "tickLabelStyle": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
+        "fontSize": 13,
         "fontVariant": "tabular-nums",
         "fontWeight": 400,
         "lineHeight": 1.2,
@@ -2264,37 +2266,37 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "ticks": [
         {
           "label": "10",
-          "position": 388.7,
+          "position": 387.91562500000003,
           "value": 10,
         },
         {
           "label": "15",
-          "position": 349.95,
+          "position": 349.70468750000003,
           "value": 15,
         },
         {
           "label": "20",
-          "position": 311.2,
+          "position": 311.49375000000003,
           "value": 20,
         },
         {
           "label": "25",
-          "position": 272.45,
+          "position": 273.28281250000003,
           "value": 25,
         },
         {
           "label": "30",
-          "position": 233.7,
+          "position": 235.07187500000003,
           "value": 30,
         },
         {
           "label": "35",
-          "position": 194.95,
+          "position": 196.8609375,
           "value": 35,
         },
         {
           "label": "40",
-          "position": 156.2,
+          "position": 158.65,
           "value": 40,
         },
       ],
@@ -2303,7 +2305,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
   },
   "chrome": {
     "attributionLayout": "inline",
-    "bottomAnchorY": 431.2,
+    "bottomAnchorY": 431.20000000000005,
     "bottomHeight": 48.8,
     "grownHeight": 0,
     "source": {
@@ -2325,7 +2327,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "style": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 14,
+        "fontSize": 15,
         "fontWeight": 400,
         "lineHeight": 1.45,
         "textAnchor": "start",
@@ -2338,9 +2340,9 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "maxWidth": 755,
       "style": {
         "fill": "#09090b",
-        "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
         "textAnchor": "start",
       },
@@ -2348,7 +2350,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "x": 20,
       "y": 20,
     },
-    "topHeight": 72.2,
+    "topHeight": 73.65,
   },
   "crosshair": true,
   "dimensions": {
@@ -2358,29 +2360,29 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
   "display": "full",
   "endpointLabels": {
     "bounds": {
-      "height": 248,
+      "height": 244.55,
       "width": 48.95985,
       "x": 725.04015,
-      "y": 156.2,
+      "y": 158.65,
     },
     "entries": [
       {
-        "color": "#0a879e",
+        "color": "#0066a7",
         "dataX": 707.04015,
-        "dataY": 156.2,
+        "dataY": 158.65,
         "date": undefined,
         "labelLines": [
           "US",
         ],
-        "labelY": 156.2,
+        "labelY": 158.65,
         "marker": {
           "dataX": 707.04015,
           "fill": "#ffffff",
           "radius": 4,
-          "stroke": "#0a879e",
+          "stroke": "#0066a7",
           "strokeWidth": 2,
           "x": 707.04015,
-          "y": 156.2,
+          "y": 158.65,
         },
         "seriesKey": "US",
         "showLeader": false,
@@ -2396,22 +2398,22 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
         "value": "40",
       },
       {
-        "color": "#bf7e1f",
+        "color": "#9b6d1d",
         "dataX": 707.04015,
-        "dataY": 194.95,
+        "dataY": 196.8609375,
         "date": undefined,
         "labelLines": [
           "UK",
         ],
-        "labelY": 197.45,
+        "labelY": 199.9,
         "marker": {
           "dataX": 707.04015,
           "fill": "#ffffff",
           "radius": 4,
-          "stroke": "#bf7e1f",
+          "stroke": "#9b6d1d",
           "strokeWidth": 2,
           "x": 707.04015,
-          "y": 194.95,
+          "y": 196.8609375,
         },
         "seriesKey": "UK",
         "showLeader": false,
@@ -2427,22 +2429,22 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
         "value": "35",
       },
       {
-        "color": "#4170cb",
+        "color": "#0b4c39",
         "dataX": 707.04015,
-        "dataY": 295.7,
+        "dataY": 296.209375,
         "date": undefined,
         "labelLines": [
           "FR",
         ],
-        "labelY": 289.2,
+        "labelY": 289.709375,
         "marker": {
           "dataX": 707.04015,
           "fill": "#ffffff",
           "radius": 4,
-          "stroke": "#4170cb",
+          "stroke": "#0b4c39",
           "strokeWidth": 2,
           "x": 707.04015,
-          "y": 295.7,
+          "y": 296.209375,
         },
         "seriesKey": "FR",
         "showLeader": false,
@@ -2458,22 +2460,22 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
         "value": "22",
       },
       {
-        "color": "#b2417f",
+        "color": "#83628d",
         "dataX": 707.04015,
-        "dataY": 249.2,
+        "dataY": 250.35625000000002,
         "date": undefined,
         "labelLines": [
           "DE",
         ],
-        "labelY": 242.7,
+        "labelY": 243.85625000000002,
         "marker": {
           "dataX": 707.04015,
           "fill": "#ffffff",
           "radius": 4,
-          "stroke": "#b2417f",
+          "stroke": "#83628d",
           "strokeWidth": 2,
           "x": 707.04015,
-          "y": 249.2,
+          "y": 250.35625000000002,
         },
         "seriesKey": "DE",
         "showLeader": false,
@@ -2518,30 +2520,30 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "height": 32,
       "width": 202.00000000000003,
       "x": 26,
-      "y": 98.19999999999999,
+      "y": 99.65,
     },
     "entries": [
       {
         "active": true,
-        "color": "#0a879e",
+        "color": "#0066a7",
         "label": "US",
         "shape": "line",
       },
       {
         "active": true,
-        "color": "#bf7e1f",
+        "color": "#9b6d1d",
         "label": "UK",
         "shape": "line",
       },
       {
         "active": true,
-        "color": "#4170cb",
+        "color": "#0b4c39",
         "label": "FR",
         "shape": "line",
       },
       {
         "active": true,
-        "color": "#b2417f",
+        "color": "#83628d",
         "label": "DE",
         "shape": "line",
       },
@@ -2550,35 +2552,35 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
     "entryPositions": [
       {
         "labelX": 44,
-        "labelY": 104.19999999999999,
+        "labelY": 105.65,
         "row": 0,
         "width": 50.668,
         "x": 26,
-        "y": 98.19999999999999,
+        "y": 99.65,
       },
       {
         "labelX": 94.668,
-        "labelY": 104.19999999999999,
+        "labelY": 105.65,
         "row": 0,
         "width": 50.668,
         "x": 76.668,
-        "y": 98.19999999999999,
+        "y": 99.65,
       },
       {
         "labelX": 145.336,
-        "labelY": 104.19999999999999,
+        "labelY": 105.65,
         "row": 0,
         "width": 49.995999999999995,
         "x": 127.336,
-        "y": 98.19999999999999,
+        "y": 99.65,
       },
       {
         "labelX": 195.332,
-        "labelY": 104.19999999999999,
+        "labelY": 105.65,
         "row": 0,
         "width": 50.668,
         "x": 177.332,
-        "y": 98.19999999999999,
+        "y": 99.65,
       },
     ],
     "labelStyle": {
@@ -2602,30 +2604,30 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
         "height": 32,
         "width": 202.00000000000003,
         "x": 26,
-        "y": 98.19999999999999,
+        "y": 99.65,
       },
       "entries": [
         {
           "active": true,
-          "color": "#0a879e",
+          "color": "#0066a7",
           "label": "US",
           "shape": "line",
         },
         {
           "active": true,
-          "color": "#bf7e1f",
+          "color": "#9b6d1d",
           "label": "UK",
           "shape": "line",
         },
         {
           "active": true,
-          "color": "#4170cb",
+          "color": "#0b4c39",
           "label": "FR",
           "shape": "line",
         },
         {
           "active": true,
-          "color": "#b2417f",
+          "color": "#83628d",
           "label": "DE",
           "shape": "line",
         },
@@ -2634,35 +2636,35 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "entryPositions": [
         {
           "labelX": 44,
-          "labelY": 104.19999999999999,
+          "labelY": 105.65,
           "row": 0,
           "width": 50.668,
           "x": 26,
-          "y": 98.19999999999999,
+          "y": 99.65,
         },
         {
           "labelX": 94.668,
-          "labelY": 104.19999999999999,
+          "labelY": 105.65,
           "row": 0,
           "width": 50.668,
           "x": 76.668,
-          "y": 98.19999999999999,
+          "y": 99.65,
         },
         {
           "labelX": 145.336,
-          "labelY": 104.19999999999999,
+          "labelY": 105.65,
           "row": 0,
           "width": 49.995999999999995,
           "x": 127.336,
-          "y": 98.19999999999999,
+          "y": 99.65,
         },
         {
           "labelX": 195.332,
-          "labelY": 104.19999999999999,
+          "labelY": 105.65,
           "row": 0,
           "width": 50.668,
           "x": 177.332,
-          "y": 98.19999999999999,
+          "y": 99.65,
         },
       ],
       "labelStyle": {
@@ -2708,7 +2710,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#0a879e",
+                "color": "#0066a7",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -2730,8 +2732,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             ],
             "title": "2020",
           },
-          "x": 48,
-          "y": 388.7,
+          "x": 49,
+          "y": 387.91562500000003,
         },
         {
           "datum": {
@@ -2742,7 +2744,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#0a879e",
+                "color": "#0066a7",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -2765,7 +2767,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "title": "2021",
           },
           "x": 707.04015,
-          "y": 156.2,
+          "y": 158.65,
         },
       ],
       "identity": {
@@ -2775,7 +2777,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "key": "US",
       "markType": "line",
       "opacity": undefined,
-      "path": "M48,388.7L707.04,156.2",
+      "path": "M49,387.916L707.04,158.65",
       "pointKeys": [
         "2020-01-01",
         "2021-01-01",
@@ -2787,8 +2789,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "date": "2020-01-01",
             "value": 10,
           },
-          "x": 48,
-          "y": 388.7,
+          "x": 49,
+          "y": 387.91562500000003,
         },
         {
           "row": {
@@ -2797,11 +2799,11 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "value": 40,
           },
           "x": 707.04015,
-          "y": 156.2,
+          "y": 158.65,
         },
       ],
       "seriesKey": "US",
-      "stroke": "#0a879e",
+      "stroke": "#0066a7",
       "strokeDasharray": undefined,
       "strokeWidth": 2,
       "type": "line",
@@ -2832,7 +2834,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#bf7e1f",
+                "color": "#9b6d1d",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -2854,8 +2856,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             ],
             "title": "2020",
           },
-          "x": 48,
-          "y": 349.95,
+          "x": 49,
+          "y": 349.70468750000003,
         },
         {
           "datum": {
@@ -2866,7 +2868,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#bf7e1f",
+                "color": "#9b6d1d",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -2889,7 +2891,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "title": "2021",
           },
           "x": 707.04015,
-          "y": 194.95,
+          "y": 196.8609375,
         },
       ],
       "identity": {
@@ -2899,7 +2901,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "key": "UK",
       "markType": "line",
       "opacity": undefined,
-      "path": "M48,349.95L707.04,194.95",
+      "path": "M49,349.705L707.04,196.861",
       "pointKeys": [
         "2020-01-01",
         "2021-01-01",
@@ -2911,8 +2913,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "date": "2020-01-01",
             "value": 15,
           },
-          "x": 48,
-          "y": 349.95,
+          "x": 49,
+          "y": 349.70468750000003,
         },
         {
           "row": {
@@ -2921,11 +2923,11 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "value": 35,
           },
           "x": 707.04015,
-          "y": 194.95,
+          "y": 196.8609375,
         },
       ],
       "seriesKey": "UK",
-      "stroke": "#bf7e1f",
+      "stroke": "#9b6d1d",
       "strokeDasharray": undefined,
       "strokeWidth": 2,
       "type": "line",
@@ -2956,7 +2958,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#4170cb",
+                "color": "#0b4c39",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -2978,8 +2980,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             ],
             "title": "2020",
           },
-          "x": 48,
-          "y": 404.2,
+          "x": 49,
+          "y": 403.20000000000005,
         },
         {
           "datum": {
@@ -2990,7 +2992,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#4170cb",
+                "color": "#0b4c39",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -3013,7 +3015,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "title": "2021",
           },
           "x": 707.04015,
-          "y": 295.7,
+          "y": 296.209375,
         },
       ],
       "identity": {
@@ -3023,7 +3025,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "key": "FR",
       "markType": "line",
       "opacity": undefined,
-      "path": "M48,404.2L707.04,295.7",
+      "path": "M49,403.2L707.04,296.209",
       "pointKeys": [
         "2020-01-01",
         "2021-01-01",
@@ -3035,8 +3037,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "date": "2020-01-01",
             "value": 8,
           },
-          "x": 48,
-          "y": 404.2,
+          "x": 49,
+          "y": 403.20000000000005,
         },
         {
           "row": {
@@ -3045,11 +3047,11 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "value": 22,
           },
           "x": 707.04015,
-          "y": 295.7,
+          "y": 296.209375,
         },
       ],
       "seriesKey": "FR",
-      "stroke": "#4170cb",
+      "stroke": "#0b4c39",
       "strokeDasharray": undefined,
       "strokeWidth": 2,
       "type": "line",
@@ -3080,7 +3082,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#b2417f",
+                "color": "#83628d",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -3102,8 +3104,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             ],
             "title": "2020",
           },
-          "x": 48,
-          "y": 373.2,
+          "x": 49,
+          "y": 372.6312500000001,
         },
         {
           "datum": {
@@ -3114,7 +3116,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
           "tooltip": {
             "fields": [
               {
-                "color": "#b2417f",
+                "color": "#83628d",
                 "label": "country",
                 "role": "series",
                 "source": {
@@ -3137,7 +3139,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "title": "2021",
           },
           "x": 707.04015,
-          "y": 249.2,
+          "y": 250.35625000000002,
         },
       ],
       "identity": {
@@ -3147,7 +3149,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "key": "DE",
       "markType": "line",
       "opacity": undefined,
-      "path": "M48,373.2L707.04,249.2",
+      "path": "M49,372.631L707.04,250.356",
       "pointKeys": [
         "2020-01-01",
         "2021-01-01",
@@ -3159,8 +3161,8 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "date": "2020-01-01",
             "value": 12,
           },
-          "x": 48,
-          "y": 373.2,
+          "x": 49,
+          "y": 372.6312500000001,
         },
         {
           "row": {
@@ -3169,11 +3171,11 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
             "value": 28,
           },
           "x": 707.04015,
-          "y": 249.2,
+          "y": 250.35625000000002,
         },
       ],
       "seriesKey": "DE",
-      "stroke": "#b2417f",
+      "stroke": "#83628d",
       "strokeDasharray": undefined,
       "strokeWidth": 2,
       "type": "line",
@@ -3192,7 +3194,7 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
         "lineHeight": 1.4,
       },
       "eyebrow": {
-        "color": "#06b6d4",
+        "color": "#0e7490",
         "fontSize": 11,
         "fontWeight": 500,
         "lineHeight": 1.4,
@@ -3211,14 +3213,15 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       },
       "subtitle": {
         "color": "#71717a",
-        "fontSize": 14,
+        "fontSize": 15,
         "fontWeight": 400,
         "lineHeight": 1.45,
       },
       "title": {
         "color": "#09090b",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
       },
     },
@@ -3235,20 +3238,20 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "axis": "#71717a",
       "background": "transparent",
       "categorical": [
-        "#0a879e",
-        "#bf7e1f",
-        "#4170cb",
-        "#b2417f",
-        "#3ca368",
-        "#9c7bd2",
+        "#0066a7",
+        "#9b6d1d",
+        "#0b4c39",
+        "#83628d",
+        "#4d5c1d",
+        "#6e1957",
       ],
       "categoricalFill": [
-        "#1390a0",
-        "#b58245",
-        "#587fc8",
-        "#bf6291",
-        "#57a072",
-        "#9981c3",
+        "#2278ae",
+        "#b08652",
+        "#06593f",
+        "#987e9c",
+        "#5a6725",
+        "#6c345b",
       ],
       "defaultSequential": "blue",
       "diverging": {
@@ -3293,12 +3296,12 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "positive": "#15803d",
       "sequential": {
         "blue": [
-          "#deebf7",
-          "#c6dbef",
-          "#9ecae1",
-          "#6baed6",
-          "#3182bd",
-          "#08519c",
+          "#e2eff5",
+          "#b7d8ea",
+          "#84bbd9",
+          "#509bc5",
+          "#2176a9",
+          "#08456e",
         ],
         "green": [
           "#e5f5e0",
@@ -3340,14 +3343,14 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
       "family": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
       "mono": ""JetBrains Mono", "Fira Code", "Cascadia Code", monospace",
       "sizes": {
-        "axisTick": 12,
+        "axisTick": 13,
         "body": 13,
         "endpointLabel": 13,
         "endpointValue": 12,
         "metricLabel": 11,
         "metricValue": 22,
         "small": 12,
-        "subtitle": 14,
+        "subtitle": 15,
         "title": 26,
       },
       "weights": {
@@ -3383,14 +3386,14 @@ exports[`compileChart snapshot (Step 7 oracle) > legend-heavy multi-series line 
     "bottomPixel": 707.04015,
     "scaleType": "utc",
     "topData": 1577836800000,
-    "topPixel": 48,
+    "topPixel": 49,
   },
   "yInvert": {
     "bottomData": 40,
-    "bottomPixel": 156.2,
+    "bottomPixel": 158.65,
     "scaleType": "linear",
     "topData": 8,
-    "topPixel": 404.2,
+    "topPixel": 403.20000000000005,
   },
 }
 `;
@@ -3448,9 +3451,9 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
   },
   "annotations": [],
   "area": {
-    "height": 218.50000000000003,
-    "width": 536.656,
-    "x": 40.344,
+    "height": 217.50000000000003,
+    "width": 535.544,
+    "x": 41.456,
     "y": 68.9,
   },
   "axes": {
@@ -3458,9 +3461,9 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "domainLine": undefined,
       "end": {
         "x": 577,
-        "y": 287.40000000000003,
+        "y": 286.40000000000003,
       },
-      "extent": 27,
+      "extent": 28,
       "gridlines": [],
       "label": undefined,
       "labelFlush": undefined,
@@ -3476,14 +3479,14 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "offset": undefined,
       "orient": undefined,
       "start": {
-        "x": 40.344,
-        "y": 287.40000000000003,
+        "x": 41.456,
+        "y": 286.40000000000003,
       },
       "tickAngle": undefined,
       "tickLabelStyle": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
+        "fontSize": 13,
         "fontVariant": "tabular-nums",
         "fontWeight": 400,
         "lineHeight": 1.2,
@@ -3493,22 +3496,22 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "ticks": [
         {
           "label": "A",
-          "position": 119.26399999999998,
+          "position": 120.2124705882353,
           "value": "A",
         },
         {
           "label": "B",
-          "position": 245.53599999999997,
+          "position": 246.22282352941176,
           "value": "B",
         },
         {
           "label": "C",
-          "position": 371.80799999999994,
+          "position": 372.2331764705882,
           "value": "C",
         },
         {
           "label": "D",
-          "position": 498.0799999999999,
+          "position": 498.2435294117647,
           "value": "D",
         },
       ],
@@ -3517,38 +3520,38 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
     "y": {
       "domainLine": undefined,
       "end": {
-        "x": 40.344,
-        "y": 287.40000000000003,
+        "x": 41.456,
+        "y": 286.40000000000003,
       },
       "gridlines": [
         {
           "color": "rgba(0,0,0,0.22)",
           "major": true,
-          "position": 287.40000000000003,
+          "position": 286.40000000000003,
         },
         {
           "major": true,
-          "position": 256.1857142857143,
+          "position": 255.32857142857148,
         },
         {
           "major": true,
-          "position": 224.9714285714286,
+          "position": 224.2571428571429,
         },
         {
           "major": true,
-          "position": 193.75714285714287,
+          "position": 193.1857142857143,
         },
         {
           "major": true,
-          "position": 162.54285714285717,
+          "position": 162.11428571428573,
         },
         {
           "major": true,
-          "position": 131.32857142857142,
+          "position": 131.04285714285714,
         },
         {
           "major": true,
-          "position": 100.11428571428573,
+          "position": 99.97142857142859,
         },
         {
           "major": true,
@@ -3569,14 +3572,14 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "offset": undefined,
       "orient": undefined,
       "start": {
-        "x": 40.344,
+        "x": 41.456,
         "y": 68.9,
       },
       "tickAngle": undefined,
       "tickLabelStyle": {
         "fill": "#71717a",
         "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
+        "fontSize": 13,
         "fontVariant": "tabular-nums",
         "fontWeight": 400,
         "lineHeight": 1.2,
@@ -3586,37 +3589,37 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "ticks": [
         {
           "label": "0",
-          "position": 287.40000000000003,
+          "position": 286.40000000000003,
           "value": 0,
         },
         {
           "label": "10",
-          "position": 256.1857142857143,
+          "position": 255.32857142857148,
           "value": 10,
         },
         {
           "label": "20",
-          "position": 224.9714285714286,
+          "position": 224.2571428571429,
           "value": 20,
         },
         {
           "label": "30",
-          "position": 193.75714285714287,
+          "position": 193.1857142857143,
           "value": 30,
         },
         {
           "label": "40",
-          "position": 162.54285714285717,
+          "position": 162.11428571428573,
           "value": 40,
         },
         {
           "label": "50",
-          "position": 131.32857142857142,
+          "position": 131.04285714285714,
           "value": 50,
         },
         {
           "label": "60",
-          "position": 100.11428571428573,
+          "position": 99.97142857142859,
           "value": 60,
         },
         {
@@ -3665,9 +3668,9 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "maxWidth": 561,
       "style": {
         "fill": "#09090b",
-        "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
         "textAnchor": "start",
       },
@@ -3748,7 +3751,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "aria": {
         "label": "A: 30",
       },
-      "baseline": 287.40000000000003,
+      "baseline": 286.40000000000003,
       "cornerRadius": 2,
       "cornerRadiusSides": {
         "bl": false,
@@ -3773,7 +3776,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
           },
         ],
       },
-      "height": 93.64285714285717,
+      "height": 93.21428571428572,
       "identity": {
         "category": "A",
       },
@@ -3791,21 +3794,21 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         },
         "text": "30",
         "visible": true,
-        "x": 119.26399999999997,
-        "y": 180.55714285714288,
+        "x": 120.2124705882353,
+        "y": 179.98571428571432,
       },
       "markType": "bar",
       "orient": "vertical",
       "type": "rect",
-      "width": 94.704,
-      "x": 71.91199999999998,
-      "y": 193.75714285714287,
+      "width": 94.50776470588235,
+      "x": 72.95858823529413,
+      "y": 193.1857142857143,
     },
     {
       "aria": {
         "label": "B: 55",
       },
-      "baseline": 287.40000000000003,
+      "baseline": 286.40000000000003,
       "cornerRadius": 2,
       "cornerRadiusSides": {
         "bl": false,
@@ -3830,7 +3833,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
           },
         ],
       },
-      "height": 171.67857142857144,
+      "height": 170.89285714285717,
       "identity": {
         "category": "B",
       },
@@ -3848,21 +3851,21 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         },
         "text": "55",
         "visible": true,
-        "x": 245.53599999999997,
-        "y": 102.5214285714286,
+        "x": 246.22282352941178,
+        "y": 102.30714285714288,
       },
       "markType": "bar",
       "orient": "vertical",
       "type": "rect",
-      "width": 94.704,
-      "x": 198.18399999999997,
-      "y": 115.72142857142859,
+      "width": 94.50776470588235,
+      "x": 198.9689411764706,
+      "y": 115.50714285714287,
     },
     {
       "aria": {
         "label": "C: 70",
       },
-      "baseline": 287.40000000000003,
+      "baseline": 286.40000000000003,
       "cornerRadius": 2,
       "cornerRadiusSides": {
         "bl": false,
@@ -3887,7 +3890,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
           },
         ],
       },
-      "height": 218.50000000000003,
+      "height": 217.50000000000003,
       "identity": {
         "category": "C",
       },
@@ -3905,21 +3908,21 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         },
         "text": "70",
         "visible": true,
-        "x": 371.80799999999994,
+        "x": 372.23317647058826,
         "y": 55.7,
       },
       "markType": "bar",
       "orient": "vertical",
       "type": "rect",
-      "width": 94.704,
-      "x": 324.45599999999996,
+      "width": 94.50776470588235,
+      "x": 324.97929411764704,
       "y": 68.9,
     },
     {
       "aria": {
         "label": "D: 45",
       },
-      "baseline": 287.40000000000003,
+      "baseline": 286.40000000000003,
       "cornerRadius": 2,
       "cornerRadiusSides": {
         "bl": false,
@@ -3944,7 +3947,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
           },
         ],
       },
-      "height": 140.46428571428575,
+      "height": 139.8214285714286,
       "identity": {
         "category": "D",
       },
@@ -3962,15 +3965,15 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         },
         "text": "45",
         "visible": true,
-        "x": 498.08,
-        "y": 133.7357142857143,
+        "x": 498.24352941176477,
+        "y": 133.37857142857143,
       },
       "markType": "bar",
       "orient": "vertical",
       "type": "rect",
-      "width": 94.704,
-      "x": 450.72799999999995,
-      "y": 146.93571428571428,
+      "width": 94.50776470588235,
+      "x": 450.98964705882355,
+      "y": 146.57857142857142,
     },
   ],
   "metrics": undefined,
@@ -3986,7 +3989,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         "lineHeight": 1.4,
       },
       "eyebrow": {
-        "color": "#06b6d4",
+        "color": "#0e7490",
         "fontSize": 11,
         "fontWeight": 500,
         "lineHeight": 1.4,
@@ -4005,14 +4008,15 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       },
       "subtitle": {
         "color": "#71717a",
-        "fontSize": 14,
+        "fontSize": 15,
         "fontWeight": 400,
         "lineHeight": 1.45,
       },
       "title": {
         "color": "#09090b",
+        "fontFamily": ""Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
         "fontSize": 26,
-        "fontWeight": 600,
+        "fontWeight": 700,
         "lineHeight": 1.15,
       },
     },
@@ -4029,20 +4033,20 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "axis": "#71717a",
       "background": "transparent",
       "categorical": [
-        "#0a879e",
-        "#bf7e1f",
-        "#4170cb",
-        "#b2417f",
-        "#3ca368",
-        "#9c7bd2",
+        "#0066a7",
+        "#9b6d1d",
+        "#0b4c39",
+        "#83628d",
+        "#4d5c1d",
+        "#6e1957",
       ],
       "categoricalFill": [
-        "#1390a0",
-        "#b58245",
-        "#587fc8",
-        "#bf6291",
-        "#57a072",
-        "#9981c3",
+        "#2278ae",
+        "#b08652",
+        "#06593f",
+        "#987e9c",
+        "#5a6725",
+        "#6c345b",
       ],
       "defaultSequential": "blue",
       "diverging": {
@@ -4087,12 +4091,12 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "positive": "#15803d",
       "sequential": {
         "blue": [
-          "#deebf7",
-          "#c6dbef",
-          "#9ecae1",
-          "#6baed6",
-          "#3182bd",
-          "#08519c",
+          "#e2eff5",
+          "#b7d8ea",
+          "#84bbd9",
+          "#509bc5",
+          "#2176a9",
+          "#08456e",
         ],
         "green": [
           "#e5f5e0",
@@ -4134,14 +4138,14 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "family": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
       "mono": ""JetBrains Mono", "Fira Code", "Cascadia Code", monospace",
       "sizes": {
-        "axisTick": 12,
+        "axisTick": 13,
         "body": 13,
         "endpointLabel": 13,
         "endpointValue": 12,
         "metricLabel": 11,
         "metricValue": 22,
         "small": 12,
-        "subtitle": 14,
+        "subtitle": 15,
         "title": 26,
       },
       "weights": {
@@ -4255,20 +4259,20 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
       "D",
     ],
     "positions": [
-      119.26399999999998,
-      245.53599999999997,
-      371.80799999999994,
-      498.0799999999999,
+      120.2124705882353,
+      246.22282352941176,
+      372.2331764705882,
+      498.2435294117647,
     ],
     "topData": 0,
-    "topPixel": 40.344,
+    "topPixel": 41.456,
   },
   "yInvert": {
     "bottomData": 70,
     "bottomPixel": 68.9,
     "scaleType": "linear",
     "topData": 0,
-    "topPixel": 287.40000000000003,
+    "topPixel": 286.40000000000003,
   },
 }
 `;

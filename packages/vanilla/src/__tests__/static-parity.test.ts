@@ -346,12 +346,12 @@ describe('static output equals rc.2 after the intended changes', () => {
         normalizeLegacy(legacy, chart, name);
         normalizeActual(actual, legacy, name);
         if ((name === 'chrome' || name === 'line') && darkMode === 'off') {
-          // Only the two series names change ink to reach 4.5 on white.
+          // Only the two series names change ink to reach 4.5 on off-white.
           // Keep every swatch, line, marker and position in the exact comparison.
           const names = legacy.querySelectorAll<SVGElement>('.oc-endpoint-label');
           expect(Array.from(names, (el) => el.style.fill)).toEqual(['#048398', '#cc8020']);
-          names[0].style.setProperty('fill', '#048297');
-          names[1].style.setProperty('fill', '#a7681a');
+          names[0].style.setProperty('fill', '#047f94');
+          names[1].style.setProperty('fill', '#a26619');
         }
         if (!chart && darkMode === 'off') {
           // R9: the map block's accent tokens follow the retuned first palette color.
