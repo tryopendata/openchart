@@ -126,6 +126,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | i | M | packages/engine/src/playback/__tests__/chart-playback-warnings.test.ts, packages/engine/src/compile/chart.ts, packages/engine/src/design/diagnostics.ts, packages/engine/src/playback/freeze.ts | playback and reader identity | | opus | running | deliver/openchart-test-quality-3i | valid playback keys produce no false error, malformed static keys still report the real problem |
 | j | M | site/e2e/analytics.spec.ts, site/e2e/playground-analytics.spec.ts, site/e2e/analytics.test-support.ts, site/e2e/catalog.spec.ts | site usage events and color | | opus | pending | | deduplicate isolated analytics setup and verify rendered Race control colors |
 | k | M | packages/engine/src/charts/bar/labels.ts, packages/engine/src/charts/bar/value-box.ts, packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/bar-label-rows.test.ts | crowded bar labels | | opus | pending | | value labels stay on their bars and inside the plot at crowded heights |
+| l | M | packages/engine/src/__tests__/theme-sources.test.ts, packages/engine/src/race/__tests__/prepare-theme.test.ts, packages/engine/src/compile/__tests__/headless-paint.test.ts | prepared model and rendered palette | | opus | pending | | consolidate Race palette coverage with independent per-key expectations |
 
 
 #### Lane 3/a brief
@@ -173,6 +174,10 @@ The site browser run found a stale token check on the five Race demos in catalog
 #### Lane 3/k brief
 
 The final 3/f probe reproduced a bar whose value labels move vertically onto unrelated rows or outside the plot. In the 330 by 160 chart with 14 rows Item 0 to Item 13 and values 10 + 7i, 17 is below its bar and 101 lands below the whole plot. Use the probe and integrated 3/f input. Verify through compileChart. Preserve well-spaced, stacked, negative, ranking, column, mirror and facet behavior. Keep the shared column placement rules and collision library stable. For ordinary horizontal bars prefer an unambiguous value on its own row, suppress an unreadable collision as a last resort, keep data and tooltips. Include 330, 360, 680 at 12 and 14 and a positive roomy control. Preserve a mutation that catches an incorrect default density. The three-bar test should never promise a value belongs below a different row. Show failures on the old product and an isolated passing run. Check the real rendered label positions as well as geometry.
+
+#### Lane 3/l brief
+
+The v10 theme-source tests use palette membership, JSON.stringify and an empty-array-friendly every() check. The prepared-theme file parallels those checks and compares two paths using the same slot computation. Use a small real race with independently known assignments, including more keys than colors, and a shorter replacement palette. Verify exact keyed frame and geometry results through the public API, default and authored fallbacks, explicit color, host input, dark mode, surviving keys, changed rank and reuse. Keep rule-specific assertions, remove only demonstrated duplicates and narrow the timeline identity assertion to a documented cache obligation if one exists. Preserve the other 3/e work in headless-paint and cover every resolved race fallback there. Show an incorrect mapping of valid colors going undetected by the old theme assertions, then caught by the replacement. Reversing geometry colors and reusing the first palette length both passed theme-sources while distinct Race suites caught them. Preserve the protections in those suites.
 
 ### Phase 4: Enforce the coverage map and close visual regressions
 
@@ -323,5 +328,7 @@ Synced v10 fcbd84a1 and 49fb9da4. At fcbd84a1 the parity dump matched untouched 
 Synced 8130fcb5. The zero-baseline article found no bars with its old rounded-path selector. The v10 rect selector passed all four cases. Updated LabelDensity guidance for bars and columns in the reference, comparison and type documentation. The all mode offers all labels for placement and still resolves collisions. Both schemas and llms-full were regenerated. Generated checks and the 76 schema and public API cases passed without approval changes.
 
 Synced v10 reference labels and Sankey through db7ce07b. All 259 affected tests, nine dist tests, generated checks and 339 scripts passed. The 526 parity results matched a separate db7ce07b build byte for byte. The same 237 cases differ from the pre-design reference in both. The fcbd84a1 browser run passed 480 with 17 skips in Chromium library projects. Site had 1,259 passes, 50 existing skips and three failures in the 3/j brief. Its unit run passed 3,217.
+
+Synced v10 through 0da77e84, including its graph paint, Canvas and WebGL regressions and measured bundle limits. All 676 graph cases passed. Tree-shaking passed with the published v10 budgets. Static SVG is close to its limit. The desktop playground analytics case passed isolated with unchanged timeouts. New Race palette overlap discovered in the v10 theme audit is covered by 3/l.
 
 ## Follow-ups

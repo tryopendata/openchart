@@ -454,6 +454,30 @@ function createTrackingCanvas(): {
   return { canvas, calls, props, timeline };
 }
 
+describe('screen-space edge weight', () => {
+  it('gives thin links a visible core without flattening encoded widths or thickening zoomed links', () => {
+    const widths = (k: number, weights: number[]) => {
+      const { canvas, props } = createTrackingCanvas();
+      const renderer = new GraphCanvasRenderer(canvas);
+      renderer.resize(320, 400);
+      renderer.render(
+        makeState({
+          edges: weights.map((strokeWidth, i) => makeEdge('a', String(i), { strokeWidth })),
+          transform: { x: 0, y: 0, k },
+          restingEdgeAlpha: 0.7,
+        }),
+      );
+      return props.filter((p) => p.property === 'lineWidth').map((p) => Number(p.value) * k);
+    };
+    expect({
+      settled: widths(1, [1]),
+      zoomed: widths(3, [1]),
+      dense: widths(0.5, [1]),
+      encoded: widths(1, [0.5, 1, 4]),
+    }).toEqual({ settled: [1.75], zoomed: [3], dense: [1], encoded: [0.5, 1, 4] });
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Tests: Community coloring
 // ---------------------------------------------------------------------------

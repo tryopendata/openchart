@@ -31,6 +31,8 @@ import {
   Matrix4,
   Mesh,
   MeshLambertMaterial,
+  Vector2,
+  Vector3,
 } from 'three';
 import { materialPaint } from './material-paint';
 
@@ -72,28 +74,57 @@ function buildCylinder(edge: CompiledGraphEdge): CylinderGeometry {
   return geometry;
 }
 
+/**
+ * A WebGL line is one device pixel wide. When a nearly horizontal or
+ * vertical segment straddles a pixel boundary, MSAA can halve the contrast
+ * along its entire length. Center that axis in a pixel, keeping the real
+ * geometry for picking, the force layout and dash distances. Only align
+ * endpoints within a pixel of their shared center along that axis.
+ */
+function alignThinLink(material: LineBasicMaterial): void {
+  const size = new Vector2();
+  const midpoint = new Vector3();
+  material.onBeforeRender = (renderer, _scene, _camera, geometry) => {
+    renderer.getDrawingBufferSize(size);
+    if (geometry.boundingSphere) midpoint.copy(geometry.boundingSphere.center);
+  };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.graphSize = { value: size };
+    shader.uniforms.linkCenter = { value: midpoint };
+    shader.vertexShader = `uniform vec2 graphSize;
+      uniform vec3 linkCenter;
+      ${shader.vertexShader}`.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      vec4 other = projectionMatrix * modelViewMatrix * vec4(2.0 * linkCenter - position, 1.0);
+      if (gl_Position.w > 0.0 && other.w > 0.0) {
+        vec2 p = (gl_Position.xy / gl_Position.w + 1.0) * graphSize * 0.5;
+        vec2 q = (other.xy / other.w + 1.0) * graphSize * 0.5;
+        vec2 center = floor((p + q) * 0.5) + 0.5;
+        vec2 aligned = mix(center, p, step(vec2(2.0), abs(p - q)));
+        gl_Position.xy = (aligned * 2.0 / graphSize - 1.0) * gl_Position.w;
+      }`,
+    );
+  };
+}
+
 function buildLineMaterial(
   edge: CompiledGraphEdge,
   color: string,
   opacity: number,
 ): LineBasicMaterial | LineDashedMaterial {
-  if (!isDashed(edge)) {
-    return new LineBasicMaterial({
-      color,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-    });
-  }
-  const dash = DASH[edge.style as 'dashed' | 'dotted'];
-  return new LineDashedMaterial({
+  const params = {
     color,
     transparent: true,
     opacity,
     depthWrite: false,
-    dashSize: dash.dash,
-    gapSize: dash.gap,
-  });
+  };
+  const dash = edge.style === 'solid' ? undefined : DASH[edge.style];
+  const material = dash
+    ? new LineDashedMaterial({ ...params, dashSize: dash.dash, gapSize: dash.gap })
+    : new LineBasicMaterial(params);
+  alignThinLink(material);
+  return material;
 }
 
 /**
