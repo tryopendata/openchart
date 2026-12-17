@@ -295,7 +295,7 @@ describe('locale on chart surfaces', () => {
               source: { field: 'amount', channel: 'y', panel: 'facet:One' },
               label: 'amount',
               value: '1.234,5',
-              color: '#1390a0',
+              color: '#2278ae',
             },
           ],
         },

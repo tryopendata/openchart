@@ -34,6 +34,7 @@ import {
   tickLabelsOverlap,
   ticksOverlap,
 } from './axes/thinning';
+import { recoverDenserTicks } from './axes/tick-recovery';
 import {
   buildContinuousTicks,
   categoricalTicks,
@@ -43,6 +44,7 @@ import {
   resolveStepTicks,
   scaleSupportsTickCount,
   targetTickCount,
+  xTickSpacingTarget,
 } from './axes/ticks';
 import {
   type AxisTitleHeader,
@@ -663,16 +665,26 @@ export function computeAxes(
     } else if (hasExplicitValues) {
       ticks = allTicks;
     } else if (isContinuousX) {
+      const requestedCount = xTargetCount ?? allTicks.length;
       ticks = fitContinuousTicks(
         scales.x,
         allTicks,
-        xTargetCount ?? allTicks.length,
+        requestedCount,
         fontSize,
         fontWeight,
         chartArea.width,
         'horizontal',
         measureText,
       );
+      if (axisConfig?.tickCount == null && scaleSupportsTickCount(scales.x)) {
+        ticks = recoverDenserTicks(
+          scales.x,
+          ticks,
+          requestedCount,
+          xTickSpacingTarget(xDensity),
+          (candidate) => ticksOverlap(candidate, fontSize, fontWeight, measureText),
+        );
+      }
     } else {
       ticks = thinTicksUntilFit(allTicks, fontSize, fontWeight, measureText);
     }

@@ -69,19 +69,21 @@ export function computeTrendLine(
 ): LineMark | null {
   if (marks.length < 2) return null;
 
-  const points = marks.map((m) => ({ x: m.cx, y: m.cy }));
-  const result = linearRegression(points);
-  if (!result) return null;
-
-  const { slope, intercept } = result;
-
-  // Find x range from marks
   let minX = Infinity;
   let maxX = -Infinity;
   for (const m of marks) {
     if (m.cx < minX) minX = m.cx;
     if (m.cx > maxX) maxX = m.cx;
   }
+  // Points sharing one x have no slope. Check this directly: the regression's
+  // raw-sum denominator can leave a float residue instead of an exact zero.
+  if (minX === maxX) return null;
+
+  const points = marks.map((m) => ({ x: m.cx, y: m.cy }));
+  const result = linearRegression(points);
+  if (!result) return null;
+
+  const { slope, intercept } = result;
 
   // Compute y values at the endpoints
   const y1 = slope * minX + intercept;

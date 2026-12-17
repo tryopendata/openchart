@@ -18,7 +18,7 @@
       "color": {
         "field": "value",
         "type": "quantitative",
-        "scale": { "range": ["#deebf7", "#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c"] }
+        "scale": { "range": ["#e2eff5", "#b7d8ea", "#84bbd9", "#509bc5", "#2176a9", "#08456e"] }
       }
     }
   }

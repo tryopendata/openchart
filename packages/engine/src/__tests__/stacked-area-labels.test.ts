@@ -112,11 +112,11 @@ describe('stacked area endpoint labels', () => {
       'Gas',
       'Renewables',
     ];
-    for (const axisTick of [12, 14]) {
+    for (const axisTick of [12, undefined, 14]) {
       const options = {
         width,
         height: 400,
-        theme: { fonts: { sizes: { axisTick } } },
+        theme: axisTick ? { fonts: { sizes: { axisTick } } } : undefined,
         measureText: heuristicMeasure,
       };
       const endpointLabels = width < 400 ? true : undefined;
@@ -445,7 +445,11 @@ describe('stacked area endpoint labels', () => {
     expect(fixed.annotations[0].label!.x).toBeGreaterThan(fixed.area.x + fixed.area.width);
   });
 
-  describe.each([12, 14])('with axisTick %ipx', (axisTick) => {
+  describe.each([
+    { axisTick: 12, theme: { fonts: { sizes: { axisTick: 12 } } } },
+    { axisTick: 13, theme: undefined },
+    { axisTick: 14, theme: { fonts: { sizes: { axisTick: 14 } } } },
+  ])('with axisTick $axisTick px', ({ axisTick, theme }) => {
     it.each([
       { count: 6, plotHeight: 300, fits: true },
       { count: 8, plotHeight: 300, fits: false },
@@ -463,7 +467,7 @@ describe('stacked area endpoint labels', () => {
       const layout = compileChart(spec, {
         width: 720,
         height,
-        theme: axisTick === 12 ? undefined : { fonts: { sizes: { axisTick } } },
+        theme,
         measureText: heuristicMeasure,
       });
       if (!fits) {
