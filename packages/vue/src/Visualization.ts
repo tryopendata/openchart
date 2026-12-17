@@ -5,7 +5,9 @@
  * A change within one family goes to the mounted child, whose binding accepts or refuses
  * it. A change to another family is checked with the new family's compiler first: a
  * refused draft, including a misspelled `type`, reaches Vue's error handling and the
- * current child keeps its last accepted view.
+ * current child keeps its last accepted spec and appearance. While the refused draft is
+ * unchanged, a later theme or dark mode change restyles the current child without reporting
+ * the draft again; any edit to the draft, in place included, checks it again.
  *
  * For event handlers, use the specific component (Chart, DataTable, Graph) directly.
  */
@@ -20,7 +22,7 @@ import {
   isTableSpec,
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
-import type { MountOptions } from '@opendata-ai/openchart-vanilla';
+import { captureMountDraft, type MountOptions } from '@opendata-ai/openchart-vanilla';
 import {
   type Component,
   type CSSProperties,
@@ -135,21 +137,52 @@ export const Visualization = /* @__PURE__ */ defineComponent({
     },
   },
   setup(props) {
-    // The child on screen and the draft it was given. Its own binding owns acceptance
-    // within the family; this only guards the switch between families.
-    const shown = shallowRef({ family: familyOf(props.spec), spec: props.spec });
-
-    watch([() => props.spec, () => familyOf(props.spec)], ([spec, family]) => {
-      if (family !== shown.value.family) preflight[family](spec);
-      shown.value = { family, spec };
+    // The child on screen with the spec and appearance it was given. Its own binding owns
+    // acceptance within the family; this only guards the switch between families, which
+    // commits spec and appearance together.
+    const shown = shallowRef({
+      family: familyOf(props.spec),
+      spec: props.spec,
+      theme: props.theme,
+      darkMode: props.darkMode,
     });
+    // The refused switch, compared by content so an equal draft is not checked again.
+    let held: ReturnType<typeof captureMountDraft> | undefined;
+
+    // Deep, so an edit made in place to a refused draft or its theme is checked again.
+    watch(
+      [() => props.spec, () => props.theme, () => props.darkMode],
+      ([spec, theme, darkMode]) => {
+        const family = familyOf(spec);
+        const look = { theme, darkMode };
+        if (family !== shown.value.family) {
+          if (held?.matchesSpec(spec)) {
+            // Only a restyle made after the refusal reaches the current child.
+            if (!held.matchesAppearance(look)) {
+              held = captureMountDraft(spec, look);
+              shown.value = { ...shown.value, ...look };
+            }
+            return;
+          }
+          try {
+            preflight[family](spec);
+          } catch (error) {
+            held = captureMountDraft(spec, look);
+            throw error;
+          }
+        }
+        held = undefined;
+        shown.value = { family, spec, ...look };
+      },
+      { deep: true },
+    );
 
     return () => {
-      const { family, spec } = shown.value;
+      const { family, spec, theme, darkMode } = shown.value;
       const shared = {
         spec,
-        theme: props.theme,
-        darkMode: props.darkMode,
+        theme,
+        darkMode,
         onWarn: props.onWarn,
         onDiagnostic: props.onDiagnostic,
         class: props.class,

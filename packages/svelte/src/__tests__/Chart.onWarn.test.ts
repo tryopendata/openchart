@@ -1,4 +1,4 @@
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Chart from '../Chart.svelte';
@@ -57,5 +57,60 @@ describe('Chart onWarn', () => {
     await rerender({ onWarn: () => {} });
 
     expect(container.querySelector('svg')).toBe(svgBefore);
+  });
+});
+
+describe('Chart onDiagnostic', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  // Axis labels below the editorial target draw a design diagnostic that carries a fix.
+  const smallTicks = (title: string, extra: Record<string, unknown> = {}) =>
+    ({
+      mark: 'bar',
+      data: [
+        { x: 'A', y: 1, ...extra },
+        { x: 'B', y: 2, ...extra },
+      ],
+      encoding: {
+        x: { field: 'x', type: 'nominal' },
+        y: { field: 'y', type: 'quantitative' },
+      },
+      theme: { fonts: { sizes: { axisTick: 9 } } },
+      chrome: { title },
+      animation: false,
+    }) as unknown as ChartSpec;
+
+  it('runs no design checks without a structured listener', async () => {
+    // A fix records the authored spec as JSON, which a bigint column can't produce.
+    const { container } = render(Chart, {
+      props: { spec: smallTicks('Bigint ids', { id: 1n }), onWarn: () => {} },
+    });
+    await waitFor(() =>
+      expect(container.querySelector('.oc-title')?.textContent).toBe('Bigint ids'),
+    );
+  });
+
+  it('reaches a listener added after mount on the next compile, keeping the chart', async () => {
+    const { container, rerender } = render(Chart, { props: { spec: smallTicks('First') } });
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
+    const svg = container.querySelector('svg');
+
+    const diagnostics: DesignDiagnostic[] = [];
+    await rerender({
+      spec: smallTicks('Second'),
+      onDiagnostic: (d: DesignDiagnostic) => diagnostics.push(d),
+    });
+    expect(container.querySelector('.oc-title')?.textContent).toBe('Second');
+    expect(diagnostics.filter((d) => d.code === 'type.small-axis').map((d) => d.path)).toEqual([
+      '/theme/fonts/sizes/axisTick',
+    ]);
+
+    // Removing it stops the checks again without replacing the chart.
+    await rerender({ spec: smallTicks('Third', { id: 2n }), onDiagnostic: undefined });
+    expect(container.querySelector('.oc-title')?.textContent).toBe('Third');
+    expect(container.querySelector('svg')).toBe(svg);
   });
 });

@@ -95,12 +95,18 @@ export function chartFamily(
       const handlers = Object.fromEntries(HANDLER_KEYS.map((key) => [key, m.callback(key)]));
       const publishLayout = m.callback('onLayoutChange');
       const selectedElement = state.selectedElement();
+      const sinks = diagnosticSinks(latest);
       let chart: ChartInstance | undefined;
       chart = createChart(state.host(), m.spec, {
         ...m.appearance,
         ...m.structure,
         ...handlers,
-        ...diagnosticSinks(latest),
+        onWarn: sinks.onWarn,
+        // The chart reads this on every compile and runs its design checks only while a
+        // structured listener exists, so presence follows the component without a recreation.
+        get onDiagnostic() {
+          return latest().onDiagnostic ? sinks.onDiagnostic : undefined;
+        },
         revision: m.revision,
         suppressEntrance: m.suppressEntrance,
         sequence: m.cues.sequence ?? undefined,

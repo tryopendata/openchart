@@ -205,6 +205,8 @@ const families: Family[] = [
   },
 ];
 
+const UNRESOLVED_PAINT = 'color-mix(in srgb, var(--missing) 50%, red)';
+
 const providerSize = (title: number): ThemeConfig => ({ fonts: { sizes: { title } } });
 const localSize = (title: number): ThemeConfig => ({
   colors: { text: '#123456' },
@@ -329,6 +331,45 @@ describe.each(families)('$name appearance', (family) => {
     expect(warnings.slice(warned).filter((w) => w.includes('/component/theme'))).toEqual([]);
   });
 
+  it('warns with the text vanilla writes when no structured listener is installed', () => {
+    const provider = { colors: { text: 42 } } as unknown as ThemeConfig;
+    const local = { fonts: { sizes: { subtitle: -4 } } } as unknown as ThemeConfig;
+    // A spec color the engine can only compute in a browser falls back headlessly where the
+    // family paints that field.
+    const spec = {
+      ...family.spec(ORIGINAL),
+      theme: { colors: { gridline: UNRESOLVED_PAINT } },
+    };
+
+    const direct: string[] = [];
+    const host = document.createElement('div');
+    host.style.setProperty('--oc-title-weight', 'heavy');
+    document.body.append(host);
+    // biome-ignore lint/performance/noDynamicNamespaceImportAccess: one creator per family.
+    const create = vanilla[CREATORS[families.indexOf(family)]] as (...args: unknown[]) => {
+      destroy(): void;
+    };
+    create(host, spec, {
+      theme: vanilla.composeMountTheme(provider, local),
+      onWarn: (message: string) => direct.push(message),
+    }).destroy();
+    host.remove();
+
+    const warnings: string[] = [];
+    mount(
+      family,
+      {
+        spec,
+        theme: local,
+        style: '--oc-title-weight: heavy',
+        onWarn: (message: string) => warnings.push(message),
+      },
+      provider,
+    );
+    expect(direct.some((w) => w.startsWith('/provider/theme/colors/text: '))).toBe(true);
+    expect(warnings).toEqual(direct);
+  });
+
   it('rejects a null spec and keeps the last valid view', async () => {
     const view = mount(family, { spec: family.spec(ORIGINAL), theme: localSize(30) });
     const readState = family.engage(view.container, view);
@@ -349,6 +390,18 @@ describe.each(families)('$name appearance', (family) => {
     expect(titleNode(view.container)).toBeNull();
     expect(view.container.querySelector('svg, table, canvas')).toBeNull();
   });
+});
+
+it('Graph warns about an unresolved spec paint with the engine prefix vanilla writes', () => {
+  const warnings: string[] = [];
+  const spec = {
+    ...corpus('flow/graph-basic', ORIGINAL),
+    theme: { colors: { gridline: UNRESOLVED_PAINT } },
+  };
+  render(Graph, { props: { spec, onWarn: (w: string) => warnings.push(w) } as never });
+  expect(warnings).toEqual([
+    `Ignored paint at /theme/colors/gridline: "${UNRESOLVED_PAINT}" needs a browser to compute this color, so this field falls back to its default. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).`,
+  ]);
 });
 
 it('Graph refuses an invalid dimension edit before tearing down the 2D graph', async () => {

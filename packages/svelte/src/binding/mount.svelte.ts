@@ -102,7 +102,7 @@ export function bindMount<
  * depends on all of them. Other values (class instances, sequences, functions) are
  * compared by identity in the binding, so their insides are never read.
  */
-function trackPlainData(value: unknown, seen = new Set<object>()): void {
+export function trackPlainData(value: unknown, seen = new Set<object>()): void {
   if (!value || typeof value !== 'object' || seen.has(value)) return;
   if (!Array.isArray(value)) {
     const proto = Object.getPrototypeOf(value);
