@@ -363,8 +363,11 @@ test.describe("handling the chart", () => {
       element.scrollIntoView({ block: "center", behavior: "instant" }),
     );
     await ruleLoadFailed;
-    // The chart library loads in parallel; give it the chance to (wrongly) mount.
-    await page.waitForLoadState("networkidle");
+    // The chart library loads in parallel, once for the page: the hero's chart going live shows
+    // it has arrived, so this island has had its chance to (wrongly) mount.
+    await expect(
+      page.locator("#desk .hero-chart-live svg:not(.demo-static)").first(),
+    ).toBeAttached();
     await expect(section(page).locator("[data-edit-chart] svg.demo-static:visible")).toHaveCount(1);
     await expect(liveChart(page)).toHaveCount(0);
     await expect(resetButton(page)).toBeHidden();
