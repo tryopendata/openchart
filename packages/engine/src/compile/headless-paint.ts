@@ -13,7 +13,7 @@
  */
 import type { CompileOptions } from '@opendata-ai/openchart-core';
 import { jsonPointer } from '@opendata-ai/openchart-core';
-import { normalizePaint, type UnresolvedPaint } from '../paint/normalize';
+import { normalizeForCompile, type UnresolvedPaint } from '../paint/normalize';
 import { deferIssues, OPTION_THEME_PATH, type ReportedIssue } from './theme-sources';
 
 /** Diagnostic code for a paint field that needed a concrete color and fell back to its default. */
@@ -173,7 +173,7 @@ function planFallbacks(
       (fromOptions ? plan.theme : plan.spec).push(unit);
     }
     const message =
-      `${JSON.stringify(expression)} needs page CSS to resolve, and a headless compile has none, ` +
+      `${JSON.stringify(expression)} needs a browser to compute this color, ` +
       `so ${unitPath === path ? 'this field' : unitPath} falls back to its default.`;
     plan.issues.push({
       code: PAINT_FALLBACK_CODE,
@@ -201,12 +201,17 @@ export function resolveHeadlessPaint<S, O extends PaintOptions>(
   policy: HeadlessPaintPolicy = {},
 ): { spec: S; options: O; issues: ReportedIssue[] } {
   if (!options || (options as { [PAINTED]?: true })[PAINTED]) return { spec, options, issues: [] };
-  const paint = normalizePaint(spec, {
-    theme: options.theme,
-    hostTheme: options.hostTheme,
-    darkMode: options.darkMode,
-  });
-  const plan = planFallbacks(paint.unresolved, paint.spec, paint.theme, policy);
+  const cssOnly: UnresolvedPaint[] = [];
+  const paint = normalizeForCompile(
+    spec,
+    {
+      theme: options.theme,
+      hostTheme: options.hostTheme,
+      darkMode: options.darkMode,
+    },
+    cssOnly,
+  );
+  const plan = planFallbacks([...paint.unresolved, ...cssOnly], paint.spec, paint.theme, policy);
   deferIssues(options, plan.issues);
   return {
     spec: withoutPaths(paint.spec, plan.spec),

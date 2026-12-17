@@ -11,6 +11,7 @@ import { jsonPointer } from '@opendata-ai/openchart-core';
 import { checkThemeOverrides } from '@opendata-ai/openchart-core/internal';
 import { checkThemeSources } from '../compile/theme-sources';
 import { type PaintEdit, withEdits } from './copy-on-write';
+import { needsColorConversion } from './expression';
 import {
   isRecord,
   type PaintField,
@@ -125,6 +126,15 @@ function resolveSpecFields(
  * the cycle's path, and a copy would move that path.
  */
 export function normalizePaint<S>(spec: S, options: PaintScopeOptions = {}): NormalizedPaint<S> {
+  return normalizeForCompile(spec, options);
+}
+
+/** The compiler also needs paths for colors that only CSS can compute. */
+export function normalizeForCompile<S>(
+  spec: S,
+  options: PaintScopeOptions,
+  cssOnly?: UnresolvedPaint[],
+): NormalizedPaint<S> {
   const mode: PaintMode = options.darkMode ? 'dark' : 'light';
   const root = isRecord(spec) ? spec : {};
   const checked = checkThemeSources(options);
@@ -152,11 +162,18 @@ export function normalizePaint<S>(spec: S, options: PaintScopeOptions = {}): Nor
     path: [...(themeAt ?? []), ...path],
     value,
   }));
+  function changed(source: unknown, edits: PaintEdit[], prefix: string[] = []) {
+    return edits.filter(({ path, value }) => {
+      if (cssOnly && needsColorConversion(value))
+        cssOnly.push({ path: jsonPointer(...prefix, ...path), expression: value });
+      return valueAt(source, path) !== value;
+    });
+  }
   return {
-    spec: isRecord(spec) ? withEdits(spec, [...themeEdits, ...marks.edits]) : spec,
+    spec: isRecord(spec) ? withEdits(spec, changed(spec, [...themeEdits, ...marks.edits])) : spec,
     // Checked leaves keep their authored paths, so edits land on the original
     // themes and the compiler still reports the leaves the check dropped.
-    theme: withEdits(options.theme, themes.edits[1]),
+    theme: withEdits(options.theme, changed(options.theme, themes.edits[1], ['options', 'theme'])),
     unresolved: [...themes.unresolved, ...marks.unresolved],
   };
 }

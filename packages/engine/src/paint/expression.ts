@@ -25,6 +25,13 @@ export interface Substitution {
   external: boolean;
 }
 
+/** These CSS functions need a browser before interpolation or material painting. */
+export function needsColorConversion(text: string): boolean {
+  return /^\s*(?:(?:oklch|oklab|lch|lab|hwb|color|color-mix|light-dark)\(|(?:rgba?|hsla?)\([^,]*\)\s*$)/i.test(
+    text,
+  );
+}
+
 const REFERENCE = /var\(|\bcurrentcolor\b/i;
 
 /** True when the text names a CSS variable or `currentColor`. */

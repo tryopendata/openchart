@@ -471,4 +471,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7. Headless sequence preparation bypassed the public chart compile. Two new cases failed on raw base ink and companion fills. Resolve both before projection, with unchanged inputs and native CSS for external references. All 460 related tests pass. Twelve-chart samples in alternating builds show 33.5 ms median in a quieter run against 31.75 in phase 6 and 27.2 in the v9 control. Style time was 7.93, 7.62 and 7.30 ms respectively. Repeat under controlled load at promotion.
 
+- 7. A direct oklch, a mix of registered roles and modern rgb alpha all escaped the browser converter and the concrete-only scale warning. The three engine cases and browser check failed before the fix. The same traversal now retains CSS for native output, probes compound colors in a live scope and flags unsupported calculations. All 58 focused tests and 12 Chromium and WebKit paint cases passed. Chromium quantizes half opacity to 128/255. The cross-browser fixture uses 153/255 for exact alpha.
+
 ## Follow-ups
