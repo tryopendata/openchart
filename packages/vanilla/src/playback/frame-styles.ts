@@ -25,6 +25,8 @@ const FRAME_STYLE_PROPERTIES = [
   'direction',
 ] as const;
 const PAINT_PROPERTIES: ReadonlySet<string> = new Set(['fill', 'stroke', 'opacity']);
+/** Paint a page cascades onto the root, which a themed frame takes from its theme block instead. */
+const ROOT_PAINT: ReadonlySet<string> = new Set(['fill', 'stroke']);
 
 /** The library class that names an element's role, e.g. `oc-race-period`. */
 function roleClass(element: Element): string | undefined {
@@ -56,12 +58,22 @@ function collectStyleSamples(source: SVGElement, styleSelectors: string[]): Map<
   return samples;
 }
 
-/** The computed declarations a detached frame needs to match the sampled element. */
-function frameDeclarations(element: Element, computed: CSSStyleDeclaration): string[] {
+/**
+ * The computed declarations a detached frame needs to match the sampled element.
+ * A themed frame sets its font on its root and its chrome paint in its theme
+ * block, so it leaves out the page's computed font family and root paint, which
+ * may hold a publisher restyle no render committed.
+ */
+function frameDeclarations(
+  element: Element,
+  computed: CSSStyleDeclaration,
+  { root, themed }: { root: boolean; themed: boolean },
+): string[] {
   const declarations: string[] = [];
   for (const property of FRAME_STYLE_PROPERTIES) {
     // The caller's draw updates these paint attributes as playback advances.
     if (PAINT_PROPERTIES.has(property) && element.hasAttribute(property)) continue;
+    if (themed && (property === 'font-family' || (root && ROOT_PAINT.has(property)))) continue;
     const value = computed.getPropertyValue(property);
     if (property === 'dominant-baseline') {
       // A baseline inherited from renderer markup belongs to that subtree.
@@ -77,12 +89,14 @@ function frameDeclarations(element: Element, computed: CSSStyleDeclaration): str
 /**
  * Snapshot the computed styles of the live SVG's root and of one element per role class
  * inside `styleSelectors`, as CSS rules, plus a font probe per family and weight they use.
+ * `themed` marks a frame that carries a theme block and its font on the root.
  * Returns an empty snapshot when the SVG's document has no window to compute styles in.
  */
 export function snapshotStyles(
   source: SVGElement,
   styleSelectors: string[],
   fallbackFont: string,
+  { themed = false }: { themed?: boolean } = {},
 ): FrameStyleSnapshot {
   const doc = source.ownerDocument;
   const win = doc.defaultView;
@@ -92,10 +106,16 @@ export function snapshotStyles(
   const rules: string[] = [];
   for (const [selector, element] of collectStyleSamples(source, styleSelectors)) {
     const computed = win.getComputedStyle(element);
-    const declarations = frameDeclarations(element, computed);
+    const declarations = frameDeclarations(element, computed, {
+      root: element === source,
+      themed,
+    });
     if (declarations.length) rules.push(`${selector} { ${declarations.join(' ')} }`);
 
-    const family = computed.fontFamily || fallbackFont;
+    // A themed frame draws in the element's own committed family, else the root's.
+    const family = themed
+      ? element.getAttribute('font-family') || fallbackFont
+      : computed.fontFamily || fallbackFont;
     const weight = computed.fontWeight;
     const key = `${family}:${weight}`;
     if (fonts.has(key)) continue;

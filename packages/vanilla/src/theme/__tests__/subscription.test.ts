@@ -726,6 +726,32 @@ describe('reparenting and documents', () => {
 });
 
 describe('teardown', () => {
+  it('stops observing document font loads after the final subscriber leaves', async () => {
+    const page = openPage();
+    const active = new Set<EventListener>();
+    Object.defineProperty(page.document, 'fonts', {
+      value: {
+        ready: Promise.resolve(),
+        addEventListener(type: string, listener: EventListener) {
+          if (type === 'loading') active.add(listener);
+        },
+        removeEventListener(type: string, listener: EventListener) {
+          if (type === 'loading') active.delete(listener);
+        },
+      },
+    });
+    const log: string[] = [];
+    const a = mount('chart', element(page, page.document.body), log);
+    const b = mount('map', element(page, page.document.body), log);
+    a.subscription.dispose();
+    for (const listener of active) listener(new Event('loading'));
+    await Promise.resolve();
+    page.runFrame();
+    expect(log).toEqual(['sample map none', 'commit map 20']);
+    b.subscription.dispose();
+    expect(active).toEqual(new Set());
+  });
+
   it('cancels queued work when the last mount leaves and stops observing', async () => {
     const page = openPage();
     const section = element(page, page.document.body);

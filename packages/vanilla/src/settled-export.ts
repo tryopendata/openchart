@@ -10,26 +10,20 @@ import {
 } from './export';
 import type { GIFExportOptions } from './export-gif';
 import { exportEntranceGIF } from './export-gif-lazy';
+import { ExportRequestError } from './export-request-error';
+import { unresolvedPaintError } from './static-paint';
 import {
   checkedStyleLeaves,
   leafPointer,
   prepareSettledExportTheme,
   readThemeLeaf,
-  type ThemeLeafPath,
+  resolveStyleReferences,
+  withLeaf,
 } from './theme-style-block';
 
-type ImageFormat = 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif';
+export { ExportRequestError } from './export-request-error';
 
-/** A synchronous request error, distinct from a browser encoder failure. */
-export class ExportRequestError extends Error {
-  override readonly name = 'ExportRequestError';
-  constructor(
-    readonly code: 'NOT_READY' | 'UNKNOWN_FORMAT',
-    message: string,
-  ) {
-    super(message);
-  }
-}
+type ImageFormat = 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif';
 
 /**
  * Check an export request before any rendering work: the format first, then readiness.
@@ -52,24 +46,16 @@ export function assertExportRequest(
   if (!live) throw new ExportRequestError('NOT_READY', 'Chart is not rendered yet');
 }
 
-/** Copy `value` with the leaf at `path` replaced, leaving the input untouched. */
-function withLeaf(target: unknown, path: ThemeLeafPath, value: unknown): unknown {
-  if (path.length === 0) return value;
-  const [key, ...rest] = path;
-  const base = (target !== null && typeof target === 'object' ? target : {}) as Record<
-    PropertyKey,
-    unknown
-  >;
-  const copy = (Array.isArray(base) ? [...base] : { ...base }) as Record<PropertyKey, unknown>;
-  copy[key] = withLeaf(base[key], rest, value);
-  return copy;
-}
-
 /**
  * The theme a settled export serializes: the committed layout theme, or an
  * explicit one whose unusable leaves take the committed values. Callers type
  * the explicit theme, but plain JavaScript can pass anything, so it is
- * checked leaf by leaf with the shared theme checks and never spliced raw.
+ * checked leaf by leaf with the shared theme checks and never spliced raw. A
+ * leaf the explicit theme leaves out keeps the committed one, and references
+ * resolve to concrete values, since a detached file has no page CSS.
+ *
+ * @throws {ExportRequestError} `UNRESOLVED_PAINT` when an explicit leaf needs page CSS,
+ * naming each leaf by its pointer under the export options (`/theme/colors/text`).
  */
 export function resolveExportTheme(explicit: unknown, committed: ResolvedTheme): ResolvedTheme {
   if (explicit === undefined) return committed;
@@ -81,13 +67,21 @@ export function resolveExportTheme(explicit: unknown, committed: ResolvedTheme):
     return committed;
   }
   const { invalid, accepted } = checkedStyleLeaves(explicit);
-  if (invalid.length)
+  const dark = readThemeLeaf(explicit, ['isDark']);
+  const isDark = typeof dark === 'boolean' ? dark : committed.isDark === true;
+  const { leaves, unresolved, refused } = resolveStyleReferences(
+    accepted,
+    (path) => readThemeLeaf(committed, path),
+    isDark ? 'dark' : 'light',
+  );
+  if (unresolved.length) throw unresolvedPaintError('Export', unresolved);
+  const fallbacks = [...invalid, ...refused];
+  if (fallbacks.length)
     console.warn(
-      `[openchart] Export theme leaves were invalid and use the chart theme instead: ${invalid.map(leafPointer).join(', ')}.`,
+      `[openchart] Export theme leaves were invalid and use the chart theme instead: ${fallbacks.map(leafPointer).join(', ')}.`,
     );
   let theme: unknown = committed;
-  for (const { path, value } of accepted) theme = withLeaf(theme, path, value);
-  const dark = readThemeLeaf(explicit, ['isDark']);
+  for (const { path, value } of leaves) theme = withLeaf(theme, path, value);
   if (typeof dark === 'boolean') theme = withLeaf(theme, ['isDark'], dark);
   return theme as ResolvedTheme;
 }

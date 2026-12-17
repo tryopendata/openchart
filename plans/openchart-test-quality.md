@@ -116,14 +116,14 @@ Demo: `bun run test:scripts`, library and site gates.
 | a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | pending | | group long DOM suites and sidecars by behavior |
 | b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | pending | | real render and export paths, isolated fixtures |
 | c | M | site/src/, site/vitest.config.ts | site/AGENTS.md | | opus | pending | | site behavior and saved links, review: lane |
+| d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | pending | | build coverage, isolated probes and discovery |
 | e | M | packages/engine/src/compile/__tests__/headless-paint.test.ts, packages/engine/src/sequence/__tests__/sequence-paint.test.ts | headless color resolution | | opus | pending | | frame membership and resolved paints survive updates |
 | f | M | packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/layout-capacity.test.ts, packages/engine/src/sequence/__tests__/sequence-validation.test.ts | integrated label and sequence suites | | opus | pending | | observable label defaults, retained facets and rejection codes |
-| d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | pending | | build coverage, isolated probes and discovery |
 
 
 #### Lane 3/a brief
 
-Check v10's automatic refresh post-destroy case in chart-appearance.test.ts. Replace the 20ms negative wait with an observed mutation and a completed render frame on a live control. Cover graph-appearance mutation delivery too. The animation cleanup case needs the platform's unhandled-rejection turn, with teardown on failure.
+Include the v10 export, settled-export, static paint and map GIF changes as well as mount-binding. Check v10's automatic refresh post-destroy case in chart-appearance.test.ts. Replace the 20ms negative wait with an observed mutation and a completed render frame on a live control. Cover graph-appearance mutation delivery too. The animation cleanup case needs the platform's unhandled-rejection turn, with teardown on failure.
 
 Split transition, map-lines-transition, edit-events, selection-events, svg-renderer and map by behavior. Use shared local frame, motion and map fixtures where duplicated. Fold map, mount, placement, table and total-label sidecars. Preserve 1/c edits, including the stricter full transactions. The original split candidates have type issues (see the separate vanilla-types.log diagnostics). Correct stale inputs and guards on touched cases where possible. Relocate the lineSpec JSDoc currently just before expectSuppressedPointStaysHidden. Prove the duplicate reduced-motion checks in transition can be combined, replace guarded assertions with concrete outcomes, ensure teardown restores globals on failure. Mutate reduced-motion detection, selection payload and wrong map outline. Run changed Vitest suites with discovery comparison.
 
@@ -263,6 +263,6 @@ The 2/f review found that chart.schema.json could accept categorical and the cre
 
 2/g Integrated b5dbb3a3. Of 103 candidates, 37 were strengthened and 66 retained with rationale. All 476 affected tests passed. Removing the symbol clamp and ignoring the column budget failed their cases. Reproduced a fourth row with maxRows 3 and assigned the overflow fix to 4/d. Kept the negative legacy-label check alongside exact endpoint, legend and warning checks to catch a reintroduction.
 
-2/i Verified the three input files against 74ceb3c5 before taking the two add/add outputs from 96d0b1d4. Restoring the missing gutter condition failed the overlay case. Confirmed visually at 330px that the final word wraps intact. All 1,361 geo tests passed. The 200px tile probes bar width only. Very narrow tiles can exceed the inset for unbreakable category text and active-value rows.
+2/i Verified the three input files against 74ceb3c5 before taking the two add/add outputs from 96d0b1d4. Restoring the missing gutter condition failed the overlay case. Confirmed visually at 330px that the final word wraps intact. All 1,306 integrated geo tests passed. The isolated run counted 1,361 because it still had the unsplit v10 cases alongside the new files. The 200px tile probes bar width only. Very narrow tiles can exceed the inset for unbreakable category text and active-value rows.
 
 ## Follow-ups

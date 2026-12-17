@@ -517,4 +517,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. The pre-design Playwright run passed 139 of 160. Astra inspected the 21 pairs. Five dark hosts had lost their background after public tokens became inputs. Fix those wrappers with cssTokenDefault and supply fallbacks for nested dashboard references. Both card tests failed before the change. The 400 example checks now pass and all five dark backgrounds are restored. Four screenshots match their v9 baselines. Only title and footer rows differ in the heatmap table. Carry the two stranded title words and mobile lower-edge coverage into design review. No snapshots changed.
 
+- 8. Four stale wraps in the 36-case face trial reproduced with Inter as a fallback on both browser engines. WebKit emitted loading and resolved fonts.ready without emitting loadingdone. Refresh only when the active loaded faces change, and include already-loaded registrations on explicit refresh. Chromium and WebKit passed all 10 font probes. The 225 focused checks passed. A leaked listener failed the new teardown check, restored to 32 passing subscription cases.
+
 ## Follow-ups

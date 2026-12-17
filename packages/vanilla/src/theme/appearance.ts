@@ -1,5 +1,10 @@
 /** Immutable render candidates for mounts that compile a single spec into a settled view. */
-import type { CompileOptions, DarkMode, ThemeConfig } from '@opendata-ai/openchart-core';
+import type {
+  CompileOptions,
+  DarkMode,
+  ResolvedTheme,
+  ThemeConfig,
+} from '@opendata-ai/openchart-core';
 import { checkThemeOverrides } from '@opendata-ai/openchart-core/internal';
 import { samePlainData } from '../binding/plain-data';
 import { createMeasureText } from '../measure-text';
@@ -24,6 +29,7 @@ export interface Appearance<S> extends HostSample, PaintSample<S> {
   readonly themeOf?: (value: S) => ThemeConfig | undefined;
   readonly options: AppearanceOptions;
   readonly family: string;
+  readonly faces: readonly FontFace[];
   readonly compile: Pick<CompileOptions, 'theme' | 'hostTheme' | 'darkMode' | 'measureText'>;
   readonly document: Document;
 }
@@ -37,6 +43,26 @@ export function appearanceOptions(
   return { theme, darkMode };
 }
 
+/** A newly registered fallback can change the drawn face without changing a CSS token.
+ * Keep face identity so replacing one loaded font with another also invalidates widths. */
+function loadedFaces(doc: Document, theme: ResolvedTheme): FontFace[] {
+  const faces: FontFace[] = [];
+  const normalize = (name: string) =>
+    name
+      .trim()
+      .replace(/^['"]|['"]$/g, '')
+      .toLowerCase();
+  const stacks = [
+    theme.fonts.family,
+    ...Object.values(theme.chrome).map((style) => style.fontFamily),
+  ];
+  const names = new Set(stacks.join(',').split(',').map(normalize));
+  doc.fonts?.forEach?.((face) => {
+    if (face.status === 'loaded' && names.has(normalize(face.family))) faces.push(face);
+  });
+  return faces;
+}
+
 /** Read once per action, before drawing. Reuse measurements only in the same document. */
 export function readAppearance<S extends { theme?: ThemeConfig }>(
   host: HTMLElement,
@@ -48,14 +74,22 @@ export function readAppearance<S extends { theme?: ThemeConfig }>(
   const sample = readHostTheme(host, options.darkMode);
   const issues = adapterIssues(options.theme);
   const paint = readPaint(host, source, options.theme, sample);
-  const family = measurementTheme(
+  const theme = measurementTheme(
     sample,
     themeOf ? themeOf(paint.spec) : paint.spec?.theme,
     paint.theme,
-  ).fonts.family;
+  );
+  const { family } = theme.fonts;
   const document = host.ownerDocument;
+  const loaded = loadedFaces(document, theme);
+  const faces =
+    previous &&
+    previous.faces.length === loaded.length &&
+    loaded.every((face, i) => face === previous.faces[i])
+      ? previous.faces
+      : loaded;
   const measureText =
-    previous?.family === family && previous.document === document
+    previous?.family === family && previous.document === document && faces === previous.faces
       ? previous.compile.measureText
       : createMeasureText(family, document);
   return {
@@ -66,6 +100,7 @@ export function readAppearance<S extends { theme?: ThemeConfig }>(
     themeOf,
     options,
     family,
+    faces,
     document,
     compile: {
       theme: paint.theme,
@@ -78,14 +113,24 @@ export function readAppearance<S extends { theme?: ThemeConfig }>(
 
 /** Compare re-samples of the same authored inputs only. */
 export function sameAppearance<S>(a: Appearance<S>, b: Appearance<S>): boolean {
-  return a.document === b.document && a.paintKey === b.paintKey && sameHostSample(a, b);
+  return (
+    a.faces === b.faces &&
+    a.document === b.document &&
+    a.paintKey === b.paintKey &&
+    sameHostSample(a, b)
+  );
 }
 
 /** A passive redraw of accepted inputs must not repeat the original compile diagnostics. */
 export function redrawsAppearance<S>(next: Appearance<S>, previous?: Appearance<S>): boolean {
   if (!previous) return false;
   if (previous === next) return true;
-  if (next.source !== previous.source || !sameAppearance(previous, next)) return false;
+  if (
+    next.source !== previous.source ||
+    next.paintKey !== previous.paintKey ||
+    !sameHostSample(previous, next)
+  )
+    return false;
   const a = previous.options;
   const b = next.options;
   if (a.darkMode !== b.darkMode) return false;
