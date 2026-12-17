@@ -65,6 +65,7 @@ export { exportSpecSequence } from './export-sequence';
 export type { CameraFlightOptions } from './graph/camera';
 // Graph renderer registry: the 3D subpath registers itself here on import.
 export type {
+  GraphRenderer,
   GraphRendererContext,
   GraphRendererFactory,
   GraphShell,

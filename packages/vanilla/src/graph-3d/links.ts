@@ -32,6 +32,7 @@ import {
   Mesh,
   MeshLambertMaterial,
 } from 'three';
+import { materialPaint } from './material-paint';
 
 /** Above this edge count `edgeWidth` maps to opacity steps, not cylinder radius. */
 export const LINK_WIDTH_MAX_EDGES = 2000;
@@ -45,6 +46,8 @@ export interface LinkObject3D {
   object: Line | Mesh;
   geometry: BufferGeometry | CylinderGeometry;
   material: LineBasicMaterial | LineDashedMaterial | MeshLambertMaterial;
+  /** The stroke's own alpha, multiplied into every opacity the mount writes. */
+  paintAlpha: number;
   /** True when the material needs `computeLineDistances()` after every move. */
   dashed: boolean;
 }
@@ -71,11 +74,12 @@ function buildCylinder(edge: CompiledGraphEdge): CylinderGeometry {
 
 function buildLineMaterial(
   edge: CompiledGraphEdge,
+  color: string,
   opacity: number,
 ): LineBasicMaterial | LineDashedMaterial {
   if (!isDashed(edge)) {
     return new LineBasicMaterial({
-      color: edge.stroke,
+      color,
       transparent: true,
       opacity,
       depthWrite: false,
@@ -83,7 +87,7 @@ function buildLineMaterial(
   }
   const dash = DASH[edge.style as 'dashed' | 'dotted'];
   return new LineDashedMaterial({
-    color: edge.stroke,
+    color,
     transparent: true,
     opacity,
     depthWrite: false,
@@ -96,28 +100,43 @@ function buildLineMaterial(
  * Build the scene object for one compiled edge.
  *
  * @param useWidth - Render a cylinder of `edge.strokeWidth` instead of a line.
- * @param restingAlpha - Starting material opacity (the emphasis pass retargets it).
+ * @param restingAlpha - Starting emphasis alpha; the material starts at this
+ *   times the stroke's own alpha (the emphasis pass retargets it).
  */
 export function createLinkObject(
   edge: CompiledGraphEdge,
   useWidth: boolean,
   restingAlpha: number,
 ): LinkObject3D {
+  const paint = materialPaint(edge.stroke);
+  const opacity = restingAlpha * paint.alpha;
   if (useWidth) {
     const geometry = buildCylinder(edge);
     const material = new MeshLambertMaterial({
-      color: edge.stroke,
+      color: paint.color,
       transparent: true,
-      opacity: restingAlpha,
+      opacity,
       depthWrite: false,
     });
-    return { object: new Mesh(geometry, material), geometry, material, dashed: false };
+    return {
+      object: new Mesh(geometry, material),
+      geometry,
+      material,
+      paintAlpha: paint.alpha,
+      dashed: false,
+    };
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(2 * 3), 3));
-  const material = buildLineMaterial(edge, restingAlpha);
-  return { object: new Line(geometry, material), geometry, material, dashed: isDashed(edge) };
+  const material = buildLineMaterial(edge, paint.color, opacity);
+  return {
+    object: new Line(geometry, material),
+    geometry,
+    material,
+    paintAlpha: paint.alpha,
+    dashed: isDashed(edge),
+  };
 }
 
 /**
@@ -130,14 +149,17 @@ export function createLinkObject(
  * a changed dash pattern needs; the old resource is disposed here.
  *
  * The shape class (line vs cylinder) is the one thing that cannot change in
- * place — see {@link linkShapeMatches}.
+ * place — see {@link linkShapeMatches}. Opacity is left to the mount's next
+ * paint, which composes the new `paintAlpha`.
  */
 export function applyLinkVisuals(
   obj: LinkObject3D,
   edge: CompiledGraphEdge,
   useWidth: boolean,
 ): void {
-  obj.material.color.set(edge.stroke);
+  const paint = materialPaint(edge.stroke);
+  obj.material.color.set(paint.color);
+  obj.paintAlpha = paint.alpha;
 
   if (useWidth) {
     const r = cylinderRadius(edge);
@@ -159,7 +181,7 @@ export function applyLinkVisuals(
 
   // Carry the live opacity across so a style change mid-hover doesn't flash;
   // the emphasis pass retargets it on the next paint anyway.
-  const next = buildLineMaterial(edge, obj.material.opacity);
+  const next = buildLineMaterial(edge, paint.color, obj.material.opacity);
   (obj.object as Line).material = next;
   obj.material.dispose();
   obj.material = next;

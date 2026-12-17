@@ -11,7 +11,7 @@ import { layoutSize } from '../layout-size';
  * See {@link GraphShell} in ./renderer-registry for the contract.
  */
 
-import type { GraphSpec, ResolvedChromeElement } from '@opendata-ai/openchart-core';
+import type { GraphSpec, ResolvedChromeElement, ResolvedTheme } from '@opendata-ai/openchart-core';
 import type { GraphCompilation } from '@opendata-ai/openchart-engine';
 import type { GraphMountOptions } from '../graph-mount';
 import { createRenderContext } from '../render-context';
@@ -19,7 +19,6 @@ import { createAttributionFooter } from '../renderers/attribution-footer';
 import { chromeText } from '../renderers/chrome';
 import { renderChromeLogo } from '../renderers/logo';
 import { observeResize } from '../resize-observer';
-import { resolveDarkMode } from '../resolve-dark-mode';
 import { stampThemeProperties } from '../theme-tokens';
 import { createTooltipManager } from '../tooltip';
 import type { GraphShell } from './renderer-registry';
@@ -54,21 +53,18 @@ export function createGraphShell(
   options: GraphMountOptions | undefined,
   warn: (message: string) => void,
 ): GraphShell {
-  const isDark = resolveDarkMode(options?.darkMode);
-
   const wrapper = document.createElement('div');
-  wrapper.className = isDark ? 'oc-graph-wrapper oc-dark' : 'oc-graph-wrapper';
-  if (isDark) {
-    container.classList.add('oc-dark');
-  } else {
-    container.classList.remove('oc-dark');
+  wrapper.className = 'oc-graph-wrapper';
+  let isDark = false;
+  // Chrome HTML, the legend and the tooltip read the committed theme from
+  // private properties on the wrapper, so a consumer's theme.colors.text
+  // reaches the title as well as the canvas labels.
+  function applyTheme(theme: ResolvedTheme): void {
+    isDark = theme.isDark;
+    container.classList.toggle('oc-dark', isDark);
+    stampThemeProperties(wrapper, theme);
   }
-
-  // Apply theme colors as CSS custom properties so chrome HTML picks them up.
-  // Without this, consumer-supplied theme.colors.text only affects canvas-drawn
-  // labels but not the HTML title/subtitle which read from --oc-text.
-  const resolvedTheme = compilation.theme;
-  if (resolvedTheme) stampThemeProperties(wrapper, resolvedTheme);
+  applyTheme(compilation.theme);
 
   const chromeEl = document.createElement('div');
   chromeEl.className = 'oc-graph-chrome';
@@ -100,7 +96,10 @@ export function createGraphShell(
     chromeEl,
     legendEl,
     tooltipManager,
-    isDark,
+    get isDark() {
+      return isDark;
+    },
+    applyTheme,
 
     mountSurface(el: HTMLElement): void {
       surface = el;
