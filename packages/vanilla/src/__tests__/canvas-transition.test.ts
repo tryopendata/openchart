@@ -10,11 +10,21 @@
  * exact elapsed time with no timing slop.
  */
 
-import type { ChartSpec, PointMark } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
 import { type CanvasStub, stubCanvas2D } from '../scatter-canvas/__tests__/canvas-stub';
+import {
+  type Circle,
+  IDS_2019,
+  IDS_2025,
+  lastCircles,
+  logAlphaWrites,
+  pointKeys,
+  range,
+  scatter,
+} from '../transition/__tests__/canvas-transition.test-support';
 
 let stub: CanvasStub;
 let rafCallbacks: Map<number, FrameRequestCallback>;
@@ -40,31 +50,9 @@ function pumpRaf(timestamp: number) {
   for (const [, cb] of cbs) cb(timestamp);
 }
 
-/**
- * Log each `globalAlpha` write into `stub.calls`, in order with the arcs, so a
- * frame can be read back per circle (the shared stub keeps property writes in a
- * separate list). `stub.restore()` drops this wrapper with the stub.
- */
-function logAlphaWrites() {
-  const proto = HTMLCanvasElement.prototype as unknown as {
-    getContext: (this: HTMLCanvasElement, id: string) => object | null;
-  };
-  const stubbed = proto.getContext;
-  proto.getContext = function (id) {
-    const ctx = stubbed.call(this, id);
-    if (!ctx) return ctx;
-    return new Proxy(ctx, {
-      set: (target, prop, value) => {
-        if (prop === 'globalAlpha') stub.calls.push({ method: 'globalAlpha', args: [value] });
-        return Reflect.set(target, prop, value);
-      },
-    });
-  };
-}
-
 beforeEach(() => {
   stub = stubCanvas2D();
-  logAlphaWrites();
+  logAlphaWrites(stub);
   setupRafMock();
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -77,46 +65,8 @@ afterEach(() => {
   stub.restore();
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
-
-/**
- * A deterministic keyed scatter. `ids` selects which campuses exist, `shift`
- * moves every y so surviving points have somewhere to travel to.
- */
-function scatter(
-  ids: number[],
-  shift: number,
-  opts: { maxMarks?: number; trendline?: boolean } = {},
-): ChartSpec {
-  return {
-    // Entrance off: gate 5 blocks updates while one is in flight, and an
-    // entrance armed on mount would veto every transition under test. This is
-    // also how the GIF/scrolly callers drive an update-only chart.
-    //
-    // The backend is the mount-level `renderer` option (or `'auto'` point-count
-    // promotion) since v8 — specs no longer carry it.
-    animation: {
-      enter: false,
-      update: opts.maxMarks !== undefined ? { maxMarks: opts.maxMarks } : true,
-    },
-    mark: {
-      type: 'point',
-      ...(opts.trendline ? { trendline: true } : {}),
-    },
-    data: ids.map((i) => ({ id: `p${i}`, x: i % 200, y: (i * 7 + shift) % 100 })),
-    encoding: {
-      x: { field: 'x', type: 'quantitative' },
-      y: { field: 'y', type: 'quantitative' },
-      key: { field: 'id', type: 'nominal' },
-    },
-  };
-}
-
-const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
-
-/** 2019 -> 2025: 4,198 campuses become 4,341, with 100 closing and 243 opening. */
-const IDS_2019 = range(0, 4198);
-const IDS_2025 = range(100, 4441);
 
 /**
  * Count arcs belonging to FILL passes only.
@@ -162,33 +112,15 @@ function lastFrameCenters(): string[] {
 
 type Center = [x: number, y: number];
 
-/**
- * The circles on screen after the last paint, split by the pass that closed
- * them. `filled` lists exit ghosts first, then live points; `stroked` lists only
- * live points (ghosts are never ringed), in the layer's mark order, and
- * `ringAlpha` the alpha each ring was stroked at. The stroke pass reads only the
- * whole-mark alpha (never `fillOpacity`), so it is the point's own visibility.
- */
+/** `lastCircles` as centers, plus the alpha each ring was stroked at. */
 function lastFrame(): { filled: Center[]; stroked: Center[]; ringAlpha: number[] } {
-  let start = 0;
-  for (let i = 0; i < stub.calls.length; i++) {
-    if (stub.calls[i].method === 'clearRect') start = i;
-  }
-  const filled: Center[] = [];
-  const stroked: Center[] = [];
-  const ringAlpha: number[] = [];
-  let pending: Center[] = [];
-  let alpha = 1;
-  for (const call of stub.calls.slice(start)) {
-    if (call.method === 'globalAlpha') alpha = call.args[0] as number;
-    else if (call.method === 'arc') pending.push([call.args[0] as number, call.args[1] as number]);
-    else if (call.method === 'fill' || call.method === 'stroke') {
-      if (call.method === 'stroke') ringAlpha.push(...pending.map(() => alpha));
-      (call.method === 'fill' ? filled : stroked).push(...pending);
-      pending = [];
-    }
-  }
-  return { filled, stroked, ringAlpha };
+  const { fills, rings } = lastCircles(stub);
+  const center = (c: Circle): Center => [c.x, c.y];
+  return {
+    filled: fills.map(center),
+    stroked: rings.map(center),
+    ringAlpha: rings.map((c) => c.alpha),
+  };
 }
 
 /** Ring alpha by key, for a frame that strokes every point the layout holds. */
@@ -196,11 +128,6 @@ function alphaByKey(keys: string[]): Map<string, number> {
   const { stroked, ringAlpha } = lastFrame();
   expect(stroked).toHaveLength(keys.length);
   return new Map(keys.map((key, i) => [key, ringAlpha[i]]));
-}
-
-/** Keys of the point marks the chart currently lays out, in paint order. */
-function pointKeys(layout: { marks: readonly { type: string }[] }): string[] {
-  return layout.marks.filter((m): m is PointMark => m.type === 'point').map((m) => m.key as string);
 }
 
 /** Where a fresh mount of `spec` paints each point, by key: the independent oracle. */
@@ -502,6 +429,7 @@ describe('canvas transition interruption', () => {
     const finalTarget = [...freshCenters(scatter(IDS_2025, 66)).values()];
 
     const { chart } = mountCanvas(scatter(IDS_2019, 0));
+    onTestFinished(() => chart.destroy());
 
     // Start an auto (rAF) transition and let it run partway. At 300ms the
     // survivors are moving and the entering campuses are still held back.
@@ -539,12 +467,12 @@ describe('canvas transition interruption', () => {
     handle!.step(5000);
     expect(lastFrame().stroked).toEqual(finalTarget);
     expect(lastFrame().ringAlpha.every((a) => a === 1)).toBe(true);
-    chart.destroy();
   });
 
   it('continues a half-finished fade-in from the alpha it was drawn at', () => {
     const start = freshCenters(scatter(IDS_2019, 0));
     const { chart } = mountCanvas(scatter(IDS_2019, 0));
+    onTestFinished(() => chart.destroy());
 
     // At 470ms the opening campuses are partway through their fade-in.
     chart.update(scatter(IDS_2025, 33));
@@ -580,7 +508,6 @@ describe('canvas transition interruption', () => {
     stub.calls.length = 0;
     handle!.step(5000);
     expect(lastFrame().ringAlpha.every((a) => a === 1)).toBe(true);
-    chart.destroy();
   });
 
   it('survives an interruption across an svg -> canvas mode flip', () => {
@@ -614,6 +541,7 @@ describe('canvas transition interruption across modes', () => {
     // the opening points are partway through their fade-in.
     const container = createContainer(600, 400);
     const chart = createChart(container, scatter(range(0, 400), 0));
+    onTestFinished(() => chart.destroy());
     chart.update(scatter(range(50, 450), 33));
     pumpRaf(0);
     pumpRaf(470);
@@ -646,7 +574,6 @@ describe('canvas transition interruption across modes', () => {
     const settled = lastFrame().ringAlpha;
     expect(settled).toHaveLength(1150);
     expect(settled.every((a) => a === 1)).toBe(true);
-    chart.destroy();
   });
 });
 

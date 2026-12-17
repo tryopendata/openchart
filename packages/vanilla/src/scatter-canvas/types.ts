@@ -74,6 +74,12 @@ export interface ScatterExitingPoints {
   fill: string[];
   /** Global fade alpha applied to every ghost. */
   alpha: number;
+  /**
+   * Alpha each ghost starts its fade from, multiplied into `alpha`: below 1 for
+   * a point removed while an interrupted update was still fading it in. Null
+   * when every ghost starts fully drawn.
+   */
+  fromAlpha: Float32Array | null;
 }
 
 /** Everything the canvas renderer needs to paint one frame. */

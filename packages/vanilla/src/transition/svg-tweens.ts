@@ -790,16 +790,25 @@ export function buildPointTweens(
     marksContainer.appendChild(ghost);
     ghosts.push(ghost);
 
+    // A point removed while an interrupted transition was moving or fading it
+    // leaves from where, how big and how opaque it was last drawn.
+    const snap = fromSnapshot?.get(key);
+    const drawn = snap?.type === 'point' ? snap : undefined;
+    const cx = drawn ? drawn.cx : prev.cx;
+    const cy = drawn ? drawn.cy : prev.cy;
+    const r = drawn?.r !== undefined && drawn.r !== prev.r ? drawn.r : undefined;
     tweens.push({
       tweenType: 'point',
       kind: 'exit',
       el: ghost,
-      fromCx: prev.cx,
-      fromCy: prev.cy,
-      toCx: prev.cx,
-      toCy: prev.cy,
+      fromCx: cx,
+      fromCy: cy,
+      toCx: cx,
+      toCy: cy,
+      fromR: r,
+      toR: r,
       ghost,
-      fromOpacity: 1,
+      fromOpacity: drawn?.opacity ?? 1,
       toOpacity: 0,
     });
   }
