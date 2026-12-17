@@ -577,6 +577,8 @@ Pie placement now uses the input arc and resolved label directly, dropping the e
 
 Final compiler fix review. Both phone legend checks and the earlier arc fixtures held up. Reproduced a 40px-radius pie whose fifth leader entered an adjacent slice, and a 280px chart whose fourth label started at x = -10.92. Auto placement now rejects nudges into the opposite half of the disk and text boxes beyond either side of the plot. The next valid position wins, or the label yields to the tooltip. The direct pie fixtures now leave room for the text like the compiler does, with their original visibility and anchor checks intact. Both edits failed the new cases on removal, all three passed alone, all 118 pie cases passed, and the direct test typecheck had exactly the same pre-existing diagnostics. All 294 reviewed publication outputs stayed unchanged.
 
+The full package run caught a change in the order of floating-point addition in the legend width calculation. The four-country layout serialized 202 where the existing snapshot records 202.00000000000003. Restored the original accumulation order and kept the snapshot unchanged. The compiler snapshots, legends, seeded layout checks and migration comparisons passed together (1,919 cases), as did lint, typecheck, build and tree shaking. The separate replay of all 40,000 generated charts found zero invariant failures.
+
 ## Follow-ups
 
 - The package typechecks exclude most test files. Direct checks on changed suites found pre-existing invalid fixture types, especially in engine and vanilla. Track those before enabling a repository-wide test typecheck.
