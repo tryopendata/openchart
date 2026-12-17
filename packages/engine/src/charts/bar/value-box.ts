@@ -3,6 +3,7 @@ import {
   estimateTextWidth,
   type LabelCandidate,
   type MeasureTextFn,
+  type OffsetStrategy,
   type ResolvedLabel,
   resolveCollisions,
   textAscent,
@@ -62,10 +63,15 @@ function displayLabel(box: ValueBox, resolved?: ResolvedLabel): ResolvedLabel {
 }
 
 /** Preserve mark order and hidden entries when the collision solver reorders candidates. */
-export function placeValues(boxes: ValueBox[]): ResolvedLabel[] {
+export function placeValues(
+  boxes: ValueBox[],
+  strategies?: readonly OffsetStrategy[],
+): ResolvedLabel[] {
   const candidates = boxes.flatMap(({ fits, inside: _inside, ...box }, index) =>
     fits ? [{ ...box, index }] : [],
   );
-  const positioned = new Map(resolveCollisions(candidates).map((label) => [label.index, label]));
+  const positioned = new Map(
+    resolveCollisions(candidates, strategies).map((label) => [label.index, label]),
+  );
   return boxes.map((box, index) => displayLabel(box, positioned.get(index)));
 }

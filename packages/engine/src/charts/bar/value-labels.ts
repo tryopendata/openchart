@@ -57,6 +57,15 @@ export function attachValueLabels(
   simple = false,
 ): RectMark[] {
   const { valueField, labelFormatter, totals, targetMarks } = labelInputs(spec, marks, theme, axis);
+  // Group membership precedes missing-value and highlight filtering. Either
+  // can leave a single visible series in a subdivided category band.
+  const labelField = spec.encoding[axis === 'x' ? 'y' : 'x']?.field;
+  const grouped =
+    axis === 'x' &&
+    (spec.encoding.x?.stack === null || spec.encoding.x?.stack === false) &&
+    marks[0]?.seriesKey !== undefined &&
+    labelField !== undefined &&
+    new Set(spec.data.map((row) => String(row[labelField]))).size < spec.data.length;
   const labels = computeLabels(
     targetMarks,
     chartArea,
@@ -71,7 +80,8 @@ export function attachValueLabels(
     theme.fonts.family,
     {
       content: spec.labels.content,
-      labelField: spec.encoding[axis === 'x' ? 'y' : 'x']?.field,
+      labelField,
+      grouped,
       simple,
       stackTotals: totals,
       placement: labelPlan?.placement ?? spec.labels.placement,

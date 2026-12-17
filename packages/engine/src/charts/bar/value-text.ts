@@ -11,6 +11,7 @@ import type { BarLabelPlacement } from './label-plan';
 /** Label content and placement resolved before value shaping. */
 export interface ValueOptions {
   simple?: boolean;
+  grouped?: boolean;
   content?: EndpointLabelContent;
   labelField?: string;
   /** Per-stack totals of a normalized stack; labels then show each segment's share. */
