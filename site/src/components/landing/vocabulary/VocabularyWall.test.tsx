@@ -9,7 +9,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMotionTools } from "../../../scripts/motion/register";
 import { VocabularyWall } from "./VocabularyWall";
 
@@ -87,6 +87,12 @@ afterEach(async () => {
   document.body.innerHTML = "";
   await arriveAt("/");
   motionSettings().prefersReducedMotion = defaultMotion;
+});
+
+// Loading the real plugins starts ScrollTrigger's page-wide sync interval.
+afterAll(async () => {
+  const { ScrollTrigger } = await import("gsap/ScrollTrigger");
+  ScrollTrigger.disable();
 });
 
 describe("the vocabulary wall", () => {

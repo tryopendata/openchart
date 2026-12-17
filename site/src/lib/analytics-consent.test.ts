@@ -182,7 +182,6 @@ describe("a choice stored from an earlier visit", () => {
     const pageview = await firstPageview(next);
     expect(next.captured("$opt_in")).toEqual([]);
     expect(pageview.properties.$cookieless_mode).not.toBe(true);
-    next.shutdown();
   });
 
   it("a PostHog grant on the device is cleared when the store is undecided", async () => {
@@ -198,7 +197,6 @@ describe("a choice stored from an earlier visit", () => {
     });
     expect(next.posthog().get_explicit_consent_status()).toBe("pending");
     expect(newStorage(next)).toEqual([]);
-    next.shutdown();
   });
 
   it("without a store, a grant made on a sibling site is honored", async () => {
@@ -210,7 +208,6 @@ describe("a choice stored from an earlier visit", () => {
     const pageview = await firstPageview(next);
     expect(pageview.properties).toMatchObject({ site: "openchart" });
     expect(pageview.properties.$cookieless_mode).not.toBe(true);
-    next.shutdown();
   });
 
   it("a window id left by a tab withdrawn elsewhere is cleared on load", async () => {
@@ -228,6 +225,5 @@ describe("a choice stored from an earlier visit", () => {
     const pageview = await firstPageview(next);
     expect(pageview.properties.distinct_id).toBe(siblingId);
     expect(next.captured("$opt_in")).toEqual([]);
-    next.shutdown();
   });
 });

@@ -5,15 +5,15 @@
  * @vitest-environment happy-dom
  */
 
-import posthog from "posthog-js";
 import { describe, expect, it, vi } from "vitest";
-import { createPostHogPipeline, TEST_DOM_OVERRIDES } from "../../tests/helpers/posthog-pipeline";
+import { TEST_DOM_OVERRIDES } from "../../tests/helpers/posthog-pipeline";
 import {
   analytics,
   consentStore,
   fakeSdk,
   firstPageview,
   key,
+  openPipeline,
   pipeline,
   setupAnalyticsHarness,
   start,
@@ -86,14 +86,13 @@ describe("init", () => {
   });
 
   it("never requests /flags when remote config says the project has flags", async () => {
-    const live = createPostHogPipeline(posthog, {
+    const live = openPipeline({
       remoteConfig: { hasFeatureFlags: true },
     });
     await analytics.initAnalytics({ key, site: "openchart", consent: consentStore() }, live.load);
     await firstPageview(live);
     expect(live.requests().some((url) => url.includes(`/array/${key}/config`))).toBe(true);
     expect(live.requests().filter((url) => url.includes("/flags"))).toEqual([]);
-    live.shutdown();
   });
 
   it("initializes once across repeated calls", async () => {

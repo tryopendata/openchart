@@ -23,7 +23,9 @@ import {
 setupAnalyticsHarness();
 
 describe("capture features", () => {
+  const initialUrl = location.href;
   afterEach(() => {
+    if (location.href !== initialUrl) history.replaceState(null, "", initialUrl);
     document.body.innerHTML = "";
   });
 
@@ -56,7 +58,6 @@ describe("capture features", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     const pageview = await vi.waitFor(() => pipeline.onlyEvent("$pageview"), { timeout: 10_000 });
     expect(pageview.properties.$current_url).toBe(`${location.origin}/docs/`);
-    history.pushState(null, "", "/");
   });
 
   it("drops a playground src URL from every URL property, referrers and person properties included", async () => {
@@ -212,7 +213,6 @@ describe("capture features", () => {
     flushHeatmaps();
     expect(next.captured("$$heatmap")).toHaveLength(1);
     expect(next.posthog().config.disable_session_recording).toBe(false);
-    next.shutdown();
   });
 
   it("heatmaps stop after a withdrawal", async () => {

@@ -139,9 +139,14 @@ describe("checkSpec JSON syntax", () => {
   });
   it("keeps a syntax error's range in the original text when a byte order mark leads it", () => {
     const text = '﻿{"mark" "bar"}';
-    const [problem] = checkSpec(text).problems;
-    expect(problem?.code).toBe("JSON_SYNTAX");
-    expect(problem?.range).toEqual({ offset: text.indexOf('"bar"'), length: 5 });
+    expect(checkSpec(text).problems).toEqual([
+      {
+        severity: "error",
+        code: "JSON_SYNTAX",
+        message: "Invalid JSON: expected a colon after the property name.",
+        range: { offset: text.indexOf('"bar"'), length: 5 },
+      },
+    ]);
   });
 });
 
@@ -417,11 +422,12 @@ describe("deeply nested text", () => {
       const result = checkSpec(text);
       expect(result.spec).toBeUndefined();
       expect(result.problems).toEqual([
-        expect.objectContaining({
+        {
+          severity: "error",
           code: "JSON_SYNTAX",
-          message: expect.stringMatching(/nests more than \d+ levels/),
+          message: `This JSON nests more than ${MAX_NESTING} levels deep, which no spec needs. Flatten it to check it.`,
           range: { offset, length: 1 },
-        }),
+        },
       ]);
     },
   );

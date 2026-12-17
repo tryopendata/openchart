@@ -8,6 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Motion from "./index";
 
+const chunkFailure = new Error("chunk failed to load");
+
 /** The `gsap` chunk as the page fetches it: imports counted, and failing while `fail` is set. */
 const gsapChunk = { imports: 0, fail: false };
 
@@ -50,15 +52,27 @@ let withMotion: typeof Motion.withMotion;
 /** The ScrollTrigger each case's own GSAP registered, if it loaded one. */
 let loadedTriggers: { disable(): void } | undefined;
 
+// The module installs a page-lifetime height observer on its first successful load.
+const observers: ResizeObserver[] = [];
+
 beforeEach(async () => {
   vi.resetModules();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class extends ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        observers.push(this);
+      }
+    },
+  );
   gsapChunk.imports = 0;
   gsapChunk.fail = false;
   loadedTriggers = undefined;
   // Registered per case: a mocked module's result outlives vi.resetModules, a new factory doesn't.
   vi.doMock("gsap", async (importOriginal) => {
     gsapChunk.imports += 1;
-    if (gsapChunk.fail) throw new Error("chunk failed to load");
+    if (gsapChunk.fail) throw chunkFailure;
     return importOriginal();
   });
   const motion = await import("./index");
@@ -76,6 +90,7 @@ beforeEach(async () => {
 afterEach(() => {
   // ScrollTrigger keeps a 250ms interval that calls requestAnimationFrame; left running it
   // can fire after the test environment is torn down and fail the whole run.
+  for (const observer of observers.splice(0)) observer.disconnect();
   loadedTriggers?.disable();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -151,8 +166,12 @@ describe("withMotion", () => {
     Object.defineProperty(setup, "name", { value: "the hero desk" });
     withMotion(setup);
     await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
-    expect(String(error.mock.calls[0]?.[0])).toContain("the hero desk");
-    expect(error.mock.calls[0]?.[1]).toBeInstanceOf(Error);
+    const [message, failure] = error.mock.calls[0] ?? [];
+    expect(message).toBe(
+      "withMotion: GSAP failed to load, so the hero desk shows its final state without motion.",
+    );
+    // Vitest can wrap the error thrown by the chunk's import factory.
+    expect(failure instanceof Error ? (failure.cause ?? failure) : failure).toBe(chunkFailure);
     expect(setup).not.toHaveBeenCalled();
 
     gsapChunk.fail = false;

@@ -23,6 +23,14 @@ export let key = "";
 export let analytics: typeof AnalyticsModule;
 export let pipeline: PostHogPipeline;
 let storedBefore: Set<string>;
+const pipelines: PostHogPipeline[] = [];
+
+/** Register cleanup before loading the SDK, even if initialization or an assertion fails. */
+export function openPipeline(options?: Parameters<typeof createPostHogPipeline>[1]) {
+  const live = createPostHogPipeline(posthog, options);
+  pipelines.push(live);
+  return live;
+}
 
 function storageNames(): string[] {
   const cookies = document.cookie
@@ -55,13 +63,13 @@ export function setupAnalyticsHarness(): void {
     vi.resetModules();
     analytics = await import("./analytics");
     key = `phc_test_${++keyCounter}`;
-    pipeline = createPostHogPipeline(posthog);
+    pipeline = openPipeline();
     storedBefore = new Set(storageNames());
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    pipeline.shutdown();
+    for (const live of pipelines.splice(0).reverse()) live.shutdown();
     localStorage.clear();
     sessionStorage.clear();
     vi.restoreAllMocks();
@@ -88,7 +96,7 @@ export async function nextPage(consent: ConsentStore | undefined, { siblingSite 
   }
   vi.resetModules();
   analytics = await import("./analytics");
-  const next = createPostHogPipeline(posthog);
+  const next = openPipeline();
   await analytics.initAnalytics({ key, site: "openchart", consent }, next.load);
   return next;
 }
