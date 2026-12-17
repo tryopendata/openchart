@@ -34,6 +34,51 @@ const spec: ChartSpec = {
 };
 describe('design contracts', () => {
   it.each([
+    'chart',
+    'layer',
+  ] as const)('keeps %s advice without a JSON fix for bigint data', (kind) => {
+    const chart = { ...spec, data: [{ ...spec.data[0], sourceId: 42n }] };
+    const reports: DesignDiagnostic[] = [];
+    const options = {
+      width: 680,
+      height: 400,
+      onDiagnostic: (d: DesignDiagnostic) => reports.push(d),
+    };
+    const layout =
+      kind === 'chart'
+        ? compileChart(chart, options)
+        : compileLayer({ theme: spec.theme, layer: [chart] }, options);
+    const expected = [
+      {
+        code: 'type.small-axis',
+        severity: 'info',
+        status: 'failed',
+        origin: 'author',
+        viewport: layout.dimensions,
+        path: '/theme/fonts/sizes/axisTick',
+        message: 'Axis labels are smaller than the 12px editorial target.',
+      },
+    ];
+    expect(reports.filter((d) => d.code === 'type.small-axis')).toStrictEqual(expected);
+    expect(chart.data[0].sourceId).toBe(42n);
+  });
+
+  it('refuses to apply a JSON suggestion to a document with bigint data', () => {
+    const fix = diagnoseChart(spec, compileChart(spec, { width: 680, height: 400 })).find(
+      (d) => d.code === 'type.small-axis',
+    )!.fix!;
+    const next = { ...spec, data: [{ ...spec.data[0], sourceId: 42n }] };
+    expect(() => applySpecPatch(next, fix)).toThrow('stale');
+    expect(next.theme?.fonts?.sizes?.axisTick).toBe(11);
+    expect(() =>
+      applySpecPatch(spec, {
+        ...fix,
+        changes: [{ op: 'set', path: '/data/0/value', value: 42n }],
+      }),
+    ).toThrow('non-JSON document');
+    expect(spec.data[0].value).toBe(10);
+  });
+  it.each([
     'single leaf',
     'shared',
     'independent',

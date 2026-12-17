@@ -4,6 +4,7 @@ import { MIN_CHART_WIDTH } from '../layout/frame';
 import { unplacedAnnotationDiagnostics } from './annotation-diagnostic';
 import { outsideDomainDiagnostics } from './domain-diagnostic';
 import { resolveObservationIdentities } from './identity';
+import { patchPrecondition } from './patch-precondition';
 import { stackedAreaDiagnostics } from './stacked-area-diagnostic';
 
 /** A fixed figure budget may be exhausted by the stable source-note capacity. */
@@ -165,17 +166,19 @@ export function diagnoseChart(spec: ChartSpec, layout: ChartLayout): DesignDiagn
       'info',
     );
     // `set` needs the parent object; `add` creates any missing theme containers.
-    diagnostics[diagnostics.length - 1].fix = {
-      label: 'Use 12px axis labels',
-      precondition: JSON.stringify(spec),
-      changes: [
-        {
-          op: spec.theme?.fonts?.sizes ? 'set' : 'add',
-          path: '/theme/fonts/sizes/axisTick',
-          value: 12,
-        },
-      ],
-    };
+    const precondition = patchPrecondition(spec);
+    if (precondition !== undefined)
+      diagnostics[diagnostics.length - 1].fix = {
+        label: 'Use 12px axis labels',
+        precondition,
+        changes: [
+          {
+            op: spec.theme?.fonts?.sizes ? 'set' : 'add',
+            path: '/theme/fonts/sizes/axisTick',
+            value: 12,
+          },
+        ],
+      };
   }
   diagnostics.push(
     ...outsideDomainDiagnostics(spec, layout),

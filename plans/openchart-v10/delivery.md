@@ -598,4 +598,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9/c. Graph titles now use resolved sizes. At 330px the measured heading went from 162 to 111px tall. A second ink protects missingness and boundaries across light and dark fills. On the separate renderer trial the weakest boundary measured 3.40 light and 4.33 dark, canvas links 3.32 and 3.24, exported table headers 4.83 and 7.76. Checked 58 reduced motion views and 76 exported SVGs.
 
+- 9. A design listener could make otherwise valid charts with bigint columns fail when encoding a suggested fix. Charts and layers now keep the advice and withhold any fix whose document cannot be serialized. Applying a stale or non-reversible patch gives a clear refusal. Three tests failed before the change. Removing the inverse guard and forcing Svelte diagnostics on each failed separate tests. All 105 targeted tests passed.
+
 ## Follow-ups
