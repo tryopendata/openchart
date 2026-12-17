@@ -22,7 +22,14 @@ describe('value-label capacity uses the actual measured figure frame', () => {
           { width, height, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
         );
         expect(next.area).toEqual(base.area);
-        expect(next.marks.every((mark) => mark.type !== 'rect' || !mark.label)).toBe(true);
+        // Inside labels fit both bars; the outside request keeps both bars but drops their labels.
+        expect(
+          base.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label?.visible] : [])),
+        ).toEqual([true, true]);
+        expect(next.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label] : []))).toEqual([
+          undefined,
+          undefined,
+        ]);
         expect(
           diagnostics.some(
             (diagnostic) =>
@@ -67,7 +74,13 @@ it('includes authored header and chrome bands in outside-label capacity', () => 
     { width: 390, height: 400, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
   );
   expect(layout.area).toEqual(base.area);
-  expect(layout.marks.every((mark) => mark.type !== 'rect' || !mark.label)).toBe(true);
+  expect(base.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label?.visible] : []))).toEqual(
+    [true, true],
+  );
+  expect(layout.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label] : []))).toEqual([
+    undefined,
+    undefined,
+  ]);
   expect(
     diagnostics.some((diagnostic) => diagnostic.code === 'layout.value-labels.labels-suppressed'),
   ).toBe(true);
@@ -96,8 +109,15 @@ it.each([
     },
     { width: 390, height },
   );
-  for (const panel of layout.facet!.panels) {
-    if (panel.marks.some((mark) => mark.type === 'rect' && mark.label))
-      expect(panel.area.height).toBeGreaterThanOrEqual(60);
-  }
+  // 32px labels above the positive bar and below the negative one would leave each
+  // panel under the 60px minimum, so both panels keep their bars and drop the labels.
+  expect(
+    layout.facet!.panels.map((panel) => [
+      panel.area.height >= 60,
+      panel.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label] : [])),
+    ]),
+  ).toEqual([
+    [true, [undefined, undefined]],
+    [true, [undefined, undefined]],
+  ]);
 });
