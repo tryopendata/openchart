@@ -1,4 +1,4 @@
-import { createRenderContext, type RenderContext } from '../render-context';
+import { createRenderContext, type EntranceMotion, type RenderContext } from '../render-context';
 /**
  * Mark rendering: dispatches to per-mark-type sub-renderers (line, area, rect,
  * arc, point, text, rule, tick).
@@ -587,7 +587,7 @@ function getMarkSeries(mark: Mark): string | undefined {
 export function renderMarks(
   parent: SVGElement,
   layout: ChartLayout,
-  opts?: { skipPoints?: boolean; markIndexOffset?: number },
+  opts?: { skipPoints?: boolean; markIndexOffset?: number; motion?: EntranceMotion },
   ctx: RenderContext = createRenderContext(),
 ): SVGElement | undefined {
   const g = createSVGElement('g', ctx.factory);
@@ -597,7 +597,7 @@ export function renderMarks(
   // has drawn, grid cells start on scattered slots; stacked labels take their
   // stack's index.
   const enter = ctx.marks.animation?.enter;
-  const motion = ctx.marks.motion;
+  const motion = opts?.motion;
   const pointDelays =
     enter && motion
       ? motion.linePointDelays(layout.marks, enter, ctx.marks.staggerMs ?? 0, opts?.markIndexOffset)

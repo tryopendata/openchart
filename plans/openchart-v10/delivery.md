@@ -297,4 +297,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - Seven further fixtures exposed the same diagnostic distinction on line endpoints, point colors, region and point time, and playback keys. Use a shared field classifier and emit the missing playback key error only for absent keys. Deduplicate through one shared error helper. All 411 targeted cases passed.
 
+- The API gate rejected an accidental motion function on public RenderContext and an altered renderChartSVG declaration. Pass motion directly through ordinary and faceted mark rendering, keeping both original declarations. The rebuilt inventory passed. A production build exposed the race discriminator in 11 thumbnail specs. Preserve the race mark and label shape and validate both tile variants of all 382 demos. The prior unit suite passed 15,825 tests. The corpus accepted all 1,230 inputs and reversed the two repaired source credits exactly.
+
 ## Follow-ups

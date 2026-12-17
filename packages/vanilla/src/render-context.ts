@@ -18,8 +18,6 @@ export interface EntranceMotion {
 
 export interface MarkRenderState {
   animation?: ResolvedAnimation;
-  /** Entrance timing, set together with `animation` by a render that plays the entrance. */
-  motion?: EntranceMotion;
   /** Clamped entrance stagger stamped on the root, in ms. */
   staggerMs?: number;
   gradientMap: Map<string, string>;

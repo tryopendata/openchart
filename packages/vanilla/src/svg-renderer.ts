@@ -56,15 +56,6 @@ function mirrorHalfLabelsTop(marks: readonly Mark[]): number {
   return top;
 }
 
-interface ChartSVGOptions {
-  /** Optional data-space viewport inside the chart's ordinary vertical clip. */
-  plotClip?: Rect;
-  crosshair?: boolean;
-  canvasMarks?: boolean;
-  interactive?: boolean;
-  context?: RenderContext;
-}
-
 /**
  * Render a compiled ChartLayout into an SVG element and append it to a container.
  *
@@ -75,7 +66,15 @@ interface ChartSVGOptions {
 export function renderChartSVG(
   layout: ChartLayout,
   container: HTMLElement,
-  opts?: ChartSVGOptions & { animate?: boolean },
+  opts?: {
+    animate?: boolean;
+    /** Optional data-space viewport inside the chart's ordinary vertical clip. */
+    plotClip?: Rect;
+    crosshair?: boolean;
+    canvasMarks?: boolean;
+    interactive?: boolean;
+    context?: RenderContext;
+  },
 ): SVGElement {
   const { animate, ...rest } = opts ?? {};
   return drawChartSVG(layout, container, {
@@ -91,7 +90,9 @@ export function renderChartSVG(
 export function drawChartSVG(
   layout: ChartLayout,
   container: HTMLElement,
-  opts?: ChartSVGOptions & { motion?: EntranceMotion },
+  opts?: Omit<NonNullable<Parameters<typeof renderChartSVG>[2]>, 'animate'> & {
+    motion?: EntranceMotion;
+  },
 ): SVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
@@ -235,7 +236,6 @@ export function drawChartSVG(
   // Gradient, pattern and animation state belongs to this render only.
   Object.assign(ctx.marks, {
     animation,
-    motion,
     staggerMs,
     gradientMap,
     patternMap,
@@ -243,7 +243,7 @@ export function drawChartSVG(
   });
   if (layout.facet) {
     // Faceted rendering: per-panel axes, marks, annotations
-    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveControls, ctx);
+    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveControls, ctx, motion);
   } else {
     // Standard (non-faceted) rendering
     // Axes render outside clip (labels extend beyond chart area).
@@ -266,7 +266,12 @@ export function drawChartSVG(
     const clippedGroup = createSVGElement('g', ctx.factory);
     clippedGroup.setAttribute('data-oc-marks-group', 'true');
     clipGroup.appendChild(clippedGroup);
-    const markLabelsOverlay = renderMarks(clippedGroup, layout, { skipPoints: canvasMarks }, ctx);
+    const markLabelsOverlay = renderMarks(
+      clippedGroup,
+      layout,
+      { skipPoints: canvasMarks, motion },
+      ctx,
+    );
     if (enterPhase) wrapStackReveals(clippedGroup, layout, ctx);
 
     // Single query+parse pass over point circles, reused below by both the
@@ -481,6 +486,7 @@ function renderFacetedPanels(
   defs: SVGElement,
   interactive = true,
   ctx: RenderContext = createRenderContext(),
+  motion?: EntranceMotion,
 ): void {
   let markIndexOffset = 0;
   for (const panel of panels) {
@@ -544,7 +550,12 @@ function renderFacetedPanels(
     const clippedGroup = createSVGElement('g', ctx.factory);
     clippedGroup.setAttribute('clip-path', `url(#${panelClipId})`);
     // Figure-level tooltip descriptors and navigation index the pooled marks.
-    const panelLabelsOverlay = renderMarks(clippedGroup, panelLayout, { markIndexOffset }, ctx);
+    const panelLabelsOverlay = renderMarks(
+      clippedGroup,
+      panelLayout,
+      { markIndexOffset, motion },
+      ctx,
+    );
     if (ctx.marks.animation?.enter) wrapStackReveals(clippedGroup, panelLayout, ctx);
     markIndexOffset += panel.marks.length;
     g.appendChild(clippedGroup);

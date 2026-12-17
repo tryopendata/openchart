@@ -166,7 +166,11 @@ export function tileSpec(spec: VizSpec, options: TileSpecOptions = {}): VizSpec 
   const keepKey = options.keepKey ?? false;
   const source = spec as unknown as Json;
   let tile: Json;
-  if ("mark" in source || "layer" in source) {
+  // A race has its own mark and label settings. Preserve them for the final frame.
+  if (source.type === "race") {
+    const { chrome: _chrome, ...frame } = source;
+    tile = frame;
+  } else if ("mark" in source || "layer" in source) {
     tile = tileChart(source, keepKey);
     if (!keepKey) tile.legend = { show: false };
   } else if (source.type === "graph") tile = tileGraph(source);
