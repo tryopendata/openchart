@@ -1,0 +1,232 @@
+/**
+ * One update, restyle or recreate decision for framework adapters.
+ *
+ * Adapters keep reactivity, refs and cleanup, mounts keep family state and rendering,
+ * and this binding owns the accepted snapshot between them: which spec, appearance,
+ * structure, revision and controlled options the live instance shows. It imports no
+ * renderer, so a table adapter never pulls in chart code.
+ */
+import { type CallbackRecord, createLatestCallbacks } from './binding/callbacks';
+import { cuesChanged, cuesForCreation, cuesForUpdate, releaseCues } from './binding/cues';
+import { samePlainData, snapshotPlainData } from './binding/plain-data';
+import type {
+  AcceptedMount,
+  BindableInstance,
+  MountAction,
+  MountBinding,
+  MountBindingInput,
+  MountFamily,
+  MountUpdate,
+} from './binding/types';
+import type { AppearanceOptions } from './theme/appearance';
+
+export type { CallbackRecord, StableCallback } from './binding/callbacks';
+export type { BindingCues } from './binding/cues';
+export { samePlainData } from './binding/plain-data';
+export type {
+  AcceptedMount,
+  BindableInstance,
+  MountAction,
+  MountBinding,
+  MountBindingInput,
+  MountCreation,
+  MountFamily,
+  MountUpdate,
+} from './binding/types';
+
+type Draft<S, U, T> = AcceptedMount<S, U, T>;
+type Held<S> = { spec: S; revision: unknown; cues: unknown; appearance: AppearanceOptions };
+type Content = 'same' | 'held' | 'changed';
+type Rejection = { error: unknown } | undefined;
+
+/**
+ * Creates the reconciliation for one adapter-owned mount.
+ *
+ * Generics: instance, spec, controlled cues, structure options, callbacks. Name them
+ * explicitly; `m.spec` can't be inferred from the `create` you are writing.
+ *
+ * @example
+ * const binding = createMountBinding<ChartInstance, ChartSpec, { highlight?: string[] | null },
+ *   { renderer?: 'svg' | 'canvas' }, { onMarkClick?: (event: MarkEvent) => void }>({
+ *   validate: familyValidator, // throws the family's INVALID_SPEC error
+ *   create: (m) => createChart(container, m.spec, { ...m.appearance, ...m.structure,
+ *     onMarkClick: m.callback('onMarkClick') }),
+ * });
+ * binding.sync({ spec, appearance: { theme, darkMode }, structure: { renderer },
+ *   cues: { highlight }, callbacks: { onMarkClick } });
+ * binding.dispose(); // on unmount
+ */
+export function createMountBinding<
+  I extends BindableInstance<S, U>,
+  S,
+  U = object,
+  T = undefined,
+  C extends CallbackRecord = CallbackRecord,
+>(family: MountFamily<I, S, U, T, C>): MountBinding<I, S, U, T, C> {
+  let instance: I | undefined;
+  let accepted: Draft<S, U, T> | undefined;
+  let held: Held<S> | undefined;
+  let entered = false;
+  const callbacks = createLatestCallbacks<C>();
+
+  const hold = ({ spec, revision, cues, appearance }: Draft<S, U, T>) => {
+    held = snapshotPlainData({ spec, revision, cues, appearance });
+  };
+
+  function classify(draft: Draft<S, U, T>): Content {
+    if (!accepted) return 'changed';
+    const differs =
+      !samePlainData(draft.spec, accepted.spec) ||
+      draft.revision !== accepted.revision ||
+      cuesChanged(draft.cues, accepted.cues);
+    if (!differs) return 'same';
+    const isHeld =
+      held &&
+      samePlainData(draft.spec, held.spec) &&
+      draft.revision === held.revision &&
+      samePlainData(draft.cues, held.cues);
+    return isHeld ? 'held' : 'changed';
+  }
+
+  /** A validation failure as a value, so recreation can still go ahead on the accepted spec. */
+  function rejection(spec: S): Rejection {
+    try {
+      family.validate?.(spec);
+      return undefined;
+    } catch (error) {
+      return { error };
+    }
+  }
+
+  function teardown() {
+    if (!instance) return;
+    const old = instance;
+    instance = undefined;
+    entered = old.hasEntered?.() ?? false;
+    if (family.destroy) family.destroy(old);
+    else old.destroy();
+  }
+
+  function create(base: Draft<S, U, T>): void {
+    instance = family.create({
+      spec: base.spec,
+      appearance: base.appearance,
+      structure: base.structure,
+      revision: base.revision,
+      cues: cuesForCreation(base.cues),
+      suppressEntrance: entered,
+      callback: callbacks.get,
+    });
+    entered = false;
+    accepted = snapshotPlainData(base);
+  }
+
+  /** New instance. An invalid draft never replaces the accepted spec; its error follows. */
+  function recreate(draft: Draft<S, U, T>, content: Content, validated = false): MountAction {
+    const failed = content === 'changed' && !validated ? rejection(draft.spec) : undefined;
+    if (failed) hold(draft);
+    if (failed && !accepted) throw failed.error;
+    const base =
+      content === 'changed' && !failed
+        ? draft
+        : { ...accepted!, appearance: draft.appearance, structure: draft.structure };
+    const action = instance || accepted ? 'recreate' : 'create';
+    teardown();
+    create(base);
+    if (failed) throw failed.error;
+    if (content === 'changed') held = undefined;
+    return action;
+  }
+
+  /** A spec-derived structure change (graph dimensions, family) needs a valid spec first. */
+  function respec(draft: Draft<S, U, T>): MountAction | undefined {
+    const derive = family.structureOf;
+    if (!derive) return undefined;
+    const failed = rejection(draft.spec);
+    if (failed) {
+      hold(draft);
+      throw failed.error;
+    }
+    if (samePlainData(derive(draft.spec), derive(accepted!.spec))) return undefined;
+    return recreate(draft, 'changed', true);
+  }
+
+  function update(draft: Draft<S, U, T>): MountAction {
+    const current = accepted!;
+    const options: MountUpdate<U> = cuesForUpdate(draft.cues, current.cues);
+    if (draft.revision !== undefined || draft.revision !== current.revision)
+      options.revision = draft.revision;
+    if (!samePlainData(draft.appearance, current.appearance)) options.appearance = draft.appearance;
+    try {
+      instance!.update(draft.spec, options);
+    } catch (error) {
+      hold(draft);
+      throw error;
+    }
+    accepted = snapshotPlainData(draft);
+    held = undefined;
+    return 'update';
+  }
+
+  function restyle(draft: Draft<S, U, T>, content: Content): MountAction {
+    if (content === 'held' && samePlainData(draft.appearance, held!.appearance)) return 'keep';
+    const current = accepted!;
+    const changed = !samePlainData(draft.appearance, current.appearance);
+    if (changed) instance!.setTheme(draft.appearance);
+    const appearance = snapshotPlainData(draft.appearance);
+    if (changed) accepted = { ...current, appearance };
+    if (content === 'held') held = { ...held!, appearance };
+    return changed ? 'restyle' : 'keep';
+  }
+
+  function release(draft: Draft<S, U, T>) {
+    if (!accepted) return;
+    const cues = releaseCues(draft.cues, accepted.cues);
+    if (Object.keys(cues).length !== Object.keys(accepted.cues).length)
+      accepted = { ...accepted, cues };
+  }
+
+  return {
+    sync(input) {
+      callbacks.set(input.callbacks);
+      const draft = readDraft(input);
+      release(draft);
+      const content = classify(draft);
+      // Returning to the accepted content forgets the rejection, so retyping it reports again.
+      if (content === 'same') held = undefined;
+      if (!instance || !samePlainData(draft.structure, accepted?.structure))
+        return recreate(draft, content);
+      if (content === 'changed') return respec(draft) ?? update(draft);
+      return restyle(draft, content);
+    },
+    get instance() {
+      return instance;
+    },
+    get accepted() {
+      return accepted;
+    },
+    callback: callbacks.get,
+    dispose() {
+      teardown();
+      accepted = held = undefined;
+      entered = false;
+      callbacks.set(undefined);
+    },
+  };
+}
+
+/** Only the two appearance fields count, so extra props on the caller's object never restyle. */
+function readAppearance(value: AppearanceOptions | undefined): AppearanceOptions {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return { theme: value.theme, darkMode: value.darkMode };
+}
+
+function readDraft<S, U, T, C>(input: MountBindingInput<S, U, T, C>): Draft<S, U, T> {
+  return {
+    spec: input.spec,
+    appearance: readAppearance(input.appearance),
+    structure: input.structure,
+    revision: input.revision,
+    cues: input.cues ?? {},
+  };
+}
