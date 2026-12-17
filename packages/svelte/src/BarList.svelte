@@ -3,14 +3,10 @@
 -->
 <script lang="ts">
 import type { BarListSpec, DarkMode, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  type BarListInstance,
-  type BarListMountOptions,
-  createBarList,
-} from '@opendata-ai/openchart-vanilla';
-import { onMount, untrack } from 'svelte';
-import { getVizDarkMode, getVizTheme } from './context.js';
+import type { BarListMountOptions } from '@opendata-ai/openchart-vanilla';
+import { providedAppearance } from './binding/appearance.js';
+import { barListFamily } from './binding/barlist.js';
+import { bindMount } from './binding/mount.svelte.js';
 
 let {
   spec,
@@ -18,6 +14,8 @@ let {
   darkMode,
   onrowclick,
   onrowhover,
+  onWarn,
+  onDiagnostic,
   class: className,
   style,
 }: {
@@ -32,61 +30,30 @@ let {
       data: Record<string, unknown>;
     } | null,
   ) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: BarListMountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: BarListMountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance: BarListInstance | null = null;
+const appearanceOf = providedAppearance();
 
-const ctxTheme = getVizTheme();
-const ctxDarkMode = getVizDarkMode();
+const mount = bindMount(
+  (latest) => barListFamily(latest, () => containerEl),
+  () => ({
+    spec,
+    appearance: appearanceOf({ theme, darkMode }),
+    callbacks: { onRowClick: onrowclick, onRowHover: onrowhover, onWarn, onDiagnostic },
+  }),
+);
 
-onMount(() => {
-  return () => {
-    instance?.destroy();
-    instance = null;
-  };
-});
-
-let prevSpec = '';
-
-$effect(() => {
-  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
-  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
-  const currentSpec = untrack(() => spec);
-
-  instance?.destroy();
-
-  const options: BarListMountOptions = {
-    theme: resolvedTheme,
-    darkMode: resolvedDarkMode,
-    onRowClick: (row: { label: string; value: number; data: Record<string, unknown> }) =>
-      untrack(() => onrowclick)?.(row),
-    onRowHover: (
-      row: {
-        label: string;
-        value: number;
-        data: Record<string, unknown>;
-      } | null,
-    ) => untrack(() => onrowhover)?.(row),
-    autoResize: true,
-  };
-
-  instance = createBarList(containerEl, currentSpec, options);
-  prevSpec = JSON.stringify(currentSpec);
-});
-
-$effect(() => {
-  const currentSpec = spec;
-  if (!instance) return;
-
-  const specString = JSON.stringify(currentSpec);
-  if (specString !== prevSpec) {
-    instance.update(currentSpec);
-    prevSpec = specString;
-  }
-});
+/** Re-read publisher CSS the bar list can't observe, keeping explicit theme props. */
+export function refreshTheme(): void {
+  mount.instance?.refreshTheme();
+}
 </script>
 
 <div

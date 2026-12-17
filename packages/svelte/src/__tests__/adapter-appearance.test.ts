@@ -1,0 +1,368 @@
+/**
+ * Appearance and rejected-draft handling across all eight Svelte family components.
+ *
+ * Each family renders a real corpus spec under a VizThemeProvider, and every case checks
+ * what the reader sees: the title text and size, the reader's focus or equivalent state,
+ * and, where the family exports SVG, the exported document.
+ */
+import type { DesignDiagnostic, ThemeConfig } from '@opendata-ai/openchart-core';
+import * as vanilla from '@opendata-ai/openchart-vanilla';
+import { render } from '@testing-library/svelte';
+import type { Component } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fixtures from '../../../../scripts/verification/inputs.json';
+import BarList from '../BarList.svelte';
+import Chart from '../Chart.svelte';
+import DataTable from '../DataTable.svelte';
+import GeoMap from '../GeoMap.svelte';
+import Graph from '../Graph.svelte';
+import Race from '../Race.svelte';
+import Sankey from '../Sankey.svelte';
+import TileMap from '../TileMap.svelte';
+import ProviderHarness from './ProviderHarness.svelte';
+
+const ORIGINAL = 'Last valid headline';
+const REJECTED = 'Headline from the rejected draft';
+const RETRIED = 'Headline from the valid retry';
+const POINTER = '/chrome/subtitel';
+
+type Spec = Record<string, unknown> & { chrome?: Record<string, unknown> };
+type View = ReturnType<typeof render<typeof ProviderHarness>>;
+type Exportable = { export(format: 'svg'): string | Promise<string> };
+
+const CREATORS = [
+  'createChart',
+  'createTable',
+  'createGraph',
+  'createSankey',
+  'createBarList',
+  'createTileMap',
+  'createGeoMap',
+  'createRace',
+] as const;
+
+/** Every vanilla instance the wrappers create, newest last, for exports and playback. */
+let created: unknown[] = [];
+
+beforeEach(() => {
+  created = [];
+  for (const name of CREATORS) {
+    // biome-ignore lint/performance/noDynamicNamespaceImportAccess: a test spies on all eight creators.
+    const real = vanilla[name] as (...args: unknown[]) => unknown;
+    vi.spyOn(vanilla, name).mockImplementation(((...args: unknown[]) => {
+      const instance = real(...args);
+      created.push(instance);
+      return instance;
+    }) as never);
+  }
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function corpus(id: string, title: string, animation = true): Spec {
+  const row = (fixtures as unknown as Array<{ id: string; spec: Spec }>).find((r) => r.id === id);
+  if (!row) throw new Error(`Verification input "${id}" is missing from inputs.json`);
+  const spec = { ...row.spec, chrome: { ...row.spec.chrome, title } };
+  return animation ? { ...spec, animation: false } : spec;
+}
+
+function misspelled(spec: Spec): Spec {
+  return { ...spec, chrome: { ...spec.chrome, title: REJECTED, subtitel: 'Misspelled subtitle' } };
+}
+
+function titleNode(root: Element): HTMLElement | null {
+  return root.querySelector<HTMLElement>('.oc-title, .oc-table-title');
+}
+
+/** The drawn title size: inline on SVG titles, a private variable above HTML titles. */
+function titleSize(root: Element): string | undefined {
+  const title = titleNode(root);
+  if (title?.style.fontSize) return title.style.fontSize;
+  for (let el: HTMLElement | null = title; el; el = el.parentElement) {
+    const size = el.style.getPropertyValue('--_oc-title-size').trim();
+    if (size) return size;
+  }
+  return undefined;
+}
+
+function drawn(root: Element) {
+  return { title: titleNode(root)?.textContent, size: titleSize(root) };
+}
+
+/** Focus the chart and step to a mark, as a keyboard reader would. */
+function focusChartMark(root: Element) {
+  const host = root.querySelector<HTMLElement>('.oc-root')!;
+  host.focus();
+  host.dispatchEvent(new FocusEvent('focus'));
+  host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  return () => root.querySelector('.oc-mark-focused')?.getAttribute('data-key') ?? null;
+}
+
+/** Focus the first navigable mark and step to the next one. */
+function focusMark(selector: string) {
+  return (root: Element) => {
+    const first = root.querySelector<SVGElement>(selector)!;
+    first.focus();
+    first.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+    );
+    return () => document.activeElement?.getAttribute('data-navigation-key') ?? null;
+  };
+}
+
+function sortAndFocusTable(root: Element) {
+  root.querySelector<HTMLElement>('[data-sort-column="population"]')?.click();
+  const body = root.querySelector<HTMLElement>('tbody')!;
+  body.focus();
+  body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  return () => ({
+    sort: root.querySelector('th[data-column="population"]')?.getAttribute('aria-sort'),
+    focusedCell: root.querySelector('.oc-table-cell-focus')?.textContent ?? null,
+  });
+}
+
+function selectGraphNode(_root: Element, view: View) {
+  view.component.call('selectNode', 'Mia');
+  return () => view.component.call('getSelectedNodes');
+}
+
+function seekRace() {
+  const race = created.at(-1) as vanilla.RaceInstance;
+  race.pause();
+  race.seek(1.5);
+  return () => {
+    const { t, playing } = (created.at(-1) as vanilla.RaceInstance).getState();
+    return { t, playing };
+  };
+}
+
+interface Family {
+  name: string;
+  component: Component<never>;
+  spec: (title: string) => Spec;
+  engage: (root: Element, view: View) => () => unknown;
+  exports: boolean;
+}
+
+const families: Family[] = [
+  {
+    name: 'Chart',
+    component: Chart as Component<never>,
+    spec: (title) => corpus('comparison/bar-basic', title),
+    engage: focusChartMark,
+    exports: true,
+  },
+  {
+    name: 'DataTable',
+    component: DataTable as Component<never>,
+    spec: (title) => corpus('tables/basic', title),
+    engage: sortAndFocusTable,
+    exports: true,
+  },
+  {
+    name: 'Graph',
+    component: Graph as Component<never>,
+    spec: (title) => corpus('flow/graph-basic', title),
+    engage: selectGraphNode,
+    exports: false,
+  },
+  {
+    name: 'Sankey',
+    component: Sankey as Component<never>,
+    spec: (title) => corpus('flow/sankey-basic', title),
+    engage: focusMark('.oc-sankey-node'),
+    exports: true,
+  },
+  {
+    name: 'BarList',
+    component: BarList as Component<never>,
+    spec: (title) => corpus('comparison/barlist-groups', title),
+    engage: focusMark('.oc-barlist-row'),
+    exports: true,
+  },
+  {
+    name: 'TileMap',
+    component: TileMap as Component<never>,
+    spec: (title) => corpus('maps/tile-basic', title),
+    engage: focusMark('.oc-tilemap-tile'),
+    exports: true,
+  },
+  {
+    name: 'GeoMap',
+    component: GeoMap as Component<never>,
+    spec: (title) => corpus('maps/choropleth-basic', title),
+    engage: focusMark('.oc-map-feature'),
+    exports: true,
+  },
+  {
+    name: 'Race',
+    component: Race as Component<never>,
+    spec: (title) => corpus('change-over-time/race', title, false),
+    engage: seekRace,
+    exports: false,
+  },
+];
+
+const providerSize = (title: number): ThemeConfig => ({ fonts: { sizes: { title } } });
+const localSize = (title: number): ThemeConfig => ({
+  colors: { text: '#123456' },
+  fonts: { sizes: { title } },
+});
+
+function mount(family: Family, props: Record<string, unknown>, providerTheme?: ThemeConfig) {
+  return render(ProviderHarness, {
+    props: { component: family.component as Component<never>, providerTheme, childProps: props },
+  });
+}
+
+async function exported(): Promise<string> {
+  return await (created.at(-1) as Exportable).export('svg');
+}
+
+describe.each(families)('$name appearance', (family) => {
+  it('keeps the live view for equivalent inline themes and an equal spec', async () => {
+    const view = mount(
+      family,
+      { spec: family.spec(ORIGINAL), theme: { colors: { text: '#123456' } } },
+      providerSize(30),
+    );
+    const live = created.at(-1);
+    const title = titleNode(view.container);
+    expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '30px' });
+
+    await view.rerender({
+      providerTheme: providerSize(30),
+      childProps: { spec: family.spec(ORIGINAL), theme: { colors: { text: '#123456' } } },
+    });
+
+    expect(created.at(-1)).toBe(live);
+    expect(titleNode(view.container)).toBe(title);
+  });
+
+  it('restyles in place for a changed provider and keeps the reader state', async () => {
+    const view = mount(family, { spec: family.spec(ORIGINAL) }, providerSize(30));
+    const live = created.at(-1);
+    const readState = family.engage(view.container, view);
+    const engaged = readState();
+    expect(engaged).toBeTruthy();
+
+    await view.rerender({
+      providerTheme: providerSize(36),
+      childProps: { spec: family.spec(ORIGINAL) },
+    });
+
+    expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '36px' });
+    expect(created.at(-1)).toBe(live);
+    expect(readState()).toEqual(engaged);
+  });
+
+  it('keeps both accepted inputs through a rejected combined edit, then applies a valid retry', async () => {
+    const view = mount(family, { spec: family.spec(ORIGINAL), theme: localSize(30) });
+    const readState = family.engage(view.container, view);
+    const engaged = readState();
+    const invalid = misspelled(family.spec(ORIGINAL));
+    const authored = structuredClone(invalid);
+
+    await expect(
+      view.rerender({ childProps: { spec: invalid, theme: localSize(40) } }),
+    ).rejects.toThrow(POINTER);
+
+    expect(invalid).toEqual(authored);
+    expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '30px' });
+    expect(readState()).toEqual(engaged);
+    if (family.exports) {
+      const svg = await exported();
+      expect(svg).toContain(ORIGINAL);
+      expect(svg).not.toContain(REJECTED);
+    }
+
+    await view.rerender({ childProps: { spec: family.spec(RETRIED), theme: localSize(40) } });
+
+    expect(drawn(view.container)).toEqual({ title: RETRIED, size: '40px' });
+    expect(readState()).toEqual(engaged);
+    if (family.exports) expect(await exported()).toContain(RETRIED);
+  });
+
+  it('restyles the accepted view while a rejected draft is held, without reporting it again', async () => {
+    const view = mount(family, { spec: family.spec(ORIGINAL), theme: localSize(30) });
+    const invalid = misspelled(family.spec(ORIGINAL));
+    await expect(
+      view.rerender({ childProps: { spec: invalid, theme: localSize(30) } }),
+    ).rejects.toThrow(POINTER);
+
+    await view.rerender({ childProps: { spec: { ...invalid }, theme: localSize(44) } });
+
+    expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '44px' });
+    if (family.exports) expect(await exported()).not.toContain(REJECTED);
+  });
+
+  it('falls back past malformed provider and component leaves and reports each path', async () => {
+    const diagnostics: DesignDiagnostic[] = [];
+    const warnings: string[] = [];
+    const provider = { fonts: { sizes: { title: 30 } }, colors: { text: 55 } } as never;
+    const local = { fonts: { sizes: { title: 'big' } } } as never;
+    const view = mount(
+      family,
+      { spec: family.spec(ORIGINAL), theme: local, onWarn: (w: string) => warnings.push(w) },
+      provider,
+    );
+
+    expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '30px' });
+    const paths = ['/provider/theme/colors/text', '/component/theme/fonts/sizes/title'];
+    // Without a structured handler the paths reach the warning channel.
+    for (const path of paths) expect(warnings.some((w) => w.includes(path))).toBe(true);
+
+    // A handler supplied later receives the next report, and onWarn no longer does.
+    const warned = warnings.length;
+    await view.rerender({
+      providerTheme: provider,
+      childProps: {
+        spec: family.spec(RETRIED),
+        theme: { fonts: { sizes: { subtitle: 'huge' } } },
+        onWarn: (w: string) => warnings.push(w),
+        onDiagnostic: (d: DesignDiagnostic) => diagnostics.push(d),
+      },
+    });
+    expect(diagnostics.map((d) => d.path)).toContain('/component/theme/fonts/sizes/subtitle');
+    expect(warnings.slice(warned).filter((w) => w.includes('/component/theme'))).toEqual([]);
+  });
+
+  it('rejects a null spec and keeps the last valid view', async () => {
+    const view = mount(family, { spec: family.spec(ORIGINAL), theme: localSize(30) });
+    const readState = family.engage(view.container, view);
+    const engaged = readState();
+
+    await expect(
+      view.rerender({ childProps: { spec: null, theme: localSize(30) } }),
+    ).rejects.toThrow('Invalid spec');
+
+    expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '30px' });
+    expect(readState()).toEqual(engaged);
+  });
+
+  it('removes its surface on teardown', () => {
+    const view = mount(family, { spec: family.spec(ORIGINAL) });
+    expect(titleNode(view.container)).not.toBeNull();
+    view.unmount();
+    expect(titleNode(view.container)).toBeNull();
+    expect(view.container.querySelector('svg, table, canvas')).toBeNull();
+  });
+});
+
+it('Graph refuses an invalid dimension edit before tearing down the 2D graph', async () => {
+  const graph = families.find((family) => family.name === 'Graph')!;
+  const view = mount(graph, { spec: graph.spec(ORIGINAL) });
+  const canvas = view.container.querySelector('canvas');
+  const readState = graph.engage(view.container, view);
+  const engaged = readState();
+
+  const invalid = { ...misspelled(graph.spec(ORIGINAL)), dimensions: 3 };
+  await expect(view.rerender({ childProps: { spec: invalid } })).rejects.toThrow(POINTER);
+
+  expect(view.container.querySelector('canvas')).toBe(canvas);
+  expect(view.container.querySelector('.oc-graph-3d')).toBeNull();
+  expect(drawn(view.container).title).toBe(ORIGINAL);
+  expect(readState()).toEqual(engaged);
+});

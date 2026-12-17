@@ -38,6 +38,8 @@ export interface ChartProps {
   renderer?: 'auto' | 'svg' | 'canvas';
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
+  /** Receives structured theme and layout diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   onmarkclick?: (event: MarkEvent) => void;
   onmarkhover?: (event: MarkEvent) => void;
   onmarkleave?: () => void;
@@ -69,6 +71,10 @@ export interface DataTableProps {
   sort?: SortState | null;
   search?: string;
   page?: number;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 }
@@ -80,6 +86,10 @@ export interface GraphProps {
   onnodeclick?: (node: Record<string, unknown>) => void;
   onnodedoubleclick?: (node: Record<string, unknown>) => void;
   onselectionchange?: (nodeIds: string[]) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 }
@@ -92,6 +102,10 @@ export interface SankeyProps {
   onlinkclick?: (link: Record<string, unknown>) => void;
   onnodehover?: (node: Record<string, unknown> | null) => void;
   onlinkhover?: (link: Record<string, unknown> | null) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 }
@@ -108,6 +122,10 @@ export interface GeoMapProps {
   darkMode?: DarkMode;
   onmarkclick?: (event: GeoMapFeatureEvent) => void;
   onmarkhover?: (event: GeoMapFeatureEvent) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 }
@@ -130,6 +148,10 @@ export interface TileMapProps {
       data: Record<string, unknown>;
     } | null,
   ) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 }
@@ -146,6 +168,10 @@ export interface BarListProps {
       data: Record<string, unknown>;
     } | null,
   ) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 }
@@ -157,6 +183,10 @@ export interface VisualizationProps {
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   theme?: ThemeConfig;
   darkMode?: DarkMode;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 }

@@ -13,10 +13,8 @@ import type {
   ReaderChangeMeta,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
 import {
   type Camera,
-  createGeoMap,
   createGeoReaderBinding,
   type GeoMapCameraChangeMeta,
   type GeoMapInstance,
@@ -24,8 +22,10 @@ import {
   type GeoMapMountOptions,
   type GeoReaderOptions,
 } from '@opendata-ai/openchart-vanilla';
-import { onMount, untrack } from 'svelte';
-import { getVizDarkMode, getVizTheme } from './context.js';
+import { untrack } from 'svelte';
+import { providedAppearance } from './binding/appearance.js';
+import { geoMapFamily } from './binding/geomap.js';
+import { bindMount } from './binding/mount.svelte.js';
 
 let {
   spec,
@@ -38,6 +38,8 @@ let {
   onmarkclick,
   onmarkhover,
   oncamerachange,
+  onWarn,
+  onDiagnostic,
   class: className,
   style,
 }: {
@@ -51,74 +53,68 @@ let {
   onmarkclick?: (event: GeoMapMarkEvent) => void;
   onmarkhover?: (event: GeoMapMarkEvent | null) => void;
   oncamerachange?: (camera: Camera, meta?: GeoMapCameraChangeMeta) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: GeoMapMountOptions['onWarn'];
+  /** Receives structured theme and map diagnostics in place of `onWarn`. */
+  onDiagnostic?: GeoMapMountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance: GeoMapInstance | null = null;
+const readerBinding = createGeoReaderBinding();
+const appearanceOf = providedAppearance();
+
+const mount = bindMount(
+  (latest) =>
+    geoMapFamily(
+      latest,
+      () => containerEl,
+      () => {
+        const inventory = untrack(() => labelInventory);
+        return inventory ? { container: inventory.container } : inventory;
+      },
+      () => readerBinding.detach(),
+    ),
+  () => ({
+    spec,
+    appearance: appearanceOf({ theme, darkMode }),
+    callbacks: {
+      onMarkClick: onmarkclick,
+      onMarkHover: onmarkhover,
+      onCameraChange: oncamerachange,
+      onWarn,
+      onDiagnostic,
+    },
+  }),
+  () => syncReader(),
+);
+
 /** Imperative camera/export access through bind:this, matching the other wrappers. */
 export function getInstance(): GeoMapInstance | null {
-  return instance;
+  return mount.instance;
 }
-const readerBinding = createGeoReaderBinding();
+
+/** Re-read publisher CSS the map can't observe, keeping explicit theme props. */
+export function refreshTheme(): void {
+  mount.instance?.refreshTheme();
+}
+
+/** Keep the reader on the live map and the spec it accepted, never a rejected draft. */
 function syncReader() {
-  if (instance && containerEl)
-    readerBinding.sync(containerEl, instance, spec, reader, readerSelection, (state, meta) =>
-      untrack(() => onreaderchange)?.(state, meta),
-    );
+  const map = mount.instance;
+  const accepted = mount.binding.accepted?.spec;
+  if (!map || !accepted || !containerEl) return;
+  readerBinding.sync(containerEl, map, accepted, reader, readerSelection, (state, meta) =>
+    untrack(() => onreaderchange)?.(state, meta),
+  );
 }
 
-const ctxTheme = getVizTheme();
-const ctxDarkMode = getVizDarkMode();
-
-onMount(() => {
-  return () => {
-    readerBinding.detach();
-    instance?.destroy();
-    instance = null;
-  };
-});
-
-let prevSpec = '';
-let mountedConfig = '';
-
-// Effect 1: Mount the map and apply appearance changes.
-$effect(() => {
-  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
-  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
-  const currentSpec = untrack(() => spec);
-  const config = JSON.stringify([resolvedTheme, resolvedDarkMode]);
-  if (instance && config === mountedConfig) return;
-  mountedConfig = config;
-
-  if (instance) {
-    instance.setTheme({ theme: resolvedTheme, darkMode: resolvedDarkMode });
-    return;
-  }
-
-  const options: GeoMapMountOptions = {
-    theme: resolvedTheme,
-    darkMode: resolvedDarkMode,
-    onMarkClick: (feature) => untrack(() => onmarkclick)?.(feature),
-    onMarkHover: (feature) => untrack(() => onmarkhover)?.(feature),
-    onCameraChange: (camera, meta) =>
-      meta
-        ? untrack(() => oncamerachange)?.(camera, meta)
-        : untrack(() => oncamerachange)?.(camera),
-    autoResize: true,
-    labelInventory: untrack(() =>
-      labelInventory ? { container: labelInventory.container } : labelInventory,
-    ),
-  };
-
-  instance = untrack(() => createGeoMap(containerEl, currentSpec, options));
-  untrack(() => syncReader());
-  prevSpec = untrack(() => JSON.stringify(currentSpec));
-});
+$effect(() => () => readerBinding.destroy());
 
 $effect(() => {
-  instance?.setLabelInventory(labelInventory);
+  const inventory = labelInventory;
+  untrack(() => mount.instance)?.setLabelInventory(inventory);
 });
 
 $effect(() => {
@@ -126,19 +122,6 @@ $effect(() => {
   readerSelection;
   onreaderchange;
   untrack(() => syncReader());
-});
-
-// Effect 2: Update map when spec changes (no destroy/recreate).
-$effect(() => {
-  const currentSpec = spec;
-  if (!instance) return;
-
-  const specString = JSON.stringify(currentSpec);
-  if (specString !== prevSpec) {
-    instance.update(currentSpec);
-    prevSpec = specString;
-    untrack(() => syncReader());
-  }
 });
 </script>
 

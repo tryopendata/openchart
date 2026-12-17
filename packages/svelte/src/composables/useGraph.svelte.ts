@@ -18,16 +18,19 @@
  */
 
 import type { GraphSpec } from '@opendata-ai/openchart-core';
-import {
-  type CameraFlightOptions,
-  createGraph,
-  type GraphCamera,
-  type GraphFlyTarget,
-  type GraphHighlightTarget,
-  type GraphInstance,
-  type GraphLegendData,
-  type GraphMountOptions,
+import type {
+  CameraFlightOptions,
+  GraphCamera,
+  GraphFlyTarget,
+  GraphHighlightTarget,
+  GraphInstance,
+  GraphLegendData,
+  GraphMountOptions,
 } from '@opendata-ai/openchart-vanilla';
+import { untrack } from 'svelte';
+import { providedAppearance } from '../binding/appearance.js';
+import { graphFamily, graphStructure, tooltipFormatterOf } from '../binding/graph.js';
+import { bindMount } from '../binding/mount.svelte.js';
 
 // Re-exported rather than redeclared so the 3D pose fields (`position`,
 // `target`) stay visible to typed consumers of the Svelte wrapper.
@@ -66,6 +69,10 @@ export interface UseGraphOptions {
   onCameraChange?: GraphMountOptions['onCameraChange'];
   /** Observe container resizing. Defaults to true. */
   autoResize?: boolean;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: GraphMountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: GraphMountOptions['onDiagnostic'];
 }
 
 export interface UseGraphReturn {
@@ -109,50 +116,70 @@ export interface UseGraphReturn {
   setActiveCategories: (values: string[]) => void;
   /** Current active category values (empty = all active, no filter). */
   getActiveCategories: () => string[];
+  /** Re-read publisher CSS the graph can't observe, keeping explicit theme options. */
+  refreshTheme: () => void;
 }
 
+/**
+ * Mounts a graph on the node the returned action is attached to.
+ *
+ * Spec and theme changes update or restyle the live graph, keeping its camera, simulation
+ * and selection. Dimensions, the tooltip on/off switch, the legend shape, `fitOnLoad` and
+ * `autoResize` recreate it. Call during component initialisation: the nearest
+ * `VizThemeProvider` supplies the theme beneath `options().theme`.
+ *
+ * @throws From the action's effect, the graph's `Invalid spec:` error for a rejected spec;
+ *   the last valid graph stays.
+ */
 export function useGraph(
   spec: () => GraphSpec,
   options?: () => UseGraphOptions | undefined,
 ): UseGraphReturn {
-  let instance = $state<GraphInstance | null>(null);
+  let instance = $state.raw<GraphInstance | null>(null);
+  const appearanceOf = providedAppearance();
 
   function action(node: HTMLElement) {
-    $effect(() => {
-      const currentSpec = spec();
-      const opts = options?.();
+    bindMount(
+      (latest) =>
+        graphFamily(
+          latest,
+          () => node,
+          () => untrack(() => options?.()?.initialZoom),
+        ),
+      () => {
+        const opts = options?.() ?? {};
+        return {
+          spec: spec(),
+          appearance: appearanceOf({ theme: opts.theme, darkMode: opts.darkMode }),
+          structure: graphStructure(opts),
+          callbacks: {
+            tooltipFormatter: tooltipFormatterOf(opts.tooltip),
+            onNodeClick: opts.onNodeClick,
+            onNodeDoubleClick: opts.onNodeDoubleClick,
+            onNodeHover: opts.onNodeHover,
+            onEdgeHover: opts.onEdgeHover,
+            onSelectionChange: opts.onSelectionChange,
+            onLegendHover: opts.onLegendHover,
+            onLegendToggle: opts.onLegendToggle,
+            onHighlightChange: opts.onHighlightChange,
+            onCameraChange: opts.onCameraChange,
+            onWarn: opts.onWarn,
+            onDiagnostic: opts.onDiagnostic,
+          },
+        };
+      },
+      (binding) => {
+        instance = binding.instance ?? null;
+      },
+    );
 
-      const mountOpts: GraphMountOptions = {
-        theme: opts?.theme,
-        darkMode: opts?.darkMode,
-        tooltip: opts?.tooltip,
-        legend: opts?.legend,
-        fitOnLoad: opts?.fitOnLoad,
-        initialZoom: opts?.initialZoom,
-        onNodeClick: opts?.onNodeClick,
-        onNodeDoubleClick: opts?.onNodeDoubleClick,
-        onNodeHover: opts?.onNodeHover,
-        onEdgeHover: opts?.onEdgeHover,
-        onSelectionChange: opts?.onSelectionChange,
-        onLegendHover: opts?.onLegendHover,
-        onLegendToggle: opts?.onLegendToggle,
-        onHighlightChange: opts?.onHighlightChange,
-        onCameraChange: opts?.onCameraChange,
-        autoResize: opts?.autoResize ?? true,
-      };
-
-      const graph = createGraph(node, currentSpec, mountOpts);
-      instance = graph;
-
-      return () => {
-        graph.destroy();
-        instance = null;
-      };
+    $effect(() => () => {
+      instance = null;
     });
 
     return {
       destroy() {
-        // $effect cleanup handles teardown
+        // The binding's effect teardown destroys the graph.
       },
     };
   }
@@ -206,6 +233,9 @@ export function useGraph(
     },
     getActiveCategories(): string[] {
       return instance?.getActiveCategories() ?? [];
+    },
+    refreshTheme() {
+      instance?.refreshTheme();
     },
   };
 }
