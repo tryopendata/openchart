@@ -1,31 +1,22 @@
 /**
- * React Sankey component: thin wrapper around the vanilla adapter.
+ * React Sankey component: binds a vanilla sankey to the render's props.
  *
- * Mounts a sankey instance on render, updates when spec changes,
- * and cleans up on unmount. All heavy lifting is done by the vanilla
- * createSankey() function.
- *
- * Supports forwardRef for imperative control via the instance getter.
+ * The shared vanilla binding decides between update, restyle and recreation. Supports
+ * forwardRef for imperative control via the instance getter.
  */
 
-import type { DarkMode, SankeySpec, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  createSankey,
-  type SankeyInstance,
-  type SankeyMountOptions,
-} from '@opendata-ai/openchart-vanilla';
-import {
-  type CSSProperties,
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-} from 'react';
-import { useVizDarkMode, useVizTheme } from './ThemeContext';
-import { useSpecUpdate } from './use-spec-update';
+import type {
+  CompileOptions,
+  DarkMode,
+  SankeySpec,
+  ThemeConfig,
+} from '@opendata-ai/openchart-core';
+import { compileSankey } from '@opendata-ai/openchart-engine';
+import { createSankey, type SankeyInstance } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
+import { useMountAppearance } from './binding/appearance';
+import { PREFLIGHT } from './binding/preflight';
+import { useBoundMount } from './binding/use-bound-mount';
 
 export interface SankeyProps {
   /** The sankey spec to render. */
@@ -36,6 +27,10 @@ export interface SankeyProps {
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
   darkMode?: DarkMode;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: (message: string) => void;
+  /** Receives structured warnings in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   /** Callback when a node is clicked. */
   onNodeClick?: (node: Record<string, unknown>) => void;
   /** Callback when a link is clicked. */
@@ -62,120 +57,70 @@ export interface SankeyHandle {
  * as SVG inside a wrapper div. Spec changes trigger re-renders via the
  * vanilla adapter's update() method.
  */
+/**
+ * Checks a sankey draft with its typed compiler before a structural teardown.
+ *
+ * @throws The engine's `INVALID_SPEC` error for an unusable draft, null root included.
+ */
+export function preflightSankey(spec: SankeySpec): void {
+  compileSankey(spec, PREFLIGHT);
+}
+
+type SankeyCallbacks = Pick<
+  SankeyProps,
+  'onDiagnostic' | 'onNodeClick' | 'onLinkClick' | 'onNodeHover' | 'onLinkHover'
+> & { onWarn: (message: string) => void };
+
 export const Sankey = /* @__PURE__ */ forwardRef<SankeyHandle, SankeyProps>(function Sankey(
-  {
-    spec,
-    onInvalidSpec,
-    theme: themeProp,
-    darkMode,
-    onNodeClick,
-    onLinkClick,
-    onNodeHover,
-    onLinkHover,
-    className,
-    style,
-  },
+  { spec, onInvalidSpec, theme, darkMode, onWarn, onDiagnostic, className, style, ...handlers },
   ref,
 ) {
-  const submit = useSpecUpdate(onInvalidSpec);
-  const contextTheme = useVizTheme();
-  const contextDarkMode = useVizDarkMode();
-  const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
-  const resolvedDarkMode = darkMode ?? contextDarkMode;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const instanceRef = useRef<SankeyInstance | null>(null);
-  const specRef = useRef<string>('');
-
-  // Store event handlers in refs so they don't trigger recreation.
-  const handlersRef = useRef<{
-    onNodeClick?: SankeyProps['onNodeClick'];
-    onLinkClick?: SankeyProps['onLinkClick'];
-    onNodeHover?: SankeyProps['onNodeHover'];
-    onLinkHover?: SankeyProps['onLinkHover'];
-  }>({});
-  handlersRef.current = {
-    onNodeClick,
-    onLinkClick,
-    onNodeHover,
-    onLinkHover,
-  };
-
-  // Stable callback wrappers that read from refs
-  const stableOnNodeClick = useCallback(
-    (node: Record<string, unknown>) => handlersRef.current.onNodeClick?.(node),
-    [],
-  );
-  const stableOnLinkClick = useCallback(
-    (link: Record<string, unknown>) => handlersRef.current.onLinkClick?.(link),
-    [],
-  );
-  const stableOnNodeHover = useCallback(
-    (node: Record<string, unknown> | null) => handlersRef.current.onNodeHover?.(node),
-    [],
-  );
-  const stableOnLinkHover = useCallback(
-    (link: Record<string, unknown> | null) => handlersRef.current.onLinkHover?.(link),
-    [],
+  const appearance = useMountAppearance(theme, darkMode);
+  const mount = useBoundMount<
+    SankeyInstance,
+    SankeySpec,
+    object,
+    { diagnostics: boolean },
+    SankeyCallbacks
+  >(
+    (container) => ({
+      validate: preflightSankey,
+      create: (m) =>
+        createSankey(container, m.spec, {
+          ...m.appearance,
+          autoResize: true,
+          suppressEntrance: m.suppressEntrance,
+          onWarn: m.callback('onWarn'),
+          // The mount fixes its sinks at creation, so a listener's presence is structural.
+          onDiagnostic: m.structure?.diagnostics ? m.callback('onDiagnostic') : undefined,
+          onNodeClick: m.callback('onNodeClick'),
+          onLinkClick: m.callback('onLinkClick'),
+          onNodeHover: m.callback('onNodeHover'),
+          onLinkHover: m.callback('onLinkHover'),
+        }),
+    }),
+    {
+      spec,
+      appearance,
+      structure: { diagnostics: Boolean(onDiagnostic) },
+      callbacks: { ...handlers, onWarn: onWarn ?? console.warn, onDiagnostic },
+    },
+    { onInvalidSpec },
   );
 
-  // Expose imperative handle
   useImperativeHandle(
     ref,
     () => ({
       get instance() {
-        return instanceRef.current;
+        return mount.instance();
       },
     }),
-    [],
+    [mount],
   );
-
-  // Mount sankey and recreate when theme/darkMode change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: spec intentionally excluded - spec changes handled via update() in Effect 2
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const options: SankeyMountOptions = {
-      theme,
-      darkMode: resolvedDarkMode,
-      onNodeClick: stableOnNodeClick,
-      onLinkClick: stableOnLinkClick,
-      onNodeHover: stableOnNodeHover,
-      onLinkHover: stableOnLinkHover,
-      autoResize: true,
-    };
-
-    instanceRef.current = createSankey(container, spec, options);
-    specRef.current = JSON.stringify(spec);
-
-    return () => {
-      instanceRef.current?.destroy();
-      instanceRef.current = null;
-    };
-  }, [
-    theme,
-    resolvedDarkMode,
-    stableOnNodeClick,
-    stableOnLinkClick,
-    stableOnNodeHover,
-    stableOnLinkHover,
-  ]);
-
-  // Update sankey when spec changes.
-  useEffect(() => {
-    const instance = instanceRef.current;
-    if (!instance) return;
-
-    const specString = JSON.stringify(spec);
-    if (specString === specRef.current) return;
-
-    if (!submit(() => instance.update(spec))) return;
-    specRef.current = specString;
-  }, [spec, submit]);
 
   return (
     <div
-      ref={containerRef}
+      ref={mount.containerRef}
       className={className ? `oc-sankey-root ${className}` : 'oc-sankey-root'}
       style={style}
     />

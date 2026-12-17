@@ -1,31 +1,22 @@
 /**
- * React TileMap component: thin wrapper around the vanilla adapter.
+ * React TileMap component: binds a vanilla tile map to the render's props.
  *
- * Mounts a tilemap instance on render, updates when spec changes,
- * and cleans up on unmount. All heavy lifting is done by the vanilla
- * createTileMap() function.
- *
- * Supports forwardRef for imperative control via the instance getter.
+ * The shared vanilla binding decides between update, restyle and recreation. Supports
+ * forwardRef for imperative control via the instance getter.
  */
 
-import type { DarkMode, ThemeConfig, TileMapSpec } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  createTileMap,
-  type TileMapInstance,
-  type TileMapMountOptions,
-} from '@opendata-ai/openchart-vanilla';
-import {
-  type CSSProperties,
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-} from 'react';
-import { useVizDarkMode, useVizTheme } from './ThemeContext';
-import { useSpecUpdate } from './use-spec-update';
+import type {
+  CompileOptions,
+  DarkMode,
+  ThemeConfig,
+  TileMapSpec,
+} from '@opendata-ai/openchart-core';
+import { compileTileMap } from '@opendata-ai/openchart-engine';
+import { createTileMap, type TileMapInstance } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
+import { useMountAppearance } from './binding/appearance';
+import { PREFLIGHT } from './binding/preflight';
+import { useBoundMount } from './binding/use-bound-mount';
 
 export interface TileMapProps {
   /** The tilemap spec to render. */
@@ -36,6 +27,10 @@ export interface TileMapProps {
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
   darkMode?: DarkMode;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: (message: string) => void;
+  /** Receives structured warnings in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   /** Callback when a tile is clicked. */
   onTileClick?: (tile: {
     stateCode: string;
@@ -70,100 +65,67 @@ export interface TileMapHandle {
  * as SVG inside a wrapper div. Spec changes trigger re-renders via the
  * vanilla adapter's update() method.
  */
+/**
+ * Checks a tile map draft with its typed compiler before a structural teardown.
+ *
+ * @throws The engine's `INVALID_SPEC` error for an unusable draft, null root included.
+ */
+export function preflightTileMap(spec: TileMapSpec): void {
+  compileTileMap(spec, PREFLIGHT);
+}
+
+type TileMapCallbacks = Pick<TileMapProps, 'onDiagnostic' | 'onTileClick' | 'onTileHover'> & {
+  onWarn: (message: string) => void;
+};
+
 export const TileMap = /* @__PURE__ */ forwardRef<TileMapHandle, TileMapProps>(function TileMap(
-  { spec, onInvalidSpec, theme: themeProp, darkMode, onTileClick, onTileHover, className, style },
+  { spec, onInvalidSpec, theme, darkMode, onWarn, onDiagnostic, className, style, ...handlers },
   ref,
 ) {
-  const submit = useSpecUpdate(onInvalidSpec);
-  const contextTheme = useVizTheme();
-  const contextDarkMode = useVizDarkMode();
-  const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
-  const resolvedDarkMode = darkMode ?? contextDarkMode;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const instanceRef = useRef<TileMapInstance | null>(null);
-  const specRef = useRef<string>('');
-
-  // Store event handlers in refs so they don't trigger recreation.
-  const handlersRef = useRef<{
-    onTileClick?: TileMapProps['onTileClick'];
-    onTileHover?: TileMapProps['onTileHover'];
-  }>({});
-  handlersRef.current = {
-    onTileClick,
-    onTileHover,
-  };
-
-  // Stable callback wrappers that read from refs
-  const stableOnTileClick = useCallback(
-    (tile: {
-      stateCode: string;
-      stateName: string;
-      value: number | null;
-      data: Record<string, unknown>;
-    }) => handlersRef.current.onTileClick?.(tile),
-    [],
-  );
-  const stableOnTileHover = useCallback(
-    (
-      tile: {
-        stateCode: string;
-        stateName: string;
-        value: number | null;
-        data: Record<string, unknown>;
-      } | null,
-    ) => handlersRef.current.onTileHover?.(tile),
-    [],
+  const appearance = useMountAppearance(theme, darkMode);
+  const mount = useBoundMount<
+    TileMapInstance,
+    TileMapSpec,
+    object,
+    { diagnostics: boolean },
+    TileMapCallbacks
+  >(
+    (container) => ({
+      validate: preflightTileMap,
+      create: (m) =>
+        createTileMap(container, m.spec, {
+          ...m.appearance,
+          autoResize: true,
+          suppressEntrance: m.suppressEntrance,
+          onWarn: m.callback('onWarn'),
+          // The mount fixes its sinks at creation, so a listener's presence is structural.
+          onDiagnostic: m.structure?.diagnostics ? m.callback('onDiagnostic') : undefined,
+          onTileClick: m.callback('onTileClick'),
+          onTileHover: m.callback('onTileHover'),
+        }),
+    }),
+    {
+      spec,
+      appearance,
+      structure: { diagnostics: Boolean(onDiagnostic) },
+      callbacks: { ...handlers, onWarn: onWarn ?? console.warn, onDiagnostic },
+    },
+    { onInvalidSpec },
   );
 
-  // Expose imperative handle
   useImperativeHandle(
     ref,
     () => ({
       get instance() {
-        return instanceRef.current;
+        return mount.instance();
       },
     }),
-    [],
+    [mount],
   );
-
-  // Mount tilemap and recreate when theme/darkMode change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: spec intentionally excluded - spec changes handled via update() in Effect 2
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const options: TileMapMountOptions = {
-      theme,
-      darkMode: resolvedDarkMode,
-      onTileClick: stableOnTileClick,
-      onTileHover: stableOnTileHover,
-      autoResize: true,
-    };
-
-    instanceRef.current = createTileMap(container, spec, options);
-    specRef.current = JSON.stringify(spec);
-
-    return () => {
-      instanceRef.current?.destroy();
-      instanceRef.current = null;
-    };
-  }, [theme, resolvedDarkMode, stableOnTileClick, stableOnTileHover]);
-
-  // Update tilemap when spec changes.
-  useEffect(() => {
-    const instance = instanceRef.current;
-    if (!instance) return;
-
-    const specString = JSON.stringify(spec);
-    if (specString === specRef.current) return;
-
-    if (!submit(() => instance.update(spec))) return;
-    specRef.current = specString;
-  }, [spec, submit]);
 
   return (
     <div
-      ref={containerRef}
+      ref={mount.containerRef}
       className={className ? `oc-tilemap-root ${className}` : 'oc-tilemap-root'}
       style={style}
     />
