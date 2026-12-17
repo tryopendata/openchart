@@ -110,12 +110,19 @@ describe('resolveCollisions', () => {
       },
     ];
 
-    const results = resolveCollisions(labels);
-    expect(results).toHaveLength(2);
-    // First label should be at anchor
-    expect(results[0].x).toBe(50);
-    // Second label should be offset
-    expect(results[1].x !== 55 || results[1].y !== 52).toBe(true);
+    // B collides at its anchor and moves one label height above it. The
+    // 16.8px nudge stays under the connector threshold.
+    expect(resolveCollisions(labels)).toEqual([
+      { text: 'A', x: 50, y: 50, style: defaultStyle, visible: true, connector: undefined },
+      {
+        text: 'B',
+        x: 55,
+        y: 52 - 1.2 * 14,
+        style: defaultStyle,
+        visible: true,
+        connector: undefined,
+      },
+    ]);
   });
 
   it('prioritizes data labels over annotation labels', () => {
@@ -128,6 +135,7 @@ describe('resolveCollisions', () => {
         height: 14,
         priority: 'annotation',
         style: defaultStyle,
+        index: 0,
       },
       {
         text: 'Data',
@@ -137,15 +145,32 @@ describe('resolveCollisions', () => {
         height: 14,
         priority: 'data',
         style: defaultStyle,
+        index: 1,
       },
     ];
 
-    const results = resolveCollisions(labels);
-    // Data label (higher priority) should get its preferred position
-    const dataResult = results.find((r) => r.text === 'Data');
-    expect(dataResult!.x).toBe(50);
-    expect(dataResult!.y).toBe(50);
-    expect(dataResult!.visible).toBe(true);
+    // The data label is placed first and keeps its anchor; the annotation
+    // moves above it. Each result carries its caller index through the reorder.
+    expect(resolveCollisions(labels)).toEqual([
+      {
+        text: 'Data',
+        x: 50,
+        y: 50,
+        style: defaultStyle,
+        visible: true,
+        index: 1,
+        connector: undefined,
+      },
+      {
+        text: 'Annotation',
+        x: 50,
+        y: 50 - 1.2 * 14,
+        style: defaultStyle,
+        visible: true,
+        index: 0,
+        connector: undefined,
+      },
+    ]);
   });
 
   it('demotes labels to tooltip-only when no position works', () => {
@@ -161,40 +186,59 @@ describe('resolveCollisions', () => {
     }));
 
     const results = resolveCollisions(labels);
-    // Some should be demoted to tooltip-only
-    const hidden = results.filter((r) => !r.visible);
-    expect(hidden.length).toBeGreaterThan(0);
+    // The seven default offsets each hold one label; every later label is
+    // hidden at its anchor with no connector.
+    expect(results.slice(0, 7).map(({ text, x, y, visible }) => ({ text, x, y, visible }))).toEqual(
+      [
+        { text: 'Label 0', x: 50, y: 50, visible: true },
+        { text: 'Label 1', x: 50, y: 50 - 1.2 * 14, visible: true },
+        { text: 'Label 2', x: 50, y: 50 + 1.2 * 14, visible: true },
+        { text: 'Label 3', x: 50 + 1.1 * 80, y: 50, visible: true },
+        { text: 'Label 4', x: 50 - 1.1 * 80, y: 50, visible: true },
+        { text: 'Label 5', x: 50 + 1.1 * 80, y: 50 - 1.2 * 14, visible: true },
+        { text: 'Label 6', x: 50 - 1.1 * 80, y: 50 - 1.2 * 14, visible: true },
+      ],
+    );
+    expect(results.slice(7)).toEqual(
+      Array.from({ length: 13 }, (_, i) => ({
+        text: `Label ${i + 7}`,
+        x: 50,
+        y: 50,
+        style: defaultStyle,
+        visible: false,
+      })),
+    );
   });
 
   it('adds connector when label is offset from anchor', () => {
-    const labels: LabelCandidate[] = [
-      {
-        text: 'A',
-        anchorX: 50,
-        anchorY: 50,
-        width: 40,
-        height: 14,
-        priority: 'data',
-        style: defaultStyle,
-      },
-      {
-        text: 'B',
-        anchorX: 55,
-        anchorY: 52,
-        width: 40,
-        height: 14,
-        priority: 'data',
-        style: defaultStyle,
-      },
-    ];
+    // Two 20px-tall labels on one anchor: the second moves 24px above it,
+    // past the 20px connector threshold.
+    const label = (text: string): LabelCandidate => ({
+      text,
+      anchorX: 50,
+      anchorY: 50,
+      width: 40,
+      height: 20,
+      priority: 'data',
+      style: defaultStyle,
+    });
 
-    const results = resolveCollisions(labels);
-    const offsetLabel = results.find((r) => r.connector !== undefined);
-    if (offsetLabel) {
-      expect(offsetLabel.connector!.to.x).toBe(
-        labels.find((l) => l.text === offsetLabel.text)!.anchorX,
-      );
-    }
+    const [first, second] = resolveCollisions([label('A'), label('B')]);
+    expect(first?.connector).toBeUndefined();
+    expect(second).toEqual({
+      text: 'B',
+      x: 50,
+      y: 26,
+      style: defaultStyle,
+      visible: true,
+      connector: {
+        from: { x: 50, y: 26 },
+        to: { x: 50, y: 50 },
+        stroke: '#333',
+        style: 'straight',
+        arrow: false,
+      },
+    });
   });
 
   it('handles empty input', () => {
@@ -248,10 +292,9 @@ describe('resolveCollisions', () => {
     const defaultVisible = defaultResults.filter((r) => r.visible).length;
     const extendedVisible = extendedResults.filter((r) => r.visible).length;
 
-    // Default has 7 strategies, so at most 7 can be placed
-    expect(defaultVisible).toBeLessThanOrEqual(OFFSET_STRATEGIES.length);
-    // Extended strategies should place more labels than default
-    expect(extendedVisible).toBeGreaterThan(defaultVisible);
+    // Each default offset holds one label; the extended set has room for all ten.
+    expect(defaultVisible).toBe(7);
+    expect(extendedVisible).toBe(10);
   });
 
   it('EXTENDED_OFFSET_STRATEGIES includes all base strategies', () => {

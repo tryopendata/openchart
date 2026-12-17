@@ -68,6 +68,39 @@ function compile(spec: VizSpec, width: number) {
 describe('authored example v8 migration compatibility', () => {
   it('discovers examples across the gallery and testing stories', () => {
     expect(fixtures.length).toBeGreaterThan(100);
+    // Every spec kind is collected from both folders, layouts files included,
+    // along with specs nested inside authored containers.
+    const kind = (spec: VizSpec): string => {
+      if ('layer' in spec) return 'layer';
+      const type = (spec as { type?: string }).type;
+      return type && type !== 'chart' ? type : 'mark';
+    };
+    const folders: Record<string, Set<string>> = {};
+    for (const { name, spec } of fixtures)
+      (folders[kind(spec)] ??= new Set()).add(name.split('/')[1]);
+    for (const [specKind, found] of Object.entries(folders))
+      expect([...found].filter((folder) => folder !== 'charts').sort(), specKind).toEqual([
+        'gallery',
+        'testing',
+      ]);
+    expect(Object.keys(folders).sort()).toEqual([
+      'barlist',
+      'graph',
+      'layer',
+      'map',
+      'mark',
+      'race',
+      'sankey',
+      'table',
+      'tilemap',
+    ]);
+    const names = fixtures.map(({ name }) => name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        '../gallery/dashboards.layouts.tsx.saasAccountsSpec',
+        '../gallery/motion-compare.stories.tsx.dashboard.0',
+      ]),
+    );
   });
   for (const { name, spec } of fixtures) {
     it(name, () => {

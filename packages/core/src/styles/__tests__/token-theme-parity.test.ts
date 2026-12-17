@@ -126,6 +126,7 @@ it('annotation tokens preserve both legacy modes and authored pairs', () => {
 
 it('emits every registered dark token in the generated stylesheet', () => {
   const css = readFileSync(new URL('../dark.css', import.meta.url), 'utf8');
+  expect(CSS_TOKENS.filter((token) => token.dark !== undefined).length).toBeGreaterThan(0);
   for (const token of CSS_TOKENS) {
     if (token.dark === undefined) continue;
     const output = token.name.replace('--oc-', '--_oc-');

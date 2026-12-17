@@ -19,9 +19,8 @@ describe('contrastRatio', () => {
   });
 
   it('computes known contrast ratios within tolerance', () => {
-    // White text on dark blue: should be high contrast
-    const ratio = contrastRatio('#ffffff', '#003366');
-    expect(ratio).toBeGreaterThan(8);
+    // White on #003366: WCAG luminances 1 and 0.03327 give (1.05) / (0.08327).
+    expect(contrastRatio('#ffffff', '#003366')).toBeCloseTo(12.6096, 3);
   });
 });
 
