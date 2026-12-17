@@ -2,7 +2,7 @@
 <script lang="ts">
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { TableMountOptions } from '@opendata-ai/openchart-vanilla';
-import { useTable } from '../composables/useTable.svelte.js';
+import { type UseTableReturn, useTable } from '../composables/useTable.svelte.js';
 
 let { spec, ...options }: { spec: TableSpec } & TableMountOptions = $props();
 const hook = useTable(
@@ -12,7 +12,7 @@ const hook = useTable(
 const { action } = hook;
 
 /** The hook itself, so a test can read it after the component is gone. */
-export function getHook() {
+export function getHook(): UseTableReturn {
   return hook;
 }
 </script>
