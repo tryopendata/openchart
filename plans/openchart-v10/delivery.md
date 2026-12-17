@@ -203,4 +203,6 @@ Phase 2 preflight. compileChart accepted a top-level data.values wrapper, but bo
 
 2/b. Retained the deprecated clarity preset for the verified downstream caller. Ambiguous uses require manual review and exit 1. Split the audit into file handling, binding analysis and the migration catalog. An added fixture exposed and now covers shadowed bindings and TypeScript import assignments. The installed consumers exercised each removed name and replacements. All 84 images matched the phase 1 control in both dimensions and SHA-256. OpenStudio typechecking and production build and the examples build passed.
 
+Phase 2 gate. The monorepo passed 14,872 unit tests, three expected failures and four skips, nine static tests, 100 script tests and all package checks. The site passed 3,168 unit and 1,034 built-page tests. A migration example runner failed on Node 22.12 before native TypeScript stripping was enabled. Compile the examples to ESM with the consumer's TypeScript settings and execute them against the actual tarballs. All 26 migration and consumer tests passed on both Node 22.12 and 24.21. A removed binding in one guide snippet failed by name. The chart bundle fell to 812.2 kB from 884.9 kB with unchanged thresholds.
+
 ## Follow-ups

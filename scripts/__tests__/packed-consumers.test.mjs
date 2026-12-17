@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { loadedOpenChartPackages, runConsumer, unpackagedFiles } from '../verification/consumers/consumer-run.mjs';
+import { checkGuide } from '../verification/consumers/guide.mjs';
 import { installPackedRelease, PackedReleaseError } from '../verification/consumers/install.mjs';
 import { packStagedPackages } from '../verification/consumers/pack.mjs';
 import { RELEASE_PACKAGES, rewriteForRelease, stagePackages } from '../verification/consumers/stage.mjs';
@@ -72,7 +73,7 @@ describe('packed release consumers', () => {
     installPackedRelease(packed, complete, {
       repoRoot,
       optionalPeers: true,
-      consumerPackages: ['@types/react', '@types/react-dom'],
+      consumerPackages: ['@types/react', '@types/react-dom', '@types/geojson'],
     });
   });
 
@@ -87,6 +88,10 @@ describe('packed release consumers', () => {
       const installed = readJson(join(bare, 'node_modules', manifest.name, 'package.json'));
       assert.deepEqual(installed, publishedManifest(manifest), `${manifest.name} packed manifest`);
     }
+  });
+
+  test('the v10 guide examples typecheck and run against the installed tarballs', async () => {
+    await checkGuide(complete, join(repoRoot, 'docs/migrating-v10.md'));
   });
 
   test('every export entry resolves to its file inside the installed tarball', () => {

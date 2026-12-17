@@ -1,17 +1,15 @@
 /**
  * Behavior of the v10 import audit, driven through its CLI against throwaway projects, and of
- * the examples in docs/migrating-v10.md, run against the built packages.
+ * the examples in docs/migrating-v10.md, audited as ordinary application code.
  */
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { adaptTheme, clarity, resolveTheme } from '@opendata-ai/openchart-core';
-import ts from 'typescript';
 import approved from '../verification/api/approved-changes.json' with { type: 'json' };
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
@@ -296,52 +294,11 @@ test('the symbol map matches the approved public API removals and the guide', as
   }
 });
 
-/** Writes each ```ts block of the guide to its own module next to a link to node_modules. */
-async function guideExamples(t) {
+test('the TypeScript examples in the guide use only supported imports', async (t) => {
   const blocks = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code]) => code);
   const files = Object.fromEntries(blocks.map((code, index) => [`example-${index + 1}.mts`, code]));
   const dir = await project(t, files);
-  await symlink(join(repo, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  return { dir, paths: Object.keys(files).map((file) => join(dir, file)) };
-}
-
-test('every TypeScript example in the guide typechecks, runs and uses only supported imports', async (t) => {
-  const { dir, paths } = await guideExamples(t);
-  assert.equal(paths.length, 6);
-  const program = ts.createProgram(paths, {
-    strict: true,
-    noEmit: true,
-    skipLibCheck: true,
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
-    types: ['geojson'],
-  });
-  const diagnostics = ts
-    .getPreEmitDiagnostics(program)
-    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-  assert.deepEqual(diagnostics, []);
-  for (const path of paths) {
-    const { stderr } = await run(process.execPath, [path], { cwd: dir });
-    assert.equal(stderr, '', path);
-  }
-  assert.deepEqual(await auditRows(dir, paths), { code: 0, scanned: 6, findings: [], review: [] });
-});
-
-test('the explicit clarity colors match the deprecated preset in both modes', async (t) => {
-  const { paths } = await guideExamples(t);
-  const sources = await Promise.all(paths.map((path) => readFile(path, 'utf8')));
-  const example = paths[sources.findIndex((code) => code.includes('clarityColors'))];
-  const { clarityColors, theme } = await import(pathToFileURL(example).href);
-  assert.deepEqual(clarityColors, clarity);
-  const light = resolveTheme(clarityColors);
-  assert.deepEqual(light, resolveTheme(clarity));
-  assert.deepEqual(adaptTheme(light), adaptTheme(resolveTheme(clarity)));
-  assert.deepEqual(theme, {
-    ...clarity,
-    colors: { ...clarity.colors, axis: { light: '#3f3f46', dark: '#d4d4d8' } },
-  });
+  assert.deepEqual(await auditRows(dir), { code: 0, scanned: 6, findings: [], review: [] });
 });
 
 test('distinguishes local names from namespace imports and handles TypeScript import assignments', async (t) => {
