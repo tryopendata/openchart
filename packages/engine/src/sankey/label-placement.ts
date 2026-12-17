@@ -14,7 +14,7 @@
  * measure so the engine and renderer wrap identically.
  */
 
-import type { MeasureTextFn } from '@opendata-ai/openchart-core';
+import type { MeasureTextFn, Point } from '@opendata-ai/openchart-core';
 import { estimateTextWidth, wrapText } from '@opendata-ai/openchart-core';
 
 /**
@@ -144,6 +144,8 @@ export interface InsideLabel {
   lines: string[];
   /** Whether the value line is drawn; false when the labels needed its room. */
   showValue: boolean;
+  /** Connect the first name line to its own node when the block leaves its row. */
+  leader?: { from: Point; to: Point };
 }
 
 /** The plot's bounds the labels must stay within. */
@@ -173,25 +175,62 @@ export function placeInsideLabels(
     placed.set(node.id, insideLabelFor(node, maxDepth, edges, frame, metrics));
   }
 
-  const spreadWith = (showValue: boolean) =>
-    spreadLabelBlocks(
-      nodes.map((node) => blockOf(node, placed.get(node.id)!, showValue, metrics)),
-      frame.top,
-      frame.bottom,
-    );
-  let spread = spreadWith(true);
-  let showValue = true;
+  const blocksWith = (showValue: boolean) =>
+    nodes.map((node) => blockOf(node, placed.get(node.id)!, showValue, metrics));
+  let blocks = blocksWith(true);
+  let spread = spreadLabelBlocks(blocks, frame.top, frame.bottom);
   if (!spread.fits) {
-    showValue = false;
-    spread = spreadWith(false);
+    blocks = blocksWith(false);
+    spread = spreadLabelBlocks(blocks, frame.top, frame.bottom);
+    for (const label of placed.values()) label.showValue = false;
   }
 
-  for (const [id, centre] of spread.centres) {
-    const label = placed.get(id)!;
-    label.y = centre;
-    label.showValue = showValue && label.showValue;
+  for (const block of blocks) {
+    block.centre = spread.centres.get(block.id)!;
+    placed.get(block.id)!.y = block.centre;
+  }
+  for (const [i, node] of nodes.entries()) {
+    const label = placed.get(node.id)!;
+    // No leader while the middle row still sits beside its own node.
+    const halfRow = metrics.lineHeight / 2;
+    if (label.y >= node.y0 - halfRow && label.y <= node.y1 + halfRow) continue;
+    const block = blocks[i];
+    makeLeaderRoom(label, block, blocks, metrics.fontSize);
+    const right = label.anchor === 'start';
+    label.leader = {
+      from: {
+        x: label.x + ((right ? -1 : 1) * LABEL_GAP) / 2,
+        y: label.y - block.height / 2 + halfRow,
+      },
+      to: {
+        x: right ? node.x1 : node.x0,
+        // The renderer gives even sub-pixel nodes a one-pixel rectangle.
+        y: node.y0 + Math.max(1, node.y1 - node.y0) / 2,
+      },
+    };
   }
   return placed;
+}
+
+/** Use up to one em of spare space without changing wraps or touching a facing label. */
+function makeLeaderRoom(
+  label: InsideLabel,
+  block: LabelBlock,
+  blocks: LabelBlock[],
+  fontSize: number,
+): void {
+  const right = label.anchor === 'start';
+  let room = Math.min(fontSize, label.maxWidth - (block.right - block.left));
+  for (const other of blocks) {
+    if (Math.abs(other.centre - block.centre) >= (other.height + block.height) / 2) continue;
+    const gap = right ? other.left - block.right : block.left - other.right;
+    if (gap >= 0) room = Math.min(room, gap - LABEL_GAP);
+  }
+  if (room <= 0) return;
+  label.x += right ? room : -room;
+  label.maxWidth -= room;
+  if (right) block.right += room;
+  else block.left -= room;
 }
 
 /** Anchor, width and wrapped name of one inside label, before spreading. */
@@ -305,7 +344,9 @@ export function spreadLabelBlocks(
     tops[i] = Math.min(tops[i], ceiling - sorted[i].height);
   }
 
-  const fits = tops.every((t) => t >= top);
+  // Subtracting fractional line heights in reverse can put the first row
+  // just above the frame. Ignore subpixel rounding when deciding to drop values.
+  const fits = tops.every((t) => t >= top - 1e-6);
   if (!fits) compressInto(sorted, tops, top, bottom);
   return { centres: new Map(sorted.map((b, i) => [b.id, tops[i] + b.height / 2])), fits };
 }
