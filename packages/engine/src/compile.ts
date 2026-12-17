@@ -87,11 +87,13 @@ export function compileChart(spec: unknown, optionsInput: CompileOptions): Chart
     optionsInput,
     (checked) => {
       const { spec: painted, options } = resolveHeadlessPaint(spec, checked, CHART_PAINT);
+      // Fixes target the document as authored, before paint resolution.
+      const internal = { ...options, authoredSpec: spec };
       // Playback charts compile once over every period and draw one frame; the envelope
       // compile inside goes through compileChartInternal without `time`, so this never recurses.
       return hasTimeEncoding(painted)
-        ? compileTimeChart(painted as unknown as ChartSpec, options)
-        : compileChartInternal(painted, options);
+        ? compileTimeChart(painted as unknown as ChartSpec, internal)
+        : compileChartInternal(painted, internal);
     },
     chartViewport,
   );
@@ -125,7 +127,8 @@ export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLay
     (checked) => {
       const painted = resolveHeadlessPaint(spec, checked, CHART_PAINT);
       const expanded = expandLayer(painted.spec, options) as unknown as LayerSpec;
-      return compileCheckedLayer(painted.spec, expanded, painted.options);
+      // Fixes target the document as authored, before paint resolution.
+      return compileCheckedLayer(spec, expanded, painted.options);
     },
     chartViewport,
   );

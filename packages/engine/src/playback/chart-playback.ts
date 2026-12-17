@@ -11,6 +11,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { createFrameDrawer, createFrameMarks } from '../charts/scatter/playback-frames';
 import { resolveHeadlessPaint } from '../compile/headless-paint';
+import type { InternalCompileOptions } from '../compile/internal-options';
 import { prepareCheckedChart } from '../compile/prepare';
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { reportThemeSources } from '../compile/theme-sources';
@@ -146,7 +147,9 @@ export function compileChartPlayback(spec: ChartSpec, options: CompileOptions): 
     options,
     (checked) => {
       const painted = resolveHeadlessPaint(spec, checked, { rampsByDefault: true });
-      return compilePaintedChartPlayback(painted.spec, painted.options).playback;
+      // Fixes target the document as authored, before paint resolution.
+      return compilePaintedChartPlayback(painted.spec, { ...painted.options, authoredSpec: spec })
+        .playback;
     },
     (playback) => playback.base.dimensions,
   );
@@ -160,7 +163,7 @@ export function compileChartPlayback(spec: ChartSpec, options: CompileOptions): 
  */
 export function compilePaintedChartPlayback(
   spec: ChartSpec,
-  options: CompileOptions,
+  options: InternalCompileOptions,
 ): PaintedChartPlayback {
   const warnings: string[] = [];
   // The validating prepare and the envelope compile both run the sugar and normalize

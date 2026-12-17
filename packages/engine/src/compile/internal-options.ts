@@ -76,6 +76,11 @@ export interface InternalCompileOptions extends CompileOptions {
   /** Receives the renderer inputs of a non-faceted compile, for the playback freeze. */
   frameCapture?: FrameCapture;
   /**
+   * The document the reader edits, when the compiled spec derives from it (resolved paint, a
+   * playback envelope). Fixes take their precondition from it. Defaults to the compiled spec.
+   */
+  authoredSpec?: unknown;
+  /**
    * The authored time channel of a playback envelope. The envelope draws without time, but
    * its diagnostics judge observation keys once per period.
    */

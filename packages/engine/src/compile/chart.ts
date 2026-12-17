@@ -214,7 +214,7 @@ export function compilePreparedChart(
     } as ChartSpec;
     for (const diagnostic of diagnoseChart(diagnosticSpec, layout)) {
       if (diagnostic.fix) {
-        const precondition = patchPrecondition(spec);
+        const precondition = patchPrecondition(options.authoredSpec ?? spec);
         if (precondition === undefined) delete diagnostic.fix;
         else diagnostic.fix.precondition = precondition;
       }

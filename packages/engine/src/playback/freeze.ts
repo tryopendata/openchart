@@ -5,7 +5,6 @@
 import type {
   ChartLayout,
   ChartSpec,
-  CompileOptions,
   DataRow,
   Encoding,
   EncodingChannel,
@@ -15,7 +14,7 @@ import type {
 import { freezePointRenderSpec } from '../charts/scatter/playback-spec';
 import { playbackPointOpacity, pointFillOpacity } from '../charts/scatter/point-opacity';
 import { compileChartInternal } from '../compile/chart';
-import type { FrameCapture } from '../compile/internal-options';
+import type { FrameCapture, InternalCompileOptions } from '../compile/internal-options';
 import { resolveFieldFormatter } from '../format/field-format';
 import { summedStackFields, tallestStackRows } from './bar-playback';
 import { channelField, isDrawnChannel, matrixChannelEncoding } from './channels';
@@ -164,7 +163,7 @@ function frameLayout(layout: ChartLayout, hiddenSeries: string[] | undefined): C
  */
 export function freezeChartFrame(
   spec: ChartSpec,
-  options: CompileOptions,
+  options: InternalCompileOptions,
   matrix: PlaybackMatrix,
 ): FrozenChartFrame {
   const capture: FrameCapture = {};
