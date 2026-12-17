@@ -361,9 +361,9 @@ section: tokens
 order: 3
 ---
 
-<!-- GENERATED FILE — do not edit. ${ROLE_SOURCE} -->
-
 # Theme roles
+
+<!-- GENERATED FILE — do not edit. ${ROLE_SOURCE} -->
 
 Each shared role maps a publisher CSS variable to a typed theme setting.
 For server rendering, pass the concrete values for the selected mode as
