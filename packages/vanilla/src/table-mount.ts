@@ -992,7 +992,9 @@ export function createTable(
     },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      restyle(readAppearance(container, currentSpec, appearanceOptions(next), accepted));
+      restyle(
+        readAppearance(container, currentSpec, appearanceOptions(next, accepted.options), accepted),
+      );
     },
     resize,
     export: doExport,

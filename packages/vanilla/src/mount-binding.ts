@@ -6,9 +6,11 @@
  * structure, revision and controlled options the live instance shows. It imports no
  * renderer, so a table adapter never pulls in chart code.
  */
+
+import { sameMountAppearance, snapshotAppearance, snapshotDraft } from './binding/appearance';
 import { type CallbackRecord, createLatestCallbacks } from './binding/callbacks';
 import { cuesChanged, cuesForCreation, cuesForUpdate, releaseCues } from './binding/cues';
-import { samePlainData, snapshotPlainData } from './binding/plain-data';
+import { samePlainData } from './binding/plain-data';
 import type {
   AcceptedMount,
   BindableInstance,
@@ -70,7 +72,7 @@ export function createMountBinding<
   const callbacks = createLatestCallbacks<C>();
 
   const hold = ({ spec, revision, cues, appearance }: Draft<S, U, T>) => {
-    held = snapshotPlainData({ spec, revision, cues, appearance });
+    held = snapshotDraft({ spec, revision, cues, appearance });
   };
 
   function classify(draft: Draft<S, U, T>): Content {
@@ -102,7 +104,7 @@ export function createMountBinding<
     if (!instance) return;
     const old = instance;
     instance = undefined;
-    entered = old.hasEntered?.() ?? false;
+    entered = old.hasEntered?.() ?? old.entrancePlayed ?? false;
     if (family.destroy) family.destroy(old);
     else old.destroy();
   }
@@ -118,7 +120,7 @@ export function createMountBinding<
       callback: callbacks.get,
     });
     entered = false;
-    accepted = snapshotPlainData(base);
+    accepted = snapshotDraft(base);
   }
 
   /** New instance. An invalid draft never replaces the accepted spec; its error follows. */
@@ -129,7 +131,7 @@ export function createMountBinding<
     // A combined edit commits atomically even when a structural option forces
     // recreation. Only a subsequent, independent appearance change may apply.
     const rejectAppearance =
-      failed || (content === 'held' && samePlainData(draft.appearance, held!.appearance));
+      failed || (content === 'held' && sameMountAppearance(draft.appearance, held!.appearance));
     const base =
       content === 'changed' && !failed
         ? draft
@@ -142,7 +144,7 @@ export function createMountBinding<
     teardown();
     create(base);
     if (failed) throw failed.error;
-    if (content === 'held') held = { ...held!, appearance: snapshotPlainData(draft.appearance) };
+    if (content === 'held') held = { ...held!, appearance: snapshotAppearance(draft.appearance) };
     if (content === 'changed') held = undefined;
     return action;
   }
@@ -165,24 +167,26 @@ export function createMountBinding<
     const options: MountUpdate<U> = cuesForUpdate(draft.cues, current.cues);
     if (draft.revision !== undefined || draft.revision !== current.revision)
       options.revision = draft.revision;
-    if (!samePlainData(draft.appearance, current.appearance)) options.appearance = draft.appearance;
+    if (!sameMountAppearance(draft.appearance, current.appearance))
+      options.appearance = draft.appearance;
     try {
       instance!.update(draft.spec, options);
     } catch (error) {
       hold(draft);
       throw error;
     }
-    accepted = snapshotPlainData(draft);
+    accepted = snapshotDraft(draft);
     held = undefined;
     return 'update';
   }
 
   function restyle(draft: Draft<S, U, T>, content: Content): MountAction {
-    if (content === 'held' && samePlainData(draft.appearance, held!.appearance)) return 'keep';
+    if (content === 'held' && sameMountAppearance(draft.appearance, held!.appearance))
+      return 'keep';
     const current = accepted!;
-    const changed = !samePlainData(draft.appearance, current.appearance);
+    const changed = !sameMountAppearance(draft.appearance, current.appearance);
     if (changed) instance!.setTheme(draft.appearance);
-    const appearance = snapshotPlainData(draft.appearance);
+    const appearance = snapshotAppearance(draft.appearance);
     if (changed) accepted = { ...current, appearance };
     if (content === 'held') held = { ...held!, appearance };
     return changed ? 'restyle' : 'keep';

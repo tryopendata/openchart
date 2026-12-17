@@ -674,7 +674,7 @@ export function createTileMap(
 
   return {
     update,
-    setTheme: (next) => restyle(appearanceOptions(next, {})),
+    setTheme: (next) => restyle(appearanceOptions(next, look.accepted.options)),
     refreshTheme: () => restyle(),
     resize,
     export: exportChart,

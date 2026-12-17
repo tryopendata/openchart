@@ -455,4 +455,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7/c. Integrated 1c783247 and named the GraphRenderer extension type. Its optional restyle hook preserves physics, camera flight and material alpha in the built-in renderers. All 352 focused checks passed, including 3D with WebGL fakes. Chromium passed 15 real publisher cases across eight families. The graph, map and race cases failed on the pilot before the corresponding integrations.
 
+- 7. Applied one malformed appearance policy to all mounts. A non-object leaves explicit options in place and an empty object clears them. The shared binding uses the graph's entrancePlayed property directly. composeMountTheme checks provider and component leaves separately and reports their original paths after a successful layout. Red controls reproduced a lost provider size and palette, a restarted graph entrance and five inconsistent malformed resets. All 230 focused checks passed.
+
 ## Follow-ups

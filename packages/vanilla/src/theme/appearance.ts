@@ -1,6 +1,7 @@
 /** Immutable render candidates for mounts that compile a single spec into a settled view. */
 import type { CompileOptions, DarkMode, ThemeConfig } from '@opendata-ai/openchart-core';
 import { createMeasureText } from '../measure-text';
+import { adapterIssues } from './adapter';
 import type { HostSample, HostSubscription } from './contract';
 import { readHostTheme } from './host';
 import { type PaintSample, readPaint } from './paint';
@@ -42,6 +43,7 @@ export function readAppearance<S extends { theme?: ThemeConfig }>(
   themeOf?: (value: S) => ThemeConfig | undefined,
 ): Appearance<S> {
   const sample = readHostTheme(host, options.darkMode);
+  const issues = adapterIssues(options.theme);
   const paint = readPaint(host, source, options.theme, sample);
   const family = measurementTheme(
     sample,
@@ -55,6 +57,7 @@ export function readAppearance<S extends { theme?: ThemeConfig }>(
       : createMeasureText(family, document);
   return {
     ...sample,
+    issues: issues ? [...sample.issues, ...issues] : sample.issues,
     ...paint,
     source,
     options,

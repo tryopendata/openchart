@@ -203,6 +203,7 @@ export { renderTable } from './table-renderer';
 export { renderTableSVG } from './table-svg-renderer';
 export type { TextEditOverlayConfig } from './text-edit-overlay';
 export { createTextEditOverlay } from './text-edit-overlay';
+export { composeMountTheme } from './theme/adapter';
 export type { AppearanceOptions, AppearanceUpdate } from './theme/appearance';
 export type { TileMapInstance, TileMapMountOptions } from './tilemap-mount';
 // TileMap mount API

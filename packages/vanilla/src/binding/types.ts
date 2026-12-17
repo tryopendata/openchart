@@ -16,6 +16,8 @@ export interface BindableInstance<S, U> {
   destroy(): void;
   /** True once the entrance played, so a recreated instance can skip it. */
   hasEntered?(): boolean;
+  /** Graph instances expose the same state as a property. */
+  readonly entrancePlayed?: boolean;
 }
 
 /** What an adapter passes on every render. Plain data is compared by content. */

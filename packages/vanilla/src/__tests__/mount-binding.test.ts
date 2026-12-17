@@ -552,19 +552,15 @@ describe('createMountBinding entrance handoff', () => {
     clock.restore();
   });
 
-  /** Graphs report their entrance as `entrancePlayed`; the adapter maps it. */
+  /** Graphs report their entrance as `entrancePlayed`; the binding reads it directly. */
   function graphBinding(container: HTMLElement) {
-    type Bindable = GraphInstance & BindableInstance<GraphSpec, object>;
-    return createMountBinding<Bindable, GraphSpec, object, { legend: boolean }>({
+    return createMountBinding<GraphInstance, GraphSpec, object, { legend: boolean }>({
       create: (m) => {
         const graph = createGraph(container, m.spec, {
           legend: m.structure?.legend ?? false,
           suppressEntrance: m.suppressEntrance,
         });
-        return Object.assign(graph, {
-          hasEntered: () => graph.entrancePlayed,
-          setTheme: () => {},
-        });
+        return graph;
       },
     });
   }

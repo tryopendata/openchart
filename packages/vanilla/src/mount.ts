@@ -1330,7 +1330,7 @@ export function createChart<TData extends DataRow = DataRow>(
     },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      pendingAppearance = sample(appearanceOptions(next));
+      pendingAppearance = sample(appearanceOptions(next, effectiveStyle()));
       restyle();
       hostSubscription?.rebind();
     },
