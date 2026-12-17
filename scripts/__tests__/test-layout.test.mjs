@@ -1,23 +1,34 @@
 /**
  * Keeps the test tree navigable: every folder that holds tests is in docs/test-map.md and every
- * listed folder holds tests, each test file is run by exactly one runner whose config still says
- * so, no file is over the size cap, names are unique within a package, and no sidecars remain.
+ * listed folder holds tests, each test file is run by exactly one runner (as the runner's own CLI
+ * lists it) and the one its folder and name call for, no file is over the size cap, names are
+ * unique within a package, and no sidecars remain.
  */
 
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   checkTestLayout,
+  discoverRunners,
+  expectedRunner,
   listTestTree,
   MAX_TEST_LINES,
   mappedFolders,
   mappedRunners,
-  RUNNERS,
-  readConfigs,
+  playwrightFiles,
 } from '../test-layout.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -52,25 +63,16 @@ const mapOf = (folders, runners = []) =>
     '',
   ].join('\n');
 
-/** One runner over `packages/core/src`, with config evidence that `configs` satisfies. */
-const coreRunner = {
-  name: 'core',
-  include: ['packages/core/src/**/*.test.ts'],
-  evidence: [['packages/core/vitest.config.ts', "include: ['src/**/*.test.ts'],"]],
+/**
+ * Checks `tests` as the runners their folders and names call for would find them, against a map of
+ * their folders and those runners, plus any overrides.
+ */
+const check = (tests, overrides = {}) => {
+  const discovered = overrides.discovered ?? tests.map(({ path }) => ({ path, runner: expectedRunner(path) }));
+  const folders = [...new Set(tests.map((file) => dirname(file.path)))];
+  const runners = [...new Set(discovered.map((listed) => listed.runner))];
+  return checkTestLayout({ tests, map: mapOf(folders, runners), discovered, ...overrides });
 };
-const coreConfig = new Map([
-  ['packages/core/vitest.config.ts', "export default {\n  test: {\n    include: ['src/**/*.test.ts'],\n  },\n};\n"],
-]);
-
-/** Checks `tests` against a map of their folders and the one core runner, plus any overrides. */
-const check = (tests, overrides = {}) =>
-  checkTestLayout({
-    tests,
-    map: mapOf([...new Set(tests.map((file) => dirname(file.path)))], ['core']),
-    configs: coreConfig,
-    runners: [coreRunner],
-    ...overrides,
-  });
 
 const file = (path, lines = 40) => ({ path, lines });
 
@@ -107,11 +109,11 @@ describe('checkTestLayout', () => {
     ]);
   });
 
-  test('names a runner missing from the map and one the map lists without the script knowing it', () => {
+  test('names a runner missing from the map and one the map lists that runs no tests', () => {
     const map = mapOf(['packages/core/src/colors/__tests__'], ['vitest core']);
     assert.deepEqual(check(tests, { map }), [
-      'runner core is missing from docs/test-map.md',
-      'runner vitest core is in docs/test-map.md but not in scripts/test-layout.mjs',
+      'runner core runs tests but is missing from docs/test-map.md',
+      'runner vitest core is in docs/test-map.md but runs no tests',
     ]);
   });
 
@@ -153,9 +155,8 @@ describe('checkTestLayout', () => {
     test('lets it repeat when each copy sits directly beside its module, with any runner suffix', () => {
       const beside = [file('packages/core/src/graph/shell.node.test.ts'), file('packages/core/src/race/shell.node.test.ts')];
       const sources = new Set(['packages/core/src/graph/shell.ts', 'packages/core/src/race/shell.tsx']);
-      const runners = [{ ...coreRunner, include: ['packages/core/src/**/*.node.test.ts'] }];
-      assert.deepEqual(check(beside, { sources, runners }), []);
-      assert.deepEqual(check(beside, { sources: new Set(['packages/core/src/graph/shell.ts']), runners }), [
+      assert.deepEqual(check(beside, { sources }), []);
+      assert.deepEqual(check(beside, { sources: new Set(['packages/core/src/graph/shell.ts']) }), [
         'shell.node.test.ts is used twice in packages/core: packages/core/src/graph/shell.node.test.ts and packages/core/src/race/shell.node.test.ts',
       ]);
     });
@@ -170,8 +171,7 @@ describe('checkTestLayout', () => {
         file('packages/core/src/colors/__tests__/compute.test.ts'),
         file('packages/engine/src/legend/__tests__/compute.test.ts'),
       ];
-      const runners = [{ ...coreRunner, include: ['packages/*/src/**/*.test.ts'] }];
-      assert.deepEqual(check(across, { runners }), []);
+      assert.deepEqual(check(across), []);
     });
   });
 
@@ -198,113 +198,63 @@ describe('checkTestLayout', () => {
     ]);
   });
 
-  test('names a test no runner picks up, one two runners pick up and a runner with no tests', () => {
-    const runners = [
-      coreRunner,
-      { ...coreRunner, name: 'core-node', include: ['packages/core/src/**/*.node.test.ts'] },
-      { ...coreRunner, name: 'core-dist', include: ['packages/core/src/**/*.dist.test.ts'] },
-    ];
+  test('names a test no runner lists, one two runners list, one in the wrong runner and one outside the tree', () => {
     const files = [
-      file('packages/core/src/colors/__tests__/palettes.test.ts'),
-      file('packages/core/src/colors/__tests__/palettes.node.test.ts'),
-      file('packages/core/src/colors/__tests__/palettes.test.tsx'),
+      file('packages/vanilla/src/__tests__/mount.test.ts'),
+      file('packages/vanilla/src/__tests__/static.node.test.ts'),
+      file('packages/vanilla/src/__tests__/site-contract.test.ts'),
+      file('packages/vanilla/src/__tests__/export.test.ts'),
     ];
-    const map = mapOf(['packages/core/src/colors/__tests__'], ['core', 'core-node', 'core-dist']);
-    assert.deepEqual(check(files, { runners, map }), [
-      'runner core-dist has no test files',
-      'packages/core/src/colors/__tests__/palettes.node.test.ts is run by core and core-node',
-      'packages/core/src/colors/__tests__/palettes.test.tsx is not run by any runner in scripts/test-layout.mjs',
+    const listed = [
+      { path: 'packages/vanilla/src/__tests__/mount.test.ts', runner: 'vanilla' },
+      { path: 'packages/vanilla/src/__tests__/static.node.test.ts', runner: 'vanilla-node' },
+      { path: 'packages/vanilla/src/__tests__/static.node.test.ts', runner: 'vanilla' },
+      { path: 'packages/vanilla/src/__tests__/site-contract.test.ts', runner: 'vanilla' },
+      { path: 'packages/svelte/.svelte-kit/output/mount.test.ts', runner: 'svelte' },
+    ];
+    assert.deepEqual(check(files, { discovered: listed }), [
+      'packages/svelte/.svelte-kit/output/mount.test.ts is run by svelte but is not in the test tree',
+      'packages/vanilla/src/__tests__/export.test.ts is not run by any runner',
+      'packages/vanilla/src/__tests__/site-contract.test.ts is run by vanilla, but its folder and name place it in vanilla-node',
+      'packages/vanilla/src/__tests__/static.node.test.ts is run by vanilla and vanilla-node',
     ]);
   });
 
-  test("names a runner whose config no longer has its globs, ignoring the config's whitespace", () => {
-    const reflowed = new Map([['packages/core/vitest.config.ts', "test: { include:\n\t['src/**/*.test.ts'], }"]]);
-    assert.deepEqual(check(tests, { configs: reflowed }), []);
-    const edited = new Map([['packages/core/vitest.config.ts', "test: { include: ['src/**/*.spec.ts'], }"]]);
-    assert.deepEqual(check(tests, { configs: edited }), [
-      "runner core: packages/core/vitest.config.ts no longer contains include: ['src/**/*.test.ts'],; update RUNNERS in scripts/test-layout.mjs",
-    ]);
-    assert.deepEqual(check(tests, { configs: new Map() }), [
-      'runner core reads packages/core/vitest.config.ts, which is missing',
-    ]);
+  test('counts a file listed once per project, or per case, as run once', () => {
+    const files = [file('e2e/invariants/known-bugs.spec.ts')];
+    const listed = ['playwright invariants', 'playwright invariants', 'playwright invariants'].map((runner) => ({
+      path: files[0].path,
+      runner,
+    }));
+    assert.deepEqual(check(files, { discovered: listed }), []);
   });
 });
 
-describe('RUNNERS', () => {
-  const runnerOf = (path) =>
-    checkTestLayout({ tests: [file(path)], map: '', runners: RUNNERS }).filter((problem) =>
-      problem.startsWith(path),
-    );
-
-  // One accepted path per runner, then the near misses that each discovery rule leaves unrun.
-  const accepted = [
-    'packages/core/src/colors/__tests__/palettes.test.ts',
-    'packages/engine/src/legend/__tests__/size.test.ts',
-    'packages/vanilla/src/__tests__/mount.test.ts',
-    'packages/vanilla/src/__tests__/static.node.test.ts',
-    'packages/vanilla/src/__tests__/site-contract.test.ts',
-    'packages/vanilla/src/__tests__/static.dist.test.ts',
-    'packages/react/src/__tests__/Chart.test.tsx',
-    'packages/svelte/src/__tests__/Chart.test.ts',
-    'packages/vue/src/__tests__/Chart.test.ts',
-    'examples/src/__tests__/dashboard-theme.test.ts',
-    'examples/.ladle/components.test.ts',
-    'scripts/__tests__/test-layout.test.mjs',
-    'e2e/a11y/mixed-trend.spec.ts',
-    'e2e/annotation-invariants/notes.spec.ts',
-    'e2e/chart-map-design/reader.spec.ts',
-    'e2e/gif/gif-export.spec.ts',
-    'e2e/invariants/nested/known-bugs.spec.ts',
-    'e2e/motion/exits.spec.ts',
-    'e2e/perf/canvas-scatter.spec.ts',
-    'e2e/visual/stories.spec.ts',
-    'e2e/visual/stories-mobile.spec.ts',
-    'site/src/scripts/playground/stage.test.ts',
-    'site/src/components/landing/vocabulary/VocabularyWall.test.tsx',
-    'site/tests/build-site.test.ts',
-    'site/tests/deploy.test.mjs',
-    'site/e2e/landing.spec.ts',
-  ];
-  const holes = [
-    'packages/core/src/colors/__tests__/palettes.test.tsx',
-    'packages/core/src/colors/__tests__/palettes.spec.ts',
-    'packages/core/test/palettes.test.ts',
-    'packages/vue/src/__tests__/Chart.test.tsx',
-    'examples/test/dashboard-theme.test.ts',
-    'scripts/__tests__/nested/test-layout.test.mjs',
-    'scripts/__tests__/test-layout.test.ts',
-    'scripts/test-layout.test.mjs',
-    'e2e/stray.spec.ts',
-    'e2e/support/settle.spec.ts',
-    'e2e/visual/legend.spec.ts',
-    'site/tests/build-site.test.tsx',
-    'site/tests/deploy.test.js',
-    'site/e2e/landing/hero.spec.ts',
-    'site/e2e/landing.test.ts',
-    'site/scripts/e2e-shards.test.mjs',
-  ];
-
-  test('each runner picks up exactly its own files', () => {
-    for (const path of accepted) assert.deepEqual(runnerOf(path), [], path);
-  });
-
-  test('files that no config discovers are named as holes', () => {
-    for (const path of holes) {
-      assert.deepEqual(runnerOf(path), [`${path} is not run by any runner in scripts/test-layout.mjs`], path);
-    }
-  });
-
-  test('every runner is listed once, and every config the evidence quotes exists', () => {
-    const names = RUNNERS.map((runner) => runner.name);
-    assert.equal(new Set(names).size, names.length);
-    assert.deepEqual(
-      checkTestLayout({
-        tests: accepted.map((path) => file(path)),
-        map: mapOf([...new Set(accepted.map((path) => dirname(path)))], names),
-        configs: readConfigs(ROOT),
-      }),
-      [],
-    );
+describe('expectedRunner', () => {
+  test('places each test by its folder and name, and places none outside the runners', () => {
+    const placed = {
+      'packages/core/src/colors/__tests__/palettes.test.ts': 'core',
+      'packages/engine/src/legend/__tests__/size.test.ts': 'engine',
+      'packages/vanilla/src/__tests__/mount.test.ts': 'vanilla',
+      'packages/vanilla/src/graph/shell.test.ts': 'vanilla',
+      'packages/vanilla/src/__tests__/static.node.test.ts': 'vanilla-node',
+      'packages/vanilla/src/__tests__/site-contract.test.ts': 'vanilla-node',
+      'packages/vanilla/src/sequence/__tests__/site-contract.test.ts': 'vanilla',
+      'packages/vanilla/src/__tests__/static.dist.test.ts': 'vanilla-static',
+      'packages/react/src/__tests__/Chart.test.tsx': 'react',
+      'examples/.ladle/components.test.ts': 'examples',
+      'scripts/__tests__/test-layout.test.mjs': 'scripts',
+      'e2e/invariants/nested/known-bugs.spec.ts': 'playwright invariants',
+      'e2e/stray.spec.ts': undefined,
+      'site/src/scripts/playground/stage.test.ts': 'site unit',
+      'site/tests/build-site.test.ts': 'site build',
+      'site/tests/deploy.test.mjs': 'site deploy',
+      'site/e2e/landing/hero.spec.ts': 'site browser',
+      'site/scripts/e2e-shards.test.mjs': undefined,
+      'tools/check.test.ts': undefined,
+    };
+    const paths = Object.keys(placed);
+    assert.deepEqual(Object.fromEntries(paths.map((path) => [path, expectedRunner(path)])), placed);
   });
 });
 
@@ -354,43 +304,43 @@ describe('listTestTree', () => {
   });
 });
 
+test('site discovery lists only sharded specs and leaves an existing Playwright report intact', async (t) => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'test-shards-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const site = join(root, 'site');
+  mkdirSync(join(site, 'e2e/nested'), { recursive: true });
+  mkdirSync(join(site, 'scripts'));
+  for (const file of ['playwright.config.ts', 'scripts/e2e-shards.mjs']) {
+    copyFileSync(join(ROOT, 'site', file), join(site, file));
+  }
+  symlinkSync(join(ROOT, 'site/node_modules'), join(site, 'node_modules'), 'junction');
+  writeFileSync(join(site, 'e2e/shard-timings.json'), '{}');
+  for (const path of ['listed.spec.ts', 'nested/unlisted.spec.ts']) {
+    writeFileSync(join(site, 'e2e', path), "import { test } from '@playwright/test'; test('example', () => {});");
+  }
+
+  const report = join(root, 'report.json');
+  writeFileSync(report, 'previous run');
+  const previous = process.env.PLAYWRIGHT_JSON_OUTPUT_FILE;
+  t.after(() => {
+    if (previous === undefined) delete process.env.PLAYWRIGHT_JSON_OUTPUT_FILE;
+    else process.env.PLAYWRIGHT_JSON_OUTPUT_FILE = previous;
+  });
+  process.env.PLAYWRIGHT_JSON_OUTPUT_FILE = report;
+  const files = await playwrightFiles(root, 'site');
+  assert.deepEqual([...new Set(files.map(({ path }) => path))], ['site/e2e/listed.spec.ts']);
+  assert.equal(readFileSync(report, 'utf8'), 'previous run');
+});
+
 describe('the repo', () => {
   const tree = listTestTree(ROOT);
-  const configs = readConfigs(ROOT);
-
-  test('every runner finds the files it is known to run', () => {
-    const anchors = {
-      core: 'packages/core/src/theme/__tests__/defaults.test.ts',
-      engine: 'packages/engine/src/legend/__tests__/size.test.ts',
-      vanilla: 'packages/vanilla/src/__tests__/mount.test.ts',
-      'vanilla-node': 'packages/vanilla/src/__tests__/static.node.test.ts',
-      'vanilla-static': 'packages/vanilla/src/__tests__/static.dist.test.ts',
-      react: 'packages/react/src/__tests__/Chart.test.tsx',
-      svelte: 'packages/svelte/src/__tests__/Chart.test.ts',
-      vue: 'packages/vue/src/__tests__/Chart.test.ts',
-      examples: 'examples/src/__tests__/dashboard-theme.test.ts',
-      scripts: 'scripts/__tests__/test-layout.test.mjs',
-      'playwright a11y': 'e2e/a11y/mixed-trend.spec.ts',
-      'playwright annotation-invariants': 'e2e/annotation-invariants/notes.spec.ts',
-      'playwright chart-map-design': 'e2e/chart-map-design/reader.spec.ts',
-      'playwright gif': 'e2e/gif/gif-export.spec.ts',
-      'playwright invariants': 'e2e/invariants/known-bugs.spec.ts',
-      'playwright motion': 'e2e/motion/exits.spec.ts',
-      'playwright perf': 'e2e/perf/canvas-scatter.spec.ts',
-      'playwright visual': 'e2e/visual/stories-mobile.spec.ts',
-      'site unit': 'site/src/scripts/playground/stage.test.ts',
-      'site build': 'site/tests/build-site.test.ts',
-      'site deploy': 'site/tests/deploy.test.mjs',
-      'site browser': 'site/e2e/landing.spec.ts',
-    };
-    assert.deepEqual(Object.keys(anchors).sort(), RUNNERS.map((runner) => runner.name).sort());
-    const found = new Set(tree.tests.map((test) => test.path));
-    for (const path of Object.values(anchors)) assert.ok(found.has(path), `${path} is missing from the inventory`);
-    assert.ok(tree.tests.length > 1000, `only ${tree.tests.length} test files found`);
+  let discovered;
+  before(async () => {
+    discovered = await discoverRunners(ROOT);
   });
 
-  test('matches docs/test-map.md, the runners, the size cap, unique names and no sidecars', () => {
+  test('matches docs/test-map.md and what each runner lists, the size cap, unique names and no sidecars', () => {
     const map = readFileSync(join(ROOT, 'docs/test-map.md'), 'utf8');
-    assert.deepEqual(checkTestLayout({ ...tree, map, configs }), []);
+    assert.deepEqual(checkTestLayout({ ...tree, map, discovered }), []);
   });
 });

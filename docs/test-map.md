@@ -5,14 +5,14 @@ Where every test lives and what runs it. Find a feature in "Find tests by featur
 `scripts/__tests__/test-layout.test.mjs` keeps this page true. It runs in `bun run test:scripts` and fails when:
 
 - a folder holds tests and is missing from "Every folder", or a listed folder holds none;
-- a test file matches no runner in "Runners", or two of them;
-- a runner's config no longer has the globs `scripts/test-layout.mjs` expects, or a runner is missing from "Runners" or listed there without being in the script;
+- no runner runs a test file, two runners run it, or the one that runs it is not the one its folder and suffix call for (below, under "How files are laid out"), such as a `*.node.test.ts` file collected by vanilla's happy-dom project;
+- a runner runs a file outside the tree this page covers, a runner that runs tests is missing from "Runners", or a listed runner runs none;
 - a test or `*.test-support.*` file is over 800 lines;
 - two test files in one package share a name, unless each is named for a module beside it (`charts/bar/__tests__/compute.test.ts` and `charts/line/__tests__/compute.test.ts` cover `charts/bar/compute.ts` and `charts/line/compute.ts`);
 - a test is a sidecar named for when its cases were found (`*-regressions`, `*-review`);
 - a `*.test-support.*` file sits in a folder that holds no tests.
 
-It reads the filesystem, not git, so it sees new files before they are added and also runs in a synced copy without `.git` or `.claude`. It skips `node_modules`, build output (`dist`, `build`, `coverage`, Playwright reports), dot folders other than `examples/.ladle` (the svelte build copies its tests into `packages/svelte/.svelte-kit`), and ignored scratch output (`examples/tmp`, `.site-probe-*`).
+It reads the filesystem, not git, so it sees new files before they are added and also runs in a synced copy without `.git` or `.claude`. It asks each runner which files it runs, without running them: `vitest list --filesOnly` for the root projects, vanilla's static config and the two site configs, `playwright test --list` for the root and the site (the site with `E2E_SHARD=1/1`, so a spec counts only if CI's shards pick it up), and the `node --test` files of `test:scripts` and `make -n deploy-check`. Playwright projects that share a folder are one runner, named for the folder. Run `bun install` first and put `make` on PATH. Discovery works without a build or browser installation and adds a few seconds to `test:scripts`. It skips `node_modules`, build output (`dist`, `build`, `coverage`, Playwright reports), dot folders other than `examples/.ladle` (the svelte build copies its tests into `packages/svelte/.svelte-kit`), and ignored scratch output (`examples/tmp`, `.site-probe-*`).
 
 ## How files are laid out
 
@@ -23,7 +23,7 @@ It reads the filesystem, not git, so it sees new files before they are added and
 - Setup that several of a feature's files share is in `<feature>.test-support.ts` beside them.
 - There are no `*-regressions` or `*-review` files. A case found in review goes in the file for the behavior it covers.
 
-Suffixes say how a file runs. `*.test.ts(x)` is Vitest: Node in core and engine, happy-dom in vanilla, the adapters, examples and site. `*.node.test.ts` is Vitest in Node in vanilla. `*.dist.test.ts` tests vanilla's built `dist/` (`bun run build` first). `*.spec.ts` is Playwright. `*.test.mjs` is `node --test`.
+Suffixes say how a file runs. `*.test.ts(x)` is Vitest: Node in core and engine, happy-dom in vanilla, the adapters, examples and site. `*.node.test.ts` is Vitest in Node in vanilla, and so is vanilla's `__tests__/site-contract.test.ts`. `*.dist.test.ts` tests vanilla's built `dist/` (`bun run build` first). `*.spec.ts` is Playwright. `*.test.mjs` is `node --test`.
 
 ## Runners
 
