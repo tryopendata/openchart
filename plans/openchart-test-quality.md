@@ -399,4 +399,6 @@ Integrated the measured v10 limits in 2c6a7bee unedited. Bundle checks and all 2
 
 The user prioritized a stable intermediate merge to v10 before the remaining review and layout work. Keep 3/k together with its 3/p follow-through as a separate change. The work at 83681b54 preserves the 3/k code and red tests, including the case that prevents a label from landing on the wrong row. Leave the two bar modules and their associated new behavior tests at the v10 behavior for this intermediate merge. The 1,770 bar and migration checks then pass together. The v10 grouping fix and all unrelated bar test improvements stay in place.
 
+The initial intermediate gate found one issue out of 17,602 cases. V10 recovered intermediate quarter ticks that the two-tick presence check missed. Fold the same-fixture nonempty-text check into the baseline case. Assert all five x labels with classes, then require an absent domain line. Removing April or drawing the domain line failed this case. It passed in isolation and all 17 cases passed together after restoration. The full build, lint, types, generated files, boundaries, both bundle checks, nine built export tests and 342 script tests passed.
+
 ## Follow-ups

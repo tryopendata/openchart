@@ -34,17 +34,6 @@ describe('axis rendering', () => {
     expect(yAxis).not.toBeNull();
   });
 
-  it('x-axis has tick labels as text elements', () => {
-    const { svg } = renderSpec(lineSpec);
-    const xAxis = svg.querySelector('.oc-axis-x');
-    const labels = xAxis!.querySelectorAll('text');
-    expect(labels.length).toBeGreaterThan(0);
-    // Each label should have text content
-    for (const label of labels) {
-      expect(label.textContent!.length).toBeGreaterThan(0);
-    }
-  });
-
   it('y-axis has tick labels as text elements', () => {
     const { svg } = renderSpec(barSpec);
     const yAxis = svg.querySelector('.oc-axis-y');
@@ -74,9 +63,18 @@ describe('axis rendering', () => {
   it('x-axis hides baseline for non-grounded marks', () => {
     const { svg } = renderSpec(lineSpec);
     const xAxis = svg.querySelector('.oc-axis-x');
-    // The axis itself renders (its tick labels), only the baseline is left out.
-    expect(xAxis!.querySelectorAll('text.oc-axis-tick')).toHaveLength(2);
-    expect(xAxis!.querySelectorAll('line')).toHaveLength(0);
+    const labels = [...xAxis!.querySelectorAll('text')].map((tick) => [
+      tick.getAttribute('class'),
+      tick.textContent,
+    ]);
+    expect(labels).toEqual([
+      ['oc-axis-tick', '2020'],
+      ['oc-axis-tick', 'Apr 2020'],
+      ['oc-axis-tick', 'Jul 2020'],
+      ['oc-axis-tick', 'Oct 2020'],
+      ['oc-axis-tick', '2021'],
+    ]);
+    expect(xAxis!.querySelector('line')).toBeNull();
   });
 
   it('x-tick labels hang below the axis line by the label padding (no hugging)', () => {
