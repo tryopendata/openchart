@@ -27,6 +27,12 @@
  * [0.8, 3.9]. The approval lists every before/final pair; the numerical test
  * below requires every point and label to agree with the displayed axis.
  *
+ * Integrated v10 design changes that no authored field can undo (value label
+ * ink, qualifying series strokes, sankey ribbon contrast, tile maps, measured
+ * category ticks) are exact pairs in migration-v8-design-changes.ts. They
+ * supersede older approvals on the same path, and each table's rule is also
+ * checked independently of its pairs.
+ *
  * PARITY_REPORT=1 prints a summary table; PARITY_DUMP=<file> also writes every
  * fixture's v8/v9 signatures and deltas as JSON for investigation.
  */
@@ -36,6 +42,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { adaptForLightLineStroke, contrastRatio } from '@opendata-ai/openchart-core';
 import usCountiesAlbers from 'us-atlas/counties-albers-10m.json';
 import usStates from 'us-atlas/states-10m.json';
 import usStatesAlbers from 'us-atlas/states-albers-10m.json';
@@ -66,6 +73,13 @@ import {
   APPROVED_V10_CREDITS,
 } from './migration-v8-approved-changes';
 import { APPROVED_C7_ATTRIBUTION } from './migration-v8-attribution-changes';
+import {
+  APPROVED_V10_DESIGN,
+  APPROVED_V10_SANKEY_LINKS,
+  APPROVED_V10_SERIES_STROKES,
+  APPROVED_V10_VALUE_LABEL_INK,
+  type DesignApproval,
+} from './migration-v8-design-changes';
 import { APPROVED_CATEGORICAL_Y_ORDER } from './migration-v8-y-order-changes';
 import {
   flatten,
@@ -1184,6 +1198,9 @@ const additiveV8ScaffoldingMetadata = (
   if (diff.v8 !== undefined || !next) return false;
   const fields = flatten(next.style);
   if (diff.path === 'theme.colors.gridlineZero') return diff.v9 === fields['theme.colors.gridline'];
+  // Released v8 hatched missing regions with neutral 300; migration now names that paint.
+  if (diff.path === 'theme.colors.mapNoDataHatch')
+    return isMap && diff.v9 === fields['theme.colors.neutral.300'];
   return (
     (diff.path === 'theme.colors.mapInteriorBorder' &&
       diff.v9 === (isMap ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.14)')) ||
@@ -1239,6 +1256,93 @@ const results = capture.entries.map((entry) => {
     geometry: v9 ? geometryDelta(entry.signature.geometry, v9.geometry) : undefined,
   };
 });
+type Result = (typeof results)[number];
+const keyOf = (result: Result) => `${result.name} @${result.width}`;
+/** Every exact geometry approval, in no particular order: any matching pair passes. */
+const GEOMETRY_APPROVALS = [
+  APPROVED_ARC_LAYOUT,
+  APPROVED_C7_ATTRIBUTION,
+  APPROVED_CATEGORICAL_Y_ORDER,
+  APPROVED_B3_MAP_LAYOUT,
+  APPROVED_PRE_RFC_LAYOUT,
+  APPROVED_R14_SHARED_AXIS,
+  APPROVED_DUAL_AXIS_SHARED_PLOT,
+  APPROVED_RFC_B1_LAYOUT,
+  APPROVED_MAP_KEY_PLACEMENT,
+  APPROVED_AXIS_TITLE_LAYOUT,
+  APPROVED_ENDPOINT_TOP_SWEEP,
+  APPROVED_9_14_1_LAYOUT,
+  APPROVED_V10_CREDITS,
+  ...APPROVED_V10_DESIGN.map(({ approvals }) => approvals),
+];
+/** Exact style approvals; a later table wins on the same path. */
+const STYLE_APPROVALS = [
+  APPROVED_MAP_KEY_PLACEMENT,
+  APPROVED_B3_MAP_LAYOUT,
+  APPROVED_C7_ATTRIBUTION,
+  APPROVED_CATEGORICAL_Y_ORDER,
+  APPROVED_9_14_1_LAYOUT,
+  APPROVED_V10_CREDITS,
+  ...APPROVED_V10_DESIGN.map(({ approvals }) => approvals),
+];
+
+/** Style differences no allowlist, corpus rule or exact approval explains. */
+function unapprovedStyle(result: Result): StyleDiff[] {
+  const allowed = STYLE_ALLOWLIST[result.name]?.style ?? [];
+  const approvedStyle: Record<string, [unknown, unknown]> = Object.assign(
+    {},
+    ...STYLE_APPROVALS.map((table) => table[keyOf(result)]?.style),
+  );
+  return result.style.filter(
+    (diff) =>
+      !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
+      !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
+      !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
+      // Text annotations no longer resolve an unset opacity to 1 (#173);
+      // unset and 1 render identically.
+      !(/^annotations\.[^.]+\.opacity$/.test(diff.path) && diff.v8 === 1 && diff.v9 == null) &&
+      !additiveEndpointMetadata(diff) &&
+      !additiveBarListRowKey(diff, result.v9) &&
+      !pooledOtherSliceKey(diff, result.v9) &&
+      !additiveV8ScaffoldingMetadata(
+        diff,
+        result.v9,
+        (result.spec as { type?: string }).type === 'map',
+      ) &&
+      !sanctionedValueFontChange(diff, result.v9) &&
+      !sanctionedEndpointPrecisionChange(diff) &&
+      !Object.entries(approvedStyle).some(
+        ([path, pair]) => path === diff.path && pair[0] === diff.v8 && pair[1] === diff.v9,
+      ),
+  );
+}
+
+/** Geometry paths outside allowlisted categories that no exact approval explains. */
+function unapprovedGeometry(result: Result): Record<string, unknown> {
+  const allowed = new Set([
+    ...(GEOMETRY_ALLOWLIST[result.name]?.categories ?? []),
+    ...(STYLE_ALLOWLIST[result.name]?.geometry ?? []),
+  ]);
+  const approved = GEOMETRY_APPROVALS.map((table) => table[keyOf(result)]);
+  const unexpected: Record<string, unknown> = {};
+  for (const [category, delta] of Object.entries(result.geometry ?? {})) {
+    if (allowed.has(category as Category) || (!delta.maxAbs && !delta.structural)) continue;
+    const before = result.signature.geometry[category];
+    const after = result.v9!.geometry[category];
+    for (const path of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (before[path] === after[path]) continue;
+      const matches = approved.some((approval) => {
+        const pair = approval?.changes[category]?.[path];
+        return pair && pair[0] === before[path] && pair[1] === after[path];
+      });
+      if (!matches) {
+        unexpected[`${category}.${path}`] = { before: before[path], after: after[path] };
+      }
+    }
+  }
+  return unexpected;
+}
+
 const moved = (result: (typeof results)[number]) =>
   Object.values(result.geometry ?? {}).some((delta) => delta.maxAbs > 0 || delta.structural > 0);
 
@@ -1354,6 +1458,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_ENDPOINT_TOP_SWEEP),
       ...Object.entries(APPROVED_9_14_1_LAYOUT),
       ...Object.entries(APPROVED_V10_CREDITS),
+      ...APPROVED_V10_DESIGN.flatMap(({ approvals }) => Object.entries(approvals)),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       expect(result, key).toBeDefined();
@@ -1366,7 +1471,11 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           ).toBe(before);
           // #146/#151 arc fixes and later B3/C7 reservations can supersede an older path.
           // The new approval still guards the original v8 value and final v9 value.
+          // v10 design approvals supersede every older table on the same path.
           const latestPair =
+            APPROVED_V10_DESIGN.map(
+              ({ approvals }) => approvals[key]?.changes[category]?.[path],
+            ).find(Boolean) ??
             APPROVED_9_14_1_LAYOUT[key]?.changes[category]?.[path] ??
             APPROVED_V10_CREDITS[key]?.changes[category]?.[path] ??
             APPROVED_CATEGORICAL_Y_ORDER[key]?.changes[category]?.[path] ??
@@ -1383,6 +1492,53 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     }
   });
 
+  it('v10 design approvals follow the rule each one states', () => {
+    const pairs = ({ approvals }: DesignApproval) =>
+      Object.entries(approvals).flatMap(([key, approval]) => {
+        const result = results.find((result) => keyOf(result) === key)!;
+        const fields = flatten(result.v9!.style);
+        return Object.entries(approval.style).map(([path, [v8, final]]) => ({
+          key,
+          path,
+          v8,
+          final,
+          fields,
+        }));
+      });
+    const broken: string[] = [];
+    const check = (
+      ok: boolean,
+      { key, path, v8, final }: { key: string; path: string; v8: unknown; final: unknown },
+    ) => {
+      if (!ok) broken.push(`${key} ${path}: ${String(v8)} -> ${String(final)}`);
+    };
+    // Every corpus fixture renders on a light transparent canvas, knocked out to white.
+    for (const pair of pairs(APPROVED_V10_SERIES_STROKES)) {
+      const final = String(pair.final);
+      check(
+        adaptForLightLineStroke(final) === pair.v8 && contrastRatio(final, '#ffffff') >= 3,
+        pair,
+      );
+    }
+    for (const pair of pairs(APPROVED_V10_SANKEY_LINKS)) {
+      if (pair.path.endsWith('.fillOpacity')) {
+        const final = Number(pair.final);
+        check(
+          pair.v8 === 0.5 && final > 0.5 && final <= 1 && Math.round(final * 100) % 2 === 0,
+          pair,
+        );
+      } else check(pair.v8 === '#c9c9c9' && pair.final === pair.fields['theme.colors.axis'], pair);
+    }
+    for (const pair of pairs(APPROVED_V10_VALUE_LABEL_INK)) {
+      const mark = pair.path.replace(/\.label\.(style\.fill|connector\.stroke)$/, '');
+      const fill = String(pair.fields[`${mark}.fill`]);
+      const final = String(pair.final);
+      // Outside labels sit on the figure, inside labels on their bar.
+      check(contrastRatio(final, '#ffffff') >= 4.5 || contrastRatio(final, fill) >= 4.5, pair);
+    }
+    expect(broken).toEqual([]);
+  });
+
   it('map key corrections match exact before/after style values', () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_MAP_KEY_PLACEMENT),
@@ -1391,13 +1547,18 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
       ...Object.entries(APPROVED_9_14_1_LAYOUT),
       ...Object.entries(APPROVED_V10_CREDITS),
+      ...APPROVED_V10_DESIGN.flatMap(({ approvals }) => Object.entries(approvals)),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       const before = flatten(result.signature.style);
       const after = flatten(result.v9!.style);
       for (const [path, pair] of Object.entries(approval.style)) {
-        expect(before[path]).toBe(pair[0]);
-        expect(after[path]).toBe(pair[1]);
+        expect(before[path], `${key} before ${path}`).toBe(pair[0]);
+        // A v10 design approval supersedes an older final value on the same path.
+        const latest = APPROVED_V10_DESIGN.map(({ approvals }) => approvals[key]?.style[path]).find(
+          Boolean,
+        );
+        expect(after[path], `${key} after ${path}`).toBe((latest ?? pair)[1]);
         expect(pair[0]).not.toBe(pair[1]);
       }
     }
@@ -1435,80 +1596,10 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
         // This role was added after v8; keep every captured color compared below.
         const fields = flatten(result.v9?.style);
         expect(fields['theme.colors.muted']).toBe(fields['theme.isDark'] ? '#52525b' : '#d4d4d8');
-        const allowed = STYLE_ALLOWLIST[result.name]?.style ?? [];
-        expect(
-          result.style.filter(
-            (diff) =>
-              !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
-              !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
-              !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
-              // Text annotations no longer resolve an unset opacity to 1 (#173);
-              // unset and 1 render identically.
-              !(
-                /^annotations\.[^.]+\.opacity$/.test(diff.path) &&
-                diff.v8 === 1 &&
-                diff.v9 == null
-              ) &&
-              !additiveEndpointMetadata(diff) &&
-              !additiveBarListRowKey(diff, result.v9) &&
-              !pooledOtherSliceKey(diff, result.v9) &&
-              !additiveV8ScaffoldingMetadata(
-                diff,
-                result.v9,
-                (result.spec as { type?: string }).type === 'map',
-              ) &&
-              !sanctionedValueFontChange(diff, result.v9) &&
-              !sanctionedEndpointPrecisionChange(diff) &&
-              !Object.entries({
-                ...APPROVED_MAP_KEY_PLACEMENT[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_B3_MAP_LAYOUT[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_V10_CREDITS[`${result.name} @${result.width}`]?.style,
-              }).some(
-                ([path, pair]) => path === diff.path && pair[0] === diff.v8 && pair[1] === diff.v9,
-              ),
-          ),
-        ).toEqual([]);
+        expect(unapprovedStyle(result)).toEqual([]);
       });
       it('keeps v8 geometry outside D14-allowlisted categories', () => {
-        const allowed = new Set([
-          ...(GEOMETRY_ALLOWLIST[result.name]?.categories ?? []),
-          ...(STYLE_ALLOWLIST[result.name]?.geometry ?? []),
-        ]);
-        const approved = [
-          APPROVED_ARC_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`],
-          APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`],
-          APPROVED_B3_MAP_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_PRE_RFC_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_R14_SHARED_AXIS[`${result.name} @${result.width}`],
-          APPROVED_DUAL_AXIS_SHARED_PLOT[`${result.name} @${result.width}`],
-          APPROVED_RFC_B1_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_MAP_KEY_PLACEMENT[`${result.name} @${result.width}`],
-          APPROVED_AXIS_TITLE_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_ENDPOINT_TOP_SWEEP[`${result.name} @${result.width}`],
-          APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_V10_CREDITS[`${result.name} @${result.width}`],
-        ];
-        const unexpected: Record<string, unknown> = {};
-        for (const [category, delta] of Object.entries(result.geometry ?? {})) {
-          if (allowed.has(category as Category) || (!delta.maxAbs && !delta.structural)) continue;
-          const before = result.signature.geometry[category];
-          const after = result.v9!.geometry[category];
-          for (const path of new Set([...Object.keys(before), ...Object.keys(after)])) {
-            if (before[path] === after[path]) continue;
-            const matches = approved.some((approval) => {
-              const pair = approval?.changes[category]?.[path];
-              return pair && pair[0] === before[path] && pair[1] === after[path];
-            });
-            if (!matches) {
-              unexpected[`${category}.${path}`] = { before: before[path], after: after[path] };
-            }
-          }
-        }
-        expect(unexpected).toEqual({});
+        expect(unapprovedGeometry(result)).toEqual({});
       });
     });
   }

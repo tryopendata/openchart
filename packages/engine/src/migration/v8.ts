@@ -1,5 +1,10 @@
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
-import { encodePointerToken, legacyEditorial, resolveTheme } from '@opendata-ai/openchart-core';
+import {
+  adaptTheme,
+  encodePointerToken,
+  legacyEditorial,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import { buildPrimarySpec } from '../compile/layer';
 import { expandSpecSugar } from '../compile/spec-sugar';
 import { flattenLayers, normalizeSpec } from '../compiler/normalize';
@@ -113,6 +118,7 @@ export function migrateSpecV8<T>(
       replace(mark, 'render', undefined, `${path}/mark`, 'Use the renderer mount option.');
     const markType = typeof current.mark === 'string' ? current.mark : mark?.type;
     const encoding = node(current.encoding);
+    const effectiveEncodingOf = (key: string) => encoding?.[key] ?? node(inherited.encoding)?.[key];
     if (encoding) {
       for (const key of ['radius', 'shape', 'href', 'order']) {
         if (key in encoding)
@@ -252,6 +258,26 @@ export function migrateSpecV8<T>(
         );
       const isChart = current.mark !== undefined || Array.isArray(current.layer);
       const isLayer = Array.isArray(current.layer);
+      // v8 placed every bar and column value adaptively at 11px (bars) and 10px
+      // (columns) on rounded ends. An explicit adaptive placement keeps that model;
+      // the omitted default now chooses the ranking column and fitted column type.
+      // Facet panels never take either default, and an authored placement there
+      // reserves per-panel value lanes, so faceted bars keep the omission.
+      const valueLabels = current.labels ?? inherited.labels;
+      const faceted = ['facet', 'row', 'column'].some((key) => effectiveEncodingOf(key));
+      if (
+        markType === 'bar' &&
+        !isLayer &&
+        !faceted &&
+        valueLabels !== false &&
+        node(valueLabels)?.placement === undefined &&
+        node(valueLabels)?.density !== 'none'
+      )
+        rewrite(
+          'labels',
+          { ...node(valueLabels), placement: 'adaptive' },
+          'Preserve v8 adaptive bar and column value labels.',
+        );
       if (isChart && !isLayer && current.chromeLayout === undefined)
         rewrite('chromeLayout', 'subtract', 'Preserve the v8 fixed figure budget.');
       if (
@@ -321,7 +347,8 @@ export function migrateSpecV8<T>(
         for (const [key, value] of Object.entries(legacyEditorial.fonts!.sizes!)) {
           if (newSizes[key] === undefined) newSizes[key] = value;
         }
-        const legacyDark = resolveTheme(oldTheme).isDark;
+        const legacyTheme = resolveTheme(oldTheme);
+        const legacyDark = legacyTheme.isDark;
         const legacySurface = legacyDark ? '#0a0a0a' : '#ffffff';
         const newChrome = { ...chromeDefaults };
         for (const key of ['byline', 'source', 'footer']) {
@@ -366,6 +393,11 @@ export function migrateSpecV8<T>(
                     light: legacyDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.55)',
                     dark: 'rgba(255,255,255,0.45)',
                   },
+                  // v8 hatched missing regions with the theme's own neutral 300.
+                  mapNoDataHatch: {
+                    light: legacyTheme.colors.neutral[300],
+                    dark: adaptTheme(legacyTheme).colors.neutral[300],
+                  },
                 }
               : {}),
             ...authoredColors,
@@ -392,7 +424,7 @@ export function migrateSpecV8<T>(
                 ? ' Updated static map captions, neutral-class context geometry and occupied size-key placement have no legacy opt-out; their layout cannot be preserved.'
                 : '') +
               (hasCorrectedValueLabels(current) &&
-              resolveTheme(oldTheme).fonts.family !== 'system-ui, -apple-system, sans-serif'
+              legacyTheme.fonts.family !== 'system-ui, -apple-system, sans-serif'
                 ? ' Corrected value labels now follow the resolved theme font; their former system-font mismatch cannot be preserved independently.'
                 : ''),
           );
