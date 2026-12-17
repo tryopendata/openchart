@@ -168,6 +168,57 @@ describe('design contracts', () => {
     expect(ids.map((id) => id.persistent)).toEqual([true, true, false, false, false]);
     expect(new Set(ids.map((id) => id.observation)).size).toBe(5);
   });
+  it('judges the observation keys of a time spec within each period', () => {
+    const rows = [2000, 2001].flatMap((year) =>
+      ['North', 'South'].map((region, i) => ({ region, year, sales: 10 * (i + 1) + year - 2000 })),
+    );
+    const timed = (data: typeof rows | Array<Record<string, unknown>>, time = true) =>
+      ({
+        mark: 'point',
+        data,
+        encoding: {
+          key: { field: 'region', type: 'nominal' },
+          x: { field: 'year', type: 'quantitative' },
+          y: { field: 'sales', type: 'quantitative' },
+          ...(time ? { time: { field: 'year', type: 'temporal' } } : {}),
+        },
+      }) as ChartSpec;
+    const layout = compileChart(timed(rows, false), { width: 600, height: 400 });
+    const viewport = { width: 600, height: 400 };
+    const contrast: DesignDiagnostic = {
+      code: 'contrast.unknown-background',
+      path: '/theme/colors/background',
+      message:
+        'Contrast cannot be verified against a transparent background. Supply the host surface color for a check.',
+      origin: 'default',
+      status: 'uncheckable',
+      severity: 'info',
+      viewport,
+    };
+    const invalidKey: DesignDiagnostic = {
+      code: 'identity.invalid-key',
+      path: '/encoding/key',
+      message:
+        'Observation keys must be present and unique. Ambiguous selections cannot persist across revisions.',
+      origin: 'author',
+      status: 'failed',
+      severity: 'error',
+      viewport,
+    };
+    // Each region once per year.
+    expect(diagnoseChart(timed(rows), layout)).toEqual([contrast]);
+    // The same rows without time: every region appears twice.
+    expect(diagnoseChart(timed(rows, false), layout)).toEqual([invalidKey, contrast]);
+    // A region twice within one year, or a row without a region.
+    expect(diagnoseChart(timed([...rows, { ...rows[3], sales: 1 }]), layout)).toEqual([
+      invalidKey,
+      contrast,
+    ]);
+    expect(diagnoseChart(timed([...rows, { ...rows[3], region: null }]), layout)).toEqual([
+      invalidKey,
+      contrast,
+    ]);
+  });
   it('preserves pinned identity through sorting/filtering and announces deletion', () => {
     const id = resolveObservationIdentities(spec.data, 'id')[0];
     const state: ReaderSelection = {
