@@ -5,6 +5,9 @@
 import type { Annotation, LayoutStrategy, Rect } from '@opendata-ai/openchart-core';
 import { NORMALIZED_CHART_DEFAULTS } from '../../charts/__tests__/normalized-chart.test-support';
 import type { NormalizedChartSpec } from '../../compiler/types';
+import { computeScales } from '../../layout/scales';
+import { type AnnotationContext, computeAnnotations } from '../compute';
+import { heuristicMeasure } from '../geometry';
 
 /** The plot area every annotation suite lays out against, in px. */
 export const chartArea: Rect = { x: 50, y: 20, width: 500, height: 300 };
@@ -51,4 +54,23 @@ export function makeSpec(annotations: Annotation[]): NormalizedChartSpec {
     theme: {},
     labels: { density: 'auto', format: '', prefix: '' },
   };
+}
+
+/**
+ * Lays out the given annotations on the shared line chart with the desktop
+ * strategy, light mode, no obstacles and an SVG that ends at the plot edge.
+ */
+export function layoutAnnotations(annotations: Annotation[], ctx: Partial<AnnotationContext> = {}) {
+  const spec = makeSpec(annotations);
+  const scales = computeScales(spec, chartArea, spec.data);
+  return computeAnnotations(spec, {
+    scales,
+    chartArea,
+    strategy: fullStrategy,
+    isDark: false,
+    obstacles: [],
+    svg: { width: chartArea.x + chartArea.width, height: chartArea.y + chartArea.height },
+    measure: heuristicMeasure,
+    ...ctx,
+  });
 }

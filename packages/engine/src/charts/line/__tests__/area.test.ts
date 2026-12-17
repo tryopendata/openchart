@@ -1,3 +1,4 @@
+import type { ScaleLinear } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedChartSpec } from '../../../compiler/types';
 import { computeScales } from '../../../layout/scales';
@@ -109,6 +110,7 @@ describe('computeAreaMarks', () => {
 
     // All bottom points across all series should be at the same baseline.
     const baselines = new Set<number>();
+    expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
     for (const mark of marks) {
       for (const p of mark.bottomPoints) {
         baselines.add(p.y);
@@ -180,6 +182,7 @@ describe('computeAreaMarks', () => {
     const marks = computeAreaMarks(spec, scales, chartArea);
 
     expect(marks.length).toBeGreaterThan(0);
+    expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
     for (const mark of marks) {
       // A vertical gradient inside a stacked band reads as a value change
       // within the band, which is what the band's height already encodes.
@@ -195,6 +198,7 @@ describe('computeAreaMarks', () => {
     const marks = computeAreaMarks(spec, scales, chartArea, DARK_THEME);
 
     expect(marks.length).toBeGreaterThan(0);
+    expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
     for (const mark of marks) {
       expect(typeof mark.fill).toBe('string');
       expect(mark.fillOpacity).toBe(0.92);
@@ -208,6 +212,7 @@ describe('computeAreaMarks', () => {
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeAreaMarks(spec, scales, chartArea);
 
+    expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
     for (const mark of marks) {
       expect(mark.fill).toBe('#ff00ff');
       // Falls back to the historical 0.7 fillOpacity when user supplies flat color
@@ -251,6 +256,7 @@ describe('computeAreaMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeAreaMarks(spec, scales, chartArea);
 
+      expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
       for (const mark of marks) {
         for (let i = 1; i < mark.topPoints.length; i++) {
           expect(mark.topPoints[i].x).toBeGreaterThan(mark.topPoints[i - 1].x);
@@ -276,6 +282,7 @@ describe('computeAreaMarks', () => {
       const marks = computeAreaMarks(spec, scales, chartArea);
 
       expect(marks).toHaveLength(2);
+      expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
       for (const mark of marks) {
         for (let i = 1; i < mark.topPoints.length; i++) {
           expect(mark.topPoints[i].x).toBeGreaterThan(mark.topPoints[i - 1].x);
@@ -330,6 +337,7 @@ describe('computeAreaMarks', () => {
       const marks = computeAreaMarks(spec, scales, chartArea);
 
       expect(marks).toHaveLength(3);
+      expect(marks.map((m) => m.seriesKey)).toEqual(['A', 'B', 'C']);
       for (const mark of marks) {
         for (let i = 1; i < mark.topPoints.length; i++) {
           expect(mark.topPoints[i].x).toBeGreaterThan(mark.topPoints[i - 1].x);
@@ -360,18 +368,25 @@ describe('computeAreaMarks', () => {
   });
 
   it('stacked areas: each layer has different baselines', () => {
-    const spec = makeMultiSeriesSpec();
+    const spec: NormalizedChartSpec = {
+      ...makeMultiSeriesSpec(),
+      markType: 'area',
+      markDef: { type: 'area' },
+    };
     spec.encoding.y!.stack = 'zero';
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeAreaMarks(spec, scales, chartArea);
 
-    // First layer should start at y=0 baseline, second layer starts higher
-    if (marks.length >= 2) {
-      const firstBottom = marks[0].bottomPoints[0]?.y;
-      const secondBottom = marks[1].bottomPoints[0]?.y;
-      // They should be different (stacked offset)
-      expect(firstBottom).not.toBe(secondBottom);
-    }
+    // US sits on the zero baseline; UK starts where US ends and tops out at the sum.
+    const y = scales.y!.scale as ScaleLinear<number, number>;
+    const us = [10, 40, 30];
+    const uk = [15, 35, 45];
+    expect(
+      marks.map((m) => [m.seriesKey, m.bottomPoints.map((p) => p.y), m.topPoints.map((p) => p.y)]),
+    ).toEqual([
+      ['US', us.map(() => y(0)), us.map((v) => y(v))],
+      ['UK', us.map((v) => y(v)), us.map((v, i) => y(v + uk[i]))],
+    ]);
   });
 
   it('stacked areas: y-domain covers the stacked sum, not individual max', () => {
@@ -410,6 +425,7 @@ describe('computeAreaMarks', () => {
     // clipped beyond it. With a proper stacked domain the y-scale covers
     // 0..300 (niced), so all pixel positions stay within bounds.
     const lastLayer = marks[marks.length - 1];
+    expect(lastLayer.topPoints).toHaveLength(2);
     for (const pt of lastLayer.topPoints) {
       expect(pt.y).toBeGreaterThanOrEqual(chartArea.y);
       expect(pt.y).toBeLessThanOrEqual(chartArea.y + chartArea.height);

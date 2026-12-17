@@ -1,4 +1,5 @@
 /** computeAnnotations: text annotation anchors, offsets, connectors, ordering and breakpoints. */
+import type { ScaleLinear, ScaleTime } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import { computeScales } from '../../layout/scales';
 import { computeAnnotations } from '../compute';
@@ -69,9 +70,18 @@ describe('computeAnnotations', () => {
         measure: annotationMeasureForTest,
       });
 
-      expect(annotations[0].label!.connector).toBeDefined();
-      expect(annotations[0].label!.connector!.from).toBeDefined();
-      expect(annotations[0].label!.connector!.to).toBeDefined();
+      const px = (scales.x!.scale as ScaleTime<number, number>)(new Date('2020-01-01'));
+      const py = (scales.y!.scale as ScaleLinear<number, number>)(20);
+      const { bounds, label } = annotations[0];
+      const { from, to, endpoint, style, arrow } = label!.connector!;
+      expect([style, arrow, endpoint]).toEqual(['straight', false, { x: px, y: py }]);
+      // The leader leaves below the label block and runs straight at the point,
+      // stopping short of it.
+      expect(from.y).toBeGreaterThan(bounds!.y + bounds!.height);
+      expect(to.y).toBeGreaterThan(from.y);
+      expect(to.y).toBeLessThan(py);
+      const cross = (to.x - from.x) * (py - from.y) - (to.y - from.y) * (px - from.x);
+      expect(cross).toBeCloseTo(0, 6);
     });
 
     it('returns null for text annotation with invalid data value', () => {
@@ -467,48 +477,6 @@ describe('computeAnnotations', () => {
   });
 
   describe('text annotation connector', () => {
-    it('connector is present by default once the label clears the data point', () => {
-      const spec = makeSpec([
-        {
-          type: 'text',
-          x: '2020-01-01',
-          y: 20,
-          text: 'Has connector',
-          offset: { dx: 0, dy: -60 },
-        },
-      ]);
-      const scales = computeScales(spec, chartArea, spec.data);
-      const annotations = computeAnnotations(spec, {
-        scales: scales,
-        chartArea: chartArea,
-        strategy: fullStrategy,
-        isDark: false,
-        obstacles: [],
-        svg: { width: chartArea.x + chartArea.width, height: chartArea.y + chartArea.height },
-        measure: annotationMeasureForTest,
-      });
-
-      expect(annotations[0].label!.connector).toBeDefined();
-    });
-
-    it('connector can be disabled', () => {
-      const spec = makeSpec([
-        { type: 'text', x: '2020-01-01', y: 20, text: 'No connector', connector: false },
-      ]);
-      const scales = computeScales(spec, chartArea, spec.data);
-      const annotations = computeAnnotations(spec, {
-        scales: scales,
-        chartArea: chartArea,
-        strategy: fullStrategy,
-        isDark: false,
-        obstacles: [],
-        svg: { width: chartArea.x + chartArea.width, height: chartArea.y + chartArea.height },
-        measure: annotationMeasureForTest,
-      });
-
-      expect(annotations[0].label!.connector).toBeUndefined();
-    });
-
     it('connector "to" stops short of the endpoint marker', () => {
       const spec = makeSpec([
         {

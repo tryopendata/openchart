@@ -5,7 +5,7 @@ import { computeScales } from '../../layout/scales';
 import { computeAnnotations } from '../compute';
 import { MIN_CONNECTOR_LENGTH } from '../constants';
 import { heuristicMeasure as annotationMeasureForTest } from '../geometry';
-import { chartArea, fullStrategy, makeSpec } from './annotations.test-support';
+import { chartArea, fullStrategy, layoutAnnotations, makeSpec } from './annotations.test-support';
 
 describe('text annotation: connector suppression', () => {
   // A label pulled back toward its point leaves no room for a leader: the
@@ -278,21 +278,26 @@ describe('text annotation: connector config', () => {
   });
 
   it('connector: false disables connector entirely', () => {
-    const spec = makeSpec([
-      { type: 'text', x: '2020-01-01', y: 20, text: 'No connector', connector: false },
-    ]);
-    const scales = computeScales(spec, chartArea, spec.data);
-    const annotations = computeAnnotations(spec, {
-      scales: scales,
-      chartArea: chartArea,
-      strategy: fullStrategy,
-      isDark: false,
-      obstacles: [],
-      svg: { width: chartArea.x + chartArea.width, height: chartArea.y + chartArea.height },
-      measure: annotationMeasureForTest,
-    });
+    // Far enough from the point that the default straight leader is drawn.
+    const note = {
+      type: 'text',
+      x: '2020-01-01',
+      y: 20,
+      text: 'No connector',
+      offset: { dx: 0, dy: -60 },
+    } as const;
+    const [drawn] = layoutAnnotations([note]);
+    const [bare] = layoutAnnotations([{ ...note, connector: false }]);
 
-    expect(annotations[0].label!.connector).toBeUndefined();
+    expect(drawn.label!.connector).toMatchObject({ style: 'straight', arrow: false });
+    expect(drawn.dot).toBeDefined();
+    expect(bare.label!.connector).toBeUndefined();
+    expect(bare.dot).toBeUndefined();
+    expect([bare.label!.text, bare.label!.x, bare.label!.y]).toEqual([
+      drawn.label!.text,
+      drawn.label!.x,
+      drawn.label!.y,
+    ]);
   });
 
   it('drop-line string connector always has arrow: false', () => {

@@ -1,7 +1,8 @@
-import type { LineMark, PointMark } from '@opendata-ai/openchart-core';
+import type { DataRow, LineMark, PointMark } from '@opendata-ai/openchart-core';
+import type { ScaleLinear, ScaleTime } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedChartSpec } from '../../../compiler/types';
-import { computeScales } from '../../../layout/scales';
+import { computeScales, type ResolvedScales } from '../../../layout/scales';
 import { computeAreaMarks } from '../area';
 import { computeLineMarks } from '../compute';
 import {
@@ -16,6 +17,13 @@ import {
 // Line mark computation tests
 // ---------------------------------------------------------------------------
 
+/** Pixel position of a `{ date, value }` row on the line chart's scales. */
+function positionOf(scales: ResolvedScales) {
+  const x = scales.x!.scale as ScaleTime<number, number>;
+  const y = scales.y!.scale as ScaleLinear<number, number>;
+  return (row: DataRow) => ({ x: x(new Date(row.date as string)), y: y(row.value as number) });
+}
+
 describe('computeLineMarks', () => {
   describe('single series', () => {
     it('produces one LineMark and PointMarks for each data point', () => {
@@ -23,11 +31,14 @@ describe('computeLineMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
-      const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-      const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-
-      expect(lineMarks).toHaveLength(1);
-      expect(pointMarks).toHaveLength(3);
+      const at = positionOf(scales);
+      const line = spec.data.map((row) => at(row));
+      expect(
+        marks.map((m) => (m.type === 'line' ? [m.type, m.points] : [m.type, m.key, m.cx, m.cy])),
+      ).toEqual([
+        ['line', line.map((p, i) => ({ ...p, row: spec.data[i] }))],
+        ...spec.data.map((row, i) => ['point', row.date, line[i].x, line[i].y]),
+      ]);
     });
 
     it('line mark has correct number of points', () => {
@@ -45,6 +56,7 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMark = marks.find((m): m is LineMark => m.type === 'line')!;
+      expect(lineMark.points).toHaveLength(spec.data.length);
       for (const point of lineMark.points) {
         expect(point.x).toBeGreaterThanOrEqual(chartArea.x);
         expect(point.x).toBeLessThanOrEqual(chartArea.x + chartArea.width);
@@ -69,9 +81,7 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-      for (const pm of pointMarks) {
-        expect(pm.fillOpacity).toBe(1);
-      }
+      expect(pointMarks.map((pm) => pm.fillOpacity)).toEqual([1, 1, 1]);
     });
   });
 
@@ -81,8 +91,20 @@ describe('computeLineMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
+      const at = positionOf(scales);
+      const series = (country: string) => {
+        const rows = spec.data.filter((row) => row.country === country);
+        return [
+          country,
+          `${country}: line with 3 data points`,
+          rows.map((row) => ({ ...at(row), row })),
+        ];
+      };
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-      expect(lineMarks).toHaveLength(2);
+      expect(lineMarks.map((m) => [m.seriesKey, m.aria.label, m.points])).toEqual([
+        series('US'),
+        series('UK'),
+      ]);
     });
 
     it('each series has a distinct seriesKey', () => {
@@ -91,9 +113,10 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-      const keys = lineMarks.map((m) => m.seriesKey);
-      expect(keys).toContain('US');
-      expect(keys).toContain('UK');
+      expect(lineMarks.map((m) => [m.key, m.seriesKey])).toEqual([
+        ['US', 'US'],
+        ['UK', 'UK'],
+      ]);
     });
 
     it('each series has different stroke colors', () => {
@@ -102,6 +125,7 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
+      expect(lineMarks).toHaveLength(2);
       expect(lineMarks[0].stroke).not.toBe(lineMarks[1].stroke);
     });
 
@@ -110,9 +134,21 @@ describe('computeLineMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
+      const at = positionOf(scales);
       const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-      // 3 points per series * 2 series = 6
-      expect(pointMarks).toHaveLength(6);
+      // Each series' points follow its line, keyed by series and date.
+      expect(pointMarks.map((m) => [m.key, m.cx, m.cy, m.aria.label])).toEqual(
+        ['US', 'UK'].flatMap((country) =>
+          spec.data
+            .filter((row) => row.country === country)
+            .map((row) => [
+              `${country}|${row.date}`,
+              at(row).x,
+              at(row).y,
+              `Data point: date=${row.date}, value=${row.value}`,
+            ]),
+        ),
+      );
     });
   });
 
@@ -215,6 +251,10 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
+      expect(lineMarks.map((lm) => [lm.seriesKey, lm.points.length])).toEqual([
+        ['US', 3],
+        ['UK', 3],
+      ]);
       for (const lm of lineMarks) {
         for (let i = 1; i < lm.points.length; i++) {
           expect(lm.points[i].x).toBeGreaterThan(lm.points[i - 1].x);
@@ -397,10 +437,9 @@ describe('seriesStyles', () => {
       (m): m is PointMark => m.type === 'point' && m.data.country === 'US',
     );
 
-    // UK points should have r=0 (hidden)
-    expect(ukPoints.every((p) => p.r === 0)).toBe(true);
-    // US points should still have default radius
-    expect(usPoints.every((p) => p.r > 0)).toBe(true);
+    // UK points are hidden; US points keep the default radius.
+    expect(ukPoints.map((p) => p.r)).toEqual([0, 0, 0]);
+    expect(usPoints.map((p) => p.r)).toEqual([3, 3, 3]);
   });
 
   it('overrides strokeWidth for a series', () => {
@@ -446,7 +485,7 @@ describe('seriesStyles', () => {
     const ukPoints = marks.filter(
       (m): m is PointMark => m.type === 'point' && m.data.country === 'UK',
     );
-    expect(ukPoints.every((p) => p.r === 0)).toBe(true);
+    expect(ukPoints.map((p) => p.r)).toEqual([0, 0, 0]);
   });
 
   it('does not apply styles when seriesStyles is empty', () => {
@@ -456,11 +495,17 @@ describe('seriesStyles', () => {
     const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
     const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-    for (const line of lineMarks) {
-      expect(line.strokeDasharray).toBeUndefined();
-      expect(line.opacity).toBeUndefined();
-      expect(line.strokeWidth).toBe(2);
-    }
+    expect(
+      lineMarks.map((line) => [
+        line.seriesKey,
+        line.strokeDasharray,
+        line.opacity,
+        line.strokeWidth,
+      ]),
+    ).toEqual([
+      ['US', undefined, undefined, 2],
+      ['UK', undefined, undefined, 2],
+    ]);
   });
 });
 
@@ -510,9 +555,8 @@ describe('sequential color encoding', () => {
     const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
     const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-    expect(pointMarks).toHaveLength(3);
-    // Points should be visible (r > 0)
-    expect(pointMarks.every((p) => p.r > 0)).toBe(true);
+    // Visible at the default radius.
+    expect(pointMarks.map((p) => p.r)).toEqual([3, 3, 3]);
   });
 
   it('assigns different colors to points based on data value', () => {
@@ -538,11 +582,9 @@ describe('sequential color encoding', () => {
     // Should not throw
     const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
     const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-    // All points should have a valid fill color (string)
-    for (const p of pointMarks) {
-      expect(typeof p.fill).toBe('string');
-      expect(p.fill.length).toBeGreaterThan(0);
-    }
+    // The unmeasured row draws no point; the measured ones keep a color.
+    expect(pointMarks.map((p) => p.data.date)).toEqual(['2020-01-01', '2022-01-01']);
+    for (const p of pointMarks) expect(p.fill).toMatch(/^#[0-9a-f]{6}$|^rgb/);
   });
 });
 
@@ -571,9 +613,10 @@ describe('line and area numeric observations', () => {
     expect(marks.filter((mark) => mark.type === 'line')).toHaveLength(0);
     const points = marks.filter((mark): mark is PointMark => mark.type === 'point');
     expect(points.map((point) => point.data.x)).toEqual([0, 2]);
-    expect(points.every((point) => Number.isFinite(point.cx) && Number.isFinite(point.cy))).toBe(
+    expect(points.map((point) => [point.cx, point.cy].every(Number.isFinite))).toEqual([
       true,
-    );
+      true,
+    ]);
     const areas = computeAreaMarks(
       { ...spec, markType: 'area', markDef: { type: 'area' } },
       scales,
