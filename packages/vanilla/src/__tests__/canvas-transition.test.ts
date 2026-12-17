@@ -10,7 +10,7 @@
  * exact elapsed time with no timing slop.
  */
 
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, PointMark } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
@@ -137,6 +137,76 @@ function lastFrameCenters(): string[] {
     .map((c) => `${(c.args[0] as number).toFixed(2)},${(c.args[1] as number).toFixed(2)}`);
 }
 
+type Center = [x: number, y: number];
+
+/**
+ * The circles on screen after the last paint, split by the pass that closed
+ * them. `filled` lists exit ghosts first, then live points; `stroked` lists only
+ * live points (ghosts are never ringed), in the layer's mark order.
+ */
+function lastFrame(): { filled: Center[]; stroked: Center[] } {
+  let start = 0;
+  for (let i = 0; i < stub.calls.length; i++) {
+    if (stub.calls[i].method === 'clearRect') start = i;
+  }
+  const filled: Center[] = [];
+  const stroked: Center[] = [];
+  let pending: Center[] = [];
+  for (const call of stub.calls.slice(start)) {
+    if (call.method === 'arc') pending.push([call.args[0] as number, call.args[1] as number]);
+    else if (call.method === 'fill' || call.method === 'stroke') {
+      (call.method === 'fill' ? filled : stroked).push(...pending);
+      pending = [];
+    }
+  }
+  return { filled, stroked };
+}
+
+/** Keys of the point marks the chart currently lays out, in paint order. */
+function pointKeys(layout: { marks: readonly { type: string }[] }): string[] {
+  return layout.marks.filter((m): m is PointMark => m.type === 'point').map((m) => m.key as string);
+}
+
+/** Where a fresh mount of `spec` paints each point, by key: the independent oracle. */
+function freshCenters(spec: ChartSpec): Map<string, Center> {
+  const fresh = mountCanvas(spec);
+  const keys = pointKeys(fresh.chart.layout);
+  const { stroked } = lastFrame();
+  fresh.chart.destroy();
+  expect(stroked).toHaveLength(keys.length);
+  return new Map(keys.map((key, i) => [key, stroked[i]]));
+}
+
+/**
+ * Assert every painted survivor sits on the straight line from its `from` to
+ * its `to` center at one shared progress strictly between the ends, and return
+ * that progress. A stale frame (progress 0), a snapped one (1) or a point that
+ * drifted off its path all fail.
+ */
+function expectPartway(
+  painted: Center[],
+  keys: string[],
+  from: Map<string, Center>,
+  to: Map<string, Center>,
+): number {
+  expect(painted).toHaveLength(keys.length);
+  const [k0] = keys;
+  const progress = (painted[0][1] - from.get(k0)![1]) / (to.get(k0)![1] - from.get(k0)![1]);
+  expect(progress).toBeGreaterThan(0.01);
+  expect(progress).toBeLessThan(0.99);
+  const off = keys.filter((key, i) => {
+    const [fx, fy] = from.get(key)!;
+    const [tx, ty] = to.get(key)!;
+    const [px, py] = painted[i];
+    return (
+      Math.abs(px - (fx + (tx - fx) * progress)) > 1e-3 ||
+      Math.abs(py - (fy + (ty - fy) * progress)) > 1e-3
+    );
+  });
+  expect(off).toEqual([]);
+  return progress;
+}
+
 function mountCanvas(spec: ChartSpec) {
   const container = createContainer(600, 400);
   const chart = createChart(container, spec, { width: 600, height: 400 });
@@ -152,13 +222,6 @@ function mountCanvas(spec: ChartSpec) {
 vi.setConfig({ testTimeout: 20_000 });
 
 describe('canvas keyed morph', () => {
-  it('runs a transition for a 4,341-point keyed update', () => {
-    const { chart } = mountCanvas(scatter(IDS_2019, 0));
-    const handle = chart.beginManualUpdate(scatter(IDS_2025, 33));
-    expect(handle).not.toBeNull();
-    chart.destroy();
-  });
-
   it('paints the rewound from-state synchronously, before the first step', () => {
     // render() already rebuilt the canvas at the DESTINATION geometry, so the
     // bitmap shows the final state until something repaints the rewound
@@ -288,23 +351,55 @@ describe('canvas keyed morph', () => {
 });
 
 describe('canvas transition gating', () => {
-  it('runs above the SVG cap without any maxMarks override', () => {
+  it('runs a 4,341-point keyed update above the SVG cap without any maxMarks override', () => {
+    // The gate has to admit the update, and the canvas has to actually paint it
+    // mid-flight: every survivor partway along its own path.
+    const from = freshCenters(scatter(IDS_2019, 0));
+    const to = freshCenters(scatter(IDS_2025, 33));
+
     const { chart } = mountCanvas(scatter(IDS_2019, 0));
-    expect(chart.beginManualUpdate(scatter(IDS_2025, 33))).not.toBeNull();
+    const handle = chart.beginManualUpdate(scatter(IDS_2025, 33));
+    expect(handle).not.toBeNull();
+
+    // t=250: the exit ghosts have faded and the enters wait for their delay, so
+    // both passes draw exactly the survivors, in the destination's mark order.
+    stub.calls.length = 0;
+    handle!.step(250);
+    const survivors = pointKeys(chart.layout).filter((key) => from.has(key));
+    expect(survivors).toHaveLength(4098);
+    const { filled, stroked } = lastFrame();
+    expectPartway(stroked, survivors, from, to);
+    expect(filled).toEqual(stroked);
+
     chart.destroy();
   });
 
   it('falls back to an instant swap past the canvas cap', () => {
     const big = range(0, 20_002);
+    const destination = [...freshCenters(scatter(big, 33)).values()];
+
     const { chart } = mountCanvas(scatter(big, 0));
+    stub.calls.length = 0;
     expect(chart.beginManualUpdate(scatter(big, 33))).toBeNull();
+
+    // No tween: the swap already painted the destination, and frames change nothing.
+    expect(lastFrame().stroked).toEqual(destination);
+    pumpRaf(250);
+    expect(lastFrame().stroked).toEqual(destination);
     chart.destroy();
   });
 
   it('honors an explicit maxMarks above the canvas cap', () => {
     const big = range(0, 20_002);
     const { chart } = mountCanvas(scatter(big, 0, { maxMarks: 30_000 }));
+    const before = lastFrame().stroked;
+    expect(before).toHaveLength(big.length);
+
+    // Every point survives, so the rewound from-state repaints the prior frame
+    // exactly, in place of the destination render() just drew.
+    stub.calls.length = 0;
     expect(chart.beginManualUpdate(scatter(big, 33, { maxMarks: 30_000 }))).not.toBeNull();
+    expect(lastFrame().stroked).toEqual(before);
     chart.destroy();
   });
 
@@ -350,27 +445,50 @@ describe('canvas transition gating', () => {
       addEventListener() {},
       removeEventListener() {},
     }));
+    const destination = [...freshCenters(scatter(IDS_2025, 33)).values()];
+
     const { chart } = mountCanvas(scatter(IDS_2019, 0));
+    stub.calls.length = 0;
     expect(chart.beginManualUpdate(scatter(IDS_2025, 33))).toBeNull();
+
+    // Reduced motion still gets the new data, painted at once and left alone.
+    expect(lastFrame().stroked).toEqual(destination);
+    pumpRaf(250);
+    expect(lastFrame().stroked).toEqual(destination);
     chart.destroy();
   });
 });
 
 describe('canvas transition interruption', () => {
   it('retargets a second update from the interrupted positions', () => {
+    const start = freshCenters(scatter(IDS_2019, 0));
+    const firstTarget = freshCenters(scatter(IDS_2025, 33));
+    const finalTarget = [...freshCenters(scatter(IDS_2025, 66)).values()];
+
     const { chart } = mountCanvas(scatter(IDS_2019, 0));
 
-    // Start an auto (rAF) transition and let it run partway.
+    // Start an auto (rAF) transition and let it run partway. At 300ms the
+    // survivors are moving and the entering campuses are still held back.
     chart.update(scatter(IDS_2025, 33));
     pumpRaf(0);
-    pumpRaf(200);
+    pumpRaf(300);
+    const survivors = pointKeys(chart.layout).filter((key) => start.has(key));
+    const interrupted = lastFrame().stroked;
+    expectPartway(interrupted, survivors, start, firstTarget);
 
-    // Interrupt. The second update must produce a live handle -- a snapshot
-    // that failed to key against the canvas arrays would leave nothing to
-    // retarget, and this is where that shows up.
+    // Interrupt. The rewound frame resumes each survivor from where the canvas
+    // last drew it, not from either end of the first update.
+    stub.calls.length = 0;
     const handle = chart.beginManualUpdate(scatter(IDS_2025, 66));
     expect(handle).not.toBeNull();
+    const rewound = lastFrame().stroked;
+    const resumed = new Map(pointKeys(chart.layout).map((key, i) => [key, rewound[i]]));
+    expect(survivors.map((key) => resumed.get(key))).toEqual(interrupted);
+
+    // And it lands on the second destination, not the first.
+    stub.calls.length = 0;
     handle!.step(5000);
+    expect(lastFrame().stroked).toEqual(finalTarget);
     chart.destroy();
   });
 

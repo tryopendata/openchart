@@ -79,7 +79,7 @@ describe('selection events', () => {
   describe('deletion via keyboard', () => {
     it('Delete key fires onEdit({ type: "delete" }) when an element is selected', () => {
       const onSelect = vi.fn();
-      const onEdit = vi.fn();
+      const onEdit = vi.fn<(transaction: EditTransaction) => void>();
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
@@ -88,35 +88,31 @@ describe('selection events', () => {
       simulateClick(titleEl);
       simulateKeyDown(getSvg(container), 'Delete');
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.op === 'remove')).toBe(true);
-
-      expect(edit.ops[0].path).toMatch(/^\/chrome\//);
+      expect(onEdit.mock.calls).toEqual([[{ ops: [{ op: 'remove', path: '/chrome/title' }] }]]);
 
       chart.destroy();
     });
 
     it('Backspace key fires onEdit({ type: "delete" }) when an element is selected', () => {
       const onSelect = vi.fn();
-      const onEdit = vi.fn();
+      const onEdit = vi.fn<(transaction: EditTransaction) => void>();
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
-      const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) throw new Error('titleEl did not render');
+      // The subtitle, so the removal has to follow the selection rather than
+      // landing on the first chrome entry.
+      const subtitleEl = container.querySelector('[data-chrome-key="subtitle"]');
+      if (!subtitleEl) throw new Error('subtitleEl did not render');
 
-      simulateClick(titleEl);
+      simulateClick(subtitleEl);
       simulateKeyDown(getSvg(container), 'Backspace');
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.op === 'remove')).toBe(true);
+      expect(onEdit.mock.calls).toEqual([[{ ops: [{ op: 'remove', path: '/chrome/subtitle' }] }]]);
 
       chart.destroy();
     });
 
     it('Delete key does nothing when no element is selected', () => {
-      const onEdit = vi.fn();
+      const onEdit = vi.fn<(transaction: EditTransaction) => void>();
       const chart = createChart(container, selectionSpec, { onSelect: vi.fn(), onEdit });
 
       simulateKeyDown(getSvg(container), 'Delete');
@@ -128,11 +124,7 @@ describe('selection events', () => {
       if (!titleEl) throw new Error('titleEl did not render');
       simulateClick(titleEl);
       simulateKeyDown(getSvg(container), 'Delete');
-      expect(
-        onEdit.mock.calls.map(([edit]: [EditTransaction]) =>
-          edit.ops.map((op) => [op.op, op.path]),
-        ),
-      ).toEqual([[['remove', '/chrome/title']]]);
+      expect(onEdit.mock.calls).toEqual([[{ ops: [{ op: 'remove', path: '/chrome/title' }] }]]);
 
       chart.destroy();
     });

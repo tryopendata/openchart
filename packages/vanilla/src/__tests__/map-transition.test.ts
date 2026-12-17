@@ -267,20 +267,23 @@ describe('runMapFillTransition', () => {
     pumpRaf(0);
     pumpRaf(50);
 
+    const mid = featureAt(svg, 0).getAttribute('fill');
+    expect(mid).toMatch(/^rgb\(/);
+    expect(mid).not.toBe('rgb(255, 0, 0)');
     const midFills = captureMapSnapshot(svg).fills;
     first.cancel();
 
     // Simulate the re-render assigning a new target color.
     featureAt(svg, 0).setAttribute('fill', '#00ff00');
 
-    expect(() => {
-      runMapFillTransition(
-        svg,
-        { fills: midFills, points: new Map() },
-        { update: { duration: 100 } },
-      );
-      runToCompletion();
-    }).not.toThrow();
+    runMapFillTransition(
+      svg,
+      { fills: midFills, points: new Map() },
+      { update: { duration: 100 } },
+    );
+    // The second tween starts from the colour on screen, not the old target.
+    expect(featureAt(svg, 0).getAttribute('fill')).toBe(mid);
+    runToCompletion();
 
     expect(featureAt(svg, 0).getAttribute('fill')).toBe('#00ff00');
   });
@@ -318,14 +321,15 @@ describe('runMapFillTransition', () => {
       ['back\\slash', '#ff0000'],
     ]);
 
-    expect(() => {
-      runMapFillTransition(
-        svg,
-        { fills: prevFills, points: new Map() },
-        { update: { duration: 100 } },
-      );
-      runToCompletion();
-    }).not.toThrow();
+    runMapFillTransition(
+      svg,
+      { fills: prevFills, points: new Map() },
+      { update: { duration: 100 } },
+    );
+    // Both keys matched their previous colour, so both start from it.
+    expect(featureAt(svg, 0).getAttribute('fill')).toBe('rgb(255, 0, 0)');
+    expect(featureAt(svg, 1).getAttribute('fill')).toBe('rgb(255, 0, 0)');
+    runToCompletion();
 
     expect(featureAt(svg, 0).getAttribute('fill')).toBe('#0000ff');
     expect(featureAt(svg, 1).getAttribute('fill')).toBe('#00ff00');
