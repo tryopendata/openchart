@@ -37,7 +37,7 @@ export function validateLocale(spec: Record<string, unknown>, errors: Validation
 }
 
 /** Warn about unsupported effective locale tags; formatting falls back to en-US. */
-export function localeWarnings(locale: unknown): string[] {
+export function localeWarnings(locale: unknown, fallback = 'en-US'): string[] {
   if (locale === undefined) return [];
   if (typeof locale !== 'string') {
     const received =
@@ -49,7 +49,7 @@ export function localeWarnings(locale: unknown): string[] {
             ? 'a function'
             : String(locale);
     return [
-      `${INVALID_LOCALE_TYPE} locale must be a string such as "de-DE"; received ${received}. Using en-US.`,
+      `${INVALID_LOCALE_TYPE} locale must be a string such as "de-DE"; received ${received}. Using ${fallback}.`,
     ];
   }
   if (matchLocale(locale)) return [];

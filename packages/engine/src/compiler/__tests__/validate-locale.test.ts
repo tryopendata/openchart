@@ -52,6 +52,25 @@ describe('locale warnings', () => {
     ]);
   });
 
+  it('names the inherited locale in the legacy warning after an invalid override', () => {
+    const warnings: string[] = [];
+    const chart = compileChart(
+      { ...spec, theme: { locale: 'de-DE' } },
+      {
+        width: 600,
+        height: 400,
+        theme: JSON.parse('{"locale":42}'),
+        onWarn: (message) => warnings.push(message),
+      },
+    );
+    expect({ locale: chart.theme.locale, warnings }).toEqual({
+      locale: 'de-DE',
+      warnings: [
+        '[INVALID_LOCALE_TYPE] locale must be a string such as "de-DE"; received 42. Using de-DE.',
+      ],
+    });
+  });
+
   it('warns once for an unsupported root locale across two layer leaves', () => {
     const warnings: string[] = [];
     const chart = compileLayer(

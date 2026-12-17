@@ -6,6 +6,10 @@
  * only, with easing values rebuilt from their curves, so lookups never bundle
  * the catalog's documentation.
  *
+ * The theme role registry (theme-role-catalog.ts) produces two more files:
+ * the compact host role table (host-roles.generated.ts) and the reference
+ * table in docs/theme-roles.md.
+ *
  * Run with bun (imports TS source directly, no build needed):
  *   bun scripts/generate-css-tokens.mjs
  *
@@ -13,7 +17,7 @@
  * fresh generation (used by CI to guarantee CSS tokens never drift).
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +32,7 @@ const { CSS_TOKENS, CSS_TOKEN_ROOT_SELECTORS } = await import(
 const { CURVE_NAMES, curveToCSSLinear } = await import(
   join(repoRoot, 'packages', 'core', 'src', 'motion', 'curves.ts')
 );
+const { THEME_ROLES } = await import(join(stylesDir, 'theme-role-catalog.ts'));
 
 // The stylesheets still name token-definitions.ts, the public module that
 // re-exports the catalog, so their bytes stay unchanged.
@@ -217,35 +222,174 @@ ${entries.join('\n')}
 `;
 }
 
-function main() {
-  const check = process.argv.includes('--check');
-  let drifted = false;
+/** Source line shared by the files generated from the role registry. */
+const ROLE_SOURCE = 'Source: packages/core/src/styles/theme-role-catalog.ts. Regenerate: bun run generate:tokens';
 
-  const files = [
-    ['tokens.css', generateTokensCss()],
-    ['dark.css', generateDarkCss()],
-    ['token-defaults.generated.ts', generateRuntimeDefaults()],
-  ];
-
-  for (const [filename, content] of files) {
-    const outPath = join(stylesDir, filename);
-
-    if (check) {
-      const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : '';
-      if (current !== content) {
-        drifted = true;
-        console.error(
-          `CSS token drift: ${filename} is out of date. Run: bun run generate:tokens`,
-        );
-      }
-    } else {
-      writeFileSync(outPath, content);
-      console.log(`Wrote ${filename} (${content.length} bytes)`);
-    }
-  }
-
-  if (check && drifted) process.exit(1);
-  if (check) console.log('CSS tokens are up to date.');
+/** A TypeScript literal for a path segment or bound. */
+function literal(value) {
+  return typeof value === 'number' ? String(value) : quote(value);
 }
 
-main();
+function generateHostRoles() {
+  const rows = THEME_ROLES.filter((role) => role.role === 'shared').map(({ name, kind, path, bounds }) => {
+    const fields = [`kind: ${quote(kind)}`, `path: [${path.map(literal).join(', ')}]`];
+    if (bounds) fields.push(`min: ${bounds.min}`, `max: ${bounds.max}`);
+    return `  ${quote(name)}: { ${fields.join(', ')} },`;
+  });
+  return `/* GENERATED FILE — do not edit. ${ROLE_SOURCE} */
+
+import type { HostRole } from './host-roles';
+
+/**
+ * Shared theme roles a host snapshot may supply, keyed by public CSS name in
+ * registry order: canonical typed path, value kind and inclusive bounds.
+ */
+// biome-ignore format: generated, one role per line
+export const HOST_ROLES = {
+${rows.join('\n')}
+} as const satisfies Record<string, HostRole>;
+`;
+}
+
+/**
+ * The default theme in both modes, for the role table's typed defaults. The
+ * theme modules read token-defaults.generated.ts, so they load only once that
+ * file is current.
+ */
+async function loadDefaultThemes() {
+  const theme = join(repoRoot, 'packages', 'core', 'src', 'theme');
+  const { resolveTheme } = await import(join(theme, 'resolve.ts'));
+  const { adaptTheme } = await import(join(theme, 'dark-mode.ts'));
+  return { light: resolveTheme(), dark: adaptTheme(resolveTheme()) };
+}
+
+/** `colors.categorical[0]`, or a note for the reference surface's empty path. */
+function formatPath(path) {
+  if (!path) return '';
+  if (path.length === 0) return 'reference surface';
+  return path.map((segment, index) => (typeof segment === 'number' ? `[${segment}]` : index ? `.${segment}` : segment)).join('');
+}
+
+function valueAt(theme, path) {
+  return path?.reduce((node, segment) => node?.[segment], theme);
+}
+
+/** A table cell: code-formatted when asked, whitespace collapsed, pipes escaped. */
+function cell(text, code = false) {
+  if (text === undefined || text === '') return '';
+  const flat = String(text).replace(/\s+/g, ' ').trim().replaceAll('|', '\\|');
+  return code ? `\`${flat}\`` : flat;
+}
+
+function modes(light, dark) {
+  if (light === undefined) return '';
+  return light === dark || dark === undefined ? cell(light, true) : `${cell(light, true)} / ${cell(dark, true)}`;
+}
+
+function typedDefault(role, themes) {
+  const path = role.resolved ?? role.path;
+  if (!path) return '';
+  const unit = role.kind === 'length' ? 'px' : '';
+  const read = (theme) => {
+    const value = valueAt(theme, path);
+    return value === undefined ? undefined : `${value}${unit}`;
+  };
+  return modes(read(themes.light), read(themes.dark));
+}
+
+function sharedRow(role, css, themes) {
+  const bounds = role.bounds ? ` ${role.bounds.exclusiveMin ? '>' : ''}${role.bounds.min}–${role.bounds.max}` : '';
+  return [
+    cell(role.name, true), cell(formatPath(role.path), true), `${role.kind}${bounds}`,
+    modes(css?.light, css?.dark), typedDefault(role, themes), role.measurement,
+    cell(role.clear), cell(role.derivation), role.consumers.map((file) => cell(file, true)).join('<br>'),
+  ];
+}
+
+function otherRow(role, css, themes) {
+  return [
+    cell(role.name, true), modes(css?.light, css?.dark), cell(formatPath(role.resolved), true),
+    typedDefault(role, themes), cell(role.derivation), role.consumers.map((file) => cell(file, true)).join('<br>'),
+  ];
+}
+
+function table(headers, rows) {
+  return [
+    `| ${headers.join(' | ')} |`,
+    `| ${headers.map(() => '---').join(' | ')} |`,
+    ...rows.map((row) => `| ${row.join(' | ')} |`),
+  ].join('\n');
+}
+
+const ROLE_SECTIONS = [
+  ['derived', 'Derived roles', 'Computed from other roles. Hosts and authors set the sources instead.'],
+  ['ui', 'Interface utilities (CSS only)', 'Interactive and decorative styling. Never measured, never in the typed theme or a host snapshot.'],
+  ['motion', 'Motion', 'Entrance and hover timing. Outside the measured theme.'],
+];
+
+function generateRoleTable(themes) {
+  const css = new Map(CSS_TOKENS.map((token) => [token.name, token]));
+  const shared = THEME_ROLES.filter((role) => role.role === 'shared');
+  const sections = ROLE_SECTIONS.map(([kind, title, intro]) => {
+    const rows = THEME_ROLES.filter((role) => role.role === kind).map((role) => otherRow(role, css.get(role.name), themes));
+    return `## ${title}\n\n${intro}\n\n${table(['CSS name', 'Stylesheet default (light / dark)', 'Resolved mirror', 'Mirror default (light / dark)', 'Derivation', 'Consumers'], rows)}`;
+  });
+  return `<!-- GENERATED FILE — do not edit. ${ROLE_SOURCE} -->
+
+# Theme roles
+
+Every public \`--oc-*\` name and how it relates to the typed theme. Shared roles
+are the publisher inputs: each has one canonical \`ThemeConfig\` path, and a
+host snapshot (\`hostTheme\`) supplies them as concrete values for the selected
+mode, below the spec. Sizes are CSS pixels. A role with no stylesheet default
+is an input only; it is never set on a visualization root.
+
+## Shared roles
+
+${table(['CSS name', 'Typed path', 'Kind and bounds', 'Stylesheet default (light / dark)', 'Typed default (light / dark)', 'Affects', 'Clear', 'Derivation', 'Consumers'], shared.map((role) => sharedRow(role, css.get(role.name), themes)))}
+
+${sections.join('\n\n')}
+`;
+}
+
+/**
+ * Write `content` to `outPath`, or with `check` compare them.
+ *
+ * @returns Whether the file on disk differed in check mode.
+ */
+function emit(outPath, content, check) {
+  const filename = outPath.slice(repoRoot.length + 1);
+  if (!check) {
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, content);
+    console.log(`Wrote ${filename} (${content.length} bytes)`);
+    return false;
+  }
+  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : '';
+  if (current === content) return false;
+  console.error(`CSS token drift: ${filename} is out of date. Run: bun run generate:tokens`);
+  return true;
+}
+
+async function main() {
+  const check = process.argv.includes('--check');
+  // Generated from the catalogs alone.
+  const catalogFiles = [
+    [join(stylesDir, 'tokens.css'), generateTokensCss()],
+    [join(stylesDir, 'dark.css'), generateDarkCss()],
+    [join(stylesDir, 'token-defaults.generated.ts'), generateRuntimeDefaults()],
+    [join(stylesDir, 'host-roles.generated.ts'), generateHostRoles()],
+  ];
+  let drifted = false;
+  for (const [outPath, content] of catalogFiles) drifted = emit(outPath, content, check) || drifted;
+  if (drifted) {
+    console.error('docs/theme-roles.md is checked once the files above are current.');
+    process.exitCode = 1;
+    return;
+  }
+  const table = generateRoleTable(await loadDefaultThemes());
+  if (emit(join(repoRoot, 'docs', 'theme-roles.md'), table, check)) process.exitCode = 1;
+  else if (check) console.log('CSS tokens are up to date.');
+}
+
+await main();

@@ -24,6 +24,7 @@ import {
   resolveThemeScope,
   type ThemeIssue,
 } from '@opendata-ai/openchart-core/internal';
+import { localeWarnings } from '../compiler/validation/locale';
 
 /** Diagnostic code for a non-spec theme leaf that failed its check and was ignored. */
 export const THEME_ISSUE_CODE = 'theme.invalid-override';
@@ -83,10 +84,12 @@ type ThemeSinks = Pick<CompileOptions, 'onDiagnostic' | 'onWarn'>;
  * Report checked issues: structured to `onDiagnostic` when present, otherwise as one line to
  * `onWarn`. Without either, nothing is written; the engine adds no console output.
  */
-export function emitThemeIssues(
+function emitThemeIssues(
   issues: readonly ThemeIssue[],
   sinks: ThemeSinks,
   viewport: Viewport,
+  original: ThemeSourceOptions,
+  locale: string | undefined,
 ): void {
   const seen = new Set<string>();
   for (const { path, message, suggestion } of issues) {
@@ -103,8 +106,13 @@ export function emitThemeIssues(
         viewport: { width: viewport.width, height: viewport.height },
         message: text,
       });
-    } else {
-      sinks.onWarn?.(`Ignored theme override at ${path}: ${text}`);
+    } else if (sinks.onWarn) {
+      // Preserve the existing locale warning code and name the actual fallback.
+      const warning =
+        path === '/options/theme/locale' && locale
+          ? localeWarnings(original.theme?.locale, locale)[0]
+          : undefined;
+      sinks.onWarn(warning ?? `Ignored theme override at ${path}: ${text}`);
     }
   }
 }
@@ -134,7 +142,14 @@ export function reportThemeSources<O extends CompileOptions, T>(
   const result = run(checked);
   if (!issues.length) return result;
   const viewport = viewportOf(result, checked);
-  if (viewport) emitThemeIssues(issues, checked, viewport);
+  if (viewport)
+    emitThemeIssues(
+      issues,
+      checked,
+      viewport,
+      options,
+      (result as { theme?: ResolvedTheme })?.theme?.locale,
+    );
   return result;
 }
 
