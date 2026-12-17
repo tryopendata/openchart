@@ -104,6 +104,9 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
   forbid,
 });
 
+// Standalone output can resolve portable paint without browser observation or probes.
+const HOST_ONLY = ['readHostTheme', 'readPaint', 'watchAppearance'];
+
 /**
  * Measure single imports in minified bytes. Raise only the entries that need
  * it, rounding the measured bytes up to the next KiB in the change that
@@ -125,7 +128,7 @@ const IMPORT_BUDGETS = [
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderSequenceStepSVG',
     maxBytes: kB(670),
-    forbid: MAP_SIZE_KEY_ONLY,
+    forbid: [...MAP_SIZE_KEY_ONLY, ...HOST_ONLY],
   },
   {
     pkg: 'vanilla',
@@ -133,6 +136,7 @@ const IMPORT_BUDGETS = [
     name: 'renderStaticSVG',
     maxBytes: kB(1005),
     forbid: [
+      ...HOST_ONLY,
       'loadStaticFonts',
       'outlineText',
       'createFontMeasure',
@@ -146,7 +150,7 @@ const IMPORT_BUDGETS = [
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
     maxBytes: kB(1014),
-    forbid: [],
+    forbid: HOST_ONLY,
   },
   {
     pkg: 'vanilla',

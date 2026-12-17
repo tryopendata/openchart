@@ -160,7 +160,7 @@ The chart and table now include the document subscription, CSS measurement and t
 
 ## Phase 7 entry sizes
 
-Publisher changes now reach the remaining live mounts. Source maps attribute about 11.2 KiB on those paths to the browser theme reader, measurement and subscription, about 8.5 KiB across entries to the shared paint traversal and expression resolver and 2.8 KiB to compiler fallbacks. These are gross contributions. They replace older code, including palette checks and local export switches. The settled export path also serializes the accepted theme and validates explicit overrides. Static output shares paint and export code, without the host reader. The table below gives net changes against phase 6. Only measured overruns move to the next whole KiB. Lazy import boundaries, validator exclusions and residue limits stay fixed.
+Publisher changes now reach the remaining live mounts. Source maps attribute about 7.5 KiB on those paths to the reader and subscription, 3.7 KiB to browser paint and measurement probes, 8.5 KiB across entries to the shared paint traversal and expression resolver and 2.8 KiB to compiler fallbacks. These are gross contributions. Removed checks and local rendering code offset roughly 3.7 KiB, depending on the entry. The settled export path also serializes the accepted theme and validates explicit overrides. Static output shares paint and export code, without the host reader. The table below gives net changes against phase 6. Only measured overruns move to the next whole KiB. Lazy import boundaries, validator exclusions and residue limits stay fixed.
 
 | Entry | Previous KiB | Current KiB | Gzip change in KiB | Previous limit | New limit |
 | --- | ---: | ---: | ---: | ---: | ---: |
