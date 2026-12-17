@@ -16,7 +16,6 @@ import type {
   CompileTableOptions,
   DarkMode,
   ElementRef,
-  MeasureTextFn,
   SortState,
   TableLayout,
   TableSpec,
@@ -27,18 +26,23 @@ import { compileTable, resolveDefaultTableSort } from '@opendata-ai/openchart-en
 import { TABLE_CLEANUP_PAD_MS } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import {
-  createFontWatch,
-  createMeasureText,
-  layoutFontFamilies,
-  resolveFontFamily,
-} from './measure-text';
+import { createFontWatch, layoutFontFamilies } from './measure-text';
 import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
-import { resolveDarkMode } from './resolve-dark-mode';
+import {
+  appearanceCompileOptions,
+  createTableAppearance,
+  sameHostSample,
+  type TableAppearanceOptions,
+  type TableAppearanceState,
+} from './table-appearance';
 import { attachKeyboardNav } from './table-keyboard';
 import { resolveTablePresentation } from './table-presentation';
 import { markSelectedColumn, positionTotalLabel, renderTable } from './table-renderer';
+import type { HostSample, HostSubscription } from './theme/contract';
+import { readHostTheme } from './theme/host';
+import { reportHostIssues } from './theme/publisher';
+import { subscribeHostTheme } from './theme/subscription';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -200,6 +204,30 @@ interface PendingUpdate {
   commit(): void;
 }
 
+/** How one redraw compiles and what it commits besides the layout. */
+interface RenderRequest {
+  pending?: PendingUpdate;
+  /** Keep a played entrance from replaying, as a restyle does. */
+  suppressEntrance?: boolean;
+  /**
+   * A freshly prepared appearance to commit with the layout. Omitted redraws
+   * reader state (sort, search, paging) with the committed appearance.
+   */
+  look?: TableAppearanceState;
+  /** Deliver compile and host diagnostics. Reader redraws stay silent. */
+  report?: boolean;
+}
+
+/** Placeholder viewport height: a table's height follows its rows. */
+const COMPILE_HEIGHT = 600;
+
+/** Appearance options as a whole replacement; a non-object keeps the committed ones. */
+function appearanceOptions(value: unknown): TableAppearanceOptions | undefined {
+  if (value === null || typeof value !== 'object') return undefined;
+  const { theme, darkMode } = value as TableAppearanceOptions;
+  return { theme, darkMode };
+}
+
 // ---------------------------------------------------------------------------
 // Main API
 // ---------------------------------------------------------------------------
@@ -218,7 +246,12 @@ export function createTable(
   options?: TableMountOptions,
 ): TableInstance {
   let currentSpec = spec;
-  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
+  // Samples the host once for the first draw; every later sample is per action.
+  const appearance = createTableAppearance(container, spec, {
+    theme: options?.theme,
+    darkMode: options?.darkMode,
+  });
+  let subscription: HostSubscription | null = null;
   let currentLayout: TableLayout;
   let wrapperElement: HTMLElement | null = null;
   let disconnectResize: (() => void) | null = null;
@@ -229,20 +262,6 @@ export function createTable(
   // Playing: resizes defer and replay after it settles; other renders snap.
   const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
   let destroyed = false;
-  function effectiveFont(forSpec: TableSpec = currentSpec): string {
-    return (
-      appearance.theme?.fonts?.family ??
-      forSpec.theme?.fonts?.family ??
-      resolveFontFamily(container)
-    );
-  }
-  let measured: { family: string; measure: MeasureTextFn } | null = null;
-  /** Canvas measurement for the current font, so chrome wraps at the widths the browser draws. */
-  function measureText(forSpec: TableSpec = currentSpec): MeasureTextFn {
-    const family = effectiveFont(forSpec);
-    if (measured?.family !== family) measured = { family, measure: createMeasureText(family) };
-    return measured.measure;
-  }
   // Whether the user has touched sorting. Once they have, a null sort means
   // "explicitly unsorted" and must not fall back to the spec/bar-column default.
   let sortTouched = false;
@@ -301,17 +320,22 @@ export function createTable(
     }
   }
 
-  function compile(candidate: TableSpec, pending?: PendingUpdate): TableLayout {
+  function compile(
+    candidate: TableSpec,
+    look: TableAppearanceState,
+    pending: PendingUpdate | undefined,
+    report: boolean,
+  ): TableLayout {
     const state = getState();
-    const darkMode = resolveDarkMode(appearance.darkMode);
     const { width } = getContainerDimensions();
 
     const compileOpts: CompileTableOptions = {
       width,
-      height: 600,
-      theme: appearance.theme,
-      darkMode,
-      measureText: measureText(candidate),
+      height: COMPILE_HEIGHT,
+      ...appearanceCompileOptions(look),
+      onDiagnostic: report ? options?.onDiagnostic : undefined,
+      // A reader redraw recompiles an accepted spec; its warnings went out when it was accepted.
+      onWarn: report ? options?.onWarn : () => {},
       watermark: options?.watermark,
       // undefined lets the compiler apply the default. null requests the
       // original row order. Initial controlled `sort: null` defers to the default.
@@ -415,16 +439,16 @@ export function createTable(
     },
   );
 
-  function render(
-    candidate = currentSpec,
-    pending?: PendingUpdate,
-    suppressEntrance = false,
-  ): void {
+  function render(candidate = currentSpec, request: RenderRequest = {}): void {
     if (destroyed) return;
+    const { pending, suppressEntrance = false, report = false } = request;
+    // Only update() changes the spec, and it always prepares a look.
+    const look = request.look ?? appearance.committed;
 
-    // Keep the previous view and state if validation or compilation rejects an edit.
-    const nextLayout = compile(candidate, pending);
+    // Keep the previous view, state and appearance if validation or compilation rejects an edit.
+    const nextLayout = compile(candidate, look, pending, report);
     pending?.commit();
+    appearance.commit(look);
     const active = document.activeElement as HTMLElement | null;
     const bodyFocused = active === wrapperElement?.querySelector('tbody');
     const focusedCell = wrapperElement?.querySelector('.oc-table-cell-focus');
@@ -491,13 +515,8 @@ export function createTable(
       });
     }
 
-    // Apply dark mode class
-    const isDark = resolveDarkMode(appearance.darkMode);
-    if (isDark) {
-      container.classList.add('oc-dark');
-    } else {
-      container.classList.remove('oc-dark');
-    }
+    // The accepted mode, as the layout resolved it.
+    container.classList.toggle('oc-dark', currentLayout.theme.isDark);
 
     // Apply responsive breakpoint
     applyBreakpointClass();
@@ -558,7 +577,13 @@ export function createTable(
         wrapperElement?.querySelector<HTMLElement>('tbody')
       )?.focus();
     }
-    watchFonts(layoutFontFamilies(effectiveFont(), currentLayout.chrome));
+    watchFonts(layoutFontFamilies(look.family, currentLayout.chrome));
+    if (report) {
+      const width = currentLayout.width ?? getContainerDimensions().width;
+      reportHostIssues(look.sample, { width, height: COMPILE_HEIGHT }, options);
+    }
+    // A fresh sample is now the accepted one: drop older queued deliveries and track the mode.
+    if (request.look) subscription?.rebind();
   }
 
   function wireEvents(): void {
@@ -716,11 +741,7 @@ export function createTable(
   /**
    * Re-render the table, preserving search input focus across the DOM rebuild.
    */
-  function rerender(
-    candidate = currentSpec,
-    pending?: PendingUpdate,
-    suppressEntrance = false,
-  ): void {
+  function rerender(candidate = currentSpec, request: RenderRequest = {}): void {
     if (destroyed) return;
 
     // Capture current search input state before re-render
@@ -732,7 +753,7 @@ export function createTable(
     const selectionStart = searchInput?.selectionStart ?? 0;
     const selectionEnd = searchInput?.selectionEnd ?? 0;
 
-    render(candidate, pending, suppressEntrance);
+    render(candidate, request);
 
     // Restore search focus after re-render
     if (hadFocus) {
@@ -756,13 +777,21 @@ export function createTable(
         ? toColumnSelection(updateOptions.selectedElement)
         : selectedColumn;
 
+    const look = appearance.prepare(newSpec, {
+      options: appearanceOptions(updateOptions?.appearance),
+    });
+
     // A spec without a sort compiles to its default order, as an untouched table does.
     rerender(newSpec, {
-      sort: specSortChanged ? (specSort ?? undefined) : resolveEffectiveSort(getState()),
-      commit() {
-        if (specSortChanged) dropReaderSort(specSort);
-        selectedColumn = selection;
+      pending: {
+        sort: specSortChanged ? (specSort ?? undefined) : resolveEffectiveSort(getState()),
+        commit() {
+          if (specSortChanged) dropReaderSort(specSort);
+          selectedColumn = selection;
+        },
       },
+      look,
+      report: true,
     });
     if (specSortChanged && isControlled) options?.onStateChange?.(getState());
   }
@@ -784,7 +813,22 @@ export function createTable(
   function resize(): void {
     if (destroyed) return;
     if (!entrance.admitResize()) return;
-    rerender();
+    const look = appearance.prepare(currentSpec);
+    rerender(currentSpec, {
+      look,
+      report: !sameHostSample(look.sample, appearance.committed.sample),
+    });
+  }
+
+  /** Redraw with new appearance inputs, keeping reader state and a played entrance. */
+  function restyle(look: TableAppearanceState): void {
+    rerender(currentSpec, { suppressEntrance: true, look, report: true });
+  }
+
+  /** A queued publisher change; one that matches the committed sample draws nothing. */
+  function commitHostSample(sample: HostSample): void {
+    if (sameHostSample(sample, appearance.committed.sample)) return;
+    restyle(appearance.prepare(currentSpec, { sample }));
   }
 
   function doExport(format: 'csv'): string;
@@ -801,6 +845,7 @@ export function createTable(
         width: getContainerDimensions().width,
         state: drawnState(),
         options: options ?? {},
+        appearance: appearance.committed,
       };
       // Loaded on first use, so tables that never export an image skip the static renderer.
       return import('./table-export').then(({ exportTable }) =>
@@ -820,17 +865,16 @@ export function createTable(
     // Export all filtered/sorted data (not just current page)
     // Re-compile without pagination
     const state = getState();
-    const darkMode = resolveDarkMode(appearance.darkMode);
     const { width } = getContainerDimensions();
 
     const fullLayout = compileTable(
       { ...currentSpec, pagination: false },
       {
         width,
-        height: 600,
-        theme: appearance.theme,
-        darkMode,
-        measureText: measureText(),
+        height: COMPILE_HEIGHT,
+        ...appearanceCompileOptions(appearance.committed),
+        // The drawn table already reported this spec's warnings.
+        onWarn: () => {},
         sort: resolveEffectiveSort(state),
         search: state.search || undefined,
         // No page/pageSize: get all rows
@@ -892,6 +936,8 @@ export function createTable(
     pendingSortAnnouncement = null;
 
     entrance.destroy();
+    subscription?.dispose();
+    subscription = null;
     if (cleanupKeyboard) {
       cleanupKeyboard();
       cleanupKeyboard = null;
@@ -916,7 +962,13 @@ export function createTable(
   }
 
   // Initial render
-  render();
+  render(currentSpec, { look: appearance.committed, report: true });
+  const readMode = () => appearance.committed.options.darkMode;
+  subscription = subscribeHostTheme(container, {
+    mode: readMode,
+    sample: () => readHostTheme(container, readMode()),
+    commit: commitHostSample,
+  });
 
   // Set up responsive resize with breakpoint detection
   if (options?.autoResize !== false) {
@@ -941,13 +993,13 @@ export function createTable(
 
   return {
     update,
-    refreshTheme() {
-      throw new Error('Publisher refresh not implemented');
+    refreshTheme(): void {
+      if (destroyed) return;
+      restyle(appearance.prepare(currentSpec));
     },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      appearance = { theme: next.theme, darkMode: next.darkMode };
-      rerender(currentSpec, undefined, true);
+      restyle(appearance.prepare(currentSpec, { options: appearanceOptions(next) ?? {} }));
     },
     resize,
     export: doExport,
