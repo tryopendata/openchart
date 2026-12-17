@@ -6,15 +6,98 @@ import type { ChartInstance } from '../../packages/vanilla/src/mount';
 const moduleUrl = `/@fs${path.resolve(__dirname, '../../packages/vanilla/src/mount.ts')}`;
 type ObservationWindow = Window & {
   mixedTrend: ChartInstance;
-  focusedObservations: Array<{ value: unknown; note: unknown; markId: string | null }>;
+  focusedObservations: Array<{ value: unknown; description: unknown; markId: string | null }>;
 };
 
-for (const variant of ['line', 'area', 'interval-area', 'interval-single', 'interval-isolated'] as const) {
-  const mark = variant === 'line' ? 'line' : 'area';
-  const interval = variant.startsWith('interval-');
-  const isolatedOnly = variant === 'interval-single' || variant === 'interval-isolated';
-  const values = variant === 'interval-single' ? [0.6] : variant === 'interval-isolated' ? [0.6, null, 0.6, null, 0.6] : [1, 2, null, 5, null, 7, 8];
-  test(`${variant}: isolated hover and connected keyboard observations share the overlay`, async ({ page }) => {
+const gapped = [1, 2, null, 5, null, 7, 8];
+/** The connected path's own name, which its observations report on focus. */
+const line = 'Line with 4 data points';
+// The date formatter infers year granularity for January 1 at midnight.
+const firstOfYear = '2026noteobservation-1value0.60upper0.90';
+
+/**
+ * One row per way a trend mixes connected and isolated observations. `hover`
+ * is the isolated observation the pointer inspects, `pointerOwner` what sits
+ * under it, `shapes` every isolated shape's accessible name in drawing order,
+ * and `focus` the descriptions keyboard focus reports, one per valid value.
+ */
+const cases = [
+  {
+    variant: 'line',
+    mark: 'line',
+    interval: false,
+    values: gapped,
+    chartName: 'Line chart (7 data points)',
+    shape: 'circle',
+    shapes: ['observation-4'],
+    hover: 'observation-4',
+    pointerOwner: 'overlay',
+    hoverTooltip: 'Jan 04, 2026noteobservation-4value5',
+    focus: [line, line, 'observation-4', line, line],
+    lastTooltip: 'Jan 07, 2026noteobservation-7value8',
+  },
+  {
+    variant: 'area',
+    mark: 'area',
+    interval: false,
+    values: gapped,
+    chartName: 'Area chart (7 data points)',
+    shape: 'circle',
+    shapes: ['observation-4'],
+    hover: 'observation-4',
+    pointerOwner: 'overlay',
+    hoverTooltip: 'Jan 04, 2026noteobservation-4value5',
+    focus: [line, line, 'observation-4', line, line],
+    lastTooltip: 'Jan 07, 2026noteobservation-7value8',
+  },
+  {
+    variant: 'interval-area',
+    mark: 'area',
+    interval: true,
+    values: gapped,
+    chartName: 'Area chart (7 data points)',
+    shape: 'line',
+    shapes: ['observation-4'],
+    hover: 'observation-4',
+    pointerOwner: 'overlay',
+    hoverTooltip: 'Jan 04, 2026noteobservation-4value5upper5.30',
+    focus: [line, line, 'observation-4', line, line],
+    lastTooltip: 'Jan 07, 2026noteobservation-7value8upper8.30',
+  },
+  {
+    variant: 'interval-single',
+    mark: 'area',
+    interval: true,
+    values: [0.6],
+    // "1 data points" today; either number agreement is accepted.
+    chartName: /^Area chart \(1 data points?\)$/,
+    shape: 'line',
+    shapes: ['observation-1'],
+    hover: 'observation-1',
+    pointerOwner: 'shape',
+    hoverTooltip: firstOfYear,
+    focus: ['observation-1'],
+    lastTooltip: firstOfYear,
+  },
+  {
+    variant: 'interval-isolated',
+    mark: 'area',
+    interval: true,
+    values: [0.6, null, 0.6, null, 0.6],
+    chartName: 'Area chart (5 data points)',
+    shape: 'line',
+    shapes: ['observation-1', 'observation-3', 'observation-5'],
+    hover: 'observation-1',
+    pointerOwner: 'shape',
+    hoverTooltip: firstOfYear,
+    focus: ['observation-1', 'observation-3', 'observation-5'],
+    lastTooltip: 'Jan 05, 2026noteobservation-5value0.60upper0.90',
+  },
+] as const;
+
+for (const trend of cases) {
+  const { mark, interval, values } = trend;
+  test(`${trend.variant}: isolated hover and connected keyboard observations share the overlay`, async ({ page }) => {
     await page.goto('/?story=testing--library-contracts--lifecycle&mode=preview');
     await expect(page.getByTestId('library-host').locator('svg').first()).toBeVisible();
     await settleEntrances(page);
@@ -41,34 +124,43 @@ for (const variant of ['line', 'area', 'interval-area', 'interval-single', 'inte
       }, {
         autoResize: false,
         onMarkFocus(event) {
-          state.focusedObservations.push({ value: event.datum.value, note: event.datum.note, markId: event.element.getAttribute('data-mark-id') });
+          state.focusedObservations.push({ value: event.datum.value, description: event.description, markId: event.element.getAttribute('data-mark-id') });
         },
       });
     }, { moduleUrl, mark, interval, values });
     const host = page.locator('#mixed-trend');
-    // Isolated observations retain their point or interval geometry while the
-    // overlay owns pointer inspection.
-    const note = isolatedOnly ? 'observation-1' : 'observation-4';
-    const point = host.locator(`${interval ? 'line' : 'circle'}[aria-label="${note}"]`);
-    if (interval) await expect(point).toBeAttached();
-    else await expect(point).toBeVisible();
-    const box = await point.boundingBox();
-    if (!box) throw new Error('Expected the isolated observation shape');
+    const tooltip = host.getByRole('tooltip');
+
+    // A reader hears the chart by name, and each isolated observation by its
+    // description, before any interaction.
+    await expect(host).toHaveAttribute('aria-roledescription', 'chart');
+    await expect(host.getByRole('img')).toHaveAccessibleName(trend.chartName);
+    const isolated = host.locator(`${trend.shape}[aria-label]`);
+    await expect(isolated).toHaveCount(trend.shapes.length);
+    expect(await isolated.evaluateAll((shapes) => shapes.map((shape) => shape.getAttribute('aria-label')))).toEqual(trend.shapes);
+
+    // Isolated observations keep their point or interval geometry while the
+    // overlay owns pointer inspection wherever a connected path exists.
+    const point = host.locator(`${trend.shape}[aria-label="${trend.hover}"]`);
+    const box = (await point.boundingBox())!;
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
-    if (isolatedOnly) expect(await point.evaluate((element, {x,y}) => document.elementFromPoint(x,y) === element, {x,y})).toBe(true);
-    if (!isolatedOnly) expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.hasAttribute('data-voronoi-overlay'), { x, y })).toBe(true);
+    const underPointer = await point.evaluate((element, { x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit === element ? 'shape' : hit?.hasAttribute('data-voronoi-overlay') ? 'overlay' : hit?.tagName;
+    }, { x, y });
+    expect(underPointer).toBe(trend.pointerOwner);
     await page.mouse.move(x, y);
-    await expect(host.locator('.oc-tooltip')).toBeVisible();
-    await expect(host.locator('.oc-tooltip')).toContainText(note);
-    if (interval) await expect(host.locator('.oc-tooltip')).toContainText('upper');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText(trend.hoverTooltip);
+
     await host.focus();
-    const valid = values.filter(value => value !== null);
-    for (let i = 1; i < valid.length; i++) await host.press('ArrowRight');
+    for (let i = 1; i < trend.focus.length; i++) await host.press('ArrowRight');
     await host.press('Enter');
     const focused = await page.evaluate(() => (window as ObservationWindow).focusedObservations);
-    expect(focused.map(observation => observation.value)).toEqual(valid);
-    expect(focused[isolatedOnly ? 0 : 2].markId).toBe(await point.getAttribute('data-mark-id'));
-    await expect(host.locator('.oc-tooltip')).toContainText(`observation-${values.length}`);
+    expect(focused.map((observation) => observation.value)).toEqual(values.filter((value) => value !== null));
+    expect(focused.map((observation) => observation.description)).toEqual(trend.focus);
+    expect(focused[(trend.focus as readonly string[]).indexOf(trend.hover)].markId).toBe(await point.getAttribute('data-mark-id'));
+    await expect(tooltip).toHaveText(trend.lastTooltip);
     await page.evaluate(() => (window as ObservationWindow).mixedTrend.destroy());
   });
 }

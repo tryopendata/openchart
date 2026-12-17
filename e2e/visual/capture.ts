@@ -101,8 +101,11 @@ export async function captureStory(
     );
   }
 
-  // One layout tick after fonts finish to settle text measurements.
-  await page.waitForTimeout(100);
+  // Two frames after fonts finish, so the layout their metrics trigger lands.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))),
+  );
 
   await expect(chart).toHaveScreenshot(screenshotName, {
     // React can reconcile away an early head style while mounting the story.

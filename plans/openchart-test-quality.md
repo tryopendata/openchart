@@ -29,7 +29,7 @@ Demo: `bun run test -- packages/react packages/vue packages/svelte` , `bun run t
 | a | M | packages/react/src/__tests__/, packages/vue/src/__tests__/, packages/svelte/src/__tests__/ | adapter contracts | | opus | merged | t3/adapter-behavior-tests | all frameworks assert visible updates |
 | b | M | site/e2e/ | site/AGENTS.md | | opus | running | deliver/openchart-test-quality-1b | real readiness and ordered requests |
 | c | M | packages/vanilla/src/__tests__/ | mount contracts | | opus | merged | t3/strengthen-vanilla-lifecycle-tests | interactions and transitions prove outcomes |
-| d | M | e2e/, playwright.config.ts | browser fixtures | | opus | running | deliver/openchart-test-quality-1d | observable browser conditions |
+| d | M | e2e/, playwright.config.ts | browser fixtures | | opus | merged | t3/playwright-test-quality | observable browser conditions |
 
 #### Lane a brief
 
@@ -57,7 +57,7 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 | a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | pending | | compilation, validation and sequence outcomes |
 | b | M | packages/engine/src/geo/ | map contracts | | opus | pending | | geography behavior and fixtures |
 | c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/ | marks | | opus | pending | | layout and mark behavior |
-| d | M | packages/core/, examples/ | schemas | | opus | pending | | artifacts and examples through real interfaces, review: lane |
+| d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | pending | | artifacts and examples through real interfaces, review: lane |
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | pending | | deterministic data and playback expectations |
 | f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | pending | | packaged migration and artifact contracts, review: lane |
 
@@ -76,6 +76,8 @@ Exercise annotations, marks and geometry with real computation. Ensure missing o
 #### Lane 2/d brief
 
 Check core and example contracts. Replace the internal React mock in agents-player where possible, checking actual preview and playback. In copy-buttons restore navigator and IntersectionObserver and assert actual clipboard text for the links, spec and theme. Strengthen channel inventory and partial results in types/encoding and labels/collision. Fold sequence schema sidecar. Preserve every artifact check. Split chrome-theme and migration-v8-parity by behavior with shared read-only capture data, keeping real story discovery, not multiplying expensive work. Mutate a missing channel, wrong chrome color or font and broken replay. Run affected Vitest files. Review: lane for migration parity.
+
+One separate product correction in 2/d. The new one-point browser case exposes a real singular error in generateAltText. Add independent exact one and plural tests, observe the one-point failure and correct the point count noun in packages/core/src/accessibility/alt-text.ts. Keep number localization. The only allowed snapshot change is removing the single trailing s in the four affected site-cell aria-label values. Prove the rest byte-identical to BASE, no regeneration. Run site-static.node.test.ts with CI=1 and the core accessibility tests. The parent tightens the integrated 1/d expectation after this correction.
 
 #### Lane 2/e brief
 
@@ -139,7 +141,7 @@ Replace the inverted legend assertions with tests that can fail in the right dir
 
 ## Log
 
-Plan review added missing test folders, CI discovery and rebuild requirements, isolated Ladle ports, sensitive coverage reviews and explicit split ownership. Only the engine has Vitest snapshots at this base. The final guard follows the moves. Phase 2 uses phase 1's browser configuration for validation. Preserve the known-bugs-render cases for the legend work, outside the general DOM split. Phase 4 checks the same test directories, with the legend fix in the existing folders. Phase 1 and 2 precede layout enforcement so a move never obscures a weakened check.
+Plan review added missing test folders, CI discovery and rebuild requirements, isolated Ladle ports, sensitive coverage reviews and explicit split ownership. The engine has keyed snapshots. Vanilla also compares static SVG files with toMatchFileSnapshot. The final guard follows the moves. Phase 2 uses phase 1's browser configuration for validation. Preserve the known-bugs-render cases for the legend work, outside the general DOM split. Phase 4 checks the same test directories, with the legend fix in the existing folders. Phase 1 and 2 precede layout enforcement so a move never obscures a weakened check.
 Fast-forwarded to f946a530 before dispatch. The earlier head rejected a site gallery race at /labels.
 
 
@@ -156,5 +158,13 @@ The same keyless case passed alone in 37.9s. The root timing report with six wor
 1/c c339f4a3 covers selection, edit transactions, animation shutdown, playback and rejected updates. Replaying a leaked entrance timer and reset on update failed the intended cases. All nine files passed after restoring both changes (342 passed, four conditional skips). Keep instrumentation for the documented recompile budget and raster export boundary. The report identified 22 pre-existing type errors in test files that the normal typecheck excludes. Recheck split suites in phase 3. Clearing a removed selection sends a live announcement without a host deselect event. The docs leave that case unspecified, so no new callback contract was imposed.
 
 1/a eee16b63 replaces constructor and lifecycle spies with visible state and ordered public events. I reproduced lost table focus after a forced remount and stale focus handlers. All 529 cases passed again (209 React, 195 Vue, 125 Svelte), including all 31 original sequence titles across three consolidated files. A destroyed race ignores seek, so the remount test checks public event delivery. It cannot observe whether the dead instance still holds a listener.
+
+Additional test-only type checks caught new DOM query and timer return errors. Resolved in 562ba0bb. Dropping Vue table and map restyles failed all five cases. They passed individually after restoration. The 76 adapter and lifecycle files passed in shuffled order (seed 1010). The six conditional exclusions in the original root suite cover tables without empty marks or image export and graph and sankey without static output.
+
+Before the browser changes, the four site CI shards covered all 1,300 cases exactly once, but 46 of 70 project and file combinations used fallback durations. Refresh timings on real built pages and recheck discovery through all four shards.
+
+January 1 formats as a year by design (core locale format.test.ts). Assert the full year heading in 1/d. Keyboard focus returns the focused mark’s accessible description and the individual row’s data. A connected path has one shared accessible name. The one-point case announced “1 data points”. Phase 2/d owns the narrow grammar fix and four static label changes with a byte comparison.
+
+1/d 6446f4a3 replaces elapsed-time and conditional checks with observed keyboard, pointer, frame and row results. On the combined tree 84 cases passed with three existing race exclusions. Replaying a lost debounce cancellation revived the stale filter after Escape. Replacing inferred year with month broke both interval tooltips, and each passed alone after restoration. The 16 sequence project cases survived intact. The table split and map pointer case add 12 project cases, from 944 to 956. Preserved SVG and visual baselines and documented the isolated port.
 
 ## Follow-ups
