@@ -10,7 +10,7 @@ import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import { createAutoHeightContainer, createContainer } from '../__test-fixtures__/dom';
 import { createFakeObserver, stubPageLayout } from '../__test-fixtures__/visibility';
 import { createChart } from '../mount';
-import type { MountOptions } from '../mount-types';
+import type { ChartInstance, MountOptions } from '../mount-types';
 import { chartSequence } from '../sequence';
 import { setObserverFactory } from '../visibility';
 
@@ -29,6 +29,17 @@ const bars: ChartSpec = {
 };
 const invalid = { ...bars, mark: 'barr' } as unknown as ChartSpec;
 
+/** Every chart a case mounts, destroyed after the case even when it fails part way. */
+const charts: ChartInstance[] = [];
+function mountChart(...args: Parameters<typeof createChart>): ChartInstance {
+  const chart = createChart(...args);
+  charts.push(chart);
+  return chart;
+}
+function destroyCharts() {
+  for (const chart of charts.splice(0)) chart.destroy();
+}
+
 /** A mount inside a publisher scope, recording every published layout. */
 function mount(options: MountOptions = {}, host = createContainer(680, 420)) {
   const scope = document.createElement('section');
@@ -36,7 +47,7 @@ function mount(options: MountOptions = {}, host = createContainer(680, 420)) {
   scope.append(host);
   host.style.setProperty('--oc-title-size', '30px');
   const published: ChartLayout[] = [];
-  const chart = createChart(host, bars, {
+  const chart = mountChart(host, bars, {
     autoResize: false,
     onLayoutChange: (layout) => published.push(layout),
     ...options,
@@ -57,6 +68,7 @@ function title(host: HTMLElement, layout: ChartLayout) {
 const renders = (host: HTMLElement) => Number(host.dataset.ocRenderGen);
 
 afterEach(() => {
+  destroyCharts();
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -92,9 +104,9 @@ describe('initial create', () => {
       });
     });
     const host = createAutoHeightContainer(600);
-    const chart = createChart(host, bars, { autoResize: false });
+    const chart = mountChart(host, bars, { autoResize: false });
     vi.restoreAllMocks();
-    const control = createChart(createAutoHeightContainer(600), bars, {
+    const control = mountChart(createAutoHeightContainer(600), bars, {
       autoResize: false,
       theme: { chrome: { title: { fontSize: 30 } } },
     });
@@ -134,12 +146,12 @@ describe('initial create', () => {
     const diagnostics: DesignDiagnostic[] = [];
     const warnings: string[] = [];
     const theme = { chrome: { title: { fontSize: 'big' } } } as never;
-    const chart = createChart(createAutoHeightContainer(600), bars, {
+    const chart = mountChart(createAutoHeightContainer(600), bars, {
       autoResize: false,
       theme,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     });
-    createChart(createAutoHeightContainer(600), bars, {
+    mountChart(createAutoHeightContainer(600), bars, {
       autoResize: false,
       theme,
       onWarn: (message) => warnings.push(message),
@@ -320,7 +332,7 @@ describe('deferred drag renders', () => {
     const host = createContainer(680, 420);
     host.style.setProperty('--oc-title-size', '30px');
     const published: ChartLayout[] = [];
-    const chart = createChart(host, annotated, {
+    const chart = mountChart(host, annotated, {
       autoResize: false,
       interaction: 'edit',
       onEdit: vi.fn(),
@@ -380,6 +392,8 @@ describe('entrance', () => {
     page = stubPageLayout();
   });
   afterEach(() => {
+    // Destroy under the fake clock and observer the charts were created with.
+    destroyCharts();
     setObserverFactory(null);
     page.mockRestore();
     vi.useRealTimers();
@@ -388,11 +402,11 @@ describe('entrance', () => {
   it('transfers a waiting entrance across recreation, then suppresses a repeat after it plays', () => {
     const host = createContainer(680, 420);
     const spec = { ...bars, animation: true };
-    const first = createChart(host, spec, { autoResize: false });
+    const first = mountChart(host, spec, { autoResize: false });
     const waiting = first.hasEntered();
     expect(waiting).toBe(false);
     first.destroy();
-    const second = createChart(host, spec, { autoResize: false, suppressEntrance: waiting });
+    const second = mountChart(host, spec, { autoResize: false, suppressEntrance: waiting });
     expect(
       host.querySelector<SVGElement>('svg.oc-chart')!.style.getPropertyValue('--oc-play-state'),
     ).toBe('paused');
@@ -401,7 +415,7 @@ describe('entrance', () => {
     const played = second.hasEntered();
     expect(played).toBe(true);
     second.destroy();
-    const last = createChart(host, spec, { autoResize: false, suppressEntrance: played });
+    const last = mountChart(host, spec, { autoResize: false, suppressEntrance: played });
     expect(host.querySelector('svg.oc-chart.oc-animate')).toBeNull();
     expect(last.hasEntered()).toBe(true);
     last.replayEntrance();
@@ -412,7 +426,7 @@ describe('entrance', () => {
   it('keeps a waiting entrance armed through a refresh and never replays a played one', () => {
     const host = createContainer(680, 420);
     host.style.setProperty('--oc-title-size', '30px');
-    const chart = createChart(host, { ...bars, animation: true }, { autoResize: false });
+    const chart = mountChart(host, { ...bars, animation: true }, { autoResize: false });
     host.style.setProperty('--oc-title-size', '26px');
     chart.refreshTheme();
     const svg = host.querySelector<SVGElement>('svg.oc-chart')!;
@@ -460,7 +474,7 @@ describe('automatic refresh', () => {
   it('ignores a layout listener that is not a function', () => {
     const host = createContainer();
     host.style.setProperty('--oc-title-size', '30px');
-    const chart = createChart(host, bars, {
+    const chart = mountChart(host, bars, {
       autoResize: false,
       onLayoutChange: 'not a function' as never,
     });
@@ -474,7 +488,7 @@ describe('sequence and playback publication', () => {
   it('publishes settled sequence steps only and restyles a bound chart', () => {
     const host = createContainer(640, 420);
     const published: ChartLayout[] = [];
-    const chart = createChart(host, rates(), {
+    const chart = mountChart(host, rates(), {
       sequence: chartSequence({ ...sequence(), start: 'manual' }),
       autoResize: false,
       onLayoutChange: (layout) => published.push(layout),
@@ -499,7 +513,7 @@ describe('sequence and playback publication', () => {
   it('does not publish playback frames', () => {
     const host = createContainer(640, 420);
     const published: ChartLayout[] = [];
-    const chart = createChart(
+    const chart = mountChart(
       host,
       {
         mark: 'point',
