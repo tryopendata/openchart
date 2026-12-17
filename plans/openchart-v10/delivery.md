@@ -28,7 +28,7 @@ Test cases: unchanged 49 input digest, both modes and 294 routes, headless and b
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs | public-contracts.md | | opus | running | deliver/openchart-v10-1a | Reviewed export inventory detects changes |
-| b | M | scripts/verification/live/ | verification.md, product-design.md | | astra | running | deliver/openchart-v10-1b | Live matched controls and timings |
+| b | M | scripts/verification/live/ | verification.md, product-design.md | | astra | merged | deliver/openchart-v10-1b | Live matched controls and timings |
 | c | M | scripts/verification/consumers/, scripts/__tests__/packed-consumers.test.mjs | public-contracts.md, .github/workflows/release.yml | | opus | running | deliver/openchart-v10-1c | Six packages work after packing |
 
 #### Lane a brief
@@ -149,5 +149,6 @@ Phase 1 evidence at 8a297532. The 294-case replay matched the published digest a
 
 The consumer audit covered named imports plus text searches in the six packages, examples, site, docs, OpenStudio, OpenData and the MCP app. OpenStudio at a39bf0bc still starts tables with clarity. Retain its deprecated export for compatibility until a downstream switch is verified. Keep facetMinHeight and legendGap for automatic sizing and NARROW_VIEWPORT_MAX for the v9 migration path. An isolated copy of the downstream web app passed its typecheck and production build using released v9.18.1.
 
-## Follow-ups
+1/b accepted the separate publisher benchmark and per-layer visibility controls. Repeated captures matched all 84 image hashes. Review the unintended race headline fallback, Sankey halos and graph edge contrast in phase 8.
 
+## Follow-ups
