@@ -662,4 +662,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10. A malformed direct chrome object or incomplete token pair must fall back before it reaches the resolver. Applied 971939b6, including the merge path so a bad override cannot hide a valid lower source. Kept the v9 error for the removed bare string form. All 466 theme, paint and endpoint checks pass, including forced dark mode. Documented the public changes and the layout, typography and color owners.
 
+- 10. In the first 894 browser cases, 865 passed, 23 skipped and six failed. Set the measured title and subtitle to the promoted 700/26 and 400/15. Verify the neutral that the map sampler writes on the clone and reject a missing stamp. All nine repeats across the affected projects passed, including the mobile navigation interruption. Added an optional local display font for offline review and confirmed a malformed asset fails. Scale map casing by the typical projected short side. Both explicit borders stay independent. All 13 renderer cases pass and five countries regain ink in live and detached captures.
+
 ## Follow-ups

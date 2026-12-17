@@ -162,7 +162,7 @@ test('chrome measurement uses the authored title family and host subtitle family
   }, mount);
   const title = result.records.filter(([text]) => text === 'Theme headline'); const subtitle = result.records.filter(([text]) => text === 'Host subtitle');
   expect(title.length).toBeGreaterThan(0); expect(subtitle.length).toBeGreaterThan(0);
-  expect([...new Set(title.map(([, font]) => font))]).toEqual(['600 26px HeadlineFont']);
-  expect([...new Set(subtitle.map(([, font]) => font))]).toEqual(['14px HostFont']);
+  expect([...new Set(title.map(([, font]) => font))]).toEqual(['700 26px HeadlineFont']);
+  expect([...new Set(subtitle.map(([, font]) => font))]).toEqual(['15px HostFont']);
   expect(result.title).toBe('HeadlineFont');
 });
