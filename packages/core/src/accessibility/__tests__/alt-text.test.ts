@@ -54,9 +54,22 @@ describe('generateAltText', () => {
     expect(alt).toContain('UK');
   });
 
-  it('includes data point count', () => {
-    const alt = generateAltText(lineSpec, lineSpec.data);
-    expect(alt).toContain('4 data points');
+  it('counts several rows as plural data points', () => {
+    expect(generateAltText(lineSpec, lineSpec.data)).toBe(
+      'Line chart showing GDP Growth Rate from 2020 to 2021 with 2 series (US, UK) (4 data points)',
+    );
+  });
+
+  it('counts a single row as one data point', () => {
+    expect(generateAltText(lineSpec, [lineSpec.data[0]])).toBe(
+      'Line chart showing GDP Growth Rate with 1 series (US) (1 data point)',
+    );
+  });
+
+  it('counts no rows as zero data points', () => {
+    expect(generateAltText(lineSpec, [])).toBe(
+      'Line chart showing GDP Growth Rate (0 data points)',
+    );
   });
 
   it('handles categorical x-axis', () => {
