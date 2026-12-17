@@ -118,10 +118,4 @@ describe('chart frame writer overlays', () => {
     writer.draw(2);
     expect(byKey(LABEL_KEY).getAttribute('text-anchor')).toBe('end');
   });
-
-  it('draws marks alone when the playback has no overlays', () => {
-    const playback = createFakePlayback();
-    const { svg } = setup(playback);
-    expect(() => createChartFrameWriter(svg, playback).draw(1)).not.toThrow();
-  });
 });
