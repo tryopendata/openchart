@@ -27,7 +27,7 @@ Demo: `bun run test -- packages/react packages/vue packages/svelte` , `bun run t
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/react/src/__tests__/, packages/vue/src/__tests__/, packages/svelte/src/__tests__/ | adapter contracts | | opus | merged | t3/adapter-behavior-tests | all frameworks assert visible updates |
-| b | M | site/e2e/ | site/AGENTS.md | | opus | running | deliver/openchart-test-quality-1b | real readiness and ordered requests |
+| b | M | site/e2e/ | site/AGENTS.md | | opus | merged | t3/e2e-lane1b-quality | real readiness and ordered requests |
 | c | M | packages/vanilla/src/__tests__/ | mount contracts | | opus | merged | t3/strengthen-vanilla-lifecycle-tests | interactions and transitions prove outcomes |
 | d | M | e2e/, playwright.config.ts | browser fixtures | | opus | merged | t3/playwright-test-quality | observable browser conditions |
 
@@ -166,5 +166,9 @@ Before the browser changes, the four site CI shards covered all 1,300 cases exac
 January 1 formats as a year by design (core locale format.test.ts). Assert the full year heading in 1/d. Keyboard focus returns the focused mark’s accessible description and the individual row’s data. A connected path has one shared accessible name. The one-point case announced “1 data points”. Phase 2/d owns the narrow grammar fix and four static label changes with a byte comparison.
 
 1/d 6446f4a3 replaces elapsed-time and conditional checks with observed keyboard, pointer, frame and row results. On the combined tree 84 cases passed with three existing race exclusions. Replaying a lost debounce cancellation revived the stale filter after Escape. Replacing inferred year with month broke both interval tooltips, and each passed alone after restoration. The 16 sequence project cases survived intact. The table split and map pointer case add 12 project cases, from 944 to 956. Preserved SVG and visual baselines and documented the isolated port.
+
+At 1790bd9e the full accessibility, visual and four invariant projects passed 684 cases in 13 minutes. The 23 skips are existing project exclusions. No new skips or baseline updates. A trial merge with v10 phase 5 (e3ee87b1) succeeds. Refresh the v10 base after the phase 1 review to keep unrelated product changes out of its diff.
+
+1/b 82fa3c16 replaces network idle with observed readiness, checks request order through the first index fetch, and moves landing tests by subject. All 1,300 existing browser titles remain with 96 moves and four added project cases. I compared all 21 skip expressions before and after, including the seven flagged by check-lane. They are identical. The second link can drift after hydration. A separate fix must keep it aligned, release on user input, and preserve browser restoration.
 
 ## Follow-ups
