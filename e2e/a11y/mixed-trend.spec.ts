@@ -69,8 +69,7 @@ const cases = [
     mark: 'area',
     interval: true,
     values: [0.6],
-    // "1 data points" today; either number agreement is accepted.
-    chartName: /^Area chart \(1 data points?\)$/,
+    chartName: 'Area chart (1 data point)',
     shape: 'line',
     shapes: ['observation-1'],
     hover: 'observation-1',

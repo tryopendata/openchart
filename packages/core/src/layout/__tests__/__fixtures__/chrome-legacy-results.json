@@ -1,0 +1,1333 @@
+[
+  {
+    "topHeight": 0,
+    "bottomHeight": 0
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 0
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 47.6,
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    }
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 0
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 47.6,
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 0
+  },
+  {
+    "topHeight": 45.9,
+    "bottomHeight": 47.6,
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    }
+  },
+  {
+    "topHeight": 23.849999999999994,
+    "bottomHeight": 0,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 55,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 19,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    }
+  },
+  {
+    "topHeight": 45.9,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "GDP Growth Rate",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 72.2,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Subtitle text",
+      "x": 20,
+      "y": 55.9,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 72.2,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Subtitle",
+      "x": 20,
+      "y": 55.9,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 48.8,
+    "source": {
+      "text": "Source: World Bank",
+      "x": 20,
+      "y": 12,
+      "maxWidth": 487.898,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 43.599999999999994,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Custom Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 24,
+        "fontWeight": 700,
+        "fill": "#ff0000",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 45.9,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 72.2,
+    "bottomHeight": 94.39999999999999,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Subtitle",
+      "x": 20,
+      "y": 55.9,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "source": {
+      "text": "Source",
+      "x": 20,
+      "y": 12,
+      "maxWidth": 487.898,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "byline": {
+      "text": "By Author",
+      "x": 20,
+      "y": 34.8,
+      "maxWidth": 487.898,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "footer": {
+      "text": "Footer note",
+      "x": 20,
+      "y": 57.599999999999994,
+      "maxWidth": 487.898,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 102.1,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Global Economic Recovery Trends Show Surprising Resilience Across Major Markets",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 755,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Subtitle text",
+      "x": 20,
+      "y": 85.8,
+      "maxWidth": 755,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 780,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 115.94999999999999,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Global Economic Recovery Trends Show Surprising Resilience Across Major Markets",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Subtitle text",
+      "x": 20,
+      "y": 118,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 11,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 94,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Global Economic Recovery Trends Show Surprising Resilience Across Major Markets",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 48,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Global Economic Recovery Trends Show Surprising Resilience Across Major Markets",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "maxLines": 2,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 48,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Line one\nLine two",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 94,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Global Economic Recovery Trends Show Surprising Resilience Across Major Markets",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 94,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Global Economic Recovery Trends Show Surprising Resilience Across Major Markets",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "maxLines": 20,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 92.5,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Line one\nLine two",
+      "x": 20,
+      "y": 55.9,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 72.2,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Line one Line two",
+      "x": 20,
+      "y": 55.9,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 112.80000000000001,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Above\n\nBelow",
+      "x": 20,
+      "y": 55.9,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 92.5,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Above\nBelow",
+      "x": 20,
+      "y": 55.9,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 78.85,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "This is a very long segment that should wrap at narrow widths on its own\nShort",
+      "x": 20,
+      "y": 49,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 11,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 62.900000000000006,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "This is a very long segment that should wrap at narrow widths on its own",
+      "x": 20,
+      "y": 49,
+      "maxWidth": 255,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 11,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 280,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 135.6,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Quarterly revenue by region",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 1080,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 45.9,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Quarterly revenue by region",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 10.8,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 45.9,
+    "bottomHeight": 0,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    }
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 48.8,
+    "source": {
+      "text": "Source: World Bank",
+      "x": 20,
+      "y": 12,
+      "maxWidth": 487.898,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 48.8,
+    "source": {
+      "text": "Source: World Bank",
+      "x": 20,
+      "y": 12,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 45.9,
+    "bottomHeight": 47.6,
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "fill": "#09090b",
+        "lineHeight": 1.15,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#71717a",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 107.02,
+    "bottomHeight": 47.6,
+    "rule": {
+      "x": 20,
+      "y": 20,
+      "width": 40,
+      "thickness": 3,
+      "color": "#e3120b"
+    },
+    "eyebrow": {
+      "text": "Kicker",
+      "x": 20,
+      "y": 31,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 11,
+        "fontWeight": 700,
+        "fill": "#e3120b",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 54.4,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 24,
+        "fontWeight": 700,
+        "fill": "#1a1714",
+        "lineHeight": 1.18,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Subtitle",
+      "x": 20,
+      "y": 90.72,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#6b645c",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 96.02,
+    "bottomHeight": 47.6,
+    "eyebrow": {
+      "text": "Kicker",
+      "x": 20,
+      "y": 20,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 11,
+        "fontWeight": 700,
+        "fill": "#e3120b",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 43.4,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 24,
+        "fontWeight": 700,
+        "fill": "#1a1714",
+        "lineHeight": 1.18,
+        "textAnchor": "start"
+      }
+    },
+    "subtitle": {
+      "text": "Subtitle",
+      "x": 20,
+      "y": 79.72,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 14,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.45,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#6b645c",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 0,
+    "bottomHeight": 47.6,
+    "source": {
+      "text": "Source",
+      "x": 20,
+      "y": 12,
+      "maxWidth": 487.898,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 11,
+        "fontWeight": 400,
+        "fill": "#71717a",
+        "lineHeight": 1.4,
+        "textAnchor": "start"
+      }
+    },
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#6b645c",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "attributionLayout": "inline"
+  },
+  {
+    "topHeight": 55.31999999999999,
+    "bottomHeight": 47.6,
+    "watermark": {
+      "text": "OpenChart",
+      "x": 580,
+      "y": 12,
+      "maxWidth": 60.102000000000004,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 12,
+        "fontWeight": 600,
+        "fill": "#6b645c",
+        "textAnchor": "end",
+        "lineHeight": 1.3
+      }
+    },
+    "rule": {
+      "x": 20,
+      "y": 20,
+      "width": 40,
+      "thickness": 3,
+      "color": "#e3120b"
+    },
+    "title": {
+      "text": "Title",
+      "x": 20,
+      "y": 31,
+      "maxWidth": 555,
+      "style": {
+        "fontFamily": "\"Inter Variable\", Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "fontSize": 24,
+        "fontWeight": 700,
+        "fill": "#1a1714",
+        "lineHeight": 1.18,
+        "textAnchor": "start"
+      }
+    }
+  }
+]

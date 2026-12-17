@@ -49,16 +49,17 @@ Strengthen vanilla chart, table, map and sibling lifecycle tests, especially ent
 Drive real Ladle stories, including the pending table query cleared by Escape, mixed trend accessibility, map click and exits. Eliminate wall time and vacuous conditional assertions, preserve meaningful cross-browser animation checks, and consolidate sequence sidecars. Prove previous state, final rows, focus and emitted actions for accepted and cancelled inputs. Mutate missing search cancellation, a wrong map action and missing accessibility output. Support a validated optional OPENCHART_TEST_PORT for the Ladle URL and command (default 61000, fail on invalid explicit input, don’t reuse a different server with a custom port). Use isolated Ladle port 61124 for changed Playwright files, preserving project coverage.
 
 ### Phase 2: Compiler results and fixtures
+Scaffold: 706453f2
 
 Depends on: phase 1
 Demo: `bun run test -- packages/engine packages/core examples && bun run test:scripts`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | pending | | compilation, validation and sequence outcomes |
-| b | M | packages/engine/src/geo/ | map contracts | | opus | pending | | geography behavior and fixtures |
-| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | pending | | layout and mark behavior |
-| d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | pending | | artifacts and examples through real interfaces, review: lane |
+| a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | running | deliver/openchart-test-quality-2a | compilation, validation and sequence outcomes |
+| b | M | packages/engine/src/geo/ | map contracts | | opus | running | deliver/openchart-test-quality-2b | geography behavior and fixtures |
+| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | running | deliver/openchart-test-quality-2c | layout and mark behavior |
+| d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | merged | t3/test-writing-lane-2d | artifacts and examples through real interfaces, review: lane |
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | pending | | deterministic data and playback expectations |
 | f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | pending | | packaged migration and artifact contracts, review: lane |
 
@@ -76,7 +77,7 @@ Exercise annotations, marks and geometry with real computation. Include v10 pain
 
 #### Lane 2/d brief
 
-Check core and example contracts. Replace the internal React mock in agents-player where possible, checking actual preview and playback. In copy-buttons restore navigator and IntersectionObserver and assert actual clipboard text for the links, spec and theme. Strengthen channel inventory and partial results in types/encoding and labels/collision. Fold sequence schema sidecar. Preserve every artifact check. Split chrome-theme and migration-v8-parity by behavior with shared read-only capture data, keeping real story discovery, not multiplying expensive work. Mutate a missing channel, wrong chrome color or font and broken replay. Run affected Vitest files. Review: lane for migration parity.
+Check core and example contracts. Replace the internal React mock in agents-player where possible, checking actual preview and playback. In copy-buttons restore navigator and IntersectionObserver and assert actual clipboard text for the links, spec and theme. Strengthen channel inventory and partial results in types/encoding and labels/collision. Fold sequence schema sidecar. Preserve every artifact check. Split chrome-theme by behavior. Keep migration-v8-parity in one suite with read-only approval data in a separate fixture so the 1,586-case corpus compiles once. Preserve real story discovery. Mutate a missing channel, wrong chrome color or font and broken replay. Run affected Vitest files. Review: lane for migration parity.
 
 One separate product correction in 2/d. The new one-point browser case exposes a real singular error in generateAltText. Add independent exact one and plural tests, observe the one-point failure and correct the point count noun in packages/core/src/accessibility/alt-text.ts. Keep number localization. The only allowed snapshot change is removing the single trailing s in the four affected site-cell aria-label values. Prove the rest byte-identical to BASE, no regeneration. Run site-static.node.test.ts with CI=1 and the core accessibility tests. The parent tightens the integrated 1/d expectation after this correction.
 
@@ -85,6 +86,8 @@ One separate product correction in 2/d. The new one-point browser case exposes a
 Test frame outputs and graph data through real library entry points. Remove host-speed dependence from the ordinary playback test, keeping the measurement separate and checking the functional large case. Break the circular comparison with the point renderer. Combine duplicate node radius and solid edge checks in graphs/encoding only with proof. Check data ordering, zero and missing values, graph membership and transformation outputs. Mutate a lost key at fractional time, default radius, edge style and wrong aggregate. Run affected Vitest files.
 
 #### Lane 2/f brief
+
+Close the gap in v8 migration for object-form curve connectors. Through migrateSpecV8 verify the omitted arrow defaults to true, explicit false survives, string form migrates correctly, diagnostics identify the right path and the source stays unchanged. Check existing root engine tests before adding cases in migration/__tests__. In v8.ts setting the object default to false survived the old suite. Prove the new case fails on that change.
 
 Check migration and package consumers through actual published or executable interfaces, including malformed documents, errors and unchanged source. Fold authored-schema and sequence-bundle regression sidecars. Retain each entry, negative and process boundary. Check weak source matches, duplicated fixture work and leaks. Mutate a bad export target, omitted v9 conversion and invalid schema acceptance. Run changed node --test script files against rebuilt packages and affected Vitest files. Review: lane for release and migration.
 
@@ -124,6 +127,7 @@ Demo: `bun run test:scripts`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| c | M | packages/core/src/accessibility/, packages/engine/src/charts/line/, packages/engine/src/sequence/ | aria labels | | opus | pending | | singular and plural counts for reachable mark and category labels |
 | b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | pending | | preserve the complete top slice label at desktop widths |
 | d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | pending | | fix and verify three expected failures |
 | a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | pending | | CI checks folder map, names and 800-line cap |
@@ -135,6 +139,10 @@ Follow OpenStudio's test map and script. Check the actual tracked and new test i
 #### Lane 4/b brief
 
 The phase 1 manual exercise also shows a clipped top slice label at 680x400. Use the same five-country data as the arc with a top legend in layout-invariants.test.ts. Keep the full visible label inside the actual plot, with its connector attached. Inspect computePieLabels and the central baseline. No blanket clip expansion or hiding labels. Preserve density, sweep and donut behavior. Exercise both fonts and phone and desktop widths, see the failing original, verify with the browser and compare screenshots.
+
+#### Lane 4/c brief
+
+Check other singular counts found by the 2/d review through actual rendered or compiled output. Inspect categories in alt-text.ts, line and area counts in charts/line and sequence/observations.ts. Correct only reachable singular errors and test one, several and empty where supported. Preserve number localization, authored descriptions, separate series and existing plural strings. Show the original failures and keep snapshots intact. Run related engine and core tests.
 
 #### Lane 4/d brief
 
@@ -187,5 +195,11 @@ Integrated the three anchor files from 10f9f2cc (t3/fix-landing-anchor-hydration
 The original twelve-second test passed with eleven- and thirteen-second cutoffs. Checking the actual target at 11,999ms and 12,000ms detects both. The smooth-scroll test now checks intermediate positions, since a jump can also emit multiple events. A forced jump failed both projects. The final 25 anchor cases passed with one existing mobile exclusion. Updated just the two anchor timings. The four shards collect all 1,312 project cases once.
 
 The second review confirmed all three corrections with no regressions. The live Playwright smoke run verifies the config calls the port helper. The script suite has 290 passing tests and root Vitest reports 15,829 ordinary passes, three expected failures and six exclusions. The rebuilt site passed all 3,202 unit, 1,035 acceptance and 14 local Pages checks. Tag 9095652c retains the reviewed anchor work with stricter timing and scrolling tests. After tagging, included the original anchor commit and its v10 ancestry, resolving both test conflicts to the reviewed versions. Phase 2/c now includes the new v10 paint directory.
+
+Updated the landing base to v10 at 5f3aa7bf in 706453f2. This is mid-phase 7. All nine files failing the updated baseline are unchanged from that v10 commit. With the same test refactor on the last green v10 tag (5657b01d), 16,353 ordinary tests, 317 script tests and both bundle checks pass. On 5f3aa7bf, 16 cases fail in publisher-families, theme-tokens, race shell and mount, and static map parity and goldens. Three script checks fail for pending API approval and a cyclic chrome.subtitle overflowing visitStyleTree before validation. Eight entries exceed the current tree-shaking budgets. Recheck the next stable v10 tag, including existing /chrome/subtitle path and cycle-safe rendering. Keep the tests, snapshots and budgets intact. Resolve any remaining defects separately before integration.
+
+Merged v10 through 02fdc53e. A forced update to an equal Svelte race spec produced five unexpected DOM mutations. The combined case checks both radii, keyboard focus, speed and fractional playhead. All 55 race adapter tests passed. Direct migration checks detect dropped dual-axis theme, y to theta, string chrome color and string curve arrow changes missed by the captured stories. The object curve default survived, so 2/f owns a separate check.
+
+2/d 473355dc checks real chart rendering, Replay, clipboard texts, all 19 channel sets and label geometry. The 33 mutations include a wrong chrome color and chart remount. All 42 changed cases passed in isolation. Kept one capture compilation per suite and moved the arc approval data to a fixture. The review found unchecked connector endpoints and a duplicate Ajv setup. Both fixed. Moving the arrow target to the placed label and accepting version 2 now fail their respective tests. The chart name uses the singular for one point. Verified the four expected one-byte SVG edits. On the integrated tree all 3,718 core, example and static cases passed, as did five mixed trend browser cases with exact chart names. Related counts are assigned to 4/c.
 
 ## Follow-ups

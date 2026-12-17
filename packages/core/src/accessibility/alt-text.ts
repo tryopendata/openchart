@@ -141,7 +141,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
   }
 
   // Add data point count
-  parts.push(`(${number(data.length)} data points)`);
+  parts.push(`(${number(data.length)} data ${data.length === 1 ? 'point' : 'points'})`);
 
   return parts.join(' ');
 }

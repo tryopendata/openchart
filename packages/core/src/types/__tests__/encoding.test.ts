@@ -26,37 +26,81 @@ function getOptionalChannels(markType: MarkType): string[] {
 // Tests
 // ---------------------------------------------------------------------------
 
+/** Every mark type the spec grammar accepts, listed independently of the rules table. */
+const ALL_MARK_TYPES: MarkType[] = [
+  'arc',
+  'area',
+  'bar',
+  'beeswarm',
+  'calendar',
+  'circle',
+  'density',
+  'errorbar',
+  'histogram',
+  'line',
+  'lollipop',
+  'parliament',
+  'point',
+  'range',
+  'rect',
+  'rule',
+  'text',
+  'tick',
+  'waffle',
+];
+
+/** Shared optional channels every mark accepts. */
+const COMMON = ['description', 'detail', 'opacity', 'tooltip'];
+
+/**
+ * The full channel inventory: what the validator demands and what it lets
+ * through. A channel missing here is rejected on a valid spec; an extra one
+ * lets an unsupported channel through validation.
+ */
+const CHANNEL_INVENTORY: Record<MarkType, { required: string[]; optional: string[] }> = {
+  arc: { required: ['color', 'theta'], optional: [...COMMON, 'size', 'x', 'y'] },
+  area: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'y2'] },
+  bar: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'time', 'x2', 'y2'] },
+  beeswarm: { required: [], optional: [...COMMON, 'color', 'size', 'x', 'y'] },
+  calendar: { required: ['color', 'x'], optional: [...COMMON, 'size', 'y'] },
+  circle: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'time'] },
+  density: { required: ['x'], optional: [...COMMON, 'color', 'size', 'y'] },
+  errorbar: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'x2', 'y2'] },
+  histogram: { required: ['x'], optional: [...COMMON, 'color', 'size', 'y'] },
+  line: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'strokeDash'] },
+  lollipop: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size'] },
+  parliament: { required: ['color', 'y'], optional: [...COMMON, 'size', 'theta', 'x'] },
+  point: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'time'] },
+  range: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'x2', 'y2'] },
+  rect: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'x2', 'y2'] },
+  rule: {
+    required: [],
+    optional: [...COMMON, 'color', 'size', 'strokeDash', 'x', 'x2', 'y', 'y2'],
+  },
+  text: { required: ['text'], optional: [...COMMON, 'color', 'size', 'x', 'y'] },
+  tick: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size'] },
+  waffle: { required: ['color', 'y'], optional: [...COMMON, 'size', 'theta', 'x'] },
+};
+
 describe('MARK_ENCODING_RULES', () => {
-  it('has entries for all 16 mark types', () => {
-    const expectedTypes: MarkType[] = [
-      'bar',
-      'line',
-      'area',
-      'point',
-      'circle',
-      'arc',
-      'text',
-      'rule',
-      'tick',
-      'rect',
-      'lollipop',
-      'beeswarm',
-      'range',
-      'waffle',
-      'calendar',
-      'parliament',
-    ];
-    for (const type of expectedTypes) {
-      expect(MARK_ENCODING_RULES[type]).toBeDefined();
-    }
+  it('has rules for every mark type and nothing else', () => {
+    expect(Object.keys(MARK_ENCODING_RULES).sort()).toEqual(ALL_MARK_TYPES);
+  });
+
+  it.each(ALL_MARK_TYPES)('declares exactly the required and optional channels of %s', (type) => {
+    expect({
+      required: getRequiredChannels(type).sort(),
+      optional: getOptionalChannels(type).sort(),
+    }).toEqual({
+      required: CHANNEL_INVENTORY[type].required,
+      optional: [...CHANNEL_INVENTORY[type].optional].sort(),
+    });
   });
 
   it('every mark type has x, y, color, size, and detail channels', () => {
     const baseChannels = ['x', 'y', 'color', 'size', 'detail'];
-    for (const [_markType, rules] of Object.entries(MARK_ENCODING_RULES)) {
-      for (const ch of baseChannels) {
-        expect(rules[ch as keyof typeof rules]).toBeDefined();
-      }
+    for (const type of ALL_MARK_TYPES) {
+      expect(getChannelNames(type), type).toEqual(expect.arrayContaining(baseChannels));
     }
   });
 });
@@ -95,9 +139,9 @@ describe('line encoding rules', () => {
   it('requires x (temporal/ordinal) and y (quantitative)', () => {
     const rules = MARK_ENCODING_RULES.line;
     expect(rules.x.required).toBe(true);
-    expect(rules.x.allowedTypes).toContain('temporal');
+    expect(rules.x.allowedTypes).toEqual(['temporal', 'ordinal']);
     expect(rules.y.required).toBe(true);
-    expect(rules.y.allowedTypes).toContain('quantitative');
+    expect(rules.y.allowedTypes).toEqual(['quantitative']);
   });
 
   it('supports strokeDash as optional', () => {
@@ -126,10 +170,7 @@ describe('point encoding rules', () => {
     const rules = MARK_ENCODING_RULES.point;
     for (const axis of ['x', 'y'] as const) {
       expect(rules[axis].required).toBe(true);
-      expect(rules[axis].allowedTypes).toContain('quantitative');
-      expect(rules[axis].allowedTypes).toContain('temporal');
-      expect(rules[axis].allowedTypes).toContain('nominal');
-      expect(rules[axis].allowedTypes).toContain('ordinal');
+      expect(rules[axis].allowedTypes).toEqual(['quantitative', 'temporal', 'nominal', 'ordinal']);
     }
   });
 
@@ -140,17 +181,17 @@ describe('point encoding rules', () => {
   it('supports size as optional quantitative', () => {
     const rules = MARK_ENCODING_RULES.point;
     expect(rules.size.required).toBe(false);
-    expect(rules.size.allowedTypes).toContain('quantitative');
+    expect(rules.size.allowedTypes).toEqual(['quantitative']);
   });
 });
 
 describe('arc encoding rules', () => {
   it('requires theta (quantitative) and color (nominal/ordinal)', () => {
     const rules = MARK_ENCODING_RULES.arc;
-    expect(rules.theta.required).toBe(true);
-    expect(rules.theta.allowedTypes).toContain('quantitative');
+    expect(rules.theta?.required).toBe(true);
+    expect(rules.theta?.allowedTypes).toEqual(['quantitative']);
     expect(rules.color.required).toBe(true);
-    expect(rules.color.allowedTypes).toContain('nominal');
+    expect(rules.color.allowedTypes).toEqual(['nominal', 'ordinal']);
   });
 
   it('supports y as optional deprecated alias (radius was removed)', () => {
@@ -175,7 +216,7 @@ describe('text encoding rules', () => {
   it('supports size as optional quantitative', () => {
     const rules = MARK_ENCODING_RULES.text;
     expect(rules.size.required).toBe(false);
-    expect(rules.size.allowedTypes).toContain('quantitative');
+    expect(rules.size.allowedTypes).toEqual(['quantitative']);
   });
 });
 
@@ -233,8 +274,7 @@ describe('lollipop encoding rules', () => {
     expect(rules.x.required).toBe(true);
     expect(rules.x.allowedTypes).toEqual(['quantitative']);
     expect(rules.y.required).toBe(true);
-    expect(rules.y.allowedTypes).toContain('nominal');
-    expect(rules.y.allowedTypes).toContain('ordinal');
+    expect(rules.y.allowedTypes).toEqual(['nominal', 'ordinal']);
   });
 });
 
@@ -248,9 +288,7 @@ describe('beeswarm encoding rules', () => {
   it('accepts quantitative and nominal/ordinal on both axes', () => {
     const rules = MARK_ENCODING_RULES.beeswarm;
     for (const axis of [rules.x, rules.y]) {
-      expect(axis.allowedTypes).toContain('quantitative');
-      expect(axis.allowedTypes).toContain('nominal');
-      expect(axis.allowedTypes).toContain('ordinal');
+      expect(axis.allowedTypes).toEqual(['quantitative', 'nominal', 'ordinal']);
     }
   });
 
@@ -267,8 +305,7 @@ describe('waffle encoding rules', () => {
     expect(rules.y.required).toBe(true);
     expect(rules.y.allowedTypes).toEqual(['quantitative']);
     expect(rules.color.required).toBe(true);
-    expect(rules.color.allowedTypes).toContain('nominal');
-    expect(rules.color.allowedTypes).toContain('ordinal');
+    expect(rules.color.allowedTypes).toEqual(['nominal', 'ordinal']);
   });
 
   it('accepts theta as an optional quantitative channel (arc parity)', () => {
@@ -285,84 +322,27 @@ describe('waffle encoding rules', () => {
 
 describe('common channels across marks', () => {
   it('tooltip is optional on all mark types', () => {
-    const allTypes: MarkType[] = [
-      'bar',
-      'line',
-      'area',
-      'point',
-      'circle',
-      'arc',
-      'text',
-      'rule',
-      'tick',
-      'rect',
-      'lollipop',
-      'beeswarm',
-      'range',
-      'waffle',
-      'calendar',
-      'parliament',
-    ];
-    for (const type of allTypes) {
-      const rules = MARK_ENCODING_RULES[type];
-      if (rules.tooltip) {
-        expect(rules.tooltip.required).toBe(false);
-      }
+    for (const type of ALL_MARK_TYPES) {
+      expect(MARK_ENCODING_RULES[type].tooltip, type).toEqual({
+        required: false,
+        allowedTypes: [],
+      });
     }
   });
 
-  it('href is optional on all mark types that have it', () => {
-    const allTypes: MarkType[] = [
-      'bar',
-      'line',
-      'area',
-      'point',
-      'circle',
-      'arc',
-      'text',
-      'rule',
-      'tick',
-      'rect',
-      'lollipop',
-      'beeswarm',
-      'range',
-      'waffle',
-      'calendar',
-      'parliament',
-    ];
-    for (const type of allTypes) {
-      const rules = MARK_ENCODING_RULES[type];
-      if (rules.href) {
-        expect(rules.href.required).toBe(false);
-      }
+  it('no mark type accepts the removed href channel', () => {
+    for (const type of ALL_MARK_TYPES) {
+      expect(getChannelNames(type), type).not.toContain('href');
     }
   });
 
-  it('opacity is optional quantitative on all mark types that have it', () => {
-    const allTypes: MarkType[] = [
-      'bar',
-      'line',
-      'area',
-      'point',
-      'circle',
-      'arc',
-      'text',
-      'rule',
-      'tick',
-      'rect',
-      'lollipop',
-      'beeswarm',
-      'range',
-      'waffle',
-      'calendar',
-      'parliament',
-    ];
-    for (const type of allTypes) {
-      const rules = MARK_ENCODING_RULES[type];
-      if (rules.opacity) {
-        expect(rules.opacity.required).toBe(false);
-        expect(rules.opacity.allowedTypes).toContain('quantitative');
-      }
+  it('opacity is optional quantitative on all mark types', () => {
+    for (const type of ALL_MARK_TYPES) {
+      // errorbar leaves the field type open; every other mark pins quantitative.
+      expect(MARK_ENCODING_RULES[type].opacity, type).toEqual({
+        required: false,
+        allowedTypes: type === 'errorbar' ? [] : ['quantitative'],
+      });
     }
   });
 });
