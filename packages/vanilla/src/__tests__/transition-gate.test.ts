@@ -15,6 +15,7 @@ import {
   DEFAULT_UPDATE_MAX_MARKS,
   runTransition,
 } from '../transition';
+import { stubReducedMotion } from './motion.test-support';
 import {
   areaSpec,
   columnSpec,
@@ -41,6 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 // ---------------------------------------------------------------------------
@@ -104,7 +106,7 @@ describe('canTransition gate', () => {
     const specB = columnSpec(DATA_B);
     const args = passingGateArgs(specA, specB);
     // Override nextSpec to have a different mark type
-    args.nextSpec = { ...specB, mark: 'line' };
+    args.nextSpec = columnSpec(DATA_B, 'line');
     expect(canTransition(args)).toBe(false);
   });
 
@@ -122,8 +124,8 @@ describe('canTransition gate', () => {
     const specA = columnSpec(DATA_A);
     const specB = columnSpec(DATA_B);
     const args = passingGateArgs(specA, specB);
-    args.prevSpec = { ...specA, mark: 'line' };
-    args.nextSpec = { ...specB, mark: 'line' };
+    args.prevSpec = columnSpec(DATA_A, 'line');
+    args.nextSpec = columnSpec(DATA_B, 'line');
     expect(canTransition(args)).toBe(true);
   });
 
@@ -131,8 +133,8 @@ describe('canTransition gate', () => {
     const specA = columnSpec(DATA_A);
     const specB = columnSpec(DATA_B);
     const args = passingGateArgs(specA, specB);
-    args.prevSpec = { ...specA, mark: 'area' };
-    args.nextSpec = { ...specB, mark: 'area' };
+    args.prevSpec = columnSpec(DATA_A, 'area');
+    args.nextSpec = columnSpec(DATA_B, 'area');
     expect(canTransition(args)).toBe(true);
   });
 
@@ -141,13 +143,7 @@ describe('canTransition gate', () => {
     const specB = columnSpec(DATA_B);
     const args = passingGateArgs(specA, specB);
     // Override nextSpec encoding to change a field
-    args.nextSpec = {
-      ...specB,
-      encoding: {
-        x: { field: 'other', type: 'nominal' },
-        y: { field: 'value', type: 'quantitative' },
-      },
-    };
+    args.nextSpec = columnSpec(DATA_B, 'bar', 'other');
     expect(canTransition(args)).toBe(false);
   });
 
@@ -445,22 +441,6 @@ describe('canTransition gate', () => {
     };
     expect(canTransition(passingGateArgs(base, highlighted))).toBe(true);
   });
-
-  it('gate 9: fails when prefers-reduced-motion is active', () => {
-    const original = window.matchMedia;
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(prefers-reduced-motion: reduce)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-
-    const specA = columnSpec(DATA_A);
-    const specB = columnSpec(DATA_B);
-    expect(canTransition(passingGateArgs(specA, specB))).toBe(false);
-
-    vi.stubGlobal('matchMedia', original);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -503,35 +483,17 @@ describe('canTransition for line/area', () => {
 // ---------------------------------------------------------------------------
 
 describe('reduced motion', () => {
-  it('canTransition returns false when prefers-reduced-motion matches', () => {
-    const original = window.matchMedia;
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(prefers-reduced-motion: reduce)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-
-    const specA = columnSpec(DATA_A);
-    const specB = columnSpec(DATA_B);
-    expect(canTransition(passingGateArgs(specA, specB))).toBe(false);
-
-    vi.stubGlobal('matchMedia', original);
-  });
-
-  it('canTransition returns true when reduced-motion is not active', () => {
-    const original = window.matchMedia;
+  it('canTransition refuses an update only while prefers-reduced-motion: reduce matches', () => {
+    const args = passingGateArgs(columnSpec(DATA_A), columnSpec(DATA_B));
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: false,
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
     }));
+    expect(canTransition(args)).toBe(true);
 
-    const specA = columnSpec(DATA_A);
-    const specB = columnSpec(DATA_B);
-    expect(canTransition(passingGateArgs(specA, specB))).toBe(true);
-
-    vi.stubGlobal('matchMedia', original);
+    stubReducedMotion();
+    expect(canTransition(args)).toBe(false);
   });
 });

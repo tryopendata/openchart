@@ -139,16 +139,14 @@ describe('secondary element crossfade', () => {
     });
 
     // Labels remain available while their positions follow the marks.
-    const epLabels = svg.querySelector('.oc-endpoint-labels') as SVGElement | null;
+    const epLabels = svg.querySelector<SVGElement>('.oc-endpoint-labels');
     expect(epLabels).not.toBeNull();
-    if (epLabels) {
-      expect(epLabels.style.opacity).not.toBe('0');
+    expect(epLabels!.style.opacity).not.toBe('0');
 
-      runToCompletion();
+    runToCompletion();
 
-      // After completion, opacity restored
-      expect(epLabels.style.opacity).toBe('');
-    }
+    // After completion, opacity restored
+    expect(epLabels!.style.opacity).toBe('');
   });
 });
 

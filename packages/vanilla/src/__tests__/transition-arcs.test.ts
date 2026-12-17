@@ -3,7 +3,7 @@
  * path morphs, exit ghosts, entering slices, snapshots and interrupted updates.
  */
 
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ChartSpec } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
@@ -51,13 +51,16 @@ const STATUS_B = [
 ];
 
 /** Donut spec with animation enabled. */
-function donutSpec(data: Array<{ status: string; services: number }>): ChartSpec {
+function donutSpec(
+  data: Array<{ status: string; services: number }>,
+  thetaField = 'services',
+): ChartSpec {
   return {
     animation: true,
     mark: { type: 'arc', innerRadius: 55 },
     data,
     encoding: {
-      theta: { field: 'services', type: 'quantitative' },
+      theta: { field: thetaField, type: 'quantitative' },
       color: { field: 'status', type: 'nominal' },
     },
     legend: { show: false },
@@ -103,13 +106,7 @@ describe('arc transitions', () => {
 
   it('canTransitionSpecShape rejects a changed theta field', () => {
     const specA = donutSpec(STATUS_A);
-    const specB: ChartSpec = {
-      ...donutSpec(STATUS_B),
-      encoding: {
-        theta: { field: 'other', type: 'quantitative' },
-        color: { field: 'status', type: 'nominal' },
-      },
-    };
+    const specB = donutSpec(STATUS_B, 'other');
     expect(canTransitionSpecShape(specA, specB)).toBe(false);
   });
 
@@ -227,15 +224,34 @@ describe('arc transitions', () => {
     pumpRaf(250);
 
     const snap = handle.snapshot();
-    expect(snap.size).toBeGreaterThan(0);
-    for (const [, geom] of snap) {
-      expect(geom.type).toBe('arc');
-      if (geom.type === 'arc') {
-        expect(Number.isFinite(geom.cx)).toBe(true);
-        expect(Number.isFinite(geom.cy)).toBe(true);
-        expect(geom.endAngle).toBeGreaterThanOrEqual(geom.startAngle);
+    const arcs = (layout: ChartLayout) =>
+      new Map(layout.marks.flatMap((m) => (m.type === 'arc' ? [[m.key, m] as const] : [])));
+    const prev = arcs(layoutA);
+    const next = arcs(layoutB);
+    const captured = [...snap].flatMap(([key, geom]) =>
+      geom.type === 'arc' ? [[key, geom] as const] : [],
+    );
+    expect([...snap.keys()]).toEqual(['Healthy', 'Degraded', 'Down']);
+    expect(captured.map(([key]) => key)).toEqual([...snap.keys()]);
+    for (const [key, geom] of captured) {
+      const from = prev.get(key)!;
+      const to = next.get(key)!;
+      expect(geom, key).toMatchObject({
+        cx: to.center.x,
+        cy: to.center.y,
+        innerRadius: to.innerRadius,
+        outerRadius: to.outerRadius,
+      });
+      for (const angle of ['startAngle', 'endAngle'] as const) {
+        const [lo, hi] = [from[angle], to[angle]].sort((a, b) => a - b);
+        expect(geom[angle], `${key} ${angle}`).toBeGreaterThanOrEqual(lo);
+        expect(geom[angle], `${key} ${angle}`).toBeLessThanOrEqual(hi);
       }
     }
+    // Healthy shrinks from 24/30 to 20/30 of the circle; mid-flight it is neither.
+    const healthy = captured.find(([key]) => key === 'Healthy')![1];
+    expect(healthy.endAngle).toBeLessThan(prev.get('Healthy')!.endAngle);
+    expect(healthy.endAngle).toBeGreaterThan(next.get('Healthy')!.endAngle);
 
     handle.cancel();
   });

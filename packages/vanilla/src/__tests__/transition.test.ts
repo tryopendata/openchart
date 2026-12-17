@@ -5,7 +5,7 @@
  * mount lifecycle (re-render, destroy, StrictMode) and the keyed DOM index.
  */
 
-import type { ChartLayout, ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ChartSpec, LinearGradient } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
@@ -65,7 +65,7 @@ describe('mark matching', () => {
     );
 
     const entered = [...nextKeys].filter((k) => !prevKeys.has(k));
-    expect(entered.length).toBeGreaterThan(0);
+    expect(entered).toEqual(['|Q4']);
   });
 
   it('correctly identifies exited marks when removing a category', () => {
@@ -82,7 +82,7 @@ describe('mark matching', () => {
     );
 
     const exited = [...prevKeys].filter((k) => !nextKeys.has(k));
-    expect(exited.length).toBeGreaterThan(0);
+    expect(exited).toEqual(['|Q3']);
   });
 
   it('correctly identifies updated marks for value-only changes', () => {
@@ -99,7 +99,7 @@ describe('mark matching', () => {
     );
 
     const updated = [...prevKeys].filter((k) => nextKeys.has(k));
-    expect(updated.length).toBe(3); // Q1, Q2, Q3 all present in both
+    expect(updated).toEqual(['|Q1', '|Q2', '|Q3']);
   });
 });
 
@@ -247,18 +247,41 @@ describe('legend toggle mid-transition', () => {
 // ---------------------------------------------------------------------------
 
 describe('update during isDragging', () => {
-  it('does not start a transition when dragging is active', () => {
-    // We can't directly set isDragging from outside, but we can verify
-    // that calling render() with pendingRender produces no transition.
-    // This is implicitly tested by the mount lifecycle.
-    const specA = columnSpec(DATA_A);
-    const specB = columnSpec(DATA_B);
+  it('an update during an annotation drag ends the drag and tweens to the new data', () => {
+    const annotated = (data: typeof DATA_A): ChartSpec => ({
+      ...noEnter(columnSpec(data)),
+      annotations: [{ type: 'text', x: 'Q1', y: 100, text: 'Launch' }],
+    });
+    const onEdit = vi.fn();
     const container = createContainer();
-    const chart = createChart(container, specA);
+    const chart = createChart(container, annotated(DATA_A), {
+      autoResize: false,
+      interaction: 'edit',
+      onEdit,
+    });
+    container
+      .querySelector('.oc-annotation-text')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 100, clientY: 100 }));
+    document.dispatchEvent(
+      new MouseEvent('mousemove', { bubbles: true, clientX: 140, clientY: 130 }),
+    );
 
-    // Normal update should work without error
-    chart.update(specB);
+    chart.update(annotated(DATA_B));
+    expect(rafCallbacks.size).toBe(1);
+    const svg = container.querySelector('svg') as SVGSVGElement;
+    const fresh = extractRectGeometry(compileAndRender(annotated(DATA_B)).svg);
+    const atStart = extractRectGeometry(svg);
+    for (const [key, geom] of fresh) {
+      expect(atStart.get(key), `${key} starts from the previous bar`).not.toEqual(geom);
+    }
+
     runToCompletion();
+    expect(extractRectGeometry(svg)).toEqual(fresh);
+    // The update cancelled the drag: releasing the pointer commits no edit.
+    document.dispatchEvent(
+      new MouseEvent('mouseup', { bubbles: true, clientX: 140, clientY: 130 }),
+    );
+    expect(onEdit).not.toHaveBeenCalled();
 
     chart.destroy();
   });
@@ -274,14 +297,7 @@ describe('data-key stamping', () => {
     const { svg } = compileAndRender(spec);
 
     const rectGroups = svg.querySelectorAll('.oc-mark-rect');
-    let hasKeys = false;
-    for (const g of rectGroups) {
-      if (g.hasAttribute('data-key')) {
-        hasKeys = true;
-        break;
-      }
-    }
-    expect(hasKeys).toBe(true);
+    expect([...rectGroups].map((g) => g.getAttribute('data-key'))).toEqual(['|Q1', '|Q2', '|Q3']);
   });
 });
 
@@ -294,16 +310,37 @@ describe('axis tick transitions', () => {
     const spec = columnSpec(DATA_A);
     const { svg } = compileAndRender(spec);
 
-    const tickLabels = svg.querySelectorAll('.oc-axis-tick[data-tick-key]');
-    expect(tickLabels.length).toBeGreaterThan(0);
+    const keys = (axis: 'x' | 'y') =>
+      [...svg.querySelectorAll(`.oc-axis-${axis} .oc-axis-tick`)].map((label) => [
+        label.getAttribute('data-tick-key'),
+        label.textContent,
+      ]);
+    expect(keys('x')).toEqual([
+      ['Q1', 'Q1'],
+      ['Q2', 'Q2'],
+      ['Q3', 'Q3'],
+    ]);
+    expect(keys('y')).toEqual([
+      ['0', '0'],
+      ['50', '50'],
+      ['100', '100'],
+      ['150', '150'],
+      ['200', '200'],
+    ]);
   });
 
   it('data-tick-key is stamped on gridlines', () => {
     const spec = columnSpec(DATA_A);
     const { svg } = compileAndRender(spec);
 
-    const gridlines = svg.querySelectorAll('.oc-gridline[data-tick-key]');
-    expect(gridlines.length).toBeGreaterThan(0);
+    const gridlines = svg.querySelectorAll('.oc-gridline');
+    expect([...gridlines].map((line) => line.getAttribute('data-tick-key'))).toEqual([
+      '0',
+      '50',
+      '100',
+      '150',
+      '200',
+    ]);
   });
 
   it('adding a category: surviving tick labels from/to match prev/next layout tick positions', () => {
@@ -371,9 +408,8 @@ describe('axis tick transitions', () => {
 
     // After starting, there should be ghost tick labels for the removed Q4
     pumpRaf(0);
-    const tickGhosts = svg.querySelectorAll('.oc-axis-tick.oc-ghost');
-    // Q4 was removed, so there should be at least one ghost
-    expect(tickGhosts.length).toBeGreaterThan(0);
+    const tickGhosts = svg.querySelectorAll('.oc-axis-x .oc-axis-tick.oc-ghost');
+    expect([...tickGhosts].map((ghost) => ghost.textContent)).toEqual(['Q4']);
 
     // Run to completion
     pumpRaf(2000);
@@ -389,66 +425,65 @@ describe('axis tick transitions', () => {
 
 describe('gradient ghost', () => {
   it('exiting mark with gradient fill: new SVG defs contain the gradient, ghost fill references valid ID', () => {
-    // Create an area chart spec with gradient fill (area marks use gradients by default)
+    const fill: LinearGradient = {
+      gradient: 'linear',
+      x1: 0,
+      y1: 0,
+      x2: 0,
+      y2: 1,
+      stops: [
+        { offset: 0, color: '#1b7fa3' },
+        { offset: 1, color: '#1b7fa3', opacity: 0.2 },
+      ],
+    };
     const specA: ChartSpec = {
       animation: true,
-      mark: 'area',
-      data: [
-        { month: 'Jan', sales: 100, group: 'A' },
-        { month: 'Feb', sales: 200, group: 'A' },
-        { month: 'Jan', sales: 80, group: 'B' },
-        { month: 'Feb', sales: 150, group: 'B' },
-      ],
+      mark: { type: 'bar', fill },
+      data: DATA_A,
       encoding: {
-        x: { field: 'month', type: 'ordinal' },
-        y: { field: 'sales', type: 'quantitative' },
-        color: { field: 'group', type: 'nominal' },
+        x: { field: 'category', type: 'nominal' },
+        y: { field: 'value', type: 'quantitative' },
       },
     };
-    // Remove group B
-    const specB: ChartSpec = {
-      ...specA,
-      data: [
-        { month: 'Jan', sales: 120, group: 'A' },
-        { month: 'Feb', sales: 220, group: 'A' },
-      ],
-    };
+    // Q3 exits; the next layout keeps a gradient of its own for Q1 and Q2.
+    const specB: ChartSpec = { ...specA, data: DATA_REMOVE };
 
     const layoutA = compile(specA);
     const layoutB = compile(specB);
+    const container = createContainer();
+    const svg = renderChartSVG(layoutB, container) as SVGSVGElement;
+    const liveGradients = svg.querySelectorAll('defs linearGradient').length;
 
-    // Check if any marks have gradient fills
-    const hasGradients = layoutA.marks.some(
-      (m) => 'fill' in m && typeof m.fill !== 'string' && m.fill !== undefined,
-    );
+    runTransition({
+      svg,
+      prevLayout: layoutA,
+      nextLayout: layoutB,
+      animation: layoutB.animation!,
+      onComplete: () => {},
+    });
 
-    // If the chart type produces gradients, verify ghost handling
-    if (hasGradients) {
-      const container = createContainer();
-      const svg = renderChartSVG(layoutB, container) as SVGSVGElement;
+    const ghosts = [...svg.querySelectorAll('.oc-mark-rect.oc-ghost')];
+    expect(ghosts).toHaveLength(1);
+    const shape = ghosts[0].querySelector('[data-mark="bar"]');
+    expect(shape?.getAttribute('data-category')).toBe('Q3');
+    const ghostFill = shape?.getAttribute('fill') ?? '';
+    expect(ghostFill).toMatch(/^url\(#oc-grad-\d+\)$/);
+    const gradient = svg.querySelector(`defs ${ghostFill.slice(4, -1)}`);
+    expect(gradient?.tagName).toBe('linearGradient');
+    expect(
+      [...gradient!.querySelectorAll('stop')].map((stop) => [
+        stop.getAttribute('offset'),
+        stop.getAttribute('stop-color'),
+        stop.getAttribute('stop-opacity'),
+      ]),
+    ).toEqual([
+      ['0', '#1b7fa3', null],
+      ['1', '#1b7fa3', '0.2'],
+    ]);
+    expect(svg.querySelectorAll('defs linearGradient')).toHaveLength(liveGradients + 1);
 
-      runTransition({
-        svg,
-        prevLayout: layoutA,
-        nextLayout: layoutB,
-        animation: layoutB.animation!,
-        onComplete: () => {},
-      });
-
-      // After starting, check that ghost fill references a valid gradient
-      const ghosts = svg.querySelectorAll('.oc-ghost path[fill]');
-      for (const ghost of ghosts) {
-        const fill = ghost.getAttribute('fill') ?? '';
-        if (fill.startsWith('url(#')) {
-          const id = fill.slice(5, -1);
-          const gradientEl = svg.querySelector(`#${id}`);
-          expect(gradientEl).not.toBeNull();
-        }
-      }
-
-      runToCompletion();
-      expect(svg.querySelectorAll('.oc-ghost').length).toBe(0);
-    }
+    runToCompletion();
+    expect(svg.querySelectorAll('.oc-ghost').length).toBe(0);
   });
 });
 
@@ -665,19 +700,25 @@ describe('mark DOM index', () => {
     expect(svg.querySelectorAll('.oc-ghost').length).toBe(0);
   });
 
-  it('chart.update() with special-character categories does not throw', () => {
+  it('chart.update() tweens special-character categories to a fresh render', () => {
     const data = (v1: number) => [
       { category: 'say "hi"', value: v1 },
-      { category: 'back\\slash', value: 50 },
+      { category: 'back\\slash', value: 150 },
     ];
     const container = createContainer();
     const chart = createChart(container, noEnter(columnSpec(data(100))));
+    const before = extractRectGeometry(container.querySelector('svg') as SVGSVGElement);
 
-    expect(() => chart.update(noEnter(columnSpec(data(200))))).not.toThrow();
-    // The update ran as a transition, not an instant swap.
-    expect(rafCallbacks.size).toBeGreaterThan(0);
+    chart.update(noEnter(columnSpec(data(200))));
+    // The update ran as a transition, not an instant swap, from the bars' previous geometry.
+    expect(rafCallbacks.size).toBe(1);
+    const live = container.querySelector('svg') as SVGSVGElement;
+    expect(extractRectGeometry(live)).toEqual(before);
     runToCompletion();
 
+    const fresh = extractRectGeometry(compileAndRender(noEnter(columnSpec(data(200)))).svg);
+    expect([...fresh.keys()]).toEqual(['|say "hi"', '|back\\slash']);
+    expect(extractRectGeometry(live)).toEqual(fresh);
     chart.destroy();
   });
 

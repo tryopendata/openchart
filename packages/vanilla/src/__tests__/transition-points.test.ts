@@ -3,7 +3,7 @@
  * identity, radius and position tweens, exit ghosts and entering fades.
  */
 
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { BeeswarmEncoding, ChartLayout, ChartSpec } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { renderChartSVG } from '../svg-renderer';
@@ -38,18 +38,15 @@ function scatterSpec(
   data: Array<{ x: number; y: number; size?: number }>,
   hasSize = false,
 ): ChartSpec {
-  const encoding: ChartSpec['encoding'] = {
-    x: { field: 'x', type: 'quantitative' },
-    y: { field: 'y', type: 'quantitative' },
-  };
-  if (hasSize) {
-    encoding.size = { field: 'size', type: 'quantitative' };
-  }
   return {
     animation: true,
     mark: 'point',
     data,
-    encoding,
+    encoding: {
+      x: { field: 'x', type: 'quantitative' },
+      y: { field: 'y', type: 'quantitative' },
+      ...(hasSize ? { size: { field: 'size', type: 'quantitative' as const } } : {}),
+    },
   };
 }
 
@@ -83,7 +80,7 @@ describe('scatter chart transitions', () => {
       encoding: {
         x: { field: 'x', type: 'quantitative' },
         y: { field: 'y', type: 'quantitative' },
-        key: { field: 'id' },
+        key: { field: 'id', type: 'nominal' },
       },
     };
     const specB: ChartSpec = {
@@ -110,26 +107,40 @@ describe('scatter chart transitions', () => {
   });
 
   it('bubble r tween lands exactly on final value', () => {
+    // Three sizes so the middle radius moves; the size scale pins the extremes.
     const specA = scatterSpec(
       [
         { x: 10, y: 20, size: 5 },
         { x: 30, y: 40, size: 10 },
+        { x: 50, y: 60, size: 20 },
       ],
       true,
     );
     const specB = scatterSpec(
       [
-        { x: 10, y: 20, size: 15 },
-        { x: 30, y: 40, size: 20 },
+        { x: 10, y: 20, size: 5 },
+        { x: 30, y: 40, size: 18 },
+        { x: 50, y: 60, size: 20 },
       ],
       true,
     );
 
     const layoutA = compile(specA);
     const layoutB = compile(specB);
+    const radii = (layout: ChartLayout) =>
+      layout.marks.flatMap((m) => (m.type === 'point' ? [[m.key, m.r] as const] : []));
+    const prevR = new Map(radii(layoutA));
+    const nextR = radii(layoutB);
+    expect(nextR.map(([key]) => key)).toEqual(['10', '30', '50']);
+    expect(prevR.get('30')).not.toBe(new Map(nextR).get('30'));
 
     const container = createContainer();
     const svg = renderChartSVG(layoutB, container) as SVGSVGElement;
+    const circleR = () =>
+      [...svg.querySelectorAll('circle.oc-mark-point')].map((el) => [
+        el.getAttribute('data-key'),
+        Number(el.getAttribute('r')),
+      ]);
 
     runTransition({
       svg,
@@ -138,20 +149,11 @@ describe('scatter chart transitions', () => {
       animation: layoutB.animation!,
       onComplete: () => {},
     });
+    // The moving radius starts from its previous size.
+    expect(circleR()).toEqual(nextR.map(([key, r]) => [key, key === '30' ? prevR.get(key) : r]));
 
     runToCompletion();
-
-    // After transition completes, check that the r values match the final layout
-    const pointMarks = layoutB.marks.filter((m) => m.type === 'point');
-    for (const mark of pointMarks) {
-      if (!mark.key) continue;
-      const el = svg.querySelector(
-        `circle.oc-mark-point[data-key="${mark.key}"]`,
-      ) as SVGElement | null;
-      if (!el) continue;
-      const rAttr = el.getAttribute('r');
-      expect(rAttr).toBe(String((mark as { r: number }).r));
-    }
+    expect(circleR()).toEqual(nextR);
   });
 
   it('scatter round-trip: add/remove', () => {
@@ -186,19 +188,18 @@ describe('scatter chart transitions', () => {
     // No ghost elements remain
     expect(svg.querySelectorAll('.oc-ghost').length).toBe(0);
 
-    // All next layout point marks are present with correct positions
-    const pointMarks = layoutB.marks.filter((m) => m.type === 'point');
-    for (const mark of pointMarks) {
-      if (!mark.key) continue;
-      const el = svg.querySelector(
-        `circle.oc-mark-point[data-key="${mark.key}"]`,
-      ) as SVGElement | null;
-      expect(el).not.toBeNull();
-      if (el) {
-        expect(el.getAttribute('cx')).toBe(String((mark as { cx: number }).cx));
-        expect(el.getAttribute('cy')).toBe(String((mark as { cy: number }).cy));
-      }
-    }
+    // Every next-layout point is present, by key, at its final position.
+    const expected = layoutB.marks.flatMap((m) =>
+      m.type === 'point' ? [[m.key, String(m.cx), String(m.cy)]] : [],
+    );
+    expect(expected.map(([key]) => key)).toEqual(['10', '30', '50', '70']);
+    expect(
+      [...svg.querySelectorAll('circle.oc-mark-point')].map((el) => [
+        el.getAttribute('data-key'),
+        el.getAttribute('cx'),
+        el.getAttribute('cy'),
+      ]),
+    ).toEqual(expected);
   });
 });
 
@@ -207,7 +208,10 @@ describe('scatter chart transitions', () => {
 // ---------------------------------------------------------------------------
 
 /** Build a keyed beeswarm spec (entrance off so update() can transition). */
-function beeswarmStep(values: Record<string, number>): ChartSpec {
+function beeswarmStep(
+  values: Record<string, number>,
+  channels: Partial<Pick<BeeswarmEncoding, 'key' | 'facet' | 'row' | 'column'>> = {},
+): ChartSpec {
   return {
     animation: { enter: false },
     mark: 'beeswarm',
@@ -215,6 +219,7 @@ function beeswarmStep(values: Record<string, number>): ChartSpec {
     encoding: {
       x: { field: 'coverage', type: 'quantitative' },
       key: { field: 'state', type: 'nominal' },
+      ...channels,
     },
   };
 }
@@ -228,21 +233,14 @@ describe('beeswarm transitions', () => {
     const specB = beeswarmStep(SWARM_B);
     expect(canTransitionSpecShape(specA, specB)).toBe(true);
 
-    const rekeyed: ChartSpec = {
-      ...specB,
-      encoding: { ...specB.encoding, key: { field: 'other', type: 'nominal' } },
-    };
+    const rekeyed = beeswarmStep(SWARM_B, { key: { field: 'other', type: 'nominal' } });
     expect(canTransitionSpecShape(specA, rekeyed)).toBe(false);
   });
 
   it('canTransitionSpecShape rejects a changed facet/row/column field', () => {
     const specA = beeswarmStep(SWARM_A);
-    const specB = beeswarmStep(SWARM_B);
     for (const channel of ['facet', 'row', 'column'] as const) {
-      const refaceted: ChartSpec = {
-        ...specB,
-        encoding: { ...specB.encoding, [channel]: { field: 'state' } },
-      };
+      const refaceted = beeswarmStep(SWARM_B, { [channel]: { field: 'state', type: 'nominal' } });
       expect(canTransitionSpecShape(specA, refaceted), channel).toBe(false);
     }
   });

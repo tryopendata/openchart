@@ -15,17 +15,23 @@ import { runTransition } from '../transition';
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Build a column chart spec with animation enabled. */
-export function columnSpec(data: Array<{ category: string; value: number }>): ChartSpec {
-  return {
-    animation: true,
-    mark: 'bar',
-    data,
-    encoding: {
-      x: { field: 'category', type: 'nominal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
+/**
+ * Build a column chart spec with animation enabled. `xField` swaps the category
+ * field and `mark` redraws the same encoding as a line or area, for the gate cases.
+ */
+export function columnSpec(
+  data: Array<{ category: string; value: number }>,
+  mark: 'bar' | 'line' | 'area' = 'bar',
+  xField = 'category',
+): ChartSpec {
+  const encoding = {
+    x: { field: xField, type: 'nominal' as const },
+    y: { field: 'value', type: 'quantitative' as const },
   };
+  // One branch per mark so each literal narrows to its own ChartSpec member.
+  if (mark === 'line') return { animation: true, mark, data, encoding };
+  if (mark === 'area') return { animation: true, mark, data, encoding };
+  return { animation: true, mark, data, encoding };
 }
 
 /** Override the data-update mark cap on a spec. */
