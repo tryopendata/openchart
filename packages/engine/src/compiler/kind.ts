@@ -48,7 +48,27 @@ export function assertKindType(
   wrongTypeMessage: string,
 ): asserts spec is Record<string, unknown> {
   if (!isSpecObject(spec)) throw invalidSpecError([nonObjectSpecError()]);
-  if (spec.type !== type) throw new Error(wrongTypeMessage);
+  if (spec.type !== type) {
+    // Keep the compiler recommendation verbatim while letting adapters
+    // recognize a rejected edit and retain the last accepted view.
+    const code =
+      spec.type === undefined
+        ? 'MISSING_FIELD'
+        : typeof spec.type === 'string'
+          ? 'INVALID_VALUE'
+          : 'INVALID_TYPE';
+    throw invalidSpecError(
+      [
+        {
+          code,
+          path: '/type',
+          message: wrongTypeMessage,
+          suggestion: `Set type to "${type}".`,
+        },
+      ],
+      wrongTypeMessage,
+    );
+  }
 }
 
 function semanticErrors(

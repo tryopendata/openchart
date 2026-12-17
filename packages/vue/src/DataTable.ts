@@ -15,7 +15,7 @@ import type {
 import type { TableState } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, defineComponent, h, type PropType, ref, watch } from 'vue';
 import { useMountAppearance } from './binding/appearance';
-import { diagnosticCallbacks, listensForDiagnostics } from './binding/diagnostics';
+import { diagnosticCallbacks } from './binding/diagnostics';
 import { tableFamily } from './binding/table-family';
 import { useMountBinding } from './binding/use-mount-binding';
 
@@ -104,7 +104,6 @@ export const DataTable = /* @__PURE__ */ defineComponent({
       read: () => ({
         spec: props.spec,
         appearance: appearance(),
-        structure: { diagnostics: listensForDiagnostics(props) },
         callbacks: {
           ...diagnosticCallbacks(props),
           onRowClick: (row: Record<string, unknown>) => emit('row-click', row),

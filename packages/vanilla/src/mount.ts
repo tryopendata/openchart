@@ -1162,7 +1162,12 @@ export function createChart<TData extends DataRow = DataRow>(
 
   /** Apply a publisher sample from an explicit refresh or the host subscription. */
   function applyHostSample(sample: AppearanceCandidate): void {
-    if (destroyed || !queueHostSample(sample)) return;
+    if (
+      destroyed ||
+      (sample.faces !== accepted.faces && !entrance.admitResize()) ||
+      !queueHostSample(sample)
+    )
+      return;
     restyle();
   }
 

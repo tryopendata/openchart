@@ -43,6 +43,10 @@ export interface VisualizationProps {
   spec: VizSpec;
   /** Handle rejected spec updates in place. Without a handler React receives the error. */
   onInvalidSpec?: (error: Error) => void;
+  /** Receive compiler warnings when there is no structured diagnostic. */
+  onWarn?: MountOptions['onWarn'];
+  /** Receive diagnostics from the active visualization. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   /** Chart only. Use Chart directly to control playback through its instance. */
   sequence?: MountOptions['sequence'];
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
@@ -112,6 +116,8 @@ interface Refusal {
 export function Visualization({
   spec,
   onInvalidSpec,
+  onWarn,
+  onDiagnostic,
   sequence,
   onSequenceDiagnostic,
   theme,
@@ -162,7 +168,7 @@ export function Visualization({
   });
 
   const childSpec = child.spec;
-  const shared = { ...child.look, className, style, onInvalidSpec };
+  const shared = { ...child.look, className, style, onInvalidSpec, onWarn, onDiagnostic };
   switch (mounted) {
     case 'table':
       return <DataTable spec={childSpec as TableSpec} {...shared} />;

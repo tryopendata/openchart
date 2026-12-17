@@ -34,7 +34,8 @@
     "./styles.css": "./dist/styles.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/__tests__"
   ],
   "svelte": "./dist/index.js",
   "sideEffects": [

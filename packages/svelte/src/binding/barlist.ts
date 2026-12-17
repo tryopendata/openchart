@@ -12,7 +12,7 @@ import {
   type MountFamily,
 } from '@opendata-ai/openchart-vanilla';
 import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
-import { noSpecStructure, PREFLIGHT_OPTIONS } from './preflight.js';
+import { PREFLIGHT_OPTIONS } from './preflight.js';
 
 /** Every callback a bar list mount forwards, read at call time. */
 export type BarListCallbacks = DiagnosticHandlers & {
@@ -36,7 +36,6 @@ export function barListFamily(
 ): MountFamily<BarListInstance, BarListSpec, object, undefined, BarListCallbacks> {
   return {
     validate: preflightBarList,
-    structureOf: noSpecStructure,
     create(m) {
       return createBarList(host(), m.spec, {
         ...m.appearance,

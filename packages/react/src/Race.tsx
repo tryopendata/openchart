@@ -13,6 +13,11 @@ import {
 } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
 import { useMountAppearance } from './binding/appearance';
+import {
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
 import { useBoundMount } from './binding/use-bound-mount';
 
 /** Options and callbacks for a mounted race chart. */
@@ -40,12 +45,9 @@ export interface RaceHandle {
 interface RaceStructure {
   autoResize?: boolean;
   watermark?: boolean;
-  diagnostics: boolean;
 }
 
-type RaceCallbacks = Pick<RaceProps, 'onDiagnostic' | 'onPeriod'> & {
-  onWarn: (message: string) => void;
-};
+type RaceCallbacks = Pick<RaceProps, 'onPeriod'> & DiagnosticCallbacks;
 
 type RaceState = RaceMountOptions['initialState'];
 
@@ -86,16 +88,13 @@ export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function R
       return {
         validate: preflightRace,
         create(m) {
-          const { diagnostics, ...structure } = m.structure ?? { diagnostics: false };
           const initialState = carried;
           carried = undefined;
           const race = createRace(container, m.spec, {
             ...m.appearance,
-            ...structure,
+            ...m.structure,
             initialState,
-            onWarn: m.callback('onWarn'),
-            // The mount fixes its sinks at creation, so a listener's presence is structural.
-            onDiagnostic: diagnostics ? m.callback('onDiagnostic') : undefined,
+            ...diagnosticSinks(m.callback),
           });
           unsubscribe = race.on('period', m.callback('onPeriod'));
           if (initialState) race.resize();
@@ -112,8 +111,8 @@ export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function R
     {
       spec,
       appearance,
-      structure: { autoResize, watermark, diagnostics: Boolean(onDiagnostic) },
-      callbacks: { onWarn: onWarn ?? console.warn, onDiagnostic, onPeriod },
+      structure: { autoResize, watermark },
+      callbacks: { ...diagnosticCallbacks({ onWarn, onDiagnostic }), onPeriod },
     },
     { onInvalidSpec },
   );

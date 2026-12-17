@@ -8,6 +8,7 @@
 import type { ChartLayout, ChartSpec, DarkMode, LayerSpec } from '@opendata-ai/openchart-core';
 import type { ChartInstance, MountOptions } from '@opendata-ai/openchart-vanilla';
 import { useEffect, useRef, useState } from 'react';
+import { useMountAppearance } from './binding/appearance';
 import { useBoundMount } from './binding/use-bound-mount';
 import { chartFamily } from './families/chart';
 
@@ -22,9 +23,9 @@ export interface UseChartOptions {
   sequence?: MountOptions['sequence'];
   /** Receives diagnostics from the active chart. */
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
-  /** Theme overrides. Not composed with a provider: the hook uses exactly these options. */
+  /** Theme overrides, composed over the nearest VizThemeProvider's theme per leaf. */
   theme?: MountOptions['theme'];
-  /** Dark mode setting. */
+  /** Dark mode setting. Overrides the nearest VizThemeProvider's mode. */
   darkMode?: MountOptions['darkMode'];
   /** Observe container resizes. Defaults to true. */
   autoResize?: boolean;
@@ -57,6 +58,7 @@ export interface UseChartReturn {
  */
 export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions): UseChartReturn {
   const [layout, setLayout] = useState<ChartLayout | null>(null);
+  const appearance = useMountAppearance(options?.theme, options?.darkMode);
   const listeners = useRef(options);
   listeners.current = options;
   const mount = useBoundMount(
@@ -68,7 +70,7 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
       }),
     {
       spec,
-      appearance: { theme: options?.theme, darkMode: options?.darkMode },
+      appearance,
       structure: { renderer: options?.renderer, autoResize: options?.autoResize },
       cues: { sequence: options?.sequence ?? null },
       callbacks: {

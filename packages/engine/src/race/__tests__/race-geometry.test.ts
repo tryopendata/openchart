@@ -1,5 +1,6 @@
 import { CATEGORICAL_PALETTE, estimateTextWidth, type RaceSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { worldGdpRace } from '../../../../../examples/src/data/world-gdp-race';
 import { layoutRace, prepareRace, raceFrameAt, raceGeometryAt } from '../../index';
 
 const longName = 'Federative Republic of Brazil and neighbouring regions';
@@ -87,7 +88,7 @@ describe('race frames and geometry', () => {
     expect(raceGeometryAt(model, layout, 1.25)).toEqual(geometry);
   });
 
-  it('keeps a long period label at least 36px and bottom-right on a 360px chart', () => {
+  it('fits a long period against the plot without shrinking below body text', () => {
     const model = prepareRace({ ...spec, race: { ...spec.race, period: { format: '%B %Y' } } }, {});
     const layout = layoutRace(model, { width: 360, height: 520 });
     const geometry = raceGeometryAt(model, layout, 2);
@@ -95,10 +96,72 @@ describe('race frames and geometry', () => {
       throw new Error('Expected a bar period label');
     const { plot } = layout.static;
     const { period } = geometry;
+    expect(period.text).toBe('January 2025');
     expect(period.x).toBe(plot.x + plot.width);
     expect(period.y).toBe(plot.y + plot.height);
-    expect(period.fontSize).toBe(36);
-    expect(estimateTextWidth(period.text, period.fontSize, 600)).toBeGreaterThan(plot.width * 0.4);
+    expect(period.fontSize).toBeGreaterThanOrEqual(layout.theme.fonts.sizes.body);
+    expect(estimateTextWidth(period.text, period.fontSize, 600)).toBeLessThanOrEqual(plot.width);
+  });
+
+  it.each([
+    330, 360, 680,
+  ])('keeps the year clear and a readable scale throughout a %ipx race', (width) => {
+    const model = prepareRace(
+      {
+        type: 'race',
+        mark: 'bar',
+        data: worldGdpRace.map((row) => ({ ...row, gdp: row.gdp * 1e9 })),
+        encoding: {
+          time: { field: 'year', type: 'quantitative', format: 'd' },
+          key: { field: 'country' },
+          value: { field: 'gdp', format: '$.3~s' },
+        },
+      },
+      {},
+    );
+    // Proportional figures, including a wider 2024 than the all-zero placeholder.
+    const measureText = (text: string, size: number, weight?: number) => ({
+      width:
+        weight === 600
+          ? [...text].reduce((width, digit) => width + size * (digit === '0' ? 0.5 : 0.65), 2)
+          : text.length * size * 0.55,
+      height: size,
+    });
+    for (const axisTick of [12, 14]) {
+      const layout = layoutRace(model, {
+        width,
+        height: 420,
+        measureText,
+        theme: { fonts: { sizes: { axisTick } } },
+      });
+      if (layout.mark !== 'bar') throw new Error('Expected a bar layout');
+      for (let t = 0; t <= 44; t += 0.25) {
+        const geometry = raceGeometryAt(model, layout, t);
+        if (geometry.mark !== 'bar' || !geometry.period) throw new Error('Expected a visible year');
+        const { period } = geometry;
+        expect(period.text).toBe(String(1980 + Math.floor(t)));
+        expect(period.fontSize).toBeGreaterThanOrEqual(16);
+        const yearWidth = measureText(period.text, period.fontSize, 600).width;
+        expect(yearWidth).toBeLessThanOrEqual(layout.static.plot.width * 0.4);
+        const body = layout.theme.fonts.sizes.body;
+        for (const { value } of geometry.rows) {
+          if (value.y + body / 2 < period.y - period.fontSize) continue;
+          expect(value.x + measureText(value.text, body).width + 4).toBeLessThanOrEqual(
+            period.x - yearWidth,
+          );
+        }
+        const labels = geometry.ticks.filter((tick) => tick.label);
+        expect(labels[0].label).toBe('$0');
+        expect(labels.some((tick) => tick.value > 0)).toBe(true);
+        let right = layout.area.x;
+        for (const tick of labels) {
+          const half = measureText(tick.label, axisTick).width / 2;
+          expect(tick.position - half).toBeGreaterThanOrEqual(right);
+          right = tick.position + half + 4;
+        }
+        expect(right - 4).toBeLessThanOrEqual(layout.area.x + layout.area.width);
+      }
+    }
   });
 
   it.each([

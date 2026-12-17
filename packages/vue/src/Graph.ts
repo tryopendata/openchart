@@ -23,7 +23,6 @@ import {
   type DiagnosticCallbacks,
   diagnosticCallbacks,
   diagnosticSinks,
-  listensForDiagnostics,
 } from './binding/diagnostics';
 import { preflightGraph } from './binding/preflight';
 import { mountTarget, useMountBinding } from './binding/use-mount-binding';
@@ -66,11 +65,9 @@ function legendShape(legend: GraphLegendProp | undefined) {
 interface GraphStructure {
   tooltip: boolean;
   legend: ReturnType<typeof legendShape>;
-  /** Whether the host listens through `onDiagnostic`. */
-  diagnostics: boolean;
 }
 
-const DEFAULT_STRUCTURE: GraphStructure = { tooltip: true, legend: true, diagnostics: false };
+const DEFAULT_STRUCTURE: GraphStructure = { tooltip: true, legend: true };
 
 /** The renderer dimension of a possibly invalid draft. Never throws on a malformed spec. */
 function graphDimensions(spec: GraphSpec): unknown {
@@ -159,10 +156,10 @@ export const Graph = /* @__PURE__ */ defineComponent({
       // 2D and 3D are different renderers, chosen once at creation.
       structureOf: graphDimensions,
       create(creation) {
-        const { tooltip, diagnostics } = creation.structure ?? DEFAULT_STRUCTURE;
+        const { tooltip } = creation.structure ?? DEFAULT_STRUCTURE;
         return createGraph(mountTarget(containerRef), creation.spec, {
           ...creation.appearance,
-          ...diagnosticSinks(creation.callback, diagnostics),
+          ...diagnosticSinks(creation.callback),
           tooltip: tooltip ? { formatter: stableTooltipFormatter } : false,
           legend: props.legend,
           fitOnLoad: props.fitOnLoad,
@@ -182,7 +179,7 @@ export const Graph = /* @__PURE__ */ defineComponent({
       },
     };
 
-    const { instance: live } = useMountBinding(family, {
+    const { instance: live, binding } = useMountBinding(family, {
       container: containerRef,
       deep: true,
       read: () => ({
@@ -191,7 +188,6 @@ export const Graph = /* @__PURE__ */ defineComponent({
         structure: {
           tooltip: tooltipOn(props.tooltip),
           legend: legendShape(props.legend),
-          diagnostics: listensForDiagnostics(props),
         },
         callbacks: diagnosticCallbacks(props),
       }),
@@ -256,7 +252,11 @@ export const Graph = /* @__PURE__ */ defineComponent({
         return instance()?.getActiveCategories() ?? [];
       },
       update(spec: GraphSpec) {
-        instance()?.update(spec);
+        try {
+          binding.replaceSpec(spec);
+        } finally {
+          live.value = binding.instance;
+        }
       },
       /** Resample publisher CSS without changing explicit appearance. */
       refreshTheme() {

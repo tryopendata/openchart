@@ -546,7 +546,8 @@ export function createGeoMap(
     const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
 
     // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
-    if (typeof candidate.height === 'number') return { width, height: candidate.height };
+    // It is unchecked here: a null or missing root sizes nothing, and the compiler rejects it.
+    if (typeof candidate?.height === 'number') return { width, height: candidate.height };
 
     // Explicit host height is a hard budget: return it as-is so the
     // compiler keeps the SVG inside its box.
@@ -556,7 +557,7 @@ export function createGeoMap(
     }
 
     // Auto-height host: pick our own budget.
-    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    const budgetWidth = typeof candidate?.width === 'number' ? candidate.width : width;
     return { width, height: Math.round(budgetWidth * 0.625) };
   }
 
@@ -575,7 +576,7 @@ export function createGeoMap(
       // The aspect-ratio budget grows around wrapped titles and sources. With
       // an authored height, let the engine resolve the spec's chrome layout.
       chromeLayout:
-        typeof candidate.height === 'number'
+        typeof candidate?.height === 'number'
           ? undefined
           : isAutoHeight === true
             ? 'grow'
@@ -1375,14 +1376,14 @@ export function createGeoMap(
       applyFocusDim(currentFocusIds);
     }
     look.rebind();
-    look.report(currentLayout);
+    look.report(currentLayout, true);
   }
 
   function resize(): void {
     if (destroyed) return;
     // If the entrance is playing, queue the resize for after it settles
     if (!entrance.admitResize()) return;
-    reflow(look.committed);
+    reflow(look.prepare(currentSpec));
   }
 
   /**
@@ -1394,7 +1395,7 @@ export function createGeoMap(
     const hovered = restyle ? captureHoveredMark() : undefined;
     const nextLayout = look.attempt((sinks) => compile(next, sinks));
     look.commit(next);
-    if (restyle) container.classList.toggle('oc-dark', next.darkMode);
+    container.classList.toggle('oc-dark', next.darkMode);
 
     // The initial ResizeObserver delivery can arrive after the first update.
     // Keep the flight if its viewport and destination still match.
@@ -1440,6 +1441,12 @@ export function createGeoMap(
   /** Restyle from an explicit or observed appearance change, then track the host again. */
   function restyle(next: Appearance<GeoMapSpec>, rebind: boolean): void {
     if (destroyed) return;
+    if (
+      next.options === look.committed.options &&
+      next.faces !== look.committed.faces &&
+      !entrance.admitResize()
+    )
+      return;
     reflow(next, true);
     if (rebind) look.rebind();
   }

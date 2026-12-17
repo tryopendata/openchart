@@ -24,7 +24,6 @@ import {
   type DiagnosticCallbacks,
   diagnosticCallbacks,
   diagnosticSinks,
-  listensForDiagnostics,
 } from './binding/diagnostics';
 import { preflightRace } from './binding/preflight';
 import { mountTarget, useMountBinding } from './binding/use-mount-binding';
@@ -35,8 +34,6 @@ type RaceState = ReturnType<RaceInstance['getState']>;
 interface RaceStructure {
   autoResize?: boolean;
   watermark?: boolean;
-  /** Whether the host listens through `onDiagnostic`. */
-  diagnostics: boolean;
 }
 
 /** Options and callbacks for a mounted race chart. */
@@ -88,11 +85,10 @@ export const Race = /* @__PURE__ */ defineComponent({
       {
         validate: preflightRace,
         create(creation) {
-          const { diagnostics, ...structure } = creation.structure ?? { diagnostics: false };
           const race = createRace(mountTarget(containerRef), creation.spec, {
             ...creation.appearance,
-            ...structure,
-            ...diagnosticSinks(creation.callback, diagnostics),
+            ...creation.structure,
+            ...diagnosticSinks(creation.callback),
             initialState: carried,
           });
           carried = undefined;
@@ -130,7 +126,6 @@ export const Race = /* @__PURE__ */ defineComponent({
         structure: {
           autoResize: props.autoResize,
           watermark: props.watermark,
-          diagnostics: listensForDiagnostics(props),
         },
         callbacks: {
           ...diagnosticCallbacks(props),

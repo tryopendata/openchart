@@ -775,7 +775,9 @@ export function createTable(
 
   function update(newSpec: TableSpec, updateOptions?: TableUpdateOptions): void {
     if (destroyed) return;
-    const specSort = newSpec.sort ?? null;
+    // The spec is unchecked until it compiles: a null or missing root must reach the
+    // compiler, which rejects it with its typed error, instead of failing this read.
+    const specSort = newSpec?.sort ?? null;
     const specSortChanged = !sameSort(specSort, currentSpec.sort ?? null);
     const selection =
       selectMode && updateOptions?.selectedElement !== undefined
@@ -830,6 +832,12 @@ export function createTable(
 
   /** Redraw with new appearance inputs, keeping reader state and a played entrance. */
   function restyle(look: TableAppearanceState): void {
+    if (
+      look.options === accepted.options &&
+      look.faces !== accepted.faces &&
+      !entrance.admitResize()
+    )
+      return;
     rerender(currentSpec, { suppressEntrance: true, look, report: true });
   }
 

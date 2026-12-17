@@ -202,6 +202,7 @@ export function createBarList(
     spec,
     appearanceOptions(options),
     options ?? {},
+    () => entrance.admitResize(),
     (candidate) => render(compile(candidate)),
   );
   let renderGen = 0;
@@ -215,12 +216,19 @@ export function createBarList(
   }
 
   /** Compile a candidate at the current size; nothing commits until it is drawn. */
-  function compile(candidate = look.prepare()): FlowCompilation<BarListSpec, BarListLayout> {
+  function compile(
+    candidate = look.prepare(look.accepted.source),
+    authoredUpdate = false,
+  ): FlowCompilation<BarListSpec, BarListLayout> {
     const viewport = getContainerDimensions();
-    return look.compile(candidate, viewport, (concrete, appearance) =>
-      fitToRows(
-        compileBarList(concrete, { ...viewport, ...appearance, watermark: options?.watermark }),
-      ),
+    return look.compile(
+      candidate,
+      viewport,
+      (concrete, appearance) =>
+        fitToRows(
+          compileBarList(concrete, { ...viewport, ...appearance, watermark: options?.watermark }),
+        ),
+      authoredUpdate,
     );
   }
 
@@ -399,6 +407,7 @@ export function createBarList(
     // valid view, its appearance, interactions, and future resize/export calls intact.
     const next = compile(
       look.prepare(newSpec, appearanceOptions(updateOptions?.appearance, look.accepted.options)),
+      true,
     );
     const nextLayout = next.layout;
 
@@ -431,7 +440,7 @@ export function createBarList(
   /** Redraw with new appearance inputs; a played entrance stays played and nothing tweens. */
   function restyle(next: AppearanceOptions): void {
     if (destroyed) return;
-    render(compile(look.prepare(undefined, next)));
+    render(compile(look.prepare(look.accepted.source, next)));
   }
 
   function exportChart(

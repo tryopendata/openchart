@@ -109,18 +109,54 @@ function expectRejected(run: () => void, pointer: string): void {
   expect(reportedPointers(error)).toEqual([pointer]);
 }
 
-function container() {
+/**
+ * Inputs that are not a spec object at all, as a framework binding can hand a
+ * mount before its data loads. Every family's compiler rejects these the same way.
+ */
+const invalidRoots: Array<{ root: string; value: (valid: Spec) => unknown }> = [
+  { root: 'null', value: () => null },
+  { root: 'a missing spec', value: () => undefined },
+  { root: 'a number', value: () => 5 },
+  { root: 'a string', value: () => 'bar' },
+  { root: 'an array holding the spec', value: (valid) => [valid] },
+];
+
+/** The typed error each family's compiler throws for a root that is not an object. */
+function expectRootRejected(run: () => void): void {
+  let caught: unknown;
+  try {
+    run();
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught, 'the mount accepted a spec root that is not an object').toBeInstanceOf(Error);
+  expect(caught).not.toBeInstanceOf(TypeError);
+  const error = caught as Error & { code?: unknown; errors?: unknown };
+  expect(error.message).toBe('Invalid spec:\nSpec error: spec must be a non-null object');
+  expect(error.code).toBe('INVALID_SPEC');
+  expect(error.errors).toEqual([
+    {
+      path: '',
+      code: 'INVALID_TYPE',
+      message: 'Spec error: spec must be a non-null object',
+      suggestion: expect.stringContaining('Pass a spec object'),
+    },
+  ]);
+}
+
+/** A host 680px wide, 480px tall unless `height` is 0 for a host that takes the map's height. */
+function container(height = 480) {
   let width = 680;
   const element = document.createElement('div');
   element.getBoundingClientRect = () => ({
     width,
-    height: 480,
+    height,
     x: 0,
     y: 0,
     left: 0,
     top: 0,
     right: width,
-    bottom: 480,
+    bottom: height,
     toJSON: () => ({}),
   });
   document.body.append(element);
@@ -202,10 +238,14 @@ function graphState(handle: Handle<Spec>) {
   return () => ({ selected: graph.getSelectedNodes(), camera: graph.getCamera() });
 }
 
-/** Mount through `createGraph`, as the framework wrappers do, on either renderer. */
+/**
+ * Mount through `createGraph`, as the framework wrappers do, on either renderer.
+ * The spec passes through untouched (`graphSpec` sets its dimensions), so an
+ * invalid root reaches the mount as authored.
+ */
 function mountGraph(dimensions: 2 | 3) {
   return (element: HTMLElement, spec: GraphSpec) => {
-    const graph = createGraph(element, { ...spec, dimensions }, { autoResize: false });
+    const graph = createGraph(element, spec, { autoResize: false });
     if (dimensions === 3) forceGraphInstances.at(-1)?.flush();
     return graph;
   };
@@ -322,6 +362,49 @@ const mounts: MountCase<Spec>[] = [
   }),
 ];
 
+/**
+ * Mount a valid spec, engage it, have `reject` refuse an update with `invalid`,
+ * and check the last valid view, reader state, resize, export and a valid retry.
+ */
+async function expectKeptThroughRejection(
+  mountCase: MountCase<Spec>,
+  invalid: unknown,
+  reject: (run: () => void) => void,
+): Promise<void> {
+  const host = container();
+  const handle = mountCase.mount(host.element, mountCase.spec(ORIGINAL));
+  const readState = mountCase.engage(handle, host.element);
+  const engaged = readState();
+  const lastValidMarkup = host.element.innerHTML;
+  expect(host.element.textContent).toContain(ORIGINAL);
+
+  const authored = structuredClone(invalid);
+  reject(() => handle.update(invalid as Spec));
+  expect(invalid).toEqual(authored);
+  expect(host.element.innerHTML).toBe(lastValidMarkup);
+  expect(readState()).toEqual(engaged);
+
+  host.resizeTo(390);
+  handle.resize();
+  expect(host.element.textContent).toContain(ORIGINAL);
+  expect(host.element.textContent).not.toContain(REJECTED);
+  expect(readState()).toEqual(engaged);
+
+  if (mountCase.exportText) {
+    const exported = await mountCase.exportText(handle);
+    expect(exported).toContain(ORIGINAL);
+    expect(exported).not.toContain(REJECTED);
+  }
+
+  handle.update(mountCase.spec(RETRIED));
+  expect(host.element.textContent).toContain(RETRIED);
+  expect(host.element.textContent).not.toContain(ORIGINAL);
+  expect(readState()).toEqual(engaged);
+
+  handle.destroy();
+  expect(host.element.querySelector(mountCase.surface)).toBeNull();
+}
+
 describe.each(mounts)('$name strict update', (mountCase) => {
   it.each(
     rejections,
@@ -329,39 +412,61 @@ describe.each(mounts)('$name strict update', (mountCase) => {
     apply,
     pointer,
   }) => {
+    await expectKeptThroughRejection(mountCase, apply(mountCase.spec(ORIGINAL)), (run) =>
+      expectRejected(run, pointer),
+    );
+  });
+
+  it.each(
+    invalidRoots,
+  )('rejects $root as the update with the typed root error and keeps the view', async ({
+    value,
+  }) => {
+    await expectKeptThroughRejection(
+      mountCase,
+      value(mountCase.spec(REJECTED)),
+      expectRootRejected,
+    );
+  });
+
+  it.each(invalidRoots)('refuses to create from $root, draws nothing and mounts a retry', ({
+    value,
+  }) => {
     const host = container();
+    expectRootRejected(() =>
+      mountCase.mount(host.element, value(mountCase.spec(REJECTED)) as Spec),
+    );
+    expect(host.element.childElementCount).toBe(0);
+
+    const handle = mountCase.mount(host.element, mountCase.spec(RETRIED));
+    expect(host.element.textContent).toContain(RETRIED);
+    handle.destroy();
+    expect(host.element.querySelector(mountCase.surface)).toBeNull();
+  });
+});
+
+// The tile and geo maps size an auto-height host from the spec's own width, a
+// read the fixed-height host above never reaches.
+describe.each(
+  mounts.filter((m) => m.name === 'tile map' || m.name === 'geo map'),
+)('$name on an auto-height host', (mountCase) => {
+  it.each(
+    invalidRoots.slice(0, 2),
+  )('rejects $root at create and update with the typed root error', ({ value }) => {
+    const host = container(0);
+    expectRootRejected(() =>
+      mountCase.mount(host.element, value(mountCase.spec(REJECTED)) as Spec),
+    );
+    expect(host.element.childElementCount).toBe(0);
+
     const handle = mountCase.mount(host.element, mountCase.spec(ORIGINAL));
-    const readState = mountCase.engage(handle, host.element);
-    const engaged = readState();
     const lastValidMarkup = host.element.innerHTML;
-    expect(host.element.textContent).toContain(ORIGINAL);
-
-    const invalid = apply(mountCase.spec(ORIGINAL));
-    const authored = structuredClone(invalid);
-    expectRejected(() => handle.update(invalid), pointer);
-    expect(invalid).toEqual(authored);
+    expectRootRejected(() => handle.update(value(mountCase.spec(REJECTED)) as Spec));
     expect(host.element.innerHTML).toBe(lastValidMarkup);
-    expect(readState()).toEqual(engaged);
-
-    host.resizeTo(390);
-    handle.resize();
-    expect(host.element.textContent).toContain(ORIGINAL);
-    expect(host.element.textContent).not.toContain(REJECTED);
-    expect(readState()).toEqual(engaged);
-
-    if (mountCase.exportText) {
-      const exported = await mountCase.exportText(handle);
-      expect(exported).toContain(ORIGINAL);
-      expect(exported).not.toContain(REJECTED);
-    }
 
     handle.update(mountCase.spec(RETRIED));
     expect(host.element.textContent).toContain(RETRIED);
-    expect(host.element.textContent).not.toContain(ORIGINAL);
-    expect(readState()).toEqual(engaged);
-
     handle.destroy();
-    expect(host.element.querySelector(mountCase.surface)).toBeNull();
   });
 });
 

@@ -50,8 +50,11 @@ async function renderedFonts(page) {
   try {
     return await headlineFaces(session);
   } catch (error) {
-    // Initial resize delivery can replace the entire SVG between CDP calls.
-    if (!error.message.includes('Could not find node with given id')) throw error;
+    // An initial resize can detach the heading between CDP calls. Chromium
+    // either loses the node id or reports zero glyphs for the detached text.
+    if (!error.message.includes('Could not find node with given id') &&
+        error.message !== 'No rendered headline glyphs') throw error;
+    await page.locator(headline).first().waitFor({ state: 'visible' });
     return await headlineFaces(session);
   } finally {
     await session.detach();

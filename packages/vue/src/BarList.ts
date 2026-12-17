@@ -23,7 +23,6 @@ import {
   type DiagnosticCallbacks,
   diagnosticCallbacks,
   diagnosticSinks,
-  listensForDiagnostics,
 } from './binding/diagnostics';
 import { preflightBarList } from './binding/preflight';
 import { mountTarget, useMountBinding } from './binding/use-mount-binding';
@@ -87,14 +86,14 @@ export const BarList = /* @__PURE__ */ defineComponent({
       BarListInstance,
       BarListSpec,
       object,
-      { diagnostics: boolean },
+      undefined,
       DiagnosticCallbacks
     > = {
       validate: preflightBarList,
       create(creation) {
         return createBarList(mountTarget(containerRef), creation.spec, {
           ...creation.appearance,
-          ...diagnosticSinks(creation.callback, creation.structure?.diagnostics),
+          ...diagnosticSinks(creation.callback),
           onRowClick: (row: BarListRowEvent) => emit('row-click', row),
           onRowHover: (row: BarListRowEvent | null) => emit('row-hover', row),
           autoResize: true,
@@ -109,7 +108,6 @@ export const BarList = /* @__PURE__ */ defineComponent({
       read: () => ({
         spec: props.spec,
         appearance: appearance(),
-        structure: { diagnostics: listensForDiagnostics(props) },
         callbacks: diagnosticCallbacks(props),
       }),
     });

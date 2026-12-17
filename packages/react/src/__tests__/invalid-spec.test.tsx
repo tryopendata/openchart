@@ -74,3 +74,23 @@ it.each(views)('$name keeps the view for a handled rejection and retries', ({ ki
   view.unmount();
   expect(view.container.textContent).toBe('');
 });
+
+it('keeps the accepted table when the discriminator is mistyped in a direct hook update', () => {
+  const issues: Error[] = [];
+  const onInvalidSpec = (error: Error) => issues.push(error);
+  const input = fixture('table', original);
+  const view = render(<TableHook spec={input} onInvalidSpec={onInvalidSpec} />);
+  const before = view.container.innerHTML;
+  const invalid = { ...input, type: 'tabel' } as unknown as VizSpec;
+  view.rerender(<TableHook spec={invalid} onInvalidSpec={onInvalidSpec} />);
+  expect(issues).toEqual([
+    expect.objectContaining({
+      code: 'INVALID_SPEC',
+      errors: [expect.objectContaining({ path: '/type', code: 'INVALID_VALUE' })],
+    }),
+  ]);
+  expect(view.container.innerHTML).toBe(before);
+  view.rerender(<TableHook spec={fixture('table', next)} onInvalidSpec={onInvalidSpec} />);
+  expect(view.container.textContent).toContain(next);
+  view.unmount();
+});

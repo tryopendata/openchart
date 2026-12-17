@@ -176,6 +176,30 @@ it.each(['geo map', 'race'])('%s reports a bad option once through passive reflo
   view.destroy();
 });
 
+it.each([
+  'geo map',
+  'race',
+])('%s reports new issues when an accepted object is edited in place', (family) => {
+  const { host } = publisherHost();
+  const reported = sinks();
+  const spec = structuredClone(family === 'race' ? raceSpec : mapSpec());
+  const theme = { chrome: { title: { fontWeight: 500 } } };
+  const options = { autoResize: false, theme, ...reported.options };
+  const view =
+    family === 'race'
+      ? createRace(host, spec as never, options)
+      : createGeoMap(host, spec as never, options);
+  expect(reported.diagnostics).toEqual([]);
+  theme.chrome.title.fontWeight = -1;
+  spec.chrome = { title: 'Changed title' };
+  view.update(spec as never);
+  view.resize();
+  expect(reported.diagnostics.map(({ code, path }) => [code, path])).toEqual([
+    ['theme.invalid-override', '/options/theme/chrome/title/fontWeight'],
+  ]);
+  view.destroy();
+});
+
 describe('geo map', () => {
   it('keeps its appearance, camera and silence through a rejected combined update', () => {
     const { host } = publisherHost();

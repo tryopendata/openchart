@@ -73,7 +73,7 @@ describe('bar race static layout', () => {
   });
 
   it.each([
-    { top: 20, size: 36 },
+    { top: 20, size: 24 },
     { top: 10, size: 48 },
     { top: 4, size: 72 },
   ])('sizes the period label to $size px with $top rows', ({ top, size }) => {
@@ -205,6 +205,19 @@ describe('bar race frame geometry', () => {
       { value: 30, label: '30 km', opacity: 5 / 12, position: 400 },
       { value: 40, label: '40 km', opacity: 5 / 12, position: 450 },
     ]);
+  });
+
+  it('retains nonzero labels as their grid lines start to fade in', () => {
+    const stat = computeBarStatic({ ...input, area: { ...input.area, width: 330 } });
+    for (const spacing of [39, 40, 41, 48]) {
+      const domain: RaceFrame['domain'] = [0, stat.plot.width / spacing];
+      const { ticks } = barGeometry(stat, { ...frame, domain, items: [] }, String);
+      expect(ticks.map(({ label }) => label)).toEqual(['0', '1', '2', '3']);
+      for (const tick of ticks) {
+        expect(tick.position).toBeCloseTo(stat.plot.x + tick.value * spacing);
+        expect(tick.opacity).toBeCloseTo(tick.value === 0 ? 1 : Math.max(0, (spacing - 40) / 24));
+      }
+    }
   });
 
   it('keeps the right-edge tick but omits its label when the full dollar amount does not fit', () => {

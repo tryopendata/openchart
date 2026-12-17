@@ -27,6 +27,11 @@ import {
 } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { useMountAppearance } from './binding/appearance';
+import {
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
 import { PREFLIGHT } from './binding/preflight';
 import { useBoundMount } from './binding/use-bound-mount';
 
@@ -73,10 +78,10 @@ export function preflightGeoMap(spec: GeoMapSpec): void {
   compileGeoMap(spec, PREFLIGHT);
 }
 
-type GeoMapCallbacks = Pick<GeoMapProps, 'onDiagnostic' | 'onMarkClick' | 'onMarkHover'> & {
-  onWarn: (message: string) => void;
-  onCameraChange?: (camera: Camera, meta?: GeoMapCameraChangeMeta) => void;
-};
+type GeoMapCallbacks = Pick<GeoMapProps, 'onMarkClick' | 'onMarkHover'> &
+  DiagnosticCallbacks & {
+    onCameraChange?: (camera: Camera, meta?: GeoMapCameraChangeMeta) => void;
+  };
 
 export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(function GeoMap(
   {
@@ -103,13 +108,7 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
   const current = useRef({ reader, readerSelection, onReaderChange, labelInventory });
   current.current = { reader, readerSelection, onReaderChange, labelInventory };
 
-  const mount = useBoundMount<
-    GeoMapInstance,
-    GeoMapSpec,
-    object,
-    { diagnostics: boolean },
-    GeoMapCallbacks
-  >(
+  const mount = useBoundMount<GeoMapInstance, GeoMapSpec, object, undefined, GeoMapCallbacks>(
     (container) => ({
       validate: preflightGeoMap,
       create(m) {
@@ -119,9 +118,7 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
           autoResize: true,
           suppressEntrance: m.suppressEntrance,
           labelInventory: current.current.labelInventory,
-          onWarn: m.callback('onWarn'),
-          // The mount fixes its sinks at creation, so a listener's presence is structural.
-          onDiagnostic: m.structure?.diagnostics ? m.callback('onDiagnostic') : undefined,
+          ...diagnosticSinks(m.callback),
           onMarkClick: m.callback('onMarkClick'),
           onMarkHover: m.callback('onMarkHover'),
           // Keep the one-argument call when the mount sends no meta.
@@ -136,8 +133,11 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
     {
       spec,
       appearance,
-      structure: { diagnostics: Boolean(onDiagnostic) },
-      callbacks: { ...handlers, onWarn: onWarn ?? console.warn, onDiagnostic, onCameraChange },
+      callbacks: {
+        ...handlers,
+        ...diagnosticCallbacks({ onWarn, onDiagnostic }),
+        onCameraChange,
+      },
     },
     { onInvalidSpec, onSync: () => syncReader() },
   );

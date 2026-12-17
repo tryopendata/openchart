@@ -181,3 +181,27 @@ Publisher changes now reach the remaining live mounts. Source maps attribute abo
 | Sankey from vue | 222.6 | 245.9 | +8.8 | 223 | 246 |
 | Chart from vue | 893.7 | 907.6 | +5.0 | 925 | unchanged |
 | Chart from svelte | 891.9 | 905.8 | +5.0 | 925 | unchanged |
+
+## Phase 8 entry sizes
+
+Compared with the phase 7 build, the shared update binding contributes about 4.8 KiB minified to React and Vue entries. The local adapters add about 1 to 2 KiB before subtracting the replaced effects. Vanilla flow mounts pick up about 1.3 KiB of detached-theme resolution, 0.8 KiB of checked appearance comparison and 0.8 KiB of font and publisher handling. Playback isolation adds about 0.4 KiB on tile and geographic maps. All live entries include about 0.5 KiB of paint and discriminator checks, plus 0.2 KiB of export errors where supported. These changes and 0.6 KiB of font and publisher handling account for most of the table and graph increases. Static entries grow about 1 KiB from typed export errors, shared Race styles and safer paint and discriminator handling. They remain independent of the browser theme reader. The table includes entries that still fit. Only the eleven overruns move to the next whole KiB above their measured byte count. The residue limits and forbidden imports are unchanged.
+
+| Entry | Previous KiB | Current KiB | Gzip change in KiB | Previous limit | New limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| chartSequence from vanilla/sequence | 646.8 | 647.2 | +0.1 | 690 | unchanged |
+| renderSequenceStepSVG from vanilla/static | 610.6 | 611.2 | +0.2 | 670 | unchanged |
+| renderStaticSVG from vanilla/static | 1004.1 | 1005.0 | +0.3 | 1005 | 1006 |
+| renderStaticPNG from vanilla/static-png | 1013.6 | 1014.6 | +0.2 | 1014 | 1015 |
+| createSankey from vanilla | 243.2 | 247.1 | +1.4 | 244 | 248 |
+| createTable from vanilla | 227.1 | 228.6 | +0.5 | 228 | 229 |
+| createBarList from vanilla | 238.9 | 242.8 | +1.1 | 239 | 243 |
+| createGraph from vanilla | 273.4 | 274.5 | +0.4 | 274 | 275 |
+| createTileMap from vanilla | 299.2 | 303.5 | +1.7 | 300 | 304 |
+| createGeoMap from vanilla | 581.3 | 585.6 | +1.7 | 582 | 586 |
+| createChart from vanilla | 860.7 | 863.3 | +0.8 | 885 | unchanged |
+| Sankey from react | 246.2 | 255.2 | +3.2 | 247 | 256 |
+| DataTable from react | 230.5 | 238.2 | +2.6 | 231 | 239 |
+| Chart from react | 908.1 | 915.6 | +2.5 | 925 | unchanged |
+| Sankey from vue | 245.9 | 254.7 | +3.2 | 246 | 255 |
+| Chart from vue | 907.6 | 916.1 | +2.9 | 925 | unchanged |
+| Chart from svelte | 905.8 | 914.4 | +2.8 | 925 | unchanged |

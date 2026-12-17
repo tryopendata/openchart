@@ -244,6 +244,22 @@ describe.each(cases)('$name', ({ run, valid, compileNormalized, wrongType, inval
     expect(() => run(spec)).toThrow(genericError(spec));
   });
 
+  it.each([
+    [{}, 'MISSING_FIELD'],
+    [{ type: 7 }, 'INVALID_TYPE'],
+    [{ type: 'typo' }, 'INVALID_VALUE'],
+  ] as const)('reports a structured discriminator error for %j', (spec, code) => {
+    expect(() => run(spec)).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_SPEC',
+        message: wrongType,
+        errors: [
+          { path: '/type', code, message: wrongType, suggestion: `Set type to "${valid.type}".` },
+        ],
+      }),
+    );
+  });
+
   it('rejects an invalid spec of another type before validating that type', () => {
     const other =
       valid.type === 'table'

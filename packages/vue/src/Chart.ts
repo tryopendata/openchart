@@ -177,6 +177,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
     const appearance = useMountAppearance(() => props);
 
     const family = chartFamily(containerRef, {
+      listensForDiagnostics: () => listensForDiagnostics(props),
       listensForSequence: () => Boolean(props.onSequenceDiagnostic),
       options: (creation) => ({
         onMarkClick: (event: MarkEvent) => emit('mark-click', event),
@@ -209,7 +210,6 @@ export const Chart = /* @__PURE__ */ defineComponent({
           selectionColor: props.selectionColor,
           rowHover: props.rowHover,
           autoResize: props.autoResize,
-          diagnostics: listensForDiagnostics(props),
         },
         revision: props.revision,
         // A removed companion is an explicit clear; undefined would only release control.

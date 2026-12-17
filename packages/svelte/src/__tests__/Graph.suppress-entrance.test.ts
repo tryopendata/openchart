@@ -38,7 +38,12 @@ const spec: GraphSpec = {
   animation: { enter: { trigger: 'mount' } },
 };
 
-type Api = { getCamera: () => { k: number } };
+type Api = {
+  update(spec: GraphSpec): void;
+  search(text: string): void;
+  getSearchMatches(): string[];
+  getCamera: () => { k: number };
+};
 
 let clock: FrameClock;
 
@@ -93,4 +98,25 @@ describe('Graph suppressEntrance', () => {
     await recreate(result);
     expect(await playsEntranceOnSeen(clock, observer, () => api.getCamera().k, 100)).toBe(true);
   });
+});
+
+it('retains the graph supplied through update across recreation until the prop changes', async () => {
+  const result = await renderGraph({ spec });
+  const api = result.component as unknown as Api;
+  const graph = (label: string): GraphSpec => ({
+    ...spec,
+    nodes: spec.nodes.map((node) => (node.id === 'a' ? { ...node, label } : node)),
+    encoding: { nodeLabel: { field: 'label' } },
+  });
+  const finds = (label: string) => {
+    api.search(label);
+    return api.getSearchMatches();
+  };
+  api.update(graph('Newspaper'));
+  expect(finds('Newspaper')).toEqual(['a']);
+  await result.rerender({ spec: { ...spec }, legend: false });
+  expect(finds('Newspaper')).toEqual(['a']);
+  await result.rerender({ spec: graph('Magazine') });
+  expect(finds('Magazine')).toEqual(['a']);
+  expect(finds('Newspaper')).toEqual([]);
 });

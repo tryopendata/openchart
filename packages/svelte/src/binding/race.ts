@@ -14,7 +14,6 @@ import {
   type RaceMountOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
-import { noSpecStructure } from './preflight.js';
 
 /** Options a race reads only at creation; changing one recreates it. */
 export type RaceStructure = Pick<RaceMountOptions, 'autoResize' | 'watermark'>;
@@ -39,7 +38,6 @@ export function raceFamily(
   let carried: RaceMountOptions['initialState'];
   return {
     validate: preflightRace,
-    structureOf: noSpecStructure,
     create(m) {
       const initialState = carried;
       const race = createRace(host(), m.spec, {

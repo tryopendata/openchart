@@ -15,6 +15,11 @@ import { compileSankey } from '@opendata-ai/openchart-engine';
 import { createSankey, type SankeyInstance } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
 import { useMountAppearance } from './binding/appearance';
+import {
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
 import { PREFLIGHT } from './binding/preflight';
 import { useBoundMount } from './binding/use-bound-mount';
 
@@ -68,21 +73,16 @@ export function preflightSankey(spec: SankeySpec): void {
 
 type SankeyCallbacks = Pick<
   SankeyProps,
-  'onDiagnostic' | 'onNodeClick' | 'onLinkClick' | 'onNodeHover' | 'onLinkHover'
-> & { onWarn: (message: string) => void };
+  'onNodeClick' | 'onLinkClick' | 'onNodeHover' | 'onLinkHover'
+> &
+  DiagnosticCallbacks;
 
 export const Sankey = /* @__PURE__ */ forwardRef<SankeyHandle, SankeyProps>(function Sankey(
   { spec, onInvalidSpec, theme, darkMode, onWarn, onDiagnostic, className, style, ...handlers },
   ref,
 ) {
   const appearance = useMountAppearance(theme, darkMode);
-  const mount = useBoundMount<
-    SankeyInstance,
-    SankeySpec,
-    object,
-    { diagnostics: boolean },
-    SankeyCallbacks
-  >(
+  const mount = useBoundMount<SankeyInstance, SankeySpec, object, undefined, SankeyCallbacks>(
     (container) => ({
       validate: preflightSankey,
       create: (m) =>
@@ -90,9 +90,7 @@ export const Sankey = /* @__PURE__ */ forwardRef<SankeyHandle, SankeyProps>(func
           ...m.appearance,
           autoResize: true,
           suppressEntrance: m.suppressEntrance,
-          onWarn: m.callback('onWarn'),
-          // The mount fixes its sinks at creation, so a listener's presence is structural.
-          onDiagnostic: m.structure?.diagnostics ? m.callback('onDiagnostic') : undefined,
+          ...diagnosticSinks(m.callback),
           onNodeClick: m.callback('onNodeClick'),
           onLinkClick: m.callback('onLinkClick'),
           onNodeHover: m.callback('onNodeHover'),
@@ -102,8 +100,7 @@ export const Sankey = /* @__PURE__ */ forwardRef<SankeyHandle, SankeyProps>(func
     {
       spec,
       appearance,
-      structure: { diagnostics: Boolean(onDiagnostic) },
-      callbacks: { ...handlers, onWarn: onWarn ?? console.warn, onDiagnostic },
+      callbacks: { ...handlers, ...diagnosticCallbacks({ onWarn, onDiagnostic }) },
     },
     { onInvalidSpec },
   );

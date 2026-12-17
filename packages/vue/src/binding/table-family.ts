@@ -22,8 +22,6 @@ export interface TableStructure {
   watermark?: boolean;
   interaction?: TableMountOptions['interaction'];
   selectionColor?: string;
-  /** Whether the host listens through `onDiagnostic`. */
-  diagnostics: boolean;
 }
 
 export type TableCallbacks = DiagnosticCallbacks & {
@@ -48,12 +46,11 @@ export function tableFamily(
   return {
     validate: preflightTable,
     create(creation) {
-      const { diagnostics, ...structure } = creation.structure ?? { diagnostics: false };
       return createTable(mountTarget(container), creation.spec, {
         ...extra(creation),
-        ...structure,
+        ...creation.structure,
         ...creation.appearance,
-        ...diagnosticSinks(creation.callback, diagnostics),
+        ...diagnosticSinks(creation.callback),
         onRowClick: creation.callback('onRowClick'),
         onStateChange: creation.callback('onStateChange'),
         onSelect: creation.callback('onSelect'),

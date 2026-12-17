@@ -46,7 +46,7 @@ export interface MountAppearance<S> {
    * candidate reported, with the committed viewport. Call once the view is drawn: a callback
    * may destroy the mount.
    */
-  report(viewport: { width: number; height: number }): void;
+  report(viewport: { width: number; height: number }, authoredUpdate?: boolean): void;
   /** Start delivering publisher changes the mount has not committed. Call once, after mount. */
   watch(accept: (next: Appearance<S>) => void): void;
   /** Track the host's current ancestors and mode after an explicit action. */
@@ -117,8 +117,8 @@ export function createMountAppearance<S extends { theme?: ThemeConfig }>(
     commit(next) {
       committed = next;
     },
-    report(viewport) {
-      const deliver = redrawsAppearance(committed, reported) ? [] : pending;
+    report(viewport, authoredUpdate = false) {
+      const deliver = !authoredUpdate && redrawsAppearance(committed, reported) ? [] : pending;
       pending = [];
       for (const send of deliver) {
         if (!live) return;

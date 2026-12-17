@@ -12,7 +12,7 @@ import {
   type TileMapMountOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
-import { noSpecStructure, PREFLIGHT_OPTIONS } from './preflight.js';
+import { PREFLIGHT_OPTIONS } from './preflight.js';
 
 /** Every callback a tile map mount forwards, read at call time. */
 export type TileMapCallbacks = DiagnosticHandlers & {
@@ -36,7 +36,6 @@ export function tileMapFamily(
 ): MountFamily<TileMapInstance, TileMapSpec, object, undefined, TileMapCallbacks> {
   return {
     validate: preflightTileMap,
-    structureOf: noSpecStructure,
     create(m) {
       return createTileMap(host(), m.spec, {
         ...m.appearance,

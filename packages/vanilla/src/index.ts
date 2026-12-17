@@ -37,6 +37,7 @@ export {
 export type { BarListInstance, BarListMountOptions } from './barlist-mount';
 // BarList mount API
 export { createBarList } from './barlist-mount';
+export { captureMountDraft } from './binding/appearance';
 export type {
   ExportFont,
   FontEmbedWarning,

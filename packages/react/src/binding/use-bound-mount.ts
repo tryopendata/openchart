@@ -24,6 +24,14 @@ export interface BoundMount<I, S> {
   instance(): I | null;
   /** The spec the live instance accepted, never a rejected draft. */
   acceptedSpec(): S | undefined;
+  /**
+   * Applies a spec from an imperative handle through the binding, so a later restyle or
+   * recreation starts from what the reader sees. It holds while the render's own spec keeps
+   * its content; a changed spec prop replaces it. Does nothing before the first mount.
+   *
+   * @throws The binding's error for a rejected spec; the accepted view stays.
+   */
+  replaceSpec(spec: S): void;
 }
 
 /** Options around the shared synchronization. */
@@ -50,12 +58,20 @@ export function useBoundMount<I extends BindableInstance<S, U>, S, U, T, C exten
   const bound = useRef<{ container: HTMLElement; binding: MountBinding<I, S, U, T, C> } | null>(
     null,
   );
+  const hooks = useRef(options);
+  hooks.current = options;
   const mount = useRef<BoundMount<I, S> | null>(null);
   mount.current ??= {
     containerRef: { current: null },
     instance: () => bound.current?.binding.instance ?? null,
     acceptedSpec: () =>
       (bound.current?.binding.accepted as AcceptedMount<S, U, T> | undefined)?.spec,
+    replaceSpec(spec) {
+      const binding = bound.current?.binding;
+      if (!binding) return;
+      const action = binding.replaceSpec(spec);
+      if (action !== 'keep' && binding.instance) hooks.current.onSync?.(action, binding.instance);
+    },
   };
   const { containerRef } = mount.current;
 

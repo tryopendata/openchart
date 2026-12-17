@@ -233,6 +233,25 @@ describe.each(families)('$family appearance', ({ id, create, mark, identity }) =
     expect(diagnostics.map(({ path }) => path)).toEqual(['/options/theme/colors/text']);
   });
 
+  it('reports new compile issues on an in-place spec and theme update', () => {
+    const diagnostics: CompileDiagnostic[] = [];
+    const spec = fixture(id);
+    const theme = { chrome: { title: { fontSize: 31 } } };
+    const { host, instance } = mountPublished(create, spec, {
+      theme,
+      onDiagnostic: (diagnostic: CompileDiagnostic) => diagnostics.push(diagnostic),
+    });
+    expect(titleOf(host)).toEqual(['A', '31px']);
+    theme.chrome.title.fontSize = -1;
+    spec.chrome = { title: 'B' };
+    instance.update(spec as never);
+    instance.resize();
+    expect(titleOf(host)).toEqual(['B', '26px']);
+    expect(diagnostics.map(({ code, path }) => [code, path])).toEqual([
+      ['theme.invalid-override', INVALID_TITLE_PATH],
+    ]);
+  });
+
   it('reports an invalid typed leaf once, falling back to publisher CSS', () => {
     publisherSheet('.pub { --oc-title-size: 31px }');
     const warnings: string[] = [];

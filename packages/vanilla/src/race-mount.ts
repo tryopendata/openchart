@@ -358,7 +358,7 @@ export function createRace(
    * The model keeps its entities' color slots and the playhead stays put; a rejected
    * candidate leaves the model, appearance, view and clock as they were.
    */
-  function apply(next: Appearance<RaceSpec>) {
+  function apply(next: Appearance<RaceSpec>, authoredUpdate = false) {
     const { nextModel, layout } = look.attempt((sinks) => {
       const nextModel = prepare(next, sinks, model);
       return { nextModel, layout: compileLayout(nextModel, next, sinks) };
@@ -370,7 +370,7 @@ export function createRace(
     session.retime(sessionTiming(model), model.periodLabels);
     render(layout, focus, anchor);
     session.syncPeriod();
-    look.report(layout);
+    look.report(layout, authoredUpdate);
   }
 
   function update(nextSpec: RaceSpec, options?: AppearanceUpdate) {
@@ -379,7 +379,7 @@ export function createRace(
       nextSpec,
       appearanceOptions(options?.appearance, look.committed.options),
     );
-    apply(next);
+    apply(next, true);
     look.rebind();
   }
 

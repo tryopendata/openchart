@@ -15,6 +15,11 @@ import { compileTileMap } from '@opendata-ai/openchart-engine';
 import { createTileMap, type TileMapInstance } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
 import { useMountAppearance } from './binding/appearance';
+import {
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
 import { PREFLIGHT } from './binding/preflight';
 import { useBoundMount } from './binding/use-bound-mount';
 
@@ -74,22 +79,14 @@ export function preflightTileMap(spec: TileMapSpec): void {
   compileTileMap(spec, PREFLIGHT);
 }
 
-type TileMapCallbacks = Pick<TileMapProps, 'onDiagnostic' | 'onTileClick' | 'onTileHover'> & {
-  onWarn: (message: string) => void;
-};
+type TileMapCallbacks = Pick<TileMapProps, 'onTileClick' | 'onTileHover'> & DiagnosticCallbacks;
 
 export const TileMap = /* @__PURE__ */ forwardRef<TileMapHandle, TileMapProps>(function TileMap(
   { spec, onInvalidSpec, theme, darkMode, onWarn, onDiagnostic, className, style, ...handlers },
   ref,
 ) {
   const appearance = useMountAppearance(theme, darkMode);
-  const mount = useBoundMount<
-    TileMapInstance,
-    TileMapSpec,
-    object,
-    { diagnostics: boolean },
-    TileMapCallbacks
-  >(
+  const mount = useBoundMount<TileMapInstance, TileMapSpec, object, undefined, TileMapCallbacks>(
     (container) => ({
       validate: preflightTileMap,
       create: (m) =>
@@ -97,9 +94,7 @@ export const TileMap = /* @__PURE__ */ forwardRef<TileMapHandle, TileMapProps>(f
           ...m.appearance,
           autoResize: true,
           suppressEntrance: m.suppressEntrance,
-          onWarn: m.callback('onWarn'),
-          // The mount fixes its sinks at creation, so a listener's presence is structural.
-          onDiagnostic: m.structure?.diagnostics ? m.callback('onDiagnostic') : undefined,
+          ...diagnosticSinks(m.callback),
           onTileClick: m.callback('onTileClick'),
           onTileHover: m.callback('onTileHover'),
         }),
@@ -107,8 +102,7 @@ export const TileMap = /* @__PURE__ */ forwardRef<TileMapHandle, TileMapProps>(f
     {
       spec,
       appearance,
-      structure: { diagnostics: Boolean(onDiagnostic) },
-      callbacks: { ...handlers, onWarn: onWarn ?? console.warn, onDiagnostic },
+      callbacks: { ...handlers, ...diagnosticCallbacks({ onWarn, onDiagnostic }) },
     },
     { onInvalidSpec },
   );

@@ -23,7 +23,7 @@ import {
   type UpdateOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
-import { noSpecStructure, PREFLIGHT_OPTIONS } from './preflight.js';
+import { PREFLIGHT_OPTIONS } from './preflight.js';
 
 /** A chart or layer spec, as `<Chart>` accepts it. */
 export type ChartMountSpec = ChartSpec | LayerSpec;
@@ -91,7 +91,6 @@ export function chartFamily(
   let live: ChartInstance | undefined;
   return {
     validate: preflightChart,
-    structureOf: noSpecStructure,
     create(m) {
       const handlers = Object.fromEntries(HANDLER_KEYS.map((key) => [key, m.callback(key)]));
       const publishLayout = m.callback('onLayoutChange');
