@@ -23,7 +23,8 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { checkSequenceBundle, consumerMap, lazyImportsExternal } from './check-library-bundle.mjs';
+import { lazyImportsExternal } from './bundle-boundaries.mjs';
+import { checkSequenceBundle, consumerMap } from './check-library-bundle.mjs';
 import { forbidStaticPNGPeers, STATIC_PNG_PEERS } from './static-png-peers.mjs';
 
 const require = createRequire(import.meta.resolve('tsup'));

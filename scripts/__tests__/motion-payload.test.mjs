@@ -21,7 +21,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { consumerMap, lazyImportsExternal } from '../check-library-bundle.mjs';
+import { lazyImportsExternal } from '../bundle-boundaries.mjs';
+import { consumerMap } from '../check-library-bundle.mjs';
 import { STATIC_PNG_PEERS } from '../static-png-peers.mjs';
 
 const require = createRequire(import.meta.resolve('tsup'));

@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { CSS_TOKENS } from '@opendata-ai/openchart-core';
-import { lazyImportsExternal } from '../check-library-bundle.mjs';
+import { lazyImportsExternal } from '../bundle-boundaries.mjs';
 import { STATIC_PNG_PEERS } from '../static-png-peers.mjs';
 
 const { build } = createRequire(import.meta.resolve('tsup'))('esbuild');

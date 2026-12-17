@@ -1,7 +1,7 @@
 /** A malformed branch must never turn a recognized field into a proposed deletion. */
 import { expect, it } from 'vitest';
 import fixtures from '../../../../../../scripts/verification/inputs.json';
-import { checkChart } from '../index';
+import { checkChart, checkLayer } from '../index';
 
 const bar = fixtures.find(({ id }) => id === 'comparison/bar-basic')!.spec;
 const encoding = 'encoding' in bar ? bar.encoding : undefined;
@@ -42,5 +42,26 @@ it('never proposes deleting a broken condition alongside an unrelated typo', () 
   expect(report.errors.map((error) => error.path).sort()).toEqual([
     '/encoding/color/condition',
     '/encoding/color/typo',
+  ]);
+});
+
+it.each([
+  { mark: 'barr', suffix: '', hint: 'Did you mean "bar"?' },
+  { mark: { type: 'lin' }, suffix: '/type', hint: 'Did you mean "line"?' },
+  { mark: 5, suffix: '', hint: 'Provide string or object here.' },
+])('keeps the authored discriminator for an inherited leaf with mark $mark', ({
+  mark,
+  suffix,
+  hint,
+}) => {
+  const report = checkLayer({ data: [], encoding, layer: [{ layer: [{ mark }] }] });
+  expect(report.unknownPaths).toEqual([]);
+  expect(report.errors).toEqual([
+    {
+      code: typeof mark === 'number' ? 'INVALID_TYPE' : 'INVALID_VALUE',
+      path: `/layer/0/layer/0/mark${suffix}`,
+      message: expect.stringContaining(`/layer/0/layer/0/mark${suffix}`),
+      suggestion: expect.stringContaining(hint),
+    },
   ]);
 });

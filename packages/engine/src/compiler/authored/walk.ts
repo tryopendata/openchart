@@ -162,6 +162,17 @@ function byFields(branches: readonly RuleRef[], value: unknown): readonly RuleRe
   return matching.some((ref) => resolveRule(ref).x) ? matching : branches;
 }
 
+// A required discriminator can be inside allOf or anyOf. The generator
+// rejects recursion through these same-value edges.
+function requiresKey(ref: RuleRef, key: string): boolean {
+  const rule = resolveRule(ref);
+  return Boolean(
+    rule.r?.includes(key) ||
+      rule.all?.some((part) => requiresKey(part, key)) ||
+      (rule.o ?? rule.one)?.every((part) => requiresKey(part, key)),
+  );
+}
+
 // One identified alternative reports as if it were the only one. Otherwise every viable
 // alternative is tried silently, and unknown keys stay unreported because the intended
 // alternative is a guess.
@@ -189,6 +200,32 @@ function visitUnion(
   if (complete.length === 1) {
     visit(complete[0], value, path, walk);
     return;
+  }
+  // A malformed discriminator still identifies its form. For example a
+  // layer leaf with mark "lin" needs a spelling hint, not a missing layer.
+  // Remain in trial mode so uncertain choices never authorize a removal.
+  if (!complete.length && isRecord(value)) {
+    const candidates = branches.filter((branch) =>
+      Object.keys(value).some(
+        (key) =>
+          hasField(value, key) &&
+          viable.every((other) => {
+            const rule = resolveRule(other);
+            return rule.x && !declaredRule(rule, key);
+          }) &&
+          requiresKey(branch, key),
+      ),
+    );
+    if (candidates.length) {
+      walk.issues.push(
+        ...explainNoMatch(
+          candidates.map((ref) => trial(ref, value, path, walk)),
+          path,
+          value,
+        ),
+      );
+      return;
+    }
   }
   const trials = (complete.length > 0 ? complete : viable).map((branch) =>
     trial(branch, value, path, walk),

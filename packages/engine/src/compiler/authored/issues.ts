@@ -18,7 +18,7 @@ export interface Issue extends ValidationError {
 }
 
 const LIST_LIMIT = 10;
-const TYPE_NAMES = Object.entries(TYPE_BITS) as [string, number][];
+const TYPE_NAMES = /* @__PURE__ */ Object.entries(TYPE_BITS) as [string, number][];
 
 function where(path: string): string {
   return path === '' ? 'the top level' : path;

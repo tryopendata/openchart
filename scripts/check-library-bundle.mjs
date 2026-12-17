@@ -9,19 +9,6 @@ const require = createRequire(import.meta.resolve('tsup'));
 const { build } = require('esbuild');
 const { SourceMapConsumer } = require('source-map');
 
-/**
- * Leave dynamic `import()` targets out of the bundle. They load on demand
- * (GIF export), so they are not part of what an entry costs up front.
- */
-export const lazyImportsExternal = {
-  name: 'lazy-imports-external',
-  setup(b) {
-    b.onResolve({ filter: /.*/ }, (args) =>
-      args.kind === 'dynamic-import' ? { path: args.path, external: true } : undefined,
-    );
-  },
-};
-
 const vanilla = '@opendata-ai/openchart-vanilla';
 const entries = [
   ['createChart', vanilla],
