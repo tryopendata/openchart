@@ -136,3 +136,31 @@ describe('automatic range labels', () => {
     expect(layout.annotations[1]).toEqual(render({ label, labelAnchor: 'top' }).annotations[1]);
   });
 });
+
+it('avoids each panel’s own peak without shifting an adjacent clear label', () => {
+  const data = ['A', 'B'].flatMap((panel) =>
+    chart.data.map((row) => ({
+      ...row,
+      panel,
+      gdp: panel === 'A' ? row.gdp : 1,
+    })),
+  );
+  const result = compileChart(
+    {
+      ...chart,
+      data,
+      annotations: [{ ...range, x1: '2020-02-01', x2: '2020-11-01' }],
+      encoding: { ...chart.encoding, row: { field: 'panel', type: 'nominal' } },
+    },
+    { width: 330, height: 820 },
+  );
+  const [a, b] = result.facet!.panels;
+  const peak = a.marks
+    .flatMap((m) => (m.type === 'line' ? m.points : []))
+    .reduce((p, q) => (p.y < q.y ? p : q));
+  const { bounds, label } = a.annotations[0];
+  expect(label?.text).toBe('Pandemic');
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(peak.x - 6);
+  const { label: clear, rect } = b.annotations[0];
+  expect(clear!.x).toBeCloseTo(rect!.x + rect!.width / 2);
+});

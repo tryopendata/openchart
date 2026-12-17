@@ -189,6 +189,13 @@ export function migrateSpecV8<T>(
           };
           if (annotation.type === 'refline' || annotation.type === 'range')
             setDefault('fontSize', 11);
+          // An explicit top anchor keeps the old centered position over line peaks.
+          if (
+            annotation.type === 'range' &&
+            annotation.label &&
+            annotation.labelOffset === undefined
+          )
+            setDefault('labelAnchor', 'top');
           if (annotation.type === 'text') {
             setDefault('maxWidth', null);
             if (annotation.subtitle) {
