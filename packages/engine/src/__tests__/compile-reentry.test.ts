@@ -6,13 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Pass-through wrapper: a re-entered compile returns the same layout, so the
 // entry count is the only direct signal for this single-pass invariant.
 const entries = vi.hoisted(() => ({ count: 0 }));
-vi.mock('../compiler/index', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../compiler/index')>();
+vi.mock('../compiler/chart-kind', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../compiler/chart-kind')>();
   return {
     ...original,
-    compile: (...args: Parameters<typeof original.compile>) => {
+    compileChartFamily: (...args: Parameters<typeof original.compileChartFamily>) => {
       entries.count++;
-      return original.compile(...args);
+      return original.compileChartFamily(...args);
     },
   };
 });

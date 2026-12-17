@@ -54,7 +54,7 @@ Demo: node --test scripts/__tests__/subpaths.test.mjs
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/index.ts, packages/engine/src/index.ts, packages/engine/src/__tests__/, packages/engine/src/charts/, packages/engine/src/compile/layer.ts, packages/engine/src/geo/, packages/engine/src/layout/, packages/engine/src/tilemap/, packages/vanilla/src/ | public-contracts.md | scripts/__tests__/subpaths.test.mjs | opus | merged | deliver/openchart-v10-2a | Migrate audited internal helpers and retire the agreed aliases |
 | b | M | scripts/audit-v10-imports.mjs, scripts/__tests__/import-migration.test.mjs, docs/migrating-v10.md | contracts | | opus | running | deliver/openchart-v10-2b | Audit old imports and document supported alternatives |
-| c | M | packages/engine/src/compiler/, packages/engine/src/compile/prepare.ts, packages/engine/src/compile/__tests__/chart-boundary.test.ts | public-contracts.md | scripts/__tests__/publication-controls.test.mjs | opus | running | deliver/openchart-v10-2c | Chart-only imports omit specialized validators |
+| c | M | packages/engine/src/compiler/, packages/engine/src/compile/prepare.ts, packages/engine/src/compile/__tests__/chart-boundary.test.ts | public-contracts.md | scripts/__tests__/publication-controls.test.mjs | opus | merged | deliver/openchart-v10-2c | Chart-only imports omit specialized validators |
 
 Test cases: verify that the same renderer registry services compile and registration. Check public and internal names independently, including the three adapter re-exports, static rendering, browser-only events and ES-only consumers. Exercise a retained import, an internal-only name imported from the old path, type-only and namespace cases, aliased imports and dynamic imports. Prove a packed OpenStudio build. Require unchanged v9 visual output.
 
@@ -198,5 +198,7 @@ Phase 1 recheck confirmed all fixes. Both suggestions were reproducible with inj
 Phase 2 preflight. compileChart accepted a top-level data.values wrapper, but both schema and validateSpec rejected it. compileLayer and validateSpec accepted leaves inheriting parent data and encoding, but the schema rejected them. A string channel passed validation and then threw a native TypeError. Separate publishing and verifying the grammar from enabling it on every input. Regenerate rules after any schema change. This adds a checkpoint before 0B. The token projection moves forward to free space for enforcement.
 
 2/a. Accepted the three-step move, including the independent SVG clearance assertion. The alias-only commit is independently reversible. The first negative packed import test detected AXIS_TITLE_GAP, and ignoring a moved connector endpoint failed the packed public geometry check. Cover untitled right-axis reservation separately.
+
+2/c. Accepted the shared error collector and specialized chart compiler. Pointed the single-pass regression probe at the new normalization entry after six tests failed. Routed public wrong-family errors through the same classifier. A four-pixel right-axis reservation fault failed all three new width cases. A control capture exposed a detached headline during an initial resize. Reacquire the headline once for that specific Chromium error and release the inspection session.
 
 ## Follow-ups

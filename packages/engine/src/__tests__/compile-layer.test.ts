@@ -545,6 +545,33 @@ describe('compileLayer', () => {
     expect(layout.axes.x).toBeDefined();
   });
 
+  it.each([510, 680, 900])('reserves the untitled right tick labels at %i px', (width) => {
+    const spec: LayerSpec = {
+      resolve: { scale: { y: 'independent' } },
+      layer: ['sales', 'target'].map((field) => ({
+        mark: 'line' as const,
+        data: sharedData,
+        encoding: {
+          x: { field: 'month', type: 'ordinal' as const },
+          y: { field, type: 'quantitative' as const, axis: { format: ',' } },
+        },
+      })),
+    };
+    const glyphWidth = 9;
+    const layout = compileLayer(spec, {
+      width,
+      height: 500,
+      measureText: (text) => ({ width: text.length * glyphWidth, height: 12 }),
+    });
+    const axis = layout.axes.y2!;
+    expect(axis.orient).toBe('right');
+    expect(axis.titlePosition).toBeUndefined();
+    const maxLabel = Math.max(...axis.ticks.map((tick) => tick.label.length * glyphWidth));
+    const tickEdge = layout.area.x + layout.area.width + TICK_LABEL_OFFSET + maxLabel;
+    // The untitled axis keeps the label estimator's 10px safety allowance.
+    expect(width - tickEdge).toBeCloseTo(layout.theme.spacing.padding + 10);
+  });
+
   it('positions y2 axis title on the right side of the chart', () => {
     const spec: LayerSpec = {
       resolve: { scale: { y: 'independent' } },

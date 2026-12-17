@@ -11,9 +11,10 @@
 import { isRaceSpec, jsonPointer, MARK_TYPES, type VizSpec } from '@opendata-ai/openchart-core';
 import { collectMarkOptionErrors } from './mark-options';
 import { collectRemovedSpecErrors } from './removed-spec-fields';
+import { type SpecFamily, specFamily, type TypedSpecFamily } from './spec-family';
 import type { ValidationError, ValidationResult } from './types';
 import { validateBarListSpec } from './validation/barlist';
-import { validateChartSpec } from './validation/chart';
+import { validateChartFamilySpec } from './validation/chart-family';
 import { validateChromeLinks } from './validation/chrome-links';
 import { validateColorValues } from './validation/color-values';
 import {
@@ -24,7 +25,6 @@ import {
 import { validateGeoMapSpec } from './validation/geo-map';
 import { validateGraphSpec } from './validation/graph';
 import { validateImageCellUrls } from './validation/image-urls';
-import { validateLayerSpec } from './validation/layer';
 import { validateLocale } from './validation/locale';
 import { validateRaceSpec } from './validation/race';
 import { validateSankeySpec } from './validation/sankey';
@@ -36,13 +36,6 @@ import { validateTileMapSpec } from './validation/tilemap';
 // Public API
 // ---------------------------------------------------------------------------
 
-/**
- * Validate a spec at runtime.
- *
- * Checks structure, required fields, encoding rules, data shape, and
- * field type compatibility. Returns structured errors with machine-readable
- * codes and actionable suggestions for each problem found.
- */
 function validateAnnotationLayout(
   spec: Record<string, unknown>,
   errors: ValidationError[],
@@ -186,173 +179,143 @@ export function validateSpecAnimation(
   }
 }
 
-function validateSpecShape(spec: unknown): ValidationResult {
-  const obj = spec;
-  if (!isSpecObject(obj)) {
-    return { valid: false, errors: [nonObjectSpecError()], normalized: null };
-  }
-
-  const errors: ValidationError[] = [];
-  validateCommonSpecFields(obj, errors);
-
-  // Determine spec type via structural discrimination:
-  // - Layer specs have a 'layer' array
-  // - Chart specs have a 'mark' field (string or object with type property)
-  // - Table specs have type: 'table'
-  // - Graph specs have type: 'graph'
-  // - Sankey specs have type: 'sankey'
-  // - TileMap specs have type: 'tilemap'
-  // - Race specs have type: 'race'
-  const hasLayer = 'layer' in obj && Array.isArray(obj.layer);
-  const hasMark = 'mark' in obj;
-  const isTable = obj.type === 'table';
-  const isGraph = obj.type === 'graph';
-  const isSankey = obj.type === 'sankey';
-  const isTileMap = obj.type === 'tilemap';
-  const isMap = obj.type === 'map';
-  const isBarList = obj.type === 'barlist';
-  const isRace = obj.type === 'race';
-  const isLayer =
-    hasLayer && !isTable && !isGraph && !isSankey && !isTileMap && !isMap && !isBarList && !isRace;
-  const isChart =
-    hasMark &&
-    !hasLayer &&
-    !isTable &&
-    !isGraph &&
-    !isSankey &&
-    !isTileMap &&
-    !isMap &&
-    !isBarList &&
-    !isRace;
-
-  if (
-    !isChart &&
-    !isTable &&
-    !isGraph &&
-    !isSankey &&
-    !isTileMap &&
-    !isMap &&
-    !isBarList &&
-    !isRace &&
-    !isLayer
-  ) {
-    // Near-misses for VL composition operators that are unsupported by decision
-    if ('hconcat' in obj || 'vconcat' in obj) {
-      const key = 'hconcat' in obj ? 'hconcat' : 'vconcat';
-      return {
-        valid: false,
-        errors: [
-          {
-            message: `Spec error: "${key}" composition is not supported`,
-            path: jsonPointer(key),
-            code: 'INVALID_VALUE',
-            suggestion:
-              'Render each chart in its own container instead. For small multiples of the same chart, use the facet encoding channel: encoding.facet = { field, type }',
-          },
-        ],
-        normalized: null,
-      };
-    }
-    if ('facet' in obj && 'spec' in obj) {
-      return {
-        valid: false,
-        errors: [
-          {
-            message: 'Spec error: the top-level "facet" operator is not supported',
-            path: '/facet',
-            code: 'INVALID_VALUE',
-            suggestion:
-              'Use the facet encoding channel on a regular chart spec instead: encoding.facet = { field: "category", type: "nominal" }',
-          },
-        ],
-        normalized: null,
-      };
-    }
+/**
+ * The error for a spec object that names no family: a composition operator
+ * OpenChart deliberately leaves out, or a spec with no mark, layer or type.
+ */
+function unsupportedShapeError(obj: Record<string, unknown>): ValidationError {
+  if ('hconcat' in obj || 'vconcat' in obj) {
+    const key = 'hconcat' in obj ? 'hconcat' : 'vconcat';
     return {
-      valid: false,
-      errors: [
-        {
-          message:
-            'Spec error: spec must have a "mark" field for charts, a "layer" array for layered charts, or a "type" field for tables/graphs/sankey/tilemap/map/barlist/race',
-          path: '/mark',
-          code: 'MISSING_FIELD',
-          suggestion: `Add a "mark" field for charts (e.g. mark: "bar"), a "layer" array for layered charts, or a "type" field (type: "table", type: "graph", type: "sankey", type: "tilemap", type: "map", type: "barlist", or type: "race"). Valid mark types: ${[...MARK_TYPES].join(', ')}`,
-        },
-      ],
-      normalized: null,
+      message: `Spec error: "${key}" composition is not supported`,
+      path: jsonPointer(key),
+      code: 'INVALID_VALUE',
+      suggestion:
+        'Render each chart in its own container instead. For small multiples of the same chart, use the facet encoding channel: encoding.facet = { field, type }',
     };
   }
-
-  // For layer specs, validate each child layer recursively
-  if (isLayer) {
-    validateLayerSpec(obj, errors);
+  if ('facet' in obj && 'spec' in obj) {
+    return {
+      message: 'Spec error: the top-level "facet" operator is not supported',
+      path: '/facet',
+      code: 'INVALID_VALUE',
+      suggestion:
+        'Use the facet encoding channel on a regular chart spec instead: encoding.facet = { field: "category", type: "nominal" }',
+    };
   }
-
-  // For chart specs, validate the mark field
-  if (isChart) {
-    const mark = obj.mark;
-    let markValue: string | undefined;
-
-    if (typeof mark === 'string') {
-      markValue = mark;
-    } else if (mark && typeof mark === 'object' && !Array.isArray(mark)) {
-      markValue = (mark as Record<string, unknown>).type as string | undefined;
-    }
-
-    if (!markValue || !MARK_TYPES.has(markValue)) {
-      return {
-        valid: false,
-        errors: [
-          {
-            message: `Spec error: "${markValue ?? String(mark)}" is not a valid mark type. Valid mark types: ${[...MARK_TYPES].join(', ')}`,
-            path: '/mark',
-            code: 'INVALID_VALUE',
-            suggestion: `Change mark to one of: ${[...MARK_TYPES].join(', ')}`,
-          },
-        ],
-        normalized: null,
-      };
-    }
-
-    validateChartSpec(obj, errors);
-  } else if (isTable) {
-    validateTableSpec(obj, errors);
-  } else if (isGraph) {
-    validateGraphSpec(obj, errors);
-  } else if (isSankey) {
-    validateSankeySpec(obj, errors);
-  } else if (isTileMap) {
-    validateTileMapSpec(obj, errors);
-  } else if (isMap) {
-    validateGeoMapSpec(obj, errors);
-  } else if (isBarList) {
-    validateBarListSpec(obj, errors);
-  } else if (isRace) {
-    validateRaceSpec(obj, errors);
-  }
-
-  validateSpecAnimation(obj, errors, isGraph);
-
-  if (errors.length > 0) {
-    return { valid: false, errors, normalized: null };
-  }
-
   return {
-    valid: true,
-    errors: [],
-    normalized: spec as VizSpec,
+    message:
+      'Spec error: spec must have a "mark" field for charts, a "layer" array for layered charts, or a "type" field for tables/graphs/sankey/tilemap/map/barlist/race',
+    path: '/mark',
+    code: 'MISSING_FIELD',
+    suggestion: `Add a "mark" field for charts (e.g. mark: "bar"), a "layer" array for layered charts, or a "type" field (type: "table", type: "graph", type: "sankey", type: "tilemap", type: "map", type: "barlist", or type: "race"). Valid mark types: ${[...MARK_TYPES].join(', ')}`,
   };
+}
+
+/**
+ * Validate one family's own fields. Returning an error stops validation and
+ * replaces every other shape error.
+ */
+export type SpecBodyValidator = (
+  spec: Record<string, unknown>,
+  errors: ValidationError[],
+) => ValidationError | undefined;
+
+/**
+ * Every check validateSpec runs on a spec object of a known family, in its
+ * order: common fields, the family's body, animation, then mark options. Each
+ * compile path passes its own body validator, so a bundle carries only the
+ * validators it names.
+ */
+export function collectSpecErrors(
+  spec: Record<string, unknown>,
+  family: string,
+  validateBody: SpecBodyValidator,
+): ValidationError[] {
+  return [...collectShapeErrors(spec, family, validateBody), ...collectSpecMarkOptionErrors(spec)];
+}
+
+/**
+ * validateSpec's checks for a spec object that may name no family, which gets
+ * the unsupported-shape error. Typed compilers check their discriminator
+ * first and call collectSpecErrors, so they never carry that error's text.
+ */
+export function collectAuthoredSpecErrors(
+  spec: Record<string, unknown>,
+  family: SpecFamily | undefined,
+  validateBody: SpecBodyValidator,
+): ValidationError[] {
+  if (family === undefined) {
+    return [unsupportedShapeError(spec), ...collectSpecMarkOptionErrors(spec)];
+  }
+  return collectSpecErrors(spec, family, validateBody);
+}
+
+function collectShapeErrors(
+  spec: Record<string, unknown>,
+  family: string,
+  validateBody: SpecBodyValidator,
+): ValidationError[] {
+  const errors: ValidationError[] = [];
+  validateCommonSpecFields(spec, errors);
+  const stop = validateBody(spec, errors);
+  if (stop) return [stop];
+  validateSpecAnimation(spec, errors, family === 'graph');
+  return errors;
+}
+
+function validateTypedSpecBody(
+  family: TypedSpecFamily,
+  spec: Record<string, unknown>,
+  errors: ValidationError[],
+): void {
+  switch (family) {
+    case 'table':
+      validateTableSpec(spec, errors);
+      break;
+    case 'graph':
+      validateGraphSpec(spec, errors);
+      break;
+    case 'sankey':
+      validateSankeySpec(spec, errors);
+      break;
+    case 'tilemap':
+      validateTileMapSpec(spec, errors);
+      break;
+    case 'map':
+      validateGeoMapSpec(spec, errors);
+      break;
+    case 'barlist':
+      validateBarListSpec(spec, errors);
+      break;
+    case 'race':
+      validateRaceSpec(spec, errors);
+      break;
+  }
 }
 
 export function collectSpecMarkOptionErrors(spec: unknown): ValidationError[] {
   return isRaceSpec(spec) ? [] : collectMarkOptionErrors(spec);
 }
 
-/** Validate authored mark contracts before any sugar transformation. */
+/**
+ * Validate a spec at runtime, dispatching on its family. Checks structure,
+ * required fields, encoding rules, data shape and field type compatibility,
+ * and authored mark contracts before any sugar transformation.
+ */
 export function validateSpec(spec: unknown): ValidationResult {
-  const result = validateSpecShape(spec);
-  const errors = collectSpecMarkOptionErrors(spec);
+  if (!isSpecObject(spec)) {
+    return { valid: false, errors: [nonObjectSpecError()], normalized: null };
+  }
+  const family = specFamily(spec);
+  const errors = collectAuthoredSpecErrors(spec, family, (obj, bodyErrors) => {
+    if (family === 'chart' || family === 'layer') {
+      return validateChartFamilySpec(obj, family, bodyErrors);
+    }
+    validateTypedSpecBody(family as TypedSpecFamily, obj, bodyErrors);
+    return undefined;
+  });
   return errors.length
-    ? { ...result, valid: false, errors: [...result.errors, ...errors], normalized: null }
-    : result;
+    ? { valid: false, errors, normalized: null }
+    : { valid: true, errors: [], normalized: spec as unknown as VizSpec };
 }

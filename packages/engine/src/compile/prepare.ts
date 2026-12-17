@@ -14,7 +14,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { getBreakpoint, resolveChromeEconomy } from '@opendata-ai/openchart-core';
 import { mirrorSidesWarning } from '../charts/bar/mirror-sides';
-import { compile as compileSpec } from '../compiler/index';
+import { assertChartFamily, compileChartFamily } from '../compiler/chart-kind';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { validatePreparedLabelPlacement } from '../compiler/validation/label-placement';
 import { runTransforms } from '../transforms';
@@ -85,6 +85,7 @@ export function prepareChartSpec(
   spec: unknown,
   optionsInput: InternalCompileOptions,
 ): PreparedChart {
+  assertChartFamily(spec);
   // Expand VL-idiom and encoding-level sugar (data {values}, top-level title,
   // sort-by-value, value defs, scheme names, theta, bin/timeUnit, ...) before
   // validation + normalization, surfacing any deprecation warnings.
@@ -103,23 +104,10 @@ export function prepareChartSpec(
   // console channel as the sugar warnings. Emit both together in one call so
   // dedup spans the whole compile: a message produced by both a sugar pass and
   // a normalize pass prints once, not once per stage.
-  const { spec: normalized, warnings: normalizeWarnings } = compileSpec(expandedSpec);
+  const { spec: normalized, warnings: normalizeWarnings } = compileChartFamily(expandedSpec);
   emitSpecWarnings([...sugarWarnings, ...normalizeWarnings], options.onWarn);
 
-  if ('type' in normalized && normalized.type === 'table') {
-    throw new Error('compileChart received a table spec. Use compileTable instead.');
-  }
-  if ('type' in normalized && normalized.type === 'graph') {
-    throw new Error('compileChart received a graph spec. Use compileGraph instead.');
-  }
-  if ('type' in normalized && normalized.type === 'sankey') {
-    throw new Error('compileChart received a sankey spec. Use compileSankey instead.');
-  }
-  if ('type' in normalized && normalized.type === 'map') {
-    throw new Error('compileChart received a map spec. Use compileGeoMap instead.');
-  }
-
-  let chartSpec = normalized as NormalizedChartSpec;
+  let chartSpec = normalized;
   const rawSpec = expandedSpec as Record<string, unknown>;
 
   // Host mount/compile options override authored spec values.

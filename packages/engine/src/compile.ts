@@ -24,13 +24,13 @@ import type {
   TableLayout,
   TileMapLayout,
 } from '@opendata-ai/openchart-core';
-import { isRaceSpec } from '@opendata-ai/openchart-core';
 import { compileBarList as compileBarListImpl } from './barlist/compile-barlist';
 import { compileChartInternal, resolveCompileTheme } from './compile/chart';
 import { compileLayer as compileLayerImpl } from './compile/layer';
 import { applySpecSize } from './compile/prepare';
 import { emitSpecWarnings, expandSpecSugar } from './compile/spec-sugar';
 import { compileTimeChart } from './compile-chart-time';
+import { assertChartFamily } from './compiler/chart-kind';
 import { compileKind } from './compiler/kind';
 import { assertMarkOptions } from './compiler/mark-options';
 import { normalizeTableSpec } from './compiler/normalize';
@@ -73,9 +73,7 @@ export type { RaceModel } from './race/types';
  * @throws Error if spec is invalid or not a chart type.
  */
 export function compileChart(spec: unknown, optionsInput: CompileOptions): ChartLayout {
-  if (isRaceSpec(spec)) {
-    throw new Error('compileChart received a race spec. Use prepareRace and layoutRace instead.');
-  }
+  assertChartFamily(spec);
   assertMarkOptions(spec);
   // Playback charts compile once over every period and draw one frame; the envelope
   // compile inside goes through compileChartInternal without `time`, so this never recurses.

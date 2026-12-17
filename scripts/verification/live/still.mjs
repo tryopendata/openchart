@@ -47,6 +47,18 @@ async function renderedFonts(page) {
   const session = await page.context().newCDPSession(page);
   await session.send('DOM.enable');
   await session.send('CSS.enable');
+  try {
+    return await headlineFaces(session);
+  } catch (error) {
+    // Initial resize delivery can replace the entire SVG between CDP calls.
+    if (!error.message.includes('Could not find node with given id')) throw error;
+    return await headlineFaces(session);
+  } finally {
+    await session.detach();
+  }
+}
+
+async function headlineFaces(session) {
   const { root } = await session.send('DOM.getDocument');
   const { nodeId } = await session.send('DOM.querySelector', {
     nodeId: root.nodeId,

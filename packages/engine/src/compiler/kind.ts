@@ -9,14 +9,7 @@
 
 import { warnAboutAnnotationIds } from './normalize';
 import type { ValidationError } from './types';
-import {
-  collectSpecMarkOptionErrors,
-  invalidSpecError,
-  isSpecObject,
-  nonObjectSpecError,
-  validateCommonSpecFields,
-  validateSpecAnimation,
-} from './validate';
+import { collectSpecErrors, invalidSpecError, isSpecObject, nonObjectSpecError } from './validate';
 
 export interface SpecKind<Authored, Normalized> {
   /** The spec's `type` discriminator, e.g. 'sankey'. */
@@ -45,15 +38,11 @@ export function compileKind<Authored, Normalized>(
 ): { spec: Normalized; warnings: string[] } {
   assertKindType(spec, kind.type, wrongTypeMessage);
 
-  // Same checks, in the same order, as validateSpec runs for this kind.
-  const errors: ValidationError[] = [];
-  validateCommonSpecFields(spec, errors);
-  kind.validate(spec, errors);
-  validateSpecAnimation(spec, errors, kind.type === 'graph');
-  const markOptionErrors = collectSpecMarkOptionErrors(spec);
-  if (errors.length || markOptionErrors.length) {
-    throw invalidSpecError([...errors, ...markOptionErrors]);
-  }
+  const errors = collectSpecErrors(spec, kind.type, (obj, bodyErrors) => {
+    kind.validate(obj, bodyErrors);
+    return undefined;
+  });
+  if (errors.length) throw invalidSpecError(errors);
 
   const warnings: string[] = [];
   warnAboutAnnotationIds(spec.annotations, warnings);
