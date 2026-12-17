@@ -48,22 +48,35 @@ describe('axis rendering', () => {
   it('y-axis has tick labels as text elements', () => {
     const { svg } = renderSpec(barSpec);
     const yAxis = svg.querySelector('.oc-axis-y');
-    const labels = yAxis!.querySelectorAll('text');
-    expect(labels.length).toBeGreaterThan(0);
+    const labels = [...yAxis!.querySelectorAll('text')].map((t) => [
+      t.getAttribute('class'),
+      t.textContent,
+    ]);
+    expect(labels).toEqual([
+      ['oc-axis-tick', 'A'],
+      ['oc-axis-tick', 'B'],
+      ['oc-axis-tick', 'C'],
+    ]);
   });
 
   it('x-axis has a baseline line element for grounded marks', () => {
-    const { svg } = renderSpec(barSpec);
+    const { svg, layout } = renderSpec(barSpec);
     const xAxis = svg.querySelector('.oc-axis-x');
-    const line = xAxis!.querySelector('line');
-    expect(line).not.toBeNull();
+    // One baseline along the bottom of the plot area, from its left to its right edge.
+    const { x, y, width, height } = layout.area;
+    const lines = [...xAxis!.querySelectorAll('line')].map((l) => [
+      l.getAttribute('class'),
+      ...['x1', 'y1', 'x2', 'y2'].map((a) => Number(l.getAttribute(a))),
+    ]);
+    expect(lines).toEqual([['oc-axis-line', x, y + height, x + width, y + height]]);
   });
 
   it('x-axis hides baseline for non-grounded marks', () => {
     const { svg } = renderSpec(lineSpec);
     const xAxis = svg.querySelector('.oc-axis-x');
-    const line = xAxis!.querySelector('line');
-    expect(line).toBeNull();
+    // The axis itself renders (its tick labels), only the baseline is left out.
+    expect(xAxis!.querySelectorAll('text.oc-axis-tick')).toHaveLength(2);
+    expect(xAxis!.querySelectorAll('line')).toHaveLength(0);
   });
 
   it('x-tick labels hang below the axis line by the label padding (no hugging)', () => {
@@ -91,11 +104,19 @@ describe('axis rendering', () => {
 
 describe('gridline rendering', () => {
   it('renders gridlines as line elements within axis groups', () => {
-    const { svg } = renderSpec(lineSpec);
-    // y-axis gridlines are horizontal lines
+    const { svg, layout } = renderSpec(lineSpec);
+    // One horizontal gridline per layout gridline, at its position, keyed by tick value.
     const yAxis = svg.querySelector('.oc-axis-y');
-    const gridlines = yAxis!.querySelectorAll('line');
-    expect(gridlines.length).toBeGreaterThan(0);
+    const gridlines = [...yAxis!.querySelectorAll('line')].map((l) => [
+      l.getAttribute('class'),
+      Number(l.getAttribute('y1')),
+      Number(l.getAttribute('y2')),
+      l.getAttribute('data-tick-key'),
+    ]);
+    const keys = ['10', '15', '20', '25', '30', '35', '40'];
+    expect(gridlines).toEqual(
+      layout.axes.y!.gridlines.map((g, i) => ['oc-gridline', g.position, g.position, keys[i]]),
+    );
   });
 
   it('gridlines have stroke-opacity for subtlety', () => {
@@ -144,9 +165,10 @@ describe('legend rendering', () => {
   it('legend entries have data-legend-label attribute', () => {
     const { svg } = renderSpec(lineSpecWithLegend);
     const entries = svg.querySelectorAll('.oc-legend-entry');
-    for (const entry of entries) {
-      expect(entry.getAttribute('data-legend-label')).not.toBeNull();
-    }
+    expect([...entries].map((entry) => entry.getAttribute('data-legend-label'))).toEqual([
+      'US',
+      'UK',
+    ]);
   });
 
   it('legend entries are toggle buttons with a 24px hit target', () => {

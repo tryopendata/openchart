@@ -126,11 +126,23 @@ describe('bar chart SVG rendering', () => {
   });
 
   it('bar marks are oriented horizontally (width varies, y is categorical)', () => {
-    const { svg } = renderSpec(barSpec);
-    const widths = rectMarkGeometries(svg).map((g) => g.width);
-    // Different data values should produce different widths
-    const uniqueWidths = new Set(widths);
-    expect(uniqueWidths.size).toBeGreaterThan(1);
+    const { svg, layout } = renderSpec(barSpec);
+    const rects = layout.marks.flatMap((m) => (m.type === 'rect' ? [m] : []));
+    const geoms = rectMarkGeometries(svg);
+    expect(rects.map((m) => [m.key, m.orient])).toEqual([
+      ['|A', 'horizontal'],
+      ['|B', 'horizontal'],
+      ['|C', 'horizontal'],
+    ]);
+    // A, B and C carry 10, 30 and 20: the widths follow the values from one
+    // shared x, and the rows stack down the category axis at one band height.
+    expect(geoms.map((g) => g.width)).toEqual(rects.map((m) => m.width));
+    expect(geoms[1].width / geoms[0].width).toBeCloseTo(3, 6);
+    expect(geoms[2].width / geoms[0].width).toBeCloseTo(2, 6);
+    expect(new Set(geoms.map((g) => g.x)).size).toBe(1);
+    for (const g of geoms) expect(g.height).toBeCloseTo(rects[0].height, 6);
+    expect(geoms[0].y).toBeLessThan(geoms[1].y);
+    expect(geoms[1].y).toBeLessThan(geoms[2].y);
   });
 });
 
@@ -158,10 +170,15 @@ describe('column chart SVG rendering', () => {
   });
 
   it('column marks have positive width', () => {
-    const { svg } = renderSpec(columnSpec);
-    for (const geom of rectMarkGeometries(svg)) {
-      expect(geom.width).toBeGreaterThan(0);
-    }
+    const { svg, layout } = renderSpec(columnSpec);
+    const rects = layout.marks.flatMap((m) => (m.type === 'rect' ? [m] : []));
+    const geoms = rectMarkGeometries(svg);
+    expect(geoms).toHaveLength(3);
+    // Every column shares the positive band width; Q1..Q3 rise as 100, 200, 150.
+    expect(rects[0].width).toBeGreaterThan(0);
+    for (const g of geoms) expect(g.width).toBeCloseTo(rects[0].width, 6);
+    expect(geoms[1].height / geoms[0].height).toBeCloseTo(2, 6);
+    expect(geoms[2].height / geoms[0].height).toBeCloseTo(1.5, 6);
   });
 });
 
@@ -280,14 +297,11 @@ describe('multi-series rendering', () => {
 
   it('multi-series bar chart renders data-series attributes on rect marks', () => {
     const { svg } = renderSpec(multiSeriesBarSpec);
-    const marks = svg.querySelectorAll('.oc-mark-rect[data-series]');
-    const seriesNames = new Set<string>();
-    for (const mark of marks) {
-      const s = mark.getAttribute('data-series');
-      if (s) seriesNames.add(s);
-    }
-    // Should have marks with series info
-    expect(seriesNames.size).toBeGreaterThan(0);
+    // Every bar names its group; the A and B rows each hold an X and a Y bar.
+    const series = [...svg.querySelectorAll('.oc-mark-rect')].map((mark) =>
+      mark.getAttribute('data-series'),
+    );
+    expect(series).toEqual(['X', 'Y', 'X', 'Y']);
   });
 });
 

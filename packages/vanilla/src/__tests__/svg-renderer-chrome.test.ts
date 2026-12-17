@@ -316,20 +316,32 @@ describe('brand watermark', () => {
   it('renders after chrome (in the footer row)', () => {
     const { svg } = renderSpec(lineSpec);
     const children = Array.from(svg.children);
-    const chromeIdx = children.findIndex((el) => el.classList.contains('oc-chrome'));
-    const brandIdx = children.findIndex((el) => el.classList.contains('oc-chrome-ref'));
-    expect(brandIdx).toBeGreaterThan(chromeIdx);
+    // The chrome group lives inside the wrapped graphic; the brand follows it as
+    // the root's last child and sits on the source line's baseline.
+    const graphicIdx = children.findIndex((el) =>
+      [...el.children].some((child) => child.classList.contains('oc-chrome')),
+    );
+    const brand = svg.querySelector('.oc-chrome-ref')!;
+    expect(graphicIdx).toBeGreaterThanOrEqual(0);
+    expect(children.indexOf(brand)).toBe(children.length - 1);
+    expect(children.indexOf(brand)).toBeGreaterThan(graphicIdx);
+    const source = svg.querySelector('.oc-chrome .oc-source')!;
+    expect(source.textContent).toBe('World Bank');
+    expect(brand.querySelector('text')!.getAttribute('y')).toBe(source.getAttribute('y'));
   });
 
   it('skips watermark on very small charts', () => {
+    expect(renderSpec(lineSpec).svg.querySelectorAll('.oc-chrome-ref')).toHaveLength(1);
     const { svg } = renderSpec(lineSpec, { width: 100, height: 80 });
     const brandLink = svg.querySelector('.oc-chrome-ref');
     expect(brandLink).toBeNull();
   });
 
   it('does not render brand when layout.watermark is false', () => {
+    expect(renderSpec(lineSpec).svg.querySelectorAll('.oc-chrome-ref')).toHaveLength(1);
     const spec: ChartSpec = { ...lineSpec, watermark: false };
-    const { svg } = renderSpec(spec);
+    const { svg, layout } = renderSpec(spec);
+    expect(layout.watermark).toBe(false);
     const brandLink = svg.querySelector('.oc-chrome-ref');
     expect(brandLink).toBeNull();
   });
