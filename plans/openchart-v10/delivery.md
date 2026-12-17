@@ -469,4 +469,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7. Integrated cdc7d27d after 607 focused tests, build and API checks. Checked compiler inputs now resolve registered roles and fallback colors before deriving layouts. Concrete-only operations report paint.unresolved and keep the normal omitted-field fallback. Native SVG fields retain external references, which detached export checks separately.
 
+- 7. Headless sequence preparation bypassed the public chart compile. Two new cases failed on raw base ink and companion fills. Resolve both before projection, with unchanged inputs and native CSS for external references. All 460 related tests pass. Twelve-chart samples in alternating builds show 33.5 ms median in a quieter run against 31.75 in phase 6 and 27.2 in the v9 control. Style time was 7.93, 7.62 and 7.30 ms respectively. Repeat under controlled load at promotion.
+
 ## Follow-ups
