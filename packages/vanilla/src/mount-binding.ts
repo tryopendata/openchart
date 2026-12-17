@@ -170,7 +170,10 @@ export function createMountBinding<
     if (!sameMountAppearance(draft.appearance, current.appearance))
       options.appearance = draft.appearance;
     try {
-      instance!.update(draft.spec, options);
+      if (instance!.update(draft.spec, options) === false) {
+        hold(draft);
+        return 'keep';
+      }
     } catch (error) {
       hold(draft);
       throw error;

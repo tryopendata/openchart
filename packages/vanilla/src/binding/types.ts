@@ -11,7 +11,8 @@ export type MountUpdate<U> = Partial<U> & {
 
 /** The instance methods the binding drives. Every vanilla mount provides them. */
 export interface BindableInstance<S, U> {
-  update(spec: S, options?: MountUpdate<U>): void;
+  /** False reports a declined companion through its existing diagnostic channel. */
+  update(spec: S, options?: MountUpdate<U>): unknown;
   setTheme(appearance: AppearanceOptions): void;
   destroy(): void;
   /** True once the entrance played, so a recreated instance can skip it. */

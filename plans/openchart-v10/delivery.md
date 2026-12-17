@@ -461,4 +461,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7. The new graph wrapper lost prototype methods of external renderers. A class using private state reproduced the missing search method. Bind each operation to its owner. The bundle guard also caught sequence diagnostics in ordinary charts. Keep these with sequence preflight behind the opt-in binding. All 432 focused checks and check:library-bundle passed without changing the boundary.
 
+- 7. Two real companion tests caught an equivalent binding replay and a handled refusal advancing the accepted draft. Binding now uses the companion matcher and keeps the accepted inputs when chart.update returns false from onSequenceDiagnostic. The migration guide records the return. The three graph surface failures read a retired public stamp. Check the private stamp, absent inline public input and actual painted background together.
+
 ## Follow-ups

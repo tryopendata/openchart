@@ -915,8 +915,9 @@ export function createChart<TData extends DataRow = DataRow>(
     if (!destroyed) render(true, undefined, true);
   }
 
-  function update(newSpec: ChartSpec | LayerSpec, updateOpts?: UpdateOptions): void {
-    doUpdate(withHighlight(newSpec, updateOpts?.highlight), updateOpts, false);
+  function update(newSpec: ChartSpec | LayerSpec, updateOpts?: UpdateOptions): undefined | false {
+    if (doUpdate(withHighlight(newSpec, updateOpts?.highlight), updateOpts, false) === false)
+      return false;
   }
 
   /**
@@ -930,7 +931,7 @@ export function createChart<TData extends DataRow = DataRow>(
   function beginManualUpdate(newSpec: ChartSpec | LayerSpec): TransitionHandle | null {
     if (destroyed || sequenceMode) return null;
     playback.pause();
-    return doUpdate(newSpec, undefined, true);
+    return doUpdate(newSpec, undefined, true) || null;
   }
 
   // Only the same settled destination can carry a keyboard or pointer slice.
@@ -950,7 +951,7 @@ export function createChart<TData extends DataRow = DataRow>(
     updateOpts: UpdateOptions | undefined,
     manual: boolean,
     layoutOnly = false,
-  ): TransitionHandle | null {
+  ): TransitionHandle | null | false {
     if (destroyed) return null;
 
     edits.flush();
@@ -987,7 +988,7 @@ export function createChart<TData extends DataRow = DataRow>(
     const commit = bound
       ? sequence.stage(look.spec, sizer.options, binding, layoutOnly, look.notes)
       : undefined;
-    if (commit === null) return null;
+    if (commit === null) return false;
     pendingAppearance = undefined;
     pendingHighlight = undefined;
     cancelDrag();

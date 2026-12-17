@@ -15,6 +15,8 @@ If you are still on v8, work through [the v9 migration guide](migrating-v9.md) f
 
 v10 checks authored options before it expands shorthand or lays out a chart. A misspelled subtitle now prevents compilation. A rejected update leaves the vanilla instance usable. In React, use [onInvalidSpec](reference/react.md#handling-invalid-drafts) to report a bad draft without unmounting the view. Read the error’s `path` to find the original field. For example, `/layer/0/encoding/x` points at the first child’s x channel.
 
+When a sequence rejects an update through `onSequenceDiagnostic`, `chart.update()` returns `false` and keeps the previous view. Successful updates still return `undefined`. If you maintain your own adapter, check for `=== false` before saving a draft as accepted.
+
 Run `migrateSpecV9` on a copy of each saved document and keep the original until you have reviewed the result. In this example, correcting a typo preserves the subtitle.
 
 ```ts

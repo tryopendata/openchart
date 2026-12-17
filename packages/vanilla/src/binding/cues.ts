@@ -10,9 +10,21 @@ export type BindingCues<U> = { [K in keyof U]?: U[K] | null };
 
 /** True when a cue gained a value or a clear since the committed set. */
 export function cuesChanged<U>(next: BindingCues<U>, committed: BindingCues<U>): boolean {
-  return (Object.keys(next) as Array<keyof U>).some(
-    (key) => next[key] !== undefined && !samePlainData(next[key], committed[key]),
-  );
+  return (Object.keys(next) as Array<keyof U>).some((key) => {
+    const value = next[key];
+    const current = committed[key];
+    if (value === undefined || samePlainData(value, current)) return false;
+    // A sequence is opaque and may have been recreated from equivalent JSON.
+    if (
+      key === 'sequence' &&
+      current &&
+      typeof current === 'object' &&
+      'matches' in current &&
+      typeof current.matches === 'function'
+    )
+      return !current.matches(value);
+    return true;
+  });
 }
 
 /**
