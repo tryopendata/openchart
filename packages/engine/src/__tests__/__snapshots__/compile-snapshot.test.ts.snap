@@ -3764,6 +3764,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         "score": 30,
       },
       "fill": {
+        "gradient": "linear",
         "stops": [
           {
             "color": "#ff0000",
@@ -3774,7 +3775,6 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
             "offset": 1,
           },
         ],
-        "type": "linear",
       },
       "height": 93.64285714285717,
       "identity": {
@@ -3821,6 +3821,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         "score": 55,
       },
       "fill": {
+        "gradient": "linear",
         "stops": [
           {
             "color": "#ff0000",
@@ -3831,7 +3832,6 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
             "offset": 1,
           },
         ],
-        "type": "linear",
       },
       "height": 171.67857142857144,
       "identity": {
@@ -3878,6 +3878,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         "score": 70,
       },
       "fill": {
+        "gradient": "linear",
         "stops": [
           {
             "color": "#ff0000",
@@ -3888,7 +3889,6 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
             "offset": 1,
           },
         ],
-        "type": "linear",
       },
       "height": 218.50000000000003,
       "identity": {
@@ -3935,6 +3935,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
         "score": 45,
       },
       "fill": {
+        "gradient": "linear",
         "stops": [
           {
             "color": "#ff0000",
@@ -3945,7 +3946,6 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
             "offset": 1,
           },
         ],
-        "type": "linear",
       },
       "height": 140.46428571428575,
       "identity": {

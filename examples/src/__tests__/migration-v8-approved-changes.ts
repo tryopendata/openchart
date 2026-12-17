@@ -9591,3 +9591,34 @@ export const APPROVED_9_14_1_LAYOUT: typeof APPROVED_MAP_KEY_PLACEMENT = {
     },
   },
 };
+
+// Only the source credit changed in these four layouts. Keep all mark coordinates pinned.
+export const APPROVED_V10_CREDITS: typeof APPROVED_MAP_KEY_PLACEMENT = {};
+for (const name of ['histogramSpec', 'densitySpec']) {
+  for (const [width, x, maxWidth, fontSize] of [
+    [390, 16, 285.9, 10],
+    [1280, 17, 1173.9, 11],
+  ] as const) {
+    APPROVED_V10_CREDITS[`../gallery/charts-scatter-distribution.stories.tsx.${name} @${width}`] = {
+      reason: 'A top-level source ignored by v8 now renders in chrome.',
+      changes: {
+        chrome: {
+          'source.maxWidth': [undefined, maxWidth],
+          'source.x': [undefined, x],
+          'source.y': [undefined, 8],
+        },
+      },
+      style: {
+        'chrome.source.style.fill': [undefined, '#71717a'],
+        'chrome.source.style.fontFamily': [
+          undefined,
+          '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        ],
+        'chrome.source.style.fontSize': [undefined, fontSize],
+        'chrome.source.style.fontWeight': [undefined, 400],
+        'chrome.source.style.lineHeight': [undefined, 1.4],
+        'chrome.source.text': [undefined, 'Illustrative data'],
+      },
+    };
+  }
+}

@@ -279,4 +279,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 01c855da brings chart fixtures in line with documented responsive settings, labels, selection and gradient-independent options. Preserve the rejected inputs as regression tests and reject an explicit null connector. Use false to disable it.
 
+- Pinned the new credit in exactly four historical layouts after chaining both migrations. The 1,984 migration checks pass. Only the four fill discriminators changed in the gradient snapshot. Five browser failures identified a missing nominal map key type. WebKit sampled the seam before its animations registered, so wait for both timings on the same render, as the adjacent case does, and retain all delay and duration checks.
+
 ## Follow-ups

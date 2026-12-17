@@ -125,7 +125,7 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
       mark: {
         type: 'bar' as const,
         fill: {
-          type: 'linear' as const,
+          gradient: 'linear' as const,
           stops: [
             { offset: 0, color: '#ff0000' },
             { offset: 1, color: '#0000ff' },
@@ -150,7 +150,15 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
       watermark: true,
     };
 
-    const layout = compileChart(spec, { width: 600, height: 400 });
+    const options = { width: 600, height: 400 };
+    const legacy = {
+      ...spec,
+      mark: { type: 'bar', fill: { type: 'linear', stops: spec.mark.fill.stops } },
+    };
+    expect(() => compileChart(legacy as unknown as typeof spec, options)).toThrow(
+      'Invalid spec:\n/mark/fill/gradient: Missing required field "gradient" at /mark/fill\n/mark/fill/type: Unknown field "type" at /mark/fill',
+    );
+    const layout = compileChart(spec, options);
     expect(serializeLayout(layout)).toMatchSnapshot();
   });
 

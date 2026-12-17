@@ -108,19 +108,23 @@ test('map-line reveals both flow shapes on the map sweep and stagger', async ({ 
 test('a seam-split map route starts its destination-side reveal after the origin side', async ({ page }) => {
   await page.goto(url('map-seam-below-fold'));
   const outline = page.locator(`${host} .oc-map-line[data-line-key="LA-Tokyo"]`);
-  await expect(outline.locator('mask path').first()).toBeAttached();
-  const sequence = await outline.evaluate((line) =>
-    [...line.querySelectorAll('mask path')].map((path) => {
-      if (!(path instanceof SVGPathElement)) throw new Error('The reveal has no SVG path');
-      const [animation] = path.getAnimations();
-      const timing = animation?.effect?.getComputedTiming();
-      return {
-        length: path.getTotalLength(),
-        delay: timing?.delay ?? 0,
-        duration: Number(timing?.duration ?? 0),
-      };
-    }),
-  );
+  // A mask can attach before WebKit creates its CSS animations. Read both
+  // timings from the same render, then assert the recorded values once.
+  let sequence: { length: number; delay: number; duration: number }[] = [];
+  await expect.poll(async () => {
+    sequence = await outline.evaluate((line) =>
+      [...line.querySelectorAll('mask path')].flatMap((path) => {
+        if (!(path instanceof SVGPathElement)) throw new Error('The reveal has no SVG path');
+        const animation = path.getAnimations().find(
+          (item) => item instanceof CSSAnimation && item.animationName === 'oc-enter-map-line',
+        );
+        const timing = animation?.effect?.getComputedTiming();
+        if (!timing) return [];
+        return [{ length: path.getTotalLength(), delay: timing.delay, duration: Number(timing.duration) }];
+      }),
+    );
+    return sequence.length;
+  }).toBe(2);
   expect(sequence).toEqual([
     { length: expect.any(Number), delay: 324, duration: expect.any(Number) },
     { length: expect.any(Number), delay: expect.any(Number), duration: expect.any(Number) },

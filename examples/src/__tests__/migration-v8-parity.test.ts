@@ -4,7 +4,7 @@
  *
  * Fixtures come from `bun run test:parity:capture` (scripts/capture-v8-parity.mjs):
  * every authored v8.9.1 example spec compiled by v8.9.1 at 390px and 1280px.
- * Here each spec goes through `migrateSpecV8()` and the v9 engine at the same size,
+ * Here each spec goes through `migrateSpecV8()`, `migrateSpecV9()` and the v10 engine at the same size,
  * and both layouts are reduced by the shared `parity-signature.ts` extractor.
  *
  * Gate (RFC section 7 acceptance: "migrated v8 specs keep v8 styling; layout is
@@ -52,6 +52,7 @@ import {
   compileTileMap,
 } from '../../../packages/engine/src/compile';
 import { migrateSpecV8 } from '../../../packages/engine/src/migration/v8';
+import { migrateSpecV9 } from '../../../packages/engine/src/migration/v9';
 import {
   APPROVED_9_14_1_LAYOUT,
   APPROVED_AXIS_TITLE_LAYOUT,
@@ -62,6 +63,7 @@ import {
   APPROVED_PRE_RFC_LAYOUT,
   APPROVED_R14_SHARED_AXIS,
   APPROVED_RFC_B1_LAYOUT,
+  APPROVED_V10_CREDITS,
 } from './migration-v8-approved-changes';
 import { APPROVED_C7_ATTRIBUTION } from './migration-v8-attribution-changes';
 import { APPROVED_CATEGORICAL_Y_ORDER } from './migration-v8-y-order-changes';
@@ -1220,7 +1222,8 @@ function hasTextAnnotation(value: unknown): boolean {
 }
 
 const results = capture.entries.map((entry) => {
-  const { spec: migrated } = migrateSpecV8(hydrate(entry.spec));
+  const v8 = migrateSpecV8(hydrate(entry.spec));
+  const { spec: migrated } = migrateSpecV9(v8.spec);
   let v9: Signature | undefined;
   let error: string | undefined;
   try {
@@ -1350,6 +1353,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_AXIS_TITLE_LAYOUT),
       ...Object.entries(APPROVED_ENDPOINT_TOP_SWEEP),
       ...Object.entries(APPROVED_9_14_1_LAYOUT),
+      ...Object.entries(APPROVED_V10_CREDITS),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       expect(result, key).toBeDefined();
@@ -1364,6 +1368,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           // The new approval still guards the original v8 value and final v9 value.
           const latestPair =
             APPROVED_9_14_1_LAYOUT[key]?.changes[category]?.[path] ??
+            APPROVED_V10_CREDITS[key]?.changes[category]?.[path] ??
             APPROVED_CATEGORICAL_Y_ORDER[key]?.changes[category]?.[path] ??
             APPROVED_ARC_LAYOUT[key]?.changes[category]?.[path] ??
             APPROVED_C7_ATTRIBUTION[key]?.changes[category]?.[path] ??
@@ -1385,6 +1390,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
       ...Object.entries(APPROVED_9_14_1_LAYOUT),
+      ...Object.entries(APPROVED_V10_CREDITS),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       const before = flatten(result.signature.style);
@@ -1459,6 +1465,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
                 ...APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`]?.style,
                 ...APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`]?.style,
                 ...APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`]?.style,
+                ...APPROVED_V10_CREDITS[`${result.name} @${result.width}`]?.style,
               }).some(
                 ([path, pair]) => path === diff.path && pair[0] === diff.v8 && pair[1] === diff.v9,
               ),
@@ -1483,6 +1490,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           APPROVED_AXIS_TITLE_LAYOUT[`${result.name} @${result.width}`],
           APPROVED_ENDPOINT_TOP_SWEEP[`${result.name} @${result.width}`],
           APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`],
+          APPROVED_V10_CREDITS[`${result.name} @${result.width}`],
         ];
         const unexpected: Record<string, unknown> = {};
         for (const [category, delta] of Object.entries(result.geometry ?? {})) {
