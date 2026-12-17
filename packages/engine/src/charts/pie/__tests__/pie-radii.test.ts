@@ -328,8 +328,7 @@ describe('authored arc radii and label space', () => {
         { width: 171, height: 400 },
       );
       const arcs = layout.marks.filter((mark) => mark.type === 'arc');
-      expect(arcs).toHaveLength(6);
-      expect(arcs.every((arc) => arc.label === undefined)).toBe(true);
+      expect(arcs.map((arc) => arc.label)).toEqual(Array(6).fill(undefined));
       for (const arc of arcs) {
         expect(arc.outerRadius).toBeCloseTo(
           Math.min(layout.area.width, layout.area.height) * 0.425,

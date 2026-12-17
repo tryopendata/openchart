@@ -127,7 +127,9 @@ describe('sankey label anatomy', () => {
 
   it('draws nodes as solid blocks (no stroke)', () => {
     const result = compileSankey(basicSpec, defaultOptions);
-    for (const node of result.nodes) expect(node.stroke).toBe('none');
+    expect(result.nodes.map((node) => [node.nodeId, node.stroke])).toEqual(
+      ['A', 'B', 'C', 'D', 'E'].map((id) => [id, 'none']),
+    );
   });
 
   it('dark mode links sit at 0.6, light at 0.5', () => {
@@ -187,6 +189,8 @@ describe('sankey labels at phone widths', () => {
       const height = ((n.label.lines?.length ?? 1) + 1) * lineHeight;
       return { depth: n.depth, top: n.label.y - height / 2, bottom: n.label.y + height / 2 };
     });
+    // Ten fuels share the first column, so the pairwise check has work to do.
+    expect(blocks.filter((block) => block.depth === 0)).toHaveLength(10);
     for (const a of blocks) {
       for (const b of blocks) {
         if (a === b || a.depth !== b.depth) continue;
@@ -206,6 +210,7 @@ describe('sankey labels at phone widths', () => {
 
   it("keeps the author's label side at any width", () => {
     const result = compileSankey({ ...electricity, nodeLabelAlign: 'right' as const }, phone);
+    expect(result.nodes).toHaveLength(electricity.data.length + 1);
     for (const node of result.nodes) {
       expect(node.label.lines).toBeUndefined();
       expect(node.label.style.textAnchor).toBe('start');

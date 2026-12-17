@@ -24,8 +24,20 @@ describe('computePieMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
 
-      expect(marks).toHaveLength(4);
-      expect(marks.every((m) => m.type === 'arc')).toBe(true);
+      expect(marks.map((m) => [m.type, m.key, m.data, m.aria.label])).toEqual([
+        ['arc', 'A', { category: 'A', value: 40 }, 'A: 40 (40%)'],
+        ['arc', 'B', { category: 'B', value: 30 }, 'B: 30 (30%)'],
+        ['arc', 'C', { category: 'C', value: 20 }, 'C: 20 (20%)'],
+        ['arc', 'D', { category: 'D', value: 10 }, 'D: 10 (10%)'],
+      ]);
+      // The slices tile the circle in order, each spanning its share of it.
+      expect(marks[0].startAngle).toBe(0);
+      expect(marks[3].endAngle).toBeCloseTo(2 * Math.PI, 9);
+      marks.forEach((mark, i) => {
+        if (i > 0) expect(mark.startAngle).toBe(marks[i - 1].endAngle);
+        const share = [0.4, 0.3, 0.2, 0.1][i];
+        expect(Math.abs(mark.endAngle - mark.startAngle - share * 2 * Math.PI)).toBeLessThan(0.02);
+      });
     });
 
     it('arc paths are non-empty strings', () => {
@@ -33,6 +45,7 @@ describe('computePieMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
 
+      expect(marks).toHaveLength(4);
       for (const mark of marks) {
         expect(mark.path).toMatch(/^M[-\d.]/);
       }
@@ -59,9 +72,7 @@ describe('computePieMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
 
-      for (const mark of marks) {
-        expect(mark.innerRadius).toBe(0);
-      }
+      expect(marks.map((mark) => mark.innerRadius)).toEqual([0, 0, 0, 0]);
     });
 
     it('arcs are separated by a 1.5px stroke in the canvas color', () => {
@@ -70,10 +81,9 @@ describe('computePieMarks', () => {
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
 
       // No theme in hand: the separator falls back to white.
-      for (const mark of marks) {
-        expect(mark.stroke).toBe('#ffffff');
-        expect(mark.strokeWidth).toBe(1.5);
-      }
+      expect(marks.map((mark) => [mark.stroke, mark.strokeWidth])).toEqual(
+        Array(4).fill(['#ffffff', 1.5]),
+      );
 
       const darkMarks = computePieMarks(
         spec,
@@ -83,9 +93,7 @@ describe('computePieMarks', () => {
         0,
         resolveTheme({ colors: { background: '#0b0f14' } }),
       );
-      for (const mark of darkMarks) {
-        expect(mark.stroke).toBe('#0b0f14');
-      }
+      expect(darkMarks.map((mark) => mark.stroke)).toEqual(Array(4).fill('#0b0f14'));
     });
 
     it('each arc has aria label with value and percentage', () => {
@@ -102,6 +110,7 @@ describe('computePieMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
 
+      expect(marks).toHaveLength(4);
       for (const mark of marks) {
         // The centroid sits inside the slice: within outerRadius of the pie center.
         const dist = Math.hypot(mark.centroid.x - mark.center.x, mark.centroid.y - mark.center.y);
@@ -118,12 +127,11 @@ describe('computePieMarks', () => {
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
 
       // Tiny1, Tiny2, Tiny3 are each 1% (< 3% threshold) -> grouped into "Other"
-      const labels = marks.map((m) => m.aria.label);
-      const otherSlice = labels.find((l) => l.includes('Other'));
-      expect(otherSlice).toBeTruthy();
-
-      // Should be 3 marks: Big, Medium, Other
-      expect(marks).toHaveLength(3);
+      expect(marks.map((m) => [m.key, m.aria.label])).toEqual([
+        ['Big', 'Big: 90 (90%)'],
+        ['Medium', 'Medium: 7 (7%)'],
+        ['Other', 'Other: 3 (3%)'],
+      ]);
     });
   });
 
@@ -133,6 +141,7 @@ describe('computePieMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0.6);
 
+      expect(marks).toHaveLength(spec.data.length);
       for (const mark of marks) {
         expect(mark.innerRadius).toBeGreaterThan(0);
       }
@@ -215,6 +224,7 @@ describe('computePieMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0.6);
 
+      expect(marks).toHaveLength(spec.data.length);
       for (const mark of marks) {
         expect(mark.path).toMatch(/^M[-\d.]/);
         expect(mark.outerRadius).toBeGreaterThan(0);
@@ -236,6 +246,7 @@ describe('computePieMarks', () => {
       // x in [-R, R], y in [-R, 0] relative to center (up is -y here). So the
       // swept extremes are center.x ± R horizontally and [center.y - R,
       // center.y] vertically. All must land inside the chart area.
+      expect(marks).toHaveLength(spec.data.length);
       for (const mark of marks) {
         const r = mark.outerRadius;
         expect(mark.center.x - r).toBeGreaterThanOrEqual(left - 0.5);
@@ -306,7 +317,12 @@ describe('computePieLabels', () => {
     const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
     const labels = computePieLabels(marks, chartArea);
 
-    expect(labels).toHaveLength(marks.length);
+    expect(labels.map((l) => [l.text, l.index, l.visible])).toEqual([
+      ['A 40%', 0, true],
+      ['B 30%', 1, true],
+      ['C 20%', 2, true],
+      ['D 10%', 3, true],
+    ]);
   });
 
   it('labels have connector lines to centroids', () => {
@@ -316,7 +332,7 @@ describe('computePieLabels', () => {
     const labels = computePieLabels(marks, chartArea);
 
     const visibleLabels = labels.filter((l) => l.visible);
-    expect(visibleLabels.length).toBeGreaterThan(0);
+    expect(visibleLabels).toHaveLength(4);
     for (const label of visibleLabels) {
       // Runs from the label to its own slice's centroid.
       expect(label.connector!.from).toEqual({ x: label.x, y: label.y });

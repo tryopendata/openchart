@@ -6,14 +6,32 @@ import { basicSpec, defaultOptions } from './sankey.test-support';
 // Tests
 // ---------------------------------------------------------------------------
 
+/** Every number in an SVG path, in order. */
+function numbersIn(path: string): number[] {
+  return (path.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g) ?? []).map(Number);
+}
+
 describe('compileSankey', () => {
   it('compiles a basic sankey and returns correct node/link counts', () => {
     const result = compileSankey(basicSpec, defaultOptions);
 
-    // A, B, C, D, E = 5 nodes
-    expect(result.nodes).toHaveLength(5);
-    // A->C, B->C, C->D, C->E = 4 links
-    expect(result.links).toHaveLength(4);
+    expect(
+      result.nodes.map((n) => [n.nodeId, n.depth, n.value, n.label.text, n.aria.label]),
+    ).toEqual([
+      ['A', 0, 10, 'A', 'A: 10'],
+      ['B', 0, 20, 'B', 'B: 20'],
+      ['C', 1, 30, 'C', 'C: 30'],
+      ['D', 2, 15, 'D', 'D: 15'],
+      ['E', 2, 15, 'E', 'E: 15'],
+    ]);
+    expect(
+      result.links.map((l) => [l.sourceId, l.targetId, l.value, l.aria.label, l.data]),
+    ).toEqual([
+      ['A', 'C', 10, 'A to C: 10', basicSpec.data[0]],
+      ['B', 'C', 20, 'B to C: 20', basicSpec.data[1]],
+      ['C', 'D', 15, 'C to D: 15', basicSpec.data[2]],
+      ['C', 'E', 15, 'C to E: 15', basicSpec.data[3]],
+    ]);
   });
 
   it('infers nodes from unique source/target values in data', () => {
@@ -26,6 +44,7 @@ describe('compileSankey', () => {
   it('node positions are valid (x >= 0, y >= 0, width > 0, height > 0)', () => {
     const result = compileSankey(basicSpec, defaultOptions);
 
+    expect(result.nodes).toHaveLength(5);
     for (const node of result.nodes) {
       expect(node.x).toBeGreaterThanOrEqual(0);
       expect(node.y).toBeGreaterThanOrEqual(0);
@@ -36,10 +55,23 @@ describe('compileSankey', () => {
 
   it('link paths are valid SVG path strings starting with M', () => {
     const result = compileSankey(basicSpec, defaultOptions);
+    const node = (id: string) => result.nodes.find((n) => n.nodeId === id)!;
 
+    // Each ribbon leaves its own source's right edge and lands on its own
+    // target's left edge, as thick as its flow and inside both nodes.
+    expect(result.links).toHaveLength(4);
     for (const link of result.links) {
-      expect(link.path).toBeTruthy();
-      expect(link.path[0]).toBe('M');
+      expect(link.path).toMatch(/^M[-\d.e]+,[-\d.e]+ C/);
+      const [x0, top0, , , , , x1, top1, , bottom1, , , , , , bottom0] = numbersIn(link.path);
+      const source = node(link.sourceId);
+      const target = node(link.targetId);
+      expect([x0, x1]).toEqual([source.x + source.width, target.x]);
+      expect(bottom0 - top0).toBeCloseTo(link.width, 6);
+      expect(bottom1 - top1).toBeCloseTo(link.width, 6);
+      expect(top0).toBeGreaterThanOrEqual(source.y - 1e-6);
+      expect(bottom0).toBeLessThanOrEqual(source.y + source.height + 1e-6);
+      expect(top1).toBeGreaterThanOrEqual(target.y - 1e-6);
+      expect(bottom1).toBeLessThanOrEqual(target.y + target.height + 1e-6);
     }
   });
 
@@ -112,6 +144,7 @@ describe('compileSankey', () => {
       const spec = { ...basicSpec, linkStyle: 'neutral' as const };
       const result = compileSankey(spec, defaultOptions);
 
+      expect(result.links).toHaveLength(4);
       for (const link of result.links) {
         expect(link.sourceColor).toBe(link.targetColor);
       }
@@ -157,6 +190,7 @@ describe('compileSankey', () => {
       const legendColors = result.legend.entries.map((e) => e.color);
       expect(new Set(legendColors).size).toBe(3);
       // ...and every node is painted with one of those colors.
+      expect(result.nodes).toHaveLength(5);
       for (const node of result.nodes) {
         expect(legendColors).toContain(node.fill);
       }

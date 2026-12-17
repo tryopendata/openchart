@@ -58,6 +58,7 @@ describe('computeSankeyLayout', () => {
       6,
     );
 
+    expect(nodes.map((node) => node.id)).toEqual(['A', 'B', 'C']);
     for (const node of nodes) {
       const computedWidth = (node.x1 ?? 0) - (node.x0 ?? 0);
       expect(computedWidth).toBeCloseTo(nodeWidth, 0);
@@ -156,9 +157,7 @@ describe('computeSankeyLayout', () => {
       6,
     );
 
-    for (const link of links) {
-      expect(link.value).toBe(10);
-    }
+    expect(links.map((link) => link.value)).toEqual([10, 10]);
   });
 });
 
