@@ -36,9 +36,11 @@ a11y: { description: 'Revenue by region, with year-over-year growth in the final
 | `density`           | `'condensed' \| 'regular' \| 'relaxed'` | `'regular'` | Row height: condensed 40px, regular 48px, relaxed 56px. An explicit value always wins over the responsive auto-condense. |
 | `striped`           | `boolean`                         | `false`        | Zebra striping on body rows. Hairlines only by default.                           |
 | `sort`              | `SortState`                       | first inline-bar column, descending | Initial sort applied before the user touches a header. `{ column: string, direction: 'asc' \| 'desc' }`. |
-| `totalRow`          | `boolean \| { label?: string }`   | `false`        | Sticky footer summing every quantitative column over the filtered rows (the whole result set, not just the current page). `true` uses the label `'Total'`. |
+| `totalRow`          | `boolean \| { label?: string }`   | `false`        | Sticky footer with sums for eligible columns across all filtered pages. Set a column's `total` to `false` to exclude it. The label defaults to `'Total'`. Use `{ label: '' }` to hide it. |
 | `responsive`        | `boolean`                         | `true`         | Whether the table adapts to container width.                                      |
 | `watermark`         | `boolean`                         | `true`         | Whether to show the OpenChart watermark. Mount/compile options take precedence over spec and active breakpoint values. |
+
+The totals label goes in the first cell when it is visible, empty and wide enough. Otherwise, the label wraps above the sums in the table and its image exports. Each sum stays under its column heading.
 
 ### ColumnConfig
 

@@ -1,4 +1,5 @@
 import type { TableLayout } from '@opendata-ai/openchart-core';
+import { TOTAL_LABEL_ROW_CLASS } from './table-presentation';
 
 /**
  * Fold the disclosures drawn in `wrapper` into `open`: an open one adds its row id,
@@ -32,7 +33,9 @@ export function applyPriorityTable(
   for (const old of wrapper.querySelectorAll('.oc-table-details')) old.remove();
   const secondary = layout.columns.flatMap((column, index) => (column.priority > 1 ? [index] : []));
   const hidden = new Set(secondary);
-  for (const row of wrapper.querySelectorAll('thead tr, tbody tr, tfoot tr')) {
+  for (const row of wrapper.querySelectorAll(
+    `thead tr, tbody tr, tfoot tr:not(.${TOTAL_LABEL_ROW_CLASS})`,
+  )) {
     const cells = Array.from(row.children) as HTMLElement[];
     cells.forEach((cell, index) => {
       cell.hidden = enabled && hidden.has(index);

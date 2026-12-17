@@ -12,6 +12,9 @@ import {
   placementRangeAxis,
 } from './placement-preview';
 
+/** Selection capture must leave clicks on this surface to the placement tool. */
+export const PLACEMENT_SURFACE_CLASS = 'oc-placement-surface';
+
 /** The placement tool and its render lifecycle for one chart mount. */
 export interface PlacementSession {
   /** Attach placement interactions to the rendered chart. */
@@ -197,7 +200,7 @@ export function createPlacementSession(deps: {
     const target = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     for (const [key, value] of Object.entries({
       ...layout.area,
-      class: 'oc-placement-surface',
+      class: PLACEMENT_SURFACE_CLASS,
       fill: 'transparent',
       'pointer-events': 'all',
       tabindex: '0',

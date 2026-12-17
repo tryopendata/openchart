@@ -278,3 +278,51 @@ test("export('png') inlines the fixture's images and placeholders its broken log
   for (const href of result.hrefs) expect(href).toMatch(/^data:/);
   expect(result.placeholdersShown).toBe(1);
 });
+
+test('a sticky total label fits above its sums across phone and desktop layouts', async ({ page }) => {
+  const label = 'All trips to and from the central railway station in the previous calendar year';
+  const results = await page.evaluate(async ({ mount, label }) => {
+    const { createTable } = await import(mount);
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    const results = [];
+    for (const [width, mobileLayout] of [[330, 'cards'], [360, 'priority'], [680, 'scroll']] as const) {
+      for (const axisTick of [12, 14]) {
+        host.style.width = `${width}px`;
+        const table = createTable(host, {
+          type: 'table', animation: false, mobileLayout, stickyFirstColumn: true,
+          theme: { fonts: { sizes: { axisTick } } },
+          data: [{ Trips: 1200, Route: 7 }, { Trips: 800, Route: 19 }],
+          columns: [{ key: 'Trips' }, { key: 'Route', total: false }],
+          totalRow: { label },
+        }, { autoResize: false });
+        try {
+          await document.fonts.ready;
+          const footer = host.querySelector('tfoot')!;
+          const sum = footer.querySelector('[data-column="Trips"]')!;
+          const row = sum.closest('tr')!;
+          const heading = [...footer.querySelectorAll('td, th')].find(cell => cell.textContent === label);
+          const bounds = heading?.getBoundingClientRect();
+          const scroll = host.querySelector('.oc-table-scroll')!;
+          results.push({
+            width, axisTick,
+            label: heading?.textContent,
+            sum: sum.textContent,
+            accessible: row.getAttribute('aria-label'),
+            sticky: getComputedStyle(footer).position,
+            fits: !!bounds && bounds.height > 0 && bounds.bottom <= sum.getBoundingClientRect().top + 1
+              && scroll.scrollWidth <= scroll.clientWidth + 1,
+          });
+        } finally {
+          table.destroy();
+        }
+      }
+    }
+    return results;
+  }, { mount: modules.mount, label });
+  expect(results).toEqual([330, 360, 680].flatMap(width =>
+    [12, 14].map(axisTick => ({
+      width, axisTick, label, sum: '2,000', accessible: label, sticky: 'sticky', fits: true,
+    })),
+  ));
+});

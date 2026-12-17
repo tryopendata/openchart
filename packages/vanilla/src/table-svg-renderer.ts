@@ -8,7 +8,7 @@
  */
 
 import type { ResolvedColumn, TableCell, TableLayout } from '@opendata-ai/openchart-core';
-import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { estimateTextWidth, heuristicMeasure, wrapText } from '@opendata-ai/openchart-core';
 import { wrapGraphic } from './a11y/graphic-root';
 import type { RenderContext } from './render-context';
 import { renderAttributionBrand } from './renderers/brand';
@@ -29,24 +29,13 @@ import {
 import { renderCategoryCellSVG, renderDeltaCellSVG } from './renderers/table-svg-chips';
 import { imageContentHeight, renderImageCellSVG } from './renderers/table-svg-image';
 import { renderSparklineCellSVG, sparklineContentHeight } from './renderers/table-svg-sparkline';
-
-/** Per-density cell metrics from `table.css`. */
-interface DensityMetrics {
-  paddingX: number;
-  paddingY: number;
-  fontSize: number;
-  headerSize: number;
-  barInset: number;
-}
-
-const DENSITY_METRICS: Record<TableLayout['density'], DensityMetrics> = {
-  condensed: { paddingX: 12, paddingY: 8, fontSize: 13, headerSize: 11, barInset: 5 },
-  regular: { paddingX: 16, paddingY: 12, fontSize: 14, headerSize: 12, barInset: 8 },
-  relaxed: { paddingX: 20, paddingY: 16, fontSize: 14, headerSize: 12, barInset: 12 },
-};
+import { DENSITY_METRICS, type DensityMetrics, totalLabelPlacement } from './table-presentation';
 
 /** The hairline under each row. */
 const RULE = 1;
+
+/** Line pitch of a wrapped totals label, about 1.4 times the cell text. */
+const LABEL_LINE_HEIGHT = 20;
 
 /** A column's horizontal span in the drawn table. */
 interface ColumnFrame {
@@ -93,7 +82,7 @@ export function renderTableSVG(
   svg.appendChild(table);
   drawBottomChrome(svg, layout, y, options.context);
   wrapGraphic(svg, options.context, {
-    label: layout.a11y.description ?? layout.a11y.caption,
+    label: graphicLabel(layout),
     backdrop,
   });
   return svg;
@@ -215,22 +204,91 @@ function drawBody(parent: SVGElement, draw: TableDraw, top: number): number {
   return y;
 }
 
-/** Draws the totals row in bold with its label in the first column, as `renderTfoot`. Returns its bottom. */
+/**
+ * Draws the totals in bold, as `renderTfoot`: the label in the first column's
+ * blank cell, or wrapped on its own lines above the sums. Returns its bottom.
+ */
 function drawTotal(parent: SVGElement, draw: TableDraw, top: number): number {
   const totalRow = draw.layout.totalRow;
   if (!totalRow) return top;
   const total = draw.cells.render.factory.svg('g');
   total.setAttribute('class', 'oc-table-total');
-  const height = rowHeight(totalRow.cells, draw.metrics);
   const cells = { ...draw.cells, fontWeight: 600 };
+  const placement = totalLabelPlacement(draw.layout);
+  const sumsTop =
+    placement === 'row' ? drawTotalLabelLines(total, totalRow.label, top, draw, cells) : top;
   const labeled = totalRow.cells.map((cell, index) =>
-    index === 0 && !cell?.formattedValue
+    index === 0 && placement === 'cell'
       ? ({ value: null, formattedValue: totalRow.label, style: {}, cellType: 'text' } as const)
       : cell,
   );
-  drawCells(total, labeled, top, height, draw, cells);
+  const height = rowHeight(totalRow.cells, draw.metrics);
+  drawCells(total, labeled, sumsTop, height, draw, cells);
   parent.appendChild(total);
-  return top + height;
+  return sumsTop + height;
+}
+
+/**
+ * Draws the totals label word-wrapped to the table's width, one text line per
+ * `LABEL_LINE_HEIGHT`, with the density's top padding. Returns the sums' top.
+ */
+function drawTotalLabelLines(
+  parent: SVGElement,
+  label: string,
+  top: number,
+  draw: TableDraw,
+  cells: TableCellSVGContext,
+): number {
+  const { paddingX, paddingY, fontSize } = draw.metrics;
+  const style = { fontSize, fontWeight: cells.fontWeight, fill: draw.layout.theme.colors.text };
+  const width = draw.width - 2 * paddingX;
+  const lines = wrapText(
+    label,
+    fontSize,
+    cells.fontWeight,
+    width,
+    draw.layout.measureText ?? heuristicMeasure,
+  ).flatMap((line) => splitWideWord(line, width, cells));
+  lines.forEach((line, index) => {
+    const y = top + paddingY + index * LABEL_LINE_HEIGHT;
+    const box = {
+      x: 0,
+      y,
+      width: draw.width,
+      height: LABEL_LINE_HEIGHT,
+      paddingX,
+      align: 'left' as const,
+    };
+    parent.appendChild(renderCellTextSVG(line, box, cells, style));
+  });
+  return top + paddingY + lines.length * LABEL_LINE_HEIGHT;
+}
+
+/** Word wrapping leaves a single long token intact. Match overflow-wrap: anywhere. */
+function splitWideWord(line: string, width: number, cells: TableCellSVGContext): string[] {
+  const fits = (text: string) => cells.measure(text, cells.fontSize, cells.fontWeight) <= width;
+  if (fits(line)) return [line];
+  const parts: string[] = [];
+  let part = '';
+  for (const character of line) {
+    if (part && !fits(part + character)) {
+      parts.push(part);
+      part = '';
+    }
+    part += character;
+  }
+  return [...parts, part];
+}
+
+/**
+ * The text of the SVG's accessible name: the author's description when there
+ * is one, else the caption with the totals label so a reader hears it.
+ */
+function graphicLabel(layout: TableLayout): string {
+  const { description, caption } = layout.a11y;
+  if (description) return description;
+  const label = layout.totalRow?.label;
+  return label ? `${caption}. Totals row: ${label}` : caption;
 }
 
 function drawCells(

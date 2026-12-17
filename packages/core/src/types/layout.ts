@@ -1790,7 +1790,7 @@ export interface SortState {
 
 /** Sticky footer row summing the quantitative columns over the filtered rows. */
 export interface TableTotalRow {
-  /** Label shown in the first column. */
+  /** Label in the first free leading cell or above the sums. Empty hides the label. */
   label: string;
   /** One cell per column, in column order. Non-summable columns are blank. */
   cells: TableCell[];

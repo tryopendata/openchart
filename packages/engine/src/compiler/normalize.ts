@@ -528,12 +528,11 @@ function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChar
 
 export function normalizeTableSpec(spec: TableSpec, _warnings: string[]): NormalizedTableSpec {
   const density = spec.density ?? 'regular';
+  const totals = spec.totalRow;
   const totalRow =
-    spec.totalRow === true
-      ? { label: 'Total' }
-      : spec.totalRow && typeof spec.totalRow === 'object'
-        ? { label: spec.totalRow.label ?? 'Total' }
-        : undefined;
+    totals === true || (totals && typeof totals === 'object')
+      ? { label: totals !== true && typeof totals.label === 'string' ? totals.label : 'Total' }
+      : undefined;
 
   return {
     type: 'table',

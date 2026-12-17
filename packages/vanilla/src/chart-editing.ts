@@ -32,6 +32,7 @@ import {
 import { createAnnotationNudges } from './interactions/annotation-nudges';
 import { annotationSource, editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
+import { PLACEMENT_SURFACE_CLASS } from './interactions/placement';
 import { findSelectionTargets } from './interactions/selection';
 import type { MountOptions, SelectOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
@@ -300,26 +301,27 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
   }
 
   function wireSelectionEvents(svg: SVGElement): () => void {
-    const cleanups: Array<() => void> = [];
     let hovered: Element | null = null;
     let hoverOverlay: SVGGElement | null = null;
+    const refFor = (target: Element) => buildElementRef(target, getSpecAnnotations(), ctx.spec());
     const pointerTarget = (event: MouseEvent): Element => {
       const target = event.target as Element;
-      if (buildElementRef(target, getSpecAnnotations(), ctx.spec())) return target;
+      if (refFor(target)) return target;
       return (
         document
           .elementsFromPoint?.(event.clientX, event.clientY)
           .find(
             (candidate) =>
-              svg.contains(candidate) &&
-              !candidate.matches('[data-axis]') &&
-              buildElementRef(candidate, getSpecAnnotations(), ctx.spec()),
+              svg.contains(candidate) && !candidate.matches('[data-axis]') && refFor(candidate),
           ) ?? target
       );
     };
 
     const handleClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
+      // The placement surface sits over the marks and owns the click; forwarding it to the
+      // mark underneath would select that mark and pull focus out of the placement editor.
+      if ((mouseEvent.target as Element).classList.contains(PLACEMENT_SURFACE_CLASS)) return;
       const target = pointerTarget(mouseEvent);
 
       // Keep the mark's existing click callbacks when the reader surface covered it.
@@ -333,19 +335,13 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
       if (isTextEditingActive) return;
 
-      const specAnnotations = getSpecAnnotations();
-      const ref = buildElementRef(target, specAnnotations, ctx.spec());
-
+      const ref = refFor(target);
       if (ref) {
         selectElement(ref);
       } else {
         deselectElement();
       }
     };
-
-    // Legend toggles can replace the scene at the target; select it first.
-    svg.addEventListener('click', handleClick, true);
-    cleanups.push(() => svg.removeEventListener('click', handleClick, true));
 
     const handleMouseEnter = (e: Event) => {
       const hit = pointerTarget(e as MouseEvent);
@@ -360,7 +356,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       hoverOverlay = null;
       hovered = target;
       hovered?.classList.add('oc-editable-hover');
-      const ref = target && buildElementRef(target, getSpecAnnotations(), ctx.spec());
+      const ref = target && refFor(target);
       if (ref?.type === 'axis') {
         hoverOverlay = renderSelectionOverlay(
           svg,
@@ -378,16 +374,6 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       hoverOverlay?.remove();
       hoverOverlay = null;
     };
-
-    svg.addEventListener('mouseenter', handleMouseEnter, true);
-    svg.addEventListener('mousemove', handleMouseEnter);
-    svg.addEventListener('mouseleave', handleMouseLeave, true);
-    cleanups.push(() => {
-      handleMouseLeave();
-      svg.removeEventListener('mouseenter', handleMouseEnter, true);
-      svg.removeEventListener('mousemove', handleMouseEnter);
-      svg.removeEventListener('mouseleave', handleMouseLeave, true);
-    });
 
     const handleDblClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
@@ -445,13 +431,19 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       }
     };
 
+    // Legend toggles can replace the scene at the target; select it first.
+    svg.addEventListener('click', handleClick, true);
+    svg.addEventListener('mouseenter', handleMouseEnter, true);
+    svg.addEventListener('mousemove', handleMouseEnter);
+    svg.addEventListener('mouseleave', handleMouseLeave, true);
     svg.addEventListener('dblclick', handleDblClick);
-    cleanups.push(() => svg.removeEventListener('dblclick', handleDblClick));
-
     return () => {
-      for (const cleanup of cleanups) {
-        cleanup();
-      }
+      svg.removeEventListener('click', handleClick, true);
+      handleMouseLeave();
+      svg.removeEventListener('mouseenter', handleMouseEnter, true);
+      svg.removeEventListener('mousemove', handleMouseEnter);
+      svg.removeEventListener('mouseleave', handleMouseLeave, true);
+      svg.removeEventListener('dblclick', handleDblClick);
     };
   }
 

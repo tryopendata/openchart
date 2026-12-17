@@ -21,6 +21,11 @@ import { createAttributionFooter } from './renderers/attribution-footer';
 import { chromeText } from './renderers/chrome';
 import { renderChromeLogo } from './renderers/logo';
 import { renderCell } from './renderers/table-cells';
+import {
+  type TablePresentation,
+  TOTAL_LABEL_ROW_CLASS,
+  totalLabelPlacement,
+} from './table-presentation';
 import { stampThemeProperties } from './theme-tokens';
 
 /** Options for renderTable(). */
@@ -266,17 +271,64 @@ function renderTbody(rows: TableRow[], columns: ResolvedColumn[]): HTMLTableSect
 // Totals footer
 // ---------------------------------------------------------------------------
 
+/**
+ * The totals footer: an optional spanning label row, then the sums row with
+ * one cell per column. The sums row is named by the label for assistive
+ * technology, so the visible label row is hidden from it.
+ */
 function renderTfoot(
+  layout: TableLayout,
   totalRow: NonNullable<TableLayout['totalRow']>,
-  columns: ResolvedColumn[],
 ): HTMLTableSectionElement {
   const tfoot = document.createElement('tfoot');
   tfoot.className = 'oc-table-total';
   tfoot.setAttribute('role', 'rowgroup');
+  const sums = renderTotalSums(totalRow, layout.columns);
+  if (totalRow.label) sums.setAttribute('aria-label', totalRow.label);
+  tfoot.appendChild(sums);
+  positionTotalLabel(tfoot, layout);
+  return tfoot;
+}
 
+/** Keep the label visible when a phone layout hides or restores the leading column. */
+export function positionTotalLabel(
+  tfoot: HTMLTableSectionElement,
+  layout: TableLayout,
+  presentation?: TablePresentation,
+): void {
+  const totalRow = layout.totalRow;
+  if (!totalRow?.label) return;
+  const placement = totalLabelPlacement(layout, presentation);
+  // Count the visible cells after priority mode has added its Details column.
+  const columnCount = tfoot.querySelectorAll('tr:last-child td:not([hidden])').length;
+  const first = tfoot.querySelector('tr:last-child td');
+  if (first && !totalRow.cells[0]?.formattedValue)
+    first.textContent = placement === 'cell' ? totalRow.label : '';
+  const heading = tfoot.querySelector<HTMLTableCellElement>(`.${TOTAL_LABEL_ROW_CLASS} td`);
+  if (placement === 'cell') heading?.parentElement?.remove();
+  else if (heading) heading.colSpan = columnCount;
+  else tfoot.prepend(renderTotalLabelRow(totalRow.label, columnCount));
+}
+
+/** The label on its own line above the sums, spanning every column. */
+function renderTotalLabelRow(label: string, columnCount: number): HTMLTableRowElement {
+  const tr = document.createElement('tr');
+  tr.className = TOTAL_LABEL_ROW_CLASS;
+  tr.setAttribute('aria-hidden', 'true');
+  const td = document.createElement('td');
+  td.colSpan = columnCount;
+  td.textContent = label;
+  tr.appendChild(td);
+  return tr;
+}
+
+/** Each sum keeps its own column even when the first cell is occupied. */
+function renderTotalSums(
+  totalRow: NonNullable<TableLayout['totalRow']>,
+  columns: ResolvedColumn[],
+): HTMLTableRowElement {
   const tr = document.createElement('tr');
   tr.setAttribute('role', 'row');
-
   for (let c = 0; c < columns.length; c++) {
     const cell = totalRow.cells[c];
     const td = cell ? renderCell(cell) : document.createElement('td');
@@ -285,16 +337,9 @@ function renderTfoot(
     td.style.textAlign = columns[c].align;
     td.setAttribute('data-label', columns[c].label);
     td.setAttribute('data-priority', String(columns[c].priority));
-    // The label rides in the first column; a blank cell there would leave the
-    // footer unreadable out of context.
-    if (c === 0 && !td.textContent) {
-      td.textContent = totalRow.label;
-    }
     tr.appendChild(td);
   }
-
-  tfoot.appendChild(tr);
-  return tfoot;
+  return tr;
 }
 
 // ---------------------------------------------------------------------------
@@ -493,7 +538,7 @@ export function renderTable(
 
     // Totals footer
     if (layout.totalRow) {
-      table.appendChild(renderTfoot(layout.totalRow, layout.columns));
+      table.appendChild(renderTfoot(layout, layout.totalRow));
     }
 
     scroll.appendChild(table);
@@ -557,7 +602,9 @@ export function renderTable(
  * @param index - The selected column's position in the layout's columns, or `null` for none.
  */
 export function markSelectedColumn(wrapper: HTMLElement, index: number | null): void {
-  for (const row of wrapper.querySelectorAll('thead tr, tbody tr, tfoot tr')) {
+  // The totals label row spans every column, so it belongs to none of them.
+  const rows = `thead tr, tbody tr, tfoot tr:not(.${TOTAL_LABEL_ROW_CLASS})`;
+  for (const row of wrapper.querySelectorAll(rows)) {
     for (const [position, cell] of [...row.children].entries()) {
       cell.toggleAttribute('data-selected', position === index);
     }
