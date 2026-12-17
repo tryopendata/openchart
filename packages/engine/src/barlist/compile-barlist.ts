@@ -1,4 +1,4 @@
-import { resolveCompileTheme } from '../compile/chart';
+import { reportThemeSources, resolveCompileTheme } from '../compile/theme-sources';
 import { checkBarList } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
@@ -26,12 +26,7 @@ import type {
   TooltipContent,
   TooltipField,
 } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  computeChrome,
-  estimateTextWidth,
-  formatRawNumber,
-} from '@opendata-ai/openchart-core';
+import { computeChrome, estimateTextWidth, formatRawNumber } from '@opendata-ai/openchart-core';
 import { descriptionForRows, identityForRows } from '../charts/_shared/mark-metadata';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
@@ -84,6 +79,18 @@ export function compileSizedBarList(
   options: CompileOptions,
   exportHeight?: number | 'auto',
 ): BarListLayout {
+  return reportThemeSources(
+    options,
+    (checked) => compileBarListLayout(spec, checked, exportHeight),
+    (layout) => ({ width: layout.width, height: layout.height }),
+  );
+}
+
+function compileBarListLayout(
+  spec: unknown,
+  options: CompileOptions,
+  exportHeight?: number | 'auto',
+): BarListLayout {
   // The authored spec is checked before deprecated top-level sugar
   // (valueFormat -> encoding.value.format) expands, then validated and normalized.
   const sugarWarnings: string[] = [];
@@ -108,15 +115,7 @@ export function compileSizedBarList(
   );
 
   // Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    barlistSpec.theme,
-    { ...options, darkMode: false },
-    barlistSpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(barlistSpec.theme, options, barlistSpec.locale);
 
   // Compute chrome
   const chrome = computeChrome(

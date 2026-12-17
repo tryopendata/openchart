@@ -25,10 +25,15 @@ import type {
   TileMapLayout,
 } from '@opendata-ai/openchart-core';
 import { compileBarList as compileBarListImpl } from './barlist/compile-barlist';
-import { compileChartInternal, resolveCompileTheme } from './compile/chart';
+import { compileChartInternal } from './compile/chart';
 import { compileLayer as compileLayerImpl } from './compile/layer';
 import { applySpecSize } from './compile/prepare';
 import { emitSpecWarnings, expandCheckedSpecSugar } from './compile/spec-sugar';
+import {
+  reportThemeSources,
+  requestedViewport,
+  resolveCompileTheme,
+} from './compile/theme-sources';
 import { compileTimeChart } from './compile-chart-time';
 import { checkTable } from './compiler/authored';
 import { assertChartInput } from './compiler/chart-kind';
@@ -77,10 +82,20 @@ export type { RaceModel } from './race/types';
 export function compileChart(spec: unknown, optionsInput: CompileOptions): ChartLayout {
   // The raw document is checked once here; every internal compile it starts trusts it.
   assertChartInput(spec);
-  // Playback charts compile once over every period and draw one frame; the envelope
-  // compile inside goes through compileChartInternal without `time`, so this never recurses.
-  if (hasTimeEncoding(spec)) return compileTimeChart(spec as unknown as ChartSpec, optionsInput);
-  return compileChartInternal(spec, optionsInput);
+  return reportThemeSources(
+    optionsInput,
+    (options) =>
+      // Playback charts compile once over every period and draw one frame; the envelope
+      // compile inside goes through compileChartInternal without `time`, so this never recurses.
+      hasTimeEncoding(spec)
+        ? compileTimeChart(spec as unknown as ChartSpec, options)
+        : compileChartInternal(spec, options),
+    chartViewport,
+  );
+}
+
+function chartViewport(layout: Pick<ChartLayout, 'dimensions'>) {
+  return layout.dimensions;
 }
 
 // ---------------------------------------------------------------------------
@@ -99,6 +114,18 @@ export function compileChart(spec: unknown, optionsInput: CompileOptions): Chart
  */
 export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLayout {
   const expanded = checkedLayer(spec, options) as unknown as LayerSpec;
+  return reportThemeSources(
+    options,
+    (checked) => compileCheckedLayer(spec, expanded, checked),
+    chartViewport,
+  );
+}
+
+function compileCheckedLayer(
+  spec: LayerSpec,
+  expanded: LayerSpec,
+  options: CompileOptions,
+): ChartLayout {
   const resolvedOptions = applySpecSize(expanded, options);
   // Leaves can each report the overflow of the shared note band; keep one.
   let noteOverflow: DesignDiagnostic | undefined;
@@ -169,14 +196,20 @@ export function compileTable(spec: unknown, options: CompileTableOptions): Table
   );
   emitSpecWarnings(normalizeWarnings, options.onWarn);
 
-  // Resolve theme: merge spec-level theme with options-level overrides
-  const theme = resolveCompileTheme(tableSpec.theme, options, tableSpec.locale);
-
   // Resolve watermark: spec-level wins, then options, then default true
   const rawWatermark = (spec as Record<string, unknown>).watermark;
   const watermark = rawWatermark !== undefined ? tableSpec.watermark : (options.watermark ?? true);
 
-  return compileTableLayout({ ...tableSpec, watermark }, options, theme);
+  return reportThemeSources(
+    options,
+    (checked) =>
+      compileTableLayout(
+        { ...tableSpec, watermark },
+        checked,
+        resolveCompileTheme(tableSpec.theme, checked, tableSpec.locale),
+      ),
+    (layout) => ({ width: layout.width ?? options.width, height: options.height }),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -197,7 +230,11 @@ export function compileTable(spec: unknown, options: CompileTableOptions): Table
  * @throws Error if spec is invalid or not a graph type.
  */
 export function compileGraph(spec: unknown, options: CompileOptions): GraphCompilation {
-  return compileGraphImpl(spec, options);
+  return reportThemeSources(
+    options,
+    (checked) => compileGraphImpl(spec, checked),
+    requestedViewport,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +254,7 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
  * @throws Error if spec is invalid or not a sankey type.
  */
 export function compileSankey(spec: unknown, options: CompileOptions): SankeyLayout {
-  return compileSankeyImpl(spec, options);
+  return reportThemeSources(options, (checked) => compileSankeyImpl(spec, checked), chartViewport);
 }
 
 // ---------------------------------------------------------------------------
@@ -237,7 +274,11 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
  * @throws Error if spec is invalid or not a tilemap type.
  */
 export function compileTileMap(spec: unknown, options: CompileOptions): TileMapLayout {
-  return compileTileMapImpl(spec, options);
+  return reportThemeSources(options, (checked) => compileTileMapImpl(spec, checked), mapViewport);
+}
+
+function mapViewport(layout: { width: number; height: number }) {
+  return { width: layout.width, height: layout.height };
 }
 
 // ---------------------------------------------------------------------------
@@ -257,7 +298,7 @@ export function compileTileMap(spec: unknown, options: CompileOptions): TileMapL
  * @throws Error if spec is invalid or not a map type.
  */
 export function compileGeoMap(spec: unknown, options: CompileOptions): GeoMapLayout {
-  return compileGeoMapImpl(spec, options);
+  return reportThemeSources(options, (checked) => compileGeoMapImpl(spec, checked), mapViewport);
 }
 
 // ---------------------------------------------------------------------------

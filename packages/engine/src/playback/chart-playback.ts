@@ -12,6 +12,7 @@ import type {
 import { createFrameDrawer, createFrameMarks } from '../charts/scatter/playback-frames';
 import { prepareCheckedChart } from '../compile/prepare';
 import { emitSpecWarnings } from '../compile/spec-sugar';
+import { reportThemeSources } from '../compile/theme-sources';
 import { assertChartInput } from '../compiler/chart-kind';
 import { computeTooltipDescriptors } from '../tooltips/compute';
 import {
@@ -140,7 +141,11 @@ export function compileChartPlayback(spec: ChartSpec, options: CompileOptions): 
     throw new Error(
       'compileChartPlayback needs a chart with encoding.time. Use compileChart instead.',
     );
-  return compilePaintedChartPlayback(spec, options).playback;
+  return reportThemeSources(
+    options,
+    (checked) => compilePaintedChartPlayback(spec, checked).playback,
+    (playback) => playback.base.dimensions,
+  );
 }
 
 /**

@@ -1,5 +1,5 @@
-import { resolveCompileTheme } from '../compile/chart';
 import { resolveThemeScheme } from '../compile/theme-scheme';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { checkTileMap } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
@@ -36,7 +36,6 @@ import type {
   TooltipField,
 } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
   CATEGORICAL_PALETTE,
   computeChrome,
   computeFieldFormatContext,
@@ -217,15 +216,7 @@ export function compileTileMapFrame(
     rawWatermark !== undefined ? tilemapSpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    tilemapSpec.theme,
-    { ...options, darkMode: false },
-    tilemapSpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(tilemapSpec.theme, options, tilemapSpec.locale);
 
   const isDarkMode = options.darkMode;
 

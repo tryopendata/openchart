@@ -13,7 +13,6 @@ import type {
   AnnotationFootnote,
   ChartLayout,
   ChartSpec,
-  CompileOptions,
   Encoding,
   LayoutStrategy,
   LegendLayout,
@@ -23,13 +22,7 @@ import type {
   ResolvedTheme,
   ResponsiveConfig,
 } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  estimateTextWidth,
-  isAxislessMark,
-  mergeThemeConfig,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+import { estimateTextWidth, isAxislessMark } from '@opendata-ai/openchart-core';
 import { collectPinnedOverlapWarnings } from '../annotations/collisions';
 import { computeAnnotations } from '../annotations/compute';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
@@ -86,20 +79,8 @@ import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
 import { emitSpecWarnings } from './spec-sugar';
 import { applyThemeScheme } from './theme-scheme';
+import { resolveCompileTheme } from './theme-sources';
 import { resolveYouDrawIt } from './you-draw-it';
-
-/** Merge the spec theme with host overrides, then adapt for dark mode. */
-export function resolveCompileTheme(
-  specTheme: Parameters<typeof mergeThemeConfig>[0],
-  options: CompileOptions,
-  specLocale?: string,
-): ResolvedTheme {
-  const config = mergeThemeConfig(specTheme, options.theme);
-  const theme = resolveTheme(
-    specLocale === undefined ? config : mergeThemeConfig(config, { locale: specLocale }),
-  );
-  return options.darkMode ? adaptTheme(theme) : theme;
-}
 
 /** Internal passes use options validated at the public authored boundary. */
 export function compileChartInternal(
