@@ -144,7 +144,11 @@ describe('race shell', () => {
     const { controlsSlot } = createRaceShell(document.createElement('div'), layout, 'inset');
 
     expect(controlsSlot.style.getPropertyValue('--oc-race-padding')).toBe('28px');
-    expect(controlsSlot.style.getPropertyValue('--oc-source-size')).toBe('10px');
+    expect(controlsSlot.style.getPropertyValue('--_oc-source-size')).toBe('10px');
+    expect(controlsSlot.style.getPropertyValue('--oc-source-size')).toBe('');
+    expect(controlsSlot.style.getPropertyValue('--oc-race-progress-color')).toBe(
+      'var(--_oc-accent)',
+    );
   });
 
   it('places enabled controls eight pixels after the last footer line', () => {

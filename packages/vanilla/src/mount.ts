@@ -26,6 +26,7 @@ import type {
 import { isLayerSpec } from '@opendata-ai/openchart-core';
 import type { SequenceTarget } from '@opendata-ai/openchart-engine';
 import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
+import { assertChartInput } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations, computeAnimationDuration } from './animation';
 import {
   type Appearance,
@@ -161,6 +162,7 @@ export function createChart<TData extends DataRow = DataRow>(
   spec: ChartSpec<TData> | LayerSpec<TData>,
   options?: MountOptions,
 ): ChartInstance {
+  if (!spec || typeof spec !== 'object') assertChartInput(spec);
   let currentSpec: ChartSpec | LayerSpec = spec as ChartSpec | LayerSpec;
   let interaction = resolveInteractionMode(options);
   let selectable = interaction !== 'read';
@@ -923,6 +925,7 @@ export function createChart<TData extends DataRow = DataRow>(
     if (destroyed) return null;
     // A controlled host may commit the flushed nudge synchronously.
     if (layoutOnly) newSpec = pendingHighlight ?? currentSpec;
+    if (!newSpec || typeof newSpec !== 'object') assertChartInput(newSpec);
     if (isDragging && layoutOnly && sizer.dimensions(currentSpec).width === gestureWidth) {
       pendingRender = true;
       return null;
