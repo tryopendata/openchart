@@ -6,6 +6,7 @@ import type {
   RectMark,
   ResolvedLabel,
 } from '@opendata-ai/openchart-core';
+import { textAscent } from '@opendata-ai/openchart-core';
 import { filterByDensity } from '../_shared/density-filter';
 import { barLabelInk } from './label-ink';
 import { measureValue, placeValues, type ValueBox } from './value-box';
@@ -30,10 +31,23 @@ export function stackTotals(marks: RectMark[], valueField: string): Map<string, 
 // Constants
 // ---------------------------------------------------------------------------
 
-const LABEL_FONT_SIZE = 11;
+/** Default horizontal value size, also used when allocating grouped rows. */
+export const LABEL_FONT_SIZE = 11;
+const MIN_GROUPED_LABEL_SIZE = 9;
 const LABEL_FONT_WEIGHT = 600;
 const LABEL_PADDING = 6;
 const MIN_WIDTH_FOR_INSIDE_LABEL = 40;
+
+// The distance between rows, not the painted thickness (which can be fixed),
+// determines how large neighboring values can be. Data order may differ from y order.
+function groupedLabelSize(marks: RectMark[]): number {
+  const centers = marks.map((mark) => mark.y + mark.height / 2).sort((a, b) => a - b);
+  let size = LABEL_FONT_SIZE;
+  for (let i = 1; i < centers.length; i++) {
+    size = Math.min(size, Math.floor(centers[i] - centers[i - 1]));
+  }
+  return Math.max(MIN_GROUPED_LABEL_SIZE, size);
+}
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -66,10 +80,16 @@ export function computeBarLabels(
     labelSuffix,
     options,
   );
-  const size = fontSize ?? LABEL_FONT_SIZE;
+  const { grouped } = options;
+  const size = fontSize ?? (grouped ? groupedLabelSize(marks) : LABEL_FONT_SIZE);
   const boxes = values.map(({ mark, text, negative }): ValueBox => {
-    const { width, height } = measureValue(text, size, fontFamily, options.measureText);
-    const position = barPosition(mark, chartArea, width, height, negative, options);
+    const { width, height: measured } = measureValue(text, size, fontFamily, options.measureText);
+    // Centrally aligned values can share the default line leading. Keep
+    // larger host measurements intact when testing both the row and fill.
+    const compact = grouped && measured === size * 1.2;
+    const height = compact ? size : measured;
+    const tallEnough = !grouped || (compact ? textAscent(size) : height) <= mark.height;
+    const position = barPosition(mark, chartArea, width, height, negative, options, tallEnough);
     return {
       ...position,
       text,
@@ -81,16 +101,17 @@ export function computeBarLabels(
         fontSize: size,
         fontWeight: LABEL_FONT_WEIGHT,
         fill: barLabelInk(mark, position.inside, labelColor, darkMode, options.surface),
-        lineHeight: 1.2,
+        lineHeight: grouped ? height / size : 1.2,
         textAnchor: position.textAnchor,
         dominantBaseline: 'central',
         fontVariant: 'tabular-nums',
       },
     };
   });
-  // Unstacked values stay on their rows or hide; stacks and the value column keep their nudges.
+  // Moving a value off its row can associate it with another series.
   const rows =
-    options.placement !== 'column' && !marks.some((mark) => mark.stackGroup !== undefined);
+    grouped ||
+    (options.placement !== 'column' && !marks.some((mark) => mark.stackGroup !== undefined));
   return placeValues(boxes, rows);
 }
 
@@ -101,12 +122,16 @@ function barPosition(
   height: number,
   negative: boolean,
   options: ValueOptions,
+  tallEnough: boolean,
 ) {
   const placement = options.placement ?? 'adaptive';
   const wideEnough = width <= mark.width - 2 * LABEL_PADDING;
   const inside =
     placement === 'inside' ||
-    (placement === 'adaptive' && mark.width >= MIN_WIDTH_FOR_INSIDE_LABEL && wideEnough);
+    (placement === 'adaptive' &&
+      tallEnough &&
+      mark.width >= MIN_WIDTH_FOR_INSIDE_LABEL &&
+      wideEnough);
   const anchorY = mark.y + (mark.height - height) / 2;
   const right = area.x + area.width;
   if (placement === 'column') {

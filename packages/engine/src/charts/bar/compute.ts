@@ -37,6 +37,7 @@ import {
 } from '../utils';
 import { barIdentityKey } from './identity-key';
 import type { BarLabelPlan } from './label-plan';
+import { LABEL_FONT_SIZE } from './labels';
 
 /**
  * Draw a 1px seam in the canvas color between adjacent stacked segments so
@@ -206,6 +207,7 @@ export function computeBarMarks(
           baseline,
           scales,
           containerWidth,
+          spec.labels,
           grouping?.order,
         );
       } else {
@@ -254,7 +256,7 @@ export function computeBarMarks(
   // The renderer reveals each bar from this edge and rides its label on the tip.
   for (const mark of marks) mark.baseline = baseline;
 
-  return applyMarkDefOverrides(marks, spec, bandwidth, labelPlan);
+  return applyMarkDefOverrides(marks, spec, labelPlan);
 }
 
 /** Stamp stable identity keys on bar marks for data-update transitions. */
@@ -349,6 +351,7 @@ function computeGroupedBars(
   baseline: number,
   scales: ResolvedScales,
   containerWidth: number,
+  labels: NormalizedChartSpec['labels'],
   groupOrder?: readonly string[],
 ): RectMark[] {
   const marks: RectMark[] = [];
@@ -364,32 +367,22 @@ function computeGroupedBars(
 
   // Subdivide the band height by group count with a small gap.
   const gap = Math.min(1, bandwidth * 0.05);
-  let groupHeight = bandwidth;
-  let subBandHeight = (groupHeight - gap * (groupCount - 1)) / groupCount;
+  const gaps = gap * (groupCount - 1);
 
-  // At tight bandwidths sub-bars fall below the readable floor and read as
-  // stripes. The band scale reserves whitespace between categories (step -
-  // bandwidth); reclaim it by growing the group height toward the full step
-  // before letting bars shrink. Bars stay centered in the band so the widened
-  // group doesn't touch its neighbors. A one-pixel residual keeps adjacent
-  // categories visually separable even at full reclaim.
-  //
-  // Gated to narrow containers (< NARROW_VIEWPORT_MAX): the fix targets phones
-  // where this was observed. Gating on the container width (not the derived plot
-  // width) keeps desktop embeds pixel-identical even when a wide container's
-  // left gutter shrinks the plot below 500px.
+  // A grouped value has only one possible row. When every value was requested,
+  // borrow band padding for it even in a short desktop embed. Leave a wider
+  // gap between categories than between series so groups remain distinct.
   const step = typeof yScale.step === 'function' ? yScale.step() : bandwidth;
-  const maxGroupHeight = Math.max(bandwidth, step - MIN_BAR_WIDTH);
-  if (
-    containerWidth < NARROW_VIEWPORT_MAX &&
-    subBandHeight < MIN_GROUPED_BAR_THICKNESS &&
-    maxGroupHeight > bandwidth
-  ) {
-    const needed = MIN_GROUPED_BAR_THICKNESS * groupCount + gap * (groupCount - 1);
-    groupHeight = Math.min(Math.max(groupHeight, needed), maxGroupHeight);
-    subBandHeight = (groupHeight - gap * (groupCount - 1)) / groupCount;
-  }
-  subBandHeight = Math.max(subBandHeight, MIN_BAR_WIDTH);
+  const all = labels.density === 'all';
+  const floor =
+    containerWidth < NARROW_VIEWPORT_MAX || all
+      ? Math.min(MIN_GROUPED_BAR_THICKNESS * groupCount + gaps, step - MIN_BAR_WIDTH)
+      : 0;
+  const labeled = all
+    ? Math.min((labels.fontSize ?? LABEL_FONT_SIZE) * groupCount + gaps, step - 2 * gap)
+    : 0;
+  const groupHeight = Math.max(bandwidth, floor, labeled);
+  const subBandHeight = Math.max((groupHeight - gaps) / groupCount, MIN_BAR_WIDTH);
   // Center the (possibly widened) group within the band.
   const groupOffset = (bandwidth - groupHeight) / 2;
 
@@ -486,7 +479,6 @@ function computeColoredBars(
 function applyMarkDefOverrides(
   marks: RectMark[],
   spec: NormalizedChartSpec,
-  bandwidth: number,
   labelPlan?: BarLabelPlan,
 ): RectMark[] {
   const { markDef } = spec;
@@ -510,8 +502,9 @@ function applyMarkDefOverrides(
 
   for (const mark of marks) {
     if (fixedSize != null && mark.stackGroup === undefined) {
-      const barHeight = Math.min(fixedSize, bandwidth);
-      const offset = (bandwidth - barHeight) / 2;
+      // Each grouped mark owns a subdivision of the category band.
+      const barHeight = Math.min(fixedSize, mark.height);
+      const offset = (mark.height - barHeight) / 2;
       mark.y = mark.y + offset;
       mark.height = barHeight;
     }

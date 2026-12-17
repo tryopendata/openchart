@@ -240,6 +240,7 @@ export function resolveTextAnnotation(
       colors,
     );
   const fontSize = annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE;
+  const subSize = annotation.subtitleFontSize ?? subtitleFontSize(fontSize);
   const lines = wrapAnnotationText(
     annotation.text,
     annotation.maxWidth,
@@ -251,12 +252,25 @@ export function resolveTextAnnotation(
         annotation.subtitle,
         annotation.maxWidth,
         {
-          fontSize: annotation.subtitleFontSize ?? subtitleFontSize(fontSize),
+          fontSize: subSize,
           fontWeight: SUBTITLE_FONT_WEIGHT,
         },
         measure,
       )
     : undefined;
+  // Center a side callout between its first and last baselines when wrapping
+  // adds subtitle lines. Otherwise it grows down across the marker row.
+  // Compute the base before applying the author's offset, as the editor does.
+  let sideShift = 0;
+  if (
+    (annotation.anchor === 'left' || annotation.anchor === 'right') &&
+    subLines &&
+    subLines.length > annotation.subtitle!.split('\n').length
+  ) {
+    const firstSubtitle = subtitleBaselineY(0, fontSize * DEFAULT_LINE_HEIGHT, lines.length);
+    const lastSubtitle = firstSubtitle + (subLines.length - 1) * subSize * DEFAULT_LINE_HEIGHT;
+    sideShift = lastSubtitle / 2;
+  }
   const resolved = resolveTextAnnotationDisplay(
     { ...annotation, text: lines.join('\n'), subtitle: subLines?.join('\n') },
     scales,
@@ -265,6 +279,7 @@ export function resolveTextAnnotation(
     measure,
     fontFamily,
     colors,
+    sideShift,
   );
   if (resolved?.label) {
     resolved.label.text = annotation.text;
@@ -285,6 +300,7 @@ function resolveTextAnnotationDisplay(
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   fontFamily?: string,
   colors?: ThemeColors,
+  sideShift = 0,
 ): ResolvedAnnotation | null {
   const px = resolvePosition(annotation.x, scales.x);
   const py = resolvePosition(annotation.y, scales.y);
@@ -370,7 +386,7 @@ function resolveTextAnnotationDisplay(
   }
 
   const labelX = px + finalDelta.dx + centeringShift;
-  const labelY = py + finalDelta.dy;
+  const labelY = py - sideShift + finalDelta.dy;
 
   const showConnector = connectorConfig !== null;
   const connectorStyle: 'straight' | 'curve' =

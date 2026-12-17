@@ -380,4 +380,6 @@ V10 integration through e81e918c. Retained the 12px and 13px band label cases an
 
 3/m Merged 6aa0c84f. All ten input files matched 92326a09 on the landing branch. Confirmed layer compilation uses resolved inputs for drawing. Authored preconditions, inverse and stale diagnostics, recurring identity, ordinary and grouped keyed playback passed alongside real edits and paint. 393 tests across 30 files. The malformed BigInt document receives advice without a patch. See 3m-proof.md.
 
+Integrated v10 through 48c8726b. Verified 3/m in the built engine. The original three regions each draw a bar, both compilers report the ignored key and applying the suggested edit to the authored input sets axisTick to 12. All 327 library cases, 3,220 site units and 55 browser typography and GIF checks passed. V10 independently introduced grouped bar fitting. Preserved its font sizing, surface choice and measurement rules with 3/k. 664 chart and annotation cases passed. Dropping measured height fails the tall grouped case and counting the default leading fails the compact outside-value case. Keep these checks for 3/p.
+
 ## Follow-ups
