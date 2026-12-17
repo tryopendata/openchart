@@ -1,7 +1,8 @@
 /**
- * Totals label regressions beyond the shared contract test: the spanning label
- * row belongs to no column, so column selection and the priority layout skip
- * it, and it follows updates, resizes and label normalization.
+ * The totals label row, beyond the shared contract in total-label.test.ts:
+ * the spanning label row belongs to no column, so column selection and the
+ * priority layout skip it, and it follows updates, resizes and label
+ * normalization.
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
