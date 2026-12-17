@@ -36,7 +36,7 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 | Component | Renders | Ref handle |
 | --- | --- | --- |
 | `Chart` | `ChartSpec` or `LayerSpec` | `ChartHandle` |
-| `DataTable` | `TableSpec` | none |
+| `DataTable` | `TableSpec` | `DataTableHandle` |
 | `Graph` | `GraphSpec` | `GraphHandle` |
 | `Sankey` | `SankeySpec` | `SankeyHandle` |
 | `TileMap` | `TileMapSpec` | `TileMapHandle` |
@@ -47,7 +47,7 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 | `ChartStory` | a chart or map driven through scroll steps | `ChartStoryHandle` |
 | `VizThemeProvider` | nothing; supplies `theme` and `darkMode` to every component inside it | none |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. Use the specific component for mark, row and selection events.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. Every component applies theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Nested providers don't merge: the nearest `VizThemeProvider` replaces any outer one. To sample the publisher's `--oc-*` CSS again after a change OpenChart can't observe, call `refreshTheme()` on the handle's `instance`; see [Publisher CSS](../integration-guide.md#publisher-css). Use the specific component for mark, row and selection events.
 
 ### Handling invalid drafts
 
@@ -99,7 +99,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through `ref.curre
 | `BarList` | `onRowClick`, `onRowHover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (one React node per step), `step` (drives it from outside), `triggerPosition` (default `0.4`), `cameraMode` (`'step'` or `'scrub'`), `mountOptions` (theme, dark mode and the other mount options), `className`, `style` |
 
-The `Sankey`, `TileMap`, `GeoMap` and `BarList` handles expose `instance`. `GraphHandle` has the graph's search, selection, highlight and camera methods, plus `update(spec)` and `instance`. `ChartStoryHandle` has `goTo(index)` and `instance`.
+The `DataTable`, `Sankey`, `TileMap`, `GeoMap`, `BarList` and `Race` handles expose `instance`. `GraphHandle` has the graph's search, selection, highlight and camera methods, plus `update(spec)` and `instance`. `ChartStoryHandle` has `goTo(index)` and `instance`.
 
 ## Hooks
 

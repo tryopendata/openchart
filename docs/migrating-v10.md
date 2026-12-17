@@ -7,7 +7,9 @@ order: 0
 
 # Migrating to OpenChart v10
 
-v10 removes 25 renderer helpers from the public package roots. These include 20 layout metrics from `@opendata-ai/openchart-core` and five geometry functions from `@opendata-ai/openchart-engine`. They were tuning values and transition internals that OpenChart's own renderers share, so they move to version-locked internal entries. None of them has a drop-in public replacement. This guide shows the supported way to get the result each one was used for, and includes a read-only audit for direct imports and other uses to review. Upgrade the OpenChart packages your project uses together.
+v10 changes the default design, reads publisher CSS as theme input, rejects configuration mistakes before rendering and refuses unusable exports with typed errors. Charts that set their own theme values keep them. This guide lists every changed default with its old and new value, explains how page CSS and themes combine, and gives a low-priority recipe that restores the v9 typography and series colors.
+
+v10 also removes 25 renderer helpers from the public package roots. These include 20 layout metrics from `@opendata-ai/openchart-core` and five geometry functions from `@opendata-ai/openchart-engine`. They were tuning values and transition internals that OpenChart's own renderers share, so they move to version-locked internal entries. None of them has a drop-in public replacement. This guide shows the supported way to get the result each one was used for, and includes a read-only audit for direct imports and other uses to review. Upgrade the OpenChart packages your project uses together.
 
 If you are still on v8, work through [the v9 migration guide](migrating-v9.md) first.
 
@@ -60,6 +62,105 @@ The published schema checks structure. A valid structure can still fail `validat
 Keep portable themes in your specs. Use [theme roles](theme-roles.md) for publisher defaults and their server equivalents. In dark mode an explicitly supplied color keeps its value even when it equals the light default. Supply a light and dark pair when that color should change with the mode.
 
 A malformed spec theme now fails validation at its authored path. For example, an empty categorical palette has no first color for a table bar or graph node. Omit the palette to inherit one. If a compile option or host default is invalid, the compiler keeps valid settings and falls back to the next source for that field. Handle `theme.invalid-override` through `onDiagnostic`. Without that callback, `onWarn` receives a string.
+
+## Review the new default design
+
+A chart that leaves a role unset takes the new default. A value set in the spec, a theme provider, a mount option or a publisher stylesheet keeps working as before, and the tables below show which setting reverts each change. Roles not listed here are unchanged. [Theme roles](theme-roles.md) lists every current default and its CSS name.
+
+### Typography and frame
+
+| Role | v9 | v10 | Set it with |
+| --- | --- | --- | --- |
+| Headline family | `"Inter Variable", Inter`, then the system sans | `"Schibsted Grotesk Variable", "Schibsted Grotesk"`, then the body stack | `chrome.title.fontFamily` |
+| Headline weight | 600 | 700 | `chrome.title.fontWeight`, `--oc-title-weight` |
+| Subtitle size | 14px | 15px, except Sankey, which keeps 14px | `fonts.sizes.subtitle`, `chrome.subtitle.fontSize`, `--oc-subtitle-size` |
+| Axis tick size | 12px | 13px, falling back to 12px on a category axis that needs it | `fonts.sizes.axisTick`, `--oc-axis-tick-size` |
+| Eyebrow color | `#06b6d4` in both modes | `#0e7490` light, `#06b6d4` dark | `chrome.eyebrow.color` |
+| Ranking values | 11px, placed beside each bar, 2px bar ends | 14px, weight 600, in a right-aligned column 12px from the plot, square bar ends | `labels.placement`, `labels.fontSize`, `mark.cornerRadius` |
+| Column values | 10px | 13px where every label fits, otherwise 10px | `labels.fontSize` |
+
+The body text keeps the Inter-first stack at 13px. The title stays 26px with -0.022em tracking and a 1.15 line height, and the source, byline and footer stay 12px. The frame keeps 20px of padding, 6px between chrome lines, 16px above the plot and 12px above the footer.
+
+The headline face applies only while the title and the body both use the built-in families. A family from your theme (`fonts.family`) or stylesheet (`--oc-font-family`) sets the headline too, unless you also give the title its own `chrome.title.fontFamily`. The `essay`, `wire`, `broadsheet`, `terminal` and `legacyEditorial` presets name their families, so their headlines don't change. `broadsheet` and `legacyEditorial` also keep their 12px and 11px ticks.
+
+### Fitting rules
+
+A default can give way where it would cost content. Each rule applies only to an automatic choice. An explicit value in any theme source or stylesheet, a forced placement or an authored size is never replaced.
+
+- A category axis keeps 13px ticks unless they would skip a label or cut a rotated one short. If 12px shows every label whole, the axis uses 12px. Set `fonts.sizes.axisTick` or `--oc-axis-tick-size` to keep one size everywhere.
+- A ranking is a horizontal bar chart with one series, no stacking, no negative values, one bar per category and value labels with no `placement`. Its values move to the right-aligned column only when the plot keeps at least 140px and 70% of the available width, and every row is at least 1px taller than a label. Otherwise the v9 placement applies. Set `labels: { placement: 'adaptive' }` to keep the v9 placement, size and 2px ends.
+- Simple column charts, one value per category with no color channel, stacking or `placement`, use 13px values when every label fits inside the plot and stays 2px from its neighbors. Otherwise they use 10px.
+- A wrapped headline that would end on one word carries a word down from the line above, when that line keeps enough text and the headline needs no extra line. Explicit line breaks, `maxLines` and authored alignment are kept.
+- A Sankey diagram keeps a 14px subtitle to leave room for its flows, unless a theme or stylesheet sets the subtitle size.
+
+### Series colors
+
+The six categorical slots now start with blue and ochre. Each slot has a stroke for lines and points and a quieter fill for bars, areas and slices.
+
+| Slot | v9 light stroke / fill | v10 light stroke / fill | v9 dark stroke / fill | v10 dark stroke / fill |
+| --- | --- | --- | --- | --- |
+| 1 | `#0a879e` / `#1390a0` | `#0066a7` / `#2278ae` | `#22d3ee` / `#72cedc` | `#75c2f2` / `#67b6e7` |
+| 2 | `#bf7e1f` / `#b58245` | `#9b6d1d` / `#b08652` | `#f9be78` / `#f3c898` | `#fecf7e` / `#fcc48e` |
+| 3 | `#4170cb` / `#587fc8` | `#0b4c39` / `#06593f` | `#6591e1` / `#7698d6` | `#1f9a7c` / `#449171` |
+| 4 | `#b2417f` / `#bf6291` | `#83628d` / `#987e9c` | `#d771a4` / `#d281a8` | `#f8d6fa` / `#eacff5` |
+| 5 | `#3ca368` / `#57a072` | `#4d5c1d` / `#5a6725` | `#6ebf8c` / `#82ba95` | `#9bb272` / `#9aa35d` |
+| 6 | `#9c7bd2` / `#9981c3` | `#6e1957` / `#6c345b` | `#bca1ed` / `#c2afe7` | `#af639d` / `#a16691` |
+
+At the Machado/CIE76 threshold of 15, all four v10 arrays keep their nearest pair apart under protanopia, deuteranopia and tritanopia. In v9 only the light strokes passed deuteranopia and only the dark strokes passed tritanopia. Light strokes reach at least 4.57:1 against white and light fills 3.29:1. No array stays distinct in grayscale, so keep labels, patterns or dashes for print. `scripts/verification/live/check-publication.mjs` checks these values against the built packages.
+
+The other color defaults that changed:
+
+| Role | v9 | v10 |
+| --- | --- | --- |
+| Slots 7 to 12, light | `#8e8f19`, `#b086eb`, `#ac3225`, `#00bfc0`, `#a5538c`, `#65b1f6` | `#6e9b82`, `#3c1982`, `#cd8219`, `#8769e6`, `#372d05`, `#d71e5f` |
+| Slots 7 to 12, dark | same as light | `#9bd2b4`, `#644bb9`, `#cd7d0f`, `#af7dff`, `#736437`, `#c896af` |
+| `seriesStrategy: 'accent-neutral'` greys, light | `#52525b`, `#71717a`, `#a1a1aa` | `#44444d`, `#6a6a73`, `#93939c` |
+| `seriesStrategy: 'accent-neutral'` greys, dark | `#a1a1aa`, `#71717a`, `#52525b` | `#bcbcc5`, `#888891`, `#5e5e67` |
+| Sequential `blue`, light | `#deebf7` to `#08519c` | `#e2eff5`, `#b7d8ea`, `#84bbd9`, `#509bc5`, `#2176a9`, `#08456e` |
+| Sequential `blue`, dark | same as light | `#d4e9f5`, `#afd6ee`, `#84bbdb`, `#5095be`, `#367da9`, `#1d6591` |
+
+Slot 1 also colors the default selection outline (`selectionColor`), so selected marks are outlined in blue. The interface accent `--oc-accent` stays `#06b6d4`. A palette you supply, an explicit `scale.range` or a named `scheme` other than `blue` is unaffected.
+
+### Fonts
+
+OpenChart names its faces but never downloads one. A page that loads neither face shows the headline in Inter or the system sans, still at weight 700. To draw the default design, self-host the two variable fonts. One file each covers every weight the defaults use, 400 through 700:
+
+```sh
+npm install @fontsource-variable/schibsted-grotesk @fontsource-variable/inter
+```
+
+```js
+// Once, in the page's entry module. Both register the family names the default stacks list first.
+import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource-variable/inter';
+```
+
+Live charts measure text with the faces the page has loaded and measure again when a face finishes loading, so a font that arrives after the first render doesn't leave the layout sized for the fallback. `svg-with-fonts` and raster exports embed the faces they find in the page's stylesheets, or the ones you pass as `fonts` ([Export API](reference/export.md#supplied-export-fonts)). On a server, `renderStaticPNG` draws and measures only the font bytes you supply, so pass Schibsted Grotesk as well as Inter to draw the default headline ([Static rendering](static-rendering.md#png-rendering-and-font-measurement)).
+
+## Set publisher styles in CSS
+
+The public `--oc-*` variables are inputs. Set them on the element you pass to the mount or on any ancestor, such as a page section or `:root`. The mount reads the shared roles listed in [Theme roles](theme-roles.md) from that element's cascade before it measures, and writes the resolved values as private `--_oc-*` properties on its own root, tooltip and controls. Two consequences follow:
+
+- A rule that sets a public variable on a library element, such as `.oc-root { --oc-border-radius: 0 }`, no longer takes effect for a measured role. Move it to the host element or an ancestor.
+- The library never writes public variables on live charts, so reading `getComputedStyle(el).getPropertyValue('--oc-text')` returns your own value or nothing. Read resolved values from the layout instead: `chart.layout.theme` on a mounted chart, or the `theme` of a compiled layout. External CSS that used `var(--oc-text)` without a fallback should supply one, such as `var(--oc-text, #09090b)`.
+
+Sources combine from lowest to highest priority: built-in defaults, publisher CSS (or `hostTheme` on a server), the spec's `theme`, the nearest theme provider, then the component prop or mount option. Within the authored layers a specific setting beats a general one, so `chrome.title.fontSize` beats `fonts.sizes.title`, and either beats `--oc-title-size`. Objects merge field by field. Arrays and `{ light, dark }` pairs replace whole, and so does a palette: an authored `colors.categorical` supplies the fills too, replacing `--oc-series-N-fill`. A CSS color is a concrete value for the active mode, so give the dark value under the selector you switch for dark mode.
+
+Theme providers have two limits. A nested provider replaces the outer one rather than merging with it, so repeat the outer fields you still want. And because a provider's theme ranks above page CSS, any field it sets masks the stylesheet's value for that role on every chart inside it.
+
+Charts follow attribute changes on the host and its ancestors, such as a class, an inline style or a `data-mode` switch, and with `darkMode: 'auto'` they follow the system color scheme as soon as it changes. Call `refreshTheme()` after any change a mount can't see: a stylesheet loaded or edited through the CSSOM, a rule that starts matching because of an element outside the ancestor chain, or a media query other than the color scheme. It reads the CSS again and keeps the instance's theme and dark mode options. Every vanilla instance has it, and so does every Vue and Svelte visualization component. React handles expose it through `instance`, as in `chartRef.current?.instance?.refreshTheme()`.
+
+An invalid CSS value is skipped, and the role falls back to the next lower source. The mount reports it through `onDiagnostic` with the code `theme.invalid-override` and a path such as `/hostTheme/--oc-title-size`. Without that callback, `onWarn` receives the path and message as one string.
+
+## Handle export errors
+
+The chart, Sankey, bar list, tile map and geo map mounts now throw `ExportRequestError`, exported from `@opendata-ai/openchart-vanilla`, for an export request they can't fulfill. Where bar list, tile map and geo map returned an empty string in v9, wrap the export call in `try/catch` and check `code`:
+
+- `NOT_READY`: nothing is rendered yet, or the instance was destroyed.
+- `UNKNOWN_FORMAT`: the mount can't encode the requested format.
+- `UNRESOLVED_PAINT`: a color in the spec or an explicit export theme names a page variable with no fallback, or `currentColor`. A detached file has no page CSS. `error.unresolved` lists each field's JSON Pointer and expression. Use a concrete color, a fallback such as `var(--brand, #1b7fa3)`, or an OpenChart role such as `var(--oc-text)`.
+
+`renderStaticSVG` and `renderStaticPNG` throw the same `UNRESOLVED_PAINT` error before writing a file. Encoder failures, such as `ExportFormatUnsupportedError` where a browser can't encode WebP, keep their own types.
 
 ## Audit your imports
 
@@ -377,4 +478,8 @@ export function v9HostTheme(dark: boolean): HostThemeDefaults {
 
 Both recipes supply defaults below the spec, provider and mount theme. An authored palette still supplies its own fills, and an authored title size still wins. To remove the recipe, remove the class and call `refreshTheme()` for an immediate repaint, or omit `hostTheme` on the next compile.
 
-The border radius applies to containers and tooltips. It does not set the corners of data marks. Neither recipe restores old line breaks, measured label placement, grouping geometry or continuous ramps. The ordinary 20px padding, 6px chrome gap and 16px and 12px gaps around the plot need no override. To reproduce a published figure exactly, keep its exported asset or use the pinned v9 renderer with the original fonts and inputs.
+Setting `--oc-font-family` also returns the headline to Inter, because a publisher family replaces the default headline face. The border radius applies to containers and tooltips. It does not set the corners of data marks.
+
+The recipes have no CSS input for the remaining v9 values. Restore the ones you need in the spec or an authored theme, which rank above the recipe: `chrome: { eyebrow: { color: '#06b6d4' } }` for the eyebrow in both modes, `colors: { sequential: { blue: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'] } }` for the blue ramp in both modes, `labels: { placement: 'adaptive' }` for ranking values and `labels: { fontSize: 10 }` for column values. Slots 7 to 12 and the accent-neutral greys have no setting of their own; give the color channel an explicit `scale.range` to keep them.
+
+Neither recipe restores old line breaks, measured label placement or grouping geometry. The ordinary 20px padding, 6px chrome gap and 16px and 12px gaps around the plot need no override. To reproduce a published figure exactly, keep its exported asset or use the pinned v9 renderer with the original fonts and inputs.

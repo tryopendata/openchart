@@ -31,9 +31,9 @@ Each field accepts either a plain string or a `ChromeText` object for style over
 
 | Field      | Position                        | Default style                                                |
 | ---------- | ------------------------------- | ------------------------------------------------------------ |
-| `eyebrow`  | Above title                     | 11px, medium (500), uppercase, theme accent, leading accent dot |
-| `title`    | Top, above chart                | 26px, semibold (600), `#09090b`                                  |
-| `subtitle` | Below title                     | 14px, normal (400), `#71717a`                                |
+| `eyebrow`  | Above title                     | 11px, medium (500), uppercase, `#0e7490` (`#06b6d4` in dark mode), leading dot |
+| `title`    | Top, above chart                | 26px, bold (700), Schibsted Grotesk, `#09090b`               |
+| `subtitle` | Below title                     | 15px (14px on Sankey), normal (400), `#71717a`               |
 | `source`   | Below chart area                | 12px, normal (400), `#71717a`                                |
 | `byline`   | Below source                    | 12px, normal (400), `#71717a`                                |
 | `footer`   | Below byline                    | 12px, normal (400), `#71717a`                                |

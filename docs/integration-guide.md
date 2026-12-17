@@ -295,7 +295,7 @@ let darkMode: DarkMode = $state("off");
 </div>
 ```
 
-The `darkMode` prop is reactive. Changing it applies the new mode in place through `setTheme()`, preserving the instance and its interaction state. Theme prop and provider changes use the same path for charts, tables and geo maps.
+The `darkMode` prop is reactive. Changing it applies the new mode in place through `setTheme()`, preserving the instance and its interaction state. Theme prop and provider changes use the same path for every component. With `darkMode="auto"` the chart also follows the system preference as soon as it changes.
 
 ### Vanilla
 
@@ -305,7 +305,7 @@ import { createChart } from "@opendata-ai/openchart-vanilla";
 const chart = createChart(container, spec, { darkMode: "auto" });
 ```
 
-In vanilla mode, `darkMode: 'auto'` checks `window.matchMedia('(prefers-color-scheme: dark)')` at mount time. Call `chart.setTheme({ darkMode: 'auto' })` to check again when the system preference changes; `auto` does not add a listener. The call replaces the mount-level theme and dark mode, so include `theme` if you want to retain a mount-level override.
+In vanilla mode, `darkMode: 'auto'` follows `window.matchMedia('(prefers-color-scheme: dark)')` and restyles the chart in place as soon as the system preference changes. If your site has its own theme switch, such as a class on `<html>`, `auto` can't see it: pass `'force'` or `'off'` from the switch's state with `chart.setTheme({ theme, darkMode })`. The call replaces the mount-level theme and dark mode, so include `theme` if you want to retain a mount-level override.
 
 ### useDarkMode hook
 
@@ -403,9 +403,28 @@ import { VizThemeProvider, Chart, DataTable } from "@opendata-ai/openchart-svelt
 
 Each framework uses its native context system (React context, Vue provide/inject, Svelte context). A component `theme` prop deep-merges over the context theme, preserving unrelated nested provider values. Arrays and light/dark pairs replace atomically.
 
+Providers don't stack. A provider nested inside another replaces the outer theme for everything below it, so repeat the outer fields you still want, or build both with `mergeThemeConfig(outer, inner)`. A provider's theme also ranks above page CSS: any field it sets masks the matching `--oc-*` property for every chart inside it.
+
+### Publisher CSS
+
+A page stylesheet can supply the defaults instead of a theme. Set the `--oc-*` properties listed in [Theme roles](theme-roles.md) on the element wrapping your charts, or on any ancestor:
+
+```css
+.newsroom {
+  --oc-font-family: "Source Sans 3", system-ui, sans-serif;
+  --oc-title-size: 24px;
+  --oc-series-1: #064983;
+}
+.newsroom[data-mode="dark"] {
+  --oc-series-1: #75c2f2;
+}
+```
+
+The spec theme, provider and component prop all rank above these values. Don't set them on OpenChart's own elements, such as `.oc-root`: the chart writes its resolved values there, and measured roles are read from the host. Charts follow attribute changes on their host and its ancestors (a class, an inline style, a `data-mode` switch) and font loads. After a change they can't see, such as a stylesheet that loads later, call `refreshTheme()`: in React through the ref's `instance` (`chartRef.current?.instance?.refreshTheme()`), in Vue through the component's template ref, and in Svelte through the component bound with `bind:this`. A value the browser can't resolve is skipped and reported to `onDiagnostic` as `theme.invalid-override` at `/hostTheme/<name>`. [Migrating to v10](migrating-v10.md#set-publisher-styles-in-css) covers the full precedence.
+
 ### Reading the theme in custom components
 
-If you're building UI that should match the chart theme (custom legends, data cards, etc.), read the theme from context:
+If you're building UI that should match the chart theme (custom legends, data cards, etc.), read the theme from context. The context holds the authored provider theme, so fields it leaves out are `undefined`. For the resolved values a chart drew with, read `instance.layout.theme` from its ref.
 
 **React:** `useVizTheme()` and `useVizDarkMode()`
 

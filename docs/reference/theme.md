@@ -7,7 +7,7 @@ order: 10
 
 # Theme
 
-`theme` overrides the default colors, fonts, spacing and chrome styles. The same `ThemeConfig` shape is accepted by the spec, the framework theme providers and the mount options, which merge in that order. `DarkMode` chooses between the light and dark palettes.
+`theme` overrides the default colors, fonts, spacing and chrome styles. The same `ThemeConfig` shape is accepted by the spec, the framework theme providers and the mount options, which merge in that order over the publisher's CSS inputs. `DarkMode` chooses between the light and dark palettes.
 
 See it: [Theming and tokens](https://openchart.steamfield.io/docs/style/theming/), [Presets](https://openchart.steamfield.io/docs/style/presets/) and [Dark mode](https://openchart.steamfield.io/docs/style/dark-mode/).
 
@@ -15,7 +15,7 @@ See it: [Theming and tokens](https://openchart.steamfield.io/docs/style/theming/
 
 Public authored theme overrides live in `core/src/types/spec.ts`. Every field is optional. Use `ThemeConfig` for input and `ResolvedTheme` for compiled output; the former public `Theme` alias is removed.
 
-`mergeThemeConfig()` deep-merges authored layers before `resolveTheme()` supplies defaults. Component theme props override provider themes; mount/compile options override the spec. In a `LayerSpec`, chrome, axes and legend use the layer theme (falling back to the first leaf's); each leaf's marks use its theme merged over the layer theme. Nested objects merge, arrays and `{ light, dark }` TokenValues replace atomically, and null replaces. `colors: string[]` is shorthand for `colors.categorical`.
+`mergeThemeConfig()` deep-merges authored layers before `resolveTheme()` supplies defaults. From lowest to highest priority the sources are the built-in defaults, the publisher's `--oc-*` CSS properties (or `hostTheme` on a server), the spec's `theme`, the nearest theme provider, and the component prop or mount/compile option. A nested provider replaces the outer one instead of merging with it. In a `LayerSpec`, chrome, axes and legend use the layer theme (falling back to the first leaf's); each leaf's marks use its theme merged over the layer theme. Nested objects merge, arrays and `{ light, dark }` TokenValues replace atomically, and null replaces. `colors: string[]` is shorthand for `colors.categorical`.
 
 ```ts
 import { broadsheet, mergeThemeConfig } from '@opendata-ai/openchart-core';
@@ -28,7 +28,9 @@ const theme: ThemeConfig = mergeThemeConfig(broadsheet, {
 });
 ```
 
-Authored `chrome.<element>.fontSize` takes precedence over propagation from `fonts.sizes`, including across theme layers. Theme chrome values are objects such as `{ color: '#333' }`; string color shorthand is removed. Spec chrome text shorthand (`chrome: { title: 'A title' }`) remains valid.
+Authored `chrome.<element>.fontSize` takes precedence over propagation from `fonts.sizes`, including across theme layers, and either authored size beats the matching CSS input such as `--oc-title-size`. An authored `colors.categorical` without `categoricalFill` supplies the fills too, replacing the `--oc-series-N-fill` inputs. Theme chrome values are objects such as `{ color: '#333' }`; string color shorthand is removed. Spec chrome text shorthand (`chrome: { title: 'A title' }`) remains valid.
+
+A malformed theme in the spec fails validation at its path, such as `/theme/colors/categorical` for an empty palette or `/theme/chrome/subtitel` for a misspelled key, and the chart doesn't compile. The same mistake in a provider, component prop or mount option is skipped: the field falls back to the next lower source, and the compiler reports `theme.invalid-override` at a path such as `/options/theme/colors/categorical` through `onDiagnostic`. Without that callback, `onWarn` receives `Ignored theme override at <path>: <message>`.
 
 ### Color overrides
 
@@ -36,15 +38,15 @@ Single colors accept `TokenValue` (`string | { light: string; dark: string }`). 
 
 | Field | Default | Description |
 |---|---|---|
-| `colors.categorical` | Six-hue palette | Nominal-series stroke palette |
+| `colors.categorical` | Six colors led by `#0066a7` blue and `#9b6d1d` ochre (dark `#75c2f2`, `#fecf7e`) | Nominal-series stroke palette. [Migrating to v10](../migrating-v10.md#series-colors) lists every slot. |
 | `colors.categoricalFill` | Default fill palette; inherits an authored categorical palette when omitted | Quieter fill colors for area-filling marks |
 | `colors.sequential` / `diverging` | Named palette maps | Numeric color scales. Each stop is a color string or a `{ light, dark }` pair; dark mode uses the `dark` stop. |
 | `colors.defaultSequential` | First merged sequential ramp (`blue`) | Default sequential ramp for numeric chart colors and legends, geo map choropleths and legends, tile map colors and legends, graph node/edge colors and table heatmaps. Omitted, unknown or empty names use the first merged sequential ramp. Non-string names are invalid in specs; option themes fall back. Explicit ranges, schemes, tile map palettes and table palettes take precedence. |
 | `colors.background` | `transparent` | Visualization background; opaque surfaces derive from the neutral surface |
 | `colors.text` | `#09090b` | Main text ink |
-| `colors.gridline` | `rgba(0,0,0,0.08)` | Grid lines |
-| `colors.hairline` | `rgba(0,0,0,0.14)` | Structural separators |
-| `colors.axis` | `#71717a` | Axis lines and tick text |
+| `colors.gridline` | `rgba(0,0,0,0.05)` | Grid lines |
+| `colors.hairline` | `rgba(0,0,0,0.14)` | Axis domain lines and structural separators |
+| `colors.axis` | `#71717a` | Tick label text |
 | `colors.annotationLabel` | `#333333` | Primary callout ink |
 | `colors.annotationMuted` | `#6b7280` | Subtitle and note ink |
 | `colors.annotationLeader` | `#8f8f8f` | Quiet connector ink |
@@ -76,17 +78,17 @@ const theme: ThemeConfig = {
 
 | Field | Default | Description |
 |---|---|---|
-| `fonts.family` | Inter Variable, Inter, system sans-serif | Primary font family |
+| `fonts.family` | Inter Variable, Inter, system sans-serif | Primary font family. Setting it also replaces the default headline face. |
 | `fonts.mono` | JetBrains Mono, Fira Code, Cascadia Code, monospace | Tabular/monospace family |
-| `fonts.sizes.title` / `subtitle` | 26 / 14 | General title sizes |
-| `fonts.sizes.body` / `small` / `axisTick` | 13 / 12 / 12 | Body, small, and tick sizes |
+| `fonts.sizes.title` / `subtitle` | 26 / 15 | General title sizes. Sankey uses a 14px subtitle unless one is set. |
+| `fonts.sizes.body` / `small` / `axisTick` | 13 / 12 / 13 | Body, small, and tick sizes. A category axis falls back to 12px ticks when 13px would skip or cut a label and the size comes from the default. |
 | `fonts.sizes.metricLabel` / `metricValue` | 11 / 22 | Metric row sizes |
 | `fonts.weights.normal` / `medium` / `semibold` / `bold` | 400 / 500 / 600 / 700 | Weight ladder |
-| `chrome.eyebrow` | 11px, 500, `#06b6d4`, 1.4 line-height | Eyebrow style |
-| `chrome.title` | 26px, 600, `#09090b`, 1.15 line-height | Title style |
-| `chrome.subtitle` | 14px, 400, `#71717a`, 1.45 line-height | Subtitle style |
+| `chrome.eyebrow` | 11px, 500, `#0e7490` (dark `#06b6d4`), 1.4 line-height | Eyebrow style |
+| `chrome.title` | 26px, 700, `#09090b`, 1.15 line-height, `-0.022em` tracking | Title style |
+| `chrome.subtitle` | 15px, 400, `#71717a`, 1.45 line-height | Subtitle style |
 | `chrome.source` / `byline` / `footer` | 12px, 400, `#71717a`, 1.4 line-height | Attribution styles |
-| `chrome.<element>.fontFamily` | Theme `fonts.family` | Font family for one chrome element. Mounts re-lay out once the family finishes loading. |
+| `chrome.<element>.fontFamily` | Theme `fonts.family`; the title adds `"Schibsted Grotesk Variable", "Schibsted Grotesk"` in front while no family is set | Font family for one chrome element. Mounts re-lay out once the family finishes loading. OpenChart never downloads a face; load it on the page. |
 | `chrome.<element>.align` | `'left'` | `'left'`, `'center'` or `'right'` for one chrome element |
 | `chrome.<element>.prefix` | none | Text shown before the element's text (for example `'Source: '`) without changing the authored text; works on every chrome element |
 | `spacing.padding` / `chromeGap` | 20 / 6 | Container padding / gap between chrome elements |
@@ -134,7 +136,7 @@ The named presets are `essay`, `wire`, `broadsheet`, and `terminal`. Omit `theme
 
 The `wire` preset uses 12px axis ticks, meeting the `type.small-axis` diagnostic's editorial target while retaining its compact body text and spacing.
 
-Only authored theme overrides and derived values are stamped inline. Omitted CSS tokens remain overridable by host styles, including `--oc-border-radius`; removing an override restores the host's previous inline value. Export captures live token values.
+Publisher CSS properties are read from the element a chart mounts into and its ancestors, never from the library's own elements. Live mounts write resolved values only as private `--_oc-*` properties, so read them from `layout.theme`. A mount follows attribute changes on its host chain, font loads and, under `darkMode: 'auto'`, the system color scheme; call `refreshTheme()` after other stylesheet changes. An unusable CSS value falls back to the next lower source and is reported as `theme.invalid-override` at `/hostTheme/<name>`. Exports serialize the committed values, so a detached file needs no page CSS. See [Theming tokens](../theming-tokens.md#css-custom-properties).
 
 ---
 
@@ -148,7 +150,7 @@ type DarkMode = "auto" | "force" | "off";
 
 | Value     | Behavior                                                                                 |
 | --------- | ---------------------------------------------------------------------------------------- |
-| `'auto'`  | Checks `window.matchMedia('(prefers-color-scheme: dark)')`. Adapts to system preference. |
+| `'auto'`  | Checks `window.matchMedia('(prefers-color-scheme: dark)')` and restyles as soon as the system preference changes. |
 | `'force'` | Always render in dark mode.                                                              |
 | `'off'`   | Always render in light mode. This is the default.                                        |
 

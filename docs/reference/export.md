@@ -57,6 +57,30 @@ const svg = await chart.export('svg-with-fonts', {
 
 A two-number weight string is an inclusive variable-font range (from 1 through 1000, lower bound first). The export embeds it once with that `font-weight` range and uses it for every covered text weight. A matching single weight takes precedence over a range; among overlapping ranges, the narrowest wins. Equal spans use the first supplied match. Faces are emitted widest first and singles last so CSS uses the same precedence. Invalid weights such as `'bold-ish'` or `'900 100'` fall back to a single weight of 400. Text outside the supplied weights still needs a page font source or produces an `onFontWarning` callback.
 
+The default headline face is Schibsted Grotesk, with Inter Variable then Inter for everything else. OpenChart names these families but never downloads them, so supply their bytes here (or load them on the page) when an export should match the live chart. A missing face falls back to the next family in the stack.
+
+### Export errors
+
+Chart, Sankey, bar list, tile map and geo map exports check the request before drawing and throw `ExportRequestError`, exported from `@opendata-ai/openchart-vanilla`. The React, Vue and Svelte packages don't re-export it, so import it from the vanilla package or compare `error.name` with `'ExportRequestError'`. Its `code` is one of:
+
+- `UNKNOWN_FORMAT`: the mount can't encode that format.
+- `NOT_READY`: nothing is rendered yet, or the instance was destroyed.
+- `UNRESOLVED_PAINT`: a color in the spec or in an explicit export `theme` names a page variable with no fallback, or `currentColor`. A standalone file has no page CSS. `error.unresolved` lists each field as `{ path, expression }`, where `path` is a JSON Pointer such as `/labels/color`.
+
+```js
+import { ExportRequestError } from '@opendata-ai/openchart-vanilla';
+
+try {
+  const svg = chart.export('svg');
+} catch (error) {
+  if (error instanceof ExportRequestError && error.code === 'UNRESOLVED_PAINT') {
+    console.warn(error.unresolved.map((field) => field.path));
+  } else throw error;
+}
+```
+
+Use a concrete color, a fallback such as `var(--brand, #1b7fa3)` or an OpenChart role such as `var(--oc-text)` to clear `UNRESOLVED_PAINT`. Table SVG and PNG export, race GIF export and the static renderers (`renderStaticSVG`, `renderStaticPNG`) throw the same `UNRESOLVED_PAINT` error; their other request errors are plain `Error`s. Encoder failures keep their own types, such as `ExportFormatUnsupportedError` for WebP.
+
 ### Animated GIF export
 
 GIF export captures a chart's entrance animation as a looping (or play-once) image. It's the format to reach for when you need an animated chart to autoplay inline somewhere that blocks iframes, video players, and animated SVG, like a Substack or newsletter article.
