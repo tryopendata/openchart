@@ -682,6 +682,15 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - Final review, vanilla. Documented omitted and empty appearance updates and refused draft comparisons. Deferred consolidation of diagnostic delivery across the five rendering lifecycles. The existing direct text comparison tests cover fallback wording in the adapters. A shared formatter export would extend the public API solely for adapter wiring.
 - The parallel testing work arrived through ea7d542e. Keep it intact and run the final checks on the combined checkout. Its shared token changes kept all entries within the phase 10 limits, including the React first-rejection fix.
 
+- Fix review. All nine corrections in 404f64ba were confirmed. The proposed React regression would require a malformed theme option to reject the spec. The adapter reports those leaves separately, so that input cannot trigger the refusal guard.
+- The combined Linux run passed 17,608 cases, with three expected failures and six skips. The remote sync initially omitted the 28 static browser fixtures. Supplying the original checked-in files restored coverage. On macOS, the nine static and 343 script tests, installed consumers, publication check and build checks passed.
+- Inspected every changed desktop column capture against its previous image. bar-vertical, long-axis-labels, rotated-labels-with-source and simple-columns-flat show the smaller value size where vertical room prevents enlargement. All 33 values are still present. The changed pixels form one cluster per value, including the leader adjustment above October. No other baseline changed in this pass.
+
+- The browser run passed 883 cases outside the screenshot projects with 23 conditional skips. Both performance cases passed on the M1 Mac. The M4 rerun matched all 160 reviewed screenshots. The site passed lint, checks and 3,220 unit tests on Linux. The site build tests ran under heavy paging there, so the M4 rebuilt 198 pages and ran all 1,036 assertions with two workers.
+- The second testing update through 89ed6428 retained the new facet assertions and split migration approvals by rule. It restores remote sync of the tracked PNGs and keeps every horizontal bar value on its own row. In four narrow stacked-bar outputs the two Transport values that previously appeared beside other segments are now hidden. Their marks and data remain available. See the [testing record](../openchart-test-quality.md).
+
+- The joined tree passed 17,649 package tests and nine static checks. All 160 screenshots matched on a second Mac and 62 targeted browser cases passed with three skips. See the [delivery report](delivery-report.md) for the checkpoints, timing comparison, remaining risks and how to try the result.
+
 ## Follow-ups
 
 - If a consumer destroys a mount from a warning handler, the same synchronous batch can still deliver later diagnostics. Stop delivery consistently across the chart, table, flow, graph and map paths before unifying their transaction helpers.
