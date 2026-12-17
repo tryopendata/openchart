@@ -31,16 +31,12 @@ export class ConsumerRunError extends Error {
 export function runConsumer(consumerRoot, fixtureName, { args = [], svelte = false } = {}) {
   const fixturePath = placeFixture(consumerRoot, fixtureName);
   const reportPath = join(consumerRoot, `${fixtureName}.report.json`);
-  // Hooks run last-registered first, so the recorder goes after the Svelte
-  // loader to see compiled components before the loader short-circuits them.
-  const preloads = [...(svelte ? ['svelte-loader.mjs'] : []), 'load-recorder.mjs'].flatMap((file) => [
-    '--import',
-    join(RUNTIME_DIR, file),
-  ]);
+  // Type stripping was opt-in on the earliest supported Node 22 releases.
+  const flags = process.versions.node.startsWith('22.') ? ['--experimental-strip-types'] : [];
   const { NODE_PATH, NODE_OPTIONS, ...env } = process.env;
   const run = spawnSync(
     process.execPath,
-    [...preloads, join(RUNTIME_DIR, 'run-fixture.mjs'), fixturePath, reportPath, JSON.stringify(args)],
+    [...flags, join(RUNTIME_DIR, 'run-fixture.mjs'), fixturePath, reportPath, JSON.stringify({ args, svelte })],
     { cwd: consumerRoot, env, encoding: 'utf8' },
   );
   if (run.error) throw new Error(`Could not start Node for consumer fixture ${fixtureName}`, { cause: run.error });
