@@ -18,17 +18,8 @@ import type {
 import { compileSankey } from '@opendata-ai/openchart-engine';
 import { cancelAnimations } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
-import {
-  exportJPG,
-  exportPNG,
-  exportSVG,
-  exportSVGWithFonts,
-  exportWEBP,
-  type LossyExportOptions,
-  type SVGExportOptions,
-} from './export';
+import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
-import { exportEntranceGIF } from './export-gif-lazy';
 import {
   captureMarkFocus,
   type NavigableMark,
@@ -53,7 +44,7 @@ import { createRenderContext } from './render-context';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import { renderSankeySVG } from './sankey-renderer';
-import { prepareSettledExportTheme } from './theme-style-block';
+import { assertExportRequest, exportSettled } from './settled-export';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
 // ---------------------------------------------------------------------------
@@ -845,9 +836,7 @@ export function createSankey(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     exportOptions?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    if (!svgElement) {
-      throw new Error('Sankey is not rendered yet');
-    }
+    assertExportRequest(format, svgElement);
 
     // Export settled geometry, independent of transient hover and animation.
     // Only the GIF keeps the entrance stamps its frame sampler reads; it drops
@@ -858,30 +847,7 @@ export function createSankey(
       animate ? currentLayout.animation : undefined,
     );
     if (animate) cancelAnimations(terminalSvg);
-    const resolvedOptions = { theme: currentLayout.theme, ...exportOptions };
-    prepareSettledExportTheme(
-      svgElement,
-      terminalSvg,
-      resolvedOptions.theme,
-      !!exportOptions?.theme,
-    );
-
-    switch (format) {
-      case 'svg':
-        return exportSVG(terminalSvg);
-      case 'svg-with-fonts':
-        return exportSVGWithFonts(terminalSvg, resolvedOptions);
-      case 'png':
-        return exportPNG(terminalSvg, resolvedOptions);
-      case 'jpg':
-        return exportJPG(terminalSvg, resolvedOptions);
-      case 'webp':
-        return exportWEBP(terminalSvg, resolvedOptions);
-      case 'gif':
-        return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
-      default:
-        throw new Error(`Unsupported export format: ${format}`);
-    }
+    return exportSettled(format, svgElement, terminalSvg, currentLayout, exportOptions);
   }
 
   function destroy(): void {

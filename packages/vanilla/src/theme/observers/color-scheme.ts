@@ -17,7 +17,10 @@ export function createColorSchemeSignal(view: Window, onChange: () => void): Col
   return {
     update(automaticCount) {
       if (automaticCount > 0 && !list && typeof view.matchMedia === 'function') {
-        list = view.matchMedia(COLOR_SCHEME_QUERY);
+        const query = view.matchMedia(COLOR_SCHEME_QUERY);
+        // Partial media-query shims still support synchronous sampling.
+        if (!query?.addEventListener || !query.removeEventListener) return;
+        list = query;
         list.addEventListener('change', onChange);
       } else if (automaticCount === 0 && list) {
         list.removeEventListener('change', onChange);

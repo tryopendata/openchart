@@ -34,6 +34,11 @@ const raceCSS = readFileSync(
   'utf8',
 );
 // happy-dom does not parse @layer blocks. Feed its CSSOM the actual rules within the layer.
+const tokenCSS = readFileSync(
+  resolve(import.meta.dirname, '../../../../core/src/styles/tokens.css'),
+  'utf8',
+);
+const tokenRules = tokenCSS.slice(tokenCSS.indexOf('{') + 1, tokenCSS.lastIndexOf('}'));
 const raceRules = raceCSS.slice(raceCSS.indexOf('{') + 1, raceCSS.lastIndexOf('}'));
 const spec: RaceSpec = {
   type: 'race',
@@ -196,8 +201,9 @@ describe('race GIF export', () => {
 
   it('embeds the computed value of every raster declaration in race.css', async () => {
     const stylesheet = document.createElement('style');
-    stylesheet.textContent = `${raceRules}
-      .oc-race {
+    stylesheet.textContent = `${tokenRules}
+      ${raceRules}
+      .oc-race-root {
         --oc-gridline: #123456;
         --oc-text-muted: #234567;
         --oc-text: #345678;

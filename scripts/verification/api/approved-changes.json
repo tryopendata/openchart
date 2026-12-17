@@ -5179,6 +5179,10 @@
     {
       "change": "~ declaration vanilla:UpdateOptions b927dd174b24 -> b52437cae3d8",
       "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications."
+    },
+    {
+      "change": "~ declaration engine:prepareRace c6a61e7bf60c -> a673a79c8da4",
+      "reason": "Direct race frames accept the same host palette and mode as layout."
     }
   ]
 }

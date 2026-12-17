@@ -16,6 +16,8 @@ import { estimateTextWidth } from '@opendata-ai/openchart-core';
 
 const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
 const BODY_WEIGHT = 400;
+// A ready promise may settle without its identity or the number of faces changing.
+const faceGenerations = /* @__PURE__ */ new WeakMap<FontFaceSet, number>();
 // Variant and spacing are CSS shaping features. Canvas does not expose
 // font-variant-numeric, so use a text run in the owning document when needed.
 function shapedWidth(doc: Document, text: string, font: string, numeric: string, spacing: number) {
@@ -48,12 +50,15 @@ export function createMeasureText(
   const widths = new Map<string, number>();
   let faces: Promise<FontFaceSet> | undefined;
   let count: number | undefined;
+  let generation: number | undefined;
 
   return (text, size, weight = BODY_WEIGHT, override, numeric, tracking) => {
     const spacing = tracking !== undefined && Number.isFinite(tracking) ? tracking : 0;
     const font = `${weight} ${size}px ${override ?? fontFamily}`;
     const fonts = doc?.fonts;
-    if (faces !== fonts?.ready || count !== fonts?.size) {
+    const current = fonts && faceGenerations.get(fonts);
+    if (generation !== current || faces !== fonts?.ready || count !== fonts?.size) {
+      generation = current;
       widths.clear();
       faces = fonts?.ready;
       count = fonts?.size;
@@ -94,6 +99,8 @@ export function resolveFontFamily(container: HTMLElement): string {
     const style = getComputedStyle(container);
     const custom = style.getPropertyValue('--oc-font-family').trim();
     if (custom) return custom;
+    const effective = style.getPropertyValue('--_oc-font-family').trim();
+    if (effective) return effective;
     const computed = style.fontFamily?.trim();
     if (computed) return computed;
   } catch {
@@ -119,9 +126,12 @@ export function primaryFontName(fontFamily: string): string {
  * The check is made at `weight`, since a family's regular face can be loaded
  * while its bold face is not.
  */
-export function fontsPending(fontFamily: string, weight: number = BODY_WEIGHT): boolean {
-  if (typeof document === 'undefined') return false;
-  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+export function fontsPending(
+  fontFamily: string,
+  weight: number = BODY_WEIGHT,
+  doc: Document | undefined = globalThis.document,
+): boolean {
+  const fonts = doc?.fonts;
   if (!fonts || typeof fonts.check !== 'function') return false;
   const name = primaryFontName(fontFamily);
   if (!name) return false;
@@ -200,16 +210,17 @@ export function scheduleFontReload(
   fontFamily: string | readonly (string | FontRequest)[],
   isAlive: () => boolean,
   onReady: () => void,
+  doc: Document | undefined = globalThis.document,
 ): boolean {
   const requests = (typeof fontFamily === 'string' ? [fontFamily] : fontFamily).map(toRequest);
   const pendingByFace = new Map<string, boolean>();
   const pending = requests.filter(({ family, weight, size }) => {
     const face = `${primaryFontName(family)}|${weight}|${size}`;
-    if (!pendingByFace.has(face)) pendingByFace.set(face, fontsPending(family, weight));
+    if (!pendingByFace.has(face)) pendingByFace.set(face, fontsPending(family, weight, doc));
     return pendingByFace.get(face);
   });
   if (pending.length === 0) return false;
-  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+  const fonts = doc?.fonts;
   if (!fonts) return false;
   const descriptors = pending.map(
     ({ family, weight, size }) => `${weight} ${size}px "${primaryFontName(family)}"`,
@@ -230,7 +241,10 @@ export function scheduleFontReload(
         }
       });
     }
-    if (isAlive()) onReady();
+    if (isAlive()) {
+      faceGenerations.set(fonts, (faceGenerations.get(fonts) ?? 0) + 1);
+      onReady();
+    }
   });
   return true;
 }
@@ -259,6 +273,7 @@ export function createFontWatch(
       families,
       () => isAlive() && current === generation,
       onReady,
+      container.ownerDocument,
     );
     container.dataset.ocFontsState = pending ? 'pending' : 'ready';
   };

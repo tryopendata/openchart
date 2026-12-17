@@ -42,7 +42,10 @@ export function createAncestorTargets(
   function route(records: MutationRecord[], except?: Registration) {
     for (const record of records) {
       const affected = watchers.get(record.target as Element);
-      if (!affected || !isPublisherChange(record)) continue;
+      // Most records here are private writes from the committing mount.
+      // Only parse old style declarations if another subscriber needs them.
+      if (!affected || (except && affected.size === 1 && affected.has(except))) continue;
+      if (!isPublisherChange(record)) continue;
       for (const registration of affected) if (registration !== except) signal(registration);
     }
   }

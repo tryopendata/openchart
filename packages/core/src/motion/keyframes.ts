@@ -116,7 +116,7 @@ export const KEYFRAMES = /* @__PURE__ */ (() =>
       comment:
         'Map feature entrance: fade in while transitioning fill from a neutral base\nto the data-driven color stored in --oc-feature-fill. The target opacity is\n--oc-feature-target-opacity (default 1) so features under a focus dim\nanimate straight to their dimmed rest opacity instead of hitting 1 and then\nsnapping down when the dim is applied post-animation.\nNon-interpolable fills (the url(#pattern) hatch on no-data features) do not\ntransition: the browser holds the neutral and flips to the pattern when the\neased progress passes 50%, so those features fade in rather than\ncross-fade.',
       stops: [
-        { offset: 0, values: { fill: css('var(--oc-secondary)'), opacity: num(0) } },
+        { offset: 0, values: { fill: css('var(--_oc-secondary)'), opacity: num(0) } },
         {
           offset: 1,
           values: {

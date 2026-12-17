@@ -8,10 +8,9 @@
  * counterpart must equal it in both modes.
  */
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { color } from 'd3-color';
 import { describe, expect, it } from 'vitest';
-import { chromeTracking } from '../../layout/chrome-tracking';
 import { adaptTheme } from '../../theme/dark-mode';
 import { DEFAULT_THEME } from '../../theme/defaults';
 import { resolveTheme } from '../../theme/resolve';
@@ -205,7 +204,9 @@ describe('theme role registry', () => {
       ] as const) {
         const expected =
           path.at(-1) === 'letterSpacing'
-            ? chromeTracking(path[1] as 'title' | 'eyebrow', at(theme, path) as number | undefined)
+            ? path[1] === 'title'
+              ? '-0.022em'
+              : '0.08em'
             : `${at(theme, path)}${role.kind === 'length' ? 'px' : ''}`;
         const actual = cssTokenDefault(role.name, mode);
         if (sameValue(actual, expected)) continue;
@@ -259,6 +260,41 @@ describe('theme role registry', () => {
       expect(role.role, role.name).toBe('shared');
       expect(css).not.toContain(`${role.name}:`);
     }
+  });
+
+  it('uses effective variables for live CSS and renderer paint, including generated animation', () => {
+    const inputs = new Set(
+      THEME_ROLES.filter((role) => role.role !== 'motion').map((role) => role.name),
+    );
+    const stale: string[] = [];
+    for (const folder of ['core/src/styles/', 'vanilla/src/']) {
+      const root = new URL(folder, packages);
+      for (const file of readdirSync(root, { recursive: true })) {
+        if (folder.startsWith('core')) {
+          if (!file.endsWith('.css') || ['tokens.css', 'dark.css'].includes(file)) continue;
+        } else {
+          if (!file.endsWith('.ts') || file.includes('__') || file.endsWith('.test.ts')) continue;
+          // Standalone files embed their own variables and have no live CSS.
+          if (
+            [
+              'race/static-svg.ts',
+              'theme-style-block.ts',
+              'settled-export.ts',
+              'static-paint.ts',
+            ].includes(file)
+          )
+            continue;
+        }
+        const body = readFileSync(new URL(file, root), 'utf8').replace(
+          /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm,
+          '',
+        );
+        for (const [, name] of body.matchAll(/var\(\s*(--oc-[\w-]+)/g)) {
+          if (inputs.has(name)) stale.push(`${folder}${file} reads ${name}`);
+        }
+      }
+    }
+    expect(stale).toEqual([]);
   });
 
   it('lists consumers that exist and read the role or its typed leaf', () => {

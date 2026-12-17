@@ -168,7 +168,7 @@ export function renderGeoLabelOverlay(
   group.appendChild(viewport);
   const halo =
     layout.theme.colors.background === 'transparent'
-      ? 'var(--oc-bg, #fff)'
+      ? layout.theme.colors.neutral.surface
       : layout.theme.colors.background;
   for (const leader of overlay.leaders)
     viewport.appendChild(
@@ -246,7 +246,7 @@ export function renderGeoLabelNotes(
 ): void {
   const halo =
     layout.theme.colors.background === 'transparent'
-      ? 'var(--oc-bg, #fff)'
+      ? layout.theme.colors.neutral.surface
       : layout.theme.colors.background;
   const notes = element(
     'g',

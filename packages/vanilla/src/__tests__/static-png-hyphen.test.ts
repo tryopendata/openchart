@@ -200,6 +200,6 @@ it('positions the accent dot beside a right-aligned numeric eyebrow', async () =
   const rightEdge = Number(dot?.getAttribute('cx')) + Number(dot?.getAttribute('r'));
   const eyebrow = outlined.querySelector('.oc-eyebrow');
   const anchor = Number(eyebrow?.getAttribute('x'));
-  const width = createFontMeasure(fonts)(text, 11, 500, 'Inter', 'normal').width;
+  const width = createFontMeasure(fonts)(text, 11, 500, 'Inter', 'normal', 11 * 0.08).width;
   expect(rightEdge).toBeCloseTo(anchor - width - 8, 2);
 });

@@ -5,7 +5,7 @@
  * out of bounds is left out so the next lower theme source supplies it.
  */
 
-import { type DarkMode, encodePointerToken } from '@opendata-ai/openchart-core';
+import { cssTokenDefault, type DarkMode, encodePointerToken } from '@opendata-ai/openchart-core';
 import {
   checkHostDefaults,
   HOST_ROLES,
@@ -68,7 +68,15 @@ export function readHostTheme(host: HTMLElement, mode?: DarkMode): HostSample {
   if (!view) return { hostTheme: {}, darkMode, issues: [] };
 
   const declared = declaredRoles(view.getComputedStyle(host));
-  const requests = declared.map(({ role, raw }) => probesFor(role.kind, raw));
+  const requests = declared.map(({ name, role, raw }) => {
+    const probes = probesFor(role.kind, raw);
+    if (name !== '--oc-title-tracking' && name !== '--oc-eyebrow-tracking') return probes;
+    const size = name.replace('-tracking', '-size');
+    const fontSize =
+      declared.find((entry) => entry.name === size)?.raw ??
+      cssTokenDefault(size, darkMode ? 'dark' : 'light');
+    return probes.map((probe) => ({ ...probe, fontSize }));
+  });
   const computed = resolveInHost(host, view, requests.flat());
 
   const candidates: Record<string, string | number> = {};
@@ -89,6 +97,26 @@ export function readHostTheme(host: HTMLElement, mode?: DarkMode): HostSample {
     });
   });
 
-  const checked = checkHostDefaults(candidates, HOST_PREFIX);
+  let checked = checkHostDefaults(candidates, HOST_PREFIX);
+  // A rejected size may have resolved em against the body font or an out-of-range
+  // size. Only this exceptional case needs a second measurement.
+  for (const role of ['title', 'eyebrow'] as const) {
+    const size = `--oc-${role}-size` as const;
+    const tracking = `--oc-${role}-tracking` as const;
+    const item = declared.find((entry) => entry.name === tracking);
+    if (
+      !item ||
+      checked.value?.[size] !== undefined ||
+      !declared.some((entry) => entry.name === size)
+    )
+      continue;
+    const fontSize = cssTokenDefault(size, darkMode ? 'dark' : 'light');
+    const probes = probesFor('length', item.raw).map((probe) => ({ ...probe, fontSize }));
+    const result = roleValue('length', item.raw, resolveInHost(host, view, probes));
+    if ('value' in result) {
+      candidates[tracking] = result.value;
+      checked = checkHostDefaults(candidates, HOST_PREFIX);
+    }
+  }
   return { hostTheme: checked.value ?? {}, darkMode, issues: [...issues, ...checked.issues] };
 }

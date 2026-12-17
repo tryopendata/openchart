@@ -117,7 +117,10 @@ export interface RaceModel {
   matrix: RaceMatrix;
   timeline: RaceTimeline;
   colorAssignment: RaceColorAssignment;
-  /** Spec-theme light colors for standalone frames. On-screen geometry uses layout.colors. */
+  /**
+   * Colors of the prepared theme scope (theme, hostTheme, darkMode) for standalone frames.
+   * On-screen geometry uses layout.colors.
+   */
   frameColors: string[];
   periodLabels: string[];
   formatValue: (value: number) => string;

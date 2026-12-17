@@ -132,3 +132,28 @@ The table uses KiB. The old build is the phase 4 control. The new build is 0edc3
 | Sankey from react | 211.8 | 220.4 | 3.6 | 217 | 221 |
 | DataTable from react | 199.2 | 207.7 | 3.5 | 205 | 208 |
 | Sankey from vue | 211.5 | 220.0 | 3.7 | 217 | 221 |
+
+## Phase 6 entry sizes
+
+The chart and table now include the document subscription, CSS measurement and transactional updates. The other mounts share font generation tracking and chrome measurement. Static entries gain the signed tracking roles and palette-aware race preparation. Limits increase only on failed imports, based on exact bytes rounded up to the next KiB. The residue, lazy dependency and forbidden import checks stay in place.
+
+| Entry | Previous KiB | Current KiB | Gzip change in KiB | Previous limit | New limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| chartSequence from vanilla/sequence | 635.2 | 636.2 | +0.6 | 690 | unchanged |
+| renderSequenceStepSVG from vanilla/static | 600.0 | 601.1 | +0.5 | 670 | unchanged |
+| renderStaticSVG from vanilla/static | 990.8 | 992.7 | +0.6 | 991 | 993 |
+| renderStaticPNG from vanilla/static-png | 1000.3 | 1002.3 | +0.6 | 1001 | 1003 |
+| createFontMeasure from vanilla/static-png | 4.1 | 4.4 | +0.1 | 4.5 | unchanged |
+| createSankey from vanilla | 217.4 | 220.0 | +0.8 | 218 | 221 |
+| createTable from vanilla | 204.4 | 216.6 | +4.7 | 205 | 217 |
+| createBarList from vanilla | 213.0 | 215.6 | +0.8 | 213 | 216 |
+| createGraph from vanilla | 249.8 | 252.4 | +0.9 | 250 | 253 |
+| createTileMap from vanilla | 273.1 | 275.7 | +0.8 | 274 | 276 |
+| createGeoMap from vanilla | 554.9 | 557.5 | +0.9 | 555 | 558 |
+| createChart from vanilla | 834.3 | 846.9 | +5.0 | 885 | unchanged |
+| Sankey from react | 220.4 | 223.0 | +0.9 | 221 | 224 |
+| DataTable from react | 207.8 | 220.0 | +4.7 | 208 | 220 |
+| Chart from react | 881.7 | 894.3 | +5.1 | 925 | unchanged |
+| Sankey from vue | 220.1 | 222.7 | +0.8 | 221 | 223 |
+| Chart from vue | 881.1 | 893.8 | +5.0 | 925 | unchanged |
+| Chart from svelte | 879.3 | 892.0 | +5.0 | 925 | unchanged |

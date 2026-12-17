@@ -53,6 +53,13 @@ function lengthValue(raw: string, [computed]: readonly (string | undefined)[]): 
   if (raw.includes('%'))
     return { problem: 'uses a percentage, which has no reference size for a theme role' };
   if (computed === undefined) return { problem: 'is not a CSS length' };
+  // Both Chromium and WebKit serialize zero letter spacing as normal.
+  // Keep the keyword itself invalid, including CSS-wide keywords.
+  if (
+    computed === 'normal' &&
+    /^(?:[-+.\d]|(?:calc|min|max|clamp|round|mod|rem|abs|sign|hypot)\()/i.test(raw)
+  )
+    return { value: 0 };
   if (!PIXELS.test(computed)) return { problem: 'did not resolve to pixels' };
   return { value: Number.parseFloat(computed) };
 }

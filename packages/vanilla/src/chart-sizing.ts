@@ -50,6 +50,11 @@ export interface ChartSizer {
   /** Record the rendered size for the self-induced-resize guard. */
   rendered(layout: ChartLayout): void;
   /**
+   * Deliver the warnings and diagnostics of the pass that produced `layout`, once. Earlier
+   * auto-height passes and layouts that are never shown report nothing.
+   */
+  report(layout: ChartLayout): void;
+  /**
    * Whether a ResizeObserver fire should re-render. An echo of our own SVG
    * height at an unchanged width is ignored; any other height change on an
    * auto-height mount un-latches it so the next measure re-derives.
@@ -99,6 +104,7 @@ export function createChartSizer(
   let lastReserved = 0;
   let finalOptions: CompileOptions;
   let restore = () => {};
+  const reports = new WeakMap<ChartLayout, () => void>();
 
   /** Whether `height` is the mount's own output (the last SVG plus its strip). */
   function isOwnHeight(height: number): boolean {
@@ -175,15 +181,20 @@ export function createChartSizer(
     options: Omit<CompileOptions, 'width' | 'height'>,
     compileSpec: ChartCompiler,
   ): ChartLayout {
-    const compileOpts: CompileOptions = { width, height, ...options };
+    const pass = recordSinks(options);
+    const compileOpts: CompileOptions = { width, height, ...options, ...pass.sinks };
     finalOptions = compileOpts;
+    let layout: ChartLayout;
     try {
-      if (isLayerSpec(candidate)) return compileLayer(candidate, compileOpts);
-      return compileSpec(candidate, compileOpts);
+      layout = isLayerSpec(candidate)
+        ? compileLayer(candidate, compileOpts)
+        : compileSpec(candidate, compileOpts);
     } catch (error) {
       restore();
       throw error;
     }
+    reports.set(layout, pass.replay);
+    return layout;
   }
 
   function compile(
@@ -250,15 +261,43 @@ export function createChartSizer(
     return true;
   }
 
+  function report(layout: ChartLayout): void {
+    const replay = reports.get(layout);
+    reports.delete(layout);
+    replay?.();
+  }
+
   return {
     dimensions,
     compile,
     rendered,
+    report,
     shouldResize,
     get options() {
       return finalOptions;
     },
     restore: () => restore(),
+  };
+}
+
+type Sinks = Pick<CompileOptions, 'onWarn' | 'onDiagnostic'>;
+
+/**
+ * Hold one compile pass's warnings until its layout is shown. A sink the caller did not
+ * supply stays absent, so the engine's own fallback (structured, then string) is unchanged.
+ */
+function recordSinks(options: Sinks): { sinks: Sinks; replay: () => void } {
+  const calls: Array<() => void> = [];
+  const { onWarn, onDiagnostic } = options;
+  const sinks: Sinks = {};
+  if (typeof onWarn === 'function') sinks.onWarn = (message) => calls.push(() => onWarn(message));
+  if (typeof onDiagnostic === 'function')
+    sinks.onDiagnostic = (diagnostic) => calls.push(() => onDiagnostic(diagnostic));
+  return {
+    sinks,
+    replay: () => {
+      for (const call of calls) call();
+    },
   };
 }
 

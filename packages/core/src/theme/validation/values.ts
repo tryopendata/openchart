@@ -90,7 +90,8 @@ export function concreteColorProblem(value: unknown, opaque = false): string | u
   const unsafe = unsafeCss(value);
   if (unsafe) return unsafe;
   const parsed = /\bvar\s*\(/i.test(value) ? null : color(value);
-  if (!parsed || !parsed.displayable()) return 'is not a concrete sRGB color';
+  if (!parsed || (parsed.opacity !== 0 && !parsed.displayable()))
+    return 'is not a concrete sRGB color';
   if (opaque && parsed.opacity < 1) return 'must be opaque';
   return undefined;
 }

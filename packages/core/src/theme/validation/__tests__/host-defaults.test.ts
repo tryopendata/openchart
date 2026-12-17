@@ -95,6 +95,13 @@ describe('host snapshot structure', () => {
     expect(checkHostDefaults({ '--oc-unknown': '#000' }, '/hostTheme').value).toEqual({});
   });
 
+  it('allows a transparent stroke while keeping the reference surface opaque', () => {
+    const clear = { '--oc-gridline': 'rgba(0, 0, 0, 0)', '--oc-axis': 'transparent' };
+    const result = checkHostDefaults({ ...clear, '--oc-bg': 'transparent' }, '/hostTheme');
+    expect(result.value).toEqual(clear);
+    expect(result.issues.map((issue) => issue.path)).toEqual(['/hostTheme/--oc-bg']);
+  });
+
   it('rejects unknown names and prototype keys without throwing', () => {
     const input = JSON.parse(
       '{"__proto__": "#000", "--oc-txt": "#111", "--oc-text": "#222", "--oc-title-size": 0}',

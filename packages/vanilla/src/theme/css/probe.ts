@@ -12,6 +12,8 @@ export type ProbeProperty = 'color' | 'font-weight' | 'letter-spacing';
 export interface ProbeRequest {
   readonly property: ProbeProperty;
   readonly value: string;
+  /** Resolve em tracking against the role size, itself relative to the publisher. */
+  readonly fontSize?: string;
 }
 
 /**
@@ -52,9 +54,10 @@ export function resolveInHost(
   frame.setAttribute('aria-hidden', 'true');
   frame.style.setProperty('display', 'none', 'important');
   pinContext(frame, context);
-  const cells = requests.map(({ property, value }) => {
+  const cells = requests.map(({ property, value, fontSize }) => {
     const cell = doc.createElement('span');
     pinContext(cell, context, property);
+    if (fontSize) cell.style.setProperty('font-size', fontSize, 'important');
     cell.style.setProperty(property, value, 'important');
     frame.append(cell);
     // An unparsable declaration is dropped, so the property would show the inherited value.

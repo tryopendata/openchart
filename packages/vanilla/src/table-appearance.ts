@@ -110,20 +110,6 @@ export function appearanceCompileOptions(
   };
 }
 
-/** Whether two samples would compile to the same table: mode, roles and issues. */
-export function sameHostSample(a: HostSample, b: HostSample): boolean {
-  if (a.darkMode !== b.darkMode) return false;
-  const roles = Object.keys(a.hostTheme) as (keyof HostSample['hostTheme'])[];
-  if (roles.length !== Object.keys(b.hostTheme).length) return false;
-  if (roles.some((role) => a.hostTheme[role] !== b.hostTheme[role])) return false;
-  return (
-    a.issues.length === b.issues.length &&
-    a.issues.every(
-      (issue, i) => issue.path === b.issues[i]?.path && issue.message === b.issues[i]?.message,
-    )
-  );
-}
-
 /**
  * The candidate's own theme, without trusting its shape before validation.
  * `measurementTheme` checks the theme itself and drops malformed leaves.
