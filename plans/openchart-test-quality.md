@@ -348,4 +348,6 @@ Synced v10 through 22fb2437, including its exact design approvals and publisher 
 
 The separate test-file type scan against 22fb2437 caught a TableState import from the wrong package and two contextual spread errors after sharing the React fixture. Fixed the import and constrained the helper to objects. All 97 affected cases passed. The six-package comparison has 975 diagnostics against 1,082 upstream, with no new messages found on added lines. Package typechecks exclude these test files.
 
+The integrated Vitest run identified two mismatches. Restored v10’s literal named ramp expectation because cef097c7 protects authored edge colors. Kept full CSS token names in the shared property writer so the role registry can find both spacing consumers. All 888 output checks and 55 focused tests passed.
+
 ## Follow-ups

@@ -94,7 +94,7 @@ describe('default sequential ramp consumers', () => {
       'rgb(0, 51, 68)',
     ]);
   });
-  it('uses the named ramp and adjusts its faint end for graph edge contrast', () => {
+  it('uses the named ramp for graph edges', () => {
     const theme = resolveTheme(config);
     const edges = [
       { source: 'a', target: 'b', value: 0 },
@@ -102,7 +102,7 @@ describe('default sequential ramp consumers', () => {
     ];
     const encoding: GraphEncoding = { edgeColor: { field: 'value', type: 'quantitative' } };
     expect(resolveEdgeVisuals(edges, encoding, theme).map((edge) => edge.stroke)).toEqual([
-      'rgb(140, 151, 151)',
+      'rgb(238, 255, 255)',
       'rgb(0, 51, 68)',
     ]);
   });

@@ -44,9 +44,9 @@ export function stampThemeProperties(
 
   // Live renderers read private properties. Standalone maps serialize only
   // authored properties, in the same order as their live counterparts.
-  function token(name: string, value: string, includeInStatic: boolean) {
-    if (kind !== 'static') next.set(`--_oc-${name}`, value);
-    else if (includeInStatic) next.set(`--oc-${name}`, value);
+  function token(name: `--oc-${string}`, value: string, includeInStatic: boolean) {
+    if (kind !== 'static') next.set(`--_oc-${name.slice(5)}`, value);
+    else if (includeInStatic) next.set(name, value);
   }
 
   function heading(role: 'title' | 'subtitle' | 'source' | 'eyebrow') {
@@ -54,58 +54,58 @@ export function stampThemeProperties(
     const fontSize =
       role === 'eyebrow' ? undefined : authored?.fonts?.sizes?.[role === 'source' ? 'small' : role];
     token(
-      `${role}-size`,
+      `--oc-${role}-size`,
       `${chrome[role].fontSize}px`,
       custom?.fontSize !== undefined || fontSize !== undefined,
     );
-    token(`${role}-weight`, String(chrome[role].fontWeight), custom?.fontWeight !== undefined);
+    token(`--oc-${role}-weight`, String(chrome[role].fontWeight), custom?.fontWeight !== undefined);
   }
 
-  token('font-family', fonts.family, authored?.fonts?.family !== undefined);
-  token('font-mono', fonts.mono, authored?.fonts?.mono !== undefined);
+  token('--oc-font-family', fonts.family, authored?.fonts?.family !== undefined);
+  token('--oc-font-mono', fonts.mono, authored?.fonts?.mono !== undefined);
   heading('title');
   heading('subtitle');
   heading('source');
-  token('body-size', `${fonts.sizes.body}px`, authored?.fonts?.sizes?.body !== undefined);
+  token('--oc-body-size', `${fonts.sizes.body}px`, authored?.fonts?.sizes?.body !== undefined);
   token(
-    'endpoint-label-size',
+    '--oc-endpoint-label-size',
     `${fonts.sizes.endpointLabel}px`,
     authored?.fonts?.sizes?.endpointLabel !== undefined,
   );
   token(
-    'endpoint-value-size',
+    '--oc-endpoint-value-size',
     `${fonts.sizes.endpointValue}px`,
     authored?.fonts?.sizes?.endpointValue !== undefined,
   );
   token(
-    'endpoint-entry-gap',
+    '--oc-endpoint-entry-gap',
     `${spacing.endpointEntryGap}px`,
     authored?.spacing?.endpointEntryGap !== undefined,
   );
   token(
-    'endpoint-value-gap',
+    '--oc-endpoint-value-gap',
     `${spacing.endpointValueGap}px`,
     authored?.spacing?.endpointValueGap !== undefined,
   );
   token(
-    'endpoint-column-gap',
+    '--oc-endpoint-column-gap',
     `${spacing.endpointColumnGap}px`,
     authored?.spacing?.endpointColumnGap !== undefined,
   );
   heading('eyebrow');
-  token('bg', resolvedSurface(theme), colorAuthored('background'));
-  token('text', colors.text, colorAuthored('text'));
-  token('text-muted', colors.axis, colorAuthored('axis'));
-  token('text-secondary', n.secondary, neutralAuthored);
-  token('text-faint', n.faint, neutralAuthored);
+  token('--oc-bg', resolvedSurface(theme), colorAuthored('background'));
+  token('--oc-text', colors.text, colorAuthored('text'));
+  token('--oc-text-muted', colors.axis, colorAuthored('axis'));
+  token('--oc-text-secondary', n.secondary, neutralAuthored);
+  token('--oc-text-faint', n.faint, neutralAuthored);
   const tableGrid = kind === 'table' && colorAuthored('gridline');
-  token('border', tableGrid ? colors.gridline : n.border, neutralAuthored);
+  token('--oc-border', tableGrid ? colors.gridline : n.border, neutralAuthored);
   for (const level of [100, 200, 300, 400, 600, 800] as const) {
-    token(`gray-${level}`, n[level], neutralAuthored);
+    token(`--oc-gray-${level}`, n[level], neutralAuthored);
   }
-  token('gridline', colors.gridline, colorAuthored('gridline'));
-  token('axis', colors.hairline, colorAuthored('hairline'));
-  token('border-radius', `${theme.borderRadius}px`, authored?.borderRadius !== undefined);
+  token('--oc-gridline', colors.gridline, colorAuthored('gridline'));
+  token('--oc-axis', colors.hairline, colorAuthored('hairline'));
+  token('--oc-border-radius', `${theme.borderRadius}px`, authored?.borderRadius !== undefined);
 
   // Only standalone maps derive the UI accent from the first data color.
   if (kind === 'static' && paletteAuthored) {
@@ -113,10 +113,10 @@ export function stampThemeProperties(
     next.set('--oc-accent', accent);
     next.set('--oc-accent-strong', adaptForLightLineStroke(accent));
   }
-  token('positive', colors.positive, colorAuthored('positive'));
-  token('negative', colors.negative, colorAuthored('negative'));
-  token('space-2', `${spacing.chromeGap * 2}px`, authored?.spacing?.chromeGap !== undefined);
-  token('space-4', `${spacing.padding}px`, authored?.spacing?.padding !== undefined);
+  token('--oc-positive', colors.positive, colorAuthored('positive'));
+  token('--oc-negative', colors.negative, colorAuthored('negative'));
+  token('--oc-space-2', `${spacing.chromeGap * 2}px`, authored?.spacing?.chromeGap !== undefined);
+  token('--oc-space-4', `${spacing.padding}px`, authored?.spacing?.padding !== undefined);
   for (const key of [
     'annotationLabel',
     'annotationMuted',
@@ -135,7 +135,7 @@ export function stampThemeProperties(
     if (value === undefined) continue;
     const name = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
     const derived = key === 'annotationMarkerFill' || key === 'annotationPlate';
-    token(name, value, colorAuthored(key) || (derived && neutralAuthored));
+    token(`--oc-${name}`, value, colorAuthored(key) || (derived && neutralAuthored));
   }
   if (kind !== 'static') {
     next.set('--_oc-title-tracking', chromeTracking('title', chrome.title.letterSpacing));
