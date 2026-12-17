@@ -8,7 +8,7 @@
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { TableInstance, TableMountOptions, TableState } from '@opendata-ai/openchart-vanilla';
-import { type Ref, ref, type ShallowRef, shallowRef } from 'vue';
+import { type Ref, ref, type ShallowRef, shallowRef, watch } from 'vue';
 import { useMountAppearance } from '../binding/appearance';
 import { diagnosticCallbacks } from '../binding/diagnostics';
 import { tableFamily } from '../binding/table-family';
@@ -30,8 +30,8 @@ export interface UseTableReturn {
  * mounts automatically and follows the spec ref: replacing its value, or `triggerRef` after
  * an in-place edit, updates the table. A reactive `options` object is followed too: theme
  * and dark mode restyle in place (composed with the nearest VizThemeProvider), and the other
- * creation options recreate the table. `externalState` and `selectedElement` seed a new
- * table only.
+ * creation options recreate the table. `externalState` and `selectedElement` apply in
+ * place, keeping the reader's focused cell, and seed any replacement table.
  */
 export function useTable(spec: Ref<TableSpec>, options?: TableMountOptions): UseTableReturn {
   const containerRef = ref<HTMLDivElement | null>(null);
@@ -43,10 +43,22 @@ export function useTable(spec: Ref<TableSpec>, options?: TableMountOptions): Use
   });
   const appearance = useMountAppearance(() => options ?? {});
 
-  const family = tableFamily(containerRef, () => ({
-    externalState: options?.externalState,
-    selectedElement: options?.selectedElement,
-  }));
+  // A copy, read as a new table starts: the table keeps the object it is given.
+  function controlledState() {
+    const external = options?.externalState;
+    return (
+      external && {
+        sort: external.sort ?? null,
+        search: external.search ?? '',
+        page: external.page ?? 0,
+      }
+    );
+  }
+
+  const family = tableFamily(containerRef, () => {
+    const externalState = controlledState();
+    return externalState ? { externalState } : {};
+  });
 
   useMountBinding(family, {
     container: containerRef,
@@ -60,6 +72,7 @@ export function useTable(spec: Ref<TableSpec>, options?: TableMountOptions): Use
         interaction: options?.interaction,
         selectionColor: options?.selectionColor,
       },
+      cues: { selectedElement: options?.selectedElement },
       callbacks: {
         ...diagnosticCallbacks(options ?? {}),
         onRowClick: options?.onRowClick,
@@ -79,6 +92,26 @@ export function useTable(spec: Ref<TableSpec>, options?: TableMountOptions): Use
       table.value = null;
     },
   });
+
+  // Controlled reader state applies in place, keeping the focused cell. Reading each field
+  // follows edits made inside a reactive state object as well as a replaced one, and the
+  // content key skips a replacement that holds the same state.
+  watch(
+    () => {
+      const next = controlledState();
+      return (
+        next && JSON.stringify([next.sort?.column, next.sort?.direction, next.search, next.page])
+      );
+    },
+    (key) => {
+      const instance = table.value;
+      const next = controlledState();
+      if (!instance || !key || !next) return;
+      instance.setState(next);
+      // setState is not a reader action, so onStateChange does not report it.
+      state.value = instance.getState();
+    },
+  );
 
   return {
     containerRef,

@@ -4,9 +4,16 @@
  * edit, and a structural option changed together with an invalid spec. Each reaches Vue's
  * error handler once and leaves the last accepted view drawn; a valid retry applies.
  */
-import type { BarListSpec, ChartSpec, GraphSpec, VizSpec } from '@opendata-ai/openchart-core';
+import type {
+  BarListSpec,
+  ChartSpec,
+  GraphSpec,
+  ThemeConfig,
+  VizSpec,
+} from '@opendata-ai/openchart-core';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
+import { defineComponent, h, reactive } from 'vue';
 import fixtures from '../../../../scripts/verification/inputs.json';
 import { Chart } from '../Chart';
 import { Graph } from '../Graph';
@@ -115,6 +122,117 @@ describe('Visualization family switches', () => {
     expect(errors).toHaveLength(1);
     expect((errors[0] as Error).message).toContain('/chrome/subtitel');
     expect(view.element.innerHTML).toBe(drawn);
+    view.unmount();
+  });
+});
+
+const column = (title: string) => corpusSpec<ChartSpec>('comparison/bar-basic', title);
+
+/**
+ * A column chart draft carrying data a JSON round trip can't hold: a bigint column and a
+ * row that refers to itself. Its x type is misspelled until the test repairs it in place.
+ */
+function exoticColumns(title: string) {
+  const spec = column(title) as ChartSpec & { encoding: { x: { type: string } } };
+  const rows = (spec.data as Array<Record<string, unknown>>).map((row, i) => ({
+    ...row,
+    id: BigInt(i),
+  }));
+  const meta: Record<string, unknown> = { note: 'self' };
+  meta.self = meta;
+  rows[0]!.meta = meta;
+  spec.data = rows;
+  spec.encoding.x.type = 'nominl';
+  return spec;
+}
+
+/** The drawn figure: which family, its title and the title's drawn size. */
+function figure(root: Element) {
+  const title = root.querySelector<SVGElement>('.oc-title');
+  return {
+    bars: root.querySelector('.oc-barlist') !== null,
+    chart: root.querySelector('svg.oc-chart') !== null,
+    title: title?.textContent ?? null,
+    size: title?.style.fontSize ?? null,
+  };
+}
+
+const titleSize = (title: number): ThemeConfig => ({ fonts: { sizes: { title } } });
+
+describe('Visualization refused switches with reactive inputs', () => {
+  function mountReactive() {
+    const errors: unknown[] = [];
+    const state = reactive<{ spec: VizSpec; theme: ThemeConfig }>({
+      spec: barList('Bars'),
+      theme: titleSize(30),
+    });
+    const Host = defineComponent({
+      setup: () => () => h(Visualization, { spec: state.spec, theme: state.theme }),
+    });
+    const view = mount(Host, {
+      attachTo: document.body,
+      global: { config: { errorHandler: (error) => errors.push(error) } },
+    });
+    return { state, view, errors };
+  }
+
+  it('keeps the accepted theme through a combined refusal, restyles alone, then retries an in-place repair', async () => {
+    const { state, view, errors } = mountReactive();
+    await flushPromises();
+    const bars = { bars: true, chart: false, title: 'Bars', size: '30px' };
+    expect(figure(view.element)).toEqual(bars);
+
+    // A refused switch and a new theme in one flush: neither reaches the bar list.
+    state.spec = exoticColumns('Columns') as unknown as VizSpec;
+    state.theme = titleSize(40);
+    await flushPromises();
+    expect(errors).toHaveLength(1);
+    expect((errors[0] as Error).message).toContain('/encoding/x/type');
+    expect(figure(view.element)).toEqual(bars);
+
+    // A restyle made after the refusal applies, and the unchanged draft is not reported again.
+    state.theme = titleSize(44);
+    await flushPromises();
+    expect(errors).toHaveLength(1);
+    expect(figure(view.element)).toEqual({ ...bars, size: '44px' });
+
+    // An in-place edit that leaves the draft invalid is checked and reported again.
+    (state.spec as unknown as { chrome: { title: string } }).chrome.title = 'Columns, again';
+    await flushPromises();
+    expect(errors).toHaveLength(2);
+    expect(figure(view.element)).toEqual({ ...bars, size: '44px' });
+
+    // Repairing the nested field in place retries the switch, which now succeeds.
+    (state.spec as unknown as { encoding: { x: { type: string } } }).encoding.x.type =
+      'quantitative';
+    await flushPromises();
+    expect(errors).toHaveLength(2);
+    expect(figure(view.element)).toEqual({
+      bars: false,
+      chart: true,
+      title: 'Columns, again',
+      size: '44px',
+    });
+    view.unmount();
+  });
+
+  it('forwards in-place edits and restyles to a child of the same family', async () => {
+    const { state, view, errors } = mountReactive();
+    await flushPromises();
+
+    (state.spec as unknown as { chrome: { title: string } }).chrome.title = 'Bars, retitled';
+    await flushPromises();
+    expect(figure(view.element)).toEqual({
+      bars: true,
+      chart: false,
+      title: 'Bars, retitled',
+      size: '30px',
+    });
+
+    state.theme.fonts!.sizes!.title = 36;
+    await flushPromises();
+    expect(figure(view.element).size).toBe('36px');
+    expect(errors).toEqual([]);
     view.unmount();
   });
 });
