@@ -49,7 +49,7 @@ export function createMeasureText(
   let faces: Promise<FontFaceSet> | undefined;
   let count: number | undefined;
 
-  return (text, size, weight = BODY_WEIGHT, override, numeric = 'normal', tracking) => {
+  return (text, size, weight = BODY_WEIGHT, override, numeric, tracking) => {
     const spacing = tracking !== undefined && Number.isFinite(tracking) ? tracking : 0;
     const font = `${weight} ${size}px ${override ?? fontFamily}`;
     const fonts = doc?.fonts;
@@ -61,8 +61,8 @@ export function createMeasureText(
     const key = JSON.stringify([font, numeric, spacing, text]);
     let width = widths.get(key);
     if (width === undefined) {
-      if (doc && (spacing || (numeric === 'tabular-nums' && /\d/.test(text)))) {
-        width = shapedWidth(doc, text, font, numeric, spacing);
+      if (doc && (spacing || (numeric !== undefined && /\d/.test(text)))) {
+        width = shapedWidth(doc, text, font, numeric ?? 'normal', spacing);
       }
       if (width === undefined) {
         if (ctx === undefined) ctx = doc?.createElement('canvas').getContext('2d') ?? null;

@@ -4,8 +4,8 @@
    * --------------------------------------------------------------------------- */
 
   .oc-table-wrapper {
-    font-family: var(--oc-font-family);
-    color: var(--oc-text);
+    font-family: var(--_oc-font-family);
+    color: var(--_oc-text);
 
     & > .oc-chrome {
       margin-bottom: 16px;
@@ -31,7 +31,7 @@
       padding: 12px 16px;
       line-height: 24px;
       text-align: left;
-      border-bottom: 1px solid var(--oc-border);
+      border-bottom: 1px solid var(--_oc-border);
       /* Column widths from the engine already sum to the container width;
          without border-box the padding pushes each cell wider than its
          computed width and auto layout rescales the whole row. */
@@ -43,7 +43,7 @@
       font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--oc-text-muted);
+      color: var(--_oc-text-muted);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
@@ -66,7 +66,7 @@
     }
 
     & th:focus {
-      outline: 2px solid var(--oc-focus);
+      outline: 2px solid var(--_oc-focus);
       outline-offset: -2px;
     }
 
@@ -77,26 +77,26 @@
 
   .oc-table-title {
     margin-bottom: 4px;
-    font-size: var(--oc-title-computed-size, var(--oc-title-size));
-    font-weight: var(--oc-title-computed-weight, var(--oc-title-weight));
-    color: var(--oc-title-computed-color, var(--oc-text));
+    font-size: var(--oc-title-computed-size, var(--_oc-title-size));
+    font-weight: var(--oc-title-computed-weight, var(--_oc-title-weight));
+    color: var(--oc-title-computed-color, var(--_oc-text));
   }
 
   .oc-table-subtitle {
     margin-bottom: 8px;
-    font-size: var(--oc-subtitle-computed-size, var(--oc-subtitle-size));
-    font-weight: var(--oc-subtitle-computed-weight, var(--oc-subtitle-weight));
-    color: var(--oc-subtitle-computed-color, var(--oc-text-secondary));
+    font-size: var(--oc-subtitle-computed-size, var(--_oc-subtitle-size));
+    font-weight: var(--oc-subtitle-computed-weight, var(--_oc-subtitle-weight));
+    color: var(--oc-subtitle-computed-color, var(--_oc-text-secondary));
   }
 
   .oc-table-source {
-    font-size: var(--oc-source-computed-size, var(--oc-source-size));
-    color: var(--oc-source-computed-color, var(--oc-text-muted));
+    font-size: var(--oc-source-computed-size, var(--_oc-source-size));
+    color: var(--oc-source-computed-color, var(--_oc-text-muted));
   }
 
   .oc-table-footer-text {
-    font-size: var(--oc-footer-computed-size, var(--oc-source-size));
-    color: var(--oc-footer-computed-color, var(--oc-text-muted));
+    font-size: var(--oc-footer-computed-size, var(--_oc-source-size));
+    color: var(--oc-footer-computed-color, var(--_oc-text-muted));
   }
 
   .oc-table-scroll {
@@ -113,7 +113,7 @@
       position: sticky;
       left: 0;
       z-index: 1;
-      background: var(--oc-bg);
+      background: var(--_oc-bg);
     }
   }
 
@@ -147,12 +147,12 @@
     }
 
     &::before {
-      border-bottom: 4.5px solid var(--oc-text-secondary);
+      border-bottom: 4.5px solid var(--_oc-text-secondary);
       opacity: 0.35;
     }
 
     &::after {
-      border-top: 4.5px solid var(--oc-text-secondary);
+      border-top: 4.5px solid var(--_oc-text-secondary);
       opacity: 0.35;
     }
 
@@ -165,7 +165,7 @@
   th[aria-sort="ascending"] .oc-table-sort-btn {
     &::before {
       opacity: 1;
-      border-bottom-color: var(--oc-text);
+      border-bottom-color: var(--_oc-text);
     }
 
     &::after {
@@ -176,7 +176,7 @@
   th[aria-sort="descending"] .oc-table-sort-btn {
     &::after {
       opacity: 1;
-      border-top-color: var(--oc-text);
+      border-top-color: var(--_oc-text);
     }
 
     &::before {
@@ -195,27 +195,27 @@
   .oc-table-search input,
   .oc-series-search-input {
     width: 100%;
-    border: 1px solid var(--oc-border);
-    border-radius: var(--oc-radius-md);
+    border: 1px solid var(--_oc-border);
+    border-radius: var(--_oc-radius-md);
     font-size: 13px;
     font-family: inherit;
     background: transparent;
-    color: var(--oc-text);
+    color: var(--_oc-text);
     box-sizing: border-box;
     transition: border-color 0.15s;
   }
 
   .oc-table-search input::placeholder,
   .oc-series-search-input::placeholder {
-    color: var(--oc-text-muted);
+    color: var(--_oc-text-muted);
     font-size: 13px;
   }
 
   .oc-table-search input:focus,
   .oc-series-search-input:focus {
     outline: none;
-    border-color: var(--oc-focus);
-    box-shadow: 0 0 0 3px var(--oc-focus-ring);
+    border-color: var(--_oc-focus);
+    box-shadow: 0 0 0 3px var(--_oc-focus-ring);
   }
 
   .oc-table-search {
@@ -236,14 +236,14 @@
     justify-content: space-between;
     padding: 12px 0 4px;
     font-size: 13px;
-    color: var(--oc-text-secondary);
+    color: var(--_oc-text-secondary);
 
     & button {
       padding: 6px 14px;
-      border: 1px solid var(--oc-border);
-      border-radius: var(--oc-radius-md);
+      border: 1px solid var(--_oc-border);
+      border-radius: var(--_oc-radius-md);
       background: transparent;
-      color: var(--oc-text);
+      color: var(--_oc-text);
       cursor: pointer;
       font-size: 13px;
       font-family: inherit;
@@ -257,12 +257,12 @@
       }
 
       &:hover:not(:disabled) {
-        background: var(--oc-hover-bg);
-        border-color: var(--oc-axis);
+        background: var(--_oc-hover-bg);
+        border-color: var(--_oc-axis);
       }
 
       &:focus-visible {
-        outline: 2px solid var(--oc-focus);
+        outline: 2px solid var(--_oc-focus);
         outline-offset: 1px;
       }
     }
@@ -290,7 +290,7 @@
     top: 8px;
     left: 0;
     bottom: 8px;
-    border-radius: var(--oc-radius-sm);
+    border-radius: var(--_oc-radius-sm);
     opacity: 0.18;
     pointer-events: none;
   }
@@ -334,7 +334,7 @@
     justify-content: space-between;
     font-size: 11px;
     line-height: 1;
-    color: var(--oc-text-secondary);
+    color: var(--_oc-text-secondary);
   }
 
   /* ---------------------------------------------------------------------------
@@ -363,9 +363,9 @@
     justify-content: center;
     box-sizing: border-box;
     overflow: hidden;
-    background: var(--oc-gray-100);
-    border: 1px solid var(--oc-gridline);
-    color: var(--oc-text-secondary);
+    background: var(--_oc-gray-100);
+    border: 1px solid var(--_oc-gridline);
+    color: var(--_oc-text-secondary);
     font-size: 10px;
     line-height: 1;
     text-align: center;
@@ -421,7 +421,7 @@
    * --------------------------------------------------------------------------- */
 
   .oc-table--striped tbody tr:nth-child(even) {
-    background: color-mix(in srgb, var(--oc-text) 3%, transparent);
+    background: color-mix(in srgb, var(--_oc-text) 3%, transparent);
   }
 
   /* ---------------------------------------------------------------------------
@@ -433,7 +433,7 @@
     align-items: baseline;
     gap: 4px;
     padding: 2px 8px;
-    border-radius: var(--oc-radius-md);
+    border-radius: var(--_oc-radius-md);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     line-height: 16px;
@@ -445,18 +445,18 @@
   }
 
   .oc-table-delta--positive {
-    color: var(--oc-positive);
-    background: var(--oc-positive-tint);
+    color: var(--_oc-positive);
+    background: var(--_oc-positive-tint);
   }
 
   .oc-table-delta--negative {
-    color: var(--oc-negative);
-    background: var(--oc-negative-tint);
+    color: var(--_oc-negative);
+    background: var(--_oc-negative-tint);
   }
 
   .oc-table-delta--neutral {
-    color: var(--oc-text-muted);
-    background: color-mix(in srgb, var(--oc-text) 6%, transparent);
+    color: var(--_oc-text-muted);
+    background: color-mix(in srgb, var(--_oc-text) 6%, transparent);
   }
 
   /* Category chips: the engine supplies the tint, ink and dot color inline. */
@@ -465,7 +465,7 @@
     align-items: center;
     gap: 6px;
     padding: 2px 8px;
-    border-radius: var(--oc-radius-full);
+    border-radius: var(--_oc-radius-full);
     font-size: 12px;
     font-weight: 500;
     line-height: 16px;
@@ -492,13 +492,13 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
-    background: var(--oc-bg);
+    background: var(--_oc-bg);
 
     & td {
       overflow-wrap: anywhere;
       font-weight: 600;
       border-bottom: none;
-      border-top: 1px solid var(--oc-border);
+      border-top: 1px solid var(--_oc-border);
     }
   }
 
@@ -556,7 +556,7 @@
       gap: 2px 12px;
       align-items: baseline;
       padding: 10px 12px;
-      border-bottom: 1px solid var(--oc-border);
+      border-bottom: 1px solid var(--_oc-border);
     }
 
     /* Keep one full-width rule with the sticky totals footer. */
@@ -566,7 +566,7 @@
 
     & tfoot.oc-table-total {
       & tr {
-        border-top: 1px solid var(--oc-border);
+        border-top: 1px solid var(--_oc-border);
       }
 
       & td {
@@ -605,7 +605,7 @@
       font-weight: 500;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--oc-text-muted);
+      color: var(--_oc-text-muted);
       text-align: left;
     }
 
@@ -645,7 +645,7 @@
     }
 
     & tr:hover {
-      background: var(--oc-hover-bg);
+      background: var(--_oc-hover-bg);
     }
   }
 
@@ -654,7 +654,7 @@
    * --------------------------------------------------------------------------- */
 
   .oc-table-cell-focus {
-    outline: 2px solid var(--oc-focus);
+    outline: 2px solid var(--_oc-focus);
     outline-offset: -2px;
   }
 
@@ -665,7 +665,7 @@
   .oc-table-empty {
     padding: 32px 16px;
     text-align: center;
-    color: var(--oc-text-secondary);
+    color: var(--_oc-text-secondary);
     font-size: 14px;
     font-style: italic;
   }
@@ -721,7 +721,7 @@
     }
     & dt {
       margin-top: 8px;
-      color: var(--oc-text-secondary);
+      color: var(--_oc-text-secondary);
     }
     & dd {
       margin: 4px 0 0;

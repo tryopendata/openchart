@@ -127,7 +127,12 @@ it('annotation tokens preserve both legacy modes and authored pairs', () => {
 it('emits every registered dark token in the generated stylesheet', () => {
   const css = readFileSync(new URL('../dark.css', import.meta.url), 'utf8');
   for (const token of CSS_TOKENS) {
-    if (token.dark !== undefined) expect(css).toContain(`${token.name}: ${token.dark};`);
+    if (token.dark === undefined) continue;
+    const output = token.name.replace('--oc-', '--_oc-');
+    expect(css.replace(/\s+/g, '')).toContain(
+      `${output}: var(${token.name}, ${token.dark});`.replace(/\s+/g, ''),
+    );
+    expect(css).not.toContain(`${token.name}:`);
   }
 });
 
@@ -260,7 +265,12 @@ describe('theme role registry', () => {
         .at(-1);
       for (const file of role.consumers) {
         const source = readFileSync(new URL(file, packages), 'utf8');
-        if (!source.includes(role.name) && !(leaf && source.includes(leaf)))
+        const effective = role.name.replace('--oc-', '--_oc-');
+        if (
+          !source.includes(role.name) &&
+          !source.includes(effective) &&
+          !(leaf && source.includes(leaf))
+        )
           stale.push(`${role.name} in ${file}`);
       }
     }

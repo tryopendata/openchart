@@ -157,7 +157,7 @@ it.each([
     const rendered = host.querySelector(root);
     const family =
       root === 'svg.oc-chart'
-        ? host.style.getPropertyValue('--oc-font-family')
+        ? host.style.getPropertyValue('--_oc-font-family')
         : (rendered?.getAttribute('font-family') ?? rendered?.getAttribute('style'));
     expect(family).toContain('FaceB');
   } finally {

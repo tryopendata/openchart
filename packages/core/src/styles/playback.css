@@ -17,8 +17,8 @@
     align-items: center;
     gap: 12px;
     height: 44px;
-    color: var(--oc-text);
-    font-family: var(--oc-font-family);
+    color: var(--_oc-text);
+    font-family: var(--_oc-font-family);
   }
 
   .oc-race-play,
@@ -42,14 +42,14 @@
 
   .oc-race-play:hover,
   .oc-playback-play:hover {
-    background: var(--oc-hover-bg);
+    background: var(--_oc-hover-bg);
   }
 
   .oc-race-play:focus-visible,
   .oc-race-scrub:focus-visible,
   .oc-playback-play:focus-visible,
   .oc-playback-scrub:focus-visible {
-    outline: 2px solid var(--oc-focus);
+    outline: 2px solid var(--_oc-focus);
     outline-offset: 2px;
   }
 
@@ -58,15 +58,15 @@
     --oc-playback-track-direction: to right;
     --oc-playback-track-fill: linear-gradient(
       var(--oc-playback-track-direction),
-      var(--oc-race-progress-color, var(--oc-playback-progress-color, var(--oc-text)))
+      var(--oc-race-progress-color, var(--oc-playback-progress-color, var(--_oc-text)))
         var(--oc-race-progress, var(--oc-playback-progress, 0%)),
-      var(--oc-border) var(--oc-race-progress, var(--oc-playback-progress, 0%))
+      var(--_oc-border) var(--oc-race-progress, var(--oc-playback-progress, 0%))
     );
     /* Grow outward and keep the native thumb's travel and center fixed. */
     --oc-playback-thumb-grow: 0px;
     --oc-playback-thumb-ring:
-      0 0 0 var(--oc-playback-thumb-grow) var(--oc-text),
-      0 0 0 calc(2px + var(--oc-playback-thumb-grow)) var(--oc-bg);
+      0 0 0 var(--oc-playback-thumb-grow) var(--_oc-text),
+      0 0 0 calc(2px + var(--oc-playback-thumb-grow)) var(--_oc-bg);
     appearance: none;
     flex: 1;
     min-width: 0;
@@ -113,7 +113,7 @@
     margin-top: -5px;
     border: 0;
     border-radius: 50%;
-    background: var(--oc-text);
+    background: var(--_oc-text);
     box-shadow: var(--oc-playback-thumb-ring);
   }
 
@@ -123,7 +123,7 @@
     height: 14px;
     border: 0;
     border-radius: 50%;
-    background: var(--oc-text);
+    background: var(--_oc-text);
     box-shadow: var(--oc-playback-thumb-ring);
   }
 
@@ -139,8 +139,8 @@
     flex: 0 0 auto;
     max-width: 40%;
     overflow: hidden;
-    color: var(--oc-text-muted);
-    font-size: var(--oc-source-size);
+    color: var(--_oc-text-muted);
+    font-size: var(--_oc-source-size);
     text-align: end;
     text-overflow: ellipsis;
     white-space: nowrap;

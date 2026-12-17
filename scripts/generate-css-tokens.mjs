@@ -34,9 +34,23 @@ const { CURVE_NAMES, curveToCSSLinear } = await import(
 );
 const { THEME_ROLES } = await import(join(stylesDir, 'theme-role-catalog.ts'));
 
-// The stylesheets still name token-definitions.ts, the public module that
-// re-exports the catalog, so their bytes stay unchanged.
-const GENERATED_HEADER = `/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-definitions.ts. Regenerate: bun run generate:tokens */`;
+const GENERATED_HEADER = `/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-catalog.ts. Regenerate: bun run generate:tokens */`;
+
+// Leave publisher properties free to inherit down the document. Each visualization
+// starts its own private cascade. Motion is configured separately by the player.
+const inputs = new Set(THEME_ROLES.filter(role => role.role !== 'motion').map(role => role.name));
+
+function cssDefault(name, value) {
+  if (!inputs.has(name)) return `${name}:${value.startsWith('\n') ? '' : ' '}${value};`;
+  const fallback = value.trim().replace(/var\((--oc-[\w-]+)/g, (match, dependency) =>
+    inputs.has(dependency) ? `var(--_oc-${dependency.slice(5)}` : match);
+  const start = `--_oc-${name.slice(5)}: var(`;
+  const line = `${start}${name}, ${fallback});`;
+  if (line.length + 4 <= 100) return line;
+  // Split only at outer commas, keeping rgba() and color-mix() intact.
+  const parts = fallback.startsWith('color-mix(') ? [fallback] : fallback.split(/, (?![^()]*\))/);
+  return `${start}\n      ${[name, ...parts].join(',\n      ')}\n    );`;
+}
 
 function generateTokensCss() {
   const selectorList = CSS_TOKEN_ROOT_SELECTORS.join(',\n');
@@ -53,9 +67,7 @@ function generateTokensCss() {
         tokenBlock.push(`  /* ${token.section} */`);
       }
     }
-    const decl = token.light.startsWith('\n')
-      ? `  ${token.name}:${token.light};`
-      : `  ${token.name}: ${token.light};`;
+    const decl = `  ${cssDefault(token.name, token.light)}`;
     if (token.comment) {
       const inlined = `${decl} /* ${token.comment} */`;
       if (inlined.length > 100) {
@@ -77,8 +89,7 @@ function generateTokensCss() {
   /* ---------------------------------------------------------------------------
    * Custom properties (light mode defaults)
    *
-   * Defaults remain in CSS so host styles can override them. The JS theme
-   * engine stamps only authored theme overrides (theme-tokens.ts).
+   * Public inputs inherit from the publisher. Private values belong to each root.
    * --------------------------------------------------------------------------- */
 
   ${selectorList.replace(/\n/g, '\n  ')} {
@@ -126,7 +137,7 @@ function generateDarkCss() {
   function emitGroup(label, tokens) {
     lines.push(`    /* ${label} */`);
     for (const t of tokens) {
-      lines.push(`    ${t.name}: ${t.dark};`);
+      lines.push(`    ${cssDefault(t.name, t.dark)}`);
     }
   }
 
@@ -134,19 +145,19 @@ function generateDarkCss() {
   lines.push('');
   lines.push('    /* Text levels — see tokens.css for the cross-mode naming rationale */');
   for (const t of textLevels) {
-    lines.push(`    ${t.name}: ${t.dark};`);
+    lines.push(`    ${cssDefault(t.name, t.dark)}`);
   }
   lines.push('');
   emitGroup('Lines', lineTokens);
   lines.push('');
   lines.push('    /* Brand and semantic — accent stays cyan (no darkening on dark bg) */');
   for (const t of brandTokens) {
-    lines.push(`    ${t.name}: ${t.dark};`);
+    lines.push(`    ${cssDefault(t.name, t.dark)}`);
   }
   lines.push('');
   lines.push('    /* Interactive states */');
   for (const t of interactiveTokens) {
-    lines.push(`    ${t.name}: ${t.dark};`);
+    lines.push(`    ${cssDefault(t.name, t.dark)}`);
   }
 
   const emitted = new Set([...surfaces, ...textLevels, ...lineTokens, ...brandTokens, ...interactiveTokens].map((token) => token.name));
@@ -162,8 +173,7 @@ function generateDarkCss() {
   /* ---------------------------------------------------------------------------
    * Dark mode overrides (fallback defaults)
    *
-   * Dark defaults stay in CSS; authored theme overrides are resolved and
-   * stamped by the JS theme engine.
+   * Explicit publisher inputs take precedence over these mode defaults.
    * --------------------------------------------------------------------------- */
 
   .oc-dark {

@@ -14,7 +14,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    font-family: var(--oc-font-family);
+    font-family: var(--_oc-font-family);
     z-index: 10;
   }
 
@@ -39,10 +39,10 @@
     align-items: center;
     gap: 4px;
     padding: 3px 4px 3px 10px;
-    border: 1px solid var(--oc-border);
-    border-radius: var(--oc-radius-full);
-    background: var(--oc-secondary);
-    color: var(--oc-text-secondary);
+    border: 1px solid var(--_oc-border);
+    border-radius: var(--_oc-radius-full);
+    background: var(--_oc-secondary);
+    color: var(--_oc-text-secondary);
     font-size: 12px;
     font-weight: 500;
     line-height: 16px;
@@ -62,7 +62,7 @@
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: var(--oc-text-muted);
+    color: var(--_oc-text-muted);
     cursor: pointer;
     transition:
       color 0.15s,
@@ -70,12 +70,12 @@
   }
 
   .oc-series-search-chip-remove:hover {
-    color: var(--oc-text);
-    background: var(--oc-hover-bg);
+    color: var(--_oc-text);
+    background: var(--_oc-hover-bg);
   }
 
   .oc-series-search-chip-remove:focus-visible {
-    outline: 2px solid var(--oc-focus);
+    outline: 2px solid var(--_oc-focus);
     outline-offset: 1px;
   }
 
@@ -96,7 +96,7 @@
     left: 9px;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--oc-text-muted);
+    color: var(--_oc-text-muted);
     pointer-events: none;
   }
 
@@ -117,18 +117,18 @@
     margin: 0;
     padding: 4px;
     list-style: none;
-    border: 1px solid var(--oc-border);
-    border-radius: var(--oc-radius-lg);
-    background: var(--oc-card);
-    box-shadow: var(--oc-tooltip-shadow);
+    border: 1px solid var(--_oc-border);
+    border-radius: var(--_oc-radius-lg);
+    background: var(--_oc-card);
+    box-shadow: var(--_oc-tooltip-shadow);
     z-index: 20;
   }
 
   .oc-series-search-option {
     padding: 6px 10px;
-    border-radius: var(--oc-radius-sm);
+    border-radius: var(--_oc-radius-sm);
     font-size: 13px;
-    color: var(--oc-text);
+    color: var(--_oc-text);
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
@@ -137,7 +137,7 @@
 
   .oc-series-search-option[aria-selected="true"],
   .oc-series-search-option:hover {
-    background: var(--oc-hover-bg);
+    background: var(--_oc-hover-bg);
   }
 
   /* The typed substring within each suggestion. */
@@ -148,6 +148,6 @@
   .oc-series-search-empty {
     padding: 6px 10px;
     font-size: 12px;
-    color: var(--oc-text-muted);
+    color: var(--_oc-text-muted);
   }
 }

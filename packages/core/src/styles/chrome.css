@@ -4,7 +4,7 @@
    * --------------------------------------------------------------------------- */
 
   .oc-chrome {
-    font-family: var(--oc-font-family);
+    font-family: var(--_oc-font-family);
   }
 
   .oc-eyebrow,
@@ -41,43 +41,43 @@
   }
 
   .oc-eyebrow {
-    font-size: var(--oc-eyebrow-size);
-    font-weight: var(--oc-eyebrow-weight);
-    letter-spacing: var(--oc-eyebrow-tracking);
+    font-size: var(--_oc-eyebrow-size);
+    font-weight: var(--_oc-eyebrow-weight);
+    letter-spacing: var(--_oc-eyebrow-tracking);
     text-transform: uppercase;
-    fill: var(--oc-accent);
+    fill: var(--_oc-accent);
   }
 
   .oc-title {
-    font-size: var(--oc-title-size);
-    font-weight: var(--oc-title-weight);
-    letter-spacing: var(--oc-title-tracking);
-    fill: var(--oc-text);
+    font-size: var(--_oc-title-size);
+    font-weight: var(--_oc-title-weight);
+    letter-spacing: var(--_oc-title-tracking);
+    fill: var(--_oc-text);
   }
 
   .oc-subtitle {
-    font-size: var(--oc-subtitle-size);
-    font-weight: var(--oc-subtitle-weight);
-    fill: var(--oc-text-muted);
+    font-size: var(--_oc-subtitle-size);
+    font-weight: var(--_oc-subtitle-weight);
+    fill: var(--_oc-text-muted);
   }
 
   .oc-source,
   .oc-byline,
   .oc-footer {
-    font-size: var(--oc-source-size);
-    font-weight: var(--oc-source-weight);
-    fill: var(--oc-text-muted);
+    font-size: var(--_oc-source-size);
+    font-weight: var(--_oc-source-weight);
+    fill: var(--_oc-text-muted);
   }
 
   .oc-brand {
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.02em;
-    fill: var(--oc-text-faint);
+    fill: var(--_oc-text-faint);
   }
 
   .oc-eyebrow-dot {
-    fill: var(--oc-accent);
+    fill: var(--_oc-accent);
   }
 
   /* ---------------------------------------------------------------------------
@@ -85,7 +85,7 @@
    * --------------------------------------------------------------------------- */
 
   .oc-metrics {
-    font-family: var(--oc-font-family);
+    font-family: var(--_oc-font-family);
   }
 
   .oc-metric-label {
@@ -93,25 +93,25 @@
     font-weight: 500;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    fill: var(--oc-text-muted);
+    fill: var(--_oc-text-muted);
   }
 
   .oc-metric-value {
     font-size: 22px;
     font-weight: 600;
     letter-spacing: -0.02em;
-    fill: var(--oc-text);
+    fill: var(--_oc-text);
     font-variant-numeric: tabular-nums;
   }
 
   .oc-metric-delta-up {
-    fill: var(--oc-positive);
+    fill: var(--_oc-positive);
     font-size: 12px;
     font-weight: 500;
   }
 
   .oc-metric-delta-down {
-    fill: var(--oc-negative);
+    fill: var(--_oc-negative);
     font-size: 12px;
     font-weight: 500;
   }
@@ -119,7 +119,7 @@
   /* A multiplier or a run-rate is context, not a positive signal: the green
      that belonged here made every secondary read as good news. */
   .oc-metric-secondary {
-    fill: var(--oc-text-muted);
+    fill: var(--_oc-text-muted);
     font-size: 12px;
     font-weight: 400;
   }
@@ -132,7 +132,7 @@
   .oc-axis-tick-inline {
     font-size: 11px;
     font-weight: 400;
-    fill: var(--oc-text-muted);
+    fill: var(--_oc-text-muted);
   }
 
   /* ---------------------------------------------------------------------------
@@ -146,17 +146,17 @@
    * --------------------------------------------------------------------------- */
 
   .oc-endpoint-labels {
-    font-family: var(--oc-font-family);
+    font-family: var(--_oc-font-family);
   }
 
   .oc-endpoint-label {
     /* Color set inline per series; this fallback only kicks in if the renderer
        ever omits the inline fill. */
-    fill: var(--oc-endpoint-label-color, var(--oc-text));
+    fill: var(--oc-endpoint-label-color, var(--_oc-text));
   }
 
   .oc-endpoint-value {
-    fill: var(--oc-endpoint-value-color, var(--oc-text-muted));
+    fill: var(--oc-endpoint-value-color, var(--_oc-text-muted));
   }
 
   .oc-endpoint-leader {
@@ -173,7 +173,7 @@
   /* .oc-annotation-dot — fill/stroke resolved by the engine (open-ring default = bg fill, series stroke). */
 
   .oc-annotation-subtitle {
-    fill: var(--oc-annotation-subtitle-color, var(--oc-text-muted));
+    fill: var(--oc-annotation-subtitle-color, var(--_oc-text-muted));
   }
 
   /* ---------------------------------------------------------------------------

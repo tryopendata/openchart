@@ -4,7 +4,7 @@
   }
 
   .oc-axis-hover-overlay rect {
-    stroke: var(--oc-editable-hover);
+    stroke: var(--_oc-editable-hover);
   }
 
   /* ---------------------------------------------------------------------------
@@ -19,7 +19,7 @@
    * --------------------------------------------------------------------------- */
 
   .oc-marks.oc-hover-active .oc-mark--dim:not([opacity="0"]) {
-    opacity: var(--oc-hover-dim);
+    opacity: var(--_oc-hover-dim);
   }
 
   /* Single-series register: outline the hovered mark instead of dimming eleven
@@ -28,7 +28,7 @@
   .oc-marks.oc-hover-active .oc-mark-rect.oc-mark--hover > *,
   .oc-marks.oc-hover-active .oc-mark-arc.oc-mark--hover > *,
   .oc-marks.oc-hover-active circle.oc-mark-point.oc-mark--hover {
-    stroke: var(--oc-text);
+    stroke: var(--_oc-text);
     stroke-width: 1;
   }
 
@@ -52,7 +52,7 @@
   .oc-legend-entry--dim .oc-legend-swatch-line,
   .oc-legend-entry--dim .oc-legend-swatch-rect,
   .oc-legend-entry--dim > circle {
-    opacity: var(--oc-hover-dim);
+    opacity: var(--_oc-hover-dim);
     transition: opacity var(--oc-hover-duration) ease-out;
   }
 
@@ -67,7 +67,7 @@
   /* Focus ring on the 24px hit rect, drawn as a stroke: `outline` on an SVG
    * group is inconsistent across browsers, a stroke is not. */
   .oc-legend-entry:focus-visible .oc-legend-hit {
-    stroke: var(--oc-focus);
+    stroke: var(--_oc-focus);
     stroke-width: 2;
   }
 
@@ -90,7 +90,7 @@
    * --------------------------------------------------------------------------- */
 
   .oc-map-feature--hover {
-    stroke: var(--oc-text);
+    stroke: var(--_oc-text);
     stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
   }
@@ -136,7 +136,7 @@
     :is(.oc-map-feature, .oc-map-feature-underlay):not([data-bin-index="10"]),
   .oc-map-features[data-hover="11"]
     :is(.oc-map-feature, .oc-map-feature-underlay):not([data-bin-index="11"]) {
-    opacity: var(--oc-map-hover-dim);
+    opacity: var(--_oc-map-hover-dim);
   }
 
   .oc-legend-bin {
@@ -156,11 +156,11 @@
   }
 
   .oc-tilemap-tiles.oc-hover-active .oc-tilemap-tile:not(.oc-tilemap-tile--hover) {
-    opacity: var(--oc-hover-dim);
+    opacity: var(--_oc-hover-dim);
   }
 
   .oc-tilemap-tile--hover > rect {
-    stroke: var(--oc-text);
+    stroke: var(--_oc-text);
     stroke-width: 1.5;
   }
 }

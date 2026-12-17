@@ -13,25 +13,25 @@
   }
 
   .oc-race-axis line {
-    stroke: var(--oc-gridline);
+    stroke: var(--_oc-gridline);
   }
 
   .oc-race-axis text,
   .oc-race-summary {
-    fill: var(--oc-text-muted);
+    fill: var(--_oc-text-muted);
   }
 
   .oc-race-summary {
-    font-size: var(--oc-source-size);
+    font-size: var(--_oc-source-size);
   }
 
   .oc-race-rows text {
-    fill: var(--oc-text);
-    font-size: var(--oc-body-size);
+    fill: var(--_oc-text);
+    font-size: var(--_oc-body-size);
   }
 
   .oc-race-period {
-    fill: var(--oc-text-faint);
+    fill: var(--_oc-text-faint);
     font-weight: 600;
   }
 
@@ -42,10 +42,10 @@
   /* line */
   .oc-race-line-labels {
     dominant-baseline: central;
-    font-size: var(--oc-body-size);
+    font-size: var(--_oc-body-size);
   }
 
   .oc-race-line-value {
-    fill: var(--oc-text-muted);
+    fill: var(--_oc-text-muted);
   }
 }
