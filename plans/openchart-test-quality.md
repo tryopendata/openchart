@@ -376,4 +376,6 @@ Synced 084a125c and 8af7c1a6. Moved the new viewport assertion to sequence-expor
 
 3/k The 14-row fixture exposed detached values and overflow. The own-row constraint kept data and tooltip fields intact. With the promoted font at 330px the second bar measures 39.9724px, below the 40px threshold. A rounding mutation fails the updated roomy test. All 245 bar and column tests passed. Seven historical bar examples changed at one or both sizes, and explicit column and stacked bar paths still need the same check. Phase 3/p owns those and the exact migration accounting before the phase gate. Proof in 3k-proof.md.
 
+V10 integration through e81e918c. Retained the 12px and 13px band label cases and the narrow plot share case in their new homes. Passed the 219 changed tests, all 40 publisher-theme Playwright checks, then 52 range and migration cases, six endpoint cases, 484 theme and Race cases and nine dist cases. Site checks passed for 3,217 units, 1,036 build cases and 14 deploy cases. The pro6 inventory found 1,196 test files and no size or basename violations after accounting for tests named after their modules. At c5371ccf, the clean control exceeded 11 entry limits. The combined tree exceeded two, with both SVG and PNG 712 bytes smaller than v10. Check the gate again after v10 completes promotion. No size budgets changed here.
+
 ## Follow-ups

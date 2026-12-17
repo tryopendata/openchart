@@ -8,7 +8,8 @@
 import { matchLocale } from '../../locale/supported';
 import type { ChromeThemeOverride, ThemeConfig } from '../../types/spec';
 import type { ChromeDefaults, ThemeBase, TokenValue } from '../../types/theme';
-import { sanitizeRamps } from '../ramps';
+import { isRampStop, sanitizeRamps } from '../ramps';
+import { isRecord } from '../validation/shape';
 import { SCALAR_COLOR_KEYS, SPACING_KEYS, type ThemeMode } from './roles';
 
 /** Authored colors in object form, after the `colors: [...]` shorthand is expanded. */
@@ -28,6 +29,75 @@ export function isTokenPair(value: unknown): value is { light: string; dark: str
 export function authoredColors(config: ThemeConfig | undefined): AuthoredColors {
   if (!config?.colors) return {};
   return Array.isArray(config.colors) ? { categorical: config.colors } : config.colors;
+}
+
+type Fields = Record<string, unknown>;
+
+/** True for a palette resolution can use whole: a non-empty array of colors or full pairs, with no holes. */
+function isUsablePalette(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0 && Array.from(value).every(isRampStop);
+}
+
+/**
+ * A copy of `value` with `key` set to `field`, or `value` itself when unchanged.
+ * Resolution reads an undefined leaf as absent.
+ */
+function withField<T extends object>(value: T, key: string, field: unknown): T {
+  return (value as Fields)[key] === field ? value : ({ ...value, [key]: field } as T);
+}
+
+/** An object whose `color` leaf is dropped unless it is a color or a full pair. */
+function withUsableColor<T extends object>(value: T): T {
+  const { color } = value as Fields;
+  return color === undefined || isRampStop(color) ? value : withField(value, 'color', undefined);
+}
+
+const SCALAR_COLORS: ReadonlySet<string> = /* @__PURE__ */ new Set(SCALAR_COLOR_KEYS);
+
+function usableColors(colors: unknown): unknown {
+  if (Array.isArray(colors)) return isUsablePalette(colors) ? colors : undefined;
+  if (!isRecord(colors)) return undefined;
+  let result = colors;
+  for (const [key, value] of Object.entries(colors)) {
+    if (value === undefined) continue;
+    const palette = key === 'categorical' || key === 'categoricalFill';
+    // Ramps and defaultSequential keep their own fallback in colorsLayer.
+    if (palette ? !isUsablePalette(value) : SCALAR_COLORS.has(key) && !isRampStop(value))
+      result = withField(result, key, undefined);
+  }
+  return result;
+}
+
+function usableChrome(chrome: Fields): Fields {
+  let result = chrome;
+  for (const [element, style] of Object.entries(chrome)) {
+    // A bare string stays, so chromeLayer still rejects the form v9 removed.
+    if (typeof style === 'string' || style === undefined) continue;
+    result = withField(result, element, isRecord(style) ? withUsableColor(style) : undefined);
+  }
+  return result;
+}
+
+/**
+ * The authored configuration without the leaves resolution cannot use, so a
+ * malformed direct override falls back to the next lower source exactly like
+ * an omitted one and never counts as authored. A color must be a string or a
+ * full `{ light, dark }` pair, a palette is used whole or not at all (as the
+ * checked path decides), a chrome element must be an object and a rule an
+ * object or null. Ramps keep their own per-stop fallback, and a bare chrome
+ * string is left for `authoredLayer` to reject. Returns the input itself when
+ * nothing is dropped, and never modifies it.
+ */
+export function usableAuthored<T extends ThemeConfig | undefined>(config: T): T {
+  if (!isRecord(config)) return config;
+  let result = config;
+  if (config.colors !== undefined)
+    result = withField(result, 'colors', usableColors(config.colors));
+  if (isRecord(config.chrome)) result = withField(result, 'chrome', usableChrome(config.chrome));
+  const { rule } = config;
+  if (rule !== undefined && rule !== null)
+    result = withField(result, 'rule', isRecord(rule) ? withUsableColor(rule) : undefined);
+  return result;
 }
 
 function selectRamps(
