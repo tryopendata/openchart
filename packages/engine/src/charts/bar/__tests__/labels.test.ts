@@ -1,5 +1,5 @@
 import type { ChartSpec, RectMark } from '@opendata-ai/openchart-core';
-import { buildD3Formatter, estimateTextWidth } from '@opendata-ai/openchart-core';
+import { buildD3Formatter } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../../index';
 import { computeBarLabels } from '../labels';
@@ -170,22 +170,22 @@ describe('computeBarLabels density modes', () => {
     expect(labels[0].text).toBe('10');
   });
 
-  it('default density keeps every crowded label and moves colliding ones apart', () => {
-    // Three 3px bars 4px apart, each 30px long, so their 13.2px outside labels overlap.
+  it('default density keeps crowded values on their own rows, hiding a collision', () => {
+    // Three 3px bars 6px apart, each 30px long: an 11px outside value clashes with the next
+    // row's but clears the row after.
     const crowded = [10, 20, 30].map((value, index) => ({
       ...makeMark(index, value),
-      y: index * 4,
+      y: index * 6,
       width: 30,
       height: 3,
     }));
-    const width = estimateTextWidth('10', 11, 600);
     expect(computeBarLabels(crowded, chartArea).map((l) => [l.text, l.visible, l.x, l.y])).toEqual([
-      // Its own row: 6px past the bar end, centred on the bar.
+      // 6px past the bar end, centred on the bar.
       ['10', true, 36, 1.5],
-      // Overlaps 10 in place and above, so it drops 1.2 label heights below its bar.
-      ['20', true, 36, expect.closeTo(5.5 + 1.2 * 13.2)],
-      // Overlaps 10 in place and above and 20 below, so it moves 1.1 label widths right.
-      ['30', true, 36 + 1.1 * width, 9.5],
+      // Meets 10 on its own row, so it hides there rather than moving to another row.
+      ['20', false, 36, 7.5],
+      // Clears 10, and the hidden 20 takes no room.
+      ['30', true, 36, 13.5],
     ]);
   });
 });
