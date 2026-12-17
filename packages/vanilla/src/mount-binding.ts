@@ -37,7 +37,7 @@ export type {
 } from './binding/types';
 
 type Draft<S, U, T> = AcceptedMount<S, U, T>;
-type Held<S> = { spec: S; revision: unknown; cues: unknown; appearance: AppearanceOptions };
+type Held<S, U> = Omit<AcceptedMount<S, U, unknown>, 'structure'>;
 type Content = 'same' | 'held' | 'changed';
 type Rejection = { error: unknown } | undefined;
 
@@ -67,7 +67,7 @@ export function createMountBinding<
 >(family: MountFamily<I, S, U, T, C>): MountBinding<I, S, U, T, C> {
   let instance: I | undefined;
   let accepted: Draft<S, U, T> | undefined;
-  let held: Held<S> | undefined;
+  let held: Held<S, U> | undefined;
   let entered = false;
   const callbacks = createLatestCallbacks<C>();
 
@@ -86,7 +86,8 @@ export function createMountBinding<
       held &&
       samePlainData(draft.spec, held.spec) &&
       draft.revision === held.revision &&
-      samePlainData(draft.cues, held.cues);
+      !cuesChanged(draft.cues, held.cues) &&
+      !cuesChanged(held.cues, draft.cues);
     return isHeld ? 'held' : 'changed';
   }
 

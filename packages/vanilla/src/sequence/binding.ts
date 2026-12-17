@@ -39,6 +39,10 @@ class Binding implements SequenceBinding {
             options,
           );
       } else {
+        // A parent can recreate the same invalid companion when it shows
+        // the diagnostics. Compare the reported faults without serializing
+        // untrusted input or confusing an invalid binding with a valid one.
+        this.json = `invalid:${JSON.stringify(validated.diagnostics)}`;
         stage = () => validated;
       }
     } catch (cause) {

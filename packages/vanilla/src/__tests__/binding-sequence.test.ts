@@ -52,7 +52,7 @@ it('keeps accepted inputs when a sequence reports rejection without throwing', (
     binding.accepted?.appearance.theme,
   ]).toEqual(['Base', 'Base', undefined]);
   const prior = diagnostics.slice();
-  binding.sync({ spec, appearance, cues: { sequence: invalid } });
+  binding.sync({ spec, appearance, cues: { sequence: chartSequence({ version: 999 }) } });
   expect(diagnostics).toEqual(prior);
   binding.sync({ spec, appearance, cues: { sequence: companion() } });
   expect([title(), binding.instance!.layout.theme.chrome.title.fontSize]).toEqual([

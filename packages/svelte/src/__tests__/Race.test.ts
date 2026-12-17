@@ -96,16 +96,24 @@ it('updates on in-place spec edits and reuses the chart for equal snapshots', as
   const { component, getByRole } = render(RaceSpecHarness, { props: { initialSpec: spec } });
   const instance = component.getInstance();
   if (!instance) throw new Error('Race did not mount');
-  const update = vi.spyOn(instance, 'update');
-
-  const roundedMark = { type: 'bar', cornerRadius: 8 };
+  const corners = () => {
+    const bar = getByRole('img').querySelector('.oc-race-rows rect');
+    return [bar?.getAttribute('rx'), bar?.getAttribute('ry')];
+  };
+  const before = corners();
   await fireEvent.click(getByRole('button', { name: 'Round bars' }));
-  expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mark: roundedMark }));
+  expect(corners()).toEqual(['8', '8']);
+  expect(corners()).not.toEqual(before);
 
-  const chart = getByRole('img');
+  instance.setSpeed(2);
+  const changes: MutationRecord[] = [];
+  const observer = new MutationObserver((records) => changes.push(...records));
+  observer.observe(getByRole('img').parentElement!, { childList: true, subtree: true });
+  onTestFinished(() => observer.disconnect());
   await fireEvent.click(getByRole('button', { name: 'Render an equal spec' }));
-  expect(update).toHaveBeenCalledTimes(1);
-  expect(getByRole('img')).toBe(chart);
+  expect([...changes, ...observer.takeRecords()].map((r) => r.target.nodeName)).toEqual([]);
+  expect(corners()).toEqual(['8', '8']);
+  expect(component.getInstance()?.getState().speed).toBe(2);
 });
 
 it('moves the initial period subscription to the new instance on remount', async () => {

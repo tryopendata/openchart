@@ -465,4 +465,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7. Landed f9c22488 after check-lane from 2d66962a and 687 related tests. Cycles now reach validation. Page-dependent paint resolves in the owning scope with bounded probes. The graph background check passed all four browser projects.
 
+- 7. Cross-framework Race now submits appearance with the spec to avoid a second redraw and duplicate warnings in Vue. The rendered Svelte check failed under both lost and duplicate updates. An invalid companion recreated on rerender was reported twice. Match its validated diagnostics as well as valid companions. The 266 focused cases and 42 publisher and paint checks passed, including an invalid color length in Chromium and WebKit. Recorded the reviewed API changes against the original inventory.
+
 ## Follow-ups
