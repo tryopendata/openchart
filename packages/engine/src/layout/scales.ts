@@ -46,6 +46,7 @@ import {
 } from 'd3-scale';
 
 import { isBinnedBarEncoding } from '../charts/post-process';
+import { groupByField } from '../charts/utils';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAreaStack } from '../data/area-stack';
 import { resolveAreaStackOrder } from '../data/area-stack-order';
@@ -927,6 +928,23 @@ function withPositionZeroDefaults(markType: string, encoding: Encoding): Encodin
   return result;
 }
 
+/**
+ * Whether a bar stacks its categorical color with no `stack` set. The bar and
+ * column renderers stack any band holding more than one row of a categorical
+ * color by default, so the value domain has to reach those stacked totals.
+ */
+function stacksByDefault(
+  band: EncodingChannel | undefined,
+  value: EncodingChannel,
+  color: Encoding['color'],
+  data: DataRow[],
+): boolean {
+  if (value.stack !== undefined) return false;
+  if (band?.type !== 'nominal' && band?.type !== 'ordinal') return false;
+  if (!color || !('field' in color) || color.type === 'quantitative') return false;
+  return Array.from(groupByField(data, band.field).values()).some((rows) => rows.length > 1);
+}
+
 export function computeScales(
   spec: NormalizedChartSpec,
   chartArea: Rect,
@@ -959,7 +977,8 @@ export function computeScales(
       encoding.x.stack === true ||
       encoding.x.stack === 'zero' ||
       encoding.x.stack === 'normalize' ||
-      encoding.x.stack === 'center';
+      encoding.x.stack === 'center' ||
+      (spec.markType === 'bar' && stacksByDefault(encoding.y, encoding.x, encoding.color, data));
     if (
       spec.markType === 'bar' &&
       encoding.color &&
@@ -1072,7 +1091,7 @@ export function computeScales(
         encoding.x?.type === 'ordinal' ||
         encoding.x?.type === 'temporal') &&
       encoding.y.type === 'quantitative';
-    // Bars require explicit stacking; multi-series areas stack by default.
+    // Multi-series areas stack by default, and so do bars splitting a band by color.
     // Match the area renderer so omission cannot clip accumulated bands.
     const stackProp = encoding.y.stack;
     const isExplicitlyStacked =
@@ -1089,7 +1108,8 @@ export function computeScales(
     const isBarStacked =
       isVerticalBar &&
       (isExplicitlyStacked ||
-        (encoding.x?.type === 'temporal' && stackProp === undefined && !!encoding.color));
+        (encoding.x?.type === 'temporal' && stackProp === undefined && !!encoding.color) ||
+        stacksByDefault(encoding.x, encoding.y, encoding.color, data));
 
     // Sparkline tightening: drop the default `zero: true` baseline so the
     // y-domain hugs the actual data range. Without this, a series with
