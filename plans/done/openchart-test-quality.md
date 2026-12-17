@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-17. Timebox: none. Landing branch: deliver/openchart-test-quality.
+Started: 2026-12-17. Done: 2026-12-17. Timebox: none. Landing branch: deliver/openchart-test-quality.
 Gate: `bun run build && bun run test && bun run lint && bun run typecheck && bun run test:static && bun run test:scripts`. Baseline root Vitest 76s. Run changed browser and site suites in their phase and all CI projects before integration. Filtered tests: `bun run test -- <file> -t <name>`. Typecheck: `bun run typecheck`.
 Runner: use rr on a remote host for tests, builds, lint and typechecks. Site runs from site/ using make, with PORT_E2E per checkout.
 Worktree setup: `bun install --frozen-lockfile && bun run build`.
@@ -231,6 +231,7 @@ The full site run found five mobile payroll failures at landing-play.spec.ts:210
 
 ### Phase 4: Enforce the coverage map and close visual regressions
 Scaffold: f199b776
+Tag: openchart-test-quality-phase-4
 
 Depends on: phase 3
 Demo: `bun run test:scripts`.
@@ -580,6 +581,16 @@ Final compiler fix review. Both phone legend checks and the earlier arc fixtures
 The four-country layout serialized 202 where the snapshot recorded 202.00000000000003. The first fix preserved the order of floating-point addition in the engine. At the user's request, removed that workaround and matched the map suite's six-decimal snapshot precision instead. Only 181 numeric lines changed across the four chart snapshots. Both addition orders pass. Moving the legend by 0.001px fails its case, and changing the plot origin by 0.001px fails all four.
 
 Two map flow tests also compared the last digits of cubic controls. A perturbation of 1e-12px changed a rounded arrow corner from 37.02 to 37.03. Both now pass for that perturbation and fail for a 0.001px control shift. All six changed cases passed alone, all 81 related cases passed together, and the direct test typecheck, lint and package typecheck passed. See precision-proof-final.log.
+
+## Final verification
+
+All 52 lanes landed locally on deliver/openchart-v10. Main was still at v9.18.1. No push. The last code commit is 86a9d386. The checks ran through rr on prod, m1-linux, m1-mini and m4-mini. After shifting work off the dev machine, local commits used HUSKY=0 with the same typecheck and lint commands on a remote host.
+
+- The runner inventory matched all 1,204 tracked test files exactly once. From the initial checkout to the final tree, files over 800 lines went from 35 to zero, regression and review sidecars from 42 to zero, networkidle waits from 12 to zero, and inverted cases from four to zero.
+- The final macOS package run passed 17,865 cases with six existing skips, nine static cases and 363 Node cases. Build, typechecks, lint, generated files, boundaries and both bundle checks passed. The React Chart entry measured 926.7 kB against 927 kB. On Linux, the earlier full package run had the same totals. After changing snapshot precision, 1,672 related Linux cases, all script tests, the packed browser checks and the public compile and patch examples passed again.
+- On the final rendering code, the two visual projects, three Chromium layout projects and accessibility passed 643 cases with 17 existing skips. Separate Chromium and WebKit motion and GIF runs passed 71 cases and mobile WebKit passed 20 pie and legend cases. The separate 200-seed sweep checked 40,000 layouts without exemptions. The pie sweep checked 27,231 visible labels in 4,200 small charts and 688 in 180 gallery layouts. All stayed inside the plot and entered their own slices.
+- The site passed 3,220 unit, 1,067 built-page and 14 deploy cases. Lint reported nine existing CSS warnings. The four site browser shards ran at 9351ed10 with 1,264 passes, 50 existing platform skips and no flaky results. The site files stayed unchanged through the final tag.
+- Verification logs are under /private/tmp/oc-test-quality-logs. See precision-all.log, precision-linux-remote.log, precise-discovery-remote.log, precise-public-remote.log, checked-packages-remote.log, verified-visual.log, verified-motion.log, verified-webkit.log, combined-site-shards, checked-seeds.log and pie-dense-final-balanced.log.
 
 ## Follow-ups
 
