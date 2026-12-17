@@ -92,13 +92,13 @@ export function nonObjectSpecError(): ValidationError {
 }
 
 /** One line per error, prefixed with its JSON Pointer unless the message already names it. */
-export function invalidSpecError(errors: readonly ValidationError[]): Error {
+export function invalidSpecError(errors: readonly ValidationError[], message?: string): Error {
   const details = errors
     .map((e) => (e.path && !e.message.includes(e.path) ? `${e.path}: ${e.message}` : e.message))
     .join('\n');
   // Keep errors non-enumerable, like Error.message. Reporters should opt in
   // to reading authored values instead of serializing them by default.
-  return Object.defineProperties(new Error(`Invalid spec:\n${details}`), {
+  return Object.defineProperties(new Error(message ?? `Invalid spec:\n${details}`), {
     code: { value: 'INVALID_SPEC' },
     errors: { value: errors },
   });
