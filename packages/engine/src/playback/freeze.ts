@@ -13,8 +13,9 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { freezePointRenderSpec } from '../charts/scatter/playback-spec';
 import { playbackPointOpacity, pointFillOpacity } from '../charts/scatter/point-opacity';
-import { compileChartInternal } from '../compile/chart';
+import { compilePreparedChart } from '../compile/chart';
 import type { FrameCapture } from '../compile/internal-options';
+import { prepareCheckedChart } from '../compile/prepare';
 import { resolveFieldFormatter } from '../format/field-format';
 import { summedStackFields, tallestStackRows } from './bar-playback';
 import { channelField, isDrawnChannel, matrixChannelEncoding } from './channels';
@@ -167,9 +168,17 @@ export function freezeChartFrame(
   matrix: PlaybackMatrix,
 ): FrozenChartFrame {
   const capture: FrameCapture = {};
-  const layout = compileChartInternal(buildEnvelopeSpec(spec, matrix), {
-    ...options,
-    frameCapture: capture,
+  const envelope = buildEnvelopeSpec(spec, matrix);
+  const envelopeOptions = { ...options, frameCapture: capture };
+  const prepared = prepareCheckedChart(envelope, envelopeOptions);
+  const expanded = prepared.expandedSpec as ChartSpec;
+  // The envelope draws without time, but its diagnostics read keys per authored period.
+  const layout = compilePreparedChart(envelope, envelopeOptions, {
+    ...prepared,
+    expandedSpec: {
+      ...expanded,
+      encoding: { ...expanded.encoding, time: (spec.encoding as { time?: unknown }).time },
+    },
   });
   const { scales, chartArea, renderSpec, strategy, labelPlan } = capture;
   if (!scales || !chartArea || !renderSpec || !strategy) {
