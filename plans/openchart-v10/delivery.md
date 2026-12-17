@@ -291,4 +291,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - Only force layout is implemented in either graph dimension. The v9 graph type and schema offered two algorithms the semantic validator rejected. Narrowed both contracts, corrected the guides and reproduced the schema mismatch before fixing it. Layer playback was already unsupported. Assert the exact semantic rejection at the authored time channel for parent and child input and retain the standalone positive control. All 114 schema and generator cases passed.
 
+- 7fbcfd06 keeps live animation timing, keyframes and settle tables out of static SVG and PNG. The isolated build saved 11,350 bytes per static entry. Static and live tests now check both sides of that split. The complete motion defaults and affected invariant files passed on rerun (121 passed and three standard skips), including all 27 prior failures. The WebKit seam case passed five more repetitions. The WebP suite passed all 53 on its own after timing out under concurrent load.
+
 ## Follow-ups

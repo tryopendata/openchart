@@ -1,7 +1,8 @@
 /**
  * Entrance timing reads settle shares from a generated table, so built consumers
  * that only time entrances carry no keyframes, and the table regenerates from
- * the stops even when it is missing.
+ * the stops even when it is missing. Static renders never play an entrance, so
+ * they carry none of the timing, neither the choreography nor the settle table.
  *
  * The bundle cases read the built packages (run `bun run build` first). The
  * generator cases run against a temporary copy of the sources, never the tree.
@@ -36,15 +37,18 @@ const TIMING = `${MOTION}choreography.ts`;
 /** Part of the oc-pulse description, which only the full KEYFRAMES object carries. */
 const DESCRIPTION = 'Live-tile pulse';
 
-/** Bundle a consumer from the built packages and list the sources that emitted code. */
-async function bundleConsumer(contents, plugins = []) {
+/**
+ * Bundle a consumer from the built packages and list the sources that emitted code.
+ * Unminified output keeps declaration names, so a check can look for one function.
+ */
+async function bundleConsumer(contents, plugins = [], minify = true) {
   const { outputFiles } = await build({
     ...consumerMap,
     plugins,
     stdin: { contents, resolveDir: resolve('packages/vanilla') },
     bundle: true,
     format: 'esm',
-    minify: true,
+    minify,
     platform: 'browser',
     write: false,
     logLevel: 'error',
@@ -74,7 +78,6 @@ const ordinary = [
      export { ENTRANCE_ROLES, entranceAnchorVars, entranceEndMs, entranceTiming };`,
   ],
   ['createTable', `export { createTable } from '@opendata-ai/openchart-vanilla';`],
-  ['renderStaticSVG', `export { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';`],
 ];
 
 for (const [label, contents] of ordinary) {
@@ -85,6 +88,86 @@ for (const [label, contents] of ordinary) {
     assert.equal(code.includes(DESCRIPTION), false, `${label} retained keyframe descriptions`);
   });
 }
+
+const STAMP = 'packages/vanilla/src/animation-vars.ts';
+/** Entrance timing functions and the tables they read, by declared name. */
+const TIMING_NAMES = [
+  'progressTimeMs',
+  'anchorMs',
+  'entranceAnchorVars',
+  'entranceTiming',
+  'entranceEndMs',
+  'roleBaseDuration',
+  'ROLE_DEFS',
+  'SCHEDULES',
+  'KEYFRAME_SETTLE',
+];
+/** The two vanilla functions live renders inject into the shared renderers. */
+const STAMP_NAMES = ['stampAnimationVars', 'linePointDelays'];
+
+/**
+ * Which of `names` the unminified bundle declares at module scope, where esbuild
+ * starts the line (and may suffix a renamed one). Locals that share a name don't count.
+ */
+function declared(code, names) {
+  return names.filter((name) => new RegExp(`^(?:function|var) ${name}\\d*\\b`, 'm').test(code));
+}
+
+/** Bundle one entry unminified and report what entrance timing it carries. */
+async function entranceTimingIn(contents, plugins = []) {
+  const { sources, code } = await bundleConsumer(contents, plugins, false);
+  return {
+    settle: sources.has(SETTLE),
+    frames: sources.has(FRAMES),
+    stamp: sources.has(STAMP),
+    names: declared(code, [...TIMING_NAMES, ...STAMP_NAMES]),
+  };
+}
+
+// Measured without the lazy boundary: nothing a static render can load may time an entrance.
+for (const [label, contents] of [
+  ['renderStaticSVG', "export { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';"],
+  ['renderStaticPNG', "export { renderStaticPNG } from '@opendata-ai/openchart-vanilla/static-png';"],
+]) {
+  test(`${label} carries no entrance timing, choreography or settle table`, async () => {
+    assert.deepEqual(await entranceTimingIn(contents), {
+      settle: false,
+      frames: false,
+      stamp: false,
+      names: [],
+    });
+  });
+}
+
+// Positive controls for the check above: the same names are found where they belong.
+test('a live chart carries the timing and the functions it injects', async () => {
+  const entry = "export { createChart } from '@opendata-ai/openchart-vanilla';";
+  assert.deepEqual(await entranceTimingIn(entry, [lazyImportsExternal]), {
+    settle: true,
+    frames: false,
+    stamp: true,
+    names: [...TIMING_NAMES, ...STAMP_NAMES],
+  });
+});
+
+for (const name of ['createTileMap', 'createBarList', 'createGeoMap', 'createTable']) {
+  test(`${name} stamps entrance timing on its live root`, async () => {
+    const entry = `export { ${name} } from '@opendata-ai/openchart-vanilla';`;
+    const found = await entranceTimingIn(entry, [lazyImportsExternal]);
+    assert.deepEqual([found.settle, found.stamp], [true, true]);
+    assert.ok(found.names.includes('stampAnimationVars'), found.names.join(', '));
+  });
+}
+
+test('a direct import of the timing carries the choreography and settle table', async () => {
+  const entry = `export { progressTimeMs, anchorMs, entranceAnchorVars, entranceTiming, entranceEndMs, roleBaseDuration } from '@opendata-ai/openchart-core';`;
+  assert.deepEqual(await entranceTimingIn(entry), {
+    settle: true,
+    frames: false,
+    stamp: false,
+    names: TIMING_NAMES,
+  });
+});
 
 // These mounts offer GIF on demand. Measure the initial import with the release
 // size check's lazy boundary, then verify the encoder separately below.

@@ -24,7 +24,6 @@ import { resolveMarkFill } from '../gradient-utils';
 import { resolvePatternFill } from '../pattern-utils';
 import {
   cellSweepDelays,
-  linePointDelays,
   revealFrom,
   roundStamp,
   scaleOrigin,
@@ -598,9 +597,11 @@ export function renderMarks(
   // has drawn, grid cells start on scattered slots; stacked labels take their
   // stack's index.
   const enter = ctx.marks.animation?.enter;
-  const pointDelays = enter
-    ? linePointDelays(layout.marks, enter, ctx.marks.staggerMs ?? 0, opts?.markIndexOffset)
-    : undefined;
+  const motion = ctx.marks.motion;
+  const pointDelays =
+    enter && motion
+      ? motion.linePointDelays(layout.marks, enter, ctx.marks.staggerMs ?? 0, opts?.markIndexOffset)
+      : undefined;
   const cellDelays = enter ? cellSweepDelays(layout.marks, opts?.markIndexOffset) : undefined;
   const stacks = enter ? stackExtents(layout.marks) : undefined;
 

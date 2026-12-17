@@ -27,9 +27,9 @@ import {
   compileTileMap,
 } from '@opendata-ai/openchart-engine';
 import { compileSizedBarList } from '@opendata-ai/openchart-engine/internal';
-import { renderBarListSVG } from './barlist-renderer';
+import { drawBarListSVG } from './barlist-renderer';
 import { applyMapCamera, cameraForTarget } from './map-camera';
-import { renderMapSVG } from './map-renderer';
+import { drawMapGraphic } from './map-renderer';
 import { renderRaceStaticParts } from './race/static-svg';
 import type { RenderContext } from './render-context';
 import type { ElementFactory } from './renderers/svg-dom';
@@ -42,9 +42,9 @@ import {
 } from './static-common';
 import { type StaticElement, serialize, staticFactory } from './static-dom';
 import { renderStaticTableParts } from './static-table';
-import { renderChartSVG } from './svg-renderer';
+import { drawChartSVG } from './svg-renderer';
 import { buildThemeStyleBlock } from './theme-style-block';
-import { renderTileMapSVG } from './tilemap-renderer';
+import { drawTileMapSVG } from './tilemap-renderer';
 
 export type { StaticRenderOptions } from './static-common';
 /** Every spec `renderStaticSVG` draws. */
@@ -92,8 +92,7 @@ export function renderStaticChartParts(
   context: RenderContext,
   plotClip?: Rect,
 ) {
-  const svg = renderChartSVG(layout, context.factory.html('div'), {
-    animate: false,
+  const svg = drawChartSVG(layout, context.factory.html('div'), {
     crosshair: false,
     context,
     plotClip,
@@ -140,12 +139,12 @@ export function renderStaticParts(
     tilemap = isTileMapSpec(candidate);
   if (map) {
     const layout = compileGeoMap(candidate, compileOpts);
-    svg = renderMapSVG(layout, { animate: false, context: ctx });
+    svg = drawMapGraphic(layout, { context: ctx }).svg;
     if (!layout.views) applyMapCamera(svg, cameraForTarget(layout, layout.focus?.target), layout);
     theme = layout.theme;
   } else if (tilemap) {
     const layout = compileTileMap(candidate, compileOpts);
-    svg = renderTileMapSVG(layout, { animate: false, context: ctx });
+    svg = drawTileMapSVG(layout, { context: ctx });
     theme = layout.theme;
   } else if (isBarListSpec(candidate)) {
     const layout = compileSizedBarList(
@@ -153,7 +152,7 @@ export function renderStaticParts(
       compileOpts,
       options.height ?? candidate.height ?? 'auto',
     );
-    svg = renderBarListSVG(layout, { animate: false, context: ctx });
+    svg = drawBarListSVG(layout, { context: ctx });
     theme = layout.theme;
   } else {
     const layout = isLayerSpec(candidate)

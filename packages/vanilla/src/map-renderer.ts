@@ -10,7 +10,7 @@ import { renderLineMarks } from './map-lines';
 import { renderGeoMapViews } from './map-view-renderer';
 import { NO_DATA_FILL_ATTRIBUTE } from './playback/map-frames';
 import { renderMapOverlays } from './playback/map-overlays';
-import { createRenderContext, type RenderContext } from './render-context';
+import { createRenderContext, type EntranceMotion, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
  * Map SVG renderer: converts a GeoMapLayout into SVG DOM elements.
@@ -431,10 +431,25 @@ export function renderMapGraphic(
   layout: GeoMapLayout,
   opts?: { animate?: boolean; context?: RenderContext },
 ): { svg: SVGSVGElement; graphic: SVGElement } {
+  return drawMapGraphic(layout, {
+    context: opts?.context,
+    motion: opts?.animate ? { stampAnimationVars } : undefined,
+  });
+}
+
+/**
+ * Draw a geo map, playing the entrance only when the caller supplies `motion`.
+ * Static renders call this directly, so they never reach the entrance timing.
+ */
+export function drawMapGraphic(
+  layout: GeoMapLayout,
+  opts?: { motion?: Pick<EntranceMotion, 'stampAnimationVars'>; context?: RenderContext },
+): { svg: SVGSVGElement; graphic: SVGElement } {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, features, borders, a11y, animation } = layout;
-  const animate = opts?.animate && !!animation?.enter;
+  const motion = opts?.motion;
+  const animate = !!motion && !!animation?.enter;
   const animateLines = !!animate;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
@@ -462,10 +477,10 @@ export function renderMapGraphic(
     ? layout.views.reduce((count, view) => count + view.pointMarks.length, 0)
     : layout.pointMarks.length;
   let entrancePlan: MapEntrancePlan | undefined;
-  if (animate && animation?.enter) {
+  if (motion && animation?.enter) {
     const bulk = sweptFeatures.length > BULK_ANIMATION_THRESHOLD;
     const sweep = mapSweepTiming(animation.enter.duration, sweptFeatures.length, bulk);
-    stampAnimationVars(svg, {
+    motion.stampAnimationVars(svg, {
       duration: sweep.featureDurationMs,
       spring: animation.enter.spring,
       stagger: sweep.staggerMs,
