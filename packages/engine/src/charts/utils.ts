@@ -8,10 +8,12 @@
 import {
   adaptForLightLineStroke,
   CATEGORICAL_PALETTE,
+  contrastRatio,
   type DataRow,
   type Encoding,
   type GradientDef,
   getRepresentativeColor,
+  isOpaqueColor,
   type ResolvedTheme,
 } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScaleLinear, ScalePoint, ScaleTime } from 'd3-scale';
@@ -98,19 +100,16 @@ export function isStrokeSeriesMark(markType: string): boolean {
 }
 
 /**
- * Darken a palette-derived series color for use as a foreground stroke on a
- * light canvas. Mid-lightness palette hues are tuned as fills and are too thin
- * as a 2px line on white; the darkened variant clears 3:1. Dark canvases and
- * already-dark colors pass through unchanged.
- *
- * Prefer `resolveSeriesStroke`, which also honours an author's explicit range.
+ * Preserve qualifying series colors so adjacent palette slots stay distinct.
+ * Only adapt an opaque stroke that falls short on its light surface.
  */
 export function adaptSeriesStroke(
   color: string | GradientDef,
-  theme?: { isDark: boolean },
+  theme?: Pick<ResolvedTheme, 'isDark' | 'colors'>,
 ): string {
   const str = getRepresentativeColor(color);
-  return theme && !theme.isDark ? adaptForLightLineStroke(str) : str;
+  if (!theme || theme.isDark || !isOpaqueColor(str)) return str;
+  return contrastRatio(str, resolveKnockoutColor(theme)) >= 3 ? str : adaptForLightLineStroke(str);
 }
 
 /**
@@ -138,7 +137,7 @@ export function hasExplicitColorRange(spec: { encoding: Encoding }): boolean {
 export function resolveSeriesStroke(
   spec: { encoding: Encoding },
   color: string | GradientDef,
-  theme?: { isDark: boolean },
+  theme?: Pick<ResolvedTheme, 'isDark' | 'colors'>,
 ): string {
   return hasExplicitColorRange(spec)
     ? getRepresentativeColor(color)

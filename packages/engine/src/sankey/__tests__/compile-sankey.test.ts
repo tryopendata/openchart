@@ -405,9 +405,13 @@ describe('compileSankey', () => {
       expect(darkColors).toEqual(lightColors);
     });
 
-    it('uses higher link opacity in dark mode', () => {
-      const lightResult = compileSankey(basicSpec, defaultOptions);
-      const darkResult = compileSankey(basicSpec, { ...defaultOptions, darkMode: true });
+    it('keeps the higher dark baseline when both inks qualify', () => {
+      const spec = {
+        ...basicSpec,
+        theme: { colors: { categorical: [{ light: '#111111', dark: '#eeeeee' }] } },
+      };
+      const lightResult = compileSankey(spec, defaultOptions);
+      const darkResult = compileSankey(spec, { ...defaultOptions, darkMode: true });
 
       const lightOpacity = lightResult.links[0].fillOpacity;
       const darkOpacity = darkResult.links[0].fillOpacity;
@@ -523,9 +527,11 @@ describe('compileSankey', () => {
       expect(result.links[0].fillOpacity).toBe(0.9);
     });
 
-    it('uses default opacity when linkOpacity is not set', () => {
-      const result = compileSankey(basicSpec, defaultOptions);
-      // Light mode default
+    it('uses default opacity for high-contrast links', () => {
+      const result = compileSankey(
+        { ...basicSpec, theme: { colors: ['#111111'] } },
+        defaultOptions,
+      );
       expect(result.links[0].fillOpacity).toBe(0.5);
     });
   });
@@ -685,9 +691,12 @@ describe('sankey label anatomy', () => {
     for (const node of result.nodes) expect(node.stroke).toBe('none');
   });
 
-  it('dark mode links sit at 0.6, light at 0.5', () => {
-    const light = compileSankey(basicSpec, defaultOptions);
-    const dark = compileSankey(basicSpec, { ...defaultOptions, darkMode: true });
+  it('honors explicit 0.6 dark and 0.5 light opacity even for faint inks', () => {
+    const light = compileSankey({ ...basicSpec, linkOpacity: 0.5 }, defaultOptions);
+    const dark = compileSankey(
+      { ...basicSpec, linkOpacity: 0.6 },
+      { ...defaultOptions, darkMode: true },
+    );
     expect(light.links[0].fillOpacity).toBe(0.5);
     expect(dark.links[0].fillOpacity).toBe(0.6);
   });

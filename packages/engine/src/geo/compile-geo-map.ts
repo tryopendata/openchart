@@ -1,3 +1,4 @@
+/** Projects map layers and their shared keys into the chart frame. */
 import type {
   CategoricalLegendLayout,
   CompileOptions,
@@ -30,11 +31,11 @@ import {
   buildD3Formatter,
   computeChrome,
   estimateTextWidth,
+  findAccessibleColor,
   formatNumber,
   formatRawNumber,
   getBreakpoint,
   getHeightClass,
-  pickLabelColor,
 } from '@opendata-ai/openchart-core';
 import { HPAD_COMPACT_FRACTION, HPAD_COMPACT_MIN } from '@opendata-ai/openchart-core/internal';
 import { type GeoPermissibleObjects, geoArea, geoPath } from 'd3-geo';
@@ -53,6 +54,7 @@ import { normalizeGeoMapSpec } from '../compiler/normalize';
 import { validateGeoMapSpec } from '../compiler/validation/geo-map';
 import { localeWarnings } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
+import { labelInk } from '../design/label-ink';
 import { resolveChromeLayout } from '../layout/shared';
 import { type ClassScale, CONTINUOUS_BAR_HEIGHT, CONTINUOUS_LABEL_GAP } from '../legend/continuous';
 import { computeLineSizeLegendContent } from '../legend/line-size';
@@ -1722,7 +1724,8 @@ function compileGeoMapImpl(
   const noDataPattern: ResolvedFillPattern = {
     type: 'diagonal',
     base: neutralFill,
-    line: theme.colors.mapNoDataHatch ?? theme.colors.neutral[300],
+    line:
+      theme.colors.mapNoDataHatch ?? findAccessibleColor(theme.colors.neutral[300], neutralFill, 3),
   };
 
   let featureMarks: GeoMapFeatureMark[];
@@ -1852,7 +1855,7 @@ function compileGeoMapImpl(
                   y: bar.y + (bar.height + labelStyle.fontSize * 0.7) / 2,
                   style: {
                     ...labelStyle,
-                    fill: pickLabelColor(continuousContent.bins[neutralContext.index].color),
+                    fill: labelInk(continuousContent.bins[neutralContext.index].color, 1, theme),
                   },
                   role: 'midpoint' as const,
                   anchor: 'middle' as const,

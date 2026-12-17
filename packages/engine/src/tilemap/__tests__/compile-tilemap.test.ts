@@ -243,8 +243,11 @@ describe('compileTileMap', () => {
       expect(high.label.style.fill).toBe('#ffffff');
     });
 
-    it('gives empty tiles axis-colored labels, not white on white', () => {
-      const result = compileTileMap(twoTone, defaultOptions);
+    it('keeps legible axis ink on empty tiles', () => {
+      const result = compileTileMap(twoTone, {
+        ...defaultOptions,
+        theme: { colors: { axis: '#434343' } },
+      });
       const empty = result.tiles.find((t) => !t.hasData)!;
       expect(empty.label.style.fill).toBe(result.theme.colors.axis);
     });
