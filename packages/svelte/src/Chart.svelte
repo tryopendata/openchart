@@ -19,11 +19,9 @@ import type {
   ReaderChangeMeta,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
 import {
   type ChartInstance,
   type ChartReaderSelection,
-  createChart,
   createChartReaderBinding,
   type InteractionMode,
   type MountOptions,
@@ -31,8 +29,10 @@ import {
   resolveInteractionMode,
   type SelectOptions,
 } from '@opendata-ai/openchart-vanilla';
-import { onMount, untrack } from 'svelte';
-import { getVizDarkMode, getVizTheme } from './context.js';
+import { untrack } from 'svelte';
+import { providedAppearance } from './binding/appearance.js';
+import { type ChartMountSpec, chartFamily } from './binding/chart.js';
+import { bindMount } from './binding/mount.svelte.js';
 
 let {
   spec,
@@ -45,6 +45,7 @@ let {
   sequence,
   onSequenceDiagnostic,
   onWarn,
+  onDiagnostic,
   rowHover,
   autoResize,
   revision,
@@ -80,7 +81,9 @@ let {
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
-  /** Quiet row inspection for simple horizontal bars. */
+  /** Receives structured theme and layout diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
+  /** Quiet row inspection for simple horizontal bars. Changing it recreates the chart. */
   rowHover?: boolean;
   autoResize?: boolean;
   revision?: string | number;
@@ -102,52 +105,15 @@ let {
   /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
   selectedElement?: ElementRef;
+  /** Controlled highlight. Null clears it once; undefined leaves the chart's own highlight. */
   highlight?: string[] | null;
   class?: string;
   style?: string;
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance = $state.raw<ChartInstance | null>(null);
 const readerBinding = createChartReaderBinding();
-function syncReader() {
-  if (instance && containerEl)
-    readerBinding.sync(containerEl, instance, spec, reader, readerSelection, (state, meta) =>
-      untrack(() => onreaderchange)?.(state, meta),
-    );
-}
-
-const ctxTheme = getVizTheme();
-const ctxDarkMode = getVizDarkMode();
-
-onMount(() => {
-  return () => {
-    readerBinding.detach();
-    instance?.destroy();
-    instance = null;
-  };
-});
-
-// Stable callback wrappers that read current handler props without
-// creating reactive dependencies. This prevents callback prop changes
-// from triggering a full chart destroy/recreate cycle.
-const stableHandlers: MountOptions = {
-  onMarkClick: (event: MarkEvent) => untrack(() => onmarkclick)?.(event),
-  onMarkHover: (event: MarkEvent) => untrack(() => onmarkhover)?.(event),
-  onMarkFocus: (event: MarkFocusEvent) => untrack(() => onmarkfocus)?.(event),
-  onMarkLeave: () => untrack(() => onmarkleave)?.(),
-  onLegendToggle: (series: string, visible: boolean) =>
-    untrack(() => onlegendtoggle)?.(series, visible),
-  onAnnotationClick: (annotation: Annotation, event: MouseEvent, element: ElementRef) =>
-    untrack(() => onannotationclick)?.(annotation, event, element),
-  onHighlightChange: (values: string[]) => untrack(() => onhighlightchange)?.(values),
-  onReveal: (guess: Array<{ x: string | number; y: number }>) => untrack(() => onreveal)?.(guess),
-  onPlacementToolChange: (tool) => untrack(() => onplacementtoolchange)?.(tool),
-};
-
-// Stable wrappers stay wired so listeners added later receive events too.
-const stableOnSelect = (element: ElementRef) => untrack(() => onselect)?.(element);
-const stableOnDeselect = (element: ElementRef) => untrack(() => ondeselect)?.(element);
+const appearanceOf = providedAppearance();
 
 const mode = $derived(
   resolveInteractionMode({
@@ -157,82 +123,67 @@ const mode = $derived(
     onDeselect: ondeselect,
   }),
 );
-const stableOnEdit = (tx: EditTransaction) => untrack(() => onedit)?.(tx);
 const hasEditListener = $derived(Boolean(onedit));
 
-let prevSpec = '';
-let prevSequence: MountOptions['sequence'];
-let mountedConfig = '';
-let prevRevision: string | number | undefined;
-let previousSelectedElement: ElementRef | undefined;
-let mountedAppearance = '';
+// Removing the companion prop removes the companion; it doesn't just stop controlling it.
+let sequenceSeen = false;
+function sequenceCue() {
+  if (sequence) sequenceSeen = true;
+  return sequence ?? (sequenceSeen ? null : undefined);
+}
 
-// Stable per component; reads the prop at call time so a new function never remounts the chart.
-const stableOnWarn = (message: string) => {
-  if (onWarn) onWarn(message);
-  else console.warn(message);
-};
-
-// Effect 1: Mount/recreate chart when mount options change.
-// Reads spec via untrack() so spec changes don't trigger full recreate.
-$effect(() => {
-  const resolvedTheme = untrack(() => mergeThemeConfig(ctxTheme?.(), theme));
-  const resolvedDarkMode = untrack(() => darkMode ?? ctxDarkMode?.());
-  const resolvedRenderer = renderer;
-  // Read spec without tracking - spec changes handled in Effect 2
-  const currentSpec = untrack(() => spec);
-
-  const config = JSON.stringify([resolvedRenderer, selectionColor, rowHover, autoResize]);
-  if (instance && config === mountedConfig) return;
-  mountedConfig = config;
-  mountedAppearance = JSON.stringify([resolvedTheme, resolvedDarkMode]);
-  readerBinding.detach();
-  instance?.destroy();
-
-  const currentSelectedElement = untrack(() => selectedElementProp);
-
-  const options: MountOptions = {
-    theme: resolvedTheme,
-    darkMode: resolvedDarkMode,
-    renderer: resolvedRenderer,
-    sequence: untrack(() => sequence),
-    get onSequenceDiagnostic() {
-      return untrack(() => onSequenceDiagnostic);
+const mount = bindMount(
+  (latest) =>
+    chartFamily(latest, {
+      host: () => containerEl,
+      interaction: () => mode,
+      selectedElement: () => selectedElementProp,
+      beforeDestroy: () => readerBinding.detach(),
+    }),
+  () => ({
+    spec,
+    appearance: appearanceOf({ theme, darkMode }),
+    structure: { renderer, selectionColor, rowHover, autoResize },
+    revision,
+    cues: { highlight, sequence: sequenceCue() },
+    callbacks: {
+      onMarkClick: onmarkclick,
+      onMarkHover: onmarkhover,
+      onMarkFocus: onmarkfocus,
+      onMarkLeave: onmarkleave,
+      onLegendToggle: onlegendtoggle,
+      onAnnotationClick: onannotationclick,
+      onHighlightChange: onhighlightchange,
+      onReveal: onreveal,
+      onPlacementToolChange: onplacementtoolchange,
+      onEdit: onedit,
+      onSelect: onselect,
+      onDeselect: ondeselect,
+      onSequenceDiagnostic,
+      onWarn,
+      onDiagnostic,
     },
-    onWarn: stableOnWarn,
-    selectionColor,
-    rowHover,
-    autoResize,
-    revision: untrack(() => revision),
-    onEdit: stableOnEdit,
-    ...stableHandlers,
-    interaction: untrack(() => mode),
-    onSelect: stableOnSelect,
-    onDeselect: stableOnDeselect,
-    ...(currentSelectedElement ? { selectedElement: currentSelectedElement } : {}),
-  };
+  }),
+  () => syncReader(),
+);
 
-  instance = untrack(() => createChart(containerEl, currentSpec, options));
-  untrack(() => syncReader());
-  prevSpec = JSON.stringify(currentSpec);
-  prevRevision = options.revision;
-  prevSequence = options.sequence;
-});
+/** Keep the reader on the live chart and the spec it accepted, never a rejected draft. */
+function syncReader() {
+  const chart = mount.instance;
+  const accepted = mount.binding.accepted?.spec as ChartMountSpec | undefined;
+  if (!chart || !accepted || !containerEl) return;
+  readerBinding.sync(containerEl, chart, accepted, reader, readerSelection, (state, meta) =>
+    untrack(() => onreaderchange)?.(state, meta),
+  );
+}
 
-$effect(() => {
-  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
-  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
-  const appearance = JSON.stringify([resolvedTheme, resolvedDarkMode]);
-  if (appearance !== mountedAppearance) {
-    mountedAppearance = appearance;
-    untrack(() => instance?.setTheme({ theme: resolvedTheme, darkMode: resolvedDarkMode }));
-  }
-});
+$effect(() => () => readerBinding.destroy());
 
 $effect(() => {
   const currentMode = mode;
   untrack(() => {
-    if (instance && instance.getInteraction() !== currentMode) instance.setInteraction(currentMode);
+    const chart = mount.instance;
+    if (chart && chart.getInteraction() !== currentMode) chart.setInteraction(currentMode);
   });
 });
 
@@ -251,70 +202,40 @@ $effect(() => {
   untrack(() => syncReader());
 });
 
-// Effect 2: Update chart when spec changes (no destroy/recreate).
-$effect(() => {
-  const currentSpec = spec;
-  const currentRevision = revision;
-  const currentSequence = sequence;
-  if (!instance) return;
+let previousSelectedElement: ElementRef | undefined;
 
-  const specString = JSON.stringify(currentSpec);
-  const sequenceChanged = currentSequence !== prevSequence;
-  if (specString !== prevSpec || currentRevision !== prevRevision || sequenceChanged) {
-    untrack(() => {
-      instance?.update(currentSpec, {
-        highlight,
-        sequence: currentSequence ?? (sequenceChanged ? null : undefined),
-        ...(selectedElementProp !== undefined ? { selectedElement: selectedElementProp } : {}),
-        revision: currentRevision,
-      });
-      prevSequence = currentSequence;
-      prevSpec = specString;
-      prevRevision = currentRevision;
-      syncReader();
-    });
-  }
-});
-
-// Effect 3: Watch selectedElement prop changes.
+// Selection stays imperative: the chart keeps it through updates and restyles.
 $effect(() => {
   mode;
-  const sel = selectedElementProp;
-  // Read instance without tracking to avoid coupling to Effect 1
-  const inst = untrack(() => instance);
-  if (!inst) return;
-
-  if (sel) {
-    inst.select(sel, { focus: false });
-  } else if (previousSelectedElement) {
-    inst.deselect();
-  }
-  previousSelectedElement = sel;
-});
-
-// Effect 4: Watch highlight prop changes.
-$effect(() => {
-  const h = highlight;
-  if (h === undefined) return;
-  instance?.setHighlight(h);
+  const selected = selectedElementProp;
+  const chart = untrack(() => mount.instance);
+  if (!chart) return;
+  if (selected) chart.select(selected, { focus: false });
+  else if (previousSelectedElement) chart.deselect();
+  previousSelectedElement = selected;
 });
 
 // Imperative methods exposed via component exports
 export function getSelectedElement(): ElementRef | null {
-  return instance?.getSelectedElement() ?? null;
+  return mount.instance?.getSelectedElement() ?? null;
 }
 
 export function select(ref: ElementRef, options?: SelectOptions): void {
-  instance?.select(ref, options);
+  mount.instance?.select(ref, options);
 }
 
 export function deselect(): void {
-  instance?.deselect();
+  mount.instance?.deselect();
+}
+
+/** Re-read publisher CSS the chart can't observe, keeping explicit theme props. */
+export function refreshTheme(): void {
+  mount.instance?.refreshTheme();
 }
 
 /** The underlying vanilla chart instance (null until mounted). */
 export function getInstance(): ChartInstance | null {
-  return instance;
+  return mount.instance;
 }
 </script>
 

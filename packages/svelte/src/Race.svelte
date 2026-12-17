@@ -12,15 +12,17 @@ export interface RaceProps {
   autoResize?: boolean;
   watermark?: boolean;
   onWarn?: RaceMountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: RaceMountOptions['onDiagnostic'];
   onperiod?: (period: RaceFrame['period']) => void;
 }
 </script>
 
 <script lang="ts">
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import { createRace, type RaceInstance } from '@opendata-ai/openchart-vanilla';
-import { onMount, untrack } from 'svelte';
-import { getVizDarkMode, getVizTheme } from './context.js';
+import type { RaceInstance } from '@opendata-ai/openchart-vanilla';
+import { providedAppearance } from './binding/appearance.js';
+import { bindMount } from './binding/mount.svelte.js';
+import { raceFamily } from './binding/race.js';
 
 let {
   spec,
@@ -31,73 +33,41 @@ let {
   autoResize,
   watermark,
   onWarn,
+  onDiagnostic,
   onperiod,
 }: RaceProps = $props();
 
 let containerEl: HTMLDivElement;
-let instance = $state.raw<RaceInstance | null>(null);
-let mountedOptionsKey = '';
-let mountedThemeKey = '';
-let mountedSpecKey = '';
 let periodSubscription:
   | { instance: RaceInstance; callback: NonNullable<RaceProps['onperiod']>; unsubscribe: () => void }
   | undefined;
+const appearanceOf = providedAppearance();
 
-const contextTheme = getVizTheme();
-const contextDarkMode = getVizDarkMode();
-const options = $derived<RaceMountOptions>({
-  theme: mergeThemeConfig(contextTheme?.(), theme),
-  darkMode: darkMode ?? contextDarkMode?.(),
-  autoResize,
-  watermark,
-  onWarn: (message) => (untrack(() => onWarn) ?? console.warn)(message),
-});
-const optionsKey = $derived(JSON.stringify({ autoResize, watermark }));
-const themeKey = $derived(JSON.stringify({ theme: options.theme, darkMode: options.darkMode }));
+// A spec edit and a theme change in one render reach the race as one update.
+const mount = bindMount(
+  (latest) => raceFamily(latest, () => containerEl),
+  () => ({
+    spec,
+    appearance: appearanceOf({ theme, darkMode }),
+    structure: { autoResize, watermark },
+    callbacks: { onWarn, onDiagnostic },
+  }),
+);
+const instance = $derived(mount.instance);
 
 /** Read the current race instance through bind:this. */
 export function getInstance(): RaceInstance | null {
   return instance;
 }
 
-onMount(() => () => {
+/** Re-read publisher CSS the race can't observe, keeping explicit theme props. */
+export function refreshTheme(): void {
+  instance?.refreshTheme();
+}
+
+$effect(() => () => {
   periodSubscription?.unsubscribe();
   periodSubscription = undefined;
-  instance?.destroy();
-  instance = null;
-});
-
-$effect(() => {
-  const container = containerEl;
-  const nextSpecKey = JSON.stringify(spec);
-  const nextOptionsKey = optionsKey;
-  const nextThemeKey = themeKey;
-
-  untrack(() => {
-    const previous = instance;
-    if (previous && nextOptionsKey === mountedOptionsKey) {
-      if (nextSpecKey !== mountedSpecKey) {
-        previous.update(spec, { appearance: options });
-        mountedSpecKey = nextSpecKey;
-        mountedThemeKey = nextThemeKey;
-      }
-      if (nextThemeKey !== mountedThemeKey) {
-        previous.setTheme(options);
-        mountedThemeKey = nextThemeKey;
-      }
-      return;
-    }
-
-    const state = previous?.getState();
-    const current = createRace(container, spec, { ...options, initialState: state });
-    previous?.destroy();
-    if (state) current.resize();
-    instance = current;
-    mountedOptionsKey = nextOptionsKey;
-    mountedThemeKey = nextThemeKey;
-    mountedSpecKey = nextSpecKey;
-        mountedThemeKey = nextThemeKey;
-  });
 });
 
 $effect(() => {
