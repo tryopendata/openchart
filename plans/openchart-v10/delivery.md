@@ -566,4 +566,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. A malformed discriminator in useTable bypassed the handled rejection channel. Retain the wrong-compiler guidance verbatim and attach structured /type errors for missing, non-string and unknown family names. Saw all 21 typed compiler cases and the hook retry fail before the fix. The integrated filter passed 299 tests. Defined the four design assignments from the comparison studies.
 
+- 8. Detached GIF isolation. Race GIF and static SVG share the role declarations, and themed playback frames ignore uncommitted page styles. The focused run passed 478 checks, then the fresh build matched all 294 headless controls. A live replay hit an initial resize during Chromium face inspection. Re-query one visible heading on a detached or glyphless node and keep the glyph assertion. All 84 fresh PNGs matched the phase 7 replay.
+
 ## Follow-ups

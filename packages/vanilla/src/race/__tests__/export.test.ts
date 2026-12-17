@@ -137,6 +137,24 @@ function cssRules(css: string): CSSStyleRule[] {
   return Array.from(sheet.cssRules).filter((rule) => rule instanceof CSSStyleRule);
 }
 
+/** A rasterized frame as a detached viewer computes it: its own markup and styles alone. */
+function detachedView(frame: SVGSVGElement) {
+  const viewer = document.createElement('iframe');
+  host.append(viewer);
+  const doc = viewer.contentDocument;
+  const win = viewer.contentWindow;
+  if (!doc || !win) throw new Error('Expected a viewer document');
+  const root = doc.importNode(frame, true);
+  doc.body.append(root);
+  return {
+    style(selector: string, property: string): string {
+      const element = root.matches(selector) ? root : root.querySelector(selector);
+      if (!element) throw new Error(`Expected ${selector} in the frame`);
+      return win.getComputedStyle(element).getPropertyValue(property);
+    },
+  };
+}
+
 function pauseNextRaster() {
   const { promise: started, resolve: start } = Promise.withResolvers<void>();
   const { promise: paused, resolve: release } = Promise.withResolvers<void>();
@@ -199,7 +217,7 @@ describe('race GIF export', () => {
     expect(block()).toBe(raceBlock);
   });
 
-  it('embeds the computed value of every raster declaration in race.css', async () => {
+  it('draws every raster declaration in race.css in the detached frame as the live race does', async () => {
     const stylesheet = document.createElement('style');
     stylesheet.textContent = `${tokenRules}
       ${raceRules}
@@ -211,8 +229,6 @@ describe('race GIF export', () => {
         --oc-source-size: 12px;
         --oc-body-size: 13px;
       }
-      /* happy-dom does not inherit SVG presentation attributes through computed style. */
-      .oc-race-axis [dominant-baseline="central"] text { dominant-baseline: central; }
     `;
     document.head.append(stylesheet);
     try {
@@ -239,35 +255,19 @@ describe('race GIF export', () => {
         const live = host.querySelector('svg.oc-race');
         if (!live) throw new Error('Expected a live race SVG');
         await instance.export('gif', { fps: 1 });
-        const frame = frames[firstFrame];
-        const embedded = cssRules(frame.querySelector('style[data-oc-theme]')?.textContent ?? '');
-        if (mark === 'line') {
-          const yLabel = live.querySelector('.oc-race-axis text');
-          if (!yLabel) throw new Error('Expected a y-axis label');
-          expect(getComputedStyle(yLabel).dominantBaseline).toBe('central');
-          expect(
-            embedded.findLast((rule) => rule.selectorText === '.oc-race-axis text')?.style
-              .dominantBaseline,
-          ).toBe('');
-        }
-
+        const view = detachedView(frames[firstFrame]);
         for (const declaration of expected) {
           const { selector, property } = declaration;
           const sample = live.matches(selector) ? live : live.querySelector(selector);
           if (!sample) continue;
           const value = getComputedStyle(sample).getPropertyValue(property);
           expect(value, `${selector} ${property}`).toBeTruthy();
-          expect(
-            embedded
-              .findLast((rule) => rule.selectorText === selector)
-              ?.style.getPropertyValue(property),
-            `${selector} ${property}`,
-          ).toBe(value);
+          expect(view.style(selector, property), `${selector} ${property}`).toBe(value);
           checked.add(declaration);
         }
-        expect(frame.querySelector('.oc-race-period')?.hasAttribute('font-weight') ?? false).toBe(
-          false,
-        );
+        expect(
+          frames[firstFrame].querySelector('.oc-race-period')?.hasAttribute('font-weight') ?? false,
+        ).toBe(false);
         instance.destroy();
       }
       expect([...checked]).toEqual(expect.arrayContaining(expected));
@@ -276,51 +276,73 @@ describe('race GIF export', () => {
     }
   });
 
-  it('exports the live fills and font weights when stylesheet rules throw SecurityError', async () => {
-    const stylesheet = document.createElement('style');
-    stylesheet.textContent = `
-      .oc-race-axis line { stroke: rgb(12, 34, 56); }
-      .oc-race-rows text { fill: rgb(23, 45, 67); font-weight: 500; }
-      .oc-race-period { fill: rgb(34, 56, 78); font-weight: 700; }
-    `;
-    document.head.append(stylesheet);
-    const sheet = stylesheet.sheet;
-    if (!sheet) throw new Error('Expected the live stylesheet');
-    const exposedSheets = document.styleSheets;
-    const index = Array.from(exposedSheets).indexOf(sheet);
-    // happy-dom uses the style element's sheet for its internal cascade. Only
-    // the document's public sheet list needs the browser's origin restriction.
-    Object.defineProperty(exposedSheets, index, {
-      value: new Proxy(sheet, {
-        get(target, key) {
-          if (key === 'cssRules') throw new DOMException('Origin is opaque', 'SecurityError');
-          return Reflect.get(target, key, target);
-        },
-      }),
+  describe('with a publisher restyle no render has committed', () => {
+    // Library CSS on the page, as a publisher loads it.
+    let library: HTMLStyleElement;
+    beforeEach(() => {
+      library = document.createElement('style');
+      library.textContent = `${tokenRules}\n${raceRules}`;
+      document.head.append(library);
     });
-    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(exposedSheets);
+    afterEach(() => library.remove());
 
-    try {
-      const instance = mount();
-      const period = host.querySelector('.oc-race-period');
-      if (!period) throw new Error('Expected a live period label');
-      expect(getComputedStyle(period).fontWeight).toBe('700');
-      expect(() => document.styleSheets[index].cssRules).toThrow(DOMException);
-      await instance.export('gif', { fps: 1 });
-      const css = frames[1].querySelector('style[data-oc-theme]')?.textContent;
-      for (const [selector, declarations] of [
-        ['.oc-race-axis line', ['stroke: rgb(12, 34, 56)']],
-        ['.oc-race-rows text', ['fill: rgb(23, 45, 67)', 'font-weight: 500']],
-        ['.oc-race-period', ['fill: rgb(34, 56, 78)', 'font-weight: 700']],
-      ] as const) {
-        const rule = Array.from(css?.matchAll(/([^{}]+){([^{}]+)}/g) ?? []).find(
-          ([, value]) => value.trim() === selector,
-        );
-        for (const declaration of declarations) expect(rule?.[2] ?? '').toContain(declaration);
-      }
-    } finally {
-      stylesheet.remove();
+    /** Restyle the race's roles and host tokens on the page after the race rendered. */
+    function restyleRace() {
+      const sheet = document.createElement('style');
+      sheet.textContent = `
+        .oc-race-root { --oc-text: #246802; --oc-text-faint: #246802; --oc-body-size: 31px; }
+        .oc-race, .oc-race * {
+          font-size: 31px; font-weight: 900; letter-spacing: 7px; opacity: 0.3;
+          fill: #246802; stroke: #246802; font-family: Pending;
+        }
+        .oc-race-period { font-weight: 800; }
+      `;
+      document.head.append(sheet);
+      return () => sheet.remove();
     }
+
+    /** The settled final frame's markup, and the detached view of it. */
+    async function exportFinalFrame(instance: RaceInstance) {
+      await instance.export('gif', { fps: 1 });
+      const frame = frames.at(-1);
+      if (!frame) throw new Error('Expected a rasterized frame');
+      return { markup: new XMLSerializer().serializeToString(frame), view: detachedView(frame) };
+    }
+
+    it.each([
+      ['light', 'off', undefined],
+      ['dark', 'force', undefined],
+      ['explicitly themed', 'off', { colors: { text: '#abcdef' } }],
+    ] as const)('leaves a %s race GIF as the race committed it', async (_name, darkMode, theme) => {
+      const instance = createRace(host, spec, { autoResize: false, darkMode, theme });
+      race = instance;
+      const committed = await exportFinalFrame(instance);
+      const restore = restyleRace();
+      try {
+        const restyled = await exportFinalFrame(instance);
+        expect(restyled.markup).toBe(committed.markup);
+        expect(restyled.markup).not.toMatch(
+          /#246802|31px|font-weight: [89]00|letter-spacing: 7px|opacity: 0\.3|Pending/,
+        );
+      } finally {
+        restore();
+      }
+      // The race's own ink, in the theme the mount resolved.
+      const { theme: resolved } = layoutRace(prepareRace(spec, {}), {
+        ...options,
+        theme,
+        darkMode: darkMode === 'force',
+      });
+      const { view } = committed;
+      expect(view.style('.oc-race-rows text', 'fill')).toBe(
+        theme?.colors.text ?? resolved.colors.text,
+      );
+      expect(view.style('.oc-race-rows text', 'font-size')).toBe(`${resolved.fonts.sizes.body}px`);
+      expect(view.style('.oc-race-period', 'fill')).toBe(resolved.colors.neutral.faint);
+      expect(view.style('.oc-race-period', 'font-weight')).toBe('600');
+      expect(view.style('.oc-race-axis line', 'stroke')).toBe(resolved.colors.gridline);
+      expect(view.style('.oc-race-axis text', 'fill')).toBe(resolved.colors.axis);
+    });
   });
 
   it('uses the selected mounted renderer throughout export', async () => {
@@ -514,9 +536,14 @@ describe('race GIF export', () => {
     }`;
     document.head.append(stylesheet);
     try {
-      await mount({ ...spec, theme: { fonts: { family: 'RaceFont, sans-serif' } } }).export('gif', {
-        fps: 2,
-      });
+      // The title draws at another weight and the watermark is off, so only the period label
+      // uses the 600 face.
+      const theme = {
+        fonts: { family: 'RaceFont, sans-serif' },
+        chrome: { title: { fontWeight: 700 } },
+      };
+      race = createRace(host, { ...spec, theme }, { autoResize: false, watermark: false });
+      await race.export('gif', { fps: 2 });
       expect(frames).toHaveLength(4);
       expect(fetchFont).not.toHaveBeenCalled();
       for (const frame of frames) {
