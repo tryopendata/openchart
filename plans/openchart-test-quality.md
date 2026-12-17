@@ -253,6 +253,11 @@ Demo: `bun run test:scripts`.
 | n | S | packages/engine/src/charts/pie/__tests__/labels.test.ts | 4/b type scan | | opus | merged | t3/pie-label-test-quality | prove pie density and origin once per case with a fixture that distinguishes the default |
 | p | S | packages/core/src/accessibility/alt-text.ts, packages/engine/src/compile/accessibility.ts, packages/engine/src/charts/waffle/__tests__/compute.test.ts, packages/engine/src/charts/parliament/__tests__/compute.test.ts, packages/core/src/accessibility/__tests__/alt-text.test.ts | 4/l | | opus | merged | t3/test-quality-lane-4p | compiled waffle unit counts and rounded seat totals agree with the marks |
 | o | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/compile/chart.ts, packages/engine/src/__tests__/layout-fuzz.test.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts, packages/engine/src/charts/pie/__tests__/pie-radii.test.ts | 4/d and 4/m | | opus | running | deliver/openchart-test-quality-4o | every fuzz case respects the legend bounds without exemptions |
+| q | M | packages/engine/src/charts/pie/labels.ts, packages/engine/src/charts/pie/__tests__/labels.test.ts, examples/src/__tests__/migration-v8-arc-labels.ts, examples/src/__tests__/migration-v8-parity.test.ts, examples/src/__tests__/migration-v8-arc-labels.test-support.ts | 4/b final review | | opus | running | deliver/openchart-test-quality-4q | top labels stay on their own side and attached to their own slice |
+
+#### Lane 4/q brief
+
+Final review found a top-left pie label crossing to the right in basicPieSpec at 390x400. Reproduce before editing. At the top edge the collision bands can force a sideways move past the center. Test the actual side and the leader at the outer radius. Respect the 4/b plot, visibility, radius and spacing contracts, the 4/n density rules and the original indexes. Keep the fix small and local. Verify the rule for approved arc examples in the migration suite. Check the documented 12/14px sweep, the approved fixtures and the size budget. Report exact approval drift and any visual differences without writing a screenshot baseline.
 
 #### Lane 4/o brief
 
@@ -557,6 +562,12 @@ Final site review. Fixed both false passes on phones by starting the drag and ke
 The site fix review confirmed all four findings closed. Landscape gestures run below the scroll-link threshold. The 1440px responsive-scroll suite still tests the handoff to dragging and the keyboard with that link active.
 
 Final rendering review. Accepted all three follow-ups. A 24px row still advanced 16px when positions were absent, so the renderer now uses the supplied height with the old fallback for layouts lacking both. The real overflow chip ignores clicks and Enter while a neighboring button toggles its series. Crossing two ribbons during interpolation failed the new intermediate-frame check before the final snap could hide the error. Five mutations failed, four cases passed alone, and all 41 related cases, direct test types, root types and lint passed.
+
+Rendering fix review found no regressions. The row-height expectation now starts from the engine labelY and the chip test checks interaction without coupling it to styling.
+
+Compiler review. On the migrated gallery pie the Edge label can cross the center. A direct probe of 180 compiled layouts found ten wrong-side anchors and sixteen connectors entering another slice. Lane 4/q owns that correction. Added a separate check of both approved phone legend bounds. Dropping the plot inset took the right edge to 402 on a 390 frame and failed both cases. Each passed alone on restoration, then all 1615 migration and rendering cases passed together.
+
+At 9351ed10 the remote package run passed 17807 cases with six existing skips. All 9 static, 363 script, 3220 site unit, 1067 site acceptance and 14 deploy tests passed. Generated outputs, package boundaries, library and entry budgets, browser consumers, build, lint and typecheck passed. All 1203 files matched the independent runner inventory. Manual checks covered both orientations of stacks in panels and playback, applying and undoing suggested changes to authored specs and two-row legends at 320, 330, 360 and 680px.
 
 ## Follow-ups
 

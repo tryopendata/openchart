@@ -469,6 +469,21 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     expect(stale).toEqual([]);
   });
 
+  it.each([
+    '../gallery/charts-pie-donut.stories.tsx.interactiveSpec',
+    '../testing/fixtures-parliament.stories.tsx.euSpec',
+  ])('the two-row legend on %s fits the phone frame after migration', (name) => {
+    const result = results.find((entry) => entry.name === name && entry.width === 390)!;
+    const legend = result.v9!.geometry.legend;
+    const left = Number(legend['legends.0.bounds.x']);
+    const right = left + Number(legend['legends.0.bounds.width']);
+    expect([left, right]).toEqual([16, result.width]);
+    const rows = Object.entries(legend)
+      .filter(([path]) => /^legends\.0\.entry\.\d+\.y$/.test(path))
+      .map(([, y]) => y);
+    expect(new Set(rows).size).toBe(2);
+  });
+
   it('R14 composed GDP points and labels agree with their displayed quantitative axis', () => {
     for (const width of [390, 1280]) {
       const entry = capture.entries.find(

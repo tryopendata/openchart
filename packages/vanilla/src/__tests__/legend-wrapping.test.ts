@@ -117,7 +117,6 @@ describe('rendered legend rows', () => {
     const entries = [...host.querySelectorAll('.oc-legend-entry')];
     const chip = entries.at(-1)!;
     expect(chip.getAttribute('data-legend-overflow')).toBe('true');
-    expect(chip.getAttribute('opacity')).toBe('0.5');
     expect(chip.matches('[role], [tabindex], [aria-pressed]')).toBe(false);
     expect(series()).toEqual(COUNTRIES);
     chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -145,7 +144,7 @@ describe('fallback legend wrap', () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     renderLegend(svg, { ...legend, entryPositions: undefined, rowHeight: 24 });
     const ys = drawnEntries(svg).map(([, , y]) => y);
-    const first = legend.bounds.y + legend.swatchSize / 2;
+    const first = legend.entryPositions![0].labelY;
     expect(ys).toEqual(legend.entryPositions?.map(({ row }) => first + row * 24));
   });
 });
