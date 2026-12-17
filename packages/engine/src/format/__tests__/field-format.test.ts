@@ -52,7 +52,9 @@ describe('resolveFieldFormatter', () => {
         surfaceFormat: 'currency',
         values: [100, 200, 300],
       });
-      expect(fmt(200)).toContain('$');
+      expect(fmt(200)).toBe('$200');
+      // The chart surface compacts thousands.
+      expect(fmt(1234.5)).toBe('$1.2k');
     });
 
     it('ordinal keyword formats with suffix', () => {
@@ -122,7 +124,8 @@ describe('resolveFieldFormatter', () => {
         surfaceFormat: '~s',
         values: [1990, 2024],
       });
-      expect(fmt(2024)).toContain('k');
+      // The year guard would print 2024; SI keeps all significant digits.
+      expect(fmt(2024)).toBe('2.024k');
     });
 
     it('table surface still applies guard (no comma-grouping)', () => {
