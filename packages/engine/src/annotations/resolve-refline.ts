@@ -150,7 +150,7 @@ export function resolveRefLineAnnotation(
     const style = makeAnnotationLabelStyle(
       annotation.fontSize ?? 11,
       annotation.fontWeight ?? 400,
-      annotation.stroke ?? defaultStroke,
+      annotation.stroke ?? colors?.annotationLabel ?? defaultStroke,
       isDark,
       fontFamily,
     );

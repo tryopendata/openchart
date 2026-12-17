@@ -146,6 +146,7 @@ it('resolves authored annotation tokens and keeps explicit ink authoritative', (
   expect(a.dot!.fill).toBe('#667788');
   expect(a.label!.background).toBe('#778899');
   expect(result.annotations[1].stroke).toBe('#445566');
+  expect(result.annotations[1].label?.style.fill).toBe('#112233');
   expect(result.annotations[2].fill).toBe('#556677');
   const explicit = compileChart(
     {
@@ -245,6 +246,7 @@ it.each([
   expect(defaults.theme.colors.annotationRule).toBe(darkMode ? '#9ca3af' : '#888888');
   expect(defaults.theme.colors.annotationRangeFill).toBe('#f0c040');
   expect(defaults.annotations[0].stroke).toBe(defaults.theme.colors.annotationRule);
+  expect(defaults.annotations[0].label?.style.fill).toBe(darkMode ? '#d1d5db' : '#333333');
   expect(defaults.annotations[1].fill).toBe('#f0c040');
   const theme = {
     colors: {
@@ -257,5 +259,6 @@ it.each([
   expect(themed.annotations[1].fill).toBe(darkMode ? '#bbccdd' : '#556677');
   const explicit = compileChart({ ...base, annotations: legacyInk, theme }, options);
   expect(explicit.annotations[0].stroke).toBe('#666666');
+  expect(explicit.annotations[0].label?.style.fill).toBe('#666666');
   expect(explicit.annotations[1].fill).toBe('#000000');
 });
