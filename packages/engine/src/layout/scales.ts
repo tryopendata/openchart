@@ -745,7 +745,7 @@ function buildBinnedColorScale(
  * Choose the right scale type for a positional channel (x or y).
  * Respects explicit scale.type overrides from the spec.
  */
-function buildPositionalScale(
+export function buildPositionalScale(
   channel: EncodingChannel,
   data: DataRow[],
   rangeStart: number,

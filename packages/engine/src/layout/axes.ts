@@ -26,8 +26,7 @@ import {
   truncateRotatedLabel,
 } from '@opendata-ai/openchart-core';
 import { X_AXIS_TITLE_BAND, X_AXIS_TITLE_BAND_ROTATED } from '@opendata-ai/openchart-core/internal';
-import type { ScaleBand } from 'd3-scale';
-import { bandLabelStride, resolveBandTickAngle } from './axes/rotation';
+import { fitBandTicks, LABEL_EDGE_GUARD, tickMeasurer } from './axes/band-fit';
 import {
   measureLabel,
   thinCategoryRowsUntilFit,
@@ -341,26 +340,6 @@ function fitContinuousTicks(
 }
 
 /**
- * Apply the uniform band-label stride (see bandLabelStride in ./axes/rotation):
- * keep every Nth label counting back from the LAST one, so the most recent
- * category is always labeled. Stride 1 — the overwhelmingly common case once
- * the angle ladder has run — keeps everything.
- */
-function applyBandLabelStride(ticks: AxisTick[], stride: number): AxisTick[] {
-  if (stride <= 1 || ticks.length < 3) return ticks;
-  const lastIdx = ticks.length - 1;
-  return ticks.filter((_, i) => (lastIdx - i) % stride === 0);
-}
-
-/**
- * Horizontal slack left between a nudged label and the container edge. Label
- * widths come from the host's canvas measurement, which drifts a fraction of a
- * pixel from the rendered SVG advance width (the tick style asks for
- * tabular-nums, canvas measures the proportional figures).
- */
-const LABEL_EDGE_GUARD = 2;
-
-/**
  * Nudge x tick labels inward so they stay inside the container.
  *
  * Point and band x-scales run flush to the plot edges, so the outermost tick
@@ -489,6 +468,8 @@ export interface AxesResult {
 
 /** Optional data context for axis computation (enables labelField subtitles). */
 export interface AxesDataContext {
+  xTickSize?: number;
+  yTickSize?: number;
   axisTitleHeader?: AxisTitleHeader;
   preserveEnd?: boolean;
   /** The data rows for subtitle lookup. */
@@ -575,7 +556,7 @@ function capTickCount(ticks: AxisTick[], max: number): AxisTick[] {
  * @param chartArea - The chart drawing area.
  * @param strategy - Responsive layout strategy.
  * @param theme - Resolved theme for styling.
- * @param measureText - Optional real text measurement from the adapter.
+ * @param measureRun - Optional real text measurement from the adapter.
  * @param dataContext - Optional data context for labelField subtitle support.
  */
 export function computeAxes(
@@ -583,9 +564,10 @@ export function computeAxes(
   chartArea: Rect,
   strategy: LayoutStrategy,
   theme: ResolvedTheme,
-  measureText?: MeasureTextFn,
+  measureRun?: MeasureTextFn,
   dataContext?: AxesDataContext,
 ): AxesResult {
+  const measureText = tickMeasurer(theme, measureRun);
   const scales = { ...inputScales };
   for (const axis of ['x', 'y'] as const) {
     const scale = scales[axis];
@@ -627,11 +609,11 @@ export function computeAxes(
     lineHeight: 1.3,
   };
 
-  const { fontSize } = tickLabelStyle;
   const { fontWeight } = tickLabelStyle;
   const totalWidth = dataContext?.totalWidth ?? chartArea.x + chartArea.width;
 
   if (scales.x && !dataContext?.skipX && scales.x.channel.axis !== false) {
+    const fontSize = dataContext?.xTickSize ?? tickLabelStyle.fontSize;
     const axisConfig = scales.x.channel.axis;
     const isContinuousX =
       scales.x.type !== 'band' && scales.x.type !== 'point' && scales.x.type !== 'ordinal';
@@ -642,17 +624,21 @@ export function computeAxes(
 
     // Use explicit tick values from axis config if provided
     const mirrorTicks = dataContext?.mirrorXTicks;
+    const fitted =
+      scales.x.type === 'band'
+        ? fitBandTicks(scales.x, theme, measureText, false, fontSize)
+        : undefined;
     const steppedTicks = resolveStepTicks(scales.x);
     let allTicks: AxisTick[];
     if (mirrorTicks) {
       allTicks = mirrorTicks;
+    } else if (fitted) {
+      allTicks = fitted.gridTicks;
     } else if (axisConfig?.values) {
       allTicks = resolveExplicitTicks(axisConfig.values, scales.x);
     } else if (steppedTicks !== null) {
       allTicks = steppedTicks;
     } else if (!isContinuousX) {
-      // For band scales, generate all ticks first (no thinning). Rotation and
-      // thinning are resolved below once we know the effective label angle.
       allTicks = categoricalTicks(scales.x, xDensity, 'horizontal');
     } else {
       allTicks = continuousTicks(scales.x, xDensity, xTargetCount);
@@ -668,49 +654,14 @@ export function computeAxes(
         : {}),
     }));
 
-    // Band-label policy: choose the shallowest angle at which every label
-    // fits (flat → -45° → -90°), then apply the uniform stride safety net —
-    // stride 1 (keep everything) except at extreme category counts. See
-    // ./axes/rotation for the geometry.
-    let tickAngle = axisConfig?.labelAngle;
-    let bandStride = 1;
-    if (scales.x.type === 'band' && allTicks.length > 1) {
-      const bandScale = scales.x.scale as ScaleBand<string>;
-      const bandwidth = bandScale.bandwidth();
-      // Anchor spacing between the ticks actually drawn — not the raw band
-      // step. categoricalTicks may have applied an explicit tickCount cap, so
-      // retained ticks can sit a multiple of the step apart, and explicit
-      // axis.values subsets can be non-uniform: collision geometry cares
-      // about the closest adjacent pair.
-      let anchorSpacing = Number.POSITIVE_INFINITY;
-      for (let i = 1; i < allTicks.length; i++) {
-        const d = Math.abs(allTicks[i].position - allTicks[i - 1].position);
-        if (d > 0 && d < anchorSpacing) anchorSpacing = d;
-      }
-      if (!Number.isFinite(anchorSpacing)) anchorSpacing = bandScale.step();
-      let maxLabelWidth = 0;
-      for (const t of allTicks) {
-        const w = measureLabel(t.label, fontSize, fontWeight, measureText);
-        if (w > maxLabelWidth) maxLabelWidth = w;
-      }
-      tickAngle = resolveBandTickAngle(
-        axisConfig?.labelAngle,
-        maxLabelWidth,
-        bandwidth,
-        allTicks.length,
-        anchorSpacing,
-        fontSize,
-      );
-      bandStride = bandLabelStride(maxLabelWidth, tickAngle, fontSize, anchorSpacing);
-    }
-
+    const tickAngle = fitted?.angle ?? axisConfig?.labelAngle;
     // Thin tick labels to prevent overlap (skip for explicit tick values).
     const hasExplicitValues = !!axisConfig?.values || !!mirrorTicks || steppedTicks !== null;
     let ticks: AxisTick[];
-    if (hasExplicitValues) {
+    if (fitted) {
+      ticks = fitted.ticks;
+    } else if (hasExplicitValues) {
       ticks = allTicks;
-    } else if (scales.x.type === 'band') {
-      ticks = applyBandLabelStride(allTicks, bandStride);
     } else if (isContinuousX) {
       ticks = fitContinuousTicks(
         scales.x,
@@ -802,7 +753,7 @@ export function computeAxes(
     // long label rendered straight past the axis and through the source line.
     // Clip to the same budget the reservation is computed from. `fullLabel`
     // carries the original text so tooltips and the a11y table stay complete.
-    if (tickAngle && Math.abs(tickAngle) > 10) {
+    if (!fitted && tickAngle && Math.abs(tickAngle) > 10) {
       // MeasureTextFn returns { width }, not a number — adapt it the same way
       // measureLabel does, or every comparison against the width budget is NaN
       // and the search collapses every label to a bare ellipsis.
@@ -839,7 +790,7 @@ export function computeAxes(
           : [],
       label: axisTitle,
       labelStyle: xLabelColor ? { ...axisLabelStyle, fill: xLabelColor } : axisLabelStyle,
-      tickLabelStyle: xLabelColor ? { ...tickLabelStyle, fill: xLabelColor } : tickLabelStyle,
+      tickLabelStyle: { ...tickLabelStyle, fontSize, fill: xLabelColor ?? tickLabelStyle.fill },
       tickAngle,
       start: { x: chartArea.x, y: chartArea.y + chartArea.height },
       end: { x: chartArea.x + chartArea.width, y: chartArea.y + chartArea.height },
@@ -861,6 +812,7 @@ export function computeAxes(
     !dataContext?.mirrorXTicks &&
     scales.y.channel.axis !== false
   ) {
+    const fontSize = dataContext?.yTickSize ?? tickLabelStyle.fontSize;
     const axisConfig = scales.y.channel.axis;
     const isContinuousY =
       scales.y.type !== 'band' && scales.y.type !== 'point' && scales.y.type !== 'ordinal';
@@ -973,7 +925,7 @@ export function computeAxes(
           : [],
       label: axisTitle,
       labelStyle: yLabelColor ? { ...axisLabelStyle, fill: yLabelColor } : axisLabelStyle,
-      tickLabelStyle: yLabelColor ? { ...tickLabelStyle, fill: yLabelColor } : tickLabelStyle,
+      tickLabelStyle: { ...tickLabelStyle, fontSize, fill: yLabelColor ?? tickLabelStyle.fill },
       tickAngle,
       start: { x: chartArea.x, y: chartArea.y },
       end: { x: chartArea.x, y: chartArea.y + chartArea.height },
@@ -1063,7 +1015,7 @@ export function computeAxes(
     if (result.x.label) {
       const extraTitleHeight = Math.max(
         0,
-        (authoredTitleFootprint(scales.x?.channel, theme, measureText)?.height ??
+        (authoredTitleFootprint(scales.x?.channel, theme, measureRun)?.height ??
           theme.fonts.sizes.body) - theme.fonts.sizes.body,
       );
       result.x.extent += extraTitleHeight;
@@ -1130,7 +1082,7 @@ export function computeAxes(
       const anchor = xConfig.titleAnchor;
       result.x.titlePosition.x =
         chartArea.x + chartArea.width * (anchor === 'start' ? 0 : anchor === 'end' ? 1 : 0.5);
-      const footprint = authoredTitleFootprint(scales.x?.channel, theme, measureText);
+      const footprint = authoredTitleFootprint(scales.x?.channel, theme, measureRun);
       if (footprint && xConfig.titleAngle) {
         result.x.titlePosition.x = Math.max(
           chartArea.x + footprint.width / 2,
@@ -1145,7 +1097,7 @@ export function computeAxes(
     if (isYAxisHeader(scales.y?.channel)) {
       const header =
         dataContext?.axisTitleHeader ??
-        measureYAxisHeader(scales.y?.channel, theme, chartArea.width, measureText)!;
+        measureYAxisHeader(scales.y?.channel, theme, chartArea.width, measureRun)!;
       result.y.titleLines = header.lines;
       result.y.titlePosition = {
         x: result.y.orient === 'right' ? chartArea.x + chartArea.width : chartArea.x,
@@ -1158,7 +1110,7 @@ export function computeAxes(
         textAnchor: result.y.orient === 'right' ? 'end' : 'start',
       };
     } else {
-      const footprint = authoredTitleFootprint(scales.y?.channel, theme, measureText);
+      const footprint = authoredTitleFootprint(scales.y?.channel, theme, measureRun);
       if (yConfig.titleAngle !== undefined) {
         result.y.titlePosition.angle = yConfig.titleAngle;
         const extra = Math.max(

@@ -1,4 +1,3 @@
-import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Bar chart (horizontal) mark computation.
  *
@@ -19,7 +18,7 @@ import type {
   RectMark,
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
-import { isGradientDef, NARROW_VIEWPORT_MAX } from '@opendata-ai/openchart-core';
+import { formatRawNumber, isGradientDef, NARROW_VIEWPORT_MAX } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScaleLinear } from 'd3-scale';
 import { dedupeKeys } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
@@ -37,6 +36,7 @@ import {
   valueEndCorners,
 } from '../utils';
 import { barIdentityKey } from './identity-key';
+import type { BarLabelPlan } from './label-plan';
 
 /**
  * Draw a 1px seam in the canvas color between adjacent stacked segments so
@@ -110,6 +110,7 @@ export function computeBarMarks(
   containerWidth: number,
   theme?: ResolvedTheme,
   grouping?: TemporalGrouping,
+  labelPlan?: BarLabelPlan,
 ): RectMark[] {
   const encoding = spec.encoding as Encoding;
   const xChannel = encoding.x;
@@ -253,7 +254,7 @@ export function computeBarMarks(
   // The renderer reveals each bar from this edge and rides its label on the tip.
   for (const mark of marks) mark.baseline = baseline;
 
-  return applyMarkDefOverrides(marks, spec, bandwidth);
+  return applyMarkDefOverrides(marks, spec, bandwidth, labelPlan);
 }
 
 /** Stamp stable identity keys on bar marks for data-update transitions. */
@@ -486,10 +487,11 @@ function applyMarkDefOverrides(
   marks: RectMark[],
   spec: NormalizedChartSpec,
   bandwidth: number,
+  labelPlan?: BarLabelPlan,
 ): RectMark[] {
   const { markDef } = spec;
   const fixedSize = markDef.size;
-  const crSpec = markDef.cornerRadius;
+  const crSpec = markDef.cornerRadius ?? (labelPlan?.rankingFontSize ? 0 : undefined);
 
   if (fixedSize == null && crSpec == null) return marks;
 

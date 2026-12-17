@@ -311,7 +311,7 @@ Demo: bun run test -- headline-wrap publication-contrast bar-label scatter
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/layout/, packages/vanilla/src/renderers/chrome.ts, packages/vanilla/src/__tests__/headline-wrap.test.ts, scripts/verification/live/publication.mjs, scripts/verification/live/check-publication.mjs | contracts | | astra | merged | deliver/openchart-v10-9a | Balance title lines within the measured band and prove the publication candidate |
-| b | M | packages/engine/src/charts/bar/, packages/engine/src/charts/column/, packages/engine/src/layout/, packages/engine/src/compile/ | contracts | | astra | running | deliver/openchart-v10-9b | Fit rankings, column values and axis labels without losing data |
+| b | M | packages/engine/src/charts/bar/, packages/engine/src/charts/column/, packages/engine/src/layout/, packages/engine/src/compile/ | contracts | | astra | merged | deliver/openchart-v10-9b | Fit rankings, column values and axis labels without losing data |
 | c | M | packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/graph-mount.ts, packages/vanilla/src/map-renderer.ts, packages/vanilla/src/map-view-renderer.ts, packages/vanilla/src/tilemap-renderer.ts, packages/vanilla/src/sankey-renderer.ts, packages/vanilla/src/table-renderer.ts, packages/vanilla/src/table-svg-renderer.ts, packages/vanilla/src/__tests__/publication-contrast.test.ts, packages/core/src/styles/graph.css, packages/core/src/styles/sankey.css, packages/core/src/styles/table.css | contracts | | astra | running | deliver/openchart-v10-9c | Fit graph typography and verify live and exported legibility |
 | d | M | packages/engine/src/charts/scatter/, packages/engine/src/charts/rect/, packages/engine/src/charts/line/, packages/engine/src/charts/utils.ts, packages/engine/src/sankey/, packages/engine/src/graphs/, packages/engine/src/geo/, packages/engine/src/tilemap/, packages/engine/src/design/ | contracts | | astra | merged | deliver/openchart-v10-9d | Verify stroke, alpha and contrast on real marks in both modes |
 
@@ -591,5 +591,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 9/d. Keep opaque series strokes that already clear 3:1. Adapt dense categorical scatter by paint, preserve explicit opacity, and measure tile codes. The separate 320px study records minimum tile label contrast of 4.60 light and 4.79 dark and Sankey links of 3.06 and 3.09. Graph canvas fading and frozen playback opacity still require integration checks.
 
 - 9. Scatter playback now keeps one contrast-adjusted opacity across periods, preserving explicit values including zero and the sparse default. Three cases failed on the old freeze and the fourth caught use of envelope length for density. All 293 playback and publication-point tests passed.
+
+- 9/b. 14px/600 tabular ranking values get a measured column and square ends only when both guards pass. In the 330px ranking 167.56px remains for the plot. Monthly values keep 10px on phones and reach 13px on desktop. Grouped years fit horizontally. Signed labels stay adaptive, with a known missing minus 1.2 in the narrow signed fixture.
 
 ## Follow-ups

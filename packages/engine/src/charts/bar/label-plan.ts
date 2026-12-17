@@ -1,14 +1,19 @@
 /** Decisions made before scales/placement; frame owns all resulting reservations. */
 import type { MeasureTextFn, ResolvedTheme } from '@opendata-ai/openchart-core';
-import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
 import { resolveFieldFormatter } from '../../format/field-format';
+import { filterByDensity } from '../_shared/density-filter';
 import { resolveRendererKey } from '../post-process';
 import { mirrorHalfLabelBand } from './mirror-labels';
+import { rankingFits } from './ranking';
+import { measureValue } from './value-box';
 
+/** Position of each value relative to its mark or figure. */
 export type BarLabelPlacement = 'adaptive' | 'inside' | 'outside' | 'column' | 'suppress';
+/** A placement decision and the bands it consumes. */
 export interface BarLabelPlan {
+  rankingFontSize?: number;
   placement: BarLabelPlacement;
   reserveLeft: number;
   reserveRight: number;
@@ -17,7 +22,9 @@ export interface BarLabelPlan {
   columnWidth: number;
   fallback?: 'column-to-outside' | 'labels-suppressed';
 }
+/** Figure space and final text metrics for a placement trial. */
 export interface BarLabelPlanOptions {
+  rankingRows?: number;
   /** Plot width before value-label reservations, after category/axis gutters. */
   availableWidth: number;
   availableHeight?: number;
@@ -30,6 +37,65 @@ export interface BarLabelPlanOptions {
   columnWidth?: number;
 }
 
+function valueBounds(
+  spec: NormalizedChartSpec,
+  theme: ResolvedTheme,
+  options: BarLabelPlanOptions,
+  horizontal: boolean,
+) {
+  const channel = horizontal ? spec.encoding.x : spec.encoding.y;
+  if (!channel || !('field' in channel)) return undefined;
+  const field = channel.field;
+  const color = spec.encoding.color;
+  const highlight = spec.labels.highlightedOnly ? spec.highlight : undefined;
+  const rows =
+    highlight?.length && color && 'field' in color
+      ? spec.data.filter((row) => highlight.includes(String(row[color.field])))
+      : spec.data;
+  const category = spec.encoding.y;
+  const domain =
+    options.rankingRows && category?.scale?.domain
+      ? new Set(category.scale.domain.map(String))
+      : undefined;
+  const values = rows
+    .filter((row) => !domain || domain.has(String(row[category!.field] ?? '')))
+    .map((row) => finiteNumber(row[field]))
+    .filter((value): value is number => value !== undefined);
+  const format = resolveFieldFormatter({
+    locale: theme.locale,
+    surfaceFormat: spec.labels.format,
+    channelFormat: 'format' in channel ? channel.format : undefined,
+    values: spec.data.map((row) => row[field]),
+  });
+  const fontSize = spec.labels.fontSize ?? (options.rankingRows ? 14 : horizontal ? 11 : 10);
+  let maxWidth = 0;
+  let maxHeight = fontSize * 1.2;
+  let negativeWidth = 0;
+  let positiveWidth = 0;
+  let negative = false;
+  let positive = false;
+  for (const number of filterByDensity(values, spec.labels.density)) {
+    const text = `${spec.labels.prefix ?? ''}${format(number)}${spec.labels.suffix ?? ''}`;
+    const measured = measureValue(text, fontSize, theme.fonts.family, options.measureText);
+    maxWidth = Math.max(maxWidth, measured.width);
+    maxHeight = Math.max(maxHeight, measured.height);
+    if (number < 0) {
+      negative = true;
+      negativeWidth = Math.max(negativeWidth, measured.width);
+    } else {
+      positive = true;
+      positiveWidth = Math.max(positiveWidth, measured.width);
+    }
+  }
+  maxWidth = Math.max(maxWidth, options.columnWidth ?? 0);
+  if (values.length === 0) return undefined;
+  return { maxWidth, maxHeight, negativeWidth, positiveWidth, negative, positive, fontSize };
+}
+
+/**
+ * Reserve space for formatted values before computing the final scales.
+ * @throws Propagates formatter and text measurement errors.
+ */
 export function planBarLabels(
   spec: NormalizedChartSpec,
   theme: ResolvedTheme,
@@ -48,53 +114,17 @@ export function planBarLabels(
     reserveBottom: 0,
     columnWidth: 0,
   };
-  if (requested === 'adaptive' || requested === 'inside' || spec.labels.density === 'none')
+  if (
+    (!options.rankingRows && requested === 'adaptive') ||
+    requested === 'inside' ||
+    spec.labels.density === 'none'
+  )
     return empty;
   const horizontal = rendererKey === 'bar' || mirrored;
-  const channel = horizontal ? spec.encoding.x : spec.encoding.y;
-  if (!channel || !('field' in channel)) return empty;
-  const field = channel.field;
-  const color = spec.encoding.color;
-  const highlight = spec.labels.highlightedOnly ? spec.highlight : undefined;
-  const rows =
-    highlight?.length && color && 'field' in color
-      ? spec.data.filter((row) => highlight.includes(String(row[color.field])))
-      : spec.data;
-  const values = rows
-    .map((row) => finiteNumber(row[field]))
-    .filter((value): value is number => value !== undefined);
-  const format = resolveFieldFormatter({
-    locale: theme.locale,
-    surfaceFormat: spec.labels.format,
-    channelFormat: 'format' in channel ? channel.format : undefined,
-    values: spec.data.map((row) => row[field]),
-  });
-  const fontSize = spec.labels.fontSize ?? (horizontal ? 11 : 10);
-  let maxWidth = 0;
-  let maxHeight = fontSize * 1.2;
-  let negativeWidth = 0;
-  let positiveWidth = 0;
-  let negative = false;
-  let positive = false;
-  for (const value of values) {
-    const number = Number(value);
-    const text = `${spec.labels.prefix ?? ''}${format(number)}${spec.labels.suffix ?? ''}`;
-    const measured = options.measureText?.(text, fontSize, 600) ?? {
-      width: estimateTextWidth(text, fontSize, 600),
-      height: fontSize * 1.2,
-    };
-    maxWidth = Math.max(maxWidth, measured.width);
-    maxHeight = Math.max(maxHeight, measured.height);
-    if (number < 0) {
-      negative = true;
-      negativeWidth = Math.max(negativeWidth, measured.width);
-    } else {
-      positive = true;
-      positiveWidth = Math.max(positiveWidth, measured.width);
-    }
-  }
-  maxWidth = Math.max(maxWidth, options.columnWidth ?? 0);
-  if (values.length === 0) return empty;
+  const bounds = valueBounds(spec, theme, options, horizontal);
+  if (!bounds) return empty;
+  const { maxWidth, maxHeight, negativeWidth, positiveWidth, negative, positive, fontSize } =
+    bounds;
   const minWidth = options.minPlotWidth ?? 60;
   const minHeight = options.minPlotHeight ?? 60;
   const fits = (candidate: BarLabelPlan) =>
@@ -108,6 +138,11 @@ export function planBarLabels(
     reserveRight: maxWidth + 12,
     columnWidth: maxWidth,
   };
+  if (options.rankingRows) {
+    return rankingFits(spec, options, column, maxHeight)
+      ? { ...column, rankingFontSize: fontSize }
+      : empty;
+  }
   if (requested === 'column' && fits(column)) return column;
   // Every mirrored bar reads outward, so both outer ends need room for the widest label.
   const sideReserve = mirrored
@@ -148,6 +183,7 @@ export function offsetValueLabelAxes(
   }
 }
 
+/** Report a forced placement that exhausted its figure budget. */
 export function emitValueLabelDiagnostic(
   plan: BarLabelPlan | undefined,
   options: Pick<
