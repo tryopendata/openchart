@@ -10,6 +10,7 @@ import {
   resetGraphRendererRegistry,
 } from '../renderer-registry';
 import { createGraphShell } from '../shell';
+import { makeContainer } from './graph-host.test-support';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -26,25 +27,6 @@ const basicSpec: GraphSpec = {
 };
 
 const spec3d: GraphSpec = { ...basicSpec, dimensions: 3 };
-
-function makeContainer(): HTMLElement {
-  const el = document.createElement('div');
-  Object.defineProperty(el, 'getBoundingClientRect', {
-    value: () => ({
-      width: 800,
-      height: 600,
-      top: 0,
-      left: 0,
-      bottom: 600,
-      right: 800,
-      x: 0,
-      y: 0,
-      toJSON: () => {},
-    }),
-  });
-  document.body.appendChild(el);
-  return el;
-}
 
 /** A renderer whose every verb is a spy-free no-op. */
 function fakeInstance(): GraphRenderer {
