@@ -61,9 +61,10 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 | c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | merged | t3/engine-test-quality-lane-2c | layout and mark behavior |
 | d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | merged | t3/test-writing-lane-2d | artifacts and examples through real interfaces, review: lane |
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | running | deliver/openchart-test-quality-2e | deterministic data and playback expectations |
-| h | M | packages/engine/src/geo/__tests__/legend-layout.test.ts, packages/engine/src/geo/__tests__/region-legend.test.ts, packages/engine/src/geo/__tests__/compile-geo-map.test-support.ts | 2/b fixtures | | opus | pending | | keep narrow map legend probes as permanent tests |
+| h | M | packages/engine/src/geo/__tests__/legend-layout.test.ts, packages/engine/src/geo/__tests__/region-legend.test.ts, packages/engine/src/geo/__tests__/compile-geo-map.test-support.ts | 2/b fixtures | | opus | merged | t3/geo-legend-layout-coverage | keep narrow map legend probes as permanent tests |
+| i | M | packages/engine/src/geo/ | measured map key overflow | | opus | pending | | keep a measured overlay key inside its frame at 330px |
 | g | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/compile/ | remaining compiler cases | | opus | running | deliver/openchart-test-quality-2g | finish compiler candidate audit after 2/a |
-| f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | running | deliver/openchart-test-quality-2f | packaged migration and artifact contracts, review: lane |
+| f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | running | t3/migration-test-quality | packaged migration and artifact contracts, review: lane |
 
 #### Lane 2/a brief
 
@@ -90,6 +91,10 @@ Test frame outputs and graph data through real library entry points. Remove host
 #### Lane 2/h brief
 
 Preserve the 2/b map legend probe in the integrated suites. Keep existing wide and large-text tests. Exercise the long point legend captions and the region metadata cases at 330, 360 and 680 with both axisTick and small set to 12 and 14. Verify actual placement including the right-to-top fallback, exact visible labels and intervals, measured text bounds, and non-overlap of the size and color keys and the map area as appropriate. Prove failures with incorrect fallback or bad positioning. Reuse the integrated fixtures. Run both whole files and each changed case individually.
+
+#### Lane 2/i brief
+
+Fix the visible 330px clipping from 2/h. The top-left point caption ends at 337.6px on a 330px frame with a 0.6em measure and 12px text. Remove the exception in legend-layout.test.ts, show the failing case, and fit the actual overlay inside its insets, including when there is no size gutter. Check point, shape and line key siblings, with and without size keys. Do not shrink bands or gutters, clip text or change global spacing. Preserve every original row. Include both 12 and 14 in the existing chrome alignment sweep, keeping the 11px rows. Prove regression failures, run all geo suites and check the actual rendered result visually.
 
 #### Lane 2/g brief
 
@@ -241,5 +246,11 @@ At 821ad1e8 root Vitest passed 16,654 cases including the three known inverted c
 Synced v10 phase 7 at 0d3376b7. All 83 affected Race cases, 317 Node checks and bundle checks passed. The v10 workspace remains independent.
 
 2/b 2d674279 preserves all 437 test bodies in the move commit, including 235 moves. I verified TopoJSON now decodes the three intended polygons. The projection keeper failed on ignored parallels, and assigning Texas data to California failed the join test. All 1,214 cases passed on the combined tree and their expanded names matched exactly. The additional small viewport probe was temporary. Lane 2/h will retain it. The separate geo type check still has 19 existing errors.
+
+Integrated v10 replacement handling at 4732aae4. The 15 entrance case bodies are unchanged and the new replacement case runs on all six mounts. The combined adapter and lifecycle run passed 639 cases with four existing exclusions. All 46 relevant Chromium cases passed, covering publisher changes, paint, map sizes, interaction and mixed trends.
+
+9855b299 introduced a map assertion comparing two undefined legend properties. I verified the original passed with the key entirely absent. The integrated check in 7bfbc72a names the three features, their colors and bins, six swatches, five tick values and the full continuousLegend. Dropping the legend or using brownTeal instead of redBlue now fails. All 1,215 map cases passed after restoration.
+
+2/h 46f84c08 adds 50 rows across three widths and two text sizes. The input files match 2/b exactly. Changing the overlay inset from 18 to 10 failed all six top-left cases, and the complete map suite passed 1,265 cases after restoration. The 330px overlay overflows on host-measured text. Lane 2/i owns the fix and removal of its exception. The region bar width excludes its context text, which fits in the band. The renderer does not use that width for text clipping.
 
 ## Follow-ups

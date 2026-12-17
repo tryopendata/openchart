@@ -5,7 +5,16 @@
 import type { Rect } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileGeoMap } from '../../compile';
-import { DEFAULT_OPTIONS, MINI_TOPO } from './compile-geo-map.test-support';
+import {
+  continuousKeyInk,
+  DEFAULT_OPTIONS,
+  expectDisjoint,
+  expectInside,
+  KEY_LAYOUT_SWEEP,
+  MINI_TOPO,
+  measureMonospace,
+  sweepOptions,
+} from './compile-geo-map.test-support';
 
 describe('compileGeoMap', () => {
   it('includes a continuous legend for quantitative encoding', () => {
@@ -484,6 +493,27 @@ describe('static map key semantics and measured frame', () => {
     bottom: (key: Rect, area: Rect) => key.y - (area.y + area.height),
     right: (key: Rect, area: Rect) => key.x - (area.x + area.width),
   };
+  /** A diverging rate-change map whose field supplies the key's name and unit. */
+  const rateChangeMap = (position: string) => ({
+    type: 'map',
+    geo: { features: MINI_TOPO, projection: 'mercator' },
+    data: [
+      { id: '06', value: -10 },
+      { id: '48', value: 0 },
+      { id: '36', value: 10 },
+    ],
+    encoding: {
+      key: { field: 'id', type: 'nominal' },
+      color: {
+        field: 'value',
+        type: 'quantitative',
+        format: '.1f',
+        scale: { scheme: 'redBlue' },
+      },
+    },
+    fields: { value: { label: 'Rate change', unit: 'percentage points' } },
+    legend: { position },
+  });
   it.each([
     { position: 'top', rows: rampRows, ranges: 0 },
     { position: 'bottom', rows: rampRows, ranges: 0 },
@@ -493,34 +523,12 @@ describe('static map key semantics and measured frame', () => {
     rows,
     ranges,
   }) => {
-    const layout = compileGeoMap(
-      {
-        type: 'map',
-        geo: { features: MINI_TOPO, projection: 'mercator' },
-        data: [
-          { id: '06', value: -10 },
-          { id: '48', value: 0 },
-          { id: '36', value: 10 },
-        ],
-        encoding: {
-          key: { field: 'id', type: 'nominal' },
-          color: {
-            field: 'value',
-            type: 'quantitative',
-            format: '.1f',
-            scale: { scheme: 'redBlue' },
-          },
-        },
-        fields: { value: { label: 'Rate change', unit: 'percentage points' } },
-        legend: { position },
-      },
-      {
-        width: 1280,
-        height: 600,
-        theme: { fonts: { sizes: { small: 24 } } },
-        measureText: (text, size) => ({ width: text.length * size * 0.6, height: size }),
-      },
-    );
+    const layout = compileGeoMap(rateChangeMap(position), {
+      width: 1280,
+      height: 600,
+      theme: { fonts: { sizes: { small: 24 } } },
+      measureText: measureMonospace,
+    });
     const key = layout.continuousLegend!;
     expect(key.position).toBe(position);
     expect(key.title).toBe('Rate change');
@@ -532,6 +540,107 @@ describe('static map key semantics and measured frame', () => {
       expect(row.y).toBeLessThanOrEqual(key.bounds.y + key.bounds.height);
     }
     expect(clearance[position](key.bounds, layout.area)).toBeGreaterThanOrEqual(0);
+  });
+
+  // The 14px labels stagger the -2.5 break below its row on the narrow 330 and 360 ramps.
+  const staggers: Record<string, number> = {
+    '330x12': 0,
+    '330x14': 19,
+    '360x12': 0,
+    '360x14': 19,
+    '680x12': 0,
+    '680x14': 0,
+  };
+  // A top key takes the band's 8px gap above itself, so it may meet the map edge.
+  const expectedClearance = { top: 0, bottom: 8, right: 16 };
+  it.each(
+    KEY_LAYOUT_SWEEP.flatMap(({ width, fontSize }) =>
+      (['top', 'bottom', 'right'] as const).map((authored) => ({
+        width,
+        fontSize,
+        authored,
+        // Only the desktop frame has room for the side gutter.
+        placed: authored === 'right' && width < 680 ? ('top' as const) : authored,
+      })),
+    ),
+  )('reserves metadata for an authored $authored key at $placed ($width px, $fontSize px text)', ({
+    width,
+    fontSize,
+    authored,
+    placed,
+  }) => {
+    const diagnostics: string[] = [];
+    const layout = compileGeoMap(
+      rateChangeMap(authored),
+      sweepOptions(width, fontSize, (diagnostic) => diagnostics.push(diagnostic.code)),
+    );
+    const key = layout.continuousLegend!;
+    const side = placed === 'right';
+    expect(key.position).toBe(placed);
+    expect(diagnostics).toEqual(placed === authored ? [] : ['MAP_SIDE_LEGEND_FALLBACK']);
+    expect(key.textRows!.map((row) => [row.role, row.text])).toEqual(side ? rangeRows : rampRows);
+    expect(key.textRows!.map((row) => row.style.fontSize)).toEqual(
+      key.textRows!.map(() => fontSize),
+    );
+    const stagger = staggers[`${width}x${fontSize}`];
+    expect(key.ticks.map((tick) => [tick.label, tick.offsetY ?? 0])).toEqual(
+      side
+        ? []
+        : [
+            ['\u22127.5', 0],
+            ['\u22122.5', stagger],
+            ['2.5', 0],
+            ['7.5', 0],
+          ],
+    );
+    expect(key.bins.map((bin) => bin.color)).toEqual([
+      '#b2182b',
+      '#f4a582',
+      '#f7f7f7',
+      '#4393c3',
+      '#2166ac',
+    ]);
+    expect(key.rangeEntries?.map((entry) => entry.index)).toEqual(
+      side ? [0, 1, 2, 3, 4] : undefined,
+    );
+
+    // Every class swatch stays in the key and no label collides with another or a swatch; only
+    // the ramp's midpoint label sits on its bar. A band key's box is only as wide as its bar, so
+    // its text is held to the key's rows out to the frame's right padding.
+    const ink = continuousKeyInk(key);
+    const frameRight = layout.width - layout.area.x;
+    expect(ink.swatches).toHaveLength(5);
+    expect(ink.midpoint).toHaveLength(side ? 0 : 1);
+    expectInside(ink.swatches, key.bounds);
+    expectInside([...ink.text, ...ink.midpoint], {
+      ...key.bounds,
+      width: frameRight - key.bounds.x,
+    });
+    expectInside(ink.midpoint, key.bar);
+    expectDisjoint([...ink.text, ...ink.swatches]);
+
+    // A band key starts at the map's left edge; a side key ends at the frame's right padding.
+    expect(clearance[placed](key.bounds, layout.area)).toBe(expectedClearance[placed]);
+    expect(side ? key.bounds.x + key.bounds.width : key.bounds.x).toBe(
+      side ? frameRight : layout.area.x,
+    );
+    expect(key.bounds.x + key.bounds.width).toBeLessThanOrEqual(frameRight);
+  });
+
+  it.each(
+    KEY_LAYOUT_SWEEP.filter(({ width }) => width < 680),
+  )('falls back from the right gutter to the exact top region key at $width px with $fontSize px text', ({
+    width,
+    fontSize,
+  }) => {
+    const ignore = () => {};
+    const right = compileGeoMap(rateChangeMap('right'), sweepOptions(width, fontSize, ignore));
+    const top = compileGeoMap(rateChangeMap('top'), sweepOptions(width, fontSize, ignore));
+    expect(right.continuousLegend).toEqual(top.continuousLegend);
+    expect(right.area).toEqual(top.area);
+    expect(right.features.map((feature) => feature.path)).toEqual(
+      top.features.map((feature) => feature.path),
+    );
   });
   it('preserves an explicit empty title and does not invent neutral context for sequential data', () => {
     const layout = compileGeoMap(
