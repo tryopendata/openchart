@@ -26,7 +26,7 @@ export interface BarStaticInput {
   hasNegatives: boolean;
   fontSize: { name: number; value: number; tick: number };
   showPeriod: boolean;
-  measurePeriodWidth?: (fontSize: number) => number;
+  periodFits?: (fontSize: number, budget: number) => boolean;
   showSummary: boolean;
 }
 
@@ -56,14 +56,21 @@ export function computeBarStatic(input: BarStaticInput): RaceBarStatic {
   const bottom = plot.y + plot.height;
   let period: RaceBarStatic['period'] = null;
   if (showPeriod) {
-    const fontSize = Math.max(36, Math.min(72, rowHeight * 2.4));
-    const labelWidth = input.measurePeriodWidth?.(fontSize) ?? 0;
+    // Keep one size through reordering. Optical sizing can change advances at
+    // smaller sizes, so check actual runs rather than scaling a single width.
+    const min = Math.min(input.fontSize.value, 72);
+    let fontSize = Math.max(min, Math.min(72, rowHeight * 2.4));
     const budget = plot.width * 0.4;
-    period = {
-      x: right,
-      y: bottom,
-      fontSize: labelWidth > budget ? Math.max(36, fontSize * (budget / labelWidth)) : fontSize,
-    };
+    if (input.periodFits && !input.periodFits(fontSize, budget)) {
+      let upper = fontSize;
+      fontSize = min;
+      while (upper - fontSize > 1) {
+        const size = fontSize + Math.ceil((upper - fontSize) / 2);
+        if (input.periodFits(size, budget)) fontSize = size;
+        else upper = size;
+      }
+    }
+    period = { x: right, y: bottom, fontSize };
   }
 
   return {
@@ -149,7 +156,17 @@ function barTicks(
   const fontSize = stat.tickFontSize;
   const { x, width } = stat.clip;
   const ladder = valueTickLadder(domain[1] - domain[0]);
-  const ticks = crossfadeTicks(domain, pxPerUnit, ladder).map((tick) => ({
+  let grid = crossfadeTicks(domain, pxPerUnit, ladder);
+  // On narrow plots the coarse step can exceed the entire domain before
+  // the finer grid fades in. Keep its labels available to the same fit pass.
+  if (grid.length === 1 && grid[0].value === 0) {
+    const step = ladder.reverse().find((value) => value <= Math.max(-domain[0], domain[1]));
+    if (step !== undefined) {
+      grid = crossfadeTicks(domain, pxPerUnit, [step]);
+      for (const tick of grid) if (tick.value !== 0) tick.opacity = 0;
+    }
+  }
+  const ticks = grid.map((tick) => ({
     ...tick,
     position: scale(tick.value),
     label: '',

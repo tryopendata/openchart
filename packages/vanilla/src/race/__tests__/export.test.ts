@@ -480,7 +480,12 @@ describe('race GIF export', () => {
           tick.position,
           2,
         );
-        expect(Number(label?.parentElement?.getAttribute('opacity'))).toBeCloseTo(tick.opacity, 2);
+        expect(label?.parentElement?.hasAttribute('opacity')).toBe(false);
+        expect(label?.hasAttribute('opacity')).toBe(false);
+        expect(Number(label?.previousElementSibling?.getAttribute('opacity'))).toBeCloseTo(
+          tick.opacity,
+          2,
+        );
       }
       expect(frame.querySelector('.oc-race-period')?.textContent).toBe(geometry.period?.text);
       const rows = Array.from(
