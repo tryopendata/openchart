@@ -394,6 +394,45 @@ describe('parliament tooltips and accessibility', () => {
       partyTooltip('Independent', '1', '#222', '25%'),
     );
   });
+
+  it('counts fractional parties in the whole seats the hemicycle draws', () => {
+    // Each row rounds on its own: 0.6 + 0.6 is two seats, not 1.2 shown as "1 seats".
+    const pair = compileChamber([
+      { party: 'A', seats: 0.6 },
+      { party: 'B', seats: 0.6 },
+    ]);
+    expect(pair.a11y.altText).toBe(
+      'Parliament chart with 2 seats, 2 needed for a majority with 2 series (A, B) (2 data points)',
+    );
+    expect(pair.marks.map((m) => [m.type, m.aria])).toEqual([
+      ['point', { label: 'A: 1 seat (50%)' }],
+      ['point', { label: 'B: 1 seat (50%)' }],
+      ['rule', { label: 'Majority threshold: 2 seats', decorative: true }],
+      ['textMark', { label: '2 seats needed for a majority', decorative: true }],
+    ]);
+
+    // 1.4 + 1.4 + 0.4 draws two seats; the raw 3.2 would claim three.
+    const trio = compileChamber([
+      { party: 'A', seats: 1.4 },
+      { party: 'B', seats: 1.4 },
+      { party: 'C', seats: 0.4 },
+    ]);
+    expect(trio.a11y.altText).toBe(
+      'Parliament chart with 2 seats, 2 needed for a majority with 3 series (A, B, C) (3 data points)',
+    );
+    expect(trio.marks.filter((m) => m.type === 'point').map((m) => m.aria)).toEqual([
+      { label: 'A: 1 seat (50%)' },
+      { label: 'B: 1 seat (50%)' },
+    ]);
+
+    // Two 0.4-seat rows draw no seats, so no seat count or threshold is described.
+    const empty = compileChamber([
+      { party: 'A', seats: 0.4 },
+      { party: 'B', seats: 0.4 },
+    ]);
+    expect(empty.marks).toEqual([]);
+    expect(empty.a11y.altText).toBe('Parliament chart with 2 series (A, B) (2 data points)');
+  });
 });
 
 // ---------------------------------------------------------------------------

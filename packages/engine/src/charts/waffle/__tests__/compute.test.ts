@@ -1,5 +1,4 @@
-import type { LayoutStrategy, Rect, RectMark } from '@opendata-ai/openchart-core';
-import { generateAltText } from '@opendata-ai/openchart-core';
+import type { ChartLayout, LayoutStrategy, Rect, RectMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 
 import { compileChart } from '../../../compile';
@@ -324,15 +323,10 @@ describe('compileChart with waffle marks', () => {
         },
       },
     };
-    expect(generateAltText(spec, spec.data)).toBe(
+    const layout = compileChart(spec, { width: 600, height: 400 });
+    expect(layout.a11y.altText).toBe(
       'Waffle chart dividing 1 unit with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
     );
-    // A fractional unit count reads as the whole cells the grid draws.
-    expect(generateAltText({ ...spec, mark: { type: 'waffle', units: 2.5 } }, spec.data)).toBe(
-      'Waffle chart dividing 3 units with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
-    );
-
-    const layout = compileChart(spec, { width: 600, height: 400 });
     expect(layout.marks.map((m) => [m.type, m.aria])).toEqual([
       ['rect', { label: 'Fossil: 1 of 1 unit (60%)' }],
     ]);
@@ -349,6 +343,47 @@ describe('compileChart with waffle marks', () => {
         { label: 'Share', value: '1 of 1 unit' },
       ],
     });
+  });
+
+  it('describes the authored grid size in the compiled alt text, in whole cells', () => {
+    const grid = (units: number) =>
+      compileChart({ ...baseSpec, mark: { type: 'waffle', units } }, { width: 600, height: 400 });
+    const labeled = (layout: ChartLayout) =>
+      layout.marks.flatMap((m, i) => (m.aria.decorative ? [] : [[i, m.aria.label]]));
+
+    const forty = grid(40);
+    expect(forty.a11y.altText).toBe(
+      'Waffle chart dividing 40 units with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+    expect(forty.marks).toHaveLength(40);
+    expect(labeled(forty)).toEqual([
+      [0, 'Fossil: 24 of 40 units (60%)'],
+      [24, 'Renewables: 12 of 40 units (30%)'],
+      [36, 'Nuclear: 4 of 40 units (10%)'],
+    ]);
+
+    // 1.4 units draws one cell, so the chart is one unit, not "1 units".
+    const fractional = grid(1.4);
+    expect(fractional.a11y.altText).toBe(
+      'Waffle chart dividing 1 unit with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+    expect(labeled(fractional)).toEqual([[0, 'Fossil: 1 of 1 unit (60%)']]);
+  });
+
+  it('keeps an authored description in place of the compiled unit count', () => {
+    const oneCell = { ...baseSpec, mark: { type: 'waffle' as const, units: 1 } };
+    const viaA11y = compileChart(
+      { ...oneCell, a11y: { description: 'Fossil fuels fill the only cell.' } },
+      { width: 600, height: 400 },
+    );
+    expect(viaA11y.a11y.altText).toBe('Fossil fuels fill the only cell.');
+    const viaTopLevel = compileChart(
+      { ...oneCell, description: 'One cell, fossil fuels.' },
+      { width: 600, height: 400 },
+    );
+    expect(viaTopLevel.a11y.altText).toBe('One cell, fossil fuels.');
+    // The marks keep their own generated labels.
+    expect(viaTopLevel.marks.map((m) => m.aria)).toEqual([{ label: 'Fossil: 1 of 1 unit (60%)' }]);
   });
 
   it('keeps a one-unit share of a larger grid plural', () => {
