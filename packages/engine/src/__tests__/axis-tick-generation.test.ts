@@ -203,13 +203,8 @@ describe('compact temporal ticks: fitting rung', () => {
 
     // Pre-change output at this width: ['2025', 'Oct 2025'] — the overlap
     // forced a count step-down to 2. Compact keeps all 4 quarterly ticks.
+    // Only the year-boundary tick carries a year.
     expect(labels).toEqual(['2025', 'Apr', 'Jul', 'Oct']);
-    expect(labels.length).toBeGreaterThan(2);
-
-    // No label carries a year except year-boundary ticks.
-    for (const label of labels) {
-      if (/\d{4}/.test(label)) expect(label).toMatch(YEAR_ONLY);
-    }
   });
 
   it('renders bare compact months at monthly tick granularity (Jan-Apr 2025 at 160px)', () => {

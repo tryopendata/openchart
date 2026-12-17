@@ -3,6 +3,10 @@ import { compile } from '../index';
 import { validateSpec } from '../validate';
 import { validLineData, validLineSpec } from './validate.test-support';
 
+/** Every reported error as its pointer and code, in report order. */
+const diagnostics = (result: ReturnType<typeof validateSpec>) =>
+  result.errors.map((error) => [error.path, error.code]);
+
 const validBarSpec = {
   mark: 'bar',
   data: [
@@ -45,18 +49,21 @@ describe('validateSpec', () => {
     it('rejects arrays', () => {
       const result = validateSpec([1, 2, 3]);
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['', 'INVALID_TYPE']]);
       expect(result.errors[0].code).toBe('INVALID_TYPE');
     });
 
     it('rejects strings', () => {
       const result = validateSpec('hello');
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['', 'INVALID_TYPE']]);
       expect(result.errors[0].code).toBe('INVALID_TYPE');
     });
 
     it('rejects objects without mark or type with MISSING_FIELD code', () => {
       const result = validateSpec({ data: [] });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/mark', 'MISSING_FIELD']]);
       expect(result.errors[0].code).toBe('MISSING_FIELD');
       expect(result.errors[0].suggestion).toContain('bar');
     });
@@ -64,6 +71,7 @@ describe('validateSpec', () => {
     it('rejects invalid mark values with INVALID_VALUE code', () => {
       const result = validateSpec({ mark: 'waterfall' });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/mark', 'INVALID_VALUE']]);
       expect(result.errors[0].message).toContain('"waterfall" is not a valid mark type');
       expect(result.errors[0].code).toBe('INVALID_VALUE');
       expect(result.errors[0].suggestion).toContain('line');
@@ -80,17 +88,20 @@ describe('validateSpec', () => {
 
     it('accepts a valid bar spec', () => {
       const result = validateSpec(validBarSpec);
+      expect(result.errors).toEqual([]);
       expect(result.valid).toBe(true);
     });
 
     it('accepts a valid arc spec', () => {
       const result = validateSpec(validArcSpec);
+      expect(result.errors).toEqual([]);
       expect(result.valid).toBe(true);
     });
 
     it('rejects empty data with EMPTY_DATA code and suggestion', () => {
       const result = validateSpec({ ...validLineSpec, data: [] });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/data', 'EMPTY_DATA']]);
       expect(result.errors[0].message).toContain('non-empty array');
       expect(result.errors[0].code).toBe('EMPTY_DATA');
       expect(result.errors[0].suggestion).toContain('Add at least one data row');
@@ -99,6 +110,7 @@ describe('validateSpec', () => {
     it('rejects non-array data with INVALID_TYPE code', () => {
       const result = validateSpec({ ...validLineSpec, data: 'not an array' });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/data', 'INVALID_TYPE']]);
       expect(result.errors[0].message).toContain('must be an array');
       expect(result.errors[0].code).toBe('INVALID_TYPE');
     });
@@ -109,6 +121,7 @@ describe('validateSpec', () => {
         data: validLineData,
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding', 'MISSING_FIELD']]);
       expect(result.errors[0].message).toContain('requires an "encoding" object');
       expect(result.errors[0].code).toBe('MISSING_FIELD');
       // Should suggest the required channels for this chart type
@@ -125,6 +138,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/y', 'MISSING_FIELD']]);
       const yError = result.errors.find((e) => e.message.includes('encoding.y'));
       expect(yError).toBeDefined();
       expect(yError!.code).toBe('MISSING_FIELD');
@@ -142,6 +156,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/x/field', 'DATA_FIELD_MISSING']]);
       const fieldError = result.errors.find((e) =>
         e.message.includes('"nonexistent" does not exist'),
       );
@@ -165,6 +180,7 @@ describe('validateSpec', () => {
       const typeError = result.errors.find((e) => e.message.includes('"bogus" is not valid'));
       expect(typeError).toBeDefined();
       expect(typeError!.code).toBe('INVALID_VALUE');
+      expect(typeError!.path).toBe('/encoding/x/type');
       expect(typeError!.suggestion).toContain('quantitative');
       expect(typeError!.suggestion).toContain('temporal');
     });
@@ -179,6 +195,10 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([
+        ['/encoding/x/type', 'ENCODING_MISMATCH'],
+        ['/encoding/x', 'ENCODING_MISMATCH'],
+      ]);
       const mismatchError = result.errors.find((e) => e.message.includes('does not accept type'));
       expect(mismatchError).toBeDefined();
       expect(mismatchError!.code).toBe('ENCODING_MISMATCH');
@@ -198,6 +218,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/x', 'ENCODING_MISMATCH']]);
       const dateError = result.errors.find((e) => e.message.includes('non-date values'));
       expect(dateError).toBeDefined();
       expect(dateError!.code).toBe('ENCODING_MISMATCH');
@@ -217,6 +238,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/x', 'ENCODING_MISMATCH']]);
       const numError = result.errors.find((e) => e.message.includes('non-numeric values'));
       expect(numError).toBeDefined();
       expect(numError!.code).toBe('ENCODING_MISMATCH');
@@ -234,6 +256,7 @@ describe('validateSpec', () => {
         darkMode,
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/darkMode', 'INVALID_VALUE']]);
       const dmError = result.errors.find((e) => e.message.includes('darkMode'));
       expect(dmError).toBeDefined();
       expect(dmError!.code).toBe('INVALID_VALUE');
@@ -252,6 +275,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/x/field', 'MISSING_FIELD']]);
       const fieldError = result.errors.find((e) =>
         e.message.includes('must have a "field" string'),
       );
@@ -288,6 +312,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/tooltip/1/field', 'MISSING_FIELD']]);
       const err = result.errors.find((e) => e.message.includes('tooltip[1]'));
       expect(err).toBeDefined();
       expect(err!.code).toBe('MISSING_FIELD');
@@ -338,6 +363,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/x2', 'MISSING_FIELD']]);
       const err = result.errors.find((e) => e.path === '/encoding/x2');
       expect(err).toBeDefined();
       expect(err!.code).toBe('MISSING_FIELD');
@@ -355,6 +381,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/y2', 'MISSING_FIELD']]);
       const err = result.errors.find((e) => e.path === '/encoding/y2');
       expect(err).toBeDefined();
       expect(err!.code).toBe('MISSING_FIELD');
@@ -373,6 +400,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding/y2', 'INVALID_VALUE']]);
       const err = result.errors.find((e) => e.path === '/encoding/y2');
       expect(err).toBeDefined();
       expect(err!.code).toBe('INVALID_VALUE');
@@ -388,6 +416,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/encoding', 'ENCODING_MISMATCH']]);
       const err = result.errors.find((e) => e.code === 'ENCODING_MISMATCH');
       expect(err).toBeDefined();
       expect(err!.message).toContain('category axis');
@@ -404,6 +433,7 @@ describe('validateSpec', () => {
         },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/mark/style', 'INVALID_VALUE']]);
       const err = result.errors.find((e) => e.path === '/mark/style');
       expect(err).toBeDefined();
       expect(err!.code).toBe('INVALID_VALUE');
@@ -525,7 +555,7 @@ describe('validateSpec', () => {
           row: { field: 'nonexistent', type: 'nominal' },
         },
       });
-      expect(result.errors.some((e) => e.path === '/encoding/row/field')).toBe(true);
+      expect(diagnostics(result)).toEqual([['/encoding/row/field', 'DATA_FIELD_MISSING']]);
     });
 
     it('rejects row with invalid type', () => {
@@ -538,7 +568,10 @@ describe('validateSpec', () => {
           row: { field: 'country', type: 'quantitative' as 'nominal' },
         },
       });
-      expect(result.errors.some((e) => e.path === '/encoding/row/type')).toBe(true);
+      // The bad type is reported at the authored type; the channel also reports its mismatch.
+      expect(result.errors.find((e) => e.code === 'INVALID_VALUE')?.path).toBe(
+        '/encoding/row/type',
+      );
     });
 
     it('rejects row + facet together', () => {
@@ -552,9 +585,8 @@ describe('validateSpec', () => {
           facet: { field: 'country', type: 'nominal' },
         },
       });
-      expect(result.errors.some((e) => e.message.includes('encoding.row and encoding.facet'))).toBe(
-        true,
-      );
+      expect(diagnostics(result)).toEqual([['/encoding/row', 'INVALID_VALUE']]);
+      expect(result.errors[0].message).toContain('encoding.row and encoding.facet');
     });
 
     it('rejects row + column together', () => {
@@ -568,9 +600,14 @@ describe('validateSpec', () => {
           column: { field: 'date', type: 'ordinal' },
         },
       });
-      expect(
-        result.errors.some((e) => e.message.includes('encoding.row and encoding.column')),
-      ).toBe(true);
+      expect(diagnostics(result)).toEqual([
+        ['/encoding/row', 'INVALID_VALUE'],
+        ['/encoding/column', 'INVALID_VALUE'],
+      ]);
+      expect(result.errors.map((e) => e.message)).toEqual([
+        expect.stringContaining('encoding.row and encoding.column'),
+        expect.stringContaining('encoding.row and encoding.column'),
+      ]);
     });
 
     it('accepts valid row channel', () => {
@@ -583,7 +620,8 @@ describe('validateSpec', () => {
           row: { field: 'country', type: 'nominal' },
         },
       });
-      expect(result.errors.filter((e) => e.path?.startsWith('/encoding/row'))).toHaveLength(0);
+      expect(result.errors).toEqual([]);
+      expect(result.valid).toBe(true);
     });
 
     it('rejects column + facet together', () => {
@@ -597,9 +635,8 @@ describe('validateSpec', () => {
           facet: { field: 'country', type: 'nominal' },
         },
       });
-      expect(
-        result.errors.some((e) => e.message.includes('encoding.column and encoding.facet')),
-      ).toBe(true);
+      expect(diagnostics(result)).toEqual([['/encoding/column', 'INVALID_VALUE']]);
+      expect(result.errors[0].message).toContain('encoding.column and encoding.facet');
     });
 
     it('accepts valid column channel', () => {
@@ -612,7 +649,8 @@ describe('validateSpec', () => {
           column: { field: 'country', type: 'nominal' },
         },
       });
-      expect(result.errors.filter((e) => e.path?.startsWith('/encoding/column'))).toHaveLength(0);
+      expect(result.errors).toEqual([]);
+      expect(result.valid).toBe(true);
     });
   });
 });
@@ -622,25 +660,37 @@ describe('JSON Pointer error paths', () => {
   const pointer = /^(\/([^~/]|~[01])*)*$/;
 
   it('uses root-relative RFC 6901 pointers for every error', () => {
-    const invalid: unknown[] = [
-      null,
-      { nope: true },
-      { hconcat: [] },
-      { ...validLineSpec, data: [] },
-      { ...validLineSpec, encoding: { ...validLineSpec.encoding, y: { field: 'missing' } } },
-      { ...validLineSpec, encoding: { ...validLineSpec.encoding, tooltip: [{ type: 'bogus' }] } },
-      { ...validLineSpec, transform: [{ calculate: 'datum.a * 2', as: 'b' }] },
-      { type: 'table', data: [{ a: 1 }], columns: [{ key: 'b' }] },
-      { type: 'graph', nodes: [{ id: 'a' }], edges: [{ source: 'a', target: 'z' }] },
-      { ...validLineSpec, animation: { enter: { duration: -1 } } },
-      { layer: [validLineSpec, { mark: 'nope' }] },
+    // Each error points at the authored value that is wrong, rooted at the document.
+    const invalid: Array<[unknown, string[]]> = [
+      [null, ['']],
+      [{ nope: true }, ['/mark']],
+      [{ hconcat: [] }, ['/hconcat']],
+      [{ ...validLineSpec, data: [] }, ['/data']],
+      [
+        { ...validLineSpec, encoding: { ...validLineSpec.encoding, y: { field: 'missing' } } },
+        ['/encoding/y/field'],
+      ],
+      [
+        { ...validLineSpec, encoding: { ...validLineSpec.encoding, tooltip: [{ type: 'bogus' }] } },
+        ['/encoding/tooltip/0/field', '/encoding/tooltip/0/type'],
+      ],
+      [
+        { ...validLineSpec, transform: [{ calculate: 'datum.a * 2', as: 'b' }] },
+        ['/transform/0/calculate'],
+      ],
+      [{ type: 'table', data: [{ a: 1 }], columns: [{ key: 'b' }] }, ['/columns/0/key']],
+      [
+        { type: 'graph', nodes: [{ id: 'a' }], edges: [{ source: 'a', target: 'z' }] },
+        ['/edges/0/target'],
+      ],
+      [{ ...validLineSpec, animation: { enter: { duration: -1 } } }, ['/animation/enter/duration']],
+      [{ layer: [validLineSpec, { mark: 'nope' }] }, ['/layer/1/mark']],
     ];
-    for (const spec of invalid) {
+    for (const [spec, expected] of invalid) {
       const result = paths(spec);
-      expect(result.length).toBeGreaterThan(0);
+      expect(result, JSON.stringify(spec)).toEqual(expected);
       for (const path of result) expect(path).toMatch(pointer);
     }
-    expect(paths(null)).toEqual(['']);
   });
 
   it('escapes authored keys', () => {
@@ -665,8 +715,12 @@ describe('JSON Pointer error paths', () => {
         },
       ],
     });
-    expect(nested.length).toBeGreaterThan(0);
-    for (const path of nested) expect(path.startsWith('/layer/0/layer/1/')).toBe(true);
+    // The inner leaf's own rows break both declared types and lack the color column.
+    expect(nested).toEqual([
+      '/layer/0/layer/1/encoding/x',
+      '/layer/0/layer/1/encoding/y',
+      '/layer/0/layer/1/encoding/color/field',
+    ]);
   });
 
   it('points inherited encoding and data errors at the parent layer', () => {

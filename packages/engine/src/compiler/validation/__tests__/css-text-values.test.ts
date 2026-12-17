@@ -430,11 +430,14 @@ describe('error wording', () => {
 
 describe('compile paths', () => {
   const options = { width: 600, height: 400 };
+  const refused = 'colors may not contain CSS declarations or resource references.';
 
   it('compileChart refuses an injected mark fill', () => {
     expect(() =>
       compileChart(barChart({ mark: { type: 'bar', fill: 'red;x:y' } }), options),
-    ).toThrow(/\/mark\/fill/);
+    ).toThrow(
+      new Error(`Invalid spec:\n/mark/fill: mark.fill "red;x:y" is not allowed: ${refused}`),
+    );
   });
 
   it('compileLayer refuses an injected color in a child', () => {
@@ -442,7 +445,11 @@ describe('compile paths', () => {
       data: rows,
       layer: [{ mark: { type: 'bar', stroke: 'url(x)' }, encoding: position }],
     } as unknown as LayerSpec;
-    expect(() => compileLayer(spec, options)).toThrow(/mark\/stroke/);
+    expect(() => compileLayer(spec, options)).toThrow(
+      new Error(
+        `Invalid spec:\n/layer/0/mark/stroke: layer[0].mark.stroke "url(x)" is not allowed: ${refused}`,
+      ),
+    );
   });
 
   it('compileTable refuses a script image URL', () => {
@@ -451,7 +458,11 @@ describe('compile paths', () => {
       data: [{ logo: 'javascript:alert(1)' }],
       columns: [{ key: 'logo', image: {} }],
     };
-    expect(() => compileTable(spec, options)).toThrow(/\/data\/0\/logo/);
+    expect(() => compileTable(spec, options)).toThrow(
+      new Error(
+        'Invalid spec:\n/data/0/logo: data[0].logo is not an allowed image URL: image cells accept http, https, data:image or relative URLs.',
+      ),
+    );
   });
 
   it('compileGraph refuses an injected node override', () => {
@@ -461,7 +472,11 @@ describe('compile paths', () => {
       edges: [],
       nodeOverrides: { a: { fill: '<b>' } },
     };
-    expect(() => compileGraph(spec, options)).toThrow(/\/nodeOverrides\/a\/fill/);
+    expect(() => compileGraph(spec, options)).toThrow(
+      new Error(
+        `Invalid spec:\n/nodeOverrides/a/fill: nodeOverrides.a.fill "<b>" is not allowed: ${refused}`,
+      ),
+    );
   });
 });
 

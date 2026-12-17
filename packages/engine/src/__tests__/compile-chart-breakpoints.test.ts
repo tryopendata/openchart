@@ -106,9 +106,7 @@ describe('compileChart', () => {
       'Amount',
     ]);
   });
-});
 
-describe('compileGraph', () => {
   it('propagates labelAngle through the full compilation pipeline', () => {
     const columnSpec = {
       mark: 'bar' as const,
@@ -237,6 +235,8 @@ describe('compileGraph', () => {
 
     // At full, legend shown
     const fullLayout = compileChart(spec, { width: 800, height: 400 });
-    expect(fullLayout.legend.entries.length).toBeGreaterThan(0);
+    expect(
+      'entries' in fullLayout.legend && fullLayout.legend.entries.map((entry) => entry.label),
+    ).toEqual(['US', 'UK']);
   });
 });

@@ -251,8 +251,17 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(spec, compileOpts);
-    const y2Marks = layout.marks.filter((m) => m.yScale === 'y2');
-    expect(y2Marks.length).toBeGreaterThan(0);
+    // The bar stays on the left scale; the one-row line draws as an isolated point on y2.
+    expect(
+      layout.marks.map((mark) => [
+        mark.type,
+        'data' in mark ? mark.data : undefined,
+        'yScale' in mark ? mark.yScale : undefined,
+      ]),
+    ).toEqual([
+      ['rect', { year: '2025', revenue: 10_000_000 }, undefined],
+      ['point', { year: '2025', enrollment: 30_000 }, 'y2'],
+    ]);
   });
 
   it('strips gridlines from y2 axis', () => {

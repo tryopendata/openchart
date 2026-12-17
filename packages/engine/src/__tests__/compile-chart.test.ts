@@ -1,6 +1,32 @@
+import type { ChartLayout, LineMark, PointMark, RectMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileGraph, compileTable } from '../compile';
 import { barSpec, lineSpec } from './compile-chart.test-support';
+
+const usRows = [
+  { date: '2020-01-01', value: 10, country: 'US' },
+  { date: '2021-01-01', value: 40, country: 'US' },
+];
+const ukRows = [
+  { date: '2020-01-01', value: 15, country: 'UK' },
+  { date: '2021-01-01', value: 35, country: 'UK' },
+];
+
+const lineMarks = (layout: ChartLayout) =>
+  layout.marks.filter((mark): mark is LineMark => mark.type === 'line');
+const pointMarks = (layout: ChartLayout) =>
+  layout.marks.filter((mark): mark is PointMark => mark.type === 'point');
+const rectMarks = (layout: ChartLayout) =>
+  layout.marks.filter((mark): mark is RectMark => mark.type === 'rect');
+/** Each line's series with the rows it draws and the rows its hover points carry. */
+const lineSeries = (layout: ChartLayout) =>
+  lineMarks(layout).map((mark) => ({
+    seriesKey: mark.seriesKey,
+    data: mark.data,
+    hoverRows: mark.dataPoints?.map((point) => point.datum),
+  }));
+const legendEntries = (layout: ChartLayout) =>
+  'entries' in layout.legend ? layout.legend.entries : [];
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -123,9 +149,10 @@ describe('compileChart', () => {
       { ...lineSpec, legend: { show: true } },
       { width: 600, height: 400 },
     );
-    expect(layout.legend.entries.length).toBeGreaterThan(0);
-    expect(layout.legend.entries.some((e) => e.label === 'US')).toBe(true);
-    expect(layout.legend.entries.some((e) => e.label === 'UK')).toBe(true);
+    expect(legendEntries(layout).map((entry) => [entry.label, entry.active])).toEqual([
+      ['US', true],
+      ['UK', true],
+    ]);
   });
 
   it('legend entries have colors and shapes', () => {
@@ -192,32 +219,35 @@ describe('compileChart', () => {
 
   it('produces line marks with dataPoints (no PointMarks by default)', () => {
     const layout = compileChart(lineSpec, { width: 600, height: 400 });
-    expect(layout.marks.length).toBeGreaterThan(0);
 
-    const lineMarks = layout.marks.filter((m) => m.type === 'line');
-    const pointMarks = layout.marks.filter((m) => m.type === 'point');
-    expect(lineMarks.length).toBeGreaterThan(0);
+    // One line per series, each drawing and hovering exactly its own rows.
+    expect(lineSeries(layout)).toEqual([
+      { seriesKey: 'US', data: usRows, hoverRows: usRows },
+      { seriesKey: 'UK', data: ukRows, hoverRows: ukRows },
+    ]);
     // Default: no PointMarks (voronoi overlay handles tooltips)
-    expect(pointMarks.length).toBe(0);
+    expect(layout.marks.map((mark) => mark.type)).toEqual(['line', 'line']);
 
-    // Line marks should have points and dataPoints with valid coordinates
-    for (const mark of lineMarks) {
-      if (mark.type === 'line') {
-        expect(mark.points.length).toBeGreaterThan(0);
-        expect(mark.stroke).toMatch(/^#[0-9a-f]{6}$/i);
-        expect(mark.strokeWidth).toBeGreaterThan(0);
-        expect(mark.dataPoints).toBeDefined();
-        expect(mark.dataPoints!.length).toBeGreaterThan(0);
-      }
+    for (const mark of lineMarks(layout)) {
+      expect(mark.points).toHaveLength(2);
+      expect(mark.stroke).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(mark.strokeWidth).toBeGreaterThan(0);
     }
+    // Each series gets its own palette slot.
+    expect(new Set(lineMarks(layout).map((mark) => mark.stroke)).size).toBe(2);
   });
 
   it('produces PointMarks when mark.point is true', () => {
     const specWithPoints = { ...lineSpec, mark: { type: 'line' as const, point: true as const } };
     const layout = compileChart(specWithPoints, { width: 600, height: 400 });
 
-    const pointMarks = layout.marks.filter((m) => m.type === 'point');
-    expect(pointMarks.length).toBeGreaterThan(0);
+    // One dot per row, keyed by its series and date and carrying that row.
+    expect(pointMarks(layout).map((mark) => [mark.key, mark.data])).toEqual([
+      ['US|2020-01-01', usRows[0]],
+      ['US|2021-01-01', usRows[1]],
+      ['UK|2020-01-01', ukRows[0]],
+      ['UK|2021-01-01', ukRows[1]],
+    ]);
   });
 
   it('produces PointMarks on a multi-series area when mark.point is true', () => {
@@ -230,13 +260,11 @@ describe('compileChart', () => {
     const layout = compileChart(areaSpec, { width: 600, height: 400 });
 
     const areaMarks = layout.marks.filter((m) => m.type === 'area');
-    const pointMarks = layout.marks.filter((m) => m.type === 'point');
     expect(areaMarks.length).toBe(2); // US + UK
-    // One point per data row across both series (2 points x 2 series).
-    expect(pointMarks.length).toBe(4);
-    for (const p of pointMarks) {
-      if (p.type === 'point') expect(p.r).toBeGreaterThan(0);
-    }
+    // One point per data row across both series (2 points x 2 series), each on its own row.
+    const dots = pointMarks(layout);
+    expect(dots.map((dot) => dot.data)).toEqual([...usRows, ...ukRows]);
+    for (const dot of dots) expect(dot.r).toBeGreaterThan(0);
   });
 
   it('does not produce PointMarks on a multi-series area by default', () => {
@@ -334,18 +362,20 @@ describe('compileChart', () => {
   it('compiles a bar chart with rect marks and both axes', () => {
     const layout = compileChart(barSpec, { width: 600, height: 400 });
 
-    // Bar charts produce rect marks
-    expect(layout.marks.length).toBe(3);
-    for (const mark of layout.marks) {
-      expect(mark.type).toBe('rect');
-      if (mark.type === 'rect') {
-        expect(mark.width).toBeGreaterThan(0);
-        expect(mark.height).toBeGreaterThan(0);
-        expect(mark.fill).toMatch(/^#[0-9a-f]{6}$/i);
-      }
+    // Bar charts produce one rect per row, in data order, carrying that row.
+    expect(layout.marks.map((mark) => mark.type)).toEqual(['rect', 'rect', 'rect']);
+    const bars = rectMarks(layout);
+    expect(bars.map((bar) => bar.data)).toEqual(barSpec.data);
+    for (const bar of bars) {
+      expect(bar.height).toBeGreaterThan(0);
+      expect(bar.fill).toMatch(/^#[0-9a-f]{6}$/i);
     }
+    // Lengths follow the values 10, 30 and 20 from a zero baseline.
+    const [a, b, c] = bars.map((bar) => bar.width);
+    expect(b / a).toBeCloseTo(3, 6);
+    expect(c / a).toBeCloseTo(2, 6);
     // Single series: every bar shares one fill.
-    expect(new Set(layout.marks.map((m) => (m.type === 'rect' ? m.fill : null))).size).toBe(1);
+    expect(new Set(bars.map((bar) => bar.fill)).size).toBe(1);
 
     // Both axes should be present with ticks
     expect(layout.axes.x!.ticks.length).toBeGreaterThan(0);
@@ -354,14 +384,13 @@ describe('compileChart', () => {
 
   it('bar chart y-axis labels match the nominal field values', () => {
     const layout = compileChart(barSpec, { width: 600, height: 400 });
-    const yLabels = layout.axes.y!.ticks.map((t) => t.label);
-    expect(yLabels).toContain('A');
-    expect(yLabels).toContain('B');
-    expect(yLabels).toContain('C');
+    expect(layout.axes.y!.ticks.map((t) => t.label)).toEqual(['A', 'B', 'C']);
   });
 
   it('throws on invalid spec', () => {
-    expect(() => compileChart({ type: 'bogus' }, { width: 600, height: 400 })).toThrow();
+    expect(() => compileChart({ type: 'bogus' }, { width: 600, height: 400 })).toThrow(
+      'Invalid spec:\n/type: Spec error: type "bogus" is not a spec type',
+    );
   });
 
   it('throws if a table spec is passed', () => {
@@ -385,19 +414,15 @@ describe('compileChart', () => {
     };
     const layout = compileChart(spec, { width: 600, height: 400 });
 
-    // With UK hidden, only US marks should be present.
-    // Line marks carry a series property.
-    const lineMarks = layout.marks.filter((m) => m.type === 'line');
-    for (const mark of lineMarks) {
-      if (mark.type === 'line') {
-        expect(mark.series).not.toBe('UK');
-      }
-    }
+    // With UK hidden, the only line is US, drawing and hovering exactly the US rows.
+    expect(layout.marks.map((mark) => mark.type)).toEqual(['line']);
+    expect(lineSeries(layout)).toEqual([{ seriesKey: 'US', data: usRows, hoverRows: usRows }]);
 
-    // Legend should still have entries for both series (hidden ones are dimmed, not removed)
-    expect(layout.legend.entries.length).toBe(2);
-    expect(layout.legend.entries.some((e) => e.label === 'US')).toBe(true);
-    expect(layout.legend.entries.some((e) => e.label === 'UK')).toBe(true);
+    // The legend keeps both series so UK can be toggled back: US on, UK dimmed.
+    expect(legendEntries(layout).map((entry) => [entry.label, entry.active])).toEqual([
+      ['US', true],
+      ['UK', false],
+    ]);
   });
 
   it('hiddenSeries with all series hidden produces no marks', () => {
@@ -416,7 +441,11 @@ describe('compileChart', () => {
       hiddenSeries: [],
     };
     const layout = compileChart(spec, { width: 600, height: 400 });
-    expect(layout.marks.length).toBeGreaterThan(0);
+    expect(lineSeries(layout)).toEqual([
+      { seriesKey: 'US', data: usRows, hoverRows: usRows },
+      { seriesKey: 'UK', data: ukRows, hoverRows: ukRows },
+    ]);
+    expect(layout.marks).toEqual(compileChart(lineSpec, { width: 600, height: 400 }).marks);
   });
 
   it('hiddenSeries keeps remaining series on their original palette colors', () => {
@@ -512,9 +541,11 @@ describe('compileChart', () => {
     };
     const layout = compileChart(spec, { width: 600, height: 400 });
 
-    // Only y=15 and y=25 should remain (y=5 and y=35 are outside [10,30])
-    const pointMarks = layout.marks.filter((m) => m.type === 'point');
-    expect(pointMarks.length).toBe(2);
+    // Only y=15 and y=25 remain (y=5 and y=35 are outside [10,30])
+    expect(pointMarks(layout).map((mark) => mark.data)).toEqual([
+      { x: 2, y: 15 },
+      { x: 3, y: 25 },
+    ]);
   });
 
   it('scale.clip filters data rows outside the x-axis domain', () => {
@@ -537,9 +568,11 @@ describe('compileChart', () => {
     };
     const layout = compileChart(spec, { width: 600, height: 400 });
 
-    // Only x=5 and x=10 should remain
-    const pointMarks = layout.marks.filter((m) => m.type === 'point');
-    expect(pointMarks.length).toBe(2);
+    // Only x=5 and x=10 remain
+    expect(pointMarks(layout).map((mark) => mark.data)).toEqual([
+      { x: 5, y: 20 },
+      { x: 10, y: 30 },
+    ]);
   });
 
   it('scale.clip=false does not filter data even with domain set', () => {
@@ -561,9 +594,8 @@ describe('compileChart', () => {
     };
     const layout = compileChart(spec, { width: 600, height: 400 });
 
-    // All 3 points should still be present (clip is false)
-    const pointMarks = layout.marks.filter((m) => m.type === 'point');
-    expect(pointMarks.length).toBe(3);
+    // All 3 points are still present (clip is false)
+    expect(pointMarks(layout).map((mark) => mark.data)).toEqual(spec.data);
   });
 });
 

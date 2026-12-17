@@ -49,14 +49,11 @@ function selection(ctx: SequenceContext) {
 }
 
 const april: Annotation = { id: 'low', type: 'text', text: 'April low', x: '2024-04-01', y: 42 };
-const sizes = [320, 330, 360, 640, 680].flatMap((width) =>
-  [12, 14].map((axisTick) => ({ width, axisTick })),
-);
+const sweep = (widths: number[]) =>
+  widths.flatMap((width) => [12, 14].map((axisTick) => ({ width, axisTick })));
 
-it.each(sizes)('anchors June and identifies North at $width px with $axisTick px ticks', ({
-  width,
-  axisTick,
-}) => {
+/** Zooms the inline-tick rates chart to spring, keeps the April note, and checks the shared frame. */
+function zoomToJune(width: number, axisTick: number) {
   const spec: ChartSpec = { ...rates(), responsive: { labelSummary: true } };
   spec.encoding.y = { ...spec.encoding.y!, axis: { tickPosition: 'inline' } };
   const ctx = value(
@@ -67,38 +64,56 @@ it.each(sizes)('anchors June and identifies North at $width px with $axisTick px
   expect(layout.theme.fonts.sizes.axisTick).toBe(axisTick);
   expect(plotClip.x).toBeGreaterThan(layout.area.x);
   expect([plotClip.x, plotClip.x + plotClip.width]).toEqual([points[0].x, points[3].x]);
-  expect(layout.axes.x!.ticks.map((t) => t.label)).toEqual(
-    width < 400
-      ? ['Mar 2024', 'May 2024', 'Jun 2024']
-      : ['Mar 2024', 'Apr 2024', 'May 2024', 'Jun 2024'],
-  );
   expect(layout.axes.y!.ticks.map((t) => t.value)).toEqual([42, 44, 46, 48, 50, 52, 54, 56, 58]);
   expect(layout.annotations.map((a) => [a.id, a.dot?.x, a.dot?.y])).toEqual([
     ['low', points[1].x, points[1].y],
   ]);
-  if (width < 400) {
-    expect(
-      layout.legend.type === 'categorical' && layout.legend.entries.map((e) => [e.label, e.active]),
-    ).toEqual([
-      ['South', false],
-      ['North', true],
-      ['West', false],
-    ]);
-    expect(layout.chrome.seriesSummary?.map((e) => [e.key, e.text])).toEqual([
-      ['North', 'North · 51'],
-    ]);
-    expect(layout.endpointLabels).toBeUndefined();
-  } else {
-    expect(layout.endpointLabels?.entries).toMatchObject([
-      {
-        seriesKey: 'North',
-        value: '51',
-        source: { x: '2024-06-01' },
-        marker: { x: points[3].x, y: points[3].y },
-      },
-    ]);
-    expect(layout.chrome.seriesSummary).toBeUndefined();
-  }
+  return { layout, points };
+}
+
+it.each(
+  sweep([320, 330, 360]),
+)('anchors June and identifies North by legend and summary at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const { layout } = zoomToJune(width, axisTick);
+  expect(layout.axes.x!.ticks.map((t) => t.label)).toEqual(['Mar 2024', 'May 2024', 'Jun 2024']);
+  expect(
+    layout.legend.type === 'categorical' && layout.legend.entries.map((e) => [e.label, e.active]),
+  ).toEqual([
+    ['South', false],
+    ['North', true],
+    ['West', false],
+  ]);
+  expect(layout.chrome.seriesSummary?.map((e) => [e.key, e.text])).toEqual([
+    ['North', 'North · 51'],
+  ]);
+  expect(layout.endpointLabels).toBeUndefined();
+});
+
+it.each(
+  sweep([640, 680]),
+)('anchors June and identifies North by endpoint label at $width px with $axisTick px ticks', ({
+  width,
+  axisTick,
+}) => {
+  const { layout, points } = zoomToJune(width, axisTick);
+  expect(layout.axes.x!.ticks.map((t) => t.label)).toEqual([
+    'Mar 2024',
+    'Apr 2024',
+    'May 2024',
+    'Jun 2024',
+  ]);
+  expect(layout.endpointLabels?.entries).toMatchObject([
+    {
+      seriesKey: 'North',
+      value: '51',
+      source: { x: '2024-06-01' },
+      marker: { x: points[3].x, y: points[3].y },
+    },
+  ]);
+  expect(layout.chrome.seriesSummary).toBeUndefined();
 });
 
 it('keeps partial palette and dash slots while slicing both axes, point keys and tooltips', () => {

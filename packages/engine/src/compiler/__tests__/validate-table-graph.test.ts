@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { compile } from '../index';
 import { validateSpec } from '../validate';
 
+/** Every reported error as its pointer and code, in report order. */
+const diagnostics = (result: ReturnType<typeof validateSpec>) =>
+  result.errors.map((error) => [error.path, error.code]);
+
 describe('validateSpec', () => {
   describe('table specs', () => {
     it('accepts a valid table spec', () => {
@@ -10,6 +14,7 @@ describe('validateSpec', () => {
         data: [{ name: 'Alice', age: 30 }],
         columns: [{ key: 'name' }, { key: 'age' }],
       });
+      expect(result.errors).toEqual([]);
       expect(result.valid).toBe(true);
     });
 
@@ -19,6 +24,7 @@ describe('validateSpec', () => {
         columns: [{ key: 'name' }],
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/data', 'INVALID_TYPE']]);
       expect(result.errors[0].code).toBe('INVALID_TYPE');
     });
 
@@ -29,6 +35,7 @@ describe('validateSpec', () => {
         columns: [{ key: 'name' }],
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/data', 'EMPTY_DATA']]);
       expect(result.errors[0].code).toBe('EMPTY_DATA');
       expect(result.errors[0].suggestion).toContain('Add at least one data row');
     });
@@ -39,6 +46,7 @@ describe('validateSpec', () => {
         data: [{ name: 'Alice' }],
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/columns', 'MISSING_FIELD']]);
       expect(result.errors.some((e) => e.message.includes('"columns" array'))).toBe(true);
       expect(result.errors[0].code).toBe('MISSING_FIELD');
       expect(result.errors[0].suggestion).toContain('columns');
@@ -51,6 +59,7 @@ describe('validateSpec', () => {
         columns: [{ key: 'nonexistent' }],
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/columns/0/key', 'DATA_FIELD_MISSING']]);
       const colError = result.errors.find((e) =>
         e.message.includes('"nonexistent" does not exist'),
       );
@@ -68,6 +77,7 @@ describe('validateSpec', () => {
         nodes: [{ id: 'a' }, { id: 'b' }],
         edges: [{ source: 'a', target: 'b' }],
       });
+      expect(result.errors).toEqual([]);
       expect(result.valid).toBe(true);
     });
 
@@ -77,6 +87,7 @@ describe('validateSpec', () => {
         edges: [],
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/nodes', 'MISSING_FIELD']]);
       const nodeError = result.errors.find((e) => e.message.includes('"nodes"'));
       expect(nodeError).toBeDefined();
       expect(nodeError!.code).toBe('MISSING_FIELD');
@@ -90,6 +101,7 @@ describe('validateSpec', () => {
         edges: [],
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/nodes', 'EMPTY_DATA']]);
       const emptyError = result.errors.find((e) => e.message.includes('non-empty'));
       expect(emptyError).toBeDefined();
       expect(emptyError!.code).toBe('EMPTY_DATA');
@@ -101,6 +113,7 @@ describe('validateSpec', () => {
         nodes: [{ id: 'a' }],
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/edges', 'MISSING_FIELD']]);
       const edgeError = result.errors.find((e) => e.message.includes('"edges"'));
       expect(edgeError).toBeDefined();
       expect(edgeError!.code).toBe('MISSING_FIELD');
@@ -115,6 +128,7 @@ describe('validateSpec', () => {
         seedNode: 42,
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/seedNode', 'INVALID_TYPE']]);
       const seedError = result.errors.find((e) => e.path === '/seedNode');
       expect(seedError).toBeDefined();
       expect(seedError!.code).toBe('INVALID_TYPE');
@@ -128,6 +142,7 @@ describe('validateSpec', () => {
         seedNode: { style: { radius: 10 } },
       });
       expect(result.valid).toBe(false);
+      expect(diagnostics(result)).toEqual([['/seedNode/id', 'MISSING_FIELD']]);
       const seedError = result.errors.find((e) => e.path === '/seedNode/id');
       expect(seedError).toBeDefined();
       expect(seedError!.code).toBe('MISSING_FIELD');
@@ -141,7 +156,10 @@ describe('validateSpec', () => {
         seedNode: 'ghost',
       };
       expect(validateSpec(spec).valid).toBe(true);
-      expect(compile(spec).warnings.some((w) => w.includes('seedNode "ghost"'))).toBe(true);
+      expect(validateSpec(spec).errors).toEqual([]);
+      expect(compile(spec).warnings).toEqual([
+        'seedNode "ghost" does not match any node id; it will be ignored.',
+      ]);
     });
   });
 });

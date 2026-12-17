@@ -1,7 +1,24 @@
-import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type {
+  ChartLayout,
+  ChartSpec,
+  LayerSpec,
+  Mark,
+  RectMark,
+  RuleMarkLayout,
+} from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../compile';
 import { compileOpts } from './compile-layer.test-support';
+
+/** Each mark's type, the rows it draws and the y scale it is tagged with, in paint order. */
+const drawn = (layout: ChartLayout) =>
+  layout.marks.map((mark: Mark) => [
+    mark.type,
+    'data' in mark ? mark.data : undefined,
+    'yScale' in mark ? mark.yScale : undefined,
+  ]);
+const rects = (layout: ChartLayout) =>
+  layout.marks.filter((mark): mark is RectMark => mark.type === 'rect');
 
 // ---------------------------------------------------------------------------
 // compileLayer
@@ -44,8 +61,15 @@ describe('compileLayer', () => {
     expect(layout.area.width).toBeGreaterThan(0);
     expect(layout.area.height).toBeGreaterThan(0);
 
-    // Should have marks from both layers
-    expect(layout.marks.length).toBeGreaterThan(0);
+    // Every bar of both layers, first layer first, each carrying its own row.
+    expect(drawn(layout)).toEqual([
+      ['rect', { name: 'A', value: 10 }, undefined],
+      ['rect', { name: 'B', value: 30 }, undefined],
+      ['rect', { name: 'C', value: 20 }, undefined],
+      ['rect', { name: 'A', value: 15 }, undefined],
+      ['rect', { name: 'B', value: 25 }, undefined],
+      ['rect', { name: 'C', value: 18 }, undefined],
+    ]);
   });
 
   it('produces combined marks from all layers', () => {
@@ -77,8 +101,13 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(spec, compileOpts);
-    // Two layers each with 2 data points should produce marks from both
-    expect(layout.marks.length).toBeGreaterThanOrEqual(4);
+    // Two layers each with 2 data points produce 4 bars, in layer order.
+    expect(drawn(layout)).toEqual([
+      ['rect', { name: 'A', value: 10 }, undefined],
+      ['rect', { name: 'B', value: 20 }, undefined],
+      ['rect', { name: 'A', value: 5 }, undefined],
+      ['rect', { name: 'B', value: 15 }, undefined],
+    ]);
   });
 
   it('uses layer-level chrome over leaf chrome', () => {
@@ -133,9 +162,13 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(spec, compileOpts);
-    // Layout should compile without error and have marks
-    expect(layout.marks.length).toBeGreaterThan(0);
-    expect(layout.area.width).toBeGreaterThan(0);
+    // On the shared zero-based domain the 50-bar is exactly half the 100-bar.
+    const [half, full] = rects(layout);
+    expect([half.data, full.data]).toEqual([
+      { name: 'A', value: 50 },
+      { name: 'A', value: 100 },
+    ]);
+    expect(half.width).toBeCloseTo(full.width / 2, 6);
   });
 
   it('unions the y domain even when x is nominal', () => {
@@ -231,8 +264,18 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(layerSpec, compileOpts);
-    expect(layout.area.width).toBeGreaterThan(0);
-    expect(layout.marks.length).toBeGreaterThan(0);
+    const chart = compileChart(layerSpec.layer[0] as ChartSpec, compileOpts);
+    expect(layout.area).toEqual(chart.area);
+    expect(layout.axes).toEqual(chart.axes);
+    // Identical marks, except that layer marks namespace their keys by leaf.
+    expect(layout.marks.map((mark) => mark.key)).toEqual([
+      'layer:0:rect:key:|A',
+      'layer:0:rect:key:|B',
+    ]);
+    expect(layout.marks.map((mark) => ({ ...mark, key: undefined }))).toEqual(
+      chart.marks.map((mark) => ({ ...mark, key: undefined })),
+    );
+    expect(rects(layout).map((bar) => bar.data)).toEqual(chartData);
   });
 
   // -------------------------------------------------------------------------
@@ -308,9 +351,19 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(spec, compileOpts);
-    const markTypes = new Set(layout.marks.map((m) => m.type));
-    expect(markTypes.has('rect')).toBe(true);
-    expect(markTypes.has('line')).toBe(true);
+    // Bars on the left axis, then the enrollment line on the right one.
+    expect(drawn(layout)).toEqual([
+      ['rect', { year: '2025', revenue: 10_000_000 }, undefined],
+      ['rect', { year: '2026', revenue: 15_000_000 }, undefined],
+      [
+        'line',
+        [
+          { year: '2025', enrollment: 30_000 },
+          { year: '2026', enrollment: 40_000 },
+        ],
+        'y2',
+      ],
+    ]);
   });
 
   it('throws on mismatched x-field types across layers', () => {
@@ -370,11 +423,11 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(spec, compileOpts);
-    // Should have exactly 2 legend entries (X, Y), not 4
-    const uniqueLabels = new Set(layout.legend.entries.map((e) => e.label));
-    expect(uniqueLabels.size).toBe(2);
-    expect(uniqueLabels.has('X')).toBe(true);
-    expect(uniqueLabels.has('Y')).toBe(true);
+    // Exactly 2 legend entries (X, Y), not 4
+    expect('entries' in layout.legend && layout.legend.entries.map((e) => e.label)).toEqual([
+      'X',
+      'Y',
+    ]);
   });
 
   /**
@@ -413,15 +466,12 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(spec, compileOpts);
-    const rendered = layout.legends[0];
-    expect('entries' in rendered).toBe(true);
-    if (!('entries' in rendered)) return;
+    const labelsOf = (legend: ChartLayout['legend']) =>
+      'entries' in legend ? legend.entries.map((entry) => entry.label) : undefined;
 
-    const labels = rendered.entries.map((e) => e.label);
-    expect(labels).toContain('Bars');
-    expect(labels).toContain('Trend');
+    expect(labelsOf(layout.legends[0])).toEqual(['Bars', 'Trend']);
     // What renders is what `legend` advertises.
-    expect(labels).toEqual(layout.legend.entries.map((e) => e.label));
+    expect(labelsOf(layout.legend)).toEqual(['Bars', 'Trend']);
   });
 
   it('remaps x-coordinates when area is layer 0 and bars are layer 1', () => {
@@ -456,19 +506,14 @@ describe('compileLayer', () => {
     expect(layout.axes.y2).toBeDefined();
     expect(layout.axes.y2!.orient).toBe('right');
 
-    // Area marks come from layer 0 (left axis, no yScale tag)
-    const areaMarks = layout.marks.filter((m) => m.type === 'area');
-    expect(areaMarks.length).toBeGreaterThan(0);
-    for (const m of areaMarks) {
-      expect(m.yScale).toBeUndefined();
-    }
-
-    // Rect marks come from layer 1 (right axis, yScale: 'y2')
-    const rectMarks = layout.marks.filter((m) => m.type === 'rect');
-    expect(rectMarks.length).toBeGreaterThan(0);
-    for (const m of rectMarks) {
-      expect(m.yScale).toBe('y2');
-    }
+    // The area and its top line come from layer 0 (left axis, no yScale tag);
+    // the rects come from layer 1 (right axis, yScale: 'y2').
+    const temps = years.map((year, i) => ({ year, temp: 60 + i * 3 }));
+    expect(drawn(layout)).toEqual([
+      ['area', temps, undefined],
+      ['line', temps, undefined],
+      ...years.map((year, i) => ['rect', { year, precip: i * 0.5 }, 'y2']),
+    ]);
   });
 
   it('offsets layer-1 discrete mark tooltip keys by layer-0 mark count', () => {
@@ -504,24 +549,26 @@ describe('compileLayer', () => {
     };
 
     const layout = compileLayer(spec, compileOpts);
-    const l0RectCount = layout.marks
-      .slice(0, layout.marks.length)
-      .filter((m, i) => m.type === 'rect' && i < layout.marks.length / 2).length;
+    expect(drawn(layout)).toEqual([
+      ['rect', { year: '2020', a: 10 }, undefined],
+      ['rect', { year: '2021', a: 20 }, undefined],
+      ['rect', { year: '2020', b: 5 }, 'y2'],
+      ['rect', { year: '2021', b: 15 }, 'y2'],
+    ]);
 
-    // Every rect mark in the combined array should have a tooltip descriptor
-    // under its actual combined-array index key.
-    const rectMarks = layout.marks.filter((m) => m.type === 'rect');
-    for (let i = 0; i < rectMarks.length; i++) {
-      const globalIndex = layout.marks.indexOf(rectMarks[i]);
-      expect(layout.tooltipDescriptors.has(`rect-${globalIndex}`)).toBe(true);
-    }
-
-    // No stale 'l1-rect-N' prefixed keys should exist
-    for (const key of layout.tooltipDescriptors.keys()) {
-      expect(key).not.toMatch(/^l1-/);
-    }
-
-    void l0RectCount; // used for conceptual clarity above
+    // Each rect's tooltip sits under its combined-array index and describes its own row,
+    // with no stale 'l1-rect-N' keys left behind.
+    expect(
+      [...layout.tooltipDescriptors].map(([key, descriptor]) => [
+        key,
+        descriptor.fields.map((field) => [field.label, field.value]),
+      ]),
+    ).toEqual([
+      ['rect-0', [['a', '10']]],
+      ['rect-1', [['a', '20']]],
+      ['rect-2', [['b', '5']]],
+      ['rect-3', [['b', '15']]],
+    ]);
   });
 
   it('positions leaf-layer marks in the primary layout coordinate space', () => {
@@ -606,15 +653,12 @@ describe('compileLayer', () => {
     });
 
     // The diagonal rule from the second leaf must span the same coordinate space.
-    const rule = layout.marks.find((m) => m.type === 'rule') as unknown as
-      | { x1: number; y1: number; x2: number; y2: number }
-      | undefined;
-    expect(rule).toBeDefined();
-    if (rule) {
-      expect(Math.abs(rule.x1 - axisX(0))).toBeLessThan(1.5);
-      expect(Math.abs(rule.x2 - axisX(100))).toBeLessThan(1.5);
-      expect(Math.abs(rule.y1 - axisY(0))).toBeLessThan(1.5);
-      expect(Math.abs(rule.y2 - axisY(100))).toBeLessThan(1.5);
-    }
+    const rules = layout.marks.filter((m): m is RuleMarkLayout => m.type === 'rule');
+    expect(rules).toHaveLength(1);
+    const [rule] = rules;
+    expect(Math.abs(rule.x1 - axisX(0))).toBeLessThan(1.5);
+    expect(Math.abs(rule.x2 - axisX(100))).toBeLessThan(1.5);
+    expect(Math.abs(rule.y1 - axisY(0))).toBeLessThan(1.5);
+    expect(Math.abs(rule.y2 - axisY(100))).toBeLessThan(1.5);
   });
 });

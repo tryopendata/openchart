@@ -316,6 +316,9 @@ const colSpec = {
   },
 };
 
+/** Shared y-axis labels drawn only on the leftmost column panel. */
+const yLabels = ['0', '20', '40', '60', '80', '100', '120'];
+
 describe('compileChart with column faceting', () => {
   it('produces facet layout with direction column', () => {
     const layout = compileChart(colSpec, { width: 800, height: 400 });
@@ -330,22 +333,29 @@ describe('compileChart with column faceting', () => {
     // Verify the directional resolve: y-axis ticks should be stripped from
     // non-leftmost panels (shared y), x-axis ticks should appear on all panels
     // (independent x).
-    const panels = layout.facet!.panels;
-    if (panels.length > 1) {
-      const rightPanel = panels[1];
-      expect(rightPanel.axes.y?.ticks ?? []).toHaveLength(0);
-    }
-    const leftPanel = panels[0];
-    expect(leftPanel.axes.y?.ticks?.length).toBeGreaterThan(0);
+    expect(
+      layout.facet!.panels.map((panel) => [
+        panel.header.text,
+        panel.axes.y?.ticks.map((tick) => tick.label) ?? [],
+        panel.axes.x?.ticks.map((tick) => tick.label) ?? [],
+      ]),
+    ).toEqual([
+      ['2020', yLabels, ['US', 'UK', 'DE']],
+      ['2021', [], ['US', 'UK', 'DE']],
+    ]);
   });
 
   it('strips y-axis from non-leftmost panels', () => {
     const layout = compileChart(colSpec, { width: 800, height: 400 });
-    const panels = layout.facet!.panels;
-    expect(panels[0].axes.y?.ticks?.length).toBeGreaterThan(0);
-    if (panels.length > 1) {
-      expect(panels[1].axes.y?.ticks ?? []).toHaveLength(0);
-    }
+    expect(
+      layout.facet!.panels.map((panel) => [
+        panel.header.text,
+        panel.axes.y?.ticks.map((tick) => tick.label) ?? [],
+      ]),
+    ).toEqual([
+      ['2020', yLabels],
+      ['2021', []],
+    ]);
   });
 
   it('allows overriding x to shared via resolve', () => {
