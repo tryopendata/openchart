@@ -1,3 +1,4 @@
+import { measureChromeRun } from '@opendata-ai/openchart-core/internal';
 import { createRenderContext, type RenderContext } from '../render-context';
 /**
  * Chrome rendering: title, subtitle, source, byline, footer.
@@ -48,10 +49,13 @@ export function renderChromeElement(
   // Browsers honor the CSS rule too, so this is double-applied harmlessly.
   const content = chromeText(element);
   const renderedText = uppercase ? content.toUpperCase() : content;
-  const family = element.style.fontFamily === ctx.bodyFamily ? undefined : element.style.fontFamily;
-  const measureChromeText: MeasureTextFn | undefined = measureText
-    ? (text, size, weight) => measureText(text, size, weight, family, 'normal')
-    : undefined;
+  const measureChromeText = measureChromeRun(
+    measureText,
+    ctx.bodyFamily,
+    chromeKey,
+    element.style.letterSpacing,
+    element.style.fontFamily,
+  );
 
   const lines = wrapText(
     renderedText,
@@ -147,12 +151,14 @@ export function renderChromeRuleAndEyebrow(
     const eyebrow = chrome.eyebrow;
     const dotR = 3;
     const dotGap = 8;
-    const family =
-      eyebrow.style.fontFamily === ctx.bodyFamily ? undefined : eyebrow.style.fontFamily;
     const text = chromeText(eyebrow).toUpperCase();
-    const measure: MeasureTextFn | undefined = measureText
-      ? (value, size, weight) => measureText(value, size, weight, family, 'normal')
-      : undefined;
+    const measure = measureChromeRun(
+      measureText,
+      ctx.bodyFamily,
+      'eyebrow',
+      eyebrow.style.letterSpacing,
+      eyebrow.style.fontFamily,
+    );
     const lines = wrapText(
       text,
       eyebrow.style.fontSize,

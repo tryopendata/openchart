@@ -5,7 +5,7 @@ import { barSpec, lineSpec } from '../__test-fixtures__/specs';
 import { createGeoMap } from '../map-mount';
 import { createChart } from '../mount';
 import { createSankey } from '../sankey-mount';
-import { renderStaticSVG } from '../static';
+import { renderStaticSVG, type StaticRenderOptions } from '../static';
 
 it('keeps unprefixed static ids apart from live charts and from other static figures', () => {
   const live = createContainer();
@@ -72,5 +72,30 @@ it('keeps all live figure ids disjoint across charts, maps and sankeys around st
   } finally {
     for (const instance of instances) instance.destroy();
     for (const container of containers) container.remove();
+  }
+});
+
+it('hashes checked theme leaves so rejected values cannot break SVG IDs', () => {
+  const ink = '#175289';
+  const theme = { colors: { text: ink } };
+  const hostTheme = { '--oc-title-size': 27 };
+  const chart = { ...lineSpec, chrome: { title: 'Local figures' } };
+  const clean = renderStaticSVG(chart, { theme, hostTheme });
+  const cyclic: Record<string, unknown> = { ...theme };
+  cyclic.chrome = cyclic;
+  for (const options of [
+    { theme: { colors: { text: ink, gridline: 1n } }, hostTheme },
+    { theme: cyclic, hostTheme },
+    { theme, hostTheme: { ...hostTheme, '--oc-text': 1n } },
+  ]) {
+    const paths: string[] = [];
+    const actual = renderStaticSVG(chart, {
+      ...(options as unknown as StaticRenderOptions),
+      onDiagnostic: (issue) => {
+        if (issue.code === 'theme.invalid-override') paths.push(issue.path);
+      },
+    });
+    expect(actual).toEqual(clean);
+    expect(paths).toEqual([expect.stringMatching(/^\/(options\/theme|hostTheme)\//)]);
   }
 });

@@ -43,6 +43,7 @@ import {
   predictEndpointLabelsSize,
   predictEndpointLabelsWidth,
 } from '../endpoint-labels/predict';
+import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import {
   computeLegendContent,
   hasLegendContent,
@@ -185,12 +186,13 @@ export function endpointLabelsDemotedAt(
   theme: ResolvedTheme,
   width: number,
   measureText?: MeasureTextFn,
+  rows?: BudgetReserves['endpointRows'],
 ): boolean {
   return endpointLabelsTooWide(
     chartSpec,
     theme,
     width,
-    predictEndpointLabelsWidth(chartSpec, theme, measureText),
+    predictEndpointLabelsWidth(chartSpec, theme, measureText, undefined, rows),
   );
 }
 
@@ -492,7 +494,17 @@ export function resolveLayoutPlan(
 
   // Endpoint-label fit check: when autoThin is on, demote endpoint labels to
   // legend if the column would consume more than 30% of the total width.
-  const endpointSize = predictEndpointLabelsSize(chartSpec, theme, options.measureText);
+  // The budget and the summary preview use these groups too. Plans created
+  // outside a chart compile (such as facet panels) own their lookup.
+  const endpointRows = reserves?.endpointRows ?? createEndpointRowsLookup();
+  const endpointSize = predictEndpointLabelsSize(
+    chartSpec,
+    theme,
+    options.measureText,
+    undefined,
+    false,
+    endpointRows,
+  );
   let endpointNamesOnlyWidth: number | undefined;
   const stackedEndpoints =
     stackedArea &&
@@ -539,7 +551,7 @@ export function resolveLayoutPlan(
     options,
     theme,
     strategy,
-    reserves: reserves ?? { noteBand: 0, reference: NO_REFERENCE_RESERVE },
+    reserves: { ...(reserves ?? { noteBand: 0, reference: NO_REFERENCE_RESERVE }), endpointRows },
   };
   const spacing = frameSpacing(frameCtx);
   const frameRef = frameReference(frameCtx, spacing, endpointLabelsDemoted);
@@ -950,6 +962,7 @@ export function resolveLayoutPlan(
           options.measureText,
           undefined,
           true,
+          endpointRows,
         );
         endpointNamesOnlyWidth = finalEndpointSize.width;
         finalMargins = finalFrameMargins();
@@ -969,6 +982,7 @@ export function resolveLayoutPlan(
           options.measureText,
           undefined,
           true,
+          endpointRows,
         );
         endpointNamesOnlyWidth = finalEndpointSize.width;
         finalMargins = finalFrameMargins();

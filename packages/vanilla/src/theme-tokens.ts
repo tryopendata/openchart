@@ -1,12 +1,13 @@
 /**
- * Project authored theme leaves to scoped CSS custom properties.
+ * Project resolved theme values to the CSS properties read by each renderer.
  *
- * Unauthored values remain in tokens.css / dark.css, leaving host CSS in
- * control. Derived neutral values follow authored text/background changes.
+ * Charts and tables keep the publisher cascade untouched. The remaining mounts
+ * still read public roles directly until they also sample the host.
  */
 
 import type { ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
+import { chromeTracking } from '@opendata-ai/openchart-core/internal';
 
 /**
  * The opaque surface a theme paints on. A transparent theme background has no
@@ -39,7 +40,7 @@ export function readWithoutThemeStamp<T>(el: StyledElement, name: string, read: 
   }
 }
 
-/** Stamp only authored theme leaves. Defaults stay in CSS so host rules can override them. */
+/** Write a complete private scope on publishers and authored leaves on legacy roots. */
 export function stampThemeProperties(
   el: StyledElement,
   theme: ResolvedTheme,
@@ -176,26 +177,57 @@ export function stampThemeProperties(
     if (colorAuthored('gridline'))
       props.find(([name]) => name === '--oc-border')![1] = theme.colors.gridline;
   }
+  const publisher = kind === 'table' || el.classList.contains('oc-root');
+  if (publisher) {
+    props.push(
+      ['--oc-title-tracking', chromeTracking('title', theme.chrome.title.letterSpacing)],
+      ['--oc-eyebrow-tracking', chromeTracking('eyebrow', theme.chrome.eyebrow.letterSpacing)],
+      ['--oc-gridline-zero', theme.colors.gridlineZero ?? theme.colors.gridline],
+      ['--oc-legend-text', n.secondary],
+      ['--oc-tooltip-text', theme.colors.text],
+    );
+  }
+  const next = new Map<string, string>();
+  for (const [token, value] of props) {
+    if (publisher) {
+      // Publisher UI accents are independent of the chart's first data color.
+      if (token === '--oc-accent' || token === '--oc-accent-strong') continue;
+      next.set(`--_oc-${token.slice(5)}`, value);
+    } else if (enabled[token]) next.set(token, value);
+  }
   const previous = stamped.get(el) ?? new Map();
   for (const [name, entry] of previous) {
-    if (!enabled[name]) {
-      // Do not erase a host change made since our last stamp.
-      if (el.style.getPropertyValue(name) === entry.value) {
-        if (entry.previous) el.style.setProperty(name, entry.previous, entry.priority);
-        else el.style.removeProperty(name);
-      }
+    if (!next.has(name)) {
+      restoreProperty(el, name, entry);
       previous.delete(name);
     }
   }
-  for (const [name, value] of props) {
-    if (!enabled[name]) continue;
+  for (const [name, value] of next) {
     const old = previous.get(name);
     previous.set(name, {
       previous: old?.previous ?? el.style.getPropertyValue(name),
       priority: old?.priority ?? el.style.getPropertyPriority(name),
       value,
     });
-    el.style.setProperty(name, value);
+    if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
   }
   stamped.set(el, previous);
+}
+
+/** Remove only properties owned by this mount and leave later host changes intact. */
+export function clearThemeProperties(el: StyledElement): void {
+  for (const [name, entry] of stamped.get(el) ?? []) {
+    restoreProperty(el, name, entry);
+  }
+  stamped.delete(el);
+}
+
+function restoreProperty(
+  el: StyledElement,
+  name: string,
+  entry: { previous: string; priority: string; value: string },
+): void {
+  if (el.style.getPropertyValue(name) !== entry.value) return;
+  if (entry.previous) el.style.setProperty(name, entry.previous, entry.priority);
+  else el.style.removeProperty(name);
 }

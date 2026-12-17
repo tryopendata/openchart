@@ -105,9 +105,9 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
 });
 
 /**
- * Single-import budgets, in minified bytes: the measured size when the budget
- * was set plus about 10%. `forbid` lists declarations that must not survive in
- * that bundle. Raise a budget on purpose, in the change that needs it.
+ * Measure single imports in minified bytes. Raise only the entries that need
+ * it, rounding the measured bytes up to the next KiB in the change that
+ * needs the increase. The forbid lists exclude unrelated declarations.
  *
  * Charts need every chart renderer and only the chart validator. Shaped map size
  * keys belong only to geographic maps.
@@ -131,7 +131,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(990),
+    maxBytes: kB(991),
     forbid: [
       'loadStaticFonts',
       'outlineText',
@@ -145,7 +145,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1000),
+    maxBytes: kB(1001),
     forbid: [],
   },
   {
@@ -155,18 +155,17 @@ const IMPORT_BUDGETS = [
     maxBytes: kB(4.5),
     forbid: ['compileChart', 'renderChartSVG', 'outlineText'],
   },
-  vanilla('createSankey', kB(214), [...CHART_ONLY, ...allBut('sankey')]),
-  vanilla('createTable', kB(201), [...CHART_ONLY, ...allBut('table')]),
-  vanilla('createBarList', kB(209), [...CHART_ONLY, ...allBut('barlist')]),
-  vanilla('createGraph', kB(245), [...CHART_ONLY, ...allBut('graph')]),
-  // Map budgets round the measured size up to the next 5 kB and add 5 kB.
-  vanilla('createTileMap', kB(266), [...CHART_ONLY, ...allBut('tilemap')]),
-  vanilla('createGeoMap', kB(550), [...CHART_ONLY, ...allBut('map')]),
+  vanilla('createSankey', kB(218), [...CHART_ONLY, ...allBut('sankey')]),
+  vanilla('createTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
+  vanilla('createBarList', kB(213), [...CHART_ONLY, ...allBut('barlist')]),
+  vanilla('createGraph', kB(250), [...CHART_ONLY, ...allBut('graph')]),
+  vanilla('createTileMap', kB(274), [...CHART_ONLY, ...allBut('tilemap')]),
+  vanilla('createGeoMap', kB(555), [...CHART_ONLY, ...allBut('map')]),
   vanilla('createChart', kB(885), NON_CHART_VALIDATORS),
-  wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('react', 'DataTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
+  wrapper('react', 'Sankey', kB(221), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('react', 'DataTable', kB(208), [...CHART_ONLY, ...allBut('table')]),
   wrapper('react', 'Chart', kB(925), NON_CHART_VALIDATORS),
-  wrapper('vue', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('vue', 'Sankey', kB(221), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('vue', 'Chart', kB(925), NON_CHART_VALIDATORS),
   wrapper('svelte', 'Chart', kB(925), NON_CHART_VALIDATORS),
 ];

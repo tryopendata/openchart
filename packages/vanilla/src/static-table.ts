@@ -34,11 +34,13 @@ export function renderStaticTableParts(
     width,
     height: options.height ?? 420,
     theme: options.theme,
+    hostTheme: options.hostTheme,
+    onDiagnostic: options.onDiagnostic,
     darkMode: options.darkMode === 'force',
     renderer: options.renderer,
     watermark: options.watermark,
     measureText: options.measureText,
-    onWarn: () => {},
+    onWarn: options.onWarn ?? (() => {}),
     sort: options.table?.sort,
     search: options.table?.search || undefined,
     page: options.table?.page ?? 0,
@@ -46,7 +48,11 @@ export function renderStaticTableParts(
   const svg = renderTableSVG(presentStaticTable(spec, layout, width), { context });
   finishStaticRoot(svg, layout.theme, options);
   inlineStaticStyles(svg, layout.theme);
-  return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
+  return {
+    svg,
+    theme: layout.theme,
+    serialize: () => serialize(svg as unknown as StaticElement, { precision }),
+  };
 }
 
 /**

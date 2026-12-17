@@ -84,3 +84,39 @@ test('Inter chrome is proportional and negative axis ticks stay tabular', async 
     expect(tabularAdvance - proportionalAdvance, path).toBeGreaterThan(8);
   }
 });
+
+test('the live measurer follows loaded faces, numeric variants and tracking', async ({ page }) => {
+  await page.route('**/__metrics', route => route.fulfill({contentType:'text/html', body:'<!doctype html><body><svg><text id="reference" style="white-space:pre"></text></svg></body>'}));
+  await page.goto('/__metrics');
+  const measured=await page.evaluate(async({moduleURL,fontURL})=>{
+    const {createMeasureText}:typeof import('../../packages/vanilla/src/measure-text')=await import(moduleURL);
+    const family='Publisher Metrics';
+    const measure=createMeasureText(family);
+    const early=measure('111111',24,700,undefined,'tabular-nums').width;
+    const font=new FontFace(family,await (await fetch(fontURL)).arrayBuffer(),{weight:'100 900'});
+    document.fonts.add(await font.load());
+    const reference=document.querySelector<SVGTextElement>('#reference')!;
+    const rows = [
+      ['111111',700,'tabular-nums',0], ['888888',700,'tabular-nums',0],
+      ['111111',700,'normal',0], ['AV 18',400,'normal',-0.6],
+      ['A\u0301V 18',400,'normal',-0.6], ['office',700,'normal',2],
+      ['office',700,'normal',-1], ['office',400,'normal',-1],
+    ] as const;
+    const results=rows.map(([text,weight,variant,spacing])=>{
+      reference.textContent=text;
+      reference.style.font=`${weight} 24px ${family}`;
+      reference.style.fontVariantNumeric=variant;
+      reference.style.letterSpacing=spacing ? `${spacing}px` : 'normal';
+      const expected=reference.getComputedTextLength();
+      const actual=measure(text,24,weight,undefined,variant,spacing).width;
+      return {text,weight,variant,spacing,expected,actual};
+    });
+    return {early,results,leaked:document.querySelector('body > svg:not(:first-child)')!==null};
+  },{moduleURL: fromWorkspace('packages/vanilla/src/measure-text.ts'),fontURL:fromWorkspace('packages/vanilla/src/__test-fixtures__/static-png/InterVariable.woff2')});
+  expect(measured.leaked).toBe(false);
+  const [ones,eights,normal]=measured.results;
+  expect(ones.actual).not.toBeCloseTo(measured.early,1);
+  expect(ones.actual).toBeCloseTo(eights.actual,1);
+  expect(ones.actual).toBeGreaterThan(normal.actual);
+  for (const row of measured.results) expect(Math.abs(row.actual-row.expected),JSON.stringify(row)).toBeLessThan(0.2);
+});

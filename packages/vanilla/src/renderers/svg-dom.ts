@@ -6,6 +6,7 @@
 
 import type { ResolvedTheme, TextStyle } from '@opendata-ai/openchart-core';
 import { cssTokenDefault } from '@opendata-ai/openchart-core';
+import { chromeTracking } from '@opendata-ai/openchart-core/internal';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 export const XLINK_NS = 'http://www.w3.org/1999/xlink';
@@ -60,6 +61,8 @@ export function applyTextStyle(el: SVGElement, style: TextStyle): void {
   inline.setProperty('font-size', `${style.fontSize}px`);
   inline.setProperty('font-weight', String(style.fontWeight));
   inline.setProperty('font-family', style.fontFamily);
+  if (style.letterSpacing !== undefined)
+    inline.setProperty('letter-spacing', `${style.letterSpacing}px`);
   if (style.textAnchor) {
     el.setAttribute('text-anchor', style.textAnchor);
   }
@@ -96,14 +99,14 @@ function roleStyles(theme: ResolvedTheme): RoleStyles {
     'oc-eyebrow': {
       'font-size': chrome.eyebrow.fontSize,
       'font-weight': chrome.eyebrow.fontWeight,
-      'letter-spacing': cssTokenDefault('--oc-eyebrow-tracking', 'light'),
+      'letter-spacing': chromeTracking('eyebrow', chrome.eyebrow.letterSpacing),
       fill: accent,
       'text-transform': 'uppercase',
     },
     'oc-title': {
       'font-size': chrome.title.fontSize,
       'font-weight': chrome.title.fontWeight,
-      'letter-spacing': cssTokenDefault('--oc-title-tracking', 'light'),
+      'letter-spacing': chromeTracking('title', chrome.title.letterSpacing),
       fill: colors.text,
     },
     'oc-subtitle': {

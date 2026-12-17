@@ -21,6 +21,7 @@ Observe each changed case fail with a reversible product mutation and pass alone
 
 ### Phase 1: Reliable public behavior
 Scaffold: 2e505c6e
+Tag: openchart-test-quality-phase-1
 
 Demo: `bun run test -- packages/react packages/vue packages/svelte` , `bun run test -- entrance-lifecycle-mounts`, `bunx playwright test --project=invariants --project=a11y` and `cd site && make e2e`.
 
@@ -56,7 +57,7 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | pending | | compilation, validation and sequence outcomes |
 | b | M | packages/engine/src/geo/ | map contracts | | opus | pending | | geography behavior and fixtures |
-| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/ | marks | | opus | pending | | layout and mark behavior |
+| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | pending | | layout and mark behavior |
 | d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | pending | | artifacts and examples through real interfaces, review: lane |
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | pending | | deterministic data and playback expectations |
 | f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | pending | | packaged migration and artifact contracts, review: lane |
@@ -71,7 +72,7 @@ Use compileGeoMap and the real map pipeline. Check exact projected region, overl
 
 #### Lane 2/c brief
 
-Exercise annotations, marks and geometry with real computation. Ensure missing output cannot satisfy loops or guarded assertions. Prove line, scatter, pie, bar and sankey outputs with real series and labels. Check compute and resolve-text's connector:false overlap and keep all distinct behaviors. Share copied annotation setup. Split oversized annotation, chart compute and sankey files. Mutate an enabled disabled connector, a missing group of points and an incorrect link. Run affected Vitest files and sweep fitting cases as per the rules.
+Exercise annotations, marks and geometry with real computation. Include v10 paint normalization through the renderer entry, with authored, host and mode precedence and untouched input. Ensure missing output cannot satisfy loops or guarded assertions. Prove line, scatter, pie, bar and sankey outputs with real series and labels. Check compute and resolve-text's connector:false overlap and keep all distinct behaviors. Share copied annotation setup. Split oversized annotation, chart compute and sankey files. Mutate an enabled disabled connector, a missing group of points and an incorrect link. Run affected Vitest files and sweep fitting cases as per the rules.
 
 #### Lane 2/d brief
 
@@ -184,5 +185,7 @@ Phase 1 review accepted both findings. The port rules had manual CLI checks only
 Integrated the three anchor files from 10f9f2cc (t3/fix-landing-anchor-hydration-drift, base 5259bd63), keeping unrelated v10 work out of this phase. Growing the page 600px above the second destination left it at 648 and 688 on the original site. The rebuilt site held both inside the 0 to 120 band. The Navigation API distinguishes links to sections from browser traversal. Without that signal the browser retains control. Repeated identical hashes and vocabulary filters do not trigger a new section hold. The site cannot distinguish an input-free assistive scroll during an ongoing browser scroll.
 
 The original twelve-second test passed with eleven- and thirteen-second cutoffs. Checking the actual target at 11,999ms and 12,000ms detects both. The smooth-scroll test now checks intermediate positions, since a jump can also emit multiple events. A forced jump failed both projects. The final 25 anchor cases passed with one existing mobile exclusion. Updated just the two anchor timings. The four shards collect all 1,312 project cases once.
+
+The second review confirmed all three corrections with no regressions. The live Playwright smoke run verifies the config calls the port helper. The script suite has 290 passing tests and root Vitest reports 15,829 ordinary passes, three expected failures and six exclusions. The rebuilt site passed all 3,202 unit, 1,035 acceptance and 14 local Pages checks. Tag 9095652c retains the reviewed anchor work with stricter timing and scrolling tests. After tagging, included the original anchor commit and its v10 ancestry, resolving both test conflicts to the reviewed versions. Phase 2/c now includes the new v10 paint directory.
 
 ## Follow-ups

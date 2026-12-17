@@ -244,13 +244,13 @@ export function createGraph(
   function measureText(specToMeasure: GraphSpec = currentSpec): MeasureTextFn {
     const family =
       options?.theme?.fonts?.family ??
-      specToMeasure.theme?.fonts?.family ??
+      specToMeasure?.theme?.fonts?.family ??
       resolveFontFamily(container);
     if (measured?.family !== family) measured = { family, measure: createMeasureText(family) };
     return measured.measure;
   }
 
-  function compile(specToCompile: GraphSpec = currentSpec): GraphCompilation {
+  function compile(specToCompile: GraphSpec): GraphCompilation {
     const { width, height } = getContainerDimensions();
     const darkMode = resolveDarkMode(options?.darkMode);
 
@@ -1598,7 +1598,7 @@ export function createGraph(
   // ---------------------------------------------------------------------------
 
   try {
-    compilation = compile();
+    compilation = compile(currentSpec);
     shell = createGraphShell(container, currentSpec, compilation, options, warnOnce);
     shell.renderChrome(compilation);
     watchChromeFonts();

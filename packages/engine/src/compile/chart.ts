@@ -13,7 +13,6 @@ import type {
   AnnotationFootnote,
   ChartLayout,
   ChartSpec,
-  CompileOptions,
   Encoding,
   LayoutStrategy,
   LegendLayout,
@@ -23,13 +22,7 @@ import type {
   ResolvedTheme,
   ResponsiveConfig,
 } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  estimateTextWidth,
-  isAxislessMark,
-  mergeThemeConfig,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+import { estimateTextWidth, isAxislessMark } from '@opendata-ai/openchart-core';
 import { collectPinnedOverlapWarnings } from '../annotations/collisions';
 import { computeAnnotations } from '../annotations/compute';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
@@ -51,6 +44,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import { localeWarnings } from '../compiler/validation/locale';
 import { diagnoseChart, noteCapacityDiagnostic } from '../design/diagnostics';
 import { computeEndpointLabels } from '../endpoint-labels/compute';
+import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import { computeAxes } from '../layout/axes';
 import {
   annotationMeasureFn,
@@ -85,20 +79,8 @@ import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
 import { emitSpecWarnings } from './spec-sugar';
 import { applyThemeScheme } from './theme-scheme';
+import { resolveCompileTheme } from './theme-sources';
 import { resolveYouDrawIt } from './you-draw-it';
-
-/** Merge the spec theme with host overrides, then adapt for dark mode. */
-export function resolveCompileTheme(
-  specTheme: Parameters<typeof mergeThemeConfig>[0],
-  options: CompileOptions,
-  specLocale?: string,
-): ResolvedTheme {
-  const config = mergeThemeConfig(specTheme, options.theme);
-  const theme = resolveTheme(
-    specLocale === undefined ? config : mergeThemeConfig(config, { locale: specLocale }),
-  );
-  return options.darkMode ? adaptTheme(theme) : theme;
-}
 
 /** Internal passes use options validated at the public authored boundary. */
 export function compileChartInternal(
@@ -275,6 +257,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   // Responsive series summary: its text depends only on the series and their
   // last values, never on plot geometry, so it is measured before the plot is
   // sized and joins the note reserve.
+  const endpointRows = createEndpointRowsLookup();
   const wantsSummary = !!responsiveConfig?.labelSummary;
   let endpointSummaryBand = 0;
   if (wantsSummary && !options.frozenBudget) {
@@ -283,6 +266,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       theme,
       options.width,
       options.measureText,
+      endpointRows,
     );
     const summaryLines = seriesSummaryLineCount(
       previewSeriesSummary(chartSpec, renderSpec, strategy, theme, options, {
@@ -303,6 +287,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
 
   // The plan and the budget build the same figure frame from these reserves.
   const budgetReserves = {
+    endpointRows,
     noteBand: noteReserve,
     endpointSummaryBand,
     reference: reserves.reference,

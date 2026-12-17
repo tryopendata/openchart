@@ -6,8 +6,8 @@
   .oc-graph-wrapper {
     position: relative;
     overflow: hidden;
-    background: var(--oc-bg);
-    font-family: var(--oc-font-family);
+    background: var(--_oc-bg);
+    font-family: var(--_oc-font-family);
     width: 100%;
     height: 100%;
   }
@@ -54,12 +54,12 @@
     pointer-events: none;
 
     & .oc-title {
-      font-size: var(--oc-title-size);
-      font-weight: var(--oc-title-weight);
-      letter-spacing: var(--oc-title-tracking);
-      color: var(--oc-text);
+      font-size: var(--_oc-title-size);
+      font-weight: var(--_oc-title-weight);
+      letter-spacing: var(--_oc-title-tracking);
+      color: var(--_oc-text);
       margin: 0 0 4px;
-      --_stroke: color-mix(in srgb, var(--oc-bg) 80%, transparent);
+      --_stroke: color-mix(in srgb, var(--_oc-bg) 80%, transparent);
       text-shadow:
         -2px -2px 0 var(--_stroke),
         2px -2px 0 var(--_stroke),
@@ -72,10 +72,10 @@
     }
 
     & .oc-subtitle {
-      font-size: var(--oc-subtitle-size);
-      color: var(--oc-text-secondary);
+      font-size: var(--_oc-subtitle-size);
+      color: var(--_oc-text-secondary);
       margin: 0;
-      --_stroke: color-mix(in srgb, var(--oc-bg) 80%, transparent);
+      --_stroke: color-mix(in srgb, var(--_oc-bg) 80%, transparent);
       text-shadow:
         -1px -1px 0 var(--_stroke),
         1px -1px 0 var(--_stroke),
@@ -90,12 +90,12 @@
     right: 12px;
     /* Slightly translucent so the graph reads as continuous underneath, in
      * whatever surface the mount stamped on the wrapper. */
-    background: color-mix(in srgb, var(--oc-bg) 88%, transparent);
-    border: 1px solid var(--oc-border);
-    border-radius: var(--oc-radius-lg);
+    background: color-mix(in srgb, var(--_oc-bg) 88%, transparent);
+    border: 1px solid var(--_oc-border);
+    border-radius: var(--_oc-radius-lg);
     padding: 8px 12px;
     font-size: 12px;
-    color: var(--oc-text-secondary);
+    color: var(--_oc-text-secondary);
     max-height: 200px;
     overflow-y: auto;
   }
@@ -119,14 +119,14 @@
   /* Interactive legend rows are buttons; give them affordance + a focus ring. */
   button.oc-graph-legend-item {
     cursor: pointer;
-    border-radius: var(--oc-radius-sm);
+    border-radius: var(--_oc-radius-sm);
 
     &:hover {
-      background: var(--oc-focus-ring);
+      background: var(--_oc-focus-ring);
     }
 
     &:focus-visible {
-      outline: 2px solid var(--oc-focus);
+      outline: 2px solid var(--_oc-focus);
       outline-offset: 1px;
     }
   }
@@ -141,7 +141,7 @@
   }
 
   .oc-graph-legend-count {
-    color: var(--oc-text-secondary);
+    color: var(--_oc-text-secondary);
     font-variant-numeric: tabular-nums;
     margin-left: auto;
     padding-left: 8px;
@@ -167,18 +167,18 @@
     left: 12px;
 
     & input {
-      font-family: var(--oc-font-family);
-      font-size: var(--oc-body-size);
+      font-family: var(--_oc-font-family);
+      font-size: var(--_oc-body-size);
       padding: 6px 10px;
-      border: 1px solid var(--oc-border);
-      border-radius: var(--oc-radius-md);
-      background: color-mix(in srgb, var(--oc-bg) 88%, transparent);
-      color: var(--oc-text);
+      border: 1px solid var(--_oc-border);
+      border-radius: var(--_oc-radius-md);
+      background: color-mix(in srgb, var(--_oc-bg) 88%, transparent);
+      color: var(--_oc-text);
       outline: none;
 
       &:focus {
-        border-color: var(--oc-focus);
-        box-shadow: 0 0 0 2px var(--oc-focus-ring-strong);
+        border-color: var(--_oc-focus);
+        box-shadow: 0 0 0 2px var(--_oc-focus-ring-strong);
       }
     }
   }

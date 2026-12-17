@@ -12,6 +12,18 @@ const font = (name: string, options: Partial<StaticFont> = {}): StaticFont => ({
 });
 
 describe('createFontMeasure', () => {
+  it('applies tracking once to the shaped units of the widest line', () => {
+    const measure = createFontMeasure([font('InterVariable.woff2')]);
+    const width = (text: string, spacing?: number) =>
+      measure(text, 24, 700, undefined, 'normal', spacing).width;
+    const line = 'A\u0301V 18';
+    expect(width(line, 2) - width(line)).toBeCloseTo(10, 5);
+    expect(width(`I\n${line}`, 2)).toBeCloseTo(width(line, 2), 5);
+    expect(width(line, -1) - width(line)).toBeCloseTo(-5, 5);
+    expect(width('office', 2) - width('office', 1)).toBeCloseTo(6, 5);
+    expect(width(line, NaN)).toBe(width(line));
+  });
+
   it('measures the same face identically in WOFF2, WOFF and TTF', () => {
     const measures = ['Inter-Regular.ttf', 'Inter-Regular.woff2', 'Inter-Regular.woff'].map(
       (name) => createFontMeasure([font(name)]),

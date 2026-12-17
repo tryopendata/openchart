@@ -12,6 +12,7 @@ import type {
   SortState,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
+import { checkHostDefaults, checkThemeOverrides } from '@opendata-ai/openchart-core/internal';
 import { createIdScope, createRenderContext, type RenderContext } from './render-context';
 import { applyRoleStyle, type ElementFactory, SVG_NS, XLINK_NS } from './renderers/svg-dom';
 import { StaticElement } from './static-dom';
@@ -24,6 +25,12 @@ export interface StaticRenderOptions {
   /** Ignored for tables, whose height follows their rows. */
   height?: number;
   theme?: ThemeConfig;
+  /** Concrete publisher defaults for the selected mode. */
+  hostTheme?: CompileOptions['hostTheme'];
+  /** Receive structured warnings with a viewport and a field path. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
+  /** Receives warning messages when a structured listener is absent. */
+  onWarn?: CompileOptions['onWarn'];
   /** `auto` resolves to light without a browser. */
   darkMode?: DarkMode;
   renderer?: 'auto' | 'svg' | 'canvas';
@@ -94,7 +101,19 @@ export function staticRenderContext(
 function defaultIdPrefix(spec: unknown, options: StaticRenderOptions): string {
   let input: string;
   try {
-    input = JSON.stringify([spec, { ...options, measureText: undefined }]);
+    // The compiler already reported invalid overrides. Never let a discarded
+    // leaf (for example a cyclic value) fail standalone ID generation.
+    input = JSON.stringify([
+      spec,
+      {
+        ...options,
+        measureText: undefined,
+        onDiagnostic: undefined,
+        onWarn: undefined,
+        theme: checkThemeOverrides(options.theme, '/options/theme').value,
+        hostTheme: checkHostDefaults(options.hostTheme, '/hostTheme').value,
+      },
+    ]);
   } catch (cause) {
     if (!(cause instanceof TypeError)) throw cause;
     throw new StaticIdError(

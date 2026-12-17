@@ -1,8 +1,9 @@
 import type { GeoMapLinesLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { geoMercator } from 'd3-geo';
 import { expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 import { lineMarkBounds } from '../line-geometry';
+import { resolveLineScales } from '../lines';
 import { mapCompileErrors } from './fixtures/rejection';
 
 const options = { width: 450, height: 450 };
@@ -312,11 +313,37 @@ it('uses a visible theme color when the categorical palette is empty', () => {
     data: [{ x: 20, y: 30, x2: 70, y2: 60, class: 'local' }],
   };
   for (const color of [undefined, { type: 'nominal' as const, field: 'class' }]) {
+    const layer = { ...lines, color };
+    const invalid = { colors: { categorical: [] } };
+    expect(mapCompileErrors({ ...base, theme: invalid, lines: layer }, options)).toEqual([
+      '/theme/colors/categorical: colors.categorical needs at least 1 item.',
+    ]);
+    const warnings: string[] = [];
     const layout = compileGeoMap(
-      { ...base, theme: { colors: { categorical: [] } }, lines: { ...lines, color } },
-      options,
+      { ...base, lines: layer },
+      {
+        ...options,
+        theme: invalid,
+        onWarn: (message) => warnings.push(message),
+      },
     );
-    expect(layout.lineMarks.map(({ stroke }) => stroke)).toEqual([layout.theme.colors.text]);
+    expect(warnings).toEqual([expect.stringContaining('/options/theme/colors/categorical')]);
+    expect(layout.lineMarks.map(({ stroke }) => stroke)).toEqual([
+      layout.theme.colors.categorical[0],
+    ]);
+
+    // The scale helper can still receive an empty palette from a custom resolved base.
+    const theme = { ...layout.theme, colors: { ...layout.theme.colors, categorical: [] } };
+    expect(resolveLineScales(layer, { theme }).color).toEqual(
+      color
+        ? {
+            kind: 'categorical',
+            channel: color,
+            categories: ['local'],
+            colors: new Map([['local', theme.colors.text]]),
+          }
+        : { kind: 'fixed', color: theme.colors.text },
+    );
   }
 });
 

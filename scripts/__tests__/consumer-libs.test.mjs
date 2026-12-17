@@ -16,6 +16,12 @@ for (const browser of [false, true]) {
       import { compileChart } from '@opendata-ai/openchart-engine';
       import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
       import { chartSequence, type SequenceBinding } from '@opendata-ai/openchart-vanilla/sequence';
+      import type { HostThemeDefaults } from '@opendata-ai/openchart-core';
+      const hostTheme = { '--oc-title-size': 23, '--oc-series-1': '#056090' } satisfies HostThemeDefaults;
+      type CompileHost = Assert<Same<Parameters<typeof compileChart>[1]['hostTheme'], HostThemeDefaults | undefined>>;
+      type StaticHost = Assert<Same<NonNullable<Parameters<typeof renderStaticSVG>[1]>['hostTheme'], HostThemeDefaults | undefined>>;
+      type HostSize = Assert<Same<HostThemeDefaults['--oc-title-size'], number | undefined>>;
+      type HostPaint = Assert<Same<HostThemeDefaults['--oc-series-1'], string | undefined>>;
       type Binding = Assert<Same<ReturnType<typeof chartSequence>, SequenceBinding>>;
       type Session = SequenceBinding[Extract<keyof SequenceBinding, symbol>];
       type Host = Parameters<Session['attach']>[0];

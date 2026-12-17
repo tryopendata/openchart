@@ -14,6 +14,7 @@
 export type { EditTransactionResult } from './helpers/edit-transactions';
 export { applyEditTransaction } from './helpers/edit-transactions';
 export { encodePointerToken, jsonPointer } from './helpers/json-pointer';
+export type { HostThemeDefaults } from './styles/host-roles';
 export * from './types/index';
 export type { TimeTickInterval, TimeTickStep } from './types/spec';
 

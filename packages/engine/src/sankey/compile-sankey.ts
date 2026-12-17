@@ -1,4 +1,4 @@
-import { resolveCompileTheme } from '../compile/chart';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { checkSankey } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
@@ -31,7 +31,6 @@ import type {
   TooltipField,
 } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
   buildD3Formatter,
   computeChrome,
   computeFieldFormatContext,
@@ -274,14 +273,13 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   const watermark = rawWatermark !== undefined ? sankeySpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    sankeySpec.theme,
-    { ...options, darkMode: false },
-    sankeySpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
+  let theme: ResolvedTheme = resolveCompileTheme(sankeySpec.theme, options, sankeySpec.locale);
   if (options.darkMode) {
-    theme = adaptTheme(theme);
+    const lightTheme = resolveCompileTheme(
+      sankeySpec.theme,
+      { ...options, darkMode: false },
+      sankeySpec.locale,
+    );
     // Sankey nodes and link gradients need vivid colors that stand out on dark
     // backgrounds. The adapted palette preserves contrast ratios designed for
     // text, but those contrast-matched colors are too dark for filled shapes.

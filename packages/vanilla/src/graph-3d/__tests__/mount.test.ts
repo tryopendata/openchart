@@ -873,6 +873,32 @@ describe('update', () => {
     expect(nodeDatum(fake, 'c')).toBeUndefined();
   });
 
+  it.each([
+    null,
+    undefined,
+    'x',
+    [],
+  ])('rejects a non-object root %j without inventing dimensions', (bad) => {
+    const input = bad as unknown as GraphSpec;
+    const error = expect.objectContaining({
+      code: 'INVALID_SPEC',
+      errors: [expect.objectContaining({ code: 'INVALID_TYPE', path: '' })],
+    });
+    const host = document.createElement('div');
+    expect(() => createGraph3D(host, input)).toThrow(error);
+    expect(host.innerHTML).toBe('');
+    const { container, instance } = mount(spec({ chrome: { title: 'Kept' } }));
+    try {
+      const before = container.innerHTML;
+      expect(() => instance.update(input)).toThrow(error);
+      expect(container.innerHTML).toBe(before);
+      instance.update(spec({ chrome: { title: 'Retry' } }));
+      expect(container.querySelector('.oc-title')?.textContent).toBe('Retry');
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('keeps the implicit third dimension on rejected updates and valid retries', () => {
     const { dimensions: _dimensions, ...input } = spec({ chrome: { title: 'First' } });
     const { container, instance } = mount(input);

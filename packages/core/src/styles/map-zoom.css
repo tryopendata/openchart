@@ -20,11 +20,11 @@
     display: flex;
     flex-direction: column;
     pointer-events: auto;
-    background: var(--oc-tooltip-bg);
+    background: var(--_oc-tooltip-bg);
     backdrop-filter: blur(14px);
-    border: 1px solid var(--oc-tooltip-border);
-    border-radius: var(--oc-radius-md);
-    box-shadow: var(--oc-tooltip-shadow);
+    border: 1px solid var(--_oc-tooltip-border);
+    border-radius: var(--_oc-radius-md);
+    box-shadow: var(--_oc-tooltip-shadow);
     overflow: hidden;
   }
 
@@ -38,7 +38,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: var(--oc-text);
+    color: var(--_oc-text);
     font: inherit;
     cursor: pointer;
     transition:
@@ -46,15 +46,15 @@
       opacity var(--oc-hover-duration) ease-out;
 
     & + & {
-      border-top: 1px solid var(--oc-tooltip-border);
+      border-top: 1px solid var(--_oc-tooltip-border);
     }
 
     &:hover:not(:disabled) {
-      background: var(--oc-focus-ring);
+      background: var(--_oc-focus-ring);
     }
 
     &:focus-visible {
-      outline: 2px solid var(--oc-focus);
+      outline: 2px solid var(--_oc-focus);
       outline-offset: -2px;
     }
 
@@ -72,13 +72,13 @@
     transform: translate(-50%, -50%);
     max-width: calc(100% - 32px);
     padding: 8px 12px;
-    background: var(--oc-tooltip-bg);
+    background: var(--_oc-tooltip-bg);
     backdrop-filter: blur(14px);
-    border: 1px solid var(--oc-tooltip-border);
-    border-radius: var(--oc-radius-md);
-    box-shadow: var(--oc-tooltip-shadow);
-    color: var(--oc-tooltip-text);
-    font-family: var(--oc-font-family);
+    border: 1px solid var(--_oc-tooltip-border);
+    border-radius: var(--_oc-radius-md);
+    box-shadow: var(--_oc-tooltip-shadow);
+    color: var(--_oc-tooltip-text);
+    font-family: var(--_oc-font-family);
     font-size: 13px;
     line-height: 1.3;
     text-align: center;
@@ -96,7 +96,7 @@
   }
 
   .oc-map:focus-visible {
-    outline: 2px solid var(--oc-focus);
+    outline: 2px solid var(--_oc-focus);
     outline-offset: 2px;
   }
 

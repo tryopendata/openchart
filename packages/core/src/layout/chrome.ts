@@ -30,6 +30,7 @@ import {
   planTopLogo,
   resolveChromeLogo,
 } from './chrome-logo';
+import { measureChromeRun } from './chrome-tracking';
 import {
   BRAND_FONT_SIZE,
   BRAND_MIN_WIDTH,
@@ -116,6 +117,7 @@ function buildTextStyle(
           : fontFamily,
     fontSize,
     fontWeight: overrides?.fontWeight ?? defaults.fontWeight,
+    ...(defaults.letterSpacing === undefined ? {} : { letterSpacing: defaults.letterSpacing }),
     fill: overrides?.color ?? textColor ?? defaults.color,
     lineHeight: defaults.lineHeight,
     textAnchor:
@@ -259,26 +261,6 @@ function measuredWatermark(
 }
 
 /**
- * Measure chrome with proportional figures. For the theme's body family, let
- * the adapter resolve the effective font from the host.
- */
-function measureProportionalChrome(
-  measureText: MeasureTextFn | undefined,
-  bodyFamily: string,
-): MeasureTextFn | undefined {
-  return measureText
-    ? (text, fontSize, fontWeight, fontFamily) =>
-        measureText(
-          text,
-          fontSize,
-          fontWeight,
-          fontFamily === bodyFamily ? undefined : fontFamily,
-          'normal',
-        )
-    : undefined;
-}
-
-/**
  * Compute resolved chrome layout from a Chrome spec and resolved theme.
  *
  * Produces positioned text elements and total chrome heights (top and bottom).
@@ -313,7 +295,7 @@ export function computeChrome(
   bottomLegendHeight: number = 0,
   crampedTitle: boolean = false,
 ): ResolvedChrome {
-  const measureText = measureProportionalChrome(measureTextFn, theme.fonts.family);
+  const measureText = measureChromeRun(measureTextFn, theme.fonts.family);
   const logo =
     chromeMode === 'full' &&
     width >= BRAND_MIN_WIDTH &&
@@ -410,10 +392,10 @@ export function computeChrome(
     const maxLines = eyebrowNorm.style?.maxLines;
     const prefix = chromePrefix(eyebrowNorm.text, theme.chrome.eyebrow.prefix);
     const lineCount = estimateLineCount(
-      (prefix.prefix ?? '') + eyebrowNorm.text,
+      ((prefix.prefix ?? '') + eyebrowNorm.text).toUpperCase(),
       style,
       topMaxWidth,
-      measureText,
+      measureChromeRun(measureTextFn, theme.fonts.family, 'eyebrow', style.letterSpacing),
       maxLines,
     );
     const element: ResolvedChromeElement = {
@@ -447,7 +429,7 @@ export function computeChrome(
       (prefix.prefix ?? '') + titleNorm.text,
       style,
       topMaxWidth,
-      measureText,
+      measureChromeRun(measureTextFn, theme.fonts.family, 'title', style.letterSpacing),
       maxLines,
     );
     const element: ResolvedChromeElement = {
@@ -480,7 +462,7 @@ export function computeChrome(
       (prefix.prefix ?? '') + subtitleNorm.text,
       style,
       topMaxWidth,
-      measureText,
+      measureChromeRun(measureTextFn, theme.fonts.family, 'subtitle', style.letterSpacing),
       maxLines,
     );
     const element: ResolvedChromeElement = {
@@ -556,12 +538,18 @@ export function computeChrome(
       brandNorm.style,
     );
     style.textAnchor = 'end';
+    const measureBrand = measureChromeRun(
+      measureTextFn,
+      theme.fonts.family,
+      'brand',
+      style.letterSpacing,
+    );
     const naturalWidth = Math.max(
       ...brandNorm.text
         .split('\n')
         .map(
           (line) =>
-            measureText?.(line, style.fontSize, style.fontWeight, style.fontFamily).width ??
+            measureBrand?.(line, style.fontSize, style.fontWeight, style.fontFamily).width ??
             line.length * estimateCharWidth(style.fontSize, style.fontWeight),
         ),
     );
@@ -580,7 +568,13 @@ export function computeChrome(
   const brandHeight = brand
     ? estimateTextHeight(
         brand.style.fontSize,
-        estimateLineCount(brand.text, brand.style, brand.maxWidth, measureText, brand.maxLines),
+        estimateLineCount(
+          brand.text,
+          brand.style,
+          brand.maxWidth,
+          measureChromeRun(measureTextFn, theme.fonts.family, 'brand', brand.style.letterSpacing),
+          brand.maxLines,
+        ),
         brand.style.lineHeight,
       )
     : 0;
@@ -629,7 +623,7 @@ export function computeChrome(
         (prefix.prefix ?? '') + norm.text,
         style,
         available,
-        measureText,
+        measureChromeRun(measureTextFn, theme.fonts.family, key, style.letterSpacing),
         norm.style?.maxLines,
       );
       const height = estimateTextHeight(style.fontSize, count, style.lineHeight);

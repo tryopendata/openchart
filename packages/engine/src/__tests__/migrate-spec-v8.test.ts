@@ -216,10 +216,18 @@ it('rewrites the parent endpoint owner of a legacy-label layer', () => {
   expect(migrateSpecV8(migrated.spec).repairs).toEqual([]);
 });
 
-it('rejects removed chrome color strings in compile options', () => {
-  expect(() =>
-    compileChart(chart, { width: 640, height: 400, theme: { chrome: { title: 'red' } } } as never),
-  ).toThrow('theme.chrome');
+it('rejects v8 chrome strings on specs but falls back with a pointer on options', () => {
+  const theme = { chrome: { title: 'red' as never } };
+  const options = { width: 640, height: 400 };
+  expect(() => compileChart({ ...chart, theme }, options)).toThrow('/theme/chrome/title');
+  const warnings: string[] = [];
+  const fallback = compileChart(chart, {
+    ...options,
+    theme,
+    onWarn: (message) => warnings.push(message),
+  });
+  expect(fallback.theme).toEqual(compileChart(chart, options).theme);
+  expect(warnings).toEqual([expect.stringContaining('/options/theme/chrome/title')]);
 });
 
 describe('migrateSpecV8 default materialization', () => {

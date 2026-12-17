@@ -1,11 +1,10 @@
 import {
   type CompileWarning,
   computeFieldFormatContext,
-  resolveTheme,
   type ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { resolveCompileTheme } from '../compile/chart';
 import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { checkRace } from '../compiler/authored';
 import { compileKind } from '../compiler/kind';
 import { localeWarnings } from '../compiler/validation/locale';
@@ -190,11 +189,13 @@ export function prepareRace(
   );
   const warn = createRaceWarn(warnings, options.onWarn);
   const { encoding, race } = normalized;
-  const locale = resolveCompileTheme(
+  // Checked silently: layoutRace reports the same option theme with its viewport.
+  const preparedTheme = resolveCompileTheme(
     normalized.theme,
-    { width: 0, height: 0, theme: options.theme },
+    { theme: options.theme },
     normalized.locale,
-  ).locale;
+  );
+  const { locale } = preparedTheme;
   const inputs = preparationInputs(normalized);
   inputs.options += locale;
   const { previousModel } = options;
@@ -214,7 +215,7 @@ export function prepareRace(
     inputs.warnings = previousInputs.warnings;
     for (const message of inputs.warnings) warn(message);
   }
-  const palette = resolveTheme(normalized.theme).colors.categorical;
+  const palette = preparedTheme.colors.categorical;
   const colorAssignment =
     reusable?.colorAssignment ??
     assignRaceColors(matrix, timeline, encoding.color, encoding.key.field, previousModel);

@@ -10,6 +10,7 @@ import type { ChartSpecOverride } from '@opendata-ai/openchart-core';
 import { normalizeAnnotations } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { InternalCompileOptions } from './internal-options';
+import { mergeEncoding } from './merge-encoding';
 import { emitSpecWarnings } from './spec-sugar';
 
 /** One breakpoint's override block, with the encoding left open for merging. */
@@ -161,44 +162,4 @@ export function applyBreakpointOverride(
   }
 
   return { chartSpec, annotationsInline, watermark };
-}
-
-const NESTED_CHANNEL_KEYS = ['axis', 'scale'];
-
-function mergeEncoding(
-  base: NormalizedChartSpec['encoding'],
-  bpEnc: Record<string, Record<string, unknown> | undefined>,
-): NormalizedChartSpec['encoding'] {
-  const mergedEncoding = { ...base } as Record<string, Record<string, unknown> | undefined>;
-  for (const channel of Object.keys(bpEnc)) {
-    const baseCh = mergedEncoding[channel];
-    const bpCh = bpEnc[channel];
-    if (
-      !baseCh ||
-      typeof baseCh !== 'object' ||
-      Array.isArray(baseCh) ||
-      !bpCh ||
-      typeof bpCh !== 'object' ||
-      Array.isArray(bpCh)
-    ) {
-      continue;
-    }
-    const merged: Record<string, unknown> = { ...baseCh, ...bpCh };
-    for (const key of NESTED_CHANNEL_KEYS) {
-      const baseNested = baseCh[key];
-      const bpNested = bpCh[key];
-      if (
-        baseNested &&
-        bpNested &&
-        typeof baseNested === 'object' &&
-        typeof bpNested === 'object' &&
-        !Array.isArray(baseNested) &&
-        !Array.isArray(bpNested)
-      ) {
-        merged[key] = { ...baseNested, ...bpNested };
-      }
-    }
-    mergedEncoding[channel] = merged;
-  }
-  return mergedEncoding as unknown as NormalizedChartSpec['encoding'];
 }

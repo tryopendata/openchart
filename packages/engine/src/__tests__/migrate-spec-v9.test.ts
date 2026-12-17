@@ -234,6 +234,29 @@ describe('migrateSpecV9 on charts', () => {
 });
 
 describe('migrateSpecV9 source credits', () => {
+  it('preserves leaf and nested layer credits for editorial review when stripping unknown keys', () => {
+    const input = {
+      data: bar.data,
+      chrome: { source: 'Regional totals' },
+      layer: [
+        { mark: 'bar', encoding: bar.encoding, source: 'Census' },
+        {
+          source: 'National series',
+          layer: [{ mark: 'bar', encoding: bar.encoding, source: 'Statistics office' }],
+        },
+      ],
+    };
+    const original = structuredClone(input);
+    const result = migrateSpecV9(input, { stripUnknown: true });
+    expect(result).toMatchObject({ valid: false, repairs: [], spec: original });
+    expect(result.errors.map(({ path }) => path).sort()).toEqual([
+      '/layer/0/source',
+      '/layer/1/layer/0/source',
+      '/layer/1/source',
+    ]);
+    expect(input).toEqual(original);
+  });
+
   it('moves a top-level source into a new chrome object and records the container for rollback', () => {
     const { chrome: _chrome, ...untitled } = bar;
     const authored = { ...untitled, title: 'Sales by region', source: 'Company ledger' };

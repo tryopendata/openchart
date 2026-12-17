@@ -63,8 +63,10 @@ function staticMeasureText(
 ): StaticRenderOptions['measureText'] {
   // Match the numeric variant inherited from the rendered SVG root.
   if (!measureText) return undefined;
-  return (text, size, weight, family, numeric = defaultNumeric) =>
-    measureText(text, size, weight, family, numeric);
+  return (text, size, weight, family, numeric = defaultNumeric, tracking) =>
+    tracking === undefined
+      ? measureText(text, size, weight, family, numeric)
+      : measureText(text, size, weight, family, numeric, tracking);
 }
 
 /** Resolve the viewport, theme and text metrics shared by static charts and sequence stills. */
@@ -73,11 +75,13 @@ export function staticCompileOptions(options: StaticRenderOptions): CompileOptio
     width: options.width ?? 640,
     height: options.height ?? 420,
     theme: options.theme,
+    hostTheme: options.hostTheme,
+    onDiagnostic: options.onDiagnostic,
     darkMode: options.darkMode === 'force',
     renderer: options.renderer,
     watermark: options.watermark,
     measureText: staticMeasureText(options.measureText),
-    onWarn: () => {},
+    onWarn: options.onWarn ?? (() => {}),
     ...(options.t === undefined ? {} : { playbackT: options.t }),
   };
 }
@@ -101,6 +105,7 @@ export function renderStaticChartParts(
   inlineStaticStyles(svg, layout.theme);
   return {
     svg,
+    theme: layout.theme,
     serialize: () => serialize(svg as unknown as StaticElement, { precision: context.precision }),
   };
 }
@@ -129,8 +134,12 @@ export function renderStaticParts(
   const ctx = staticRenderContext(spec, options, factory, precision);
   if (isRaceSpec(candidate)) {
     const measureText = staticMeasureText(options.measureText, 'normal');
-    const svg = renderRaceStaticParts(candidate, { ...options, measureText }, ctx);
-    return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
+    const { svg, theme } = renderRaceStaticParts(candidate, { ...options, measureText }, ctx);
+    return {
+      svg,
+      theme,
+      serialize: () => serialize(svg as unknown as StaticElement, { precision }),
+    };
   }
   const compileOpts = staticCompileOptions(options);
   let svg: SVGElement;
@@ -176,5 +185,5 @@ export function renderStaticParts(
     );
     defs.insertBefore(style, defs.firstChild);
   } else inlineStaticStyles(svg, theme);
-  return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
+  return { svg, theme, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
 }

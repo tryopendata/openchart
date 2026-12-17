@@ -175,10 +175,10 @@ it.each([
   [{ height: null }, 'options.height'],
   [{ renderer: 'webgl' }, 'options.renderer'],
   [{ darkMode: true }, 'options.darkMode'],
-  [{ theme: [] }, 'options.theme'],
-  [{ theme: { chrome: { title: 'red' } } }, 'options.theme'],
   [{ watermark: 'yes' }, 'options.watermark'],
   [{ measureText: 5 }, 'options.measureText'],
+  [{ onDiagnostic: 'silent' }, 'options.onDiagnostic'],
+  [{ onWarn: true }, 'options.onWarn'],
 ] as const)('reports invalid static settings %j at %s', (options, path) => {
   expect(
     renderSequenceStepSVG(rates(), sequence(), 'zoom', options as StaticRenderOptions),
@@ -188,6 +188,44 @@ it.each([
       { code: 'invalid-option', path, message: expect.any(String), suggestion: expect.any(String) },
     ],
   });
+});
+
+it.each([
+  { theme: [], path: '/options/theme' },
+  { theme: { chrome: { title: 'red' } }, path: '/options/theme/chrome/title' },
+  { theme: { fonts: { sizes: { title: 'big' } } }, path: '/options/theme/fonts/sizes/title' },
+])('uses the checked publisher defaults once for a sequence with a bad $path', ({
+  theme,
+  path,
+}) => {
+  const base = rates();
+  const sequenceSpec = sequence();
+  const options = {
+    idPrefix: 'scope',
+    hostTheme: { '--oc-text': '#312357', '--oc-title-size': 33 },
+  };
+  const warnings: string[] = [];
+  const diagnostics: string[] = [];
+  const control = value(renderSequenceStepSVG(base, sequenceSpec, 'zoom', options));
+  expect(control).toContain('#312357');
+  const result = renderSequenceStepSVG(base, sequenceSpec, 'zoom', {
+    ...options,
+    theme: theme as StaticRenderOptions['theme'],
+    onDiagnostic: (issue) => {
+      if (issue.code === 'theme.invalid-override') diagnostics.push(issue.path ?? '');
+    },
+    onWarn: (warning) => warnings.push(warning),
+  });
+  expect(value(result)).toEqual(control);
+  expect(diagnostics).toEqual([path]);
+  expect(warnings).not.toContainEqual(expect.stringContaining(path));
+  const fallback = renderSequenceStepSVG(base, sequenceSpec, 'zoom', {
+    ...options,
+    theme: theme as StaticRenderOptions['theme'],
+    onWarn: (warning) => warnings.push(warning),
+  });
+  expect(value(fallback)).toEqual(control);
+  expect(warnings.filter((w) => w.includes(path))).toEqual([expect.stringContaining(path)]);
 });
 
 it('preserves unexpected measurement failures without serializing the cause', () => {

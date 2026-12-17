@@ -1,5 +1,5 @@
+export { chromeTracking, measureChromeRun } from './layout/chrome-tracking';
 export { ENTRANCE_MATCHERS } from './motion/choreography';
-
 /** Pixel metrics shared by the version-matched compiler and renderers. */
 export {
   AXIS_TITLE_GAP,
@@ -23,6 +23,8 @@ export {
   X_AXIS_TITLE_BAND,
   X_AXIS_TITLE_BAND_ROTATED,
 } from './responsive/metrics';
-
+export { HOST_ROLES, type HostRole } from './styles/host-roles';
 /** Public CSS token names in catalog order, without the catalog's documentation. */
 export { CSS_TOKEN_NAMES } from './styles/token-runtime';
+export { resolveThemeScope } from './theme/scope';
+export { checkHostDefaults, checkThemeOverrides, type ThemeIssue } from './theme/validation';

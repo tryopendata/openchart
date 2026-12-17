@@ -11,13 +11,13 @@
     display: none;
     pointer-events: none;
     z-index: 1000;
-    background: var(--oc-tooltip-bg);
+    background: var(--_oc-tooltip-bg);
     backdrop-filter: blur(14px);
-    border: 1px solid var(--oc-tooltip-border);
-    border-radius: var(--oc-radius-lg);
-    box-shadow: var(--oc-tooltip-shadow);
-    color: var(--oc-tooltip-text);
-    font-family: var(--oc-font-family);
+    border: 1px solid var(--_oc-tooltip-border);
+    border-radius: var(--_oc-radius-lg);
+    box-shadow: var(--_oc-tooltip-shadow);
+    color: var(--_oc-tooltip-text);
+    font-family: var(--_oc-font-family);
     font-size: 12px;
     padding: 0;
     max-width: 280px;
@@ -47,7 +47,7 @@
       font-size: 11px;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--oc-text-muted);
+      color: var(--_oc-text-muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -55,7 +55,7 @@
 
     & .oc-tooltip-body {
       padding: 6px 10px 8px;
-      border-top: 1px solid var(--oc-tooltip-border);
+      border-top: 1px solid var(--_oc-tooltip-border);
     }
 
     /* No separator when body is the only child */
@@ -83,7 +83,7 @@
     }
 
     & .oc-tooltip-label {
-      color: var(--oc-text-secondary);
+      color: var(--_oc-text-secondary);
       font-size: 12px;
       font-weight: 400;
       white-space: nowrap;
@@ -96,7 +96,7 @@
       font-weight: 500;
       font-size: 12px;
       font-variant-numeric: tabular-nums;
-      color: var(--oc-tooltip-text);
+      color: var(--_oc-tooltip-text);
       text-align: right;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -105,7 +105,7 @@
 
     /* The series the pointer is nearest to in a shared tooltip. */
     & .oc-tooltip-row--emphasis .oc-tooltip-label {
-      color: var(--oc-tooltip-text);
+      color: var(--_oc-tooltip-text);
       font-weight: 600;
     }
 
@@ -118,11 +118,11 @@
     & .oc-tooltip-row--total {
       margin-top: 4px;
       padding-top: 5px;
-      border-top: 1px solid var(--oc-tooltip-border);
+      border-top: 1px solid var(--_oc-tooltip-border);
     }
 
     & .oc-tooltip-row--total .oc-tooltip-label {
-      color: var(--oc-tooltip-text);
+      color: var(--_oc-tooltip-text);
       font-weight: 500;
     }
 

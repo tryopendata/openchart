@@ -27,7 +27,6 @@ import type {
   TooltipField,
 } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
   buildD3Formatter,
   computeChrome,
   estimateTextWidth,
@@ -42,10 +41,10 @@ import { type GeoPermissibleObjects, geoArea, geoPath } from 'd3-geo';
 import { mesh as topoMesh } from 'topojson-client';
 import type { GeometryCollection } from 'topojson-specification';
 import { resolveKnockoutColor } from '../charts/utils';
-import { resolveCompileTheme } from '../compile/chart';
 import { applySpecSize } from '../compile/prepare';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { resolveAnimation } from '../compiler/animation';
 import { checkMap } from '../compiler/authored';
 import { assertAuthoredKind, assertKindType, normalizeCheckedKind } from '../compiler/kind';
@@ -601,15 +600,12 @@ function compileGeoMapImpl(
     rawWatermark !== undefined ? mapSpec.watermark : (options.watermark ?? defaultWatermark);
 
   // 3. Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    mapSpec.theme,
-    { ...options, darkMode: false },
-    mapSpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(mapSpec.theme, options, mapSpec.locale);
+  // Categorical fills keep the vivid light palette on a dark canvas.
+  const lightPalette = options.darkMode
+    ? resolveCompileTheme(mapSpec.theme, { ...options, darkMode: false }, mapSpec.locale).colors
+        .categorical
+    : theme.colors.categorical;
   const isDarkMode = options.darkMode;
 
   // Chrome and legends share the same responsive gutter.
@@ -1192,7 +1188,7 @@ function compileGeoMapImpl(
   const pointPalette =
     Array.isArray(authoredColors) && authoredColors.every((color) => typeof color === 'string')
       ? authoredColors
-      : lightTheme.colors.categorical;
+      : lightPalette;
   const paletteFill = new Map(
     pointColorCategories.map((label, index) => [label, pointPalette[index % pointPalette.length]]),
   );
@@ -1909,7 +1905,7 @@ function compileGeoMapImpl(
       neutralFill,
       noDataPattern,
       theme,
-      palette: lightTheme.colors.categorical,
+      palette: lightPalette,
       fullArea,
       mapAreaHeight,
       legendReserveGap,
@@ -2715,7 +2711,7 @@ function compileGeoMapImpl(
               neutralFill,
               noDataPattern,
               theme,
-              palette: lightTheme.colors.categorical,
+              palette: lightPalette,
               fullArea,
               mapAreaHeight,
               legendReserveGap,

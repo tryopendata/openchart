@@ -204,6 +204,8 @@ export interface ThemeSpacing {
 
 /** Default style configuration for a chrome text element. */
 export interface ChromeDefaults {
+  /** Additional space between characters in CSS pixels. */
+  letterSpacing?: number;
   /** Font family override for this chrome element. */
   fontFamily?: string;
   /** Horizontal alignment of this chrome element. */

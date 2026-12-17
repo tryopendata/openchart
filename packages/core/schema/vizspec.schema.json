@@ -5311,6 +5311,10 @@
     "ChromeThemeOverride": {
       "type": "object",
       "properties": {
+        "letterSpacing": {
+          "type": "number",
+          "description": "Additional space between characters in CSS pixels."
+        },
         "fontFamily": {
           "type": "string",
           "description": "Font family override for this chrome element."

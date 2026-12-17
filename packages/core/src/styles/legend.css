@@ -7,7 +7,7 @@
    * from the engine-computed legend layout, which is authoritative (11px).
    * Only the family, which nothing computes per-entry, lives here. */
   .oc-legend {
-    font-family: var(--oc-font-family);
+    font-family: var(--_oc-font-family);
   }
 
   .oc-legend-entry {
