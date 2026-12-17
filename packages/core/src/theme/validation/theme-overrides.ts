@@ -8,6 +8,7 @@
  */
 
 import { isSafeLogoSource } from '../../layout/logo-source';
+import { SCALAR_COLOR_KEYS, SPACING_KEYS } from '../resolution/roles';
 import type { Bounds } from './bounds';
 import { FONT_SIZE, FONT_WEIGHT, LINE_HEIGHT, LOGO_SIZE, SPACE } from './bounds';
 import { type Check, isRecord, leaf, list, nullable, REJECT, record, recordOf } from './shape';
@@ -15,31 +16,6 @@ import { authoredColorProblem, authoredFontProblem, numberProblem } from './valu
 
 const COLOR_HINT = 'Use a color such as "#1b7fa3", "rgb(27 127 163)" or var(--brand, #1b7fa3).';
 
-/** Color leaves of the `colors` object that hold one TokenValue each. */
-const COLOR_FIELDS = [
-  'hairline',
-  'background',
-  'text',
-  'gridline',
-  'gridlineZero',
-  'axis',
-  'muted',
-  'annotationFill',
-  'annotationText',
-  'annotationLabel',
-  'annotationMuted',
-  'annotationLeader',
-  'annotationRule',
-  'annotationRangeFill',
-  'annotationMarkerFill',
-  'annotationPlate',
-  'mapNoDataFill',
-  'mapNoDataHatch',
-  'mapInteriorBorder',
-  'mapOutlineBorder',
-  'positive',
-  'negative',
-];
 const FONT_SIZE_FIELDS = [
   'title',
   'subtitle',
@@ -52,18 +28,6 @@ const FONT_SIZE_FIELDS = [
   'endpointValue',
 ];
 const FONT_WEIGHT_FIELDS = ['normal', 'medium', 'semibold', 'bold'];
-const SPACING_FIELDS = [
-  'padding',
-  'chromeGap',
-  'chromeToChart',
-  'chartToFooter',
-  'axisMargin',
-  'xAxisHeight',
-  'xAxisLabelPadding',
-  'endpointEntryGap',
-  'endpointValueGap',
-  'endpointColumnGap',
-];
 const CHROME_ELEMENTS = ['eyebrow', 'title', 'subtitle', 'source', 'byline', 'footer'];
 
 const text = /* @__PURE__ */ leaf(
@@ -122,7 +86,7 @@ function colorsCheck(tokenValue: Check): Check {
     sequential: recordOf(palette),
     diverging: recordOf(palette),
     defaultSequential: text,
-    ...fieldsOf(COLOR_FIELDS, tokenValue),
+    ...fieldsOf(SCALAR_COLOR_KEYS, tokenValue),
   });
   return (value, at, context) =>
     Array.isArray(value) ? palette(value, at, context) : object(value, at, context);
@@ -169,7 +133,7 @@ function buildThemeCheck(): Check {
       sizes: record(fieldsOf(FONT_SIZE_FIELDS, pixels)),
       weights: record(fieldsOf(FONT_WEIGHT_FIELDS, weight)),
     }),
-    spacing: record(fieldsOf(SPACING_FIELDS, space)),
+    spacing: record(fieldsOf(SPACING_KEYS, space)),
     borderRadius: space,
     chrome: record(fieldsOf(CHROME_ELEMENTS, chromeStyle)),
     rule: nullable(record({ color: tokenValue, width: space, thickness: space })),

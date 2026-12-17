@@ -231,11 +231,18 @@ function literal(value) {
 }
 
 function generateHostRoles() {
+  // Share repeated role descriptors without widening the generated literal keys or paths.
+  const factories = new Map();
   const rows = THEME_ROLES.filter((role) => role.role === 'shared').map(({ name, kind, path, bounds }) => {
-    const fields = [`kind: ${quote(kind)}`, `path: [${path.map(literal).join(', ')}]`];
+    const fields = [`kind: ${quote(kind)}`, 'path'];
     if (bounds) fields.push(`min: ${bounds.min}`, `max: ${bounds.max}`);
-    return `  ${quote(name)}: { ${fields.join(', ')} },`;
+    const descriptor = fields.join(', ');
+    if (!factories.has(descriptor)) factories.set(descriptor, `${kind}Role${factories.size}`);
+    return `    ${quote(name)}: ${factories.get(descriptor)}([${path.map(literal).join(', ')}]),`;
   });
+  const helpers = [...factories].map(([descriptor, name]) =>
+    `  const ${name} = <const P extends HostRole['path']>(path: P) => ({ ${descriptor} } as const);`,
+  );
   return `/* GENERATED FILE — do not edit. ${ROLE_SOURCE} */
 
 import type { HostRole } from './host-roles';
@@ -245,9 +252,12 @@ import type { HostRole } from './host-roles';
  * registry order: canonical typed path, value kind and inclusive bounds.
  */
 // biome-ignore format: generated, one role per line
-export const HOST_ROLES = {
+export const HOST_ROLES = /* @__PURE__ */ (() => {
+${helpers.join('\n')}
+  return {
 ${rows.join('\n')}
-} as const satisfies Record<string, HostRole>;
+  } as const satisfies Record<string, HostRole>;
+})();
 `;
 }
 

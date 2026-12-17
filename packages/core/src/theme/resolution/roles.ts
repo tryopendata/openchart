@@ -24,41 +24,39 @@ export type ColorRole =
   | { kind: 'background' };
 
 /** Scalar color leaves, in the order v9 resolved them. */
-export const COLOR_ROLES: Readonly<Record<keyof ThemeColors & string, ColorRole | undefined>> = {
-  categorical: undefined,
-  categoricalFill: undefined,
-  sequential: undefined,
-  diverging: undefined,
-  defaultSequential: undefined,
-  background: { kind: 'background' },
-  text: { kind: 'swap', dark: ACHROMATIC_RAMP.fg },
-  gridline: { kind: 'swap', dark: 'rgba(255,255,255,0.06)' },
-  hairline: { kind: 'swap', dark: 'rgba(255,255,255,0.14)' },
-  // Tick labels are drawn in this color, so the dark default keeps WCAG AA.
-  axis: { kind: 'swap', dark: '#a1a1aa' },
-  annotationFill: { kind: 'swap', dark: 'rgba(255,255,255,0.06)' },
-  annotationText: { kind: 'swap', dark: ACHROMATIC_RAMP.fgMuted },
-  annotationLabel: { kind: 'ink', dark: '#d1d5db' },
-  annotationMuted: { kind: 'ink', dark: '#9ca3af' },
-  muted: { kind: 'ink', dark: ACHROMATIC_RAMP.fgFaint, canvas: ACHROMATIC_RAMP.fgFaint },
-  annotationLeader: { kind: 'ink', dark: '#9aa0a6' },
-  annotationRule: { kind: 'ink', dark: '#9ca3af' },
-  annotationRangeFill: { kind: 'ink', dark: '#f0c040' },
-  annotationMarkerFill: { kind: 'surface' },
-  annotationPlate: { kind: 'surface' },
-  gridlineZero: { kind: 'ink', dark: 'rgba(255,255,255,0.24)' },
-  mapNoDataFill: { kind: 'keep' },
-  mapNoDataHatch: { kind: 'keep' },
-  mapInteriorBorder: { kind: 'ink', dark: 'rgba(255,255,255,0.18)' },
-  mapOutlineBorder: { kind: 'ink', dark: 'rgba(255,255,255,0.38)' },
-  positive: { kind: 'swap', dark: '#4ade80' },
-  negative: { kind: 'swap', dark: '#f87171' },
-};
+export const COLOR_ROLES = /* @__PURE__ */ colorRoles();
+
+// Reading the palette at module scope otherwise retains both tables on bare imports.
+function colorRoles(): Readonly<Record<ScalarColorKey, ColorRole>> {
+  return {
+    background: { kind: 'background' },
+    text: { kind: 'swap', dark: ACHROMATIC_RAMP.fg },
+    gridline: { kind: 'swap', dark: 'rgba(255,255,255,0.06)' },
+    hairline: { kind: 'swap', dark: 'rgba(255,255,255,0.14)' },
+    // Tick labels are drawn in this color, so the dark default keeps WCAG AA.
+    axis: { kind: 'swap', dark: '#a1a1aa' },
+    annotationFill: { kind: 'swap', dark: 'rgba(255,255,255,0.06)' },
+    annotationText: { kind: 'swap', dark: ACHROMATIC_RAMP.fgMuted },
+    annotationLabel: { kind: 'ink', dark: '#d1d5db' },
+    annotationMuted: { kind: 'ink', dark: '#9ca3af' },
+    muted: { kind: 'ink', dark: ACHROMATIC_RAMP.fgFaint, canvas: ACHROMATIC_RAMP.fgFaint },
+    annotationLeader: { kind: 'ink', dark: '#9aa0a6' },
+    annotationRule: { kind: 'ink', dark: '#9ca3af' },
+    annotationRangeFill: { kind: 'ink', dark: '#f0c040' },
+    annotationMarkerFill: { kind: 'surface' },
+    annotationPlate: { kind: 'surface' },
+    gridlineZero: { kind: 'ink', dark: 'rgba(255,255,255,0.24)' },
+    mapNoDataFill: { kind: 'keep' },
+    mapNoDataHatch: { kind: 'keep' },
+    mapInteriorBorder: { kind: 'ink', dark: 'rgba(255,255,255,0.18)' },
+    mapOutlineBorder: { kind: 'ink', dark: 'rgba(255,255,255,0.38)' },
+    positive: { kind: 'swap', dark: '#4ade80' },
+    negative: { kind: 'swap', dark: '#f87171' },
+  };
+}
 
 /** Scalar color keys, the leaves an authored theme or a pair may set. */
-export const SCALAR_COLOR_KEYS = /* @__PURE__ */ (
-  Object.keys(COLOR_ROLES) as (keyof ThemeColors)[]
-).filter((key) => COLOR_ROLES[key] !== undefined) as ScalarColorKey[];
+export const SCALAR_COLOR_KEYS = /* @__PURE__ */ Object.keys(COLOR_ROLES) as ScalarColorKey[];
 
 /** A scalar color leaf under `colors`. */
 export type ScalarColorKey = Exclude<

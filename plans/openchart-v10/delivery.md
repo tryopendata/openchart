@@ -347,4 +347,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 5/b. Accepted 1abb0310 with weakly held source provenance. Host colors are concrete for the selected mode. Authored colors equal to defaults remain authored and dark canvas secondary text derives from the final ink. The 294 v9 controls are unchanged. Updated registry consumers, kept INVALID_TYPE for color shape errors, preserved dimensions supplied by JavaScript callers and restored playback parameter names. Empty palettes now fail on specs to protect consumers that require a first color. Options fall back per field, including v8 chrome strings. The sequence failure test now causes an actual measurement error. All three changed regression tests caught injected failures. 698 focused and 35 script tests pass. Public inventory clean. Consolidating duplicate validation and checking bare import residue before the gate.
 
+- 5 integration. The first combined build retained 1,803 core bytes on a bare import. A pure role factory dropped that to zero for core and internal. Shared scalar and spacing keys and compact generated host descriptors removed 1,441 bytes from createChart and 1,441 bytes from createTileMap. 403 role and resolver cases plus 15 generator and bundle checks passed.
+
 ## Follow-ups
