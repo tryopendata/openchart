@@ -1,10 +1,11 @@
 /**
  * Checks the editor text the way the library judges a spec: JSON syntax with
- * offsets, then spec sugar and validateSpec, then race data rules. Pure.
+ * offsets, then validateSpec on the authored spec, then race data rules. Pure.
  *
- * The order mirrors the engine's `prepareChartSpec`: sugar expands first and
- * validation runs on the expanded spec, so the verdict here is the one the
- * compiler would give. Every problem carries a range in the original text.
+ * The engine checks the authored spec before sugar can drop or rewrite a key,
+ * so this validates the text as written and expands sugar only for its
+ * warnings: the verdict here is the one the compiler would give. Every
+ * problem carries a range in the original text.
  */
 import type { VizSpec } from "@opendata-ai/openchart-core";
 import { expandSpecSugar, validateSpec } from "@opendata-ai/openchart-engine";
@@ -132,25 +133,24 @@ function closesAfterComma(json: string, offset: number): boolean {
 type Finding = { code: string; message: string; suggestion: string; path?: string };
 
 /**
- * Runs sugar expansion and the library's checks. When expansion throws (a
- * removed v9 field, for one), the authored spec's validation errors carry the
- * paths; the thrown message stands in only when the validator finds nothing.
+ * Runs the library's checks on the authored spec, and sugar expansion for its
+ * warnings. When expansion throws (a removed v9 field, for one), the
+ * validator's errors carry the paths; the thrown message stands in only when
+ * the validator finds nothing.
  */
 function judgeSpec(authored: unknown, sugarWarnings: string[]): Finding[] {
-  let expanded: unknown;
   try {
-    expanded = expandSugar(authored, sugarWarnings);
+    expandSugar(authored, sugarWarnings);
   } catch (sugarFailure) {
     return sugarFailureFindings(authored, sugarFailure);
   }
-  const { problems, raceFailure } = findSpecProblems(expanded);
+  const { problems, raceFailure } = findSpecProblems(authored);
   if (raceFailure === undefined) return problems;
   return problems.map((error) => ({ ...error, code: "RACE_DATA" }));
 }
 
-function expandSugar(authored: unknown, sugarWarnings: string[]): unknown {
-  if (!isPlainObject(authored)) return authored;
-  return expandSpecSugar(authored, sugarWarnings, false);
+function expandSugar(authored: unknown, sugarWarnings: string[]): void {
+  if (isPlainObject(authored)) expandSpecSugar(authored, sugarWarnings, false);
 }
 
 function sugarFailureFindings(authored: unknown, sugarFailure: unknown): Finding[] {

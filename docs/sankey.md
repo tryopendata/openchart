@@ -18,9 +18,9 @@ const spec = {
     { source: "Electricity", target: "Industry", value: 80 },
   ],
   encoding: {
-    source: { field: "source" },
-    target: { field: "target" },
-    value: { field: "value" },
+    source: { field: "source", type: "nominal" },
+    target: { field: "target", type: "nominal" },
+    value: { field: "value", type: "quantitative" },
   },
   chrome: { title: "Energy flow, 2025" },
 };

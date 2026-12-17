@@ -281,4 +281,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - Pinned the new credit in exactly four historical layouts after chaining both migrations. The 1,984 migration checks pass. Only the four fill discriminators changed in the gradient snapshot. Five browser failures identified a missing nominal map key type. WebKit sampled the seam before its animations registered, so wait for both timings on the same render, as the adjacent case does, and retain all delay and duration checks.
 
+- 2135f319 corrects the Playground verdict and source locations, thumbnail transformations, invalid site fixtures and quick starts. Follow up on wrapped row pointers and map field codes at the shared compiler boundary.
+
 ## Follow-ups
