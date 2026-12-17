@@ -1,5 +1,6 @@
 import type { Rect } from '@opendata-ai/openchart-core';
 import { buildD3Formatter } from '@opendata-ai/openchart-core';
+import type { ScaleBand, ScaleLinear } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedChartSpec } from '../../../compiler/types';
 import { computeScales } from '../../../layout/scales';
@@ -21,8 +22,21 @@ describe('computeBarMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-      expect(marks).toHaveLength(3);
-      expect(marks.every((m) => m.type === 'rect')).toBe(true);
+      expect(marks.map((m) => [m.type, m.key, m.aria.label, m.data])).toEqual([
+        ['rect', '|Apple', 'Apple: 50', { category: 'Apple', value: 50 }],
+        ['rect', '|Banana', 'Banana: 30', { category: 'Banana', value: 30 }],
+        ['rect', '|Cherry', 'Cherry: 70', { category: 'Cherry', value: 70 }],
+      ]);
+      // Each bar spans zero to its own value on x and fills its category's band on y.
+      const x = scales.x!.scale as ScaleLinear<number, number>;
+      const y = scales.y!.scale as ScaleBand<string>;
+      for (const mark of marks) {
+        const row = mark.data as { category: string; value: number };
+        expect(mark.x).toBeCloseTo(x(0), 6);
+        expect(mark.width).toBeCloseTo(x(row.value) - x(0), 6);
+        expect(mark.y).toBeCloseTo(y(row.category)!, 6);
+        expect(mark.height).toBeCloseTo(y.bandwidth(), 6);
+      }
     });
 
     it('bars have positive width and height', () => {
@@ -30,6 +44,7 @@ describe('computeBarMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
+      expect(marks).toHaveLength(3);
       for (const mark of marks) {
         expect(mark.width).toBeGreaterThan(0);
         expect(mark.height).toBeGreaterThan(0);
@@ -124,6 +139,11 @@ describe('computeBarMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
+      expect(marks.map((m) => m.aria.label)).toEqual([
+        'Growth: 15',
+        'Decline: \u221210',
+        'Stable: 2',
+      ]);
       for (const mark of marks) {
         expect(mark.width).toBeGreaterThan(0);
       }
@@ -142,6 +162,7 @@ describe('computeBarMarks', () => {
 
       // Every bar starts at the plot-area left edge (xScale of the domain min),
       // not at the far-left extrapolation of xScale(0).
+      expect(marks).toHaveLength(3);
       for (const mark of marks) {
         expect(mark.x).toBeCloseTo(left, 5);
         // Bars never bleed left of the plot area into the y-axis label gutter.
@@ -162,6 +183,7 @@ describe('computeBarMarks', () => {
       const xScale = scales.x!.scale as (v: number) => number;
       const left = xScale(65);
 
+      expect(marks).toHaveLength(6);
       for (const mark of marks) {
         expect(mark.x).toBeCloseTo(left, 5);
         expect(mark.x).toBeGreaterThanOrEqual(chartArea.x);
@@ -176,6 +198,7 @@ describe('computeBarMarks', () => {
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
       const xScale = scales.x!.scale as (v: number) => number;
+      expect(marks).toHaveLength(3);
       for (const mark of marks) {
         expect(mark.x).toBeCloseTo(xScale(0), 5);
       }
@@ -261,10 +284,15 @@ describe('computeBarLabels', () => {
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
     const labels = computeBarLabels(marks, chartArea);
 
-    const texts = labels.map((l) => l.text);
-    expect(texts).toContain('50');
-    expect(texts).toContain('30');
-    expect(texts).toContain('70');
+    // Each label carries its own bar's value and sits on that bar's centre line.
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['50', true],
+      ['30', true],
+      ['70', true],
+    ]);
+    labels.forEach((label, i) => {
+      expect(label.y).toBeCloseTo(marks[i].y + marks[i].height / 2, 6);
+    });
   });
 
   it('applies d3 label format string', () => {
@@ -273,10 +301,7 @@ describe('computeBarLabels', () => {
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
     const labels = computeBarLabels(marks, chartArea, 'auto', buildD3Formatter('$,.0f'));
 
-    const texts = labels.map((l) => l.text);
-    expect(texts).toContain('$50');
-    expect(texts).toContain('$30');
-    expect(texts).toContain('$70');
+    expect(labels.map((l) => l.text)).toEqual(['$50', '$30', '$70']);
   });
 
   it('applies format with literal alpha suffix (e.g. "T")', () => {
@@ -302,9 +327,7 @@ describe('computeBarLabels', () => {
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
     const labels = computeBarLabels(marks, chartArea, 'all', buildD3Formatter('$,.2~fT'));
 
-    const texts = labels.map((l) => l.text);
-    expect(texts).toContain('$3.75T');
-    expect(texts).toContain('$1.63T');
+    expect(labels.map((l) => l.text)).toEqual(['$3.75T', '$1.63T']);
   });
 
   it('applies format with non-alpha suffix (e.g. "%")', () => {
@@ -313,10 +336,7 @@ describe('computeBarLabels', () => {
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
     const labels = computeBarLabels(marks, chartArea, 'auto', buildD3Formatter('.0f%'));
 
-    const texts = labels.map((l) => l.text);
-    expect(texts).toContain('50%');
-    expect(texts).toContain('30%');
-    expect(texts).toContain('70%');
+    expect(labels.map((l) => l.text)).toEqual(['50%', '30%', '70%']);
   });
 
   it('applies fixed label color to outside labels', () => {
@@ -368,9 +388,7 @@ describe('markDef overrides', () => {
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-    for (const mark of marks) {
-      expect(mark.height).toBe(6);
-    }
+    expect(marks.map((m) => m.height)).toEqual([6, 6, 6]);
 
     // Bars should be centered: offset = (bandwidth - 6) / 2
     const specDefault = makeSimpleBarSpec();
@@ -404,9 +422,7 @@ describe('markDef overrides', () => {
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-    for (const mark of marks) {
-      expect(mark.cornerRadius).toBe(3);
-    }
+    expect(marks.map((m) => m.cornerRadius)).toEqual([3, 3, 3]);
   });
 
   it('markDef.cornerRadius as number overrides default', () => {
@@ -415,21 +431,22 @@ describe('markDef overrides', () => {
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-    for (const mark of marks) {
-      expect(mark.cornerRadius).toBe(8);
-    }
+    expect(marks.map((m) => m.cornerRadius)).toEqual([8, 8, 8]);
   });
 
   it('markDef.size is skipped for stacked bars', () => {
     const spec = makeGroupedBarSpec();
     spec.markDef = { type: 'bar', size: 6 };
-    // Enable stacking (default for grouped)
+    // The grouped fixture opts out of stacking; drop that so the default stack applies.
+    delete (spec.encoding.x as { stack?: null }).stack;
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-    const stackedMarks = marks.filter((m) => m.stackGroup !== undefined);
-    for (const mark of stackedMarks) {
-      expect(mark.height).not.toBe(6);
+    // Every segment stacks and keeps the full band thickness instead of the size override.
+    const bandwidth = (scales.y!.scale as ScaleBand<string>).bandwidth();
+    expect(marks.map((m) => m.stackGroup)).toEqual(['Q1', 'Q1', 'Q2', 'Q2', 'Q3', 'Q3']);
+    for (const mark of marks) {
+      expect(mark.height).toBeCloseTo(bandwidth, 6);
     }
   });
 
@@ -439,10 +456,11 @@ describe('markDef overrides', () => {
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-    for (const mark of marks) {
-      expect(mark.height).toBe(10);
-      expect(mark.cornerRadius).toBe(5);
-    }
+    expect(marks.map((m) => [m.height, m.cornerRadius])).toEqual([
+      [10, 5],
+      [10, 5],
+      [10, 5],
+    ]);
   });
 });
 

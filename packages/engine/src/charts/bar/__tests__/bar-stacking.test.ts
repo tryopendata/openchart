@@ -1,6 +1,7 @@
 /** computeBarMarks: stacked, grouped and colored bars, including the wage-data reproduction. */
 import type { Rect } from '@opendata-ai/openchart-core';
 import { resolveTheme } from '@opendata-ai/openchart-core';
+import type { ScaleBand, ScaleLinear } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedChartSpec } from '../../../compiler/types';
 import { computeScales } from '../../../layout/scales';
@@ -56,11 +57,21 @@ describe('computeBarMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-      const q1Marks = marks.filter((m) => m.aria.label.includes('Q1'));
-      // Second segment should start where first ends
-      const first = q1Marks[0];
-      const second = q1Marks[1];
-      expect(second.x).toBeCloseTo(first.x + first.width, 0);
+      // Each category stacks East then West: East spans 0..East, West spans East..East+West.
+      const x = scales.x!.scale as ScaleLinear<number, number>;
+      const y = scales.y!.scale as ScaleBand<string>;
+      const round = (v: number) => Math.round(v * 1000) / 1000;
+      const span = (from: number, to: number) => [round(x(from)), round(x(to))];
+      expect(
+        marks.map((m) => [m.aria.label, m.stackGroup, round(m.x), round(m.x + m.width), m.y]),
+      ).toEqual([
+        ['Q1, East: 50', 'Q1', ...span(0, 50), y('Q1')],
+        ['Q1, West: 40', 'Q1', ...span(50, 90), y('Q1')],
+        ['Q2, East: 60', 'Q2', ...span(0, 60), y('Q2')],
+        ['Q2, West: 55', 'Q2', ...span(60, 115), y('Q2')],
+        ['Q3, East: 45', 'Q3', ...span(0, 45), y('Q3')],
+        ['Q3, West: 70', 'Q3', ...span(45, 115), y('Q3')],
+      ]);
     });
 
     it('stacked bars have zero corner radius', () => {
@@ -68,6 +79,7 @@ describe('computeBarMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
+      expect(marks).toHaveLength(6);
       for (const mark of marks) {
         expect(mark.cornerRadius).toBe(0);
         expect(mark.cornerRadiusSides).toBeUndefined();
@@ -86,7 +98,7 @@ describe('computeBarMarks', () => {
         resolveTheme({ colors: { background: '#ffffff' } }),
       );
 
-      expect(marks.length).toBeGreaterThan(0);
+      expect(marks).toHaveLength(6);
       for (const mark of marks) {
         expect(mark.stroke).toBe('#ffffff');
         expect(mark.strokeWidth).toBe(1);
@@ -129,7 +141,7 @@ describe('computeBarMarks', () => {
       expect(q1Marks[0].y).toBe(q1Marks[1].y);
       const [first, second] = q1Marks;
       expect(second.x).toBeCloseTo(first.x + first.width, 0);
-      expect(marks.every((m) => m.stackGroup !== undefined)).toBe(true);
+      expect(marks.map((m) => m.stackGroup)).toEqual(['Q1', 'Q1', 'Q2', 'Q2']);
     });
   });
 
@@ -178,6 +190,7 @@ describe('computeBarMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
+      expect(marks).toHaveLength(6);
       for (const mark of marks) {
         expect(mark.cornerRadius).toBe(2);
         expect(mark.cornerRadiusSides).toEqual({ tl: false, tr: true, br: true, bl: false });
@@ -189,9 +202,14 @@ describe('computeBarMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeBarMarks(spec, scales, chartArea, fullStrategy, CONTAINER_WIDTH);
 
-      for (const mark of marks) {
-        expect(mark.stackGroup).toBeUndefined();
-      }
+      expect(marks.map((m) => [m.aria.label, m.stackGroup])).toEqual([
+        ['Q1, East: 50', undefined],
+        ['Q1, West: 40', undefined],
+        ['Q2, East: 60', undefined],
+        ['Q2, West: 55', undefined],
+        ['Q3, East: 45', undefined],
+        ['Q3, West: 70', undefined],
+      ]);
     });
 
     it('sub-band heights are smaller than full bandwidth (stacked bars use full height)', () => {
@@ -270,6 +288,7 @@ describe('computeBarMarks', () => {
       const plotArea: Rect = { x: 120, y: 20, width: 240, height: 380 };
       const scales = computeScales(spec, plotArea, spec.data);
       const narrowMarks = computeBarMarks(spec, scales, plotArea, fullStrategy, 400);
+      expect(narrowMarks).toHaveLength(33);
       for (const mark of narrowMarks) {
         expect(mark.height).toBeGreaterThanOrEqual(8);
       }
