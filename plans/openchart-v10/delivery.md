@@ -255,4 +255,6 @@ Phase 4 scaffold. Broadened gallery discovery to include graph and race. Updated
 
 Phase 3 review. Reproduced bad guidance to remove a misspelled mark in a layer. Select the intended branch from a present required discriminator when all remaining incomplete forms forbid it. Trial mode never records removals. String, object and numeric regressions all failed before and passed after. All 47 checker cases passed, and 11,052 outcomes still matched Ajv. Isolated the shared lazy import boundary used by both the payload tests and the size gate.
 
+4, shared cost. Activating the typed check functions retained rules in standalone bundles. Split role metadata by consumer, preserving all 35 public rows, durations, keyframes and CSS byte for byte. Only the browser matcher needs selectors. Three independent bundle regressions failed before the split and dropping the public description failed its positive control. The 75 generator and payload cases and 668 animation checks passed. The pure annotation on the type-name projection restored the engine bare import to 921 bytes. Current chart, tile map and static SVG imports are 797.9, 262.5 and 978.3 kB with existing budgets. Approved only the internal matchers, migration API and graph stagger change.
+
 ## Follow-ups

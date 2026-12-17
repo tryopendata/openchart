@@ -671,6 +671,30 @@
     {
       "change": "~ declaration core:vizspec.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
       "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value ENTRANCE_MATCHERS",
+      "reason": "Share selector and timing data with vanilla without importing the CSS catalog or its prose."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type MigrationOptions",
+      "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type MigrationResult",
+      "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine value migrateSpecV9",
+      "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
+    },
+    {
+      "change": "~ declaration core:GraphEnterPhaseConfig efcea25d4128 -> 69a880b805e9",
+      "reason": "Graphs accept boolean stagger only. The migration replaces the previously ignored object with true."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#GraphEnterPhaseConfig a24370df779d -> 48edfb93b8ac",
+      "reason": "Graphs accept boolean stagger only. The migration replaces the previously ignored object with true."
     }
   ]
 }

@@ -101,6 +101,25 @@ for (const name of ['createChart', 'createTileMap']) {
   });
 }
 
+// Catalog comments and DOM selectors are part of the public data. Headless
+// timing has no use for either. Cleanup in the browser still needs selectors.
+const roleDescription = 'Vertical bars (default)';
+const roleSelector = '.oc-mark-bar :is(rect, path)';
+for (const [label, entry, description, selectors] of [
+  ['public roles', "export { ENTRANCE_ROLES, entranceRole } from '@opendata-ai/openchart-core';", true, true],
+  ['timing', "export { entranceEndMs, entranceAnchorVars } from '@opendata-ai/openchart-core';", false, false],
+  ['static', "export { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';", false, false],
+  ['live', "export { createTileMap } from '@opendata-ai/openchart-vanilla';", false, true],
+]) {
+  test(`${label} carries only the role metadata it consumes`, async () => {
+    const { code } = await bundleConsumer(entry, [lazyImportsExternal]);
+    assert.deepEqual(
+      { description: code.includes(roleDescription), selectors: code.includes(roleSelector) },
+      { description, selectors },
+    );
+  });
+}
+
 const explicit = [
   ['KEYFRAMES', `export { KEYFRAMES } from '@opendata-ai/openchart-core';`],
   ['evalKeyframes', `export { evalKeyframes } from '@opendata-ai/openchart-core';`],

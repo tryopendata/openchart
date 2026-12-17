@@ -1,3 +1,5 @@
+export { ENTRANCE_MATCHERS } from './motion/choreography';
+
 /** Pixel metrics shared by the version-matched compiler and renderers. */
 export {
   AXIS_TITLE_GAP,
