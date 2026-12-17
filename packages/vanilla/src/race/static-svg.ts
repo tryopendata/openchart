@@ -177,6 +177,9 @@ export function renderRaceStaticParts(
     height: Math.max(0, height - controls),
     darkMode: options.darkMode === 'force',
     theme: options.theme,
+    hostTheme: options.hostTheme,
+    onDiagnostic: options.onDiagnostic,
+    onWarn: options.onWarn ?? (() => {}),
     watermark: options.watermark,
     measureText: options.measureText,
   });

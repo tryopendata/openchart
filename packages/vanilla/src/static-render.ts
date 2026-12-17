@@ -73,11 +73,13 @@ export function staticCompileOptions(options: StaticRenderOptions): CompileOptio
     width: options.width ?? 640,
     height: options.height ?? 420,
     theme: options.theme,
+    hostTheme: options.hostTheme,
+    onDiagnostic: options.onDiagnostic,
     darkMode: options.darkMode === 'force',
     renderer: options.renderer,
     watermark: options.watermark,
     measureText: staticMeasureText(options.measureText),
-    onWarn: () => {},
+    onWarn: options.onWarn ?? (() => {}),
     ...(options.t === undefined ? {} : { playbackT: options.t }),
   };
 }

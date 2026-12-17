@@ -2533,6 +2533,8 @@ export interface CompileOptions {
   stableNoteBand?: boolean;
   /** Theme overrides. */
   theme?: import('./spec').ThemeConfig;
+  /** Concrete publisher defaults, lower priority than the spec. */
+  hostTheme?: import('../styles/host-roles').HostThemeDefaults;
   /**
    * Resolved dark mode boolean.
    *

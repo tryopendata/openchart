@@ -24,6 +24,12 @@ export interface StaticRenderOptions {
   /** Ignored for tables, whose height follows their rows. */
   height?: number;
   theme?: ThemeConfig;
+  /** Concrete publisher defaults for the selected mode. */
+  hostTheme?: CompileOptions['hostTheme'];
+  /** Receive structured warnings with a viewport and a field path. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
+  /** Receives warning messages when a structured listener is absent. */
+  onWarn?: CompileOptions['onWarn'];
   /** `auto` resolves to light without a browser. */
   darkMode?: DarkMode;
   renderer?: 'auto' | 'svg' | 'canvas';
