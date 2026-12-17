@@ -1,9 +1,5 @@
 /** Render a single prepared destination in a browser-free, isolated SVG tree. */
-import {
-  resolveTheme,
-  type SequenceDiagnostic,
-  type SequenceResult,
-} from '@opendata-ai/openchart-core';
+import type { SequenceDiagnostic, SequenceResult } from '@opendata-ai/openchart-core';
 import {
   readStaticPrecision,
   StaticIdError,
@@ -29,7 +25,7 @@ function isObject(input: unknown): boolean {
 
 function validateStaticOptions(options: StaticRenderOptions): SequenceResult<number | null> {
   if (!isObject(options)) return invalidOption('options', 'Supply a static render options object.');
-  const { width, height, renderer, darkMode, measureText, watermark, theme, idPrefix, precision } =
+  const { width, height, renderer, darkMode, measureText, watermark, idPrefix, precision } =
     options;
   if (width !== undefined && !(Number.isFinite(width) && width > 0))
     return invalidOption('options.width', 'Use a positive finite width in pixels.');
@@ -43,20 +39,12 @@ function validateStaticOptions(options: StaticRenderOptions): SequenceResult<num
     return invalidOption('options.measureText', 'Supply a text measurement function.');
   if (watermark !== undefined && typeof watermark !== 'boolean')
     return invalidOption('options.watermark', 'Use true or false.');
-  if (theme !== undefined && !isObject(theme))
-    return invalidOption('options.theme', 'Supply a theme object.');
-  if (theme) {
-    try {
-      resolveTheme(theme);
-    } catch (cause) {
-      const result = invalidOption(
-        'options.theme',
-        cause instanceof Error ? cause.message : 'Check the supplied theme overrides.',
-      );
-      if (!result.ok) Object.defineProperty(result.diagnostics[0], 'cause', { value: cause });
-      return result;
-    }
-  }
+  if (options.onDiagnostic !== undefined && typeof options.onDiagnostic !== 'function')
+    return invalidOption('options.onDiagnostic', 'Supply a diagnostic callback.');
+  if (options.onWarn !== undefined && typeof options.onWarn !== 'function')
+    return invalidOption('options.onWarn', 'Supply a warning callback.');
+  // Theme sources use the same per-leaf fallback and diagnostics as static charts.
+  // Resolving an unchecked patch here would bypass that compiler contract.
   if (idPrefix !== undefined && typeof idPrefix !== 'string')
     return invalidOption('options.idPrefix', 'Supply an XML-safe string.');
   let path = 'options.idPrefix';
