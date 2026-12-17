@@ -125,8 +125,8 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
           }
         }
       } else if (spec.encoding.x.type === 'nominal' || spec.encoding.x.type === 'ordinal') {
-        const uniqueValues = [...new Set(values.map(String))];
-        parts.push(`across ${number(uniqueValues.length)} categories`);
+        const count = new Set(values.map(String)).size;
+        parts.push(`across ${number(count)} categor${count === 1 ? 'y' : 'ies'}`);
       }
     }
   }

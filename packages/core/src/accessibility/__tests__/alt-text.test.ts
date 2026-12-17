@@ -72,10 +72,20 @@ describe('generateAltText', () => {
     );
   });
 
-  it('handles categorical x-axis', () => {
-    const alt = generateAltText(barSpec, barSpec.data);
-    expect(alt).toContain('Bar chart');
-    expect(alt).toContain('3 categories');
+  it('counts several distinct x values as plural categories', () => {
+    expect(generateAltText(barSpec, barSpec.data)).toBe(
+      'Bar chart across 3 categories (3 data points)',
+    );
+  });
+
+  it('counts repeated rows of one x value as one category', () => {
+    const rows = [barSpec.data[0], { category: 'A', value: 15 }];
+    expect(generateAltText(barSpec, rows)).toBe('Bar chart across 1 category (2 data points)');
+  });
+
+  it('omits the category count when no row has an x value', () => {
+    expect(generateAltText(barSpec, [])).toBe('Bar chart (0 data points)');
+    expect(generateAltText(barSpec, [{ value: 4 }])).toBe('Bar chart (1 data point)');
   });
 
   it('handles missing chrome gracefully', () => {
@@ -112,6 +122,7 @@ describe('generateDataTable', () => {
   });
 
   it('returns empty for spec with no encoding fields', () => {
+    // @ts-expect-error Unvalidated arc input is missing the required channels.
     const spec: ChartSpec = {
       mark: 'arc',
       data: [{ value: 10 }],

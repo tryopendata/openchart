@@ -4,13 +4,14 @@ import type {
   Annotation,
   ChartSpec,
   DataRow,
+  LineMark,
   Mark,
   SequenceDiagnostic,
 } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { prepareBase } from '../base';
 import { compileTarget } from '../target';
-import type { SequenceContext } from '../types';
+import type { SequenceContext, SequenceDomains } from '../types';
 import { context, north, rates, value, zoom } from './rates';
 
 it.each([320, 640])('keeps the line crossing the plot but limits inspection at %i', (width) => {
@@ -28,7 +29,8 @@ it.each([320, 640])('keeps the line crossing the plot but limits inspection at %
   expect(line.points[0].x).toBeLessThan(t.plotClip.x);
   expect(line.points.at(-1)!.x).toBeGreaterThan(t.plotClip.x + t.plotClip.width);
   expect(line.stroke).toEqual(
-    c.base.drawMarks.find((m) => m.type === 'line' && m.seriesKey === 'North')?.stroke,
+    c.base.drawMarks.find((m): m is LineMark => m.type === 'line' && m.seriesKey === 'North')
+      ?.stroke,
   );
 });
 
@@ -300,6 +302,41 @@ it('excludes isolated observations the author chose to hide from the accessible 
     ['2024-06-01', 51, 'North'],
   ]);
   expect(line(layout.marks).pointKeys).toEqual(['2024-06-01']);
+});
+
+const aprilOnly = { ...zoom, y: [41.2, 44] } satisfies SequenceDomains;
+
+it.each([
+  {
+    window: 'April-only',
+    domains: aprilOnly,
+    label: 'North: line with 1 data point',
+    count: '(1 data point)',
+  },
+  {
+    window: 'spring',
+    domains: zoom,
+    label: 'North: line with 4 data points',
+    count: '(4 data points)',
+  },
+])('counts the observations left inside the $window window', ({ domains, label, count }) => {
+  const ctx = context();
+  const { layout } = value(compileTarget(ctx, 'zoom', selection(ctx), domains, []));
+  expect(line(layout.marks).aria).toEqual({ label });
+  expect(layout.a11y.altText).toBe(`Line chart with 1 series (North) ${count}`);
+});
+
+it('keeps an authored line description however many observations stay visible', () => {
+  const spec = rates(true);
+  spec.encoding.description = { field: 'Region' };
+  const ctx = value(prepareBase(spec));
+  for (const domains of [aprilOnly, zoom]) {
+    const { layout } = value(compileTarget(ctx, 'zoom', selection(ctx), domains, []));
+    expect(line(layout.marks)).toMatchObject({
+      authoredDescription: 'North',
+      aria: { label: 'North' },
+    });
+  }
 });
 
 it('rejects an overflowing note projection without returning nonfinite coordinates', () => {

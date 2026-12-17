@@ -49,7 +49,8 @@ function visibleLine(mark: LineMark, visible: Set<DataRow>): LineMark {
       ? {
           ...mark.aria,
           label:
-            mark.authoredDescription ?? `${mark.seriesKey}: line with ${data.length} data points`,
+            mark.authoredDescription ??
+            `${mark.seriesKey}: line with ${data.length} data point${data.length === 1 ? '' : 's'}`,
         }
       : { decorative: true },
   };

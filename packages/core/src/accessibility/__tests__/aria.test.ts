@@ -5,25 +5,22 @@ import { generateAriaLabels } from '../aria';
 const defaultAria: MarkAria = { label: 'test' };
 
 describe('generateAriaLabels', () => {
-  it('generates labels for line marks', () => {
-    const marks: Mark[] = [
-      {
-        type: 'line',
-        points: [
-          { x: 0, y: 0 },
-          { x: 10, y: 10 },
-        ],
-        stroke: '#333',
-        strokeWidth: 2,
-        seriesKey: 'US',
-        data: [],
-        aria: defaultAria,
-      },
-    ];
+  it('counts line points as one, several or none', () => {
+    const line = (count: number): Mark => ({
+      type: 'line',
+      points: Array.from({ length: count }, (_, i) => ({ x: i, y: i })),
+      stroke: '#333',
+      strokeWidth: 2,
+      seriesKey: 'US',
+      data: [],
+      aria: defaultAria,
+    });
 
-    const labels = generateAriaLabels(marks);
-    expect(labels.get('mark-0')).toContain('Line series: US');
-    expect(labels.get('mark-0')).toContain('2 points');
+    expect([...generateAriaLabels([line(1), line(2), line(0)])]).toEqual([
+      ['mark-0', 'Line series: US with 1 point'],
+      ['mark-1', 'Line series: US with 2 points'],
+      ['mark-2', 'Line series: US with 0 points'],
+    ]);
   });
 
   it('generates labels for rect marks', () => {
@@ -51,6 +48,7 @@ describe('generateAriaLabels', () => {
       {
         type: 'arc',
         path: 'M...',
+        center: { x: 50, y: 100 },
         centroid: { x: 50, y: 50 },
         innerRadius: 0,
         outerRadius: 100,

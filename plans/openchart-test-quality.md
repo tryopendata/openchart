@@ -237,7 +237,7 @@ Demo: `bun run test:scripts`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| c | M | packages/core/src/accessibility/, packages/engine/src/charts/line/, packages/engine/src/sequence/ | aria labels | | opus | running | deliver/openchart-test-quality-4c | singular and plural counts for reachable mark and category labels |
+| c | M | packages/core/src/accessibility/, packages/engine/src/charts/line/, packages/engine/src/sequence/ | aria labels | | opus | merged | t3/fix-accessibility-count-strings | singular and plural counts for reachable mark and category labels |
 | b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | running | deliver/openchart-test-quality-4b | preserve the complete top slice label at desktop widths |
 | d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | running | deliver/openchart-test-quality-4d | fix and verify three expected failures |
 | a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | merged | t3/test-layout-inventory-gate | CI checks folder map, names and 800-line cap |
@@ -504,6 +504,8 @@ Phase 3 tag f199b776 is on v10. The script demo passed 343 cases on prod. I comp
 4/f Reviewed 279e7b8d. Six mutations exposed missing stages, fallback text, themes and phone drawings. The initial expected list still started with the tags that survived the build. Read the original MDX demo IDs through the Markdown exporter too. Removing the teacher-pay histogram from the built beeswarm article now fails on that exact missing ID. Restoring it gave 31 passing article cases. The 198-page build, all 455 affected cases, site checks, root typecheck and lint passed on prod.
 
 The legend suppression test for disabled data labels and an explicit legend duplicated the default density case. Set density to none for both rows and compare both returned visibility flags. Forcing both flags off independently on each path failed the corresponding case, and both passed in isolation after restoration. All 31 suppression cases and a direct test typecheck passed.
+
+4/c Reviewed 2866c316. One-observation sequence windows reach both ARIA paths. Ordinary line and area compiles emit a single point or no area, so a one-point path is unreachable there. Eleven mutations failed and 865 related tests passed. Removed the duplicate two-point substring case after the original and the complete zero, one and two-point map both caught a wrong series, count and index. Corrected the three type issues in these fixtures, including marking the intentionally unvalidated input. Direct typechecks now pass, along with all 63 final focused tests, lint, typecheck and entry budgets. No snapshots changed. Stacked areas count stack positions even when only one row was measured for a particular series.
 
 ## Follow-ups
 
