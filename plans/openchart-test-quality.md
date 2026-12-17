@@ -4,7 +4,7 @@ Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before a
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
 Started: 2026-12-17. Timebox: none. Landing branch: deliver/openchart-test-quality.
 Gate: `bun run build && bun run test && bun run lint && bun run typecheck && bun run test:static && bun run test:scripts`. Baseline root Vitest 76s. Run changed browser and site suites in their phase and all CI projects before integration. Filtered tests: `bun run test -- <file> -t <name>`. Typecheck: `bun run typecheck`.
-Runner: plain commands. Site runs from site/ using make, with PORT_E2E per checkout.
+Runner: use rr on a remote host for tests, builds, lint and typechecks. Site runs from site/ using make, with PORT_E2E per checkout.
 Worktree setup: `bun install --frozen-lockfile && bun run build`.
 
 ## Spec
@@ -416,5 +416,9 @@ All 17,595 runnable package tests passed with 6 existing skips at 6b8510ee. Acti
 3/n Reviewed 01bd41cb against an identical ten-file preimage. All 162 changed and shared-fixture tests, type checking and lint passed on prod. The eleventh suite in the original proof is the unchanged seed smoke test. The duplicate canvas cap case now proves the actual frame. Delete and Backspace carry the full typed transaction. See 3n-proof.md for interruption and hover mutations and the distinct unconfirmed early-entry opacity concern.
 
 3/p Reviewed and integrated 838f5df1. Kept the newer grouped sizing and comparisons, including tall host measurements, and dropped the three stale grouped entries and all duplicate deletions. Only the five other fixture widths and 42 exact pairs remain. All 12 fixture variants now require every value at its own bar center, no connectors, exact counts and exact hidden sets. The authored density all case considers every value and still checks fit, as documented in the current core types. Reverting stack placement, moving only hidden anchors, or bypassing collisions for all failed. Each changed behavior passed alone. The combined prod build, 1,857 bar, column and migration cases, nine static cases, bundle limits, lint and type checks all passed. See 3p-proof.md and 3p-proofs-remote.log. An implicit stack can still extend past the plot, tracked in 3/s.
+
+Merged ea7d542e into the active v10 checkout by fast-forward. Verified the existing 21 local edits byte for byte. Switched builds, test runs and hook checks to rr after the user identified local CPU pressure. No test processes were consuming CPU as zombies.
+
+Compared 294 publication renders from clean v10 at 404f64ba with 09c37f6f on prod. The only differences were two off-row Transport values in each stacked-bar SVG at 330 and 360 in both modes. Each was 15.84px from its segment center. Removing those nodes produced the corrected SVG byte for byte with all 25 bars unchanged. Updated those four hashes only. The original and corrected builds each passed the matching publication gate. On the combined tree 343 script cases, packed browsers, generated files, boundaries, library and per-entry budgets, typechecking and lint passed. The 28 static PNG reference files now sync to remote runners.
 
 ## Follow-ups
