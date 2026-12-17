@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { adaptTheme, DEFAULT_THEME, type RaceSpec } from '@opendata-ai/openchart-core';
 import * as engine from '@opendata-ai/openchart-engine';
 import type { Window as HappyWindow } from 'happy-dom';
@@ -199,6 +201,27 @@ describe('createRace', () => {
       period: { index: 0, value: 2020, label: '2020' },
     });
     expect(frames.size).toBe(0);
+  });
+
+  it('uses the resolved ink for progress until the publisher supplies a track color', () => {
+    const css = readFileSync(
+      resolve(import.meta.dirname, '../../../../core/src/styles/playback.css'),
+      'utf8',
+    );
+    const style = document.createElement('style');
+    // Happy DOM needs the rules inside the cascade layer.
+    style.textContent = css.slice(css.indexOf('{') + 1, css.lastIndexOf('}'));
+    document.head.append(style);
+    onTestFinished(() => style.remove());
+    const chart = mount(spec, { darkMode: 'off' });
+    chart.seek(1);
+    const track = () =>
+      getComputedStyle(scrub()).getPropertyValue('--oc-playback-track-fill').replace(/\s+/g, ' ');
+    expect(track()).toBe('linear-gradient( to right, #09090b 50%, rgba(0, 0, 0, 0.08) 50% )');
+    chart.setTheme({ darkMode: 'force' });
+    expect(track()).toBe('linear-gradient( to right, #f7f8f8 50%, rgba(255, 255, 255, 0.1) 50% )');
+    host.style.setProperty('--oc-race-progress-color', '#924877');
+    expect(track()).toBe('linear-gradient( to right, #924877 50%, rgba(255, 255, 255, 0.1) 50% )');
   });
 
   it('omits controls and uses the full authored size when controls are disabled', () => {
