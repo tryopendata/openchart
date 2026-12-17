@@ -7,6 +7,7 @@ import {
   type AcceptedMount,
   type BindableInstance,
   type CallbackRecord,
+  captureMountDraft,
   createMountBinding,
   type MountAction,
   type MountBinding,
@@ -14,7 +15,7 @@ import {
   type MountFamily,
 } from '@opendata-ai/openchart-vanilla';
 import { type RefObject, useEffect, useRef } from 'react';
-import { reportInvalidSpec } from './invalid-spec';
+import { isInvalidSpec, reportInvalidSpec } from './invalid-spec';
 
 /** What a component needs from its bound mount. Stable for the component's lifetime. */
 export interface BoundMount<I, S> {
@@ -59,6 +60,7 @@ export function useBoundMount<I extends BindableInstance<S, U>, S, U, T, C exten
     null,
   );
   const hooks = useRef(options);
+  const initialRejection = useRef<ReturnType<typeof captureMountDraft> | null>(null);
   hooks.current = options;
   const mount = useRef<BoundMount<I, S> | null>(null);
   mount.current ??= {
@@ -84,6 +86,9 @@ export function useBoundMount<I extends BindableInstance<S, U>, S, U, T, C exten
       bound.current = { container, binding: createMountBinding(familyFor(container)) };
     }
     const { binding } = bound.current;
+    // A state-setting error handler renders again before there is a view to update.
+    if (options.onInvalidSpec && initialRejection.current?.matchesSpec(input.spec)) return;
+    initialRejection.current = null;
     const previous = binding.instance;
     let action: MountAction = 'keep';
     let rejected = false;
@@ -97,7 +102,11 @@ export function useBoundMount<I extends BindableInstance<S, U>, S, U, T, C exten
       if (binding.instance && binding.instance !== previous) action = 'recreate';
     }
     if (action !== 'keep' && binding.instance) options.onSync?.(action, binding.instance);
-    if (rejected) reportInvalidSpec(rejection, options.onInvalidSpec);
+    if (rejected) {
+      if (!binding.accepted && options.onInvalidSpec && isInvalidSpec(rejection))
+        initialRejection.current = captureMountDraft(input.spec, input.appearance ?? {});
+      reportInvalidSpec(rejection, options.onInvalidSpec);
+    }
   });
 
   useEffect(() => () => bound.current?.binding.dispose(), []);

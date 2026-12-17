@@ -101,3 +101,44 @@ it.each([
       expect(panel.area.height).toBeGreaterThanOrEqual(60);
   }
 });
+
+it('reserves the tabular value width in the publisher font in each facet', () => {
+  const layout = compileChart(
+    {
+      mark: 'bar',
+      data: ['North', 'South'].flatMap((panel) => [
+        { panel, value: 10, group: 'A' },
+        { panel, value: 125, group: 'B' },
+      ]),
+      encoding: {
+        x: { field: 'value', type: 'quantitative' },
+        y: { field: 'group', type: 'nominal' },
+        facet: { field: 'panel', type: 'nominal', columns: 2 },
+      },
+      theme: { fonts: { family: 'Publisher' } },
+      labels: { placement: 'column', density: 'all' },
+    },
+    {
+      width: 680,
+      height: 420,
+      measureText: (_text, size, _weight, family, variant) => ({
+        width: family === 'Publisher' && variant === 'tabular-nums' ? 80 : 20,
+        height: size * 1.2,
+      }),
+    },
+  );
+  const panels = layout.facet!.panels;
+  // Right-aligned values sit 12px past the bar plus the 80px figure width.
+  const expected = [
+    ['10', true, 92],
+    ['125', true, 92],
+  ];
+  expect(
+    panels.map(({ area, marks }) =>
+      marks.map((mark) => {
+        if (mark.type !== 'rect') throw new Error('Expected a bar');
+        return [mark.label?.text, mark.label?.visible, mark.label!.x - (area.x + area.width)];
+      }),
+    ),
+  ).toEqual([expected, expected]);
+});

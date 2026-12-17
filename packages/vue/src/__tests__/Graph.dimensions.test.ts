@@ -8,6 +8,7 @@
  */
 
 import type { GraphSpec } from '@opendata-ai/openchart-core';
+import { MAX_3D_NODES } from '@opendata-ai/openchart-engine';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,6 +36,19 @@ const spec: GraphSpec = {
   nodes: [{ id: 'a', label: 'A' }],
   edges: [],
 };
+
+/** A 3D spec one node past the 3D limit, which the engine renders in 2D. */
+const overLimit: GraphSpec = {
+  ...spec,
+  dimensions: 3,
+  nodes: Array.from({ length: MAX_3D_NODES + 1 }, (_, i) => ({ id: `n${i}` })),
+  chrome: { title: 'Over the limit' },
+};
+
+interface GraphVm {
+  search: (q: string) => void;
+  getSearchMatches: () => string[];
+}
 
 /** Opacity of a 3D node's material: 0 while its entrance is still to play. */
 function node3DOpacity(id: string): number {
@@ -92,6 +106,52 @@ describe('Graph dimensions', () => {
     // The update reached the live graph: the new node is searchable.
     vm.search('b');
     expect(vm.getSearchMatches()).toEqual(['b']);
+
+    wrapper.unmount();
+  });
+});
+
+describe('Graph past the 3D node limit', () => {
+  it('swaps a 3D graph for the 2D renderer when it grows past the limit', async () => {
+    const wrapper = mount(Graph, { props: { spec: { ...spec, dimensions: 3 } } });
+    await flushPromises();
+    const first = wrapper.element.querySelector('.oc-graph-wrapper');
+    expect(first?.querySelector('.oc-graph-3d')).not.toBeNull();
+
+    await wrapper.setProps({ spec: overLimit });
+    await flushPromises();
+
+    expect(first?.isConnected).toBe(false);
+    expect(wrapper.element.querySelectorAll('.oc-graph-wrapper')).toHaveLength(1);
+    expect(wrapper.element.querySelector('canvas.oc-graph-canvas')).not.toBeNull();
+    expect(wrapper.element.querySelector('.oc-graph-3d')).toBeNull();
+    // The live graph holds the new spec, not the one the 3D graph mounted with.
+    expect(wrapper.element.querySelector('.oc-title')?.textContent).toBe('Over the limit');
+    const vm = wrapper.vm as unknown as GraphVm;
+    vm.search('n2000');
+    expect(vm.getSearchMatches()).toEqual(['n2000']);
+
+    wrapper.unmount();
+  });
+
+  it('returns to the 3D renderer, playing its entrance, when it shrinks back under', async () => {
+    const wrapper = mount(Graph, { props: { spec: overLimit } });
+    await flushPromises();
+    const first = wrapper.element.querySelector('.oc-graph-wrapper');
+    expect(first?.querySelector('canvas.oc-graph-canvas')).not.toBeNull();
+
+    await wrapper.setProps({ spec: { ...spec, dimensions: 3 } });
+    await flushPromises();
+
+    expect(first?.isConnected).toBe(false);
+    expect(wrapper.element.querySelectorAll('.oc-graph-wrapper')).toHaveLength(1);
+    expect(wrapper.element.querySelector('.oc-graph-3d')).not.toBeNull();
+    expect(wrapper.element.querySelector('canvas.oc-graph-canvas')).toBeNull();
+    const vm = wrapper.vm as unknown as GraphVm;
+    vm.search('a');
+    expect(vm.getSearchMatches()).toEqual(['a']);
+    // A suppressed entrance would have snapped the node to full opacity.
+    expect(node3DOpacity('a')).toBe(0);
 
     wrapper.unmount();
   });

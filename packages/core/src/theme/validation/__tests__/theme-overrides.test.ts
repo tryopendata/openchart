@@ -84,6 +84,7 @@ describe('invalid leaves fall back alone', () => {
     });
     expect(issues).toEqual([
       {
+        code: 'INVALID_TYPE',
         path: '/options/theme/fonts/sizes/title',
         message: 'fonts.sizes.title must be a finite number from 1 to 512.',
         suggestion: 'Use a font size in pixels from 1 to 512.',

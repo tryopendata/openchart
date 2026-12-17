@@ -92,7 +92,7 @@ export function validateThemeChrome(
           for (const field of ['prefix', 'fontFamily']) {
             if (value[field] !== undefined && typeof value[field] !== 'string')
               errors.push({
-                code: 'INVALID_VALUE',
+                code: 'INVALID_TYPE',
                 path: `${prefix}${jsonPointer('theme', 'chrome', key, field)}`,
                 message: `theme.chrome.${key}.${field} must be a string.`,
                 suggestion: `Use a string for ${field}, or omit it.`,

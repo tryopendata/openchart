@@ -3,7 +3,7 @@
  * change is checked like any structural replacement before the old renderer goes.
  */
 import type { GraphSpec } from '@opendata-ai/openchart-core';
-import { compileGraph } from '@opendata-ai/openchart-engine';
+import { compileGraph, MAX_3D_NODES } from '@opendata-ai/openchart-engine';
 import {
   createGraph,
   type GraphCamera,
@@ -57,10 +57,17 @@ export function preflightGraph(spec: GraphSpec): void {
   compileGraph(spec, PREFLIGHT);
 }
 
-/** The renderer dimension a draft asks for, read without trusting its shape. */
+/**
+ * The renderer a draft gets, read without trusting its shape. `dimensions: 3` above
+ * `MAX_3D_NODES` renders in 2D, as `compileGraph` decides, so crossing the limit either
+ * way swaps the renderer. Any other value passes through for the preflight to judge.
+ */
 export function graphDimensions(spec: GraphSpec): unknown {
   if (!spec || typeof spec !== 'object') return undefined;
-  return Object.getOwnPropertyDescriptor(spec, 'dimensions')?.value ?? 2;
+  const dimensions = Object.getOwnPropertyDescriptor(spec, 'dimensions')?.value;
+  if (dimensions !== 3) return dimensions ?? 2;
+  const nodes: unknown = Object.getOwnPropertyDescriptor(spec, 'nodes')?.value;
+  return Array.isArray(nodes) && nodes.length > MAX_3D_NODES ? 2 : 3;
 }
 
 /** Creates the graph family for one container. `initialZoom` is read once per instance. */

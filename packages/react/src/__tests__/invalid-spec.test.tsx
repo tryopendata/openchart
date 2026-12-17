@@ -2,7 +2,7 @@
 
 import type { ChartSpec, TableSpec, VizSpec } from '@opendata-ai/openchart-core';
 import { render } from '@testing-library/react';
-import { useRef } from 'react';
+import { StrictMode, useRef, useState } from 'react';
 import { expect, it } from 'vitest';
 import fixtures from '../../../../scripts/verification/inputs.json';
 import { useChart } from '../hooks';
@@ -91,6 +91,49 @@ it('keeps the accepted table when the discriminator is mistyped in a direct hook
   ]);
   expect(view.container.innerHTML).toBe(before);
   view.rerender(<TableHook spec={fixture('table', next)} onInvalidSpec={onInvalidSpec} />);
+  expect(view.container.textContent).toContain(next);
+  view.unmount();
+});
+
+it.each(
+  views,
+)('$name reports an invalid first draft once when the handler sets state, then mounts a correction', ({
+  kind,
+  View,
+}) => {
+  const reports: Error[] = [];
+  function Editor({ invalid }: { invalid: boolean }) {
+    const [problem, setProblem] = useState<Error>();
+    const spec = invalid
+      ? ({ ...fixture(kind, original), locale: 5 } as unknown as VizSpec)
+      : fixture(kind, next);
+    return (
+      <>
+        <output>{problem?.message}</output>
+        <View
+          spec={spec}
+          onInvalidSpec={(error) => {
+            reports.push(error);
+            // Bound a broken feedback loop so the rejection is visible in the failure.
+            if (reports.length < 4) setProblem(error);
+          }}
+        />
+      </>
+    );
+  }
+  const view = render(
+    <StrictMode>
+      <Editor invalid />
+    </StrictMode>,
+  );
+  expect(reports).toEqual([expect.objectContaining({ code: 'INVALID_SPEC' })]);
+  expect(view.container.querySelector('output')?.textContent).toContain('Invalid spec');
+  expect(view.container.textContent).not.toContain(original);
+  view.rerender(
+    <StrictMode>
+      <Editor invalid={false} />
+    </StrictMode>,
+  );
   expect(view.container.textContent).toContain(next);
   view.unmount();
 });

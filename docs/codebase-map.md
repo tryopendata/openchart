@@ -512,7 +512,7 @@ These are easy mistakes — written down so the next agent doesn't search for th
 | Retained SVG and sampled reader geometry | `packages/vanilla/src/transition/{reconcile,scene,labels}.ts`, `reader.ts` |
 | Product dependency and consumer bundle checks | `scripts/check-product-boundary.mjs`, `scripts/check-library-bundle.mjs` |
 | Tree-shaking check (import-time residue per entry, single-import size budgets, forbidden code per mount type) | `scripts/check-tree-shaking.mjs` (`bun run check:tree-shaking`, needs a build). `--package <name> --show` prints the top-level code that survives a bare import. Rules in `docs/architecture.md` under Import-time purity. |
-| Typed compile path | `engine/src/compiler/kind.ts`: `SpecKind`, `compileKind()`, `assertKindType()`. Each typed compile function defines its kind beside itself (`SANKEY_KIND`, `TABLE_KIND`, `GRAPH_KIND`, `BARLIST_KIND`, `GEO_MAP_KIND`, `TILE_MAP_KIND`) and must not import `validateSpec` or `normalizeSpec`. |
+| Typed compile path | `engine/src/compiler/kind.ts`: `SpecKind`, `assertAuthoredKind()`, `normalizeCheckedKind()`, `assertKindType()`. Each typed compile function defines its kind beside itself (`SANKEY_KIND`, `TABLE_KIND`, `GRAPH_KIND`, `BARLIST_KIND`, `GEO_MAP_KIND`, `TILE_MAP_KIND`) and must not import `validateSpec` or `normalizeSpec`. |
 
 The browser authoring application lives in the separate [OpenStudio repository](https://github.com/tryopendata/openstudio). Its UI, imports, persistence and deployment are not part of this codebase.
 

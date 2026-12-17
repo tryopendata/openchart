@@ -522,12 +522,12 @@ describe('theme numbers written into CSS text', () => {
   it('rejects a string borderRadius that would close the style rule', () => {
     expect(
       validateSpec(themed({ borderRadius: '0;}*{background:url(https://evil.example/x)}' })).errors,
-    ).toEqual([expect.objectContaining({ code: 'INVALID_VALUE', path: '/theme/borderRadius' })]);
+    ).toEqual([expect.objectContaining({ code: 'INVALID_TYPE', path: '/theme/borderRadius' })]);
   });
 
   it('rejects a string chrome font size', () => {
     expect(validateSpec(themed({ chrome: { title: { fontSize: '1;}x{y:z' } } })).errors).toEqual([
-      expect.objectContaining({ code: 'INVALID_VALUE', path: '/theme/chrome/title/fontSize' }),
+      expect.objectContaining({ code: 'INVALID_TYPE', path: '/theme/chrome/title/fontSize' }),
     ]);
   });
 

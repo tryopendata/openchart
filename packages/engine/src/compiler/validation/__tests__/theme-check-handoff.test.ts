@@ -103,11 +103,29 @@ describe('themes on a layered spec', () => {
         suggestion: 'Set theme.logo.height to a finite number greater than zero.',
       },
       {
-        code: 'INVALID_VALUE',
+        code: 'INVALID_TYPE',
         path: '/layer/1/theme/fonts/sizes/title',
         message: 'fonts.sizes.title must be a finite number from 1 to 512.',
         suggestion: 'Use a font size in pixels from 1 to 512.',
       },
     ]);
   });
+});
+
+it('distinguishes wrong theme types from out-of-range values at their authored paths', () => {
+  const theme = {
+    fonts: { family: 7, sizes: { title: 'large', subtitle: -1 } },
+    spacing: { padding: '4' },
+    rule: { width: 'x' },
+    chrome: { title: { prefix: false } },
+  };
+  const result = validateSpec({ ...leaf, theme });
+  expect(result.errors.map(({ path, code }) => [path, code]).sort()).toEqual([
+    ['/theme/chrome/title/prefix', 'INVALID_TYPE'],
+    ['/theme/fonts/family', 'INVALID_TYPE'],
+    ['/theme/fonts/sizes/subtitle', 'INVALID_VALUE'],
+    ['/theme/fonts/sizes/title', 'INVALID_TYPE'],
+    ['/theme/rule/width', 'INVALID_TYPE'],
+    ['/theme/spacing/padding', 'INVALID_TYPE'],
+  ]);
 });

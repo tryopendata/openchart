@@ -8,6 +8,7 @@
  */
 
 import type { GraphSpec } from '@opendata-ai/openchart-core';
+import { MAX_3D_NODES } from '@opendata-ai/openchart-engine';
 import { cleanup, render } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +37,14 @@ const spec: GraphSpec = {
   type: 'graph',
   nodes: [{ id: 'a', label: 'A' }],
   edges: [],
+};
+
+/** A 3D spec one node past the 3D limit, which the engine renders in 2D. */
+const overLimit: GraphSpec = {
+  ...spec,
+  dimensions: 3,
+  nodes: Array.from({ length: MAX_3D_NODES + 1 }, (_, i) => ({ id: `n${i}` })),
+  chrome: { title: 'Over the limit' },
 };
 
 function wrapperEl(container: HTMLElement): Element | null {
@@ -111,5 +120,43 @@ describe('<Graph /> dimensions', () => {
     expect(wrapperEl(container)).toBe(wrapper);
     expect(ref.current?.instance).toBe(instance);
     expect(container.querySelector('.oc-graph-3d')).toBeNull();
+  });
+});
+
+describe('<Graph /> past the 3D node limit', () => {
+  it('swaps a 3D graph for the 2D renderer when it grows past the limit', () => {
+    const ref = createRef<GraphHandle>();
+    const { container, rerender } = render(<Graph ref={ref} spec={{ ...spec, dimensions: 3 }} />);
+    const first = wrapperEl(container);
+    expect(first?.querySelector('.oc-graph-3d')).not.toBeNull();
+
+    rerender(<Graph ref={ref} spec={overLimit} />);
+
+    expect(first?.isConnected).toBe(false);
+    expect(container.querySelectorAll('.oc-graph-wrapper')).toHaveLength(1);
+    expect(container.querySelector('canvas.oc-graph-canvas')).not.toBeNull();
+    expect(container.querySelector('.oc-graph-3d')).toBeNull();
+    // The live graph holds the new spec, not the one the 3D graph mounted with.
+    expect(container.querySelector('.oc-title')?.textContent).toBe('Over the limit');
+    ref.current?.search('n2000');
+    expect(ref.current?.getSearchMatches()).toEqual(['n2000']);
+  });
+
+  it('returns to the 3D renderer, playing its entrance, when it shrinks back under', () => {
+    const ref = createRef<GraphHandle>();
+    const { container, rerender } = render(<Graph ref={ref} spec={overLimit} />);
+    const first = wrapperEl(container);
+    expect(first?.querySelector('canvas.oc-graph-canvas')).not.toBeNull();
+
+    rerender(<Graph ref={ref} spec={{ ...spec, dimensions: 3 }} />);
+
+    expect(first?.isConnected).toBe(false);
+    expect(container.querySelectorAll('.oc-graph-wrapper')).toHaveLength(1);
+    expect(wrapperEl(container)?.querySelector('.oc-graph-3d')).not.toBeNull();
+    expect(container.querySelector('canvas.oc-graph-canvas')).toBeNull();
+    ref.current?.search('a');
+    expect(ref.current?.getSearchMatches()).toEqual(['a']);
+    // A suppressed entrance would have snapped the node to full opacity.
+    expect(node3DOpacity('a')).toBe(0);
   });
 });

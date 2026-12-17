@@ -7,7 +7,7 @@
  */
 
 import type { GraphSpec } from '@opendata-ai/openchart-core';
-import { compileGraph } from '@opendata-ai/openchart-engine';
+import { compileGraph, MAX_3D_NODES } from '@opendata-ai/openchart-engine';
 import {
   createGraph,
   type GraphInstance,
@@ -69,10 +69,16 @@ export function preflightGraph(spec: unknown): void {
   compileGraph(spec, PREFLIGHT_OPTIONS);
 }
 
-/** Reads the renderer dimensions from a draft that may not be a valid spec. */
+/**
+ * Reads the renderer dimensions from a draft that may not be a valid spec. `dimensions: 3`
+ * above `MAX_3D_NODES` renders in 2D, as the graph compiler decides, so crossing the limit
+ * either way swaps the renderer. Any other value passes through for the preflight to judge.
+ */
 export function graphDimensions(spec: unknown): unknown {
   if (!spec || typeof spec !== 'object') return undefined;
-  return (spec as { dimensions?: unknown }).dimensions ?? 2;
+  const { dimensions, nodes } = spec as { dimensions?: unknown; nodes?: unknown };
+  if (dimensions !== 3) return dimensions ?? 2;
+  return Array.isArray(nodes) && nodes.length > MAX_3D_NODES ? 2 : 3;
 }
 
 /** The creation-only part of the display options, compared by content. */

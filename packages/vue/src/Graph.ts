@@ -10,6 +10,7 @@
  */
 
 import type { CompileOptions, DarkMode, GraphSpec, ThemeConfig } from '@opendata-ai/openchart-core';
+import { MAX_3D_NODES } from '@opendata-ai/openchart-engine';
 import {
   createGraph,
   type GraphCamera,
@@ -69,9 +70,16 @@ interface GraphStructure {
 
 const DEFAULT_STRUCTURE: GraphStructure = { tooltip: true, legend: true };
 
-/** The renderer dimension of a possibly invalid draft. Never throws on a malformed spec. */
+/**
+ * The renderer dimension of a possibly invalid draft. Never throws on a malformed spec.
+ * `dimensions: 3` above `MAX_3D_NODES` renders in 2D, as the graph compiler decides, so
+ * crossing the limit either way swaps the renderer. Any other value passes through for
+ * the preflight to judge.
+ */
 function graphDimensions(spec: GraphSpec): unknown {
-  return (spec as { dimensions?: unknown }).dimensions ?? 2;
+  const { dimensions, nodes } = spec as { dimensions?: unknown; nodes?: unknown };
+  if (dimensions !== 3) return dimensions ?? 2;
+  return Array.isArray(nodes) && nodes.length > MAX_3D_NODES ? 2 : 3;
 }
 
 export const Graph = /* @__PURE__ */ defineComponent({

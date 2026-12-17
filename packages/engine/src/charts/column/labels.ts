@@ -127,7 +127,7 @@ function fittedSize(
       return LABEL_FONT_SIZE;
     if (negative && mark.y + mark.height + LABEL_OFFSET_Y + height > area.y + area.height)
       return LABEL_FONT_SIZE;
-    if (!negative && mark.y < LABEL_OFFSET_Y + height) return LABEL_FONT_SIZE;
+    if (!negative && mark.y - area.y < LABEL_OFFSET_Y + height) return LABEL_FONT_SIZE;
     centers.push(center);
     widest = Math.max(widest, width);
   }

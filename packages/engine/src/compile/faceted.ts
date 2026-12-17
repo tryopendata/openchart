@@ -167,11 +167,11 @@ export function compileFaceted(
     // for the outer axes.
     const labelMeasurements = new Map<string, { width: number; height: number }>();
     const measureLabel: typeof options.measureText = options.measureText
-      ? (text, fontSize, weight) => {
-          const key = JSON.stringify([text, fontSize, weight]);
+      ? (...args) => {
+          const key = JSON.stringify(args);
           const cached = labelMeasurements.get(key);
           if (cached) return cached;
-          const measured = options.measureText!(text, fontSize, weight);
+          const measured = options.measureText!(...args);
           labelMeasurements.set(key, measured);
           return measured;
         }
