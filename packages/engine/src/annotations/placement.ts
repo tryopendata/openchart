@@ -28,6 +28,19 @@ export interface PlacementObstacle extends Rect {
   kind: ObstacleKind;
 }
 
+interface Polyline {
+  points: Array<{ x: number; y: number }>;
+  pad: number;
+}
+
+// Preserve the segments behind a coarse bucket without exposing mark data on public obstacles.
+const polylines = /* @__PURE__ */ new WeakMap<PlacementObstacle, Polyline>();
+
+/** Returns the original segments for a sampled line, if the obstacle represents a bucket. */
+export function obstaclePolyline(obstacle: PlacementObstacle): Polyline | undefined {
+  return polylines.get(obstacle);
+}
+
 /**
  * Sample a polyline into bucket-based obstacle rects. Each bucket spans a
  * fixed x-width and covers the min/max y of the line within that bucket,
@@ -76,6 +89,7 @@ function fillBucketsFromSegments(
   }
 }
 
+/** Cover the polyline with padded obstacle rectangles for placement. */
 export function samplePolylineObstacles(
   points: Array<{ x: number; y: number }>,
   kind: 'line' | 'area-fill' = 'line',
@@ -145,6 +159,10 @@ export function samplePolylineObstacles(
     });
   }
 
+  if (kind === 'line') {
+    const line = { points, pad };
+    for (const bucket of obstacles) polylines.set(bucket, line);
+  }
   return obstacles;
 }
 

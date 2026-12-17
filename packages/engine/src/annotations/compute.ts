@@ -40,6 +40,7 @@ import { type AnnotationMeasureTextFn, stopAtTargetLabel } from './geometry';
 import { annotationBlockBounds, moveAnnotationTo } from './move';
 import { findBestPlacement, isAutoPlacement, type PlacementObstacle } from './placement';
 import { resolvePosition } from './position';
+import { fitRangeLabels } from './range-label';
 import { resolveRangeAnnotation } from './resolve-range';
 import { resolveRefLineAnnotation } from './resolve-refline';
 import {
@@ -263,6 +264,8 @@ export function computeAnnotations(
       ctx.onUnplaced?.(specIndex);
     }
   }
+
+  fitRangeLabels(annotations, spec.annotations, ctx);
 
   // ---- Pass 2: scored placement search for auto annotations ----
   if (autoQueue.length > 0 && ctx.svg.width > 0 && ctx.svg.height > 0) {

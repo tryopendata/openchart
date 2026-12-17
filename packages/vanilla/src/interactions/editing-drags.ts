@@ -1,8 +1,10 @@
+/** Wire pointer editing for chart annotations, chrome and legends. */
 import {
   type Annotation,
   type ChartLayout,
   type ChartSpec,
   type ChromeKey,
+  type ElementRef,
   elementRef,
   type GraphSpec,
   type RangeAnnotation,
@@ -200,10 +202,44 @@ export function wireConnectorEndpointDrag(
   };
 }
 
-/**
- * Wire drag on range and refline annotation labels.
- * Returns a cleanup function.
- */
+/** Freeze the label's displacement for either a pointer drag or a keyboard batch. */
+export function createLabelGesture(
+  label: SVGTextElement,
+  annotation: RangeAnnotation | RefLineAnnotation,
+  element: ElementRef,
+) {
+  let startX = annotation.labelOffset?.dx ?? 0;
+  const startY = annotation.labelOffset?.dy ?? 0;
+  if (
+    annotation.type === 'range' &&
+    annotation.labelAnchor === undefined &&
+    annotation.labelOffset === undefined
+  ) {
+    // Automatic fitting only slides horizontally. Use local SVG coordinates so
+    // the selected facet and any viewBox scaling agree with the pointer delta.
+    const band = label.closest('.oc-annotation')?.querySelector('rect.oc-annotation-range');
+    if (band) {
+      const center = Number(band.getAttribute('x')) + Number(band.getAttribute('width')) / 2;
+      startX = Number(label.getAttribute('x')) - center;
+    }
+  }
+  return {
+    preview(dx: number, dy: number) {
+      label.style.transform = `translate(${dx}px, ${dy}px)`;
+    },
+    restore() {
+      label.style.transform = '';
+    },
+    edit(dx: number, dy: number): GestureEdit {
+      const labelOffset = { dx: startX + dx, dy: startY + dy };
+      return annotation.type === 'range'
+        ? { type: 'range-label', element, annotation, labelOffset }
+        : { type: 'refline-label', element, annotation, labelOffset };
+    },
+  };
+}
+
+/** Wire drag on range and refline annotation labels. */
 export function wireAnnotationLabelDrag(
   svg: SVGElement,
   specAnnotations: Annotation[],
@@ -211,86 +247,34 @@ export function wireAnnotationLabelDrag(
   setDragging: (dragging: boolean) => void,
 ): () => void {
   const cleanups: Array<() => void> = [];
-
-  const selectors = [
-    '.oc-annotation-range .oc-annotation-label',
-    '.oc-annotation-refline .oc-annotation-label',
-  ];
-
-  for (const selector of selectors) {
-    const labels = svg.querySelectorAll(selector);
-
-    for (const label of labels) {
-      const annotationG = label.closest('.oc-annotation') as SVGGElement | null;
-      if (!annotationG) continue;
-
-      const indexStr = annotationG.getAttribute('data-annotation-index');
-      if (indexStr === null) continue;
-
-      const index = Number(indexStr);
-      const specAnnotation = specAnnotations[index];
-      if (!specAnnotation) continue;
-
-      const labelEl = label as SVGTextElement;
-      labelEl.style.cursor = 'grab';
-
-      const isRange = specAnnotation.type === 'range';
-      const existingLabelOffset = isRange
-        ? (specAnnotation as RangeAnnotation).labelOffset
-        : (specAnnotation as RefLineAnnotation).labelOffset;
-      const origLabelDx = existingLabelOffset?.dx ?? 0;
-      const origLabelDy = existingLabelOffset?.dy ?? 0;
-
-      const cleanup = createDragHandler({
-        element: labelEl,
+  const selector =
+    '.oc-annotation-range .oc-annotation-label, .oc-annotation-refline .oc-annotation-label';
+  for (const label of svg.querySelectorAll<SVGTextElement>(selector)) {
+    const ref = buildElementRef(label, specAnnotations);
+    if (ref?.type !== 'annotation') continue;
+    const annotation = specAnnotations[ref.index];
+    if (annotation?.type !== 'range' && annotation?.type !== 'refline') continue;
+    const gesture = createLabelGesture(label, annotation, {
+      ...ref,
+      path: `${ref.path}/labelOffset`,
+    });
+    label.style.cursor = 'grab';
+    cleanups.push(
+      createDragHandler({
+        element: label,
         svg: svg as SVGSVGElement,
-        onMove: (dx, dy) => {
-          (labelEl as SVGElement & ElementCSSInlineStyle).style.transform =
-            `translate(${dx}px, ${dy}px)`;
-        },
-        onCancel: () => {
-          labelEl.style.transform = '';
-        },
+        onMove: gesture.preview,
+        onCancel: gesture.restore,
         onEnd: (dx, dy, moved) => {
-          (labelEl as SVGElement & ElementCSSInlineStyle).style.transform = '';
-
-          if (moved) {
-            if (isRange) {
-              onEdit({
-                type: 'range-label',
-                element: elementRef.annotation(
-                  index,
-                  specAnnotation.id,
-                  `${annotationG.getAttribute('data-annotation-path') ?? `/annotations/${index}`}/labelOffset`,
-                ),
-                annotation: specAnnotation as RangeAnnotation,
-                labelOffset: { dx: origLabelDx + dx, dy: origLabelDy + dy },
-              });
-            } else {
-              onEdit({
-                type: 'refline-label',
-                element: elementRef.annotation(
-                  index,
-                  specAnnotation.id,
-                  `${annotationG.getAttribute('data-annotation-path') ?? `/annotations/${index}`}/labelOffset`,
-                ),
-                annotation: specAnnotation as RefLineAnnotation,
-                labelOffset: { dx: origLabelDx + dx, dy: origLabelDy + dy },
-              });
-            }
-          }
+          gesture.restore();
+          if (moved) onEdit(gesture.edit(dx, dy));
         },
         setDragging,
-      });
-
-      cleanups.push(cleanup);
-    }
+      }),
+    );
   }
-
   return () => {
-    for (const cleanup of cleanups) {
-      cleanup();
-    }
+    for (const cleanup of cleanups) cleanup();
   };
 }
 
