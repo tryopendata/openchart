@@ -658,4 +658,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10/d. Passed panel tick sizes through to rendering. On the 360px Macedonia case the missing 12px adjustment had placed text 11.6px outside the frame. Only the comparison range-arrow regained labels in the compiler sweep. Accepted the zero-spread trend line guard, explicit legacy dimensions coverage and unchanged 85% narrow plot threshold. Very long text can still require truncation at 320px.
 
+- 10. The 150 changed browser pairs exposed series names below 4.5 on light fills. Fit only the name to the resolved surface, on both ends. Keep swatches, marks, leaders, muted text and unbound CSS intact. Each of the three new cases failed the original renderer. All 124 endpoint cases pass. Approve the five measured palette tuple changes and internal color provenance helper. Retain the React boundary for mixed failures. A rejected draft and a renderer or user callback failure are both available in AggregateError.errors. Treating the renderer failure as a handled spec rejection would mask the second fault, contrary to the documented React error contract.
+
 ## Follow-ups
