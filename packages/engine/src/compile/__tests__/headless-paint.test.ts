@@ -17,7 +17,10 @@ import {
   compileLayer,
   compileTable,
   compileTileMapPlayback,
+  layoutRace,
   prepareRace,
+  raceFrameAt,
+  raceGeometryAt,
 } from '../../index';
 import { compileChartPlayback } from '../../playback/chart-playback';
 
@@ -361,22 +364,105 @@ describe('specialized families', () => {
     expect(result.fillsAt(0.5)).toEqual(plain.fillsAt(0.5));
   });
 
-  it('resolves race palette fallbacks during preparation', () => {
-    const spec = {
+  describe('race palettes', () => {
+    // North leads East and South in both periods, so they take the first three slots in order.
+    const race = (extra: Spec = {}): Spec => ({
       type: 'race',
       mark: 'bar',
       data: [2020, 2021].flatMap((year) =>
         rows.map((row) => ({ ...row, year, sales: row.sales + year })),
       ),
-      encoding: {
-        key: { field: 'region' },
-        value: { field: 'sales' },
-        time: { field: 'year' },
-      },
-      theme: { colors: { categorical: ['var(--brand, #aa3300)', '#00aa33', '#3300aa'] } },
-    };
-    const model = prepareRace(spec, {});
-    expect(model.frameColors).toContain('#aa3300');
-    expect(JSON.stringify(model.frameColors)).not.toContain('var(');
+      encoding: { key: { field: 'region' }, value: { field: 'sales' }, time: { field: 'year' } },
+      race: { top: 3 },
+      ...extra,
+    });
+    // An authored fallback, a theme role, and a mode pair whose dark side has its own fallback.
+    const categorical = [
+      'var(--brand, #aa3300)',
+      'var(--oc-text)',
+      { light: '#010101', dark: 'var(--brand, #00aa33)' },
+    ];
+    const HOST = { '--oc-text': '#102030' };
+    type Scope = Pick<CompileOptions, 'theme' | 'hostTheme' | 'darkMode'>;
+    const SCOPES: [string, Scope, Record<string, string>][] = [
+      ['light', {}, { North: '#aa3300', East: LIGHT_TEXT, South: '#010101' }],
+      ['dark', { darkMode: true }, { North: '#aa3300', East: DARK_TEXT, South: '#00aa33' }],
+      ['hosted', { hostTheme: HOST }, { North: '#aa3300', East: '#102030', South: '#010101' }],
+      [
+        'hosted dark',
+        { hostTheme: HOST, darkMode: true },
+        { North: '#aa3300', East: '#102030', South: '#00aa33' },
+      ],
+    ];
+
+    /** Key to color of the direct frame and of the drawn rows, with every warning channel. */
+    function paint(spec: Spec, prepare: Scope, layout: Scope) {
+      const warnings: string[] = [];
+      const diagnostics: DesignDiagnostic[] = [];
+      const model = prepareRace(spec, { ...prepare, onWarn: (w) => warnings.push(w.message) });
+      const drawn = raceGeometryAt(
+        model,
+        layoutRace(model, {
+          ...viewport,
+          ...layout,
+          onWarn: (w) => warnings.push(String(w)),
+          onDiagnostic: (d) => diagnostics.push(d),
+        }),
+        0.5,
+      );
+      if (drawn.mark !== 'bar') throw new Error('Expected bar geometry');
+      const byKey = (items: readonly { key: string; color: string }[]) =>
+        Object.fromEntries(items.map(({ key, color }) => [key, color]));
+      return {
+        frame: byKey(raceFrameAt(model, 0).items),
+        drawn: byKey(drawn.rows),
+        warnings,
+        diagnostics,
+      };
+    }
+
+    it.each(SCOPES)('resolves a spec palette in the %s scope', (_, scope, expected) => {
+      const spec = race({ theme: { colors: { categorical } } });
+      const before = structuredClone(spec);
+      expect(paint(spec, scope, scope)).toEqual({
+        frame: expected,
+        drawn: expected,
+        warnings: [],
+        diagnostics: [],
+      });
+      expect(spec).toEqual(before);
+    });
+
+    it.each(SCOPES)('resolves an option palette in the %s scope', (_, scope, expected) => {
+      const theme = { colors: { categorical } };
+      const options = { ...scope, theme };
+      expect(paint(race(), options, options)).toEqual({
+        frame: expected,
+        drawn: expected,
+        warnings: [],
+        diagnostics: [],
+      });
+      expect(theme.colors.categorical).toBe(categorical);
+    });
+
+    it('resolves a constant role per scope and keeps a page-only reference as authored', () => {
+      const constant = (value: string) =>
+        race({ encoding: { ...(race().encoding as Spec), color: { value } } });
+      const each = (color: string) => ({ North: color, East: color, South: color });
+      for (const [, scope, expected] of SCOPES) {
+        expect(paint(constant('var(--oc-text)'), scope, scope)).toEqual({
+          frame: each(expected.East),
+          drawn: each(expected.East),
+          warnings: [],
+          diagnostics: [],
+        });
+      }
+      expect(paint(constant('var(--brand)'), {}, {})).toEqual({
+        frame: each('var(--brand)'),
+        drawn: each('var(--brand)'),
+        warnings: [],
+        diagnostics: [],
+      });
+    });
   });
 });

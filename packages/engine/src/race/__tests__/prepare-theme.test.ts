@@ -3,107 +3,167 @@
  * the whole theme scope it was prepared with: option theme, host snapshot and dark mode,
  * resolved through the same checked path `layoutRace` uses.
  */
-import type {
-  CompileWarning,
-  DesignDiagnostic,
-  HostThemeDefaults,
-  RaceSpec,
-  ThemeConfig,
+import {
+  adaptTheme,
+  CATEGORICAL_PALETTE,
+  type CompileWarning,
+  type DesignDiagnostic,
+  type HostThemeDefaults,
+  type RaceSpec,
+  resolveTheme,
+  type ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import fixtures from '../../../../../scripts/verification/inputs.json';
-import { layoutRace, prepareRace, raceFrameAt } from '../../index';
+import { layoutRace, prepareRace, raceFrameAt, raceGeometryAt } from '../../index';
 import type { RaceModel } from '../types';
 
-const race = fixtures.find((row) => row.id === 'change-over-time/race')?.spec as RaceSpec;
-const VIEWPORT = { width: 680, height: 420 };
-const HOST: HostThemeDefaults = { '--oc-series-1': '#123456' };
+/** One row per key and period, with all four keys visible in every period. */
+function standings(values: Record<string, [number, number, number]>): RaceSpec {
+  return {
+    type: 'race',
+    mark: 'bar',
+    data: [2020, 2021, 2022].flatMap((year, period) =>
+      Object.entries(values).map(([name, value]) => ({ name, year, value: value[period] })),
+    ),
+    encoding: {
+      time: { field: 'year', type: 'ordinal' },
+      key: { field: 'name' },
+      value: { field: 'value' },
+    },
+    race: { top: 4 },
+  };
+}
 
+// A leads B, C and D in every period, so first appearance is A, B, C, D.
+const race = standings({ A: [40, 40, 40], B: [30, 30, 30], C: [20, 20, 20], D: [10, 10, 10] });
+const VIEWPORT = { width: 680, height: 420 };
+const HOST: HostThemeDefaults = { '--oc-series-2': '#123456' };
+const LIGHT = CATEGORICAL_PALETTE;
+const DARK = adaptTheme(resolveTheme()).colors.categorical;
+const THREE = ['#aa0000', '#00aa00', '#0000aa'];
+const TWO = ['#111111', '#222222'];
+// Adjacent ranks conflict most, so with three colors B and C take the first two, A avoids its
+// neighbor B and D, farthest from A, shares the third color with it. Two colors alternate.
+const BY_THREE = { A: THREE[2], B: THREE[0], C: THREE[1], D: THREE[2] };
+const BY_TWO = { A: TWO[1], B: TWO[0], C: TWO[1], D: TWO[0] };
+const BY_DARK = { A: DARK[0], B: DARK[1], C: DARK[2], D: DARK[3] };
+
+type Sources = { theme?: ThemeConfig; hostTheme?: HostThemeDefaults; darkMode?: boolean };
+
+/** Key to color of the direct, viewport-free frame. */
 function frameColors(model: RaceModel, t = 0): Record<string, string> {
   return Object.fromEntries(raceFrameAt(model, t).items.map(({ key, color }) => [key, color]));
 }
 
-/** The on-screen colors a layout with the same theme sources gives the same keys. */
-function layoutColors(
-  model: RaceModel,
-  options: { theme?: ThemeConfig; hostTheme?: HostThemeDefaults; darkMode?: boolean },
-  t = 0,
-): Record<string, string> {
-  const { colors } = layoutRace(model, { ...VIEWPORT, ...options });
-  return Object.fromEntries(
-    raceFrameAt(model, t).items.map(({ key }) => [key, colors[model.matrix.keys.indexOf(key)]]),
-  );
+/** Key to color of the drawn rows, laid out with `sources`. */
+function drawnColors(model: RaceModel, sources: Sources, t = 0): Record<string, string> {
+  const geometry = raceGeometryAt(model, layoutRace(model, { ...VIEWPORT, ...sources }), t);
+  if (geometry.mark !== 'bar') throw new Error('Expected bar geometry');
+  return Object.fromEntries(geometry.rows.map(({ key, color }) => [key, color]));
 }
 
 describe('prepared race theme scope', () => {
-  it('projects direct frames with the dark palette', () => {
-    const light = frameColors(prepareRace(race, {}));
-    const model = prepareRace(race, { darkMode: true });
+  it('colors keys from the default palette in first-appearance order in each mode', () => {
+    expect(DARK.slice(0, 4)).not.toEqual(LIGHT.slice(0, 4));
+    const light = { A: LIGHT[0], B: LIGHT[1], C: LIGHT[2], D: LIGHT[3] };
 
-    expect(frameColors(model)).toEqual(layoutColors(model, { darkMode: true }));
-    expect(frameColors(model)).not.toEqual(light);
+    const model = prepareRace(race, {});
+    expect(frameColors(model)).toEqual(light);
+    expect(drawnColors(model, {})).toEqual(light);
+
+    const darkModel = prepareRace(race, { darkMode: true });
+    expect(frameColors(darkModel)).toEqual(BY_DARK);
+    expect(drawnColors(darkModel, { darkMode: true })).toEqual(BY_DARK);
   });
 
-  it('projects direct frames with host series slots in both modes', () => {
-    for (const darkMode of [false, true]) {
+  it('separates neighboring ranks with fewer colors than keys, and re-solves a shorter palette', () => {
+    const model = prepareRace(race, { theme: { colors: { categorical: THREE } } });
+
+    expect(frameColors(model)).toEqual(BY_THREE);
+    expect(frameColors(model, 2)).toEqual(BY_THREE);
+    expect(drawnColors(model, { theme: { colors: { categorical: THREE } } })).toEqual(BY_THREE);
+    expect(drawnColors(model, { theme: { colors: { categorical: TWO } } })).toEqual(BY_TWO);
+    expect(drawnColors(model, { theme: { colors: { categorical: TWO } } }, 1.5)).toEqual(BY_TWO);
+    expect(frameColors(model)).toEqual(BY_THREE);
+  });
+
+  it('puts a host series slot on its key in both modes', () => {
+    for (const [darkMode, palette] of [
+      [false, LIGHT],
+      [true, DARK],
+    ] as const) {
+      const expected = { A: palette[0], B: '#123456', C: palette[2], D: palette[3] };
       const model = prepareRace(race, { hostTheme: HOST, darkMode });
-      const colors = frameColors(model);
 
-      expect(colors).toEqual(layoutColors(model, { hostTheme: HOST, darkMode }));
-      expect(Object.values(colors)).toContain('#123456');
-    }
-  });
-
-  it('keeps slots and recolors a reused model for a new mode and palette length', () => {
-    const palette = ['#aa3300', '#0033aa', '#118833'];
-    const first = prepareRace(race, { theme: { colors: { categorical: palette } } });
-    const dark = prepareRace(race, { previousModel: first, darkMode: true });
-
-    expect(dark.timeline).toBe(first.timeline);
-    expect(frameColors(dark)).toEqual(layoutColors(dark, { darkMode: true }));
-
-    const back = prepareRace(race, {
-      previousModel: dark,
-      theme: { colors: { categorical: palette } },
-    });
-    expect(back.timeline).toBe(first.timeline);
-    expect(frameColors(back)).toEqual(frameColors(first));
-  });
-
-  it('keeps slots for surviving keys when a rebuilt model changes mode', () => {
-    const first = prepareRace(race, {});
-    // Dropping the leader shifts first-appearance order, so fresh slots would differ.
-    const leader = raceFrameAt(first, 0).items[0].key;
-    const rows = race.data as Record<string, unknown>[];
-    const edited = { ...race, data: rows.filter((row) => row.country !== leader) } as RaceSpec;
-    const dark = prepareRace(edited, { previousModel: first, darkMode: true });
-
-    expect(dark.timeline).not.toBe(first.timeline);
-    const darkPalette = layoutRace(prepareRace(race, {}), { ...VIEWPORT, darkMode: true }).theme
-      .colors.categorical;
-    const lightPalette = layoutRace(first, VIEWPORT).theme.colors.categorical;
-    const before = frameColors(first);
-    const after = frameColors(dark);
-    const shared = Object.keys(after).filter((key) => key in before);
-    expect(shared.length).toBeGreaterThan(3);
-    for (const key of shared) {
-      expect(darkPalette.indexOf(after[key])).toBe(lightPalette.indexOf(before[key]));
+      expect(frameColors(model)).toEqual(expected);
+      expect(drawnColors(model, { hostTheme: HOST, darkMode })).toEqual(expected);
     }
   });
 
   it('honors a constant color and an authored palette over host slots in dark mode', () => {
+    const scope = { hostTheme: HOST, darkMode: true };
     const constant = prepareRace(
       { ...race, encoding: { ...race.encoding, color: { value: '#ff00aa' } } },
-      { hostTheme: HOST, darkMode: true },
+      scope,
     );
-    expect(new Set(Object.values(frameColors(constant)))).toEqual(new Set(['#ff00aa']));
+    const pink = { A: '#ff00aa', B: '#ff00aa', C: '#ff00aa', D: '#ff00aa' };
+    expect(frameColors(constant)).toEqual(pink);
+    expect(drawnColors(constant, scope)).toEqual(pink);
 
-    const theme: ThemeConfig = { colors: { categorical: ['#aa3300', '#0033aa', '#118833'] } };
-    const authored = prepareRace(race, { theme, hostTheme: HOST, darkMode: true });
-    expect(frameColors(authored)).toEqual(
-      layoutColors(authored, { theme, hostTheme: HOST, darkMode: true }),
-    );
-    expect(Object.values(frameColors(authored))).not.toContain('#123456');
+    const theme: ThemeConfig = { colors: { categorical: THREE } };
+    const authored = prepareRace(race, { ...scope, theme });
+    expect(frameColors(authored)).toEqual(BY_THREE);
+    expect(drawnColors(authored, { ...scope, theme })).toEqual(BY_THREE);
+  });
+
+  it('recolors a reused model for a new mode and palette length and back', () => {
+    const theme: ThemeConfig = { colors: { categorical: THREE } };
+    const first = prepareRace(race, { theme });
+    const swapped = prepareRace(race, { previousModel: first, darkMode: true });
+
+    expect(frameColors(swapped)).toEqual(BY_DARK);
+    expect(drawnColors(swapped, { darkMode: true })).toEqual(BY_DARK);
+
+    const back = prepareRace(race, { previousModel: swapped, theme });
+    expect(frameColors(back)).toEqual(BY_THREE);
+    expect(drawnColors(back, { theme })).toEqual(BY_THREE);
+  });
+
+  it('keeps surviving keys on their colors when a rebuilt model changes mode and rank', () => {
+    // A leaves, E arrives last and D climbs from third to first.
+    const edited = standings({ B: [30, 30, 30], C: [20, 20, 20], D: [10, 25, 50], E: [5, 5, 5] });
+    const order = (model: RaceModel, t: number) =>
+      raceFrameAt(model, t).items.map(({ key, rank, color }) => [key, rank, color]);
+
+    // Fresh slots follow the edited first appearance: B, C, D, E.
+    const fresh = prepareRace(edited, { darkMode: true });
+    expect(order(fresh, 0)).toEqual([
+      ['B', 0, DARK[0]],
+      ['C', 1, DARK[1]],
+      ['D', 2, DARK[2]],
+      ['E', 3, DARK[3]],
+    ]);
+
+    // B, C and D keep the slots A, B, C, D gave them, and E takes the slot A freed.
+    const rebuilt = prepareRace(edited, { previousModel: prepareRace(race, {}), darkMode: true });
+    expect(order(rebuilt, 0)).toEqual([
+      ['B', 0, DARK[1]],
+      ['C', 1, DARK[2]],
+      ['D', 2, DARK[3]],
+      ['E', 3, DARK[0]],
+    ]);
+    expect(order(rebuilt, 2)).toEqual([
+      ['D', 0, DARK[3]],
+      ['B', 1, DARK[1]],
+      ['C', 2, DARK[2]],
+      ['E', 3, DARK[0]],
+    ]);
+    expect(drawnColors(rebuilt, { darkMode: true }, 2)).toEqual({
+      B: DARK[1],
+      C: DARK[2],
+      D: DARK[3],
+      E: DARK[0],
+    });
   });
 });
 
@@ -128,8 +188,8 @@ describe('prepared race theme diagnostics', () => {
       { code: 'theme.invalid-override', message: expect.stringContaining(HOST_PATH) },
       { code: 'theme.invalid-override', message: expect.stringContaining(THEME_PATH) },
     ]);
-    expect(Object.values(frameColors(model))).toContain('#112233');
-    expect(Object.values(frameColors(model))).not.toContain('not a color');
+    // The invalid first slot falls back to the default palette; the valid second slot stays.
+    expect(frameColors(model)).toEqual({ A: LIGHT[0], B: '#112233', C: LIGHT[2], D: LIGHT[3] });
     expect(model.warnings).toEqual([]);
   });
 
