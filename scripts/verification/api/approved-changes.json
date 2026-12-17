@@ -755,6 +755,26 @@
     {
       "change": "~ declaration react:useTable 7a4cc1fd3f12 -> 1ec7bdaba3e8",
       "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value compileSizedBarList",
+      "reason": "Apply a static bar list height only after validating the raw spec."
+    },
+    {
+      "change": "~ declaration core:BarListSpec 1f9be7e1e07b -> 2b6b8796afde",
+      "reason": "Expose the documented chromeLayout setting already supported by Sankey and bar list."
+    },
+    {
+      "change": "~ declaration core:SankeySpec bd24b1b47d35 -> 8fcdff5d7135",
+      "reason": "Expose the documented chromeLayout setting already supported by Sankey and bar list."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#BarListSpec 3f4df02324b7 -> da50caa82328",
+      "reason": "Expose the documented chromeLayout setting already supported by Sankey and bar list."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#SankeySpec 0f408c5297a7 -> 00e9d34deeee",
+      "reason": "Expose the documented chromeLayout setting already supported by Sankey and bar list."
     }
   ]
 }

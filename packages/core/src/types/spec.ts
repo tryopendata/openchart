@@ -3020,6 +3020,8 @@ export interface SankeySpec {
   nodeSort?: string[];
   /** Editorial chrome (title, subtitle, source, byline, footer). */
   chrome?: Chrome;
+  /** Subtract chrome from the plot budget or grow the figure to accommodate it. */
+  chromeLayout?: 'subtract' | 'grow';
   /** Legend display configuration. */
   legend?: LegendConfig;
   /** Theme configuration overrides. */
@@ -3527,6 +3529,8 @@ export interface BarListSpec {
   maxItems?: number;
   /** Editorial chrome (title, subtitle, source, byline, footer). */
   chrome?: Chrome;
+  /** Subtract chrome from the plot budget or grow the figure to accommodate it. */
+  chromeLayout?: 'subtract' | 'grow';
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
   /** Number and date formatting locale; overrides the theme locale. */

@@ -9773,6 +9773,14 @@
           "$ref": "#/definitions/Chrome",
           "description": "Editorial chrome (title, subtitle, source, byline, footer)."
         },
+        "chromeLayout": {
+          "type": "string",
+          "enum": [
+            "subtract",
+            "grow"
+          ],
+          "description": "Subtract chrome from the plot budget or grow the figure to accommodate it."
+        },
         "legend": {
           "$ref": "#/definitions/LegendConfig",
           "description": "Legend display configuration."
@@ -11324,6 +11332,14 @@
         "chrome": {
           "$ref": "#/definitions/Chrome",
           "description": "Editorial chrome (title, subtitle, source, byline, footer)."
+        },
+        "chromeLayout": {
+          "type": "string",
+          "enum": [
+            "subtract",
+            "grow"
+          ],
+          "description": "Subtract chrome from the plot budget or grow the figure to accommodate it."
         },
         "theme": {
           "$ref": "#/definitions/ThemeConfig",

@@ -75,6 +75,15 @@ const WRONG_TYPE =
   'compileBarList received a non-barlist spec. Use compileChart, compileTable, compileGraph, compileSankey, or compileTileMap instead.';
 
 export function compileBarList(spec: unknown, options: CompileOptions): BarListLayout {
+  return compileSizedBarList(spec, options);
+}
+
+/** Static exports may override the viewport after validating the authored height. */
+export function compileSizedBarList(
+  spec: unknown,
+  options: CompileOptions,
+  exportHeight?: number | 'auto',
+): BarListLayout {
   // The authored spec is checked before deprecated top-level sugar
   // (valueFormat -> encoding.value.format) expands, then validated and normalized.
   const sugarWarnings: string[] = [];
@@ -159,15 +168,16 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
     ? new Set(candidates.map((row) => String(row[groupField] ?? ''))).size
     : 0;
   const chromeLayout = resolveChromeLayout(spec as { chromeLayout?: 'subtract' | 'grow' }, options);
-  const auto = barlistSpec.height === 'auto';
+  const height = exportHeight ?? barlistSpec.height;
+  const auto = height === 'auto';
   const baseHeight = auto
     ? candidates.length * rowHeight +
       groupsCount * groupHeight +
       annotationLane +
       padding * 2 +
       (chromeLayout === 'grow' ? 0 : chrome.topHeight + chrome.bottomHeight)
-    : typeof barlistSpec.height === 'number'
-      ? barlistSpec.height
+    : typeof height === 'number'
+      ? height
       : options.height;
   const grownHeight =
     chromeLayout === 'grow' ? baseHeight + chrome.topHeight + chrome.bottomHeight : baseHeight;
@@ -207,7 +217,7 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   const droppedCount = candidates.length - validRows.length;
   // Only an authored numeric height warns: the author can switch it to 'auto'.
   // A container-driven cap re-fits on every resize and stays silent, as in rc.2.
-  if (droppedCount > 0 && typeof barlistSpec.height === 'number') {
+  if (droppedCount > 0 && typeof height === 'number') {
     const message = `Bar list height drops ${droppedCount} rows; use height: 'auto' to fit every row.`;
     compileWarnings.push({ code: 'BARLIST_ROWS_DROPPED', message, context: { droppedCount } });
     emitSpecWarnings([message], options.onWarn);

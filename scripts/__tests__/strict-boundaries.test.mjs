@@ -68,3 +68,59 @@ test('generic validation and chart layout preserve valid wrapped data and arbitr
   assert.deepEqual(engine.compile(wrapped).spec.data, rows);
   assert.equal(renderStaticSVG(wrapped, viewport), renderStaticSVG(plain, viewport));
 });
+
+for (const value of [null, false, 'bar', 3, []]) {
+  test(`static rendering gives the compiler error for ${JSON.stringify(value)}`, () => {
+    const [error] = engine.validateSpec(value).errors;
+    assert.throws(() => renderStaticSVG(value, viewport), {
+      name: 'Error',
+      message: `Invalid spec:\n${error.message}`,
+    });
+  });
+}
+
+test('static rendering reports invalid input before hashing it for SVG IDs', () => {
+  const invalid = { ...bar, chrome: { subtitle: 42 } };
+  invalid.chrome.subtitle = invalid.chrome;
+  assert.throws(() => renderStaticSVG(invalid, viewport), { name: 'Error', message: /\/chrome\/subtitle/ });
+});
+
+test('an export height overrides only valid bar list heights', () => {
+  const base = fixtures.find(row => row.spec.type === 'barlist').spec;
+  for (const height of ['full', -4, null, NaN]) {
+    const invalid = { ...base, height };
+    assert.throws(() => renderStaticSVG(invalid, viewport), { name: 'Error', message: /\/height/ });
+    assert.equal(invalid.height, height);
+  }
+  const options = { ...viewport, idPrefix: 'figure' };
+  const expected = renderStaticSVG({ ...base, height: viewport.height }, options);
+  for (const height of ['auto', 220, undefined])
+    assert.equal(renderStaticSVG({ ...base, height }, options), expected);
+});
+
+test('a supplied SVG ID prefix supports opaque circular row metadata', () => {
+  const data = structuredClone(bar.data);
+  data[0].metadata = data[0];
+  const spec = { ...bar, data };
+  assert.throws(() => renderStaticSVG(spec, viewport), error =>
+    error.name === 'Error' && error.message.includes('idPrefix') && error.cause instanceof TypeError);
+  const options = { ...viewport, idPrefix: 'region' };
+  assert.equal(renderStaticSVG(spec, options), renderStaticSVG(bar, options));
+});
+
+for (const [kind, channels] of [
+  ['map', ['key']],
+  ['sankey', ['source', 'target', 'value']],
+]) {
+  const spec = fixtures.find(row => row.spec.type === kind).spec;
+  for (const key of channels) {
+    test(`${kind} requires a type on its ${key} channel`, () => {
+      const invalid = structuredClone(spec);
+      delete invalid.encoding[key].type;
+      const path = `/encoding/${key}/type`;
+      assert.throws(() => compilers[kind](invalid, viewport), error =>
+        error.name === 'Error' && error.message.includes(path));
+      assert.deepEqual(engine.validateSpec(invalid).errors.map(error => error.path), [path]);
+    });
+  }
+}

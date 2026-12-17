@@ -47,6 +47,7 @@ The helper leaves your input untouched. Inspect `repairs` for each changed path,
 
 - **Unknown options** stay in the copy by default. Use `{ stripUnknown: true }` only after confirming that you want to discard the values. In this example it would delete the subtitle. The helper can remove confirmed unknown fields in closed configuration objects. It leaves data columns, arbitrary metadata and ambiguous alternatives alone. It never guesses a replacement for an invalid enum.
 - **Charts** use `mark` or `layer` to identify the document. Remove `type: 'chart'` from saved chart objects. Keep the family discriminator on tables, graphs and other typed families.
+- **Specialized channels** need the types listed in the schema. For example, give map keys and Sankey source and target fields `type: 'nominal'`. Give Sankey values and map coordinates `type: 'quantitative'`. If you supply a graph layout, include the algorithm such as `layout: { type: 'force' }`.
 - **Graph entrances** in both dimensions accept `true` or `false` for `animation.enter.stagger`. The helper converts the object form to `true`, matching how v9 played it. Chart entrances retain their stagger options.
 - **Sequences** take `{ kind: 'sequence' }`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
 

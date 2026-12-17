@@ -94,6 +94,12 @@ const routes: Array<[string, () => Spec, (spec: Spec) => unknown]> = [
 ];
 
 describe.each(routes)('%s', (_name, valid, compile) => {
+  it('reports a cyclic chrome option without recursing through the value', () => {
+    const chrome: Spec = {};
+    chrome.subtitle = chrome;
+    expect(() => compile({ ...valid(), chrome })).toThrow(/^Invalid spec:\n.*\/chrome\/subtitle/);
+  });
+
   it('rejects a misspelled chrome field at its authored pointer and leaves the input as is', () => {
     const invalid = withChromeTypo(valid());
     const before = structuredClone(invalid);

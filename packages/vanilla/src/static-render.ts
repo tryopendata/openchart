@@ -21,12 +21,12 @@ import {
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
 import {
-  compileBarList,
   compileChart,
   compileGeoMap,
   compileLayer,
   compileTileMap,
 } from '@opendata-ai/openchart-engine';
+import { compileSizedBarList } from '@opendata-ai/openchart-engine/internal';
 import { renderBarListSVG } from './barlist-renderer';
 import { applyMapCamera, cameraForTarget } from './map-camera';
 import { renderMapSVG } from './map-renderer';
@@ -116,48 +116,48 @@ export function renderStaticParts(
   factory: ElementFactory = staticFactory,
 ) {
   const precision = readStaticPrecision(options);
-  const type = (spec as { type?: string }).type;
-  if (
-    type &&
-    !['chart', 'layer', 'barlist', 'tilemap', 'map', 'geomap', 'race', 'table'].includes(type)
-  )
+  // Non-object inputs still reach compileChart for the normal root diagnostic.
+  const candidate = spec && typeof spec === 'object' ? spec : {};
+  const type = (candidate as { type?: unknown }).type;
+  if (type === 'graph' || type === 'sankey')
     throw new Error(
       `renderStaticSVG does not render "${type}"; supported: chart, layer, barlist, tilemap, geomap, race, table`,
     );
-  if (isTableSpec(spec)) {
+  if (isTableSpec(candidate)) {
     const measureText = staticMeasureText(options.measureText);
-    return renderStaticTableParts(spec, { ...options, measureText }, factory);
+    return renderStaticTableParts(candidate, { ...options, measureText }, factory);
   }
   const ctx = staticRenderContext(spec, options, factory, precision);
-  if (isRaceSpec(spec)) {
+  if (isRaceSpec(candidate)) {
     const measureText = staticMeasureText(options.measureText, 'normal');
-    const svg = renderRaceStaticParts(spec, { ...options, measureText }, ctx);
+    const svg = renderRaceStaticParts(candidate, { ...options, measureText }, ctx);
     return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
   }
   const compileOpts = staticCompileOptions(options);
   let svg: SVGElement;
   let theme: ResolvedTheme;
-  const map = isGeoMapSpec(spec),
-    tilemap = isTileMapSpec(spec);
+  const map = isGeoMapSpec(candidate),
+    tilemap = isTileMapSpec(candidate);
   if (map) {
-    const layout = compileGeoMap(spec, compileOpts);
+    const layout = compileGeoMap(candidate, compileOpts);
     svg = renderMapSVG(layout, { animate: false, context: ctx });
     if (!layout.views) applyMapCamera(svg, cameraForTarget(layout, layout.focus?.target), layout);
     theme = layout.theme;
   } else if (tilemap) {
-    const layout = compileTileMap(spec, compileOpts);
+    const layout = compileTileMap(candidate, compileOpts);
     svg = renderTileMapSVG(layout, { animate: false, context: ctx });
     theme = layout.theme;
-  } else if (isBarListSpec(spec)) {
-    const layout = compileBarList(
-      { ...spec, height: options.height ?? spec.height ?? 'auto' },
+  } else if (isBarListSpec(candidate)) {
+    const layout = compileSizedBarList(
+      candidate,
       compileOpts,
+      options.height ?? candidate.height ?? 'auto',
     );
     svg = renderBarListSVG(layout, { animate: false, context: ctx });
     theme = layout.theme;
   } else {
-    const layout = isLayerSpec(spec)
-      ? compileLayer(spec, compileOpts)
+    const layout = isLayerSpec(candidate)
+      ? compileLayer(candidate, compileOpts)
       : compileChart(spec, compileOpts);
     return renderStaticChartParts(layout, options, ctx);
   }

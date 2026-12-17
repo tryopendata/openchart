@@ -10,6 +10,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -59,6 +60,14 @@ function coreWorkspace(t, changeCore) {
   const coreDir = join(scope, 'openchart-core');
   changeCore({
     edit(relativePath, from, to) {
+      // tsup shares declarations between the public and renderer entries.
+      if (relativePath === 'dist/*.d.ts') {
+        const matches = readdirSync(join(coreDir, 'dist'))
+          .filter(name => name.endsWith('.d.ts'))
+          .filter(name => readFileSync(join(coreDir, 'dist', name), 'utf8').includes(from));
+        assert.equal(matches.length, 1, `Expected one declaration chunk for ${from}`);
+        relativePath = join('dist', matches[0]);
+      }
       const file = join(coreDir, relativePath);
       const text = readFileSync(file, 'utf8');
       const occurrences = text.split(from).length - 1;
@@ -275,7 +284,17 @@ test('a types target TypeScript cannot use drops the entry instead of listing ev
     edit('package.json', '"types": "./dist/index.d.ts"', '"types": "dist/index.d.ts"'),
   );
   const { problems, unapproved, stale } = checkCore(t, root);
-  assert.deepEqual({ unapproved, stale }, { unapproved: [`- entry ${CORE}`], stale: [] });
+  const [removed, ...dependent] = unapproved;
+  assert.equal(removed, `- entry ${CORE}`);
+  assert.deepEqual(stale, []);
+  // Types on the missing entry are now private dependencies of the surviving
+  // internal declarations. Only those declarations can change their digests.
+  const internal = new Set(Object.values(coreControl.entries[`${CORE}/internal`].names).flat());
+  for (const change of dependent) {
+    const match = /^~ declaration core:(\w+) ([0-9a-f]{12}) -> [0-9a-f]{12}$/.exec(change);
+    assert.ok(match && internal.has(match[1]), change);
+    assert.equal(match[2], committedDigest(`core:${match[1]}`));
+  }
   assert.equal(problems.length, 1, problems.join('\n'));
   // TypeScript skips the invalid target and keeps searching enclosing node_modules, which in
   // this nested workspace finds the repo's own core; in a consumer it finds nothing.
@@ -421,7 +440,7 @@ for (const [base, target] of [
 ]) {
   test(`a newly required field inherited by ${target} changes its published signature`, (t) => {
     const root = coreWorkspace(t, ({ edit }) => {
-      edit('dist/index.d.ts', base + ' {', base + ' { mandatoryNewField: number;');
+      edit('dist/*.d.ts', base + ' {', base + ' { mandatoryNewField: number;');
     });
     const result = checkCore(t, root);
     assert.deepEqual(result.problems, []);

@@ -10,16 +10,35 @@ const data = [
 const spec = {
   type: 'barlist',
   data,
-  encoding: { label: { field: 'name' }, value: { field: 'value' }, group: { field: 'group' } },
+  encoding: {
+    label: { field: 'name', type: 'nominal' },
+    value: { field: 'value', type: 'quantitative' },
+    group: { field: 'group', type: 'nominal' },
+  },
   watermark: false,
 };
 const options = { width: 640, height: 420 };
 describe('static barlist contract', () => {
+  it('requires the type on each authored channel', () => {
+    const encoding = {
+      label: { field: 'name' },
+      value: { field: 'value' },
+      group: { field: 'group' },
+    };
+    expect(() => compileBarList({ ...spec, encoding }, options)).toThrow(
+      /\/encoding\/label\/type:.*\n\/encoding\/value\/type:.*\n\/encoding\/group\/type:/,
+    );
+  });
   it.each([
     { sort: 'largest' },
     { height: 0 },
     { encoding: { ...spec.encoding, group: { field: 'group', type: 'quantitative' } } },
-    { encoding: { ...spec.encoding, value: { field: 'value', scale: { domain: [3, 1] } } } },
+    {
+      encoding: {
+        ...spec.encoding,
+        value: { field: 'value', type: 'quantitative', scale: { domain: [3, 1] } },
+      },
+    },
     { annotations: [{ type: 'refline', x: 1, y: 2 }] },
     { annotations: [{ type: 'text', x: 1 }] },
   ])('rejects invalid barlist additions %j', (override) => {
@@ -59,7 +78,10 @@ describe('static barlist contract', () => {
     const layout = compileBarList(
       {
         ...spec,
-        encoding: { ...spec.encoding, value: { field: 'value', scale: { domain: [1, 3] } } },
+        encoding: {
+          ...spec.encoding,
+          value: { field: 'value', type: 'quantitative', scale: { domain: [1, 3] } },
+        },
         annotations: [{ type: 'refline', x: 2, label: 'Baseline', style: 'dashed' }],
       },
       options,
@@ -124,7 +146,10 @@ describe('static barlist contract', () => {
     const layout = compileBarList(
       {
         ...spec,
-        encoding: { ...spec.encoding, value: { field: 'value', scale: { domain: [1, 3] } } },
+        encoding: {
+          ...spec.encoding,
+          value: { field: 'value', type: 'quantitative', scale: { domain: [1, 3] } },
+        },
         annotations: [
           { type: 'refline', x: 10, label: 'Too high' },
           { type: 'refline', x: 2 },

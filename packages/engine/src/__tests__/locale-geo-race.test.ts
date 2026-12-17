@@ -386,8 +386,8 @@ it('formats point tooltip fields at every map playback period', () => {
           { name: 'P', x: 5, y: 5, date: '2024-04-01', size: 2345.6 },
         ],
         key: { field: 'name', type: 'nominal' },
-        longitude: { field: 'x' },
-        latitude: { field: 'y' },
+        longitude: { field: 'x', type: 'quantitative' },
+        latitude: { field: 'y', type: 'quantitative' },
         time: { field: 'date', type: 'temporal', format: '%B' },
         size: { field: 'size', type: 'quantitative', format: ',.1f' },
       },
@@ -491,7 +491,7 @@ it('keeps raw map and sankey table precision with localized decimal symbols', ()
       },
       data: [{ id: 'a', value: 1234.56789 }],
       encoding: {
-        key: { field: 'id' },
+        key: { field: 'id', type: 'nominal' },
         color: { field: 'value', type: 'quantitative', format: ',.1f' },
       },
     },
@@ -504,9 +504,9 @@ it('keeps raw map and sankey table precision with localized decimal symbols', ()
       locale: 'de-DE',
       data: [{ from: 'A', to: 'B', value: 1234.56789 }],
       encoding: {
-        source: { field: 'from' },
-        target: { field: 'to' },
-        value: { field: 'value', format: ',.1f' },
+        source: { field: 'from', type: 'nominal' },
+        target: { field: 'to', type: 'nominal' },
+        value: { field: 'value', type: 'quantitative', format: ',.1f' },
       },
     },
     { width: 680, height: 400 },
@@ -562,15 +562,15 @@ it("uses each tooltip channel's own format for regions and points in every local
     },
     data: [{ id: 'a', value: 1234.5678, rate: 0.4567 }],
     encoding: {
-      key: { field: 'id' },
+      key: { field: 'id', type: 'nominal' },
       color: { field: 'value', type: 'quantitative', format: ',.0f' },
       tooltip: [{ field: 'rate', type: 'quantitative', format: '.1%' }],
     },
     points: {
       data: [{ name: 'P', x: 5, y: 5, pop: 1234.5678, rate: 0.4567 }],
-      key: { field: 'name' },
-      longitude: { field: 'x' },
-      latitude: { field: 'y' },
+      key: { field: 'name', type: 'nominal' },
+      longitude: { field: 'x', type: 'quantitative' },
+      latitude: { field: 'y', type: 'quantitative' },
       color: { field: 'pop', type: 'quantitative' },
       tooltip: [{ field: 'rate', type: 'quantitative', format: '.1%' }],
     },
@@ -722,7 +722,10 @@ it.each([
         },
       },
       data: [{ id: 'a', value: 1 }],
-      encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+      encoding: {
+        key: { field: 'id', type: 'nominal' },
+        color: { field: 'value', type: 'quantitative' },
+      },
     },
     options(0),
   );
@@ -749,7 +752,11 @@ it.each([
       type: 'sankey',
       locale,
       data: [{ from: 'A', to: 'B', value: 1 }],
-      encoding: { source: { field: 'from' }, target: { field: 'to' }, value: { field: 'value' } },
+      encoding: {
+        source: { field: 'from', type: 'nominal' },
+        target: { field: 'to', type: 'nominal' },
+        value: { field: 'value', type: 'quantitative' },
+      },
     },
     options(2),
   );
@@ -803,7 +810,7 @@ it('retains raw reader-field precision for both English and German locales', () 
     },
     data: [{ id: 'a', value: 1234.56789 }],
     encoding: {
-      key: { field: 'id' },
+      key: { field: 'id', type: 'nominal' },
       color: { field: 'value', type: 'quantitative' },
       tooltip: [{ field: 'value', type: 'quantitative' }],
     },
@@ -880,7 +887,7 @@ it('uses automatic labels for empty temporal formats on geo map playback', () =>
         { id: 'a', date: '2024-04-01', value: 2 },
       ],
       encoding: {
-        key: { field: 'id' },
+        key: { field: 'id', type: 'nominal' },
         color: { field: 'value', type: 'quantitative' },
         time: { field: 'date', type: 'temporal', format: '' },
       },
@@ -950,7 +957,10 @@ it('preserves numeric strings in map table rows while localizing their decimal s
       },
     },
     data: [{ id: 'a', value: '001234.567890' }],
-    encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+    encoding: {
+      key: { field: 'id', type: 'nominal' },
+      color: { field: 'value', type: 'quantitative' },
+    },
   };
   expect(compileGeoMap(spec, { width: 680, height: 400 }).a11y.dataTableFallback).toEqual([
     ['a', '001234.567890'],

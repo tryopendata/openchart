@@ -307,9 +307,7 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   // budget (chrome is not subtracted) and the returned SVG height grows by the
   // chrome height. In the default 'subtract' mode both are unchanged.
   const padding = theme.spacing.padding;
-  // Read chromeLayout from the raw spec: normalizeSankeySpec does not carry it
-  // through, and SankeySpec has no chromeLayout field, so the option default is
-  // the primary control (a user-authored spec.chromeLayout still wins here).
+  // Normalization leaves the choice of chrome layout to the viewport.
   const chromeLayout = resolveChromeLayout(
     spec as { chromeLayout?: 'subtract' | 'grow' } | undefined,
     options,

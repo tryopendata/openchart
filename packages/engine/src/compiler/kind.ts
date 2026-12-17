@@ -13,6 +13,7 @@
  */
 
 import type { AuthoredCheck } from './authored/contract';
+import { canExplainInvalidInput } from './authored/safe-diagnostics';
 import { warnAboutAnnotationIds } from './normalize';
 import type { ValidationError } from './types';
 import {
@@ -68,7 +69,7 @@ function authoredErrors(
   kind: SpecKind<unknown, unknown>,
 ): ValidationError[] {
   const structural = structuralErrors(spec, kind.check);
-  if (!structural.length) return structural;
+  if (!structural.length || !canExplainInvalidInput(spec)) return structural;
   const targeted = semanticErrors(spec, kind);
   const uncovered = structural.filter(
     (error) => !targeted.some((candidate) => overlaps(candidate.path, error.path)),

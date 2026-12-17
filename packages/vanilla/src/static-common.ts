@@ -66,9 +66,18 @@ export function staticRenderContext(
   factory: ElementFactory,
   precision: number | null,
 ): RenderContext {
+  // Wait until the renderer asks for an ID. Hashing before compilation would
+  // report a serialization failure instead of the path to a cyclic option.
+  let ids: RenderContext['ids'] | undefined;
+  const scope = () => (ids ??= createIdScope(options.idPrefix ?? defaultIdPrefix(spec, options)));
   return createRenderContext({
     factory,
-    ids: createIdScope(options.idPrefix ?? defaultIdPrefix(spec, options)),
+    ids: {
+      get prefix() {
+        return scope().prefix;
+      },
+      next: (kind) => scope().next(kind),
+    },
     interactive: false,
     precision,
   });
@@ -80,7 +89,16 @@ export function staticRenderContext(
  * calls byte-identical while separating different figures.
  */
 function defaultIdPrefix(spec: unknown, options: StaticRenderOptions): string {
-  const input = JSON.stringify([spec, { ...options, measureText: undefined }]);
+  let input: string;
+  try {
+    input = JSON.stringify([spec, { ...options, measureText: undefined }]);
+  } catch (cause) {
+    if (!(cause instanceof TypeError)) throw cause;
+    throw new Error(
+      'Cannot derive SVG IDs from these inputs. Supply a unique idPrefix or use JSON-serializable data.',
+      { cause },
+    );
+  }
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) hash = Math.imul(hash ^ input.charCodeAt(i), 0x01000193);
   return `ocs-${(hash >>> 0).toString(36)}`;

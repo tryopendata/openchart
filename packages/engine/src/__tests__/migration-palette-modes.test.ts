@@ -84,7 +84,6 @@ const map = {
     projection: 'identity',
   },
   encoding: { key: { field: 'id', type: 'nominal' }, color: { field: 'group', type: 'nominal' } },
-  join: { on: 'id', featureKey: 'id' },
   points: {
     data: [
       { lon: 2, lat: 2, group: 'First' },
@@ -94,6 +93,13 @@ const map = {
     latitude: { field: 'lat', type: 'quantitative' },
   },
 };
+
+it('rejects the legacy top-level join instead of silently ignoring it', () => {
+  const invalid = { ...map, join: { on: 'id', featureKey: 'id' } };
+  expect(() => compileGeoMap(migrateSpecV8(invalid).spec, { width: 600, height: 400 })).toThrow(
+    '/join',
+  );
+});
 
 it.each([
   false,
