@@ -1,6 +1,7 @@
 /** Contrast at the live, detached and static publication boundaries. */
 import { contrastRatio, type GeoMapSpec, type TableSpec } from '@opendata-ai/openchart-core';
 import { afterEach, expect, it } from 'vitest';
+import countries from 'world-atlas/countries-110m.json';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createGeoMap } from '../map-mount';
 import { renderStaticSVG } from '../static';
@@ -153,6 +154,78 @@ it.each(
     checkMap(host, surface);
     checkMap(parse((await map.export('svg')) as string), surface);
     checkMap(parse(renderStaticSVG(regions, options)), surface);
+  } finally {
+    map.destroy();
+  }
+});
+
+const world: GeoMapSpec = {
+  ...regions,
+  geo: { features: countries, projection: 'equalEarth' },
+  data: [
+    { id: '372', rate: 0 },
+    { id: '246', rate: 10 },
+  ],
+};
+
+function boundaryPaint(root: ParentNode) {
+  return [...root.querySelectorAll('.oc-map-borders [stroke]')].map((line) => ({
+    color: line.getAttribute('stroke'),
+    width: Number(line.getAttribute('stroke-width')),
+  }));
+}
+
+it.each(modes)('leaves room for small projected fills in %s mode', async (darkMode) => {
+  // The legend and chrome can leave a small projection even on a wide desktop.
+  const options = { width: 1000, height: 300, darkMode };
+  const host = createContainer(options.width, options.height);
+  const map = createGeoMap(host, world, { ...options, autoResize: false });
+  try {
+    const ink = darkMode === 'off' ? '#3f3f46' : '#d0d6e0';
+    const paint = boundaryPaint(host);
+    expect(paint.map((line) => line.color)).toEqual([ink, ink]);
+    expect(paint[0].width).toBeGreaterThan(0);
+    expect(paint[0].width).toBeLessThan(paint[1].width);
+    expect(paint[1].width).toBeLessThan(0.4);
+    expect(boundaryPaint(parse((await map.export('svg')) as string))).toEqual(paint);
+    expect(boundaryPaint(parse(renderStaticSVG(world, options)))).toEqual(paint);
+  } finally {
+    map.destroy();
+  }
+});
+
+it('restores the casing gradually as the same geography gets more room', () => {
+  const widths = (height: number) => {
+    const root = parse(renderStaticSVG(world, { width: 2000, height }));
+    return boundaryPaint(root).map((line) => line.width);
+  };
+  const [innerBand, inner, outerBand, outer] = widths(600);
+  expect(inner).toBeGreaterThan(0.3);
+  expect(inner).toBeLessThan(0.6);
+  expect(outer).toBeGreaterThan(inner);
+  expect(outer).toBeLessThan(1.1);
+  expect(innerBand - inner).toBeGreaterThan(0);
+  expect(innerBand - inner).toBeLessThan(1);
+  expect(outerBand - outer).toBeCloseTo(innerBand - inner);
+  expect(widths(1200)).toEqual([1.6, 0.6, 2.1, 1.1]);
+});
+
+it('preserves each authored border independently on a dense map', async () => {
+  const host = createContainer(320, 400);
+  host.style.setProperty('--oc-map-outline-border', '#abcdef');
+  const map = createGeoMap(host, world, { autoResize: false });
+  try {
+    const initial = boundaryPaint(host);
+    const [interior, outline] = initial;
+    expect(outline).toEqual({ color: '#abcdef', width: 1.1 });
+    expect(interior.width).toBeLessThan(0.3);
+    expect(boundaryPaint(parse((await map.export('svg')) as string))).toEqual(initial);
+    host.style.removeProperty('--oc-map-outline-border');
+    map.setTheme({ theme: { colors: { mapInteriorBorder: '#123456' } } });
+    const paint = boundaryPaint(host);
+    expect(paint[0]).toEqual({ color: '#123456', width: 0.6 });
+    expect(paint[1].width).toBeLessThan(0.4);
+    expect(boundaryPaint(parse((await map.export('svg')) as string))).toEqual(paint);
   } finally {
     map.destroy();
   }
