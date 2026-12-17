@@ -124,7 +124,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | e | M | packages/engine/src/compile/__tests__/headless-paint.test.ts, packages/engine/src/sequence/__tests__/sequence-paint.test.ts | headless color resolution | | opus | merged | t3/paint-sequence-tests | frame membership and resolved paints survive updates |
 | f | M | packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/layout-capacity.test.ts, packages/engine/src/sequence/__tests__/sequence-validation.test.ts | integrated label and sequence suites | | opus | merged | t3/input-test-quality | observable label defaults, retained facets and rejection codes |
 | i | M | packages/engine/src/playback/__tests__/chart-playback-warnings.test.ts, packages/engine/src/compile/chart.ts, packages/engine/src/design/diagnostics.ts, packages/engine/src/playback/freeze.ts | playback and reader identity | | opus | merged | t3/playback-time-diagnostics | valid playback keys produce no false error, malformed static keys still report the real problem |
-| j | M | site/e2e/analytics.spec.ts, site/e2e/playground-analytics.spec.ts, site/e2e/analytics.test-support.ts, site/e2e/catalog.spec.ts | site usage events and color | | opus | running | deliver/openchart-test-quality-3j | deduplicate isolated analytics setup and verify rendered Race control colors |
+| j | M | site/e2e/analytics.spec.ts, site/e2e/playground-analytics.spec.ts, site/e2e/analytics.test-support.ts, site/e2e/catalog.spec.ts | site usage events and color | | opus | running | t3/race-demo-token-check | deduplicate isolated analytics setup and verify rendered Race control colors |
 | k | M | packages/engine/src/charts/bar/labels.ts, packages/engine/src/charts/bar/value-box.ts, packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/bar-label-rows.test.ts | crowded bar labels | | opus | merged | t3/fix-crowded-bar-labels | value labels stay on their bars and inside the plot at crowded heights |
 | m | M | packages/engine/src/playback/, packages/engine/src/compile.ts, packages/engine/src/compile-chart-time.ts, packages/engine/src/compile/chart.ts, packages/engine/src/compile/internal-options.ts, packages/engine/src/compile/headless-paint.ts, packages/engine/src/design/diagnostics.ts, packages/engine/src/design/__tests__/design.test.ts | playback after 3/i | | opus | merged | t3/chart-static-key-fixes | authored fixes apply and keyed bars remain visible |
 | l | M | packages/engine/src/__tests__/theme-sources.test.ts, packages/engine/src/race/__tests__/prepare-theme.test.ts, packages/engine/src/compile/__tests__/headless-paint.test.ts | prepared model and rendered palette | | opus | merged | t3/race-palette-mapping | consolidate Race palette coverage with independent per-key expectations |
@@ -132,8 +132,9 @@ Demo: `bun run test:scripts`, library and site gates.
 | p | M | packages/engine/src/charts/bar/labels.ts, packages/engine/src/charts/bar/value-box.ts, packages/engine/src/charts/bar/__tests__/bar-label-rows.test.ts, packages/engine/src/charts/bar/__tests__/labels.test.ts, examples/src/__tests__/migration-v8-design-changes.ts, examples/src/__tests__/migration-v8-bar-rows.ts, examples/src/__tests__/migration-v8-y-order-changes.ts | 3/k evidence | | opus | merged | t3/fix-bar-label-value-boxes | all horizontal values remain on the right row, exact migration differences, review: lane |
 | o | M | packages/vanilla/src/__tests__/theme-tokens.test.ts, packages/vanilla/src/__tests__/publisher-output.test.ts, packages/vanilla/src/theme-tokens.ts | merged private and standalone token paths | | opus | merged | t3/theme-token-standalone-map-tests | authored and inherited properties survive the actual renderer and cleanup |
 | q | S | scripts/verification/consumers/fixtures/automatic-height.mts, scripts/__tests__/packed-consumers.test.mjs | OpenStudio width-only export | | opus | merged | t3/packed-auto-height-ticks | exact export heights for default and legacy tick sizes in the packed fixture |
-| r | M | packages/vanilla/src/transition/, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/n retarget proof | | opus | running | deliver/openchart-test-quality-3r | interrupted entering points resume the drawn opacity through the public mount |
-| s | M | packages/engine/src/layout/scales.ts, packages/engine/src/layout/__tests__/bar-stack-domain.test.ts | 3/p bounds probe | | opus | running | deliver/openchart-test-quality-3s | implicit stack domains contain the drawn bars and columns |
+| r | M | packages/vanilla/src/transition/, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/n retarget proof | | opus | running | t3/fix-canvas-transition-opacity | interrupted entering points resume the drawn opacity through the public mount |
+| s | M | packages/engine/src/layout/scales.ts, packages/engine/src/layout/__tests__/bar-stack-domain.test.ts | 3/p bounds probe | | opus | merged | t3/fix-stack-domain | implicit stack domains contain the drawn bars and columns |
+| t | M | site/vitest.build.config.ts | site acceptance split | | opus | running | deliver/openchart-test-quality-3t | bound peak aggregate memory of split happy-dom suites |
 
 #### Lane 3/a brief
 
@@ -213,6 +214,10 @@ The 3/n canvas proof reports an early interruption paints all 4,341 points at on
 
 The 3/p probe found a horizontal stack ending past the plot with no explicit stack field. Verify the default stacking behavior with nominal and ordinal categories on both axes and compare the quantitative scale to actual stacked totals. Preserve zero, normalized, centered, explicitly grouped, temporal, multi-series area, explicit scale boundaries, single groups and signed cases. Fix the concrete mismatch in scale calculation without changing the mark contract. Use 330, 360, 680 and 12/14 sweeps. Reproduce first and mutate both orientations. Check bars, columns, scale, signed domains, existing snapshots and v8 parity without editing approvals.
 
+#### Lane 3/t brief
+
+The 3/d split allows five memory-heavy happy-dom readers beside the Astro fixture. On prod with 18 CPUs, five Vitest workers held 2.2–2.7 GiB each alongside Astro. The rr account hit its 14 GiB high watermark and spent over 60% of its time stalled, so we stopped the job. Use the smallest configuration change to keep aggregate build-test memory within the existing CI machine's resources. Measure two and three workers if safe, choose a justified bound, retain all 1,036 cases and detection, and verify make build. No test code, cache changes, skips, retries or timeouts. Prove the bound takes effect through actual worker and memory measurements. Record the proof separately.
+
 ### Phase 4: Enforce the coverage map and close visual regressions
 
 Depends on: phase 3
@@ -227,7 +232,7 @@ Demo: `bun run test:scripts`.
 
 #### Lane 4/a brief
 
-Follow OpenStudio's test map and script. Check the actual tracked and new test inventory against docs/test-map.md. Cover all runners, including Node scripts, Playwright, site build and dist. Enforce per-package names with the colocated module exception, sidecar placement and the 800-line limit. Test accepted and rejected names, exact boundary, missing and stale map entries, and absence of accidental omissions through real inputs. Mutate the file matcher, cap and map. Wire through the existing scripts glob and link from AGENTS.md and the testing rule. No application dependencies.
+Follow OpenStudio's test map and script. Check the actual tracked and new test inventory against docs/test-map.md. Cover all runners, including Node scripts, Playwright, site build and dist. Enforce per-package names with the colocated module exception, sidecar placement and the 800-line limit. Test accepted and rejected names, exact boundary, missing and stale map entries, and absence of accidental omissions through real inputs. Mutate the file matcher, cap and map. Wire through the existing scripts glob and link from AGENTS.md and the testing rule. Document 13px as the current tick default while keeping the 12px and 14px sweep. No application dependencies.
 
 #### Lane 4/b brief
 
@@ -420,5 +425,7 @@ All 17,595 runnable package tests passed with 6 existing skips at 6b8510ee. Acti
 Merged ea7d542e into the active v10 checkout by fast-forward. Verified the existing 21 local edits byte for byte. Switched builds, test runs and hook checks to rr after the user identified local CPU pressure. No test processes were consuming CPU as zombies.
 
 Compared 294 publication renders from clean v10 at 404f64ba with 09c37f6f on prod. The only differences were two off-row Transport values in each stacked-bar SVG at 330 and 360 in both modes. Each was 15.84px from its segment center. Removing those nodes produced the corrected SVG byte for byte with all 25 bars unchanged. Updated those four hashes only. The original and corrected builds each passed the matching publication gate. On the combined tree 343 script cases, packed browsers, generated files, boundaries, library and per-entry budgets, typechecking and lint passed. The 28 static PNG reference files now sync to remote runners.
+
+3/s Verified f664cf0d on the exact scale preimage. Both orientations clipped 14 of 28 segments before the change. All 44 new cases and seven failures under mutation are in 3s-proof.md. Use the typed chart normalizer in place of two never casts. The combined 2,197 focused cases, all 294 publication captures, tree-shaking, type checking, lint and boundaries passed. The wider run passed 17,693 with the three existing expected failures and six skipped. Nine static cases and 343 scripts passed. Explicit quantitative color stacks and temporal bands retain their older wider scale behavior.
 
 ## Follow-ups
