@@ -33,12 +33,30 @@ const errorsFor = (patch: Record<string, unknown>) => {
 
 describe('map geographic label validation', () => {
   it.each([
-    { id: 'x', anchor: { kind: 'coordinate', space: 'source', x: Infinity, y: 2 }, text: 'Note' },
-    { id: 'x', anchor: { kind: 'feature', id: 'a' }, text: 'Note', maxWidth: 0 },
-    { id: 'x', anchor: { kind: 'feature', id: 'a' }, text: 'Note', priority: NaN },
-    { id: 'x', anchor: { kind: 'feature', id: 'a' }, text: 'Note', minZoom: 3, maxZoom: 2 },
-  ])('rejects invalid authored callout fields (%j)', (callout) => {
-    expect(errorsFor({ callouts: [callout] }).length).toBeGreaterThan(0);
+    [
+      { id: 'x', anchor: { kind: 'coordinate', space: 'source', x: Infinity, y: 2 }, text: 'Note' },
+      '/callouts/0/anchor',
+      'Coordinate x and y must be finite.',
+    ],
+    [
+      { id: 'x', anchor: { kind: 'feature', id: 'a' }, text: 'Note', maxWidth: 0 },
+      '/callouts/0/maxWidth',
+      'maxWidth must be finite and positive.',
+    ],
+    [
+      { id: 'x', anchor: { kind: 'feature', id: 'a' }, text: 'Note', priority: NaN },
+      '/callouts/0/priority',
+      'priority must be finite.',
+    ],
+    [
+      { id: 'x', anchor: { kind: 'feature', id: 'a' }, text: 'Note', minZoom: 3, maxZoom: 2 },
+      '/callouts/0/maxZoom',
+      'maxZoom must be at least minZoom.',
+    ],
+  ])('rejects invalid authored callout fields (%j)', (callout, path, message) => {
+    expect(errorsFor({ callouts: [callout] }).map((error) => [error.path, error.message])).toEqual([
+      [path, message],
+    ]);
   });
   it('rejects duplicate callout IDs and ambiguous point identities', () => {
     const callout = { id: 'x', anchor: { kind: 'point', id: 1 }, text: 'Note' };

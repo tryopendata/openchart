@@ -2,6 +2,7 @@
  * Region color keys: continuous and categorical legends, their placement, the no-data
  * hatch and swatch, class fills, field metadata and measured key text.
  */
+import type { Rect } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileGeoMap } from '../../compile';
 import { DEFAULT_OPTIONS, MINI_TOPO } from './compile-geo-map.test-support';
@@ -116,9 +117,64 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
-    expect(layout.categoricalLegend).not.toBeNull();
-    expect(layout.categoricalLegend!.entries).toHaveLength(2);
+    const [west, south] = layout.theme.colors.categorical;
+    expect(layout.categoricalLegend!.entries).toEqual([
+      { label: 'west', color: west, shape: 'square' },
+      { label: 'south', color: south, shape: 'square' },
+    ]);
+    // Each joined region takes its own category's swatch; the region without a row keys as No data.
+    expect(layout.features.map((f) => [f.id, f.fill, f.noData === true])).toEqual([
+      ['06', west, false],
+      ['48', south, false],
+      ['36', layout.categoricalLegend!.noData!.fill, true],
+    ]);
     expect(layout.continuousLegend).toBeNull();
+  });
+
+  it('keeps the light categorical palette for region and point fills on a dark canvas', () => {
+    const spec = {
+      type: 'map',
+      geo: { features: MINI_TOPO, projection: 'mercator' },
+      data: [
+        { fips: '06', category: 'west' },
+        { fips: '48', category: 'south' },
+      ],
+      encoding: {
+        key: { field: 'fips', type: 'nominal' },
+        color: { field: 'category', type: 'nominal' },
+      },
+      points: {
+        data: [
+          { lon: -118, lat: 34, name: 'LA', kind: 'port' },
+          { lon: -95, lat: 30, name: 'Houston', kind: 'hub' },
+        ],
+        longitude: { field: 'lon', type: 'quantitative' },
+        latitude: { field: 'lat', type: 'quantitative' },
+        key: { field: 'name', type: 'nominal' },
+        color: { field: 'kind', type: 'nominal' },
+      },
+    };
+    const light = compileGeoMap(spec, DEFAULT_OPTIONS);
+    const dark = compileGeoMap(spec, { ...DEFAULT_OPTIONS, darkMode: true });
+    const [first, second] = light.theme.colors.categorical;
+    // The dark theme has its own categorical palette, so matching fills are not a coincidence.
+    expect(dark.theme.colors.categorical.slice(0, 2)).not.toEqual([first, second]);
+
+    const regionFills = (layout: typeof light) =>
+      layout.features.filter((f) => !f.noData).map((f) => [f.id, f.fill]);
+    expect(regionFills(dark)).toEqual([
+      ['06', first],
+      ['48', second],
+    ]);
+    expect(dark.categoricalLegend!.entries).toEqual(light.categoricalLegend!.entries);
+    expect(dark.pointMarks.map((p) => [p.key, p.fill])).toEqual([
+      ['LA', first],
+      ['Houston', second],
+    ]);
+    expect(light.pointMarks.map((p) => [p.key, p.fill])).toEqual([
+      ['LA', first],
+      ['Houston', second],
+    ]);
   });
 
   it('categorical legend defaults to top and sits above the map area', () => {
@@ -367,6 +423,7 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
+    expect(layout.features.map((f) => f.id)).toEqual(['06', '48', '36']);
     for (const f of layout.features) {
       expect(f.noData).toBeUndefined();
       expect(f.pattern).toBeUndefined();
@@ -392,8 +449,12 @@ describe('compileGeoMap', () => {
     );
 
     const legendColors = layout.continuousLegend!.bins.map((b) => b.color);
+    expect(layout.features.map((f) => [f.id, f.data?.value])).toEqual([
+      ['06', 12],
+      ['48', 47],
+      ['36', 33],
+    ]);
     for (const feature of layout.features) {
-      if (!feature.data) continue;
       expect(legendColors).toContain(feature.fill);
       // And the stamped class index points at that very swatch.
       expect(legendColors[feature.binIndex!]).toBe(feature.fill);
@@ -402,11 +463,36 @@ describe('compileGeoMap', () => {
 });
 
 describe('static map key semantics and measured frame', () => {
+  const header = [
+    ['title', 'Rate change'],
+    ['unit', 'percentage points'],
+    ['context', 'Near zero: \u22122.5 to <2.5'],
+  ];
+  // A ramp key marks the midpoint on its bar; a right-side key lists each class as a range row.
+  const rampRows = [['midpoint', '0.0'], ...header];
+  const rangeRows = [
+    ...header,
+    ['context', '< \u22127.5'],
+    ['context', '\u22127.5 \u2013 < \u22122.5'],
+    ['context', '\u22122.5 \u2013 < 2.5'],
+    ['context', '2.5 \u2013 < 7.5'],
+    ['context', '\u2265 7.5'],
+  ];
+  // How far the key sits clear of the map area on its own side.
+  const clearance = {
+    top: (key: Rect, area: Rect) => area.y - (key.y + key.height),
+    bottom: (key: Rect, area: Rect) => key.y - (area.y + area.height),
+    right: (key: Rect, area: Rect) => key.x - (area.x + area.width),
+  };
   it.each([
-    'top',
-    'bottom',
-    'right',
-  ] as const)('reserves metadata and exact neutral context before fitting (%s)', (position) => {
+    { position: 'top', rows: rampRows, ranges: 0 },
+    { position: 'bottom', rows: rampRows, ranges: 0 },
+    { position: 'right', rows: rangeRows, ranges: 5 },
+  ] as const)('reserves metadata and exact neutral context before fitting ($position)', ({
+    position,
+    rows,
+    ranges,
+  }) => {
     const layout = compileGeoMap(
       {
         type: 'map',
@@ -436,24 +522,16 @@ describe('static map key semantics and measured frame', () => {
       },
     );
     const key = layout.continuousLegend!;
+    expect(key.position).toBe(position);
     expect(key.title).toBe('Rate change');
-    expect(
-      key.textRows
-        ?.filter((row) => row.role === 'unit')
-        .map((row) => row.text)
-        .join(' '),
-    ).toBe('percentage points');
-    expect(key.textRows?.find((row) => row.role === 'context')?.text).toContain('Near zero:');
-    if (key.rangeEntries) expect(key.rangeEntries).toHaveLength(key.bins.length);
-    else expect(key.textRows?.find((row) => row.role === 'midpoint')?.text).toBe('0.0');
-    for (const row of key.textRows ?? []) {
+    expect(key.bins).toHaveLength(5);
+    expect(key.textRows!.map((row) => [row.role, row.text])).toEqual(rows);
+    expect(key.rangeEntries ?? []).toHaveLength(ranges);
+    for (const row of key.textRows!) {
       expect(row.y).toBeGreaterThanOrEqual(key.bounds.y);
       expect(row.y).toBeLessThanOrEqual(key.bounds.y + key.bounds.height);
     }
-    if (key.position === 'top')
-      expect(key.bounds.y + key.bounds.height).toBeLessThanOrEqual(layout.area.y);
-    if (key.position === 'bottom')
-      expect(key.bounds.y).toBeGreaterThanOrEqual(layout.area.y + layout.area.height);
+    expect(clearance[position](key.bounds, layout.area)).toBeGreaterThanOrEqual(0);
   });
   it('preserves an explicit empty title and does not invent neutral context for sequential data', () => {
     const layout = compileGeoMap(

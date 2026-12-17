@@ -103,8 +103,8 @@ describe('map projection validation', () => {
     { type: 'identity' },
   ])('accepts %j on geo.projection and on an inset', (projection) => {
     expect(errorsFor({ projection })).toEqual([]);
-    if (projection !== undefined)
-      expect(errorsFor({ projection: 'mercator', ...inset(projection) })).toEqual([]);
+    // An inset without a projection of its own is valid too.
+    expect(errorsFor({ projection: 'mercator', ...inset(projection) })).toEqual([]);
   });
 
   it('checks a coordinate callout against the name of a config projection', () => {

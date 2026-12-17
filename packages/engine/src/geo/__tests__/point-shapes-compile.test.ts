@@ -197,7 +197,8 @@ it('reuses shapes and warns once in dev mode beyond four categories', () => {
   });
 });
 
-it.each(fixedShapes.slice(1))('lays out the fixed %s size key on a common baseline', (shape) => {
+/** The fixed-shape size key's symbols, each drawn by the same path builder as the marks. */
+function sizeKeySymbols(shape: GeoMapPointShape) {
   const { pointSizeLegend: key } = compileGeoMap(spec({ shape, size }), options);
   expect(key?.shape).toBe(shape);
   const values = key!.circles.map(({ value }) => value);
@@ -207,18 +208,31 @@ it.each(fixedShapes.slice(1))('lays out the fixed %s size key on a common baseli
     expect(path).toBe(pointShapePath(shape, radius, cx, cy));
     return pointShapeBounds(shape, radius, cx, cy);
   });
-  const [first, ...rest] = symbols;
-  const baseline = first.y + first.height;
-  for (const [i, symbol] of rest.entries()) {
-    expect(symbol.y + symbol.height).toBeCloseTo(baseline, 6);
-    if (shape === 'spike') {
-      const previous = symbols[i];
-      expect(symbol.x >= previous.x + previous.width || previous.x >= symbol.x + symbol.width).toBe(
-        true,
-      );
-    } else {
-      expect(symbol.x + symbol.width / 2).toBeCloseTo(first.x + first.width / 2, 6);
-    }
+  // Every symbol stands on the first one's baseline.
+  const baseline = symbols[0].y + symbols[0].height;
+  for (const symbol of symbols) expect(symbol.y + symbol.height).toBeCloseTo(baseline, 6);
+  return symbols;
+}
+
+// Closed shapes nest on one vertical axis.
+it.each([
+  'square',
+  'diamond',
+  'triangle',
+] as const)('lays out the fixed %s size key on a common baseline', (shape) => {
+  const [first, ...rest] = sizeKeySymbols(shape);
+  for (const symbol of rest)
+    expect(symbol.x + symbol.width / 2).toBeCloseTo(first.x + first.width / 2, 6);
+});
+
+// Spikes would hide inside each other, so they stand side by side without overlapping.
+it.each(['spike'] as const)('lays out the fixed %s size key on a common baseline', (shape) => {
+  const symbols = sizeKeySymbols(shape);
+  for (const [i, symbol] of symbols.slice(1).entries()) {
+    const previous = symbols[i];
+    expect(symbol.x >= previous.x + previous.width || previous.x >= symbol.x + symbol.width).toBe(
+      true,
+    );
   }
 });
 

@@ -360,7 +360,12 @@ it.each([
   ]);
   const [first, second, third] = layout.lineMarks;
   expect(second.cubic).toEqual(first.cubic);
-  if (bundle) expect(third.cubic?.slice(0, 2)).toEqual(first.cubic?.slice(0, 2));
+  // Bundled, the third route leaves along the shared trunk; unbundled, it leaves on its own arc.
+  const sharesTrunk = (a: GeoMapLineMark, b: GeoMapLineMark) =>
+    a
+      .cubic!.slice(0, 2)
+      .every(({ x, y }, index) => x === b.cubic![index].x && y === b.cubic![index].y);
+  expect(sharesTrunk(third, first)).toBe(bundle);
   for (const mark of layout.lineMarks) {
     expect(pathCoordinates(mark.centerline)).toEqual(mark.cubic!.flatMap(({ x, y }) => [x, y]));
     expectCubicRoundTrip(mark);

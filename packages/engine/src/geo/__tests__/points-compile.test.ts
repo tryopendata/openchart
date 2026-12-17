@@ -28,6 +28,7 @@ describe('compileGeoMap', () => {
     );
     const legend = layout.pointContinuousLegend!;
     expect(legend.bins!.length).toBeGreaterThan(1);
+    expect(layout.pointMarks).toHaveLength(21);
     for (const mark of layout.pointMarks) {
       const bin = legend.ticks.filter((tick) => Number(mark.data.value) >= tick.value).length;
       expect(mark.fill).toBe(legend.bins![bin].color);
@@ -50,6 +51,7 @@ describe('compileGeoMap', () => {
             data: [
               { lat: 34, lon: -118, name: 'LA' },
               { lat: 40.7, lon: -74, name: 'NYC' },
+              { lat: 34, lon: -96, name: 'Mid' },
             ],
             longitude: { field: 'lon', type: 'quantitative' },
             latitude: { field: 'lat', type: 'quantitative' },
@@ -59,10 +61,19 @@ describe('compileGeoMap', () => {
         DEFAULT_OPTIONS,
       );
 
-      expect(layout.pointMarks).toHaveLength(2);
+      expect(layout.pointMarks.map((pm) => pm.data.name)).toEqual(['LA', 'NYC', 'Mid']);
+      const [la, nyc, mid] = layout.pointMarks;
+      // Mercator spaces longitude evenly and keeps a parallel level: Mid sits halfway
+      // between LA and NYC on LA's latitude, and NYC lies north (up) of both.
+      expect(mid.cx).toBeCloseTo((la.cx + nyc.cx) / 2, 6);
+      expect(mid.cy).toBeCloseTo(la.cy, 6);
+      expect(nyc.cx).toBeGreaterThan(la.cx);
+      expect(nyc.cy).toBeLessThan(la.cy);
       for (const pm of layout.pointMarks) {
-        expect(Number.isFinite(pm.cx)).toBe(true);
-        expect(Number.isFinite(pm.cy)).toBe(true);
+        expect(pm.cx).toBeGreaterThanOrEqual(0);
+        expect(pm.cx).toBeLessThanOrEqual(layout.mapSize.width);
+        expect(pm.cy).toBeGreaterThanOrEqual(0);
+        expect(pm.cy).toBeLessThanOrEqual(layout.mapSize.height);
       }
     });
 
@@ -84,9 +95,14 @@ describe('compileGeoMap', () => {
       );
 
       expect(layout.pointMarks).toHaveLength(0);
-      const warning = layout.warnings.find((w) => w.code === 'POINT_NULL_PROJECTION');
-      expect(warning!.message).toContain('1 point(s) project to null');
-      expect(warning!.context).toEqual({ count: 1, samples: [[0, 0]] });
+      expect(layout.warnings).toEqual([
+        {
+          code: 'POINT_NULL_PROJECTION',
+          message:
+            '1 point(s) project to null and were dropped (e.g. [0, 0]). This is common with albersUsa which excludes territories. Consider using projection: "mercator" or "equalEarth".',
+          context: { count: 1, samples: [[0, 0]] },
+        },
+      ]);
     });
 
     it('builds sqrt size scale for points', () => {
@@ -100,6 +116,7 @@ describe('compileGeoMap', () => {
             data: [
               { lat: 34, lon: -118, name: 'A', value: 10 },
               { lat: 40.7, lon: -74, name: 'B', value: 1000 },
+              { lat: 37, lon: -100, name: 'C', value: 250 },
             ],
             longitude: { field: 'lon', type: 'quantitative' },
             latitude: { field: 'lat', type: 'quantitative' },
@@ -110,14 +127,14 @@ describe('compileGeoMap', () => {
         DEFAULT_OPTIONS,
       );
 
-      expect(layout.pointMarks).toHaveLength(2);
-      const radii = layout.pointMarks.map((pm) => pm.r);
-      expect(radii[0]).not.toBe(radii[1]);
-      // Map point size scale range is [3, 20]
-      for (const r of radii) {
-        expect(r).toBeGreaterThanOrEqual(3);
-        expect(r).toBeLessThanOrEqual(20);
-      }
+      // Map point size scale range is [3, 20] over the data extent, in square-root space so
+      // area tracks value. Larger circles come first so smaller ones paint on top.
+      const sqrtRadius = (value: number) =>
+        3 + (17 * (Math.sqrt(value) - Math.sqrt(10))) / (Math.sqrt(1000) - Math.sqrt(10));
+      expect(layout.pointMarks.map((pm) => pm.data.name)).toEqual(['B', 'C', 'A']);
+      const [b, c, a] = layout.pointMarks.map((pm) => pm.r);
+      expect([b, a]).toEqual([20, 3]);
+      expect(c).toBeCloseTo(sqrtRadius(250), 6);
     });
 
     it('builds independent categorical color scale', () => {
@@ -142,10 +159,14 @@ describe('compileGeoMap', () => {
         DEFAULT_OPTIONS,
       );
 
-      expect(layout.pointMarks).toHaveLength(3);
-      const fills = layout.pointMarks.map((pm) => pm.fill);
-      // 3 different categories should produce 3 different colors
-      expect(new Set(fills).size).toBe(3);
+      // Each category takes the next categorical color in first-seen order.
+      const [first, second, third] = layout.theme.colors.categorical;
+      expect(layout.pointMarks.map((pm) => [pm.data.cat, pm.fill])).toEqual([
+        ['x', first],
+        ['y', second],
+        ['z', third],
+      ]);
+      expect(new Set([first, second, third]).size).toBe(3);
     });
 
     it('basemap-only: neutral fill when no encoding.color', () => {
@@ -168,6 +189,7 @@ describe('compileGeoMap', () => {
       // Features all take the theme's own lightest neutral, and no per-feature
       // stroke (the border meshes draw every line).
       const neutral = layout.theme.colors.neutral[100];
+      expect(layout.features.map((f) => f.id)).toEqual(['06', '48', '36']);
       for (const f of layout.features) {
         expect(f.fill).toBe(neutral);
         expect(f.stroke).toBe('none');
@@ -199,14 +221,17 @@ describe('compileGeoMap', () => {
       );
 
       const pointKeys = [...layout.tooltipDescriptors.keys()].filter((k) => k.startsWith('point:'));
-      expect(pointKeys).toHaveLength(2);
-      expect(pointKeys).toContain('point:LA');
-      expect(pointKeys).toContain('point:NYC');
-
-      const laTooltip = layout.tooltipDescriptors.get('point:LA');
-      expect(laTooltip).toBeDefined();
-      expect(laTooltip!.fields).toHaveLength(2);
-      expect(laTooltip!.fields[0].label).toBe('City');
+      expect(pointKeys.sort()).toEqual(['point:LA', 'point:NYC']);
+      const rows = (key: string) =>
+        layout.tooltipDescriptors.get(key)!.fields.map(({ label, value }) => [label, value]);
+      expect(rows('point:LA')).toEqual([
+        ['City', 'LA'],
+        ['Pop', '100'],
+      ]);
+      expect(rows('point:NYC')).toEqual([
+        ['City', 'NYC'],
+        ['Pop', '200'],
+      ]);
     });
 
     it('formats point values with their own channel format, not the choropleth color format', () => {
@@ -231,8 +256,9 @@ describe('compileGeoMap', () => {
         DEFAULT_OPTIONS,
       );
       const values = layout.tooltipDescriptors.get('point:LA')!.fields.map(({ value }) => value);
-      expect(values).toContain('3.9M');
-      expect(values.some((value) => value.includes('%'))).toBe(false);
+      // Size takes its own .2s format; color has none, so it falls back to the default
+      // number format rather than borrowing the choropleth's .1%.
+      expect(values).toEqual(['LA', '1,234.50', '3.9M']);
     });
 
     it('handles points alongside choropleth', () => {
@@ -261,13 +287,16 @@ describe('compileGeoMap', () => {
         DEFAULT_OPTIONS,
       );
 
-      // Choropleth features should have color-encoded fills
-      const matchedFeature = layout.features.find((f) => f.id === '06');
-      const unmatchedFeature = layout.features.find((f) => f.id === '36');
-      expect(matchedFeature!.fill).not.toBe(unmatchedFeature!.fill);
+      // Choropleth features take the low and high classes; New York has no row.
+      const bins = layout.continuousLegend!.bins.map((bin) => bin.color);
+      expect(layout.features.map((f) => [f.id, f.fill, f.noData === true])).toEqual([
+        ['06', bins[0], false],
+        ['48', bins[bins.length - 1], false],
+        ['36', layout.continuousLegend!.noData!.fill, true],
+      ]);
 
       // Point marks should also be present
-      expect(layout.pointMarks).toHaveLength(2);
+      expect(layout.pointMarks.map((pm) => pm.data.name)).toEqual(['LA', 'TX City']);
       for (const pm of layout.pointMarks) {
         expect(Number.isFinite(pm.cx)).toBe(true);
         expect(Number.isFinite(pm.cy)).toBe(true);

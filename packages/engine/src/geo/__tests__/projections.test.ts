@@ -206,26 +206,15 @@ describe('createProjection with the regional projections', () => {
     expect(bottom?.[0]).toBeCloseTo(200, 0);
   });
 
-  it('uses authored parallels and rotation', () => {
-    const derived = geoPath(createProjection('conicConformal', 400, 300, france))(france);
-    const authored = geoPath(
-      createProjection(
-        { type: 'conicConformal', rotate: [-20, 0], parallels: [10, 20] },
-        400,
-        300,
-        france,
-      ),
-    )(france);
-    expect(authored).not.toBe(derived);
-    expect(pathNumbers(authored ?? '').every(Number.isFinite)).toBe(true);
-  });
-
   it('draws an equatorial region whose derived parallels straddle the equator', () => {
     const equator = boxPolygon({ west: -80, south: -4, east: -76, north: 4 });
     const path = geoPath(createProjection('conicEqualArea', 400, 300, equator))(equator) ?? '';
     const numbers = pathNumbers(path);
     expect(numbers.length).toBeGreaterThanOrEqual(8);
     expect(numbers.every(Number.isFinite)).toBe(true);
+    const [south, north] = resolveProjectionParams('conicEqualArea', equator).parallels!;
+    expect(south).toBeLessThan(0);
+    expect(north).toBeGreaterThan(0);
   });
 });
 

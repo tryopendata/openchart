@@ -49,7 +49,7 @@ describe('compileGeoMap', () => {
     expect(layout.a11y.altText).toBe('Author description');
   });
 
-  it('compiles a minimal GeoMapSpec and produces features with paths', () => {
+  it('joins each row to its own region and draws every region', () => {
     const layout = compileGeoMap(
       {
         type: 'map',
@@ -67,20 +67,23 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
-    expect(layout.features).toHaveLength(3);
-    for (const f of layout.features) {
-      expect(f.path).toMatch(/^M[-\d.]/);
-      expect(f.type).toBe('map-feature');
-    }
-    expect(layout.features.map((f) => f.id)).toEqual(['06', '48', '36']);
-    // Three distinct values on a sequential ramp: three distinct fills.
+    expect(layout.features.map((f) => [f.id, f.type, f.data, f.aria.label])).toEqual([
+      ['06', 'map-feature', { fips: '06', value: 10 }, 'California: 10'],
+      ['48', 'map-feature', { fips: '48', value: 20 }, 'Texas: 20'],
+      ['36', 'map-feature', { fips: '36', value: 30 }, 'New York: 30'],
+    ]);
+    for (const f of layout.features) expect(f.path).toMatch(/^M[-\d.]+,[-\d.]+L.*Z$/);
+    // Rising values take rising classes on the sequential ramp, so no two regions share a fill.
+    const classes = layout.features.map((f) => f.binIndex!);
+    expect(classes).toEqual([...classes].sort((a, b) => a - b));
     expect(new Set(layout.features.map((f) => f.fill)).size).toBe(3);
+    expect(layout.warnings).toEqual([]);
     // Non-shared arcs produce no interior mesh, but outlines should exist
     expect(layout.borders.outlinePath).toMatch(/^M[-\d.]/);
     expect(layout.width).toBe(600);
   });
 
-  it('produces unmatched data key warnings', () => {
+  it('reports a row whose key names no region and leaves every region without data', () => {
     const layout = compileGeoMap(
       {
         type: 'map',
@@ -94,12 +97,27 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
-    const warning = layout.warnings.find((w) => w.code === 'UNMATCHED_DATA_KEYS');
-    expect(warning).toBeDefined();
-    expect(warning!.message).toContain('99');
+    expect(layout.warnings).toEqual([
+      {
+        code: 'UNMATCHED_DATA_KEYS',
+        message:
+          '1 data row(s) matched no geo feature. Keys: 99. Expected format matches feature IDs like: 06, 48, 36.',
+        context: { keys: ['99'] },
+      },
+      {
+        code: 'UNMATCHED_FEATURES',
+        message: '3 geo feature(s) have no matching data and will use neutral fill.',
+        context: { count: 3 },
+      },
+    ]);
+    expect(layout.features.map((f) => [f.id, f.data, f.noData])).toEqual([
+      ['06', null, true],
+      ['48', null, true],
+      ['36', null, true],
+    ]);
   });
 
-  it('produces unmatched features warning when features have no data', () => {
+  it('counts only the regions a partial dataset leaves without data', () => {
     const layout = compileGeoMap(
       {
         type: 'map',
@@ -113,9 +131,18 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
-    const warning = layout.warnings.find((w) => w.code === 'UNMATCHED_FEATURES');
-    expect(warning).toBeDefined();
-    expect(warning!.message).toContain('2');
+    expect(layout.warnings).toEqual([
+      {
+        code: 'UNMATCHED_FEATURES',
+        message: '2 geo feature(s) have no matching data and will use neutral fill.',
+        context: { count: 2 },
+      },
+    ]);
+    expect(layout.features.map((f) => [f.id, f.noData === true])).toEqual([
+      ['06', false],
+      ['48', true],
+      ['36', true],
+    ]);
   });
 
   it('throws self-documenting error when geo.features is missing', () => {
@@ -132,7 +159,9 @@ describe('compileGeoMap', () => {
         },
         DEFAULT_OPTIONS,
       ),
-    ).toThrow(/features/);
+    ).toThrow(
+      'Invalid spec:\n/geo/features: Map spec error: geo.features requires a TopoJSON Topology or GeoJSON boundaries.',
+    );
   });
 
   it('compiles an empty GeoJSON collection with no region marks or borders', () => {
@@ -165,25 +194,33 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
-    expect(layout.features.length).toBeGreaterThan(0);
-    expect(layout.features[0].path).toMatch(/^M/);
+    expect(layout.features.map((f) => f.id)).toEqual(['06', '48', '36']);
+    for (const f of layout.features) expect(f.path).toMatch(/^M[-\d.]+,[-\d.]+L.*Z$/);
   });
 
   it('uses equalEarth projection', () => {
-    const layout = compileGeoMap(
-      {
-        type: 'map',
-        geo: { features: MINI_TOPO, projection: 'equalEarth' },
-        data: [{ fips: '06', value: 10 }],
-        encoding: {
-          key: { field: 'fips', type: 'nominal' },
-          color: { field: 'value', type: 'quantitative' },
+    const compileWith = (projection: 'equalEarth' | 'mercator') =>
+      compileGeoMap(
+        {
+          type: 'map',
+          geo: { features: MINI_TOPO, projection },
+          data: [{ fips: '06', value: 10 }],
+          encoding: {
+            key: { field: 'fips', type: 'nominal' },
+            color: { field: 'value', type: 'quantitative' },
+          },
         },
-      },
-      DEFAULT_OPTIONS,
-    );
+        DEFAULT_OPTIONS,
+      ).features;
+    const equalEarth = compileWith('equalEarth');
+    const mercator = compileWith('mercator');
 
-    expect(layout.features.length).toBeGreaterThan(0);
+    expect(equalEarth.map((f) => f.id)).toEqual(['06', '48', '36']);
+    // Every region is drawn, and each takes a different outline than Mercator gives it.
+    for (const [index, f] of equalEarth.entries()) {
+      expect(f.path).toMatch(/^M[-\d.]+,[-\d.]+L.*Z$/);
+      expect(f.path).not.toBe(mercator[index].path);
+    }
   });
 
   it('encoding.color.format formats tooltip values', () => {
@@ -244,7 +281,9 @@ describe('compileGeoMap', () => {
         },
         DEFAULT_OPTIONS,
       ),
-    ).toThrow(/valueFormat.*encoding.color.format/);
+    ).toThrow(
+      'Invalid spec:\n/valueFormat was removed in v9. Use encoding.color.format. Run migrateSpecV8 on older documents before compiling.',
+    );
   });
 
   it('assigns neutral fill to features without data', () => {
@@ -261,11 +300,12 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
-    const matched = layout.features.find((f) => f.id === '06');
-    const unmatched = layout.features.find((f) => f.id === '48');
-    expect(matched).toBeDefined();
-    expect(unmatched).toBeDefined();
-    expect(unmatched!.fill).not.toBe(matched!.fill);
+    const neutral = layout.theme.colors.neutral[100];
+    expect(layout.features.map((f) => [f.id, f.fill === neutral])).toEqual([
+      ['06', false],
+      ['48', true],
+      ['36', true],
+    ]);
   });
 
   it('infers the projection from the topology when the spec omits it', () => {
@@ -377,22 +417,23 @@ describe('compileGeoMap', () => {
           ],
         },
       },
+      // No transform, so every position is absolute.
       arcs: [
-        // Region A: (0,0) -> (100,0) -> (100,50) -> (0,50) -> (0,0)
+        // Region A: a 100 x 50 rectangle at the origin.
         [
           [0, 0],
           [100, 0],
+          [100, 50],
           [0, 50],
-          [-100, 0],
-          [0, -50],
+          [0, 0],
         ],
-        // Region B: (100,0) -> (200,0) -> (200,50) -> (100,50) -> (100,0)
+        // Region B: the same rectangle to the right of A.
         [
           [100, 0],
+          [200, 0],
+          [200, 50],
+          [100, 50],
           [100, 0],
-          [0, 50],
-          [-100, 0],
-          [0, -50],
         ],
       ],
     };
@@ -413,13 +454,21 @@ describe('compileGeoMap', () => {
       DEFAULT_OPTIONS,
     );
 
-    expect(layout.features.length).toBe(2);
-    // Verify paths exist and geometry actually scaled (not just passthrough)
+    // The 200 x 50 source fits the 560 px wide map area at a uniform 2.8x scale, so the
+    // regions are 280 x 140 side by side, centered vertically in the map area.
+    const { width, height } = layout.mapSize;
+    expect(width).toBe(560);
+    const top = (height - 140) / 2;
+    const boxes = layout.features.map((f) => [f.id, f.bounds]);
+    expect(boxes).toEqual([
+      ['A', { x: 0, y: expect.closeTo(top, 6), width: 280, height: 140 }],
+      ['B', { x: 280, y: expect.closeTo(top, 6), width: 280, height: 140 }],
+    ]);
     for (const f of layout.features) {
-      expect(f.path).toMatch(/^M/);
-      // Extract coordinates from the path and verify they fit within layout area
-      const coords = f.path.match(/[-\d.]+/g)?.map(Number) ?? [];
-      expect(coords.length).toBeGreaterThan(0);
+      const coords = f.path.match(/[-\d.]+/g)!.map(Number);
+      expect(Math.min(...coords)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...coords.filter((_, i) => i % 2 === 0))).toBeLessThanOrEqual(width);
+      expect(Math.max(...coords.filter((_, i) => i % 2 === 1))).toBeLessThanOrEqual(height);
     }
   });
 
@@ -461,6 +510,7 @@ describe('compileGeoMap', () => {
     );
 
     const { mapSize } = layout;
+    expect(layout.features.map((f) => f.id)).toEqual(['06', '48', '36']);
     for (const f of layout.features) {
       expect(Number.isFinite(f.bounds.x)).toBe(true);
       expect(Number.isFinite(f.bounds.y)).toBe(true);
@@ -498,6 +548,8 @@ describe('compileGeoMap', () => {
 
     expect(layout.mapSize.width).toBeGreaterThan(0);
     expect(layout.mapSize.height).toBeGreaterThan(0);
+    // The projection fits the map area the layout reserves for geography.
+    expect(layout.mapSize).toEqual({ width: layout.area.width, height: layout.area.height });
   });
 
   it('resolves chrome (title, subtitle)', () => {
@@ -535,24 +587,41 @@ describe('compileGeoMap', () => {
     });
 
     it('accepts true, false, and a config object', () => {
-      for (const zoom of [true, false, {}, { maxZoom: 8 }, { maxZoom: 1, controls: false }]) {
-        // Zoom is reader interaction applied by the mount; compile output is unaffected.
-        expect(compileGeoMap(withZoom(zoom), DEFAULT_OPTIONS).features).toHaveLength(3);
+      // Zoom is reader interaction applied by the mount: compile output matches a map without
+      // zoom (a parity check) apart from the authored maxZoom it carries through.
+      const plain = compileGeoMap(withZoom(undefined), DEFAULT_OPTIONS);
+      const withoutMaxZoom = (layout: typeof plain) =>
+        JSON.stringify({ ...layout, maxZoom: undefined });
+      expect(plain.features).toHaveLength(3);
+      for (const [zoom, maxZoom] of [
+        [true, plain.maxZoom],
+        [false, plain.maxZoom],
+        [{}, plain.maxZoom],
+        [{ maxZoom: 8 }, 8],
+        [{ maxZoom: 1, controls: false }, 1],
+      ] as const) {
+        const layout = compileGeoMap(withZoom(zoom), DEFAULT_OPTIONS);
+        expect(withoutMaxZoom(layout)).toBe(withoutMaxZoom(plain));
+        expect(layout.maxZoom).toBe(maxZoom);
       }
     });
 
     it('rejects a non-boolean, non-object zoom', () => {
-      expect(() => compileGeoMap(withZoom('yes'), DEFAULT_OPTIONS)).toThrow(/geo\.zoom must be/);
+      expect(() => compileGeoMap(withZoom('yes'), DEFAULT_OPTIONS)).toThrow(
+        'Invalid spec:\n/geo/zoom: Spec error: geo.zoom must be a boolean or an object { maxZoom?, controls? }',
+      );
     });
 
     it('rejects maxZoom below 1 or non-numeric', () => {
-      expect(() => compileGeoMap(withZoom({ maxZoom: 0.5 }), DEFAULT_OPTIONS)).toThrow(/maxZoom/);
-      expect(() => compileGeoMap(withZoom({ maxZoom: '4' }), DEFAULT_OPTIONS)).toThrow(/maxZoom/);
+      const message =
+        'Invalid spec:\n/geo/zoom/maxZoom: Spec error: geo.zoom.maxZoom must be a number >= 1';
+      expect(() => compileGeoMap(withZoom({ maxZoom: 0.5 }), DEFAULT_OPTIONS)).toThrow(message);
+      expect(() => compileGeoMap(withZoom({ maxZoom: '4' }), DEFAULT_OPTIONS)).toThrow(message);
     });
 
     it('rejects a non-boolean controls flag', () => {
       expect(() => compileGeoMap(withZoom({ controls: 'no' }), DEFAULT_OPTIONS)).toThrow(
-        /controls/,
+        'Invalid spec:\n/geo/zoom/controls: Spec error: geo.zoom.controls must be a boolean',
       );
     });
   });
@@ -608,7 +677,7 @@ describe('map numeric observations', () => {
     -Infinity,
     'Infinity',
     'bad',
-  ])('renders %s as missing color data without changing the measured scale', (value) => {
+  ])('renders %o as missing color data without changing the measured scale', (value) => {
     const layout = compileGeoMap(
       {
         type: 'map',

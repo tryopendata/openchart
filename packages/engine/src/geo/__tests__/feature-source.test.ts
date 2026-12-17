@@ -323,10 +323,16 @@ function validationErrors(spec: GeoMapSpec) {
 
 describe('map boundary regressions', () => {
   it.each([
-    { type: 'FeatureCollection', features: 5 },
-    { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point' } }] },
-    { type: 'Topology', objects: { region: { type: 'Polygon', arcs: [[0]] } }, arcs: [] },
-  ])('rejects malformed $type input at the boundary', (source) => {
+    ['FeatureCollection with non-array features', { type: 'FeatureCollection', features: 5 }],
+    [
+      'FeatureCollection with a coordinate-less Point',
+      { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point' } }] },
+    ],
+    [
+      'Topology whose object is a bare Polygon',
+      { type: 'Topology', objects: { region: { type: 'Polygon', arcs: [[0]] } }, arcs: [] },
+    ],
+  ])('rejects a malformed %s at the boundary', (_, source) => {
     expect(validationErrors(mapSpec(source))).toEqual([
       { path: '/geo/features', code: 'INVALID_TYPE' },
     ]);
@@ -496,12 +502,13 @@ describe('boundary sources beyond the primary one', () => {
     compileGeoMap(spec, size).warnings.map((warning) => warning.code);
 
   it.each([
-    [{ features: { type: 'Banana' } }, '/geo/detailLayers/0/features'],
+    ['an unknown features type', { features: { type: 'Banana' } }, '/geo/detailLayers/0/features'],
     [
+      'GeoJSON with an objectKey',
       { features: collection(boxFeature(FRANCE)), objectKey: 'regions' },
       '/geo/detailLayers/0/objectKey',
     ],
-  ])('reports a bad detail layer source at its own path', (layer, path) => {
+  ])('reports a bad detail layer source (%s) at its own path', (_, layer, path) => {
     const spec = mapSpec(regionTopology([FRANCE]));
     const errors = validationErrors({
       ...spec,

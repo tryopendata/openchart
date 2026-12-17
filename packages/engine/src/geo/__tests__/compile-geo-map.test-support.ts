@@ -3,11 +3,13 @@
  */
 /**
  * Minimal valid TopoJSON with three US states (California 06, Texas 48, New York 36).
- * Arcs are delta-encoded as the TopoJSON specification requires: the first point is
- * absolute and later points are deltas.
+ * The identity transform marks the topology as quantized, so each arc is delta-encoded:
+ * the first point is absolute and later points are deltas. Without a transform, TopoJSON
+ * reads every position as absolute and each triangle would stretch past longitude 0.
  */
 export const MINI_TOPO = {
   type: 'Topology',
+  transform: { scale: [1, 1], translate: [0, 0] },
   objects: {
     states: {
       type: 'GeometryCollection',

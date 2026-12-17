@@ -27,21 +27,19 @@ import {
   viewport,
 } from './lines-legend.test-support';
 
-it.each(
-  [330, 360, 680].flatMap((width) =>
-    [12, 14].flatMap((font) =>
-      (['bottom', 'top', 'right', 'top-left'] as const).map((position) => ({
-        width,
-        font,
-        position,
-      })),
-    ),
-  ),
-)('places point and line color keys at $position ($width px, $font px)', ({
+type ColorKeyPosition = 'bottom' | 'top' | 'right' | 'top-left';
+const colorKeySweep = (position: ColorKeyPosition) =>
+  [330, 360, 680].flatMap((width) => [12, 14].map((font) => ({ width, font, position })));
+/** Both color keys at one position, with the line key stacked below the point key inside the chrome. */
+function stackedColorKeys({
   width,
   font,
   position,
-}) => {
+}: {
+  width: number;
+  font: number;
+  position: ColorKeyPosition;
+}) {
   const spec: GeoMapSpec = {
     ...stateMap,
     legend: { position },
@@ -58,21 +56,43 @@ it.each(
   expect(line.bounds.y).toBeGreaterThanOrEqual(bottom(point.bounds));
   expect(line.bounds.y).toBeGreaterThanOrEqual(layout.chrome.topHeight);
   expect(bottom(line.bounds)).toBeLessThanOrEqual(layout.height - layout.chrome.bottomHeight);
-  if (position === 'right') {
-    expect(point.bounds.x).toBeGreaterThan(right(layout.area));
-    expect(line.bounds.x).toBe(point.bounds.x);
-  } else if (position === 'top-left') {
-    expect(line.bounds.x).toBeGreaterThan(layout.area.x);
-    expect(bottom(line.bounds)).toBeLessThanOrEqual(bottom(layout.area));
-  } else {
-    expect(overlaps(point.bounds, layout.area)).toBe(false);
-    expect(overlaps(line.bounds, layout.area)).toBe(false);
-    if (position === 'bottom') {
-      const withoutLines = compileGeoMap({ ...spec, lines: undefined }, opts);
-      expect(withoutLines.area.height - layout.area.height).toBe(line.bounds.height + 8);
-      expect(line.bounds.y - bottom(point.bounds)).toBe(8);
-    }
-  }
+  return { spec, opts, layout, point, line };
+}
+
+it.each(
+  colorKeySweep('bottom'),
+)('places point and line color keys at $position ($width px, $font px)', (row) => {
+  const { spec, opts, layout, point, line } = stackedColorKeys(row);
+  expect(overlaps(point.bounds, layout.area)).toBe(false);
+  expect(overlaps(line.bounds, layout.area)).toBe(false);
+  // The line key adds its own row, 8px below the point key, to the reserved band.
+  const withoutLines = compileGeoMap({ ...spec, lines: undefined }, opts);
+  expect(withoutLines.area.height - layout.area.height).toBe(line.bounds.height + 8);
+  expect(line.bounds.y - bottom(point.bounds)).toBe(8);
+});
+
+it.each(
+  colorKeySweep('top'),
+)('places point and line color keys at $position ($width px, $font px)', (row) => {
+  const { layout, point, line } = stackedColorKeys(row);
+  expect(overlaps(point.bounds, layout.area)).toBe(false);
+  expect(overlaps(line.bounds, layout.area)).toBe(false);
+});
+
+it.each(
+  colorKeySweep('right'),
+)('places point and line color keys at $position ($width px, $font px)', (row) => {
+  const { layout, point, line } = stackedColorKeys(row);
+  expect(point.bounds.x).toBeGreaterThan(right(layout.area));
+  expect(line.bounds.x).toBe(point.bounds.x);
+});
+
+it.each(
+  colorKeySweep('top-left'),
+)('places point and line color keys at $position ($width px, $font px)', (row) => {
+  const { layout, line } = stackedColorKeys(row);
+  expect(line.bounds.x).toBeGreaterThan(layout.area.x);
+  expect(bottom(line.bounds)).toBeLessThanOrEqual(bottom(layout.area));
 });
 
 it('moves the width key to the gutter when small islands occupy all four corners', () => {
@@ -184,12 +204,8 @@ const diagonalRoute: GeoMapLinesLayer = {
   ],
 };
 
-it.each(
-  overlaySweep,
-)('places the Washington–Florida width key at $width px with $axisTick px text', ({
-  width,
-  axisTick,
-}) => {
+/** The diagonal route with and without its width key, at one sweep width and text size. */
+function diagonalKey({ width, axisTick }: { width: number; axisTick: number }) {
   const spec = {
     ...stateMap,
     lines: diagonalRoute,
@@ -202,16 +218,28 @@ it.each(
     options,
   );
   expect(layout.lineMarks.map(({ data }) => data)).toEqual([diagonalRoute.data[0]]);
-  if (width === 360 && axisTick === 14) {
-    // The taller key reaches Maine in the only corner clear at 12px.
-    const key = layout.lineSizeLegend!;
-    expect(key.position).toBe('right');
-    expect(key.bounds.x).toBe(right(layout.area) + 16);
-    expect(right(key.bounds)).toBe(right(withoutKey.area));
-    return;
-  }
+  return { layout, withoutKey };
+}
+
+// At 360px the 14px key is too tall for the only clear corner, so it alone moves to the gutter.
+const gutterRow = { width: 360, axisTick: 14 };
+it.each(
+  overlaySweep.filter(({ width, axisTick }) => width !== 360 || axisTick !== 14),
+)('places the Washington–Florida width key at $width px with $axisTick px text', (row) => {
+  const { layout, withoutKey } = diagonalKey(row);
   expect(layout.area).toEqual(withoutKey.area);
   expect(layout.lineSizeLegend?.position).toBe('bottom-right');
+});
+
+it.each([
+  gutterRow,
+])('places the Washington–Florida width key at $width px with $axisTick px text', (row) => {
+  // The taller key reaches Maine in the only corner clear at 12px.
+  const { layout, withoutKey } = diagonalKey(row);
+  const key = layout.lineSizeLegend!;
+  expect(key.position).toBe('right');
+  expect(key.bounds.x).toBe(right(layout.area) + 16);
+  expect(right(key.bounds)).toBe(right(withoutKey.area));
 });
 
 it('keeps the width key and area steady as points play back over the diagonal arc', () => {

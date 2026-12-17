@@ -27,11 +27,22 @@ import {
   viewport,
 } from './lines-legend.test-support';
 
+// Phones move both keys to the top band, 8px apart and 8px above the map; wider maps keep
+// them in the bottom-right corner, 16px apart and flush with the map's bottom edge.
+const rampKeys = [
+  { width: 330, position: 'top', stackGap: 8, edgeGap: 8 },
+  { width: 360, position: 'top', stackGap: 8, edgeGap: 8 },
+  { width: 680, position: 'bottom-right', stackGap: 16, edgeGap: 0 },
+  { width: 1100, position: 'bottom-right', stackGap: 16, edgeGap: 0 },
+] as const;
 it.each(
-  [330, 360, 680, 1100].flatMap((width) => [12, 14].map((font) => ({ width, font }))),
+  rampKeys.flatMap((row) => [12, 14].map((font) => ({ ...row, font }))),
 )('keeps a continuous ramp below the point key at $width px with $font px text', ({
   width,
   font,
+  position,
+  stackGap,
+  edgeGap,
 }) => {
   const layout = compileGeoMap(
     {
@@ -62,28 +73,29 @@ it.each(
   );
   const point = layout.pointCategoricalLegend!;
   const line = layout.lineContinuousLegend!;
-  const position = width >= 680 ? 'bottom-right' : 'top';
   expect([point.position, line.position, line.mode]).toEqual([position, position, 'gradient']);
-  expect([line.bounds.x, line.bounds.y]).toEqual([
-    point.bounds.x,
-    bottom(point.bounds) + (position === 'top' ? 8 : 16),
-  ]);
-  if (position === 'top') expect(bottom(line.bounds)).toBeLessThan(layout.area.y);
-  else expect(bottom(line.bounds)).toBe(bottom(layout.area));
+  expect([line.bounds.x, line.bounds.y]).toEqual([point.bounds.x, bottom(point.bounds) + stackGap]);
+  const edge = {
+    top: layout.area.y - bottom(line.bounds),
+    'bottom-right': bottom(layout.area) - bottom(line.bounds),
+  };
+  expect(edge[position]).toBe(edgeGap);
   expect(right(line.bar)).toBe(right(line.bounds));
-  expect(
-    line.ticks.map(({ x }) => x).every((x) => x >= line.bounds.x && x <= right(line.bounds)),
-  ).toBe(true);
+  expect(line.ticks).toHaveLength(4);
+  for (const { x } of line.ticks) {
+    expect(x).toBeGreaterThanOrEqual(line.bounds.x);
+    expect(x).toBeLessThanOrEqual(right(line.bounds));
+  }
 });
 
 it.each(
   [330, 360, 680].flatMap((width) =>
     [12, 14].flatMap((font) => [
-      { placement: 'clear corner', height: 10, position: 'bottom-right', width, font },
+      { placement: 'clear corner', height: 10, position: 'bottom-right' as const, width, font },
       {
         placement: 'covered corners',
         height: 28800 / (width - (width < 400 ? 60 : 80)),
-        position: 'right',
+        position: 'right' as const,
         width,
         font,
       },
@@ -125,8 +137,12 @@ it.each(
     ),
   ];
   expect(obstacles.filter((box) => overlaps(union, inSvg(layout, box)))).toEqual([]);
-  if (position === 'right') expect(union.x).toBeGreaterThan(right(layout.area));
-  else expect(bottom(union)).toBeLessThan(bottom(layout.area));
+  // A gutter key starts past the map's right edge; a corner key ends above its bottom edge.
+  const clearance = {
+    right: union.x - right(layout.area),
+    'bottom-right': bottom(layout.area) - bottom(union),
+  };
+  expect(clearance[position]).toBeGreaterThan(0);
 });
 
 it('keeps the floating color panels clear of zoom controls', () => {

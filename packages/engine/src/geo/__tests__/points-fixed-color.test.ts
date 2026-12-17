@@ -58,7 +58,8 @@ describe('points.color: { value } paints every point one color (#195)', () => {
     const tooltipLabels = [...layout.tooltipDescriptors.values()].flatMap((tooltip) =>
       tooltip.fields.map((field) => field.label),
     );
-    expect(tooltipLabels).not.toContain('color');
+    // Only the authored tooltip fields: a constant color says nothing about either point.
+    expect(tooltipLabels).toEqual(['city', 'pop', 'city', 'pop']);
     const records = buildGeoReaderIndex(spec as never, layout).records.filter(
       (record) => record.observation.entity.kind === 'point',
     );

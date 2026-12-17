@@ -21,16 +21,25 @@ describe('map side legend composition', () => {
       color: { field: 'value', type: 'quantitative' },
     },
   };
-  it.each(['redBlue', 'brownTeal'])('accepts a quantitative diverging map palette %s', (scheme) => {
-    expect(() =>
-      compileGeoMap(
-        {
-          ...spec,
-          encoding: { ...spec.encoding, color: { ...spec.encoding.color, scale: { scheme } } },
-        },
-        DEFAULT_OPTIONS,
-      ),
-    ).not.toThrow();
+  // The low and high ends of the ColorBrewer RdBu and BrBG ramps.
+  it.each([
+    ['redBlue', '#b2182b', '#2166ac'],
+    ['brownTeal', '#8c510a', '#01665e'],
+  ])('accepts a quantitative diverging map palette %s', (scheme, low, high) => {
+    const layout = compileGeoMap(
+      {
+        ...spec,
+        encoding: { ...spec.encoding, color: { ...spec.encoding.color, scale: { scheme } } },
+      },
+      DEFAULT_OPTIONS,
+    );
+    const bins = layout.continuousLegend!.bins.map((bin) => bin.color);
+    expect([bins[0], bins[bins.length - 1]]).toEqual([low, high]);
+    expect(layout.features.map((f) => [f.id, f.fill])).toEqual([
+      ['06', low],
+      ['48', high],
+      ['36', layout.continuousLegend!.noData!.fill],
+    ]);
   });
   it('rejects a categorical palette for quantitative map color', () => {
     expect(() =>
@@ -44,7 +53,9 @@ describe('map side legend composition', () => {
         },
         DEFAULT_OPTIONS,
       ),
-    ).toThrow('not a supported map palette');
+    ).toThrow(
+      'Invalid spec:\n/encoding/color/scale/scheme: Spec error: encoding.color.scale.scheme "categorical" is not a supported map palette',
+    );
   });
   it.each(['right', 'bottom-right'])('honors an authored %s key outside geography', (position) => {
     const layout = compileGeoMap({ ...spec, legend: { position } }, { width: 1024, height: 400 });
@@ -58,42 +69,46 @@ describe('map side legend composition', () => {
     expect(layout.features.find((f) => f.id === '06')?.noData).not.toBe(true);
     expect(layout.features.find((f) => f.id === '36')?.noData).toBe(true);
   });
+  // The hatch must stand out from the class a missing value would most likely be mistaken
+  // for: the lowest class of a sequential ramp and the neutral middle class of a diverging one.
+  const light = 'rgba(0,0,0,0.14)';
+  const dark = 'rgba(255,255,255,0.18)';
   it.each([
-    false,
-    true,
-  ])('keeps the explicit G8 hatch candidate distinct from low and midpoint classes (dark=%s)', (darkMode) => {
-    for (const scheme of ['blue', 'redBlue']) {
-      const layout = compileGeoMap(
-        {
-          ...spec,
-          theme: {
-            colors: {
-              mapNoDataFill: { light: '#f5f5f5', dark: '#252525' },
-              mapNoDataHatch: { light: '#707070', dark: '#aaaaaa' },
-              mapInteriorBorder: { light: 'rgba(0,0,0,0.14)', dark: 'rgba(255,255,255,0.18)' },
-            },
-          },
-          encoding: {
-            ...spec.encoding,
-            color: { ...spec.encoding.color, scale: { scheme, domain: [-20, 20] } },
+    { scheme: 'blue', darkMode: false, classes: 4, compared: 0, interior: light },
+    { scheme: 'blue', darkMode: true, classes: 4, compared: 0, interior: dark },
+    { scheme: 'redBlue', darkMode: false, classes: 5, compared: 2, interior: light },
+    { scheme: 'redBlue', darkMode: true, classes: 5, compared: 2, interior: dark },
+  ])('keeps the explicit G8 hatch candidate distinct from $scheme class $compared (dark=$darkMode)', ({
+    scheme,
+    darkMode,
+    classes,
+    compared,
+    interior,
+  }) => {
+    const layout = compileGeoMap(
+      {
+        ...spec,
+        theme: {
+          colors: {
+            mapNoDataFill: { light: '#f5f5f5', dark: '#252525' },
+            mapNoDataHatch: { light: '#707070', dark: '#aaaaaa' },
+            mapInteriorBorder: { light, dark },
           },
         },
-        { ...DEFAULT_OPTIONS, darkMode },
-      );
-      const pattern = layout.features.find((feature) => feature.noData)!.pattern!;
-      // The renderer paints hatch strokes at 0.55 opacity over the authored base.
-      const visibleHatch = interpolateRgb(pattern.base, pattern.line)(0.55);
-      const bins = layout.continuousLegend!.bins;
-      if (scheme === 'blue')
-        expect(contrastRatio(visibleHatch, bins[0].color)).toBeGreaterThanOrEqual(1.5);
-      if (scheme === 'redBlue')
-        expect(
-          contrastRatio(visibleHatch, bins[Math.floor(bins.length / 2)].color),
-        ).toBeGreaterThanOrEqual(1.5);
-      expect(layout.borders.interiorStroke).toBe(
-        darkMode ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.14)',
-      );
-    }
+        encoding: {
+          ...spec.encoding,
+          color: { ...spec.encoding.color, scale: { scheme, domain: [-20, 20] } },
+        },
+      },
+      { ...DEFAULT_OPTIONS, darkMode },
+    );
+    const pattern = layout.features.find((feature) => feature.noData)!.pattern!;
+    // The renderer paints hatch strokes at 0.55 opacity over the authored base.
+    const visibleHatch = interpolateRgb(pattern.base, pattern.line)(0.55);
+    const bins = layout.continuousLegend!.bins;
+    expect(bins).toHaveLength(classes);
+    expect(contrastRatio(visibleHatch, bins[compared].color)).toBeGreaterThanOrEqual(1.5);
+    expect(layout.borders.interiorStroke).toBe(interior);
   });
   it('keys a threshold boundary by the same inclusive interval as its fill', () => {
     const layout = compileGeoMap(
@@ -147,18 +162,15 @@ describe('map side legend composition', () => {
       layout.pointCategoricalLegend!,
       layout.pointSizeLegend!,
     ];
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
+    const bottom = ({ bounds }: (typeof keys)[number]) => bounds.y + bounds.height;
+    for (const key of keys) {
       expect(key.position).toBe(position);
       expect(key.bounds.x).toBeGreaterThanOrEqual(layout.area.x + layout.area.width);
-      expect(key.bounds.y + key.bounds.height).toBeLessThanOrEqual(
-        layout.area.y + layout.area.height,
-      );
-      if (i)
-        expect(key.bounds.y).toBeGreaterThanOrEqual(
-          keys[i - 1].bounds.y + keys[i - 1].bounds.height,
-        );
+      expect(bottom(key)).toBeLessThanOrEqual(layout.area.y + layout.area.height);
     }
+    // The region key, then the point color key, then the size key, each below the last.
+    expect(keys[1].bounds.y).toBeGreaterThanOrEqual(bottom(keys[0]));
+    expect(keys[2].bounds.y).toBeGreaterThanOrEqual(bottom(keys[1]));
   });
   it('keeps projection and coverage identical when only side alignment changes', () => {
     const right = compileGeoMap(
@@ -383,12 +395,17 @@ describe('measured map size key', () => {
   });
 });
 
+// A right-side key lists its classes as range entries; the other positions draw a ramp with ticks.
 it.each([
-  'top-left',
-  'right',
-  'top',
-  'bottom',
-] as const)('contains point continuous captions in complete key bounds (%s)', (position) => {
+  { position: 'top-left', ticks: 4, ranges: 0 },
+  { position: 'right', ticks: 0, ranges: 5 },
+  { position: 'top', ticks: 4, ranges: 0 },
+  { position: 'bottom', ticks: 4, ranges: 0 },
+] as const)('contains point continuous captions in complete key bounds ($position)', ({
+  position,
+  ticks,
+  ranges,
+}) => {
   const title = 'A very long quantitative measure title';
   const layout = compileGeoMap(
     {
@@ -416,7 +433,20 @@ it.each([
     },
   );
   const key = layout.pointContinuousLegend!;
-  for (const row of key.textRows ?? []) {
+  expect(key.textRows!.map((row) => row.text).join(' ')).toContain(title);
+  expect(key.ticks).toHaveLength(ticks);
+  expect(key.rangeEntries ?? []).toHaveLength(ranges);
+  for (const entry of key.rangeEntries ?? []) {
+    expect(entry.bounds.x).toBeGreaterThanOrEqual(key.bounds.x);
+    expect(entry.bounds.x + entry.bounds.width).toBeLessThanOrEqual(
+      key.bounds.x + key.bounds.width,
+    );
+    expect(entry.bounds.y).toBeGreaterThanOrEqual(key.bounds.y);
+    expect(entry.bounds.y + entry.bounds.height).toBeLessThanOrEqual(
+      key.bounds.y + key.bounds.height,
+    );
+  }
+  for (const row of key.textRows!) {
     expect(row.x + row.text.length * row.style.fontSize * 0.6).toBeLessThanOrEqual(
       key.bounds.x + key.bounds.width,
     );
@@ -428,7 +458,8 @@ it.each([
     expect(left).toBeGreaterThanOrEqual(key.bounds.x);
     expect(left + width).toBeLessThanOrEqual(key.bounds.x + key.bounds.width);
   }
-  if (position === 'top-left') {
+  // The size key never covers the color key, wherever the keys go.
+  {
     const size = layout.pointSizeLegend!.bounds;
     const overlap =
       Math.max(

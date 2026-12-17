@@ -145,13 +145,15 @@ describe('continuous map color key', () => {
       [0.5, expectedRampColor(0.5)],
       [1, expectedRampColor(1)],
     ]);
-    expect([ticks[0]?.value, ticks.at(-1)?.value]).toEqual([1, 1000]);
-    expect(ticks.slice(1, -1).length).toBeGreaterThan(0);
+    expect(ticks.map(({ value }) => value)).toEqual([1, 10, 100, 1000]);
     expect(bar.width).toBeGreaterThan(bar.height);
-    if (position === 'right') {
-      expect(bar.width).toBeCloseTo(bounds.width, 6);
-      expect(bar.x).toBeGreaterThanOrEqual(layout.area.x + layout.area.width);
-    }
+    expect(bar.width).toBeCloseTo(bounds.width, 6);
+    // The key sits clear of the map on its own side.
+    const clearance = {
+      top: layout.area.y - (bounds.y + bounds.height),
+      right: bar.x - (layout.area.x + layout.area.width),
+    };
+    expect(clearance[position]).toBeGreaterThanOrEqual(0);
     for (const { x, value } of ticks)
       expect(x).toBeCloseTo(bar.x + (Math.log10(value) / 3) * bar.width, 6);
   });
@@ -298,13 +300,22 @@ describe.each(['features', 'points'])('quantitative scale validation for %s', (l
   it.each(invalidScales)('rejects $name with one error at its scale path', ({
     scale,
     value,
-    log,
-    ends,
+    rule,
   }) => {
     const errors = errorsFor(scale, value);
     const channel = layer === 'features' ? '/encoding/color' : '/points/color';
-    expect(errors.map(({ path }) => path)).toEqual([`${channel}/scale${ends ? '' : '/type'}`]);
-    if (log) expect(errors[0].message).toContain(layer === 'features' ? 'rate' : 'volume');
+    const field = layer === 'features' ? 'rate' : 'volume';
+    const expected = {
+      log: {
+        path: `${channel}/scale/type`,
+        message: `Log color scale for "${field}" requires positive values and bounds.`,
+      },
+      ends: {
+        path: `${channel}/scale`,
+        message: `domainMin (${scale.domainMin}) must be below domainMax (${scale.domainMax}) for "${field}".`,
+      },
+    };
+    expect(errors.map(({ path, message }) => ({ path, message }))).toEqual([expected[rule]]);
   });
 
   it.each(['linear', 'log', 'sqrt', 'pow'])('accepts a %s ramp over positive data', (type) => {

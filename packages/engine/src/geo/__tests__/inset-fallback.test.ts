@@ -71,41 +71,47 @@ describe('map insets on short charts (#184)', () => {
     expect(diagnostics.filter((d) => d.code.startsWith('GEO_INSET_'))).toEqual([]);
   });
 
+  // The 120px inset fits on the two tallest frames; every shorter frame drops it whole.
+  // Scaling an inset down instead is covered in views-compile.
+  const outcomes = {
+    kept: {
+      views: ['root', 'pr'],
+      insetWidths: [120],
+      warnings: [],
+      diagnostics: [],
+    },
+    dropped: {
+      views: ['root'],
+      insetWidths: [],
+      warnings: [
+        expect.objectContaining({
+          code: 'GEO_INSET_DROPPED',
+          context: { id: 'pr', featureIds: ['72'], pointRows: 0 },
+        }),
+      ],
+      diagnostics: [expect.objectContaining({ code: 'GEO_INSET_DROPPED', path: '/geo/insets/0' })],
+    },
+  };
   for (const title of [undefined, 'Where the money went']) {
-    for (const [width, height] of [
-      [640, 420],
-      [640, 360],
-      [375, 400],
-      [375, 300],
-      [320, 260],
-    ]) {
+    for (const [width, height, outcome] of [
+      [640, 420, 'kept'],
+      [640, 360, 'dropped'],
+      [375, 400, 'kept'],
+      [375, 300, 'dropped'],
+      [320, 260, 'dropped'],
+    ] as const) {
       it(`compiles at ${width}x${height}${title ? ' with a title' : ''}`, () => {
         const { layout, diagnostics } = compile(puertoRicoSpec({ title }), width, height);
-        expect(layout.views?.[0].viewId).toBe('root');
+        const expected = outcomes[outcome];
+        expect(layout.views?.map((view) => view.viewId)).toEqual(expected.views);
+        expect(layout.views!.slice(1).map((view) => view.frame.width)).toEqual(
+          expected.insetWidths,
+        );
         expectInsetsInsideFrame(layout);
-        const inset = layout.views!.find((view) => view.viewId === 'pr');
-        const warnings = insetWarnings(layout);
-        if (!inset) {
-          expect(warnings).toEqual([
-            expect.objectContaining({
-              code: 'GEO_INSET_DROPPED',
-              context: { id: 'pr', featureIds: ['72'], pointRows: 0 },
-            }),
-          ]);
-          expect(diagnostics).toContainEqual(
-            expect.objectContaining({ code: 'GEO_INSET_DROPPED', path: '/geo/insets/0' }),
-          );
-        } else if (inset.frame.width < 120) {
-          expect(warnings).toEqual([
-            expect.objectContaining({
-              code: 'GEO_INSET_SCALED',
-              context: { id: 'pr', authoredWidth: 120, width: inset.frame.width },
-            }),
-          ]);
-          expect(inset.frame.width).toBeGreaterThanOrEqual(32);
-        } else {
-          expect(warnings).toEqual([]);
-        }
+        expect(insetWarnings(layout)).toEqual(expected.warnings);
+        expect(diagnostics.filter((d) => d.code.startsWith('GEO_INSET_'))).toEqual(
+          expected.diagnostics,
+        );
         // Puerto Rico is never drawn on the main map, dropped or not.
         expect(layout.views![0].features.map((mark) => mark.id)).not.toContain('72');
       });
@@ -189,6 +195,8 @@ describe('map insets on short charts (#184)', () => {
   it('still rejects an inset that is invalid at any size', () => {
     const spec = puertoRicoSpec();
     spec.geo.insets![0].placement = 'top-left' as 'bottom-left';
-    expect(() => compileGeoMap(spec, { width: 640, height: 420 })).toThrow(/placement/);
+    expect(() => compileGeoMap(spec, { width: 640, height: 420 })).toThrow(
+      'Invalid spec:\n/geo/insets/0/placement: Inset placement must be bottom-left or bottom-right.',
+    );
   });
 });
