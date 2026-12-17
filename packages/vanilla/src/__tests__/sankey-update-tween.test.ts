@@ -6,10 +6,11 @@
  */
 
 import type { AnimationSpec, SankeySpec } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { type FrameClock, installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { createSankey, type SankeyInstance } from '../sankey-mount';
+import { stubReducedMotion } from './motion.test-support';
 
 const MOTION: AnimationSpec = { enter: false, update: { duration: 400 } };
 
@@ -59,15 +60,6 @@ const num = (el: Element, attr: string) => Number(el.getAttribute(attr));
 /** Gradient ids differ between renders; normalize them for comparison. */
 const markup = (c: HTMLElement) =>
   c.querySelector('svg')!.outerHTML.replace(/oc-sg-[\w-]+?-\d+/g, 'ID');
-
-function stubReducedMotion(): void {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(prefers-reduced-motion: reduce)',
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
 
 beforeEach(() => {
   clock = installFrameClock();
