@@ -335,3 +335,15 @@ test('flags component namespaces whose use in markup or another script cannot be
     ],
   });
 });
+
+test('resolves a namespace member inside JSX in a JavaScript module', async (t) => {
+  const dir = await project(t, {
+    'App.js': [`import * as oc from '${CORE}';`, 'export const App = () => <div>{oc.AXIS_TITLE_GAP}</div>;'].join('\n'),
+  });
+  assert.deepEqual(await auditRows(dir), {
+    code: 1,
+    scanned: 1,
+    findings: [`App.js 2 namespace ${CORE} AXIS_TITLE_GAP AXIS_TITLE_GAP false`],
+    review: [],
+  });
+});

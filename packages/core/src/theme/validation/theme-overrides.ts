@@ -36,7 +36,7 @@ const text = /* @__PURE__ */ leaf(
 );
 
 function number(bounds: Bounds, hint: string): Check {
-  return leaf((value) => numberProblem(value, bounds), hint);
+  return leaf((value) => numberProblem(value, bounds), hint, 'number');
 }
 
 function oneOf(...options: string[]): Check {
@@ -66,11 +66,7 @@ function atomic(check: Check): Check {
 function tokenValueCheck(): Check {
   const color = leaf(authoredColorProblem, COLOR_HINT);
   const pair = atomic(record({ light: color, dark: color }, ['light', 'dark']));
-  const neither = leaf(
-    () => 'must be a color string or a { light, dark } pair',
-    COLOR_HINT,
-    'INVALID_TYPE',
-  );
+  const neither = leaf(() => 'must be a color string or a { light, dark } pair', COLOR_HINT);
   return (value, at, context) => {
     if (typeof value === 'string') return color(value, at, context);
     return isRecord(value) ? pair(value, at, context) : neither(value, at, context);

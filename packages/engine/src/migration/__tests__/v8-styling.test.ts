@@ -31,7 +31,7 @@ const columns = {
   data: rows,
   encoding: {
     x: { field: 'name', type: 'nominal' },
-    y: { field: 'value', type: 'quantitative' },
+    y: { field: 'value', type: 'quantitative', scale: { domain: [0, 60] } },
   },
 } as unknown as ChartSpec;
 

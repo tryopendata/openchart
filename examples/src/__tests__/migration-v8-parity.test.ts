@@ -30,8 +30,8 @@
  * Integrated v10 design changes that no authored field can undo (value label
  * ink, qualifying series strokes, sankey ribbon contrast, tile maps, measured
  * category ticks) are exact pairs in migration-v8-design-changes.ts. They
- * supersede older approvals on the same path, and each table's rule is also
- * checked independently of its pairs.
+ * supersede older approvals on the same path. Separate checks cover stroke
+ * contrast, Sankey links, value ink and grouped labels.
  *
  * PARITY_REPORT=1 prints a summary table; PARITY_DUMP=<file> also writes every
  * fixture's v8/v9 signatures and deltas as JSON for investigation.

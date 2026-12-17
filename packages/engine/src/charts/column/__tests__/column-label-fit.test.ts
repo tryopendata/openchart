@@ -122,3 +122,18 @@ it('keeps negative changes below their marks and out of the axis when promoting'
     expect(marks[0].label!.y).toBeCloseTo(marks[0].y + marks[0].height + 8 + size * 0.8);
   }
 });
+
+it('checks space above the tallest column from the plot edge below the title', () => {
+  for (const maximum of [353, 400]) {
+    const spec = {
+      ...columns,
+      chrome: { title: 'Monthly change in jobs' },
+      data: columns.data.map((row, i) => (i ? row : { ...row, jobs: maximum })),
+    };
+    const layout = compileChart(spec, { width: 680, height: 420, measureText });
+    const marks = layout.marks as RectMark[];
+    expect(marks.map((m) => [m.label?.text, m.label?.style.fontSize, m.label?.visible])).toEqual(
+      spec.data.map((row) => [String(row.jobs), maximum === 400 ? 10 : 13, true]),
+    );
+  }
+});

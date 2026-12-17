@@ -346,6 +346,7 @@ Own the engine mark and specialized family paint paths in your files. Read /priv
 
 ### Phase 10: Promote defaults and verify the upgrade
 Scaffold: a13d02afda23ec9ffa231318347d18dcb8f9a7a3
+Tag: openchart-v10-phase-10
 
 Depends on: phase 9
 Demo: node scripts/verification/live/check-publication.mjs and bun run test:packed-browser
@@ -674,4 +675,16 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10. Accepted 150 Darwin screenshot changes after reviewing the original comparisons and all 27 subsequent corrections. Ten controls were unchanged. The grouped-value parity checks cover 527 exact changes in four saved layouts. Very dense groups can still omit values to avoid labeling the wrong series. The packed OpenStudio example now checks 465px for 13px ticks and the v9 467px at 12px. Substituting 13px for the compatibility case failed the gate. The independent budget review confirmed all 14 limits, the single color parser and the extra 0.2 KiB of shared tokens and 293 bytes of Sankey subtitle handling. Site build and 1,036 build checks passed. All six staged packages upgraded together and both saved SVGs matched byte for byte after rollback.
 
+- Phase 10. Tagged 3ad1544b. All ten root checks passed with 17,402 unit passes, three expected failures, 16 skips, 325 script checks and nine static checks. All 160 screenshots matched in the 1,031 browser passes, with 23 skips. Both performance cases, the installed browser demo and the publication check passed. The site had 3,181 unit and 1,036 build passes.
+- Final review, engine. Reproduced the top-of-domain column using the figure origin and the facet value column dropping font arguments. Both tests failed before the fixes. Reserve the full tabular width and compare against the plot edge. The migration example now gives 42 units of data a 60-unit scale so the two type sizes remain distinguishable. Only the six long-category column captures changed among the 294 frozen cases. All seven values and categories remained visible at all three widths in both modes. Corrected the description of the migration rule checks.
+- Final review, contracts. Removed the unused compileKind wrapper. Test the seven real compilers and the tile map expansion. Correct wrong-type diagnostics for primitive theme leaves, retaining INVALID_VALUE for an out-of-range number. The typed fixture now agrees with the authored grammar.
+- Final review, adapters. The first handled invalid React mount could set state forever. Remember its content across renders until the spec changes. All eleven initial refusal tests failed before this fix. The graph adapters now compare the dimensions the engine will actually render across the 2,000-node cap. The import audit recognizes namespace members in JSX in JavaScript files. The old audit returned only an opaque namespace use.
+- Final review, vanilla. Documented omitted and empty appearance updates and refused draft comparisons. Deferred consolidation of diagnostic delivery across the five rendering lifecycles. The existing direct text comparison tests cover fallback wording in the adapters. A shared formatter export would extend the public API solely for adapter wiring.
+- The parallel testing work arrived through ea7d542e. Keep it intact and run the final checks on the combined checkout. Its shared token changes kept all entries within the phase 10 limits, including the React first-rejection fix.
+
 ## Follow-ups
+
+- If a consumer destroys a mount from a warning handler, the same synchronous batch can still deliver later diagnostics. Stop delivery consistently across the chart, table, flow, graph and map paths before unifying their transaction helpers.
+- Split the annotation and chrome field checks out of compiler/validation/collect.ts, and complete internal validation helper documentation.
+- Share the diagnostic fallback formatter through an internal adapter entry when a stable internal path exists. Retain the public warning text and avoid adding a package root export for this.
+- Extend migration checks beyond exact pairs where sufficient geometry is available. In particular, compare the ink of each migrated label with the fill or background at its actual location.

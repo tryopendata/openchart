@@ -34,9 +34,6 @@ export interface SpecKind<Authored, Normalized> {
   readonly normalize: (spec: Authored, warnings: string[]) => Normalized;
 }
 
-/** Rewrites checked authored input into the form the kind's validator reads. */
-export type ExpandAuthored = (authored: Record<string, unknown>) => Record<string, unknown>;
-
 /**
  * Check the input before sugar can report errors for a different kind.
  * @throws {Error} "Invalid spec" when the input is not an object, or `wrongTypeMessage`
@@ -112,19 +109,4 @@ export function normalizeCheckedKind<Authored, Normalized>(
   warnAboutAnnotationIds(spec.annotations, warnings);
   // The discriminator and the kind's validator establish the authored type.
   return { spec: kind.normalize(spec as Authored, warnings), warnings };
-}
-
-/**
- * Validate and normalize raw input of one known kind. `expand` runs after the
- * structural check, so sugar it rewrites is still checked where it was authored.
- * @throws {Error} What `assertAuthoredKind` and `normalizeCheckedKind` throw.
- */
-export function compileKind<Authored, Normalized>(
-  spec: unknown,
-  kind: SpecKind<Authored, Normalized>,
-  wrongTypeMessage: string,
-  expand?: ExpandAuthored,
-): { spec: Normalized; warnings: string[] } {
-  assertAuthoredKind(spec, kind, wrongTypeMessage);
-  return normalizeCheckedKind(expand ? expand(spec) : spec, kind);
 }

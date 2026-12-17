@@ -425,7 +425,7 @@ describe('authored themes', () => {
     };
     const errors = validateSpec(spec).errors.filter(({ path }) => path.includes('/theme'));
     expect(errors).toEqual([
-      expect.objectContaining({ code: 'INVALID_VALUE', path: '/layer/1/theme/fonts/sizes/title' }),
+      expect.objectContaining({ code: 'INVALID_TYPE', path: '/layer/1/theme/fonts/sizes/title' }),
     ]);
     expect(() => compileLayer(as(spec), VIEWPORT)).toThrow('/layer/1/theme/fonts/sizes/title');
   });

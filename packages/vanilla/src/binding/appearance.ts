@@ -21,7 +21,11 @@ function checkedAppearance({ theme, darkMode }: AppearanceOptions) {
   return { theme: composeMountTheme(undefined, theme), darkMode };
 }
 
-/** Remember a refused Visualization switch across framework renders and in-place edits. */
+/**
+ * Snapshot a refused Visualization switch across framework renders and in-place edits.
+ * @returns Separate spec and appearance comparisons so a theme change can restyle
+ * the accepted view without retrying an unchanged, rejected spec.
+ */
 export function captureMountDraft(spec: unknown, appearance: AppearanceOptions) {
   const saved = snapshotPlainData(spec);
   const look = checkedAppearance(appearance);

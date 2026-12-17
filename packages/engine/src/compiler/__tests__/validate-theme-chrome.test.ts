@@ -137,7 +137,7 @@ describe('malformed theme chrome values', () => {
       validateSpec({ ...chart, theme: { chrome: { source: { [field]: 42 } } } }).errors,
     ).toEqual([
       {
-        code: 'INVALID_VALUE',
+        code: 'INVALID_TYPE',
         path: `/theme/chrome/source/${field}`,
         message: `theme.chrome.source.${field} must be a string.`,
         suggestion: `Use a string for ${field}, or omit it.`,

@@ -216,7 +216,7 @@ function followNamespaces(audit, node) {
 
 /** Audits one parsed script and returns its findings and the uses that need review. */
 export function auditScript(code, file, lineOffset) {
-  const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const kind = /\.(?:[cm]?jsx?|tsx)$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, kind);
   const audit = createAudit(sourceFile, file, lineOffset);
   collectModuleUses(audit, sourceFile);

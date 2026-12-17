@@ -15,10 +15,13 @@ import { type PaintSample, readPaint } from './paint';
 import { measurementTheme, sameHostSample } from './publisher';
 import { subscribeHostTheme } from './subscription';
 
+/** Mount overrides applied together. Omitted fields revert to the underlying theme and default mode. */
 export interface AppearanceOptions {
   theme?: ThemeConfig;
   darkMode?: DarkMode;
 }
+
+/** Omit `appearance` to keep the committed overrides. Pass `appearance: {}` to clear both. */
 export interface AppearanceUpdate {
   appearance?: AppearanceOptions;
 }
@@ -34,6 +37,7 @@ export interface Appearance<S> extends HostSample, PaintSample<S> {
   readonly document: Document;
 }
 
+/** Pick the two mount overrides, using the fallback for a missing or malformed options object. */
 export function appearanceOptions(
   value: unknown,
   fallback: AppearanceOptions = {},

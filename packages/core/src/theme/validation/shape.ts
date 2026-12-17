@@ -50,17 +50,17 @@ export function report(
   return REJECT;
 }
 
-/** A leaf check from a predicate that returns a rejection reason. */
+/** Keep the predicate's specific guidance while distinguishing a wrong type from a bad value. */
 export function leaf(
   problem: (value: unknown) => string | undefined,
   suggestion: string,
-  code?: ThemeIssue['code'],
+  expected: 'number' | 'string' = 'string',
 ): Check {
   return (value, at, context) => {
     const reason = problem(value);
-    return reason === undefined
-      ? value
-      : report(context, at, `${label(at)} ${reason}.`, suggestion, code);
+    if (reason === undefined) return value;
+    const code = typeof value === expected ? undefined : 'INVALID_TYPE';
+    return report(context, at, `${label(at)} ${reason}.`, suggestion, code);
   };
 }
 
