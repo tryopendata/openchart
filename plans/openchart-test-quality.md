@@ -250,8 +250,8 @@ Demo: `bun run test:scripts`.
 | k | S | packages/vanilla/src/__tests__/sankey-update-tween.test.ts, packages/vanilla/src/__tests__/tilemap-update-tween.test.ts | 3/n missed mutations | | opus | merged | t3/sankey-tilemap-tween-tests | verify repeated links, hovered exits and playback switches through real mounts |
 | l | S | packages/core/src/accessibility/alt-text.ts, packages/engine/src/charts/parliament/compute.ts, packages/engine/src/charts/parliament/__tests__/compute.test.ts, packages/engine/src/charts/waffle/compute.ts, packages/engine/src/charts/waffle/__tests__/compute.test.ts, packages/engine/src/tooltips/compute.ts, packages/engine/src/__tests__/locale-accessibility-values.test.ts, packages/engine/src/__tests__/locale-surfaces.test.ts | 4/c follow-up | | opus | merged | t3/parliament-waffle-singular-nouns | correct singular nouns for one actual seat or waffle unit across compiled surfaces |
 | m | S | packages/engine/src/__tests__/layout-fuzz.test.ts | v10 compile options | | opus | merged | t3/fix-layout-fuzz-false-passes | every one of the 200 generated cases compiles and checks actual layout |
-| n | S | packages/engine/src/charts/pie/__tests__/labels.test.ts | 4/b type scan | | opus | running | deliver/openchart-test-quality-4n | prove pie density and origin once per case with a fixture that distinguishes the default |
-| p | S | packages/core/src/accessibility/alt-text.ts, packages/engine/src/compile/accessibility.ts, packages/engine/src/charts/waffle/__tests__/compute.test.ts, packages/engine/src/charts/parliament/__tests__/compute.test.ts, packages/core/src/accessibility/__tests__/alt-text.test.ts | 4/l | | opus | pending | deliver/openchart-test-quality-4p | compiled waffle unit counts and rounded seat totals agree with the marks |
+| n | S | packages/engine/src/charts/pie/__tests__/labels.test.ts | 4/b type scan | | opus | merged | t3/pie-label-test-quality | prove pie density and origin once per case with a fixture that distinguishes the default |
+| p | S | packages/core/src/accessibility/alt-text.ts, packages/engine/src/compile/accessibility.ts, packages/engine/src/charts/waffle/__tests__/compute.test.ts, packages/engine/src/charts/parliament/__tests__/compute.test.ts, packages/core/src/accessibility/__tests__/alt-text.test.ts | 4/l | | opus | running | deliver/openchart-test-quality-4p | compiled waffle unit counts and rounded seat totals agree with the marks |
 
 #### Lane 4/p brief
 
@@ -540,6 +540,8 @@ The legend suppression test for disabled data labels and an explicit legend dupl
 4/m Reproduced the old false pass. All 100 dark examples put a removed v9 field on the spec. All 200 now compile and check geometry, with a light control for each dark example. The 40,000-case audit removed two blanket exceptions. The remaining row-start overflow filter is temporary pending integrated legend work. Seed 4 case 158 fails as intended at x=419.21 on a 400px viewport. Verify this input and seed 42 cases 15 and 53 against 4/d before closing the phase.
 
 4/l Accepted the one-character corrections in both locale tests. Checked 180 cases including both locale suites, plus build, typecheck, lint and entry sizes. The compiled waffle description still loses its authored units and fractional counts can disagree with marks. Lane 4/p follows those through the public interfaces.
+
+4/n Reviewed 7d1a95bd. The new default and auto controls distinguish the last two hidden labels from all ten visible labels. The ten changed cases and the direct test typecheck passed. Swapping start and end on the real product failed both anchor cases on top of the eight mutations in 4n-proof.md. The clean rerun passed all 1,672 pie and parity cases. Verified the 40 pie browser checks on Chromium and WebKit after isolating their binaries outside the synced directory. The live reference scan found no outdated links to the 62 retired unique test names.
 
 ## Follow-ups
 

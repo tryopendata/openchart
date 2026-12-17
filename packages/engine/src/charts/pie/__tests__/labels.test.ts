@@ -1,4 +1,4 @@
-import type { ArcMark, ChartLayout, ChartSpec } from '@opendata-ai/openchart-core';
+import type { ArcMark, ChartLayout, ChartSpec, ResolvedLabel } from '@opendata-ai/openchart-core';
 import {
   computeLabelBounds,
   detectCollision,
@@ -47,158 +47,121 @@ const marks: ArcMark[] = [
   makeArc('Gamma', 20, Math.PI * 1.4, Math.PI * 2),
 ];
 
+// A browser-share long tail: the eight small slices crowd the top left, where
+// the last two labels find no free spot.
+const browsers: ArcMark[] = [];
+for (const [name, share] of [
+  ['Chrome', 66],
+  ['Safari', 18],
+  ['Edge', 5],
+  ['Firefox', 3],
+  ['Opera', 2],
+  ['Samsung', 2],
+  ['Brave', 1],
+  ['Vivaldi', 1],
+  ['Yandex', 1],
+  ['Other', 1],
+] as const) {
+  const start = browsers.at(-1)?.endAngle ?? 0;
+  browsers.push(makeArc(name, share, start, start + (share / 100) * Math.PI * 2));
+}
+
+const BROWSER_LABELS = [
+  'Chrome 66%',
+  'Safari 18%',
+  'Edge 5%',
+  'Firefox 3%',
+  'Opera 2%',
+  'Samsung 2%',
+  'Brave 1%',
+  'Vivaldi 1%',
+  'Yandex 1%',
+  'Other 1%',
+];
+
+/**
+ * Asserts each label's text, index into the original marks and visibility, and
+ * that only a visible label has a leader, from its anchor to its own slice.
+ */
+function expectLabels(
+  labels: ResolvedLabel[],
+  source: ArcMark[],
+  expected: [text: string, index: number, visible: boolean][],
+) {
+  expect(labels.map((label) => [label.text, label.index, label.visible])).toEqual(expected);
+  for (const label of labels) {
+    expect(label.connector).toEqual(
+      label.visible
+        ? {
+            from: { x: label.x, y: label.y },
+            to: source[label.index!].centroid,
+            stroke: '#333333',
+            style: 'straight',
+            arrow: false,
+          }
+        : undefined,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
 describe('computePieLabels density modes', () => {
-  it('density "auto" runs collision detection and produces labels', () => {
-    const labels = computePieLabels(marks, chartArea, 'auto');
-    // Three well-separated slices: nothing collides, so every label shows.
-    expect(labels.map((l) => [l.text, l.index, l.visible])).toEqual([
+  it('shows every crowded label with density "all"', () => {
+    expectLabels(
+      computePieLabels(browsers, chartArea, 'all'),
+      browsers,
+      BROWSER_LABELS.map((text, i) => [text, i, true]),
+    );
+  });
+
+  it.each([
+    ['auto', 'auto'],
+    ['the default', undefined],
+  ] as const)('hides the crowded labels that find no free spot with %s density', (_, density) => {
+    expectLabels(
+      computePieLabels(browsers, chartArea, density),
+      browsers,
+      BROWSER_LABELS.map((text, i) => [text, i, i < 8]),
+    );
+  });
+
+  it('labels the first and last slices of the original array with density "endpoints"', () => {
+    // The last label keeps index 9, not its position 1 in the filtered pair, so
+    // the caller captions the last wedge rather than the second.
+    expectLabels(computePieLabels(browsers, chartArea, 'endpoints'), browsers, [
+      ['Chrome 66%', 0, true],
+      ['Other 1%', 9, true],
+    ]);
+  });
+
+  it('labels a lone slice with density "endpoints"', () => {
+    expectLabels(computePieLabels([marks[0]], chartArea, 'endpoints'), marks, [
       ['Alpha 50%', 0, true],
-      ['Beta 30%', 1, true],
-      ['Gamma 20%', 2, true],
     ]);
   });
 
-  it('density "all" shows every label as visible', () => {
-    const labels = computePieLabels(marks, chartArea, 'all');
-    expect(labels.map((l) => [l.index, l.visible])).toEqual([
-      [0, true],
-      [1, true],
-      [2, true],
-    ]);
-  });
-
-  it('density "none" returns empty array', () => {
-    const labels = computePieLabels(marks, chartArea, 'none');
-    expect(labels).toHaveLength(0);
-  });
-
-  it('density "endpoints" returns only first and last labels', () => {
-    const labels = computePieLabels(marks, chartArea, 'endpoints');
-    expect(labels).toHaveLength(2);
-    expect(labels[0].text).toBe('Alpha 50%');
-    expect(labels[1].text).toBe('Gamma 20%');
-  });
-
-  it('density "endpoints" with single mark returns that mark', () => {
-    const labels = computePieLabels([marks[0]], chartArea, 'endpoints');
-    expect(labels).toHaveLength(1);
-    expect(labels[0].text).toBe('Alpha 50%');
-  });
-
-  it('default density is "auto"', () => {
-    const withAuto = computePieLabels(marks, chartArea, 'auto');
-    const withDefault = computePieLabels(marks, chartArea);
-    expect(withDefault.length).toBe(withAuto.length);
-  });
-
-  it('returns empty for empty marks array', () => {
-    const labels = computePieLabels([], chartArea, 'all');
-    expect(labels).toHaveLength(0);
+  it('returns no labels with density "none" or no slices', () => {
+    expect(computePieLabels(browsers, chartArea, 'none')).toEqual([]);
+    expect(computePieLabels([], chartArea, 'all')).toEqual([]);
   });
 });
 
-describe('computePieLabels positioning', () => {
-  it('labels pair the category name with its percent share', () => {
-    const labels = computePieLabels(marks, chartArea, 'all');
-    expect(labels[0].text).toBe('Alpha 50%');
-    expect(labels[1].text).toBe('Beta 30%');
-    expect(labels[2].text).toBe('Gamma 20%');
-  });
-
-  it('labels show the formatted raw value when a value formatter is supplied', () => {
+describe('computePieLabels text', () => {
+  it('shows the formatted raw value when a value formatter is supplied', () => {
     const labels = computePieLabels(marks, chartArea, 'all', '#333333', {
       formatValue: (v) => `$${v}M`,
     });
-    expect(labels[0].text).toBe('Alpha $50M');
+    expect(labels.map((label) => label.text)).toEqual(['Alpha $50M', 'Beta $30M', 'Gamma $20M']);
   });
 
   it('label font family comes from the theme', () => {
     const labels = computePieLabels(marks, chartArea, 'all', '#333333', {
       fontFamily: 'Charter, serif',
     });
-    expect(labels[0].style.fontFamily).toBe('Charter, serif');
-  });
-
-  it('labels are positioned outside the outer radius', () => {
-    const labels = computePieLabels(marks, chartArea, 'all');
-    expect(labels).toHaveLength(marks.length);
-    for (const label of labels) {
-      const dx = label.x - center.x;
-      const dy = label.y - center.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      // Label should be at least at the outer radius distance from center
-      // (accounting for text width offset, the anchor point may vary)
-      expect(dist).toBeGreaterThan(outerRadius * 0.5);
-    }
-  });
-
-  it('visible labels have connector lines to centroid', () => {
-    const labels = computePieLabels(marks, chartArea, 'all');
-    const visibleLabels = labels.filter((l) => l.visible);
-    expect(visibleLabels).toHaveLength(marks.length);
-    for (const label of visibleLabels) {
-      expect(label.connector).toBeDefined();
-      expect(label.connector!.from).toEqual({ x: label.x, y: label.y });
-      // Ends on its own slice's centroid, in the default text color.
-      expect(label.connector!.to).toEqual(marks[label.index!].centroid);
-      expect(label.connector!.stroke).toBe('#333333');
-    }
-  });
-
-  it('right-side labels use "start" text anchor', () => {
-    // First mark (0 to 0.8*PI) has midAngle ~0.4*PI, sin > 0 => right side
-    const labels = computePieLabels([marks[0]], chartArea, 'all');
-    expect(labels[0].style.textAnchor).toBe('start');
-  });
-
-  it('left-side labels use "end" text anchor', () => {
-    // Third mark (1.4*PI to 2*PI) has midAngle ~1.7*PI, sin(1.7*PI) < 0 => left side
-    const labels = computePieLabels([marks[2]], chartArea, 'all');
-    expect(labels[0].style.textAnchor).toBe('end');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Label-to-slice identity
-// ---------------------------------------------------------------------------
-
-describe('label/slice identity', () => {
-  it('carries a source index that points at the originating mark', () => {
-    // 'endpoints' keeps only the first and last slice. Without the carried
-    // index the caller zipped positionally and captioned the SECOND wedge with
-    // the LAST slice's name.
-    const labels = computePieLabels(marks, chartArea, 'endpoints');
-    expect(labels.length).toBe(2);
-    for (const label of labels) {
-      expect(label.index).toBeDefined();
-      const source = marks[label.index as number];
-      expect(source).toBeDefined();
-      // The label text is the category parsed off the source mark's aria
-      // label, with the percent share appended.
-      expect(source.aria.label.startsWith(label.text.split(' ')[0])).toBe(true);
-    }
-  });
-
-  it('indexes against the original marks array, not the filtered one', () => {
-    const labels = computePieLabels(marks, chartArea, 'endpoints');
-    const indices = labels.map((l) => l.index);
-    // First and last of the ORIGINAL array -- 1 (the filtered position) must
-    // not appear for the second label.
-    expect(indices).toContain(0);
-    expect(indices).toContain(marks.length - 1);
-  });
-
-  it('keeps every label matched to its own slice at full density', () => {
-    const labels = computePieLabels(marks, chartArea, 'all');
-    expect(labels.length).toBe(marks.length);
-    for (const label of labels) {
-      const source = marks[label.index as number];
-      expect(source.aria.label.startsWith(label.text.split(' ')[0])).toBe(true);
-    }
+    expect(labels.map((label) => label.style.fontFamily)).toEqual(Array(3).fill('Charter, serif'));
   });
 });
 
@@ -249,13 +212,22 @@ describe('pie text anchors and collision boxes', () => {
     'auto',
   ] as const)('anchors both sides at the leader endpoint with density %s', (density) => {
     const labels = computePieLabels(marks, chartArea, density);
-    expect(labels).toHaveLength(3);
+    // Alpha sits right of centre; Beta and Gamma sit left.
+    expect(labels.map((label) => [label.index, label.style.textAnchor])).toEqual([
+      [0, 'start'],
+      [1, 'end'],
+      [2, 'end'],
+    ]);
     for (const label of labels) {
       const mark = marks[label.index!];
       const angle = (mark.startAngle + mark.endAngle) / 2;
-      expect(label.x).toBeCloseTo(center.x + Math.sin(angle) * (outerRadius + 12));
-      expect(label.style.textAnchor).toBe(Math.sin(angle) > 0 ? 'start' : 'end');
-      expect(label.connector?.from.x).toBeCloseTo(label.x);
+      // The 'central' line's bottom corner sits on the leader end, 12px past the rim.
+      expect(label.x).toBeCloseTo(center.x + Math.sin(angle) * (outerRadius + 12), 9);
+      expect(label.y).toBeCloseTo(
+        center.y - Math.cos(angle) * (outerRadius + 12) - (11 * 1.2) / 2,
+        9,
+      );
+      expect(label.connector?.from).toEqual({ x: label.x, y: label.y });
     }
   });
 
