@@ -103,12 +103,7 @@ export {
   DEFAULT_LINE_HEIGHT,
 } from './annotations/constants';
 export type { AnnotationMeasureTextFn, ArrowheadPoints } from './annotations/geometry';
-export {
-  automaticControlPoint,
-  computeArrowheadPoints,
-  heuristicMeasure,
-  refreshConnector,
-} from './annotations/geometry';
+export { computeArrowheadPoints, heuristicMeasure } from './annotations/geometry';
 export type { ObstacleKind, PlacementObstacle } from './annotations/placement';
 export type { RichSpan } from './annotations/rich-text';
 export { BOLD_SPAN_FONT_WEIGHT, parseAnnotationSpans } from './annotations/rich-text';
@@ -221,7 +216,6 @@ export {
   previewConnectorBend,
   previewConnectorOffset,
 } from './annotations/edit-context';
-export { interpolateAnnotationGeometry } from './annotations/interpolate';
 export { diagnoseChart } from './design/diagnostics';
 export type { ObservationComparison } from './design/identity';
 export {
@@ -247,9 +241,8 @@ export { recommendCompositions } from './design/recommend';
 export { geoColorKeyPosition } from './geo/color-key';
 export type { MapTopologyOptions } from './geo/feature-source';
 export { toMapTopology } from './geo/feature-source';
-/** Flow outlines and centerlines for vanilla camera and update motion. */
+/** Flow outline and centerline shapes carried by compiled map line geometry. */
 export type { FlowShapeGeometry, ScreenPoint } from './geo/line-geometry';
-export { cubicPath, flowShapeFromPath } from './geo/line-geometry';
 export { resolveGeoOverlay } from './geo/overlay-layout';
 /** Point symbol geometry in map-local coordinates. */
 export { pointShapeBounds, pointShapeContains, pointShapePath } from './geo/point-shapes';
