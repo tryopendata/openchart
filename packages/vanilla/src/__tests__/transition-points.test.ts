@@ -68,8 +68,13 @@ describe('scatter chart transitions', () => {
   });
 
   it('y-swap between same-x points tweens without identity swap (encoding.key)', () => {
-    // Two points at the same x, different y. After update, y values swap.
-    // With proper keying, each point should tween to its new y, not swap identity.
+    // Two points share x and trade y values. The update also lists them in the
+    // other order, so only encoding.key (not row order) keeps each identity.
+    const encoding = {
+      x: { field: 'x', type: 'quantitative' },
+      y: { field: 'y', type: 'quantitative' },
+      key: { field: 'id', type: 'nominal' },
+    } as const;
     const specA: ChartSpec = {
       animation: true,
       mark: 'point',
@@ -77,33 +82,49 @@ describe('scatter chart transitions', () => {
         { id: 'a', x: 50, y: 20 },
         { id: 'b', x: 50, y: 80 },
       ],
-      encoding: {
-        x: { field: 'x', type: 'quantitative' },
-        y: { field: 'y', type: 'quantitative' },
-        key: { field: 'id', type: 'nominal' },
-      },
+      encoding,
     };
     const specB: ChartSpec = {
-      ...specA,
+      animation: true,
+      mark: 'point',
       data: [
-        { id: 'a', x: 50, y: 80 },
         { id: 'b', x: 50, y: 20 },
+        { id: 'a', x: 50, y: 80 },
       ],
+      encoding,
     };
 
     const layoutA = compile(specA);
     const layoutB = compile(specB);
+    const points = (layout: ChartLayout) =>
+      layout.marks.flatMap((m) => (m.type === 'point' ? [[m.key, m.cy] as const] : []));
+    const prevCy = new Map(points(layoutA));
+    const next = points(layoutB);
+    expect([...prevCy.keys()]).toEqual(['a', 'b']);
+    expect(next.map(([key]) => key)).toEqual(['b', 'a']);
+    expect(prevCy.get('a')).toBe(new Map(next).get('b'));
+    expect(prevCy.get('a')).not.toBe(new Map(next).get('a'));
 
-    // Verify marks have keys and they match across layouts
-    const pointsA = layoutA.marks.filter((m) => m.type === 'point');
-    const pointsB = layoutB.marks.filter((m) => m.type === 'point');
-    expect(pointsA.length).toBe(2);
-    expect(pointsB.length).toBe(2);
+    const container = createContainer();
+    const svg = renderChartSVG(layoutB, container) as SVGSVGElement;
+    const circleCy = () =>
+      [...svg.querySelectorAll('circle.oc-mark-point')].map((el) => [
+        el.getAttribute('data-key'),
+        Number(el.getAttribute('cy')),
+      ]);
 
-    // Keys should match: point 'a' in both, point 'b' in both
-    const keysA = new Set(pointsA.map((m) => m.key));
-    const keysB = new Set(pointsB.map((m) => m.key));
-    expect(keysA).toEqual(keysB);
+    runTransition({
+      svg,
+      prevLayout: layoutA,
+      nextLayout: layoutB,
+      animation: layoutB.animation!,
+      onComplete: () => {},
+    });
+    // Each point starts where the same id was, so both travel the full swap.
+    expect(circleCy()).toEqual(next.map(([key]) => [key, prevCy.get(key)]));
+
+    runToCompletion();
+    expect(circleCy()).toEqual(next);
   });
 
   it('bubble r tween lands exactly on final value', () => {
