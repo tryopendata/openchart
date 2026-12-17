@@ -46,6 +46,9 @@ function createAudit(sourceFile, file, lineOffset) {
 
 // Resolve local bindings without following the consumer's imports or loading its project.
 function bindNamespace(audit, name, source) {
+  if (/\.(?:vue|svelte)$/.test(audit.sourceFile.fileName)) {
+    flagReview(audit, name, source, 'Check this namespace in the template and other script blocks.');
+  }
   if (!audit.checker) {
     const options = { noLib: true, noResolve: true, types: [], allowJs: true, allowNonTsExtensions: true };
     const host = ts.createCompilerHost(options);

@@ -34,6 +34,8 @@ It reads `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files p
 
 Review the cases the audit could not resolve. These include a namespace object passed to a function, a computed member such as `core[key]`, `import(...).then(...)`, and `export *` from an OpenChart root, whose importers may read a removed name through your module. Supported names in the same import, including the [names that stay](#names-that-stay), are not reported.
 
+In Vue and Svelte, the audit flags namespace bindings for review because the template or a second script block can read those names. Inspect those uses before upgrading.
+
 The audit never edits files. Each finding prints the location, the removed name and the replacement section of this guide. It exits 0 when nothing needs changing, 1 when it found imports to migrate or uses to review, and 2 for invalid usage such as an unknown option or a missing path, so you can run it in CI.
 
 ## Public imports

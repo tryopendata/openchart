@@ -319,3 +319,19 @@ test('distinguishes local names from namespace imports and handles TypeScript im
     ],
   });
 });
+
+test('flags component namespaces whose use in markup or another script cannot be verified', async (t) => {
+  const dir = await project(t, {
+    'Axis.svelte': '<script>import * as oc from "@opendata-ai/openchart-svelte";</script>\n{oc.TICK_LABEL_OFFSET}',
+    'Axis.vue': '<script setup>import * as oc from "@opendata-ai/openchart-vue";</script>\n<template>{{ oc.LABEL_GAP_DEFAULT }}</template>',
+    'Blocks.vue': `<script>import * as oc from '${CORE}';</script>\n<script setup>const gap = oc.AXIS_TITLE_GAP;</script>`,
+  });
+  assert.deepEqual(await auditRows(dir), {
+    code: 1, scanned: 3, findings: [],
+    review: [
+      'Axis.svelte 1 @opendata-ai/openchart-svelte',
+      'Axis.vue 1 @opendata-ai/openchart-vue',
+      `Blocks.vue 1 ${CORE}`,
+    ],
+  });
+});
