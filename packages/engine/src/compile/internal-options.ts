@@ -1,5 +1,6 @@
 import type {
   CompileOptions,
+  EncodingChannel,
   LayoutStrategy,
   LegendEntry,
   Mark,
@@ -74,6 +75,16 @@ export interface InternalCompileOptions extends CompileOptions {
   leafContext?: LeafContext;
   /** Receives the renderer inputs of a non-faceted compile, for the playback freeze. */
   frameCapture?: FrameCapture;
+  /**
+   * The document the reader edits, when the compiled spec derives from it (resolved paint, a
+   * playback envelope). Fixes take their precondition from it. Defaults to the compiled spec.
+   */
+  authoredSpec?: unknown;
+  /**
+   * The authored time channel of a playback envelope. The envelope draws without time, but
+   * its diagnostics judge observation keys once per period.
+   */
+  periodChannel?: EncodingChannel;
   /** Keep the full drawing population separate from the rows available to readers. */
   observationWindow?: {
     hiddenNotes?: ReadonlySet<number>;

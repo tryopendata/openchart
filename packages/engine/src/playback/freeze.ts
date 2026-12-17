@@ -5,17 +5,16 @@
 import type {
   ChartLayout,
   ChartSpec,
-  CompileOptions,
   DataRow,
   Encoding,
+  EncodingChannel,
   LegendLayout,
   MarkType,
 } from '@opendata-ai/openchart-core';
 import { freezePointRenderSpec } from '../charts/scatter/playback-spec';
 import { playbackPointOpacity, pointFillOpacity } from '../charts/scatter/point-opacity';
-import { compilePreparedChart } from '../compile/chart';
-import type { FrameCapture } from '../compile/internal-options';
-import { prepareCheckedChart } from '../compile/prepare';
+import { compileChartInternal } from '../compile/chart';
+import type { FrameCapture, InternalCompileOptions } from '../compile/internal-options';
 import { resolveFieldFormatter } from '../format/field-format';
 import { summedStackFields, tallestStackRows } from './bar-playback';
 import { channelField, isDrawnChannel, matrixChannelEncoding } from './channels';
@@ -56,7 +55,9 @@ export function specMarkType(spec: ChartSpec): MarkType {
 
 function envelopeRows(spec: ChartSpec, matrix: PlaybackMatrix): DataRow[] {
   const encoding = spec.encoding as Encoding & { time?: unknown };
-  const keyField = channelField(encoding.key);
+  // Bars ignore encoding.key: their identity is the derived color|category key, and the key
+  // field keeps the value its statics carry (it may be the category or the color).
+  const keyField = specMarkType(spec) === 'bar' ? undefined : channelField(encoding.key);
   const timeField = channelField(encoding.time);
   const channels = Object.entries(matrix.values).map(([name, series]) => ({
     field: matrixChannelEncoding(encoding, name)?.field ?? name,
@@ -164,21 +165,14 @@ function frameLayout(layout: ChartLayout, hiddenSeries: string[] | undefined): C
  */
 export function freezeChartFrame(
   spec: ChartSpec,
-  options: CompileOptions,
+  options: InternalCompileOptions,
   matrix: PlaybackMatrix,
 ): FrozenChartFrame {
   const capture: FrameCapture = {};
-  const envelope = buildEnvelopeSpec(spec, matrix);
-  const envelopeOptions = { ...options, frameCapture: capture };
-  const prepared = prepareCheckedChart(envelope, envelopeOptions);
-  const expanded = prepared.expandedSpec as ChartSpec;
-  // The envelope draws without time, but its diagnostics read keys per authored period.
-  const layout = compilePreparedChart(envelope, envelopeOptions, {
-    ...prepared,
-    expandedSpec: {
-      ...expanded,
-      encoding: { ...expanded.encoding, time: (spec.encoding as { time?: unknown }).time },
-    },
+  const layout = compileChartInternal(buildEnvelopeSpec(spec, matrix), {
+    ...options,
+    frameCapture: capture,
+    periodChannel: (spec.encoding as { time?: EncodingChannel }).time,
   });
   const { scales, chartArea, renderSpec, strategy, labelPlan } = capture;
   if (!scales || !chartArea || !renderSpec || !strategy) {

@@ -3,6 +3,7 @@ import type {
   ChartSpec,
   DataRow,
   DesignDiagnostic,
+  EncodingChannel,
 } from '@opendata-ai/openchart-core';
 import { computeLabelBounds, contrastRatio, isOpaqueColor } from '@opendata-ai/openchart-core';
 import { MIN_CHART_WIDTH } from '../layout/frame';
@@ -32,17 +33,18 @@ export function noteCapacityDiagnostic(layout: ChartLayout): DesignDiagnostic | 
  * be present and unique within each one. Without time, every row is its own observation.
  */
 function hasAmbiguousKeys(spec: ChartSpec, key: string): boolean {
-  const time = (spec.encoding as ChartSpec['encoding'] & { time?: { field?: string } }).time?.field;
+  const ambiguous = (rows: DataRow[]) =>
+    resolveObservationIdentities(rows, key).some((id) => !id.persistent);
+  const time = (spec.encoding as { time?: EncodingChannel }).time?.field;
+  if (!time) return ambiguous(spec.data);
   const periods = new Map<string | null, DataRow[]>();
   for (const row of spec.data) {
-    const period = time ? observationKey(row[time]) : null;
+    const period = observationKey(row[time]);
     const rows = periods.get(period);
     if (rows) rows.push(row);
     else periods.set(period, [row]);
   }
-  return [...periods.values()].some((rows) =>
-    resolveObservationIdentities(rows, key).some((id) => !id.persistent),
-  );
+  return [...periods.values()].some(ambiguous);
 }
 
 /** Checks use resolved geometry and authored metadata, never headline interpretation. */

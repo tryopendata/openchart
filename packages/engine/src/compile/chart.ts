@@ -205,18 +205,16 @@ export function compilePreparedChart(
   if (options.onDiagnostic) {
     // Diagnostics inspect the same rows/fields as the compiled scene, including
     // data.values and derived channels. Fixes still target the authored document.
-    // A playback envelope draws without time but keeps the authored time channel here,
-    // so its rows (one per key and period) are judged per period.
-    const expanded = prepared.expandedSpec as ChartSpec;
-    const { time } = expanded.encoding as ChartSpec['encoding'] & { time?: unknown };
+    // A playback envelope (one row per key and period) is judged per authored period.
+    const time = options.periodChannel;
     const diagnosticSpec = {
-      ...expanded,
+      ...(prepared.expandedSpec as ChartSpec),
       data: chartSpec.data,
       encoding: time ? { ...chartSpec.encoding, time } : chartSpec.encoding,
     } as ChartSpec;
     for (const diagnostic of diagnoseChart(diagnosticSpec, layout)) {
       if (diagnostic.fix) {
-        const precondition = patchPrecondition(spec);
+        const precondition = patchPrecondition(options.authoredSpec ?? spec);
         if (precondition === undefined) delete diagnostic.fix;
         else diagnostic.fix.precondition = precondition;
       }
