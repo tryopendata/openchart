@@ -140,14 +140,14 @@ describe('selection events', () => {
       const textarea = container.querySelector('textarea');
       if (!textarea) throw new Error('textarea did not render');
 
-      // Don't change the text, just press Enter
+      expect(chart.isTextEditing).toBe(true);
+
+      // Don't change the text, just press Enter: the editor closes with no edit at all.
       textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
-      // Neither callback should fire since text is unchanged
-      const textEditCalls = onEdit.mock.calls.filter((call: [EditTransaction]) =>
-        call[0].ops.some((op) => op.path.endsWith('/text') || op.path.startsWith('/chrome/')),
-      );
-      expect(textEditCalls).toHaveLength(0);
+      expect(onEdit.mock.calls).toEqual([]);
+      expect(chart.isTextEditing).toBe(false);
+      expect(container.querySelector('textarea')).toBeNull();
 
       chart.destroy();
     });

@@ -123,6 +123,17 @@ describe('selection events', () => {
 
       expect(onEdit).not.toHaveBeenCalled();
 
+      // Near miss: the same key on a selected title removes exactly that title.
+      const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
+      if (!titleEl) throw new Error('titleEl did not render');
+      simulateClick(titleEl);
+      simulateKeyDown(getSvg(container), 'Delete');
+      expect(
+        onEdit.mock.calls.map(([edit]: [EditTransaction]) =>
+          edit.ops.map((op) => [op.op, op.path]),
+        ),
+      ).toEqual([[['remove', '/chrome/title']]]);
+
       chart.destroy();
     });
 
@@ -136,15 +147,15 @@ describe('selection events', () => {
 
       // Select and enter text editing via double-click
       simulateDblClick(titleEl);
+      expect(chart.isTextEditing).toBe(true);
+      expect(chart.getSelectedElement()).toEqual(chromeRef('title'));
 
-      // Now press Delete: should NOT fire onEdit for deletion since text editing is active
+      // Delete belongs to the open editor: no edit of any kind, and it stays open.
       simulateKeyDown(getSvg(container), 'Delete');
 
-      // onEdit should not have been called with type 'delete'
-      const deleteCalls = onEdit.mock.calls.filter((call: [EditTransaction]) =>
-        call[0].ops.some((op) => op.op === 'remove'),
-      );
-      expect(deleteCalls).toHaveLength(0);
+      expect(onEdit.mock.calls).toEqual([]);
+      expect(chart.isTextEditing).toBe(true);
+      expect(container.querySelectorAll('textarea')).toHaveLength(1);
 
       chart.destroy();
     });
@@ -180,6 +191,13 @@ describe('selection events', () => {
       simulateKeyDown(getSvg(container), 'Escape');
 
       expect(onDeselect).not.toHaveBeenCalled();
+
+      // Near miss: with the title selected, the same key deselects it once.
+      const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
+      if (!titleEl) throw new Error('titleEl did not render');
+      simulateClick(titleEl);
+      simulateKeyDown(getSvg(container), 'Escape');
+      expect(onDeselect.mock.calls).toEqual([[chromeRef('title')]]);
 
       chart.destroy();
     });
