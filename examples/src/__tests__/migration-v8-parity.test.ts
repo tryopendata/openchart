@@ -42,6 +42,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, contrastRatio } from '@opendata-ai/openchart-core';
 import usCountiesAlbers from 'us-atlas/counties-albers-10m.json';
 import usStates from 'us-atlas/states-10m.json';
@@ -79,6 +80,8 @@ import {
   APPROVED_V10_CREDITS,
 } from './migration-v8-approved-changes';
 import { APPROVED_ARC_LAYOUT } from './migration-v8-arc-changes';
+import { APPROVED_V10_ARC_LABELS } from './migration-v8-arc-labels';
+import { arcLabelBreaks } from './migration-v8-arc-labels.test-support';
 import { APPROVED_C7_ATTRIBUTION } from './migration-v8-attribution-changes';
 import {
   APPROVED_V10_DESIGN,
@@ -309,6 +312,7 @@ const results = capture.entries.map((entry) => {
   }
   return {
     ...entry,
+    migrated,
     v9,
     error,
     style: v9 ? styleDiff(entry.signature.style, v9.style) : [],
@@ -619,6 +623,25 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       else check(/\.label\.connector(\.|$)/.test(path) && final == null, pair);
     }
     expect(broken).toEqual([]);
+  });
+
+  it('arc labels stay on their own side, beyond the leader circle and inside the plot', () => {
+    const arcs = results.filter((result) =>
+      Object.entries(flatten(result.v9?.style)).some(
+        ([path, value]) => /^marks\.\d+\.type$/.test(path) && value === 'arc',
+      ),
+    );
+    expect(arcs.map(keyOf)).toEqual(
+      expect.arrayContaining(Object.keys(APPROVED_V10_ARC_LABELS.approvals)),
+    );
+    let lines = 0;
+    const broken = arcs.flatMap((result) => {
+      const checked = arcLabelBreaks(compile(result.migrated, result.width) as ChartLayout);
+      lines += checked.lines;
+      return checked.broken.map((rule) => `${keyOf(result)} ${rule}`);
+    });
+    expect(broken).toEqual([]);
+    expect([arcs.length, lines]).toEqual([36, 140]);
   });
 
   it('horizontal values stay on their own row and hide only the approved values', () => {

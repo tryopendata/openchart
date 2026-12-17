@@ -48,7 +48,7 @@ const marks: ArcMark[] = [
 ];
 
 // A browser-share long tail: the eight small slices crowd the top left, where
-// the last two labels find no free spot.
+// Brave's label finds no free spot on its own side.
 const browsers: ArcMark[] = [];
 for (const [name, share] of [
   ['Chrome', 66],
@@ -104,6 +104,22 @@ function expectLabels(
   }
 }
 
+/**
+ * Every visible line ends on its own slice's side of the centre, with its
+ * bottom corner, where the leader ends, on or beyond the leader circle.
+ */
+function expectOwnSideLeaders(labels: ResolvedLabel[], source: ArcMark[]) {
+  for (const label of labels.filter((label) => label.visible)) {
+    const mark = source[label.index!];
+    const side = Math.sin((mark.startAngle + mark.endAngle) / 2) > 0 ? 1 : -1;
+    expect(side * (label.x - mark.center.x), label.text).toBeGreaterThanOrEqual(0);
+    expect(
+      Math.hypot(label.x - mark.center.x, label.y + (11 * 1.2) / 2 - mark.center.y),
+      label.text,
+    ).toBeGreaterThanOrEqual(mark.outerRadius + 12 - 1e-9);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -120,12 +136,14 @@ describe('computePieLabels density modes', () => {
   it.each([
     ['auto', 'auto'],
     ['the default', undefined],
-  ] as const)('hides the crowded labels that find no free spot with %s density', (_, density) => {
+  ] as const)('hides the crowded label that finds no free spot with %s density', (_, density) => {
+    const labels = computePieLabels(browsers, chartArea, density);
     expectLabels(
-      computePieLabels(browsers, chartArea, density),
+      labels,
       browsers,
-      BROWSER_LABELS.map((text, i) => [text, i, i < 8]),
+      BROWSER_LABELS.map((text, i) => [text, i, text !== 'Brave 1%']),
     );
+    expectOwnSideLeaders(labels, browsers);
   });
 
   it('labels the first and last slices of the original array with density "endpoints"', () => {
@@ -242,7 +260,18 @@ describe('pie text anchors and collision boxes', () => {
     expect(detectCollision(boxes[0], boxes[1])).toBe(false);
     const labelX = center.x + Math.sin(Math.PI * 1.25) * (outerRadius + 12);
     expect(boxes[0].x + boxes[0].width).toBeCloseTo(labelX);
-    expect(boxes[1].x + boxes[1].width).toBeCloseTo(labelX);
+    // One line up at the same x, the second line's top corner would sit on the pie.
+    const line = 11 * 1.2;
+    expect(labels[1].y).toBeCloseTo(labels[0].y - 1.2 * line, 9);
+    expect(Math.hypot(labelX - center.x, labels[1].y - line / 2 - center.y)).toBeLessThan(
+      outerRadius,
+    );
+    // It slides out along its leader circle instead.
+    expect(labels[1].x).toBeCloseTo(
+      center.x - Math.sqrt((outerRadius + 12) ** 2 - (labels[1].y + line / 2 - center.y) ** 2),
+      9,
+    );
+    expectOwnSideLeaders(labels, overlapping);
   });
 
   it('nudges a colliding line down rather than above the plot top', () => {
@@ -263,7 +292,39 @@ describe('pie text anchors and collision boxes', () => {
     expect(labels[0].y).toBeCloseTo(radialY, 9);
     expect(labels[0].y - 1.2 * line - line / 2).toBeLessThan(plot.y);
     expect(labels[1].y).toBeCloseTo(radialY + 1.2 * line, 9);
-    expect(labels[1].x).toBeCloseTo(labels[0].x, 9);
+    // Straight down, the second line's leader end would sit inside the pie, so
+    // it slides out along its leader circle.
+    expect(Math.hypot(labels[0].x - center.x, labels[1].y + line / 2 - center.y)).toBeLessThan(
+      outerRadius,
+    );
+    expect(labels[1].x).toBeCloseTo(
+      center.x - Math.sqrt((outerRadius + 12) ** 2 - (labels[1].y + line / 2 - center.y) ** 2),
+      9,
+    );
+    expectOwnSideLeaders(labels, crowded);
+  });
+
+  it('nudges a colliding line outward rather than below the plot bottom', () => {
+    // Three lines meet at the bottom right. The second takes the row above, and
+    // one row down would end the third line below the plot bottom at y=360.
+    const crowded = ['First', 'Second', 'Third'].map((name) =>
+      makeArc(name, 50, Math.PI - 0.4, Math.PI - 0.2),
+    );
+    const plot = { x: 0, y: 0, width: 400, height: 360 };
+    const labels = computePieLabels(crowded, plot, 'auto');
+    const line = 11 * 1.2;
+    expect(labels.map((label) => [label.text, label.visible])).toEqual([
+      ['First 50%', true],
+      ['Second 50%', true],
+      ['Third 50%', true],
+    ]);
+    const radialY = center.y - Math.cos(Math.PI - 0.3) * (outerRadius + 12) - line / 2;
+    expect(labels[0].y).toBeCloseTo(radialY, 9);
+    expect(labels[1].y).toBeCloseTo(radialY - 1.2 * line, 9);
+    expect(radialY + 1.2 * line + line / 2).toBeGreaterThan(plot.y + plot.height);
+    expect(labels[2].y).toBeCloseTo(radialY, 9);
+    expect(labels[2].x).toBeCloseTo(labels[0].x + 1.1 * estimateTextWidth('Third 50%', 11, 500), 9);
+    expectOwnSideLeaders(labels, crowded);
   });
 });
 
@@ -297,6 +358,68 @@ describe('pie labels at the plot edges', () => {
     return layout.marks.filter((mark): mark is ArcMark => mark.type === 'arc');
   }
 
+  const browserSpec = (data: [string, number][]) => ({
+    data: data.map(([browser, share]) => ({ browser, share })),
+    encoding: {
+      theta: { field: 'share', type: 'quantitative' as const },
+      color: { field: 'browser', type: 'nominal' as const },
+    },
+  });
+  // The gallery's basic pie, whose Edge line met Others at the top left at 390px.
+  const BROWSER_PIE: ChartSpec = {
+    mark: 'arc',
+    ...browserSpec([
+      ['Chrome', 63.6],
+      ['Safari', 19.8],
+      ['Edge', 5.3],
+      ['Others', 11.3],
+    ]),
+    chrome: {
+      title: 'Chrome Owns Nearly Two-Thirds of the Browser Market',
+      subtitle: 'Global desktop and mobile browser share, January 2024 (%)',
+      source: 'Source: StatCounter Global Stats',
+      byline: 'Chart: OpenChart',
+    },
+  };
+  // The a11y pattern donut: a sub-1% sliver beside Firefox at the top.
+  const PATTERN_DONUT: ChartSpec = {
+    mark: { type: 'arc', innerRadius: 60, fillPattern: 'auto' },
+    ...browserSpec([
+      ['Chrome', 64],
+      ['Safari', 19],
+      ['Edge', 12],
+      ['Firefox', 4.6],
+      ['Other', 0.4],
+    ]),
+    animation: false,
+    chrome: {
+      title: 'Browser market share',
+      subtitle: 'The sub-1% sliver keeps a solid fill (minimum-area rule)',
+    },
+  };
+  // The 2023 electricity donut: the pooled Other slice tops Nuclear's line.
+  const ELECTRICITY_2023: ChartSpec = {
+    mark: { type: 'arc', innerRadius: 40 },
+    data: [
+      { source: 'Coal', share: 35.2 },
+      { source: 'Natural Gas', share: 22.5 },
+      { source: 'Hydro', share: 14.8 },
+      { source: 'Nuclear', share: 9.2 },
+      { source: 'Renewables', share: 15.6 },
+      { source: 'Oil & Other', share: 2.7 },
+    ],
+    encoding: {
+      theta: { field: 'share', type: 'quantitative' },
+      color: { field: 'source', type: 'nominal' },
+    },
+    legend: { position: 'bottom' },
+    chrome: { subtitle: 'in 2023' },
+  };
+  const withTicks = (spec: ChartSpec, axisTick: number): ChartSpec => ({
+    ...spec,
+    theme: { fonts: { sizes: { axisTick } } },
+  });
+
   /** The leader end at the slice's mid angle, where the text's bottom corner sits. */
   function radialEnd(mark: ArcMark) {
     const angle = (mark.startAngle + mark.endAngle) / 2;
@@ -314,9 +437,23 @@ describe('pie labels at the plot edges', () => {
     return { x, y: label.y - LINE / 2, width, height: LINE };
   }
 
+  /** Where the straight leader from a label's anchor to its centroid first meets the rim. */
+  function rimCrossing(mark: ArcMark) {
+    const from = mark.label!.connector!.from;
+    const d = { x: mark.centroid.x - from.x, y: mark.centroid.y - from.y };
+    const f = { x: from.x - mark.center.x, y: from.y - mark.center.y };
+    const a = d.x ** 2 + d.y ** 2;
+    const b = 2 * (f.x * d.x + f.y * d.y);
+    const c = f.x ** 2 + f.y ** 2 - mark.outerRadius ** 2;
+    const t = (-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+    return { x: from.x + t * d.x, y: from.y + t * d.y };
+  }
+
   /**
    * Every visible label's whole line lies inside the plot, clear of the other
-   * lines, with a connector from its anchor to its own slice.
+   * lines, on its own slice's side of the centre and beyond the leader circle,
+   * with a connector from its anchor to its own slice that meets the rim on
+   * that side.
    */
   function expectLabelsInsidePlot(layout: ChartLayout) {
     const { area } = layout;
@@ -332,7 +469,14 @@ describe('pie labels at the plot edges', () => {
       for (const other of boxes.slice(i + 1)) expect(detectCollision(box, other)).toBe(false);
       expect(mark.label!.connector?.from).toEqual({ x: mark.label!.x, y: mark.label!.y });
       expect(mark.label!.connector?.to).toEqual(mark.centroid);
+      const side = Math.sin((mark.startAngle + mark.endAngle) / 2) > 0 ? 1 : -1;
+      expect(mark.label!.style.textAnchor).toBe(side < 0 ? 'end' : 'start');
+      expect(side * (rimCrossing(mark).x - mark.center.x)).toBeGreaterThan(0);
     }
+    expectOwnSideLeaders(
+      labelled.map((mark) => mark.label!),
+      arcs(layout),
+    );
   }
 
   describe.each([12, 14])('%spx ticks', (axisTick) => {
@@ -427,30 +571,8 @@ describe('pie labels at the plot edges', () => {
       expectLabelsInsidePlot(layout);
     });
 
-    it('separates two small slices whose labels meet at the top of a donut', () => {
-      const layout = compileChart(
-        {
-          mark: { type: 'arc', innerRadius: 60, fillPattern: 'auto' },
-          data: [
-            { browser: 'Chrome', share: 64 },
-            { browser: 'Safari', share: 19 },
-            { browser: 'Edge', share: 12 },
-            { browser: 'Firefox', share: 4.6 },
-            { browser: 'Other', share: 0.4 },
-          ],
-          animation: false,
-          encoding: {
-            color: { field: 'browser', type: 'nominal' },
-            theta: { field: 'share', type: 'quantitative' },
-          },
-          chrome: {
-            title: 'Browser market share',
-            subtitle: 'The sub-1% sliver keeps a solid fill (minimum-area rule)',
-          },
-          theme: { fonts: { sizes: { axisTick } } },
-        },
-        { width: 1000, height: 440 },
-      );
+    it('puts the top-left Other line outward of Firefox at the top of a donut', () => {
+      const layout = compileChart(withTicks(PATTERN_DONUT, axisTick), { width: 1000, height: 440 });
       const labels = arcs(layout)
         .slice(-2)
         .map((mark) => mark.label!);
@@ -460,8 +582,54 @@ describe('pie labels at the plot edges', () => {
       ]);
       expectLabelsInsidePlot(layout);
       const [firefox, other] = labels.map(drawnBox);
-      // Allow for glyphs wider than the estimate in the browser's system font.
-      expect(other.x - (firefox.x + firefox.width)).toBeGreaterThanOrEqual(10);
+      // Both take the top row. Other moves away from the centre, with half a
+      // line for glyphs wider than the estimate in the browser's system font.
+      expect(firefox.y).toBeCloseTo(layout.area.y, 9);
+      expect(other.y).toBeCloseTo(layout.area.y, 9);
+      expect(firefox.x - (other.x + other.width)).toBeGreaterThanOrEqual(LINE / 2);
+    });
+
+    it('drops the top-left Edge line below Others rather than across the centre at 390px', () => {
+      const layout = compileChart(withTicks(BROWSER_PIE, axisTick), { width: 390, height: 400 });
+      const marks = arcs(layout);
+      expect(marks.map((mark) => [mark.label?.text, mark.label?.visible])).toEqual([
+        ['Chrome 63.6%', true],
+        ['Safari 19.8%', true],
+        ['Others 11.3%', true],
+        ['Edge 5.3%', true],
+      ]);
+      expectLabelsInsidePlot(layout);
+      const [others, edge] = marks.slice(2);
+      const { area } = layout;
+      // On the top row, the only height inside the plot above Others, its
+      // leader circle meets the Others line.
+      const radius = edge.outerRadius + LEADER;
+      const topX = edge.center.x - Math.sqrt(radius ** 2 - (area.y + LINE - edge.center.y) ** 2);
+      const width = estimateTextWidth('Edge 5.3%', 11, 500);
+      const othersBox = drawnBox(others.label!);
+      expect(detectCollision({ x: topX - width, y: area.y, width, height: LINE }, othersBox)).toBe(
+        true,
+      );
+      // It drops 2.4 lines, below Others, and slides out along its leader circle.
+      expect(edge.label!.y).toBeCloseTo(area.y + LINE / 2 + 2.4 * LINE, 9);
+      expect(drawnBox(edge.label!).y).toBeGreaterThanOrEqual(othersBox.y + LINE);
+      expect(
+        Math.hypot(edge.label!.x - edge.center.x, edge.label!.y + LINE / 2 - edge.center.y),
+      ).toBeCloseTo(radius, 9);
+    });
+
+    it.each([
+      ...[330, 360, 390, 680, 1280].map((width) => ['browser pie', width, BROWSER_PIE] as const),
+      ...[330, 360, 390, 680, 1280].map(
+        (width) => ['pattern donut', width, PATTERN_DONUT] as const,
+      ),
+      ...[360, 390, 680, 1280].map(
+        (width) => ['electricity donut', width, ELECTRICITY_2023] as const,
+      ),
+    ])('keeps every %s line visible on its own side at %spx', (_, width, spec) => {
+      const layout = compileChart(withTicks(spec, axisTick), { width, height: 400 });
+      expect(arcs(layout).map((mark) => mark.label?.visible)).toEqual(arcs(layout).map(() => true));
+      expectLabelsInsidePlot(layout);
     });
 
     it.each([680, 1280])('keeps a top line a collision nudges inside the plot at %spx', (width) => {

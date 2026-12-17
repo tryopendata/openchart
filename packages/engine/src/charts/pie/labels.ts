@@ -19,7 +19,11 @@ import type {
   Rect,
   ResolvedLabel,
 } from '@opendata-ai/openchart-core';
-import { estimateTextWidth, resolveCollisions } from '@opendata-ai/openchart-core';
+import {
+  detectCollision,
+  EXTENDED_OFFSET_STRATEGIES,
+  estimateTextWidth,
+} from '@opendata-ai/openchart-core';
 import { filterByDensity } from '../_shared/density-filter';
 
 // ---------------------------------------------------------------------------
@@ -180,33 +184,33 @@ export function computePieLabels(
       index: c.index,
     }));
   } else {
-    // Run collision detection
-    const boxes = candidates.map((candidate) => {
-      const boxLeft =
-        candidate.style.textAnchor === 'end'
-          ? candidate.anchorX - candidate.width
-          : candidate.anchorX;
-      return { ...candidate, anchorX: boxLeft };
-    });
-    // Placed first, these bands keep a nudged line inside the plot. A box sits
-    // a half line below its drawn line, so each band edge moves down by that.
-    const half = LABEL_FONT_SIZE * 0.6;
-    const bandHeight = 4 * half; // Covers the 1.2-line vertical collision offset.
-    const edge = (y: number) => ({
-      ...boxes[0],
-      anchorX: chartArea.x - chartArea.width,
-      anchorY: y,
-      width: 3 * chartArea.width,
-      height: bandHeight,
-    });
-    resolved = resolveCollisions([
-      edge(chartArea.y + half - bandHeight - 1e-6),
-      edge(chartArea.y + chartArea.height + half + 1e-6),
-      ...boxes,
-    ]).slice(2);
-    // Same priority throughout, so the results keep the boxes' order.
-    resolved.forEach((label, i) => {
-      if (label.style.textAnchor === 'end') label.x += boxes[i].width;
+    // Greedy placement in slice order. A nudge moves a line only outward on its
+    // own side: a left line nudged right could cross the center. The line stays
+    // inside the plot, and a nudge that brings its leader end inside the leader
+    // circle slides it back out along that circle, clear of the slices.
+    const placed: Rect[] = [];
+    resolved = candidates.map((c) => {
+      const side = c.style.textAnchor === 'end' ? -1 : 1;
+      const radius = marks[c.index!].outerRadius + LEADER_LINE_OFFSET;
+      const { text, style, index } = c;
+      const label = { text, x: c.anchorX, y: c.anchorY, style, visible: false, index };
+      for (const { dx, dy } of EXTENDED_OFFSET_STRATEGIES) {
+        const y = c.anchorY + dy * c.height;
+        const reach = Math.sqrt(Math.max(0, radius ** 2 - (y + c.height / 2 - centerY) ** 2));
+        let x = c.anchorX + dx * c.width;
+        if (side * (x - centerX) < reach - 1e-9) x = centerX + side * reach;
+        const box = { ...c, x: side < 0 ? x - c.width : x, y: y - c.height / 2 };
+        if (
+          dx * side >= 0 &&
+          box.y >= chartArea.y - 1e-6 &&
+          box.y + c.height <= chartArea.y + chartArea.height + 1e-6 &&
+          !placed.some((other) => detectCollision(box, other))
+        ) {
+          placed.push(box);
+          return { ...label, x, y, visible: true };
+        }
+      }
+      return label;
     });
   }
 
