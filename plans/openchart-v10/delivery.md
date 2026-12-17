@@ -274,4 +274,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - Integration at 354e049e corrected specialized mount fixtures, kept the mistakes as literal rejection cases on mount, update and supported exports and reproduced the skipped-destroy canvas failures. The corrected graph fixtures reach cleanup. Verify the opening examples in docs/maps.md and docs/sankey.md and the site fixtures before the phase gate.
 
+- 4/a integration at 32e5dfab exposes supported density order, axis-only calculated density, camera auto timing, breakpoint field and type patches, and layer chrome budgets. One diagnostic path now covers typed and generic compilers. Non-enumerable error details distinguish invalid drafts from renderer errors in React. A differential sweep identified null youDrawIt on lines, now covered. Retain the raw serialization cause for sequences.
+- 38742df2 corrected invalid interaction fixtures. Static serialization now preserves the sequence cause. Review the four historical layouts affected by the new source repair without changing the frozen v8 data.
+
 ## Follow-ups

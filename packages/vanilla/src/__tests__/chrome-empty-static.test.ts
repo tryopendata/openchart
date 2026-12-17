@@ -11,7 +11,6 @@ const table = {
 };
 
 const bar = {
-  type: 'chart',
   mark: 'bar',
   data: [
     { k: 'a', v: 0.4 },
