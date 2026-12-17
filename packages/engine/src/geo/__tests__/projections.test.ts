@@ -1,5 +1,5 @@
 import type { GeoProjection } from 'd3-geo';
-import { geoBounds, geoPath } from 'd3-geo';
+import { geoBounds, geoConicConformal, geoPath } from 'd3-geo';
 import { describe, expect, it } from 'vitest';
 import {
   createProjection,
@@ -227,4 +227,32 @@ describe('createProjection with the regional projections', () => {
     expect(numbers.length).toBeGreaterThanOrEqual(8);
     expect(numbers.every(Number.isFinite)).toBe(true);
   });
+});
+
+it('fits the path with the authored parallels and rotation', () => {
+  const france = boxPolygon(FRANCE);
+  const authored = createProjection(
+    { type: 'conicConformal', rotate: [-20, 0], parallels: [10, 20] },
+    400,
+    300,
+    france,
+  );
+  const expected = geoConicConformal()
+    .rotate([-20, 0, 0])
+    .parallels([10, 20])
+    .fitSize([400, 300], france);
+
+  expect(geoPath(authored)(france)).toEqual(geoPath(expected)(france));
+});
+
+it('wraps an asymmetric antimeridian midpoint before deriving azimuthal rotation', () => {
+  expect(
+    resolveProjectionParams('azimuthalEqualArea', {
+      type: 'MultiPoint',
+      coordinates: [
+        [179, -3],
+        [-175, 5],
+      ],
+    }),
+  ).toEqual({ rotate: [178, -1, 0] });
 });
