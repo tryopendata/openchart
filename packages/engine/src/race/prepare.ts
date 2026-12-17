@@ -1,10 +1,15 @@
 import {
+  type CompileOptions,
   type CompileWarning,
   computeFieldFormatContext,
-  type ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
-import { resolveCompileTheme } from '../compile/theme-sources';
+import {
+  checkThemeSources,
+  OPTION_THEME_PATH,
+  resolveCompileTheme,
+  THEME_ISSUE_CODE,
+} from '../compile/theme-sources';
 import { checkRace } from '../compiler/authored';
 import { compileKind } from '../compiler/kind';
 import { localeWarnings } from '../compiler/validation/locale';
@@ -51,6 +56,19 @@ function authoredWatermark(spec: unknown, normalized: boolean): boolean | undefi
     spec.watermark !== undefined
     ? normalized
     : undefined;
+}
+
+/**
+ * Format checked theme-source issues as the warning-channel text `layoutRace` sends without
+ * `onDiagnostic`, one per path. The option locale is left to the locale warning.
+ */
+function themeIssueMessages(issues: ReturnType<typeof checkThemeSources>['issues']): string[] {
+  const messages = new Map<string, string>();
+  for (const { path, message, suggestion } of issues) {
+    if (path === `${OPTION_THEME_PATH}/locale` || messages.has(path)) continue;
+    messages.set(path, `Ignored theme override at ${path}: ${message} ${suggestion}`);
+  }
+  return [...messages.values()];
 }
 
 const preparedInputs = new WeakMap<
@@ -165,17 +183,20 @@ const RACE_KIND = {
 };
 
 /**
- * Validate and prepare the size-independent race model, including its resolved formatting locale.
+ * Validate and prepare the size-independent race model, including its resolved formatting locale
+ * and the frame colors of its theme scope (`theme`, `hostTheme` and `darkMode`).
+ * Invalid option theme and host leaves are dropped and reported once to `onWarn` with code
+ * `theme.invalid-override`, after preparation succeeds. `layoutRace` reports the issues of the
+ * sources it receives on its own, with its viewport.
  * @throws {Error} Aggregated spec validation errors or a non-race spec.
  * @throws {RaceDataError} Duplicate rows, too few periods, or no finite values.
  * @throws {RangeError} The step multiplied by the period intervals overflows.
  */
 export function prepareRace(
   spec: unknown,
-  options: {
+  options: Pick<CompileOptions, 'theme' | 'hostTheme' | 'darkMode'> & {
     onWarn?: (w: CompileWarning) => void;
     previousModel?: RaceModel;
-    theme?: ThemeConfig;
   },
 ): RaceModel {
   const { spec: normalized, warnings } = compileKind(
@@ -189,12 +210,14 @@ export function prepareRace(
   );
   const warn = createRaceWarn(warnings, options.onWarn);
   const { encoding, race } = normalized;
-  // Checked silently: layoutRace reports the same option theme with its viewport.
+  // Same checked scope as layoutRace. Preparation has no viewport, so it reports to onWarn only.
+  const sources = checkThemeSources(options);
   const preparedTheme = resolveCompileTheme(
     normalized.theme,
-    { theme: options.theme },
+    { theme: sources.theme, hostTheme: sources.hostTheme, darkMode: options.darkMode },
     normalized.locale,
   );
+  const themeWarnings = themeIssueMessages(sources.issues);
   const { locale } = preparedTheme;
   const inputs = preparationInputs(normalized);
   inputs.options += locale;
@@ -241,5 +264,8 @@ export function prepareRace(
     warnings,
   };
   preparedInputs.set(model, inputs);
+  if (typeof options.onWarn === 'function') {
+    for (const message of themeWarnings) options.onWarn({ code: THEME_ISSUE_CODE, message });
+  }
   return model;
 }

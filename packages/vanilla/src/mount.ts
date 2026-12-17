@@ -754,7 +754,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     // Stamp resolved theme as CSS custom properties on the container
     // so CSS consumers read from the same source of truth as the JS engine.
-    stampThemeProperties(container, currentLayout.theme);
+    stampThemeProperties(container, currentLayout.theme, 'chart');
 
     // Arm the entrance on first render (or re-arm it while still waiting to be
     // seen). It holds paused until the chart scrolls into view, and only then

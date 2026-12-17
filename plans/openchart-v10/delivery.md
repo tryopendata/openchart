@@ -399,4 +399,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 6/c. Chart candidates carry one sampled appearance through sizing, deferred drag and sequence work. Unified equality and issue comparison. Enabled the previously failing clear case and checked that the final layout returns to 30px, preserving the public declaration. Six face-load regressions exposed cached fallback widths when a ready promise settled in place. Invalidate by face generation in the owning document. 581 related cases and the four Chromium publisher scenarios passed.
 
+- 5 review in 6. Direct race frames select the same checked host and mode palette as layout, including on model reuse. Preparation reports invalid leaves to its own warning sink without inventing a viewport. Static preparation stays silent and layout reports once. Live callers must forward the mode and avoid duplicate warnings in phase 7. The pilot stamp now selects chart or table explicitly because race also uses oc-root. Race raster tests load the real token stylesheet. All 32 export cases passed.
+
 ## Follow-ups

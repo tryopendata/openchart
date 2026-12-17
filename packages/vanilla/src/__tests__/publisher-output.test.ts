@@ -8,7 +8,7 @@ it.each([
 ] as const)('keeps the public cascade intact and replaces effective %s roles', (kind) => {
   const el = document.createElement('div');
   if (kind === 'chart') el.classList.add('oc-root');
-  const setup = kind === 'table' ? 'table' : undefined;
+  const setup = kind;
   el.style.setProperty('--oc-title-size', '23px', 'important');
   el.style.setProperty('--oc-text', '#234');
   const read = () =>

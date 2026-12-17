@@ -44,7 +44,7 @@ export function readWithoutThemeStamp<T>(el: StyledElement, name: string, read: 
 export function stampThemeProperties(
   el: StyledElement,
   theme: ResolvedTheme,
-  kind?: 'table',
+  kind?: 'table' | 'chart',
 ): void {
   el.classList.toggle('oc-dark', theme.isDark);
   const accent = theme.colors.categorical[0] ?? cssTokenDefault('--oc-accent', 'light');
@@ -177,7 +177,7 @@ export function stampThemeProperties(
     if (colorAuthored('gridline'))
       props.find(([name]) => name === '--oc-border')![1] = theme.colors.gridline;
   }
-  const publisher = kind === 'table' || el.classList.contains('oc-root');
+  const publisher = kind !== undefined;
   if (publisher) {
     props.push(
       ['--oc-title-tracking', chromeTracking('title', theme.chrome.title.letterSpacing)],
