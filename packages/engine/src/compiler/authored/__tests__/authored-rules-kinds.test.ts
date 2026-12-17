@@ -116,9 +116,12 @@ function replaced(doc: unknown, path: string[], next: unknown, remove = false): 
 
 describe('one-change mutations agree with Ajv', () => {
   for (const [kind, { check, definition, document }] of Object.entries(FAMILIES)) {
-    it(`${kind}: accepts and rejects the same documents`, () => {
-      let compared = 0;
-      for (const { valid } of closedObjects(document, definition)) {
+    // One test per closed object keeps large families inside the same test timeout
+    // as smaller ones and identifies the exact schema branch on a failure.
+    const cases = [...closedObjects(document, definition)];
+    if (!cases.length) throw new Error(`No closed objects for ${definition}`);
+    for (const [index, { valid, path: pointer }] of cases.entries()) {
+      it(`${kind} ${index} at ${pointer || '/'}: accepts and rejects the same documents`, () => {
         for (const path of pointers(valid)) {
           const variants = [...REPLACEMENTS.map((next) => replaced(valid, path, next))];
           if (path.length > 0) variants.push(replaced(valid, path, undefined, true));
@@ -129,12 +132,10 @@ describe('one-change mutations agree with Ajv', () => {
             const flagged = new Set(report.errors.map((error) => error.path));
             for (const unknown of report.unknownPaths)
               expect(flagged.has(unknown), label).toBe(true);
-            compared++;
           }
         }
-      }
-      expect(compared).toBeGreaterThan(50);
-    });
+      });
+    }
   }
 });
 

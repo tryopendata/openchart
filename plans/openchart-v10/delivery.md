@@ -285,4 +285,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - The input sweep at 08ac567c plus the integration fixes rejected all 8,770 malformed inputs in 11,070 trials. The 118 additional semantic rejections cover missing columns, empty inputs, color and link safety, map features, incompatible channels, numeric and timing bounds. Guarded malformed discriminators, cyclic channels and null transforms after reproducing native exceptions. Expand inherited counts per leaf so generic compilation agrees with the renderers. The focused 1,530 checks passed. The scaled-host fixture also needed a typed map key.
 
+- The chart differential test exceeded five seconds during a concurrent browser run. Split the sweep by closed object so a failure identifies its branch, retaining every mutation and the existing timeout. All 611 cases passed and substituting the table validator for the chart validator failed the targeted branch.
+
 ## Follow-ups
