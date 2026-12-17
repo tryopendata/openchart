@@ -1,5 +1,5 @@
 /** Density and contrast policy for point fills. */
-import type { GradientDef, ResolvedTheme } from '@opendata-ai/openchart-core';
+import type { GradientDef, Mark, ResolvedTheme } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { markOpacity } from '../../design/mark-opacity';
 import { hasExplicitColorRange } from '../utils';
@@ -38,4 +38,21 @@ export function pointOpacityFor(
     opacities.set(fill, opacity);
     return opacity;
   };
+}
+
+/** Keep one opacity across periods, including inks that only appear in later frames. */
+export function playbackPointOpacity(
+  spec: NormalizedChartSpec,
+  marks: readonly Mark[],
+  largestPeriod: number,
+): number {
+  const explicit = spec.markDef.fillOpacity ?? spec.markDef.opacity;
+  if (explicit != null) return Math.max(0, Math.min(1, explicit));
+  let opacity = pointFillOpacity(largestPeriod);
+  // The envelope contains all periods at once. It can be dense when no single frame is.
+  if (largestPeriod < DENSE_LAYER_POINTS) return opacity;
+  for (const mark of marks) {
+    if (mark.type === 'point') opacity = Math.max(opacity, mark.fillOpacity ?? opacity);
+  }
+  return opacity;
 }

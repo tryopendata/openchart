@@ -590,4 +590,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9/d. Keep opaque series strokes that already clear 3:1. Adapt dense categorical scatter by paint, preserve explicit opacity, and measure tile codes. The separate 320px study records minimum tile label contrast of 4.60 light and 4.79 dark and Sankey links of 3.06 and 3.09. Graph canvas fading and frozen playback opacity still require integration checks.
 
+- 9. Scatter playback now keeps one contrast-adjusted opacity across periods, preserving explicit values including zero and the sparse default. Three cases failed on the old freeze and the fourth caught use of envelope length for density. All 293 playback and publication-point tests passed.
+
 ## Follow-ups

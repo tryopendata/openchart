@@ -27,8 +27,6 @@ import type { ResolvedScales } from '../../layout/scales';
 import { getColor, getSequentialColor, resolveKnockoutColor } from '../utils';
 import { pointOpacityFor } from './point-opacity';
 
-export { pointFillOpacity } from './point-opacity';
-
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------

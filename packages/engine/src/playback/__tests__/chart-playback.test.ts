@@ -129,6 +129,34 @@ describe('frames', () => {
     expect([...opacities]).toEqual([playback.frame.pointOpacity]);
   });
 
+  it.each([
+    [199, undefined, 0.85],
+    [200, undefined, 0.72],
+    [200, 0, 0],
+    [200, 0.43, 0.43],
+  ] as const)('freezes the visible blue ink across %i points and explicit alpha %s', (count, alpha, expected) => {
+    const data = syntheticRows(count, 2).filter(
+      (row) => row.year === 1901 || row.country === 'K0000',
+    );
+    const playback = compile(data, {
+      theme: {
+        colors: { categorical: ['#0066a7', '#0b4c39', '#0b4c39', '#0b4c39', '#0b4c39', '#0b4c39'] },
+      },
+      mark: alpha === undefined ? 'point' : { type: 'point', fillOpacity: alpha },
+    });
+    expect(playback.frame.pointOpacity).toBe(expected);
+    for (const t of [0, 0.5, 1]) {
+      expect(point(playback.marksAt(t), 'K0000')).toMatchObject({
+        fill: '#0066a7',
+        fillOpacity: expected,
+      });
+    }
+    expect(point(playback.marksAt(1), 'K0001')).toMatchObject({
+      fill: '#0b4c39',
+      fillOpacity: expected,
+    });
+  });
+
   it('draws no trendline with time', () => {
     const playback = compile();
     const isTrend = (mark: Mark) => mark.type !== 'point' && mark.type !== 'textMark';
