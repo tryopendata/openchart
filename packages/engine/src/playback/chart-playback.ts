@@ -10,8 +10,9 @@ import type {
   Mark,
 } from '@opendata-ai/openchart-core';
 import { createFrameDrawer, createFrameMarks } from '../charts/scatter/playback-frames';
-import { prepareChartSpec } from '../compile/prepare';
+import { prepareCheckedChart } from '../compile/prepare';
 import { emitSpecWarnings } from '../compile/spec-sugar';
+import { assertChartInput } from '../compiler/chart-kind';
 import { computeTooltipDescriptors } from '../tooltips/compute';
 import {
   type PlaybackIdentity,
@@ -29,6 +30,7 @@ import { createOverlaysAt } from './overlay-plan';
 import { paintOrder } from './overlays';
 import { formatPeriodLabels } from './period-labels';
 import type { PlaybackTimeEncoding, PlaybackTimeType } from './periods';
+import { hasTimeEncoding } from './time-spec';
 import { createTrailsAt, resolveTrailKeys } from './trails';
 
 /**
@@ -83,9 +85,8 @@ interface PivotedSpec {
 }
 
 /**
- * Validate and transform the spec's rows, then pivot them with no gap filling.
+ * Transform the already-checked spec's rows, then pivot them with no gap filling.
  *
- * @throws The validation error `compileChart` throws for an invalid spec.
  * @throws {PlaybackDataError} DUPLICATE_KEY_PERIOD when two rows share a key and period.
  */
 function pivotSpecRows(
@@ -93,7 +94,7 @@ function pivotSpecRows(
   options: CompileOptions,
   warn: (message: string) => void,
 ): PivotedSpec {
-  const prepared = prepareChartSpec(spec, { ...options, onWarn: warn });
+  const prepared = prepareCheckedChart(spec, { ...options, onWarn: warn });
   const source = prepared.expandedSpec as ChartSpec;
   const markType = specMarkType(source);
   const encoding = source.encoding as Encoding & { time: EncodingChannel };
@@ -128,17 +129,23 @@ export interface PaintedChartPlayback {
  * and label plan; no frame compiles. Warnings (RFC 2.7) go to `warnings` and to
  * `options.onWarn`.
  *
- * @throws The validation error `compileChart` throws for an invalid spec.
+ * @throws The validation error `compileChart` throws for an invalid spec, or an Error for a
+ *   spec without `encoding.time`.
  * @throws {PlaybackDataError} DUPLICATE_KEY_PERIOD when two rows share a key and period.
  * @throws {RangeError} When `playback.step` overflows over the period count.
  */
 export function compileChartPlayback(spec: ChartSpec, options: CompileOptions): ChartPlayback {
+  assertChartInput(spec);
+  if (!hasTimeEncoding(spec))
+    throw new Error(
+      'compileChartPlayback needs a chart with encoding.time. Use compileChart instead.',
+    );
   return compilePaintedChartPlayback(spec, options).playback;
 }
 
 /**
  * `compileChartPlayback`, also returning `frameMarksAt` so the static compile orders its
- * marks the way the base layout does.
+ * marks the way the base layout does. The caller has already checked the authored input.
  *
  * @throws The errors `compileChartPlayback` throws.
  */

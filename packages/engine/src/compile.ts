@@ -28,13 +28,14 @@ import { compileBarList as compileBarListImpl } from './barlist/compile-barlist'
 import { compileChartInternal, resolveCompileTheme } from './compile/chart';
 import { compileLayer as compileLayerImpl } from './compile/layer';
 import { applySpecSize } from './compile/prepare';
-import { emitSpecWarnings, expandSpecSugar } from './compile/spec-sugar';
+import { emitSpecWarnings, expandCheckedSpecSugar } from './compile/spec-sugar';
 import { compileTimeChart } from './compile-chart-time';
 import { checkTable } from './compiler/authored';
-import { assertChartFamily } from './compiler/chart-kind';
+import { assertChartInput } from './compiler/chart-kind';
 import { compileKind } from './compiler/kind';
-import { assertMarkOptions } from './compiler/mark-options';
 import { normalizeTableSpec } from './compiler/normalize';
+import { specFamily } from './compiler/spec-family';
+import { isSpecObject } from './compiler/validation/collect';
 import { validateTableSpec } from './compiler/validation/table';
 import { noteCapacityDiagnostic } from './design/diagnostics';
 import { compileGeoMap as compileGeoMapImpl } from './geo/compile-geo-map';
@@ -74,11 +75,11 @@ export type { RaceModel } from './race/types';
  * @throws Error if spec is invalid or not a chart type.
  */
 export function compileChart(spec: unknown, optionsInput: CompileOptions): ChartLayout {
-  assertChartFamily(spec);
-  assertMarkOptions(spec);
+  // The raw document is checked once here; every internal compile it starts trusts it.
+  assertChartInput(spec);
   // Playback charts compile once over every period and draw one frame; the envelope
   // compile inside goes through compileChartInternal without `time`, so this never recurses.
-  if (hasTimeEncoding(spec)) return compileTimeChart(spec as ChartSpec, optionsInput);
+  if (hasTimeEncoding(spec)) return compileTimeChart(spec as unknown as ChartSpec, optionsInput);
   return compileChartInternal(spec, optionsInput);
 }
 
@@ -86,16 +87,18 @@ export function compileChart(spec: unknown, optionsInput: CompileOptions): Chart
 // Layer compilation
 // ---------------------------------------------------------------------------
 
+/**
+ * Compile a layered chart spec into one ChartLayout.
+ *
+ * The raw document is checked once, in context: inherited data, channels and transforms are
+ * validated against the leaves that use them, and errors name the layer that authored the
+ * field. Leaf compiles then trust that check.
+ *
+ * @throws {Error} "Invalid spec:" with one line per error; the wrong-compiler error when the
+ *   spec belongs to another typed family.
+ */
 export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLayout {
-  // Expand VL-idiom sugar on the layer spec and every child up front. Leaf
-  // compiles re-run the (idempotent) expansion after encoding inheritance;
-  // warning triggers are stripped or stamped here so each warns exactly once.
-  const sugarWarnings: string[] = [];
-  const expanded = expandSpecSugar(
-    spec as unknown as Record<string, unknown>,
-    sugarWarnings,
-  ) as unknown as LayerSpec;
-  emitSpecWarnings(sugarWarnings, options.onWarn);
+  const expanded = checkedLayer(spec, options) as unknown as LayerSpec;
   const resolvedOptions = applySpecSize(expanded, options);
   // Leaves can each report the overflow of the shared note band; keep one.
   let noteOverflow: DesignDiagnostic | undefined;
@@ -117,6 +120,23 @@ export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLay
   const diagnostic = noteCapacityDiagnostic(layout) ?? noteOverflow;
   if (diagnostic) options.onDiagnostic?.(diagnostic);
   return layout;
+}
+
+/**
+ * Check a layer document at the authored boundary, in context, and expand its sugar once. Leaf
+ * compiles re-run the (idempotent) expansion after encoding inheritance; warning triggers are
+ * stripped or stamped here so each warns exactly once.
+ */
+function checkedLayer(spec: unknown, options: CompileOptions): Record<string, unknown> {
+  if (isSpecObject(spec) && specFamily(spec) === 'chart')
+    throw new Error(
+      'compileLayer received a chart spec without a layer array. Use compileChart instead.',
+    );
+  assertChartInput(spec);
+  const warnings: string[] = [];
+  const expanded = expandCheckedSpecSugar(spec, warnings);
+  emitSpecWarnings(warnings, options.onWarn);
+  return expanded;
 }
 
 // ---------------------------------------------------------------------------

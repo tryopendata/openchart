@@ -147,6 +147,21 @@ function validateEase(ease: unknown, path: readonly string[], errors: Validation
 }
 
 /**
+ * The targeted error for a graph `animation.enter.stagger` that is not a boolean, such as the
+ * v9 object form, which migrateSpecV9 repairs. Undefined for an omitted or boolean stagger.
+ */
+export function graphStaggerError(stagger: unknown): ValidationError | undefined {
+  if (stagger === undefined || typeof stagger === 'boolean') return undefined;
+  return {
+    code: 'INVALID_TYPE',
+    suggestion:
+      'Graphs reveal nodes in layout order. Use stagger: true or false, or run migrateSpecV9.',
+    path: '/animation/enter/stagger',
+    message: 'Graph animation.enter.stagger must be true or false.',
+  };
+}
+
+/**
  * Validate a graph's `animation` (GraphAnimationSpec). enter/update/exit take
  * the chart phase timing rules; enter also takes `trigger` and an on/off
  * `stagger`. Camera and hover take duration and ease
@@ -175,16 +190,8 @@ export function validateGraphAnimation(
     const settings = value as Record<string, unknown>;
     validatePhaseTiming(settings, ['animation', phase], errors);
     if (phase !== 'enter') continue;
-    const stagger = settings.stagger;
-    if (stagger !== undefined && typeof stagger !== 'boolean') {
-      errors.push({
-        code: 'INVALID_TYPE',
-        suggestion:
-          'Graphs reveal nodes in layout order. Use stagger: true or false, or run migrateSpecV9.',
-        path: '/animation/enter/stagger',
-        message: 'Graph animation.enter.stagger must be true or false.',
-      });
-    }
+    const staggerError = graphStaggerError(settings.stagger);
+    if (staggerError) errors.push(staggerError);
     const trigger = settings.trigger;
     if (trigger !== undefined && trigger !== 'visible' && trigger !== 'mount') {
       errors.push({

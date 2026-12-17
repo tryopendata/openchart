@@ -53,9 +53,17 @@ const SHARED_OPTIONS = new Set([
   'fillPattern',
 ]);
 
-/** Run before sugar: diagnostics point to authored fields, including stripped histogram/density options. */
-export function collectMarkOptionErrors(input: unknown, path = ''): ValidationError[] {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return [];
+/**
+ * Run before sugar: diagnostics point to authored fields, including stripped histogram/density
+ * options. A layer that contains itself is skipped here; the structural check reports it.
+ */
+export function collectMarkOptionErrors(
+  input: unknown,
+  path = '',
+  ancestors: ReadonlySet<object> = new Set(),
+): ValidationError[] {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || ancestors.has(input))
+    return [];
   const spec = input as Record<string, unknown>;
   if (spec.type === 'race') return [];
   const errors: ValidationError[] = [];
@@ -83,10 +91,12 @@ export function collectMarkOptionErrors(input: unknown, path = ''): ValidationEr
       }
     }
   }
-  if (Array.isArray(spec.layer))
+  if (Array.isArray(spec.layer)) {
+    const within = new Set(ancestors).add(spec);
     spec.layer.forEach((child, i) => {
-      errors.push(...collectMarkOptionErrors(child, `${path}/layer/${i}`));
+      errors.push(...collectMarkOptionErrors(child, `${path}/layer/${i}`, within));
     });
+  }
   return errors;
 }
 

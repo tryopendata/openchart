@@ -1,6 +1,6 @@
 /** A fieldless count uses every effective grouping channel, even across layer boundaries. */
 import { expect, it } from 'vitest';
-import { compileLayer } from '../../index';
+import { compileLayer, validateSpec } from '../../index';
 
 const data = [
   { region: 'North', team: 'a' },
@@ -38,6 +38,7 @@ for (const [name, spec] of [
     const reference = render({ layer: [{ data, mark, encoding: { x, y, color } }] });
     const marks = render(spec);
     expect(marks).toEqual(reference);
+    expect(validateSpec(spec).errors).toEqual([]);
     expect(marks.map((m) => (m.type === 'rect' ? m.data : m.type))).toEqual([
       { region: 'North', team: 'a', __count: 2 },
       { region: 'North', team: 'b', __count: 1 },

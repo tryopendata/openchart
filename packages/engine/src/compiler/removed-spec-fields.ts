@@ -78,15 +78,20 @@ export function validateAreaOrderShape(
   }
 }
 
-/** Reject retired authoring forms before sugar can hide them. Migration accepts raw v8 input. */
+/**
+ * Reject retired authoring forms before sugar can hide them. Migration accepts raw v8 input.
+ * A layer or override that contains itself is skipped here; the structural check reports it.
+ */
 export function collectRemovedSpecErrors(
   value: unknown,
   prefix = '',
   inheritedMark?: unknown,
   parentEncoding?: Node,
+  ancestors: ReadonlySet<object> = new Set(),
 ): ValidationError[] {
   const spec = node(value);
-  if (!spec) return [];
+  if (!spec || ancestors.has(spec)) return [];
+  const within = new Set(ancestors).add(spec);
   const errors: ValidationError[] = [];
   const suggestion = 'Run migrateSpecV8 on older documents before compiling.';
   // Paths are JSON Pointers, matching mark-option errors and migration repairs.
@@ -168,6 +173,7 @@ export function collectRemovedSpecErrors(
           `${prefix}/layer/${index}`,
           undefined,
           effectiveEncoding,
+          within,
         ),
       );
     });
@@ -178,6 +184,7 @@ export function collectRemovedSpecErrors(
         `${prefix}/overrides/${encodePointerToken(breakpoint)}`,
         (spec as SourceMarkSpec)[SOURCE_MARK_TYPE] ?? orderMark,
         effectiveEncoding,
+        within,
       ),
     );
   return errors;

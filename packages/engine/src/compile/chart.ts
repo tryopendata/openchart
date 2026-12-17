@@ -79,7 +79,7 @@ import { compileFaceted } from './faceted';
 import { applyFillPatterns } from './fill-patterns';
 import { type HeightContext, heightContextResolver, isCompactContainer } from './height-context';
 import type { InternalCompileOptions } from './internal-options';
-import { type PreparedChart, prepareChartSpec } from './prepare';
+import { type PreparedChart, prepareCheckedChart } from './prepare';
 import { buildRenderSpec, desugarRowColumn } from './render-spec';
 import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
@@ -109,7 +109,7 @@ export function compileChartInternal(
   return compilePreparedChart(
     spec,
     optionsInput,
-    prepareChartSpec(spec, optionsInput),
+    prepareCheckedChart(spec, optionsInput),
     hideArcLabels,
   );
 }

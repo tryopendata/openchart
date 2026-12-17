@@ -202,7 +202,7 @@ const cases: ColorCase[] = [
       barChart({
         encoding: {
           ...position,
-          color: { condition: { test: 'datum.val > 1', value: color }, value: '#cccccc' },
+          color: { condition: { test: { field: 'val', gt: 1 }, value: color }, value: '#cccccc' },
         },
       }),
   },
@@ -215,8 +215,8 @@ const cases: ColorCase[] = [
           ...position,
           color: {
             condition: [
-              { test: 'datum.val > 1', value: '#111111' },
-              { test: 'datum.val > 0', value: color },
+              { test: { field: 'val', gt: 1 }, value: '#111111' },
+              { test: { field: 'val', gt: 0 }, value: color },
             ],
             value: '#cccccc',
           },

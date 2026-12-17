@@ -353,6 +353,12 @@ export function validateChartSpec(
       }
     }
   }
+  // An authored density mark reads the outputs of the density transform sugar prepends.
+  const authoredDensity = markType === 'density';
+  if (authoredDensity) {
+    transformFields.add('value');
+    transformFields.add('density');
+  }
 
   const supportsOrder = isAreaOrderMark(markType);
   if (supportsOrder && encoding.order !== undefined) {
@@ -413,6 +419,26 @@ export function validateChartSpec(
       continue;
     }
 
+    // Sugar moves a numeric value def onto the mark and would drop any other value unread.
+    if (
+      (channel === 'size' || channel === 'opacity') &&
+      'value' in channelObj &&
+      !('field' in channelObj) &&
+      !('condition' in channelObj)
+    ) {
+      if (typeof channelObj.value !== 'number')
+        errors.push({
+          message: `Spec error: encoding.${channel}.value must be a number`,
+          path: jsonPointer('encoding', channel, 'value'),
+          code: 'INVALID_TYPE',
+          suggestion:
+            channel === 'size'
+              ? 'Use a radius in px, e.g. size: { value: 5 }.'
+              : 'Use an opacity from 0 to 1, e.g. opacity: { value: 0.6 }.',
+        });
+      continue;
+    }
+
     if (channel === 'description' && 'value' in channelObj) {
       if (typeof channelObj.value !== 'string' || 'field' in channelObj)
         errors.push({
@@ -426,6 +452,15 @@ export function validateChartSpec(
 
     // Skip ConditionalValueDef channels (they have 'condition' instead of 'field')
     if (channel !== 'order' && 'condition' in channelObj) continue;
+    // A fieldless count on a position channel is shorthand: sugar counts the rows it groups.
+    if (
+      (channel === 'x' || channel === 'y') &&
+      channelObj.aggregate === 'count' &&
+      channelObj.field === undefined
+    )
+      continue;
+    // Sugar computes a density mark's y, so the author may style it without naming a field.
+    if (authoredDensity && channel === 'y' && channelObj.field === undefined) continue;
 
     // Check field exists
     if (!channelObj.field || typeof channelObj.field !== 'string') {

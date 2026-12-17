@@ -201,10 +201,27 @@ describe('map lines layer validation', () => {
           ],
           feature: { field: 'from', type: 'nominal' },
           feature2: { field: 'to', type: 'nominal' },
-          size: { field: 'volume' },
+          size: { field: 'volume', type: 'quantitative' },
         }),
       );
       expect(result.errors).toEqual([]);
+    });
+
+    it('rejects a line channel without its field type, which the published grammar requires', () => {
+      const lines = {
+        data: FLOW_ROWS,
+        feature: { field: 'from', type: 'nominal' },
+        feature2: { field: 'to', type: 'nominal' },
+        size: { field: 'volume' },
+      };
+      expect(validateSpec(basemapLinesSpec(lines)).errors).toEqual([
+        {
+          code: 'MISSING_FIELD',
+          path: '/lines/size/type',
+          message: 'Missing required field "type" at /lines/size',
+          suggestion: 'Add "type".',
+        },
+      ]);
     });
 
     it.each(['arc', 'straight', 'great-circle'] as const)('accepts curve %j', (curve) => {
@@ -445,14 +462,26 @@ describe('map lines layer validation', () => {
 
   describe('rule 4: channel objects require a non-empty string field', () => {
     it.each([
-      ['feature', validFeatureLines({ feature: {} }), '/lines/feature/field'],
-      ['feature2', validFeatureLines({ feature2: { field: '' } }), '/lines/feature2/field'],
-      ['longitude', validCoordLines({ longitude: { field: '   ' } }), '/lines/longitude/field'],
-      ['latitude', validCoordLines({ latitude: { field: 42 } }), '/lines/latitude/field'],
+      ['feature', validFeatureLines({ feature: { type: 'nominal' } }), '/lines/feature/field'],
+      [
+        'feature2',
+        validFeatureLines({ feature2: { field: '', type: 'nominal' } }),
+        '/lines/feature2/field',
+      ],
+      [
+        'longitude',
+        validCoordLines({ longitude: { field: '   ', type: 'quantitative' } }),
+        '/lines/longitude/field',
+      ],
+      [
+        'latitude',
+        validCoordLines({ latitude: { field: 42, type: 'quantitative' } }),
+        '/lines/latitude/field',
+      ],
       ['longitude2', validCoordLines({ longitude2: 'lon2' }), '/lines/longitude2/field'],
       ['latitude2', validCoordLines({ latitude2: null }), '/lines/latitude2/field'],
-      ['size', validFeatureLines({ size: {} }), '/lines/size/field'],
-      ['key', validFeatureLines({ key: { field: '' } }), '/lines/key/field'],
+      ['size', validFeatureLines({ size: { type: 'quantitative' } }), '/lines/size/field'],
+      ['key', validFeatureLines({ key: { field: '', type: 'nominal' } }), '/lines/key/field'],
     ])('rejects malformed %s channel at %s', (_label, lines, path) => {
       expect(validateSpec(basemapLinesSpec(lines)).errors).toEqual([
         expect.objectContaining({
@@ -474,7 +503,9 @@ describe('map lines layer validation', () => {
         }),
       ]);
 
-      expect(validateSpec(basemapLinesSpec(validFeatureLines({ tooltip: {} }))).errors).toEqual([
+      expect(
+        validateSpec(basemapLinesSpec(validFeatureLines({ tooltip: { type: 'nominal' } }))).errors,
+      ).toEqual([
         expect.objectContaining({
           path: '/lines/tooltip/field',
           code: 'MISSING_FIELD',
@@ -484,7 +515,9 @@ describe('map lines layer validation', () => {
 
       expect(
         validateSpec(
-          basemapLinesSpec(validFeatureLines({ tooltip: [{ field: 'from' }, 'volume'] })),
+          basemapLinesSpec(
+            validFeatureLines({ tooltip: [{ field: 'from', type: 'nominal' }, 'volume'] }),
+          ),
         ).errors,
       ).toEqual([
         expect.objectContaining({
@@ -496,7 +529,14 @@ describe('map lines layer validation', () => {
 
       expect(
         validateSpec(
-          basemapLinesSpec(validFeatureLines({ tooltip: [{ field: 'from' }, { field: '' }] })),
+          basemapLinesSpec(
+            validFeatureLines({
+              tooltip: [
+                { field: 'from', type: 'nominal' },
+                { field: '', type: 'nominal' },
+              ],
+            }),
+          ),
         ).errors,
       ).toEqual([
         expect.objectContaining({
@@ -510,39 +550,54 @@ describe('map lines layer validation', () => {
 
   describe('rule 5: did-you-mean column existence checks', () => {
     it.each([
-      ['feature', validFeatureLines({ feature: { field: 'frm' } }), '/lines/feature/field', 'from'],
+      [
+        'feature',
+        validFeatureLines({ feature: { field: 'frm', type: 'nominal' } }),
+        '/lines/feature/field',
+        'from',
+      ],
       [
         'feature2',
-        validFeatureLines({ feature2: { field: 'too' } }),
+        validFeatureLines({ feature2: { field: 'too', type: 'nominal' } }),
         '/lines/feature2/field',
         'to',
       ],
       [
         'longitude',
-        validCoordLines({ longitude: { field: 'lonn' } }),
+        validCoordLines({ longitude: { field: 'lonn', type: 'quantitative' } }),
         '/lines/longitude/field',
         'lon',
       ],
       [
         'latitude',
-        validCoordLines({ latitude: { field: 'latt' } }),
+        validCoordLines({ latitude: { field: 'latt', type: 'quantitative' } }),
         '/lines/latitude/field',
         'lat',
       ],
       [
         'longitude2',
-        validCoordLines({ longitude2: { field: 'lon22' } }),
+        validCoordLines({ longitude2: { field: 'lon22', type: 'quantitative' } }),
         '/lines/longitude2/field',
         'lon2',
       ],
       [
         'latitude2',
-        validCoordLines({ latitude2: { field: 'lat22' } }),
+        validCoordLines({ latitude2: { field: 'lat22', type: 'quantitative' } }),
         '/lines/latitude2/field',
         'lat2',
       ],
-      ['size', validFeatureLines({ size: { field: 'volum' } }), '/lines/size/field', 'volume'],
-      ['key', validFeatureLines({ key: { field: 'idd' } }), '/lines/key/field', 'id'],
+      [
+        'size',
+        validFeatureLines({ size: { field: 'volum', type: 'quantitative' } }),
+        '/lines/size/field',
+        'volume',
+      ],
+      [
+        'key',
+        validFeatureLines({ key: { field: 'idd', type: 'nominal' } }),
+        '/lines/key/field',
+        'id',
+      ],
       [
         'field color',
         validFeatureLines({ color: { field: 'coridor', type: 'nominal' } }),
@@ -551,13 +606,18 @@ describe('map lines layer validation', () => {
       ],
       [
         'single tooltip',
-        validFeatureLines({ tooltip: { field: 'volum' } }),
+        validFeatureLines({ tooltip: { field: 'volum', type: 'quantitative' } }),
         '/lines/tooltip/field',
         'volume',
       ],
       [
         'tooltip array entry',
-        validFeatureLines({ tooltip: [{ field: 'from' }, { field: 'volum' }] }),
+        validFeatureLines({
+          tooltip: [
+            { field: 'from', type: 'nominal' },
+            { field: 'volum', type: 'quantitative' },
+          ],
+        }),
         '/lines/tooltip/1/field',
         'volume',
       ],
@@ -576,7 +636,7 @@ describe('map lines layer validation', () => {
 
     it('omits did-you-mean when no column is close and handles non-object rows without throwing', () => {
       const unrelated = validateSpec(
-        basemapLinesSpec(validFeatureLines({ size: { field: 'zzzzzzzz' } })),
+        basemapLinesSpec(validFeatureLines({ size: { field: 'zzzzzzzz', type: 'quantitative' } })),
       ).errors;
       expect(unrelated).toEqual([
         expect.objectContaining({
@@ -595,7 +655,15 @@ describe('map lines layer validation', () => {
           feature2: { field: 'to', type: 'nominal' },
         }),
       );
-      expect(withNullRow.errors).toEqual([]);
+      // A row must be an object; the null row is reported without stopping the other checks.
+      expect(withNullRow.errors).toEqual([
+        {
+          code: 'INVALID_TYPE',
+          path: '/lines/data/0',
+          message: 'Expected object at /lines/data/0, got null',
+          suggestion: 'Provide object here.',
+        },
+      ]);
 
       const allNullRows = validateSpec(
         basemapLinesSpec({
@@ -607,6 +675,7 @@ describe('map lines layer validation', () => {
       expect(allNullRows.errors).toEqual([
         expect.objectContaining({ path: '/lines/feature/field', code: 'DATA_FIELD_MISSING' }),
         expect.objectContaining({ path: '/lines/feature2/field', code: 'DATA_FIELD_MISSING' }),
+        expect.objectContaining({ path: '/lines/data/0', code: 'INVALID_TYPE' }),
       ]);
     });
   });
@@ -751,15 +820,9 @@ describe('map lines layer validation', () => {
     it.each([
       ['an empty value', { value: '' }, '/lines/color/value', 'MISSING_FIELD'],
       ['a blank value', { value: '   ' }, '/lines/color/value', 'MISSING_FIELD'],
-      [
-        'field and value together',
-        { field: 'corridor', value: '#c00' },
-        '/lines/color/value',
-        'INVALID_VALUE',
-      ],
       ['neither field nor value', { type: 'nominal' }, '/lines/color/field', 'MISSING_FIELD'],
-      ['an empty field', { field: '' }, '/lines/color/field', 'MISSING_FIELD'],
-      ['a blank field', { field: '   ' }, '/lines/color/field', 'MISSING_FIELD'],
+      ['an empty field', { field: '', type: 'nominal' }, '/lines/color/field', 'MISSING_FIELD'],
+      ['a blank field', { field: '   ', type: 'nominal' }, '/lines/color/field', 'MISSING_FIELD'],
     ])('rejects lines.color with %s', (_label, color, path, code) => {
       expect(validateSpec(basemapLinesSpec(validFeatureLines({ color }))).errors).toEqual([
         expect.objectContaining({
@@ -767,6 +830,25 @@ describe('map lines layer validation', () => {
           code,
           message: 'Spec error: lines.color must have a "field" string or a "value" color',
         }),
+      ]);
+    });
+
+    it('rejects lines.color with field and value together, naming the extra key', () => {
+      const color = { field: 'corridor', value: '#c00' };
+      expect(validateSpec(basemapLinesSpec(validFeatureLines({ color }))).errors).toEqual([
+        {
+          path: '/lines/color/value',
+          code: 'INVALID_VALUE',
+          message: 'Spec error: lines.color must have a "field" string or a "value" color',
+          suggestion:
+            'Keep one: color: { field: "myField" } for a scale, or color: { value: "#c00" } for one fixed color',
+        },
+        {
+          path: '/lines/color/field',
+          code: 'INVALID_VALUE',
+          message: 'Unknown field "field" at /lines/color',
+          suggestion: 'Remove it. Allowed fields: value.',
+        },
       ]);
     });
 
@@ -892,6 +974,8 @@ describe('map lines layer validation', () => {
           code: 'INVALID_VALUE',
           message: 'Spec error: points.color must have a "field" string or a "value" color',
         }),
+        // The value form of the grammar has no field key.
+        expect.objectContaining({ path: '/points/color/field', code: 'INVALID_VALUE' }),
       ]);
     });
 
