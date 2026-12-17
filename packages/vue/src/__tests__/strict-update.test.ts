@@ -137,11 +137,16 @@ describe.each(wrappers)('$name strict update', (wrapper) => {
     expect(view.element.innerHTML).toBe(lastValidMarkup);
     expect(readState()).toEqual(engaged);
 
+    await view.setProps({ spec: { ...invalid } as ChartSpec });
+    expect(caught.map((value) => reportedPointers(value as Error))).toEqual([[pointer], [pointer]]);
+    expect(view.element.innerHTML).toBe(lastValidMarkup);
+    expect(readState()).toEqual(engaged);
+
     await view.setProps({ spec: wrapper.spec(RETRIED) as ChartSpec });
     expect(view.element.textContent).toContain(RETRIED);
     expect(view.element.textContent).not.toContain(ORIGINAL);
     expect(readState()).toEqual(engaged);
-    expect(caught).toHaveLength(1);
+    expect(caught.map((value) => reportedPointers(value as Error))).toEqual([[pointer], [pointer]]);
 
     const root = view.element;
     view.unmount();

@@ -261,9 +261,6 @@ $effect(() => {
   const specString = JSON.stringify(currentSpec);
   const sequenceChanged = currentSequence !== prevSequence;
   if (specString !== prevSpec || currentRevision !== prevRevision || sequenceChanged) {
-    prevSequence = currentSequence;
-    prevSpec = specString;
-    prevRevision = currentRevision;
     untrack(() => {
       instance?.update(currentSpec, {
         highlight,
@@ -271,6 +268,9 @@ $effect(() => {
         ...(selectedElementProp !== undefined ? { selectedElement: selectedElementProp } : {}),
         revision: currentRevision,
       });
+      prevSequence = currentSequence;
+      prevSpec = specString;
+      prevRevision = currentRevision;
       syncReader();
     });
   }

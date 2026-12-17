@@ -8,12 +8,15 @@
 import type { ChartLayout, ChartSpec, DarkMode, LayerSpec } from '@opendata-ai/openchart-core';
 import { type ChartInstance, createChart, type MountOptions } from '@opendata-ai/openchart-vanilla';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSpecUpdate } from './use-spec-update';
 
 // ---------------------------------------------------------------------------
 // useChart
 // ---------------------------------------------------------------------------
 
 export interface UseChartOptions {
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Optional binding from chartSequence. Replace it to change the sequence. */
   sequence?: MountOptions['sequence'];
   /** Receives diagnostics from the active chart. */
@@ -50,6 +53,7 @@ export interface UseChartReturn {
  * @returns { ref, chart, layout }
  */
 export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions): UseChartReturn {
+  const submit = useSpecUpdate(options?.onInvalidSpec);
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ChartInstance | null>(null);
   const [layout, setLayout] = useState<ChartLayout | null>(null);
@@ -129,12 +133,17 @@ export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions)
     const specChanged = specString !== specRef.current;
     if (specChanged || sequenceChanged) {
       const previous = chart.sequence;
-      chart.update(spec, { sequence: sequence ?? (sequenceChanged ? null : undefined) });
+      if (
+        !submit(() =>
+          chart.update(spec, { sequence: sequence ?? (sequenceChanged ? null : undefined) }),
+        )
+      )
+        return;
       specRef.current = specString;
       sequenceRef.current = sequence;
       if (specChanged || previous !== chart.sequence) setLayout(chart.layout);
     }
-  }, [spec, sequence, layout]);
+  }, [spec, sequence, layout, submit]);
 
   return {
     ref,

@@ -265,4 +265,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 4/d. Accepted rejection, resize, reader state, export and retry tests through the live mounts and all three adapters. The eight families plus 3D cover the existing locale failure. Fifteen new typo cases need lane a or b. The convenience graph constructor loses the implied dimension on update. React boundaries replace their children after an error, so offer a way to handle a rejected update before it unmounts the committed chart. Check bookkeeping on all adapters.
 
+4/d integration. Reproduced an implicit-dimension 3D retry staying on its original title, then fixed the shorthand and passed 121 graph cases. React error boundaries own their fallback UI. Added an optional onInvalidSpec for handled update failures across components, Visualization, useChart and useTable. Keep the error boundary behavior for unhandled failures. Fixed useTable remounting indefinitely with inline options. Move committed snapshots after success in all adapters. All eleven React paths and four Vue and Svelte duplicate rejection cases failed before the fix, then passed with locale errors. 517 existing framework checks passed. Preserve these behaviors in the phase 8 binding.
+
 ## Follow-ups

@@ -25,10 +25,13 @@ import {
   useRef,
 } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 export interface SankeyProps {
   /** The sankey spec to render. */
   spec: SankeySpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -62,6 +65,7 @@ export interface SankeyHandle {
 export const Sankey = /* @__PURE__ */ forwardRef<SankeyHandle, SankeyProps>(function Sankey(
   {
     spec,
+    onInvalidSpec,
     theme: themeProp,
     darkMode,
     onNodeClick,
@@ -73,6 +77,7 @@ export const Sankey = /* @__PURE__ */ forwardRef<SankeyHandle, SankeyProps>(func
   },
   ref,
 ) {
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -164,9 +169,9 @@ export const Sankey = /* @__PURE__ */ forwardRef<SankeyHandle, SankeyProps>(func
     const specString = JSON.stringify(spec);
     if (specString === specRef.current) return;
 
+    if (!submit(() => instance.update(spec))) return;
     specRef.current = specString;
-    instance.update(spec);
-  }, [spec]);
+  }, [spec, submit]);
 
   return (
     <div

@@ -14,10 +14,13 @@ import {
   useRef,
 } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 /** Options and callbacks for a mounted race chart. */
 export interface RaceProps {
   spec: RaceSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   className?: string;
@@ -35,9 +38,21 @@ export interface RaceHandle {
 
 /** Render an interactive race chart. */
 export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function Race(
-  { spec, theme, darkMode, className, style, autoResize, watermark, onWarn, onPeriod },
+  {
+    spec,
+    onInvalidSpec,
+    theme,
+    darkMode,
+    className,
+    style,
+    autoResize,
+    watermark,
+    onWarn,
+    onPeriod,
+  },
   ref,
 ) {
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const resolvedDarkMode = darkMode ?? contextDarkMode;
@@ -83,7 +98,7 @@ export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function R
     const specKey = JSON.stringify(spec);
     if (current?.optionsKey === optionsKey) {
       if (specKey !== current.specKey) {
-        current.instance.update(spec);
+        if (!submit(() => current.instance.update(spec))) return;
         current.specKey = specKey;
       }
       if (themeKey !== current.themeKey) {
@@ -98,7 +113,7 @@ export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function R
     current?.instance.destroy();
     if (state) instance.resize();
     mounted.current = { instance, optionsKey, themeKey, specKey };
-  }, [spec, options, optionsKey, themeKey]);
+  }, [spec, options, optionsKey, themeKey, submit]);
 
   useEffect(() => {
     const current = mounted.current;

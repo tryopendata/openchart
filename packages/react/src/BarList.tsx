@@ -23,9 +23,12 @@ import {
   useRef,
 } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 export interface BarListProps {
   spec: BarListSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   onRowClick?: (row: { label: string; value: number; data: Record<string, unknown> }) => void;
@@ -45,9 +48,10 @@ export interface BarListHandle {
 }
 
 export const BarList = /* @__PURE__ */ forwardRef<BarListHandle, BarListProps>(function BarList(
-  { spec, theme: themeProp, darkMode, onRowClick, onRowHover, className, style },
+  { spec, onInvalidSpec, theme: themeProp, darkMode, onRowClick, onRowHover, className, style },
   ref,
 ) {
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -114,9 +118,9 @@ export const BarList = /* @__PURE__ */ forwardRef<BarListHandle, BarListProps>(f
     const specString = JSON.stringify(spec);
     if (specString === specRef.current) return;
 
+    if (!submit(() => instance.update(spec))) return;
     specRef.current = specString;
-    instance.update(spec);
-  }, [spec]);
+  }, [spec, submit]);
 
   return (
     <div

@@ -28,6 +28,7 @@ import {
 } from 'react';
 import type { GraphHandle } from './hooks/useGraph';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 /** Tooltip prop: `false` off, `true` default, or an object with a formatter. */
 export type GraphTooltipProp = boolean | { formatter?: GraphTooltipFormatter };
@@ -37,6 +38,8 @@ export type GraphLegendProp = boolean | { interactive?: boolean; counts?: boolea
 export interface GraphProps {
   /** The graph spec to render. */
   spec: GraphSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -110,6 +113,7 @@ function legendStructural(legend: GraphLegendProp | undefined): string {
 export const Graph = /* @__PURE__ */ forwardRef<GraphHandle, GraphProps>(function Graph(
   {
     spec,
+    onInvalidSpec,
     theme: themeProp,
     darkMode,
     onNodeClick,
@@ -130,6 +134,7 @@ export const Graph = /* @__PURE__ */ forwardRef<GraphHandle, GraphProps>(functio
   },
   ref,
 ) {
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -382,13 +387,12 @@ export const Graph = /* @__PURE__ */ forwardRef<GraphHandle, GraphProps>(functio
 
     const specString = JSON.stringify(spec);
     if (specString === specRef.current) return;
-    specRef.current = specString;
 
     // `update` diffs internally: same node/edge ids + same physics take the
     // position-preserving path, anything structural reheats. No wrapper-side
     // heuristic needed (the old JSON-diff silently ignored physics changes).
-    graph.update(spec);
-  }, [spec]);
+    if (submit(() => graph.update(spec))) specRef.current = specString;
+  }, [spec, submit]);
 
   return (
     <div

@@ -116,16 +116,13 @@ export const BarList = /* @__PURE__ */ defineComponent({
       destroyBarList();
     });
 
-    watch(
-      () => JSON.stringify(props.spec),
-      (newVal) => {
-        if (!instance) return;
-        if (newVal !== prevSpec) {
-          prevSpec = newVal;
-          instance.update(props.spec);
-        }
-      },
-    );
+    watch([() => JSON.stringify(props.spec), () => props.spec], ([newVal]) => {
+      if (!instance) return;
+      if (newVal !== prevSpec) {
+        instance.update(props.spec);
+        prevSpec = newVal;
+      }
+    });
 
     watch(
       [

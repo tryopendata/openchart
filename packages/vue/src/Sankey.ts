@@ -121,16 +121,13 @@ export const Sankey = /* @__PURE__ */ defineComponent({
     });
 
     // Watch spec changes
-    watch(
-      () => JSON.stringify(props.spec),
-      (newVal) => {
-        if (!instance) return;
-        if (newVal !== prevSpec) {
-          prevSpec = newVal;
-          instance.update(props.spec);
-        }
-      },
-    );
+    watch([() => JSON.stringify(props.spec), () => props.spec], ([newVal]) => {
+      if (!instance) return;
+      if (newVal !== prevSpec) {
+        instance.update(props.spec);
+        prevSpec = newVal;
+      }
+    });
 
     // Recreate sankey when theme or darkMode change
     watch(

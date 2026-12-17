@@ -40,6 +40,7 @@ import {
   useRef,
 } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 export interface ChartHandle {
   /** Get the currently selected element, or null if none. */
@@ -55,6 +56,8 @@ export interface ChartHandle {
 export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEventHandlers {
   /** The chart spec to render. Graph specs render through `<Graph />` or `<Visualization />`. */
   spec: ChartSpec<TData> | LayerSpec<TData>;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /**
    * Interaction mode: `'read'`, `'select'`, or `'edit'`. When omitted it is
    * inferred from the callbacks (`onEdit` -> edit, `onSelect`/`onDeselect` ->
@@ -124,6 +127,7 @@ function ChartInner(
 function ChartInner(
   {
     spec,
+    onInvalidSpec,
     reader,
     readerSelection,
     onReaderChange,
@@ -160,6 +164,7 @@ function ChartInner(
   const mode = resolveInteractionMode({ interaction, onEdit, onSelect, onDeselect });
   const hasEditListener = Boolean(onEdit);
   const previousSelectedElement = useRef(selectedElementProp);
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -415,17 +420,22 @@ function ChartInner(
     const specString = JSON.stringify(spec);
     const sequenceChanged = sequenceRef.current !== sequence;
     if (specString !== specRef.current || revisionRef.current !== revision || sequenceChanged) {
-      chart.update(spec, {
-        highlight,
-        ...(revision !== undefined || revisionRef.current !== revision ? { revision } : {}),
-        sequence: sequence ?? (sequenceChanged ? null : undefined),
-      });
+      if (
+        !submit(() =>
+          chart.update(spec, {
+            highlight,
+            ...(revision !== undefined || revisionRef.current !== revision ? { revision } : {}),
+            sequence: sequence ?? (sequenceChanged ? null : undefined),
+          }),
+        )
+      )
+        return;
       specRef.current = specString;
       sequenceRef.current = sequence;
       revisionRef.current = revision;
       syncReader();
     }
-  }, [spec, revision, sequence]);
+  }, [spec, revision, sequence, submit]);
 
   // Handle selectedElement prop changes separately (like Vue/Svelte adapters)
   useEffect(() => {

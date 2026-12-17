@@ -197,6 +197,9 @@ export const Chart = /* @__PURE__ */ defineComponent({
       else console.warn(message);
     }
 
+    let committedSpec = '';
+    let committedRevision: string | number | undefined;
+    let committedSequence: MountOptions['sequence'];
     function mountChart() {
       const container = containerRef.value;
       if (!container) return;
@@ -233,6 +236,9 @@ export const Chart = /* @__PURE__ */ defineComponent({
       };
 
       instance = createChart(container, props.spec, options);
+      committedSpec = JSON.stringify(props.spec);
+      committedRevision = props.revision;
+      committedSequence = options.sequence;
       syncReader();
       if (props.highlight !== undefined) {
         instance.setHighlight(props.highlight ?? null);
@@ -289,22 +295,32 @@ export const Chart = /* @__PURE__ */ defineComponent({
         () => toRaw(props.sequence),
         () =>
           JSON.stringify([props.rowHover, props.autoResize, props.renderer, props.selectionColor]),
+        () => props.spec,
       ],
-      ([, revision, sequence, config], [, , previousSequence, previousConfig]) => {
+      ([key, revision, sequence, config], [, , , previousConfig]) => {
         if (!instance) return;
         if (config !== previousConfig) {
           destroyChart();
           mountChart();
           return;
         }
+        if (
+          key === committedSpec &&
+          revision === committedRevision &&
+          sequence === committedSequence
+        )
+          return;
         instance.update(props.spec, {
           highlight: props.highlight,
-          sequence: sequence ?? (sequence !== previousSequence ? null : undefined),
+          sequence: sequence ?? (sequence !== committedSequence ? null : undefined),
           ...(props.selectedElement !== undefined
             ? { selectedElement: props.selectedElement }
             : {}),
           revision,
         });
+        committedSpec = key;
+        committedRevision = revision;
+        committedSequence = sequence;
         syncReader();
       },
     );

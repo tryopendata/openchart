@@ -83,8 +83,8 @@ $effect(() => {
 
   const specString = JSON.stringify(currentSpec);
   if (specString !== prevSpec) {
-    prevSpec = specString;
     instance.update(currentSpec);
+    prevSpec = specString;
   }
 });
 </script>

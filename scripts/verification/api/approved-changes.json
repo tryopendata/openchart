@@ -695,6 +695,66 @@
     {
       "change": "~ declaration core:vizspec.schema.json#GraphEnterPhaseConfig a24370df779d -> 48edfb93b8ac",
       "reason": "Graphs accept boolean stagger only. The migration replaces the previously ignored object with true."
+    },
+    {
+      "change": "~ declaration react:BarListProps b9de8ad08e1d -> 7fbbbbdfc57b",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:ChartProps 74945b776cec -> 54c8e69fbbd8",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:DataTable 3ec9d4940e0a -> 964609362dc9",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:DataTableProps 955bd509c78f -> 8f5f6946b737",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:GeoMapProps 803727fdf37d -> 05c79f871b01",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:GraphProps dea598e6bdbf -> e245c21a13f7",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:ObservationChartProps 4b44edbeeeee -> d127d81ac94a",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:RaceProps 2327bba8a04a -> b4e2ac7eb799",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:SankeyProps de6207790e2e -> 6115e227ea32",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:SliceChartProps b3261c302cd0 -> 7650007cb823",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:TileMapProps 3f7e965ec3d3 -> 6140b6935251",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:UseChartOptions 4433ba74fd6e -> a635dc2d15ab",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:Visualization 6ce03de37142 -> 1702df8591bc",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:VisualizationProps cae0222c867e -> bdb45cf671f3",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
+    },
+    {
+      "change": "~ declaration react:useTable 7a4cc1fd3f12 -> 1ec7bdaba3e8",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
     }
   ]
 }

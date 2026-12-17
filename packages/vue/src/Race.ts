@@ -113,7 +113,14 @@ export const Race = /* @__PURE__ */ defineComponent({
     onUnmounted(destroyRace);
 
     watch(
-      [optionsKey, themeKey, specKey, () => props.onPeriod, () => props.onPeriodOnce],
+      [
+        optionsKey,
+        themeKey,
+        specKey,
+        () => props.onPeriod,
+        () => props.onPeriodOnce,
+        () => props.spec,
+      ],
       (
         [nextOptionsKey, nextThemeKey, nextSpecKey, onPeriod, onPeriodOnce],
         [, , , previous, previousOnce],

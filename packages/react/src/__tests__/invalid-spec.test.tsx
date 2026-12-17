@@ -1,0 +1,75 @@
+/** A publisher editing a live spec can report a bad draft without removing the last good view. */
+
+import type { ChartSpec, TableSpec, VizSpec } from '@opendata-ai/openchart-core';
+import { render } from '@testing-library/react';
+import { useRef } from 'react';
+import { expect, it } from 'vitest';
+import fixtures from '../../../../scripts/verification/inputs.json';
+import { useChart } from '../hooks';
+import { useTable } from '../hooks/useTable';
+import { Visualization } from '../Visualization';
+
+const original = 'Published headline';
+const next = 'Revised headline';
+function fixture(kind: string, title: string): VizSpec {
+  const row = fixtures.find(
+    ({ spec }) => ('type' in spec ? spec.type : 'layer' in spec ? 'layer' : 'chart') === kind,
+  );
+  if (!row) throw new Error(`Missing example for ${kind}`);
+  return {
+    ...row.spec,
+    chrome: { ...row.spec.chrome, title },
+    animation: false,
+  } as unknown as VizSpec;
+}
+
+type ViewProps = { spec: VizSpec; onInvalidSpec: (error: Error) => void };
+function ChartHook({ spec, onInvalidSpec }: ViewProps) {
+  const { ref } = useChart(spec as ChartSpec, { onInvalidSpec });
+  return <div ref={ref} />;
+}
+function TableHook({ spec, onInvalidSpec }: ViewProps) {
+  const renders = useRef(0);
+  if (++renders.current > 20) throw new Error('Inline options restarted the table render loop');
+  const { ref } = useTable(spec as TableSpec, { onInvalidSpec });
+  return <div ref={ref} />;
+}
+
+const views = [
+  ...['chart', 'layer', 'table', 'graph', 'sankey', 'tilemap', 'barlist', 'map', 'race'].map(
+    (kind) => ({
+      kind,
+      name: kind,
+      View: Visualization,
+    }),
+  ),
+  { kind: 'chart', name: 'useChart', View: ChartHook },
+  { kind: 'table', name: 'useTable', View: TableHook },
+];
+it.each(views)('$name keeps the view for a handled rejection and retries', ({ kind, View }) => {
+  const problems: string[] = [];
+  const handler = (error: Error) => problems.push(error.message.split('\n')[1].split(':')[0]);
+  const valid = fixture(kind, original);
+  const bad = { ...fixture(kind, 'Rejected headline'), locale: 5 } as unknown as VizSpec;
+  const view = render(
+    <View
+      spec={valid}
+      onInvalidSpec={() => {
+        throw new Error('Stale listener');
+      }}
+    />,
+  );
+  expect(view.container.textContent).toContain(original);
+  const before = view.container.innerHTML;
+  view.rerender(<View spec={bad} onInvalidSpec={handler} />);
+  expect(problems).toEqual(['/locale']);
+  expect(view.container.innerHTML).toEqual(before);
+  view.rerender(<View spec={{ ...bad }} onInvalidSpec={handler} />);
+  expect(problems).toEqual(['/locale', '/locale']);
+  expect(view.container.innerHTML).toEqual(before);
+  view.rerender(<View spec={fixture(kind, next)} onInvalidSpec={handler} />);
+  expect(view.container.textContent).toContain(next);
+  expect(view.container.textContent).not.toContain(original);
+  view.unmount();
+  expect(view.container.textContent).toBe('');
+});

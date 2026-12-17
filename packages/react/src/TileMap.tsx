@@ -25,10 +25,13 @@ import {
   useRef,
 } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 export interface TileMapProps {
   /** The tilemap spec to render. */
   spec: TileMapSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -68,9 +71,10 @@ export interface TileMapHandle {
  * vanilla adapter's update() method.
  */
 export const TileMap = /* @__PURE__ */ forwardRef<TileMapHandle, TileMapProps>(function TileMap(
-  { spec, theme: themeProp, darkMode, onTileClick, onTileHover, className, style },
+  { spec, onInvalidSpec, theme: themeProp, darkMode, onTileClick, onTileHover, className, style },
   ref,
 ) {
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -153,9 +157,9 @@ export const TileMap = /* @__PURE__ */ forwardRef<TileMapHandle, TileMapProps>(f
     const specString = JSON.stringify(spec);
     if (specString === specRef.current) return;
 
+    if (!submit(() => instance.update(spec))) return;
     specRef.current = specString;
-    instance.update(spec);
-  }, [spec]);
+  }, [spec, submit]);
 
   return (
     <div

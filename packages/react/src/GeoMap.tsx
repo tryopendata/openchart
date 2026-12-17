@@ -36,6 +36,7 @@ import {
   useRef,
 } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 export interface GeoMapProps {
   reader?: false | GeoReaderOptions;
@@ -44,6 +45,8 @@ export interface GeoMapProps {
   labelInventory?: GeoMapMountOptions['labelInventory'];
   /** The map spec to render. */
   spec: GeoMapSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -68,6 +71,7 @@ export interface GeoMapHandle {
 export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(function GeoMap(
   {
     spec,
+    onInvalidSpec,
     reader,
     readerSelection,
     onReaderChange,
@@ -82,6 +86,7 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
   },
   ref,
 ) {
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -190,10 +195,10 @@ export const GeoMap = /* @__PURE__ */ forwardRef<GeoMapHandle, GeoMapProps>(func
     const specString = JSON.stringify(spec);
     if (specString === specRef.current) return;
 
+    if (!submit(() => instance.update(spec))) return;
     specRef.current = specString;
-    instance.update(spec);
     syncReader();
-  }, [spec]);
+  }, [spec, submit]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reapply the host after theme-driven instance recreation
   useEffect(() => {

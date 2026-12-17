@@ -29,6 +29,8 @@ import { TileMap } from './TileMap';
 export interface VisualizationProps {
   /** The visualization spec to render. */
   spec: VizSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Chart only. Use Chart directly to control playback through its instance. */
   sequence?: MountOptions['sequence'];
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
@@ -50,6 +52,7 @@ export interface VisualizationProps {
  */
 export function Visualization({
   spec,
+  onInvalidSpec,
   sequence,
   onSequenceDiagnostic,
   theme,
@@ -57,56 +60,20 @@ export function Visualization({
   className,
   style,
 }: VisualizationProps): JSX.Element {
-  if (isTableSpec(spec)) {
-    return (
-      <DataTable
-        spec={spec}
-        theme={theme}
-        darkMode={darkMode}
-        className={className}
-        style={style}
-      />
-    );
-  }
-  if (isGraphSpec(spec)) {
-    return (
-      <Graph spec={spec} theme={theme} darkMode={darkMode} className={className} style={style} />
-    );
-  }
-  if (isSankeySpec(spec)) {
-    return (
-      <Sankey spec={spec} theme={theme} darkMode={darkMode} className={className} style={style} />
-    );
-  }
-  if (isTileMapSpec(spec)) {
-    return (
-      <TileMap spec={spec} theme={theme} darkMode={darkMode} className={className} style={style} />
-    );
-  }
-  if (isBarListSpec(spec)) {
-    return (
-      <BarList spec={spec} theme={theme} darkMode={darkMode} className={className} style={style} />
-    );
-  }
-  if (isGeoMapSpec(spec)) {
-    return (
-      <GeoMap spec={spec} theme={theme} darkMode={darkMode} className={className} style={style} />
-    );
-  }
-  if (isRaceSpec(spec)) {
-    return (
-      <Race spec={spec} theme={theme} darkMode={darkMode} className={className} style={style} />
-    );
-  }
+  const shared = { theme, darkMode, className, style, onInvalidSpec };
+  if (isTableSpec(spec)) return <DataTable spec={spec} {...shared} />;
+  if (isGraphSpec(spec)) return <Graph spec={spec} {...shared} />;
+  if (isSankeySpec(spec)) return <Sankey spec={spec} {...shared} />;
+  if (isTileMapSpec(spec)) return <TileMap spec={spec} {...shared} />;
+  if (isBarListSpec(spec)) return <BarList spec={spec} {...shared} />;
+  if (isGeoMapSpec(spec)) return <GeoMap spec={spec} {...shared} />;
+  if (isRaceSpec(spec)) return <Race spec={spec} {...shared} />;
   return (
     <Chart
       spec={spec}
+      {...shared}
       sequence={sequence}
       onSequenceDiagnostic={onSequenceDiagnostic}
-      theme={theme}
-      darkMode={darkMode}
-      className={className}
-      style={style}
     />
   );
 }

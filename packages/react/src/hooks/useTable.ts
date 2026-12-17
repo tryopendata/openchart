@@ -12,7 +12,8 @@ import {
   type TableMountOptions,
   type TableState,
 } from '@opendata-ai/openchart-vanilla';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSpecUpdate } from '../use-spec-update';
 
 export interface UseTableReturn {
   /** Ref to attach to the container div. */
@@ -33,7 +34,10 @@ export interface UseTableReturn {
  * @param options - Mount options.
  * @returns { ref, table, state }
  */
-export function useTable(spec: TableSpec, options?: TableMountOptions): UseTableReturn {
+export function useTable(
+  spec: TableSpec,
+  options?: TableMountOptions & { onInvalidSpec?: (error: Error) => void },
+): UseTableReturn {
   const ref = useRef<HTMLDivElement | null>(null);
   const tableRef = useRef<TableInstance | null>(null);
   const [state, setState] = useState<TableState>({
@@ -42,53 +46,49 @@ export function useTable(spec: TableSpec, options?: TableMountOptions): UseTable
     page: 0,
   });
 
-  const originalOnStateChange = options?.onStateChange;
+  const submit = useSpecUpdate(options?.onInvalidSpec);
+  const committed = useRef('');
+  const current = useRef(options);
+  current.current = options;
+  // Callback and options object identities change on ordinary parent renders.
+  // Recreate only when a mount setting changes, never for an incoming spec.
+  const settings = JSON.stringify({
+    ...options,
+    onRowClick: Boolean(options?.onRowClick),
+    onSelect: Boolean(options?.onSelect),
+    onDeselect: Boolean(options?.onDeselect),
+  });
 
-  const handleStateChange = useCallback(
-    (newState: TableState) => {
-      setState(newState);
-      originalOnStateChange?.(newState);
-    },
-    [originalOnStateChange],
-  );
-
-  // Mount / unmount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: handle spec updates separately, settings covers non-callback mount options
   useEffect(() => {
     const container = ref.current;
     if (!container) return;
-
-    const mountOpts: TableMountOptions = {
+    const table = createTable(container, spec, {
       ...options,
-      onStateChange: handleStateChange,
-    };
-
-    const table = createTable(container, spec, mountOpts);
+      onStateChange(value) {
+        setState(value);
+        current.current?.onStateChange?.(value);
+      },
+      onRowClick: options?.onRowClick ? (row) => current.current?.onRowClick?.(row) : undefined,
+      onSelect: options?.onSelect ? (element) => current.current?.onSelect?.(element) : undefined,
+      onDeselect: options?.onDeselect ? () => current.current?.onDeselect?.() : undefined,
+    });
+    committed.current = JSON.stringify(spec);
     tableRef.current = table;
     setState(table.getState());
-
     return () => {
       table.destroy();
       tableRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    options?.theme,
-    options?.darkMode,
-    options?.onRowClick,
-    options?.autoResize,
-    handleStateChange,
-    options,
-    spec,
-  ]);
+  }, [settings]);
 
-  // Update on spec change
   useEffect(() => {
     const table = tableRef.current;
-    if (!table) return;
-
-    table.update(spec);
+    const key = JSON.stringify(spec);
+    if (!table || key === committed.current || !submit(() => table.update(spec))) return;
+    committed.current = key;
     setState(table.getState());
-  }, [spec]);
+  }, [spec, submit]);
 
   return {
     ref,

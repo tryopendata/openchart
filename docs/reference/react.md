@@ -42,11 +42,22 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 | `TileMap` | `TileMapSpec` | `TileMapHandle` |
 | `GeoMap` | `GeoMapSpec` | `GeoMapHandle` |
 | `BarList` | `BarListSpec` | `BarListHandle` |
+| `Race` | `RaceSpec` | `RaceHandle` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | none |
 | `ChartStory` | a chart or map driven through scroll steps | `ChartStoryHandle` |
 | `VizThemeProvider` | nothing; supplies `theme` and `darkMode` to every component inside it | none |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` takes no event handlers; use the specific component when you need them.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. Use the specific component for mark, row and selection events.
+
+### Handling invalid drafts
+
+When editing a chart, pass `onInvalidSpec` to keep the last valid visualization mounted while you show a validation error. This works for `Visualization`, its eight component families and the options to `useChart` and `useTable`. The next valid spec updates the same view.
+
+```tsx
+<Chart spec={draft} onInvalidSpec={(error) => setMessage(error.message)} />
+```
+
+Without the callback, a rejected update reaches React’s error boundary, which can replace the view. An invalid first mount, a change that requires a new mount, or a rendering failure still goes to the boundary. Imperative calls to `instance.update` throw directly to their caller.
 
 ### Chart props
 

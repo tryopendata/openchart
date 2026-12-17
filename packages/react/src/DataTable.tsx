@@ -15,10 +15,13 @@ import {
 } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, type JSX, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { useSpecUpdate } from './use-spec-update';
 
 export interface DataTableProps {
   /** The table spec to render. */
   spec: TableSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -51,6 +54,7 @@ export interface DataTableProps {
  */
 export function DataTable({
   spec,
+  onInvalidSpec,
   theme: themeProp,
   darkMode,
   onRowClick,
@@ -63,6 +67,7 @@ export function DataTable({
   search,
   page,
 }: DataTableProps): JSX.Element {
+  const submit = useSpecUpdate(onInvalidSpec);
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
@@ -165,10 +170,9 @@ export function DataTable({
 
     const specString = JSON.stringify(spec);
     if (specString !== prevSpecRef.current) {
-      prevSpecRef.current = specString;
-      table.update(spec);
+      if (submit(() => table.update(spec))) prevSpecRef.current = specString;
     }
-  }, [spec]);
+  }, [spec, submit]);
 
   return (
     <div

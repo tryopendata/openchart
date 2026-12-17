@@ -128,6 +128,11 @@ describe.each(wrappers)('$name strict update', (wrapper) => {
     expect(view.container.innerHTML).toBe(lastValidMarkup);
     expect(readState()).toEqual(engaged);
 
+    // An identical rejected draft never became the committed spec.
+    await expect(view.rerender({ spec: { ...invalid } })).rejects.toThrow(pointer);
+    expect(view.container.innerHTML).toBe(lastValidMarkup);
+    expect(readState()).toEqual(engaged);
+
     await view.rerender({ spec: wrapper.spec(RETRIED) });
     expect(view.container.textContent).toContain(RETRIED);
     expect(view.container.textContent).not.toContain(ORIGINAL);
