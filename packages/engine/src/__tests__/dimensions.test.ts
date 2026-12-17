@@ -1,10 +1,6 @@
 import type { LayoutStrategy, LegendLayout } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  getLayoutStrategy,
-  INLINE_Y_TICK_OFFSET,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+import { adaptTheme, getLayoutStrategy, resolveTheme } from '@opendata-ai/openchart-core';
+import { INLINE_Y_TICK_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';

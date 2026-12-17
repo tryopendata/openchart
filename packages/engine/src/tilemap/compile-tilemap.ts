@@ -41,11 +41,10 @@ import {
   computeFieldFormatContext,
   estimateTextWidth,
   getBreakpoint,
-  HPAD_COMPACT_FRACTION,
-  HPAD_COMPACT_MIN,
   pickLabelColor,
   SEQUENTIAL_PALETTES,
 } from '@opendata-ai/openchart-core';
+import { HPAD_COMPACT_FRACTION, HPAD_COMPACT_MIN } from '@opendata-ai/openchart-core/internal';
 import { interpolateRgb } from 'd3-interpolate';
 import { scaleLinear } from 'd3-scale';
 import { applySpecSize } from '../compile/prepare';

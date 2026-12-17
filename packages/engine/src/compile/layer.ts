@@ -11,7 +11,6 @@ import type {
   Mark,
 } from '@opendata-ai/openchart-core';
 import {
-  AXIS_TITLE_TRAILING_PAD,
   axisTitleOffset,
   BREAKPOINT_COMPACT_MAX,
   computeFieldFormatContext,
@@ -21,8 +20,8 @@ import {
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
-  TICK_LABEL_OFFSET,
 } from '@opendata-ai/openchart-core';
+import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';

@@ -1,5 +1,6 @@
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
-import { AXIS_TITLE_GAP, estimateTextWidth, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { AXIS_TITLE_GAP, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../compile';
 import { flattenLayers } from '../compiler/normalize';

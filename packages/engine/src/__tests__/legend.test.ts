@@ -1,5 +1,6 @@
 import type { ChartSpec, LayoutStrategy, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
-import { INLINE_Y_TICK_OFFSET, resolveTheme } from '@opendata-ai/openchart-core';
+import { resolveTheme } from '@opendata-ai/openchart-core';
+import { INLINE_Y_TICK_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';

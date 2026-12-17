@@ -22,13 +22,15 @@ import type {
 } from '@opendata-ai/openchart-core';
 import {
   BREAKPOINT_COMPACT_MAX,
+  isAxislessMark,
+  NARROW_VIEWPORT_MAX,
+} from '@opendata-ai/openchart-core';
+import {
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   INLINE_Y_TICK_OFFSET,
-  isAxislessMark,
-  NARROW_VIEWPORT_MAX,
   TOP_PAD_EXTRA_NARROW,
-} from '@opendata-ai/openchart-core';
+} from '@opendata-ai/openchart-core/internal';
 import type { ReferenceReserve } from '../annotations/reference-layout';
 import type { BarLabelPlan } from '../charts/bar/label-plan';
 import type { InternalCompileOptions } from '../compile/internal-options';

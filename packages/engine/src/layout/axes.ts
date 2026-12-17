@@ -24,9 +24,8 @@ import {
   computeXAxisExtentFromLabels,
   estimateTextWidth,
   truncateRotatedLabel,
-  X_AXIS_TITLE_BAND,
-  X_AXIS_TITLE_BAND_ROTATED,
 } from '@opendata-ai/openchart-core';
+import { X_AXIS_TITLE_BAND, X_AXIS_TITLE_BAND_ROTATED } from '@opendata-ai/openchart-core/internal';
 import type { ScaleBand } from 'd3-scale';
 import { bandLabelStride, resolveBandTickAngle } from './axes/rotation';
 import {

@@ -6,7 +6,8 @@
  * and that chart furniture (chrome, axes, legend, gridlines) renders properly.
  */
 
-import { AXIS_TITLE_GAP, estimateTextWidth, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { AXIS_TITLE_GAP, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import type { ChartSpec, CompileOptions } from '@opendata-ai/openchart-engine';
 import { compileChart, compileLayer } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it } from 'vitest';
