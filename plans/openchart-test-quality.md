@@ -134,7 +134,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | q | S | scripts/verification/consumers/fixtures/automatic-height.mts, scripts/__tests__/packed-consumers.test.mjs | OpenStudio width-only export | | opus | merged | t3/packed-auto-height-ticks | exact export heights for default and legacy tick sizes in the packed fixture |
 | r | M | packages/vanilla/src/transition/, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/n retarget proof | | opus | merged | t3/fix-canvas-transition-opacity | interrupted entering points resume the drawn opacity through the public mount |
 | s | M | packages/engine/src/layout/scales.ts, packages/engine/src/layout/__tests__/bar-stack-domain.test.ts | 3/p bounds probe | | opus | merged | t3/fix-stack-domain | implicit stack domains contain the drawn bars and columns |
-| t | M | site/vitest.build.config.ts | site acceptance split | | opus | running | deliver/openchart-test-quality-3t | bound peak aggregate memory of split happy-dom suites |
+| t | M | site/vitest.build.config.ts | site acceptance split | | opus | merged | t3/limit-site-vitest-workers | bound peak aggregate memory of split happy-dom suites |
 | u | M | packages/vanilla/src/transition/, packages/vanilla/src/scatter-canvas/types.ts, packages/vanilla/src/scatter-canvas/renderer.ts, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/r exits | | opus | merged | t3/transition-exit-snapshots | interrupted point exits fade from their last drawn state |
 | v | M | site/e2e/landing-play.spec.ts | payroll player | | opus | running | deliver/openchart-test-quality-3v | assert the complete subtitle and payroll series in desktop and phone flows |
 
@@ -447,5 +447,7 @@ Merged 53caf920 and 078e6bcf into v10. The integrated run passed 17,697 package 
 The v10 baseline refresh at a86c5bf0 matched the four observed macOS differences byte for byte. A fresh run passed all 160 visual cases. The Chromium invariant and accessibility projects passed 483 cases with 17 platform exclusions. The site inventory matched exactly across the four shards. Of 1,312 cases, 1,257 passed, 50 were excluded and five failed on the wrapped subtitle in 3/v.
 
 3/u Rechecked 8e9dd9eb against 53caf920 and adapted SVG and canvas exits to the private fade store. The four new cases failed before the fix. Ten mutations, including paint order and timing, were caught. All 227 affected cases, all 22 API checks, entry budgets, lint and type checks passed. Updated two existing typed fixtures for the additional internal alpha array. Other ghost styling and exits interrupted by a third transition remain outside these cases. See 3u-proof.md.
+
+3/t The uncapped run hit the remote account's 14 GiB memory threshold. Two workers took 122 seconds against 128 with three and used 2.4 GiB less memory in the comparison. Limit this to the heavy acceptance suites. Moved the existing site PNG exceptions into the root ignore list for rr. Verified all 18 files by SHA-256 on prod and ran the real build with temporary output on the checkout volume. Site check and lint, 3,220 unit cases, 1,036 acceptance cases and 14 deployment checks passed. See 3t-proof.md.
 
 ## Follow-ups

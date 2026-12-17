@@ -29,6 +29,10 @@ e2e/visual/__screenshots__/**/*-diff.png
 # Keep the social-preview asset: it ships to the built site and is referenced
 # by the OG/twitter:image meta tags, so it must be committed.
 !examples/public/og-preview.png
+# Keep the site assets here so remote runners reading only the root ignore file copy them.
+!site/brand/*.png
+!site/brand/**/*.png
+!site/public/*.png
 
 *.tgz
 
