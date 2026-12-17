@@ -1,8 +1,10 @@
 /**
  * A link straight to a landing section lands on it, although the sections above
  * grow as they hydrate, and the page lets go once the reader scrolls (with or
- * without an input event) or follows a second link. A reload keeps the reader's
- * own position, and a malformed hash is harmless.
+ * without an input event). A second same-page link, or one followed from the top
+ * of the page, is held the same way once the browser's scroll to it ends, while
+ * going back to an earlier link keeps the position the browser restores. A
+ * reload keeps the reader's own position, and a malformed hash is harmless.
  */
 import { expect, type Page } from "@playwright/test";
 import { test } from "./test";
@@ -109,26 +111,145 @@ test("a scroll with no input event, as a scrollbar drag or a screen reader makes
   expect(await sectionTop(page, "responsive")).toBeGreaterThan(1500);
 });
 
-test("a second link moves to its section, and the first section no longer holds the page", async ({
+/** Where a linked section sits on arrival: below the header, within its scroll margin. */
+async function expectInArrivalBand(page: Page, id: string) {
+  await expect(async () => {
+    const top = await sectionTop(page, id);
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThanOrEqual(120);
+  }).toPass({ timeout: 5_000 });
+}
+
+/**
+ * Waits until the scroll has stopped for a few frames, so the browser's own
+ * scroll to a link (smooth unless the reader prefers reduced motion) is over.
+ */
+const scrollStill = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = window.scrollY;
+        let stillFrames = 0;
+        const check = () => {
+          stillFrames = window.scrollY === last ? stillFrames + 1 : 0;
+          last = window.scrollY;
+          if (stillFrames >= 5) resolve();
+          else requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      }),
+  );
+
+/**
+ * Turns off the browser's scroll anchoring. Hydration replaces the nodes it
+ * would anchor to, so on the real page it often cannot hold a section steady;
+ * with it off, only the page's hold can. Chromium keeps anchoring the viewport
+ * unless `<body>` opts out as well as `<html>`.
+ */
+const withoutScrollAnchoring = (page: Page) =>
+  page.evaluate(() => {
+    document.documentElement.style.overflowAnchor = "none";
+    document.body.style.overflowAnchor = "none";
+  });
+
+/** Grows the page by 600px just above section `id`, as an island above it hydrating to a bigger box does. */
+const growAbove = (page: Page, id: string) =>
+  page.locator(`#${id}`).evaluate((section) => {
+    const filler = document.createElement("div");
+    filler.style.height = "600px";
+    section.before(filler);
+  });
+
+/**
+ * Lands on `from`, then follows a same-page link to `to` and waits until it has
+ * arrived and the scroll has stopped. The link is one the reader follows from
+ * the address bar or assistive technology: no input event.
+ */
+async function followSecondLink(page: Page, from: string, to: string) {
+  await landOn(page, from);
+  await scrollStill(page);
+  await page.goto(`/#${to}`);
+  await expectInArrivalBand(page, to);
+  await scrollStill(page);
+}
+
+// The reported drift: islands near #motion still hydrate after the reader moves on to #vocabulary.
+test("a second link holds its section in place while content above it grows", async ({ page }) => {
+  await followSecondLink(page, "motion", "vocabulary");
+  await withoutScrollAnchoring(page);
+  await growAbove(page, "vocabulary");
+  await resizeObserversRan(page);
+  await expectInArrivalBand(page, "vocabulary");
+  // The first link's section is no longer held: it stays far above the window.
+  const viewport = await page.evaluate(() => window.innerHeight);
+  expect(await sectionTop(page, "motion")).toBeLessThan(-viewport);
+});
+
+test("a second link's smooth scroll runs its course before the page holds the section", async ({
   page,
 }) => {
-  await landOn(page, "motion");
-  // A same-page link the reader follows from the address bar or assistive technology: no input event.
-  await page.goto("/#vocabulary");
-  await expect.poll(() => sectionTop(page, "vocabulary")).toBeLessThanOrEqual(120);
-  // A height change after the second link would put #motion back at the top if it still held.
-  await settledInView(page);
-  await growPage(page);
+  // #vocabulary's wall scrolls to itself instantly; the browser scrolls smoothly up to #motion.
+  await landOn(page, "vocabulary");
+  await scrollStill(page);
+  const travel = await page.evaluateHandle(() => {
+    const start = window.scrollY;
+    const positions: number[] = [];
+    window.addEventListener("scroll", () => positions.push(window.scrollY));
+    return { start, positions };
+  });
+  await page.goto("/#motion");
+  await expectInArrivalBand(page, "motion");
+  await scrollStill(page);
+  // A smooth scroll passes through the middle of the journey. An instant jump
+  // can still fire several scroll events as the page finishes hydrating.
+  const { start, positions } = await travel.jsonValue();
+  const end = await page.evaluate(() => window.scrollY);
+  const progress = positions.map((position) => (position - start) / (end - start));
+  expect(progress.filter((fraction) => fraction > 0.25 && fraction < 0.75)).not.toEqual([]);
+  await withoutScrollAnchoring(page);
+  await growAbove(page, "motion");
   await resizeObserversRan(page);
-  // Islands near #motion still hydrating can shift #vocabulary by a few hundred px, but it stays
-  // on screen, with #motion sections above it.
-  const viewport = await page.evaluate(() => window.innerHeight);
-  const { top, bottom } = await page
-    .locator("#vocabulary")
-    .evaluate((section) => section.getBoundingClientRect().toJSON());
-  expect(top).toBeLessThan(viewport);
-  expect(bottom).toBeGreaterThan(0);
-  expect(await sectionTop(page, "motion")).toBeLessThan(-viewport);
+  await expectInArrivalBand(page, "motion");
+});
+
+test("after a second link, the reader's own scroll ends that section's hold", async ({ page }) => {
+  await followSecondLink(page, "motion", "vocabulary");
+  await withoutScrollAnchoring(page);
+  // A scrollbar drag or a screen reader moves the scroll with no input event.
+  await page.evaluate(() => window.scrollBy({ top: -1500, behavior: "instant" }));
+  await expect.poll(() => sectionTop(page, "vocabulary")).toBeGreaterThan(1200);
+  await growAbove(page, "vocabulary");
+  await resizeObserversRan(page);
+  // A hold that still ran would put #vocabulary back at the top; growth above only pushes it further down.
+  expect(await sectionTop(page, "vocabulary")).toBeGreaterThan(1200);
+});
+
+test("a link followed from the top of the page holds its section while content above grows", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "See the chart types" }).click();
+  await expectInArrivalBand(page, "vocabulary");
+  await scrollStill(page);
+  await withoutScrollAnchoring(page);
+  await growAbove(page, "vocabulary");
+  await resizeObserversRan(page);
+  await expectInArrivalBand(page, "vocabulary");
+});
+
+test("going back to an earlier link's entry is not held as a new link", async ({ page }) => {
+  await followSecondLink(page, "motion", "vocabulary");
+  await page.goBack();
+  await expect(page).toHaveURL(/#motion$/);
+  // Where the browser puts the scroll on the way back is its own (the section, or the offset it
+  // restores); the page only must not take it over.
+  await scrollStill(page);
+  await withoutScrollAnchoring(page);
+  const before = await sectionTop(page, "motion");
+  await growAbove(page, "motion");
+  await resizeObserversRan(page);
+  // Nothing pulls #motion back up: the 600px grown above it pushes it down the window.
+  expect((await sectionTop(page, "motion")) - before).toBeGreaterThan(500);
 });
 
 test("a reload keeps the reader where they had scrolled, not on the linked section", async ({
