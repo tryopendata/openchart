@@ -94,9 +94,21 @@ describe('refline label bounds', () => {
         const spec = makeSpec([{ type: 'refline', y: 25, label: 'avg: 25', fontSize }]);
         const [refline] = run(spec, area, [], { width, height: 320 });
 
-        expect(refline.bounds).toBeDefined();
-        expect(refline.bounds!.width).toBeGreaterThan(0);
-        expect(refline.bounds!.height).toBeGreaterThan(0);
+        // The bounds are the label's own text box: measured at its size and weight,
+        // ending at the end-anchored label x.
+        const label = refline.label!;
+        const textWidth = heuristicMeasure(label.text, {
+          fontSize,
+          fontWeight: label.style.fontWeight ?? 400,
+        });
+        expect([label.text, label.style.fontSize, label.style.textAnchor]).toEqual([
+          'avg: 25',
+          fontSize,
+          'end',
+        ]);
+        expect(refline.bounds!.width).toBeCloseTo(textWidth, 6);
+        expect(refline.bounds!.x + refline.bounds!.width).toBeCloseTo(label.x, 6);
+        expect(refline.bounds!.height).toBeCloseTo(fontSize * 1.3, 6);
       });
     }
   }
