@@ -1,5 +1,5 @@
 import type { ChartSpec, RectMark } from '@opendata-ai/openchart-core';
-import { buildD3Formatter } from '@opendata-ai/openchart-core';
+import { buildD3Formatter, estimateTextWidth } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../../index';
 import { computeBarLabels } from '../labels';
@@ -52,7 +52,7 @@ describe('highlighted bar labels', () => {
     input.labels = { highlightedOnly: true, density };
     const layout = compileChart(input, { width: 680, height: 400 });
     expect(
-      layout.marks.filter((m) => 'label' in m && m.label?.visible).map((m) => m.data?.country),
+      layout.marks.flatMap((m) => (m.type === 'rect' && m.label?.visible ? [m.data.country] : [])),
     ).toEqual(density === 'none' ? [] : ['Germany']);
   });
   it('leaves labels unchanged without highlight', () => {
@@ -69,7 +69,7 @@ describe('highlighted bar labels', () => {
     input.labels = { highlightedOnly: true, density: 'endpoints' };
     const layout = compileChart(input, { width: 680, height: 400 });
     expect(
-      layout.marks.flatMap((m) => ('label' in m && m.label?.visible ? [m.data?.country] : [])),
+      layout.marks.flatMap((m) => (m.type === 'rect' && m.label?.visible ? [m.data.country] : [])),
     ).toEqual(['A', 'D']);
   });
   for (const width of [330, 360, 680])
@@ -93,9 +93,9 @@ describe('highlighted bar labels', () => {
         expect(filtered.area.x + filtered.area.width).toBe(single.area.x + single.area.width);
         expect(filtered.area.x + filtered.area.width).toBeGreaterThan(all.area.x + all.area.width);
         expect(
-          filtered.marks
-            .filter((m) => 'label' in m && m.label?.visible)
-            .map((m) => m.data?.country),
+          filtered.marks.flatMap((m) =>
+            m.type === 'rect' && m.label?.visible ? [m.data.country] : [],
+          ),
         ).toEqual(['Germany']);
       });
     }
@@ -129,15 +129,25 @@ const marks: RectMark[] = [
 describe('computeBarLabels density modes', () => {
   it('density "auto" runs collision detection and produces labels', () => {
     const labels = computeBarLabels(marks, chartArea, 'auto');
-    expect(labels.length).toBeGreaterThan(0);
-    // Some labels may be hidden by collision detection
-    expect(labels.every((l) => typeof l.visible === 'boolean')).toBe(true);
+    // Bars sit 30px apart, so no two labels collide and every value stays visible.
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['10', true],
+      ['20', true],
+      ['30', true],
+      ['40', true],
+      ['50', true],
+    ]);
   });
 
   it('density "all" shows every label as visible', () => {
     const labels = computeBarLabels(marks, chartArea, 'all');
-    expect(labels).toHaveLength(marks.length);
-    expect(labels.every((l) => l.visible === true)).toBe(true);
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['10', true],
+      ['20', true],
+      ['30', true],
+      ['40', true],
+      ['50', true],
+    ]);
   });
 
   it('density "none" returns empty array', () => {
@@ -160,10 +170,23 @@ describe('computeBarLabels density modes', () => {
     expect(labels[0].text).toBe('10');
   });
 
-  it('default density is "auto"', () => {
-    const withAuto = computeBarLabels(marks, chartArea, 'auto');
-    const withDefault = computeBarLabels(marks, chartArea);
-    expect(withDefault.length).toBe(withAuto.length);
+  it('default density keeps every crowded label and moves colliding ones apart', () => {
+    // Three 3px bars 4px apart, each 30px long, so their 13.2px outside labels overlap.
+    const crowded = [10, 20, 30].map((value, index) => ({
+      ...makeMark(index, value),
+      y: index * 4,
+      width: 30,
+      height: 3,
+    }));
+    const width = estimateTextWidth('10', 11, 600);
+    expect(computeBarLabels(crowded, chartArea).map((l) => [l.text, l.visible, l.x, l.y])).toEqual([
+      // Its own row: 6px past the bar end, centred on the bar.
+      ['10', true, 36, 1.5],
+      // Overlaps 10 in place and above, so it drops 1.2 label heights below its bar.
+      ['20', true, 36, expect.closeTo(5.5 + 1.2 * 13.2)],
+      // Overlaps 10 in place and above and 20 below, so it moves 1.1 label widths right.
+      ['30', true, 36 + 1.1 * width, 9.5],
+    ]);
   });
 });
 
@@ -219,15 +242,19 @@ describe('stacked bar label segment-fit', () => {
       makeMark(1, 20), // width = 100
     ];
     const labels = computeBarLabels(nonStackedMarks, chartArea, 'all');
-    expect(labels).toHaveLength(2);
-    expect(labels.every((l) => l.visible === true)).toBe(true);
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['10', true],
+      ['20', true],
+    ]);
   });
 
   it('wide stacked segments still show labels', () => {
     const wideStacked: RectMark[] = [makeStackedMark(0, 42, 200), makeStackedMark(1, 99, 200)];
     const labels = computeBarLabels(wideStacked, chartArea, 'all');
-    expect(labels).toHaveLength(2);
-    expect(labels.every((l) => l.visible === true)).toBe(true);
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['42', true],
+      ['99', true],
+    ]);
   });
 });
 
@@ -461,8 +488,11 @@ describe('explicit bar label placement', () => {
       'Georgia',
       options('column'),
     );
-    expect(labels.map((label) => label.x)).toEqual([492, 492, 492]);
-    expect(labels.every((label) => label.style.textAnchor === 'end')).toBe(true);
+    expect(labels.map((label) => [label.x, label.style.textAnchor])).toEqual([
+      [492, 'end'],
+      [492, 'end'],
+      [492, 'end'],
+    ]);
   });
 });
 
