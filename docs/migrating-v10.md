@@ -292,3 +292,89 @@ export const theme = mergeThemeConfig(clarityColors, {
 ```
 
 Omit `clarityColors` entirely if you're happy with the default background, axis and eyebrow colors.
+
+## Keep v9 typography and series colors
+
+Apply the following layer to a publisher container with class `oc-v9`. Declare it before your other publisher layers, on the same element or above it. Unlayered rules on that element and settings closer to the chart take precedence. Set `data-mode="dark"` on the container when you select dark mode. A forced mode or system preference change needs a matching change to this attribute.
+
+```css
+@layer openchart-compat {
+  :where(.oc-v9) {
+    --oc-font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --oc-title-size: 26px;
+    --oc-title-weight: 600;
+    --oc-subtitle-size: 14px;
+    --oc-axis-tick-size: 12px;
+    --oc-endpoint-label-size: 13px;
+    --oc-endpoint-value-size: 12px;
+    --oc-endpoint-entry-gap: 6px;
+    --oc-endpoint-value-gap: 4px;
+    --oc-endpoint-column-gap: 18px;
+    --oc-border-radius: 8px;
+    --oc-series-1: #0a879e;
+    --oc-series-1-fill: #1390a0;
+    --oc-series-2: #bf7e1f;
+    --oc-series-2-fill: #b58245;
+    --oc-series-3: #4170cb;
+    --oc-series-3-fill: #587fc8;
+    --oc-series-4: #b2417f;
+    --oc-series-4-fill: #bf6291;
+    --oc-series-5: #3ca368;
+    --oc-series-5-fill: #57a072;
+    --oc-series-6: #9c7bd2;
+    --oc-series-6-fill: #9981c3;
+  }
+  :where(.oc-v9[data-mode="dark"]) {
+    --oc-series-1: #22d3ee;
+    --oc-series-1-fill: #72cedc;
+    --oc-series-2: #f9be78;
+    --oc-series-2-fill: #f3c898;
+    --oc-series-3: #6591e1;
+    --oc-series-3-fill: #7698d6;
+    --oc-series-4: #d771a4;
+    --oc-series-4-fill: #d281a8;
+    --oc-series-5: #6ebf8c;
+    --oc-series-5-fill: #82ba95;
+    --oc-series-6: #bca1ed;
+    --oc-series-6-fill: #c2afe7;
+  }
+}
+```
+
+For a headless compile or static export, pass `hostTheme: v9HostTheme(dark)` with the same mode. Lengths in this object are numbers in pixels. Weights are unitless.
+
+```ts
+import type { HostThemeDefaults } from '@opendata-ai/openchart-core';
+
+export function v9HostTheme(dark: boolean): HostThemeDefaults {
+  return {
+    '--oc-font-family': '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    '--oc-title-size': 26,
+    '--oc-title-weight': 600,
+    '--oc-subtitle-size': 14,
+    '--oc-axis-tick-size': 12,
+    '--oc-endpoint-label-size': 13,
+    '--oc-endpoint-value-size': 12,
+    '--oc-endpoint-entry-gap': 6,
+    '--oc-endpoint-value-gap': 4,
+    '--oc-endpoint-column-gap': 18,
+    '--oc-border-radius': 8,
+    '--oc-series-1': dark ? '#22d3ee' : '#0a879e',
+    '--oc-series-1-fill': dark ? '#72cedc' : '#1390a0',
+    '--oc-series-2': dark ? '#f9be78' : '#bf7e1f',
+    '--oc-series-2-fill': dark ? '#f3c898' : '#b58245',
+    '--oc-series-3': dark ? '#6591e1' : '#4170cb',
+    '--oc-series-3-fill': dark ? '#7698d6' : '#587fc8',
+    '--oc-series-4': dark ? '#d771a4' : '#b2417f',
+    '--oc-series-4-fill': dark ? '#d281a8' : '#bf6291',
+    '--oc-series-5': dark ? '#6ebf8c' : '#3ca368',
+    '--oc-series-5-fill': dark ? '#82ba95' : '#57a072',
+    '--oc-series-6': dark ? '#bca1ed' : '#9c7bd2',
+    '--oc-series-6-fill': dark ? '#c2afe7' : '#9981c3',
+  };
+}
+```
+
+Both recipes supply defaults below the spec, provider and mount theme. An authored palette still supplies its own fills, and an authored title size still wins. To remove the recipe, remove the class and call `refreshTheme()` for an immediate repaint, or omit `hostTheme` on the next compile.
+
+The border radius applies to containers and tooltips. It does not set the corners of data marks. Neither recipe restores old line breaks, measured label placement, grouping geometry or continuous ramps. The ordinary 20px padding, 6px chrome gap and 16px and 12px gaps around the plot need no override. To reproduce a published figure exactly, keep its exported asset or use the pinned v9 renderer with the original fonts and inputs.

@@ -580,4 +580,8 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. All 21 publication checks passed including 15 new cases. The supplemental inputs cover every mark and specialized family, short and narrow frames, a translated credit, signed and zero data, pooled tiny slices with every accessible row, empty map data, independent scales, facets and custom notes. Removing credits, dropping singleton dots, rounding pooled values or sharing the independent scale broke their checks. The circle renderer is the dot path, so the first scatter mutation did not affect it. The terminal preset and v8 repairs now carry their historical dark colors. Tests compare independent values, and the v9 styling option still leaves omitted theme fields for the current renderer. Mutating either palette or the styling branch failed its test. The restored migration and preset run passed 1,655 tests.
 
+- 8/a review. Accepted all five React corrections. Held family-switch drafts now tolerate cycles and bigints. Handlers are stable through table sorting and page changes, the story inherits its provider on creation, and failed Race creation keeps the carried time. The React suite passed all 312 and typecheck and lint passed. Stable row callbacks preserve the prior pointer treatment shared with the other wrappers.
+
+- 9. Copied both mode palettes and type settings from the frozen v9 build to the CSS and headless recipes. An altered first fill broke the packed guide example and both Chromium cases. Restored examples passed all four targeted guide checks and all four Chromium and WebKit cases, including override and removal.
+
 ## Follow-ups
