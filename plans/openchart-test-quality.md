@@ -56,11 +56,11 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | running | deliver/openchart-test-quality-2a | compilation, validation and sequence outcomes |
+| a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | merged | t3/engine-test-quality | compilation, validation and sequence outcomes |
 | b | M | packages/engine/src/geo/ | map contracts | | opus | running | deliver/openchart-test-quality-2b | geography behavior and fixtures |
-| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | running | deliver/openchart-test-quality-2c | layout and mark behavior |
+| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | running | t3/engine-test-quality-lane-2c | layout and mark behavior |
 | d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | merged | t3/test-writing-lane-2d | artifacts and examples through real interfaces, review: lane |
-| e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | pending | | deterministic data and playback expectations |
+| e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | running | deliver/openchart-test-quality-2e | deterministic data and playback expectations |
 | f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | pending | | packaged migration and artifact contracts, review: lane |
 
 #### Lane 2/a brief
@@ -101,6 +101,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | pending | | group long DOM suites and sidecars by behavior |
 | b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | pending | | real render and export paths, isolated fixtures |
 | c | M | site/src/, site/vitest.config.ts | site/AGENTS.md | | opus | pending | | site behavior and saved links, review: lane |
+| e | M | packages/engine/src/compile/__tests__/headless-paint.test.ts, packages/engine/src/sequence/__tests__/sequence-paint.test.ts | headless color resolution | | opus | pending | | frame membership and resolved paints survive updates |
 | d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | pending | | build coverage, isolated probes and discovery |
 
 
@@ -119,6 +120,10 @@ Split analytics by behavior. Consolidate copied demo checks. Remove internal mot
 #### Lane 3/d brief
 
 Split the build acceptance file by behavior, preserving actual built-page discovery including the alternate key and docs builds. Update vitest.build.config.ts to discover all the acceptance files. Check that source inventory still drives expected routes. The analytics and playground CSP cases currently build the same keyed site twice (build.test.ts:2213,2233). Share that keyed build across both cases with reliable cleanup on failure. Keep one explicit keyless result and consider using the docs probe with the key explicitly unset. Isolate the probes. Do not run competing Astro builds against one cache. Await happy-dom close rather than sleeping. Measure first, preserve configured-key and explicit keyless coverage even for local env files. Mutate a lost sitemap entry, missing analytics and incorrect code shipping without a key. Run the site build and compare collection with the original 100 declarations.
+
+#### Lane 3/e brief
+
+These tests appeared on v10 after phase 2 began. In headless-paint.test.ts the playback check reads fill on FrameMark instead of on its mark. It accepts an empty frame, unresolved colors and unrelated diagnostics. Assert the expected keys, resolved paint for each item and exact warning details across the initial, fractional and final frames. Confirm that missing frame marks, a wrong but concrete fallback and the wrong warning path each fail the test. Verify that the related sequence-paint cases still check the projected and authored inputs. Run both suites and each changed case alone.
 
 ### Phase 4: Enforce the coverage map and close visual regressions
 
@@ -201,5 +206,11 @@ Updated the landing base to v10 at 5f3aa7bf in 706453f2. This is mid-phase 7. Al
 Merged v10 through 02fdc53e. A forced update to an equal Svelte race spec produced five unexpected DOM mutations. The combined case checks both radii, keyboard focus, speed and fractional playhead. All 55 race adapter tests passed. Direct migration checks detect dropped dual-axis theme, y to theta, string chrome color and string curve arrow changes missed by the captured stories. The object curve default survived, so 2/f owns a separate check.
 
 2/d 473355dc checks real chart rendering, Replay, clipboard texts, all 19 channel sets and label geometry. The 33 mutations include a wrong chrome color and chart remount. All 42 changed cases passed in isolation. Kept one capture compilation per suite and moved the arc approval data to a fixture. The review found unchecked connector endpoints and a duplicate Ajv setup. Both fixed. Moving the arrow target to the placed label and accepting version 2 now fail their respective tests. The chart name uses the singular for one point. Verified the four expected one-byte SVG edits. On the integrated tree all 3,718 core, example and static cases passed, as did five mixed trend browser cases with exact chart names. Related counts are assigned to 4/c.
+
+At 78818582 all 317 Node tests pass, including the approved API and cyclic-input cases. Generated files, package boundaries and library bundle pass. The v10 base still has 11 entries over the tree-shaking budgets. The two new paint suites from 053d91e7 postdate the phase 2/a starting point. Their playback case accepts an empty result. Added 3/e.
+
+The full suite at 78818582 reports 16,632 passes including three inverted cases and six existing exclusions. The seven removed or renamed titles match the keeper table. Site and browser discovery did not change. At 4d3b7c8e, including v10 through 053d91e7, all 730 compiler and playback cases and 9 packaged static cases passed. Returning an empty frame or setting every rendered fill to var(--brand) still passed the new headless case. Both changes were restored. Recheck both in 3/e.
+
+2/a 9e1732b3 covers series membership, legend state, layer paint order, clipped rows and error paths. The pure split retained all 601 static test declarations I compared. Of the 3,853 original cases only 16 changed names. Ignoring hiddenSeries now fails on an unexpected second line. The integrated suites passed 3,868 cases with the existing expected legend failure. A follow-up audit will finish reviewing the single-assertion candidates. The accessibility table exposes all rows even for hidden series, and independent layers can repeat endpoint labels. No specified contract yet requires these to match the legend.
 
 ## Follow-ups

@@ -246,9 +246,18 @@ it.each([
   expect(layout.legend.bounds.width).toBeGreaterThan(0);
   expect(layout.legend.bounds.x).toBeGreaterThanOrEqual(ep.x + ep.width + 4);
   expect(layout.legend.bounds.x + layout.legend.bounds.width).toBeLessThanOrEqual(640);
-  if ('entryPositions' in layout.legend) {
-    expect(layout.legend.entryPositions![0].x).toBeGreaterThanOrEqual(layout.legend.bounds.x);
-  }
+  const legend = layout.legend;
+  expect(legend.type === 'categorical' && legend.entries.map((entry) => entry.label)).toEqual([
+    'Alpha',
+    'Beta',
+  ]);
+  expect(
+    'entryPositions' in legend &&
+      legend.entryPositions?.map((entry) => [entry.x - legend.bounds.x, entry.row]),
+  ).toEqual([
+    [0, 0],
+    [0, 1],
+  ]);
 });
 
 it('reflows all right-legend entries when both axes contribute', () => {
