@@ -473,4 +473,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7. A direct oklch, a mix of registered roles and modern rgb alpha all escaped the browser converter and the concrete-only scale warning. The three engine cases and browser check failed before the fix. The same traversal now retains CSS for native output, probes compound colors in a live scope and flags unsupported calculations. All 58 focused tests and 12 Chromium and WebKit paint cases passed. Chromium quantizes half opacity to 128/255. The cross-browser fixture uses 153/255 for exact alpha.
 
+- 7. Source-mapped the same six entries from the phase 6 QA and a39a9127 builds. New publisher mounts pay 8.1 to 8.9 KiB gzip, chart 4.8, static SVG 3.9. Measure every entry and change only the eleven measured overruns. Kept all boundaries. The API inventory has no unreviewed or stale changes. OpenStudio passed against packed copies and the earlier 84 live comparisons matched the phase 7 pilot. Astra identified phone Race overlap, tick and control contrast defects for correction before promotion.
+
 ## Follow-ups
