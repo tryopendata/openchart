@@ -1,5 +1,3 @@
-import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
-import { fitAxisLabels } from '../layout/axes/fit-labels';
 /**
  * Single-chart compilation, in phases:
  *
@@ -29,6 +27,7 @@ import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/not
 import { resolvePosition } from '../annotations/position';
 import { admitReferenceRows } from '../annotations/reference-layout';
 import { thinAnnotations } from '../annotations/thinning';
+import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
 import type { BarLabelPlan } from '../charts/bar/label-plan';
 import { emitValueLabelDiagnostic, offsetValueLabelAxes } from '../charts/bar/label-plan';
 import { mirrorAxisTicks, mirrorGeometry } from '../charts/bar/mirror';
@@ -46,6 +45,7 @@ import { diagnoseChart, noteCapacityDiagnostic } from '../design/diagnostics';
 import { computeEndpointLabels } from '../endpoint-labels/compute';
 import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import { computeAxes } from '../layout/axes';
+import { fitAxisLabels } from '../layout/axes/fit-labels';
 import {
   annotationMeasureFn,
   buildSeriesSummary,
@@ -415,6 +415,8 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
         mirrorXTicks,
         data: renderSpec.data,
         axisTitleHeader: plan.axisTitleHeader,
+        xTickSize: plan.xTickSize,
+        yTickSize: plan.yTickSize,
         preserveEnd: responsiveConfig ? responsiveConfig.preserveEnd : false,
         encoding: renderSpec.encoding as Encoding,
         skipX,
@@ -435,7 +437,13 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     const available = Math.max(0, chartSpec.frame.left - (axes.y.labelPadding ?? 6) - 4);
     const fitted = fitAxisLabels(axes.y.ticks, available, (text) =>
       options.measureText
-        ? options.measureText(text, style.fontSize, style.fontWeight).width
+        ? options.measureText(
+            text,
+            style.fontSize,
+            style.fontWeight,
+            style.fontFamily,
+            'tabular-nums',
+          ).width
         : estimateTextWidth(text, style.fontSize, style.fontWeight),
     );
     axes.y.ticks = fitted.ticks;

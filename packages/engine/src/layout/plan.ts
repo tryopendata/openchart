@@ -1,3 +1,4 @@
+/** Measures the figure bands and tick sets used by the final layout budget. */
 import type {
   Encoding,
   EncodingChannel,
@@ -32,9 +33,11 @@ import {
   MAX_LEFT_LABEL_FRACTION_DEFAULT,
   MAX_LEFT_LABEL_FRACTION_MEDIUM,
   MAX_LEFT_LABEL_FRACTION_MEDIUM_MAX,
+  TICK_LABEL_OFFSET,
 } from '@opendata-ai/openchart-core/internal';
 import { NO_REFERENCE_RESERVE } from '../annotations/reference-layout';
 import { type BarLabelPlan, planBarLabels } from '../charts/bar/label-plan';
+import { rankingRows } from '../charts/bar/ranking';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import type { InternalCompileOptions } from '../compile/internal-options';
 import type { NormalizedChartSpec } from '../compiler/types';
@@ -63,7 +66,8 @@ import {
 } from '../legend/suppression';
 import { legendGap } from '../legend/wrap';
 import { yTickPositionIsInline } from './axes';
-import { resolveBandTickAngle } from './axes/rotation';
+import { diagonalGutter, fitBandTicks, tickMeasurer } from './axes/band-fit';
+import { recoverGuideSpace } from './axes/guide-spacing';
 import {
   buildContinuousTicks,
   buildDefaultYTicks,
@@ -87,12 +91,7 @@ import {
   frameSpacing,
   hasUsablePlotWidth,
 } from './frame';
-import {
-  categoricalAxisIsBand,
-  computeScales,
-  estimateBandStep,
-  estimateBandwidth,
-} from './scales';
+import { buildPositionalScale, categoricalAxisIsBand, computeScales } from './scales';
 import { fieldIterable, scalePadding } from './shared';
 import { scaleAreaFor } from './stack';
 
@@ -110,6 +109,8 @@ export type MeasureFn = (text: string, fontSize: number, fontWeight: number) => 
 /** Frozen layout dimensions produced by the measure phase. */
 export interface LayoutPlan {
   valueLabelPlan?: BarLabelPlan;
+  xTickSize?: number;
+  yTickSize?: number;
   axisTitleHeader?: AxisTitleHeader;
   leftGutter: number;
   xAxisExtent: number;
@@ -255,6 +256,14 @@ export function resolveLayoutPlan(
   reserves?: BudgetReserves,
 ): LayoutPlan {
   const { width, height } = options;
+  const tickText = tickMeasurer(theme, options.measureText);
+  const measureTick = tickText ? createMeasureFn(tickText) : measure;
+  const allowSmaller =
+    theme.fonts.sizes.axisTick === 13 &&
+    theme._authored?.fonts?.sizes?.axisTick === undefined &&
+    options.hostTheme?.['--oc-axis-tick-size'] === undefined;
+  let xTickSize = theme.fonts.sizes.axisTick;
+  let yTickSize = theme.fonts.sizes.axisTick;
   const stackedArea = isStackedArea(chartSpec);
   // An endpoint name can wrap across explicit line breaks. SVG legend text
   // collapses those breaks to spaces, so measure the line the legend draws.
@@ -401,24 +410,24 @@ export function resolveLayoutPlan(
       // Category labels: measure real data values
       const yField = encoding.y.field;
       const yLabelField = yAxisCfg?.labelField as string | undefined;
-      let maxLabelWidth = 0;
-      for (const row of renderSpec.data) {
-        const label = `${yAxisCfg?.labelPrefix ?? ''}${String(row[yField] ?? '')}${yAxisCfg?.labelSuffix ?? ''}`;
-        let w = measure(label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
-        if (yLabelField) {
-          const subtitle = String(row[yLabelField] ?? '');
-          if (subtitle) {
-            const gap = theme.fonts.sizes.axisTick * 0.6;
-            const subtitleWidth = measure(
-              subtitle,
-              theme.fonts.sizes.axisTick,
-              theme.fonts.weights.normal,
-            );
-            w += gap + subtitleWidth;
+      const widestCategory = (size: number) => {
+        let maxLabelWidth = 0;
+        for (const row of renderSpec.data) {
+          const label = `${yAxisCfg?.labelPrefix ?? ''}${String(row[yField] ?? '')}${yAxisCfg?.labelSuffix ?? ''}`;
+          let w = measureTick(label, size, theme.fonts.weights.normal);
+          if (yLabelField) {
+            const subtitle = String(row[yLabelField] ?? '');
+            if (subtitle) {
+              const gap = size * 0.6;
+              const subtitleWidth = measureTick(subtitle, size, theme.fonts.weights.normal);
+              w += gap + subtitleWidth;
+            }
           }
+          if (w > maxLabelWidth) maxLabelWidth = w;
         }
-        if (w > maxLabelWidth) maxLabelWidth = w;
-      }
+        return maxLabelWidth;
+      };
+      let maxLabelWidth = widestCategory(yTickSize);
       if (maxLabelWidth > 0) {
         const labelGap = width < NARROW_VIEWPORT_MAX ? LABEL_GAP_COMPACT : LABEL_GAP_DEFAULT;
         const maxLeftFraction =
@@ -428,7 +437,20 @@ export function resolveLayoutPlan(
               ? MAX_LEFT_LABEL_FRACTION_MEDIUM
               : MAX_LEFT_LABEL_FRACTION_DEFAULT;
         const maxLeftReserved = Math.floor(width * maxLeftFraction);
-        const reserved = Math.min(hPad + maxLabelWidth + labelGap, maxLeftReserved);
+        const gutter = chartSpec.frame?.left ?? maxLeftReserved;
+        if (allowSmaller && maxLabelWidth + TICK_LABEL_OFFSET > gutter) {
+          yTickSize = 12;
+          maxLabelWidth = widestCategory(yTickSize);
+        }
+        const required = Math.ceil(maxLabelWidth + TICK_LABEL_OFFSET);
+        const recoverEdge =
+          renderSpec.markType === 'bar' &&
+          chartSpec.frame?.left === undefined &&
+          required > maxLeftReserved &&
+          required <= width / 2;
+        const reserved = recoverEdge
+          ? required
+          : Math.min(hPad + maxLabelWidth + labelGap, maxLeftReserved);
         leftGutter = Math.max(leftGutter, reserved);
       }
     } else {
@@ -446,7 +468,7 @@ export function resolveLayoutPlan(
       };
       const sampleLabel = sampleLabelFromContext(maxAbsVal, yAxisFormat, ctx);
       const negPrefix = renderSpec.data.some((r) => Number(r[yField]) < 0) ? '-' : '';
-      const labelWidth = measure(
+      const labelWidth = measureTick(
         negPrefix + sampleLabel,
         theme.fonts.sizes.axisTick,
         theme.fonts.weights.normal,
@@ -470,21 +492,12 @@ export function resolveLayoutPlan(
     ((xScaleType === undefined || xScaleType === 'ordinal') &&
       categoricalAxisIsBand(renderSpec.markType, 'x'));
 
-  // Collect x labels for extent computation
-  const xLabels: string[] = [];
-  if (!isRadial && !xAxisSuppressed && encoding.x) {
-    const xField = encoding.x.field;
-    if (encoding.x.type === 'nominal' || encoding.x.type === 'ordinal') {
-      const seen = new Set<string>();
-      for (const row of renderSpec.data) {
-        const label = String(row[xField] ?? '');
-        if (!seen.has(label)) {
-          seen.add(label);
-          xLabels.push(label);
-        }
-      }
-    }
-  }
+  const bandChannel =
+    xIsBand &&
+    !xAxisSuppressed &&
+    (encoding.x?.type === 'nominal' || encoding.x?.type === 'ordinal')
+      ? encoding.x
+      : undefined;
 
   // -----------------------------------------------------------------------
   // Iteration loop (max 2)
@@ -555,6 +568,7 @@ export function resolveLayoutPlan(
   };
   const spacing = frameSpacing(frameCtx);
   const frameRef = frameReference(frameCtx, spacing, endpointLabelsDemoted);
+  const rows = options.layered || options.frameCapture ? 0 : rankingRows(renderSpec);
   let valueLabelPlan: BarLabelPlan | undefined;
   let axisTitleHeader: AxisTitleHeader | undefined;
   const planFrame = (
@@ -627,74 +641,38 @@ export function resolveLayoutPlan(
       crampedTitle,
     );
 
-    // Effective x tick angle. Band x-axes auto-rotate to -45° when horizontal
-    // labels don't fit their band; computeAxes makes the same call later. The
-    // planner must know the angle now so it reserves the rotated-label
-    // footprint in the bottom margin instead of the (smaller) flat one.
-    // Bands are sized against the frame's plot width: every right-hand
-    // reservation (legend column, endpoint labels, secondary axis, reference
-    // lane) narrows it. A wider estimate concludes the labels fit flat, and
-    // computeAxes then rotates them against the true bandwidth -- reserving
-    // the flat footprint for rotated labels and clipping the axis.
-    const xAxisExtentFor = (plotWidth: number): number => {
-      let effectiveXTickAngle = xTickAngle;
-      if (xTickAngle === undefined && xIsBand && xLabels.length > 1) {
-        // Mirror d3 scaleBand: step = plotWidth / (n - paddingInner + 2*paddingOuter),
-        // bandwidth = step * (1 - paddingInner). Uses the same override resolution
-        // as buildBandScale so paddingInner/paddingOuter are honored here too.
-        const bandwidth = estimateBandwidth(encoding.x?.scale, plotWidth, xLabels.length);
-        const step = estimateBandStep(encoding.x?.scale, plotWidth, xLabels.length);
-        // Mirror categoricalTicks' explicit tickCount cap: retained ticks sit a
-        // multiple of the band step apart, so the drawn labels and their anchor
-        // spacing — not the full category set — drive the angle here, matching
-        // what computeAxes measures from actual tick positions.
-        const xTickCount = xAxis?.tickCount as number | undefined;
-        let drawnLabels = xLabels;
-        let anchorSpacing = step;
-        if (xTickCount && xLabels.length > xTickCount) {
-          const capStride = Math.ceil(xLabels.length / xTickCount);
-          drawnLabels = xLabels.filter((_, i) => i % capStride === 0);
-          anchorSpacing = step * capStride;
-        }
-        let maxXLabelWidth = 0;
-        for (const label of drawnLabels) {
-          const w = measure(label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
-          if (w > maxXLabelWidth) maxXLabelWidth = w;
-        }
-        effectiveXTickAngle = resolveBandTickAngle(
-          undefined,
-          maxXLabelWidth,
-          bandwidth,
-          drawnLabels.length,
-          anchorSpacing,
-          theme.fonts.sizes.axisTick,
-        );
-      }
-
-      // X-axis extent
-      return isRadial || xAxisSuppressed
-        ? 0
-        : computeXAxisExtentFromLabels({
-            labels: xLabels,
-            tickAngle: effectiveXTickAngle,
-            hasTitle: hasXAxisTitle,
-            tickFontSize: theme.fonts.sizes.axisTick,
-            tickFontWeight: theme.fonts.weights.normal,
-            xAxisHeight: theme.spacing.xAxisHeight,
-            measure,
-          }) +
-            Math.max(
-              0,
-              (authoredTitleFootprint(encoding.x, theme, options.measureText)?.height ??
-                theme.fonts.sizes.body) - theme.fonts.sizes.body,
-            );
+    const bandFitFor = (plotWidth: number) => {
+      const band = bandChannel
+        ? buildPositionalScale(bandChannel, renderSpec.data, 0, plotWidth, renderSpec.markType, 'x')
+        : undefined;
+      return band?.type === 'band' ? fitBandTicks(band, theme, tickText, allowSmaller) : undefined;
     };
-    // Evaluate each authored mode against the same frame the budget places.
-    // This is a planning measurement: no marks/scales are placed or recompiled.
+    const xAxisExtentFor = (plotWidth: number): number => {
+      if (isRadial || xAxisSuppressed) return 0;
+      const fitted = bandFitFor(plotWidth);
+      xTickSize = fitted?.size ?? theme.fonts.sizes.axisTick;
+      return (
+        computeXAxisExtentFromLabels({
+          labels: fitted?.ticks.map((t) => t.label) ?? [],
+          tickAngle: fitted?.angle ?? xTickAngle,
+          hasTitle: hasXAxisTitle,
+          tickFontSize: xTickSize,
+          tickFontWeight: theme.fonts.weights.normal,
+          xAxisHeight: theme.spacing.xAxisHeight,
+          measure: measureTick,
+        }) +
+        Math.max(
+          0,
+          (authoredTitleFootprint(encoding.x, theme, options.measureText)?.height ??
+            theme.fonts.sizes.body) - theme.fonts.sizes.body,
+        )
+      );
+    };
+    // Trial each label reservation against the same frame the budget places.
     const selectValueLabelPlan = (gutter: number, inlineInset = 0): BarLabelPlan | undefined => {
       // Mirrored bars always plan: their half labels and outer value labels need reserved room.
       const mirrored = renderSpec.markDef.mirror === true;
-      if (renderSpec.markType !== 'bar' || (!renderSpec.labels.placement && !mirrored))
+      if (renderSpec.markType !== 'bar' || (!renderSpec.labels.placement && !mirrored && !rows))
         return undefined;
       const baseMargins = frameMargins(frameCtx, spacing, frameRef, {
         legendContent,
@@ -703,6 +681,7 @@ export function resolveLayoutPlan(
         endpointLabelsDemoted,
       });
       return planBarLabels(renderSpec, theme, {
+        rankingRows: rows,
         availableWidth: Math.max(0, width - baseMargins.left - baseMargins.right - inlineInset),
         measureText: options.measureText,
         plotHeightForPlan: (candidate) => {
@@ -759,7 +738,13 @@ export function resolveLayoutPlan(
 
     // The plot at this iteration's gutter. The inline y-label inset is not
     // known until the ticks are; the final frame below accounts for it.
-    const provisionalArea = planFrame(legendContent, chrome, leftGutter, xAxisExtent, 0);
+    const initialArea = planFrame(legendContent, chrome, leftGutter, xAxisExtent, 0);
+    const fittedChrome = recoverGuideSpace(frameCtx, chrome, initialArea, yTicksFor);
+    const provisionalArea =
+      fittedChrome === chrome
+        ? initialArea
+        : planFrame(legendContent, fittedChrome, leftGutter, xAxisExtent, 0);
+    chrome = fittedChrome;
 
     // Build provisional scales and generate real y ticks
     let yTickValues: unknown[] = [];
@@ -776,7 +761,7 @@ export function resolveLayoutPlan(
         if (!yIsInline) {
           let maxLabelWidth = 0;
           for (const t of ticks) {
-            const w = measure(t.label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
+            const w = measureTick(t.label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
             if (w > maxLabelWidth) maxLabelWidth = w;
           }
           newGutter = hPad + maxLabelWidth + 10;
@@ -825,7 +810,11 @@ export function resolveLayoutPlan(
             const ticks = resolveExplicitTicks(yTickValues, scales.y);
             let maxLabelWidth = 0;
             for (const t of ticks) {
-              const w = measure(t.label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
+              const w = measureTick(
+                t.label,
+                theme.fonts.sizes.axisTick,
+                theme.fonts.weights.normal,
+              );
               if (w > maxLabelWidth) maxLabelWidth = w;
             }
             if (maxLabelWidth > 0) {
@@ -847,7 +836,7 @@ export function resolveLayoutPlan(
           };
           const sample = sampleLabelFromContext(maxAbsVal, yAxisFormat, ctx);
           const neg = renderSpec.data.some((r) => Number(r[encoding.y!.field]) < 0) ? '-' : '';
-          const maxLabelWidth = measure(
+          const maxLabelWidth = measureTick(
             neg + sample,
             theme.fonts.sizes.axisTick,
             theme.fonts.weights.normal,
@@ -879,7 +868,11 @@ export function resolveLayoutPlan(
             if (scales.y && scaleSupportsTickCount(scales.y)) {
               const ticks = resolveExplicitTicks(yTickValues, scales.y);
               for (const t of ticks) {
-                const w = measure(t.label, theme.fonts.sizes.axisTick, theme.fonts.weights.normal);
+                const w = measureTick(
+                  t.label,
+                  theme.fonts.sizes.axisTick,
+                  theme.fonts.weights.normal,
+                );
                 if (w > estTickLabelWidth) estTickLabelWidth = w;
               }
             }
@@ -943,6 +936,25 @@ export function resolveLayoutPlan(
 
       let finalEndpointSize = endpointSize;
       let finalMargins = finalFrameMargins();
+      if (
+        bandChannel &&
+        renderSpec.markType === 'bar' &&
+        !options.layered &&
+        chartSpec.frame?.left === undefined &&
+        xTickAngle === undefined &&
+        !renderSpec.labels.placement
+      ) {
+        const area = {
+          x: finalMargins.left,
+          width: width - finalMargins.left - finalMargins.right,
+        };
+        const fit = bandFitFor(area.width);
+        const extra = fit ? diagonalGutter(fit, area, theme.fonts.weights.normal, tickText) : 0;
+        if (extra > 0) {
+          gutterWithTitle = area.x + extra;
+          finalMargins = finalFrameMargins();
+        }
+      }
       let plot = placeFinalPlot(finalMargins);
       // Interior placement decides which names need the column after band geometry
       // exists. Keep its authored fallback instead of testing every name as an endpoint.
@@ -1055,6 +1067,8 @@ export function resolveLayoutPlan(
       finalPlan = {
         leftGutter: gutterWithTitle,
         xAxisExtent: finalXAxisExtent,
+        xTickSize,
+        yTickSize,
         legendContent,
         sizeLegendContent,
         chrome,

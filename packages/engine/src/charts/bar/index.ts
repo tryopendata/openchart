@@ -4,18 +4,18 @@
  * Exports the bar chart renderer and computation functions.
  */
 
-import type { Mark } from '@opendata-ai/openchart-core';
-import { resolveFieldFormatter } from '../../format/field-format';
-import { filterByDensity } from '../_shared/density-filter';
-import { filterHighlighted } from '../_shared/highlight-filter';
 import type { ChartRenderer } from '../registry';
 import { computeBarMarks } from './compute';
-import { computeBarLabels, stackTotals } from './labels';
+import { computeBarLabels } from './labels';
+import { attachValueLabels } from './value-labels';
 
 // ---------------------------------------------------------------------------
 // Bar chart renderer
 // ---------------------------------------------------------------------------
 
+/** Build bar marks with value labels in their resolved frame.
+ * @throws Propagates formatter and text measurement errors.
+ */
 export const barRenderer: ChartRenderer = (
   spec,
   scales,
@@ -26,63 +26,27 @@ export const barRenderer: ChartRenderer = (
   labelPlan,
   measureText,
 ) => {
-  const marks = computeBarMarks(spec, scales, chartArea, strategy, containerWidth, theme);
-
-  // Compute and attach value labels (respects spec.labels.density)
-  const valueField =
-    spec.encoding?.x && 'field' in spec.encoding.x ? spec.encoding.x.field : undefined;
-  // A normalized stack labels each segment with its share of the stack,
-  // formatted as a percent like the normalized axis unless a format is set.
-  const totals =
-    valueField && spec.encoding.x?.stack === 'normalize'
-      ? stackTotals(marks, valueField)
-      : undefined;
-  const labelFormatter = resolveFieldFormatter({
-    locale: theme.locale,
-    surfaceFormat: spec.labels.format || spec.encoding.x?.format || (totals ? '.0%' : undefined),
-    channelFormat:
-      spec.encoding?.x && 'format' in spec.encoding.x ? spec.encoding.x.format : undefined,
-    values:
-      valueField && totals
-        ? marks.map((mark) => {
-            const total = totals.get(mark.stackGroup ?? '') ?? 0;
-            return total > 0 ? Number(mark.data[valueField]) / total : 0;
-          })
-        : valueField
-          ? spec.data.map((r) => r[valueField])
-          : [],
-  });
-  const color = spec.encoding.color;
-  const targetMarks = spec.labels.highlightedOnly
-    ? filterHighlighted(marks, spec.highlight, color && 'field' in color ? color.field : undefined)
-    : marks;
-  const labels = computeBarLabels(
-    targetMarks,
+  const marks = computeBarMarks(
+    spec,
+    scales,
     chartArea,
-    spec.labels.density,
-    labelFormatter,
-    spec.labels.prefix,
-    valueField,
-    spec.labels.color,
-    theme.isDark,
-    spec.labels.fontSize,
-    spec.labels.suffix,
-    theme.fonts.family,
-    {
-      content: spec.labels.content,
-      labelField: spec.encoding.y?.field,
-      stackTotals: totals,
-      placement: labelPlan?.placement ?? spec.labels.placement,
-      columnWidth: labelPlan?.columnWidth,
-      measureText: spec.labels.placement ? measureText : undefined,
-    },
+    strategy,
+    containerWidth,
+    theme,
+    undefined,
+    labelPlan,
   );
-  const labelMarks = filterByDensity(targetMarks, spec.labels.density);
-  for (let i = 0; i < labelMarks.length && i < labels.length; i++) {
-    labelMarks[i].label = labels[i];
-  }
 
-  return marks as Mark[];
+  return attachValueLabels(
+    spec,
+    marks,
+    chartArea,
+    theme,
+    'x',
+    computeBarLabels,
+    labelPlan,
+    measureText,
+  );
 };
 
 // ---------------------------------------------------------------------------

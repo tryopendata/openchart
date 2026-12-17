@@ -92,9 +92,13 @@ export function compileFaceted(
     endpointLabels: false,
   };
   // Value lanes belong to each panel, never also to the outer figure frame.
-  let figureSpec = renderSpec.labels.placement
-    ? { ...panelSpec, labels: { ...panelSpec.labels, placement: undefined } }
-    : panelSpec;
+  let figureSpec =
+    renderSpec.markType === 'bar' || renderSpec.labels.placement
+      ? {
+          ...panelSpec,
+          labels: { ...panelSpec.labels, placement: undefined, density: 'none' as const },
+        }
+      : panelSpec;
   const hasAxisHeader = isYAxisHeader(panelEncoding.y);
   if (hasAxisHeader && figureSpec.encoding.y?.axis) {
     figureSpec = {
