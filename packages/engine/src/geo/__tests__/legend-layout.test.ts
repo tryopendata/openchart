@@ -506,6 +506,27 @@ describe('point continuous captions across phone and desktop frames', () => {
       ['unit', 'unit'],
     ],
   };
+  // The top-left overlay wraps inside its 18px insets instead: 274px at 330 and 304px at 360.
+  // At 680 both widths reach the 350px cap, and at 330x14 the band breaks in the same places.
+  const overlayCaptions: Record<string, [role: string, text: string][]> = {
+    ...captions,
+    '330x12': [
+      ['title', CAPTION_TITLE],
+      ['unit', 'A separately supplied long measurement'],
+      ['unit', 'unit'],
+    ],
+    '360x12': [
+      ['title', CAPTION_TITLE],
+      ['unit', 'A separately supplied long measurement'],
+      ['unit', 'unit'],
+    ],
+    '360x14': [
+      ['title', 'A very long quantitative measure'],
+      ['title', 'title'],
+      ['unit', 'A separately supplied long'],
+      ['unit', 'measurement unit'],
+    ],
+  };
   // [10, 100] on five classes steps by 18; a side key lists each class, a ramp labels the breaks.
   const ranges = ['< 28', '28 \u2013 < 46', '46 \u2013 < 64', '64 \u2013 < 82', '\u2265 82'];
   const breaks = ['28', '46', '64', '82'];
@@ -545,7 +566,7 @@ describe('point continuous captions across phone and desktop frames', () => {
     expect(key.position).toBe(placed);
     expect(diagnostics).toEqual(placed === authored ? [] : ['MAP_SIDE_LEGEND_FALLBACK']);
     expect(key.textRows!.map((row) => [row.role, row.text])).toEqual([
-      ...captions[`${width}x${fontSize}`],
+      ...(placed === 'top-left' ? overlayCaptions : captions)[`${width}x${fontSize}`],
       ...(side ? ranges.map((range) => ['context', range]) : []),
     ]);
     expect(key.textRows!.map((row) => row.style.fontSize)).toEqual(
@@ -566,11 +587,8 @@ describe('point continuous captions across phone and desktop frames', () => {
     expectDisjoint([...ink.text, ...ink.swatches]);
 
     expect(placement[placed](key.bounds, layout.area)).toEqual(expectedPlacement[placed]);
-    // The key never runs past the frame's right padding, which mirrors its left one. The
-    // top-left overlay is left out: it wraps its caption at the band width, not the width
-    // inside its 18px insets, so at 330 px with 12 px text the unit row ends at 337.6.
-    if (placed !== 'top-left')
-      expect(key.bounds.x + key.bounds.width).toBeLessThanOrEqual(layout.width - layout.area.x);
+    // The key never runs past the frame's right padding, which mirrors its left one.
+    expect(key.bounds.x + key.bounds.width).toBeLessThanOrEqual(layout.width - layout.area.x);
 
     // The size key never covers the color key: it stacks below it in the side gutter, or else
     // floats in a corner of the map.
@@ -600,6 +618,131 @@ describe('point continuous captions across phone and desktop frames', () => {
     expect(right.pointMarks.map((point) => [point.cx, point.cy, point.r])).toEqual(
       top.pointMarks.map((point) => [point.cx, point.cy, point.r]),
     );
+  });
+});
+
+describe('top-left overlay keys inside their insets', () => {
+  const SHAPE_TITLE = 'A long category title for the point shapes';
+  const ROUTE_TITLE = 'A long route measure title for the lines';
+  const routes = {
+    data: [
+      { from: '06', to: '48', rate: 1 },
+      { from: '48', to: '36', rate: 5 },
+    ],
+    feature: { field: 'from', type: 'nominal' },
+    feature2: { field: 'to', type: 'nominal' },
+    curve: 'straight',
+    color: { field: 'rate', type: 'quantitative', title: ROUTE_TITLE },
+  };
+  const kind = { field: 'kind', type: 'nominal', title: SHAPE_TITLE };
+  // Each key the overlay draws, with the caption it must keep whole: [title, unit].
+  const variants = {
+    'shape key beside the point ramp': {
+      points: { shape: kind },
+      keys: {
+        pointContinuousLegend: [CAPTION_TITLE, CAPTION_UNIT],
+        pointCategoricalLegend: [SHAPE_TITLE],
+      },
+    },
+    'categorical point key': {
+      points: { color: kind },
+      keys: { pointCategoricalLegend: [SHAPE_TITLE] },
+    },
+    'line ramp beside the point ramp': {
+      points: {},
+      lines: routes,
+      keys: {
+        pointContinuousLegend: [CAPTION_TITLE, CAPTION_UNIT],
+        lineContinuousLegend: [ROUTE_TITLE],
+      },
+    },
+  } as const;
+  const overlayMap = (variant: keyof typeof variants, withSize: boolean) => {
+    const base = captionMap('top-left');
+    const { size, ...points } = base.points;
+    return {
+      ...base,
+      ...('lines' in variants[variant] ? { lines: routes } : {}),
+      points: {
+        ...points,
+        data: points.data.map((row, index) => ({ ...row, kind: ['Short', 'Longer one'][index] })),
+        ...variants[variant].points,
+        ...(withSize ? { size } : {}),
+      },
+    };
+  };
+  type Key = { position: string; bounds: Rect; textRows?: { text: string; role: string }[] };
+
+  it.each(
+    KEY_LAYOUT_SWEEP.flatMap((frame) =>
+      (Object.keys(variants) as (keyof typeof variants)[]).flatMap((variant) =>
+        (['with', 'without'] as const).map((size) => ({ ...frame, variant, size })),
+      ),
+    ),
+  )('keeps the $variant inside the overlay ($size size key, $width px, $fontSize px text)', ({
+    width,
+    fontSize,
+    variant,
+    size: sizeKey,
+  }) => {
+    const diagnostics: string[] = [];
+    const layout = compileGeoMap(
+      overlayMap(variant, sizeKey === 'with'),
+      sweepOptions(width, fontSize, (diagnostic) => diagnostics.push(diagnostic.code)),
+    );
+    expect(diagnostics).toEqual([]);
+    const expected = variants[variant].keys as Record<string, readonly string[]>;
+    const drawn = (
+      ['pointContinuousLegend', 'pointCategoricalLegend', 'lineContinuousLegend'] as const
+    )
+      .filter((name) => layout[name])
+      .map((name) => [name, layout[name] as Key] as const);
+    expect(drawn.map(([name]) => name)).toEqual(Object.keys(expected));
+    // Each key starts at the 18px inset and ends inside the matching one on the right.
+    const inset = { x: layout.area.x + 18, width: layout.area.width - 36 };
+    for (const [name, key] of drawn) {
+      expect(key.position).toBe('top-left');
+      expect(key.bounds.x).toBe(inset.x);
+      expect(key.bounds.x + key.bounds.width).toBeLessThanOrEqual(inset.x + inset.width);
+      // Every caption word survives the wrap, and every drawn row stays in the key.
+      const rows = key.textRows ?? [];
+      const caption = (role: string) =>
+        rows
+          .filter((row) => row.role === role)
+          .map((row) => row.text)
+          .join(' ');
+      expect([caption('title'), caption('unit')].filter(Boolean)).toEqual(expected[name]);
+      if (name !== 'pointCategoricalLegend') {
+        const ink = continuousKeyInk(layout[name]!);
+        expectInside([...ink.text, ...ink.swatches], key.bounds);
+      } else {
+        const legend = layout.pointCategoricalLegend!;
+        const labels = legend.entryPositions!.map(
+          (entry, index) =>
+            entry.labelX + measureMonospace(legend.entries[index].label, fontSize).width,
+        );
+        expect(legend.entries.map((entry) => entry.label)).toEqual(['Short', 'Longer one']);
+        for (const right of labels)
+          expect(right).toBeLessThanOrEqual(key.bounds.x + key.bounds.width + 0.01);
+      }
+    }
+    const size = layout.pointSizeLegend;
+    expect(size?.position).toBe(sizeKey === 'with' ? 'bottom-right' : undefined);
+    if (size) for (const [, key] of drawn) expect(overlapArea(size.bounds, key.bounds)).toBe(0);
+  });
+
+  it.each([
+    12, 14,
+  ])('sizes the point ramp to the overlay like the line ramp on a 200px tile (%ipx text)', (fontSize) => {
+    const layout = compileGeoMap(
+      overlayMap('line ramp beside the point ramp', false),
+      sweepOptions(200, fontSize, () => {}),
+    );
+    const inner = layout.area.width - 36;
+    expect(layout.pointContinuousLegend!.bar.width).toBe(inner);
+    expect(layout.lineContinuousLegend!.bar.width).toBe(inner);
+    const key = layout.pointContinuousLegend!.bounds;
+    expect(key.x + key.width).toBeLessThanOrEqual(layout.area.x + 18 + inner);
   });
 });
 

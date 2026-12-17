@@ -1150,15 +1150,13 @@ function compileGeoMapImpl(
         legendPointColorChannel,
         pointColorScale,
         theme,
-        pointLegendOverlay && useSizeGutter ? overlayWidth : fullArea.width,
+        pointLegendOverlay ? overlayWidth : fullArea.width,
       )
     : null;
 
   const planOverlayCaption = (
     channel: EncodingChannel | undefined,
-    width = pointLegendOverlay && useSizeGutter
-      ? Math.max(1, Math.min(overlayWidth, keyTextWidth))
-      : keyTextWidth,
+    width = pointLegendOverlay ? Math.max(1, Math.min(overlayWidth, keyTextWidth)) : keyTextWidth,
   ) =>
     measureOverlayKeyCaption(channel, channel && mapFields?.[channel.field], {
       width,
