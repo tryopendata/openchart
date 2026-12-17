@@ -7,8 +7,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { countryIndicators } from "@datasets/country-indicators";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { economiesRankedBar, economiesTable } from "./when-to-use-a-table-instead-of-a-chart";
 
 const post = readFileSync(
@@ -39,19 +37,5 @@ describe("the table-instead-of-a-chart post's figures", () => {
     expect(title(economiesTable)).toBe(
       "India leads on population, United States on income and Japan on longevity",
     );
-  });
-
-  it("validates both demos and renders static SVGs for the ranked bar chart", () => {
-    for (const demo of [economiesRankedBar, economiesTable]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-    }
-    const svgs = staticSvgPair(economiesRankedBar.spec, {
-      idPrefix: "test-economies-bar",
-      width: 720,
-      height: economiesRankedBar.height ?? 440,
-    });
-    expect(svgs).not.toBeNull();
-    expect(svgs).toContain('data-theme="light"');
-    expect(svgs).toContain('data-theme="dark"');
   });
 });

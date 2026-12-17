@@ -6,8 +6,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { usStateUnemployment } from "@datasets/us-state-unemployment";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { rowsByFips } from "../maps/state-fips";
 import { unemploymentChoropleth, unemploymentTilemap } from "./choropleth-vs-tile-map";
 
@@ -40,19 +38,5 @@ describe("the choropleth vs tile map post's figures", () => {
     expect(title(unemploymentTilemap)).toBe(
       "DC (5.7%) and Delaware (5.4%) have the highest unemployment rates",
     );
-  });
-
-  it("passes spec validation and renders static SVG pairs cleanly", () => {
-    for (const demo of [unemploymentChoropleth, unemploymentTilemap]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replace("/", "-"),
-        width: 720,
-        height: demo.height ?? 460,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs ?? "", demo.id).toContain('data-theme="light"');
-      expect(svgs ?? "", demo.id).toContain('data-theme="dark"');
-    }
   });
 });

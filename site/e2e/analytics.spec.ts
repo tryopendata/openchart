@@ -284,7 +284,7 @@ test("stops after a decline on another steamfield.io site, on the next page load
   await page.goto(`${siteURL}${DOC}`);
   await page.goBack();
   // A fresh load: Playwright's Chromium runs with the back-forward cache off, so the
-  // restored-page path is covered by analytics.test.ts's pageshow tests instead.
+  // restored-page path is covered by the pageshow tests in analytics-remote-config.test.ts instead.
   const since = Date.now();
   await searchFor(page, typed);
   await page.goto(`${siteURL}${DOC}`);

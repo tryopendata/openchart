@@ -6,8 +6,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { usInflation } from "@datasets/us-inflation";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { inflationAnnotated, inflationBare } from "./how-to-annotate-a-line-chart";
 
 const post = readFileSync(
@@ -38,19 +36,5 @@ describe("the line-annotation post's figures", () => {
     expect(title(inflationAnnotated)).toBe(
       "US inflation stayed above 5% for seven quarters and peaked at 8.5% in Q3 2022",
     );
-  });
-
-  it("validates both demos and renders static SVG pairs cleanly", () => {
-    for (const demo of [inflationBare, inflationAnnotated]) {
-      expect(() => validateDemo(demo.id, demo.spec)).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replace("/", "-"),
-        width: 720,
-        height: demo.height ?? 400,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

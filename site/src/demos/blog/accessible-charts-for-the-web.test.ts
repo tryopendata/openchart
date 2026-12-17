@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { cdcOverdoseByDrug } from "@datasets/cdc-overdose-by-drug";
 import { nflHomeAdvantage } from "@datasets/nfl-home-advantage";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { nflHomeGenerated, overdoseAccessible } from "./accessible-charts-for-the-web";
 
 const post = readFileSync(
@@ -53,19 +51,5 @@ describe("the accessible-charts post's figures", () => {
       "NFL home teams won 59.7% of games in 1999 and 49.8% in 2020",
     );
     expect(specOf(nflHomeGenerated).a11y).toBeUndefined();
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [overdoseAccessible, nflHomeGenerated]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

@@ -10,8 +10,6 @@ import { mortgageRateWeekly } from "@datasets/mortgage-rate-weekly";
 import { remoteJobShare } from "@datasets/remote-job-share";
 import { compileChart } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   eggPoints,
   kpiDashboard,
@@ -123,20 +121,5 @@ describe("the KPI dashboard post's figures", () => {
       height: kpiDashboard.height ?? 0,
     });
     expect(phone.dimensions.height).toBeLessThanOrEqual(kpiDashboard.height ?? 0);
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of demos) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      expect(demo.height, demo.id).toBeTypeOf("number");
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: demo.width ?? 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

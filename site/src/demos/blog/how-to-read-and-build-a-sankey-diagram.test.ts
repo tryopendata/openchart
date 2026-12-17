@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { usEnergyFlow2024 } from "@datasets/us-energy-flow-2024";
 import { describe, expect, it } from "vitest";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   energySankeyElectricity,
   energySankeyFull,
@@ -43,11 +42,5 @@ describe("the Sankey post's figures", () => {
       "US power plants lost 59% of their 32.77 quads as rejected energy",
     );
     expect(title(energySankeyFull)).toBe("Rejected energy was 66% of the 94.61 quads used in 2024");
-  });
-
-  it("passes demo spec validation for both figures", () => {
-    for (const demo of [energySankeyElectricity, energySankeyFull]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-    }
   });
 });

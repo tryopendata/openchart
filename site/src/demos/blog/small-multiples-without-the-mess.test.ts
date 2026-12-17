@@ -7,8 +7,6 @@ import { join } from "node:path";
 import { fbiViolentCrimeRates } from "@datasets/fbi-violent-crime-rates";
 import { spaceLaunchesByCountry } from "@datasets/space-launches-by-country";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   crimeIndependent,
   crimeShared,
@@ -114,19 +112,5 @@ describe("the small-multiples post's figures", () => {
     expect(resolveOf(launchPanels)).toBe("shared");
     expect(resolveOf(crimeShared)).toBe("shared");
     expect(resolveOf(crimeIndependent)).toBe("independent");
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [launchesOneChart, launchPanels, crimeShared, crimeIndependent]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

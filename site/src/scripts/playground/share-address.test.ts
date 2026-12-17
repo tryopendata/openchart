@@ -1,4 +1,12 @@
+/**
+ * Keeping the address bar a share link: what a share writes and drops, the notes it
+ * shows, copying, the theme in the address, and that the link it writes with the real
+ * encoder reopens the same text and host options. Elsewhere the encoder is a stand-in
+ * the test controls, so a share can be held mid-encode.
+ */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { encodeSpecPayload } from "./link-codec";
+import { loadInitialSource } from "./load-source";
 import { createShareAddress, type ShareAddressDeps, type StageTheme } from "./share-address";
 import { MAX_FRAGMENT_CHARS } from "./share-url";
 
@@ -183,5 +191,28 @@ describe("the theme in the address", () => {
     expect(url.searchParams.get("src")).toBe("https://data.example/a.json");
     expect(url.searchParams.get("renderer")).toBe("canvas");
     expect(url.hash).toBe("#note");
+  });
+});
+
+describe("the link a share writes", () => {
+  it("reopens the editor text exactly, with the site theme and renderer and without the old ?src=", async () => {
+    const text = '{\n  "mark": "line",\n  "title": "Café 📈 100%"\n}\n';
+    const { page, sharer } = setup(SRC_LINK, { encodeSpecPayload });
+    page.theme = "site";
+
+    await sharer.share(text);
+
+    const reopened = await loadInitialSource({
+      url: new URL(page.address),
+      fetch: async () => {
+        throw new Error("a shared link must not fetch its old ?src=");
+      },
+      draft: '{"draft":true}',
+      sample: '{"sample":true}',
+    });
+    expect(reopened).toEqual({
+      source: { kind: "spec", text },
+      host: { theme: "site", renderer: "canvas" },
+    });
   });
 });

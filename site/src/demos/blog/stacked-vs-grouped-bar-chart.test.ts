@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { eiaCapacityOnlineByYear } from "@datasets/eia-capacity-online-by-year";
 import { hudPitHomelessnessNational } from "@datasets/hud-pit-homelessness-national";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { capacityGrouped, capacityStacked, homelessStacked } from "./stacked-vs-grouped-bar-chart";
 
 const post = readFileSync(
@@ -84,19 +82,5 @@ describe("the stacked-vs-grouped post's figures", () => {
     expect(titleOf(homelessStacked)).toBe(
       "The homeless count fell to 544,084 in 2016 and rose to 767,856 in 2024",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [capacityStacked, capacityGrouped, homelessStacked]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

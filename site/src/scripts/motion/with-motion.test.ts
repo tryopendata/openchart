@@ -1,16 +1,17 @@
 /**
  * `withMotion` under each motion preference, and when GSAP fails to load. The
  * preference is a browser global, so `matchMedia` is faked with a query list
- * whose `matches` can flip; GSAP runs for real unless a test makes the loader fail.
+ * whose `matches` can flip. GSAP is the lazy chunk a page downloads: each case
+ * gets fresh modules, so it counts its own imports of `gsap`, and a case can make
+ * that import fail the way a dropped chunk does. Otherwise GSAP runs for real.
  */
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withMotion } from "./index";
-import { loadMotionTools } from "./register";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as Motion from "./index";
 
-vi.mock("./register", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./register")>();
-  return { loadMotionTools: vi.fn(actual.loadMotionTools) };
-});
+const chunkFailure = new Error("chunk failed to load");
+
+/** The `gsap` chunk as the page fetches it: imports counted, and failing while `fail` is set. */
+const gsapChunk = { imports: 0, fail: false };
 
 type Listener = (event: { matches: boolean; media: string }) => void;
 
@@ -47,33 +48,70 @@ function fakeMotionPreference(reduce: boolean) {
   };
 }
 
-const loader = vi.mocked(loadMotionTools);
+let withMotion: typeof Motion.withMotion;
+/** The ScrollTrigger each case's own GSAP registered, if it loaded one. */
+let loadedTriggers: { disable(): void } | undefined;
 
-beforeEach(() => {
-  loader.mockClear();
+// The module installs a page-lifetime height observer on its first successful load.
+const observers: ResizeObserver[] = [];
+
+beforeEach(async () => {
+  vi.resetModules();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class extends ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        observers.push(this);
+      }
+    },
+  );
+  gsapChunk.imports = 0;
+  gsapChunk.fail = false;
+  loadedTriggers = undefined;
+  // Registered per case: a mocked module's result outlives vi.resetModules, a new factory doesn't.
+  vi.doMock("gsap", async (importOriginal) => {
+    gsapChunk.imports += 1;
+    if (gsapChunk.fail) throw chunkFailure;
+    return importOriginal();
+  });
+  const motion = await import("./index");
+  withMotion = (setup) => {
+    const recorded: typeof setup = (tools) => {
+      loadedTriggers = tools.ScrollTrigger;
+      return setup(tools);
+    };
+    // withMotion names the section in its load error by the setup's name.
+    Object.defineProperty(recorded, "name", { value: setup.name });
+    return motion.withMotion(recorded);
+  };
 });
 
 afterEach(() => {
+  // ScrollTrigger keeps a 250ms interval that calls requestAnimationFrame; left running it
+  // can fire after the test environment is torn down and fail the whole run.
+  for (const observer of observers.splice(0)) observer.disconnect();
+  loadedTriggers?.disable();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-// ScrollTrigger keeps a 250ms interval that calls requestAnimationFrame; left running it can
-// fire after the test environment is torn down and fail the whole run.
-afterAll(async () => {
-  const { ScrollTrigger } = await import("gsap/ScrollTrigger");
-  ScrollTrigger.disable();
-});
-
 describe("withMotion", () => {
   it("never loads GSAP or runs setup when the reader prefers reduced motion", async () => {
-    fakeMotionPreference(true);
+    const preference = fakeMotionPreference(true);
     const setup = vi.fn();
     const teardown = withMotion(setup);
-    await Promise.resolve();
-    expect(loader).not.toHaveBeenCalled();
-    expect(setup).not.toHaveBeenCalled();
     expect(teardown).not.toThrow();
+    await vi.dynamicImportSettled();
+    expect(gsapChunk.imports).toBe(0);
+
+    // A section set up once motion is allowed loads GSAP; the reduced one still never ran.
+    preference.flip(false);
+    const later = vi.fn();
+    withMotion(later);
+    await vi.waitFor(() => expect(later).toHaveBeenCalledTimes(1));
+    expect(gsapChunk.imports).toBe(1);
+    expect(setup).not.toHaveBeenCalled();
   });
 
   it("hands setup registered GSAP tools, and the teardown reverts what setup made", async () => {
@@ -97,8 +135,10 @@ describe("withMotion", () => {
     fakeMotionPreference(false);
     const setup = vi.fn();
     withMotion(setup)();
-    await loader.mock.results[0]?.value;
-    await Promise.resolve();
+    // A section set up after it waits on the same load, so once it has run, so has any setup.
+    const later = vi.fn();
+    withMotion(later);
+    await vi.waitFor(() => expect(later).toHaveBeenCalledTimes(1));
     expect(setup).not.toHaveBeenCalled();
   });
 
@@ -121,18 +161,24 @@ describe("withMotion", () => {
   it("logs one error naming the section when GSAP fails to load, and a later call tries again", async () => {
     fakeMotionPreference(false);
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    loader.mockRejectedValueOnce(new Error("chunk failed to load"));
+    gsapChunk.fail = true;
     const setup = vi.fn();
     Object.defineProperty(setup, "name", { value: "the hero desk" });
     withMotion(setup);
     await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
-    expect(String(error.mock.calls[0]?.[0])).toContain("the hero desk");
+    const [message, failure] = error.mock.calls[0] ?? [];
+    expect(message).toBe(
+      "withMotion: GSAP failed to load, so the hero desk shows its final state without motion.",
+    );
+    // Vitest can wrap the error thrown by the chunk's import factory.
+    expect(failure instanceof Error ? (failure.cause ?? failure) : failure).toBe(chunkFailure);
     expect(setup).not.toHaveBeenCalled();
 
+    gsapChunk.fail = false;
     const retried = vi.fn();
     withMotion(retried);
     await vi.waitFor(() => expect(retried).toHaveBeenCalledTimes(1));
-    expect(loader).toHaveBeenCalledTimes(2);
+    expect(gsapChunk.imports).toBe(2);
     expect(error).toHaveBeenCalledTimes(1);
   });
 });

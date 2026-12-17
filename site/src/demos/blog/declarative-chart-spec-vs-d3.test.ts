@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { blsOccupationWages } from "@datasets/bls-occupation-wages";
 import { githubLanguageDevelopers } from "@datasets/github-language-developers";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { occupationPayRanges, typescriptPassesJava } from "./declarative-chart-spec-vs-d3";
 
 const post = readFileSync(
@@ -66,19 +64,5 @@ describe("the declarative-vs-D3 post's figures", () => {
     expect(specOf(occupationPayRanges).chrome?.title).toBe(
       "A food service worker at the 90th percentile earns $51,340, less than a manager at the 10th, $60,130",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [typescriptPassesJava, occupationPayRanges]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 420,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

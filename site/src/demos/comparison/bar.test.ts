@@ -1,6 +1,8 @@
 // @vitest-environment node
-/** Every bar page demo carries a spec the engine accepts and a cited source. */
-import { validateSpec } from "@opendata-ai/openchart-engine";
+/**
+ * The bar page shows its six demos, each with a cited source. Whether each spec
+ * validates is checked for every registered demo in catalog.test.ts.
+ */
 import { describe, expect, it } from "vitest";
 import * as barDemos from "./bar";
 
@@ -16,12 +18,6 @@ describe("bar page demos", () => {
       "comparison/bar-sorted",
       "comparison/bar-stacked",
     ]);
-  });
-
-  it.each(demos.map((demo) => [demo.id, demo] as const))("%s passes validateSpec", (_id, demo) => {
-    const result = validateSpec(demo.spec);
-    expect(result.errors).toEqual([]);
-    expect(result.valid).toBe(true);
   });
 
   it.each(demos.map((demo) => [demo.id, demo] as const))("%s cites a real source", (_id, demo) => {

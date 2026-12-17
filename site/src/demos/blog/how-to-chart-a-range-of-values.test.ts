@@ -7,8 +7,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nycTemperatureRange } from "@datasets/nyc-temperature-range";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { nycTempMidpoint, nycTempRange } from "./how-to-chart-a-range-of-values";
 
 const post = readFileSync(
@@ -40,20 +38,5 @@ describe("the range-of-values post's figures", () => {
       "Monthly midpoints ran from 5.0°C in February to 26.1°C in July",
     );
     expect(title(nycTempRange)).toBe("Daily swings ranged from 5.6°C in December to 10.1°C in May");
-  });
-
-  it("validates both demos and renders light and dark static SVGs", () => {
-    for (const demo of [nycTempMidpoint, nycTempRange]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      expect(demo.height, demo.id).toBeTypeOf("number");
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

@@ -5,9 +5,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDraftStore, DRAFT_KEY, PREVIOUS_KEY } from "./draft-store";
 
-/** An in-memory Storage that can be made full. */
+/** An in-memory Storage that can be made full, as a whole or for one key. */
 class MemoryStorage implements Storage {
   full = false;
+  fullKey: string | undefined;
   private items = new Map<string, string>();
   get length(): number {
     return this.items.size;
@@ -25,7 +26,7 @@ class MemoryStorage implements Storage {
     this.items.delete(key);
   }
   setItem(key: string, value: string): void {
-    if (this.full) throw new DOMException("full", "QuotaExceededError");
+    if (this.full || key === this.fullKey) throw new DOMException("full", "QuotaExceededError");
     this.items.set(key, value);
   }
 }
@@ -156,6 +157,20 @@ describe("draft store", () => {
       store.clearPrevious();
       expect(store.readPrevious()).toBeUndefined();
       expect(store.read()).toBe("edit 2");
+    });
+
+    it("keeps the reader's draft when it cannot be moved aside for a shared spec", () => {
+      const { storage, logError, store } = openStore();
+      store.write("mine");
+      storage.fullKey = PREVIOUS_KEY;
+
+      expect(store.adoptShared("shared")).toBe(false);
+
+      expect(store.read()).toBe("mine");
+      expect(store.readPrevious()).toBeUndefined();
+      expect(logError.mock.calls).toEqual([
+        [expect.objectContaining({ name: "QuotaExceededError" })],
+      ]);
     });
 
     it("replaces the previous slot when a second shared spec arrives over a different draft", () => {

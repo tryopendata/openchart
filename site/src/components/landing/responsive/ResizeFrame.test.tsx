@@ -6,7 +6,9 @@
  * are stubbed: they are the browser, not the code under test.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadMotionTools } from "../../../scripts/motion/register";
+import { loadChartLibrary } from "../../shared/LiveChart";
 import { ResizeFrame } from "./ResizeFrame";
 
 /** The track's width in px, as the stubbed layout reports it; the chart's box is 2px less. */
@@ -37,6 +39,14 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+// Slider events finish before the island's imports do. Let both settle while the
+// window still exists and stop ScrollTrigger's page-wide refresh timer.
+afterAll(async () => {
+  const { ScrollTrigger } = await loadMotionTools();
+  ScrollTrigger.disable();
+  await loadChartLibrary();
 });
 
 function renderFrame() {
