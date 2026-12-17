@@ -109,6 +109,7 @@ Check migration and package consumers through actual published or executable int
 
 ### Phase 3: Discoverable coverage and durable checks
 Scaffold: 44b4f00d
+Tag: openchart-test-quality-phase-3
 
 Depends on: phase 2
 Demo: `bun run test:scripts`, library and site gates.
@@ -229,16 +230,42 @@ After 3/r a point removed during an interrupted fade or move in SVG and canvas c
 The full site run found five mobile payroll failures at landing-play.spec.ts:210. The subtitle wraps before June, so reading the whole chart as text gives January toJune. Verify the complete visible subtitle from its actual SVG lines, independent of wrapping, and the ordered live months and values for June and July. Keep the current state, controls, clock, cancellation and reduced-motion checks. No product changes, sleeps, timeout changes or loose regexes. Prove wrong month and wrong drawn payroll data fail.
 
 ### Phase 4: Enforce the coverage map and close visual regressions
+Scaffold: f199b776
 
 Depends on: phase 3
 Demo: `bun run test:scripts`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| c | M | packages/core/src/accessibility/, packages/engine/src/charts/line/, packages/engine/src/sequence/ | aria labels | | opus | pending | | singular and plural counts for reachable mark and category labels |
-| b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | pending | | preserve the complete top slice label at desktop widths |
-| d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | pending | | fix and verify three expected failures |
-| a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | pending | | CI checks folder map, names and 800-line cap |
+| c | M | packages/core/src/accessibility/, packages/engine/src/charts/line/, packages/engine/src/sequence/ | aria labels | | opus | running | deliver/openchart-test-quality-4c | singular and plural counts for reachable mark and category labels |
+| b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | running | deliver/openchart-test-quality-4b | preserve the complete top slice label at desktop widths |
+| d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | running | deliver/openchart-test-quality-4d | fix and verify three expected failures |
+| a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | running | deliver/openchart-test-quality-4a | CI checks folder map, names and 800-line cap |
+| e | S | packages/engine/src/charts/bar/__tests__/bar-stacking.test.ts | default, explicit and grouped bars | | opus | merged | t3/refine-bar-stacking-tests | consolidate repeated cases against the complete mark result |
+| f | S | site/tests/build-blog.test.ts, site/tests/build-demos.test.ts | static charts and fallback rules | | opus | running | deliver/openchart-test-quality-4f | missing static pairs and missing stages fail even when the whole element is gone |
+| g | M | packages/engine/src/layout/scales.ts, packages/engine/src/layout/__tests__/bar-stack-domain.test.ts, packages/engine/src/compile/faceted.ts, packages/engine/src/playback/bar-playback.ts, packages/engine/src/playback/freeze.ts, packages/engine/src/playback/__tests__/bar-playback.test.ts | shared value axes | | opus | running | deliver/openchart-test-quality-4g | shared axes size the largest real stack in one period or panel |
+| h | M | packages/vanilla/src/transition/__tests__/interrupted-point-fade.test.ts, packages/vanilla/src/transition/svg-tweens.ts, packages/vanilla/src/svg-renderer.ts, packages/vanilla/src/transition/point-fade.ts | endpoint suppression | | opus | running | deliver/openchart-test-quality-4h | removed and interrupted points hidden by endpoint markers stay invisible |
+| i | S | packages/vanilla/src/__tests__/chart-appearance.test.ts, packages/vanilla/src/__tests__/graph-appearance.test.ts | theme live controls | | opus | running | deliver/openchart-test-quality-4i | no detached theme subscribers or timer wait in graph delivery |
+
+#### Lane 4/i brief
+
+The two new live controls from 3/a outlive their cases because the suites clear the body without destroying every mount. Register cleanup immediately, including guards for failed setups and live sibling mounts in these files. Preserve explicit mid-case teardown. Replace the graph mutation-delivery timer with an observer checkpoint on the owning document. Verify isolation and keep the original leak and missed-delivery mutation proof.
+
+#### Lane 4/h brief
+
+The phase 3 renderer review identified two gaps in suppression. Exercise actual endpoint markers with line points. Interrupt a partially entered point as it becomes the endpoint. Verify both attribute and applied opacity during the update. Remove a previously hidden endpoint and reproduce or disprove that its ghost starts fully opaque. Preserve visible neighbors and the ordinary exit timing. Cover shared suppression logic without touching public types, budgets or baselines.
+
+#### Lane 4/g brief
+
+The phase 3 review reproduced sums across years or across facets in the new default stacking path. Never stack rows across panel or period boundaries. Check single and multiple parts, either orientation, explicit stacks, shared and independent axes, frozen frames and categorical color variants. Preserve 3/s controls and the real group, period, palette and key inventory. Validate the probes in review3 and prove both regressions by mutation. No approvals or budget changes.
+
+#### Lane 4/e brief
+
+The exact stacked bar coordinates cover the old count and shared-row cases. Consolidate repeated checks while preserving unique geometry, groups, series color, corners and seam assertions. Compare exact ordered outcomes for all rows, including the grouped and wage fixtures where applicable. Keep independent calculations and prove keeper coverage under mutation. No product work.
+
+#### Lane 4/f brief
+
+The blog lead check accepts zero static images on any chart and the bar docs check accepts a missing stage because optional chaining returns undefined. Verify light and dark images on supported figures, the real fallback on others and the presence of the expected stages and content. Exercise missing stages, missing theme pairs and missing fallback with the actual built pages. Keep the test inputs independent. No product work.
 
 #### Lane 4/a brief
 
@@ -451,5 +478,11 @@ The v10 baseline refresh at a86c5bf0 matched the four observed macOS differences
 3/t The uncapped run hit the remote account's 14 GiB memory threshold. Two workers took 122 seconds against 128 with three and used 2.4 GiB less memory in the comparison. Limit this to the heavy acceptance suites. Moved the existing site PNG exceptions into the root ignore list for rr. Verified all 18 files by SHA-256 on prod and ran the real build with temporary output on the checkout volume. Site check and lint, 3,220 unit cases, 1,036 acceptance cases and 14 deployment checks passed. See 3t-proof.md.
 
 3/v Reviewed a3925a39 on the unchanged preimage. Joining visible subtitle lines fixes all five phone failures. Six changes to months, ordering, values and bar height failed in both browser projects. Joined run on prod passed 26 with two existing exclusions, plus typecheck and lint.
+
+Phase 3 review. Site acceptance, adapters and the consumer gates held up. The stack-domain fix grouped bands that belong to different facets or periods. In the six-year example a value of 85 occupied 101 of 596 pixels, compared with 562 when the color was omitted. Three panels with a stack of 100 each got a shared domain of 300. Fix both in 4/g. The SVG review also identified a missing interruption case and an exit ghost that could briefly reveal a hidden point. Verify them with real markers in 4/h.
+
+Phase 3 tag f199b776 is on v10. The script demo passed 343 cases on prod. I compared Git paths with the list output of the six Vitest and Playwright configurations and the Node entry points. All 1,201 files were accounted for exactly once by command. The remaining zero-delay animation-cleanup yield allows Node to publish unhandled rejections. The 200 ms Wrangler interval is bounded readiness polling. The graph timer has an observable replacement, covered in 4/i.
+
+4/e Reviewed 021b7bce. All 22 original cases map to 11 outcomes in 4e-proof.md. Applied the standard normalized chart defaults and label prefix to five fixtures and removed their obsolete darkMode field. A direct test-file typecheck passed. Replayed all 25 mutations against both versions and matched the original keeper table exactly. Nine escaped the old tests. All 11 pass in isolation and all 246 surrounding cases, build, lint and typecheck passed on m1-linux.
 
 ## Follow-ups
