@@ -41,6 +41,7 @@ import {
   staticRenderContext,
 } from './static-common';
 import { type StaticElement, serialize, staticFactory } from './static-dom';
+import { assertStaticPaintResolved, resolveStaticPaint } from './static-paint';
 import { renderStaticTableParts } from './static-table';
 import { drawChartSVG } from './svg-renderer';
 import { buildThemeStyleBlock } from './theme-style-block';
@@ -112,12 +113,28 @@ export function renderStaticChartParts(
 
 /**
  * Split rendering from serialization for parity and interleaving tests.
- * @throws Error for unsupported spec types, invalid static options or compilation failures.
+ * Paint expressions resolve against the render's theme first. A paint only a
+ * page could resolve fails after compilation, so authored spec errors surface
+ * before it.
+ * @throws Error for unsupported spec types, invalid static options, compilation failures, or unresolved paint.
  */
 export function renderStaticParts(
   spec: StaticSpec,
   options: StaticRenderOptions = {},
   factory: ElementFactory = staticFactory,
+) {
+  const paint = resolveStaticPaint(spec, options);
+  // IDs hash the authored inputs, so resolving paint never renames them.
+  const parts = drawStaticParts(paint.spec, paint.options, factory, { spec, options });
+  assertStaticPaintResolved(paint.unresolved);
+  return parts;
+}
+
+function drawStaticParts(
+  spec: StaticSpec,
+  options: StaticRenderOptions,
+  factory: ElementFactory,
+  authored: { spec: StaticSpec; options: StaticRenderOptions },
 ) {
   const precision = readStaticPrecision(options);
   // Non-object inputs still reach compileChart for the normal root diagnostic.
@@ -131,7 +148,7 @@ export function renderStaticParts(
     const measureText = staticMeasureText(options.measureText);
     return renderStaticTableParts(candidate, { ...options, measureText }, factory);
   }
-  const ctx = staticRenderContext(spec, options, factory, precision);
+  const ctx = staticRenderContext(authored.spec, authored.options, factory, precision);
   if (isRaceSpec(candidate)) {
     const measureText = staticMeasureText(options.measureText, 'normal');
     const { svg, theme } = renderRaceStaticParts(candidate, { ...options, measureText }, ctx);
