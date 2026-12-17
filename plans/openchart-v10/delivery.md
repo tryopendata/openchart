@@ -475,4 +475,8 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7. Source-mapped the same six entries from the phase 6 QA and a39a9127 builds. New publisher mounts pay 8.1 to 8.9 KiB gzip, chart 4.8, static SVG 3.9. Measure every entry and change only the eleven measured overruns. Kept all boundaries. The API inventory has no unreviewed or stale changes. OpenStudio passed against packed copies and the earlier 84 live comparisons matched the phase 7 pilot. Astra identified phone Race overlap, tick and control contrast defects for correction before promotion.
 
+- 7. Landed the Race progress correction from Astra b69726bc after seeing the two failing cases, then 714 passing tests. The scrubber inherits neutral ink and honors publisher overrides. The period and grid fitting in the same commit intentionally changes six frozen static cases, so merge b69726bc at the phase 9 design scaffold after the adapter equivalence gate. Reviewed the 330px before and after. At 881 sampled positions per width and mode, minimum Brazil clearance rises to 22.20px, with no overlapping tick labels. Evidence in /private/tmp/oc10/race-readability. Palette A is the leading candidate on the phase 9 trial, subject to testing live color adjustments and longer palettes.
+
+- 7 budget review. All eleven ceiling changes independently verified, with no avoidable major payload. Split the source attribution between host observation and probes. Retained both phases of chart API rationale. Phase 8 will prune binding symbols without a consumer before promotion. A deliberate live Sankey import tripped each of three new host-only exclusions on each of the three standalone entries. The unmodified gate passed.
+
 ## Follow-ups

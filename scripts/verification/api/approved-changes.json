@@ -5202,7 +5202,7 @@
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type AcceptedMount",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type AppearanceOptions",
@@ -5214,15 +5214,15 @@
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type BindableInstance",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type BindingCues",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type CallbackRecord",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type GraphRenderer",
@@ -5230,39 +5230,39 @@
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountAction",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountBinding",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountBindingInput",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountCreation",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountFamily",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountUpdate",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type StableCallback",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla value composeMountTheme",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla value createMountBinding",
-      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla value+type ExportRequestError",
@@ -5278,7 +5278,7 @@
     },
     {
       "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> 465f2bb388f8",
-      "reason": "Carry entrance status through structural recreation and distinguish a refused sequence update."
+      "reason": "Add atomic appearance, host refresh and layout notifications. Carry entrance status across recreation and signal a refused sequence update."
     },
     {
       "change": "~ declaration vanilla:GeoMapInstance 6899a634f6b1 -> 1470b2ec1c7c",
@@ -5306,7 +5306,7 @@
     },
     {
       "change": "~ declaration vanilla:MountOptions 714588037e72 -> 5458a1221dee",
-      "reason": "Carry entrance status through structural recreation and distinguish a refused sequence update."
+      "reason": "Add atomic appearance, host refresh and layout notifications. Carry entrance status across recreation and signal a refused sequence update."
     },
     {
       "change": "~ declaration vanilla:RaceInstance 323cde6a2bd2 -> 9b6c6f1563e3",
