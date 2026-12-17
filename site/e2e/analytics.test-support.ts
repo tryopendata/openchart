@@ -101,6 +101,7 @@ export async function withKeyedSite(
   try {
     const build = spawnSync("bunx", ["--no-install", "astro", "build", "--outDir", out], {
       cwd: siteDir,
+      timeout: 150_000,
       encoding: "utf8",
       env: { ...process.env, PUBLIC_POSTHOG_KEY: key, PUBLIC_POSTHOG_HOST: posthogHost },
     });

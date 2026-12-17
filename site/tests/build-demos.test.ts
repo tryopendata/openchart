@@ -16,6 +16,7 @@ import { setValueAt } from "../src/lib/demo/spec-path";
 import {
   BAR,
   builtPages,
+  catalogFigures,
   docs,
   figureSharedRefs,
   freeClosedPages,
@@ -54,8 +55,7 @@ const themes = (drawings: Element[]) => drawings.map((svg) => svg.getAttribute("
 describe("demos", () => {
   it("the bar page shows at least three demos, each with both static SVGs and five code tabs behind Show code", () => {
     const doc = page("dist", pagePath(BAR));
-    const figures = [...doc.querySelectorAll(".demo[data-demo]")];
-    expect(figures.length).toBeGreaterThanOrEqual(3);
+    const figures = catalogFigures(doc, BAR);
     for (const figure of figures) {
       const id = figure.getAttribute("data-demo") ?? "";
       // The light then the dark drawing, and a second pair at phone size when the demo sets a phone height.

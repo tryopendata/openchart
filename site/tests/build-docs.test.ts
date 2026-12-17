@@ -15,6 +15,7 @@ import {
   absolute,
   BAR,
   builtPages,
+  catalogFigures,
   docs,
   freeClosedPages,
   GETTING_STARTED,
@@ -195,8 +196,7 @@ describe("the visualization catalog", () => {
   });
 
   it.each(catalogPageIds.filter(built))("%s shows at least three sourced demos", (id) => {
-    const figures = [...page("dist", pagePath(id)).querySelectorAll(".demo[data-demo]")];
-    expect(figures.length).toBeGreaterThanOrEqual(3);
+    const figures = catalogFigures(page("dist", pagePath(id)), id);
     for (const figure of figures) {
       const demo = figure.getAttribute("data-demo") ?? "";
       expect(figure.querySelector("figcaption")?.textContent ?? "", demo).toMatch(/Source: \S/);

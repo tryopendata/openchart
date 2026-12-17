@@ -9,10 +9,10 @@ import { Window } from "happy-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { getDemo } from "../src/demos/registry";
 import { fenceDemoId } from "../src/lib/demo/dom-id";
-import { mdxToMarkdown } from "../src/lib/mdx-markdown";
 import {
   absolute,
   citesTier1,
+  declaredDemoIds,
   docs,
   EM_DASH,
   freeClosedPages,
@@ -60,16 +60,6 @@ function postSource(slug: string): string {
   );
   if (!file) throw new Error(`${slug} has no source file in src/content/blog`);
   return read("src/content/blog", file);
-}
-
-/** Read the tags with the Markdown exporter so examples in fenced code don't count. */
-function declaredDemoIds(slug: string, source: string): string[] {
-  const ids: string[] = [];
-  mdxToMarkdown(slug, source, (id) => {
-    ids.push(id);
-    return id;
-  });
-  return ids;
 }
 
 function declaredFences(source: string): Map<string, DeclaredFigure> {

@@ -552,6 +552,8 @@ The legend suppression test for disabled data labels and an explicit legend dupl
 
 4/p Integrated 8acc46a3. Five cases failed before the fix and 158 passed together with locale and accessibility checks. Typecheck, lint and all entry budgets passed. Preserved the existing compiled arc name by carrying only the waffle unit field. The broader arc naming and locale contracts are outside these two count fixes.
 
+Final site review. Fixed both false passes on phones by starting the drag and keyboard cases at 844px in landscape and requiring the wide chart first. Added the initial 390px portrait check. Giving the spring low the wrong year failed all six desktop and mobile cases, which passed separately after restoration. The catalog and bar page now compare the ordered demo IDs with the MDX source, as the blog does. Removing bar-sorted failed both with five demos still present. All 817 related cases passed. Verified ETIMEDOUT and cleanup with a stalled build at a shortened test deadline. Restored the Ladle error documentation. Site checks, root types and lint passed.
+
 ## Follow-ups
 
 - The package typechecks exclude most test files. Direct checks on changed suites found pre-existing invalid fixture types, especially in engine and vanilla. Track those before enabling a repository-wide test typecheck.

@@ -66,6 +66,8 @@ import { docsAreas, site } from "../src/config";
 import { statePopulation } from "../src/demos/blog/when-to-use-a-bar-chart-race";
 import { sourceOf } from "../src/demos/source";
 import type { DemoSharedRef } from "../src/lib/demo/markup";
+import { mdxToMarkdown } from "../src/lib/mdx-markdown";
+
 export const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
 
 export function figureSharedRefs(script: Element | null | undefined): DemoSharedRef[] {
@@ -193,6 +195,27 @@ export function islandNames(root: string, path: string) {
 }
 
 export const docs = sourceDocs();
+
+/** Read the tags with the Markdown exporter so examples in fenced code don't count. */
+export function declaredDemoIds(slug: string, source: string): string[] {
+  const ids: string[] = [];
+  mdxToMarkdown(slug, source, (id) => {
+    ids.push(id);
+    return id;
+  });
+  return ids;
+}
+
+/** Check the full list so losing a figure still fails on a page that has several left. */
+export function catalogFigures(doc: Document, id: string) {
+  const source = docs.find((entry) => entry.id === id)?.source;
+  if (!source) throw new Error(`Missing source for ${id}`);
+  const declared = declaredDemoIds(id, source);
+  expect(declared.length).toBeGreaterThanOrEqual(3);
+  const figures = [...doc.querySelectorAll(".docs-prose .demo[data-demo]")];
+  expect(figures.map((figure) => figure.getAttribute("data-demo"))).toEqual(declared);
+  return figures;
+}
 
 export const BAR = "comparison/bar";
 export const GETTING_STARTED = "get-started/getting-started";

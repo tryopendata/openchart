@@ -63,10 +63,16 @@ test.describe("resize frame", () => {
     await context.close();
   });
 
-  /** At a starting width of 400px or more the live chart shows both callouts inline. */
-  async function expectNotCompactYet(page: Page, start: number) {
+  /** Start wide enough to cross the breakpoint even on a phone in landscape. */
+  async function openWideFrame(page: Page) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto("/");
+    await hydrated(section(page));
     await expect(liveChart(page)).toBeVisible();
-    if (start >= COMPACT_BELOW_PX) await expect(compactNote(page)).toHaveCount(0);
+    const start = await valueNow(page);
+    expect(start).toBeGreaterThanOrEqual(COMPACT_BELOW_PX);
+    await expect(compactNote(page)).toHaveCount(0);
+    return start;
   }
 
   async function expectCompact(page: Page) {
@@ -76,39 +82,41 @@ test.describe("resize frame", () => {
     await expect(liveChart(page).locator(".oc-annotation-footnote-number")).toHaveCount(1);
   }
 
+  test("a phone in portrait starts with the 2020 low in a footnote", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await hydrated(section(page));
+    await expectCompact(page);
+  });
+
   test("dragging the handle below 400px switches the chart to its compact layout", async ({
     page,
   }) => {
-    await page.goto("/");
-    await hydrated(section(page));
-    const start = await valueNow(page);
-    await expectNotCompactYet(page, start);
-    const target = Math.min(360, start - 40);
+    const start = await openWideFrame(page);
+    const target = 360;
+    await slider(page).hover();
     const box = await slider(page).boundingBox();
     if (!box) throw new Error("The resize handle has no box: it is not rendered visibly.");
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
-    await page.mouse.move(x, y);
+    await expect(slider(page)).toBeInViewport();
     await page.mouse.down();
     await page.mouse.move(x - (start - target), y, { steps: 12 });
     await page.mouse.up();
+    await expect.poll(() => valueNow(page)).toBe(target);
     await expectCompact(page);
   });
 
   test("arrow keys move the handle 20px at a time and reach the compact layout", async ({
     page,
   }) => {
-    await page.goto("/");
-    await hydrated(section(page));
-    const min = Number(await slider(page).getAttribute("aria-valuemin"));
-    const start = await valueNow(page);
-    await expectNotCompactYet(page, start);
+    const start = await openWideFrame(page);
     await slider(page).focus();
     await page.keyboard.press("ArrowLeft");
-    await expect.poll(() => valueNow(page)).toBe(Math.max(min, start - 20));
+    await expect.poll(() => valueNow(page)).toBe(start - 20);
     await page.keyboard.press("ArrowRight");
     await expect.poll(() => valueNow(page)).toBe(start);
-    for (let press = 0; press < 100 && (await valueNow(page)) >= COMPACT_BELOW_PX; press += 1) {
+    for (let width = start; width >= COMPACT_BELOW_PX; width -= 20) {
       await page.keyboard.press("ArrowLeft");
     }
     await expectCompact(page);
