@@ -22,12 +22,15 @@ import type {
   DataRow,
   ElementRef,
   LayerSpec,
+  SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import { isLayerSpec } from '@opendata-ai/openchart-core';
 import type { SequenceTarget } from '@opendata-ai/openchart-engine';
 import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import { assertChartInput } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations, computeAnimationDuration } from './animation';
+import { type SequenceBinding, sequenceKey } from './sequence/bridge';
+import { companionIssues, paintDiagnostics } from './sequence/paint';
 import {
   type Appearance,
   type AppearanceOptions,
@@ -35,8 +38,12 @@ import {
   readAppearance,
   sameAppearance,
 } from './theme/appearance';
+import { readPaint } from './theme/paint';
 
-type AppearanceCandidate = Appearance<ChartSpec | LayerSpec>;
+type AppearanceCandidate = Appearance<ChartSpec | LayerSpec> & {
+  notes?: SequenceSpec['annotations'];
+  noteIssues?: ReturnType<typeof companionIssues>;
+};
 
 import { createEditSession } from './chart-editing';
 import { createChartExporter } from './chart-export';
@@ -226,6 +233,8 @@ export function createChart<TData extends DataRow = DataRow>(
     {
       container,
       canPlay: () => !selectable && !destroyed,
+      paintDiagnostics: (id) =>
+        paintDiagnostics([...accepted.unresolved, ...(accepted.noteIssues ?? [])], id),
       layout: () => readerEvent('layout'),
       install(target, mode) {
         sequenceMode = mode;
@@ -265,21 +274,46 @@ export function createChart<TData extends DataRow = DataRow>(
   // The initial sample is taken once here and reused by every sizing pass of the first render.
   const themeOf = (value: ChartSpec | LayerSpec) =>
     isLayerSpec(value) ? resolveLayerTheme(value) : value?.theme;
-  let accepted = readAppearance(
-    container,
-    currentSpec,
-    {
-      theme: options?.theme,
-      darkMode: options?.darkMode,
-    },
-    undefined,
-    themeOf,
+  function withCompanion(
+    look: AppearanceCandidate,
+    binding?: SequenceBinding | null,
+  ): AppearanceCandidate {
+    const annotations = binding?.[sequenceKey]?.annotations;
+    if (!annotations?.length) return look;
+    const notes = readPaint(
+      container,
+      { theme: themeOf(look.spec), annotations },
+      look.theme,
+      look,
+    );
+    return {
+      ...look,
+      notes: notes.spec.annotations,
+      noteIssues: companionIssues(notes.unresolved),
+      paintKey: JSON.stringify([look.paintKey, notes.paintKey]),
+    };
+  }
+  let accepted = withCompanion(
+    readAppearance(
+      container,
+      currentSpec,
+      {
+        theme: options?.theme,
+        darkMode: options?.darkMode,
+      },
+      undefined,
+      themeOf,
+    ),
+    options?.sequence,
   );
   let reportedSample: HostSample | undefined;
   /** The explicit options the next action applies: a queued restyle wins over the committed one. */
   const effectiveStyle = () => (pendingAppearance ?? accepted).options;
-  const sample = (style: AppearanceOptions = effectiveStyle(), source = currentSpec) =>
-    readAppearance(container, source, style, accepted, themeOf);
+  const sample = (
+    style: AppearanceOptions = effectiveStyle(),
+    source = currentSpec,
+    binding: SequenceBinding | null | undefined = sequence.binding,
+  ) => withCompanion(readAppearance(container, source, style, accepted, themeOf), binding);
   let renderGen = 0;
   // Initial render publishes nothing; hooks read `instance.layout` after creation.
   let mounted = false;
@@ -932,7 +966,11 @@ export function createChart<TData extends DataRow = DataRow>(
     }
     const look = layoutOnly
       ? (pendingAppearance ?? accepted)
-      : sample(appearanceOptions(updateOpts?.appearance, effectiveStyle()), newSpec);
+      : sample(
+          appearanceOptions(updateOpts?.appearance, effectiveStyle()),
+          newSpec,
+          updateOpts?.sequence,
+        );
     // A refused edit leaves any work queued by the active drag intact.
     if (layoutOnly) {
       pendingAppearance = undefined;
@@ -949,7 +987,7 @@ export function createChart<TData extends DataRow = DataRow>(
       return null;
     }
     const commit = bound
-      ? sequence.stage(look.spec, sizer.options, binding, layoutOnly)
+      ? sequence.stage(look.spec, sizer.options, binding, layoutOnly, look.notes)
       : undefined;
     if (commit === null) return null;
     pendingAppearance = undefined;
@@ -1247,7 +1285,13 @@ export function createChart<TData extends DataRow = DataRow>(
   // Validate the base first. A refused companion leaves an ordinary chart.
   if (options?.sequence !== undefined) {
     compile(currentSpec, accepted, false, undefined, true);
-    const attach = sequence.stage(accepted.spec, sizer.options, options.sequence);
+    const attach = sequence.stage(
+      accepted.spec,
+      sizer.options,
+      options.sequence,
+      false,
+      accepted.notes,
+    );
     if (attach) attach();
     else render(false, undefined, true);
   } else render();

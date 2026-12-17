@@ -5,6 +5,7 @@ import type {
   LayerSpec,
   SequenceDiagnostic,
   SequenceResult,
+  SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import type { PreparedSequence } from '@opendata-ai/openchart-engine';
 import type { BrowserInstance, InstallView, SequenceController } from './types';
@@ -17,7 +18,12 @@ export interface SequenceBinding {
   /** Check for an equivalent companion during reactive layout publication. */
   matches(other: unknown): boolean;
   readonly [sequenceKey]: {
-    stage(base: ChartSpec | LayerSpec, options: CompileOptions): SequenceResult<PreparedSequence>;
+    readonly annotations?: SequenceSpec['annotations'];
+    stage(
+      base: ChartSpec | LayerSpec,
+      options: CompileOptions,
+      annotations?: SequenceSpec['annotations'],
+    ): SequenceResult<PreparedSequence>;
     attach(host: SequenceHost, plan: PreparedSequence): SequenceSession;
   };
 }
@@ -29,6 +35,7 @@ export interface SequenceHost {
   /** Reconcile readers synchronously once the requested frame is painted. */
   layout?(): void;
   canPlay(): boolean;
+  paintDiagnostics?(stepId: string): SequenceDiagnostic[];
   report(problem: SequenceDiagnostic): void;
 }
 

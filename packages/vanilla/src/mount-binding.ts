@@ -126,14 +126,23 @@ export function createMountBinding<
     const failed = content === 'changed' && !validated ? rejection(draft.spec) : undefined;
     if (failed) hold(draft);
     if (failed && !accepted) throw failed.error;
+    // A combined edit commits atomically even when a structural option forces
+    // recreation. Only a subsequent, independent appearance change may apply.
+    const rejectAppearance =
+      failed || (content === 'held' && samePlainData(draft.appearance, held!.appearance));
     const base =
       content === 'changed' && !failed
         ? draft
-        : { ...accepted!, appearance: draft.appearance, structure: draft.structure };
+        : {
+            ...accepted!,
+            appearance: rejectAppearance ? accepted!.appearance : draft.appearance,
+            structure: draft.structure,
+          };
     const action = instance || accepted ? 'recreate' : 'create';
     teardown();
     create(base);
     if (failed) throw failed.error;
+    if (content === 'held') held = { ...held!, appearance: snapshotPlainData(draft.appearance) };
     if (content === 'changed') held = undefined;
     return action;
   }

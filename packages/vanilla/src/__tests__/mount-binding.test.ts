@@ -190,6 +190,21 @@ describe('createMountBinding with a chart', () => {
     expect(binding.accepted?.spec.chrome?.title).toBe('Title two');
   });
 
+  it('retains arbitrary column names as own data on a structural retry', () => {
+    const container = createContainer();
+    const binding = chartBinding(container);
+    const spec = bars('Title one');
+    spec.data[0] = JSON.parse('{"x":"A","y":1,"s":"p","__proto__":{"value":7}}');
+    binding.sync({ spec });
+    expectInvalidSpec(() =>
+      binding.sync({ spec: misspelled('Title two'), structure: { rowHover: true } }),
+    );
+    const row = binding.accepted!.spec.data[0];
+    expect(Object.hasOwn(row, '__proto__')).toBe(true);
+    expect(row).toEqual(spec.data[0]);
+    expect(row.value).toBeUndefined();
+  });
+
   it('detects in-place edits to the spec object it was given', () => {
     const container = createContainer();
     const binding = chartBinding(container);
@@ -239,6 +254,25 @@ describe('createMountBinding with a chart', () => {
       expectInvalidSpec(() => binding.sync({ spec: misspelled('Title two') }));
       expect(binding.sync({ spec: bars('Title one') })).toBe('keep');
       expectInvalidSpec(() => binding.sync({ spec: misspelled('Title two') }));
+    });
+
+    it('does not apply rejected appearance on a concurrent or subsequent structural change', () => {
+      const container = createContainer();
+      const binding = chartBinding(container);
+      binding.sync({ spec: bars('Title one') });
+      const bad = {
+        spec: misspelled('Title two'),
+        appearance: { ...DARK, darkMode: 'force' as const },
+      };
+      expectInvalidSpec(() => binding.sync({ ...bad, structure: { rowHover: true } }));
+      expect([title(container), isDark(container, binding.instance)]).toEqual(['Title one', false]);
+      binding.sync({ ...bad, structure: { rowHover: false } });
+      expect([title(container), isDark(container, binding.instance)]).toEqual(['Title one', false]);
+      binding.sync({ ...bad, structure: { rowHover: false }, spec: bars('Title corrected') });
+      expect([title(container), isDark(container, binding.instance)]).toEqual([
+        'Title corrected',
+        true,
+      ]);
     });
 
     it('retries creation after a rejected first spec', () => {

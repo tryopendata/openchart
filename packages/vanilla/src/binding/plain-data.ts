@@ -65,6 +65,16 @@ export function snapshotPlainData<T>(value: T, copies = new WeakMap<object, unkn
   }
   const copy: PlainRecord = {};
   copies.set(value, copy);
-  for (const key of Object.keys(value)) copy[key] = snapshotPlainData(value[key], copies);
+  for (const key of Object.keys(value)) {
+    const entry = snapshotPlainData(value[key], copies);
+    if (key === '__proto__')
+      Object.defineProperty(copy, key, {
+        value: entry,
+        writable: true,
+        configurable: true,
+        enumerable: true,
+      });
+    else copy[key] = entry;
+  }
   return copy as T;
 }

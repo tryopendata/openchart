@@ -9,6 +9,7 @@ import {
 import { staticFactory } from '../static-dom';
 import { resolveStaticPaint } from '../static-paint';
 import { renderStaticChartParts, staticCompileOptions } from '../static-render';
+import { companionIssues, paintDiagnostics } from './paint';
 import { prepareSequenceScene } from './preflight';
 
 function invalidOption(path: string, suggestion: string): SequenceResult<never> {
@@ -84,10 +85,7 @@ export function renderSequenceStepSVG(
       const notes = resolveStaticPaint({ theme, annotations: sequence.annotations }, options);
       if (notes.spec.annotations !== sequence.annotations)
         companion = { ...sequence, annotations: notes.spec.annotations };
-      for (const issue of notes.unresolved) {
-        if (issue.path.startsWith('/annotations/'))
-          missing.push({ ...issue, path: `/sequence${issue.path}` });
-      }
+      missing.push(...companionIssues(notes.unresolved));
     }
     const plan = prepareSequenceScene(paint.spec, companion, staticCompileOptions(paint.options));
     if (!plan.ok) return plan;
@@ -96,14 +94,7 @@ export function renderSequenceStepSVG(
     if (missing.length)
       return {
         ok: false,
-        diagnostics: missing.map(({ path }) => ({
-          code: 'export-failed',
-          path,
-          stepId: id,
-          message: 'This color needs publisher CSS that is unavailable in a standalone SVG.',
-          suggestion:
-            'Use a concrete color, a registered theme role or a CSS variable with a fallback.',
-        })),
+        diagnostics: paintDiagnostics(missing, id),
       };
     const { layout, plotClip } = destination.value;
     const original = layout === plan.value.base.layout;

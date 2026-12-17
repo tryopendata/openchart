@@ -1,5 +1,5 @@
 /** Connect a prepared companion to one live chart. */
-import type { SequenceResult } from '@opendata-ai/openchart-core';
+import type { SequenceResult, SequenceSpec } from '@opendata-ai/openchart-core';
 import { type PreparedSequence, validateSequence } from '@opendata-ai/openchart-engine';
 import {
   type ChartSequenceController,
@@ -24,13 +24,20 @@ class Binding implements SequenceBinding {
   constructor(input: unknown) {
     // A host can keep editing its draft after this binding is accepted. Validate
     // before serialization so invalid JSON values cannot silently disappear.
+    let annotations: SequenceSpec['annotations'];
     let stage: SequenceBinding[typeof sequenceKey]['stage'];
     try {
       const validated = validateSequence(input);
       if (validated.ok) {
         this.json = JSON.stringify(validated.value);
-        const snapshot: unknown = JSON.parse(this.json);
-        stage = (base, options) => prepareSequenceScene(base, snapshot, options);
+        const snapshot: SequenceSpec = JSON.parse(this.json);
+        annotations = snapshot.annotations;
+        stage = (base, options, notes) =>
+          prepareSequenceScene(
+            base,
+            notes ? { ...snapshot, annotations: notes } : snapshot,
+            options,
+          );
       } else {
         stage = () => validated;
       }
@@ -44,7 +51,7 @@ class Binding implements SequenceBinding {
       Object.defineProperty(problem, 'cause', { value: cause });
       stage = () => ({ ok: false, diagnostics: [problem] });
     }
-    this[sequenceKey] = { stage, attach: (host, plan) => new Session(host, plan) };
+    this[sequenceKey] = { stage, annotations, attach: (host, plan) => new Session(host, plan) };
   }
 
   matches(other: unknown) {
@@ -179,7 +186,10 @@ class Session implements SequenceSession {
     exportSVG: (id) => {
       if (this.destroyed) return disposed();
       const target = this.plan.resolveStep(id);
-      return target.ok ? exportTargetSVG(this.host.container, this.plan, target.value) : target;
+      if (!target.ok) return target;
+      const diagnostics = this.host.paintDiagnostics?.(id);
+      if (diagnostics?.length) return { ok: false, diagnostics };
+      return exportTargetSVG(this.host.container, this.plan, target.value);
     },
   };
 

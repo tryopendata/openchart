@@ -1,9 +1,11 @@
 /** Settled report figures and ordinary base exports during a sequence. */
+
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { rates, sequence } from '../../../../../examples/src/data/chart-sequences';
 import { value } from '../../../test/sequence-scenes';
 import { createContainer } from '../../__test-fixtures__/dom';
 import { createChartExporter } from '../../chart-export';
+import { createChart } from '../../mount';
 import { renderSequenceStepSVG, renderStaticSVG, type StaticRenderOptions } from '../../static';
 import { renderChartSVG } from '../../svg-renderer';
 import { chartSequence } from '../binding';
@@ -319,4 +321,33 @@ it('resolves companion annotation paint against the base theme and reports its o
     ok: false,
     diagnostics: [{ code: 'export-failed', path: '/sequence/annotations/0/fill', stepId: 'zoom' }],
   });
+});
+
+it('samples live companion paints on acceptance and keeps them stable until refresh', () => {
+  const host = createContainer(640, 420);
+  const input = sequence();
+  input.annotations![0].fill = 'var(--oc-positive)';
+  host.style.setProperty('--oc-positive', '#246888');
+  const chart = createChart(host, rates(), { autoResize: false, sequence: chartSequence(input) });
+  onTestFinished(() => chart.destroy());
+  const frame = () => value(chart.sequence!.exportSVG('zoom'));
+  const fill = () =>
+    new DOMParser()
+      .parseFromString(frame(), 'image/svg+xml')
+      .querySelector('[data-annotation-id="spring"] rect')
+      ?.getAttribute('fill');
+  expect(fill()).toBe('#246888');
+  host.style.setProperty('--oc-positive', '#784234');
+  expect(fill()).toBe('#246888');
+  chart.refreshTheme();
+  expect(fill()).toBe('#784234');
+  expect(input.annotations![0].fill).toBe('var(--oc-positive)');
+  input.annotations![0].fill = 'var(--unavailable)';
+  chart.update(rates(), { sequence: chartSequence(input) });
+  expect(chart.sequence!.exportSVG('zoom')).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'export-failed', path: '/sequence/annotations/0/fill', stepId: 'zoom' }],
+  });
+  chart.update(rates(), { sequence: chartSequence(sequence()) });
+  expect(frame()).not.toContain('var(--unavailable)');
 });

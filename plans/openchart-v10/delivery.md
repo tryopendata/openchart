@@ -451,4 +451,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7/d. Integrated c2968225 and exported the adapter binding with named types. All 98 focused binding, lifecycle and strict update cases passed. Creation and structure changes accept family-specific validators to keep unrelated compilers out of consumer bundles. Added a separate chart measurement guard after four malformed live updates failed with native errors. Chromium confirmed the publisher pilot on Sankey, tile map, bar list, geo map and race. Graph remains pending.
 
+- 7. A structural recreation could apply the appearance of a rejected draft and miscopy a data column named __proto__. Both tests failed before fixing snapshot and recreation. Live sequence annotations now have a committed paint sample and the same error pointers as standalone steps. Deleting the annotation read reproduced an unresolved fill in the actual range rectangle. All 439 binding, sequence and chart appearance checks passed.
+
 ## Follow-ups
