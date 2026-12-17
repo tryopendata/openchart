@@ -173,7 +173,6 @@ export function stampThemeProperties(
   for (const level of [100, 200, 300, 400, 600, 800])
     enabled[`--oc-gray-${level}`] = neutralAuthored;
   if (kind === 'table') {
-    if (!colorAuthored('axis')) props.find(([name]) => name === '--oc-text-muted')![1] = n[600];
     if (colorAuthored('gridline'))
       props.find(([name]) => name === '--oc-border')![1] = theme.colors.gridline;
   }

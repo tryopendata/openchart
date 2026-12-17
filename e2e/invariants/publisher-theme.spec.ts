@@ -206,3 +206,28 @@ test('a burst of publisher edits commits one coherent edition across twelve char
   expect(result.editions).toEqual(Array.from({length:12},()=>['26/26px/rgb(88, 21, 37)']));
   expect(result.outputs).toEqual(Array(12).fill(true));
 });
+
+test('table labels and search keep the resolved muted ink after clearing a publisher override', async ({ page }) => {
+  const mount = await publisher(page);
+  const colors = await mount.evaluate(({ grid, table, tab }) => {
+    const read = () => [
+      getComputedStyle(grid.querySelector('th')!).color,
+      getComputedStyle(grid.querySelector('.oc-table--cards tbody td')!, '::before').color,
+      getComputedStyle(grid.querySelector('.oc-table-search input')!, '::placeholder').color,
+    ];
+    grid.style.width = '330px';
+    table.update({ ...tab, search: true });
+    return (['off', 'force'] as const).flatMap(darkMode => {
+      table.setTheme({ darkMode });
+      const defaults = read();
+      grid.style.setProperty('--oc-text-muted', '#563014');
+      table.refreshTheme();
+      const custom = read();
+      grid.style.removeProperty('--oc-text-muted');
+      table.refreshTheme();
+      return [defaults, custom, read()];
+    });
+  });
+  const light = 'rgb(113, 113, 122)', dark = 'rgb(161, 161, 170)', custom = 'rgb(86, 48, 20)';
+  expect(colors).toEqual([light, custom, light, dark, custom, dark].map(value => [value, value, value]));
+});
