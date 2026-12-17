@@ -28,7 +28,7 @@ export function chromeText(element: ResolvedChromeElement): string {
  * Move one word only when two remain and the final pair fits its existing row.
  * @throws Propagates errors from the supplied text measurer.
  */
-function balanceHeadline(
+function balanceLastLine(
   lines: string[],
   content: string,
   element: ResolvedChromeElement,
@@ -71,7 +71,12 @@ function chromeLines(
   }
   // A single untruncated row retains the original whitespace.
   if (lines.length === 1) return [content];
-  if (role === 'title' && measure) balanceHeadline(lines, content, element, measure);
+  // Avoid leaving a unit such as (%) on its own without reflowing subtitle prose.
+  if (
+    measure &&
+    (role === 'title' || (role === 'subtitle' && !/[\p{L}\p{N}]/u.test(lines[lines.length - 1])))
+  )
+    balanceLastLine(lines, content, element, measure);
   return lines;
 }
 

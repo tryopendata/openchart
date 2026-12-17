@@ -4,6 +4,7 @@
    * --------------------------------------------------------------------------- */
 
   .oc-table-wrapper {
+    --_oc-table-control-border: var(--_oc-text-muted);
     font-family: var(--_oc-font-family);
     color: var(--_oc-text);
 
@@ -224,7 +225,7 @@
 
     & input {
       padding: 8px 12px;
-      border-color: var(--_oc-table-control-border, var(--_oc-text-muted));
+      border-color: var(--_oc-table-control-border);
     }
   }
 
@@ -242,7 +243,7 @@
 
     & button {
       padding: 6px 14px;
-      border: 1px solid var(--_oc-table-control-border, var(--_oc-text-muted));
+      border: 1px solid var(--_oc-table-control-border);
       border-radius: var(--_oc-radius-md);
       background: transparent;
       color: var(--_oc-text);

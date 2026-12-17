@@ -600,4 +600,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. A design listener could make otherwise valid charts with bigint columns fail when encoding a suggested fix. Charts and layers now keep the advice and withhold any fix whose document cannot be serialized. Applying a stale or non-reversible patch gives a clear refusal. Three tests failed before the change. Removing the inverse guard and forcing Svelte diagnostics on each failed separate tests. All 105 targeted tests passed.
 
+- 9. Integrated geometry changed 71 deterministic SVGs versus predesign, with identical visible text, mark counts and figure dimensions on the 294 routes. Narrow Race period sizes are 24 and 29 instead of 36, and the smallest tile names are 11 instead of 10.5. All 21 controls and stress tests passed. The reviewed v10 records change, v9 and inputs stay frozen. Added a small subtitle rule for a stranded unit in the live tile example, with a failing case and a number mutation. No headless hashes changed on the second capture. Approved the private table control border output, Vue listener props and optional measured ranking size in renderer and frame types.
+
 ## Follow-ups

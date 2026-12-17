@@ -260,3 +260,11 @@ it('preserves unusual whitespace and unbreakable text', () => {
 it('moves a complete accented word without normalizing its combining mark', () => {
   expect(drawBand('Le prix baisse déjà').title).toEqual(['Le prix', 'baisse déjà']);
 });
+
+it('keeps a trailing unit with its word without changing the subtitle height', () => {
+  const band = drawBand('Sales by state (%)');
+  expect(band.subtitle).toEqual(['Sales by', 'state (%)']);
+  expect(band.chrome.subtitle?.y).toBe(72);
+  expect(drawBand('Sales by state (%)', 150, 2).subtitle).toEqual(['Sales by state', '(%)']);
+  expect(drawBand('Sales by state 100').subtitle).toEqual(['Sales by state', '100']);
+});
