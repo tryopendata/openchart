@@ -1,17 +1,13 @@
-/** v8 styling that migration keeps through authored fields, and what default promotion can still move. */
+/** v8 styling that migration keeps through authored fields, including the typography and sequential palette. */
 import {
   adaptTheme,
   type ChartSpec,
   type GeoMapSpec,
   type RectMark,
-  type ResolvedTheme,
   resolveTheme,
   type ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-// Review-only candidate for the pending v10 defaults (Schibsted 700 title, 15px subtitle,
-// 13px ticks, palette A). Importing it keeps this list in step with the candidate.
-import { publicationTheme } from '../../../../../scripts/verification/live/publication.mjs';
 import { compileChart, compileGeoMap } from '../../compile';
 import { migrateSpecV8 } from '../v8';
 
@@ -106,6 +102,24 @@ describe('adaptive bar and column values', () => {
     expect(migrateSpecV8(faceted).spec).not.toHaveProperty('labels');
   });
 
+  it('keeps the v8 value size in every column panel without moving the panels', () => {
+    const spec = {
+      ...columns,
+      data: ['North', 'South'].flatMap((panel) => rows.map((row) => ({ ...row, panel }))),
+      encoding: { ...columns.encoding, facet: { field: 'panel', type: 'nominal', columns: 2 } },
+    } as ChartSpec;
+    const panels = (input: ChartSpec) =>
+      compileChart(input, { width: 800, height: 460 }).facet!.panels;
+    const migrated = migrateSpecV8(spec).spec;
+    expect(valueLabels(spec).map(({ size }) => size)).toEqual([13, 13, 13, 13, 13, 13]);
+    expect(valueLabels(migrated).map(({ size }) => size)).toEqual([10, 10, 10, 10, 10, 10]);
+    const areas = (input: ChartSpec) => panels(input).map((panel) => panel.area);
+    const omitted = { ...migrated };
+    delete omitted.labels;
+    expect(areas(migrated)).toEqual(areas(omitted));
+    expect(migrateSpecV8(migrated)).toEqual({ spec: migrated, repairs: [] });
+  });
+
   it('is idempotent and never touches the caller spec', () => {
     const input = structuredClone(ranking);
     const once = migrateSpecV8(input).spec;
@@ -187,54 +201,39 @@ describe('map no-data hatch', () => {
   });
 });
 
-/** Flatten resolved leaves so two themes can be compared by path. */
-function leaves(value: unknown, prefix = ''): Record<string, unknown> {
-  if (value === null || typeof value !== 'object') return { [prefix]: value };
-  return Object.assign(
-    {},
-    ...Object.entries(value).map(([key, child]) =>
-      leaves(child, prefix ? `${prefix}.${key}` : key),
-    ),
-  );
-}
-
-/**
- * Resolved leaves that migrated v8 specs still take from the library defaults.
- * Each currently equals its released v8 value only because the default has not
- * moved; promoting the candidate changes it unless migration or the upgrade
- * recipe pins it first. Leaves migration already pins (sizes, gaps, the stroke
- * and fill palettes) are absent, so they hold through promotion.
- */
-const UNPINNED_FOR_PROMOTION = [
-  'chrome.eyebrow.color',
-  'chrome.title.fontFamily',
-  'chrome.title.fontWeight',
-  'colors.sequential.blue.0',
-  'colors.sequential.blue.1',
-  'colors.sequential.blue.2',
-  'colors.sequential.blue.3',
-  'colors.sequential.blue.4',
-  'colors.sequential.blue.5',
-];
-
-describe('pending default promotion', () => {
-  const promoted = (mode: boolean) =>
-    resolveTheme(publicationTheme(mode) as ThemeConfig) as unknown as Parameters<
-      typeof resolveTheme
-    >[1];
-  const theme = (spec: unknown, base?: Parameters<typeof resolveTheme>[1]): ResolvedTheme =>
-    resolveTheme((spec as { theme?: ThemeConfig }).theme, base);
-
-  it.each([
-    ['bar', ranking],
-    ['map', map],
-  ] as const)('names every v8 %s value a promotion would still move', (_, spec) => {
-    const migrated = migrateSpecV8(spec).spec;
-    const today = leaves(theme(migrated));
-    const after = leaves(theme(migrated, promoted(false)));
-    const moved = Object.keys({ ...today, ...after })
-      .filter((path) => !path.startsWith('_') && today[path] !== after[path])
-      .sort();
-    expect(moved).toEqual(UNPINNED_FOR_PROMOTION);
+describe('released typography and sequential colors', () => {
+  it.each([false, true])('keeps the v8 roles with darkMode %s', (darkMode) => {
+    const spec = migrateSpecV8(columns).spec;
+    const { fonts, chrome, colors } = compileChart(spec, {
+      width: 600,
+      height: 400,
+      darkMode,
+    }).theme;
+    expect(fonts.family).toMatch(/^"Inter Variable", Inter,/);
+    expect(chrome.title.fontFamily ?? fonts.family).toBe(fonts.family);
+    expect(chrome.title.fontWeight).toBe(600);
+    expect(chrome.eyebrow.color).toBe('#06b6d4');
+    expect(colors.sequential.blue).toEqual([
+      '#deebf7',
+      '#c6dbef',
+      '#9ecae1',
+      '#6baed6',
+      '#3182bd',
+      '#08519c',
+    ]);
+  });
+  it('retains authored roles and lets callers opt into current styling', () => {
+    const theme = {
+      fonts: { family: 'Georgia' },
+      chrome: { title: { fontWeight: 800 }, eyebrow: { color: '#443322' } },
+      colors: { sequential: { blue: ['#ddd', '#111'] } },
+    };
+    expect(migrateSpecV8({ ...columns, theme }).spec.theme).toMatchObject(theme);
+    const current = migrateSpecV8(columns, { styling: 'v9' }).spec;
+    expect(current).not.toHaveProperty('theme');
+    expect(compileChart(current, { width: 600, height: 400 }).theme.chrome.title).toMatchObject({
+      fontFamily: expect.stringContaining('Schibsted'),
+      fontWeight: 700,
+    });
   });
 });

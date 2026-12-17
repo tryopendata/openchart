@@ -261,14 +261,15 @@ export function migrateSpecV8<T>(
       // v8 placed every bar and column value adaptively at 11px (bars) and 10px
       // (columns) on rounded ends. An explicit adaptive placement keeps that model;
       // the omitted default now chooses the ranking column and fitted column type.
-      // Facet panels never take either default, and an authored placement there
-      // reserves per-panel value lanes, so faceted bars keep the omission.
+      // Horizontal facet panels already use adaptive labels. An explicit placement
+      // would reserve extra lanes there. Vertical panels can still enlarge values.
       const valueLabels = current.labels ?? inherited.labels;
       const faceted = ['facet', 'row', 'column'].some((key) => effectiveEncodingOf(key));
       if (
         markType === 'bar' &&
         !isLayer &&
-        !faceted &&
+        (!faceted ||
+          ['nominal', 'ordinal'].includes(String(node(effectiveEncodingOf('x'))?.type))) &&
         valueLabels !== false &&
         node(valueLabels)?.placement === undefined &&
         node(valueLabels)?.density !== 'none'
