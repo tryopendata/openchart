@@ -9592,11 +9592,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": [
-            "force",
-            "radial",
-            "hierarchical"
-          ],
+          "const": "force",
           "description": "Layout algorithm type."
         },
         "clustering": {
@@ -13421,7 +13417,7 @@
     "LayerEncoding": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Channels a layer shares with its children, including mark-specific ones such as `order` and `time`. Each child checks inherited channels against its own mark.",
+      "description": "Channels a layer shares with its children, including mark-specific ones such as `order`. Each child checks inherited channels against its own mark. Playback (`time`) requires a standalone chart.",
       "properties": {
         "description": {
           "$ref": "#/definitions/DescriptionEncoding%3CDataRow%3E",

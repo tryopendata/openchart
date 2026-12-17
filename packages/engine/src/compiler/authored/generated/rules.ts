@@ -1370,7 +1370,7 @@ const r3v: Rule = /* @__PURE__ */ closedObject(
       }),
       layout: /* @__PURE__ */ closedObject(
         {
-          type: { e: ['force', 'radial', 'hierarchical'] },
+          type: { c: 'force' },
           clustering: /* @__PURE__ */ closedObject({ field: r3 }, s0),
           chargeStrength: r1,
           linkDistance: r1,

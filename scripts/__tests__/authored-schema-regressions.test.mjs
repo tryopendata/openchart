@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compileChart, compileLayer } from '@opendata-ai/openchart-engine';
+import { compileChart, compileLayer, validateSpec } from '@opendata-ai/openchart-engine';
 import Ajv from 'ajv';
 import chartSchema from '../../packages/core/schema/chart.schema.json' with { type: 'json' };
 import sequenceSchema from '../../packages/core/schema/sequence.schema.json' with { type: 'json' };
@@ -138,14 +138,6 @@ for (const [name, spec] of [
         order: { field: 'rank', type: 'quantitative' },
       },
       layer: [{ mark: 'area' }],
-    },
-  ],
-  [
-    'a shared playback channel only bar leaves read',
-    {
-      data: rows,
-      encoding: { x: region, y: sales, time: { field: 'year', type: 'ordinal' } },
-      layer: [{ mark: 'bar' }],
     },
   ],
   [
@@ -363,4 +355,36 @@ test('graph animations reject the obsolete stagger object and keep boolean toggl
     assert.equal(viz({ ...spec, animation: { enter: { stagger } } }), true);
   }
   assert.equal(viz({ ...spec, animation: { enter: { stagger: 'later' } } }), false);
+});
+
+test('the graph schema offers only the force layout supported by both renderers', () => {
+  const { spec } = inputs.find(({ id }) => id === 'flow/graph-basic');
+  for (const dimensions of [2, 3]) {
+    const graph = { ...spec, dimensions };
+    assert.equal(viz({ ...graph, layout: { type: 'force' } }), true);
+    for (const type of ['radial', 'hierarchical']) {
+      assert.equal(viz({ ...graph, layout: { type } }), false, type);
+    }
+  }
+});
+
+test('playback belongs to a standalone bar chart, including when time is inherited', () => {
+  const encoding = { x: region, y: sales, time: { field: 'year', type: 'ordinal' } };
+  const chart = { data: rows, mark: 'bar', encoding };
+  assert.equal(viz(chart), true);
+  assert.deepEqual(validateSpec(chart).errors, []);
+  for (const [path, spec] of [
+    ['/encoding/time', { data: rows, encoding, layer: [{ mark: 'bar' }] }],
+    ['/layer/0/encoding/time', { data: rows, layer: [{ mark: 'bar', encoding }] }],
+  ]) {
+    // The channel is well formed. The semantic pass checks the composition.
+    assert.equal(viz(spec), true);
+    const error = {
+      path, code: 'ENCODING_MISMATCH',
+      message: 'Spec error: encoding.time is not supported inside a layer',
+      suggestion: 'Move the time chart out of the layer, or remove encoding.time.',
+    };
+    assert.deepEqual(validateSpec(spec).errors, [error]);
+    assert.throws(() => compile(spec), { message: `Invalid spec:\n${path}: ${error.message}` });
+  }
 });

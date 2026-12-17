@@ -64,7 +64,7 @@ Per-node visual overrides. Useful for highlighting seed nodes, selected nodes, o
 
 | Field              | Type                                    | Default         | Description                                             |
 | ------------------ | --------------------------------------- | --------------- | ------------------------------------------------------- |
-| `type`             | `'force' \| 'radial' \| 'hierarchical'` | (required)      | Layout algorithm.                                       |
+| `type`             | `'force'` | (required)      | The only supported algorithm in 2D and 3D.                                       |
 | `clustering`       | `{ field: string }`                     | `undefined`     | Group nodes by a field for cluster forces.              |
 | `chargeStrength`   | `number`                                | library default | Charge strength for force layout. Negative = repulsion. |
 | `linkDistance`      | `number`                                | library default | Target distance between linked nodes.                   |

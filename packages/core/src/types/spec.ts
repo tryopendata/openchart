@@ -1025,7 +1025,7 @@ export interface GraphEncoding {
 /** Layout algorithm for graph visualization. */
 export interface GraphLayoutConfig {
   /** Layout algorithm type. */
-  type: 'force' | 'radial' | 'hierarchical';
+  type: 'force';
   /** Optional clustering configuration. */
   clustering?: {
     /** Field to group nodes by for cluster forces. */

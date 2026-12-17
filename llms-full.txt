@@ -638,7 +638,7 @@ const spec = {
     y: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP Growth (%)" },
+      axis: { title: "GDP Growth (%)" },
     },
     color: { field: "country", type: "nominal" },
   },
@@ -650,7 +650,7 @@ const spec = {
 };
 ```
 
-The `axis.label` property on an encoding channel customizes the axis title. Without it, the field name is used.
+The `axis.title` property on an encoding channel customizes the axis title. Without it, the field name is used.
 
 ## Annotations
 
@@ -672,7 +672,7 @@ const spec = {
     y: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP Growth (%)" },
+      axis: { title: "GDP Growth (%)" },
     },
     color: { field: "country", type: "nominal" },
   },
@@ -1746,7 +1746,7 @@ const spec: ChartSpec = {
     y: {
       field: "revenue",
       type: "quantitative",
-      axis: { label: "Revenue ($)", format: ",.0f" },
+      axis: { title: "Revenue ($)", format: ",.0f" },
     },
     color: { field: "region", type: "nominal" },
   },
@@ -1884,12 +1884,12 @@ const spec: ChartSpec = {
     x: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP per capita ($)" },
+      axis: { title: "GDP per capita ($)" },
     },
     y: {
       field: "lifeExp",
       type: "quantitative",
-      axis: { label: "Life expectancy" },
+      axis: { title: "Life expectancy" },
     },
     size: { field: "pop", type: "quantitative" },
     color: { field: "country", type: "nominal" },
@@ -3013,7 +3013,7 @@ Per-node visual overrides. Useful for highlighting seed nodes, selected nodes, o
 
 | Field              | Type                                    | Default         | Description                                             |
 | ------------------ | --------------------------------------- | --------------- | ------------------------------------------------------- |
-| `type`             | `'force' \| 'radial' \| 'hierarchical'` | (required)      | Layout algorithm.                                       |
+| `type`             | `'force'` | (required)      | The only supported algorithm in 2D and 3D.                                       |
 | `clustering`       | `{ field: string }`                     | `undefined`     | Group nodes by a field for cluster forces.              |
 | `chargeStrength`   | `number`                                | library default | Charge strength for force layout. Negative = repulsion. |
 | `linkDistance`      | `number`                                | library default | Target distance between linked nodes.                   |
@@ -5944,17 +5944,18 @@ const spec = {
 
 ### Tick mark
 
-Strip/rug plots showing distribution of individual observations along an axis.
+Strip/rug plots showing distribution of individual observations along an axis. A tick mark needs both axes: put the value on one and a category on the other, one strip per category.
 
 ```ts
 const spec = {
   mark: "tick",
   data: [
-    { score: 72 }, { score: 85 }, { score: 91 },
-    { score: 68 }, { score: 79 }, { score: 88 },
+    { score: 72, section: "A" }, { score: 85, section: "A" }, { score: 91, section: "A" },
+    { score: 68, section: "B" }, { score: 79, section: "B" }, { score: 88, section: "B" },
   ],
   encoding: {
     x: { field: "score", type: "quantitative" },
+    y: { field: "section", type: "nominal" },
   },
 };
 ```
@@ -6297,11 +6298,9 @@ For Vue, import from `@opendata-ai/openchart-vue`. For Svelte, import from `@ope
 
 ---
 
-## Layout algorithms
+## Force layout
 
-Set via `layout.type` on the spec.
-
-### Force (default)
+Both 2D and 3D graphs use force layout. Omit `layout` for the defaults. Include `type: "force"` when you adjust simulation settings.
 
 Nodes repel each other and edges pull connected nodes together. The simulation runs in a web worker for performance.
 
@@ -6313,22 +6312,6 @@ layout: {
   collisionPadding: 2,   // extra pixels for collision detection
   centerForce: true,     // keep graph centered in container
 }
-```
-
-### Radial
-
-Nodes arranged in concentric rings around the center. Good for showing hierarchy or distance from a central node.
-
-```ts
-layout: { type: "radial" }
-```
-
-### Hierarchical
-
-Tree layout with parent-child relationships. Good for org charts and dependency trees.
-
-```ts
-layout: { type: "hierarchical" }
 ```
 
 ---
@@ -6497,9 +6480,10 @@ const spec = {
     subtitle: "500 papers, colored by department",
     source: "Source: University records",
   },
-  darkMode: "auto",
 };
 ```
+
+Dark mode is a mount option, as it is for charts: `createGraph(container, spec, { darkMode: "auto" })`, or the `darkMode` prop on the framework components.
 
 ---
 

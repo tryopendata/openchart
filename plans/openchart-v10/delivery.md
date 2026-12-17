@@ -289,4 +289,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 4510ef42 shares repeated property runs and required lists. The isolated build saved 8,338 minified bytes per static entry. Keep the 35% family rule limit on incremental bytes above the fixed visitor, the independent chart marker check and all absolute entry budgets. Compare every generated field and key order against the compiled grammar. The first 944 browser cases had 894 passes, 23 environment skips, 24 untyped map-key failures and three timing or navigation failures. Rerun those files across projects after integration.
 
+- Only force layout is implemented in either graph dimension. The v9 graph type and schema offered two algorithms the semantic validator rejected. Narrowed both contracts, corrected the guides and reproduced the schema mismatch before fixing it. Layer playback was already unsupported. Assert the exact semantic rejection at the authored time channel for parent and child input and retain the standalone positive control. All 114 schema and generator cases passed.
+
 ## Follow-ups

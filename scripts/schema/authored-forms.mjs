@@ -129,7 +129,7 @@ function layerEncoding(defs, marks) {
     type: 'object',
     additionalProperties: false,
     description:
-      'Channels a layer shares with its children, including mark-specific ones such as `order` and `time`. Each child checks inherited channels against its own mark.',
+      'Channels a layer shares with its children, including mark-specific ones such as `order`. Each child checks inherited channels against its own mark. Playback (`time`) requires a standalone chart.',
     properties: { ...shared.properties, ...Object.fromEntries(extra) },
   };
 }

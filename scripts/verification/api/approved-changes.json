@@ -803,6 +803,14 @@
     {
       "change": "~ declaration core:vizspec.schema.json#LayerSpec ee6292294bb4 -> 5c9a109b3408",
       "reason": "Apply a layer-level chrome height budget to the assembled chart."
+    },
+    {
+      "change": "~ declaration core:GraphLayoutConfig 515fd5c44548 -> 10e4bc926922",
+      "reason": "Use force in both graph dimensions. The compiler already rejected radial and hierarchical layouts."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#GraphLayoutConfig 33dc18e817b9 -> 4a3a54f469d9",
+      "reason": "Use force in both graph dimensions. The compiler already rejected radial and hierarchical layouts."
     }
   ]
 }
