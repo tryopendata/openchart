@@ -158,6 +158,7 @@ describe('axis label prefix', () => {
         );
         const rightMargin = (layout: typeof baseline) =>
           layout.dimensions.width - layout.area.x - layout.area.width;
+        expect(prefixed.axes.y2?.ticks).toHaveLength(8);
         expect(prefixed.axes.y2?.ticks.every((tick) => tick.label.startsWith('Revenue: '))).toBe(
           true,
         );

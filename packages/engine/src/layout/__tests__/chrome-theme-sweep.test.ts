@@ -117,6 +117,17 @@ describe('theme chrome frame sweep', () => {
         height: el.style.fontSize * (el.style.lineHeight ?? 1.3) * lines.length,
       };
     }
+    // Every authored text element is laid out, so none of the checks below can skip it.
+    expect(
+      [
+        chrome.eyebrow,
+        chrome.title,
+        chrome.subtitle,
+        chrome.source,
+        chrome.byline,
+        chrome.footer,
+      ].map((el) => el !== undefined),
+    ).toEqual([true, true, true, true, true, true]);
     for (const el of [chrome.eyebrow, chrome.title, chrome.subtitle]) {
       if (!el) continue;
       const box = textBox(el);

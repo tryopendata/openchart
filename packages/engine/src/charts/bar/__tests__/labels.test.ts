@@ -129,15 +129,25 @@ const marks: RectMark[] = [
 describe('computeBarLabels density modes', () => {
   it('density "auto" runs collision detection and produces labels', () => {
     const labels = computeBarLabels(marks, chartArea, 'auto');
-    expect(labels.length).toBeGreaterThan(0);
-    // Some labels may be hidden by collision detection
-    expect(labels.every((l) => typeof l.visible === 'boolean')).toBe(true);
+    // Bars sit 30px apart, so no two labels collide and every value stays visible.
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['10', true],
+      ['20', true],
+      ['30', true],
+      ['40', true],
+      ['50', true],
+    ]);
   });
 
   it('density "all" shows every label as visible', () => {
     const labels = computeBarLabels(marks, chartArea, 'all');
-    expect(labels).toHaveLength(marks.length);
-    expect(labels.every((l) => l.visible === true)).toBe(true);
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['10', true],
+      ['20', true],
+      ['30', true],
+      ['40', true],
+      ['50', true],
+    ]);
   });
 
   it('density "none" returns empty array', () => {
@@ -163,7 +173,7 @@ describe('computeBarLabels density modes', () => {
   it('default density is "auto"', () => {
     const withAuto = computeBarLabels(marks, chartArea, 'auto');
     const withDefault = computeBarLabels(marks, chartArea);
-    expect(withDefault.length).toBe(withAuto.length);
+    expect(withDefault).toEqual(withAuto);
   });
 });
 
@@ -219,15 +229,19 @@ describe('stacked bar label segment-fit', () => {
       makeMark(1, 20), // width = 100
     ];
     const labels = computeBarLabels(nonStackedMarks, chartArea, 'all');
-    expect(labels).toHaveLength(2);
-    expect(labels.every((l) => l.visible === true)).toBe(true);
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['10', true],
+      ['20', true],
+    ]);
   });
 
   it('wide stacked segments still show labels', () => {
     const wideStacked: RectMark[] = [makeStackedMark(0, 42, 200), makeStackedMark(1, 99, 200)];
     const labels = computeBarLabels(wideStacked, chartArea, 'all');
-    expect(labels).toHaveLength(2);
-    expect(labels.every((l) => l.visible === true)).toBe(true);
+    expect(labels.map((l) => [l.text, l.visible])).toEqual([
+      ['42', true],
+      ['99', true],
+    ]);
   });
 });
 
@@ -461,8 +475,11 @@ describe('explicit bar label placement', () => {
       'Georgia',
       options('column'),
     );
-    expect(labels.map((label) => label.x)).toEqual([492, 492, 492]);
-    expect(labels.every((label) => label.style.textAnchor === 'end')).toBe(true);
+    expect(labels.map((label) => [label.x, label.style.textAnchor])).toEqual([
+      [492, 'end'],
+      [492, 'end'],
+      [492, 'end'],
+    ]);
   });
 });
 

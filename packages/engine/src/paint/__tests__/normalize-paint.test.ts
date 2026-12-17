@@ -37,7 +37,7 @@ describe('registered roles', () => {
     expect(normalizePaint(spec, { darkMode: true }).spec.labels.color).toBe('#f7f8f8');
   });
 
-  it('reads the host snapshot below the authored theme', () => {
+  it('reads the host snapshot when no theme is authored', () => {
     const spec = { ...bars(), labels: { color: 'var(--oc-text)' } };
     const result = normalizePaint(spec, { hostTheme: { '--oc-text': '#102030' } });
     expect(result).toEqual({
@@ -54,6 +54,42 @@ describe('registered roles', () => {
     };
     const result = normalizePaint(spec, { theme: { colors: { text: '#222222' } } });
     expect(result.spec.encoding.color.value).toBe('color-mix(in srgb, #222222 40%, #00aa00)');
+  });
+});
+
+describe('role precedence across sources and modes', () => {
+  const hostTheme = { '--oc-text': '#102030' };
+  const specTheme = { colors: { text: { light: '#1a1a1a', dark: '#e0e0e0' } } };
+  const optionTheme = { colors: { text: '#333333' } };
+
+  // Each source sits above the one before it: built-ins, host snapshot, spec theme, option theme.
+  it.each([
+    ['built-ins', {}, {}, '#09090b', '#f7f8f8'],
+    ['the host over built-ins', {}, { hostTheme }, '#102030', '#102030'],
+    ['the spec pair half over the host', { theme: specTheme }, { hostTheme }, '#1a1a1a', '#e0e0e0'],
+    [
+      'the option theme over the spec theme',
+      { theme: specTheme },
+      { hostTheme, theme: optionTheme },
+      '#333333',
+      '#333333',
+    ],
+    [
+      'an option leaf mixing the spec half below it',
+      { theme: specTheme },
+      { hostTheme, theme: { colors: { text: 'color-mix(in srgb, var(--oc-text) 50%, white)' } } },
+      'color-mix(in srgb, #1a1a1a 50%, white)',
+      'color-mix(in srgb, #e0e0e0 50%, white)',
+    ],
+  ] as const)('resolves a mark role from %s in each mode', (_, extra, options, light, dark) => {
+    const spec = { ...bars(), labels: { color: 'var(--oc-text)' }, ...extra };
+    const before = structuredClone({ spec, options });
+    const resolved = [false, true].map(
+      (darkMode) => normalizePaint(spec, { ...options, darkMode }).spec.labels.color,
+    );
+    expect(resolved).toEqual([light, dark]);
+    // Neither the spec nor any option source is written to.
+    expect({ spec, options }).toEqual(before);
   });
 });
 

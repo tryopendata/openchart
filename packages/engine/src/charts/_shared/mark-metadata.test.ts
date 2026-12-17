@@ -62,6 +62,9 @@ describe('authored data-mark metadata', () => {
       const isPart = (shape: (typeof layout.marks)[number]) =>
         (mark === 'range' && shape.type === 'point') ||
         ((mark === 'lollipop' || mark === 'circle') && shape.type === 'rect');
+      expect(layout.marks.some(isPart)).toBe(
+        mark === 'range' || mark === 'lollipop' || mark === 'circle',
+      );
       for (const part of layout.marks.filter(isPart)) {
         expect(part.aria.decorative).not.toBe(true);
         expect(part.aria.label).toBe('Exact & <authored> text');

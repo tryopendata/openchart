@@ -110,6 +110,7 @@ it('keeps crowded outside labels inside the figure even near the bottom rule', (
     })),
     390,
   );
+  expect(result.annotations).toHaveLength(4);
   for (const a of result.annotations)
     expect(a.bounds!.y + a.bounds!.height).toBeLessThanOrEqual(592);
   for (let i = 1; i < result.annotations.length; i++)
@@ -201,6 +202,7 @@ it.each([
       { width, height: 400 },
     );
     expect(result.chrome.grownHeight).toBeCloseTo(result.dimensions.height - 400);
+    expect(result.facet!.panels).toHaveLength(4);
     for (const panel of result.facet!.panels) {
       for (const tick of panel.axes.x?.ticks ?? []) {
         expect(tick.labelPosition ?? tick.position).toBeGreaterThanOrEqual(panel.area.x - 1);
@@ -212,10 +214,12 @@ it.each([
       expect(horizontal.bounds!.x).toBeGreaterThan(panel.area.x + panel.area.width);
       expect(vertical.bounds!.y + vertical.bounds!.height).toBeLessThan(panel.area.y);
       expect(vertical.bounds!.y).toBeGreaterThan(panel.header.y);
+      expect(panel.annotations).toHaveLength(2);
       for (const annotation of panel.annotations) {
         const b = annotation.bounds!;
         expect(b.x).toBeGreaterThanOrEqual(panel.area.x);
         expect(b.y + b.height).toBeLessThanOrEqual(panel.area.y + panel.area.height);
+        expect(result.facet!.panels.filter((p) => p !== panel)).toHaveLength(3);
         for (const other of result.facet!.panels.filter((p) => p !== panel)) {
           if (other.area.x > panel.area.x && other.area.y === panel.area.y) {
             expect(b.x + b.width).toBeLessThan(other.area.x);
@@ -252,6 +256,7 @@ it('keeps the outside gutter above notes, footer and watermark', () => {
     },
     { width: 390, height: 600 },
   );
+  expect(result.annotations).toHaveLength(4);
   for (const a of result.annotations) {
     expect(a.bounds!.y).toBeGreaterThanOrEqual(result.area.y);
     expect(a.bounds!.y + a.bounds!.height).toBeLessThanOrEqual(
@@ -292,9 +297,11 @@ it.each([
         const items = after.annotations.map((a, i) =>
           interpolateAnnotationGeometry(before.annotations[i], a, t),
         );
+        expect(items).toHaveLength(2);
         for (const a of items) {
           const connector = a.label!.connector!;
           expect(connector).toBeDefined();
+          expect(items).toHaveLength(2);
           for (const b of items) {
             // A straight leader's convex hull must remain in the gutter corridor,
             // including when a neighboring label is taller or a bottom sweep moves it.
@@ -342,6 +349,7 @@ describe('vertical outside reference lanes', () => {
     const rendered = Math.max(...blocks.map((b) => b.height)) + 8 + 24;
     expect(layout.annotations[0].label!.style.fontSize).toBe(12);
     expect(layout.area.y - plain.area.y).toBeGreaterThanOrEqual(rendered - 0.01);
+    expect(blocks).toHaveLength(3);
     for (const b of blocks) {
       expect(b.y).toBeCloseTo(blocks[0].y);
       expect(b.y + b.height).toBeLessThanOrEqual(layout.area.y);
@@ -354,6 +362,7 @@ describe('vertical outside reference lanes', () => {
         { ...series, annotations: rules },
         { width: 380, height, onWarn: () => {} },
       );
+      expect(layout.annotations).toHaveLength(3);
       for (const a of layout.annotations) {
         const b = a.label!.bounds!;
         expect(b.y).toBeGreaterThanOrEqual(0);

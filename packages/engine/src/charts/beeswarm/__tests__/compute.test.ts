@@ -191,6 +191,7 @@ describe('beeswarm compile', () => {
     const marks = pointMarks(layout);
     const radii = new Set(marks.map((m) => m.r));
     expect(radii.size).toBeGreaterThan(1);
+    expect(marks).toHaveLength(120);
     for (const mark of marks) {
       expect(mark.r).toBeGreaterThanOrEqual(2);
       expect(mark.r).toBeLessThanOrEqual(10);
@@ -201,6 +202,7 @@ describe('beeswarm compile', () => {
   it('stamps stable unique keys on every dot', () => {
     const layout = compileChart(singleLaneSpec(100), OPTIONS);
     const keys = pointMarks(layout).map((m) => m.key);
+    expect(keys).toHaveLength(100);
     expect(keys.every((k) => typeof k === 'string' && k.length > 0)).toBe(true);
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -248,6 +250,7 @@ describe('beeswarm compile', () => {
     expect(layout.a11y.keyboardNavigable).toBe(true);
     expect(layout.a11y.altText).toContain('Beeswarm chart');
     expect(layout.a11y.altText).toContain('distribution of income by region');
+    expect(marks).toHaveLength(40);
     for (const mark of marks) {
       expect(mark.aria.label).toContain('income=');
     }

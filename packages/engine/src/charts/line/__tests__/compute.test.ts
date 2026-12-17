@@ -1,99 +1,28 @@
-import type { LayoutStrategy, LineMark, PointMark, Rect } from '@opendata-ai/openchart-core';
-import { adaptTheme, resolveTheme } from '@opendata-ai/openchart-core';
+import type { DataRow, LineMark, PointMark } from '@opendata-ai/openchart-core';
+import type { ScaleLinear, ScaleTime } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedChartSpec } from '../../../compiler/types';
-import { computeScales } from '../../../layout/scales';
+import { computeScales, type ResolvedScales } from '../../../layout/scales';
 import { computeAreaMarks } from '../area';
 import { computeLineMarks } from '../compute';
-
-const DARK_THEME = adaptTheme(resolveTheme());
-
-// ---------------------------------------------------------------------------
-// Shared fixtures
-// ---------------------------------------------------------------------------
-
-const chartArea: Rect = { x: 50, y: 20, width: 500, height: 300 };
-
-const fullStrategy: LayoutStrategy = {
-  labelMode: 'all',
-  legendPosition: 'right',
-  annotationPosition: 'inline',
-  axisLabelDensity: 'full',
-};
-
-function makeSingleSeriesSpec(): NormalizedChartSpec {
-  return {
-    markType: 'line',
-    markDef: { type: 'line', point: true },
-    data: [
-      { date: '2020-01-01', value: 10 },
-      { date: '2021-01-01', value: 40 },
-      { date: '2022-01-01', value: 30 },
-    ],
-    encoding: {
-      x: { field: 'date', type: 'temporal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
-    chrome: {},
-    annotations: [],
-    responsive: true,
-    theme: {},
-    darkMode: 'off',
-    labels: { density: 'auto', format: '' },
-  };
-}
-
-function makeMultiSeriesSpec(): NormalizedChartSpec {
-  return {
-    markType: 'line',
-    markDef: { type: 'line', point: true },
-    data: [
-      { date: '2020-01-01', value: 10, country: 'US' },
-      { date: '2021-01-01', value: 40, country: 'US' },
-      { date: '2022-01-01', value: 30, country: 'US' },
-      { date: '2020-01-01', value: 15, country: 'UK' },
-      { date: '2021-01-01', value: 35, country: 'UK' },
-      { date: '2022-01-01', value: 45, country: 'UK' },
-    ],
-    encoding: {
-      x: { field: 'date', type: 'temporal' },
-      y: { field: 'value', type: 'quantitative' },
-      color: { field: 'country', type: 'nominal' },
-    },
-    chrome: {},
-    annotations: [],
-    responsive: true,
-    theme: {},
-    darkMode: 'off',
-    labels: { density: 'auto', format: '' },
-  };
-}
-
-function makeMissingDataSpec(): NormalizedChartSpec {
-  return {
-    markType: 'line',
-    markDef: { type: 'line', point: true },
-    data: [
-      { date: '2020-01-01', value: 10 },
-      { date: '2021-01-01', value: null },
-      { date: '2022-01-01', value: 30 },
-    ],
-    encoding: {
-      x: { field: 'date', type: 'temporal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
-    chrome: {},
-    annotations: [],
-    responsive: true,
-    theme: {},
-    darkMode: 'off',
-    labels: { density: 'auto', format: '' },
-  };
-}
+import {
+  chartArea,
+  fullStrategy,
+  makeMissingDataSpec,
+  makeMultiSeriesSpec,
+  makeSingleSeriesSpec,
+} from './line.test-support';
 
 // ---------------------------------------------------------------------------
 // Line mark computation tests
 // ---------------------------------------------------------------------------
+
+/** Pixel position of a `{ date, value }` row on the line chart's scales. */
+function positionOf(scales: ResolvedScales) {
+  const x = scales.x!.scale as ScaleTime<number, number>;
+  const y = scales.y!.scale as ScaleLinear<number, number>;
+  return (row: DataRow) => ({ x: x(new Date(row.date as string)), y: y(row.value as number) });
+}
 
 describe('computeLineMarks', () => {
   describe('single series', () => {
@@ -102,11 +31,14 @@ describe('computeLineMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
-      const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-      const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-
-      expect(lineMarks).toHaveLength(1);
-      expect(pointMarks).toHaveLength(3);
+      const at = positionOf(scales);
+      const line = spec.data.map((row) => at(row));
+      expect(
+        marks.map((m) => (m.type === 'line' ? [m.type, m.points] : [m.type, m.key, m.cx, m.cy])),
+      ).toEqual([
+        ['line', line.map((p, i) => ({ ...p, row: spec.data[i] }))],
+        ...spec.data.map((row, i) => ['point', row.date, line[i].x, line[i].y]),
+      ]);
     });
 
     it('line mark has correct number of points', () => {
@@ -124,6 +56,7 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMark = marks.find((m): m is LineMark => m.type === 'line')!;
+      expect(lineMark.points).toHaveLength(spec.data.length);
       for (const point of lineMark.points) {
         expect(point.x).toBeGreaterThanOrEqual(chartArea.x);
         expect(point.x).toBeLessThanOrEqual(chartArea.x + chartArea.width);
@@ -148,9 +81,7 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-      for (const pm of pointMarks) {
-        expect(pm.fillOpacity).toBe(1);
-      }
+      expect(pointMarks.map((pm) => pm.fillOpacity)).toEqual([1, 1, 1]);
     });
   });
 
@@ -160,8 +91,20 @@ describe('computeLineMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
+      const at = positionOf(scales);
+      const series = (country: string) => {
+        const rows = spec.data.filter((row) => row.country === country);
+        return [
+          country,
+          `${country}: line with 3 data points`,
+          rows.map((row) => ({ ...at(row), row })),
+        ];
+      };
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-      expect(lineMarks).toHaveLength(2);
+      expect(lineMarks.map((m) => [m.seriesKey, m.aria.label, m.points])).toEqual([
+        series('US'),
+        series('UK'),
+      ]);
     });
 
     it('each series has a distinct seriesKey', () => {
@@ -170,9 +113,10 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-      const keys = lineMarks.map((m) => m.seriesKey);
-      expect(keys).toContain('US');
-      expect(keys).toContain('UK');
+      expect(lineMarks.map((m) => [m.key, m.seriesKey])).toEqual([
+        ['US', 'US'],
+        ['UK', 'UK'],
+      ]);
     });
 
     it('each series has different stroke colors', () => {
@@ -181,6 +125,7 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
+      expect(lineMarks).toHaveLength(2);
       expect(lineMarks[0].stroke).not.toBe(lineMarks[1].stroke);
     });
 
@@ -189,9 +134,21 @@ describe('computeLineMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
+      const at = positionOf(scales);
       const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-      // 3 points per series * 2 series = 6
-      expect(pointMarks).toHaveLength(6);
+      // Each series' points follow its line, keyed by series and date.
+      expect(pointMarks.map((m) => [m.key, m.cx, m.cy, m.aria.label])).toEqual(
+        ['US', 'UK'].flatMap((country) =>
+          spec.data
+            .filter((row) => row.country === country)
+            .map((row) => [
+              `${country}|${row.date}`,
+              at(row).x,
+              at(row).y,
+              `Data point: date=${row.date}, value=${row.value}`,
+            ]),
+        ),
+      );
     });
   });
 
@@ -294,6 +251,11 @@ describe('computeLineMarks', () => {
       const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
       const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
+      expect(lineMarks.map((lm) => [lm.seriesKey, lm.points.length])).toEqual([
+        ['US', 3],
+        ['UK', 3],
+      ]);
+      expect(lineMarks).toHaveLength(2);
       for (const lm of lineMarks) {
         for (let i = 1; i < lm.points.length; i++) {
           expect(lm.points[i].x).toBeGreaterThan(lm.points[i - 1].x);
@@ -435,446 +397,6 @@ describe('computeLineMarks', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Area mark computation tests
-// ---------------------------------------------------------------------------
-
-describe('computeAreaMarks', () => {
-  it('produces an AreaMark with a non-empty path for single series', () => {
-    const spec = makeSingleSeriesSpec();
-    // Change type to 'area' for the renderer (though compute doesn't check type)
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks).toHaveLength(1);
-    expect(marks[0].type).toBe('area');
-    expect(marks[0].path).toBeTruthy();
-    expect(marks[0].path.length).toBeGreaterThan(0);
-  });
-
-  it('area mark has top and bottom boundary points', () => {
-    const spec = makeSingleSeriesSpec();
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    const area = marks[0];
-    expect(area.topPoints).toHaveLength(3);
-    expect(area.bottomPoints).toHaveLength(3);
-  });
-
-  it('area fill has appropriate opacity', () => {
-    const spec = makeSingleSeriesSpec();
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks[0].fillOpacity).toBeGreaterThan(0);
-    expect(marks[0].fillOpacity).toBeLessThanOrEqual(1);
-  });
-
-  it('area with y2 encoding uses y2 field as bottom boundary instead of baseline', () => {
-    const spec: NormalizedChartSpec = {
-      ...makeSingleSeriesSpec(),
-      data: [
-        { date: '2020-01-01', value: 80, value_low: 60 },
-        { date: '2021-01-01', value: 90, value_low: 70 },
-        { date: '2022-01-01', value: 85, value_low: 65 },
-      ],
-      encoding: {
-        x: { field: 'date', type: 'temporal' },
-        y: { field: 'value', type: 'quantitative' },
-        y2: { field: 'value_low', type: 'quantitative' },
-      },
-    };
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks).toHaveLength(1);
-    // Bottom points should NOT all be at the same baseline y coordinate
-    const bottomYValues = marks[0].bottomPoints.map((p) => p.y);
-    const allSame = bottomYValues.every((y) => y === bottomYValues[0]);
-    expect(allSame).toBe(false);
-    // Each bottom point should be between the top point and the chart bottom
-    for (let i = 0; i < marks[0].topPoints.length; i++) {
-      expect(marks[0].bottomPoints[i].y).toBeGreaterThan(marks[0].topPoints[i].y); // SVG coords: larger y = lower on screen
-    }
-  });
-
-  it('stacked areas: produces multiple AreaMarks for multi-series with stack: "zero"', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = 'zero';
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks.length).toBeGreaterThanOrEqual(2);
-    const seriesKeys = marks.map((m) => m.seriesKey).filter(Boolean);
-    expect(seriesKeys).toContain('US');
-    expect(seriesKeys).toContain('UK');
-  });
-
-  it('stacked (default): produces multiple AreaMarks for multi-series without an explicit stack', () => {
-    // v8 VL-aligned default: multi-series with color stacks unless `stack: null | false`.
-    const spec = makeMultiSeriesSpec();
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks).toHaveLength(2);
-    const seriesKeys = marks.map((m) => m.seriesKey).filter(Boolean);
-    expect(seriesKeys).toContain('US');
-    expect(seriesKeys).toContain('UK');
-    // Stacked layers should have different baselines (one stacks on top of the other)
-    const firstBottom = marks[0].bottomPoints[0]?.y;
-    const secondBottom = marks[1].bottomPoints[0]?.y;
-    expect(firstBottom).not.toBe(secondBottom);
-  });
-
-  it('overlap (stack: null): every series shares the same baseline (no stacking offset)', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = null;
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    // All bottom points across all series should be at the same baseline.
-    const baselines = new Set<number>();
-    for (const mark of marks) {
-      for (const p of mark.bottomPoints) {
-        baselines.add(p.y);
-      }
-    }
-    expect(baselines.size).toBe(1);
-  });
-
-  it('overlap (stack: null): both series use their flat color at 12% opacity', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = null;
-    spec.encoding.color = {
-      field: 'country',
-      type: 'nominal',
-      scale: { range: ['#146f86', '#9c3c26'] },
-    };
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks.map(({ seriesKey, fill, fillOpacity }) => [seriesKey, fill, fillOpacity])).toEqual(
-      [
-        ['US', '#146f86', 0.12],
-        ['UK', '#9c3c26', 0.12],
-      ],
-    );
-  });
-
-  it('stack: false opts into overlap rendering, same as stack: null', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = false;
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks).toHaveLength(2);
-    const baselines = new Set(marks.flatMap((m) => m.bottomPoints.map((p) => p.y)));
-    expect(baselines.size).toBe(1);
-  });
-
-  it('stack: true opts into stacked rendering', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = true;
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks).toHaveLength(2);
-    // Stacked layers should have different baselines (one stacks on top of the other)
-    const firstBottom = marks[0].bottomPoints[0]?.y;
-    const secondBottom = marks[1].bottomPoints[0]?.y;
-    expect(firstBottom).not.toBe(secondBottom);
-  });
-
-  it('solo (single series) uses the richer solo gradient', () => {
-    const spec = makeSingleSeriesSpec();
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks).toHaveLength(1);
-    const fill = marks[0].fill as { gradient: string; stops: { opacity?: number }[] };
-    expect(fill.gradient).toBe('linear');
-    // Solo stops are heavier than overlap stops since there's no overlap.
-    expect(fill.stops[0].opacity).toBe(0.2);
-    expect(fill.stops[fill.stops.length - 1].opacity).toBe(0);
-  });
-
-  it('stacked areas render flat, with no gradient fill', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = 'zero';
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks.length).toBeGreaterThan(0);
-    for (const mark of marks) {
-      // A vertical gradient inside a stacked band reads as a value change
-      // within the band, which is what the band's height already encodes.
-      expect(typeof mark.fill).toBe('string');
-      expect(mark.fillOpacity).toBe(0.92);
-    }
-  });
-
-  it('stacked areas render flat in dark mode too', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = 'zero';
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea, DARK_THEME);
-
-    expect(marks.length).toBeGreaterThan(0);
-    for (const mark of marks) {
-      expect(typeof mark.fill).toBe('string');
-      expect(mark.fillOpacity).toBe(0.92);
-    }
-  });
-
-  it('stacked: markDef.fill string still overrides per-layer gradient', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = 'zero';
-    spec.markDef = { type: 'area', fill: '#ff00ff' };
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    for (const mark of marks) {
-      expect(mark.fill).toBe('#ff00ff');
-      // Falls back to the historical 0.7 fillOpacity when user supplies flat color
-      expect(mark.fillOpacity).toBe(0.7);
-    }
-  });
-
-  describe('x-axis sorting', () => {
-    it('sorts unsorted temporal data for single area', () => {
-      const spec: NormalizedChartSpec = {
-        ...makeSingleSeriesSpec(),
-        data: [
-          { date: '2022-01-01', value: 30 },
-          { date: '2020-01-01', value: 10 },
-          { date: '2021-01-01', value: 40 },
-        ],
-      };
-      const scales = computeScales(spec, chartArea, spec.data);
-      const marks = computeAreaMarks(spec, scales, chartArea);
-
-      expect(marks).toHaveLength(1);
-      for (let i = 1; i < marks[0].topPoints.length; i++) {
-        expect(marks[0].topPoints[i].x).toBeGreaterThan(marks[0].topPoints[i - 1].x);
-      }
-    });
-
-    it('sorts unsorted temporal data for stacked area', () => {
-      const base = makeMultiSeriesSpec();
-      base.encoding.y!.stack = 'zero';
-      const spec: NormalizedChartSpec = {
-        ...base,
-        data: [
-          { date: '2022-01-01', value: 30, country: 'US' },
-          { date: '2020-01-01', value: 10, country: 'US' },
-          { date: '2021-01-01', value: 40, country: 'US' },
-          { date: '2022-01-01', value: 45, country: 'UK' },
-          { date: '2020-01-01', value: 15, country: 'UK' },
-          { date: '2021-01-01', value: 35, country: 'UK' },
-        ],
-      };
-      const scales = computeScales(spec, chartArea, spec.data);
-      const marks = computeAreaMarks(spec, scales, chartArea);
-
-      for (const mark of marks) {
-        for (let i = 1; i < mark.topPoints.length; i++) {
-          expect(mark.topPoints[i].x).toBeGreaterThan(mark.topPoints[i - 1].x);
-        }
-      }
-    });
-
-    it('sorts unsorted temporal data for overlap (stack: null)', () => {
-      const base = makeMultiSeriesSpec();
-      base.encoding.y!.stack = null;
-      const spec: NormalizedChartSpec = {
-        ...base,
-        data: [
-          { date: '2022-01-01', value: 30, country: 'US' },
-          { date: '2020-01-01', value: 10, country: 'US' },
-          { date: '2021-01-01', value: 40, country: 'US' },
-          { date: '2022-01-01', value: 45, country: 'UK' },
-          { date: '2020-01-01', value: 15, country: 'UK' },
-          { date: '2021-01-01', value: 35, country: 'UK' },
-        ],
-      };
-      const scales = computeScales(spec, chartArea, spec.data);
-      const marks = computeAreaMarks(spec, scales, chartArea);
-
-      expect(marks).toHaveLength(2);
-      for (const mark of marks) {
-        for (let i = 1; i < mark.topPoints.length; i++) {
-          expect(mark.topPoints[i].x).toBeGreaterThan(mark.topPoints[i - 1].x);
-        }
-      }
-    });
-
-    it('attaches sorted data rows on single area marks', () => {
-      const spec: NormalizedChartSpec = {
-        ...makeSingleSeriesSpec(),
-        data: [
-          { date: '2022-01-01', value: 30 },
-          { date: '2020-01-01', value: 10 },
-          { date: '2021-01-01', value: 40 },
-        ],
-      };
-      const scales = computeScales(spec, chartArea, spec.data);
-      const marks = computeAreaMarks(spec, scales, chartArea);
-
-      const dates = marks[0].data!.map((r) => r.date);
-      expect(dates).toEqual(['2020-01-01', '2021-01-01', '2022-01-01']);
-    });
-
-    it('sorts stacked area with 3+ series and shuffled dates', () => {
-      const spec: NormalizedChartSpec = {
-        markType: 'line',
-        markDef: { type: 'line', point: true },
-        data: [
-          { date: '2022-01-01', value: 30, region: 'A' },
-          { date: '2020-01-01', value: 10, region: 'A' },
-          { date: '2021-01-01', value: 20, region: 'A' },
-          { date: '2021-01-01', value: 25, region: 'B' },
-          { date: '2022-01-01', value: 35, region: 'B' },
-          { date: '2020-01-01', value: 15, region: 'B' },
-          { date: '2022-01-01', value: 40, region: 'C' },
-          { date: '2020-01-01', value: 5, region: 'C' },
-          { date: '2021-01-01', value: 30, region: 'C' },
-        ],
-        encoding: {
-          x: { field: 'date', type: 'temporal' },
-          y: { field: 'value', type: 'quantitative', stack: 'zero' },
-          color: { field: 'region', type: 'nominal' },
-        },
-        chrome: {},
-        annotations: [],
-        responsive: true,
-        theme: {},
-        darkMode: 'off',
-        labels: { density: 'auto', format: '' },
-      };
-      const scales = computeScales(spec, chartArea, spec.data);
-      const marks = computeAreaMarks(spec, scales, chartArea);
-
-      expect(marks).toHaveLength(3);
-      for (const mark of marks) {
-        for (let i = 1; i < mark.topPoints.length; i++) {
-          expect(mark.topPoints[i].x).toBeGreaterThan(mark.topPoints[i - 1].x);
-        }
-      }
-    });
-
-    it('produces identical output for pre-sorted and shuffled single area data', () => {
-      const preSorted = makeSingleSeriesSpec();
-      const shuffled: NormalizedChartSpec = {
-        ...preSorted,
-        data: [
-          { date: '2021-01-01', value: 40 },
-          { date: '2020-01-01', value: 10 },
-          { date: '2022-01-01', value: 30 },
-        ],
-      };
-
-      const preSortedScales = computeScales(preSorted, chartArea, preSorted.data);
-      const preSortedMarks = computeAreaMarks(preSorted, preSortedScales, chartArea);
-
-      const shuffledScales = computeScales(shuffled, chartArea, shuffled.data);
-      const shuffledMarks = computeAreaMarks(shuffled, shuffledScales, chartArea);
-
-      expect(preSortedMarks[0].topPoints).toEqual(shuffledMarks[0].topPoints);
-      expect(preSortedMarks[0].bottomPoints).toEqual(shuffledMarks[0].bottomPoints);
-    });
-  });
-
-  it('stacked areas: each layer has different baselines', () => {
-    const spec = makeMultiSeriesSpec();
-    spec.encoding.y!.stack = 'zero';
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    // First layer should start at y=0 baseline, second layer starts higher
-    if (marks.length >= 2) {
-      const firstBottom = marks[0].bottomPoints[0]?.y;
-      const secondBottom = marks[1].bottomPoints[0]?.y;
-      // They should be different (stacked offset)
-      expect(firstBottom).not.toBe(secondBottom);
-    }
-  });
-
-  it('stacked areas: y-domain covers the stacked sum, not individual max', () => {
-    // Three series each with value 100 at the same x point. The stacked sum
-    // is 300, so the y-scale domain must go up to at least 300. Without the
-    // stacked domain fix, the domain only reaches 100 and the top layers clip.
-    const spec: NormalizedChartSpec = {
-      markType: 'area',
-      markDef: { type: 'area' },
-      data: [
-        { date: '2020-01-01', value: 100, group: 'A' },
-        { date: '2021-01-01', value: 100, group: 'A' },
-        { date: '2020-01-01', value: 100, group: 'B' },
-        { date: '2021-01-01', value: 100, group: 'B' },
-        { date: '2020-01-01', value: 100, group: 'C' },
-        { date: '2021-01-01', value: 100, group: 'C' },
-      ],
-      encoding: {
-        x: { field: 'date', type: 'temporal' },
-        y: { field: 'value', type: 'quantitative', stack: 'zero' },
-        color: { field: 'group', type: 'nominal' },
-      },
-      chrome: {},
-      annotations: [],
-      responsive: true,
-      theme: {},
-      darkMode: 'off',
-      labels: { density: 'auto', format: '' },
-    };
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    expect(marks).toHaveLength(3);
-
-    // The topmost layer's top points should be within the chart area, not
-    // clipped beyond it. With a proper stacked domain the y-scale covers
-    // 0..300 (niced), so all pixel positions stay within bounds.
-    const lastLayer = marks[marks.length - 1];
-    for (const pt of lastLayer.topPoints) {
-      expect(pt.y).toBeGreaterThanOrEqual(chartArea.y);
-      expect(pt.y).toBeLessThanOrEqual(chartArea.y + chartArea.height);
-    }
-  });
-
-  it('returns empty marks for unparseable temporal data', () => {
-    // Quarterly strings like '2022-Q1' are not valid Date strings. The engine
-    // should handle this gracefully (empty marks) rather than crashing or
-    // producing NaN-filled paths.
-    const spec: NormalizedChartSpec = {
-      markType: 'area',
-      markDef: { type: 'area' },
-      data: [
-        { quarter: '2022-Q1', revenue: 45, segment: 'Services' },
-        { quarter: '2022-Q2', revenue: 52, segment: 'Services' },
-        { quarter: '2022-Q1', revenue: 120, segment: 'Products' },
-        { quarter: '2022-Q2', revenue: 135, segment: 'Products' },
-      ],
-      encoding: {
-        x: { field: 'quarter', type: 'temporal' },
-        y: { field: 'revenue', type: 'quantitative' },
-        color: { field: 'segment', type: 'nominal' },
-      },
-      chrome: {},
-      annotations: [],
-      responsive: true,
-      theme: {},
-      darkMode: 'off',
-      labels: { density: 'auto', format: '' },
-    };
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computeAreaMarks(spec, scales, chartArea);
-
-    // Should produce empty marks since dates can't be parsed, not crash
-    expect(marks).toHaveLength(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // seriesStyles tests
 // ---------------------------------------------------------------------------
 
@@ -916,10 +438,9 @@ describe('seriesStyles', () => {
       (m): m is PointMark => m.type === 'point' && m.data.country === 'US',
     );
 
-    // UK points should have r=0 (hidden)
-    expect(ukPoints.every((p) => p.r === 0)).toBe(true);
-    // US points should still have default radius
-    expect(usPoints.every((p) => p.r > 0)).toBe(true);
+    // UK points are hidden; US points keep the default radius.
+    expect(ukPoints.map((p) => p.r)).toEqual([0, 0, 0]);
+    expect(usPoints.map((p) => p.r)).toEqual([3, 3, 3]);
   });
 
   it('overrides strokeWidth for a series', () => {
@@ -965,7 +486,7 @@ describe('seriesStyles', () => {
     const ukPoints = marks.filter(
       (m): m is PointMark => m.type === 'point' && m.data.country === 'UK',
     );
-    expect(ukPoints.every((p) => p.r === 0)).toBe(true);
+    expect(ukPoints.map((p) => p.r)).toEqual([0, 0, 0]);
   });
 
   it('does not apply styles when seriesStyles is empty', () => {
@@ -975,11 +496,17 @@ describe('seriesStyles', () => {
     const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
     const lineMarks = marks.filter((m): m is LineMark => m.type === 'line');
-    for (const line of lineMarks) {
-      expect(line.strokeDasharray).toBeUndefined();
-      expect(line.opacity).toBeUndefined();
-      expect(line.strokeWidth).toBe(2);
-    }
+    expect(
+      lineMarks.map((line) => [
+        line.seriesKey,
+        line.strokeDasharray,
+        line.opacity,
+        line.strokeWidth,
+      ]),
+    ).toEqual([
+      ['US', undefined, undefined, 2],
+      ['UK', undefined, undefined, 2],
+    ]);
   });
 });
 
@@ -1029,9 +556,8 @@ describe('sequential color encoding', () => {
     const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
 
     const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-    expect(pointMarks).toHaveLength(3);
-    // Points should be visible (r > 0)
-    expect(pointMarks.every((p) => p.r > 0)).toBe(true);
+    // Visible at the default radius.
+    expect(pointMarks.map((p) => p.r)).toEqual([3, 3, 3]);
   });
 
   it('assigns different colors to points based on data value', () => {
@@ -1057,11 +583,10 @@ describe('sequential color encoding', () => {
     // Should not throw
     const marks = computeLineMarks(spec, scales, chartArea, fullStrategy);
     const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
-    // All points should have a valid fill color (string)
-    for (const p of pointMarks) {
-      expect(typeof p.fill).toBe('string');
-      expect(p.fill.length).toBeGreaterThan(0);
-    }
+    // The unmeasured row draws no point; the measured ones keep a color.
+    expect(pointMarks.map((p) => p.data.date)).toEqual(['2020-01-01', '2022-01-01']);
+    expect(pointMarks).toHaveLength(2);
+    for (const p of pointMarks) expect(p.fill).toMatch(/^#[0-9a-f]{6}$|^rgb/);
   });
 });
 
@@ -1090,9 +615,10 @@ describe('line and area numeric observations', () => {
     expect(marks.filter((mark) => mark.type === 'line')).toHaveLength(0);
     const points = marks.filter((mark): mark is PointMark => mark.type === 'point');
     expect(points.map((point) => point.data.x)).toEqual([0, 2]);
-    expect(points.every((point) => Number.isFinite(point.cx) && Number.isFinite(point.cy))).toBe(
+    expect(points.map((point) => [point.cx, point.cy].every(Number.isFinite))).toEqual([
       true,
-    );
+      true,
+    ]);
     const areas = computeAreaMarks(
       { ...spec, markType: 'area', markDef: { type: 'area' } },
       scales,

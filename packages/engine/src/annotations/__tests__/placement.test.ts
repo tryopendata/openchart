@@ -117,6 +117,7 @@ describe('samplePolylineObstacles', () => {
     expect(narrow.length).toBeGreaterThan(wide.length);
     // Each obstacle's width matches the bucket width
     for (const obs of narrow) expect(obs.width).toBe(10);
+    expect(wide).toHaveLength(2);
     for (const obs of wide) expect(obs.width).toBe(50);
   });
 });

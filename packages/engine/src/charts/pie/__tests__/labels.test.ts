@@ -49,14 +49,21 @@ const marks: ArcMark[] = [
 describe('computePieLabels density modes', () => {
   it('density "auto" runs collision detection and produces labels', () => {
     const labels = computePieLabels(marks, chartArea, 'auto');
-    expect(labels.length).toBeGreaterThan(0);
-    expect(labels.every((l) => typeof l.visible === 'boolean')).toBe(true);
+    // Three well-separated slices: nothing collides, so every label shows.
+    expect(labels.map((l) => [l.text, l.index, l.visible])).toEqual([
+      ['Alpha 50%', 0, true],
+      ['Beta 30%', 1, true],
+      ['Gamma 20%', 2, true],
+    ]);
   });
 
   it('density "all" shows every label as visible', () => {
     const labels = computePieLabels(marks, chartArea, 'all');
-    expect(labels).toHaveLength(marks.length);
-    expect(labels.every((l) => l.visible === true)).toBe(true);
+    expect(labels.map((l) => [l.index, l.visible])).toEqual([
+      [0, true],
+      [1, true],
+      [2, true],
+    ]);
   });
 
   it('density "none" returns empty array', () => {
@@ -113,6 +120,7 @@ describe('computePieLabels positioning', () => {
 
   it('labels are positioned outside the outer radius', () => {
     const labels = computePieLabels(marks, chartArea, 'all');
+    expect(labels).toHaveLength(marks.length);
     for (const label of labels) {
       const dx = label.x - center.x;
       const dy = label.y - center.y;
@@ -126,6 +134,7 @@ describe('computePieLabels positioning', () => {
   it('visible labels have connector lines to centroid', () => {
     const labels = computePieLabels(marks, chartArea, 'all');
     const visibleLabels = labels.filter((l) => l.visible);
+    expect(visibleLabels).toHaveLength(marks.length);
     for (const label of visibleLabels) {
       expect(label.connector).toBeDefined();
       expect(label.connector!.from).toEqual({ x: label.x, y: label.y });
@@ -251,7 +260,7 @@ describe('pie text anchors and collision boxes', () => {
       makeArc('Second', 50, Math.PI, Math.PI * 1.5),
     ];
     const labels = computePieLabels(overlapping, chartArea, 'auto');
-    expect(labels.every((label) => label.visible)).toBe(true);
+    expect(labels.map((label) => label.visible)).toEqual([true, true]);
     const boxes = labels.map(computeLabelBounds);
     expect(detectCollision(boxes[0], boxes[1])).toBe(false);
     const labelX = center.x + Math.sin(Math.PI * 1.25) * (outerRadius + 12);

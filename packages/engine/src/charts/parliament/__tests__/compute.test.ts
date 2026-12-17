@@ -52,6 +52,7 @@ describe('parliament seat counts', () => {
   it('renders the correct number of seats per party', () => {
     const layout = compileHouse();
     const byParty = new Map<string, number>();
+    expect(seatMarks(layout)).toHaveLength(435);
     for (const seat of seatMarks(layout)) {
       const party = String(seat.data.party);
       byParty.set(party, (byParty.get(party) ?? 0) + 1);
@@ -83,7 +84,9 @@ describe('parliament seat counts', () => {
     const layout = compileHouse();
     const dem = seatMarks(layout).filter((s) => s.data.party === 'Democratic');
     const gop = seatMarks(layout).filter((s) => s.data.party === 'Republican');
+    expect(dem).toHaveLength(213);
     expect(dem.every((s) => s.fill === '#1b7fa3')).toBe(true);
+    expect(gop).toHaveLength(222);
     expect(gop.every((s) => s.fill === '#c44e52')).toBe(true);
   });
 
@@ -108,6 +111,7 @@ describe('parliament geometry', () => {
     const layout = compileHouse();
     const svgW = layout.dimensions.width;
     const svgH = layout.dimensions.height;
+    expect(seatMarks(layout)).toHaveLength(435);
     for (const seat of seatMarks(layout)) {
       expect(seat.cx - seat.r).toBeGreaterThanOrEqual(0);
       expect(seat.cx + seat.r).toBeLessThanOrEqual(svgW);
@@ -126,6 +130,7 @@ describe('parliament geometry', () => {
 
   it('gives every seat a positive radius', () => {
     const layout = compileHouse();
+    expect(seatMarks(layout)).toHaveLength(435);
     expect(seatMarks(layout).every((s) => s.r > 0)).toBe(true);
   });
 
@@ -258,10 +263,12 @@ describe('parliament tooltips and accessibility', () => {
     const seats = seatMarks(layout);
     // Every seat mark has a matching point-${index} descriptor.
     const demIndices: number[] = [];
+    expect(layout.marks).toHaveLength(437);
     layout.marks.forEach((m, i) => {
       if (m.type === 'point' && m.data.party === 'Democratic') demIndices.push(i);
     });
     const contents = demIndices.map((i) => layout.tooltipDescriptors.get(`point-${i}`));
+    expect(contents).toHaveLength(213);
     expect(contents.every((c) => c !== undefined)).toBe(true);
     // All Democratic seats share the same tooltip object (single hover target).
     expect(new Set(contents).size).toBe(1);

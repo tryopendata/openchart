@@ -1,5 +1,6 @@
 import type { LayoutStrategy, PointMark, Rect } from '@opendata-ai/openchart-core';
 import { resolveTheme } from '@opendata-ai/openchart-core';
+import type { ScaleBand, ScaleLinear, ScaleOrdinal } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedChartSpec } from '../../../compiler/types';
 import { computeScales } from '../../../layout/scales';
@@ -104,8 +105,11 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
-      expect(marks).toHaveLength(5);
-      expect(marks.every((m) => m.type === 'point')).toBe(true);
+      const x = scales.x!.scale as ScaleLinear<number, number>;
+      const y = scales.y!.scale as ScaleLinear<number, number>;
+      expect(marks.map((m) => [m.type, m.cx, m.cy, m.data])).toEqual(
+        spec.data.map((row) => ['point', x(row.x as number), y(row.y as number), row]),
+      );
     });
 
     it('point positions are within chart area bounds', () => {
@@ -113,6 +117,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
+      expect(marks).toHaveLength(spec.data.length);
       for (const mark of marks) {
         expect(mark.cx).toBeGreaterThanOrEqual(chartArea.x);
         expect(mark.cx).toBeLessThanOrEqual(chartArea.x + chartArea.width);
@@ -126,9 +131,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
-      for (const mark of marks) {
-        expect(mark.r).toBe(5);
-      }
+      expect(marks.map((m) => m.r)).toEqual([5, 5, 5, 5, 5]);
     });
 
     it('sparse layers get a near-solid fill behind a 1.5px knockout stroke', () => {
@@ -136,10 +139,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
-      for (const mark of marks) {
-        expect(mark.fillOpacity).toBe(0.85);
-        expect(mark.strokeWidth).toBe(1.5);
-      }
+      expect(marks.map((m) => [m.fillOpacity, m.strokeWidth])).toEqual(Array(5).fill([0.85, 1.5]));
     });
 
     it('dense layers (200+ points) drop to 0.6 so pile-up still reads', () => {
@@ -148,10 +148,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
-      expect(marks.length).toBeGreaterThan(0);
-      for (const mark of marks) {
-        expect(mark.fillOpacity).toBe(0.6);
-      }
+      expect(marks.map((m) => m.fillOpacity)).toEqual(Array(250).fill(0.6));
     });
 
     it('each point has an aria label with field values', () => {
@@ -245,8 +242,16 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
-      const groupAMarks = marks.filter((m) => m.data.group === 'A');
-      expect(groupAMarks[0].fill).toBe(groupAMarks[1].fill);
+      const color = scales.color!.scale as ScaleOrdinal<string, string>;
+      const [a, b, c] = ['A', 'B', 'C'].map((group) => color(group));
+      expect(new Set([a, b, c]).size).toBe(3);
+      expect(marks.map((m) => [m.data.group, m.seriesKey, m.fill])).toEqual([
+        ['A', 'A', a],
+        ['A', 'A', a],
+        ['B', 'B', b],
+        ['B', 'B', b],
+        ['C', 'C', c],
+      ]);
     });
   });
 
@@ -325,8 +330,13 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
-      expect(marks).toHaveLength(3);
-      expect(marks.every((m) => m.type === 'point')).toBe(true);
+      const band = scales.y!.scale as ScaleBand<string>;
+      const center = (category: string) => band(category)! + band.bandwidth() / 2;
+      expect(marks.map((m) => [m.type, m.data.category, m.cy])).toEqual([
+        ['point', 'A', center('A')],
+        ['point', 'B', center('B')],
+        ['point', 'C', center('C')],
+      ]);
     });
 
     it('positions are within chart area bounds', () => {
@@ -334,6 +344,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
 
+      expect(marks).toHaveLength(spec.data.length);
       for (const mark of marks) {
         expect(mark.cx).toBeGreaterThanOrEqual(chartArea.x);
         expect(mark.cx).toBeLessThanOrEqual(chartArea.x + chartArea.width);
@@ -446,8 +457,7 @@ describe('computeScatterMarks', () => {
       };
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
-      expect(marks).toHaveLength(2);
-      expect(marks.every((m) => m.fill === '#c1462f')).toBe(true);
+      expect(marks.map((m) => m.fill)).toEqual(['#c1462f', '#c1462f']);
     });
 
     it('applies a constant mark.size as the point radius', () => {
@@ -457,7 +467,7 @@ describe('computeScatterMarks', () => {
       };
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
-      expect(marks.every((m) => m.r === 12)).toBe(true);
+      expect(marks.map((m) => m.r)).toEqual([12, 12]);
     });
 
     it('applies a constant mark.opacity and mark.stroke', () => {
@@ -467,8 +477,10 @@ describe('computeScatterMarks', () => {
       };
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy);
-      expect(marks.every((m) => m.fillOpacity === 0.15)).toBe(true);
-      expect(marks.every((m) => m.stroke === 'none')).toBe(true);
+      expect(marks.map((m) => [m.fillOpacity, m.stroke])).toEqual([
+        [0.15, 'none'],
+        [0.15, 'none'],
+      ]);
     });
 
     it('lets an encoding color field win over a constant mark.fill', () => {
@@ -500,7 +512,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const theme = resolveTheme({ colors: { background: '#09090b' } });
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy, theme);
-      expect(marks.every((m) => m.stroke === '#09090b')).toBe(true);
+      expect(marks.map((m) => m.stroke)).toEqual(['#09090b', '#09090b']);
     });
 
     it('keeps the white stroke when the theme background is transparent (light canvas)', () => {
@@ -511,7 +523,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const theme = resolveTheme({ colors: { background: 'transparent' } });
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy, theme);
-      expect(marks.every((m) => m.stroke === '#ffffff')).toBe(true);
+      expect(marks.map((m) => m.stroke)).toEqual(['#ffffff', '#ffffff']);
     });
 
     it('keeps the white stroke for any non-opaque background, not just the literal "transparent"', () => {
@@ -527,7 +539,7 @@ describe('computeScatterMarks', () => {
       for (const background of ['none', 'rgba(0, 0, 0, 0)', 'rgba(9, 9, 11, 0.5)']) {
         const theme = resolveTheme({ colors: { background } });
         const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy, theme);
-        expect(marks.every((m) => m.stroke === '#ffffff')).toBe(true);
+        expect(marks.map((m) => m.stroke)).toEqual(['#ffffff', '#ffffff']);
       }
     });
 
@@ -539,7 +551,7 @@ describe('computeScatterMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const theme = resolveTheme({ colors: { background: '#09090b' } });
       const marks = computeScatterMarks(spec, scales, chartArea, fullStrategy, theme);
-      expect(marks.every((m) => m.stroke === '#123456')).toBe(true);
+      expect(marks.map((m) => m.stroke)).toEqual(['#123456', '#123456']);
     });
   });
 });
@@ -664,8 +676,7 @@ describe('trendline opt-out', () => {
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = scatterRenderer(spec, scales, chartArea, fullStrategy, undefined as never);
 
-    expect(marks.some((m) => m.type === 'line')).toBe(false);
-    expect(marks.every((m) => m.type === 'point')).toBe(true);
+    expect(marks.map((m) => m.type)).toEqual(Array(spec.data.length).fill('point'));
   });
 
   it('draws the trend line behind the points by default', () => {

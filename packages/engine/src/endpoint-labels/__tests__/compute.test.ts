@@ -232,6 +232,7 @@ describe('computeEndpointLabels', () => {
     const marks: Mark[] = [makeLineMark('US', 100, 40), makeLineMark('UK', 100, 35, '#cc6633')];
     const layout = computeEndpointLabels(spec, marks, theme, chartArea);
 
+    expect(layout.entries).toHaveLength(2);
     expect(layout.entries.every((e) => !e.showLeader)).toBe(true);
   });
 
@@ -241,6 +242,7 @@ describe('computeEndpointLabels', () => {
     const marks: Mark[] = [makeLineMark('US', 50, 40), makeLineMark('UK', 280, 35, '#cc6633')];
     const layout = computeEndpointLabels(spec, marks, theme, chartArea);
 
+    expect(layout.entries).toHaveLength(2);
     expect(layout.entries.every((e) => !e.showLeader)).toBe(true);
   });
 
@@ -253,6 +255,7 @@ describe('computeEndpointLabels', () => {
     ];
     const layout = computeEndpointLabels(spec, marks, theme, chartArea);
 
+    expect(layout.entries).toHaveLength(2);
     for (const entry of layout.entries) {
       expect(entry.labelY).toBeGreaterThanOrEqual(chartArea.y - 0.0001);
     }
@@ -269,6 +272,7 @@ describe('computeEndpointLabels', () => {
 
     // Some line height; height = 11 * 1.25 ≈ 13.75
     const labelLineHeight = 11 * 1.25;
+    expect(layout.entries).toHaveLength(2);
     for (const entry of layout.entries) {
       expect(entry.labelY + labelLineHeight).toBeLessThanOrEqual(bottomY + 0.5);
     }
@@ -280,6 +284,7 @@ describe('computeEndpointLabels', () => {
     const marks: Mark[] = [makeLineMark('US', 100, 40), makeLineMark('UK', 200, 35, '#cc6633')];
     const layout = computeEndpointLabels(spec, marks, theme, chartArea);
 
+    expect(layout.entries).toHaveLength(2);
     for (const entry of layout.entries) {
       expect(entry.marker).toBeDefined();
       // Centered on the data point, where hover dots and annotation anchors
@@ -299,6 +304,7 @@ describe('computeEndpointLabels', () => {
     const marks: Mark[] = [makeLineMark('US', 100, 40), makeLineMark('UK', 200, 35, '#cc6633')];
     const layout = computeEndpointLabels(spec, marks, theme, chartArea);
 
+    expect(layout.entries).toHaveLength(2);
     for (const entry of layout.entries) {
       expect(entry.marker).toBeUndefined();
     }
@@ -309,6 +315,7 @@ describe('computeEndpointLabels', () => {
     const marks: Mark[] = [makeLineMark('US', 100, 40), makeLineMark('UK', 200, 35, '#cc6633')];
     const layout = computeEndpointLabels(spec, marks, theme, chartArea);
 
+    expect(layout.entries).toHaveLength(2);
     for (const entry of layout.entries) {
       expect(entry.value.startsWith('$')).toBe(true);
     }
@@ -512,6 +519,7 @@ describe('computeEndpointLabels', () => {
     const marks: Mark[] = [makeLineMark('US', 100, 40), makeLineMark('UK', 200, 35, '#cc6633')];
     const layout = computeEndpointLabels(spec, marks, theme, chartArea);
 
+    expect(layout.leading!).toHaveLength(2);
     for (const entry of layout.leading!) {
       expect(entry.marker).toBeDefined();
       expect(entry.marker!.dataX).toBe(chartArea.x);
@@ -694,6 +702,7 @@ it('predicts unequal temporal endpoint date widths through the shared pre-layout
     measure,
     'utc',
   );
+  expect(actual.entries).toHaveLength(2);
   expect(actual.entries.every((entry) => entry.date !== undefined)).toBe(true);
   expect(predictEndpointLabelsWidth(input, theme, measure)).toBe(actual.bounds.width);
 });

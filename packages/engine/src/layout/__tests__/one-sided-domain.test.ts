@@ -112,6 +112,7 @@ describe('one-sided quantitative domains', () => {
       options,
     );
     expect(layout.facet?.panels).toHaveLength(2);
+    expect(layout.facet!.panels).toHaveLength(2);
     for (const panel of layout.facet!.panels) {
       const tick = panel.axes.y?.ticks.find((tick) => tick.value === 100);
       expect(tick?.position).toBeCloseTo(panel.area.y + panel.area.height, 8);

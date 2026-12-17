@@ -58,10 +58,11 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | merged | t3/engine-test-quality | compilation, validation and sequence outcomes |
 | b | M | packages/engine/src/geo/ | map contracts | | opus | running | deliver/openchart-test-quality-2b | geography behavior and fixtures |
-| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | running | t3/engine-test-quality-lane-2c | layout and mark behavior |
+| c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | merged | t3/engine-test-quality-lane-2c | layout and mark behavior |
 | d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | merged | t3/test-writing-lane-2d | artifacts and examples through real interfaces, review: lane |
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | running | deliver/openchart-test-quality-2e | deterministic data and playback expectations |
-| f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | pending | | packaged migration and artifact contracts, review: lane |
+| g | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/compile/ | remaining compiler cases | | opus | pending | | finish compiler candidate audit after 2/a |
+| f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | running | deliver/openchart-test-quality-2f | packaged migration and artifact contracts, review: lane |
 
 #### Lane 2/a brief
 
@@ -84,6 +85,10 @@ One separate product correction in 2/d. The new one-point browser case exposes a
 #### Lane 2/e brief
 
 Test frame outputs and graph data through real library entry points. Remove host-speed dependence from the ordinary playback test, keeping the measurement separate and checking the functional large case. Break the circular comparison with the point renderer. Combine duplicate node radius and solid edge checks in graphs/encoding only with proof. Check data ordering, zero and missing values, graph membership and transformation outputs. Mutate a lost key at fractional time, default radius, edge style and wrong aggregate. Run affected Vitest files.
+
+#### Lane 2/g brief
+
+Finish the 2/a audit on suites it left unchanged. Classify the remaining candidates in 2g-audit.txt by missed behavior or why the existing assertion is sufficient. In particular look for non-empty presence and membership, incorrect diagnostics passing, optional assertions, color and series assignments, legends and footnote visibility. Strengthen weak checks through independent public results. Preserve simple scalar tests that already prove their rule. No changes to the 2/a splits, the legend expected failure or migration cases. Verify each change with a realistic mutation and isolated pass. Include the classification and keeper evidence in the proof.
 
 #### Lane 2/f brief
 
@@ -212,5 +217,7 @@ At 78818582 all 317 Node tests pass, including the approved API and cyclic-input
 The full suite at 78818582 reports 16,632 passes including three inverted cases and six existing exclusions. The seven removed or renamed titles match the keeper table. Site and browser discovery did not change. At 4d3b7c8e, including v10 through 053d91e7, all 730 compiler and playback cases and 9 packaged static cases passed. Returning an empty frame or setting every rendered fill to var(--brand) still passed the new headless case. Both changes were restored. Recheck both in 3/e.
 
 2/a 9e1732b3 covers series membership, legend state, layer paint order, clipped rows and error paths. The pure split retained all 601 static test declarations I compared. Of the 3,853 original cases only 16 changed names. Ignoring hiddenSeries now fails on an unexpected second line. The integrated suites passed 3,868 cases with the existing expected legend failure. A follow-up audit will finish reviewing the single-assertion candidates. The accessibility table exposes all rows even for hidden series, and independent layers can repeat endpoint labels. No specified contract yet requires these to match the legend.
+
+2/c 1495eddf covers stacked bars, line and scatter groups, signed bands, ribbons, connector suppression and actual comparisons in the placement sweep. No test body changed across the 388 static declarations in the move commit. The positive leader control detects ignoring connector false. Forcing every placement to score poorly now fails for lack of comparisons. All 1,805 integrated cases passed. The dense facet fixture exercises only suppressed outside labels. The default bar label case does not yet distinguish auto from all, so follow up with a crowded chart.
 
 ## Follow-ups

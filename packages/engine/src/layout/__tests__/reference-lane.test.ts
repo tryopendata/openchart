@@ -215,6 +215,7 @@ describe('top reference lane cap', () => {
     const labels = verticalLabels(layout);
     const lane = labels.filter((a) => admitted.has(a.specIndex!));
     const titleBottom = layout.chrome.subtitle!.y + layout.chrome.subtitle!.style.fontSize;
+    expect(labels).toHaveLength(5);
     for (const a of labels) {
       const b = a.bounds!;
       if (admitted.has(a.specIndex!)) {
@@ -226,6 +227,7 @@ describe('top reference lane cap', () => {
       expect(b.y).toBeGreaterThan(titleBottom);
       expect(b.y).toBeGreaterThanOrEqual(layout.area.y);
       expect(b.y + b.height).toBeLessThanOrEqual(layout.area.y + layout.area.height + 1e-9);
+      expect(lane).toHaveLength(2);
       for (const other of lane) {
         const o = other.bounds!;
         const overlaps =
@@ -244,6 +246,7 @@ describe('top reference lane cap', () => {
   it('admits every row once the figure is tall enough, without a warning', () => {
     const { layout, warnings, budget } = compile(crowded, 640, 1400);
     expect(budget.reference.rows.flatMap((r) => r.members)).toHaveLength(5);
+    expect(verticalLabels(layout)).toHaveLength(5);
     for (const a of verticalLabels(layout))
       expect(a.bounds!.y + a.bounds!.height).toBeLessThanOrEqual(layout.area.y);
     expect(laneWarnings(warnings)).toHaveLength(0);
@@ -323,6 +326,7 @@ describe('facet reference lane cap', () => {
       height,
     );
     const { rows } = rowSlot(layout);
+    expect(layout.facet!.panels).toHaveLength(4);
     for (const panel of layout.facet!.panels) {
       const slot = (layout.area.height - (rows - 1) * 12) / rows;
       expect(laneOf(panel)).toBeLessThanOrEqual(REFERENCE_LANE_SHARE_MAX * slot + 1e-9);
@@ -334,6 +338,7 @@ describe('facet reference lane cap', () => {
       expect(above.length).toBeLessThan(5);
       if (height > 500) expect(above.length).toBeGreaterThan(0);
       else expect(above).toHaveLength(0);
+      expect(lane).toHaveLength(5);
       for (const a of lane) expect(a.bounds!.y).toBeGreaterThan(panel.header.y);
     }
     expect(laneWarnings(warnings).length).toBeGreaterThan(0);
@@ -388,6 +393,7 @@ describe('facet grid lane admission', () => {
   it('admits the leading rows that fit the share of the grid row', () => {
     // One grid row of 600px: the cap is 150px, so the first two rows (72, 120) fit.
     const { panels } = grid(600);
+    expect(panels).toHaveLength(2);
     for (const panel of panels) {
       expect(panel.referenceReserve!.rows.map((r) => r.members)).toEqual([[0], [1]]);
       expect(panel.area.y - panel.referenceContainer!.y).toBe(120);

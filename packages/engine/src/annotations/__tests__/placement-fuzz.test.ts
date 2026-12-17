@@ -1,6 +1,6 @@
 import type { Rect } from '@opendata-ai/openchart-core';
 import { overlapArea } from '@opendata-ai/openchart-core';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { PlacementObstacle, PlacementResult } from '../placement';
 import { findBestPlacement, samplePolylineObstacles } from '../placement';
 
@@ -142,6 +142,8 @@ const ANNOTATION_STYLE = { fontSize: 12, fontWeight: 600, lineHeight: 1.2 };
 describe('placement engine fuzz', () => {
   it('passes 200 fuzz cases', () => {
     const rng = mulberry32(42);
+    // How many comparisons each invariant made, so a run that never reaches one fails.
+    const checked = { pairs: 0, bounds: 0, lineObstacles: 0 };
 
     for (let i = 0; i < 200; i++) {
       const tc = generateCase(rng, i);
@@ -196,6 +198,7 @@ describe('placement engine fuzz', () => {
         for (let a = 0; a < results.length; a++) {
           for (let b = a + 1; b < results.length; b++) {
             const overlap = overlapArea(results[a].bounds, results[b].bounds);
+            checked.pairs++;
             if (overlap >= 0.5) {
               throw new Error(
                 `Invariant 1 failed: pairwise overlap ${overlap.toFixed(2)}px^2 between annotation ${a} and ${b} (both scored < 0.1).\n${caseInfo()}`,
@@ -209,6 +212,7 @@ describe('placement engine fuzz', () => {
       const margin = 2;
       for (let r = 0; r < results.length; r++) {
         const b = results[r].bounds;
+        checked.bounds++;
         const inBounds =
           b.x >= tc.svgRect.x - margin &&
           b.y >= tc.svgRect.y - margin &&
@@ -243,6 +247,7 @@ describe('placement engine fuzz', () => {
 
           for (const obs of nearbyLineObs) {
             const overlap = overlapArea(results[r].bounds, obs);
+            checked.lineObstacles++;
             if (overlap > 5) {
               throw new Error(
                 `Invariant 3 failed: annotation ${r} overlaps nearby line obstacle by ${overlap.toFixed(2)}px^2 (score=${results[r].score.toFixed(3)}).\n${caseInfo()}`,
@@ -252,5 +257,8 @@ describe('placement engine fuzz', () => {
         }
       }
     }
+    expect(checked.pairs).toBeGreaterThan(0);
+    expect(checked.bounds).toBeGreaterThan(0);
+    expect(checked.lineObstacles).toBeGreaterThan(0);
   });
 });

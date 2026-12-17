@@ -85,6 +85,7 @@ it('fits names inside bands without choosing a numerical observation by availabl
   input.data.push({ date: '2022-01-01', value: 60, series: 'B' });
   const wide = compileChart(input, { width: 1024, height: 500 });
   expect(wide.endpointLabels?.interior?.map((label) => label.text)).toEqual(['A', 'B']);
+  expect(wide.endpointLabels!.entries).toHaveLength(2);
   for (const entry of wide.endpointLabels!.entries) {
     expect(entry.labelLines).not.toContain(entry.seriesKey);
     expect(entry.date).toBeDefined();
@@ -105,6 +106,7 @@ it('falls back to endpoint series names when no full interior text box fits', ()
   }));
   const layout = compileChart(input, { width: 390, height: 250 });
   expect(layout.endpointLabels?.interior ?? []).toHaveLength(0);
+  expect(layout.endpointLabels!.entries).toHaveLength(1);
   expect(
     layout.endpointLabels?.entries.every((entry) =>
       entry.labelLines.join(' ').includes('series name'),
@@ -118,6 +120,7 @@ it('qualifies unequal endpoint dates using the resolved UTC scale west of UTC', 
   try {
     const layout = compileChart(spec(), { width: 900, height: 450 });
     expect(layout.endpointLabels?.entries.map((entry) => entry.date)).toEqual(['2022', '2021']);
+    expect(layout.endpointLabels?.leading).toHaveLength(2);
     expect(layout.endpointLabels?.leading?.every((entry) => entry.date === undefined)).toBe(true);
   } finally {
     process.env.TZ = oldZone;

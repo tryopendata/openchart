@@ -99,11 +99,13 @@ describe('binned bar (histogram)', () => {
 
   it('drops fill opacity so overlapping distributions stay readable', () => {
     const bars = barsOf(histogram({ encoding: { color: { field: 'candidate' } } }));
+    expect(bars).toHaveLength(40);
     expect(bars.every((b) => b.fillOpacity === 0.55)).toBe(true);
   });
 
   it('leaves a single distribution fully opaque', () => {
     // No fill-opacity attribute at all, so an ordinary bar's SVG is unchanged.
+    expect(barsOf(histogram())).toHaveLength(20);
     expect(barsOf(histogram()).every((b) => b.fillOpacity === undefined)).toBe(true);
   });
 
@@ -114,6 +116,7 @@ describe('binned bar (histogram)', () => {
         encoding: { color: { field: 'candidate' } },
       }),
     );
+    expect(bars).toHaveLength(40);
     expect(bars.every((b) => b.fillOpacity === 0.3)).toBe(true);
   });
 
@@ -307,6 +310,7 @@ describe("mark: 'histogram' sugar", () => {
     });
     const bars = layout.marks.filter((m): m is RectMark => m.type === 'rect');
     const totals = new Map<string, number>();
+    expect(bars).toHaveLength(16);
     for (const bar of bars) {
       const row = bar.data as Record<string, unknown> | undefined;
       const share = Number(row?.__proportion ?? 0);
