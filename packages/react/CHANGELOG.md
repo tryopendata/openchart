@@ -1,5 +1,31 @@
 # Changelog
 
+## [10.0.0-rc.1](https://github.com/tryopendata/openchart/compare/core-v9.18.1...core-v10.0.0-rc.1) (2026-12-17)
+
+This is the first v10 release candidate. Install the same version of each OpenChart package you use, for example `npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.1`. The `next` tag tracks prereleases. The `latest` tag stays on v9.
+
+### Breaking changes
+
+- Upgrade the OpenChart packages you use together. The [v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.1/docs/migrating-v10.md) covers the 25 retired root exports, the import audit and the supported layout and geometry APIs.
+- Validation now reports unrecognized fields and invalid values at their authored paths. Run `migrateSpecV9` on copies of saved documents and review its proposed repairs.
+- Standalone image exports refuse unresolved page colors with `UNRESOLVED_PAINT`. Provide concrete colors or a fallback inside `var()`. Invalid option theme leaves fall back individually and can report diagnostics.
+
+### Added
+
+- Publishers can set [CSS variables](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.1/docs/theme-roles.md) on an ancestor and pass the same resolved defaults to headless renders through `hostTheme`. Live instances observe class, style and data changes. Call `refreshTheme()` after changing stylesheet rules.
+- React, Vue and Svelte apply theme changes in place and retain the last accepted view through rejected updates. React supports `onInvalidSpec` for editors that handle rejections.
+
+### Changed
+
+- The default headline uses Schibsted Grotesk at 700 with Inter and system fallbacks. Subtitles start at 15px and axis labels at 13px. The categorical palettes and blue ramp now have separate light and dark colors.
+- Rankings align measured values when space permits. Narrow figures fit labels and axes to the available width. Range labels clear line peaks and keep their displayed position on the first edit.
+
+### Fixed
+
+- Legends wrap within their frame. Crowded pie and donut labels stay on the side of their slice, with leaders pointing to the corresponding slice.
+- Grouped bar values stay on their own rows. Stacked bar domains account for separate facets and playback periods.
+- Waffle and parliament descriptions report the units and seats drawn. Point transitions continue from the current opacity when interrupted.
+
 ## [9.18.1](https://github.com/tryopendata/openchart/compare/core-v9.18.0...core-v9.18.1) (2026-12-17)
 
 ### Fixed
