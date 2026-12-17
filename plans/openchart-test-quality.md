@@ -95,7 +95,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | pending | | group long DOM suites and sidecars by behavior |
-| b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/ | playback | | opus | pending | | real render and export paths, isolated fixtures |
+| b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | pending | | real render and export paths, isolated fixtures |
 | c | M | site/src/, site/vitest.config.ts | site/AGENTS.md | | opus | pending | | site behavior and saved links, review: lane |
 | d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | pending | | build coverage, isolated probes and discovery |
 
@@ -106,7 +106,7 @@ Split transition, map-lines-transition, edit-events, selection-events, svg-rende
 
 #### Lane 3/b brief
 
-Split graph-3d mount, graph canvas renderer, race mount and export by behavior. Share common setup, including graph host sizing. Consolidate sequence regression suites and resolve ambiguous names. Use real race renderers and check the drawn result. Keep external WebGL, GIF and canvas fakes only at platform boundaries. Verify cancellation, data replacement, export failure recovery, animation teardown and order independence. Mutate incorrect race winner, stale projection and lost graph label. Run changed Vitest files, including dist and node variants in their own runners.
+Split graph-3d mount, graph canvas renderer, race mount and export by behavior. Share common setup, including graph host sizing. Include the new v10 theme/host and theme/subscription tests in the audit. Preserve host read batching, committed values and cleanup signals, including separate windows. Consolidate sequence regression suites and resolve ambiguous names. Use real race renderers and check the drawn result. Keep external WebGL, GIF and canvas fakes only at platform boundaries. Verify cancellation, data replacement, export failure recovery, animation teardown and order independence. Mutate incorrect race winner, stale projection and lost graph label. Run changed Vitest files, including dist and node variants in their own runners.
 
 #### Lane 3/c brief
 
@@ -170,5 +170,13 @@ January 1 formats as a year by design (core locale format.test.ts). Assert the f
 At 1790bd9e the full accessibility, visual and four invariant projects passed 684 cases in 13 minutes. The 23 skips are existing project exclusions. No new skips or baseline updates. A trial merge with v10 phase 5 (e3ee87b1) succeeds. Refresh the v10 base after the phase 1 review to keep unrelated product changes out of its diff.
 
 1/b 82fa3c16 replaces network idle with observed readiness, checks request order through the first index fetch, and moves landing tests by subject. All 1,300 existing browser titles remain with 96 moves and four added project cases. I compared all 21 skip expressions before and after, including the seven flagged by check-lane. They are identical. The second link can drift after hydration. A separate fix must keep it aligned, release on user input, and preserve browser restoration.
+
+The follow-up to 1/b owns landing-anchor.ts, its unit tests and the integrated browser spec only. Require deterministic growth above the second link, the original 0 to 120px alignment, correct listener and timer cleanup, and no interference with inputs, smooth navigation or history restoration.
+
+Checked the continuing v10 diff for new test directories. The new publisher and chrome Playwright cases check real computed styles and font advances. Added vanilla theme to 3/b. Recheck the scope whenever the v10 base moves.
+
+Phase 1 gate on 7066cc95. Build, lint, typecheck, boundaries, generated assets, tree-shaking and bundle checks passed. Vitest reports 15,832 passed, including three expected failures, with the same six conditional skips. Of 33 removed or renamed titles, 23 are the updated adapter cases and 10 are lifecycle and selection cases. Four new cases. All 9 static and 277 script checks passed. Site lint has nine existing CSS warnings, check has zero errors and all 3,177 unit tests passed. The original inventory predates one v10 tile test.
+
+CI site shards passed 1,254 browser cases with 50 platform exclusions and no flaky cases. Combined the four Playwright reports and ran the repository's timing writer. Under the new assignment all 1,304 cases are listed exactly once with timing data for every project and file. The measured work per shard is 406.9 to 407.4 seconds. Run the anchor fix separately before tagging.
 
 ## Follow-ups
