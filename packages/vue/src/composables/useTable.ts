@@ -1,18 +1,18 @@
 /**
  * useTable: composable for manual table lifecycle control.
  *
- * Attaches to a container ref, mounts a vanilla table instance,
- * and exposes the instance and current state.
+ * Attaches to a container ref, mounts a vanilla table instance, and exposes the instance and
+ * current state. It shares the table family with `<DataTable>`, so the two make the same
+ * update, restyle and recreation decisions.
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import {
-  createTable,
-  type TableInstance,
-  type TableMountOptions,
-  type TableState,
-} from '@opendata-ai/openchart-vanilla';
-import { onMounted, onUnmounted, type Ref, ref, type ShallowRef, shallowRef, watch } from 'vue';
+import type { TableInstance, TableMountOptions, TableState } from '@opendata-ai/openchart-vanilla';
+import { type Ref, ref, type ShallowRef, shallowRef } from 'vue';
+import { useMountAppearance } from '../binding/appearance';
+import { diagnosticCallbacks, listensForDiagnostics } from '../binding/diagnostics';
+import { tableFamily } from '../binding/table-family';
+import { useMountBinding } from '../binding/use-mount-binding';
 
 export interface UseTableReturn {
   /** Template ref to attach to the container div. */
@@ -26,8 +26,12 @@ export interface UseTableReturn {
 /**
  * Composable for manual table lifecycle control.
  *
- * Attach the returned containerRef to a container div via `ref="containerRef"`.
- * The table mounts automatically and updates when the spec changes.
+ * Attach the returned containerRef to a container div via `ref="containerRef"`. The table
+ * mounts automatically and follows the spec ref: replacing its value, or `triggerRef` after
+ * an in-place edit, updates the table. A reactive `options` object is followed too: theme
+ * and dark mode restyle in place (composed with the nearest VizThemeProvider), and the other
+ * creation options recreate the table. `externalState` and `selectedElement` seed a new
+ * table only.
  */
 export function useTable(spec: Ref<TableSpec>, options?: TableMountOptions): UseTableReturn {
   const containerRef = ref<HTMLDivElement | null>(null);
@@ -37,47 +41,44 @@ export function useTable(spec: Ref<TableSpec>, options?: TableMountOptions): Use
     search: '',
     page: 0,
   });
+  const appearance = useMountAppearance(() => options ?? {});
 
-  const originalOnStateChange = options?.onStateChange;
+  const family = tableFamily(containerRef, () => ({
+    externalState: options?.externalState,
+    selectedElement: options?.selectedElement,
+  }));
 
-  function handleStateChange(newState: TableState) {
-    state.value = newState;
-    originalOnStateChange?.(newState);
-  }
-
-  function mount() {
-    const container = containerRef.value;
-    if (!container) return;
-
-    const mountOpts: TableMountOptions = {
-      ...options,
-      onStateChange: handleStateChange,
-    };
-
-    const instance = createTable(container, spec.value, mountOpts);
-    table.value = instance;
-    state.value = instance.getState();
-  }
-
-  function destroy() {
-    table.value?.destroy();
-    table.value = null;
-  }
-
-  onMounted(() => {
-    mount();
-  });
-
-  onUnmounted(() => {
-    destroy();
-  });
-
-  // Update on spec change
-  watch(spec, (newSpec) => {
-    const instance = table.value;
-    if (!instance) return;
-    instance.update(newSpec);
-    state.value = instance.getState();
+  useMountBinding(family, {
+    container: containerRef,
+    deep: false,
+    read: () => ({
+      spec: spec.value,
+      appearance: appearance(),
+      structure: {
+        autoResize: options?.autoResize,
+        watermark: options?.watermark,
+        interaction: options?.interaction,
+        selectionColor: options?.selectionColor,
+        diagnostics: listensForDiagnostics(options ?? {}),
+      },
+      callbacks: {
+        ...diagnosticCallbacks(options ?? {}),
+        onRowClick: options?.onRowClick,
+        onSelect: options?.onSelect,
+        onDeselect: options?.onDeselect,
+        onStateChange: (next: TableState) => {
+          state.value = next;
+          options?.onStateChange?.(next);
+        },
+      },
+    }),
+    afterSync(instance) {
+      table.value = instance ?? null;
+      if (instance) state.value = instance.getState();
+    },
+    beforeDispose() {
+      table.value = null;
+    },
   });
 
   return {

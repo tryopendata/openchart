@@ -1,9 +1,9 @@
 /**
- * Vue Chart component: thin wrapper around the vanilla adapter.
+ * Vue Chart component: a thin wrapper around the vanilla chart mount.
  *
- * Mounts a chart instance on render, updates when spec changes,
- * and cleans up on unmount. All heavy lifting is done by the vanilla
- * createChart() function.
+ * The shared mount binding decides whether a prop change updates, restyles or recreates the
+ * chart. This component keeps Vue concerns: events, the reader, interaction mode and
+ * controlled selection.
  */
 
 import type {
@@ -19,11 +19,8 @@ import type {
   ReaderChangeMeta,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
 import {
-  type ChartInstance,
   type ChartReaderSelection,
-  createChart,
   createChartReaderBinding,
   type InteractionMode,
   type MountOptions,
@@ -35,15 +32,16 @@ import {
   type CSSProperties,
   defineComponent,
   h,
-  inject,
   onMounted,
-  onUnmounted,
   type PropType,
   ref,
   toRaw,
   watch,
 } from 'vue';
-import { VizDarkModeKey, VizThemeKey } from './context';
+import { useMountAppearance } from './binding/appearance';
+import { chartFamily } from './binding/chart-family';
+import { diagnosticCallbacks, listensForDiagnostics } from './binding/diagnostics';
+import { useMountBinding } from './binding/use-mount-binding';
 
 export interface ChartProps {
   reader?: false | ReaderPresentationOptions;
@@ -60,12 +58,18 @@ export interface ChartProps {
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
+  /** Receives structured theme and compile diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
   /** Quiet row inspection for simple horizontal bars. */
   rowHover?: boolean;
   autoResize?: boolean;
   revision?: string | number;
   /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
   interaction?: InteractionMode;
+  /** Controlled series highlight. Undefined leaves it to the spec and the reader; null clears it once. */
+  highlight?: string[] | null;
+  /** Controlled selected element. */
+  selectedElement?: ElementRef;
   /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
   /** Reports engine changes to the armed placement tool. */
@@ -108,6 +112,10 @@ export const Chart = /* @__PURE__ */ defineComponent({
     },
     onWarn: {
       type: Function as PropType<(message: string) => void>,
+      default: undefined,
+    },
+    onDiagnostic: {
+      type: Function as PropType<MountOptions['onDiagnostic']>,
       default: undefined,
     },
     // Declared listener props make presence reactive. Vue excludes declared
@@ -165,55 +173,12 @@ export const Chart = /* @__PURE__ */ defineComponent({
   },
   setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
-    let instance: ChartInstance | null = null;
     const readerBinding = createChartReaderBinding();
-    function syncReader() {
-      if (containerRef.value && instance)
-        readerBinding.sync(
-          containerRef.value,
-          instance,
-          props.spec,
-          props.reader,
-          props.readerSelection,
-          (state, meta) => emit('reader-change', state, meta),
-        );
-    }
+    const appearance = useMountAppearance(() => props);
 
-    // Inject theme/darkMode from provider as fallbacks
-    const contextTheme = inject(VizThemeKey, undefined);
-    const contextDarkMode = inject(VizDarkModeKey, undefined);
-
-    function resolveTheme(): ThemeConfig | undefined {
-      return mergeThemeConfig(contextTheme?.value, props.theme);
-    }
-
-    function resolveDarkMode(): DarkMode | undefined {
-      return props.darkMode ?? contextDarkMode?.value;
-    }
-
-    // Stable per component and read at call time, so a new function never remounts the chart.
-    function onWarn(message: string) {
-      if (props.onWarn) props.onWarn(message);
-      else console.warn(message);
-    }
-
-    let committedSpec = '';
-    let committedRevision: string | number | undefined;
-    let committedSequence: MountOptions['sequence'];
-    function mountChart() {
-      const container = containerRef.value;
-      if (!container) return;
-
-      const options: MountOptions = {
-        theme: resolveTheme(),
-        darkMode: resolveDarkMode(),
-        renderer: props.renderer,
-        sequence: toRaw(props.sequence),
-        get onSequenceDiagnostic() {
-          return props.onSequenceDiagnostic;
-        },
-        onWarn,
-        selectionColor: props.selectionColor,
+    const family = chartFamily(containerRef, {
+      listensForSequence: () => Boolean(props.onSequenceDiagnostic),
+      options: (creation) => ({
         onMarkClick: (event: MarkEvent) => emit('mark-click', event),
         onMarkHover: (event: MarkEvent) => emit('mark-hover', event),
         onMarkFocus: (event: MarkFocusEvent) => emit('mark-focus', event),
@@ -224,51 +189,83 @@ export const Chart = /* @__PURE__ */ defineComponent({
           emit('annotation-click', annotation, event, element),
         onHighlightChange: (values: string[]) => emit('highlight-change', values),
         onReveal: (guess) => emit('reveal', guess),
-        onSelect: (element: ElementRef) => props.onSelect?.(element),
-        onDeselect: (element: ElementRef) => props.onDeselect?.(element),
         onPlacementToolChange: (tool) => emit('placement-tool-change', tool),
+        onSelect: creation.callback('onSelect'),
+        onDeselect: creation.callback('onDeselect'),
+        onEdit: creation.callback('onEdit'),
         interaction: resolveInteractionMode(props),
         ...(props.selectedElement ? { selectedElement: props.selectedElement } : {}),
-        rowHover: props.rowHover,
-        autoResize: props.autoResize,
+      }),
+    });
+
+    const { binding, instance } = useMountBinding(family, {
+      container: containerRef,
+      deep: true,
+      read: () => ({
+        spec: props.spec,
+        appearance: appearance(),
+        structure: {
+          renderer: props.renderer,
+          selectionColor: props.selectionColor,
+          rowHover: props.rowHover,
+          autoResize: props.autoResize,
+          diagnostics: listensForDiagnostics(props),
+        },
         revision: props.revision,
-        onEdit: (tx: EditTransaction) => props.onEdit?.(tx),
-      };
+        // A removed companion is an explicit clear; undefined would only release control.
+        cues: { highlight: props.highlight, sequence: toRaw(props.sequence) ?? null },
+        callbacks: {
+          ...diagnosticCallbacks(props),
+          onSequenceDiagnostic: props.onSequenceDiagnostic,
+          onSelect: props.onSelect,
+          onDeselect: props.onDeselect,
+          onEdit: props.onEdit,
+        },
+      }),
+      afterSync(chart, action) {
+        // An update keeps the reader's selection unless the host controls it.
+        if (chart && action === 'update' && props.selectedElement)
+          chart.select(props.selectedElement, { focus: false });
+        syncReader();
+      },
+      beforeDispose: () => readerBinding.detach(),
+    });
 
-      instance = createChart(container, props.spec, options);
-      committedSpec = JSON.stringify(props.spec);
-      committedRevision = props.revision;
-      committedSequence = options.sequence;
-      syncReader();
-      if (props.highlight !== undefined) {
-        instance.setHighlight(props.highlight ?? null);
-      }
-    }
-
-    function destroyChart() {
-      readerBinding.detach();
-      instance?.destroy();
-      instance = null;
+    function syncReader() {
+      const chart = instance.value;
+      const accepted = binding.accepted;
+      if (containerRef.value && chart && accepted)
+        readerBinding.sync(
+          containerRef.value,
+          chart,
+          accepted.spec,
+          props.reader,
+          props.readerSelection,
+          (state, meta) => emit('reader-change', state, meta),
+        );
     }
 
     // Expose imperative methods for parent ref access
     expose({
       getSelectedElement(): ElementRef | null {
-        return instance?.getSelectedElement() ?? null;
+        return instance.value?.getSelectedElement() ?? null;
       },
       select(elementRef: ElementRef, options?: SelectOptions): void {
-        instance?.select(elementRef, options);
+        instance.value?.select(elementRef, options);
       },
       deselect(): void {
-        instance?.deselect();
+        instance.value?.deselect();
+      },
+      /** Resample publisher CSS without changing explicit appearance. */
+      refreshTheme(): void {
+        instance.value?.refreshTheme();
       },
       get instance() {
-        return instance;
+        return instance.value ?? null;
       },
     });
 
     onMounted(() => {
-      mountChart();
       watch(
         [() => resolveInteractionMode(props), () => Boolean(props.onEdit)],
         ([mode, hasEditListener]) => {
@@ -282,53 +279,11 @@ export const Chart = /* @__PURE__ */ defineComponent({
       );
     });
 
-    onUnmounted(() => {
-      destroyChart();
-    });
-
-    // A structural change mounts the new base and companion together. Otherwise
-    // send both to vanilla as one candidate, including a simultaneous revision.
-    watch(
-      [
-        () => JSON.stringify(props.spec),
-        () => props.revision,
-        () => toRaw(props.sequence),
-        () =>
-          JSON.stringify([props.rowHover, props.autoResize, props.renderer, props.selectionColor]),
-        () => props.spec,
-      ],
-      ([key, revision, sequence, config], [, , , previousConfig]) => {
-        if (!instance) return;
-        if (config !== previousConfig) {
-          destroyChart();
-          mountChart();
-          return;
-        }
-        if (
-          key === committedSpec &&
-          revision === committedRevision &&
-          sequence === committedSequence
-        )
-          return;
-        instance.update(props.spec, {
-          highlight: props.highlight,
-          sequence: sequence ?? (sequence !== committedSequence ? null : undefined),
-          ...(props.selectedElement !== undefined
-            ? { selectedElement: props.selectedElement }
-            : {}),
-          revision,
-        });
-        committedSpec = key;
-        committedRevision = revision;
-        committedSequence = sequence;
-        syncReader();
-      },
-    );
-
     watch(
       () => resolveInteractionMode(props),
       (mode) => {
-        if (instance && instance.getInteraction() !== mode) instance.setInteraction(mode);
+        const chart = instance.value;
+        if (chart && chart.getInteraction() !== mode) chart.setInteraction(mode);
       },
     );
 
@@ -336,31 +291,17 @@ export const Chart = /* @__PURE__ */ defineComponent({
     watch(
       [() => props.selectedElement, () => resolveInteractionMode(props)],
       ([newVal], [oldVal]) => {
-        if (!instance) return;
+        const chart = instance.value;
+        if (!chart) return;
         if (newVal) {
-          instance.select(newVal, { focus: false });
+          chart.select(newVal, { focus: false });
         } else if (oldVal) {
-          instance.deselect();
+          chart.deselect();
         }
       },
     );
 
-    // Watch highlight prop changes
-    watch(
-      () => props.highlight,
-      (newVal) => {
-        if (!instance) return;
-        instance.setHighlight(newVal ?? null);
-      },
-    );
-
     watch([() => props.reader, () => props.readerSelection], () => syncReader(), { deep: false });
-
-    watch(
-      // Structural, so an inline theme object that is re-created each render does not re-apply.
-      [() => JSON.stringify(resolveTheme()), () => resolveDarkMode()],
-      () => instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() }),
-    );
 
     const rootClass = () => {
       const base = 'oc-chart-root';

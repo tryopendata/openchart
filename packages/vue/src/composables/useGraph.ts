@@ -41,6 +41,8 @@ export interface GraphHandle {
   getActiveCategories: () => string[];
   /** Update graph data, encoding, or presentation through the unified update path. */
   update: (spec: GraphSpec) => void;
+  /** Resample publisher CSS without changing explicit appearance. */
+  refreshTheme: () => void;
   /** The underlying GraphInstance from the vanilla adapter. */
   instance: GraphInstance | null;
 }
@@ -86,6 +88,8 @@ export interface UseGraphReturn {
   setActiveCategories: (values: string[]) => void;
   /** Current active category values (empty = all active, no filter). */
   getActiveCategories: () => string[];
+  /** Resample publisher CSS, for changes the graph can't observe, such as a new stylesheet. */
+  refreshTheme: () => void;
 }
 
 /**
@@ -168,8 +172,13 @@ export function useGraph(): UseGraphReturn {
     return graphRef.value?.getActiveCategories() ?? [];
   }
 
+  function refreshTheme() {
+    graphRef.value?.refreshTheme();
+  }
+
   return {
     graphRef,
+    refreshTheme,
     search,
     clearSearch,
     getSearchMatches,
