@@ -506,7 +506,7 @@ describe('createMountBinding with a family switch', () => {
     expect(binding.sync({ spec: table() })).toBe('recreate');
     expect(container.querySelector('.oc-mark-rect')).toBeNull();
     expect(title(container)).toBeUndefined();
-    expect(container.querySelector('table')?.textContent).toContain('Ada');
+    expect(container.querySelector('tbody')?.textContent).toBe('Ada');
   });
 });
 
@@ -529,7 +529,7 @@ describe('createMountBinding with a table', () => {
     body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     const focused = () => container.querySelector('.oc-table-cell-focus')?.textContent;
     const before = focused();
-    expect(before).toBeTruthy();
+    expect(before).toBe('Grace');
     expect(binding.sync({ spec: people('People') })).toBe('keep');
     expect(focused()).toBe(before);
     expect(binding.sync({ spec: people('People'), appearance: { darkMode: 'force' } })).toBe(
@@ -540,7 +540,7 @@ describe('createMountBinding with a table', () => {
     expect(binding.sync({ spec: people('Pioneers'), appearance: { darkMode: 'force' } })).toBe(
       'update',
     );
-    expect(container.textContent).toContain('Pioneers');
+    expect(container.querySelector('.oc-table-title')?.textContent).toBe('Pioneers');
     expect(focused()).toBe(before);
   });
 });

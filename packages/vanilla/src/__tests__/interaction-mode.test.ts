@@ -41,6 +41,11 @@ describe('interaction mode', () => {
     vi.restoreAllMocks();
   });
 
+  const focusedMarks = () =>
+    [...container.querySelectorAll('.oc-mark-focused')].map((el) =>
+      el.getAttribute('data-mark-id'),
+    );
+
   function mount(spec: ChartSpec, options: MountOptions) {
     const chart = createChart(container, spec, { autoResize: false, ...options });
     const svg = container.querySelector('svg') as SVGSVGElement;
@@ -98,8 +103,9 @@ describe('interaction mode', () => {
 
     it('is the inferred mode without callbacks and keeps reader keyboard nav', () => {
       const { chart, svg } = mount(barSpec, {});
+      expect(chart.getInteraction()).toBe('read');
       key(svg, 'ArrowRight');
-      expect(container.querySelector('.oc-mark-focused')).not.toBeNull();
+      expect(focusedMarks()).toEqual(['rect-0']);
       chart.destroy();
     });
 
@@ -132,14 +138,16 @@ describe('interaction mode', () => {
       const { chart, svg, annotation } = mount(textAnnotatedSpec, { onSelect, ...extra });
       const onEdit = extra.onEdit as ReturnType<typeof vi.fn> | undefined;
 
+      expect(chart.getInteraction()).toBe('select');
       annotation().dispatchEvent(createMouseEvent('click', 100, 100));
-      expect(onSelect).toHaveBeenCalledTimes(1);
-      expect(chart.getSelectedElement()).toMatchObject({ type: 'annotation', index: 0 });
+      const ref = { type: 'annotation', index: 0, path: '/annotations/0' };
+      expect(onSelect.mock.calls).toEqual([[ref]]);
+      expect(chart.getSelectedElement()).toEqual(ref);
 
       // Arrows still move the reader's data-point focus; nothing is nudged.
       const before = chart.layout.annotations[0].label!.x;
       key(svg, 'ArrowRight');
-      expect(container.querySelector('.oc-mark-focused')).not.toBeNull();
+      expect(focusedMarks()).toEqual(['rect-0']);
       key(svg, 'Escape');
       expect(chart.layout.annotations[0].label!.x).toBe(before);
 
