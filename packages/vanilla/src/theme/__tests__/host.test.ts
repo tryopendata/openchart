@@ -8,7 +8,7 @@
  */
 
 import { Window } from 'happy-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatConcreteColor, parseComputedColor } from '../css/color';
 import { readHostTheme } from '../host';
 
@@ -184,6 +184,19 @@ describe('readHostTheme values', () => {
     expect(host.outerHTML).toBe(markup);
   });
 
+  it('measures every declared role in one probe insertion', () => {
+    const host = publisherHost(`
+      .publisher { --oc-text: #163848; --oc-title-size: 2rem; --oc-gridline: #d9dfe2; }
+    `);
+    const observer = new MutationObserver(() => {});
+    observer.observe(host, { childList: true });
+    expect(Object.keys(readHostTheme(host).hostTheme)).toHaveLength(3);
+    const records = observer.takeRecords();
+    observer.disconnect();
+    expect(records.flatMap((record) => [...record.addedNodes])).toHaveLength(1);
+    expect(records.flatMap((record) => [...record.removedNodes])).toHaveLength(1);
+  });
+
   it('reads no roles from a detached host', () => {
     const host = document.createElement('div');
     host.style.setProperty('--oc-title-size', '30px');
@@ -202,6 +215,25 @@ describe('readHostTheme in another document', () => {
       darkMode: true,
       issues: [],
     });
+  });
+
+  // happy-dom resolves an element's styles from its own document whichever window
+  // is asked, so only the call itself shows which window answered.
+  it('never asks the global window to compute styles for a host it does not own', () => {
+    const doc = otherWindow('dark');
+    const host = publisherHost('.publisher { --oc-text: #f4f4ef; --oc-title-size: 22px; }', doc);
+    const global = vi.spyOn(window, 'getComputedStyle');
+    const owner = vi.spyOn(doc.defaultView!, 'getComputedStyle');
+    cleanups.push(() => {
+      global.mockRestore();
+      owner.mockRestore();
+    });
+    expect(readHostTheme(host, 'auto').hostTheme).toEqual({
+      '--oc-title-size': 22,
+      '--oc-text': '#f4f4ef',
+    });
+    expect(global).not.toHaveBeenCalled();
+    expect(owner).toHaveBeenCalled();
   });
 
   it('follows a light OS preference in the owning window', () => {

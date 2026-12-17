@@ -1,141 +1,44 @@
-import { readFileSync } from 'node:fs';
-import { createRequire, registerHooks } from 'node:module';
-import { resolve } from 'node:path';
 import type { RaceSpec } from '@opendata-ai/openchart-core';
 import { layoutRace, prepareRace, raceGeometryAt } from '@opendata-ai/openchart-engine';
-import type { GifencEncoder } from 'gifenc';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import * as svgExport from '../../export';
-import { exportGIF, type GIFExportOptions } from '../../export-gif';
+import type { GIFExportOptions } from '../../export-gif';
 import type { encodeSVGFrames } from '../../gif-frame-encoder';
 import { createRace, type RaceInstance } from '../../race-mount';
 import { injectThemeStyleBlock } from '../../theme-style-block';
 import { RACE_RENDERERS } from '../renderers';
+import {
+  applyPalette,
+  backgrounds,
+  cssRules,
+  encoder,
+  frameDelays,
+  frames,
+  host,
+  mount,
+  options,
+  quantize,
+  raceRules,
+  spec,
+  tokenRules,
+  useRaceExport,
+} from './race-export.test-support';
+import { drawnStandings } from './race-standings.test-support';
 
-const { encoder, quantize, applyPalette } = vi.hoisted(() => ({
-  encoder: {
-    writeFrame: vi.fn<GifencEncoder['writeFrame']>(),
-    finish: vi.fn(),
-    bytes: vi.fn<GifencEncoder['bytes']>(() => new Uint8Array([71, 73, 70, 56, 57, 97])),
-    bytesView: vi.fn<GifencEncoder['bytesView']>(() => new Uint8Array([71, 73, 70, 56, 57, 97])),
-  },
-  quantize: vi.fn(() => [
-    [0, 0, 0],
-    [255, 255, 255],
-  ]),
-  applyPalette: vi.fn<typeof import('gifenc').applyPalette>(() => new Uint8Array(4)),
-}));
-
-vi.mock('gifenc', () => ({ GIFEncoder: () => encoder, quantize, applyPalette }));
-
-const options = { width: 360, height: 276 };
-const raceCSS = readFileSync(
-  resolve(import.meta.dirname, '../../../../core/src/styles/race.css'),
-  'utf8',
-);
-// happy-dom does not parse @layer blocks. Feed its CSSOM the actual rules within the layer.
-const tokenCSS = readFileSync(
-  resolve(import.meta.dirname, '../../../../core/src/styles/tokens.css'),
-  'utf8',
-);
-const tokenRules = tokenCSS.slice(tokenCSS.indexOf('{') + 1, tokenCSS.lastIndexOf('}'));
-const raceRules = raceCSS.slice(raceCSS.indexOf('{') + 1, raceCSS.lastIndexOf('}'));
-const spec: RaceSpec = {
-  type: 'race',
-  mark: 'bar',
-  width: options.width,
-  height: options.height + 44,
-  data: [
-    { name: 'A', year: 2022, value: 40 },
-    { name: 'B', year: 2022, value: 10 },
-    { name: 'A', year: 2023, value: 50 },
-    { name: 'B', year: 2023, value: 90 },
-    { name: 'A', year: 2024, value: 80 },
-    { name: 'B', year: 2024, value: 100 },
-  ],
-  encoding: { time: { field: 'year' }, key: { field: 'name' }, value: { field: 'value' } },
-  chrome: { title: 'Annual standings' },
-  race: { top: 2, step: 500, autoplay: false, holdEnd: 250, swap: 0 },
-};
-
-let host: HTMLDivElement;
-let race: RaceInstance | undefined;
-let frames: SVGSVGElement[];
-let backgrounds: CanvasRenderingContext2D['fillStyle'][];
-
-function mount(candidate = spec) {
-  race = createRace(host, candidate, { autoResize: false });
-  return race;
-}
-
-function canvasFrame(
-  document: Document,
-  prepare?: Parameters<typeof svgExport.rasterizeSVGToCanvas>[4],
-  pixels = new Uint8ClampedArray(16),
-  width = 2,
-  height = 2,
-) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  // Supply the pixel readback and background painter that happy-dom lacks.
-  const painter = {
-    fillStyle: '',
-    fillRect() {},
-    getImageData: () => ({ data: pixels }),
+vi.mock('gifenc', async () => {
+  const fake = await import('./race-export.test-support');
+  return {
+    GIFEncoder: () => fake.encoder,
+    quantize: fake.quantize,
+    applyPalette: fake.applyPalette,
   };
-  Object.defineProperty(canvas, 'getContext', { value: () => painter });
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Expected a test canvas context');
-  if (prepare) {
-    prepare(ctx, canvas);
-    backgrounds.push(ctx.fillStyle);
-  }
-  return canvas;
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  frames = [];
-  backgrounds = [];
-  host = document.createElement('div');
-  document.body.append(host);
-  vi.spyOn(svgExport, 'rasterizeSVGToCanvas').mockImplementation(
-    async (svg, _w, _h, _dpi, prepare) => {
-      // Parse the serialized SVG at the raster boundary, before any canvas work.
-      const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
-      const frame = parsed.querySelector('svg');
-      if (!frame) throw new Error('Expected an SVG frame');
-      if (_h === 1 && _dpi === 1) {
-        const pixels = Array.from(frame.querySelectorAll('rect[fill]')).flatMap((swatch) => {
-          const fill = swatch.getAttribute('fill') ?? '';
-          const channels = fill.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i)?.slice(1);
-          return channels ? [...channels.map((channel) => parseInt(channel, 16)), 255] : [];
-        });
-        return canvasFrame(document, undefined, Uint8ClampedArray.from(pixels));
-      }
-      frames.push(frame);
-      return canvasFrame(document, prepare);
-    },
-  );
 });
 
-afterEach(() => {
+let race: RaceInstance | undefined;
+useRaceExport(() => {
   race?.destroy();
   race = undefined;
-  host.remove();
-  vi.restoreAllMocks();
 });
-
-function frameDelays() {
-  return encoder.writeFrame.mock.calls.map(([, , , frame]) => frame?.delay);
-}
-
-function cssRules(css: string): CSSStyleRule[] {
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(css);
-  return Array.from(sheet.cssRules).filter((rule) => rule instanceof CSSStyleRule);
-}
 
 /** A rasterized frame as a detached viewer computes it: its own markup and styles alone. */
 function detachedView(frame: SVGSVGElement) {
@@ -153,17 +56,6 @@ function detachedView(frame: SVGSVGElement) {
       return win.getComputedStyle(element).getPropertyValue(property);
     },
   };
-}
-
-function pauseNextRaster() {
-  const { promise: started, resolve: start } = Promise.withResolvers<void>();
-  const { promise: paused, resolve: release } = Promise.withResolvers<void>();
-  vi.mocked(svgExport.rasterizeSVGToCanvas).mockImplementationOnce(async () => {
-    start();
-    await paused;
-    return canvasFrame(document);
-  });
-  return { started, release };
 }
 
 describe('race GIF export', () => {
@@ -362,6 +254,7 @@ describe('race GIF export', () => {
       Pick<GIFExportOptions, 'dpi' | 'loop' | 'backgroundColor' | 'theme'> | undefined
     >();
   });
+
   it('plays the resolved step duration at 25 fps and holds the final frame for 1.5 seconds', async () => {
     const gif = await mount().export('gif');
     expect(gif.type).toBe('image/gif');
@@ -464,7 +357,9 @@ describe('race GIF export', () => {
     const lastMovingBar = frames.at(-2)?.querySelector('[data-key="A"] rect');
     const expectedWidth = geometry.rows.find((row) => row.key === 'A')?.bar.width;
     expect(Number(lastMovingBar?.getAttribute('width'))).toBeCloseTo(expectedWidth ?? NaN, 2);
-  }, 20_000); // Draws 1200 frames; the default 5s budget fails under full-suite load.
+  }, 20_000);
+
+  // Draws 1200 frames; the default 5s budget fails under full-suite load.
 
   it.each([
     [false, -1],
@@ -530,6 +425,15 @@ describe('race GIF export', () => {
         }
       }
     }
+    // The engine geometry above is the parity oracle; the standings come from the data itself.
+    expect(drawnStandings(frames[1])).toEqual([
+      ['A', '40'],
+      ['B', '10'],
+    ]);
+    expect(drawnStandings(frames[5])).toEqual([
+      ['B', '100'],
+      ['A', '80'],
+    ]);
   });
 
   it('embeds the mounted period label font in every rasterized frame', async () => {
@@ -637,255 +541,5 @@ describe('race GIF export', () => {
     );
     expect(frames).toHaveLength(0);
     expect(encoder.writeFrame).not.toHaveBeenCalled();
-  });
-
-  it('reports how to install the missing optional GIF dependency', async () => {
-    vi.doUnmock('gifenc');
-    const hook = registerHooks({
-      resolve(specifier, context, next) {
-        if (specifier === 'gifenc' || specifier.includes('/node_modules/gifenc/')) {
-          throw Object.assign(new Error('Cannot find package gifenc'), {
-            code: 'ERR_MODULE_NOT_FOUND',
-          });
-        }
-        return next(specifier, context);
-      },
-    });
-    try {
-      await expect(mount().export('gif')).rejects.toThrow(
-        "GIF export requires the optional 'gifenc' peer dependency. Install it: npm install gifenc",
-      );
-      expect(frames).toHaveLength(0);
-    } finally {
-      hook.deregister();
-      vi.doMock('gifenc', () => ({ GIFEncoder: () => encoder, quantize, applyPalette }));
-    }
-  });
-
-  it('writes offset delta rectangles and gives unchanged pixels a transparent index', async () => {
-    // The missing-peer test exercises and caches a failed ESM import. Use the
-    // published CommonJS entry to verify the actual bytes independently of it.
-    const { GIFEncoder }: typeof import('gifenc') = createRequire(import.meta.url)('gifenc');
-    const real = GIFEncoder();
-    const offsets: number[] = [];
-    encoder.writeFrame.mockImplementation((...args) => {
-      offsets.push(real.bytesView().length);
-      real.writeFrame(...args);
-    });
-    encoder.bytesView.mockImplementation(real.bytesView);
-    encoder.bytes.mockImplementation(real.bytes);
-    encoder.finish.mockImplementation(real.finish);
-    const first = new Uint8Array(16);
-    const next = first.slice();
-    next[5] = 1;
-    next[15] = 1;
-    applyPalette.mockReturnValueOnce(first).mockReturnValueOnce(next).mockReturnValueOnce(next);
-    const rasterize = vi.mocked(svgExport.rasterizeSVGToCanvas);
-    const rasterizeSVG = rasterize.getMockImplementation();
-    rasterize.mockImplementation(async (...args) => {
-      if (args[2] === 1 && rasterizeSVG) return rasterizeSVG(...args);
-      return canvasFrame(document, args[4], new Uint8ClampedArray(64), 4, 4);
-    });
-    try {
-      const bytes = new DataView(await (await mount().export('gif', { fps: 2 })).arrayBuffer());
-      const [, diff, still] = encoder.writeFrame.mock.calls;
-      const key = diff[3]?.transparentIndex;
-      if (key === undefined) throw new Error('Expected a transparent delta frame');
-      expect(diff.slice(0, 3)).toEqual([
-        new Uint8Array([1, key, key, key, key, key, key, key, 1]),
-        3,
-        3,
-      ]);
-      expect(diff[3]).toMatchObject({ transparent: true, dispose: 1 });
-      expect(bytes.getUint8(offsets[1] + 8)).toBe(0x2c);
-      expect(bytes.getUint16(offsets[1] + 9, true)).toBe(1);
-      expect(bytes.getUint16(offsets[1] + 11, true)).toBe(1);
-      expect(still.slice(0, 3)).toEqual([new Uint8Array([key]), 1, 1]);
-      expect(still[3]).toMatchObject({ delay: 1500, transparent: true, dispose: 1 });
-    } finally {
-      encoder.writeFrame.mockReset();
-      encoder.bytesView.mockReset();
-      encoder.bytes.mockReset();
-      encoder.finish.mockReset();
-    }
-  });
-
-  it('keeps an existing chart encoder initialization failure distinct from a missing peer', async () => {
-    const failure = new Error('Module evaluation failed', {
-      cause: new Error('Failed to fetch resources'),
-    });
-    vi.doMock('gifenc', () => {
-      throw failure.cause;
-    });
-    try {
-      mount();
-      const svg = host.querySelector('svg');
-      if (!svg) throw new Error('Expected the chart SVG');
-      await expect(exportGIF(svg, undefined)).rejects.toThrow(
-        'GIF export failed to load the gifenc encoder',
-      );
-      expect(frames).toHaveLength(0);
-    } finally {
-      vi.doMock('gifenc', () => ({ GIFEncoder: () => encoder, quantize, applyPalette }));
-    }
-  });
-
-  it('leaves the paused playhead, speed, focus and mounted DOM intact', async () => {
-    const instance = mount();
-    instance.seek(1.25);
-    instance.setSpeed(2);
-    const scrubber = host.querySelector('input');
-    scrubber?.focus();
-    const state = instance.getState();
-    const markup = host.innerHTML;
-    const records: MutationRecord[] = [];
-    const mutations = new MutationObserver((changes) => records.push(...changes));
-    mutations.observe(host, {
-      attributes: true,
-      childList: true,
-      characterData: true,
-      subtree: true,
-    });
-    try {
-      await instance.export('gif', { fps: 2 });
-      expect(instance.getState()).toEqual(state);
-      expect(host.innerHTML).toBe(markup);
-      expect(document.activeElement).toBe(scrubber);
-      expect([...records, ...mutations.takeRecords()]).toHaveLength(0);
-    } finally {
-      mutations.disconnect();
-    }
-  });
-
-  it('keeps playing while the detached frame rasterizes', async () => {
-    const instance = mount({ ...spec, race: { ...spec.race, step: 5000 } });
-    const { promise: started, resolve: rasterStarted } = Promise.withResolvers<void>();
-    const { promise: pausedRaster, resolve: releaseRaster } = Promise.withResolvers<void>();
-    vi.mocked(svgExport.rasterizeSVGToCanvas).mockImplementationOnce(async () => {
-      rasterStarted();
-      await pausedRaster;
-      return canvasFrame(document);
-    });
-    const liveSVG = host.querySelector('svg.oc-race');
-    instance.seek(0.5);
-    instance.play();
-    const before = instance.getState();
-    const markup = liveSVG?.outerHTML;
-    const exporting = instance.export('gif', { fps: 0.2 });
-    try {
-      expect(instance.getState()).toEqual(before);
-      expect(liveSVG?.outerHTML).toBe(markup);
-      await Promise.race([started, exporting]);
-      const start = instance.getState().t;
-      expect(start).toBeGreaterThanOrEqual(before.t);
-      await vi.waitFor(() => expect(instance.getState().t).toBeGreaterThan(start));
-      expect(instance.getState().playing).toBe(true);
-      expect(host.querySelector('svg.oc-race')).toBe(liveSVG);
-    } finally {
-      releaseRaster();
-      await exporting;
-    }
-    expect(instance.getState().playing).toBe(true);
-    expect(frames[0].querySelector('.oc-race-period')?.textContent).toBe('2022');
-  });
-
-  it('resolves concurrent exports independently without touching the live DOM', async () => {
-    vi.doMock('gifenc', () => ({
-      GIFEncoder() {
-        const delays: number[] = [];
-        return {
-          ...encoder,
-          writeFrame(
-            _pixels: Uint8Array,
-            _width: number,
-            _height: number,
-            frame?: { delay?: number },
-          ) {
-            delays.push(frame?.delay ?? 0);
-          },
-          bytesView: () => new TextEncoder().encode(delays.join(',')),
-        };
-      },
-      quantize,
-      applyPalette,
-    }));
-    const instance = mount();
-    instance.seek(1);
-    const state = instance.getState();
-    const live = host.innerHTML;
-    const firstRaster = pauseNextRaster();
-    const first = instance.export('gif', { fps: 2 });
-    await Promise.race([firstRaster.started, first]);
-    const secondRaster = pauseNextRaster();
-    const second = instance.export('gif', { fps: 5 });
-    try {
-      await Promise.race([secondRaster.started, second]);
-      secondRaster.release();
-      expect(await (await second).text()).toBe('200,200,200,200,200,1500');
-      firstRaster.release();
-      expect(await (await first).text()).toBe('500,500,1500');
-      expect(instance.getState()).toEqual(state);
-      expect(host.innerHTML).toBe(live);
-    } finally {
-      firstRaster.release();
-      secondRaster.release();
-      await Promise.allSettled([first, second]);
-      vi.doMock('gifenc', () => ({ GIFEncoder: () => encoder, quantize, applyPalette }));
-    }
-  });
-
-  it('finishes from the original snapshot after an update during rasterization', async () => {
-    const instance = mount();
-    const raster = pauseNextRaster();
-    const exporting = instance.export('gif', { fps: 2 });
-    try {
-      await Promise.race([raster.started, exporting]);
-      instance.update({ ...spec, mark: 'line', chrome: { title: 'Updated' } });
-      expect(host.querySelector('.oc-race-line')).toBeTruthy();
-      expect(host.querySelector('.oc-title')?.textContent).toBe('Updated');
-      raster.release();
-      expect((await exporting).type).toBe('image/gif');
-      expect(frames.map((frame) => frame.querySelector('.oc-race-period')?.textContent)).toEqual([
-        '2022',
-        '2023',
-        '2024',
-      ]);
-      expect(frames.map((frame) => frame.querySelector('.oc-title')?.textContent)).toEqual(
-        Array(3).fill('Annual standings'),
-      );
-      expect(host.querySelector('.oc-race-line')).toBeTruthy();
-      expect(host.querySelector('.oc-race-period')).toBeNull();
-    } finally {
-      raster.release();
-      await Promise.allSettled([exporting]);
-    }
-  });
-
-  it('rejects both in-flight exports when destroyed and stops encoding', async () => {
-    const instance = mount();
-    const firstRaster = pauseNextRaster();
-    const first = instance.export('gif', { fps: 2 });
-    await Promise.race([firstRaster.started, first]);
-    const secondRaster = pauseNextRaster();
-    const second = instance.export('gif', { fps: 5 });
-    const pending = Promise.allSettled([first, second]);
-    try {
-      await Promise.race([secondRaster.started, second]);
-      instance.destroy();
-      expect(await pending).toEqual(
-        Array(2).fill({
-          status: 'rejected',
-          reason: new Error('Race was destroyed during GIF export'),
-        }),
-      );
-      expect(host.children).toHaveLength(0);
-    } finally {
-      firstRaster.release();
-      secondRaster.release();
-      // Let the in-flight raster unwound by abort finish its promise continuations.
-      await new Promise<void>((resolve) => setImmediate(resolve));
-    }
-    expect(encoder.writeFrame).not.toHaveBeenCalled();
-    expect(frames).toHaveLength(0);
   });
 });
