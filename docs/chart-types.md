@@ -705,17 +705,18 @@ const spec = {
 
 ### Tick mark
 
-Strip/rug plots showing distribution of individual observations along an axis.
+Strip/rug plots showing distribution of individual observations along an axis. A tick mark needs both axes: put the value on one and a category on the other, one strip per category.
 
 ```ts
 const spec = {
   mark: "tick",
   data: [
-    { score: 72 }, { score: 85 }, { score: 91 },
-    { score: 68 }, { score: 79 }, { score: 88 },
+    { score: 72, section: "A" }, { score: 85, section: "A" }, { score: 91, section: "A" },
+    { score: 68, section: "B" }, { score: 79, section: "B" }, { score: 88, section: "B" },
   ],
   encoding: {
     x: { field: "score", type: "quantitative" },
+    y: { field: "section", type: "nominal" },
   },
 };
 ```

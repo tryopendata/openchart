@@ -13,7 +13,7 @@ Labels name a few places and leave the rest to the colors. When the reader needs
 
 ## Region names
 
-Add a `text` channel to the map's `encoding`. The label comes from the field in the region's data row, or, when the row has no such field, from the topology property of the same name. The us-atlas states carry a `name` property, so `text: { field: "name" }` labels every state. When labels collide, the ones with a higher `textPriority` value place first; here that is the unemployment rate.
+Add a `text` channel to the map's `encoding`. The label comes from the field in the region's data row, or, when the row has no such field, from the topology property of the same name. The us-atlas states carry a `name` property, so `text: { field: "name", type: "nominal" }` labels every state. When labels collide, the ones with a higher `textPriority` value place first; here that is the unemployment rate.
 
 <Demo id="maps/labels-features" />
 

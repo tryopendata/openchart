@@ -233,9 +233,10 @@ const spec = {
     subtitle: "500 papers, colored by department",
     source: "Source: University records",
   },
-  darkMode: "auto",
 };
 ```
+
+Dark mode is a mount option, as it is for charts: `createGraph(container, spec, { darkMode: "auto" })`, or the `darkMode` prop on the framework components.
 
 ---
 

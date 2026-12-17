@@ -226,7 +226,7 @@ const spec = {
     y: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP Growth (%)" },
+      axis: { title: "GDP Growth (%)" },
     },
     color: { field: "country", type: "nominal" },
   },
@@ -238,7 +238,7 @@ const spec = {
 };
 ```
 
-The `axis.label` property on an encoding channel customizes the axis title. Without it, the field name is used.
+The `axis.title` property on an encoding channel customizes the axis title. Without it, the field name is used.
 
 ## Annotations
 
@@ -260,7 +260,7 @@ const spec = {
     y: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP Growth (%)" },
+      axis: { title: "GDP Growth (%)" },
     },
     color: { field: "country", type: "nominal" },
   },

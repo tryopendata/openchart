@@ -21,7 +21,7 @@ const spec = {
     // ...
   ],
   encoding: {
-    key: { field: "state" },
+    key: { field: "state", type: "nominal" },
     color: { field: "rate", type: "quantitative" },
   },
   chrome: { title: "Unemployment rate by state" },
