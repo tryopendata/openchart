@@ -21,7 +21,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { consumerMap } from '../check-library-bundle.mjs';
+import { consumerMap, lazyImportsExternal } from '../check-library-bundle.mjs';
 import { STATIC_PNG_PEERS } from '../static-png-peers.mjs';
 
 const require = createRequire(import.meta.resolve('tsup'));
@@ -36,9 +36,10 @@ const TIMING = `${MOTION}choreography.ts`;
 const DESCRIPTION = 'Live-tile pulse';
 
 /** Bundle a consumer from the built packages and list the sources that emitted code. */
-async function bundleConsumer(contents) {
+async function bundleConsumer(contents, plugins = []) {
   const { outputFiles } = await build({
     ...consumerMap,
+    plugins,
     stdin: { contents, resolveDir: resolve('packages/vanilla') },
     bundle: true,
     format: 'esm',
@@ -81,6 +82,21 @@ for (const [label, contents] of ordinary) {
     assert.ok(sources.has(TIMING) && sources.has(SETTLE), `${label} should carry entrance timing`);
     assert.equal(sources.has(FRAMES), false, `${label} retained ${FRAMES}`);
     assert.equal(code.includes(DESCRIPTION), false, `${label} retained keyframe descriptions`);
+  });
+}
+
+// These mounts offer GIF on demand. Measure the initial import with the release
+// size check's lazy boundary, then verify the encoder separately below.
+for (const name of ['createChart', 'createTileMap']) {
+  test(`${name} only needs keyframes when GIF export loads`, async () => {
+    const entry = `export { ${name} } from '@opendata-ai/openchart-vanilla';`;
+    const initial = await bundleConsumer(entry, [lazyImportsExternal]);
+    assert.ok(initial.sources.has(TIMING) && initial.sources.has(SETTLE));
+    assert.equal(initial.sources.has(FRAMES), false);
+    assert.equal(initial.code.includes(DESCRIPTION), false);
+    const withGif = await bundleConsumer(entry);
+    assert.ok(withGif.sources.has(FRAMES));
+    assert.ok(withGif.code.includes(DESCRIPTION));
   });
 }
 

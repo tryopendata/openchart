@@ -23,7 +23,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { checkSequenceBundle, consumerMap } from './check-library-bundle.mjs';
+import { checkSequenceBundle, consumerMap, lazyImportsExternal } from './check-library-bundle.mjs';
 import { forbidStaticPNGPeers, STATIC_PNG_PEERS } from './static-png-peers.mjs';
 
 const require = createRequire(import.meta.resolve('tsup'));
@@ -197,19 +197,6 @@ function forceSideEffects(pkg) {
     },
   };
 }
-
-/**
- * Leave dynamic `import()` targets out of the bundle. They load on demand
- * (GIF export), so they are not part of what an entry costs up front.
- */
-const lazyImportsExternal = {
-  name: 'lazy-imports-external',
-  setup(b) {
-    b.onResolve({ filter: /.*/ }, (args) =>
-      args.kind === 'dynamic-import' ? { path: args.path, external: true } : undefined,
-    );
-  },
-};
 
 const BUNDLE = {
   bundle: true,
