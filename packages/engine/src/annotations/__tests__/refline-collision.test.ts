@@ -2,9 +2,8 @@
  * Refline labels are collision citizens: they get measured bounds, they move off
  * marks, and later text annotations route around them.
  *
- * Geometry here is font-size- and width-dependent, so the placement cases sweep
- * the two axis-tick sizes the repo cares about (11 default, 14 deployed) and the
- * three canonical widths (blog mobile, small phone, desktop).
+ * Sweep the migrated v8 label size (11px), current default (12px) and larger
+ * labels (14px) at each of the three layout widths.
  */
 
 import type { Annotation, ChartSpec, LayoutStrategy, Rect } from '@opendata-ai/openchart-core';
@@ -26,7 +25,7 @@ const strategy: LayoutStrategy = {
 };
 
 const WIDTHS = [330, 360, 680];
-const FONT_SIZES = [12, 14];
+const FONT_SIZES = [11, 12, 14];
 
 function makeSpec(annotations: Annotation[]): NormalizedChartSpec {
   return {
