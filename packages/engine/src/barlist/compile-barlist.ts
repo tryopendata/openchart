@@ -28,10 +28,11 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { computeChrome, estimateTextWidth, formatRawNumber } from '@opendata-ai/openchart-core';
 import { descriptionForRows, identityForRows } from '../charts/_shared/mark-metadata';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
 import { dedupeKeys, serializeKeyValue } from '../compiler/keys';
-import { compileKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeBarListSpec } from '../compiler/normalize';
 import { validateBarListSpec } from '../compiler/validation/barlist';
 import { finiteNumber } from '../data/finite-number';
@@ -88,14 +89,19 @@ export function compileSizedBarList(
 
 function compileBarListLayout(
   spec: unknown,
-  options: CompileOptions,
+  optionsInput: CompileOptions,
   exportHeight?: number | 'auto',
 ): BarListLayout {
   // The authored spec is checked before deprecated top-level sugar
   // (valueFormat -> encoding.value.format) expands, then validated and normalized.
+  // Authored paint resolves between the check and the rewrite.
   const sugarWarnings: string[] = [];
-  const { spec: barlistSpec, warnings } = compileKind(spec, BARLIST_KIND, WRONG_TYPE, (authored) =>
-    expandTypedSpecSugar(authored, sugarWarnings),
+  assertAuthoredKind(spec, BARLIST_KIND, WRONG_TYPE);
+  const painted = resolveHeadlessPaint(spec, optionsInput);
+  const { options } = painted;
+  const { spec: barlistSpec, warnings } = normalizeCheckedKind(
+    expandTypedSpecSugar(painted.spec, sugarWarnings),
+    BARLIST_KIND,
   );
   emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
 

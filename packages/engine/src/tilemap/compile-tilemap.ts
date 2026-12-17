@@ -1,3 +1,4 @@
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { resolveThemeScheme } from '../compile/theme-scheme';
 import { resolveCompileTheme } from '../compile/theme-sources';
 import { checkTileMap } from '../compiler/authored';
@@ -184,11 +185,10 @@ export function compileTileMap(spec: unknown, options: CompileOptions): TileMapL
  * @throws Error if spec is invalid or not a tilemap type.
  */
 export function compileTileMapFrame(
-  spec: unknown,
+  authored: unknown,
   optionsInput: CompileOptions,
   scope?: TileMapPlaybackScope,
 ): TileMapLayout {
-  const options = applySpecSize(spec, optionsInput);
   // 1. Check authored input against the tile map grammar before deprecated top-level sugar
   // (valueFormat -> encoding.value.format) expands. A playback frame (`scope` set) is
   // derived from a spec its run already checked, so it skips that pass. Then validate and
@@ -196,8 +196,15 @@ export function compileTileMapFrame(
   // N of M rows have valid US state codes", mixed-type coercion) the same way the chart
   // path does; without this the primary "your data did not map" diagnostic is computed
   // and then dropped.
-  if (scope) assertKindType(spec, TILE_MAP_KIND.type, TILE_MAP_WRONG_TYPE);
-  else assertAuthoredKind(spec, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE);
+  // Authored paint resolves once, after the check; a playback frame derives from a run that
+  // resolved it.
+  if (scope) assertKindType(authored, TILE_MAP_KIND.type, TILE_MAP_WRONG_TYPE);
+  else assertAuthoredKind(authored, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE);
+  const painted = scope
+    ? { spec: authored, options: optionsInput }
+    : resolveHeadlessPaint(authored, optionsInput);
+  const { spec } = painted;
+  const options = applySpecSize(spec, painted.options);
   const sugarWarnings: string[] = [];
   const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
   const { spec: tilemapSpec, warnings } = normalizeCheckedKind(expandedSpec, TILE_MAP_KIND);

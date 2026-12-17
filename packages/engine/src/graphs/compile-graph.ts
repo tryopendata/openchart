@@ -1,3 +1,4 @@
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { resolveCompileTheme } from '../compile/theme-sources';
 import { checkGraph } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
@@ -29,7 +30,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { computeChrome, defaultNumberFormatter } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings } from '../compile/spec-sugar';
-import { compileKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeGraphSpec } from '../compiler/normalize';
 import type { NormalizedGraphSpec } from '../compiler/types';
 import { validateGraphSpec } from '../compiler/validation/graph';
@@ -330,13 +331,17 @@ export const GRAPH_KIND = {
  * @returns GraphCompilation with resolved visual properties.
  * @throws Error if spec is invalid or not a graph type.
  */
-export function compileGraph(spec: unknown, options: CompileOptions): GraphCompilation {
-  // 1. Validate + normalize
-  const { spec: graphSpec, warnings } = compileKind(
+export function compileGraph(spec: unknown, optionsInput: CompileOptions): GraphCompilation {
+  // 1. Validate, resolve authored paint, normalize. Both renderers paint on canvas, so no
+  // color can stay a CSS reference.
+  assertAuthoredKind(
     spec,
     GRAPH_KIND,
     'compileGraph received a non-graph spec. Use compileChart or compileTable instead.',
   );
+  const painted = resolveHeadlessPaint(spec, optionsInput, { canvas: true });
+  const { options } = painted;
+  const { spec: graphSpec, warnings } = normalizeCheckedKind(painted.spec, GRAPH_KIND);
   emitSpecWarnings(
     [
       ...warnings,

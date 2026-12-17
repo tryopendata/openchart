@@ -4,6 +4,7 @@
  * the context frames and tooltips read back (see map-geo-frames.ts and map-geo-tooltips.ts).
  */
 import type {
+  CompileOptions,
   DataRow,
   EncodingChannel,
   GeoMapLayout,
@@ -123,8 +124,12 @@ function pivotGeoPoints(
  * @throws {PlaybackDataError} DUPLICATE_KEY_PERIOD when two rows share a key and period.
  * @throws {Error} When neither layer has a time channel; callers check first.
  */
-export function planGeoPlayback(spec: unknown, warn: (message: string) => void): GeoPlan {
-  const prepared = prepareMapSpec(spec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
+export function planGeoPlayback(
+  spec: unknown,
+  warn: (message: string) => void,
+  options: CompileOptions,
+): GeoPlan {
+  const prepared = prepareMapSpec(spec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE, options);
   const { encoding, data, points } = prepared.normalized;
   const gaps = prepared.block?.gaps ?? 'interpolate';
   const featureTime = encoding.time && seriesTime(encoding.time);

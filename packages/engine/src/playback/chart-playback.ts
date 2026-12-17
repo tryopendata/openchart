@@ -10,6 +10,7 @@ import type {
   Mark,
 } from '@opendata-ai/openchart-core';
 import { createFrameDrawer, createFrameMarks } from '../charts/scatter/playback-frames';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { prepareCheckedChart } from '../compile/prepare';
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { reportThemeSources } from '../compile/theme-sources';
@@ -143,7 +144,10 @@ export function compileChartPlayback(spec: ChartSpec, options: CompileOptions): 
     );
   return reportThemeSources(
     options,
-    (checked) => compilePaintedChartPlayback(spec, checked).playback,
+    (checked) => {
+      const painted = resolveHeadlessPaint(spec, checked, { rampsByDefault: true });
+      return compilePaintedChartPlayback(painted.spec, painted.options).playback;
+    },
     (playback) => playback.base.dimensions,
   );
 }

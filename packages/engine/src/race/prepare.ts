@@ -3,6 +3,7 @@ import {
   type CompileWarning,
   computeFieldFormatContext,
 } from '@opendata-ai/openchart-core';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
 import {
   checkThemeSources,
@@ -12,7 +13,7 @@ import {
   themeIssueMessages,
 } from '../compile/theme-sources';
 import { checkRace } from '../compiler/authored';
-import { compileKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { localeWarnings } from '../compiler/validation/locale';
 import { validateRaceSpec } from '../compiler/validation/race';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -170,6 +171,9 @@ const RACE_KIND = {
   normalize: normalizeRaceSpec,
 };
 
+const RACE_WRONG_TYPE =
+  'prepareRace received a non-race spec. Set type to "race" or use the matching compiler.';
+
 /**
  * Validate and prepare the size-independent race model, including its resolved formatting locale
  * and the frame colors of its theme scope (`theme`, `hostTheme` and `darkMode`).
@@ -187,22 +191,24 @@ export function prepareRace(
     previousModel?: RaceModel;
   },
 ): RaceModel {
-  const { spec: normalized, warnings } = compileKind(
-    spec,
-    RACE_KIND,
-    'prepareRace received a non-race spec. Set type to "race" or use the matching compiler.',
-  );
+  // Same checked scope as layoutRace. Preparation has no viewport, so it reports to onWarn only.
+  assertAuthoredKind(spec, RACE_KIND, RACE_WRONG_TYPE);
+  const sources = checkThemeSources(options);
+  const painted = resolveHeadlessPaint(spec, {
+    theme: sources.theme,
+    hostTheme: sources.hostTheme,
+    darkMode: options.darkMode,
+  });
+  const { spec: normalized, warnings } = normalizeCheckedKind(painted.spec, RACE_KIND);
 
   warnings.push(
     ...localeWarnings(normalized.locale ?? options.theme?.locale ?? normalized.theme?.locale),
   );
   const warn = createRaceWarn(warnings, options.onWarn);
   const { encoding, race } = normalized;
-  // Same checked scope as layoutRace. Preparation has no viewport, so it reports to onWarn only.
-  const sources = checkThemeSources(options);
   const preparedTheme = resolveCompileTheme(
     normalized.theme,
-    { theme: sources.theme, hostTheme: sources.hostTheme, darkMode: options.darkMode },
+    { theme: painted.options.theme, hostTheme: sources.hostTheme, darkMode: options.darkMode },
     normalized.locale,
   );
   const themeWarnings = themeIssueMessages(sources.issues)
@@ -256,6 +262,8 @@ export function prepareRace(
   preparedInputs.set(model, inputs);
   if (typeof options.onWarn === 'function') {
     for (const message of themeWarnings) options.onWarn({ code: THEME_ISSUE_CODE, message });
+    for (const { code, warningText } of painted.issues)
+      options.onWarn({ code, message: warningText });
   }
   return model;
 }

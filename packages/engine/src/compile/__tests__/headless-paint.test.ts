@@ -1,0 +1,318 @@
+/**
+ * Headless compiles resolve authored paint against their own theme scope: registered roles
+ * and `var()` fallbacks become concrete, a page-only reference stays as authored where the
+ * output paints it through CSS, and a field the engine computes colors from falls back to its
+ * default with one warning at its authored path.
+ */
+import type {
+  ChartLayout,
+  CompileOptions,
+  DesignDiagnostic,
+  Mark,
+} from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import {
+  compileChart,
+  compileGraph,
+  compileLayer,
+  compileTable,
+  compileTileMapPlayback,
+  prepareRace,
+} from '../../index';
+import { compileChartPlayback } from '../../playback/chart-playback';
+
+type Spec = Record<string, unknown>;
+
+const viewport: CompileOptions = { width: 640, height: 400 };
+const LIGHT_TEXT = '#09090b';
+const DARK_TEXT = '#f7f8f8';
+
+const rows = [
+  { region: 'North', sales: 40, margin: 1 },
+  { region: 'South', sales: 25, margin: 4 },
+  { region: 'East', sales: 32, margin: 9 },
+];
+
+function bars(extra: Spec = {}): Spec {
+  return {
+    mark: 'bar',
+    data: rows,
+    encoding: {
+      x: { field: 'region', type: 'nominal' },
+      y: { field: 'sales', type: 'quantitative' },
+    },
+    labels: { density: 'all' },
+    ...extra,
+  };
+}
+
+function scatter(range?: string[]): Spec {
+  return {
+    mark: 'point',
+    data: rows,
+    encoding: {
+      x: { field: 'sales', type: 'quantitative' },
+      y: { field: 'margin', type: 'quantitative' },
+      color: { field: 'margin', type: 'quantitative', ...(range ? { scale: { range } } : {}) },
+    },
+  };
+}
+
+/** Compile and collect every warning channel. */
+function collect<T>(compile: (options: CompileOptions) => T) {
+  const diagnostics: DesignDiagnostic[] = [];
+  const warnings: string[] = [];
+  const result = compile({
+    ...viewport,
+    onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+    onWarn: (warning) => warnings.push(String(warning)),
+  });
+  const paint = diagnostics.filter(({ code }) => code === 'paint.unresolved');
+  return { result, paint, warnings };
+}
+
+const labelFills = (layout: ChartLayout) =>
+  layout.marks.map(
+    (mark) => (mark as Mark & { label?: { style: { fill: string } } }).label?.style.fill,
+  );
+const fills = (layout: ChartLayout) =>
+  layout.marks.map((mark) => (mark as Mark & { fill?: string }).fill);
+
+describe('registered roles and fallbacks', () => {
+  it('resolves a role reference against the compile scope in each mode and host', () => {
+    const spec = bars({ labels: { density: 'all', color: 'var(--oc-text)' } });
+    const before = structuredClone(spec);
+
+    expect(new Set(labelFills(compileChart(spec, viewport)))).toEqual(new Set([LIGHT_TEXT]));
+    expect(new Set(labelFills(compileChart(spec, { ...viewport, darkMode: true })))).toEqual(
+      new Set([DARK_TEXT]),
+    );
+    const hosted = compileChart(spec, { ...viewport, hostTheme: { '--oc-text': '#102030' } });
+    expect(new Set(labelFills(hosted))).toEqual(new Set(['#102030']));
+    expect(spec).toEqual(before);
+  });
+
+  it('follows an authored theme role and a var() fallback without a page', () => {
+    const spec = bars({
+      theme: { colors: { text: '#224466' } },
+      labels: { density: 'all', color: 'var(--oc-text)' },
+      encoding: {
+        x: { field: 'region', type: 'nominal' },
+        y: { field: 'sales', type: 'quantitative' },
+        color: { value: 'var(--brand, #aa3300)' },
+      },
+    });
+    const layout = compileChart(spec, viewport);
+    expect(new Set(labelFills(layout))).toEqual(new Set(['#224466']));
+    expect(new Set(fills(layout))).toEqual(new Set(['#aa3300']));
+  });
+
+  it('resolves leaves of a layer against the layer scope', () => {
+    const layer = {
+      data: rows,
+      encoding: { x: { field: 'region', type: 'nominal' } },
+      layer: [
+        {
+          mark: 'bar',
+          encoding: {
+            y: { field: 'sales', type: 'quantitative' },
+            color: { value: 'var(--oc-series-2)' },
+          },
+        },
+        { mark: 'point', encoding: { y: { field: 'margin', type: 'quantitative' } } },
+      ],
+    };
+    const series2 = compileChart(bars(), viewport).theme.colors.categorical[1];
+    const layout = compileLayer(layer as never, viewport);
+    expect(layout.marks.filter((mark) => mark.type === 'rect').map((mark) => mark.fill)).toEqual([
+      series2,
+      series2,
+      series2,
+    ]);
+  });
+});
+
+describe('references only a page can resolve', () => {
+  it('keeps them as authored where SVG paints them, without a warning', () => {
+    const spec = bars({
+      encoding: {
+        x: { field: 'region', type: 'nominal' },
+        y: { field: 'sales', type: 'quantitative' },
+        color: { value: 'var(--brand)' },
+      },
+    });
+    const { result, paint, warnings } = collect((options) => compileChart(spec, options));
+    expect(new Set(fills(result))).toEqual(new Set(['var(--brand)']));
+    expect(paint).toEqual([]);
+    expect(warnings.filter((warning) => warning.includes('paint'))).toEqual([]);
+  });
+
+  it('keeps a nominal scale range, whose colors are painted as given', () => {
+    const spec = bars({
+      encoding: {
+        x: { field: 'region', type: 'nominal' },
+        y: { field: 'sales', type: 'quantitative' },
+        color: { field: 'region', type: 'nominal', scale: { range: ['var(--brand)', '#123456'] } },
+      },
+    });
+    const { result, paint } = collect((options) => compileChart(spec, options));
+    expect(fills(result)).toContain('var(--brand)');
+    expect(paint).toEqual([]);
+  });
+
+  it('falls back on an interpolated range and reports the field once', () => {
+    const { result, paint } = collect((options) =>
+      compileChart(scatter(['#ffffff', 'var(--brand)']), options),
+    );
+    expect(fills(result)).toEqual(fills(compileChart(scatter(), viewport)));
+    expect(paint).toEqual([
+      expect.objectContaining({
+        path: '/encoding/color/scale/range/1',
+        severity: 'warning',
+        status: 'failed',
+        origin: 'author',
+        viewport: { width: 640, height: 400 },
+      }),
+    ]);
+    expect(paint[0].message).toMatch(
+      /"var\(--brand\)".*\/encoding\/color\/scale\/range falls back/,
+    );
+    expect(paint[0].message).toMatch(/var\(--brand, #1b7fa3\)/);
+  });
+
+  it('writes one warning line without a structured listener', () => {
+    const warnings: string[] = [];
+    compileChart(scatter(['currentColor', '#000000']), {
+      ...viewport,
+      onWarn: (warning) => warnings.push(String(warning)),
+    });
+    expect(warnings.filter((warning) => warning.startsWith('Ignored paint'))).toEqual([
+      expect.stringContaining('/encoding/color/scale/range/0'),
+    ]);
+  });
+
+  it('falls back on an option theme ramp and reports its option path', () => {
+    const ramp = ['#f7fbff', 'var(--brand)', '#08306b'];
+    const theme = { colors: { sequential: { blue: ramp } } };
+    const { result, paint } = collect((options) => compileChart(scatter(), { ...options, theme }));
+    expect(fills(result)).toEqual(fills(compileChart(scatter(), viewport)));
+    expect(paint.map(({ path }) => path)).toEqual(['/options/theme/colors/sequential/blue/1']);
+    expect(theme.colors.sequential.blue).toBe(ramp);
+  });
+
+  it('reports a playback chart once across its frames', () => {
+    const spec = {
+      ...scatter(['#ffffff', 'var(--brand)']),
+      data: [2020, 2021, 2022].flatMap((year) => rows.map((row) => ({ ...row, year }))),
+      encoding: {
+        ...(scatter(['#ffffff', 'var(--brand)']).encoding as Spec),
+        key: { field: 'region' },
+        time: { field: 'year', type: 'quantitative' },
+      },
+    };
+    expect(collect((options) => compileChart(spec, options)).paint).toHaveLength(1);
+    const playback = collect((options) => compileChartPlayback(spec as never, options));
+    expect(playback.paint).toHaveLength(1);
+    const frame = playback.result.marksAt(0.5) as Array<{ fill?: string }>;
+    expect(frame.every(({ fill }) => !fill?.includes('var('))).toBe(true);
+  });
+});
+
+describe('specialized families', () => {
+  const graph = (encoding: Spec, extra: Spec = {}): Spec => ({
+    type: 'graph',
+    nodes: [
+      { id: 'a', team: 'x' },
+      { id: 'b', team: 'y' },
+    ],
+    edges: [{ source: 'a', target: 'b' }],
+    encoding,
+    ...extra,
+  });
+
+  it('gives a canvas graph only concrete colors', () => {
+    const plain = compileGraph(graph({ nodeColor: { field: 'team', type: 'nominal' } }), viewport);
+    const { result, paint } = collect((options) =>
+      compileGraph(
+        graph(
+          {
+            nodeColor: {
+              field: 'team',
+              type: 'nominal',
+              scale: { range: ['var(--brand)', '#123456'] },
+            },
+          },
+          { nodeOverrides: { b: { stroke: 'currentColor', fill: 'var(--oc-series-3)' } } },
+        ),
+        options,
+      ),
+    );
+    const series3 = plain.theme.colors.categorical[2];
+    expect(result.nodes.map(({ fill }) => fill)).toEqual([plain.nodes[0].fill, series3]);
+    expect(result.nodes[1].stroke).toBe(plain.nodes[1].stroke);
+    expect(paint.map(({ path }) => path).sort()).toEqual([
+      '/encoding/nodeColor/scale/range/0',
+      '/nodeOverrides/b/stroke',
+    ]);
+  });
+
+  it('still rejects an invalid graph spec that holds an unresolved color', () => {
+    const spec = graph(
+      { nodeColor: { field: 'team', type: 'nominal', scale: { range: ['var(--brand)'] } } },
+      { layout: { type: 'spiral' } },
+    );
+    expect(() => compileGraph(spec, viewport)).toThrow(/^Invalid spec:\n.*\/layout\/type/);
+  });
+
+  it('computes a table heatmap from its default ramp', () => {
+    const table = (palette?: string[]) => ({
+      type: 'table',
+      data: rows,
+      columns: [{ key: 'region' }, { key: 'sales', heatmap: palette ? { palette } : {} }],
+    });
+    const { result, paint } = collect((options) =>
+      compileTable(table(['var(--brand)', '#ffffff']), options),
+    );
+    expect(result.rows).toEqual(compileTable(table(), viewport).rows);
+    expect(paint.map(({ path }) => path)).toEqual(['/columns/1/heatmap/palette/0']);
+  });
+
+  it('resolves tile map playback once for every frame', () => {
+    const spec = {
+      type: 'tilemap',
+      data: [2020, 2021].flatMap((year) => [
+        { state: 'CA', year, rate: year - 2015 },
+        { state: 'TX', year, rate: year - 2016 },
+      ]),
+      encoding: {
+        state: { field: 'state', type: 'nominal' },
+        value: { field: 'rate', type: 'quantitative' },
+        time: { field: 'year', type: 'quantitative' },
+      },
+      theme: { colors: { sequential: { blue: ['var(--oc-bg)', 'var(--deep)'] } } },
+    };
+    const plain = compileTileMapPlayback({ ...spec, theme: undefined }, viewport);
+    const { result, paint } = collect((options) => compileTileMapPlayback(spec, options));
+    expect(paint.map(({ path }) => path)).toEqual(['/theme/colors/sequential/blue/1']);
+    expect(result.fillsAt(0.5)).toEqual(plain.fillsAt(0.5));
+  });
+
+  it('resolves race palette fallbacks during preparation', () => {
+    const spec = {
+      type: 'race',
+      mark: 'bar',
+      data: [2020, 2021].flatMap((year) =>
+        rows.map((row) => ({ ...row, year, sales: row.sales + year })),
+      ),
+      encoding: {
+        key: { field: 'region' },
+        value: { field: 'sales' },
+        time: { field: 'year' },
+      },
+      theme: { colors: { categorical: ['var(--brand, #aa3300)', '#00aa33', '#3300aa'] } },
+    };
+    const model = prepareRace(spec, {});
+    expect(model.frameColors).toContain('#aa3300');
+    expect(JSON.stringify(model.frameColors)).not.toContain('var(');
+  });
+});
