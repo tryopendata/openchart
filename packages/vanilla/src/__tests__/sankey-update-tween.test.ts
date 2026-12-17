@@ -58,6 +58,15 @@ const label = (c: HTMLElement, id: string) =>
   c.querySelector(`.oc-sankey-label[data-node-id="${id}"]`)!;
 const ghosts = (c: HTMLElement) => c.querySelectorAll('.oc-ghost');
 const num = (el: Element, attr: string) => Number(el.getAttribute(attr));
+const numbers = (s: string) => (s.match(/-?[\d.]+/g) ?? []).map(Number);
+/** Every ribbon from `source` to `target`, in drawing order, as its path numbers. */
+const ribbons = (c: HTMLElement, source: string, target: string) =>
+  [
+    ...c.querySelectorAll(`.oc-sankey-link[data-source="${source}"][data-target="${target}"] path`),
+  ].map((p) => numbers(p.getAttribute('d') ?? ''));
+/** Inline style beats the presentation attribute, so a hover opacity left inline wins. */
+const drawnOpacity = (el: Element) =>
+  Number((el as SVGElement).style.opacity || (el.getAttribute('opacity') ?? 1));
 
 /** Gradient ids differ between renders; normalize them for comparison. */
 const markup = (c: HTMLElement) =>
@@ -83,7 +92,6 @@ describe('sankey update tween', () => {
 
     expect(num(nodeRect(container, 'A'), 'height')).toBeCloseTo(fromHeight, 6);
     const d = link(container, 'A', 'X').querySelector('path')!.getAttribute('d')!;
-    const numbers = (s: string) => (s.match(/-?[\d.]+/g) ?? []).map(Number);
     numbers(d).forEach((n, i) => {
       expect(n).toBeCloseTo(numbers(fromD!)[i], 4);
     });
@@ -110,6 +118,82 @@ describe('sankey update tween', () => {
     for (const ghost of ghosts(container)) {
       expect(ghost.matches('.oc-sankey-node, .oc-sankey-link, .oc-sankey-label')).toBe(false);
     }
+  });
+
+  it('morphs each of two ribbons between the same nodes from its own drawn path', () => {
+    // Two rows from A to X draw two ribbons; A, X and B keep their totals, so
+    // only the split between the two ribbons changes.
+    const twice = (first: number, second: number): Flow[] => [
+      { from: 'A', to: 'X', amount: first },
+      { from: 'A', to: 'X', amount: second },
+      { from: 'B', to: 'X', amount: 15 },
+    ];
+    const { container, chart } = mount(spec(twice(10, 20)));
+    const before = ribbons(container, 'A', 'X');
+    chart.update(spec(twice(25, 5)));
+    const fresh = mount(spec(twice(25, 5))).container;
+    const after = ribbons(fresh, 'A', 'X');
+    expect(before).toHaveLength(2);
+    expect(after).toHaveLength(2);
+    expect(after[0]).not.toEqual(before[0]);
+    expect(after[1]).not.toEqual(before[1]);
+
+    const drawn = ribbons(container, 'A', 'X');
+    expect(drawn).toHaveLength(2);
+    drawn.forEach((path, i) => {
+      expect(path).toHaveLength(before[i].length);
+      path.forEach((n, j) => {
+        expect(n).toBeCloseTo(before[i][j], 4);
+      });
+    });
+
+    clock.pump(0);
+    clock.pump(5000);
+    expect(ghosts(container)).toHaveLength(0);
+    expect(markup(container)).toBe(markup(fresh));
+  });
+
+  it('fades out removed nodes and labels after pointer hover styled them', () => {
+    const { container, chart } = mount(spec(BEFORE));
+    container
+      .querySelector('.oc-sankey-node[data-node-id="A"]')!
+      .dispatchEvent(new MouseEvent('mouseenter'));
+    // Hovering A traces A->X and dims everything off that path, C and Y included.
+    const dimmed = ['C', 'Y'].flatMap((id) => [
+      container.querySelector(`.oc-sankey-node[data-node-id="${id}"]`)!,
+      label(container, id),
+    ]);
+    expect(dimmed.map(drawnOpacity)).toEqual([0.3, 0.3, 0.3, 0.3]);
+
+    chart.update(spec(AFTER));
+    const removed = () =>
+      [...container.querySelectorAll('.oc-sankey-nodes .oc-ghost, .oc-sankey-labels .oc-ghost')]
+        .map((g) => ({
+          id: `${g.parentElement!.getAttribute('class')} ${g.getAttribute('data-node-id')}`,
+          opacity: drawnOpacity(g),
+        }))
+        .sort((a, b) => a.id.localeCompare(b.id));
+    // Tearing down the hovered SVG resets every node and label to an inline
+    // opacity of 1, which would pin a ghost cloned from it; the ghosts drop it.
+    expect(removed()).toEqual([
+      { id: 'oc-sankey-labels C', opacity: 1 },
+      { id: 'oc-sankey-labels Y', opacity: 1 },
+      { id: 'oc-sankey-nodes C', opacity: 1 },
+      { id: 'oc-sankey-nodes Y', opacity: 1 },
+    ]);
+
+    clock.pump(0);
+    clock.pump(100);
+    const fading = removed();
+    expect(fading).toHaveLength(4);
+    for (const { opacity } of fading) {
+      expect(opacity).toBeGreaterThan(0);
+      expect(opacity).toBeLessThan(1);
+    }
+
+    clock.pump(5000);
+    expect(ghosts(container)).toHaveLength(0);
+    expect(markup(container)).toBe(markup(mount(spec(AFTER)).container));
   });
 
   it('re-homes a removed link gradient into the new SVG under a fresh id', () => {
