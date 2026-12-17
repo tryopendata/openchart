@@ -150,7 +150,7 @@ export function createMountBinding<
     } catch (error) {
       if (!accepted) throw error;
       const previous = accepted;
-      const failures = [error];
+      const failures = failed ? [failed.error, error] : [error];
       // First try the accepted content under the requested structure. A held
       // draft already tried that combination above.
       if (base === draft) {
@@ -249,10 +249,16 @@ export function createMountBinding<
       if (
         instance &&
         failedReplacement &&
-        samePlainData(draft, failedReplacement) &&
-        sameMountAppearance(draft.appearance, failedReplacement.appearance)
-      )
-        return 'keep';
+        samePlainData({ ...draft, appearance: failedReplacement.appearance }, failedReplacement)
+      ) {
+        if (sameMountAppearance(draft.appearance, failedReplacement.appearance)) return 'keep';
+        const action = restyle(draft, held ? 'held' : 'same');
+        failedReplacement = {
+          ...failedReplacement,
+          appearance: snapshotAppearance(draft.appearance),
+        };
+        return action;
+      }
       failedReplacement = undefined;
       release(draft);
       const content = classify(draft);
@@ -267,12 +273,18 @@ export function createMountBinding<
       if (!instance || !accepted) return 'keep';
       const draft = { ...accepted, spec };
       const prop = replacedProp ?? { spec: accepted.spec };
-      const action = respec(draft) ?? update(draft);
-      if (action !== 'keep') {
-        replacedProp = prop;
-        failedReplacement = undefined;
+      // Handle edits are separate from the prop the framework will submit again.
+      const refusedProp = held;
+      try {
+        const action = respec(draft) ?? update(draft);
+        if (action !== 'keep') {
+          replacedProp = prop;
+          failedReplacement = undefined;
+        }
+        return action;
+      } finally {
+        held = refusedProp;
       }
-      return action;
     },
     get instance() {
       return instance;

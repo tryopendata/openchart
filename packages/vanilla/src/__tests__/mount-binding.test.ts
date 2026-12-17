@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { type FrameClock, installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { createFakeObserver, stubPageLayout } from '../__test-fixtures__/visibility';
+import { captureMountDraft } from '../binding/appearance';
 import { GraphCanvasRenderer } from '../graph/canvas-renderer';
 import { createGraph, type GraphInstance } from '../graph-mount';
 import { type ChartInstance, createChart } from '../mount';
@@ -321,6 +322,50 @@ describe('createMountBinding with a chart', () => {
       );
     });
 
+    it('surfaces a simultaneous preflight and structural failure after restoring the view', () => {
+      const container = createContainer();
+      const family = chartFamily(container);
+      const binding = createMountBinding({
+        ...family,
+        create(m) {
+          if (m.structure?.rowHover) throw new Error('Unsupported structure');
+          return family.create(m);
+        },
+      });
+      binding.sync({ spec: bars('Accepted') });
+      const draft = { spec: misspelled('Invalid'), structure: { rowHover: true } };
+      expect(() => binding.sync(draft)).toThrow(
+        expect.objectContaining({
+          errors: [
+            expect.objectContaining({
+              code: 'INVALID_SPEC',
+              errors: [
+                expect.objectContaining({ path: '/chrome/subtitel', code: 'INVALID_VALUE' }),
+              ],
+            }),
+            new Error('Unsupported structure'),
+          ],
+        }),
+      );
+      expect(title(container)).toBe('Accepted');
+      expect(binding.sync(draft)).toBe('keep');
+      binding.dispose();
+    });
+
+    it.each([true, false])('remembers a rejected prop across a handle edit (valid %s)', (valid) => {
+      const container = createContainer();
+      const binding = chartBinding(container);
+      binding.sync({ spec: bars('Original') });
+      expectInvalidSpec(() => binding.sync({ spec: misspelled('Refused prop') }));
+      if (valid) binding.replaceSpec(bars('Handle'));
+      else expectInvalidSpec(() => binding.replaceSpec(misspelled('Invalid handle')));
+      expect(binding.sync({ spec: misspelled('Refused prop') })).toBe('keep');
+      expect(title(container)).toBe(valid ? 'Handle' : 'Original');
+      binding.sync({ spec: bars('Retry') });
+      expect(title(container)).toBe('Retry');
+      binding.dispose();
+    });
+
     it('reports both creation errors and recovers when the structural option is removed', () => {
       const container = createContainer();
       const family = chartFamily(container);
@@ -359,6 +404,11 @@ describe('createMountBinding with a chart', () => {
       expect(() => binding.sync(changed)).toThrow('Unsupported structure');
       expect(title(container)).toBe('Accepted');
       expect(binding.sync(changed)).toBe('keep');
+      const restyled = { ...changed, appearance: { ...DARK, darkMode: 'force' as const } };
+      expect(binding.sync(restyled)).toBe('restyle');
+      expect(isDark(container, binding.instance)).toBe(true);
+      expect(title(container)).toBe('Accepted');
+      expect(binding.sync(restyled)).toBe('keep');
       binding.sync({ spec: bars('Corrected') });
       expect(title(container)).toBe('Corrected');
       binding.dispose();
@@ -672,4 +722,17 @@ describe('samePlainData', () => {
     expect(samePlainData(a, b)).toBe(true);
     expect(samePlainData(a, { v: 2, self: a })).toBe(false);
   });
+});
+
+it('compares refused switches with bigints, cycles and edited theme leaves by content', () => {
+  const spec = { data: [{ value: 1n }], self: undefined as unknown };
+  spec.self = spec;
+  const look = { theme: { colors: { text: '#123456' } } };
+  const matches = captureMountDraft(spec, look);
+  expect(matches.matchesSpec(structuredClone(spec))).toBe(true);
+  expect(matches.matchesAppearance(structuredClone(look))).toBe(true);
+  spec.data[0]!.value = 2n;
+  look.theme.colors.text = '#654321';
+  expect(matches.matchesSpec(spec)).toBe(false);
+  expect(matches.matchesAppearance(look)).toBe(false);
 });

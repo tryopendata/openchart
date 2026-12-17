@@ -5511,6 +5511,10 @@
     {
       "change": "~ declaration vue:Chart 7777aa56f9cf -> c7f43252b88e",
       "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla value captureMountDraft",
+      "reason": "Recognize a rejected Visualization family switch in all three adapters, including cyclic and bigint inputs and in-place corrections."
     }
   ]
 }

@@ -1,5 +1,5 @@
 /** Carry adapter diagnostics through a retry without inspecting every row for theme metadata. */
-import { adapterIssues, copyAdapterIssues } from '../theme/adapter';
+import { adapterIssues, composeMountTheme, copyAdapterIssues } from '../theme/adapter';
 import type { AppearanceOptions } from '../theme/appearance';
 import { samePlainData, snapshotPlainData } from './plain-data';
 
@@ -15,4 +15,19 @@ export function snapshotDraft<T extends { appearance: AppearanceOptions }>(value
 
 export function snapshotAppearance(appearance: AppearanceOptions) {
   return snapshotDraft({ appearance }).appearance;
+}
+
+function checkedAppearance({ theme, darkMode }: AppearanceOptions) {
+  return { theme: composeMountTheme(undefined, theme), darkMode };
+}
+
+/** Remember a refused Visualization switch across framework renders and in-place edits. */
+export function captureMountDraft(spec: unknown, appearance: AppearanceOptions) {
+  const saved = snapshotPlainData(spec);
+  const look = checkedAppearance(appearance);
+  return {
+    matchesSpec: (next: unknown) => samePlainData(saved, next),
+    matchesAppearance: (next: AppearanceOptions) =>
+      sameMountAppearance(look, checkedAppearance(next)),
+  };
 }
