@@ -164,6 +164,57 @@ describe('Graph dimension edits', () => {
 });
 
 describe('Chart structural change with an invalid spec', () => {
+  it('keeps the reader on the accepted data', async () => {
+    const line: ChartSpec = {
+      mark: 'line',
+      animation: false,
+      data: [
+        { date: '2020-01-01', value: 10, country: 'US' },
+        { date: '2021-01-01', value: 40, country: 'US' },
+      ],
+      encoding: {
+        x: { field: 'date', type: 'temporal' },
+        y: { field: 'value', type: 'quantitative' },
+        color: { field: 'country', type: 'nominal' },
+      },
+      chrome: { title: 'Accepted' },
+    };
+    const panel = document.createElement('aside');
+    document.body.append(panel);
+    const { view, errors } = mountWithErrors(Chart, {
+      spec: line,
+      autoResize: false,
+      reader: { mode: 'slices', panel: { container: panel } },
+    });
+    await flushPromises();
+    view.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    view.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    view.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    view.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(panel.textContent).toContain('10');
+    const pinned = view.emitted('reader-change')!.at(-1)![0];
+
+    await view.setProps({
+      readerSelection: pinned,
+      spec: {
+        ...line,
+        data: [
+          { date: '2020-01-01', value: 777, country: 'US' },
+          { date: '2021-01-01', value: 888, country: 'US' },
+        ],
+        chrome: { title: 'Rejected', subtitel: 'x' },
+      } as unknown as ChartSpec,
+      selectionColor: '#336699',
+    });
+    await flushPromises();
+
+    expect(errors).toHaveLength(1);
+    expect(panel.textContent).toContain('US10');
+    expect(panel.textContent).toContain('US40');
+    expect(panel.textContent).not.toMatch(/777|888/);
+    view.unmount();
+  });
+
   const bars = (title: string) => corpusSpec<ChartSpec>('comparison/bar-basic', title);
 
   it('applies the new option to the accepted spec and reports the draft once', async () => {

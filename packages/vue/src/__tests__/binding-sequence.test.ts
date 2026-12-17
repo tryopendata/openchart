@@ -257,6 +257,22 @@ describe('useChart layout publication', () => {
     view.unmount();
   });
 
+  it('ignores layouts from a chart it replaced', async () => {
+    const { view, options, exposed } = mountHook(bars('Replaced'), { autoResize: false });
+    await flushPromises();
+    const replaced = exposed.chart!;
+
+    options.renderer = 'svg';
+    await flushPromises();
+    const current = exposed.layout;
+    expect(exposed.chart).not.toBe(replaced);
+
+    replaced.setTheme({ theme: { fonts: { sizes: { title: 44 } } } });
+    await nextTick();
+    expect(exposed.layout).toBe(current);
+    view.unmount();
+  });
+
   it('publishes the new chart after a recreation and settles without a render loop', async () => {
     const { view, options, exposed, renders } = mountHook(bars('Swap'), { autoResize: false });
     await flushPromises();

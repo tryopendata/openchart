@@ -68,19 +68,14 @@ export function useChart(
   const chart = shallowRef<ChartInstance | null>(null);
   const layout = shallowRef<ChartLayout | null>(null);
   const appearance = useMountAppearance(() => options ?? {});
-  // Identifies the newest instance, so a replaced chart can't publish its layout.
-  let generation = 0;
-
   const family = chartFamily(containerRef, {
     listensForSequence: () => Boolean(options?.onSequenceDiagnostic),
-    options() {
-      const owner = ++generation;
-      return {
-        onLayoutChange(next) {
-          if (owner === generation) layout.value = next;
-        },
-      };
-    },
+    // A replaced chart is destroyed before its successor exists and publishes nothing after.
+    options: () => ({
+      onLayoutChange(next) {
+        layout.value = next;
+      },
+    }),
   });
 
   let player: ChartInstance['sequence'] = null;
@@ -112,7 +107,6 @@ export function useChart(
       player = next;
     },
     beforeDispose() {
-      generation++;
       chart.value = null;
       layout.value = null;
     },

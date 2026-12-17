@@ -10,10 +10,15 @@
  */
 import type { CompileOptions, DesignDiagnostic, ThemeConfig } from '@opendata-ai/openchart-core';
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Component, createSSRApp, defineComponent, h, reactive, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import fixtures from '../../../../scripts/verification/inputs.json';
+import {
+  createFakeObserver,
+  stubPageLayout,
+} from '../../../vanilla/src/__test-fixtures__/visibility';
+import { setObserverFactory } from '../../../vanilla/src/visibility';
 import { BarList } from '../BarList';
 import { Chart } from '../Chart';
 import { DataTable } from '../DataTable';
@@ -94,6 +99,8 @@ interface FamilyCase {
   engage: (root: HTMLElement, child: ChildHandle) => () => unknown;
   /** Whether the instance exports SVG. */
   exportsSvg: boolean;
+  /** Whether the mount has an entrance the binding hands to a replacement. */
+  entrance: boolean;
 }
 
 const families: FamilyCase[] = [
@@ -103,6 +110,7 @@ const families: FamilyCase[] = [
     spec: (title) => ({ ...corpusSpec('comparison/bar-basic', title), animation: false }),
     engage: focusChartMark,
     exportsSvg: true,
+    entrance: true,
   },
   {
     name: 'DataTable',
@@ -110,6 +118,7 @@ const families: FamilyCase[] = [
     spec: (title) => ({ ...corpusSpec('tables/basic', title), animation: false }),
     engage: sortAndFocusTable,
     exportsSvg: true,
+    entrance: true,
   },
   {
     name: 'Graph',
@@ -125,6 +134,7 @@ const families: FamilyCase[] = [
       return () => (child.instance as unknown as typeof graph).getSelectedNodes();
     },
     exportsSvg: false,
+    entrance: false,
   },
   {
     name: 'Sankey',
@@ -132,6 +142,7 @@ const families: FamilyCase[] = [
     spec: (title) => ({ ...corpusSpec('flow/sankey-basic', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
+    entrance: true,
   },
   {
     name: 'BarList',
@@ -139,6 +150,7 @@ const families: FamilyCase[] = [
     spec: (title) => ({ ...corpusSpec('comparison/barlist-groups', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
+    entrance: true,
   },
   {
     name: 'TileMap',
@@ -146,6 +158,7 @@ const families: FamilyCase[] = [
     spec: (title) => ({ ...corpusSpec('maps/tile-basic', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
+    entrance: true,
   },
   {
     name: 'GeoMap',
@@ -153,6 +166,7 @@ const families: FamilyCase[] = [
     spec: (title) => ({ ...corpusSpec('maps/choropleth-basic', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
+    entrance: true,
   },
   {
     name: 'Race',
@@ -168,6 +182,7 @@ const families: FamilyCase[] = [
     },
     // Race exports GIF only.
     exportsSvg: false,
+    entrance: false,
   },
 ];
 
@@ -360,6 +375,17 @@ describe.each(families)('$name under the adapter contract', (family) => {
     view.unmount();
   });
 
+  it('applies an edit made in place to a reactive spec', async () => {
+    const view = await mountFamily(family, { spec: family.spec(ACCEPTED) });
+    const instance = view.child.instance;
+    (view.props.spec as Spec).chrome!.title = RETRIED;
+    await flushPromises();
+
+    expect(view.child.instance).toBe(instance);
+    expect(titleText(view.root)).toBe(RETRIED);
+    view.unmount();
+  });
+
   it('renders its root on the server without mounting a figure', async () => {
     const app = createSSRApp({
       render: () =>
@@ -378,5 +404,77 @@ describe.each(families)('$name under the adapter contract', (family) => {
     expect(titleText(root)).toBe(ACCEPTED);
     view.unmount();
     expect(root.querySelector('.oc-title, .oc-table-title')).toBeNull();
+  });
+});
+
+/** Whether an entrance is armed or playing anywhere in the figure. */
+function animating(root: Element): boolean {
+  // classList, because happy-dom doesn't match class selectors on SVG roots.
+  return [...root.querySelectorAll('*')].some((element) =>
+    element.classList.contains('oc-animate'),
+  );
+}
+
+describe.each(
+  families.filter((family) => family.entrance),
+)('$name entrance across a recreation', (family) => {
+  let fake: ReturnType<typeof createFakeObserver>;
+  let layout: ReturnType<typeof stubPageLayout>;
+  type Entering = { hasEntered: () => boolean };
+
+  beforeEach(() => {
+    fake = createFakeObserver();
+    setObserverFactory(fake.factory);
+    layout = stubPageLayout();
+  });
+
+  afterEach(() => {
+    setObserverFactory(null);
+    layout.mockRestore();
+  });
+
+  /** The family's spec with its default entrance, which waits to be seen. */
+  function animated(title: string): Spec {
+    const { animation: _off, ...spec } = family.spec(title);
+    return spec;
+  }
+
+  function seeEverything() {
+    for (const element of [...fake.observed]) fake.fire(element, 1, 400);
+  }
+
+  // Adding a structured diagnostics listener is a creation option on every family.
+  const listen = () => {};
+
+  it('keeps a waiting entrance armed on the replacement', async () => {
+    const view = await mountFamily(family, { spec: animated(ACCEPTED) });
+    const first = view.child.instance as unknown as Entering;
+    expect(first.hasEntered()).toBe(false);
+
+    view.props.onDiagnostic = listen;
+    await flushPromises();
+    const second = view.child.instance as unknown as Entering;
+    expect(second).not.toBe(first);
+    expect(second.hasEntered()).toBe(false);
+    expect(animating(view.root)).toBe(true);
+
+    seeEverything();
+    expect(second.hasEntered()).toBe(true);
+    view.unmount();
+  });
+
+  it('does not replay a completed entrance on the replacement', async () => {
+    const view = await mountFamily(family, { spec: animated(ACCEPTED) });
+    seeEverything();
+    const first = view.child.instance as unknown as Entering;
+    expect(first.hasEntered()).toBe(true);
+
+    view.props.onDiagnostic = listen;
+    await flushPromises();
+    const second = view.child.instance as unknown as Entering;
+    expect(second).not.toBe(first);
+    expect(second.hasEntered()).toBe(true);
+    expect(animating(view.root)).toBe(false);
+    view.unmount();
   });
 });
