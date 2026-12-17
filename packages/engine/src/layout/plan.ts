@@ -43,6 +43,7 @@ import {
   predictEndpointLabelsSize,
   predictEndpointLabelsWidth,
 } from '../endpoint-labels/predict';
+import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import {
   computeLegendContent,
   hasLegendContent,
@@ -492,7 +493,17 @@ export function resolveLayoutPlan(
 
   // Endpoint-label fit check: when autoThin is on, demote endpoint labels to
   // legend if the column would consume more than 30% of the total width.
-  const endpointSize = predictEndpointLabelsSize(chartSpec, theme, options.measureText);
+  // Every fit attempt below reads the same rows; the plan owns them, so a
+  // layer, a facet panel or a recompile prepares its own.
+  const endpointRows = createEndpointRowsLookup();
+  const endpointSize = predictEndpointLabelsSize(
+    chartSpec,
+    theme,
+    options.measureText,
+    undefined,
+    false,
+    endpointRows,
+  );
   let endpointNamesOnlyWidth: number | undefined;
   const stackedEndpoints =
     stackedArea &&
@@ -540,6 +551,7 @@ export function resolveLayoutPlan(
     theme,
     strategy,
     reserves: reserves ?? { noteBand: 0, reference: NO_REFERENCE_RESERVE },
+    endpointRows,
   };
   const spacing = frameSpacing(frameCtx);
   const frameRef = frameReference(frameCtx, spacing, endpointLabelsDemoted);
@@ -950,6 +962,7 @@ export function resolveLayoutPlan(
           options.measureText,
           undefined,
           true,
+          endpointRows,
         );
         endpointNamesOnlyWidth = finalEndpointSize.width;
         finalMargins = finalFrameMargins();
@@ -969,6 +982,7 @@ export function resolveLayoutPlan(
           options.measureText,
           undefined,
           true,
+          endpointRows,
         );
         endpointNamesOnlyWidth = finalEndpointSize.width;
         finalMargins = finalFrameMargins();

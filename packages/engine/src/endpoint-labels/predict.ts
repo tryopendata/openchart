@@ -25,25 +25,37 @@ import {
   resolveEndpointContent,
 } from './format';
 import { endpointFormatter } from './formatter';
-import { endpointSourceRows } from './source';
+import { type EndpointRowsLookup, endpointSourceRows } from './source';
 
-/** Width needed for the swatch, wrapped text and trailing padding. */
+/**
+ * Width needed for the swatch, wrapped text and trailing padding.
+ *
+ * @param rowsFor - The layout plan's row lookup; without one the rows are prepared afresh.
+ */
 export function predictEndpointLabelsWidth(
   spec: NormalizedChartSpec,
   theme: ResolvedTheme,
   measureText?: MeasureTextFn,
   xScaleType?: ResolvedScaleType,
+  rowsFor: EndpointRowsLookup = endpointSourceRows,
 ): number {
-  return predictEndpointLabelsSize(spec, theme, measureText, xScaleType).width;
+  return predictEndpointLabelsSize(spec, theme, measureText, xScaleType, false, rowsFor).width;
 }
 
-/** Maximum column width and sum of entry heights and sweep gaps on the taller side. */
+/**
+ * Maximum column width and sum of entry heights and sweep gaps on the taller side.
+ * Only the rows come from `rowsFor`; text is measured on every call, so scale
+ * type, names-only fitting, locale and fonts always apply.
+ *
+ * @param rowsFor - The layout plan's row lookup; without one the rows are prepared afresh.
+ */
 export function predictEndpointLabelsSize(
   spec: NormalizedChartSpec,
   theme: ResolvedTheme,
   measureText?: MeasureTextFn,
   xScaleType?: ResolvedScaleType,
   forceNamesOnly = false,
+  rowsFor: EndpointRowsLookup = endpointSourceRows,
 ): { width: number; height: number; hasVisibleEntries: boolean } {
   const empty = { width: 0, height: 0, hasVisibleEntries: false };
   if (
@@ -66,7 +78,7 @@ export function predictEndpointLabelsSize(
   const wrapWidth = config?.width ?? ENDPOINT_WRAP_WIDTH_DEFAULT;
 
   const valueField = config?.valueField ?? spec.encoding.y?.field;
-  const groups = endpointSourceRows(spec);
+  const groups = rowsFor(spec);
   if (isStackedArea(spec) && groups.size < (spec.highlight?.length ? 1 : 2)) return empty;
   const sideRows = (side: 'leading' | 'trailing') =>
     Array.from(groups, ([name, rows]) => ({

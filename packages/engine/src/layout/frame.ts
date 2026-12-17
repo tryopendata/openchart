@@ -36,6 +36,7 @@ import type { BarLabelPlan } from '../charts/bar/label-plan';
 import type { InternalCompileOptions } from '../compile/internal-options';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { isEndsBoth, predictEndpointLabelsWidth } from '../endpoint-labels/predict';
+import type { EndpointRowsLookup } from '../endpoint-labels/source';
 import { hasLegendContent, type LegendContent } from '../legend/compute';
 import { SIZE_LEGEND_GAP, type SizeLegendContent } from '../legend/size';
 import { countColorSeries, resolveSuppression } from '../legend/suppression';
@@ -85,6 +86,8 @@ export interface FrameContext {
   theme: ResolvedTheme;
   strategy: LayoutStrategy | undefined;
   reserves: BudgetReserves;
+  /** The layout plan's endpoint rows, shared by its fit attempts; absent, each frame prepares its own. */
+  endpointRows?: EndpointRowsLookup;
 }
 
 /** What the plan measures and the frame places. */
@@ -165,7 +168,13 @@ export function frameReference(
   });
   const endpointWidth = suppression.showEndpointLabels
     ? (endpointNamesOnlyWidth ??
-      predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText))
+      predictEndpointLabelsWidth(
+        ctx.spec,
+        ctx.theme,
+        ctx.options.measureText,
+        undefined,
+        ctx.endpointRows,
+      ))
     : 0;
   const endpointReserve = endpointWidth + ctx.theme.spacing.endpointColumnGap;
   const available =
@@ -199,7 +208,7 @@ export function frameMargins(
   if (sup.showEndpointLabels) {
     const endpointWidth =
       measures.endpointNamesOnlyWidth ??
-      predictEndpointLabelsWidth(spec, theme, options.measureText);
+      predictEndpointLabelsWidth(spec, theme, options.measureText, undefined, ctx.endpointRows);
     if (endpointWidth > 0) {
       // The theme gap is reserved for each enabled endpoint column.
       right = Math.max(right, hPad) + endpointWidth + theme.spacing.endpointColumnGap;
