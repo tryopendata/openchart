@@ -1,5 +1,5 @@
 import type { GeoProjection } from 'd3-geo';
-import { geoBounds, geoPath } from 'd3-geo';
+import { geoBounds, geoConicConformal, geoPath } from 'd3-geo';
 import { describe, expect, it } from 'vitest';
 import {
   createProjection,
@@ -206,25 +206,42 @@ describe('createProjection with the regional projections', () => {
     expect(bottom?.[0]).toBeCloseTo(200, 0);
   });
 
-  it('uses authored parallels and rotation', () => {
-    const derived = geoPath(createProjection('conicConformal', 400, 300, france))(france);
-    const authored = geoPath(
-      createProjection(
-        { type: 'conicConformal', rotate: [-20, 0], parallels: [10, 20] },
-        400,
-        300,
-        france,
-      ),
-    )(france);
-    expect(authored).not.toBe(derived);
-    expect(pathNumbers(authored ?? '').every(Number.isFinite)).toBe(true);
-  });
-
   it('draws an equatorial region whose derived parallels straddle the equator', () => {
     const equator = boxPolygon({ west: -80, south: -4, east: -76, north: 4 });
     const path = geoPath(createProjection('conicEqualArea', 400, 300, equator))(equator) ?? '';
     const numbers = pathNumbers(path);
     expect(numbers.length).toBeGreaterThanOrEqual(8);
     expect(numbers.every(Number.isFinite)).toBe(true);
+    const [south, north] = resolveProjectionParams('conicEqualArea', equator).parallels!;
+    expect(south).toBeLessThan(0);
+    expect(north).toBeGreaterThan(0);
   });
+});
+
+it('fits the path with the authored parallels and rotation', () => {
+  const france = boxPolygon(FRANCE);
+  const authored = createProjection(
+    { type: 'conicConformal', rotate: [-20, 0], parallels: [10, 20] },
+    400,
+    300,
+    france,
+  );
+  const expected = geoConicConformal()
+    .rotate([-20, 0, 0])
+    .parallels([10, 20])
+    .fitSize([400, 300], france);
+
+  expect(geoPath(authored)(france)).toEqual(geoPath(expected)(france));
+});
+
+it('wraps an asymmetric antimeridian midpoint before deriving azimuthal rotation', () => {
+  expect(
+    resolveProjectionParams('azimuthalEqualArea', {
+      type: 'MultiPoint',
+      coordinates: [
+        [179, -3],
+        [-175, 5],
+      ],
+    }),
+  ).toEqual({ rotate: [178, -1, 0] });
 });

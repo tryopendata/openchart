@@ -5,13 +5,17 @@ import type {
   GeoMapSpec,
 } from '@opendata-ai/openchart-core';
 import { geoContains, geoPath } from 'd3-geo';
+import counties from 'us-atlas/counties-10m.json';
 import atlas from 'us-atlas/states-10m.json';
-import { expect, it } from 'vitest';
+import states from 'us-atlas/states-10m.json';
+import { describe, expect, it } from 'vitest';
+import world from 'world-atlas/countries-50m.json';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
+import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { compileGeoMap } from '../compile-geo-map';
 import { captureGeoLabelGeometry } from '../label-geometry';
-import { featureAnchor, matchPointRowsToFeatures } from '../point-anchors';
+import { featureAnchor, matchPointRowsToFeatures, pointLocations } from '../point-anchors';
 import { createProjection } from '../projections';
 import { decodeGeoViewSource } from '../view-geometry';
 import { EUROPE_TOPO, regionTopology } from './fixtures/region-topologies';
@@ -328,4 +332,415 @@ it.each([
   expect(pathsAndCodes(pointErrors({ feature }))).toEqual([
     { path: '/points/feature/field', code },
   ]);
+});
+
+describe('feature anchors on the states atlas', () => {
+  const options = { width: 800, height: 600 };
+  const atlasSpec: GeoMapSpec = {
+    type: 'map',
+    geo: { features: atlas, projection: 'albersUsa' },
+    data: [],
+    encoding: {},
+    legend: { show: false },
+    points: { data: [{ region: '41' }], feature: { field: 'region', type: 'nominal' } },
+  };
+
+  it('draws the Oregon symbol inside the projected Oregon outline', () => {
+    const layout = compileGeoMap(atlasSpec, options);
+    expect(layout.pointMarks).toMatchObject([{ data: { region: '41' }, r: 5 }]);
+    expect(layout.warnings.filter(({ code }) => code === 'POINT_NULL_PROJECTION')).toEqual([]);
+
+    const { width, height } = layout.mapSize;
+    const states = decodeGeoViewSource(atlas).collection;
+    const oregon = states.features.find(({ id }) => id === '41');
+    if (!oregon) throw new Error('The atlas is missing Oregon');
+    const projection = createProjection('albersUsa', width, height, states, 20);
+    const [{ cx, cy }] = layout.pointMarks;
+    const location = projection.invert?.([cx, cy]);
+    expect(location && geoContains(oregon, location)).toBe(true);
+  });
+
+  it('gives the Puerto Rico symbol and its tooltip to the inset without a point drop warning', () => {
+    const layout = compileGeoMap(
+      {
+        ...atlasSpec,
+        geo: {
+          ...atlasSpec.geo,
+          insets: [
+            {
+              id: 'pr',
+              label: 'Puerto Rico',
+              featureIds: ['72'],
+              placement: 'bottom-right',
+              width: 150,
+              projection: 'mercator',
+            },
+          ],
+        },
+        points: {
+          data: [{ region: '72', value: 'San Juan' }],
+          feature: { field: 'region', type: 'nominal' },
+          tooltip: { field: 'value', type: 'nominal' },
+        },
+      },
+      options,
+    );
+    expect(
+      layout.views?.map((view) => [view.viewId, view.pointMarks.map((mark) => mark.data)]),
+    ).toEqual([
+      ['root', []],
+      ['pr', [{ region: '72', value: 'San Juan' }]],
+    ]);
+    expect(layout.warnings.map(({ code, context }) => [code, context])).toEqual([
+      [
+        'NULL_PROJECTION',
+        {
+          features: [
+            'American Samoa',
+            'Guam',
+            'Commonwealth of the Northern Mariana Islands',
+            'United States Virgin Islands',
+          ],
+        },
+      ],
+    ]);
+    expect(layout.tooltipDescriptors.get('point:0')).toEqual({
+      fields: [
+        {
+          label: 'value',
+          role: 'value',
+          source: { field: 'value', channel: 'tooltip' },
+          value: 'San Juan',
+        },
+      ],
+    });
+  });
+
+  it('keeps the authored region and treats an unusable region as absent in playback', () => {
+    const row = { city: 'Paris', region: 'FR', year: 2020 };
+    const spec: GeoMapSpec = {
+      ...atlasSpec,
+      geo: { features: EUROPE_TOPO, projection: 'mercator' },
+      points: {
+        data: [row, { city: 'Paris', region: ['FR'], year: 2021 }],
+        feature: { field: 'region', type: 'nominal' },
+        key: { field: 'city', type: 'nominal' },
+        time: { field: 'year', type: 'quantitative' },
+        tooltip: { field: 'region', type: 'nominal' },
+      },
+      playback: { gaps: 'drop' },
+    };
+    const playback = compileGeoMapPlayback(spec, options);
+    expect(playback.base.pointMarks.map(({ key, data }) => [key, data])).toEqual([['Paris', row]]);
+    expect(
+      [0, 1].map((t) => playback.pointsAt(t).map(({ key, presence }) => [key, presence])),
+    ).toEqual([[['Paris', 1]], [['Paris', 0]]]);
+    expect(
+      [0, 1].map((playbackT) =>
+        compileGeoMap(spec, { ...options, playbackT }).pointMarks.map(({ data }) => data),
+      ),
+    ).toEqual([[row], []]);
+    expect(playback.tooltipAt('point:Paris', 0)).toEqual({
+      title: 'Paris, 2020',
+      fields: [
+        {
+          label: 'region',
+          role: 'value',
+          source: { field: 'region', channel: 'tooltip' },
+          value: 'FR',
+        },
+      ],
+    });
+  });
+
+  it('warns about the unmatched row when a boundary has a non-scalar join property', () => {
+    const europe = decodeGeoViewSource(EUROPE_TOPO).collection;
+    const features = {
+      ...europe,
+      features: europe.features.map((feature) => ({
+        ...feature,
+        properties: feature.id === 'FR' ? { join: { toString: null } } : {},
+      })),
+    };
+    const layout = compileGeoMap(
+      {
+        ...atlasSpec,
+        geo: { features, idField: 'join', projection: 'mercator' },
+        points: {
+          data: [{ region: 'FR' }, { region: 'DE' }],
+          feature: { field: 'region', type: 'nominal' },
+        },
+      },
+      options,
+    );
+    expect(layout.pointMarks.map(({ data }) => data)).toEqual([{ region: 'DE' }]);
+    expect(layout.warnings.map(({ code, context }) => [code, context])).toEqual([
+      ['UNMATCHED_POINT_KEYS', { keys: ['FR'] }],
+    ]);
+  });
+
+  // Missing only when absent: a null channel is a wrong type and an empty name an invalid value.
+  it.each([
+    [null, 'INVALID_TYPE'],
+    [{ field: '' }, 'INVALID_VALUE'],
+  ])('rejects a feature channel without a usable field: %j', (feature, code) => {
+    const errors: ValidationError[] = [];
+    validateGeoMapSpec({ ...atlasSpec, points: { data: [], feature } }, errors);
+    expect(errors.map(({ path, code }) => [path, code])).toEqual([['/points/feature/field', code]]);
+  });
+});
+
+describe('feature anchors on islands, tiny regions and ambiguous keys', () => {
+  const options = { width: 800, height: 600 };
+  const pointPadding = 20;
+  const idChannel = { field: 'id', type: 'nominal' } as const;
+  const countries = decodeGeoViewSource(world).collection;
+
+  function symbolMap(geo: GeoMapSpec['geo'], ids: unknown[]): GeoMapSpec {
+    return {
+      type: 'map',
+      geo,
+      data: [],
+      encoding: {},
+      legend: { show: false },
+      points: { data: ids.map((id) => ({ id })), feature: idChannel, key: idChannel },
+    };
+  }
+
+  function largestIslandPlacements(
+    marks: GeoMapPointMark[],
+    projection: ReturnType<typeof createProjection>,
+  ) {
+    const path = geoPath(projection);
+    return marks.map(({ key, cx, cy, r }) => {
+      const country = countries.features.find(({ id }) => id === key);
+      if (country?.geometry.type !== 'MultiPolygon') throw new Error(`Expected islands for ${key}`);
+      const [largest] = country.geometry.coordinates
+        .map((coordinates) => ({ type: 'Polygon' as const, coordinates }))
+        .sort((a, b) => path.area(b) - path.area(a));
+      const location = projection.invert?.([cx, cy]);
+      return { key, r, insideLargestIsland: Boolean(location && geoContains(largest, location)) };
+    });
+  }
+
+  it.each([
+    'equalEarth',
+    'naturalEarth1',
+    'mercator',
+    undefined,
+  ] as const)('places New Zealand and Fiji points inside their largest projected islands under %s', (projection) => {
+    const layout = compileGeoMap(
+      symbolMap({ features: world, projection }, ['554', '242']),
+      options,
+    );
+    const { width, height } = layout.mapSize;
+    const fitted = createProjection(
+      projection ?? 'equalEarth',
+      width,
+      height,
+      countries,
+      pointPadding,
+    );
+    expect(largestIslandPlacements(layout.pointMarks, fitted)).toEqual([
+      { key: '554', r: 5, insideLargestIsland: true },
+      { key: '242', r: 5, insideLargestIsland: true },
+    ]);
+    expect(layout.warnings).toEqual([]);
+  });
+
+  it('places the Fiji point on its island in the inset projection', () => {
+    const layout = compileGeoMap(
+      symbolMap(
+        {
+          features: world,
+          projection: 'equalEarth',
+          insets: [
+            {
+              id: 'fiji',
+              label: 'Fiji',
+              featureIds: ['242'],
+              placement: 'bottom-right',
+              width: 160,
+              projection: 'mercator',
+            },
+          ],
+        },
+        ['242'],
+      ),
+      options,
+    );
+    const inset = layout.views?.find(({ viewId }) => viewId === 'fiji');
+    const fiji = countries.features.find(({ id }) => id === '242');
+    if (!inset || !fiji) throw new Error('Expected Fiji and its inset');
+    const { width, height } = inset.mapSize;
+    const fitted = createProjection('mercator', width, height, fiji, pointPadding);
+    expect(layout.pointMarks).toEqual([]);
+    expect(largestIslandPlacements(inset.pointMarks, fitted)).toEqual([
+      { key: '242', r: 5, insideLargestIsland: true },
+    ]);
+    expect(layout.warnings).toEqual([]);
+  });
+
+  it('centers the Falls Church point on its drawn zero-area bounds', () => {
+    const object = counties.objects.counties;
+    const nearby = {
+      ...counties,
+      objects: {
+        counties: {
+          ...object,
+          geometries: object.geometries.filter(({ id }) => id === '51610' || id === '51059'),
+        },
+      },
+    };
+    const layout = compileGeoMap(
+      symbolMap({ features: nearby, projection: 'albersUsa' }, ['51610']),
+      options,
+    );
+    const city = layout.features.find(({ id }) => id === '51610');
+    if (!city?.path) throw new Error('Expected a drawn Falls Church feature');
+    const { x, y, width, height } = city.bounds;
+    expect(layout.pointMarks.map(({ key, cx, cy, r }) => ({ key, cx, cy, r }))).toEqual([
+      {
+        key: '51610',
+        cx: expect.closeTo(x + width / 2, 10),
+        cy: expect.closeTo(y + height / 2, 10),
+        r: 5,
+      },
+    ]);
+    expect(layout.warnings).toEqual([]);
+  });
+
+  it('draws the shared Australia point on the larger region and colors both regions', () => {
+    const row = { id: '036', value: 12 };
+    const layout = compileGeoMap(
+      {
+        ...symbolMap({ features: world, projection: 'equalEarth' }, ['036']),
+        data: [row],
+        encoding: { key: idChannel, color: { field: 'value', type: 'quantitative' } },
+      },
+      options,
+    );
+    const { width, height } = layout.mapSize;
+    const fitted = createProjection('equalEarth', width, height, countries, pointPadding);
+    expect(largestIslandPlacements(layout.pointMarks, fitted)).toEqual([
+      { key: '036', r: 5, insideLargestIsland: true },
+    ]);
+    expect(
+      layout.features.filter(({ id }) => id === '036').map(({ name, data }) => [name, data]),
+    ).toEqual([
+      ['Australia', row],
+      ['Ashmore and Cartier Is.', row],
+    ]);
+    expect(layout.warnings.filter(({ code }) => code === 'UNMATCHED_POINT_KEYS')).toEqual([]);
+  });
+
+  it('ranks duplicate exact keys by area and folds only one exact spelling', () => {
+    const regions = countries.features
+      .filter(({ id }) => id === '036')
+      .reverse()
+      .map((feature) => ({ id: 'AU', properties: feature.properties ?? {}, feature }));
+    const foldedRow = { id: 'au' };
+    const match = (rows: Array<{ id: string }>, features: typeof regions) => {
+      const matched = matchPointRowsToFeatures(
+        rows,
+        'id',
+        features,
+        'id',
+        ({ feature }) => feature,
+      );
+      return {
+        features: matched.features.map((feature) => feature?.properties.name),
+        warnings: matched.warnings,
+      };
+    };
+    const australia = regions.find(({ properties }) => properties.name === 'Australia');
+    const islands = regions.find(({ properties }) => properties.name === 'Ashmore and Cartier Is.');
+    if (!australia || !islands) throw new Error('Expected both atlas regions with the shared id');
+    expect(match([foldedRow], regions)).toEqual({ features: ['Australia'], warnings: [] });
+    const mixedCase = { ...islands, id: 'Au' };
+    expect(match([{ id: 'AU' }, { id: 'Au' }, foldedRow], [...regions, mixedCase])).toEqual({
+      features: ['Australia', 'Ashmore and Cartier Is.', undefined],
+      warnings: [
+        {
+          code: 'UNMATCHED_POINT_KEYS',
+          message: '1 point row(s) matched no geo feature. Keys: au.',
+          context: { keys: ['au'] },
+        },
+      ],
+    });
+  });
+
+  it('skips blank, whitespace-only and non-finite keys without warnings', () => {
+    const features = [{ id: '06', properties: {} }];
+    const rows = ['', ' \t', NaN, Infinity, -Infinity, '06'].map((id) => ({ id }));
+    expect(matchPointRowsToFeatures(rows, 'id', features, 'id')).toEqual({
+      features: [undefined, undefined, undefined, undefined, undefined, features[0]],
+      warnings: [],
+    });
+  });
+
+  it('includes the join’s zero-padding hint for an unmatched FIPS number', () => {
+    const layout = compileGeoMap(
+      symbolMap({ features: states, projection: 'albersUsa' }, [6, '06']),
+      options,
+    );
+    expect(layout.pointMarks.map(({ key, data }) => [key, data])).toEqual([['06', { id: '06' }]]);
+    expect(layout.warnings.filter(({ code }) => code === 'UNMATCHED_POINT_KEYS')).toEqual([
+      {
+        code: 'UNMATCHED_POINT_KEYS',
+        message:
+          '1 point row(s) matched no geo feature. Keys: 6. Data keys appear to need zero-padding (e.g. "1" -> "01").',
+        context: { keys: ['6'] },
+      },
+    ]);
+  });
+
+  it('uses a named property on an id-less feature and leaves an unnamed feature unmatched', () => {
+    const named: GeoJSON.Feature = {
+      type: 'Feature',
+      properties: { name: 'California' },
+      geometry: { type: 'Point', coordinates: [-119, 37] },
+    };
+    const unnamed = { ...named, properties: null };
+    expect(
+      pointLocations(
+        {
+          data: [{ id: 'undefined' }, { id: 'California' }],
+          feature: idChannel,
+        },
+        [unnamed, named],
+        'name',
+      ),
+    ).toEqual({
+      locations: [undefined, named],
+      warnings: [
+        {
+          code: 'UNMATCHED_POINT_KEYS',
+          message: '1 point row(s) matched no geo feature. Keys: undefined.',
+          context: { keys: ['undefined'] },
+        },
+      ],
+    });
+  });
+
+  it('treats a whitespace-only region as an absent point during playback', () => {
+    const first = { id: 'point', region: '076', year: 2020 };
+    const missing = { id: 'point', region: ' ', year: 2021 };
+    const playback = compileGeoMapPlayback(
+      {
+        ...symbolMap({ features: world, projection: 'equalEarth' }, []),
+        points: {
+          data: [first, missing],
+          key: idChannel,
+          feature: { field: 'region', type: 'nominal' },
+          time: { field: 'year', type: 'quantitative' },
+        },
+        playback: { gaps: 'drop' },
+      },
+      options,
+    );
+    expect(
+      [0, 1].map((t) => playback.pointsAt(t).map(({ key, presence }) => [key, presence])),
+    ).toEqual([[['point', 1]], [['point', 0]]]);
+  });
 });

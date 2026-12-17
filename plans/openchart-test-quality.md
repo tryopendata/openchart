@@ -57,10 +57,11 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/sequence/, packages/engine/src/compile/ | compiler | | opus | merged | t3/engine-test-quality | compilation, validation and sequence outcomes |
-| b | M | packages/engine/src/geo/ | map contracts | | opus | running | deliver/openchart-test-quality-2b | geography behavior and fixtures |
+| b | M | packages/engine/src/geo/ | map contracts | | opus | merged | t3/geo-test-quality-lane-2b | geography behavior and fixtures |
 | c | M | packages/engine/src/annotations/, packages/engine/src/charts/, packages/engine/src/sankey/, packages/engine/src/layout/, packages/engine/src/endpoint-labels/, packages/engine/src/design/, packages/engine/src/paint/ | marks | | opus | merged | t3/engine-test-quality-lane-2c | layout and mark behavior |
 | d | M | packages/core/, examples/, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-countCell-off.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-force.svg, packages/vanilla/src/__tests__/__snapshots__/static/site-sparkCell-off.svg | schemas | | opus | merged | t3/test-writing-lane-2d | artifacts and examples through real interfaces, review: lane |
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | running | deliver/openchart-test-quality-2e | deterministic data and playback expectations |
+| h | M | packages/engine/src/geo/__tests__/legend-layout.test.ts, packages/engine/src/geo/__tests__/region-legend.test.ts, packages/engine/src/geo/__tests__/compile-geo-map.test-support.ts | 2/b fixtures | | opus | pending | | keep narrow map legend probes as permanent tests |
 | g | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/compile/ | remaining compiler cases | | opus | running | deliver/openchart-test-quality-2g | finish compiler candidate audit after 2/a |
 | f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | running | deliver/openchart-test-quality-2f | packaged migration and artifact contracts, review: lane |
 
@@ -85,6 +86,10 @@ One separate product correction in 2/d. The new one-point browser case exposes a
 #### Lane 2/e brief
 
 Test frame outputs and graph data through real library entry points. Remove host-speed dependence from the ordinary playback test, keeping the measurement separate and checking the functional large case. Break the circular comparison with the point renderer. Combine duplicate node radius and solid edge checks in graphs/encoding only with proof. Check data ordering, zero and missing values, graph membership and transformation outputs. Mutate a lost key at fractional time, default radius, edge style and wrong aggregate. Run affected Vitest files.
+
+#### Lane 2/h brief
+
+Preserve the 2/b map legend probe in the integrated suites. Keep existing wide and large-text tests. Exercise the long point legend captions and the region metadata cases at 330, 360 and 680 with both axisTick and small set to 12 and 14. Verify actual placement including the right-to-top fallback, exact visible labels and intervals, measured text bounds, and non-overlap of the size and color keys and the map area as appropriate. Prove failures with incorrect fallback or bad positioning. Reuse the integrated fixtures. Run both whole files and each changed case individually.
 
 #### Lane 2/g brief
 
@@ -232,5 +237,9 @@ Inspection of the remaining lines validation, sequence annotations and fit suite
 Rechecked v10 at 2e79b7ee in 821ad1e8. All 50 related paint cases, generated artifacts and tree-shaking budgets passed, including the eleven updated on the v10 branch. No budget edits in this work. The sequence check still accepts invalid-sequence for an invalid-timing overlap. The default bar check rejects none and accepts all as predicted. All 172 cases passed after restoring the originals. Added precise observer checks to the vanilla briefs after reviewing the latest v10 tests.
 
 At 821ad1e8 root Vitest passed 16,654 cases including the three known inverted checks, with six exclusions. Browser and site discovery stayed unchanged. Checked the expanded inventory for 28 renamed or removed titles. Six had the wrong suite name, ten split the June sweep, two connector cases share a positive and negative control, one clarified theme priority and nine replaced 11px reference labels with 12px. Since v8 migration explicitly supplies 11px labels, restored those nine rows alongside the 12px and 14px rows. All nine failed under incorrect bounds, ignored offsets or skipped collision placement, and passed in isolation after restoring the source. All 41 reference-line cases passed together.
+
+Synced v10 phase 7 at 0d3376b7. All 83 affected Race cases, 317 Node checks and bundle checks passed. The v10 workspace remains independent.
+
+2/b 2d674279 preserves all 437 test bodies in the move commit, including 235 moves. I verified TopoJSON now decodes the three intended polygons. The projection keeper failed on ignored parallels, and assigning Texas data to California failed the join test. All 1,214 cases passed on the combined tree and their expanded names matched exactly. The additional small viewport probe was temporary. Lane 2/h will retain it. The separate geo type check still has 19 existing errors.
 
 ## Follow-ups
