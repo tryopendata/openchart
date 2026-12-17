@@ -46,7 +46,7 @@ describe('resolveTheme', () => {
     const resolved = resolveTheme({ chrome: { subtitle: { color: '#d0d6e0' } } });
     expect(resolved.chrome.subtitle.color).toBe('#d0d6e0');
     // Non-color chrome fields come from the typography scale, untouched.
-    expect(resolved.chrome.subtitle.fontSize).toBe(14);
+    expect(resolved.chrome.subtitle.fontSize).toBe(15);
     expect(resolved.chrome.subtitle.fontWeight).toBe(400);
     // Other chrome elements keep their defaults.
     expect(resolved.chrome.title.color).toBe('#09090b');

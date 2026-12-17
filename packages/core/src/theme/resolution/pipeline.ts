@@ -6,18 +6,24 @@
  * instead of adapting resolved values a second time.
  */
 
-import { CATEGORICAL_FILL_PALETTE_DARK, CATEGORICAL_PALETTE_DARK } from '../../colors/palettes';
+import {
+  CATEGORICAL_FILL_PALETTE_DARK,
+  CATEGORICAL_PALETTE_DARK,
+  SEQUENTIAL_BLUE_DARK_STOPS,
+} from '../../colors/palettes';
 import type { ThemeConfig } from '../../types/spec';
 import type { ResolvedTheme, ThemeBase } from '../../types/theme';
 import { DEFAULT_THEME } from '../defaults';
 import { mergeThemeObjects } from '../merge';
 import { authoredColors, authoredLayer, selectToken } from './authored';
 import { deriveRoles } from './derive';
+import { headlineFamily } from './headline';
 import { applyHostLayer, type HostLayer, hostLayer } from './host';
 import {
   CHROME_GENERAL_SIZE,
   COLOR_ROLES,
   DERIVED_CHROME,
+  EYEBROW_DARK,
   SCALAR_COLOR_KEYS,
   type ThemeMode,
 } from './roles';
@@ -42,7 +48,8 @@ export function sourcesOf(theme: ResolvedTheme) {
 
 /**
  * Swap base values still at their light defaults for the dark defaults.
- * Palettes compare by identity, as v9 did, so a copied palette counts as authored.
+ * Palettes and ramps compare by identity, as v9 did, so a copy counts as
+ * authored. The eyebrow compares by value because chrome leaves are copied.
  */
 export function darkBase(base: ThemeBase): ThemeBase {
   const light = DEFAULT_THEME.colors;
@@ -54,21 +61,15 @@ export function darkBase(base: ThemeBase): ThemeBase {
   if (colors.categorical === light.categorical) colors.categorical = [...CATEGORICAL_PALETTE_DARK];
   if (colors.categoricalFill === light.categoricalFill)
     colors.categoricalFill = [...CATEGORICAL_FILL_PALETTE_DARK];
-  if (colors.sequential.blue === light.sequential.blue) {
-    colors.sequential = {
-      ...colors.sequential,
-      blue: ['#d4e9f5', '#afd6ee', '#84bbdb', '#5095be', '#367da9', '#1d6591'],
-    };
-  }
-  const chrome = base.chrome;
-  if (chrome.eyebrow.color === DEFAULT_THEME.chrome.eyebrow.color) {
-    return {
-      ...base,
-      colors,
-      chrome: { ...chrome, eyebrow: { ...chrome.eyebrow, color: '#06b6d4' } },
-    };
-  }
-  return { ...base, colors };
+  if (colors.sequential.blue === light.sequential.blue)
+    colors.sequential = { ...colors.sequential, blue: [...SEQUENTIAL_BLUE_DARK_STOPS] };
+  const { eyebrow } = base.chrome;
+  if (eyebrow.color !== DEFAULT_THEME.chrome.eyebrow.color) return { ...base, colors };
+  return {
+    ...base,
+    colors,
+    chrome: { ...base.chrome, eyebrow: { ...eyebrow, color: EYEBROW_DARK } },
+  };
 }
 
 type SizeLayer = {
@@ -115,19 +116,9 @@ export function resolveSources(
     ? mergeThemeObjects(hosted, authoredLayer(authored, base, { mode, warn, ruleInk }))
     : { ...hosted };
   const sized = resolveChromeSizes(merged, [authored, host.tree]);
-  // A publisher's general family applies to headlines too. Add the display
-  // face only when both the title and the body still use built-in defaults.
-  if (
-    !sized.chrome.title.fontFamily &&
-    !authored?.fonts?.family &&
-    !(host.tree.fonts as { family?: string } | undefined)?.family &&
-    base.fonts.family === DEFAULT_THEME.fonts.family
-  ) {
-    sized.chrome.title = {
-      ...sized.chrome.title,
-      fontFamily: `"Schibsted Grotesk Variable", "Schibsted Grotesk", ${sized.fonts.family}`,
-    };
-  }
+  const { fontFamily: _merged, ...title } = sized.chrome.title;
+  const fontFamily = headlineFamily(merged, base, authored, host);
+  sized.chrome.title = fontFamily === undefined ? title : { ...title, fontFamily };
   const theme = deriveRoles(sized, {
     mode,
     authored,

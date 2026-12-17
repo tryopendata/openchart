@@ -105,6 +105,19 @@ export const SEQUENTIAL_BLUE: SequentialPalette = {
   stops: ['#e2eff5', '#b7d8ea', '#84bbd9', '#509bc5', '#2176a9', '#08456e'],
 } as const;
 
+/**
+ * Dark-mode stops for the built-in blue ramp, light to dark like the light
+ * ramp. Dark themes use them while the blue ramp is still the built-in one.
+ */
+export const SEQUENTIAL_BLUE_DARK_STOPS = [
+  '#d4e9f5',
+  '#afd6ee',
+  '#84bbdb',
+  '#5095be',
+  '#367da9',
+  '#1d6591',
+] as const;
+
 export const SEQUENTIAL_GREEN: SequentialPalette = {
   name: 'green',
   stops: ['#e5f5e0', '#c7e9c0', '#a1d99b', '#74c476', '#31a354', '#006d2c'],

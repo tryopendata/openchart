@@ -14,7 +14,13 @@ import { DEFAULT_THEME } from '../defaults';
 import { authoredColors, isTokenPair } from './authored';
 import { type HostLayer, hasLeaf } from './host';
 import { collectRampPairs, collectTokenPairs } from './pairs';
-import { COLOR_ROLES, DERIVED_CHROME, SCALAR_COLOR_KEYS, type ThemeMode } from './roles';
+import {
+  COLOR_ROLES,
+  DERIVED_CHROME,
+  EYEBROW_DARK,
+  SCALAR_COLOR_KEYS,
+  type ThemeMode,
+} from './roles';
 import { darkPaint, effectiveSurface, isDarkCanvas } from './surface';
 
 /** What the derivation needs to know about the sources behind a merged theme. */
@@ -66,6 +72,14 @@ function chromeInk(
       chrome[element] = { ...current, color: strength === 1 ? text : ACHROMATIC_RAMP.fgMuted };
   }
   return chrome;
+}
+
+/** A dark authored canvas swaps the unauthored eyebrow for its dark ink, as dark mode does. */
+function eyebrowInk(chrome: ThemeBase['chrome'], explicit: Explicit, darkCanvas: boolean) {
+  const { eyebrow } = chrome;
+  if (!darkCanvas || explicit(['chrome', 'eyebrow', 'color'])) return chrome;
+  if (eyebrow.color !== DEFAULT_THEME.chrome.eyebrow.color) return chrome;
+  return { ...chrome, eyebrow: { ...eyebrow, color: EYEBROW_DARK } };
 }
 
 function inkColors(
@@ -125,7 +139,11 @@ export function deriveRoles(merged: ThemeBase, ctx: DeriveContext): ResolvedThem
     ...theme,
     _authored: ctx.authored,
     colors: { ...colors, neutral, defaultSequential: validSequential(colors) },
-    chrome: chromeInk(theme, explicit, ctx.mode, darkCanvas, ctx.lightText),
+    chrome: eyebrowInk(
+      chromeInk(theme, explicit, ctx.mode, darkCanvas, ctx.lightText),
+      explicit,
+      darkCanvas,
+    ),
     rule: ruleInk(theme, ctx),
     isDark: dark || darkCanvas,
     _tokenPairs: ctx.authored ? collectTokenPairs(ctx.authored) : undefined,

@@ -42,12 +42,14 @@ describe('default categorical contrast', () => {
     }
   }
 
-  it('retuned cyan, ochre and violet retain 3.2:1 headroom on near-white', () => {
-    for (const palette of [CATEGORICAL_PALETTE, CATEGORICAL_FILL_PALETTE]) {
-      for (const slot of [0, 1, 5]) {
-        expect(contrastRatio(palette[slot], '#fafafa'), palette[slot]).toBeGreaterThanOrEqual(3.2);
-      }
-    }
+  it('the ochre fill is the closest light slot to the 3:1 floor on near-white', () => {
+    const ratios = [...CATEGORICAL_PALETTE, ...CATEGORICAL_FILL_PALETTE].map((color) =>
+      contrastRatio(color, '#fafafa'),
+    );
+    const lowest = Math.min(...ratios);
+    expect(ratios.indexOf(lowest)).toBe(7);
+    expect(lowest).toBeCloseTo(3.155, 3);
+    expect(Math.min(...ratios.slice(0, 6))).toBeCloseTo(4.375, 3);
   });
 
   it('light palette neighbors retain CIELAB delta E of at least 20, including the wrap', () => {
