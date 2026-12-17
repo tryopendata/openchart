@@ -13,6 +13,11 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Each happy-dom reader holds about 2.7 GiB and build-variants spawns Astro
+    // builds of about 3.4 GiB, so the default of one worker per CPU outgrows the
+    // machine's memory. Two workers peak near 7 GiB and finish no later than
+    // three, since build-variants sets the run's length.
+    maxWorkers: 2,
     testTimeout: 180_000,
   },
 });
