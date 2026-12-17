@@ -85,7 +85,8 @@ it.each([320, 640])('exports the settled zoom and base during a scrub at %i px',
   const still = value(renderSequenceStepSVG(base, input, 'zoom', options));
   expect(figure(zoom)).toEqual(figure(still));
   expect(figure(zoom).series.map(([name]) => name)).toEqual(['North']);
-  expect(zoom).toContain('--oc-text: #147258');
+  expect(zoom).not.toContain('--oc-text: #147258');
+  expect(zoom).toContain(`--oc-text: ${plan.base.layout.theme.colors.text}`);
   expect(zoom).toContain('data-oc-theme');
   const original = figure(renderStaticSVG(base, options));
   expect(figure(value(control.exportSVG('return')))).toEqual(original);

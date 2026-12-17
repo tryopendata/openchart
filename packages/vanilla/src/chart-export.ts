@@ -9,7 +9,7 @@ import type { GIFExportOptions } from './export-gif';
 import type { ChartInstance, ExportOptions } from './mount-types';
 import type { PlaybackExportSource } from './playback/chart-playback-host';
 import type { ScatterCanvasLayer } from './scatter-canvas/layer';
-import { assertExportRequest, exportSettled } from './settled-export';
+import { assertExportRequest, exportSettled, resolveExportTheme } from './settled-export';
 import { assertStaticPaintResolved } from './static-paint';
 import { renderChartSVG } from './svg-renderer';
 import { prepareSettledExportTheme } from './theme-style-block';
@@ -64,7 +64,7 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
     assertExportRequest(format, svgElement, true);
     if (format !== 'csv' && unresolved) assertStaticPaintResolved(unresolved);
     if (format === 'gif' && playback) {
-      const theme = exportOptions?.theme ?? playback.layout.theme;
+      const theme = resolveExportTheme(exportOptions?.theme, playback.layout.theme);
       return exportPlaybackChartGIF(
         svgElement,
         playback,

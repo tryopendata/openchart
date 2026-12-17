@@ -1449,10 +1449,7 @@ export function createGeoMap(
     assertStaticPaintResolved(look.committed.unresolved);
     const playbackGIF =
       format === 'gif' &&
-      playback.exportGIF(svgElement, {
-        theme: currentLayout.theme,
-        ...(options_ as GIFExportOptions | undefined),
-      });
+      playback.exportGIF(svgElement, currentLayout.theme, options_ as GIFExportOptions | undefined);
     if (playbackGIF) return playbackGIF;
 
     // Export settled geometry, independent of transient hover and animation.

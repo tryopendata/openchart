@@ -72,8 +72,9 @@ it.each([
   'canvas',
 ] as const)('preserves live host tokens in mounted %s exports', async (renderer) => {
   const { container, chart } = mount(scatter(10), renderer);
-  const live = container.querySelector('svg.oc-chart') as SVGElement;
-  live.style.setProperty('--oc-text', '#123456');
+  container.style.setProperty('--oc-text', '#123456');
+  chart.refreshTheme();
+  container.style.setProperty('--oc-text', '#654321');
   const plain = chart.export('svg');
   expect(plain).toContain('--oc-text: #123456');
   expect(plain).toContain('data-oc-theme');

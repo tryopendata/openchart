@@ -178,14 +178,12 @@ for (const family of families) {
       const container = createContainer();
       container.classList.add('host-theme');
       const style = document.createElement('style');
-      style.textContent = '.host-theme svg { --oc-text: #135790; }';
+      style.textContent = '.host-theme { --oc-text: #135790; }';
       document.head.appendChild(style);
       cleanup.push(() => style.remove());
       const instance = family.mount(container, false);
       cleanup.push(() => instance.destroy());
-      expect(getComputedStyle(container.querySelector('svg')!).getPropertyValue('--oc-text')).toBe(
-        '#135790',
-      );
+      expect(getComputedStyle(container).getPropertyValue('--oc-text')).toBe('#135790');
       const serialized = await instance.export('svg');
       const svg = new DOMParser().parseFromString(serialized as string, 'image/svg+xml')
         .documentElement as unknown as SVGElement;
@@ -194,7 +192,7 @@ for (const family of families) {
 
     it.each(
       formats,
-    )('preserves live host tokens in %s without mutating the live SVG', async (format) => {
+    )('keeps the accepted spec ink in %s despite a later edit on the drawn SVG', async (format) => {
       const container = createContainer();
       const instance = family.mount(container);
       cleanup.push(() => instance.destroy());
@@ -205,7 +203,7 @@ for (const family of families) {
       const serialized = typeof result === 'string' ? result : await rasterSources.at(-1)!.text();
       const svg = new DOMParser().parseFromString(serialized, 'image/svg+xml')
         .documentElement as unknown as SVGElement;
-      expect(exportedTextToken(svg)).toBe('#123456');
+      expect(exportedTextToken(svg)).toBe('#654321');
       expect(svg.querySelectorAll('style[data-oc-theme]')).toHaveLength(1);
       expect(svg.querySelector('style')?.textContent).toContain('.oc-title');
       expect(live.outerHTML).toBe(before);
