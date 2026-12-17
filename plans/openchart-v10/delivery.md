@@ -1,0 +1,134 @@
+# Plan: OpenChart v10
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-17. Timebox: none. Landing branch: deliver/openchart-v10.
+Gate: bun run build, lint, typecheck, test, check:boundaries, check:library-bundle, check:tree-shaking, check:generated, test:static and test:scripts. See verification.md for browser and site gates.
+Runner: plain commands. Filtered tests: bun run test -- path or node --test path. Typecheck: bun run typecheck.
+Worktree setup: bun install --frozen-lockfile and bun run build.
+
+## Spec
+
+Adopt [OpenChart v10](README.md) and its linked contracts in full. Publishers get consistent, legible charts with scoped CSS inputs and portable JSON themes. Keep editorial content, data and explicit visual choices intact. Exclude publishing, remote pushes and changes to consumer repositories. Merge locally only on approval.
+
+Error model: preserve the prior view on invalid specs with structured, actionable errors. Invalid option and CSS leaves fall back with diagnostics. Refuse unusable exports with typed errors. No silent data deletion.
+
+## Contracts (scaffold commit)
+
+Use the existing package layers, each mount owns its own lifecycle. The test harness in scripts/verification uses built packages. inputs.json is the immutable corpus. capture.mjs records deterministic headless output. api/ inventories declarations and values. live/ renders bare browser mounts. consumers/ verifies release packages. Each path is an independent executable test boundary. See [public contracts](public-contracts.md), [theming](theming.md), [design](product-design.md), [architecture](architecture-debt.md), [migration](migration.md) and [verification](verification.md) for exact behavior and tests.
+
+## Phases
+
+### Phase 1: Freeze the public, browser and headless controls
+
+Demo: bun scripts/verification/capture.mjs NEW_DIR scripts/verification/inputs.json and node --test scripts/__tests__/*.test.mjs
+Test cases: unchanged 49 input digest, both modes and 294 routes, headless and browser consumer declarations, all entry points, missing and leaked exports, mismatched declarations, missing packed files, retained sizing imports, live family controls at phone and desktop widths with resolved dark and light output, failed renders, teardown and multi-mount timings.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs | public-contracts.md | | opus | pending | | Reviewed export inventory detects changes |
+| b | M | scripts/verification/live/ | verification.md, product-design.md | | astra | pending | | Live matched controls and timings |
+| c | M | scripts/verification/consumers/, scripts/__tests__/packed-consumers.test.mjs | public-contracts.md, .github/workflows/release.yml | | opus | pending | | Six packages work after packing |
+
+#### Lane a brief
+
+Build a post-build export inventory and regression test covering all six packages and all declared public subpaths, including CSS, schema, sequence, optional and static. Inventory supported names, type/value, owner and deterministic signatures from the actual declarations with the installed TS API. Compare runtime and declarations where executable, cleanly identify optional or framework-only cases. Make regenerated inventory and explicit approvals reviewable, stable and compact. Fail with actionable diffs for drift including missing, extra or changed names, broken targets, and stale declarations. Mutate a supported name away and add an internal leak, then restore both. No API changes. Run node --test scripts/__tests__/public-api.test.mjs and bun run typecheck.
+
+#### Lane b brief
+
+Build a reproducible Playwright capture command with installed tooling and actual local builds. Use the twelve named live cases from verification.md plus remaining mounts from inputs.json. Render bare mounts at 330, 360, 680 light and dark. Record visible screenshots, sizes, timings, fonts, chart identity, errors and cleanup, handle graph/race/Sankey. Include a twelve-chart publisher page for bulk refresh measurements. Detect broken renders and mode mixups through observed results, prove both by temporary faults then restore. No baseline binary commits or changes to product. Record a concise visual assessment of the v9 controls against product-design.md. Run the command in a temporary directory and bun run typecheck.
+
+#### Lane c brief
+
+Exercise pack and install of six built artifacts with actual release dependency rewriting in an isolated temporary directory. Test consumer resolution and execution, root and subpaths, retained facetMinHeight and legendGap caller, framework type imports, optional dependencies and static output without relying on workspace aliases. Keep offline and deterministic using installed dependencies. Test missing artifact and wrong dependency version with restored faults. No product changes. Run node --test scripts/__tests__/packed-consumers.test.mjs and bun run typecheck.
+
+### Phase 2: Separate renderer helpers from public entry points
+
+Depends on: phase 1
+Demo: verify separate renderer helpers from public entry points with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/, packages/engine/, packages/vanilla/, packages/react/, packages/vue/, packages/svelte/ | contracts | | opus | pending | | Migrate audited internal helpers and retain supported aliases |
+| b | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs, docs/ | contracts | | opus | pending | | Enforce explicit changes and migration coverage |
+
+### Phase 3: Enforce the authored grammar and migrate v9 documents
+
+Depends on: phase 2
+Demo: verify enforce the authored grammar and migrate v9 documents with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | scripts/, packages/engine/src/compiler/ | contracts | | opus | pending | | Per-kind strict generated rules and validation |
+| b | M | packages/engine/src/compile/, packages/engine/src/sequence/, packages/engine/src/index.ts | contracts | | opus | pending | | Validate raw public inputs across compilation and sequence |
+| c | M | packages/core/, packages/engine/src/migration/ | contracts | | opus | pending | | Non-destructive migration and opt-in repairs |
+
+### Phase 4: Resolve and validate every theme source
+
+Depends on: phase 3
+Demo: verify resolve and validate every theme source with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/, scripts/ | contracts | | opus | pending | | Registry, derived tokens and validation |
+| b | M | packages/engine/ | contracts | | opus | pending | | Source precedence, headless defaults and diagnostics |
+
+### Phase 5: Prove publisher CSS in real charts and tables
+
+Depends on: phase 4
+Demo: verify prove publisher css in real charts and tables with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/vanilla/src/theme/ | contracts | | opus | pending | | Scoped CSS reads, effective writes and shared subscriptions |
+| b | M | packages/vanilla/src/mount.ts, packages/vanilla/src/table-mount.ts, packages/vanilla/src/renderers/ | contracts | | opus | pending | | Chart, canvas, tooltip, table and export pilot |
+
+### Phase 6: Carry appearance through all mounts and exports
+
+Depends on: phase 5
+Demo: verify carry appearance through all mounts and exports with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/vanilla/src/ | contracts | | opus | pending | | Remaining families, static output and atomic update binding |
+| b | M | packages/core/src/styles/, scripts/ | contracts | | opus | pending | | Complete output token migration and verify coverage |
+
+### Phase 7: Unify adapter updates and preserve interaction state
+
+Depends on: phase 6
+Demo: verify unify adapter updates and preserve interaction state with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/react/ | contracts | | opus | pending | | React components and hooks |
+| b | M | packages/vue/ | contracts | | opus | pending | | Vue components and composables |
+| c | M | packages/svelte/ | contracts | | opus | pending | | Svelte components and stores |
+
+### Phase 8: Choose and implement the publication design
+
+Depends on: phase 7
+Demo: verify choose and implement the publication design with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/, scripts/verification/live/ | contracts | | astra | pending | | Compare real alternatives and choose roles |
+| b | M | packages/engine/ | contracts | | astra | pending | | Family fitting, baseline and typography |
+| c | M | packages/vanilla/ | contracts | | astra | pending | | Renderer fidelity, opacity, interactions and exports |
+
+### Phase 9: Promote defaults and verify the upgrade
+
+Depends on: phase 8
+Demo: verify promote defaults and verify the upgrade with the linked verification matrix.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | docs/, site/ | contracts | | opus | pending | | Document design, theming, migration and examples |
+| b | M | examples/, e2e/ | contracts | | astra | pending | | Review live stories and visual baselines |
+| c | M | scripts/, packages/ | contracts | | opus | pending | | Verify release artifacts, generated output and reversibility |
+
+## Log
+
+Base 8a297532. Prior technical critique and subsequent audits incorporated. The landing checkout stays bound to the active thread so isolated tasks inherit the committed scaffold. Separate control checkout for v9.
+
+## Follow-ups
+

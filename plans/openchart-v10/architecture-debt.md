@@ -1,0 +1,111 @@
+# Architectural debt to address in v10
+
+Take work into the release when it removes a demonstrated problem on a path the redesign already changes, avoids another consumer migration or keeps a new contract enforceable. Keep each fix independently reviewable. The comparisons below use the v9.18.1 build at `8a29753`.
+
+| Priority | Work | Delivery |
+| --- | --- | --- |
+| Major release refactors | Separate public imports from internals and enforce the authored grammar across all spec kinds | Prove independently in 0A and 0B, recheck in 6 |
+| Required for the new theme contract | Validate before merge, report fallback paths, align affected schema fields, keep hooks current, reconcile updates consistently and react to OS mode changes | Slices 1–3 |
+| Measured savings | Compact token payload and reuse endpoint rows | Measure in 0 and land separately in 1 |
+| Compatibility and release | Headless types, public import checks and explicit export failure behavior | Baseline in 0, changes in 0A and 3, review in 6 |
+| Conditional optimization | Pool resize observers or cache final predicted sizes | Only after additional profiling and parity checks |
+
+## Prepare endpoint rows once within a compile
+
+**Slices 0–1, small, internal.** [Frame reservation](../../packages/engine/src/layout/frame.ts) and the [layout plan](../../packages/engine/src/layout/plan.ts) ask for endpoint label dimensions during several fit attempts. Their [predictor](../../packages/engine/src/endpoint-labels/predict.ts) repeats [filtering, ordering and grouping](../../packages/engine/src/endpoint-labels/source.ts) on the same input. CSS refreshes and late font loads multiply that work.
+
+In an in-memory Node 24 experiment with the built engine, a 680 × 400 temporal line chart with 1,000 ISO dates, six series, title, subtitle and endpoint labels prepared rows eight times. Reusing rows by normalized spec identity within that compile cut preparation to once. Median wall time over 25 paired runs after warm-up fell from 37.9 to 31.4 ms on this machine. For the 282 static captures, a fresh cache per render reduced preparations from 196 to 42 with byte-identical SVG output. The render experiment includes multi-compile paths. Measure the final compile-scoped implementation separately.
+
+Create a lazy per-compile lookup at the layout planning boundary. Pass it to the frame and prediction helpers. Reuse groups only for the same immutable normalized input, including the effective endpoint rows. Obtain a fresh entry for different layers, facets, clipping, stacking or highlights. Keep the cache out of authored specs, public layouts and module state. Recompute final measurement when scale type, names-only fitting, locale, font or geometry varies. Avoid sharing across auto-height recompiles or font changes.
+
+Record the baseline before optimization. Compare all frozen output, label contents, plot bounds and control visibility at both ends, including gaps, clipping, hidden series, tiny widths, temporal precision and stacked marks. Require reproducible savings on dense data and no meaningful regression for simple bars. Keep this as a separate performance change that can be reverted without changing the design.
+
+## Validate themes before combining sources
+
+**Highest priority, slices 0–1, medium.** A bar chart with a title and `fonts.sizes.title: 'big'` fails as a spec theme with `INVALID_VALUE`. The same option theme produced nonfinite plot coordinates and 21 occurrences of `NaN` in a 400 × 300 static SVG. Fixing the option path is suitable for a separate v9 patch if that line remains active.
+
+Put the common value checks in core alongside the registry. Apply them to each source before merging. A malformed component override must expose the valid provider value, and a bad provider value must expose the spec or host default. Keep the source and pointer for diagnostics. Check the root shape, finite numbers and role bounds, colors, font lists, valid clears and paired values. Treat an invalid array or light/dark pair as one invalid override. Keep existing specialized validation for ramps, logos, structural paint traversal and nested layers. Retire duplicate lists in [theme-css-numbers.ts](../../packages/engine/src/compiler/validation/theme-css-numbers.ts) only after all their cases have equivalent coverage.
+
+Use the same checks in public compile and static options, browser mounts, providers, components and explicit export inputs. Validate the normalized CSS snapshot as data. In a caller-supplied resolved export theme, fall back to the corresponding committed value when invalid. Never splice unchecked strings into a detached style block. Preserve valid sibling leaves. A bad spec still fails before commit with the authored path and suggestion. For non-spec inputs drop the invalid override and issue a warning. No new failures for valid portable themes.
+
+**Acceptance.** Exercise every new shared role through the registry's valid and invalid fixtures. For all eight families, replay the title case, malformed paint, invalid arrays and unsafe declarations with a lower-priority override. Assert finite bounds, readable values, original input, pointers, fallback and no unsafe style content. Include updates and every supported export. Compare against a control with only the offending leaf removed.
+
+## Make fallback diagnostics usable at every entry point
+
+**Slices 1–3, medium, additive.** Forward the existing [DesignDiagnostic](../../packages/core/src/types/design.ts) shape via `onDiagnostic` for theme issues from compilation, mounts, adapters and supported static paths. Preserve the required viewport, origin and status fields. Buffer issues discovered before layout until the owning compile has the viewport. Use a stable code such as `theme.invalid-override` with severity `warning`, status `failed` for a failed input check, origin `author` and a pointer such as `/options/theme/fonts/sizes/title`. Use distinct prefixes for provider, component and host inputs. Keep spec errors in `validateSpec`. Preserve existing diagnostics, codes, return types and `onWarn`. Use the string callback as a fallback for the new warning if there is no structured listener.
+
+Avoid losing a new warning in [static chart](../../packages/vanilla/src/static-render.ts) or [static table](../../packages/vanilla/src/static-table.ts) no-op sinks. Report once per source, path and code per accepted update. Test connected and detached output, repeated layout passes, nested layers and the two callbacks together. For a render failure return or throw the existing error with path context. Keep the engine free of new console side effects.
+
+## Enforce strict validation across all visualization types
+
+**Slices 0B, 1 and 6.** Follow the [generated validation and migration plan](public-contracts.md#0b-enforce-the-spec-grammar-at-runtime). Extend the same tests as theme roles change. Require strict validation for closed spec objects. Open data records keep their arbitrary field names. Validate option and host layers separately so invalid overrides still fall back predictably.
+
+## Keep headless TypeScript consumers independent of the DOM
+
+**Slice 0A, small, source compatible.** Fix the published type boundary before moving exports. Extend this test to the new host inputs in slice 1. [Core event types](../../packages/core/src/types/events.ts) name `MouseEvent`, `SVGElement`, `FocusEvent` and `KeyboardEvent` directly. With `lib: ["ES2024"]`, `types: []`, strict checking and `skipLibCheck: false`, each of core, engine, vanilla/static and vanilla/static-png produced the same five missing-name errors. The [Node consumer check](../../scripts/__tests__/sequence-package.test.mjs) exercises runtime imports. A TypeScript consumer needs a separate check.
+
+Keep `MarkEvent`, `MarkFocusEvent` and `ChartEventHandlers` available from their current entry points. In core, resolve the four browser types through a private conditional type that looks up the corresponding constructor prototype on `typeof globalThis`, with `unknown` when missing. No global shims, runtime branches or DOM lib reference. An in-memory declaration experiment removed all five errors while preserving the exact browser types of all four affected fields and callback parameters.
+
+Test built package imports twice in `test:scripts` with the repository's TypeScript compiler. Without DOM libraries, compile a portable spec, theme, layout and static render without ambient browser types. With DOM libraries, assert exact callback parameter and element types, including the annotation click handler. Verify the declarations emitted by the real build. Keep the same checks on the new host defaults type.
+
+## Separate token documentation from the runtime payload
+
+**Slice 1, small, source compatible.** The existing [bundle check](../../scripts/check-tree-shaking.mjs) passes, but `createChart` is already at 906,140 of 906,240 minified bytes. [Token definitions](../../packages/core/src/styles/token-definitions.ts) include sections, comments and consumer instructions. The runtime lookup map and [detached exports](../../packages/vanilla/src/theme-style-block.ts) pull those strings into chart bundles. Adding richer documentation directly to this array would charge every chart for it.
+
+Generate the compact lookup and the full public `CSS_TOKENS` metadata independently from one source. Keep the public shape, but have `cssTokenDefault` and internal iteration use only the needed values or names. Keep the full metadata independently removable by a bundler. An in-memory esbuild comparison using the built packages, keeping the full public export and substituting compact internal consumption, saved 3,101 minified bytes per sampled entry across chart, table, tile map and static SVG. Chart gzip fell by 1,468 bytes. This measures the opportunity before adding v10 features.
+
+Compare the runtime projection against every published token and both modes. Assert representative documentation strings disappear from consumer bundles and remain when explicitly importing the catalog. Record deltas at slices 1, 2 and 3. Keep the existing forbidden imports and residue checks. If real features exceed a budget after trimming, explain the measured cost for that entry and review a targeted adjustment separately.
+
+## Share host change notifications within each document
+
+**Slice 2, medium, behavior change.** [resolveDarkMode](../../packages/vanilla/src/resolve-dark-mode.ts) samples the system preference on demand. It does not subscribe to OS changes. A chart set to `auto` can retain the old palette until another render.
+
+Keep one subscription per mount backed by a lazy vanilla registry keyed by the owning document. Share a color-scheme listener for `auto` clients, targeted mutation observation of publisher scopes and a frame queue. Use the owning window. Avoid a document-wide subtree watch. Track affected mounts by observed ancestor. Maintain registrations on reparent and removal, rebuilding observer targets when needed. Batch dirty host reads before applying any chart writes. Recheck liveness and generation before each commit. Preserve synchronous explicit refreshes, pending entrances, font invalidation and drag deferrals. Disconnect the last listener and cancel queued work when the last subscriber leaves.
+
+Keep [resize delivery](../../packages/vanilla/src/resize-observer.ts) unchanged at first. The purported resize savings need profiling. Compare one and twelve charts, isolated publishers, nested scopes and two documents. Flip emulated OS mode without resizing. Only `auto` should change from the OS signal. Verify no stale frames on destroy, no callbacks into replaced mounts and no cross-document style leakage. If pooling resize work proves worthwhile, preserve first delivery, measurement at delivery time, same-size deduplication, `autoResize: false` and `admitResize()`.
+
+## Share the decision to update, restyle or recreate
+
+**Slice 3, medium, one prop behavior change.** Across eight families and three frameworks the same decision can be implemented 24 ways. [React Sankey](../../packages/react/src/Sankey.tsx), [tile map](../../packages/react/src/TileMap.tsx) and [bar list](../../packages/react/src/BarList.tsx) currently key mount effects on theme identity. A fresh equivalent inline object can recreate a figure. React also conditionally installs the chart reveal handler at creation. A handler supplied later can be missed.
+
+Add a small typed vanilla binding following the [reader binding](../../packages/vanilla/src/reader-binding.ts) precedent. Share the decision and accepted snapshot. Frameworks retain reactivity, callback forwarding, refs and cleanup. Mounts retain family state, transitions and rendering. Pass in family-specific create, update, restyle and teardown operations. Keep the helper independent of concrete renderers so a table import cannot pull in chart code.
+
+| Change | Action |
+| --- | --- |
+| Equivalent inputs, including an inline theme | Keep the active instance and state. Stable handlers read current callbacks. |
+| Appearance alone | Replace explicit appearance via `setTheme`. A CSS notification refreshes the host snapshot only. |
+| Spec, revision, companion or update options | Use one `update` with appearance when it also changed. Preserve explicit clears and controlled highlights. |
+| Rejected update | Retain last committed snapshot, view and export. A corrected input with the same pending appearance must retry. |
+| Structural options change | Validate candidate before teardown. Preserve supported reader state. Transfer entrance status once, keeping a waiting entrance armed and suppressing a completed one. |
+
+The chart's [public mount options](../../packages/vanilla/src/mount-types.ts) lack the graph's entrance handoff, even though the repository guidance describes it as present. Implement a narrow handoff using the existing entrance lifecycle for affected recreation paths. A local render flag alone cannot carry state between instances. Cover changed renderer, selection color, chart row hover and hook auto-resize options where they trigger recreation.
+
+Use `undefined` for uncontrolled highlights and `null` for explicit clear. Removing the prop alone stops issuing overrides. The next spec update uses the incoming authored highlight. This aligns Vue with React and Svelte. Keep callbacks current even if absent at first mount. Test all eight families through all three frameworks for equivalent inline themes, a changed provider, a rejected combined update followed by retry and preserved focus. For charts add controlled highlight removal, late reveal callbacks, structural changes during waiting and completed entrances, and sequence rebinds. Cover the hooks as well as components.
+
+## Keep framework layouts current after a vanilla reflow
+
+**Slices 2–3, medium, additive.** In a Vue harness using the built `useChart`, calling `chart.value.setTheme` changed the SVG title and instance size from 26px to 40px. The exposed `layout.value` still reported 26px. After `resize()` the instance reported 350 × 420 while the composable still reported 600 × 400. Scoped CSS and late fonts create the same kind of update without a prop change. Hosts positioning labels or controls using that layout would drift.
+
+[Vue](../../packages/vue/src/composables/useChart.ts) and [Svelte](../../packages/svelte/src/composables/useChart.svelte.ts) copy layouts during their own updates. [React](../../packages/react/src/hooks.ts) reads a getter but an external layout change alone cannot schedule a render. Publish a committed layout from [vanilla](../../packages/vanilla/src/mount.ts) through one optional chart mount callback for the hooks. Use the full render completion and settled sequence paths already responsible for layout notifications. Keep frame sampling on the existing playback and `sampleLayout` APIs. Do not attach a reader controller, add another resize observer or drive a framework render for every animation frame.
+
+Read the initial layout after mount. On later commits publish the accepted layout after state and geometry agree, including resize, late font, explicit and automatic restyles, and a deferred drag flush. Replace independent hook snapshot writes with this path. Ignore callbacks from replaced mounts. Avoid feedback from a hook rerender with an equivalent inline spec or sequence. Preserve each framework's existing reactive conventions.
+
+Test a consumer rendering the title size and bounds from the hook in all three frameworks. Compare those values with the instance and the actual rendered result, accounting for responsive title scaling. Repeat after rejected updates, resize, font resolution, CSS removal, sequence settlement, replacement and teardown. A rejected update must leave the previous layout visible. Check for a render loop and unwanted sequence restarts.
+
+## Give settled exports a consistent result
+
+**Slice 3, small, breaking for invalid requests.** [Chart](../../packages/vanilla/src/chart-export.ts) and [Sankey](../../packages/vanilla/src/sankey-mount.ts) throw for missing output or unknown format. [Bar list](../../packages/vanilla/src/barlist-mount.ts), [tile map](../../packages/vanilla/src/tilemap-mount.ts) and [geo map](../../packages/vanilla/src/map-mount.ts) return an empty string, even on paths typed as promises. The [bar list test](../../packages/vanilla/src/__tests__/barlist-mount.test.ts) explicitly pins the old behavior.
+
+Share the guard, detached theme preparation and encoding dispatch for the five SVG-based mounts. Each mount still prepares its settled geometry, camera, canvas conversion and animation state. Preserve bar list track `currentColor`, explicit theme precedence, graph and table boundaries, chart CSV, lazy GIF paths and playback-specific encoding. Keep the encoder's existing `ExportFormatUnsupportedError` for browser format substitution.
+
+For missing output and unknown formats, throw a proposed `ExportRequestError` synchronously before dispatch with stable `NOT_READY` or `UNKNOWN_FORMAT` codes. Check format first. Keep supported successful return types and asynchronous encoder failures intact. Test before readiness, after destroy and with invalid formats, unresolved CSS, explicit overrides and valid fallbacks across all five mounts. Assert correctly typed results and the visible detached output. Do not treat valid empty CSV as an error.
+
+## Separate the public API from renderer internals
+
+**Slices 0A and 6.** Follow the [public API audit and package tests](public-contracts.md#0a-define-the-supported-public-api). Move renderer-only helpers behind the new internal entry points. Keep known external uses supported or supply a tested replacement. Recheck the export diff when slice 5 retires constants.
+
+## Scope to leave out
+
+Defer wholesale diagnostic renaming, a common mount superclass and splitting the spec file by size. Keep the isolated graph stagger cleanup conditional on its own repair and parity tests. Keep automatic CSS updates in the reference pilot. Accept them only after measuring bulk restyles and teardown. An explicit-only release would change the agreed publisher experience.
+
+Retain existing framework change detection semantics, including Vue shallow-ref notifications, until profiling shows a reason to change them. Avoid a broad `JSON.stringify` replacement, generic `setOptions` or changing the async table export API. None is required to fix the demonstrated issues.
