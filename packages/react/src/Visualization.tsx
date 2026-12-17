@@ -16,7 +16,7 @@ import {
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
 import type { MountOptions } from '@opendata-ai/openchart-vanilla';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, JSX } from 'react';
 import { BarList } from './BarList';
 import { Chart } from './Chart';
 import { DataTable } from './DataTable';
@@ -56,7 +56,7 @@ export function Visualization({
   darkMode,
   className,
   style,
-}: VisualizationProps) {
+}: VisualizationProps): JSX.Element {
   if (isTableSpec(spec)) {
     return (
       <DataTable

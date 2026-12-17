@@ -17,7 +17,7 @@ import {
   type ChartStoryOptions,
   createChartStory,
 } from '@opendata-ai/openchart-vanilla/story';
-import type { Ref } from 'react';
+import type { JSX, Ref } from 'react';
 import { type CSSProperties, type ReactNode, useEffect, useImperativeHandle, useRef } from 'react';
 
 export interface ChartStoryHandle {
@@ -99,7 +99,7 @@ export function ChartStory<TData extends DataRow = DataRow>({
   className,
   style,
   ref,
-}: ChartStoryProps<TData>) {
+}: ChartStoryProps<TData>): JSX.Element {
   const sectionRef = useRef<HTMLElement | null>(null);
   const chartMountRef = useRef<HTMLDivElement | null>(null);
   const stepRefs = useRef<Array<HTMLDivElement | null>>([]);

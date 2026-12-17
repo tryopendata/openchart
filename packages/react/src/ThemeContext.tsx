@@ -7,7 +7,7 @@
  */
 
 import type { DarkMode, ThemeConfig } from '@opendata-ai/openchart-core';
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type JSX, type ReactNode, useContext } from 'react';
 
 const VizThemeContext = /* @__PURE__ */ createContext<ThemeConfig | undefined>(undefined);
 const VizDarkModeContext = /* @__PURE__ */ createContext<DarkMode | undefined>(undefined);
@@ -31,7 +31,11 @@ export interface VizThemeProviderProps {
 }
 
 /** Provides a theme and dark mode preference to all nested Chart, DataTable, and Graph components. */
-export function VizThemeProvider({ theme, darkMode, children }: VizThemeProviderProps) {
+export function VizThemeProvider({
+  theme,
+  darkMode,
+  children,
+}: VizThemeProviderProps): JSX.Element {
   return (
     <VizThemeContext.Provider value={theme}>
       <VizDarkModeContext.Provider value={darkMode}>{children}</VizDarkModeContext.Provider>

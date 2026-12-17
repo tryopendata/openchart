@@ -13,7 +13,7 @@ import {
   type TableInstance,
   type TableMountOptions,
 } from '@opendata-ai/openchart-vanilla';
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, type JSX, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useVizDarkMode, useVizTheme } from './ThemeContext';
 
 export interface DataTableProps {
@@ -62,7 +62,7 @@ export function DataTable({
   sort,
   search,
   page,
-}: DataTableProps) {
+}: DataTableProps): JSX.Element {
   const contextTheme = useVizTheme();
   const contextDarkMode = useVizDarkMode();
   const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
