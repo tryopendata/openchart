@@ -51,7 +51,7 @@ describe('Visualization family switch', () => {
     expect(before.rows).toBeGreaterThan(0);
     const focused = focusRow(view.container);
     const row = focused();
-    expect(row).toBeTruthy();
+    expect(row).toBe('Java');
 
     const typo = { ...bars('Bars, retitled'), type: 'barlis' } as unknown as VizSpec;
     await expect(view.rerender({ spec: typo, theme: size(40) })).rejects.toThrow('/type');

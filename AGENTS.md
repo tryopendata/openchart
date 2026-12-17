@@ -48,13 +48,12 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   a chart render does covers the deferred path too.
 - Every mount owns one `createEntranceLifecycle` and resizes through `admitResize()`; don't
   hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
-- Theme: chart, table, map and race restyle in place with `setTheme({ theme, darkMode })`, which
-  keeps focus, tooltip, camera and a waiting entrance; every adapter calls it instead of
-  recreating. Changing renderer or selectionColor on the chart path still recreates the vanilla
-  instance, passing `suppressEntrance` when the entrance already played, and sankey, tilemap,
-  barlist and graph still recreate on theme changes. A theme is resolved as
-  `resolveTheme(mergeThemeConfig(spec.theme, options.theme))`, then dark-adapted, so mount options
-  win over the spec per leaf and spec-level overrides still apply.
+- All eight mounts restyle in place. The shared adapter binding uses `setTheme` for appearance
+  changes and `update(spec, { appearance })` when the spec changes too. Check that focus, tooltip,
+  camera, selection and a waiting entrance survive where applicable. Use `refreshTheme` to read
+  the host CSS again. Structural changes such as chart renderer or graph dimensions recreate
+  the instance after validation and suppress a previously played entrance. Mount theme options
+  override individual spec values, which in turn override the host defaults.
 - Specs are inputs, never outputs: compile and scale code must not write into the spec. Spec types
   are permissive and layout types are fully resolved; don't mix them.
 - Invalid specs: `validateSpec` (`packages/engine/src/compiler/validate.ts`) returns errors with
@@ -69,7 +68,7 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
 ## Code Review Rules
 
 - A change to one mount, lifecycle method or adapter is checked against its siblings: every
-  other mount type, `update`, `resize`, `destroy`, `setTheme` and theme recreation, deferred drag renders and
+  other mount type, `update`, `resize`, `destroy`, `setTheme`, `refreshTheme` and structural recreation, deferred drag renders and
   the three framework wrappers.
 - State a user can see (focus, tooltip, selection, drag, a waiting entrance, camera) survives
   every re-render path the change touches, with a test per path.

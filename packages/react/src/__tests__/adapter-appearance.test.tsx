@@ -20,7 +20,6 @@ import {
 import { act, render } from '@testing-library/react';
 import { type CSSProperties, createRef, type ReactElement, type Ref } from 'react';
 import { describe, expect, it } from 'vitest';
-import fixtures from '../../../../scripts/verification/inputs.json';
 import { BarList } from '../BarList';
 import { Chart } from '../Chart';
 import { DataTable } from '../DataTable';
@@ -30,6 +29,7 @@ import { Race } from '../Race';
 import { Sankey } from '../Sankey';
 import { VizThemeProvider } from '../ThemeContext';
 import { TileMap } from '../TileMap';
+import { fixture } from './adapter.test-support';
 
 const INK = '#123456';
 const NEXT_INK = '#654321';
@@ -115,18 +115,6 @@ const create: Record<string, (host: HTMLElement, spec: any, options: any) => unk
 };
 
 // biome-ignore-end lint/suspicious/noExplicitAny: each family takes its own spec type
-
-function fixture(kind: string, title: string): VizSpec {
-  const row = fixtures.find(
-    ({ spec }) => ('type' in spec ? spec.type : 'layer' in spec ? 'layer' : 'chart') === kind,
-  );
-  if (!row) throw new Error(`Missing verification input for ${kind}`);
-  return {
-    ...row.spec,
-    chrome: { ...row.spec.chrome, title },
-    animation: false,
-  } as unknown as VizSpec;
-}
 
 /** The same document with a locale of the wrong type, which strict validation rejects. */
 function rejected(kind: string, title: string): VizSpec {

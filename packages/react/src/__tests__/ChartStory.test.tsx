@@ -72,9 +72,18 @@ describe('ChartStory', () => {
       expect(container.querySelector('svg')).not.toBeNull();
     });
 
-    expect(ref.current?.instance).not.toBeNull();
-    ref.current?.goTo(1);
+    const instance = ref.current!.instance!;
+    expect(instance.totalSteps).toBe(3);
+
+    ref.current!.goTo(1);
     expect(container.querySelector('.oc-title')?.textContent).toBe('One');
+    expect(container.querySelector('.oc-subtitle')).toBeNull();
+    expect(instance.currentStep).toBe(1);
+
+    // The handle's instance is the live story: driving it moves what the reader sees.
+    instance.goTo(2);
+    expect(container.querySelector('.oc-subtitle')?.textContent).toBe('Two');
+    expect(ref.current!.instance).toBe(instance);
   });
 
   it('tears down the story instance on unmount', async () => {

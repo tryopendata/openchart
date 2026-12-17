@@ -1,6 +1,7 @@
 /**
- * Svelte Graph wrapper: a structural recreation suppresses the entrance only when
- * the previous instance's entrance played.
+ * Svelte Graph wrapper: a theme change restyles the live graph and keeps its entrance
+ * state, and a structural recreation suppresses the entrance only when the previous
+ * instance's entrance played.
  *
  * Renders the real vanilla graph. Whether the entrance played is read off the
  * public camera (see `playsEntrance`); rAF and performance.now run on a manual
@@ -74,7 +75,39 @@ async function recreate(result: Awaited<ReturnType<typeof renderGraph>>): Promis
   });
 }
 
+const wrapperOf = (container: Element) => container.querySelector('.oc-graph-wrapper');
+
 describe('Graph suppressEntrance', () => {
+  it('a theme change restyles the same graph without replaying the entrance', async () => {
+    const result = await renderGraph({ spec, darkMode: 'off' });
+    const api = result.component as unknown as Api;
+    expect(await playsEntrance(clock, () => api.getCamera().k)).toBe(true);
+    const first = wrapperOf(result.container);
+    expect(first?.classList.contains('oc-dark')).toBe(false);
+
+    await result.rerender({ darkMode: 'force' });
+    expect(wrapperOf(result.container)).toBe(first);
+    expect(first?.classList.contains('oc-dark')).toBe(true);
+    expect(await playsEntrance(clock, () => api.getCamera().k, 2000)).toBe(false);
+  });
+
+  it('a theme change while the entrance still waits to be seen keeps it armed', async () => {
+    // Default trigger ('visible'), held by a fake observer the test drives.
+    const observer = createFakeObserver();
+    setObserverFactory(observer.factory);
+    const result = await renderGraph({ spec: { ...spec, animation: undefined }, darkMode: 'off' });
+    const api = result.component as unknown as Api;
+    await Promise.resolve();
+    clock.pump(0);
+    expect(observer.observed.size).toBe(1);
+    const first = wrapperOf(result.container);
+
+    await result.rerender({ darkMode: 'force' });
+    expect(wrapperOf(result.container)).toBe(first);
+    expect(first?.classList.contains('oc-dark')).toBe(true);
+    expect(await playsEntranceOnSeen(clock, observer, () => api.getCamera().k, 100)).toBe(true);
+  });
+
   it('a recreation after the entrance played does not replay it', async () => {
     const result = await renderGraph({ spec, darkMode: 'off' });
     const api = result.component as unknown as Api;

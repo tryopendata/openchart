@@ -21,7 +21,7 @@ import {
   createTileMap,
 } from '@opendata-ai/openchart-vanilla';
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Component, createSSRApp, defineComponent, h, reactive, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import fixtures from '../../../../scripts/verification/inputs.json';
@@ -112,8 +112,6 @@ interface FamilyCase {
   exportsSvg: boolean;
   /** Whether the mount has an entrance the binding hands to a replacement. */
   entrance: boolean;
-  /** A creation-only prop change that recreates the instance, where the component has one. */
-  restructure?: Record<string, unknown>;
   /** The family's vanilla mount, to compare what the adapter reports with vanilla's own. */
   // biome-ignore lint/suspicious/noExplicitAny: each family takes its own spec and options
   create: (host: HTMLElement, spec: any, options: any) => unknown;
@@ -137,7 +135,6 @@ const families: FamilyCase[] = [
     name: 'Chart',
     component: Chart,
     create: createChart,
-    restructure: { selectionColor: '#c0392b' },
     spec: (title) => ({ ...corpusSpec('comparison/bar-basic', title), animation: false }),
     engage: focusChartMark,
     exportsSvg: true,
@@ -508,44 +505,52 @@ function animating(root: Element): boolean {
   );
 }
 
-describe.each(
-  families.filter((family) => family.entrance),
-)('$name entrance across a recreation', (family) => {
-  let fake: ReturnType<typeof createFakeObserver>;
-  let layout: ReturnType<typeof stubPageLayout>;
-  type Entering = { hasEntered: () => boolean };
-
-  beforeEach(() => {
-    fake = createFakeObserver();
-    setObserverFactory(fake.factory);
-    layout = stubPageLayout();
-  });
-
-  afterEach(() => {
+/**
+ * Fakes the visibility observer and page layout for one entrance case, restored when the case
+ * ends even if it fails. Returns a way to make every observed figure visible.
+ */
+function holdEntrancesUntilSeen(): () => void {
+  const fake = createFakeObserver();
+  setObserverFactory(fake.factory);
+  const layout = stubPageLayout();
+  onTestFinished(() => {
     setObserverFactory(null);
     layout.mockRestore();
   });
-
-  /** The family's spec with its default entrance, which waits to be seen. */
-  function animated(title: string): Spec {
-    const { animation: _off, ...spec } = family.spec(title);
-    return spec;
-  }
-
-  function seeEverything() {
+  return () => {
     for (const element of [...fake.observed]) fake.fire(element, 1, 400);
-  }
+  };
+}
 
-  /** A creation-only prop change: a replacement for families that have one. */
-  const restructure = () => Object.assign(view.props, family.restructure);
-  let view: Awaited<ReturnType<typeof mountFamily>>;
+/** The family's spec with its default entrance, which waits to be seen. */
+function animated(family: FamilyCase, title: string): Spec {
+  const { animation: _off, ...spec } = family.spec(title);
+  return spec;
+}
 
-  it.runIf(family.restructure)('keeps a waiting entrance armed on the replacement', async () => {
-    view = await mountFamily(family, { spec: animated(ACCEPTED) });
+type Entering = { hasEntered: () => boolean };
+
+/**
+ * The creation-only prop changes that recreate a Vue component which has an entrance. Only
+ * the chart has one: the table, sankey, bar list, tile map and geo map components have no
+ * creation-only prop (useTable's watermark is covered in diagnostic-handlers.test.ts), the
+ * graph's handoff is covered in Graph.suppress-entrance.test.ts, and the race has no entrance.
+ */
+const recreations = [
+  {
+    family: families.find((family) => family.name === 'Chart')!,
+    change: { selectionColor: '#c0392b' },
+  },
+].map((row) => ({ ...row, name: row.family.name }));
+
+describe.each(recreations)('$name entrance across a recreation', ({ family, change }) => {
+  it('keeps a waiting entrance armed on the replacement', async () => {
+    const seeEverything = holdEntrancesUntilSeen();
+    const view = await mountFamily(family, { spec: animated(family, ACCEPTED) });
     const first = view.child.instance as unknown as Entering;
     expect(first.hasEntered()).toBe(false);
 
-    restructure();
+    Object.assign(view.props, change);
     await flushPromises();
     const second = view.child.instance as unknown as Entering;
     expect(second).not.toBe(first);
@@ -557,26 +562,29 @@ describe.each(
     view.unmount();
   });
 
-  it.runIf(family.restructure)(
-    'does not replay a completed entrance on the replacement',
-    async () => {
-      view = await mountFamily(family, { spec: animated(ACCEPTED) });
-      seeEverything();
-      const first = view.child.instance as unknown as Entering;
-      expect(first.hasEntered()).toBe(true);
+  it('does not replay a completed entrance on the replacement', async () => {
+    const seeEverything = holdEntrancesUntilSeen();
+    const view = await mountFamily(family, { spec: animated(family, ACCEPTED) });
+    seeEverything();
+    const first = view.child.instance as unknown as Entering;
+    expect(first.hasEntered()).toBe(true);
 
-      restructure();
-      await flushPromises();
-      const second = view.child.instance as unknown as Entering;
-      expect(second).not.toBe(first);
-      expect(second.hasEntered()).toBe(true);
-      expect(animating(view.root)).toBe(false);
-      view.unmount();
-    },
-  );
+    Object.assign(view.props, change);
+    await flushPromises();
+    const second = view.child.instance as unknown as Entering;
+    expect(second).not.toBe(first);
+    expect(second.hasEntered()).toBe(true);
+    expect(animating(view.root)).toBe(false);
+    view.unmount();
+  });
+});
 
+describe.each(
+  families.filter((family) => family.entrance),
+)('$name entrance across a recreation', (family) => {
   it('keeps a waiting entrance armed while diagnostic handlers come and go', async () => {
-    view = await mountFamily(family, { spec: animated(ACCEPTED) });
+    const seeEverything = holdEntrancesUntilSeen();
+    const view = await mountFamily(family, { spec: animated(family, ACCEPTED) });
     const entering = view.child.instance as unknown as Entering;
 
     view.props.onDiagnostic = () => {};
