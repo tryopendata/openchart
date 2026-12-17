@@ -60,7 +60,9 @@ export function resolveCompileTheme(
   options: ThemeSourceOptions & Pick<CompileOptions, 'darkMode'>,
   specLocale?: string,
 ): ResolvedTheme {
-  const { theme, hostTheme } = checkThemeSources(options);
+  const { theme, hostTheme } = (options as ReportingOptions)[REPORTING]
+    ? options
+    : checkThemeSources(options);
   return resolveThemeScope({
     specTheme,
     theme,
@@ -118,11 +120,21 @@ export function reportThemeSources<O extends CompileOptions, T>(
   viewportOf: (result: T, options: O) => Viewport | undefined,
 ): T {
   if ((options as ReportingOptions)[REPORTING]) return run(options);
-  const { issues } = checkThemeSources(options);
-  if (issues.length === 0) return run(options);
-  const result = run({ ...options, [REPORTING]: true });
-  const viewport = viewportOf(result, options);
-  if (viewport) emitThemeIssues(issues, options, viewport);
+  const { theme, hostTheme, issues } = checkThemeSources(options);
+  // Pass only checked sources to every consumer, including warnings about the
+  // effective locale. Derived options retain the marker through object spread.
+  const checked = {
+    ...options,
+    theme,
+    hostTheme,
+    onWarn: typeof options.onWarn === 'function' ? options.onWarn : undefined,
+    onDiagnostic: typeof options.onDiagnostic === 'function' ? options.onDiagnostic : undefined,
+    [REPORTING]: true,
+  };
+  const result = run(checked);
+  if (!issues.length) return result;
+  const viewport = viewportOf(result, checked);
+  if (viewport) emitThemeIssues(issues, checked, viewport);
   return result;
 }
 

@@ -374,6 +374,23 @@ describe('theme warning sinks', () => {
     expect(themeIssues(diagnostics)).toHaveLength(1);
   });
 
+  it('ignores malformed sinks and still returns the same fallback and valid siblings', () => {
+    const warnings: string[] = [];
+    const theme = compileChart(bar, { ...VIEWPORT, theme: CONTROL_OPTION }).theme;
+    for (const sinks of [
+      { onDiagnostic: false, onWarn: 'warn' },
+      { onDiagnostic: 'log', onWarn: (message: string) => warnings.push(message) },
+    ]) {
+      const result = compileChart(bar, {
+        ...VIEWPORT,
+        theme: BAD_OPTION,
+        ...sinks,
+      } as unknown as CompileOptions);
+      expect(result.theme).toEqual(theme);
+    }
+    expect(warnings).toEqual([expect.stringContaining('/options/theme/fonts/sizes/title')]);
+  });
+
   it('writes nothing to the console without a sink', () => {
     const calls = (['warn', 'error', 'log', 'info'] as const).map((method) =>
       vi.spyOn(console, method).mockImplementation(() => {}),
