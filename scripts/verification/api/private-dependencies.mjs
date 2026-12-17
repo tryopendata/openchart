@@ -20,7 +20,9 @@ export function privateDependencies(checker, root, ownerOf, published) {
     seen.add(target);
     if (target.flags & ts.SymbolFlags.TypeParameter) return;
     const owner = ownerOf(target.declarations[0].getSourceFile().fileName);
-    if (owner.startsWith('npm:') || published.has(`${owner}:${target.name}`)) return;
+    if (owner.startsWith('npm:')) return;
+    const entry = published.get(`${owner}:${target.name}`);
+    if (entry && sameDeclaration(entry.symbol, target)) return;
     dependencies.push(target);
     for (const declaration of target.declarations) visit(declaration);
   }
@@ -36,4 +38,12 @@ export function privateDependencies(checker, root, ownerOf, published) {
 
   for (const declaration of root.declarations) visit(declaration);
   return dependencies;
+}
+
+/** NodeNext and bundler programs can give one declaration two different symbols. */
+function sameDeclaration(left, right) {
+  if (left === right) return true;
+  const [a] = left.declarations;
+  const [b] = right.declarations;
+  return a.getSourceFile().fileName === b.getSourceFile().fileName && a.pos === b.pos;
 }

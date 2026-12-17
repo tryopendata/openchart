@@ -1,3 +1,452 @@
 {
-  "changes": []
+  "changes": [
+    {
+      "change": "+ entry @opendata-ai/openchart-core/internal",
+      "reason": "Version-matched imports between OpenChart packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value AXIS_TITLE_GAP",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value AXIS_TITLE_GAP",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value AXIS_TITLE_GAP <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value AXIS_TITLE_GAP <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value AXIS_TITLE_GAP <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value AXIS_TITLE_OFFSET_COMPACT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value AXIS_TITLE_OFFSET_COMPACT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value AXIS_TITLE_OFFSET_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value AXIS_TITLE_OFFSET_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value AXIS_TITLE_OFFSET_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value AXIS_TITLE_OFFSET_DEFAULT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value AXIS_TITLE_OFFSET_DEFAULT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value AXIS_TITLE_OFFSET_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value AXIS_TITLE_OFFSET_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value AXIS_TITLE_OFFSET_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value AXIS_TITLE_TRAILING_PAD",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value AXIS_TITLE_TRAILING_PAD",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value AXIS_TITLE_TRAILING_PAD <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value AXIS_TITLE_TRAILING_PAD <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value AXIS_TITLE_TRAILING_PAD <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value HPAD_COMPACT_FRACTION",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value HPAD_COMPACT_FRACTION",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value HPAD_COMPACT_FRACTION <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value HPAD_COMPACT_FRACTION <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value HPAD_COMPACT_FRACTION <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value HPAD_COMPACT_MIN",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value HPAD_COMPACT_MIN",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value HPAD_COMPACT_MIN <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value HPAD_COMPACT_MIN <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value HPAD_COMPACT_MIN <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value INLINE_Y_TICK_OFFSET",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value INLINE_Y_TICK_OFFSET",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value INLINE_Y_TICK_OFFSET <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value INLINE_Y_TICK_OFFSET <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value INLINE_Y_TICK_OFFSET <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value LABEL_GAP_COMPACT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value LABEL_GAP_COMPACT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value LABEL_GAP_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value LABEL_GAP_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value LABEL_GAP_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value LABEL_GAP_DEFAULT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value LABEL_GAP_DEFAULT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value LABEL_GAP_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value LABEL_GAP_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value LABEL_GAP_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value MAX_LEFT_LABEL_FRACTION_COMPACT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value MAX_LEFT_LABEL_FRACTION_COMPACT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value MAX_LEFT_LABEL_FRACTION_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value MAX_LEFT_LABEL_FRACTION_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value MAX_LEFT_LABEL_FRACTION_COMPACT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value MAX_LEFT_LABEL_FRACTION_DEFAULT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value MAX_LEFT_LABEL_FRACTION_DEFAULT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value MAX_LEFT_LABEL_FRACTION_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value MAX_LEFT_LABEL_FRACTION_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value MAX_LEFT_LABEL_FRACTION_DEFAULT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value MAX_LEFT_LABEL_FRACTION_MEDIUM",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value MAX_LEFT_LABEL_FRACTION_MEDIUM",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value MAX_LEFT_LABEL_FRACTION_MEDIUM <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value MAX_LEFT_LABEL_FRACTION_MEDIUM <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value MAX_LEFT_LABEL_FRACTION_MEDIUM <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value MAX_LEFT_LABEL_FRACTION_MEDIUM_MAX",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value MAX_LEFT_LABEL_FRACTION_MEDIUM_MAX",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value MAX_LEFT_LABEL_FRACTION_MEDIUM_MAX <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value MAX_LEFT_LABEL_FRACTION_MEDIUM_MAX <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value MAX_LEFT_LABEL_FRACTION_MEDIUM_MAX <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value TICK_LABEL_OFFSET",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value TICK_LABEL_OFFSET",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value TICK_LABEL_OFFSET <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value TICK_LABEL_OFFSET <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value TICK_LABEL_OFFSET <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value TICK_LINE_HEIGHT_FACTOR",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value TICK_LINE_HEIGHT_FACTOR",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value TICK_LINE_HEIGHT_FACTOR <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value TICK_LINE_HEIGHT_FACTOR <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value TICK_LINE_HEIGHT_FACTOR <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value TOP_PAD_EXTRA_NARROW",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value TOP_PAD_EXTRA_NARROW",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value TOP_PAD_EXTRA_NARROW <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value TOP_PAD_EXTRA_NARROW <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value TOP_PAD_EXTRA_NARROW <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value X_AXIS_BAND_HEIGHT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value X_AXIS_BAND_HEIGHT",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value X_AXIS_BAND_HEIGHT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value X_AXIS_BAND_HEIGHT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value X_AXIS_BAND_HEIGHT <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value X_AXIS_ROTATED_EXTENT_CAP",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value X_AXIS_ROTATED_EXTENT_CAP",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value X_AXIS_ROTATED_EXTENT_CAP <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value X_AXIS_ROTATED_EXTENT_CAP <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value X_AXIS_ROTATED_EXTENT_CAP <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value X_AXIS_TITLE_BAND",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value X_AXIS_TITLE_BAND",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value X_AXIS_TITLE_BAND <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value X_AXIS_TITLE_BAND <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value X_AXIS_TITLE_BAND <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value X_AXIS_TITLE_BAND_ROTATED",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-core value X_AXIS_TITLE_BAND_ROTATED",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-react value X_AXIS_TITLE_BAND_ROTATED <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-vue value X_AXIS_TITLE_BAND_ROTATED <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "- @opendata-ai/openchart-svelte value X_AXIS_TITLE_BAND_ROTATED <- core",
+      "reason": "Renderer spacing follows the measured layout. Read the compiled axes and plot bounds."
+    },
+    {
+      "change": "+ entry @opendata-ai/openchart-engine/internal",
+      "reason": "Version-matched imports between OpenChart packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value automaticControlPoint",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "- @opendata-ai/openchart-engine value automaticControlPoint",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value cubicPath",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "- @opendata-ai/openchart-engine value cubicPath",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value flowShapeFromPath",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "- @opendata-ai/openchart-engine value flowShapeFromPath",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value interpolateAnnotationGeometry",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "- @opendata-ai/openchart-engine value interpolateAnnotationGeometry",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value refreshConnector",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "- @opendata-ai/openchart-engine value refreshConnector",
+      "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    }
+  ]
 }

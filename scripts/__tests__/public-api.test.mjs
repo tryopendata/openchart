@@ -17,7 +17,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkPublicApi, INVENTORY_PATH } from '../verification/api/check.mjs';
+import { checkPublicApi } from '../verification/api/check.mjs';
 import { PACKAGE_NAMES } from '../verification/api/entries.mjs';
 import { buildInventory } from '../verification/api/inventory.mjs';
 import { readInventory, writeInventory } from '../verification/api/inventory-file.mjs';
@@ -77,12 +77,19 @@ function approvalsFile(t, changes) {
   return path;
 }
 
+// The injected faults start from the current build. Keep them independent of
+// approved release changes, even when a fault removes an entire entry point.
+const coreControl = buildInventory({ root: REPO_ROOT, packages: ['core'] }).inventory;
+
 /** Checks only core, the package these cases change, against the given approvals. */
 function checkCore(t, root, approvals = []) {
-  return checkPublicApi({ root, packages: ['core'], approvalsPath: approvalsFile(t, approvals) });
+  const approvalsPath = approvalsFile(t, approvals);
+  const inventoryPath = join(approvalsPath, '..', 'control.json');
+  writeInventory(inventoryPath, coreControl);
+  return checkPublicApi({ root, packages: ['core'], inventoryPath, approvalsPath });
 }
 
-const committedDigest = (key) => JSON.parse(readFileSync(INVENTORY_PATH, 'utf8')).declarations[key];
+const committedDigest = (key) => coreControl.declarations[key];
 
 const DROP_FORMAT_NUMBER_JS = ['dist/index.js', '  formatNumber,\n', ''];
 const DROP_FORMAT_NUMBER_DTS = ['dist/index.d.ts', ' formatNumber,', ''];
@@ -210,13 +217,13 @@ test('an exports-map subpath whose files were never built is a broken target', (
     edit(
       'package.json',
       '"./styles.css": "./dist/styles.css",',
-      '"./styles.css": "./dist/styles.css",\n    "./internal": { "types": "./dist/internal.d.ts", "import": "./dist/internal.js" },',
+      '"./styles.css": "./dist/styles.css",\n    "./missing": { "types": "./dist/missing.d.ts", "import": "./dist/missing.js" },',
     ),
   );
   assert.deepEqual(findings(checkCore(t, root)), {
     problems: [
-      `broken target: ${CORE}/internal "import" -> ./dist/internal.js does not exist`,
-      `broken target: ${CORE}/internal "types" -> ./dist/internal.d.ts does not exist`,
+      `broken target: ${CORE}/missing "import" -> ./dist/missing.js does not exist`,
+      `broken target: ${CORE}/missing "types" -> ./dist/missing.d.ts does not exist`,
     ],
     unapproved: [],
     stale: [],
@@ -425,3 +432,13 @@ for (const [base, target] of [
     assert.match(result.texts.get('core:' + target), /mandatoryNewField: number;/);
   });
 }
+
+test('an unrelated export with the same name cannot hide a private base type', (t) => {
+  const root = coreWorkspace(t, ({ edit }) => {
+    edit('dist/internal.d.ts', 'export {', 'export interface AnnotationBase { extra: string }\nexport {');
+  });
+  const result = checkCore(t, root);
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.unapproved, ['+ @opendata-ai/openchart-core/internal type AnnotationBase']);
+  assert.match(result.texts.get('core:TextAnnotation'), /interface AnnotationBase/);
+});

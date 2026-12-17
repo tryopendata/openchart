@@ -52,7 +52,9 @@ const RESIDUE_BUDGET = 1024;
 /** [package directory, import specifier]. Svelte ships uncompiled components. */
 const RESIDUE_ENTRIES = [
   ['core', `${SCOPE}core`],
+  ['core', `${SCOPE}core/internal`],
   ['engine', `${SCOPE}engine`],
+  ['engine', `${SCOPE}engine/internal`],
   ['vanilla', `${SCOPE}vanilla`],
   ['vanilla', `${SCOPE}vanilla/static`],
   // Awaiting optional ESM peers preserves a synchronous Node 18 measurer and
@@ -79,6 +81,12 @@ const OTHER_TYPES = {
 const allBut = (...types) =>
   Object.entries(OTHER_TYPES).flatMap(([type, ids]) => (types.includes(type) ? [] : ids));
 
+const NON_CHART_VALIDATORS = [
+  ...MAP_SIZE_KEY_ONLY,
+  ...allBut().filter((name) => name.startsWith('validate')),
+  'validateRaceSpec',
+];
+
 const kB = (n) => n * 1024;
 const vanilla = (name, maxBytes, forbid) => ({
   pkg: 'vanilla',
@@ -100,7 +108,7 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
  * was set plus about 10%. `forbid` lists declarations that must not survive in
  * that bundle. Raise a budget on purpose, in the change that needs it.
  *
- * Charts need every chart renderer and the generic validator. Shaped map size
+ * Charts need every chart renderer and only the chart validator. Shaped map size
  * keys belong only to geographic maps.
  */
 const IMPORT_BUDGETS = [
@@ -109,7 +117,7 @@ const IMPORT_BUDGETS = [
     specifier: `${SCOPE}vanilla/sequence`,
     name: 'chartSequence',
     maxBytes: kB(690),
-    forbid: MAP_SIZE_KEY_ONLY,
+    forbid: NON_CHART_VALIDATORS,
   },
   {
     pkg: 'vanilla',
@@ -153,7 +161,7 @@ const IMPORT_BUDGETS = [
   // Map budgets round the measured size up to the next 5 kB and add 5 kB.
   vanilla('createTileMap', kB(266), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(550), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(885), MAP_SIZE_KEY_ONLY),
+  vanilla('createChart', kB(885), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
   wrapper('react', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),

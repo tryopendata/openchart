@@ -13,7 +13,9 @@ export default {
   resolve: {
     alias: {
       '@opendata-ai/openchart-core/styles.css': path.resolve(__dirname, '../packages/core/src/styles/index.css'),
+      '@opendata-ai/openchart-core/internal': path.resolve(__dirname, '../packages/core/src/internal.ts'),
       '@opendata-ai/openchart-core': path.resolve(__dirname, '../packages/core/src/index.ts'),
+      '@opendata-ai/openchart-engine/internal': path.resolve(__dirname, '../packages/engine/src/internal.ts'),
       '@opendata-ai/openchart-engine': path.resolve(__dirname, '../packages/engine/src/index.ts'),
       '@opendata-ai/openchart-vanilla/static': path.resolve(__dirname, '../packages/vanilla/src/static.ts'),
       '@opendata-ai/openchart-vanilla/sequence': path.resolve(__dirname, '../packages/vanilla/src/sequence/index.ts'),

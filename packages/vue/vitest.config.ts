@@ -15,7 +15,9 @@ export default defineConfig({
         replacement: vanillaRequire.resolve(name),
       })),
       // Workspace packages -> source (so side-effect imports fire)
+      { find: '@opendata-ai/openchart-core/internal', replacement: `${packages}/core/src/internal.ts` },
       { find: '@opendata-ai/openchart-core', replacement: `${packages}/core/src/index.ts` },
+      { find: '@opendata-ai/openchart-engine/internal', replacement: `${packages}/engine/src/internal.ts` },
       { find: '@opendata-ai/openchart-engine', replacement: `${packages}/engine/src/index.ts` },
       // Subpath first so the exact-string vanilla alias below doesn't swallow it.
       {

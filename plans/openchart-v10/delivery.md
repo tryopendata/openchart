@@ -21,6 +21,7 @@ Use the existing package layers, each mount owns its own lifecycle. The test har
 
 ### Phase 1: Freeze the public, browser and headless controls
 Scaffold: e2ff3260b566047f821a6e926936221af5025b46
+Tag: openchart-v10-phase-1
 
 Demo: bun scripts/verification/capture.mjs NEW_DIR scripts/verification/inputs.json and node --test scripts/__tests__/*.test.mjs
 Test cases: unchanged 49 input digest, both modes and 294 routes, headless and browser consumer declarations, all entry points, missing and leaked exports, mismatched declarations, missing packed files, retained sizing imports, live family controls at phone and desktop widths with resolved dark and light output, failed renders, teardown and multi-mount timings.
@@ -165,5 +166,7 @@ A throwaway split of the chart-only semantic pass reduced a minified browser cha
 1/a accepted the compact inventory and exact approvals. Runtime loading is supplemented by static export checks for browser-only entries. Isolated package tests cover framework rendering and compilation. The declaration fixes now pass strict consumers across Node 22.12, 24 and 26.
 
 Phase 1 review. Reproduced and fixed all three findings. The inventory now follows unexported types from public declarations with a recursion guard. Required-field mutations on BaseChartSpec and AnnotationBase both fail. The sequence entry compiles without DOM ambient types. The v9 render control reports a digest per route, width and mode. Hiding one bar chart identified exactly the affected case. React JSX return annotations make declaration output identical in clean and pre-existing workspaces.
+
+Phase 1 recheck confirmed all fixes. Both suggestions were reproducible with injected faults. A public name in a different declaration no longer hides a private base, and sequence browser types are asserted directly. The phase 2 scaffold flags 85 expected root removals still pending. Its tree-shaking checks caught seven unrelated validators on both chart-only imports.
 
 ## Follow-ups

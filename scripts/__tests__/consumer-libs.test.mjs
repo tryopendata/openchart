@@ -17,6 +17,10 @@ for (const browser of [false, true]) {
       import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
       import { chartSequence, type SequenceBinding } from '@opendata-ai/openchart-vanilla/sequence';
       type Binding = Assert<Same<ReturnType<typeof chartSequence>, SequenceBinding>>;
+      type Session = SequenceBinding[Extract<keyof SequenceBinding, symbol>];
+      type Host = Parameters<Session['attach']>[0];
+      type Container = Assert<Same<Host['container'], ${native('HTMLElement')}>>;
+      type Installed = Assert<Same<ReturnType<Host['install']>, ${native('SVGElement')}>>;
       type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends
         (<T>() => T extends B ? 1 : 2) ? true : false;
       type Assert<T extends true> = T;
