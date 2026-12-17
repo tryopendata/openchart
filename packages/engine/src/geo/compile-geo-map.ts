@@ -2810,7 +2810,10 @@ function compileGeoMapImpl(
       const format = featureClasses
         ? (buildD3Formatter(colorEncoding?.format) ?? formatNumber)
         : formatter;
-      a11y.altText += `. ${mapColorScaleDescription(featureColorScale, format)}.`;
+      a11y.altText = appendSentence(
+        a11y.altText,
+        `${mapColorScaleDescription(featureColorScale, format)}.`,
+      );
     }
     if (showPointColorLegend && pointColorScale?.kind === 'continuous')
       a11y.altText += ` ${mapColorScaleDescription(pointColorScale, pointFormatter)} for points.`;
@@ -3676,26 +3679,56 @@ function resolveFocus(
 // Empty layout fallback
 // ---------------------------------------------------------------------------
 
-/** Regions on the map: projection-dropped features are absent, an inset repeat counts once. */
-function drawnRegionCount(marks: GeoMapFeatureMark[]): number {
-  return new Set(marks.map((mark) => String(mark.id))).size;
+/** How many distinct regions a map draws, and how many of them carry color data. */
+interface DrawnRegions {
+  regions: number;
+  /** Regions whose rendered mark is not flagged noData. */
+  covered: number;
 }
 
-/** Alt text naming the map's regions, color data, point markers and flow lines. */
+/**
+ * Counts the regions on the map: projection-dropped features are absent and a region
+ * drawn in both the main map and an inset counts once, for both totals.
+ */
+function drawnRegionCount(marks: GeoMapFeatureMark[]): DrawnRegions {
+  const distinctIds = (subset: GeoMapFeatureMark[]) =>
+    new Set(subset.map((mark) => String(mark.id))).size;
+  return {
+    regions: distinctIds(marks),
+    covered: distinctIds(marks.filter((mark) => !mark.noData)),
+  };
+}
+
+/**
+ * Alt text naming the map's regions, color data, point markers and flow lines.
+ * When only some regions carry color data, the text says how many do, so a reader
+ * can tell geographic context apart from observed values. A bare region count (the
+ * unprojected empty frame) has no coverage to report.
+ */
 function describeGeoMap(
-  regions: number,
+  drawn: DrawnRegions | number,
   color: EncodingChannel | undefined,
   points: number,
   lines = 0,
 ): string {
-  const colorData = color
-    ? ` with ${color.type === 'quantitative' ? 'quantitative' : 'categorical'} data`
-    : '';
-  const pointText = points ? `${color ? ' and' : ' with'} ${points} point markers` : '';
+  const { regions, covered } =
+    typeof drawn === 'number' ? { regions: drawn, covered: drawn } : drawn;
+  const dataKind = color?.type === 'quantitative' ? 'quantitative' : 'categorical';
+  const partial = color !== undefined && covered < regions;
+  const colorData = color && !partial ? ` with ${dataKind} data` : '';
+  const joinWord = (hasEarlierPhrase: boolean) => (hasEarlierPhrase ? ' and' : ' with');
+  const pointText = points ? `${joinWord(!!colorData)} ${points} point markers` : '';
   const lineText = lines
-    ? `${color || points ? ' and' : ' with'} ${lines} flow ${lines === 1 ? 'line' : 'lines'}`
+    ? `${joinWord(!!colorData || !!points)} ${lines} flow ${lines === 1 ? 'line' : 'lines'}`
     : '';
-  return `Map showing ${regions} regions${colorData}${pointText}${lineText}`;
+  const overview = `Map showing ${regions} regions${colorData}${pointText}${lineText}`;
+  if (!partial) return overview;
+  return `${overview}. ${covered} ${covered === 1 ? 'has' : 'have'} ${dataKind} data.`;
+}
+
+/** Joins a sentence onto alt text, adding the period the text may not already end with. */
+function appendSentence(text: string, sentence: string): string {
+  return text.endsWith('.') ? `${text} ${sentence}` : `${text}. ${sentence}`;
 }
 
 function emptyLayout(
