@@ -7,7 +7,7 @@ order: 6
 
 # Export API
 
-Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all of them, along with `ExportFormatUnsupportedError`, which WebP export rejects with in browsers whose canvas cannot encode it.
+Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV synchronously and return promises for SVG and PNG. Race exports GIF. Graph instances have no `export()` method. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all of them, along with `ExportFormatUnsupportedError`, which WebP export rejects with in browsers whose canvas cannot encode it.
 
 See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
@@ -35,11 +35,13 @@ const webpBlob = await chart.export("webp", { quality: 0.8 });
 const csvString = chart.export("csv");
 ```
 
-Tables support CSV export through `TableInstance`:
+A `TableInstance` can export data or an image.
 
 ```ts
 const table = createTable(container, tableSpec);
 const csvString = table.export("csv");
+const svgString = await table.export("svg");
+const pngBlob = await table.export("png");
 ```
 
 Table CSV export respects the current sort and search state but exports all rows (ignores pagination), so you get the full filtered dataset.
@@ -65,7 +67,7 @@ Chart, Sankey, bar list, tile map and geo map exports check the request before d
 
 - `UNKNOWN_FORMAT`: the mount can't encode that format.
 - `NOT_READY`: nothing is rendered yet, or the instance was destroyed.
-- `UNRESOLVED_PAINT`: a color in the spec or in an explicit export `theme` names a page variable with no fallback, or `currentColor`. A standalone file has no page CSS. `error.unresolved` lists each field as `{ path, expression }`, where `path` is a JSON Pointer such as `/labels/color`.
+- `UNRESOLVED_PAINT`: a paint expression still depends on page CSS after resolution. Live exports use the committed host sample. Explicit export themes and static renders cannot read page styles. `error.unresolved` lists each field as `{ path, expression }`, where `path` is a JSON Pointer such as `/labels/color`.
 
 ```js
 import { ExportRequestError } from '@opendata-ai/openchart-vanilla';

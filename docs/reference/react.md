@@ -14,7 +14,7 @@ See it: [Frameworks](../integration-guide.md) shows the same chart in React, Vue
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-react
+npm install @opendata-ai/openchart-react@next
 ```
 
 React 18 or later is a peer dependency. Import the stylesheet once, in your app's entry module:
@@ -47,7 +47,7 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 | `ChartStory` | a chart or map driven through scroll steps | `ChartStoryHandle` |
 | `VizThemeProvider` | nothing; supplies `theme` and `darkMode` to every component inside it | none |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. Every component applies theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Nested providers don't merge: the nearest `VizThemeProvider` replaces any outer one. To sample the publisher's `--oc-*` CSS again after a change OpenChart can't observe, call `refreshTheme()` on the handle's `instance`; see [Publisher CSS](../integration-guide.md#publisher-css). Use the specific component for mark, row and selection events.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. At creation, `ChartStory` reads `VizThemeProvider` and applies any local `mountOptions.theme` and `mountOptions.darkMode` over it. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. The eight visualization families apply theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Nested providers don't merge: the nearest `VizThemeProvider` replaces any outer one. To sample the publisher's `--oc-*` CSS again after a change OpenChart can't observe, call `refreshTheme()` on the handle's `instance`; see [Publisher CSS](../integration-guide.md#publisher-css). Use the specific component for mark, row and selection events.
 
 ### Handling invalid drafts
 

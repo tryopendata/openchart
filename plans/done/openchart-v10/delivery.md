@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-17. Timebox: none. Landing branch: deliver/openchart-v10.
+Started: 2026-12-17. Done: 2026-12-17. Timebox: none. Landing branch: deliver/openchart-v10.
 Gate: bun run build, lint, typecheck, test, check:boundaries, check:library-bundle, check:tree-shaking, check:generated, test:static and test:scripts. See verification.md for browser and site gates.
 Runner: plain commands. Filtered tests: bun run test -- path or node --test path. Typecheck: bun run typecheck.
 Worktree setup: bun install --frozen-lockfile and bun run build.
@@ -687,7 +687,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - Inspected every changed desktop column capture against its previous image. bar-vertical, long-axis-labels, rotated-labels-with-source and simple-columns-flat show the smaller value size where vertical room prevents enlargement. All 33 values are still present. The changed pixels form one cluster per value, including the leader adjustment above October. No other baseline changed in this pass.
 
 - The browser run passed 883 cases outside the screenshot projects with 23 conditional skips. Both performance cases passed on the M1 Mac. The M4 rerun matched all 160 reviewed screenshots. The site passed lint, checks and 3,220 unit tests on Linux. The site build tests ran under heavy paging there, so the M4 rebuilt 198 pages and ran all 1,036 assertions with two workers.
-- The second testing update through 89ed6428 retained the new facet assertions and split migration approvals by rule. It restores remote sync of the tracked PNGs and keeps every horizontal bar value on its own row. In four narrow stacked-bar outputs the two Transport values that previously appeared beside other segments are now hidden. Their marks and data remain available. See the [testing record](../done/openchart-test-quality.md).
+- The second testing update through 89ed6428 retained the new facet assertions and split migration approvals by rule. It restores remote sync of the tracked PNGs and keeps every horizontal bar value on its own row. In four narrow stacked-bar outputs the two Transport values that previously appeared beside other segments are now hidden. Their marks and data remain available. See the [testing record](../openchart-test-quality.md).
 
 - The joined tree passed 17,649 package tests and nine static checks. All 160 screenshots matched on a second Mac and 62 targeted browser cases passed with three skips. See the [delivery report](delivery-report.md) for the checkpoints, timing comparison, remaining risks and how to try the result.
 

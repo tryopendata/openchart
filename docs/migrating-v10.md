@@ -7,15 +7,25 @@ order: 0
 
 # Migrating to OpenChart v10
 
-v10 changes the default design, reads publisher CSS as theme input, rejects configuration mistakes before rendering and refuses unusable exports with typed errors. Charts that set their own theme values keep them. This guide lists every changed default with its old and new value, explains how page CSS and themes combine, and gives a low-priority recipe that restores the v9 typography and series colors.
+v10 changes the default design, reads publisher CSS as theme input, rejects configuration mistakes before rendering and refuses unusable exports with typed errors. Charts that set their own theme values keep them. This guide compares the main design defaults, explains how page CSS and themes combine, and gives a low-priority recipe that restores the v9 typography and series colors.
 
 v10 also removes 25 renderer helpers from the public package roots. These include 20 layout metrics from `@opendata-ai/openchart-core` and five geometry functions from `@opendata-ai/openchart-engine`. They were tuning values and transition internals that OpenChart's own renderers share, so they move to version-locked internal entries. None of them has a drop-in public replacement. This guide shows the supported way to get the result each one was used for, and includes a read-only audit for direct imports and other uses to review. Upgrade the OpenChart packages your project uses together.
 
 If you are still on v8, work through [the v9 migration guide](migrating-v9.md) first.
 
+## Install the release candidate
+
+Keep your v9 lockfile and original saved documents so you can roll back. Pin every directly installed OpenChart package to `10.0.0-rc.1`. For a React app that imports the migration helper from the engine, run
+
+```sh
+npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.1 @opendata-ai/openchart-engine@10.0.0-rc.1
+```
+
+Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.1/schema/vizspec.schema.json).
+
 ## Check saved charts before upgrading
 
-v10 checks authored options before it expands shorthand or lays out a chart. A misspelled subtitle now prevents compilation. A rejected update leaves the vanilla instance usable. In React, use [onInvalidSpec](reference/react.md#handling-invalid-drafts) to report a bad draft without unmounting the view. Read the error’s `path` to find the original field. For example, `/layer/0/encoding/x` points at the first child’s x channel.
+v10 checks authored options before it expands shorthand or lays out a chart. A misspelled subtitle now prevents compilation. A rejected update leaves the vanilla instance usable. In React, use [onInvalidSpec](reference/react.md#handling-invalid-drafts) to report a bad draft without unmounting the view. For an `INVALID_SPEC` exception, read each `path` in `error.errors` to find the original fields. For example, `/layer/0/encoding/x` points at the first child’s x channel.
 
 When a sequence rejects an update through `onSequenceDiagnostic`, `chart.update()` returns `false` and keeps the previous view. Successful updates still return `undefined`. If you maintain your own adapter, check for `=== false` before saving a draft as accepted.
 
@@ -53,7 +63,7 @@ The helper leaves your input untouched. Inspect `repairs` for each changed path,
 - **Charts** use `mark` or `layer` to identify the document. Remove `type: 'chart'` from saved chart objects. Keep the family discriminator on tables, graphs and other typed families.
 - **Specialized channels** need the types listed in the schema. For example, give map keys and Sankey source and target fields `type: 'nominal'`. Give Sankey values and map coordinates `type: 'quantitative'`. If you supply a graph layout, use `layout: { type: 'force' }`. The v9 schema also listed `radial` and `hierarchical`, which the compiler has always rejected.
 - **Graph entrances** in both dimensions accept `true` or `false` for `animation.enter.stagger`. The helper converts the object form to `true`, matching how v9 played it. Chart entrances retain their stagger options.
-- **Sequences** take `{ kind: 'sequence' }`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
+- **Sequences** use `migrateSpecV9(companion, { kind: 'sequence' })`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
 
 The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
 
@@ -65,7 +75,7 @@ A malformed spec theme now fails validation at its authored path. For example, a
 
 ## Review the new default design
 
-A chart that leaves a role unset takes the new default. A value set in the spec, a theme provider, a mount option or a publisher stylesheet keeps working as before, and the tables below show which setting reverts each change. Roles not listed here are unchanged. [Theme roles](theme-roles.md) lists every current default and its CSS name.
+A chart that leaves a role unset takes the new default. The tables below show how to restore individual v9 choices. Review narrow figures and both color modes even if you already set a theme. [Theme roles](theme-roles.md) lists every current default and its CSS name.
 
 ### Typography and frame
 
@@ -89,8 +99,9 @@ A default can give way where it would cost content. Each rule applies only to an
 
 - A category axis keeps 13px ticks unless they would skip a label or cut a rotated one short. If 12px shows every label whole, the axis uses 12px. Set `fonts.sizes.axisTick` or `--oc-axis-tick-size` to keep one size everywhere.
 - A ranking is a horizontal bar chart with one series, no stacking, no negative values, one bar per category and value labels with no `placement`. Its values move to the right-aligned column only when the plot keeps at least 140px and 70% of the available width, and every row is at least 1px taller than a label. Otherwise the v9 placement applies. Set `labels: { placement: 'adaptive' }` to keep the v9 placement, size and 2px ends.
-- Horizontal grouped bars keep each value on its own row. In dense groups, automatic values can shrink to 9px. A value with no room can be omitted to avoid labeling the wrong bar.
+- Horizontal bar labels stay on their own rows, including in grouped charts. In dense groups, automatic values can shrink to 9px. A value with no room can be omitted to avoid labeling the wrong bar.
 - Simple column charts, one value per category with no color channel, stacking or `placement`, use 13px values when every label fits inside the plot and stays 2px from its neighbors. Otherwise they use 10px.
+- Legends wrap to the available width. Check long series names and crowded pie and donut labels at your smallest supported size.
 - A wrapped headline that would end on one word carries a word down from the line above, when that line keeps enough text and the headline needs no extra line. Explicit line breaks, `maxLines` and authored alignment are kept.
 - A Sankey diagram keeps a 14px subtitle to leave room for its flows, unless a theme or stylesheet sets the subtitle size.
 
@@ -149,7 +160,9 @@ Sources combine from lowest to highest priority: built-in defaults, publisher CS
 
 Theme providers have two limits. A nested provider replaces the outer one rather than merging with it, so repeat the outer fields you still want. And because a provider's theme ranks above page CSS, any field it sets masks the stylesheet's value for that role on every chart inside it.
 
-Charts follow attribute changes on the host and its ancestors, such as a class, an inline style or a `data-mode` switch, and with `darkMode: 'auto'` they follow the system color scheme as soon as it changes. Call `refreshTheme()` after any change a mount can't see: a stylesheet loaded or edited through the CSSOM, a rule that starts matching because of an element outside the ancestor chain, or a media query other than the color scheme. It reads the CSS again and keeps the instance's theme and dark mode options. Every vanilla instance has it, and so does every Vue and Svelte visualization component. React handles expose it through `instance`, as in `chartRef.current?.instance?.refreshTheme()`.
+Charts follow attribute changes on the host and its ancestors, such as a class, an inline style or a `data-mode` switch, and with `darkMode: 'auto'` they follow the system color scheme as soon as it changes. Call `refreshTheme()` after any change a mount can't see: a stylesheet loaded or edited through the CSSOM, a rule that starts matching because of an element outside the ancestor chain, or a media query other than the color scheme. It reads the CSS again and keeps the instance's theme and dark mode options. The eight vanilla mount families and their Vue and Svelte components expose `refreshTheme()` directly. In React, use the family handle's `instance`, as in `chartRef.current?.instance?.refreshTheme()`. Use a specific component when you need a handle. `ChartStory` reads the provider and `mountOptions` at creation.
+
+To change the spec and appearance together, call `update(spec, { appearance: { theme, darkMode } })`. If the spec is rejected, the previous view keeps both settings. Omitting `appearance` keeps the current overrides. Providing it replaces both fields, so `{ appearance: {} }` clears them. To replace just the appearance, call `setTheme({ theme, darkMode })`.
 
 An invalid CSS value is skipped, and the role falls back to the next lower source. The mount reports it through `onDiagnostic` with the code `theme.invalid-override` and a path such as `/hostTheme/--oc-title-size`. Without that callback, `onWarn` receives the path and message as one string.
 
@@ -159,16 +172,16 @@ The chart, Sankey, bar list, tile map and geo map mounts now throw `ExportReques
 
 - `NOT_READY`: nothing is rendered yet, or the instance was destroyed.
 - `UNKNOWN_FORMAT`: the mount can't encode the requested format.
-- `UNRESOLVED_PAINT`: a color in the spec or an explicit export theme names a page variable with no fallback, or `currentColor`. A detached file has no page CSS. `error.unresolved` lists each field's JSON Pointer and expression. Use a concrete color, a fallback such as `var(--brand, #1b7fa3)`, or an OpenChart role such as `var(--oc-text)`.
+- `UNRESOLVED_PAINT`: a paint expression still needs the page after resolution. Live mounts can resolve publisher variables and `currentColor` when they sample the host. Detached exports use the committed result. Explicit export themes and static rendering cannot look up page styles. `error.unresolved` lists each field's JSON Pointer and expression. Use a concrete color, a fallback such as `var(--brand, #1b7fa3)`, or an OpenChart role such as `var(--oc-text)`.
 
-`renderStaticSVG` and `renderStaticPNG` throw the same `UNRESOLVED_PAINT` error before writing a file. Encoder failures, such as `ExportFormatUnsupportedError` where a browser can't encode WebP, keep their own types.
+Table SVG and PNG exports, Race GIF exports, `renderStaticSVG` and `renderStaticPNG` throw the same `UNRESOLVED_PAINT` error before writing a file. Encoder failures, such as `ExportFormatUnsupportedError` where a browser can't encode WebP, keep their own types.
 
 ## Audit your imports
 
 Run the audit in an OpenChart checkout. Pass the paths to your application source.
 
 ```sh
-node scripts/audit-v10-imports.mjs src
+node scripts/audit-v10-imports.mjs ../my-app/src
 node scripts/audit-v10-imports.mjs --json src packages/widgets > v10-imports.json
 node scripts/audit-v10-imports.mjs --list   # the full old-to-new symbol map as JSON
 ```

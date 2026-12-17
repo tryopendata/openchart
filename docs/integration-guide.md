@@ -16,16 +16,16 @@ For field-by-field type details, see the [spec reference](spec-reference.md). Fo
 
 ```bash
 # React 18 or later
-npm install @opendata-ai/openchart-react
+npm install @opendata-ai/openchart-react@next
 
 # Vue 3.3 or later
-npm install @opendata-ai/openchart-vue
+npm install @opendata-ai/openchart-vue@next
 
 # Svelte 5
-npm install @opendata-ai/openchart-svelte
+npm install @opendata-ai/openchart-svelte@next
 
 # Plain JavaScript
-npm install @opendata-ai/openchart-vanilla
+npm install @opendata-ai/openchart-vanilla@next
 ```
 
 Each package depends on `@opendata-ai/openchart-core` and `@opendata-ai/openchart-engine`, so you don't install those separately.
@@ -295,7 +295,7 @@ let darkMode: DarkMode = $state("off");
 </div>
 ```
 
-The `darkMode` prop is reactive. Changing it applies the new mode in place through `setTheme()`, preserving the instance and its interaction state. Theme prop and provider changes use the same path for every component. With `darkMode="auto"` the chart also follows the system preference as soon as it changes.
+The `darkMode` prop is reactive. Changing it applies the new mode in place through `setTheme()`, preserving the instance and its interaction state. Theme prop and provider changes use the same path for all eight visualization families. `ChartStory` reads the provider and `mountOptions` at creation. With `darkMode="auto"` the chart also follows the system preference as soon as it changes.
 
 ### Vanilla
 

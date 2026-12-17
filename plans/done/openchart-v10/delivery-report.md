@@ -1,10 +1,10 @@
 # OpenChart v10 delivery record
 
-The candidate is local to `deliver/openchart-v10`. The comparison starts at v9.18.1, commit `8a297532`. The six packages were staged together at `10.0.0-rc.0` for consumer testing. No release or push was made.
+The comparison starts at v9.18.1, commit `8a297532`. Consumer tests staged the six packages locally as `10.0.0-rc.0`. The first public candidate is `10.0.0-rc.1`. See the [migration guide](../../../docs/migrating-v10.md) for installation and compatibility.
 
 ## Reproduce the change
 
-From a built checkout, run `bun run test:packed-browser` to exercise installed React, Vue, Svelte and WebGL consumers. Run `node scripts/verification/live/check-publication.mjs` to check typography, palettes and color separation. For the visual comparison use the [offline browser replay](../../scripts/verification/live/README.md) and [design decisions](design-review.md). See the [upgrade guide](../../docs/migrating-v10.md) for the CSS example, the retired imports and a saved-document migration.
+From a built checkout, run `bun run test:packed-browser` to exercise installed React, Vue, Svelte and WebGL consumers. Run `node scripts/verification/live/check-publication.mjs` to check typography, palettes and color separation. For the visual comparison use the [offline browser replay](../../../scripts/verification/live/README.md) and [design decisions](design-review.md). See the [upgrade guide](../../../docs/migrating-v10.md) for the CSS example, the retired imports and a saved-document migration.
 
 ## Checkpoints
 
@@ -70,7 +70,7 @@ Across Chromium and WebKit, 883 browser checks outside the screenshot projects p
 
 I supplied the 18 tracked site PNGs that the remote sync omitted. The site passed lint, type checking and 3,220 unit tests on Linux. I stopped the first build test run when the host was spending most of its time paging. A two-worker rerun on the M4 Mac rebuilt the 198 pages and passed 1,036 assertions.
 
-A further [testing update](../done/openchart-test-quality.md) through `89ed6428` included horizontal bar placement, the split migration checks and a root ignore exception for the 28 static PNGs. The testing agent compared all 294 outputs. Four stacked-bar SVGs changed at 330px and 360px in both modes. Two Transport values had been drawn 15.84px off their rows. Those values are now hidden in the SVG, with all 25 bars retained. The updated checks passed 343 script cases and the bundle limits.
+A further [testing update](../openchart-test-quality.md) through `89ed6428` included horizontal bar placement, the split migration checks and a root ignore exception for the 28 static PNGs. The testing agent compared all 294 outputs. Four stacked-bar SVGs changed at 330px and 360px in both modes. Two Transport values had been drawn 15.84px off their rows. Those values are now hidden in the SVG, with all 25 bars retained. The updated checks passed 343 script cases and the bundle limits.
 
 I rebuilt the joined tree on the M4 and ran the whole package suite with six workers. It passed 17,649 tests in 904 files, plus nine static checks. Three expected failures and six skips remain. All 160 Darwin screenshots matched again on the M1. The site results and broad browser matrix above predate the second testing update. After that update, the targeted Chromium and WebKit run covering bars, motion, accessibility and interaction passed 62 cases with three conditional skips.
 
@@ -80,4 +80,4 @@ The [follow-ups](delivery.md#follow-ups) cover stopping a synchronous batch of d
 
 Some limitations predate v10. The compact slope example has overlapping tied endpoints. A signed bar value can be omitted where adaptive placement runs out of space. The dark draw-it-yourself fixture still shows a pale title against a light surface. Small map regions and gray reproductions need review at publication size. The [family notes](design-review.md) record the measured tradeoffs.
 
-This is a local integration candidate. Merging to main requires approval. Publishing and deployment are separate decisions.
+The [final testing changes](../openchart-test-quality.md) through `f942e4b3` fixed the legend and pie cases recorded as expected failures above. The final layout sweep covered 40,000 layouts without exemptions.

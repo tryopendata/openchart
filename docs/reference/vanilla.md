@@ -12,7 +12,7 @@ order: 1
 See it: [Frameworks](../integration-guide.md) shows the same chart mounted from each package.
 
 ```bash
-npm install @opendata-ai/openchart-vanilla
+npm install @opendata-ai/openchart-vanilla@next
 ```
 
 Import the stylesheet once: `import "@opendata-ai/openchart-vanilla/styles.css"`.

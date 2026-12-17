@@ -17,7 +17,7 @@ Copy that file next to your code as `chart-sequences.ts`. Its `rates()` builds t
 base chart and `sequence()` returns the companion. Install the packages you import.
 
 ```sh
-npm install @opendata-ai/openchart-core @opendata-ai/openchart-engine @opendata-ai/openchart-vanilla
+npm install @opendata-ai/openchart-core@next @opendata-ai/openchart-engine@next @opendata-ai/openchart-vanilla@next
 ```
 
 Start without a browser. Use the size you expect to render at, since breakpoints

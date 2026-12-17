@@ -16,8 +16,10 @@ Because a chart is a JSON document, OpenChart works well as a render target for 
 
 ## Quick start
 
+These examples target the v10 release candidate. [Migrating from v9](docs/migrating-v10.md) covers saved specs, import changes and how to pin `10.0.0-rc.1`.
+
 ```bash
-npm install @opendata-ai/openchart-react
+npm install @opendata-ai/openchart-react@next
 ```
 
 ```tsx
@@ -97,17 +99,18 @@ Tables are a first-class visualization type with heatmaps, sparklines, inline ba
 
 ## Installation
 
-| Use case                     | Install                                                         |
-| ---------------------------- | --------------------------------------------------------------- |
-| React                        | `npm install @opendata-ai/openchart-react`                      |
-| Vue 3                        | `npm install @opendata-ai/openchart-vue`                        |
-| Svelte 5                     | `npm install @opendata-ai/openchart-svelte`                     |
-| Vanilla JS / any framework   | `npm install @opendata-ai/openchart-vanilla`                    |
-| Types only / custom renderer | `npm install @opendata-ai/openchart-core @opendata-ai/openchart-engine` |
+| Use case | Install v10 |
+| --- | --- |
+| React | `npm install @opendata-ai/openchart-react@next` |
+| Vue 3 | `npm install @opendata-ai/openchart-vue@next` |
+| Svelte 5 | `npm install @opendata-ai/openchart-svelte@next` |
+| Vanilla JS / any framework | `npm install @opendata-ai/openchart-vanilla@next` |
+| Types and schema | `npm install @opendata-ai/openchart-core@next` |
+| Headless compiler | `npm install @opendata-ai/openchart-engine@next` |
 
 Each package re-exports the types you need, so you typically only install one.
 
-Release candidates publish under the `next` dist-tag, so a plain install always gets the latest stable. To try one: `npm install @opendata-ai/openchart-react@next`.
+The `next` tag follows release candidates. A plain install still selects stable v9.
 
 ## Documentation
 
@@ -176,4 +179,4 @@ Apache 2.0
 
 ### Static SVG
 
-Render standalone charts, layers, bar lists and maps on the server with `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static`. No browser or DOM shim is required. See [static rendering](docs/static-rendering.md) for deterministic IDs, two-theme figures, accessible table cells and aligned temporal charts.
+Render standalone charts, layers, bar lists, tables, tile maps, geo maps and the final period of a race on the server with `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static`. No browser or DOM shim is required. See [static rendering](docs/static-rendering.md) for deterministic IDs, two-theme figures, accessible table cells and aligned temporal charts.

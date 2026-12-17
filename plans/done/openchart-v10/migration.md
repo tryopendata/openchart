@@ -53,7 +53,7 @@ If graph stagger removal ships, scope that repair to recognized graph specs. For
 
 For that optional removal, narrow `GraphEnterPhaseConfig` in `packages/core/src/types/spec.ts`, change `validateGraphAnimation` in `packages/engine/src/compiler/validation/common-fields.ts` and regenerate the public schema and LLM references. Reject retired input with path, code, message and a suggested boolean or migration. Check public compile, rejected live update and both graph renderer paths. Keep object stagger on chart families that implement it. Verify schema output against representative positive and negative fixtures, including code paths that bypass generated schema validation.
 
-Preserve `migrateSpecV8` and `legacyEditorial`. Run the v8 repair before the v9 repair for older documents. Audit the v8 helper's reads of live defaults, keep historical repair semantics stable and test both v8 styling modes against saved fixtures. Record any layout differences for migrated documents. Follow [the existing migration guide](../../docs/migrating-v9.md) for packaging, import examples and upgrade order.
+Preserve `migrateSpecV8` and `legacyEditorial`. Run the v8 repair before the v9 repair for older documents. Audit the v8 helper's reads of live defaults, keep historical repair semantics stable and test both v8 styling modes against saved fixtures. Record any layout differences for migrated documents. Follow [the existing migration guide](../../../docs/migrating-v9.md) for packaging, import examples and upgrade order.
 
 ## Compatibility without a second design system
 

@@ -5,7 +5,7 @@ Vue 3 components for OpenChart. Renders chart specs as SVG and table specs as DO
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-vue @opendata-ai/openchart-core
+npm install @opendata-ai/openchart-vue@next @opendata-ai/openchart-core@next
 ```
 
 ## Quick start

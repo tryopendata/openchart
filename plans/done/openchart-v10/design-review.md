@@ -4,13 +4,13 @@
 
 Keep the title at 26px and give it Schibsted Grotesk at 700. Keep Inter for the body. A publisher who specifies one family gets that family throughout, unless a separate title family is set. The measured face trial kept the same line breaks in 60 matched browser and server comparisons. Inter remains the first fallback. OpenChart does not fetch either font.
 
-Use the blue and ochre palette in the [upgrade table](../../docs/migrating-v10.md#series-colors). In the six-slot trial, the stroke and fill sets in both modes cleared the existing 15 ΔE guard in each of the three color-vision simulations. Darkening every stroke reduced the closest deuteranopia distance to 7.05. Leaving qualifying strokes alone restored it to 16.52. Keep the key, direct labels, outlines and missing-data hatches. The palette alone does not separate all series in grayscale.
+Use the blue and ochre palette in the [upgrade table](../../../docs/migrating-v10.md#series-colors). In the six-slot trial, the stroke and fill sets in both modes cleared the existing 15 ΔE guard in each of the three color-vision simulations. Darkening every stroke reduced the closest deuteranopia distance to 7.05. Leaving qualifying strokes alone restored it to 16.52. Keep the key, direct labels, outlines and missing-data hatches. The palette alone does not separate all series in grayscale.
 
 Keep the existing 20px outside padding and 6px text gap. Keep the 16px and 12px gaps around the plot. The trial with wider gaps left too little room for guides, especially in the line chart. Fit category ticks before dropping labels. Respect explicit sizes.
 
 ## Evidence by family
 
-The [live controls](../../scripts/verification/live/README.md) cover 14 examples at 330, 360 and 680px in both modes. The first review compared v9, the proposed theme by itself and the theme with family changes. Review the bare mount separately from the site's theme, which chooses its own typography and colors. Ratios below apply to the measured samples and specified surfaces.
+The [live controls](../../../scripts/verification/live/README.md) cover 14 examples at 330, 360 and 680px in both modes. The first review compared v9, the proposed theme by itself and the theme with family changes. Review the bare mount separately from the site's theme, which chooses its own typography and colors. Ratios below apply to the measured samples and specified surfaces.
 
 | Reference | Decision and evidence | Limits |
 | --- | --- | --- |

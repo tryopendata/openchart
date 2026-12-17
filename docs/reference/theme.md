@@ -154,6 +154,6 @@ type DarkMode = "auto" | "force" | "off";
 | `'force'` | Always render in dark mode.                                                              |
 | `'off'`   | Always render in light mode. This is the default.                                        |
 
-Dark mode resolution happens in the adapter layer (vanilla/React), not the engine. The adapter resolves the `DarkMode` union to a boolean and passes `darkMode: true/false` to the engine's `CompileOptions`. The engine then calls `adaptTheme()` to transform colors: swap background/text, adjust palette brightness, lighten gridlines.
+Live mounts resolve `DarkMode` to a boolean for the engine's `CompileOptions.darkMode`. When calling a family compiler directly, pass `true` for dark or `false` for light. The compiler uses `resolveThemeScope` to combine the mode defaults, publisher settings, spec theme and option theme. Explicit colors stay fixed unless you supply a light and dark pair.
 
 You don't need to define a separate dark theme. The engine handles the color transformations automatically.

@@ -15,16 +15,16 @@ Install the package for your framework:
 
 ```bash
 # React
-bun add @opendata-ai/openchart-react
+bun add @opendata-ai/openchart-react@next
 
 # Vue 3
-bun add @opendata-ai/openchart-vue
+bun add @opendata-ai/openchart-vue@next
 
 # Svelte 5
-bun add @opendata-ai/openchart-svelte
+bun add @opendata-ai/openchart-svelte@next
 
 # Vanilla JS
-bun add @opendata-ai/openchart-vanilla
+bun add @opendata-ai/openchart-vanilla@next
 ```
 
 Each framework package pulls in `core` and `engine` as dependencies. You don't need to install them separately.
@@ -589,7 +589,7 @@ Graphs render on canvas (not SVG) and use a force simulation to position nodes. 
 If you're not using React, install the vanilla package directly:
 
 ```bash
-bun add @opendata-ai/openchart-vanilla
+bun add @opendata-ai/openchart-vanilla@next
 ```
 
 ### Chart
@@ -643,7 +643,7 @@ chart.destroy();
 | `export(format)` | Export as `'svg'`, `'png'`, `'jpg'`, `'webp'`, `'gif'` (animated, needs the optional `gifenc` peer), or `'csv'` |
 | `destroy()`      | Remove DOM elements, disconnect observers  |
 
-`autoResize` (enabled by default) uses `ResizeObserver` so charts resize with their container. The spec `responsive` field controls layout adaptation, not observation. For transaction-based editing and changed defaults, see [Migrating to v9](migrating-v9.md).
+`autoResize` (enabled by default) uses `ResizeObserver` so charts resize with their container. The spec `responsive` field controls layout adaptation, not observation. For saved specs, imports and design changes, see [Migrating to v10](migrating-v10.md).
 
 ### Table
 
