@@ -5,15 +5,20 @@
  */
 import {
   isOpaqueColor,
+  type MeasureTextFn,
   type PlaybackPeriodPosition,
   type Rect,
   type ResolvedTheme,
   type TextMarkLayout,
 } from '@opendata-ai/openchart-core';
 import { interpolateRgb } from 'd3-interpolate';
-import { labelOverflowsRight, type PlaybackLabelSide } from '../charts/scatter/playback-labels';
+import { labelOverflowsRight, playbackLabelWidth } from '../charts/scatter/playback-labels';
 import type { FrameMark } from './chart-types';
-import { type NameLabelPlan, placeNameLabels } from './name-label-placement';
+import {
+  type NameLabelPlan,
+  type NameLabelPreference,
+  placeNameLabels,
+} from './name-label-placement';
 
 /** Key of the period label's text mark. */
 export const PERIOD_LABEL_KEY = 'oc-playback-period';
@@ -164,14 +169,17 @@ export function decideLabelSides(
   periodFrames: Iterable<FrameMark[]>,
   theme: ResolvedTheme,
   area: Rect,
-): Map<string, PlaybackLabelSide> {
-  const sides = new Map<string, PlaybackLabelSide>();
-  for (const key of labelled) sides.set(key, 'right');
+  measure?: MeasureTextFn,
+): NameLabelPlan['labelSides'] {
+  const sides = new Map<string, NameLabelPreference>();
+  for (const key of labelled)
+    sides.set(key, { side: 'right', width: playbackLabelWidth(key, theme, measure) });
   if (sides.size === 0) return sides;
   for (const frame of periodFrames) {
     for (const { key, mark } of frame) {
-      if (mark.type !== 'point' || sides.get(key) !== 'right') continue;
-      if (labelOverflowsRight(mark, key, theme, area)) sides.set(key, 'left');
+      const label = sides.get(key);
+      if (mark.type !== 'point' || label?.side !== 'right') continue;
+      if (labelOverflowsRight(mark, label.width, area)) label.side = 'left';
     }
   }
   return sides;

@@ -1,10 +1,7 @@
-/**
- * Per-frame placement of the name labels `playback.labels` draws: each label takes its
- * run-long side unless that would cover a label already placed in the frame or leave the
- * plot, in which case it moves to the first side that is clear.
- */
-import type { Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
+/** Per-frame placement of playback names around their bubbles. */
+import type { PointMark, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
 import {
+  type LabelGeometry,
   labelPlaybackPoint,
   type PlaybackLabelSide,
   playbackLabelGeometry,
@@ -15,7 +12,14 @@ import type { FrameMark } from './chart-types';
 const FALLBACK_SIDES: PlaybackLabelSide[] = ['right', 'left', 'above', 'below'];
 
 function overlaps(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  // Leave room between the glyphs for the knockout strokes.
+  const gap = Math.round(a.height * 0.3);
+  return (
+    a.x < b.x + b.width + gap &&
+    b.x < a.x + a.width + gap &&
+    a.y < b.y + b.height + gap &&
+    b.y < a.y + a.height + gap
+  );
 }
 
 /** Slack for float error when a nudged label sits exactly on the plot edge, in px. */
@@ -30,43 +34,82 @@ function inside(box: Rect, area: Rect): boolean {
   );
 }
 
+/** Preferred side and measured name width, fixed for the run. */
+export interface NameLabelPreference {
+  side: 'left' | 'right';
+  width: number;
+}
+
 /** What placing a frame's name labels needs, fixed for the run. */
 export interface NameLabelPlan {
-  /** The run-long side of each labelled point key. */
-  labelSides: ReadonlyMap<string, PlaybackLabelSide>;
+  labelSides: ReadonlyMap<string, NameLabelPreference>;
   theme: ResolvedTheme;
   /** The plot area labels stay inside. */
   area: Rect;
 }
 
+interface PlacedName {
+  key: string;
+  mark: PointMark;
+  presence: number;
+  geometry: LabelGeometry;
+  choices: LabelGeometry[];
+}
+
 /**
- * A name label for each labelled point in `marks`, sharing its presence. Labels are placed
- * in `marks` order (the base order, so the same at every frame): each takes its run-long
- * side (already kept inside the plot's width for the run) when that box is clear of the
- * labels already placed, else the first of right, left, above and below that stays inside
- * the plot and is clear (above and below nudged sideways to stay in the plot), else its
- * run-long side anyway. Building every candidate per label keeps
- * this a few text estimates per labelled point per frame. Pure
- * in `marks`, so the static compile and the live frames place labels alike.
+ * If one earlier name blocks the only usable space, try another side for that name.
+ * Keep the search local to avoid recursive moves or changes to frame paint order.
+ */
+function makeRoom(choices: LabelGeometry[], placed: PlacedName[]): LabelGeometry | undefined {
+  for (const choice of choices) {
+    const blockers = placed.filter((other) => overlaps(choice.box, other.geometry.box));
+    if (blockers.length !== 1) continue;
+    const [blocked] = blockers;
+    const replacement = blocked.choices.find(
+      ({ box }) =>
+        !overlaps(box, choice.box) &&
+        !placed.some((other) => other !== blocked && overlaps(box, other.geometry.box)),
+    );
+    if (replacement) {
+      blocked.geometry = replacement;
+      return choice;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Keep the preferred side when clear. Try other sides, then one neighbor move.
+ * If every choice covers a center, prioritize separating names over hiding one.
  */
 export function placeNameLabels(plan: NameLabelPlan, marks: FrameMark[]): FrameMark[] {
-  const placed: Rect[] = [];
-  const labels: FrameMark[] = [];
+  if (!plan.labelSides.size) return [];
+  // A name over another labelled bubble's center can read as belonging to it.
+  const centers: Rect[] = [];
+  for (const { key, mark, presence } of marks) {
+    if (mark.type === 'point' && presence > 0 && plan.labelSides.has(key)) {
+      centers.push({ x: mark.cx, y: mark.cy, width: 0, height: 0 });
+    }
+  }
+  const placed: PlacedName[] = [];
   for (const { key, mark, presence } of marks) {
     const preferred = plan.labelSides.get(key);
     if (mark.type !== 'point' || preferred === undefined) continue;
-    const candidates = [preferred, ...FALLBACK_SIDES.filter((side) => side !== preferred)].map(
-      (side) => playbackLabelGeometry(mark, key, plan.theme, side, plan.area),
-    );
-    const clear = ({ box }: { box: Rect }) => !placed.some((other) => overlaps(box, other));
-    const [runSide, ...alternatives] = candidates;
-    const geometry = clear(runSide)
-      ? runSide
-      : (alternatives.find((candidate) => inside(candidate.box, plan.area) && clear(candidate)) ??
-        runSide);
-    placed.push(geometry.box);
-    const label = labelPlaybackPoint(mark, key, plan.theme, geometry);
-    labels.push({ key: String(label.key), mark: label, presence });
+    const candidates = [
+      preferred.side,
+      ...FALLBACK_SIDES.filter((side) => side !== preferred.side),
+    ].map((side) => playbackLabelGeometry(mark, preferred.width, plan.theme, side, plan.area));
+    // A bubble on the top or bottom edge keeps its run-long side and centerline.
+    const fitting = candidates.filter(({ box }, index) => index === 0 || inside(box, plan.area));
+    const choices = fitting.filter(({ box }) => !centers.some((center) => overlaps(box, center)));
+    const clear = ({ box }: LabelGeometry) =>
+      !placed.some((other) => overlaps(box, other.geometry.box));
+    const geometry =
+      choices.find(clear) ?? makeRoom(choices, placed) ?? fitting.find(clear) ?? candidates[0];
+    placed.push({ key, mark, presence, geometry, choices });
   }
-  return labels;
+  return placed.map(({ mark, key, presence, geometry }) => {
+    const label = labelPlaybackPoint(mark, key, plan.theme, geometry);
+    return { key: String(label.key), mark: label, presence };
+  });
 }

@@ -20,8 +20,8 @@ function compile(rows: DataRow[] = bubbleRows(), overrides = {}): ChartPlayback 
 }
 
 /** A centrally aligned text mark's box from the engine's width estimate. */
-function labelBox(mark: TextMarkLayout): Rect {
-  const width = estimateTextWidth(mark.text, mark.fontSize, mark.fontWeight);
+function labelBox(mark: TextMarkLayout, measure = estimateTextWidth): Rect {
+  const width = measure(mark.text, mark.fontSize, mark.fontWeight);
   const shift = { start: 0, middle: width / 2, end: width }[mark.textAnchor];
   return { x: mark.x - shift, y: mark.y - mark.fontSize / 2, width, height: mark.fontSize };
 }
@@ -253,7 +253,7 @@ describe('name labels', () => {
         .map(({ mark }) => mark)
         .filter((mark): mark is TextMarkLayout => mark.type === 'textMark')
         .filter((mark) => mark.key !== PERIOD_LABEL_KEY)
-        .map(labelBox);
+        .map((label) => labelBox(label));
       expect(boxes).toHaveLength(3);
       for (const box of boxes) {
         expect(box.x).toBeGreaterThanOrEqual(area.x - 0.01);
@@ -268,6 +268,64 @@ describe('name labels', () => {
   it('leaves the point marks unlabelled', () => {
     const playback = compile(bubbleRows(), { playback: { labels: ['Cydonia'] } });
     expect(point(playback.marksAt(1), 'Cydonia').mark.label).toBeUndefined();
+  });
+
+  it('makes room for all three names when an earlier label blocks the last open side', () => {
+    const places = [
+      { country: 'India', gdp: 60, life: 72, pop: 1400 },
+      { country: 'China', gdp: 78, life: 78, pop: 1380 },
+      { country: 'United States', gdp: 98, life: 79, pop: 330 },
+      { country: 'Other', gdp: 1, life: 20, pop: 1 },
+    ];
+    const names = ['India', 'China', 'United States'];
+    const spec: ChartSpec = {
+      mark: 'point',
+      data: places.flatMap((place) =>
+        [2022, 2023].map((year, i) => ({ ...place, year, gdp: place.gdp + i })),
+      ),
+      encoding: {
+        x: { field: 'gdp', type: 'quantitative', scale: { domain: [0, 100] } },
+        y: { field: 'life', type: 'quantitative', scale: { domain: [0, 85] } },
+        size: { field: 'pop', type: 'quantitative' },
+        key: { field: 'country', type: 'nominal' },
+        time: { field: 'year', type: 'temporal' },
+      },
+      playback: { labels: names },
+    };
+    // A wider publisher face must fit even where the default estimate would not.
+    const measure = (value: string, size: number, weight?: number) =>
+      value === 'United States' ? 96 : estimateTextWidth(value, size, weight);
+    for (const width of [320, 330, 360, 680]) {
+      for (const axisTick of [12, 14]) {
+        const playback = compileChartPlayback(spec, {
+          width,
+          height: 350,
+          measureText: (value, size, weight) => ({
+            width: measure(value, size, weight),
+            height: size,
+          }),
+          theme: { fonts: { sizes: { axisTick } } },
+        });
+        const area = playback.frame.chartArea;
+        for (const t of [0, 0.5, 1]) {
+          const frame = playback.overlaysAt(t);
+          const labels = names.map((name) => text(frame, `oc-playback-label|${name}`)!);
+          expect(labels.map((label) => label.text)).toEqual(names);
+          const boxes = labels.map((label) => labelBox(label, measure));
+          const bubbles = names.map((name) => point(playback.marksAt(t), name).mark);
+          for (const [i, box] of boxes.entries()) {
+            expect(box.x).toBeGreaterThanOrEqual(area.x - 0.01);
+            expect(box.y).toBeGreaterThanOrEqual(area.y - 0.01);
+            expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width + 0.01);
+            expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 0.01);
+            for (const { cx, cy } of bubbles) {
+              expect(boxesOverlap(box, { x: cx, y: cy, width: 0, height: 0 })).toBe(false);
+            }
+            for (const other of boxes.slice(i + 1)) expect(boxesOverlap(box, other)).toBe(false);
+          }
+        }
+      }
+    }
   });
 });
 

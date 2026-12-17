@@ -20,6 +20,7 @@ import type {
   TextMarkLayout,
   TickMarkLayout,
 } from '@opendata-ai/openchart-core';
+import { playbackLabelPointKey } from '@opendata-ai/openchart-engine';
 import { resolveMarkFill } from '../gradient-utils';
 import { resolvePatternFill } from '../pattern-utils';
 import {
@@ -406,6 +407,16 @@ function renderTextMark(
     text.setAttribute('dominant-baseline', mark.dominantBaseline);
   }
   (text as SVGElement & ElementCSSInlineStyle).style.setProperty('fill', mark.fill);
+  // A playback name can cross other bubbles and trails as its point moves.
+  // Ordinary text marks can have the same key from user data.
+  if (
+    mark.aria?.decorative &&
+    mark.key &&
+    playbackLabelPointKey(mark.key) !== null &&
+    ctx.marks.surface
+  ) {
+    applyKnockoutHalo(text, ctx.marks.surface, mark.fontSize);
+  }
   if (mark.fontWeight) {
     text.setAttribute('font-weight', String(mark.fontWeight));
   }
