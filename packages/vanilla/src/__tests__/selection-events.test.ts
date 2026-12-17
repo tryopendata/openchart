@@ -67,6 +67,11 @@ function simulateKeyDown(el: Element, key: string, opts?: { shiftKey?: boolean }
   el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...opts }));
 }
 
+/** The ref a chrome element's selection reports, path included. */
+function chromeRef(key: 'title' | 'subtitle' | 'source'): ElementRef {
+  return { type: 'chrome', key, path: `/chrome/${key}` };
+}
+
 /**
  * Find the SVG element inside a container.
  */
@@ -149,19 +154,13 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect });
 
       const annotation = container.querySelector('[data-annotation-index]') as SVGElement | null;
-      if (!annotation) {
-        chart.destroy();
-        return;
-      }
+      if (!annotation) throw new Error('annotation did not render');
 
       simulateClick(annotation);
 
-      expect(onSelect).toHaveBeenCalledTimes(1);
-      const ref: ElementRef = onSelect.mock.calls[0][0];
-      expect(ref.type).toBe('annotation');
-      if (ref.type === 'annotation') {
-        expect(ref.index).toBe(0);
-      }
+      expect(onSelect.mock.calls).toEqual([
+        [{ type: 'annotation', index: 0, path: '/annotations/0' }],
+      ]);
 
       chart.destroy();
     });
@@ -171,19 +170,12 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateClick(titleEl);
 
-      expect(onSelect).toHaveBeenCalledTimes(1);
-      const ref: ElementRef = onSelect.mock.calls[0][0];
-      expect(ref.type).toBe('chrome');
-      if (ref.type === 'chrome') {
-        expect(ref.key).toBe('title');
-      }
+      expect(onSelect.mock.calls).toEqual([[chromeRef('title')]]);
+      expect(titleEl.getAttribute('data-selected')).toBe('true');
 
       chart.destroy();
     });
@@ -194,10 +186,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onDeselect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       // First select the title
       simulateClick(titleEl);
@@ -207,12 +196,9 @@ describe('selection events', () => {
       const svg = getSvg(container);
       svg.dispatchEvent(new MouseEvent('click', { bubbles: false }));
 
-      expect(onDeselect).toHaveBeenCalledTimes(1);
-      const ref: ElementRef = onDeselect.mock.calls[0][0];
-      expect(ref.type).toBe('chrome');
-      if (ref.type === 'chrome') {
-        expect(ref.key).toBe('title');
-      }
+      expect(onDeselect.mock.calls).toEqual([[chromeRef('title')]]);
+      expect(chart.getSelectedElement()).toBeNull();
+      expect(titleEl.hasAttribute('data-selected')).toBe(false);
 
       chart.destroy();
     });
@@ -226,10 +212,7 @@ describe('selection events', () => {
       const subtitleEl = container.querySelector(
         '[data-chrome-key="subtitle"]',
       ) as SVGElement | null;
-      if (!titleEl || !subtitleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl || !subtitleEl) throw new Error('titleEl or subtitleEl did not render');
 
       // Select title
       simulateClick(titleEl);
@@ -238,39 +221,29 @@ describe('selection events', () => {
       // Select subtitle (should deselect title first)
       simulateClick(subtitleEl);
 
-      expect(onDeselect).toHaveBeenCalledTimes(1);
-      const deselectedRef: ElementRef = onDeselect.mock.calls[0][0];
-      expect(deselectedRef.type).toBe('chrome');
-      if (deselectedRef.type === 'chrome') {
-        expect(deselectedRef.key).toBe('title');
-      }
-
-      expect(onSelect).toHaveBeenCalledTimes(2);
-      const selectedRef: ElementRef = onSelect.mock.calls[1][0];
-      expect(selectedRef.type).toBe('chrome');
-      if (selectedRef.type === 'chrome') {
-        expect(selectedRef.key).toBe('subtitle');
-      }
+      expect(onDeselect.mock.calls).toEqual([[chromeRef('title')]]);
+      expect(onSelect.mock.calls).toEqual([[chromeRef('title')], [chromeRef('subtitle')]]);
+      expect(onDeselect.mock.invocationCallOrder[0]).toBeLessThan(
+        onSelect.mock.invocationCallOrder[1],
+      );
+      expect(titleEl.hasAttribute('data-selected')).toBe(false);
+      expect(subtitleEl.getAttribute('data-selected')).toBe('true');
 
       chart.destroy();
     });
 
-    it('onSelect is NOT fired when onEdit is provided but onSelect is not', () => {
+    it('a click with only onEdit selects the element without emitting an edit', () => {
       const onEdit = vi.fn();
-      // Only providing onEdit, not onSelect
       const chart = createChart(container, selectionSpec, { onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateClick(titleEl);
 
-      // onEdit should not be called from a simple click (only from drag/delete/text-edit)
-      // The key point: no onSelect callback was provided, so none should fire
-      // The selection still happens internally, but the callback doesn't fire since it wasn't provided
+      // A plain click selects; only drag, delete and text edits produce transactions.
+      expect(chart.getSelectedElement()).toEqual(chromeRef('title'));
+      expect(titleEl.getAttribute('data-selected')).toBe('true');
       expect(onEdit).not.toHaveBeenCalled();
 
       chart.destroy();
@@ -294,19 +267,11 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateClick(titleEl);
 
-      const selected = chart.getSelectedElement();
-      expect(selected).not.toBeNull();
-      expect(selected?.type).toBe('chrome');
-      if (selected?.type === 'chrome') {
-        expect(selected.key).toBe('title');
-      }
+      expect(chart.getSelectedElement()).toEqual(chromeRef('title'));
 
       chart.destroy();
     });
@@ -316,10 +281,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       const ref = elementRef.chrome('title');
       chart.select(ref);
@@ -338,16 +300,16 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onDeselect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       chart.select(elementRef.chrome('title'));
+      expect(titleEl.getAttribute('data-selected')).toBe('true');
       chart.deselect();
 
-      expect(onDeselect).toHaveBeenCalledTimes(1);
+      expect(onDeselect.mock.calls).toEqual([[chromeRef('title')]]);
       expect(chart.getSelectedElement()).toBeNull();
+      expect(titleEl.hasAttribute('data-selected')).toBe(false);
+      expect(container.querySelector('.oc-selection-overlay')).toBeNull();
 
       chart.destroy();
     });
@@ -377,10 +339,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       // No overlay initially
       expect(container.querySelector('.oc-selection-overlay')).toBeNull();
@@ -399,10 +358,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onDeselect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       // Select
       simulateClick(titleEl);
@@ -428,10 +384,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateClick(titleEl);
       simulateKeyDown(getSvg(container), 'Delete');
@@ -451,10 +404,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateClick(titleEl);
       simulateKeyDown(getSvg(container), 'Backspace');
@@ -483,10 +433,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       // Select and enter text editing via double-click
       simulateDblClick(titleEl);
@@ -514,10 +461,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onDeselect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateClick(titleEl);
       expect(chart.getSelectedElement()).not.toBeNull();
@@ -548,32 +492,19 @@ describe('selection events', () => {
 
       // First select the title by clicking it
       const titleEl = getSvg(container).querySelector('[data-chrome-key="title"]');
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
       titleEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      expect(onSelect).toHaveBeenCalledTimes(1);
-      const firstRef: ElementRef = onSelect.mock.calls[0][0];
-      expect(firstRef.type).toBe('chrome');
-      if (firstRef.type === 'chrome') {
-        expect(firstRef.key).toBe('title');
-      }
+      expect(onSelect.mock.calls).toEqual([[chromeRef('title')]]);
 
       // Tab should cycle to the next element (subtitle), deselecting title
       simulateKeyDown(getSvg(container), 'Tab');
 
-      expect(onDeselect).toHaveBeenCalledTimes(1);
-      expect(onSelect).toHaveBeenCalledTimes(2);
-      const secondRef: ElementRef = onSelect.mock.calls[1][0];
-      expect(secondRef.type).toBe('chrome');
-      if (secondRef.type === 'chrome') {
-        expect(secondRef.key).toBe('subtitle');
-      }
+      expect(onDeselect.mock.calls).toEqual([[chromeRef('title')]]);
+      expect(onSelect.mock.calls).toEqual([[chromeRef('title')], [chromeRef('subtitle')]]);
       getSvg(container).dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }),
       );
-      expect(chart.getSelectedElement()).toMatchObject({ type: 'chrome', key: 'title' });
+      expect(chart.getSelectedElement()).toEqual(chromeRef('title'));
 
       // Shift+Tab past the first element releases selection and focus (no keyboard trap).
       const exit = new KeyboardEvent('keydown', {
@@ -616,85 +547,75 @@ describe('selection events', () => {
   // 6. Selection persistence across updates
   // =========================================================================
   describe('selection persistence across updates', () => {
-    it('selection persists across chart.update() -- overlay is recreated', () => {
+    const selectedKeys = () =>
+      [...container.querySelectorAll('[data-selected="true"]')].map((el) =>
+        el.getAttribute('data-chrome-key'),
+      );
+    const chromeElement = (key: string) => {
+      const el = container.querySelector(`[data-chrome-key="${key}"]`);
+      if (!el) throw new Error(`no ${key} chrome element`);
+      return el;
+    };
+
+    it('keeps the selection on the redrawn element across chart.update()', () => {
       const onSelect = vi.fn();
-      const chart = createChart(container, selectionSpec, { onSelect });
+      const onDeselect = vi.fn();
+      const chart = createChart(container, selectionSpec, { onSelect, onDeselect });
+      simulateClick(chromeElement('title'));
+      expect(onSelect.mock.calls).toEqual([[chromeRef('title')]]);
 
-      const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
-
-      simulateClick(titleEl);
-      expect(container.querySelector('.oc-selection-overlay')).not.toBeNull();
-
-      // Update with same spec (should re-render but preserve selection)
-      chart.update(selectionSpec);
-
-      // Selection overlay should still be present
-      expect(container.querySelector('.oc-selection-overlay')).not.toBeNull();
-      expect(chart.getSelectedElement()?.type).toBe('chrome');
-
-      chart.destroy();
-    });
-
-    it('selection clears when the selected element no longer exists after update', () => {
-      const onSelect = vi.fn();
-      const chart = createChart(container, selectionSpec, { onSelect });
-
-      // Select the source chrome element
-      const sourceEl = container.querySelector('[data-chrome-key="source"]') as SVGElement | null;
-      if (!sourceEl) {
-        chart.destroy();
-        return;
-      }
-
-      simulateClick(sourceEl);
-      expect(chart.getSelectedElement()).not.toBeNull();
-
-      // Update with a spec that has no source chrome
-      const noSourceSpec: ChartSpec = {
+      chart.update({
         ...selectionSpec,
-        chrome: { title: 'GDP Growth' },
-      };
-      chart.update(noSourceSpec);
+        chrome: { ...selectionSpec.chrome, title: 'GDP, revised' },
+      });
 
-      // Selection should be cleared because source no longer exists
-      expect(chart.getSelectedElement()).toBeNull();
-      expect(container.querySelector('.oc-selection-overlay')).toBeNull();
+      // The new title element carries the selection; the host hears nothing new.
+      expect(chromeElement('title').textContent).toBe('GDP, revised');
+      expect(chart.getSelectedElement()).toEqual(chromeRef('title'));
+      expect(selectedKeys()).toEqual(['title']);
+      expect(container.querySelectorAll('.oc-selection-overlay')).toHaveLength(1);
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onDeselect).not.toHaveBeenCalled();
 
+      // Selection wiring is live on the new SVG: a click on empty space clears it.
+      simulateClick(getSvg(container));
+      expect(onDeselect.mock.calls).toEqual([[chromeRef('title')]]);
+      expect(selectedKeys()).toEqual([]);
       chart.destroy();
     });
 
-    it('chart.update(spec, { selectedElement: ref }) overrides selection', () => {
+    it('clears and announces a selection whose element the update removes', async () => {
+      const chart = createChart(container, selectionSpec, { onSelect: vi.fn() });
+      simulateClick(chromeElement('source'));
+      expect(selectedKeys()).toEqual(['source']);
+      const live = container.querySelector('[aria-live="polite"]');
+      await vi.waitFor(() => expect(live?.textContent).toBe('Selected Source'));
+
+      chart.update({ ...selectionSpec, chrome: { title: 'GDP Growth' } });
+
+      expect(container.querySelector('[data-chrome-key="source"]')).toBeNull();
+      expect(chart.getSelectedElement()).toBeNull();
+      expect(selectedKeys()).toEqual([]);
+      expect(container.querySelector('.oc-selection-overlay')).toBeNull();
+      expect(live?.textContent).toBe('Selection cleared');
+      chart.destroy();
+    });
+
+    it('chart.update(spec, { selectedElement: ref }) moves the selection without a callback', () => {
       const onSelect = vi.fn();
-      const chart = createChart(container, selectionSpec, { onSelect });
+      const onDeselect = vi.fn();
+      const chart = createChart(container, selectionSpec, { onSelect, onDeselect });
+      simulateClick(chromeElement('title'));
+      expect(selectedKeys()).toEqual(['title']);
 
-      // Select title via click
-      const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
-
-      simulateClick(titleEl);
-      expect(chart.getSelectedElement()?.type).toBe('chrome');
-      if (chart.getSelectedElement()?.type === 'chrome') {
-        expect((chart.getSelectedElement() as { type: 'chrome'; key: string }).key).toBe('title');
-      }
-
-      // Update with selectedElement override to subtitle
       chart.update(selectionSpec, { selectedElement: elementRef.chrome('subtitle') });
 
-      // After re-render, the subtitle should be selected (overlay should exist)
-      const selected = chart.getSelectedElement();
-      expect(selected).not.toBeNull();
-      expect(selected?.type).toBe('chrome');
-      if (selected?.type === 'chrome') {
-        expect(selected.key).toBe('subtitle');
-      }
-
+      expect(chart.getSelectedElement()).toEqual(chromeRef('subtitle'));
+      expect(selectedKeys()).toEqual(['subtitle']);
+      expect(container.querySelectorAll('.oc-selection-overlay')).toHaveLength(1);
+      // The host chose this selection, so it is not echoed back.
+      expect(onSelect.mock.calls).toEqual([[chromeRef('title')]]);
+      expect(onDeselect).not.toHaveBeenCalled();
       chart.destroy();
     });
   });
@@ -708,10 +629,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       // Trigger mouseenter (uses capture so dispatch on the target itself)
       titleEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
@@ -726,10 +644,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       // Add hover class first
       titleEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
@@ -752,10 +667,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, interaction: 'edit' });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateDblClick(titleEl);
 
@@ -772,10 +684,7 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, interaction: 'edit' });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateDblClick(titleEl);
 
@@ -792,18 +701,12 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateDblClick(titleEl);
 
       const textarea = container.querySelector('textarea');
-      if (!textarea) {
-        chart.destroy();
-        return;
-      }
+      if (!textarea) throw new Error('textarea did not render');
 
       // Change the text
       textarea.value = 'New Title';
@@ -827,18 +730,12 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateDblClick(titleEl);
 
       const textarea = container.querySelector('textarea');
-      if (!textarea) {
-        chart.destroy();
-        return;
-      }
+      if (!textarea) throw new Error('textarea did not render');
 
       // Change the text
       textarea.value = 'Changed Text';
@@ -866,18 +763,12 @@ describe('selection events', () => {
       const chart = createChart(container, selectionSpec, { onSelect, onEdit });
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateDblClick(titleEl);
 
       const textarea = container.querySelector('textarea');
-      if (!textarea) {
-        chart.destroy();
-        return;
-      }
+      if (!textarea) throw new Error('textarea did not render');
 
       // Don't change the text, just press Enter
       textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -1067,10 +958,7 @@ describe('selection events', () => {
       mockSvgRect(svg);
 
       const titleEl = container.querySelector('[data-chrome-key="title"]') as SVGElement | null;
-      if (!titleEl) {
-        chart.destroy();
-        return;
-      }
+      if (!titleEl) throw new Error('titleEl did not render');
 
       simulateDblClick(titleEl);
 

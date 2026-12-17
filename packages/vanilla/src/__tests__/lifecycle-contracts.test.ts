@@ -114,10 +114,12 @@ function fixture<S extends Spec>(
   ) => { update(spec: S): void; resize(): void; export(format: 'svg'): unknown; destroy(): void },
   spec: S,
   selector: string,
+  diagnostic: string,
 ) {
   return {
     name,
     selector,
+    diagnostic,
     mount: (element: HTMLElement, animation: boolean) => {
       const instance = create(element, { ...spec, animation }, { autoResize: false });
       return {
@@ -130,12 +132,31 @@ function fixture<S extends Spec>(
     },
   };
 }
+// What each mount's validator says about `data: null`.
 const fixtures = [
-  fixture('bar', createChart, chart, '.oc-mark-rect'),
-  fixture('bar list', createBarList, barlist, '.oc-barlist-row'),
-  fixture('map', createGeoMap, map, '.oc-map-feature'),
-  fixture('tile map', createTileMap, tilemap, '.oc-tilemap-tile'),
-  fixture('Sankey', createSankey, sankey, '.oc-sankey-node'),
+  fixture('bar', createChart, chart, '.oc-mark-rect', '/data: Spec error: "data" must be an array'),
+  fixture(
+    'bar list',
+    createBarList,
+    barlist,
+    '.oc-barlist-row',
+    '/data: Spec error: barlist spec requires a "data" array',
+  ),
+  fixture('map', createGeoMap, map, '.oc-map-feature', 'Expected array at /data, got null'),
+  fixture(
+    'tile map',
+    createTileMap,
+    tilemap,
+    '.oc-tilemap-tile',
+    '/data: Spec error: tilemap spec requires a "data" field (record or array)',
+  ),
+  fixture(
+    'Sankey',
+    createSankey,
+    sankey,
+    '.oc-sankey-node',
+    '/data: Spec error: sankey spec requires a "data" array',
+  ),
 ];
 
 function container() {
@@ -182,14 +203,18 @@ function mockReducedMotion() {
   );
 }
 
-describe.each(fixtures)('$name lifecycle contract', ({ mount, selector, name }) => {
+describe.each(fixtures)('$name lifecycle contract', ({ mount, selector, name, diagnostic }) => {
   it('keeps the last valid view and export usable after a rejected update', () => {
     const host = container();
     const instance = mount(host.element, false);
     const svg = host.element.querySelector('svg');
+    const drawn = host.element.innerHTML;
     const evidence = host.element.querySelectorAll(selector).length;
-    expect(() => instance.invalid()).toThrow();
+    expect(evidence).toBeGreaterThan(0);
+    expect(() => instance.invalid()).toThrow(`Invalid spec:\n${diagnostic}`);
+    // The rejected spec touched nothing on screen.
     expect(host.element.querySelector('svg')).toBe(svg);
+    expect(host.element.innerHTML).toBe(drawn);
     expect(instance.svg()).toContain('<svg');
     host.width(390);
     instance.resize();
@@ -333,8 +358,12 @@ it('table preserves the logical cell after reordering and rejects invalid update
   instance.update({ ...table, data: [...rows].reverse() });
   expect(host.element.querySelector('.oc-table-cell-focus')?.textContent).toBe('Alpha');
   const view = host.element.querySelector('table');
-  expect(() => instance.update({ ...table, data: null } as unknown as TableSpec)).toThrow();
+  const drawn = host.element.innerHTML;
+  expect(() => instance.update({ ...table, data: null } as unknown as TableSpec)).toThrow(
+    'Invalid spec:\n/data: Spec error: "data" must be an array',
+  );
   expect(host.element.querySelector('table')).toBe(view);
+  expect(host.element.innerHTML).toBe(drawn);
   instance.resize();
   expect(host.element.querySelector('.oc-table-cell-focus')?.textContent).toBe('Alpha');
   instance.destroy();
