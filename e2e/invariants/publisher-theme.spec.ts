@@ -231,3 +231,52 @@ test('table labels and search keep the resolved muted ink after clearing a publi
   const light = 'rgb(113, 113, 122)', dark = 'rgb(161, 161, 170)', custom = 'rgb(86, 48, 20)';
   expect(colors).toEqual([light, custom, light, dark, custom, dark].map(value => [value, value, value]));
 });
+
+test('zero lengths remain explicit and invalid type sizes use the default tracking reference', async ({page}) => {
+  await publisher(page);
+  const samples = await page.evaluate(async url => {
+    const {readHostTheme} = await import(url);
+    const host = document.createElement('div');
+    host.style.cssText = 'font-size:16px;--oc-border-radius:0px;--oc-title-tracking:calc(1px - 1px);--oc-endpoint-entry-gap:0';
+    document.body.append(host);
+    const first = readHostTheme(host);
+    host.style.setProperty('--oc-title-size','big');
+    host.style.setProperty('--oc-title-tracking','-0.02em');
+    const second = readHostTheme(host);
+    return [first,second];
+  }, `/@fs${process.cwd()}/packages/vanilla/src/theme/host.ts`);
+  expect(samples[0]).toEqual({hostTheme:{'--oc-border-radius':0, '--oc-title-tracking':0, '--oc-endpoint-entry-gap':0},darkMode:false,issues:[]});
+  expect(samples[1].hostTheme['--oc-title-tracking']).toBeCloseTo(-0.52, 3);
+  expect(samples[1].issues.map((issue:{path:string})=>issue.path)).toEqual(['/hostTheme/--oc-title-size']);
+});
+
+test('chart and table report a publisher problem once until it clears', async ({page}) => {
+  const mount = await publisher(page);
+  const results = await mount.evaluate(async ({spec,tab},url) => {
+    const {createChart,createTable}:typeof Vanilla = await import(url);
+    return ([createChart,createTable] as const).flatMap((create,index) =>
+      ['structured','text'].map(channel => {
+        const source = (index ? tab : spec) as never;
+        const host = document.createElement('div');
+        host.style.cssText = 'width:680px;height:420px;--oc-title-size:big';
+        document.body.append(host);
+        const reports:string[]=[];
+        const instance = create(host,source,{
+          autoResize:false,
+          onDiagnostic:channel === 'text' ? undefined : d => { if(d.path?.startsWith('/hostTheme/')) reports.push([d.code,d.path,d.viewport.width].join(' ')); },
+          onWarn:msg=>reports.push(msg.split(':')[0]),
+        });
+        instance.update(source);
+        instance.refreshTheme();
+        host.style.removeProperty('--oc-title-size');
+        instance.refreshTheme();
+        host.style.setProperty('--oc-title-size','big');
+        instance.refreshTheme();
+        instance.destroy();
+        return reports;
+      }));
+  },`/@fs${process.cwd()}/packages/vanilla/src/index.ts`);
+  const path = '/hostTheme/--oc-title-size';
+  const diagnostic = 'theme.invalid-override ' + path + ' 680';
+  expect(results).toEqual([[diagnostic,diagnostic],[path,path],[diagnostic,diagnostic],[path,path]]);
+});

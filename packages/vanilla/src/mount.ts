@@ -873,7 +873,6 @@ export function createChart<TData extends DataRow = DataRow>(
 
   function update(newSpec: ChartSpec | LayerSpec, updateOpts?: UpdateOptions): void {
     doUpdate(withHighlight(newSpec, updateOpts?.highlight), updateOpts, false);
-    hostSubscription?.rebind();
   }
 
   /**
@@ -952,6 +951,7 @@ export function createChart<TData extends DataRow = DataRow>(
     const entranceWasRunning = entrance.playing;
     const settledAnnotations = edits.takeSettled(prevLayout, layoutOnly);
     appearance.commit(look);
+    if (!layoutOnly) hostSubscription?.rebind();
     // Capture only after compilation succeeds, before render() cancels the
     // current motion. A rejected edit must not leave geometry for a later update.
     const snapshot = transitionHandle?.running ? transitionHandle.snapshot() : undefined;

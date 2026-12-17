@@ -40,7 +40,7 @@ import { resolveTablePresentation } from './table-presentation';
 import { markSelectedColumn, positionTotalLabel, renderTable } from './table-renderer';
 import type { HostSample, HostSubscription } from './theme/contract';
 import { readHostTheme } from './theme/host';
-import { reportHostIssues, sameHostSample } from './theme/publisher';
+import { newHostIssues, reportHostIssues, sameHostSample } from './theme/publisher';
 import { subscribeHostTheme } from './theme/subscription';
 
 // ---------------------------------------------------------------------------
@@ -250,6 +250,7 @@ export function createTable(
     theme: options?.theme,
     darkMode: options?.darkMode,
   });
+  let reportedSample: HostSample | undefined;
   let subscription: HostSubscription | null = null;
   let currentLayout: TableLayout;
   let wrapperElement: HTMLElement | null = null;
@@ -579,7 +580,10 @@ export function createTable(
     watchFonts(layoutFontFamilies(look.family, currentLayout.chrome));
     if (report) {
       const width = currentLayout.width ?? getContainerDimensions().width;
-      reportHostIssues(look.sample, { width, height: COMPILE_HEIGHT }, options);
+      const issues = newHostIssues(look.sample, reportedSample);
+      reportedSample = look.sample;
+      if (issues.length)
+        reportHostIssues({ ...look.sample, issues }, { width, height: COMPILE_HEIGHT }, options);
     }
     // A fresh sample is now the accepted one: drop older queued deliveries and track the mode.
     if (request.look) subscription?.rebind();
@@ -994,7 +998,8 @@ export function createTable(
     update,
     refreshTheme(): void {
       if (destroyed) return;
-      restyle(appearance.prepare(currentSpec));
+      commitHostSample(readHostTheme(container, readMode()));
+      subscription?.rebind();
     },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;

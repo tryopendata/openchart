@@ -157,7 +157,7 @@ export function createRaceShell(
     controlsSlot.style.setProperty('--oc-source-size', `${layout.chrome.source.style.fontSize}px`);
   }
   if (root.style.getPropertyValue('--oc-accent')) {
-    controlsSlot.style.setProperty('--oc-race-progress-color', 'var(--oc-accent)');
+    controlsSlot.style.setProperty('--oc-race-progress-color', 'var(--_oc-accent)');
   }
   if (layout.playback.controls) {
     controlsSlot.style.setProperty('--oc-race-controls-lift', `${controlsLift(layout)}px`);

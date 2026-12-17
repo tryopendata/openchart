@@ -127,7 +127,7 @@ export const createRaceLineRenderer: RaceRendererFactory<'line'> = (
     setAttrs(leader, {
       class: 'oc-race-line-leader',
       'data-key': key,
-      stroke: 'var(--oc-text-muted)',
+      stroke: 'var(--_oc-text-muted)',
       'stroke-width': 0.8,
     });
     return { path, label, name, value, leader };

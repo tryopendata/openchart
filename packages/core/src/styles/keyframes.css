@@ -91,7 +91,7 @@
      cross-fade. */
   @keyframes oc-enter-map-fill {
     from {
-      fill: var(--oc-secondary);
+      fill: var(--_oc-secondary);
       opacity: 0;
     }
     to {

@@ -534,7 +534,7 @@ describe('evalKeyframes', () => {
     const linear = (x: number) => x;
     expect(evalKeyframes('oc-enter-map-fill', 0.4, linear).fill).toEqual({
       type: 'css',
-      css: 'var(--oc-secondary)',
+      css: 'var(--_oc-secondary)',
     });
     expect(evalKeyframes('oc-enter-map-fill', 0.6, linear).fill).toEqual({
       type: 'css',

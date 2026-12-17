@@ -362,7 +362,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
           svg,
           ref,
           ctx.layout(),
-          `var(--oc-editable-hover, ${cssTokenDefault('--oc-editable-hover', 'light')})`,
+          `var(--_oc-editable-hover, ${cssTokenDefault('--oc-editable-hover', 'light')})`,
         );
         hoverOverlay?.setAttribute('class', 'oc-axis-hover-overlay');
       }

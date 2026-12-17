@@ -9,6 +9,7 @@ import {
   OPTION_THEME_PATH,
   resolveCompileTheme,
   THEME_ISSUE_CODE,
+  themeIssueMessages,
 } from '../compile/theme-sources';
 import { checkRace } from '../compiler/authored';
 import { compileKind } from '../compiler/kind';
@@ -56,19 +57,6 @@ function authoredWatermark(spec: unknown, normalized: boolean): boolean | undefi
     spec.watermark !== undefined
     ? normalized
     : undefined;
-}
-
-/**
- * Format checked theme-source issues as the warning-channel text `layoutRace` sends without
- * `onDiagnostic`, one per path. The option locale is left to the locale warning.
- */
-function themeIssueMessages(issues: ReturnType<typeof checkThemeSources>['issues']): string[] {
-  const messages = new Map<string, string>();
-  for (const { path, message, suggestion } of issues) {
-    if (path === `${OPTION_THEME_PATH}/locale` || messages.has(path)) continue;
-    messages.set(path, `Ignored theme override at ${path}: ${message} ${suggestion}`);
-  }
-  return [...messages.values()];
 }
 
 const preparedInputs = new WeakMap<
@@ -217,7 +205,9 @@ export function prepareRace(
     { theme: sources.theme, hostTheme: sources.hostTheme, darkMode: options.darkMode },
     normalized.locale,
   );
-  const themeWarnings = themeIssueMessages(sources.issues);
+  const themeWarnings = themeIssueMessages(sources.issues)
+    .filter((issue) => issue.path !== `${OPTION_THEME_PATH}/locale`)
+    .map((issue) => issue.warningText);
   const { locale } = preparedTheme;
   const inputs = preparationInputs(normalized);
   inputs.options += locale;

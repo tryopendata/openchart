@@ -234,7 +234,11 @@ function resolveFill(el: SVGElement, value: KeyframeValue): string | undefined {
 function substituteVars(el: Element, css: string): string {
   return css.replace(
     /var\((--[\w-]+)(?:,\s*([^()]*))?\)/g,
-    (_, name: string, fallback?: string) => readVar(el, name) || fallback || '',
+    (_, name: string, fallback?: string) =>
+      readVar(el, name) ||
+      (name === '--_oc-secondary' && readVar(el, '--oc-secondary')) ||
+      fallback ||
+      '',
   );
 }
 
@@ -463,10 +467,11 @@ export function createFrameSampler(
   // The map fill reveal starts from the theme's neutral `--oc-secondary`. A
   // live export carries it over from the page cascade; an export with an
   // explicit theme doesn't, so fall back to the token's default for its mode.
-  if (!readVar(svg, '--oc-secondary')) {
+  if (!readVar(svg, '--_oc-secondary')) {
     svg.style.setProperty(
-      '--oc-secondary',
-      cssTokenDefault('--oc-secondary', theme?.isDark ? 'dark' : 'light'),
+      '--_oc-secondary',
+      readVar(svg, '--oc-secondary') ||
+        cssTokenDefault('--oc-secondary', theme?.isDark ? 'dark' : 'light'),
     );
   }
   const scan = scanEntrance(svg);

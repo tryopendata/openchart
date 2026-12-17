@@ -97,6 +97,26 @@ export function readHostTheme(host: HTMLElement, mode?: DarkMode): HostSample {
     });
   });
 
-  const checked = checkHostDefaults(candidates, HOST_PREFIX);
+  let checked = checkHostDefaults(candidates, HOST_PREFIX);
+  // A rejected size may have resolved em against the body font or an out-of-range
+  // size. Only this exceptional case needs a second measurement.
+  for (const role of ['title', 'eyebrow'] as const) {
+    const size = `--oc-${role}-size` as const;
+    const tracking = `--oc-${role}-tracking` as const;
+    const item = declared.find((entry) => entry.name === tracking);
+    if (
+      !item ||
+      checked.value?.[size] !== undefined ||
+      !declared.some((entry) => entry.name === size)
+    )
+      continue;
+    const fontSize = cssTokenDefault(size, darkMode ? 'dark' : 'light');
+    const probes = probesFor('length', item.raw).map((probe) => ({ ...probe, fontSize }));
+    const result = roleValue('length', item.raw, resolveInHost(host, view, probes));
+    if ('value' in result) {
+      candidates[tracking] = result.value;
+      checked = checkHostDefaults(candidates, HOST_PREFIX);
+    }
+  }
   return { hostTheme: checked.value ?? {}, darkMode, issues: [...issues, ...checked.issues] };
 }

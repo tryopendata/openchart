@@ -80,6 +80,18 @@ type ReportingOptions = { [REPORTING]?: true };
 type Viewport = DesignDiagnostic['viewport'];
 type ThemeSinks = Pick<CompileOptions, 'onDiagnostic' | 'onWarn'>;
 
+// Preparation can report issues before a viewport exists. Both routes share the
+// order, paths and warning text, leaving locale-specific fallback to the caller.
+export function themeIssueMessages(issues: readonly ThemeIssue[]) {
+  const seen = new Set<string>();
+  return issues.flatMap(({ path, message, suggestion }) => {
+    if (seen.has(path)) return [];
+    seen.add(path);
+    const text = `${message} ${suggestion}`;
+    return [{ path, text, warningText: `Ignored theme override at ${path}: ${text}` }];
+  });
+}
+
 /**
  * Report checked issues: structured to `onDiagnostic` when present, otherwise as one line to
  * `onWarn`. Without either, nothing is written; the engine adds no console output.
@@ -91,11 +103,7 @@ function emitThemeIssues(
   original: ThemeSourceOptions,
   locale: string | undefined,
 ): void {
-  const seen = new Set<string>();
-  for (const { path, message, suggestion } of issues) {
-    if (seen.has(path)) continue;
-    seen.add(path);
-    const text = `${message} ${suggestion}`;
+  for (const { path, text, warningText } of themeIssueMessages(issues)) {
     if (sinks.onDiagnostic) {
       sinks.onDiagnostic({
         code: THEME_ISSUE_CODE,
@@ -115,7 +123,7 @@ function emitThemeIssues(
               locale,
             )[0]
           : undefined;
-      sinks.onWarn(warning ?? `Ignored theme override at ${path}: ${text}`);
+      sinks.onWarn(warning ?? warningText);
     }
   }
 }
