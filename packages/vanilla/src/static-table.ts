@@ -48,7 +48,11 @@ export function renderStaticTableParts(
   const svg = renderTableSVG(presentStaticTable(spec, layout, width), { context });
   finishStaticRoot(svg, layout.theme, options);
   inlineStaticStyles(svg, layout.theme);
-  return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
+  return {
+    svg,
+    theme: layout.theme,
+    serialize: () => serialize(svg as unknown as StaticElement, { precision }),
+  };
 }
 
 /**

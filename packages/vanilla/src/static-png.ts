@@ -1,10 +1,9 @@
+import { isLayerSpec, type ResolvedTheme } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
-  isLayerSpec,
-  mergeThemeConfig,
-  type ResolvedTheme,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+  checkHostDefaults,
+  checkThemeOverrides,
+  resolveThemeScope,
+} from '@opendata-ai/openchart-core/internal';
 import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import { inlineStaticStyles, type StaticRenderOptions } from './static-common';
 import {
@@ -74,14 +73,18 @@ export async function renderStaticPNG(
   let resolvedTheme: ResolvedTheme | undefined;
   const getTheme = () => {
     if (!resolvedTheme) {
-      const base = resolveTheme(
-        mergeThemeConfig(isLayerSpec(spec) ? resolveLayerTheme(spec) : spec.theme, options.theme),
-      );
-      resolvedTheme = options.darkMode === 'force' ? adaptTheme(base) : base;
+      // A measurement without a family can run before a layout exists. The
+      // compiler owns diagnostics, so this fallback only reads checked values.
+      resolvedTheme = resolveThemeScope({
+        specTheme: isLayerSpec(spec) ? resolveLayerTheme(spec) : spec.theme,
+        theme: checkThemeOverrides(options.theme, '/options/theme').value,
+        hostTheme: checkHostDefaults(options.hostTheme, '/hostTheme').value,
+        darkMode: options.darkMode === 'force',
+      });
     }
     return resolvedTheme;
   };
-  const { svg } = renderStaticParts(spec, {
+  const { svg, theme } = renderStaticParts(spec, {
     ...renderOptions,
     measureText: (text, size, weight, family, numeric) =>
       fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric),
@@ -89,7 +92,6 @@ export async function renderStaticPNG(
   const root = svg as unknown as StaticElement;
   // Maps use the same CSS theme block as browser exports. Resolve its roles
   // to presentation attributes before outlining, as the chart/table path does.
-  const theme = getTheme();
   if (!root.classList.contains('oc-race')) inlineStaticStyles(svg, theme);
   resolveStaticStyles(root, buildThemeStyleBlock(theme));
   // Preserve the SVG's geometry precision before adding font-unit transforms.

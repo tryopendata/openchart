@@ -103,6 +103,7 @@ export function renderStaticChartParts(
   inlineStaticStyles(svg, layout.theme);
   return {
     svg,
+    theme: layout.theme,
     serialize: () => serialize(svg as unknown as StaticElement, { precision: context.precision }),
   };
 }
@@ -131,8 +132,12 @@ export function renderStaticParts(
   const ctx = staticRenderContext(spec, options, factory, precision);
   if (isRaceSpec(candidate)) {
     const measureText = staticMeasureText(options.measureText, 'normal');
-    const svg = renderRaceStaticParts(candidate, { ...options, measureText }, ctx);
-    return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
+    const { svg, theme } = renderRaceStaticParts(candidate, { ...options, measureText }, ctx);
+    return {
+      svg,
+      theme,
+      serialize: () => serialize(svg as unknown as StaticElement, { precision }),
+    };
   }
   const compileOpts = staticCompileOptions(options);
   let svg: SVGElement;
@@ -178,5 +183,5 @@ export function renderStaticParts(
     );
     defs.insertBefore(style, defs.firstChild);
   } else inlineStaticStyles(svg, theme);
-  return { svg, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
+  return { svg, theme, serialize: () => serialize(svg as unknown as StaticElement, { precision }) };
 }

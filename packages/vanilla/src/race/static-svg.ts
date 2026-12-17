@@ -275,5 +275,5 @@ ${[
     readout.textContent = period;
     graphic.append(readout);
   }
-  return svg;
+  return { svg, theme: layout.theme };
 }
