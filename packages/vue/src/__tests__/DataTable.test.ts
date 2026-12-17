@@ -183,3 +183,26 @@ it('leaves the rendered table alone for an equal theme and repaints it for a cha
     view.unmount();
   }
 });
+
+it('only presents interactive rows while a handler is bound', async () => {
+  const clicked: unknown[] = [];
+  const handler = (row: Record<string, unknown>) => clicked.push(row);
+  const view = await mountTable({ spec: tableSpec });
+  const root = view.element;
+  const change = (onRowClick?: typeof handler) => view.setProps({ onRowClick });
+  const row = () => root.querySelector<HTMLElement>('tbody tr')!;
+  expect(row().closest('.oc-table--clickable')).toBeNull();
+  await change(handler);
+  expect(row().closest('.oc-table--clickable')).not.toBeNull();
+  row().click();
+  await change();
+  expect(row().closest('.oc-table--clickable')).toBeNull();
+  row().click();
+  expect(clicked).toEqual([tableSpec.data[0]]);
+  expect(view.emitted('row-click')).toEqual([[tableSpec.data[0]]]);
+  await view.setProps({ onRowClickOnce: handler });
+  row().click();
+  row().click();
+  expect(clicked).toEqual([tableSpec.data[0], tableSpec.data[0]]);
+  view.unmount();
+});

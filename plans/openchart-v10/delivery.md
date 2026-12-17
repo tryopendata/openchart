@@ -594,4 +594,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9/b. 14px/600 tabular ranking values get a measured column and square ends only when both guards pass. In the 330px ranking 167.56px remains for the plot. Monthly values keep 10px on phones and reach 13px on desktop. Grouped years fit horizontally. Signed labels stay adaptive, with a known missing minus 1.2 in the narrow signed fixture.
 
+- 9. The phase 8 fix review confirmed the corrected refusals and table controls and identified two regressions. A failed structural retry now compares the actual held content before suppressing a restyle. Tables in all adapters now toggle pointer styling and row activation with the current handler without redrawing. Vue reads row listeners as props because a declared emit alone skips updates when only the handler changes. It still emits row-click, including once listeners. Five tests failed before, the once mutation failed separately, all 136 targeted tests passed. The broader adapter run passed 908 with ten unreachable recreation cases skipped.
+
 ## Follow-ups

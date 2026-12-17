@@ -185,3 +185,21 @@ it('does not redraw for an equivalent theme object', async () => {
     mounts.mockRestore();
   }
 });
+
+it('only presents interactive rows while a handler is bound', async () => {
+  const clicked: unknown[] = [];
+  const handler = (row: Record<string, unknown>) => clicked.push(row);
+  const view = render(DataTable, { props: { spec: tableSpec } });
+  const root = view.container;
+  const change = (onrowclick?: typeof handler) => view.rerender({ spec: tableSpec, onrowclick });
+  const row = () => root.querySelector<HTMLElement>('tbody tr')!;
+  expect(row().closest('.oc-table--clickable')).toBeNull();
+  await change(handler);
+  expect(row().closest('.oc-table--clickable')).not.toBeNull();
+  row().click();
+  await change();
+  expect(row().closest('.oc-table--clickable')).toBeNull();
+  row().click();
+  expect(clicked).toEqual([tableSpec.data[0]]);
+  view.unmount();
+});

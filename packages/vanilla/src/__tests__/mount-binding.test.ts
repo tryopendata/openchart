@@ -377,11 +377,19 @@ describe('createMountBinding with a chart', () => {
         },
       });
       binding.sync({ spec: bars('Original') });
+      const dark = { ...DARK, darkMode: 'force' as const };
+      expectInvalidSpec(() =>
+        binding.sync({ spec: misspelled('Prior refusal'), appearance: dark }),
+      );
       expect(() => binding.sync({ spec: bars('Changed'), structure: { rowHover: true } })).toThrow(
         expect.objectContaining({ errors: [new Error('Changed'), new Error('Original')] }),
       );
       expect(title(container)).toBe('Original');
       expect(binding.sync({ spec: bars('Changed'), structure: { rowHover: true } })).toBe('keep');
+      expect(title(container)).toBe('Original');
+      const next = { spec: bars('Changed'), structure: { rowHover: true }, appearance: dark };
+      expect(binding.sync(next)).toBe('restyle');
+      expect(isDark(container, binding.instance)).toBe(true);
       expect(title(container)).toBe('Original');
       binding.sync({ spec: bars('Title recovered') });
       expect(title(container)).toBe('Title recovered');

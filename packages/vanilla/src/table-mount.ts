@@ -24,6 +24,7 @@ import type {
 import { elementRef } from '@opendata-ai/openchart-core';
 import { compileTable, resolveDefaultTableSort } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
+import { watchCallback } from './binding/callbacks';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
 import { createFontWatch, layoutFontFamilies } from './measure-text';
@@ -253,6 +254,7 @@ export function createTable(
   let reportedSample: HostSample | undefined;
   let subscription: HostSubscription | null = null;
   let currentLayout: TableLayout;
+  let clickable = false;
   let wrapperElement: HTMLElement | null = null;
   let disconnectResize: (() => void) | null = null;
   let cleanupKeyboard: (() => void) | null = null;
@@ -528,11 +530,6 @@ export function createTable(
       markSelectedColumn(wrapperElement, selectedColumn?.index ?? null);
     }
 
-    // Add clickable class if onRowClick is provided
-    if (options?.onRowClick) {
-      wrapperElement.classList.add('oc-table--clickable');
-    }
-
     // Wire up event handlers
     wireEvents();
 
@@ -541,12 +538,9 @@ export function createTable(
       cleanupKeyboard = attachKeyboardNav({
         wrapper: wrapperElement,
         initialCell,
-        onRowActivate: options?.onRowClick
-          ? (rowId) => {
-              const row = currentLayout.rows.find((item) => item.id === rowId);
-              if (row) options.onRowClick?.(row.data);
-            }
-          : undefined,
+        get onRowActivate() {
+          return clickable ? activateRow : undefined;
+        },
         onSort: sortColumn,
         onClearSearch: () => {
           if (searchDebounceTimer !== null) clearTimeout(searchDebounceTimer);
@@ -622,12 +616,21 @@ export function createTable(
       btn.addEventListener('click', handlePageClick);
     }
 
-    // Row click
-    if (options?.onRowClick) {
-      const rows = wrapperElement.querySelectorAll('tbody tr');
-      for (const row of rows) {
-        row.addEventListener('click', handleRowClick);
-      }
+    if (clickable) wireRowClick(true);
+  }
+
+  function activateRow(rowId: string) {
+    const row = currentLayout.rows.find((item) => item.id === rowId);
+    if (row) options?.onRowClick?.(row.data);
+  }
+
+  function wireRowClick(active: boolean) {
+    clickable = active;
+    if (!wrapperElement) return;
+    wrapperElement.classList.toggle('oc-table--clickable', active);
+    for (const row of wrapperElement.querySelectorAll('tbody tr')) {
+      if (active) row.addEventListener('click', handleRowClick);
+      else row.removeEventListener('click', handleRowClick);
     }
   }
 
@@ -737,10 +740,7 @@ export function createTable(
     const rowId = tr.getAttribute('data-row-id');
     if (!rowId || !currentLayout) return;
 
-    const row = currentLayout.rows.find((r) => r.id === rowId);
-    if (row) {
-      options?.onRowClick?.(row.data);
-    }
+    activateRow(rowId);
   }
 
   /**
@@ -944,6 +944,7 @@ export function createTable(
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
+    stopRowClick?.();
     pendingSortAnnouncement = null;
 
     entrance.destroy();
@@ -972,6 +973,7 @@ export function createTable(
     container.classList.remove('oc-dark');
   }
 
+  const stopRowClick = watchCallback(options?.onRowClick, wireRowClick);
   // Initial render
   render(currentSpec, { look: accepted, report: true });
   subscription = watchAppearance(container, () => accepted, restyle);

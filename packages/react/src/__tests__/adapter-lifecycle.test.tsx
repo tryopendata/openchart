@@ -602,14 +602,21 @@ describe('controlled tables update in place', () => {
     const clickRow = (index: number) =>
       fireEvent.click(view.container.querySelectorAll('tbody tr')[index]!);
 
+    function canActivate(enabled: boolean) {
+      expect(reader.grid().closest('.oc-table--clickable') !== null).toBe(enabled);
+      expect(fireEvent.keyDown(reader.grid(), { key: 'Enter' })).toBe(!enabled);
+    }
+    canActivate(false);
     const clicked: string[] = [];
     view.rerender(tree((row) => clicked.push(`first:${row.country}`)));
+    canActivate(true);
     clickRow(0);
     view.rerender(tree((row) => clicked.push(`latest:${row.country}`)));
     clickRow(3);
     view.rerender(tree());
     clickRow(1);
-    expect(clicked).toEqual(['first:Mexico', 'latest:United States']);
+    canActivate(false);
+    expect(clicked).toEqual(['first:South Korea', 'first:Mexico', 'latest:United States']);
     expect(reader.read()).toEqual(seen);
     expect(reader.focused()).toEqual({ row: 'South Korea', column: 'Population' });
   });
