@@ -45,6 +45,36 @@ const opacity = (c: HTMLElement, state: string) =>
 const markup = (c: HTMLElement) =>
   c.querySelector('svg')!.outerHTML.replace(/oc-[a-z-]+-\d+/g, 'ID');
 
+/** Every tile's fill, fill-opacity and label colour, in drawing order. */
+const paint = (c: HTMLElement) =>
+  [...c.querySelectorAll('.oc-tilemap-tile[data-state]')].map((tile) => {
+    const rect = tile.querySelector('rect')!;
+    return [
+      tile.getAttribute('data-state'),
+      rect.getAttribute('fill'),
+      rect.getAttribute('fill-opacity'),
+      tile.querySelector<SVGTextElement>('text')?.style.getPropertyValue('fill'),
+    ].join(' ');
+  });
+
+/** CA, TX and NY over three months: CA falls while NY rises. */
+const timed = (): TileMapSpec =>
+  ({
+    type: 'tilemap',
+    animation: MOTION,
+    data: ['2020-01-01', '2020-02-01', '2020-03-01'].flatMap((month, period) => [
+      { code: 'CA', month, rate: 9 - 4 * period },
+      { code: 'TX', month, rate: 5 },
+      { code: 'NY', month, rate: 1 + 4 * period },
+    ]),
+    encoding: {
+      state: { field: 'code', type: 'nominal' },
+      value: { field: 'rate', type: 'quantitative' },
+      time: { field: 'month', type: 'temporal' },
+    },
+    playback: { autoplay: false },
+  }) as TileMapSpec;
+
 beforeEach(() => {
   clock = installFrameClock();
 });
@@ -119,6 +149,25 @@ describe('tile map update tween', () => {
 
     clock.pump(5000);
     expect(markup(container)).toBe(markup(fresh));
+  });
+
+  it('shows the playback frame at once when an update adds time, and its controls drive it', () => {
+    const { container, chart } = mount(spec(BEFORE));
+    const staticPaint = paint(container);
+    chart.update(timed());
+    const fresh = mount(timed());
+    // A time spec's motion is the playback: no recolour from the static tiles.
+    expect(paint(fresh.container)).not.toEqual(staticPaint);
+    expect(paint(container)).toEqual(paint(fresh.container));
+    expect(chart.playback).not.toBeNull();
+
+    chart.playback!.seek(2);
+    fresh.chart.playback!.seek(2);
+    clock.pump(0);
+    clock.pump(200);
+    expect(paint(container)).toEqual(paint(fresh.container));
+    clock.pump(5000);
+    expect(markup(container)).toBe(markup(fresh.container));
   });
 
   it('snaps when more tiles and labels would recolour than update.maxMarks allows', () => {
