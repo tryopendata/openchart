@@ -75,6 +75,7 @@ import {
 import { APPROVED_C7_ATTRIBUTION } from './migration-v8-attribution-changes';
 import {
   APPROVED_V10_DESIGN,
+  APPROVED_V10_GROUPED_VALUES,
   APPROVED_V10_SANKEY_LINKS,
   APPROVED_V10_SERIES_STROKES,
   APPROVED_V10_VALUE_LABEL_INK,
@@ -1275,7 +1276,10 @@ const GEOMETRY_APPROVALS = [
   APPROVED_V10_CREDITS,
   ...APPROVED_V10_DESIGN.map(({ approvals }) => approvals),
 ];
-/** Exact style approvals; a later table wins on the same path. */
+/**
+ * Exact style approvals; a later table wins on the same path. Among the v10
+ * design tables the earliest wins, as in the exact before/after checks below.
+ */
 const STYLE_APPROVALS = [
   APPROVED_MAP_KEY_PLACEMENT,
   APPROVED_B3_MAP_LAYOUT,
@@ -1283,7 +1287,7 @@ const STYLE_APPROVALS = [
   APPROVED_CATEGORICAL_Y_ORDER,
   APPROVED_9_14_1_LAYOUT,
   APPROVED_V10_CREDITS,
-  ...APPROVED_V10_DESIGN.map(({ approvals }) => approvals),
+  ...APPROVED_V10_DESIGN.map(({ approvals }) => approvals).reverse(),
 ];
 
 /** Style differences no allowlist, corpus rule or exact approval explains. */
@@ -1536,7 +1540,65 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       // Outside labels sit on the figure, inside labels on their bar.
       check(contrastRatio(final, '#ffffff') >= 4.5 || contrastRatio(final, fill) >= 4.5, pair);
     }
+    for (const pair of pairs(APPROVED_V10_GROUPED_VALUES)) {
+      const { path, v8, final, fields } = pair;
+      const mark = path.replace(/\.label\..*$/, '');
+      if (path.endsWith('.fontSize'))
+        check(v8 === 11 && typeof final === 'number' && final >= 9 && final < 11, pair);
+      else if (path.endsWith('.lineHeight')) check(v8 === 1.2 && final === 1, pair);
+      // A value moved off its bar loses the inside halo and sits on the figure.
+      else if (path.endsWith('.halo')) {
+        const ink = String(fields[`${mark}.label.style.fill`]);
+        check(
+          v8 === false &&
+            final === null &&
+            !['#111111', '#ffffff'].includes(ink) &&
+            contrastRatio(ink, '#ffffff') >= 4.5,
+          pair,
+        );
+      } else if (path.endsWith('.fill'))
+        check(contrastRatio(String(final), '#ffffff') >= 4.5, pair);
+      else check(/\.label\.connector(\.|$)/.test(path) && final == null, pair);
+    }
     expect(broken).toEqual([]);
+  });
+
+  it('grouped horizontal values stay on their own row and hide only the approved values', () => {
+    // Values that cannot fit their own row are hidden, never led into another
+    // series. At 390px the 4.1px manyRowsSpec bars leave 4.6px rows for 9px text, so
+    // a value is hidden where it would cover a neighbor or run past the plot.
+    const hidden: Record<string, number[]> = {
+      'manyRowsSpec @390': [3, 4, 11, 14, 20, 22, 24, 27, 29, 30],
+      'manyRowsSpec @1280': [3],
+      'domainScoresSpec @390': [3, 6, 10, 12],
+      'domainScoresSpec @1280': [],
+    };
+    for (const [fixture, expected] of Object.entries(hidden)) {
+      const [name, width] = fixture.split(' @');
+      const entry = capture.entries.find(
+        (entry) =>
+          entry.name === `../charts/mobile-regression.stories.tsx.${name}` &&
+          entry.width === Number(width),
+      )!;
+      const { spec } = migrateSpecV9(migrateSpecV8(hydrate(entry.spec)).spec);
+      const layout = compileChart(spec as Parameters<typeof compileChart>[0], {
+        width: entry.width,
+        height: 400,
+        onWarn: () => {},
+      });
+      const marks = layout.marks.filter((mark) => mark.type === 'rect');
+      expect(marks.length, fixture).toBeGreaterThan(0);
+      for (const [i, mark] of marks.entries()) {
+        const label = mark.label!;
+        expect(label.y, `${fixture} ${i} row`).toBeGreaterThanOrEqual(mark.y);
+        expect(label.y, `${fixture} ${i} row`).toBeLessThanOrEqual(mark.y + mark.height);
+        expect(label.connector, `${fixture} ${i} leader`).toBeUndefined();
+      }
+      expect(
+        marks.flatMap((mark, i) => (mark.label!.visible ? [] : [i])),
+        fixture,
+      ).toEqual(expected);
+    }
   });
 
   it('map key corrections match exact before/after style values', () => {

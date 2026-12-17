@@ -16,7 +16,7 @@ export interface DesignApproval {
   approvals: typeof APPROVED_MAP_KEY_PLACEMENT;
 }
 
-/** 56 fixture widths, 433 exact pairs. */
+/** 56 fixture widths, 430 exact pairs. */
 export const APPROVED_V10_VALUE_LABEL_INK: DesignApproval = {
   change:
     'Bar and column value labels clear 4.5:1 on what they sit on. An outside label keeps its bar color only when that color clears AA on the figure surface, otherwise it takes the nearest accessible shade; an inside label keeps the white or dark pick only when it clears AA on the painted bar, otherwise #111111 or #000000 (engine charts/bar/label-ink.ts). v8 drew outside labels in the raw bar color and inside labels with pickLabelColor whatever the contrast.',
@@ -175,14 +175,11 @@ export const APPROVED_V10_VALUE_LABEL_INK: DesignApproval = {
         'marks.20.label.connector.stroke': ['#ffffff', '#111111'],
         'marks.20.label.style.fill': ['#ffffff', '#111111'],
         'marks.23.label.style.fill': ['#587fc8', '#5276ba'],
-        'marks.25.label.connector.stroke': [undefined, '#937047'],
         'marks.25.label.style.fill': ['#dda96b', '#937047'],
         'marks.26.label.style.fill': ['#ffffff', '#111111'],
-        'marks.28.label.connector.stroke': [undefined, '#937047'],
         'marks.28.label.style.fill': ['#dda96b', '#937047'],
         'marks.29.label.style.fill': ['#ffffff', '#111111'],
         'marks.3.label.style.fill': ['#51bccc', '#37808b'],
-        'marks.31.label.connector.stroke': [undefined, '#937047'],
         'marks.31.label.style.fill': ['#dda96b', '#937047'],
         'marks.32.label.style.fill': ['#ffffff', '#111111'],
         'marks.5.label.connector.stroke': ['#ffffff', '#111111'],
@@ -7070,6 +7067,310 @@ export const APPROVED_V10_VALUE_TEXT: DesignApproval = {
   },
 };
 
+/**
+ * Grouped horizontal values (e1810cfa): 4 fixture widths, 324 exact style pairs
+ * built below from per-fixture lists and 203 literal geometry pairs.
+ *
+ * Only these four fixtures changed between 6eb23669 and e1810cfa. Released v8
+ * centered some values outside their own bar, beside another series (manyRowsSpec
+ * 13 of 33 at 390px and 6 at 1280px, domainScoresSpec 1 at 390px), and the
+ * migrated output before e1810cfa still did (14, 4 and 5), so the old pairs here
+ * and in the y-order table recorded that wrong attribution. These pairs supersede
+ * them. Entries whose final value now equals v8 were removed from the older
+ * tables: the leaders on marks 24, 25, 28 and 31 and label x of 25, 28 and 31
+ * (manyRowsSpec @390), and label 6 y (domainScoresSpec @390). The parity test
+ * pins which values each fixture hides.
+ */
+export const APPROVED_V10_GROUPED_VALUES: DesignApproval = {
+  change:
+    'Grouped horizontal bar values stay on their own row and surface (engine charts/bar/labels.ts, compute.ts). Requesting every value widens the group into the band padding; the value size follows the row pitch (9 to 11px, line height 1); a value too tall for its bar sits outside it in the accessible series shade without a halo; and values are never offset, so a value that cannot fit is hidden instead of leading into another row.',
+  promotion:
+    'Not expressible: an explicit labels.fontSize of 11 hides three more values at 390px and overlaps five at domainScoresSpec 390px, line height and group widening have no spec field, and labels.density cannot change without changing which values are requested. The connectors and v8 positions are the wrong-series attribution this change removes.',
+  approvals: {},
+};
+{
+  // Released v8 inside ink and final outside ink per series slot (data order).
+  const V8_INSIDE = ['#111111', '#111111', '#ffffff'];
+  const OUTSIDE = ['#37808b', '#937047', '#5276ba'];
+  const geometry: Record<string, Record<string, Record<string, [number, number]>>> = {
+    'manyRowsSpec @390': {
+      labels: {
+        '1.label.x': [331.13, 343.13],
+        '3.label.y': [290.41, 175.46],
+        '4.label.x': [361.36, 373.36],
+        '5.label.x': [219.69, 200.61],
+        '6.label.x': [264.19, 276.19],
+        '7.label.x': [186.45, 198.45],
+        '7.label.y': [264.84, 194.47],
+        '8.label.x': [188.5, 157.42],
+        '9.label.x': [322.49, 334.49],
+        '10.label.x': [158.38, 170.38],
+        '10.label.y': [250.47, 208.84],
+        '11.label.x': [148.89, 191.97],
+        '11.label.y': [270.95, 213.47],
+        '12.label.x': [326.81, 338.81],
+        '13.label.y': [236.1, 223.21],
+        '14.label.x': [129.46, 172.54],
+        '15.label.x': [335.45, 347.45],
+        '16.label.y': [221.74, 237.58],
+        '17.label.x': [133.78, 176.86],
+        '18.label.x': [335.45, 347.45],
+        '19.label.y': [207.37, 251.94],
+        '20.label.x': [131.62, 174.7],
+        '21.label.x': [339.77, 351.77],
+        '22.label.x': [293.58, 336.65],
+        '22.label.y': [208.84, 266.31],
+        '23.label.y': [197.63, 270.95],
+        '24.label.x': [344.09, 356.09],
+        '26.label.x': [193.77, 174.7],
+        '26.label.y': [183.26, 285.32],
+        '27.label.x': [350.57, 362.57],
+        '27.label.y': [175.46, 290.41],
+        '29.label.x': [129.46, 172.54],
+        '29.label.y': [168.9, 299.69],
+        '30.label.x': [357.04, 369.04],
+        '30.label.y': [161.09, 304.78],
+        '32.label.x': [164.86, 176.86],
+        '32.label.y': [170.37, 314.06],
+      },
+    },
+    'manyRowsSpec @1280': {
+      marks: {
+        '0.height': [3.78, 4.85],
+        '0.y': [299.58, 129.8],
+        '1.height': [3.78, 4.85],
+        '1.y': [304, 135.29],
+        '2.height': [3.78, 4.85],
+        '2.y': [308.41, 140.77],
+        '3.height': [3.78, 4.85],
+        '3.y': [282.76, 146.62],
+        '4.height': [3.78, 4.85],
+        '4.y': [287.18, 152.1],
+        '5.height': [3.78, 4.85],
+        '5.y': [291.59, 157.59],
+        '6.height': [3.78, 4.85],
+        '6.y': [265.95, 163.44],
+        '7.height': [3.78, 4.85],
+        '7.y': [270.36, 168.92],
+        '8.height': [3.78, 4.85],
+        '8.y': [274.78, 174.4],
+        '9.height': [3.78, 4.85],
+        '9.y': [249.13, 180.26],
+        '10.height': [3.78, 4.85],
+        '10.y': [253.54, 185.74],
+        '11.height': [3.78, 4.85],
+        '11.y': [257.96, 191.22],
+        '12.height': [3.78, 4.85],
+        '12.y': [232.31, 197.07],
+        '13.height': [3.78, 4.85],
+        '13.y': [236.73, 202.56],
+        '14.height': [3.78, 4.85],
+        '14.y': [241.14, 208.04],
+        '15.height': [3.78, 4.85],
+        '15.y': [215.49, 213.89],
+        '16.height': [3.78, 4.85],
+        '16.y': [219.91, 219.37],
+        '17.height': [3.78, 4.85],
+        '17.y': [224.32, 224.86],
+        '18.height': [3.78, 4.85],
+        '18.y': [198.68, 230.71],
+        '19.height': [3.78, 4.85],
+        '19.y': [203.09, 236.19],
+        '20.height': [3.78, 4.85],
+        '20.y': [207.5, 241.67],
+        '21.height': [3.78, 4.85],
+        '21.y': [181.86, 247.53],
+        '22.height': [3.78, 4.85],
+        '22.y': [186.27, 253.01],
+        '23.height': [3.78, 4.85],
+        '23.y': [190.69, 258.49],
+        '24.height': [3.78, 4.85],
+        '24.y': [165.04, 264.34],
+        '25.height': [3.78, 4.85],
+        '25.y': [169.45, 269.83],
+        '26.height': [3.78, 4.85],
+        '26.y': [173.87, 275.31],
+        '27.height': [3.78, 4.85],
+        '27.y': [148.22, 281.16],
+        '28.height': [3.78, 4.85],
+        '28.y': [152.64, 286.65],
+        '29.height': [3.78, 4.85],
+        '29.y': [157.05, 292.13],
+        '30.height': [3.78, 4.85],
+        '30.y': [131.4, 297.98],
+        '31.height': [3.78, 4.85],
+        '31.y': [135.82, 303.46],
+        '32.height': [3.78, 4.85],
+        '32.y': [140.23, 308.95],
+      },
+      labels: {
+        '0.label.x': [184.92, 196.92],
+        '0.label.y': [301.47, 132.23],
+        '1.label.x': [1081.93, 1093.93],
+        '2.label.x': [274.15, 286.15],
+        '2.label.y': [310.3, 143.19],
+        '3.label.x': [274.15, 286.15],
+        '3.label.y': [284.66, 149.05],
+        '4.label.x': [1213.43, 1225.43],
+        '5.label.x': [462.01, 474.01],
+        '5.label.y': [293.49, 160.01],
+        '6.label.x': [790.76, 802.76],
+        '6.label.y': [267.84, 165.86],
+        '7.label.x': [452.62, 464.62],
+        '7.label.y': [272.25, 171.35],
+        '8.label.x': [274.15, 286.15],
+        '8.label.y': [260.83, 176.83],
+        '9.label.x': [1044.36, 1056.36],
+        '9.label.y': [251.02, 182.68],
+        '10.label.x': [330.51, 342.51],
+        '11.label.x': [424.44, 436.44],
+        '11.label.y': [244.01, 193.65],
+        '12.label.x': [1063.15, 1075.15],
+        '12.label.y': [234.2, 199.5],
+        '13.label.x': [283.55, 295.55],
+        '14.label.x': [339.9, 351.9],
+        '14.label.y': [227.19, 210.47],
+        '15.label.x': [1100.72, 1112.72],
+        '15.label.y': [217.39, 216.32],
+        '16.label.x': [236.58, 248.58],
+        '17.label.x': [358.69, 370.69],
+        '17.label.y': [210.37, 227.28],
+        '18.label.x': [1100.72, 1112.72],
+        '18.label.y': [200.57, 233.13],
+        '19.label.x': [283.55, 295.55],
+        '20.label.x': [349.3, 361.3],
+        '20.label.y': [193.56, 244.1],
+        '21.label.x': [1119.5, 1131.5],
+        '21.label.y': [183.75, 249.95],
+        '22.label.x': [1053.75, 1065.75],
+        '23.label.x': [264.76, 276.76],
+        '23.label.y': [176.74, 260.92],
+        '24.label.x': [1138.29, 1150.29],
+        '24.label.y': [166.93, 266.77],
+        '25.label.x': [211.6, 223.6],
+        '26.label.x': [349.3, 361.3],
+        '26.label.y': [175.76, 277.74],
+        '27.label.x': [1166.47, 1178.47],
+        '27.label.y': [150.11, 283.59],
+        '28.label.x': [283.55, 295.55],
+        '29.label.x': [339.9, 351.9],
+        '29.label.y': [158.94, 294.55],
+        '30.label.x': [1194.64, 1206.64],
+        '30.label.y': [133.3, 300.41],
+        '32.label.x': [358.69, 370.69],
+        '32.label.y': [142.13, 311.37],
+      },
+    },
+    'domainScoresSpec @390': {
+      labels: {
+        '3.label.y': [244.31, 191.11],
+        '9.label.y': [191.11, 244.31],
+        '10.label.x': [296.27, 310.4],
+        '12.label.y': [164.51, 270.91],
+        '14.label.y': [182.24, 288.64],
+      },
+    },
+    'domainScoresSpec @1280': {
+      marks: {
+        '0.height': [7.3, 9.28],
+        '0.y': [262.55, 132.18],
+        '1.height': [7.3, 9.28],
+        '1.y': [270.85, 142.46],
+        '2.height': [7.3, 9.28],
+        '2.y': [279.14, 152.75],
+        '3.height': [7.3, 9.28],
+        '3.y': [230.7, 164.03],
+        '4.height': [7.3, 9.28],
+        '4.y': [239, 174.31],
+        '5.height': [7.3, 9.28],
+        '5.y': [247.3, 184.59],
+        '6.height': [7.3, 9.28],
+        '6.y': [198.86, 195.88],
+        '7.height': [7.3, 9.28],
+        '7.y': [207.15, 206.16],
+        '8.height': [7.3, 9.28],
+        '8.y': [215.45, 216.44],
+        '9.height': [7.3, 9.28],
+        '9.y': [167.01, 227.72],
+        '10.height': [7.3, 9.28],
+        '10.y': [175.3, 238.01],
+        '11.height': [7.3, 9.28],
+        '11.y': [183.6, 248.29],
+        '12.height': [7.3, 9.28],
+        '12.y': [135.16, 259.57],
+        '13.height': [7.3, 9.28],
+        '13.y': [143.46, 269.85],
+        '14.height': [7.3, 9.28],
+        '14.y': [151.75, 280.14],
+      },
+      labels: {
+        '0.label.y': [266.2, 136.82],
+        '2.label.y': [282.79, 157.39],
+        '3.label.y': [234.35, 168.67],
+        '5.label.y': [250.94, 189.23],
+        '6.label.y': [202.5, 200.52],
+        '8.label.y': [219.1, 221.08],
+        '9.label.y': [170.66, 232.37],
+        '11.label.y': [187.25, 252.93],
+        '12.label.y': [138.81, 264.21],
+        '14.label.y': [155.4, 284.78],
+      },
+    },
+  };
+  const fixtures: Array<{
+    name: string;
+    marks: number;
+    size: number;
+    outside: number[];
+    connectors?: Record<number, string>;
+  }> = [
+    {
+      name: 'manyRowsSpec @390',
+      marks: 33,
+      size: 9,
+      outside: [1, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 17, 18, 20, 21, 22, 24, 26, 27, 29, 30, 32],
+      connectors: {
+        5: '#ffffff',
+        8: '#587fc8',
+        11: '#ffffff',
+        14: '#ffffff',
+        17: '#ffffff',
+        20: '#ffffff',
+      },
+    },
+    {
+      name: 'manyRowsSpec @1280',
+      marks: 33,
+      size: 9,
+      outside: Array.from({ length: 33 }, (_, i) => i).filter((i) => i !== 31),
+    },
+    { name: 'domainScoresSpec @390', marks: 15, size: 9, outside: [] },
+    { name: 'domainScoresSpec @1280', marks: 15, size: 10, outside: [] },
+  ];
+  for (const { name, marks, size, outside, connectors = {} } of fixtures) {
+    const style: Record<string, [unknown, unknown]> = {};
+    for (let i = 0; i < marks; i++) {
+      style[`marks.${i}.label.style.fontSize`] = [11, size];
+      style[`marks.${i}.label.style.lineHeight`] = [1.2, 1];
+    }
+    for (const i of outside) {
+      style[`marks.${i}.label.halo`] = [false, null];
+      style[`marks.${i}.label.style.fill`] = [V8_INSIDE[i % 3], OUTSIDE[i % 3]];
+    }
+    for (const [i, stroke] of Object.entries(connectors)) {
+      style[`marks.${i}.label.connector`] = [undefined, null];
+      style[`marks.${i}.label.connector.arrow`] = [false, undefined];
+      style[`marks.${i}.label.connector.stroke`] = [stroke, undefined];
+      style[`marks.${i}.label.connector.style`] = ['straight', undefined];
+    }
+    APPROVED_V10_GROUPED_VALUES.approvals[`../charts/mobile-regression.stories.tsx.${name}`] = {
+      reason: 'v10 grouped values stay on their own row, sized to the row pitch.',
+      changes: geometry[name],
+      style,
+    };
+  }
+}
+
 /** Every v10 design table; the parity gate applies them ahead of older approvals. */
 const sankeyLabels: DesignApproval = {
   change: 'Connect displaced labels and protect label text where a flow runs beneath it.',
@@ -7127,6 +7428,7 @@ for (const fixture of [
 }
 
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
+  APPROVED_V10_GROUPED_VALUES,
   overflow,
   sankeyLabels,
   APPROVED_V10_VALUE_LABEL_INK,
