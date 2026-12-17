@@ -19,7 +19,7 @@ import type {
   Rect,
   ResolvedFillPattern,
 } from '@opendata-ai/openchart-core';
-import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
+import { computeNoteBandHeight, estimateTextWidth, roleVars } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
 import { prepareNoteTargets, wrapGraphic } from './a11y/graphic-root';
 import { stampAnimationVars } from './animation-vars';
@@ -436,8 +436,12 @@ export function drawChartSVG(
   // Every legend, not just the primary: a bubble chart carries a color legend
   // AND a size legend. Falls back to the singular slot for layouts built by
   // paths that don't populate `legends` (graph, sankey).
+  // Legend names are fitted with the measure the engine sized them with.
+  const measure = layout.measureText;
+  const legendLabelWidth = (text: string, size: number, weight?: number) =>
+    measure ? measure(text, size, weight).width : estimateTextWidth(text, size, weight);
   for (const legend of layout.legends ?? [layout.legend]) {
-    renderLegend(svg, legend, interactiveControls, ctx);
+    renderLegend(svg, legend, interactiveControls, ctx, undefined, true, legendLabelWidth);
   }
 
   // Chrome renders on top so titles are never obscured by chart elements

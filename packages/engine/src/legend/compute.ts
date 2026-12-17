@@ -586,11 +586,16 @@ export function measureCategoricalLegendContent(
     const clampedHeight = Math.min(legendHeight, availableHeight);
 
     const rightEntryGap = 4;
+    // A label wider than the capped column is drawn shortened to fit it.
+    const labelBudget = legendWidth - SWATCH_SIZE - SWATCH_GAP - rightEntryGap;
     const relativePositions: LegendEntryPosition[] = [];
     for (let i = 0; i < entries.length; i++) {
       const ex = 0;
       const ey = i * (entryHeight + rightEntryGap);
-      const labelWidth = measureWidth(entries[i].label, labelStyle.fontSize, labelStyle.fontWeight);
+      const labelWidth = Math.min(
+        measureWidth(entries[i].label, labelStyle.fontSize, labelStyle.fontWeight),
+        labelBudget,
+      );
       relativePositions.push({
         x: ex,
         y: ey,
@@ -626,13 +631,36 @@ export function measureCategoricalLegendContent(
   const effectivePadding = isCompact ? 2 : LEGEND_PADDING;
   const effectiveEntryGap = isCompact ? ENTRY_GAP_COMPACT : ENTRY_GAP;
   // The plot inset and legend padding share the same margin.
-  const contentWidth =
+  const margin = Math.max(inset, effectivePadding * 2);
+  let contentWidth =
     availableWidth -
-    Math.max(inset, effectivePadding * 2 + (reserveBrand ? BRAND_RESERVE_WIDTH : 0));
+    Math.max(margin, effectivePadding * 2 + (reserveBrand ? BRAND_RESERVE_WIDTH : 0));
+  // The brand draws in its own band below a bottom legend, so its reserve gives
+  // way when an entry could not fit beside it.
+  if (
+    entries.some(
+      (e) =>
+        SWATCH_SIZE +
+          SWATCH_GAP +
+          measureWidth(e.label, labelStyle.fontSize, labelStyle.fontWeight) >
+        contentWidth,
+    )
+  )
+    contentWidth = availableWidth - margin;
 
   // Axisless charts can use the space up to the frame edge. The last
   // entry in each row needs no gap after it, so allow that gap to overhang.
   const wrapWidth = contentWidth + (inset && !reserveBrand ? effectiveEntryGap : 0);
+
+  // A label too wide for a row of its own is drawn shortened to fit the row;
+  // the first may shorten further to share a single row with the chip.
+  let firstBudget = Infinity;
+  const cappedWidth: MeasureFn = (text, size, weight) =>
+    Math.min(
+      measureWidth(text, size, weight),
+      wrapWidth - SWATCH_SIZE - SWATCH_GAP,
+      text === entries[0].label ? firstBudget : Infinity,
+    );
 
   // Apply symbolLimit first if set (minimum 1), then fit remaining entries to available rows.
   const all = entries;
@@ -648,14 +676,22 @@ export function measureCategoricalLegendContent(
         ? Math.ceil(entries.length / columns)
         : TOP_LEGEND_MAX_ROWS;
   const wrap = (list: LegendEntry[], rows?: number) =>
-    measureLegendWrap(list, wrapWidth, labelStyle, rows, effectiveEntryGap, measureWidth, columns);
+    measureLegendWrap(list, wrapWidth, labelStyle, rows, effectiveEntryGap, cappedWidth, columns);
   kept = Math.min(kept, wrap(entries, maxRows).fittingCount);
   entries = truncateEntries(all, kept);
   // The "+N more" chip takes a slot too: drop entries until it fits the row limit.
   while (kept > 1 && wrap(entries).rowCount > maxRows) entries = truncateEntries(all, --kept);
+  if (kept === 1 && wrap(entries).rowCount > maxRows) {
+    // Room left beside the chip, kept only while it still shows a readable name.
+    const room =
+      wrapWidth -
+      2 * (SWATCH_SIZE + SWATCH_GAP + effectiveEntryGap) -
+      measureWidth(entries[1].label, labelStyle.fontSize, labelStyle.fontWeight);
+    if (room >= labelStyle.fontSize * 4) firstBudget = Math.floor(room);
+  }
 
   const totalWidth = entries.reduce((sum, entry) => {
-    const labelWidth = measureWidth(entry.label, labelStyle.fontSize, labelStyle.fontWeight);
+    const labelWidth = cappedWidth(entry.label, labelStyle.fontSize, labelStyle.fontWeight);
     return sum + SWATCH_SIZE + SWATCH_GAP + labelWidth + effectiveEntryGap;
   }, 0);
 
@@ -673,7 +709,7 @@ export function measureCategoricalLegendContent(
     if (!placement) break;
     const ex = placement.xOffset;
     const ey = placement.row * rowHeight;
-    const labelWidth = measureWidth(entries[i].label, labelStyle.fontSize, labelStyle.fontWeight);
+    const labelWidth = cappedWidth(entries[i].label, labelStyle.fontSize, labelStyle.fontWeight);
     const width = SWATCH_SIZE + SWATCH_GAP + labelWidth;
     relativePositions.push({
       x: ex,

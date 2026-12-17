@@ -1026,21 +1026,16 @@ export function resolveLayoutPlan(
       // Without one the column stays and compute drops the entries it can't stack.
       const tallColumnFallsBack =
         (stackedEndpoints || lineEndpoints) && columnTooTall && fallbackAvailable;
-      if (
-        !endpointLabelsDemoted &&
-        (endpointsCrowdPlot || stackedColumnTooWide || tallColumnFallsBack)
-      ) {
-        endpointLabelsDemoted = true;
-        endpointNamesOnlyWidth = undefined;
+      const measureLegendAt = (x: number) => {
         legendContent = measureFigureLegend(
           chartSpec,
           strategy,
           theme,
-          width - padding - gutterWithTitle,
+          width - padding - x,
           height,
           watermark,
           legendMeasure,
-          true,
+          endpointLabelsDemoted,
         );
         const bottomReserve =
           hasLegendContent(legendContent) && legendContent.position === 'bottom'
@@ -1058,6 +1053,23 @@ export function resolveLayoutPlan(
           crampedTitle,
         );
         plot = placeFinalPlot(finalFrameMargins());
+      };
+      if (
+        !endpointLabelsDemoted &&
+        (endpointsCrowdPlot || stackedColumnTooWide || tallColumnFallsBack)
+      ) {
+        endpointLabelsDemoted = true;
+        endpointNamesOnlyWidth = undefined;
+        measureLegendAt(gutterWithTitle);
+      }
+      // Top and bottom legends start at the plot's left edge, which can move
+      // right of the gutter they were measured from: measure again when that
+      // carries the legend past the frame padding.
+      if (
+        (legendContent.position === 'top' || legendContent.position === 'bottom') &&
+        plot.area.x + legendContent.legendWidth > width - padding
+      ) {
+        measureLegendAt(plot.area.x);
       }
       const { area: plotArea, extent: finalXAxisExtent } = plot;
       if (yTicksPlanned && Math.abs(plotArea.height - finalArea.height) > 0.5) {

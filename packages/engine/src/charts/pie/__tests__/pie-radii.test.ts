@@ -337,9 +337,13 @@ describe('authored arc radii and label space', () => {
       }
       expect(layout.legend).toEqual(unlabelled.legend);
       if (!('entries' in layout.legend)) throw new Error('Expected a categorical pie legend');
-      expect(layout.legend.entries.map((entry) => entry.label)).toEqual(
-        legend ? ['Coal', '+5 more'] : ['Coal', 'Natural Gas', 'Hydro', '+3 more'],
-      );
+      // The bottom legend's brand reserve gives way, so both positions get the panel width.
+      expect(layout.legend.entries.map((entry) => entry.label)).toEqual([
+        'Coal',
+        'Natural Gas',
+        'Hydro',
+        '+3 more',
+      ]);
       expect(input.labels).toBeUndefined();
     }
   });

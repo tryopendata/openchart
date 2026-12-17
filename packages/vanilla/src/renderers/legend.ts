@@ -12,7 +12,7 @@ import type {
   SizeLegendLayout,
   TextStyle,
 } from '@opendata-ai/openchart-core';
-import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { estimateTextWidth, truncateToWidth } from '@opendata-ai/openchart-core';
 import { pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
@@ -353,6 +353,8 @@ export function renderLegend(
   geometry?: LegendPointGeometry,
   /** Stamp `data-bin-index` on binned swatches, for choropleth class hover. */
   indexBins = true,
+  /** The layout's label measure. Given, a label wider than its entry is shortened to fit. */
+  measureLabel?: (text: string, fontSize: number, fontWeight?: number) => number,
 ): void {
   interactive = interactive && ctx.interactive;
   if (legend.type === 'continuous') {
@@ -398,6 +400,20 @@ export function renderLegend(
         offsetY += legend.swatchSize + 4;
       }
     }
+    // The engine caps an entry at the room its row has; a following entry in
+    // the row sits one gap after it. The half pixel absorbs rounding.
+    const { fontSize, fontWeight } = legend.labelStyle;
+    const budget =
+      pos && measureLabel
+        ? pos.width -
+          legend.swatchSize -
+          legend.swatchGap -
+          (positions?.[i + 1]?.row === pos.row ? legend.entryGap : 0)
+        : Infinity;
+    const text =
+      measureLabel && measureLabel(entry.label, fontSize, fontWeight) > budget + 0.5
+        ? truncateToWidth(entry.label, budget, fontSize, fontWeight, measureLabel)
+        : entry.label;
     const entryG = createSVGElement('g', ctx.factory);
     entryG.setAttribute('class', 'oc-legend-entry');
     entryG.setAttribute('data-legend-index', String(i));
@@ -436,7 +452,8 @@ export function renderLegend(
       setAttrs(hit, {
         x: offsetX - LEGEND_HIT_PAD,
         y: offsetY + legend.swatchSize / 2 - LEGEND_HIT_HEIGHT / 2,
-        width: legend.swatchSize + legend.swatchGap + labelWidth + LEGEND_HIT_PAD * 2,
+        width:
+          legend.swatchSize + legend.swatchGap + Math.min(labelWidth, budget) + LEGEND_HIT_PAD * 2,
         height: LEGEND_HIT_HEIGHT,
         rx: 2,
         fill: 'transparent',
@@ -502,7 +519,13 @@ export function renderLegend(
       'dominant-baseline': 'central',
     });
     applyTextStyle(label, legend.labelStyle);
-    label.textContent = entry.label;
+    label.textContent = text;
+    // The full name stays reachable on hover, as on truncated axis labels.
+    if (text !== entry.label) {
+      const title = createSVGElement('title', ctx.factory);
+      title.textContent = entry.label;
+      label.appendChild(title);
+    }
     entryG.appendChild(label);
 
     g.appendChild(entryG);
