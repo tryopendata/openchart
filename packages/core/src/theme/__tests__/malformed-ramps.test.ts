@@ -4,6 +4,7 @@ import { adaptTheme } from '../dark-mode';
 import { resolveTheme } from '../resolve';
 
 const defaults = resolveTheme();
+const darkDefaults = adaptTheme(defaults);
 
 function resolveMalformed(sequential: unknown) {
   return resolveTheme({ colors: { sequential } } as unknown as ThemeConfig);
@@ -21,7 +22,9 @@ describe('malformed continuous ramps', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const theme = resolveMalformed(sequential);
     expect(theme.colors.sequential).toEqual(defaults.colors.sequential);
-    expect(adaptTheme(theme).colors.sequential).toEqual(defaults.colors.sequential);
+    // A dropped ramp falls back to the built-in ramp for the mode, dark blue included.
+    expect(adaptTheme(theme).colors.sequential).toEqual(darkDefaults.colors.sequential);
+    expect(darkDefaults.colors.sequential.blue).not.toEqual(defaults.colors.sequential.blue);
   });
 
   it('keeps valid stops, drops invalid ones, and warns once', () => {

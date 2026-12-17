@@ -43,9 +43,9 @@ describe('v9 authored theme contract', () => {
     expect(theme.chrome.source.fontSize).toBe(16);
     expect(theme.chrome.footer.fontSize).toBe(10);
   });
-  it('uses D12 typography and D19 ink without changing default background or axis', () => {
+  it('uses D12 typography with 13px ticks and D19 ink without changing default background or axis', () => {
     const theme = resolveTheme();
-    expect(theme.fonts.sizes).toMatchObject({ small: 12, axisTick: 12 });
+    expect(theme.fonts.sizes).toMatchObject({ small: 12, axisTick: 13 });
     expect(theme.spacing).toMatchObject({ chromeToChart: 16, chartToFooter: 12 });
     expect(theme.chrome.byline.fontSize).toBe(12);
     expect(theme.colors).toMatchObject({
