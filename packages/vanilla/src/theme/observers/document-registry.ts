@@ -1,7 +1,7 @@
 /**
  * The lazy per-document registry behind host theme subscriptions. A document gets one
- * MutationObserver, one color-scheme listener and one frame queue when its first mount
- * subscribes, and loses all three when its last mount leaves.
+ * MutationObserver, font and color-scheme listeners and one frame queue when its first mount
+ * subscribes, and releases them when its last mount leaves.
  */
 
 import { type AncestorTargets, createAncestorTargets } from './ancestor-targets';
@@ -53,6 +53,16 @@ function createDocumentRegistry(
     for (const registration of members) if (registration.automatic) queue.mark(registration);
   });
 
+  // A face added after the first render has no pending load for createFontWatch to await.
+  // Recheck the accepted font stacks in the same frame as any queued publisher changes.
+  function fontsLoading() {
+    // WebKit can omit loadingdone for dynamically registered faces.
+    doc.fonts.ready.then(() => {
+      for (const member of members) queue.mark(member);
+    });
+  }
+  doc.fonts?.addEventListener?.('loading', fontsLoading);
+
   function syncColorScheme() {
     let automatic = 0;
     for (const registration of members) if (registration.automatic) automatic++;
@@ -77,7 +87,10 @@ function createDocumentRegistry(
       targets.untrack(registration);
       syncColorScheme();
       // forget() and untrack() above already cancelled the frame and released every target.
-      if (members.size === 0) registries.delete(doc);
+      if (members.size === 0) {
+        doc.fonts?.removeEventListener?.('loading', fontsLoading);
+        registries.delete(doc);
+      }
     },
   };
 }
