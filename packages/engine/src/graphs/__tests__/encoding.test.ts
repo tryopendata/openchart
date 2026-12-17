@@ -401,8 +401,16 @@ describe('resolveEdgeVisuals', () => {
       const edges = resolveEdgeVisuals(basicEdges, {}, theme);
 
       for (const edge of edges) {
-        expect(edge.stroke).toContain('rgba');
+        expect(edge.stroke).toBe(theme.colors.axis);
       }
+    });
+
+    it('preserves an explicit translucent fallback when endpoint colors are unknown', () => {
+      const axis = 'rgba(113, 113, 122, 0.4)';
+      const custom = resolveTheme({ colors: { axis } });
+      expect(resolveEdgeVisuals(basicEdges, {}, custom).map((edge) => edge.stroke)).toEqual(
+        basicEdges.map(() => axis),
+      );
     });
 
     it('blends the endpoint fills when node colors are supplied', () => {

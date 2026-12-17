@@ -1,4 +1,3 @@
-import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Scatter / bubble chart mark computation.
  *
@@ -18,6 +17,7 @@ import type {
   Rect,
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
+import { formatRawNumber } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScaleLinear, ScalePoint, ScaleTime } from 'd3-scale';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../../compile/size-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
@@ -25,6 +25,9 @@ import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
 import { getColor, getSequentialColor, resolveKnockoutColor } from '../utils';
+import { pointOpacityFor } from './point-opacity';
+
+export { pointFillOpacity } from './point-opacity';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -34,22 +37,6 @@ const DEFAULT_POINT_RADIUS = 5;
 
 /** Knockout separator stroke width around each dot. */
 const POINT_STROKE_WIDTH = 1.5;
-
-/** Above this many points in a layer, overplotting needs the extra fill
- *  transparency to stay readable as density. */
-const DENSE_LAYER_POINTS = 200;
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Default point fill opacity for a layer of `pointCount` points: near-solid below 200,
- * more transparent at or above it so overplotting still reads as density.
- */
-export function pointFillOpacity(pointCount: number): number {
-  return pointCount < DENSE_LAYER_POINTS ? 0.85 : 0.6;
-}
 
 /** Resolve a data value to a pixel position based on channel type and scale. */
 function resolvePosition(
@@ -162,7 +149,7 @@ export function computeScatterMarks(
   // A knockout stroke at 1.5px separates touching dots, which lets the fill
   // run near-solid without overplotting turning into mush. Dense layers still
   // need the extra transparency to show pile-up.
-  const defaultFillOpacity = pointFillOpacity(spec.data.length);
+  const opacityFor = pointOpacityFor(spec, theme);
 
   const keyEnc = encoding.key && 'field' in encoding.key ? encoding.key : undefined;
   const keyField = keyEnc?.field;
@@ -222,7 +209,7 @@ export function computeScatterMarks(
       fill: color,
       stroke: spec.markDef.stroke ?? defaultStroke,
       strokeWidth: spec.markDef.strokeWidth ?? POINT_STROKE_WIDTH,
-      fillOpacity: spec.markDef.opacity ?? defaultFillOpacity,
+      fillOpacity: opacityFor(color),
       ...(category ? { seriesKey: category } : {}),
       data: row as Record<string, unknown>,
       aria,

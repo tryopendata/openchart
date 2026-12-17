@@ -584,7 +584,7 @@ describe('compileGeoMap', () => {
           color: { field: 'value', type: 'quantitative' },
         },
       },
-      DEFAULT_OPTIONS,
+      { ...DEFAULT_OPTIONS, theme: { colors: { mapNoDataHatch: '#c9c9c9' } } },
     );
 
     const zero = layout.features.find((f) => f.id === '48')!;
