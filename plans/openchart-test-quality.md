@@ -108,16 +108,18 @@ Close the gap in v8 migration for object-form curve connectors. Through migrateS
 Check migration and package consumers through actual published or executable interfaces, including malformed documents, errors and unchanged source. Fold authored-schema and sequence-bundle regression sidecars. Retain each entry, negative and process boundary. Check weak source matches, duplicated fixture work and leaks. Mutate a bad export target, omitted v9 conversion and invalid schema acceptance. Run changed node --test script files against rebuilt packages and affected Vitest files. Review: lane for release and migration.
 
 ### Phase 3: Discoverable coverage and durable checks
+Scaffold: 44b4f00d
 
 Depends on: phase 2
 Demo: `bun run test:scripts`, library and site gates.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | pending | | group long DOM suites and sidecars by behavior |
-| b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | pending | | real render and export paths, isolated fixtures |
-| c | M | site/src/, site/vitest.config.ts | site/AGENTS.md | | opus | pending | | site behavior and saved links, review: lane |
-| d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | pending | | build coverage, isolated probes and discovery |
+| a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | running | deliver/openchart-test-quality-3a | group long DOM suites and sidecars by behavior |
+| b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/, packages/vanilla/src/theme/ | playback | | opus | running | deliver/openchart-test-quality-3b | real render and export paths, isolated fixtures |
+| c | M | site/src/, site/vitest.config.ts | site/AGENTS.md | | opus | running | deliver/openchart-test-quality-3c | site behavior and saved links, review: lane |
+| d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | running | deliver/openchart-test-quality-3d | build coverage, isolated probes and discovery |
+| h | M | packages/engine/src/transforms/bin.ts, packages/engine/src/transforms/__tests__/bin.test.ts | Phase 2 bin review | | opus | pending | | nice boundaries for linear bins, preserving explicit opt-outs and logarithmic behavior |
 | g | M | packages/react/src/__tests__/, packages/svelte/src/__tests__/, packages/vue/src/__tests__/ | v10 phase 8 | | opus | pending | | newly added adapter tests prove the binding through the public hooks |
 | e | M | packages/engine/src/compile/__tests__/headless-paint.test.ts, packages/engine/src/sequence/__tests__/sequence-paint.test.ts | headless color resolution | | opus | pending | | frame membership and resolved paints survive updates |
 | f | M | packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/bar/__tests__/layout-capacity.test.ts, packages/engine/src/sequence/__tests__/sequence-validation.test.ts | integrated label and sequence suites | | opus | pending | | observable label defaults, retained facets and rejection codes |
@@ -141,9 +143,13 @@ Split analytics by behavior. Consolidate copied demo checks. Remove internal mot
 
 Split the build acceptance file by behavior, preserving actual built-page discovery including the alternate key and docs builds. Update vitest.build.config.ts to discover all the acceptance files. Check that source inventory still drives expected routes. The analytics and playground CSP cases currently build the same keyed site twice (build.test.ts:2213,2233). Share that keyed build across both cases with reliable cleanup on failure. Keep one explicit keyless result and consider using the docs probe with the key explicitly unset. Isolate the probes. Do not run competing Astro builds against one cache. Await happy-dom close rather than sleeping. Measure first, preserve configured-key and explicit keyless coverage even for local env files. Mutate a lost sitemap entry, missing analytics and incorrect code shipping without a key. Run the site build and compare collection with the original 100 declarations.
 
+#### Lane 3/h brief
+
+Fix the bin issue from the phase 2 review. Use the integrated 2/e tests. For values 2, 7, 12, 18 and 23, a nice linear step of 10 must give 0, 0, 10, 10 and 20. With maxbins 5 expect 0, 5, 10, 15 and 20. Show both failures first. Keep the data or supplied extent origin when nice is false. Check negative and fractional values, exact boundaries, missing values, flat inputs and the start/end pair. Keep the logarithmic path unchanged. Verify through an actual compiled histogram and direct transforms. Re-run parity and affected browser checks. Preserve approvals, budgets and baselines. Report any changed chart outputs with their actual causes.
+
 #### Lane 3/g brief
 
-Check adapter tests v10 added after phase 1 in 3g-input.txt, including the harnesses. Svelte appearance and hook tests spy on creator functions to recover the latest instance. Use the actual public hook or retained view to observe changes, resize, pending edits, invalid updates and cleanup. Keep any necessary work budget only where it proves feedback or redundant work invisible in rendered results. Replace weak callbacks in React adapter-lifecycle and Vue bindings with full payloads, and verify the active instance delivers them after changes. Keep host measurement and real WebGL boundaries. Preserve v10's fallback and diagnostic rules, including the provider paths. Mutate stale callbacks, lost layout refresh and stale hook state. Check all three adapter suites and each changed case alone.
+Check the missing Svelte analogue of the React and Vue Graph theme entrance cases as well as structural changes. Check adapter tests v10 added after phase 1 in 3g-input.txt, including the harnesses. Svelte appearance and hook tests spy on creator functions to recover the latest instance. Use the actual public hook or retained view to observe changes, resize, pending edits, invalid updates and cleanup. Keep any necessary work budget only where it proves feedback or redundant work invisible in rendered results. Replace weak callbacks in React adapter-lifecycle and Vue bindings with full payloads, and verify the active instance delivers them after changes. Keep host measurement and real WebGL boundaries. Preserve v10's fallback and diagnostic rules, including the provider paths. Mutate stale callbacks, lost layout refresh and stale hook state. Check all three adapter suites and each changed case alone.
 
 #### Lane 3/e brief
 
@@ -179,7 +185,7 @@ Check other singular counts found by the 2/d review through actual rendered or c
 
 #### Lane 4/d brief
 
-Budget the overflow indicator inside the row limit. In legend.test.ts the eight long names at 500×300 with maxRows 3 currently land on rows 0,0,1,1,2,2,2,3. Check the actual retained labels, number omitted, row indices and height. Preserve explicit columns, a simultaneous symbol limit, no space, and an exact fit. Exercise the rendered result as well.
+Honor the explicit horizontal column count documented in docs/reference/chrome.md and core types. With two columns a row currently takes three entries in the eight-name case. Fix this through the real layout and verify actual row membership and rendered positions without losing coverage of responsive wrapping. Budget the overflow indicator inside the row limit. In legend.test.ts the eight long names at 500×300 with maxRows 3 currently land on rows 0,0,1,1,2,2,2,3. Check the actual retained labels, number omitted, row indices and height. Preserve explicit columns, a simultaneous symbol limit, no space, and an exact fit. Exercise the rendered result as well.
 
 Replace the inverted legend assertions with tests that can fail in the right direction. The 320px arc legend starts at 14 with width 316. Fix the actual width constraint in the layout plan for affected marks, including top and bottom, with no test-only exceptions. Inspect real renderer positions and independent fallback spacing. Preserve labels, explicit offsets and overflow entries. Check 320 plus both theme sizes at 330, 360 and 680. Mutate full-width measurement, wrong row spacing and ignored entry positions. Verify the original repro, related legend and layout files, root visual and invariant projects.
 
@@ -265,7 +271,7 @@ The 2/f review found that chart.schema.json could accept categorical and the cre
 
 2/f abc04c7c includes the two reviewed corrections and the shard check. Verified all 28 static test declarations through the script moves. Each of the five v8 changes now fails independently, including the previously missed object arrow. All 1,648 migration and parity cases and 321 Node checks passed. This includes v10's own API inventory update from 3fb7f982. The new packed Chromium exercise reaches WebGL but detects the known provider issue on all three adapters at that commit. Each uses 23px with no diagnostic for a bad local size instead of the provider's 27px. Keep the exact expectation and rerun test:packed-browser after v10 phase 8.
 
-2/e Integrated 429a7849. Compared 117 moved cases, passed 1,366 tests and ran the 200-key benchmark separately. Disabling frame reuse cost three draws for two playheads. Freezing the first period lost four units from the domain. Both failed the new cases. CI guards work per frame. Host-dependent latency stays in the manual benchmark. Kept population variance and standard deviation as already implemented and tested in OpenChart. The reference specifies no sample estimator.
+2/e Integrated 429a7849. Compared 117 moved cases, passed 1,366 tests and ran the 200-key benchmark separately. Disabling frame reuse cost three draws for two playheads. Freezing the first period lost four units from the domain. Both failed the new cases. CI guards work per frame. Host-dependent latency stays in the manual benchmark. Kept population variance and standard deviation as already implemented and tested in OpenChart. The existing OpenChart tests specify population statistics for both operations.
 
 2/g Integrated b5dbb3a3. Of 103 candidates, 37 were strengthened and 66 retained with rationale. All 476 affected tests passed. Removing the symbol clamp and ignoring the column budget failed their cases. Reproduced a fourth row with maxRows 3 and assigned the overflow fix to 4/d. Kept the negative legacy-label check alongside exact endpoint, legend and warning checks to catch a reintroduction.
 
@@ -276,5 +282,11 @@ Phase 2 tagged 427e7769. All six phase commands passed. Root Vitest reported 16,
 The isolated e88e0cd4 control produced the same 17 screenshot failures out of 160, with byte-identical actual images in both runs. It exceeded the same ten tree-shaking budgets. Eight byte counts were identical. Static PNG increased by 20 bytes with the singular noun and createGeoMap shrank by six. No budgets or baselines updated. Recheck after v10 phase 8 and design integration.
 
 Phase 3 includes v10 binding tests that appeared after phase 1. Git reapplied the revised React controller test to Chart.sequence.test.tsx on the merge. Include new export tests and host font changes in the vanilla audit.
+
+The e1ea336c sync passed the packed React, Vue, Svelte and WebGL publisher checks and the merged adapter suites.
+
+Phase 2 review. Accepted the nice-boundary issue for 3/h and the horizontal column issue for 4/d. OpenChart documents both options. Declined changing variance and stdev to sample estimates. OpenChart at 11b66425 already tested 6666.667 and 81.65 for 150, 250 and 50. Changing those numbers would alter published charts. The separate sample estimate for the density bandwidth serves a different calculation. Document the denominator explicitly.
+
+3. The refreshed v10 base at 44b4f00d passed all 815 adapter and export checks, 17,064 root results including three expected failures, six skips and 321 scripts. Traced the six retired titles to the graph restyles and the changed controller contract. The legend column check now verifies all eight labels and placements across four rows without prescribing the unintended three-entry row. Removing a position and collapsing row four both failed. The case passed alone and all 58 related tests passed. Regenerated the aggregate reference and checked generated outputs.
 
 ## Follow-ups
