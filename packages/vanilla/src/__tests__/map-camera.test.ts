@@ -19,6 +19,7 @@ describe('createGeoMap', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
+    vi.restoreAllMocks();
   });
 
   it('camera group [data-oc-map-camera] wraps features and borders', () => {

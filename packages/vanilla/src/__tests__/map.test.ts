@@ -5,7 +5,7 @@
  */
 
 import { MAP_SWEEP_BUDGET_MS } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAutoHeightContainer, createContainer } from '../__test-fixtures__/dom';
 import { createGeoMap } from '../map-mount';
 import { basicMapSpec } from './map.test-support';
@@ -19,6 +19,7 @@ describe('createGeoMap', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
+    vi.restoreAllMocks();
   });
 
   it('clips a focused side composition to its measured map viewport with unique IDs', () => {
@@ -122,8 +123,22 @@ describe('createGeoMap', () => {
         expect(el.classList.contains('oc-map-feature--dim')).toBe(false);
       }
 
-      first.dispatchEvent(new MouseEvent('mouseleave'));
-      expect(first.classList.contains('oc-map-feature--hover')).toBe(false);
+      const outlined = () =>
+        [...group.querySelectorAll('.oc-map-feature--hover')].map((el) =>
+          el.getAttribute('data-key'),
+        );
+      expect(originalOrder.map((el) => el.getAttribute('data-key'))).toEqual(['06', '48', '36']);
+      expect(outlined()).toEqual(['06']);
+
+      // Moving straight onto a neighbour hands the outline over.
+      const second = originalOrder[1] as SVGElement;
+      second.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(outlined()).toEqual(['48']);
+      expect(group.lastElementChild).toBe(second);
+      expect(group.firstElementChild).toBe(first);
+
+      second.dispatchEvent(new MouseEvent('mouseleave'));
+      expect(outlined()).toEqual([]);
       expect([...group.children]).toEqual(originalOrder);
 
       instance.destroy();
