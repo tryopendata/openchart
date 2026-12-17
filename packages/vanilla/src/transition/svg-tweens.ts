@@ -22,6 +22,7 @@ import {
   normalizePointArrays,
   resolveRectShapeElement,
 } from './interpolate';
+import { pointFade } from './point-fade';
 import type { ArcGeom, GeometrySnapshot, RectGeom, Tween } from './types';
 
 /**
@@ -728,7 +729,7 @@ export function buildPointTweens(
       if (snap.r !== undefined && snap.r !== next.r) {
         fromR = snap.r;
       }
-      fadeShare = snap.opacity;
+      fadeShare = pointFade.get(snap);
     }
     const targetOpacity = renderedOpacity != null ? Number(renderedOpacity) : 1;
 

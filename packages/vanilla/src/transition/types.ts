@@ -42,15 +42,7 @@ export interface AreaGhostPaint {
 export type SnapshotGeometry =
   | { type: 'attribute'; value: number }
   | { type: 'rect'; x: number; y: number; width: number; height: number }
-  | {
-      type: 'point';
-      cx: number;
-      cy: number;
-      r?: number;
-      /** How far a point still fading in had got, as a share of its full
-       *  opacity. Absent once it is fully drawn. */
-      opacity?: number;
-    }
+  | { type: 'point'; cx: number; cy: number; r?: number }
   | { type: 'rule'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'tick'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'textMark'; x: number; y: number }

@@ -945,6 +945,52 @@ function stacksByDefault(
   return Array.from(groupByField(data, band.field).values()).some((rows) => rows.length > 1);
 }
 
+function largestStack(data: DataRow[], category: string, value: string): number {
+  const totals = new Map<string, number>();
+  let largest = 0;
+  for (const row of data) {
+    const part = finiteNumber(row[value]);
+    if (part === undefined || part <= 0) continue;
+    const key = String(row[category] ?? '');
+    const total = (totals.get(key) ?? 0) + part;
+    totals.set(key, total);
+    largest = Math.max(largest, total);
+  }
+  return largest;
+}
+
+/** Horizontal and vertical bars use the same positive stack totals and domain rules. */
+function stackedBarScale(
+  value: EncodingChannel,
+  category: string | undefined,
+  data: DataRow[],
+  domainData: DataRow[],
+): [EncodingChannel, DataRow[]] {
+  const { stack, scale, axis } = value;
+  if (stack === 'normalize') {
+    return [
+      {
+        ...value,
+        scale: { ...scale, domain: applyDomainEnds([0, 1], scale), nice: false },
+        axis:
+          axis === false || axis?.format
+            ? axis
+            : { ...(typeof axis === 'object' ? axis : {}), format: '.0%' },
+      },
+      domainData,
+    ];
+  }
+  if (!category) return [value, domainData];
+  const total = largestStack(data, category, value.field);
+  if (stack === 'center') {
+    const half = total / 2;
+    const domain = applyDomainEnds([-half, half], scale);
+    return [{ ...value, scale: { ...scale, domain, zero: true } }, domainData];
+  }
+  // Keep the original rows for the negative extent and include the tallest stack.
+  return [value, [...data, { [value.field]: total }]];
+}
+
 export function computeScales(
   spec: NormalizedChartSpec,
   chartArea: Rect,
@@ -985,70 +1031,7 @@ export function computeScales(
       encoding.x.type === 'quantitative' &&
       xStackEnabled
     ) {
-      if (encoding.x.stack === 'normalize') {
-        // Normalize: domain is [0, 1], default to percentage axis
-        const existingAxis = encoding.x.axis;
-        const axis =
-          existingAxis === false || existingAxis?.format
-            ? existingAxis
-            : { ...(typeof existingAxis === 'object' ? existingAxis : {}), format: '.0%' };
-        xChannel = {
-          ...encoding.x,
-          scale: {
-            ...encoding.x.scale,
-            domain: applyDomainEnds([0, 1], encoding.x.scale),
-            nice: false,
-          },
-          axis,
-        };
-      } else if (encoding.x.stack === 'center') {
-        // Center: compute max half-sum for symmetric domain
-        const yField = encoding.y?.field;
-        const xField = encoding.x.field;
-        if (yField) {
-          const sums = new Map<string, number>();
-          for (const row of data) {
-            const cat = String(row[yField] ?? '');
-            const val = finiteNumber(row[xField]);
-            if (val !== undefined && val > 0) {
-              sums.set(cat, (sums.get(cat) ?? 0) + val);
-            }
-          }
-          let maxSum = 0;
-          for (const sum of sums.values()) {
-            if (sum > maxSum) maxSum = sum;
-          }
-          const half = maxSum / 2;
-          xChannel = {
-            ...encoding.x,
-            scale: {
-              ...encoding.x.scale,
-              domain: applyDomainEnds([-half, half], encoding.x.scale),
-              zero: true,
-            },
-          };
-        }
-      } else {
-        // Zero (default): domain extends to max category sum
-        const yField = encoding.y?.field;
-        const xField = encoding.x.field;
-        if (yField) {
-          const sums = new Map<string, number>();
-          for (const row of data) {
-            const cat = String(row[yField] ?? '');
-            const val = finiteNumber(row[xField]);
-            if (val !== undefined && val > 0) {
-              sums.set(cat, (sums.get(cat) ?? 0) + val);
-            }
-          }
-          let maxSum = 0;
-          for (const sum of sums.values()) {
-            if (sum > maxSum) maxSum = sum;
-          }
-          // Create a synthetic row with the max stack sum so buildLinearScale sees it
-          xData = [...data, { [xField]: maxSum } as DataRow];
-        }
-      }
+      [xChannel, xData] = stackedBarScale(encoding.x, encoding.y?.field, data, xData);
     }
 
     result.x = buildPositionalScale(
@@ -1187,70 +1170,7 @@ export function computeScales(
         };
       }
     } else if (isBarStacked && encoding.color && encoding.y.type === 'quantitative') {
-      if (encoding.y.stack === 'normalize') {
-        // Normalize: domain is [0, 1] (VL convention), default to percentage axis
-        const existingAxis = encoding.y.axis;
-        const axis =
-          existingAxis === false || existingAxis?.format
-            ? existingAxis
-            : { ...(typeof existingAxis === 'object' ? existingAxis : {}), format: '.0%' };
-        yChannel = {
-          ...encoding.y,
-          scale: {
-            ...encoding.y.scale,
-            domain: applyDomainEnds([0, 1], encoding.y.scale),
-            nice: false,
-          },
-          axis,
-        };
-      } else if (encoding.y.stack === 'center') {
-        // Center: compute max half-sum for symmetric domain
-        const xField = encoding.x?.field;
-        const yField = encoding.y.field;
-        if (xField) {
-          const sums = new Map<string, number>();
-          for (const row of data) {
-            const cat = String(row[xField] ?? '');
-            const val = finiteNumber(row[yField]);
-            if (val !== undefined && val > 0) {
-              sums.set(cat, (sums.get(cat) ?? 0) + val);
-            }
-          }
-          let maxSum = 0;
-          for (const sum of sums.values()) {
-            if (sum > maxSum) maxSum = sum;
-          }
-          const half = maxSum / 2;
-          yChannel = {
-            ...encoding.y,
-            scale: {
-              ...encoding.y.scale,
-              domain: applyDomainEnds([-half, half], encoding.y.scale),
-              zero: true,
-            },
-          };
-        }
-      } else {
-        // Zero (default): domain extends to max category sum
-        const xField = encoding.x?.field;
-        const yField = encoding.y.field;
-        if (xField) {
-          const sums = new Map<string, number>();
-          for (const row of data) {
-            const cat = String(row[xField] ?? '');
-            const val = finiteNumber(row[yField]);
-            if (val !== undefined && val > 0) {
-              sums.set(cat, (sums.get(cat) ?? 0) + val);
-            }
-          }
-          let maxSum = 0;
-          for (const sum of sums.values()) {
-            if (sum > maxSum) maxSum = sum;
-          }
-          // Create a synthetic row with the max stack sum so buildLinearScale sees it
-          yData = [...data, { [yField]: maxSum } as DataRow];
-        }
-      }
+      [yChannel, yData] = stackedBarScale(encoding.y, encoding.x?.field, data, yData);
     }
 
     // Continuous y runs bottom to top (SVG y goes down); categorical y runs top to bottom so domain[0] is first.

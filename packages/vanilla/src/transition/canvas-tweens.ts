@@ -4,6 +4,7 @@ import { serializeKeyValue } from '@opendata-ai/openchart-engine';
 import { flattenFill } from '../scatter-canvas/state';
 
 import { computeGridlineDeltas } from './chrome-tweens';
+import { pointFade } from './point-fade';
 import type {
   CanvasGridlinesTween,
   CanvasLayerLike,
@@ -98,9 +99,10 @@ export function buildCanvasPointsTween(
       px = snap.cx;
       py = snap.cy;
       if (snap.r !== undefined) pr = snap.r;
-      if (snap.opacity !== undefined && snap.opacity < 1) {
+      const fade = pointFade.get(snap);
+      if (fade !== undefined) {
         fromAlpha ??= new Float32Array(sn).fill(1);
-        fromAlpha[s] = snap.opacity;
+        fromAlpha[s] = fade;
       }
     }
 
