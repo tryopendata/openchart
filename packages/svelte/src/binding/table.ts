@@ -17,7 +17,7 @@ import {
   type TableUpdateOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
-import { noSpecStructure, PREFLIGHT_OPTIONS } from './preflight.js';
+import { PREFLIGHT_OPTIONS } from './preflight.js';
 
 /** Controlled update options. Undefined leaves the table alone, null clears once. */
 export type TableCues = Pick<TableUpdateOptions, 'selectedElement'>;
@@ -56,7 +56,6 @@ export function tableFamily(
 ): MountFamily<TableInstance, TableSpec, TableCues, TableStructure, TableCallbacks> {
   return {
     validate: preflightTable,
-    structureOf: noSpecStructure,
     create(m) {
       const externalState = controlled();
       return createTable(host(), m.spec, {

@@ -531,4 +531,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. Svelte package verification. Give all three harness getters explicit return types so TypeScript 6 checks their bodies. A deliberately invalid type now fails instead of disappearing behind a successful process exit. Inspect the staged tarball for all runtime and declaration files and exclude test harnesses. The integrated Svelte suite passes 199 cases.
 
+- 8. Pass invalid roots through to each family compiler before reading mount defaults. Remove Svelte's duplicate preflight for non-object roots. The integrated Svelte and lifecycle run passed 352 cases, including undefined inputs, auto-height maps, reuse after rejection, export and retry.
+
 ## Follow-ups

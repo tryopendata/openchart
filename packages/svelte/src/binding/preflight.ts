@@ -10,12 +10,3 @@ export const PREFLIGHT_OPTIONS = {
   onWarn: () => {},
   onDiagnostic: () => {},
 };
-
-/**
- * Structural key for a family whose spec carries none. The binding checks any draft that
- * isn't an object with the family's compiler before the mount sees it, so a null or
- * primitive root gets the family's `Invalid spec:` error instead of a native one.
- */
-export function noSpecStructure(): undefined {
-  return undefined;
-}

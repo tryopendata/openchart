@@ -12,7 +12,7 @@ import {
   type SankeyMountOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
-import { noSpecStructure, PREFLIGHT_OPTIONS } from './preflight.js';
+import { PREFLIGHT_OPTIONS } from './preflight.js';
 
 /** Every callback a sankey mount forwards, read at call time. */
 export type SankeyCallbacks = DiagnosticHandlers & {
@@ -38,7 +38,6 @@ export function sankeyFamily(
 ): MountFamily<SankeyInstance, SankeySpec, object, undefined, SankeyCallbacks> {
   return {
     validate: preflightSankey,
-    structureOf: noSpecStructure,
     create(m) {
       return createSankey(host(), m.spec, {
         ...m.appearance,
