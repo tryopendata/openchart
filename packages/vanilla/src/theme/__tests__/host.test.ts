@@ -223,7 +223,7 @@ describe('readHostTheme in another document', () => {
     const doc = otherWindow('dark');
     const host = publisherHost('.publisher { --oc-text: #f4f4ef; --oc-title-size: 22px; }', doc);
     const global = vi.spyOn(window, 'getComputedStyle');
-    const owner = vi.spyOn(doc.defaultView as Window, 'getComputedStyle');
+    const owner = vi.spyOn(doc.defaultView!, 'getComputedStyle');
     cleanups.push(() => {
       global.mockRestore();
       owner.mockRestore();
