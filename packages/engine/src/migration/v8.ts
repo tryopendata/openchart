@@ -517,6 +517,9 @@ export function migrateSpecV8<T>(
     }
   }
   const root = node(spec);
+  // Races first shipped in 9.1, so no v8 document holds one, and the v8 chart defaults
+  // below would add layout fields the race grammar does not accept.
+  if (root?.type === 'race') return { spec, repairs };
   if (root) visit(root, '');
   return { spec, repairs };
 }
