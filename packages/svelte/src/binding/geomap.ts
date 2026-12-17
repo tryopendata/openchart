@@ -12,7 +12,7 @@ import {
   type MountFamily,
 } from '@opendata-ai/openchart-vanilla';
 import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
-import { PREFLIGHT_OPTIONS } from './preflight.js';
+import { noSpecStructure, PREFLIGHT_OPTIONS } from './preflight.js';
 
 /** Every callback a map mount forwards, read at call time. */
 export type GeoMapCallbacks = DiagnosticHandlers & {
@@ -42,6 +42,7 @@ export function geoMapFamily(
 ): MountFamily<GeoMapInstance, GeoMapSpec, object, undefined, GeoMapCallbacks> {
   return {
     validate: preflightGeoMap,
+    structureOf: noSpecStructure,
     create(m) {
       return createGeoMap(host(), m.spec, {
         ...m.appearance,

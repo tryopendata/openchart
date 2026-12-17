@@ -329,6 +329,19 @@ describe.each(families)('$name appearance', (family) => {
     expect(warnings.slice(warned).filter((w) => w.includes('/component/theme'))).toEqual([]);
   });
 
+  it('rejects a null spec and keeps the last valid view', async () => {
+    const view = mount(family, { spec: family.spec(ORIGINAL), theme: localSize(30) });
+    const readState = family.engage(view.container, view);
+    const engaged = readState();
+
+    await expect(
+      view.rerender({ childProps: { spec: null, theme: localSize(30) } }),
+    ).rejects.toThrow('Invalid spec');
+
+    expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '30px' });
+    expect(readState()).toEqual(engaged);
+  });
+
   it('removes its surface on teardown', () => {
     const view = mount(family, { spec: family.spec(ORIGINAL) });
     expect(titleNode(view.container)).not.toBeNull();
@@ -336,4 +349,20 @@ describe.each(families)('$name appearance', (family) => {
     expect(titleNode(view.container)).toBeNull();
     expect(view.container.querySelector('svg, table, canvas')).toBeNull();
   });
+});
+
+it('Graph refuses an invalid dimension edit before tearing down the 2D graph', async () => {
+  const graph = families.find((family) => family.name === 'Graph')!;
+  const view = mount(graph, { spec: graph.spec(ORIGINAL) });
+  const canvas = view.container.querySelector('canvas');
+  const readState = graph.engage(view.container, view);
+  const engaged = readState();
+
+  const invalid = { ...misspelled(graph.spec(ORIGINAL)), dimensions: 3 };
+  await expect(view.rerender({ childProps: { spec: invalid } })).rejects.toThrow(POINTER);
+
+  expect(view.container.querySelector('canvas')).toBe(canvas);
+  expect(view.container.querySelector('.oc-graph-3d')).toBeNull();
+  expect(drawn(view.container).title).toBe(ORIGINAL);
+  expect(readState()).toEqual(engaged);
 });

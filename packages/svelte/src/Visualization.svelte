@@ -59,16 +59,31 @@ let {
   style?: string;
 } = $props();
 
-// The family on screen and the spec its component receives. A switch commits only after
-// the new family's compiler accepts the draft.
+// The family on screen and the inputs its component receives. A switch commits the spec and
+// appearance together, only after the new family's compiler accepts the draft.
 let shownFamily = $state(untrack(() => familyOf(spec)));
-let shown = $state.raw(untrack(() => spec));
+let shown = $state.raw(untrack(() => ({ spec, theme, darkMode })));
+// The refused switch, so an independent restyle doesn't check and report it again.
+let heldDraft: string | undefined;
 
 $effect.pre(() => {
-  const next = spec;
-  const family = familyOf(next);
+  const next = { spec, theme, darkMode };
+  const family = familyOf(next.spec);
   untrack(() => {
-    if (family !== shownFamily) preflightFamily(family, next);
+    if (family !== shownFamily) {
+      const draft = JSON.stringify(next.spec);
+      if (draft === heldDraft) {
+        shown = { ...shown, theme: next.theme, darkMode: next.darkMode };
+        return;
+      }
+      try {
+        preflightFamily(family, next.spec);
+      } catch (error) {
+        heldDraft = draft;
+        throw error;
+      }
+    }
+    heldDraft = undefined;
     shownFamily = family;
     shown = next;
   });
@@ -76,26 +91,26 @@ $effect.pre(() => {
 </script>
 
 {#if shownFamily === 'table'}
-  <DataTable spec={shown as TableSpec} {theme} {darkMode} {onWarn} {onDiagnostic} class={className} {style} />
+  <DataTable spec={shown.spec as TableSpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else if shownFamily === 'graph'}
-  <Graph spec={shown as GraphSpec} {theme} {darkMode} {onWarn} {onDiagnostic} class={className} {style} />
+  <Graph spec={shown.spec as GraphSpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else if shownFamily === 'sankey'}
-  <Sankey spec={shown as SankeySpec} {theme} {darkMode} {onWarn} {onDiagnostic} class={className} {style} />
+  <Sankey spec={shown.spec as SankeySpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else if shownFamily === 'tilemap'}
-  <TileMap spec={shown as TileMapSpec} {theme} {darkMode} {onWarn} {onDiagnostic} class={className} {style} />
+  <TileMap spec={shown.spec as TileMapSpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else if shownFamily === 'barlist'}
-  <BarList spec={shown as BarListSpec} {theme} {darkMode} {onWarn} {onDiagnostic} class={className} {style} />
+  <BarList spec={shown.spec as BarListSpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else if shownFamily === 'geomap'}
-  <GeoMap spec={shown as GeoMapSpec} {theme} {darkMode} {onWarn} {onDiagnostic} class={className} {style} />
+  <GeoMap spec={shown.spec as GeoMapSpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else if shownFamily === 'race'}
-  <Race spec={shown as RaceSpec} {theme} {darkMode} {onWarn} {onDiagnostic} class={className} {style} />
+  <Race spec={shown.spec as RaceSpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else}
   <Chart
-    spec={shown as Exclude<VizSpec, TableSpec | GraphSpec | SankeySpec | TileMapSpec | BarListSpec | GeoMapSpec | RaceSpec>}
+    spec={shown.spec as Exclude<VizSpec, TableSpec | GraphSpec | SankeySpec | TileMapSpec | BarListSpec | GeoMapSpec | RaceSpec>}
     {sequence}
     {onSequenceDiagnostic}
-    {theme}
-    {darkMode}
+    theme={shown.theme}
+    darkMode={shown.darkMode}
     {onWarn}
     {onDiagnostic}
     class={className}

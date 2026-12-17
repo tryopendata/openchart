@@ -99,7 +99,10 @@ export function useTable(
       const current = mount.instance;
       if (!current || !next) return;
       untrack(() => {
-        if (!sameTableState(current.getState(), next)) current.setState(next);
+        if (sameTableState(current.getState(), next)) return;
+        current.setState(next);
+        // setState is not a reader action, so no onStateChange reports it.
+        state = current.getState();
       });
     });
 
