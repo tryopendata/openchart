@@ -145,6 +145,7 @@ test("without JavaScript a line under the playback says it is a still", async ({
 test.describe("the payroll demo player", () => {
   const bench = (page: Page) => section(page).locator(".motion-bench-layout");
   const months = (page: Page) => bench(page).locator("[data-motion-months]");
+  const liveChart = (page: Page) => bench(page).locator(".motion-chart svg:not(.demo-static)");
   const control = (page: Page, name: string) =>
     bench(page).getByRole("button", { name: `${name} demo`, exact: true });
 
@@ -205,18 +206,80 @@ test.describe("the payroll demo player", () => {
     return button;
   }
 
-  async function expectMonth(page: Page, month: "June" | "July", rows: number) {
+  /** The 2024 payrolls the bench draws, in order: it shows January through June or July. */
+  const PAYROLLS = [
+    { month: "Jan", name: "January", jobs: 353 },
+    { month: "Feb", name: "February", jobs: 275 },
+    { month: "Mar", name: "March", jobs: 303 },
+    { month: "Apr", name: "April", jobs: 175 },
+    { month: "May", name: "May", jobs: 272 },
+    { month: "Jun", name: "June", jobs: 206 },
+    { month: "Jul", name: "July", jobs: 114 },
+  ] as const;
+
+  /**
+   * The live chart as drawn, left to right: its subtitle's SVG lines rejoined
+   * however it wraps (and whether every line sits inside the chart), each bar's
+   * accessible month and value, the value written on it, and the value its top
+   * reads against the 0 and 400 gridlines.
+   */
+  function drawnPayrolls(page: Page) {
+    return liveChart(page).evaluate((svg) => {
+      const subtitle = svg.querySelector(".oc-subtitle");
+      const spans = subtitle ? [...subtitle.querySelectorAll("tspan")] : [];
+      const lines = spans.length > 0 ? spans : subtitle ? [subtitle] : [];
+      const chart = svg.getBoundingClientRect();
+      const gridline = (value: number) =>
+        Number(svg.querySelector(`.oc-gridline[data-tick-key="${value}"]`)?.getAttribute("y1"));
+      const zero = gridline(0);
+      const top = gridline(400);
+      const leftToRight = (selector: string) =>
+        [...svg.querySelectorAll<SVGGraphicsElement>(selector)]
+          .map((element) => ({ element, x: element.getBBox().x }))
+          .sort((a, b) => a.x - b.x)
+          .map(({ element }) => element);
+      const bars = leftToRight(".oc-mark-rect");
+      return {
+        subtitle: lines.map((line) => line.textContent).join(" "),
+        subtitleInside: lines.every((line) => {
+          const box = line.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.left >= chart.left &&
+            box.right <= chart.right &&
+            box.top >= chart.top &&
+            box.bottom <= chart.bottom
+          );
+        }),
+        bars: bars.map((bar) => bar.getAttribute("aria-label")),
+        labels: leftToRight(".oc-mark-label").map((label) => label.textContent),
+        drawn: bars.map((bar) => {
+          const shape = bar.firstElementChild as SVGGraphicsElement;
+          return Math.round(((zero - shape.getBBox().y) / (zero - top)) * 400);
+        }),
+      };
+    });
+  }
+
+  async function expectMonth(page: Page, month: "June" | "July") {
+    const rows = PAYROLLS.slice(0, PAYROLLS.findIndex((row) => row.name === month) + 1);
     await expect(months(page)).toHaveText(`Showing January to ${month}`);
-    await expect(bench(page).locator(".motion-chart")).toContainText(`January to ${month}`);
+    await expect(liveChart(page).locator(".oc-subtitle")).toBeVisible();
     await expect
       .poll(
         async () => {
           await page.clock.runFor(16);
-          return bench(page).locator(".motion-chart svg:not(.demo-static) .oc-mark-rect").count();
+          return drawnPayrolls(page);
         },
         { intervals: [0] },
       )
-      .toBe(rows);
+      .toEqual({
+        subtitle: `Change in nonfarm payrolls, thousands, January to ${month}`,
+        subtitleInside: true,
+        bars: rows.map((row) => `${row.month}: ${row.jobs}`),
+        labels: rows.map((row) => String(row.jobs)),
+        drawn: rows.map((row) => row.jobs),
+      });
     await expect(months(page)).toHaveText(`Showing January to ${month}`);
   }
 
@@ -230,19 +293,19 @@ test.describe("the payroll demo player", () => {
     await seeBench(page);
     await page.clock.runFor(3_000);
     await expect(toggle(page)).toHaveAccessibleName("Pause");
-    await expectMonth(page, "June", 6);
+    await expectMonth(page, "June");
     await page.clock.runFor(15_000);
     await expect(toggle(page)).toHaveAccessibleName("Play");
     await expect(readout(page)).toHaveText("2022");
     await playerControl(page, "Pause");
     await playerControl(page, "Replay");
-    await expectMonth(page, "July", 7);
+    await expectMonth(page, "July");
     await bench(page).getByText("View the spec").click();
     await expect(bench(page).locator("[data-motion-excerpt] [data-changed]")).toHaveText([
       '  "data": [ … 7 rows ],\n',
     ]);
     await page.clock.runFor(10_000);
-    await expectMonth(page, "July", 7);
+    await expectMonth(page, "July");
     await expect(bench(page).locator(".demo-pointer")).toHaveCount(0);
   });
 
@@ -259,7 +322,7 @@ test.describe("the payroll demo player", () => {
     await seeBench(page);
     await playerControl(page, "Pause");
     await playerControl(page, "Replay");
-    await expectMonth(page, "July", 7);
+    await expectMonth(page, "July");
   });
 
   test("Pause holds June, Play continues, and Replay resets and adds one month again", async ({
@@ -271,14 +334,14 @@ test.describe("the payroll demo player", () => {
     await seeBench(page);
     await (await playerControl(page, "Pause")).click();
     await page.clock.runFor(10_000);
-    await expectMonth(page, "June", 6);
+    await expectMonth(page, "June");
     await control(page, "Play").click();
     await playerControl(page, "Replay");
-    await expectMonth(page, "July", 7);
+    await expectMonth(page, "July");
     await control(page, "Replay").click();
-    await expectMonth(page, "June", 6);
+    await expectMonth(page, "June");
     await playerControl(page, "Replay");
-    await expectMonth(page, "July", 7);
+    await expectMonth(page, "July");
     await expect(control(page, "Replay")).toBeVisible();
     await bench(page).getByRole("button", { name: "Next month", exact: true }).click();
     await expect(months(page)).toHaveText("Showing January to August");
@@ -316,12 +379,12 @@ test.describe("the payroll demo player", () => {
     release();
     await playerControl(page, "Replay");
     await page.clock.runFor(10_000);
-    await expectMonth(page, "June", 6);
+    await expectMonth(page, "June");
     await expect(bench(page).locator("[data-motion-excerpt] [data-changed]")).toHaveCount(0);
     expect(await box()).toEqual(before);
     await control(page, "Replay").click();
     await playerControl(page, "Replay");
-    await expectMonth(page, "July", 7);
+    await expectMonth(page, "July");
   });
 
   test("reader input while waiting for the first playback cancels self-play", async ({ page }) => {
@@ -330,7 +393,7 @@ test.describe("the payroll demo player", () => {
     await seeBench(page);
     await bench(page).getByRole("radio", { name: "subtle", exact: true }).check();
     await page.clock.runFor(25_000);
-    await expectMonth(page, "June", 6);
+    await expectMonth(page, "June");
     await expect(control(page, "Replay")).toBeVisible();
     await bench(page).getByText("View the spec").click();
     await expect(bench(page).locator("[data-motion-excerpt] [data-changed]")).toHaveText([
@@ -348,7 +411,7 @@ test.describe("the payroll demo player", () => {
     await expect(readout(page)).toHaveText("2020");
     await seeBench(page);
     await page.clock.runFor(30_000);
-    await expectMonth(page, "June", 6);
+    await expectMonth(page, "June");
     await expect(bench(page).locator("[data-demo-control]")).toHaveCount(0);
   });
 });

@@ -136,7 +136,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | s | M | packages/engine/src/layout/scales.ts, packages/engine/src/layout/__tests__/bar-stack-domain.test.ts | 3/p bounds probe | | opus | merged | t3/fix-stack-domain | implicit stack domains contain the drawn bars and columns |
 | t | M | site/vitest.build.config.ts | site acceptance split | | opus | merged | t3/limit-site-vitest-workers | bound peak aggregate memory of split happy-dom suites |
 | u | M | packages/vanilla/src/transition/, packages/vanilla/src/scatter-canvas/types.ts, packages/vanilla/src/scatter-canvas/renderer.ts, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/r exits | | opus | merged | t3/transition-exit-snapshots | interrupted point exits fade from their last drawn state |
-| v | M | site/e2e/landing-play.spec.ts | payroll player | | opus | running | deliver/openchart-test-quality-3v | assert the complete subtitle and payroll series in desktop and phone flows |
+| v | M | site/e2e/landing-play.spec.ts | payroll player | | opus | merged | t3/landing-payroll-assertions | assert the complete subtitle and payroll series in desktop and phone flows |
 
 #### Lane 3/a brief
 
@@ -449,5 +449,7 @@ The v10 baseline refresh at a86c5bf0 matched the four observed macOS differences
 3/u Rechecked 8e9dd9eb against 53caf920 and adapted SVG and canvas exits to the private fade store. The four new cases failed before the fix. Ten mutations, including paint order and timing, were caught. All 227 affected cases, all 22 API checks, entry budgets, lint and type checks passed. Updated two existing typed fixtures for the additional internal alpha array. Other ghost styling and exits interrupted by a third transition remain outside these cases. See 3u-proof.md.
 
 3/t The uncapped run hit the remote account's 14 GiB memory threshold. Two workers took 122 seconds against 128 with three and used 2.4 GiB less memory in the comparison. Limit this to the heavy acceptance suites. Moved the existing site PNG exceptions into the root ignore list for rr. Verified all 18 files by SHA-256 on prod and ran the real build with temporary output on the checkout volume. Site check and lint, 3,220 unit cases, 1,036 acceptance cases and 14 deployment checks passed. See 3t-proof.md.
+
+3/v Reviewed a3925a39 on the unchanged preimage. Joining visible subtitle lines fixes all five phone failures. Six changes to months, ordering, values and bar height failed in both browser projects. Joined run on prod passed 26 with two existing exclusions, plus typecheck and lint.
 
 ## Follow-ups
