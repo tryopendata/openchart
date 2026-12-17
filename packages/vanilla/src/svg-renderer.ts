@@ -13,6 +13,7 @@ import { createRenderContext, type EntranceMotion, type RenderContext } from './
 
 import type {
   ChartLayout,
+  EndpointLabelEntry,
   FacetPanelLayout,
   Mark,
   Rect,
@@ -54,6 +55,21 @@ function mirrorHalfLabelsTop(marks: readonly Mark[]): number {
     }
   }
   return top;
+}
+
+/**
+ * Whether an endpoint marker covers a point drawn at (cx, cy). The renderer
+ * hides such a point; an update transition keeps it hidden as it leaves.
+ */
+export function hiddenByEndpointMarker(
+  entries: readonly EndpointLabelEntry[],
+  cx: number,
+  cy: number,
+): boolean {
+  for (const { marker } of entries) {
+    if (marker && Math.abs(cx - marker.dataX) < 0.5 && Math.abs(cy - marker.y) < 0.5) return true;
+  }
+  return false;
 }
 
 /**
@@ -380,16 +396,9 @@ export function drawChartSVG(
     if (epEntries.length > 0) {
       const pointEls = getPointCircles();
       const coords = getPointCircleCoords();
-      for (const entry of epEntries) {
-        if (!entry.marker) continue;
-        const mx = entry.marker.dataX;
-        const my = entry.marker.y;
-        for (let i = 0; i < pointEls.length; i++) {
-          const { cx, cy } = coords[i];
-          if (Math.abs(cx - mx) < 0.5 && Math.abs(cy - my) < 0.5) {
-            pointEls[i].setAttribute('opacity', '0');
-          }
-        }
+      for (let i = 0; i < pointEls.length; i++) {
+        const { cx, cy } = coords[i];
+        if (hiddenByEndpointMarker(epEntries, cx, cy)) pointEls[i].setAttribute('opacity', '0');
       }
     }
 

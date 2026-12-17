@@ -248,3 +248,185 @@ describe('removing svg points mid transition', () => {
     expectSettled(container, chart.layout);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Points under endpoint markers
+// ---------------------------------------------------------------------------
+
+const MONTHS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+
+/**
+ * Two series of line points with endpoint labels, whose markers cover each
+ * series' last point (the renderer hides that point). Months `from`..`to`.
+ */
+function lines(from: number, to: number): ChartSpec {
+  return {
+    animation: { enter: false, update: true },
+    mark: { type: 'line', point: true },
+    data: MONTHS.slice(from, to).flatMap((month, i) => [
+      { month, series: 'A', value: 20 + (from + i) * 4 },
+      { month, series: 'B', value: 70 - (from + i) * 3 },
+    ]),
+    encoding: {
+      x: { field: 'month', type: 'ordinal' },
+      y: { field: 'value', type: 'quantitative' },
+      color: { field: 'series', type: 'nominal' },
+    },
+  };
+}
+
+/** The point marks for `month` in `layout`, one per series. */
+function monthPoints(layout: ChartLayout, month: string): PointMark[] {
+  const points = layout.marks.filter(
+    (m): m is PointMark => m.type === 'point' && m.data.month === month,
+  );
+  expect(points.map((p) => p.data.series).sort()).toEqual(['A', 'B']);
+  return points;
+}
+
+/** The live circles for `month`, found by the keys `layout` gives them. */
+function monthCircles(container: HTMLElement, layout: ChartLayout, month: string): SVGElement[] {
+  return monthPoints(layout, month).map((p) => {
+    const el = container.querySelector<SVGElement>(`circle.oc-mark-point[data-key="${p.key}"]`);
+    expect(el).not.toBeNull();
+    return el!;
+  });
+}
+
+/** What the reader sees: inline style wins over the presentation attribute. */
+function applied(el: Element): number {
+  const { opacity } = (el as SVGElement).style;
+  if (opacity !== '') return Number(opacity);
+  const attr = el.getAttribute('opacity');
+  return attr === null ? 1 : Number(attr);
+}
+
+/** Each circle hidden by the renderer's attribute and by what is drawn. */
+function expectHidden(els: Element[]) {
+  expect(els.map((el) => [el.getAttribute('opacity'), applied(el)])).toEqual(
+    els.map(() => ['0', 0]),
+  );
+}
+
+/** Each circle fully shown, with no suppression attribute. */
+function expectShown(els: Element[]) {
+  expect(els.map((el) => [el.getAttribute('opacity'), applied(el)])).toEqual(
+    els.map(() => [null, 1]),
+  );
+}
+
+/** Ghosts drawn at `points`' places, in that order. */
+function ghostsAt(container: HTMLElement, points: PointMark[]): SVGElement[] {
+  const ghosts = Array.from(container.querySelectorAll<SVGElement>('circle.oc-ghost'));
+  const at = (p: { cx: number; cy: number }) =>
+    ghosts.filter(
+      (g) => Number(g.getAttribute('cx')) === p.cx && Number(g.getAttribute('cy')) === p.cy,
+    );
+  return points.map((p) => {
+    const [ghost, ...others] = at(p);
+    expect(ghost).toBeDefined();
+    expect(others).toEqual([]);
+    return ghost;
+  });
+}
+
+function mountLines(from: number, to: number) {
+  const container = createContainer(600, 400);
+  const chart = createChart(container, lines(from, to));
+  onTestFinished(() => chart.destroy());
+  expect(container.querySelector('canvas')).toBeNull();
+  // The markers are real: each series ends under one.
+  expect(chart.layout.endpointLabels?.entries.filter((e) => e.marker)).toHaveLength(2);
+  return { container, chart };
+}
+
+describe('points hidden under endpoint markers', () => {
+  it('removing a hidden endpoint never shows its ghost while a visible exit fades', () => {
+    // M1..M7 settle with M7 under the markers; the update drops M1 and M7.
+    const { container, chart } = mountLines(0, 7);
+    const before = chart.layout;
+    expectHidden(monthCircles(container, before, 'M7'));
+    expectShown(monthCircles(container, before, 'M1'));
+    const hiddenOut = monthPoints(before, 'M7');
+    const shownOut = monthPoints(before, 'M1');
+
+    const handle = chart.beginManualUpdate(lines(1, 6));
+    expect(handle).not.toBeNull();
+    const after = chart.layout;
+    // The new last month goes under the markers; its neighbour is drawn.
+    expectHidden(monthCircles(container, after, 'M6'));
+    expectShown(monthCircles(container, after, 'M5'));
+    expect(ghostsAt(container, shownOut).map(applied)).toEqual([1, 1]);
+    expect(ghostsAt(container, hiddenOut).map(applied)).toEqual([0, 0]);
+
+    handle!.step(60);
+    const fading = ghostsAt(container, shownOut).map(applied);
+    expect(new Set(fading).size).toBe(1);
+    expect(fading[0]).toBeGreaterThan(0.01);
+    expect(fading[0]).toBeLessThan(0.99);
+    expect(ghostsAt(container, hiddenOut).map(applied)).toEqual([0, 0]);
+    expectHidden(monthCircles(container, after, 'M6'));
+    expectShown(monthCircles(container, after, 'M5'));
+
+    // Both exits end together, as before.
+    handle!.step(5000);
+    expect(container.querySelectorAll('circle.oc-ghost')).toHaveLength(0);
+    expectHidden(monthCircles(container, after, 'M6'));
+    expectShown(monthCircles(container, after, 'M5'));
+  });
+
+  describe('interrupting the update that opens M6 and M7', () => {
+    /**
+     * M1..M5 settle; an update drops M1 and adds M6 (fading in) and M7 (under
+     * the markers). M1's exit holds the enters back, so at 470ms M6 is part-way
+     * in; an update that drops M7 interrupts it there.
+     */
+    function interruptDroppingM7() {
+      const { container, chart } = mountLines(0, 5);
+      chart.update(lines(1, 7));
+      pumpRaf(0);
+      pumpRaf(470);
+      const opened = chart.layout;
+      const m6 = monthCircles(container, opened, 'M6');
+      const drawn = new Set(m6.map(applied));
+      expect(drawn.size).toBe(1);
+      const [partial] = drawn;
+      expect(partial).toBeGreaterThan(0.01);
+      expect(partial).toBeLessThan(0.99);
+      expect(m6.map((el) => el.getAttribute('opacity'))).toEqual([null, null]);
+      expectHidden(monthCircles(container, opened, 'M7'));
+      expectShown(monthCircles(container, opened, 'M5'));
+
+      const handle = chart.beginManualUpdate(lines(1, 6));
+      expect(handle).not.toBeNull();
+      return { container, chart, handle: handle!, m7: monthPoints(opened, 'M7') };
+    }
+
+    it('hides the part-faded point that becomes the endpoint at once and throughout', () => {
+      const { container, chart, handle } = interruptDroppingM7();
+      const settled = chart.layout;
+      expectHidden(monthCircles(container, settled, 'M6'));
+      expectShown(monthCircles(container, settled, 'M5'));
+
+      for (const ms of [60, 250]) {
+        handle.step(ms);
+        expectHidden(monthCircles(container, settled, 'M6'));
+        expectShown(monthCircles(container, settled, 'M5'));
+      }
+      handle.step(5000);
+      expectHidden(monthCircles(container, settled, 'M6'));
+      expectShown(monthCircles(container, settled, 'M5'));
+    });
+
+    it('never shows the ghost of the hidden endpoint it removes', () => {
+      const { container, handle, m7 } = interruptDroppingM7();
+      expect(ghostsAt(container, m7).map(applied)).toEqual([0, 0]);
+      for (const ms of [60, 250]) {
+        handle.step(ms);
+        expect(ghostsAt(container, m7).map(applied)).toEqual([0, 0]);
+      }
+      handle.step(5000);
+      expect(container.querySelectorAll('circle.oc-ghost')).toHaveLength(0);
+    });
+  });
+});
