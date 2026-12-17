@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { docsAreas } from "../src/config";
 import { nationalCountyMap } from "../src/demos/maps/county-map";
+import { getDemo } from "../src/demos/registry";
 import type { EmbeddedDemoState } from "../src/lib/demo/markup";
 import { setValueAt } from "../src/lib/demo/spec-path";
 import {
@@ -41,6 +42,15 @@ function fontFamilies(svg: Element): string[] {
   return [...new Set(declared)];
 }
 
+/** The static SVGs, in order, in the one stage `figure` must hold. */
+function stageDrawings(figure: Element, label: string): Element[] {
+  const stages = figure.querySelectorAll("[data-demo-stage]");
+  expect(stages, `${label} stages`).toHaveLength(1);
+  return [...(stages[0]?.querySelectorAll("svg.demo-static") ?? [])];
+}
+
+const themes = (drawings: Element[]) => drawings.map((svg) => svg.getAttribute("data-theme"));
+
 describe("demos", () => {
   it("the bar page shows at least three demos, each with both static SVGs and five code tabs behind Show code", () => {
     const doc = page("dist", pagePath(BAR));
@@ -48,9 +58,15 @@ describe("demos", () => {
     expect(figures.length).toBeGreaterThanOrEqual(3);
     for (const figure of figures) {
       const id = figure.getAttribute("data-demo") ?? "";
-      const stage = figure.querySelector("[data-demo-stage]");
-      expect(stage?.querySelector('svg.demo-static[data-theme="light"]'), id).not.toBeNull();
-      expect(stage?.querySelector('svg.demo-static[data-theme="dark"]'), id).not.toBeNull();
+      // The light then the dark drawing, and a second pair at phone size when the demo sets a phone height.
+      const drawings = stageDrawings(figure, id);
+      const pair = ["light", "dark"];
+      expect(themes(drawings), id).toEqual(
+        getDemo(id).phoneHeight === undefined ? pair : [...pair, ...pair],
+      );
+      const marks = drawings.map((svg) => svg.querySelectorAll(".oc-mark").length);
+      expect(marks[0], `${id} draws marks`).toBeGreaterThan(0);
+      expect(new Set(marks).size, `${id} draws the same marks in every drawing`).toBe(1);
       expect(
         JSON.parse(figure.querySelector("[data-demo-spec]")?.textContent ?? "null"),
         id,
@@ -83,7 +99,11 @@ describe("demos", () => {
       '.demo[data-demo^="fence-"]',
     );
     expect(figures.length).toBeGreaterThanOrEqual(1);
-    expect(figures[0]?.querySelector("svg.demo-static")).not.toBeNull();
+    // The page's fences are line charts, which draw a light and a dark static SVG.
+    for (const figure of figures) {
+      const id = figure.getAttribute("data-demo") ?? "";
+      expect(themes(stageDrawings(figure, id)), id).toEqual(["light", "dark"]);
+    }
   });
 
   it("every stage without a static SVG shows the demo's title and a drawn-in-the-browser line", async () => {
