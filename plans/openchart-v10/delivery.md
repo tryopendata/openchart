@@ -406,4 +406,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 6. Tagged 5657b01d after 16,349 unit passes, 3 expected failures, 6 skips, 304 script and 9 static passes, all ten gate commands, API inventory, 102 browser cases and a separate seven-case demo. The independent size review confirmed only eleven measured overages changed. Astra inspected all 84 live cases and identified a table ink regression. Removing the extra neutral substitution restored 4.833 and 7.763 contrast across search, headers and cards at all widths. The browser regression also catches dropping an explicit publisher muted color. The final twelve-chart refresh took 28.7 ms median and 30.3 ms p95 against 25.5 and 30.3 in v9. Keep the new tracking and headline wrapping. Revisit narrow map clearance, table cards and race typography in phase 9.
 
+- 7. Integrated the shared paint-field traversal and standalone normalization in 56d47b31. Validation still owns rejected authored fields, and static export refuses unresolved references with their JSON pointers. The merged build and 317 focused tests passed. Remaining scope includes browser probes, cyclic layers, headless concrete-only uses, sequence frames, sizing and inventory.
+
 ## Follow-ups
