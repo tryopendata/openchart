@@ -68,6 +68,8 @@ export interface TableState {
 export type TableInteractionMode = InteractionMode;
 
 export interface TableMountOptions {
+  /** Skip an entrance that already played on the instance being replaced. */
+  suppressEntrance?: boolean;
   /** Receive structured warnings from compilation and publisher defaults. */
   onDiagnostic?: MountOptions['onDiagnostic'];
   /** Receive string warnings when a structured listener is absent. */
@@ -118,6 +120,8 @@ export interface TableInstance {
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   /** Resample publisher styles without changing explicit appearance options. */
   refreshTheme(): void;
+  /** Whether a replacement can skip the entrance. */
+  hasEntered(): boolean;
   resize(): void;
   /** All filtered and sorted rows as CSV text, not just the current page. */
   export(format: 'csv'): string;
@@ -256,7 +260,10 @@ export function createTable(
   // data arrives enters on the first update that brings some.
   // Waiting (held until seen): every re-render re-arms it on the new wrapper.
   // Playing: resizes defer and replay after it settles; other renders snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    suppressEntrance: options?.suppressEntrance,
+    onDeferredResize: () => resize(),
+  });
   let destroyed = false;
   // Whether the user has touched sorting. Once they have, a null sort means
   // "explicitly unsorted" and must not fall back to the spec/bar-column default.
@@ -984,6 +991,7 @@ export function createTable(
 
   return {
     update,
+    hasEntered: () => entrance.entered,
     refreshTheme(): void {
       if (destroyed) return;
       const next = readAppearance(container, currentSpec, accepted.options, accepted);

@@ -119,6 +119,7 @@ function stubReducedMotion(): void {
 // ---------------------------------------------------------------------------
 
 interface Instance {
+  hasEntered(): boolean;
   update(spec: never): void;
   resize(): void;
   destroy(): void;
@@ -128,7 +129,7 @@ interface Instance {
 interface MountCase {
   name: string;
   root: string;
-  mount(container: HTMLElement, spec: unknown): Instance;
+  mount(container: HTMLElement, spec: unknown, suppressEntrance?: boolean): Instance;
   initial(): unknown;
   /** Different data, for update(). */
   next(): unknown;
@@ -230,7 +231,8 @@ const cases: MountCase[] = [
   {
     name: 'chart',
     root: 'svg.oc-chart',
-    mount: (c, spec) => createChart(c, spec as ChartSpec, opts) as Instance,
+    mount: (c, spec, suppressEntrance) =>
+      createChart(c, spec as ChartSpec, { ...opts, suppressEntrance }) as Instance,
     initial: () => chartSpec(chartRows),
     next: () => chartSpec(chartRows.map((r) => ({ ...r, v: r.v + 1 }))),
     nextLabel: 'Q1, A: 4',
@@ -240,7 +242,8 @@ const cases: MountCase[] = [
   {
     name: 'table',
     root: '.oc-table-wrapper',
-    mount: (c, spec) => createTable(c, spec as ReturnType<typeof makeTableSpec>, opts),
+    mount: (c, spec, suppressEntrance) =>
+      createTable(c, spec as ReturnType<typeof makeTableSpec>, { ...opts, suppressEntrance }),
     initial: () => makeTableSpec({ animation: true }),
     next: () => makeTableSpec({ animation: true, data: [{ name: 'Zed', age: 1, city: 'Nome' }] }),
     nextLabel: 'Nome',
@@ -249,7 +252,8 @@ const cases: MountCase[] = [
   {
     name: 'barlist',
     root: 'svg.oc-barlist',
-    mount: (c, spec) => createBarList(c, spec as never, opts) as Instance,
+    mount: (c, spec, suppressEntrance) =>
+      createBarList(c, spec as never, { ...opts, suppressEntrance }) as Instance,
     initial: () =>
       barlistSpec([
         { name: 'A', value: 4 },
@@ -267,7 +271,8 @@ const cases: MountCase[] = [
   {
     name: 'tilemap',
     root: 'svg.oc-tilemap',
-    mount: (c, spec) => createTileMap(c, spec as never, opts) as Instance,
+    mount: (c, spec, suppressEntrance) =>
+      createTileMap(c, spec as never, { ...opts, suppressEntrance }) as Instance,
     initial: () => tilemapSpec({ CA: 5, TX: 4, NY: 3 }),
     next: () => tilemapSpec({ CA: 1, TX: 9 }),
     nextLabel: 'Texas: 9',
@@ -277,7 +282,8 @@ const cases: MountCase[] = [
   {
     name: 'sankey',
     root: 'svg.oc-sankey',
-    mount: (c, spec) => createSankey(c, spec as never, opts) as Instance,
+    mount: (c, spec, suppressEntrance) =>
+      createSankey(c, spec as never, { ...opts, suppressEntrance }) as Instance,
     initial: () =>
       sankeySpec([
         { from: 'A', to: 'C', amount: 10 },
@@ -291,7 +297,8 @@ const cases: MountCase[] = [
   {
     name: 'map',
     root: 'svg.oc-map',
-    mount: (c, spec) => createGeoMap(c, spec as never, opts) as Instance,
+    mount: (c, spec, suppressEntrance) =>
+      createGeoMap(c, spec as never, { ...opts, suppressEntrance }) as Instance,
     initial: () =>
       mapSpec([
         { fips: '06', value: 10 },
@@ -347,6 +354,23 @@ function expectWaiting(root: Element): void {
 // ---------------------------------------------------------------------------
 
 describe.each(cases)('$name entrance lifecycle', (c) => {
+  it('hands off a waiting entrance and keeps the next replacement settled after play', () => {
+    const container = createContainer();
+    const first = c.mount(container, c.initial());
+    expectWaiting(rootOf(container, c));
+    const waiting = first.hasEntered();
+    first.destroy();
+    const second = c.mount(container, c.initial(), waiting);
+    expectWaiting(rootOf(container, c));
+    fake.fire(container, 1, 400);
+    const played = second.hasEntered();
+    second.destroy();
+    const last = c.mount(container, c.next(), played);
+    expect(rootOf(container, c).classList.contains('oc-animate')).toBe(false);
+    expect(last.hasEntered()).toBe(true);
+    last.destroy();
+  });
+
   it('re-arms a waiting entrance on the new root when resized', () => {
     const container = createContainer();
     const instance = c.mount(container, c.initial());

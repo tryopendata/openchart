@@ -52,7 +52,7 @@ export interface MountFamily<I, S, U, T, C> {
   create(mount: MountCreation<S, U, T, C>): I;
   /** Structural check run before any teardown. Throw the family's spec error to reject. */
   validate?(spec: S): void;
-  /** Parts of a valid spec that need a new instance, such as graph dimensions. */
+  /** Read a structural key, such as graph dimensions, from a possibly invalid draft. */
   structureOf?(spec: S): unknown;
   /** Teardown. Defaults to `instance.destroy()`. */
   destroy?(instance: I): void;

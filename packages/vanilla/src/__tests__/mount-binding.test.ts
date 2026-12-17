@@ -286,7 +286,7 @@ describe('createMountBinding with a chart', () => {
       expect(title(container)).toBe('Title one');
     });
 
-    it('rejects a missing spec through the family validator without mounting', () => {
+    it('rejects a missing spec without mounting', () => {
       const container = createContainer();
       const binding = chartBinding(container);
       expectInvalidSpec(() => binding.sync({ spec: null as unknown as ChartSpec }));
@@ -323,16 +323,37 @@ describe('createMountBinding with a chart', () => {
       );
     });
 
-    it('retries creation when the mount itself rejects the draft during recreation', () => {
+    it('reports both creation errors and recovers when the structural option is removed', () => {
+      const container = createContainer();
+      const family = chartFamily(container);
+      const binding = createMountBinding({
+        ...family,
+        create(m) {
+          if (m.structure?.rowHover) throw new Error(String(m.spec.chrome?.title));
+          return family.create(m);
+        },
+      });
+      binding.sync({ spec: bars('Original') });
+      expect(() => binding.sync({ spec: bars('Changed'), structure: { rowHover: true } })).toThrow(
+        expect.objectContaining({ errors: [new Error('Changed'), new Error('Original')] }),
+      );
+      binding.sync({ spec: bars('Title recovered') });
+      expect(title(container)).toBe('Title recovered');
+    });
+
+    it('restores the view after a mount rejects recreation and retries only a corrected edit', () => {
       const container = createContainer();
       const binding = chartBinding(container, { validate: false });
       binding.sync({ spec: bars('Title one') });
       expectInvalidSpec(() =>
         binding.sync({ spec: misspelled('Title two'), structure: { rowHover: true } }),
       );
-      expect(binding.instance).toBeUndefined();
+      expect(title(container)).toBe('Title one');
+      expect(binding.sync({ spec: misspelled('Title two'), structure: { rowHover: true } })).toBe(
+        'keep',
+      );
       expect(binding.sync({ spec: bars('Title three'), structure: { rowHover: true } })).toBe(
-        'recreate',
+        'update',
       );
       expect(title(container)).toBe('Title three');
     });

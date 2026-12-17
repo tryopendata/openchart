@@ -207,6 +207,8 @@ export interface GeoMapCameraChangeMeta {
 }
 
 export interface GeoMapMountOptions {
+  /** Skip an entrance that already played on the instance being replaced. */
+  suppressEntrance?: boolean;
   /** Optional host for the visible Map places and notes disclosure. */
   labelInventory?: LabelInventoryOptions;
   /** Theme overrides. */
@@ -256,6 +258,8 @@ export interface GeoMapInstance {
    * loads, CSSOM edits and selectors on anything but the host's and its ancestors' attributes.
    */
   refreshTheme(): void;
+  /** Whether a replacement can skip the entrance. */
+  hasEntered(): boolean;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /** Export the map. */
@@ -368,7 +372,10 @@ export function createGeoMap(
   // mounted before its data arrives enters on the first update that brings some.
   // Waiting (held until seen): every re-render re-arms it on the new SVG.
   // Playing: resizes defer and replay after it settles; updates snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    suppressEntrance: options?.suppressEntrance,
+    onDeferredResize: () => resize(),
+  });
   // Re-shows the hovered mark's tooltip; playback calls it when the period changes.
   let refreshHoveredTooltip: (() => void) | null = null;
   // Where the open tooltip is anchored, relative to the SVG, for re-renders.
@@ -1641,6 +1648,7 @@ export function createGeoMap(
       const options = appearanceOptions(next, look.committed.options);
       restyle(look.prepare(currentSpec, options), true);
     },
+    hasEntered: () => entrance.entered,
     refreshTheme(): void {
       if (destroyed) return;
       const next = look.prepare(currentSpec);

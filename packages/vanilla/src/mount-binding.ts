@@ -126,9 +126,9 @@ export function createMountBinding<
 
   /** New instance. An invalid draft never replaces the accepted spec; its error follows. */
   function recreate(draft: Draft<S, U, T>, content: Content, validated = false): MountAction {
-    const failed = content === 'changed' && !validated ? rejection(draft.spec) : undefined;
+    const failed =
+      accepted && content === 'changed' && !validated ? rejection(draft.spec) : undefined;
     if (failed) hold(draft);
-    if (failed && !accepted) throw failed.error;
     // A combined edit commits atomically even when a structural option forces
     // recreation. Only a subsequent, independent appearance change may apply.
     const rejectAppearance =
@@ -143,7 +143,19 @@ export function createMountBinding<
           };
     const action = instance || accepted ? 'recreate' : 'create';
     teardown();
-    create(base);
+    try {
+      create(base);
+    } catch (error) {
+      if (base !== draft || !accepted) throw error;
+      // Creation can reject a draft even after a successful structural preflight.
+      hold(draft);
+      try {
+        create({ ...accepted, structure: draft.structure });
+      } catch (restoreError) {
+        throw new AggregateError([error, restoreError], 'Mount replacement and recovery failed');
+      }
+      throw error;
+    }
     if (failed) throw failed.error;
     if (content === 'held') held = { ...held!, appearance: snapshotAppearance(draft.appearance) };
     if (content === 'changed') held = undefined;
@@ -154,12 +166,17 @@ export function createMountBinding<
   function respec(draft: Draft<S, U, T>): MountAction | undefined {
     const derive = family.structureOf;
     if (!derive) return undefined;
+    if (
+      draft.spec &&
+      typeof draft.spec === 'object' &&
+      samePlainData(derive(draft.spec), derive(accepted!.spec))
+    )
+      return undefined;
     const failed = rejection(draft.spec);
     if (failed) {
       hold(draft);
       throw failed.error;
     }
-    if (samePlainData(derive(draft.spec), derive(accepted!.spec))) return undefined;
     return recreate(draft, 'changed', true);
   }
 

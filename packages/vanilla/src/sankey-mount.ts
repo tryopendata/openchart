@@ -53,6 +53,8 @@ import { createTooltipManager, type TooltipManager } from './tooltip';
 // ---------------------------------------------------------------------------
 
 export interface SankeyMountOptions {
+  /** Skip an entrance that already played on the instance being replaced. */
+  suppressEntrance?: boolean;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode setting: "auto" (system pref), "force", or "off". */
@@ -89,6 +91,8 @@ export interface SankeyInstance {
   setTheme(options: AppearanceOptions): void;
   /** Re-read the publisher CSS now, for changes the host subscription cannot see. */
   refreshTheme(): void;
+  /** Whether a replacement can skip the entrance. */
+  hasEntered(): boolean;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /** Export the sankey diagram. */
@@ -385,7 +389,10 @@ export function createSankey(
   // enters on the first update that brings some.
   // Waiting (held until seen): every re-render re-arms it on the new SVG.
   // Playing: resizes defer and replay after it settles; updates snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    suppressEntrance: options?.suppressEntrance,
+    onDeferredResize: () => resize(),
+  });
   // In-flight data-update tween; every render() and destroy() snaps it.
   let updateTween: ElementTweenHandle | null = null;
 
@@ -912,6 +919,7 @@ export function createSankey(
   return {
     update,
     setTheme: (next) => restyle(appearanceOptions(next, look.accepted.options)),
+    hasEntered: () => entrance.entered,
     refreshTheme: () => restyle(),
     resize,
     export: doExport,
