@@ -15,7 +15,7 @@ import type { ThemeConfig } from '../../types/spec';
 import type { ResolvedTheme, ThemeBase } from '../../types/theme';
 import { DEFAULT_THEME } from '../defaults';
 import { mergeThemeObjects } from '../merge';
-import { authoredColors, authoredLayer, selectToken } from './authored';
+import { authoredColors, authoredLayer, selectToken, usableAuthored } from './authored';
 import { deriveRoles } from './derive';
 import { headlineFamily } from './headline';
 import { applyHostLayer, type HostLayer, hostLayer } from './host';
@@ -101,11 +101,8 @@ function resolveChromeSizes(theme: ThemeBase, layers: readonly unknown[]): Theme
  * @param warn - Report malformed authored ramps; repeat resolutions of the same sources pass false.
  * @throws {Error} When a chrome element is a bare string, the form v9 removed.
  */
-export function resolveSources(
-  sources: ThemeSources,
-  mode: ThemeMode,
-  warn: boolean,
-): ResolvedTheme {
+export function resolveSources(given: ThemeSources, mode: ThemeMode, warn: boolean): ResolvedTheme {
+  const sources = { ...given, authored: usableAuthored(given.authored) };
   const { authored, base, host } = sources;
   const colors = authoredColors(authored);
   const hosted = applyHostLayer(mode === 'dark' ? darkBase(base) : base, host);
@@ -147,7 +144,7 @@ export function scopeSources(
  * other leaves still at a light default take the dark default.
  */
 export function adaptResolvedValues(theme: ResolvedTheme): ResolvedTheme {
-  const authored = theme._authored;
+  const authored = usableAuthored(theme._authored);
   const adapted = darkBase(theme);
   const merged = authored
     ? mergeThemeObjects(
