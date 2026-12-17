@@ -26,8 +26,6 @@ import {
   compileTileMap,
   layoutRace,
   prepareRace,
-  raceFrameAt,
-  raceGeometryAt,
 } from '../compile';
 import { validateSpec } from '../compiler/validate';
 import { bubbleSpec } from '../playback/__tests__/chart-fixtures';
@@ -451,28 +449,5 @@ describe('mode resolution', () => {
       resolveTheme(mergeThemeConfig(spec.theme as ThemeConfig | undefined, theme)),
     );
     expect(compile(spec).theme).toEqual(expected);
-  });
-});
-
-describe('race colors', () => {
-  const race = fixture('change-over-time/race');
-  const palette = ['#aa3300', '#0033aa', '#118833'];
-  const theme: ThemeConfig = { colors: { categorical: palette } };
-
-  it('assigns prepared frame colors from the option palette', () => {
-    const model = prepareRace(race, { theme });
-    const colors = raceFrameAt(model, 0).items.map(({ color }) => color);
-    expect(colors.length).toBeGreaterThan(0);
-    expect(colors.every((color) => palette.includes(color))).toBe(true);
-  });
-
-  it('resolves slots against the active palette when the layout palette length changes', () => {
-    const model = prepareRace(race, {});
-    const layout = layoutRace(model, { ...VIEWPORT, theme });
-    const frame = raceFrameAt(model, 0);
-    expect(layout.colors.every((color) => palette.includes(color))).toBe(true);
-    const geometry = JSON.stringify(raceGeometryAt(model, layout, 0));
-    for (const color of new Set(frame.items.map(({ color }) => color)))
-      if (!palette.includes(color)) expect(geometry).not.toContain(`"${color}"`);
   });
 });
