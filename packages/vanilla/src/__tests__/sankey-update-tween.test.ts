@@ -13,6 +13,8 @@ import { createSankey, type SankeyInstance } from '../sankey-mount';
 import { stubReducedMotion } from './motion.test-support';
 
 const MOTION: AnimationSpec = { enter: false, update: { duration: 400 } };
+/** BEFORE -> AFTER drives 18 distinct elements (rects, paths, gradients, labels, ghosts); one fewer snaps. */
+const CAP = 17;
 
 type Flow = { from: string; to: string; amount: number };
 const spec = (rows: Flow[], animation: AnimationSpec = MOTION): SankeySpec => ({
@@ -88,8 +90,23 @@ describe('sankey update tween', () => {
     // D and D->X are new and start invisible.
     expect(nodeRect(container, 'D').getAttribute('opacity')).toBe('0');
     expect(link(container, 'D', 'X').getAttribute('opacity')).toBe('0');
-    // C, its label, C->Y and Y leave as ghosts that match no live selector.
-    expect(ghosts(container).length).toBeGreaterThanOrEqual(3);
+    // C, Y, their labels and C->Y leave as ghosts that match no live selector.
+    expect(
+      [...ghosts(container)]
+        .map((g) => {
+          const id =
+            g.getAttribute('data-node-id') ??
+            `${g.getAttribute('data-source')}->${g.getAttribute('data-target')}`;
+          return `${g.parentElement!.getAttribute('class')} ${id}`;
+        })
+        .sort(),
+    ).toEqual([
+      'oc-sankey-labels C',
+      'oc-sankey-labels Y',
+      'oc-sankey-links C->Y',
+      'oc-sankey-nodes C',
+      'oc-sankey-nodes Y',
+    ]);
     for (const ghost of ghosts(container)) {
       expect(ghost.matches('.oc-sankey-node, .oc-sankey-link, .oc-sankey-label')).toBe(false);
     }
@@ -131,7 +148,16 @@ describe('sankey update tween', () => {
     const final = gradientOf(fresh)!;
     expect(live).not.toBeNull();
     expect(final).not.toBeNull();
+    // A's node shifts left a pixel as C leaves, so the gradient start follows it.
+    const from = Number(gradientOf(mount(spec(BEFORE)).container)!.getAttribute('x1'));
+    const to = Number(final.getAttribute('x1'));
+    expect(to).not.toBe(from);
+    expect(Number(live.getAttribute('x1'))).toBe(from);
     clock.pump(0);
+    clock.pump(300);
+    const mid = Number(live.getAttribute('x1'));
+    expect(mid).toBeGreaterThan(Math.min(from, to));
+    expect(mid).toBeLessThan(Math.max(from, to));
     clock.pump(5000);
     expect(live.getAttribute('x1')).toBe(final.getAttribute('x1'));
     expect(live.getAttribute('x2')).toBe(final.getAttribute('x2'));
@@ -156,6 +182,33 @@ describe('sankey update tween', () => {
     clock.pump(5000);
     expect(ghosts(container)).toHaveLength(0);
     expect(markup(container)).toBe(markup(fresh));
+  });
+
+  it('continues an interrupted update from the nodes and labels as drawn', () => {
+    const { container, chart } = mount(spec(BEFORE));
+    chart.update(spec(AFTER));
+    clock.pump(0);
+    clock.pump(300);
+    const drawnLabel = (c: HTMLElement) => {
+      const dy = /translate\(([-\d.]+), ([-\d.]+)\)/.exec(
+        label(c, 'A').getAttribute('transform') ?? '',
+      );
+      return num(label(c, 'A'), 'y') + Number(dy?.[2] ?? 0);
+    };
+    const labelY = drawnLabel(container);
+    const height = num(nodeRect(container, 'A'), 'height');
+    // Both are mid-flight, not at either end.
+    expect(labelY).not.toBeCloseTo(num(label(mount(spec(BEFORE)).container, 'A'), 'y'), 1);
+    expect(labelY).not.toBeCloseTo(num(label(mount(spec(AFTER)).container, 'A'), 'y'), 1);
+
+    chart.update(spec(BEFORE));
+    expect(drawnLabel(container)).toBeCloseTo(labelY, 6);
+    expect(num(nodeRect(container, 'A'), 'height')).toBeCloseTo(height, 6);
+
+    clock.pump(1000);
+    clock.pump(6000);
+    expect(ghosts(container)).toHaveLength(0);
+    expect(markup(container)).toBe(markup(mount(spec(BEFORE)).container));
   });
 
   it('crossfades a label that changes side instead of sliding it across its node', () => {
@@ -198,6 +251,23 @@ describe('sankey update tween', () => {
     expect(moved.hasAttribute('paint-order')).toBe(true);
     expect(moved.getAttribute('opacity')).toBe('0');
     expect(container.querySelector('.oc-ghost[data-node-id="A"]')).not.toBeNull();
+  });
+
+  it('snaps when more elements would move than update.maxMarks allows', () => {
+    const capped = (n: number): AnimationSpec => ({
+      enter: false,
+      update: { duration: 400, maxMarks: n },
+    });
+    const { container, chart } = mount(spec(BEFORE, capped(CAP)));
+    chart.update(spec(AFTER, capped(CAP)));
+    expect(ghosts(container)).toHaveLength(0);
+    expect(markup(container)).toBe(markup(mount(spec(AFTER, capped(CAP))).container));
+
+    // Near miss: one more slot and the same update tweens.
+    const roomy = mount(spec(BEFORE, capped(CAP + 1)));
+    roomy.chart.update(spec(AFTER, capped(CAP + 1)));
+    expect(ghosts(roomy.container)).toHaveLength(5);
+    expect(nodeRect(roomy.container, 'D').getAttribute('opacity')).toBe('0');
   });
 
   it('snaps when update motion is off', () => {
