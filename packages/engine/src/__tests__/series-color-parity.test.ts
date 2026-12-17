@@ -179,11 +179,17 @@ describe('series color parity', () => {
     expect(area.stroke).toBe(line.stroke);
   });
 
+  it('rejects legend: false, which only an object can express', () => {
+    expect(() =>
+      compileChart(
+        lineSpec({ endpointLabels: true, legend: false } as unknown as Partial<ChartSpec>),
+        SIZE,
+      ),
+    ).toThrow('Expected object at /legend, got false');
+  });
+
   it('endpoint labels carry the rendered stroke color', () => {
-    const layout = compileChart(
-      lineSpec({ endpointLabels: true, legend: false } as Partial<ChartSpec>),
-      SIZE,
-    );
+    const layout = compileChart(lineSpec({ endpointLabels: true, legend: { show: false } }), SIZE);
     const strokes = lineStrokes(layout);
     const entries = layout.endpointLabels?.entries ?? [];
 

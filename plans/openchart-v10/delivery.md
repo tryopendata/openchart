@@ -277,4 +277,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 4/a integration at 32e5dfab exposes supported density order, axis-only calculated density, camera auto timing, breakpoint field and type patches, and layer chrome budgets. One diagnostic path now covers typed and generic compilers. Non-enumerable error details distinguish invalid drafts from renderer errors in React. A differential sweep identified null youDrawIt on lines, now covered. Retain the raw serialization cause for sequences.
 - 38742df2 corrected invalid interaction fixtures. Static serialization now preserves the sequence cause. Review the four historical layouts affected by the new source repair without changing the frozen v8 data.
 
+- 01c855da brings chart fixtures in line with documented responsive settings, labels, selection and gradient-independent options. Preserve the rejected inputs as regression tests and reject an explicit null connector. Use false to disable it.
+
 ## Follow-ups

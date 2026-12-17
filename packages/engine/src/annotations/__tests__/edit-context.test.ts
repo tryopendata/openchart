@@ -173,16 +173,19 @@ describe('resolved annotation editing', () => {
       '/layer/0/layer/0/annotations/0/connector/bend',
     );
   });
-  it('preserves the existing null connector fallback without throwing a warning error', () => {
-    expect(() =>
-      compileChart(
-        {
-          ...editSpec,
-          annotations: [{ ...editSpec.annotations![0], connector: null }],
-        } as unknown as ChartSpec,
-        options,
-      ),
-    ).not.toThrow();
+  it('rejects a null connector at its path; false is the documented way to drop it', () => {
+    const withConnector = (connector: unknown) =>
+      ({
+        ...editSpec,
+        annotations: [{ ...editSpec.annotations![0], connector }],
+      }) as unknown as ChartSpec;
+    expect(() => compileChart(withConnector(null), options)).toThrow(
+      'Expected boolean, string or object at /annotations/0/connector, got null',
+    );
+    expect(validateSpec(withConnector(null)).errors).toContainEqual(
+      expect.objectContaining({ path: '/annotations/0/connector', code: 'INVALID_TYPE' }),
+    );
+    expect(() => compileChart(withConnector(false), options)).not.toThrow();
   });
   it('validates bend on graph annotations too', () => {
     const result = validateSpec({

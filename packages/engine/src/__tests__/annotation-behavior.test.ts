@@ -722,25 +722,30 @@ describe('callouts get out of each other and stay readable', () => {
 describe('when callouts cannot all fit, they demote to footnotes', () => {
   const long = (s: string) => s.repeat(10);
 
+  const crowded = (thinning: Record<string, unknown>) =>
+    ({
+      mark: 'line',
+      ...thinning,
+      data: SERIES,
+      encoding: {
+        x: { field: 'm', type: 'ordinal' },
+        y: { field: 'v', type: 'quantitative' },
+      },
+      annotations: [
+        { type: 'text', x: 'Jan', y: 10, text: long('AAA ') },
+        { type: 'text', x: 'Feb', y: 50, text: long('BBB ') },
+        { type: 'text', x: 'Mar', y: 30, text: long('CCC ') },
+        { type: 'text', x: 'Apr', y: 42, text: long('DDD ') },
+      ],
+    }) as ChartSpec;
   const thinned = () =>
-    compileChart(
-      {
-        mark: 'line',
-        autoThin: true,
-        data: SERIES,
-        encoding: {
-          x: { field: 'm', type: 'ordinal' },
-          y: { field: 'v', type: 'quantitative' },
-        },
-        annotations: [
-          { type: 'text', x: 'Jan', y: 10, text: long('AAA ') },
-          { type: 'text', x: 'Feb', y: 50, text: long('BBB ') },
-          { type: 'text', x: 'Mar', y: 30, text: long('CCC ') },
-          { type: 'text', x: 'Apr', y: 42, text: long('DDD ') },
-        ],
-      } as ChartSpec,
-      { width: 420, height: 300 },
+    compileChart(crowded({ responsive: { autoThin: true } }), { width: 420, height: 300 });
+
+  test('rejects autoThin at the top level, where v9 silently ignored it', () => {
+    expect(() => compileChart(crowded({ autoThin: true }), { width: 420, height: 300 })).toThrow(
+      '/autoThin: Unknown field "autoThin" at the top level',
     );
+  });
 
   test('a demoted callout keeps its marker so the number has something to sit by', () => {
     const layout = thinned();
