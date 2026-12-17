@@ -249,7 +249,12 @@ Demo: `bun run test:scripts`.
 | j | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md | real discovery | | opus | merged | t3/test-runner-discovery-audit | actual runner membership catches a new exclusion and tolerates an equivalent config rewrite |
 | k | S | packages/vanilla/src/__tests__/sankey-update-tween.test.ts, packages/vanilla/src/__tests__/tilemap-update-tween.test.ts | 3/n missed mutations | | opus | merged | t3/sankey-tilemap-tween-tests | verify repeated links, hovered exits and playback switches through real mounts |
 | l | S | packages/core/src/accessibility/alt-text.ts, packages/engine/src/charts/parliament/compute.ts, packages/engine/src/charts/parliament/__tests__/compute.test.ts, packages/engine/src/charts/waffle/compute.ts, packages/engine/src/charts/waffle/__tests__/compute.test.ts, packages/engine/src/tooltips/compute.ts | 4/c follow-up | | opus | running | deliver/openchart-test-quality-4l | correct singular nouns for one actual seat or waffle unit across compiled surfaces |
-| m | S | packages/engine/src/__tests__/layout-fuzz.test.ts | v10 compile options | | opus | running | deliver/openchart-test-quality-4m | every one of the 200 generated cases compiles and checks actual layout |
+| m | S | packages/engine/src/__tests__/layout-fuzz.test.ts | v10 compile options | | opus | merged | t3/fix-layout-fuzz-false-passes | every one of the 200 generated cases compiles and checks actual layout |
+| n | S | packages/engine/src/charts/pie/__tests__/labels.test.ts | 4/b type scan | | opus | running | deliver/openchart-test-quality-4n | prove pie density and origin once per case with a fixture that distinguishes the default |
+
+#### Lane 4/n brief
+
+Consolidate the repeated pie label origin and percent checks at the top of the file into the density cases with exact expected text, original indexes, visibility and connector targets. Two checks read an optional aria label and compare a substring. The default-density check compares only counts on marks that never collide and the outside-radius check allows half the radius. Exercise actual collision behavior with a realistic crowded input where default, all, endpoints and none differ. Keep positioning and formatter behavior. Preserve the lower plot edge and clipping cases from 4/b. Verify the missing checks by mutation, and typecheck the file itself.
 
 #### Lane 4/m brief
 
@@ -526,6 +531,8 @@ The legend suppression test for disabled data labels and an explicit legend dupl
 4/k Reviewed f6c765ca. All three formerly surviving mutations failed their cases and passed 275 neighboring and earlier tests. The hover teardown restores opacity to 1 before cloning. The new check catches that inline style defeating the fade. For tile playback I also forced every seek to return to January. Both fresh and updated mounts agreed on the wrong frame, so the earlier test passed. Exact California, Texas and New York values now fail and the case passes alone on restoration. All 241 focused cases, types and lint passed. Direct test checks also pass with the shipped gifenc declarations included.
 
 4/b Merged b4ca33b1 and bounded collision guards by the plot and line size. Two extra donut cases failed at a 5.68px estimated gap and passed with half a line of clearance. Of 180 compiled layouts, only the 54 with clipped labels changed and all now fit. All 42 Chromium probes were clear. Reviewed the two corrected desktop images showing Renewables and Other. Across 526 migration fixtures only 23 label coordinates changed at 11 fixture widths. Recorded exact released-to-final pairs without changing the source capture. All 93 pie and 1,588 migration cases pass, plus the build, typecheck, lint and both bundle checks. The separate long top legend remains with 4/d.
+
+4/m Reproduced the old false pass. All 100 dark examples put a removed v9 field on the spec. All 200 now compile and check geometry, with a light control for each dark example. The 40,000-case audit removed two blanket exceptions. The remaining row-start overflow filter is temporary pending integrated legend work. Seed 4 case 158 fails as intended at x=419.21 on a 400px viewport. Verify this input and seed 42 cases 15 and 53 against 4/d before closing the phase.
 
 ## Follow-ups
 
