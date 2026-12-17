@@ -4,6 +4,7 @@ import {
   isLayerSpec,
   type LayerSpec,
 } from '@opendata-ai/openchart-core';
+import { patchPrecondition } from '../design/patch-precondition';
 
 type Scope = { node: LayerSpec['layer'][number]; path: string };
 type Axis = 'x' | 'y';
@@ -60,7 +61,6 @@ export function layerDiagnosticRouter(spec: LayerSpec, emit: CompileOptions['onD
   if (!emit) return undefined;
   const root = { node: spec, path: '' };
   const leaves = leafScopes(spec, [root]);
-  const precondition = JSON.stringify(spec);
   const reported = new Set<string>();
 
   function figureScope(scopes: Scope[], field: string): Scope {
@@ -103,9 +103,10 @@ export function layerDiagnosticRouter(spec: LayerSpec, emit: CompileOptions['onD
         if (reported.has(key)) return;
         reported.add(key);
       }
-      let fix = report.fix;
-      if (fix) {
-        fix = {
+      const { fix, ...diagnostic } = report;
+      const precondition = fix && patchPrecondition(spec);
+      if (fix && precondition !== undefined) {
+        const mapped = {
           ...fix,
           precondition,
           changes: fix.changes.map((change) => {
@@ -116,14 +117,14 @@ export function layerDiagnosticRouter(spec: LayerSpec, emit: CompileOptions['onD
               ...change,
               op:
                 change.op === 'set' && (parent === null || typeof parent !== 'object')
-                  ? 'add'
+                  ? ('add' as const)
                   : change.op,
               path: target.path + change.path,
             };
           }),
         };
-      }
-      emit({ ...report, path, ...(fix ? { fix } : {}) });
+        emit({ ...diagnostic, path, fix: mapped });
+      } else emit({ ...diagnostic, path });
     };
   };
 }

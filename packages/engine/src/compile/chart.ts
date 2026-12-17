@@ -42,6 +42,7 @@ import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { localeWarnings } from '../compiler/validation/locale';
 import { diagnoseChart, noteCapacityDiagnostic } from '../design/diagnostics';
+import { patchPrecondition } from '../design/patch-precondition';
 import { computeEndpointLabels } from '../endpoint-labels/compute';
 import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import { computeAxes } from '../layout/axes';
@@ -210,7 +211,11 @@ export function compilePreparedChart(
       encoding: chartSpec.encoding,
     } as ChartSpec;
     for (const diagnostic of diagnoseChart(diagnosticSpec, layout)) {
-      if (diagnostic.fix) diagnostic.fix.precondition = JSON.stringify(spec);
+      if (diagnostic.fix) {
+        const precondition = patchPrecondition(spec);
+        if (precondition === undefined) delete diagnostic.fix;
+        else diagnostic.fix.precondition = precondition;
+      }
       options.onDiagnostic(diagnostic);
     }
   }

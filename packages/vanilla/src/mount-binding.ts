@@ -252,7 +252,7 @@ export function createMountBinding<
         samePlainData({ ...draft, appearance: failedReplacement.appearance }, failedReplacement)
       ) {
         if (sameMountAppearance(draft.appearance, failedReplacement.appearance)) return 'keep';
-        const action = restyle(draft, held ? 'held' : 'same');
+        const action = restyle(draft, classify(draft));
         failedReplacement = {
           ...failedReplacement,
           appearance: snapshotAppearance(draft.appearance),

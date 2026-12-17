@@ -5433,8 +5433,8 @@
       "reason": "Expose publisher warnings and diagnostics through the framework adapter."
     },
     {
-      "change": "~ declaration vue:DataTable aa494c3016b1 -> cfde83f0e788",
-      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+      "change": "~ declaration vue:DataTable aa494c3016b1 -> 692a3d874652",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter. Read row-click and once listeners as reactive props so pointer and keyboard activation track handler changes without resetting reader state."
     },
     {
       "change": "~ declaration vue:DataTableProps 82514b2364cb -> d79710fc5f9b",
@@ -5515,6 +5515,34 @@
     {
       "change": "+ @opendata-ai/openchart-vanilla value captureMountDraft",
       "reason": "Recognize a rejected Visualization family switch in all three adapters, including cyclic and bigint inputs and in-place corrections."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/styles.css css-token --_oc-table-control-border",
+      "reason": "Keep the control border local to each table. A private variable defaults to muted ink and accepts a resolved gridline override."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react/styles.css css-token --_oc-table-control-border",
+      "reason": "Keep the control border local to each table. A private variable defaults to muted ink and accepts a resolved gridline override."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte/styles.css css-token --_oc-table-control-border",
+      "reason": "Keep the control border local to each table. A private variable defaults to muted ink and accepts a resolved gridline override."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla/styles.css css-token --_oc-table-control-border",
+      "reason": "Keep the control border local to each table. A private variable defaults to muted ink and accepts a resolved gridline override."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue/styles.css css-token --_oc-table-control-border",
+      "reason": "Keep the control border local to each table. A private variable defaults to muted ink and accepts a resolved gridline override."
+    },
+    {
+      "change": "~ declaration engine:ChartRenderer 6bbe8d449d54 -> 94bc4331197a",
+      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback."
+    },
+    {
+      "change": "~ declaration engine:FrozenChartFrame 211930cf7a4d -> a471cce6afab",
+      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback."
     }
   ]
 }

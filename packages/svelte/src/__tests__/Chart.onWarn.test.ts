@@ -84,9 +84,16 @@ describe('Chart onDiagnostic', () => {
     }) as unknown as ChartSpec;
 
   it('runs no design checks without a structured listener', async () => {
-    // A fix records the authored spec as JSON, which a bigint column can't produce.
+    // A fix records the authored spec as JSON. An unrelated column should
+    // never be serialized when no listener asked for design advice.
+    const extra = {
+      id: 1n,
+      toJSON() {
+        throw new Error('unrequested serialization');
+      },
+    };
     const { container } = render(Chart, {
-      props: { spec: smallTicks('Bigint ids', { id: 1n }), onWarn: () => {} },
+      props: { spec: smallTicks('Bigint ids', extra), onWarn: () => {} },
     });
     await waitFor(() =>
       expect(container.querySelector('.oc-title')?.textContent).toBe('Bigint ids'),

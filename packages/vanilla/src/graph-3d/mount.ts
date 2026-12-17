@@ -43,6 +43,7 @@ import type { Object3D } from 'three';
 import { Raycaster, Vector2 } from 'three';
 import { createEntranceLifecycle, type EntrancePlay } from '../entrance-lifecycle';
 import type { CameraFlightOptions } from '../graph/camera';
+import { restingEdgeAlpha } from '../graph/edge-contrast';
 import { ENTRANCE_STAGGER_MAX_NODES, popAlpha, popScale } from '../graph/entrance';
 import {
   composeStandingFocus,
@@ -71,7 +72,7 @@ import {
   resolveCameraEase,
 } from '../motion/tween';
 import { resolvedSurface } from '../theme-tokens';
-import { resolveEmphasis } from './emphasis';
+import { EDGE_ALPHA_DEFAULT, resolveEmphasis } from './emphasis';
 import { ENTRANCE_CAMERA_PULLBACK, elementProgress, planEntrance } from './entrance';
 import { computeFit, normalize } from './fit';
 import { applySimulationConfig, beginUpdateReheat, endUpdateReheat } from './forces';
@@ -211,7 +212,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
   let nodeDataMap = new Map<string, Record<string, unknown>>();
   let nodeCategory = new Map<string, string>();
   let seedIds = new Set<string>();
-  let edgeBaseAlpha: Map<number, number> | undefined;
+  let edgeBaseAlpha = new Map<number, number>();
   let useLinkWidth = false;
 
   // -- Interaction state ---------------------------------------------------
@@ -336,7 +337,13 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
     // width encoding becomes a resting-opacity ramp on plain lines.
     const widthEncoded = currentSpec.encoding?.edgeWidth != null;
     useLinkWidth = widthEncoded && compilation.edges.length <= LINK_WIDTH_MAX_EDGES;
-    edgeBaseAlpha = widthEncoded && !useLinkWidth ? widthAsAlpha(compilation.edges) : undefined;
+    if (widthEncoded && !useLinkWidth) {
+      edgeBaseAlpha = widthAsAlpha(compilation.edges);
+      return;
+    }
+    const alpha = restingEdgeAlpha(compilation);
+    edgeBaseAlpha.clear();
+    for (let i = 0; i < compilation.edges.length; i++) edgeBaseAlpha.set(i, alpha);
   }
 
   /** Label sprite color: the theme's text ink, as in 2D's canvas label layer. */
@@ -438,7 +445,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
   function linkObjectFor(datum: Link3D): LinkObject3D {
     let obj = linkObjects.get(datum.key);
     if (!obj) {
-      const resting = edgeBaseAlpha?.get(datum.edgeIndex) ?? 0.3;
+      const resting = edgeBaseAlpha.get(datum.edgeIndex) ?? EDGE_ALPHA_DEFAULT;
       obj = createLinkObject(datum.edge, useLinkWidth, resting);
       linkObjects.set(datum.key, obj);
       const base = obj.paintAlpha * (displayEdgeAlpha.get(datum.edgeIndex) ?? resting);
@@ -690,8 +697,18 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
 
       // Same declutter contract as 2D's `drawLabels`: forced labels reserve
       // their box unconditionally, everything else takes the first free slot.
-      const projected = graph.graph2ScreenCoords(datum.x ?? 0, datum.y ?? 0, datum.z ?? 0);
-      const box = labelBox(projected, obj.labelText, LABEL_SCREEN_PX * factor);
+      const labelHeight = LABEL_TEXT_HEIGHT * factor;
+      const projected = graph.graph2ScreenCoords(
+        datum.x ?? 0,
+        (datum.y ?? 0) + obj.labelOffset + labelHeight / 2,
+        datum.z ?? 0,
+      );
+      const box = labelBox(
+        projected,
+        obj.labelText,
+        labelHeight / (worldPerPixel * dist || 1),
+        compilation.measureText,
+      );
       if (box && !forced.has(id) && placed.some((other) => overlaps(box, other))) continue;
       if (box) placed.push(box);
 
@@ -701,6 +718,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
       labelShown.add(id);
       if (obj.labelBaseScale) {
         sprite.scale.set(obj.labelBaseScale.x * factor, obj.labelBaseScale.y * factor, 0);
+        sprite.position.y = obj.labelOffset + sprite.scale.y / 2;
       }
     }
 
@@ -823,6 +841,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
   function fitNow(opts?: CameraFlightOptions & { padding?: number }, zoom = 1): void {
     if (destroyed || nodeData.length === 0) return;
     const camera = graph.camera() as { fov?: number; aspect?: number } | undefined;
+    const pose = getCamera();
     const fit = computeFit(
       nodeData.map((d) => ({
         x: d.x ?? 0,
@@ -831,7 +850,9 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
         radius: d.node.radius ?? 0,
       })),
       {
-        cameraPos: getCamera().position,
+        cameraPos: pose.position,
+        cameraTarget: pose.target,
+        insetTop: shell.chromeEl.offsetHeight,
         fovDeg: camera?.fov ?? DEFAULT_FOV_DEG,
         aspect: camera?.aspect ?? 1,
         viewportHeight: shell.getSize().height,
@@ -1890,7 +1911,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer 
   // Resting opacities before the first frame, so nothing flashes at full alpha.
   for (const n of compilation.nodes) displayNodeAlpha.set(n.id, n.opacity);
   for (let i = 0; i < compilation.edges.length; i++) {
-    displayEdgeAlpha.set(i, edgeBaseAlpha?.get(i) ?? 0.3);
+    displayEdgeAlpha.set(i, edgeBaseAlpha.get(i) ?? EDGE_ALPHA_DEFAULT);
   }
   armEmphasis();
   primeEntrance();

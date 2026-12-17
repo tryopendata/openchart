@@ -69,6 +69,16 @@ export const DataTable = /* @__PURE__ */ defineComponent({
       type: Number,
       default: undefined,
     },
+    // Vue skips updates for declared emit listeners. Read these as props so
+    // the affordance follows @row-click while Vue still dispatches the event.
+    onRowClickOnce: {
+      type: Function as PropType<(row: Record<string, unknown>) => void>,
+      default: undefined,
+    },
+    onRowClick: {
+      type: Function as PropType<(row: Record<string, unknown>) => void>,
+      default: undefined,
+    },
     onWarn: { type: Function as PropType<(message: string) => void>, default: undefined },
     onDiagnostic: {
       type: Function as PropType<CompileOptions['onDiagnostic']>,
@@ -76,13 +86,14 @@ export const DataTable = /* @__PURE__ */ defineComponent({
     },
   },
   emits: {
-    'row-click': (_row: Record<string, unknown>) => true,
     'update:sort': (_sort: SortState | null) => true,
     'update:search': (_query: string) => true,
     'update:page': (_page: number) => true,
   },
   setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
+    const sendRow = (row: Record<string, unknown>) =>
+      (emit as (name: string, value: unknown) => void)('row-click', row);
     const appearance = useMountAppearance(() => props);
 
     function isControlled(): boolean {
@@ -106,7 +117,7 @@ export const DataTable = /* @__PURE__ */ defineComponent({
         appearance: appearance(),
         callbacks: {
           ...diagnosticCallbacks(props),
-          onRowClick: (row: Record<string, unknown>) => emit('row-click', row),
+          onRowClick: props.onRowClick || props.onRowClickOnce ? sendRow : undefined,
           onStateChange: (state: TableState) => {
             if (state.sort !== undefined) emit('update:sort', state.sort);
             if (state.search !== undefined) emit('update:search', state.search);
