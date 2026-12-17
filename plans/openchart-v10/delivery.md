@@ -264,15 +264,16 @@ Follow the settled export contract in architecture-debt.md and theming.md. Finis
 Implement the browser paint sample in theme/paint.ts using engine/internal normalizePaint. Check its fields and resolver for cycles, unsafe text and modern colors. Preserve standalone behavior. Share the same traversal. Resolve var(), currentColor, modern colors and mixes in the owning host, using bounded probes and a per-action cache. Include external-only changes in the comparison key, never serialize data to form it. Return unresolved paths for actionable export errors. Keep host inputs and raw spec unchanged. Isolate color probes from accidental inherited fallbacks. Use the scaffold signature. Cover ordinary and malicious expressions, aliases, registered roles, gradients, dark pairs, cyclic layers and unresolvable variables, including a browser test through a direct module import. Run bun run test -- theme/__tests__/paint normalize-paint static-paint color-values. Break role lookup, cycle handling, fallback and concrete conversion. The landing branch runs the browser spec on port 61000.
 
 ### Phase 8: Unify adapter updates and preserve interaction state
+Scaffold: 4732aae4f77c1fb51518b6a4f06ba971c739cabe
 
 Depends on: phase 7
 Demo: bun run test -- adapter-appearance strict-update invalid-spec binding-sequence
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/react/ | contracts | | opus | pending | | React components and hooks |
-| b | M | packages/vue/ | contracts | | opus | pending | | Vue components and composables |
-| c | M | packages/svelte/ | contracts | | opus | pending | | Svelte components and stores |
+| a | M | packages/react/ | contracts | | opus | running | deliver/openchart-v10-8a | React components and hooks |
+| b | M | packages/vue/ | contracts | | opus | running | deliver/openchart-v10-8b | Vue components and composables |
+| c | M | packages/svelte/ | contracts | | opus | running | deliver/openchart-v10-8c | Svelte components and stores |
 
 Phase 4 review requirements for the shared binding and each adapter. A held invalid draft must not replace the last committed spec during structural changes, a graph dimension edit, theme replacement or a generic Visualization family switch. React must route an invalid type discriminator to onInvalidSpec before selecting a new child. For each framework, apply appearance changes to the accepted Race when the rejected draft is unchanged, without replaying the rejected update. A single rejected combined update leaves both accepted inputs intact. Prove corrected retry, exported output and reader state. Test components and hooks, including useTable controlled sort, search, page and selected element updates without losing cell focus. The first three are release blockers.
 
@@ -507,5 +508,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 7. All ten checks passed again in the detached checkout, including 16,623 passing unit tests, three expected failures and six skips. The browser sweep passed 599 with 23 skips and one interrupted navigation. That mobile y title passed three independent reruns. All 109 demo checks passed.
 
 - 8. Phase 7 lifecycle review. Reproduced lost views on creation failure and missing entrance handoff in table, Sankey, bar list, tile and geo map. Restore the accepted spec on failure, hold the draft and surface both errors if recovery fails. Preflight structural replacements only. Race uses playback state and has no entrance lifecycle. Five suites pass 144 cases, four skips. Removing either handoff, recovery or the original error fails the new checks. Remaining review work on warnings, refresh and export refusal stays with the landing branch.
+
+- 7 review fixes. Browser CSS roles and authored paint now choose the same light-dark branch, verified across Chromium and WebKit (14 cases). A throwing sibling getter no longer runs when replacing an option color. Check midpoint map ranges before interpolation, preserving a diverging redBlue scale when an unavailable range leaves no scheme. Two stops can match the class count exactly, so the test uses three stops to exercise interpolation. Repeated map and Race resize diagnostics, flow refresh snapping entrances, equivalent option warnings and a dropped layer measurement resolver all reproduced. Reuse the accepted sample for passive reports. The 561 focused checks passed, plus a new subscription case. Deliberately removing each correction failed its tests. Changing only the already checked options removal copy to a spread did not expose an unreadable leaf, as checking already filtered it. Kept one copy helper for both paths. The site build passed all 1,036 checks. QA replay matched 78 of 84 phase 7 controls, with only the neutral Race scrubbers changed. A first capture lost the headline node during font inspection. All 84 passed on replay.
 
 ## Follow-ups

@@ -133,6 +133,18 @@ test('follows the mount mode for light-dark(), not the page color scheme', async
   expect(fills).toEqual(['#2784d5']);
 });
 
+test('resolves light-dark publisher roles and authored paint in the same mount mode', async ({ page }) => {
+  const scope = await publisherScope(page);
+  const colors = await scope.evaluate(({ host, sample, paint }) => {
+    const value = 'light-dark(#111111, #eeeeee)';
+    host.style.setProperty('--oc-text', value);
+    return [sample(), sample('force')].map((s) => [
+      s.hostTheme['--oc-text'], ...paint([value], s).fills,
+    ]);
+  });
+  expect(colors).toEqual([['#111111', '#111111'], ['#eeeeee', '#eeeeee']]);
+});
+
 test('leaves the host as it was and never probes unsafe text', async ({ page }) => {
   const scope = await publisherScope(page);
   const result = await scope.evaluate(({ paint, sample, watch }) => {

@@ -103,6 +103,33 @@ describe('initial create', () => {
     expect(chart.layout.area).toEqual(control.layout.area);
   });
 
+  it.each([
+    'var(--brand, #123456)',
+    'var(--unbound)',
+  ])('keeps unreadable siblings out of paint resolution for %s', (value) => {
+    const diagnostics: DesignDiagnostic[] = [];
+    const colors = Object.freeze({
+      text: 'var(--brand, #123456)',
+      sequential: { blue: [value, '#abcdef'] },
+      get axis(): string {
+        throw new Error('unreadable axis');
+      },
+    });
+    const { chart } = mount({
+      theme: Object.freeze({ colors }),
+      onDiagnostic: (issue) => diagnostics.push(issue),
+    });
+    expect(chart.layout.theme.colors.text).toBe('#123456');
+    expect(
+      diagnostics.filter((d) => d.code === 'theme.invalid-override').map((d) => d.path),
+    ).toEqual(['/options/theme/colors/axis']);
+    expect(diagnostics.filter((d) => d.code === 'paint.unresolved').map((d) => d.path)).toEqual(
+      value === 'var(--unbound)' ? ['/options/theme/colors/sequential/blue/0'] : [],
+    );
+    expect(colors.text).toBe('var(--brand, #123456)');
+    chart.destroy();
+  });
+
   it('reports an invalid option override once across auto-height passes', () => {
     const diagnostics: DesignDiagnostic[] = [];
     const warnings: string[] = [];

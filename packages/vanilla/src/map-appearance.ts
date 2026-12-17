@@ -11,6 +11,7 @@ import {
   type Appearance,
   type AppearanceOptions,
   readAppearance,
+  redrawsAppearance,
   watchAppearance,
 } from './theme/appearance';
 import type { HostSubscription } from './theme/contract';
@@ -117,7 +118,7 @@ export function createMountAppearance<S extends { theme?: ThemeConfig }>(
       committed = next;
     },
     report(viewport) {
-      const deliver = pending;
+      const deliver = redrawsAppearance(committed, reported) ? [] : pending;
       pending = [];
       for (const send of deliver) {
         if (!live) return;

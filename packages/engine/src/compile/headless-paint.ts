@@ -13,6 +13,7 @@
  */
 import type { CompileOptions } from '@opendata-ai/openchart-core';
 import { jsonPointer } from '@opendata-ai/openchart-core';
+import { replaceField, shallowCopy } from '../paint/copy-on-write';
 import { normalizeForCompile, type UnresolvedPaint } from '../paint/normalize';
 import { deferIssues, OPTION_THEME_PATH, type ReportedIssue } from './theme-sources';
 
@@ -71,7 +72,10 @@ const INTERPOLATING = ['linear', 'log', 'pow', 'sqrt', 'symlog', 'sequential', '
 /** True when the color channel at `path` interpolates its scale range. */
 function interpolatesRange(spec: unknown, path: readonly string[], policy: HeadlessPaintPolicy) {
   const channel = valueAt(spec, path) as Tree | undefined;
-  const type = (channel?.scale as Tree | undefined)?.type;
+  const scale = channel?.scale as Tree | undefined;
+  // Midpoint classes may need more stops than the author supplied.
+  if (scale?.domainMid !== undefined && (spec as Tree)?.type === 'map') return true;
+  const type = scale?.type;
   if (type !== undefined) return INTERPOLATING.includes(type as string);
   return !!policy.rampsByDefault && CONTINUOUS.includes(channel?.type as string);
 }
@@ -124,7 +128,7 @@ function withoutPaths<T>(root: T, paths: readonly string[][]): T {
   const copies = new Set<unknown>();
   const copy = (node: unknown): Tree => {
     if (copies.has(node)) return node as Tree;
-    const next = (Array.isArray(node) ? node.slice() : { ...(node as object) }) as Tree;
+    const next = shallowCopy(node);
     copies.add(next);
     return next;
   };
@@ -135,12 +139,17 @@ function withoutPaths<T>(root: T, paths: readonly string[][]): T {
       const child = chain[chain.length - 1][segment];
       if (!child || typeof child !== 'object') break;
       const next = copy(child);
-      chain[chain.length - 1][segment] = next;
+      replaceField(chain[chain.length - 1], segment, next);
       chain.push(next);
     }
     // An earlier removal already took this path's container.
     if (chain.length !== path.length) continue;
-    delete chain[chain.length - 1][path[path.length - 1]];
+    const parent = chain[chain.length - 1];
+    const key = path[path.length - 1];
+    // A map midpoint requires a diverging scheme when the range falls away.
+    if ((root as Tree).type === 'map' && key === 'range' && parent.domainMid !== undefined)
+      parent.scheme ??= 'redBlue';
+    delete parent[key];
   }
   return top as T;
 }

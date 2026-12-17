@@ -13,8 +13,21 @@ export interface PaintEdit {
 
 type Container = Record<string | number, unknown>;
 
-function shallowCopy(node: unknown): Container {
-  return (Array.isArray(node) ? node.slice() : { ...(node as object) }) as Container;
+/** Keep untouched getters unread and allow edits even when the source is frozen. */
+export function shallowCopy(node: unknown): Container {
+  const copy = Array.isArray(node) ? [] : {};
+  for (const key of Object.keys(node as object)) {
+    const descriptor = Object.getOwnPropertyDescriptor(node, key)!;
+    descriptor.configurable = true;
+    if ('value' in descriptor) descriptor.writable = true;
+    Object.defineProperty(copy, key, descriptor);
+  }
+  return copy as Container;
+}
+
+/** Replace a checked leaf without invoking a getter or setter on the copy. */
+export function replaceField(node: Container, key: string | number, value: unknown) {
+  Object.defineProperty(node, key, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /**
@@ -33,11 +46,11 @@ export function withEdits<T>(root: T, edits: readonly PaintEdit[]): T {
       if (!copies.has(child)) {
         child = shallowCopy(child);
         copies.add(child);
-        node[segment] = child;
+        replaceField(node, segment, child);
       }
       node = child as Container;
     }
-    node[path[path.length - 1]] = value;
+    replaceField(node, path[path.length - 1], value);
   }
   return top as T;
 }

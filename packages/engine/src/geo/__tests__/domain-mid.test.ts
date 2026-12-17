@@ -2,6 +2,7 @@ import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { type EncodingChannel, resolveTheme, type ScaleConfig } from '@opendata-ai/openchart-core';
 import { tickStep } from 'd3-array';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateSpec } from '../../compiler/validate';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
@@ -10,7 +11,6 @@ import { resolveRampColors, sampleRampColors } from '../../legend/continuous';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { geoColorKeyPosition } from '../color-key';
 import { resolveMapColorScale } from '../color-scale';
-import { compileGeoMap } from '../compile-geo-map';
 import {
   colorRegions,
   colorValidationSpec,
@@ -93,6 +93,41 @@ describe('continuous map scales with domainMid', () => {
     );
     expect(rgbColor(ramp.color(10))).toBe(expectedRampColor(0.5));
   });
+});
+
+it('falls back before interpolating unbound colors in midpoint classes', () => {
+  const spec = colorRegions(
+    { domainMid: 0, range: ['var(--low)', '#dddddd', 'var(--high)'] },
+    [-10, 0, 10],
+  );
+  const paths: string[] = [];
+  const actual = compileGeoMap(spec, {
+    ...MAP_OPTIONS,
+    onDiagnostic(issue) {
+      if (issue.code === 'paint.unresolved') paths.push(issue.path!);
+    },
+  });
+  const control = compileGeoMap(
+    colorRegions({ domainMid: 0, scheme: 'redBlue', range: undefined }, [-10, 0, 10]),
+    MAP_OPTIONS,
+  );
+  expect(paths).toEqual(['/encoding/color/scale/range/0', '/encoding/color/scale/range/2']);
+  expect(actual.features.map(({ id, fill, binIndex }) => [id, fill, binIndex])).toEqual([
+    ['FR', '#d6604d', 1],
+    ['DE', '#92c5de', 3],
+    ['PL', '#2166ac', 5],
+  ]);
+  expect(actual.features.map((f) => f.fill)).toEqual(control.features.map((f) => f.fill));
+  expect(actual.continuousLegend?.bins.map((bin) => bin.color)).toEqual([
+    '#b2182b',
+    '#d6604d',
+    '#f4a582',
+    '#92c5de',
+    '#4393c3',
+    '#2166ac',
+  ]);
+  expect(actual.continuousLegend?.ticks.map((tick) => tick.value)).toEqual([-10, -5, 0, 5, 10]);
+  expect(actual.continuousLegend).toEqual(control.continuousLegend);
 });
 
 describe('classed map scales with domainMid', () => {
