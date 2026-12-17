@@ -35,6 +35,38 @@ function compileHouse(overrides: Record<string, unknown> = {}): ChartLayout {
   );
 }
 
+/** Compile a small chamber with fixed party colors. */
+function compileChamber(data: Array<{ party: string; seats: number }>): ChartLayout {
+  return compileChart(
+    {
+      mark: 'parliament',
+      data,
+      encoding: {
+        theta: { field: 'seats', type: 'quantitative' },
+        color: { field: 'party', type: 'nominal', scale: { range: ['#111', '#222'] } },
+      },
+    },
+    { width: 640, height: 400 },
+  );
+}
+
+/** The default tooltip of a party: its authored seat value and its share. */
+function partyTooltip(party: string, seats: string, color: string, share: string) {
+  return {
+    title: party,
+    fields: [
+      {
+        role: 'value',
+        source: { field: 'seats', channel: 'y' },
+        label: 'seats',
+        value: seats,
+        color,
+      },
+      { label: 'Share', value: share },
+    ],
+  };
+}
+
 function seatMarks(layout: ChartLayout): PointMark[] {
   return layout.marks.filter((m): m is PointMark => m.type === 'point');
 }
@@ -154,7 +186,9 @@ describe('parliament majority line', () => {
     // A vertical rule through the hemicycle's center at the simple majority.
     expect(rule!.x1).toBe(rule!.x2);
     expect(rule!.data).toEqual({ majority: 218 });
+    expect(rule!.aria).toEqual({ label: 'Majority threshold: 218 seats', decorative: true });
     expect(label?.text).toBe('218 to win');
+    expect(label?.aria).toEqual({ label: '218 seats needed for a majority', decorative: true });
     // The label sits at `lineTop - 6`, which assumes the SVG default (alphabetic)
     // baseline. Stamping a dominantBaseline would shift it off the rule.
     expect(label?.dominantBaseline).toBeUndefined();
@@ -281,9 +315,13 @@ describe('parliament tooltips and accessibility', () => {
     const firstDem = layout.marks.findIndex(
       (m) => m.type === 'point' && m.data.party === 'Democratic',
     );
-    const content = layout.tooltipDescriptors.get(`point-${firstDem}`);
-    expect(content?.fields.some((f) => f.value === '213')).toBe(true);
-    expect(content?.fields.some((f) => f.label === 'Share' && f.value.includes('%'))).toBe(true);
+    expect(firstDem).toBe(0);
+    expect(layout.tooltipDescriptors.get('point-0')).toEqual(
+      partyTooltip('Democratic', '213', '#1b7fa3', '49%'),
+    );
+    expect(layout.tooltipDescriptors.get('point-213')).toEqual(
+      partyTooltip('Republican', '222', '#c44e52', '51%'),
+    );
   });
 
   it('gives no tooltip to the majority line or label', () => {
@@ -303,8 +341,9 @@ describe('parliament tooltips and accessibility', () => {
 
   it('describes the chamber size and majority threshold in the alt text', () => {
     const layout = compileHouse();
-    expect(layout.a11y.altText).toContain('435 seats');
-    expect(layout.a11y.altText).toContain('218');
+    expect(layout.a11y.altText).toBe(
+      'Parliament chart with 435 seats, 218 needed for a majority with 2 series (Democratic, Republican) (2 data points)',
+    );
   });
 
   it('labels a representative seat per party for screen readers, rest decorative', () => {
@@ -312,7 +351,48 @@ describe('parliament tooltips and accessibility', () => {
     const dem = seatMarks(layout).filter((s) => s.data.party === 'Democratic');
     const labeled = dem.filter((s) => !s.aria.decorative);
     expect(labeled).toHaveLength(1);
-    expect(labeled[0].aria.label).toContain('213 seats');
+    expect(labeled[0].aria.label).toBe('Democratic: 213 seats (49%)');
+    expect(dem[1].aria).toEqual({ label: 'Democratic seat', decorative: true });
+  });
+
+  it('describes a one-seat chamber in the singular, threshold included', () => {
+    const layout = compileChamber([{ party: 'Speaker', seats: 1 }]);
+    expect(layout.a11y.altText).toBe(
+      'Parliament chart with 1 seat, 1 needed for a majority with 1 series (Speaker) (1 data point)',
+    );
+    expect(layout.marks.map((m) => [m.type, m.aria])).toEqual([
+      ['point', { label: 'Speaker: 1 seat (100%)' }],
+      ['rule', { label: 'Majority threshold: 1 seat', decorative: true }],
+      ['textMark', { label: '1 seat needed for a majority', decorative: true }],
+    ]);
+    expect((layout.marks[2] as TextMarkLayout).text).toBe('1 to win');
+    expect(layout.tooltipDescriptors.get('point-0')).toEqual(
+      partyTooltip('Speaker', '1', '#111', '100%'),
+    );
+  });
+
+  it('counts a one-seat party in the singular beside plural chamber counts', () => {
+    const layout = compileChamber([
+      { party: 'Labour', seats: 3 },
+      { party: 'Independent', seats: 1 },
+    ]);
+    expect(layout.a11y.altText).toBe(
+      'Parliament chart with 4 seats, 3 needed for a majority with 2 series (Labour, Independent) (2 data points)',
+    );
+    expect(layout.marks.map((m) => [m.type, m.aria])).toEqual([
+      ['point', { label: 'Labour: 3 seats (75%)' }],
+      ['point', { label: 'Labour seat', decorative: true }],
+      ['point', { label: 'Labour seat', decorative: true }],
+      ['point', { label: 'Independent: 1 seat (25%)' }],
+      ['rule', { label: 'Majority threshold: 3 seats', decorative: true }],
+      ['textMark', { label: '3 seats needed for a majority', decorative: true }],
+    ]);
+    expect(layout.tooltipDescriptors.get('point-0')).toEqual(
+      partyTooltip('Labour', '3', '#111', '75%'),
+    );
+    expect(layout.tooltipDescriptors.get('point-3')).toEqual(
+      partyTooltip('Independent', '1', '#222', '25%'),
+    );
   });
 });
 
@@ -352,7 +432,9 @@ describe('parliament edge cases', () => {
       },
       { width: 640, height: 400 },
     );
-    expect(seatMarks(layout)).toHaveLength(0);
+    expect(layout.marks).toEqual([]);
+    // No seats means no seat count or majority threshold to describe.
+    expect(layout.a11y.altText).toBe('Parliament chart with 2 series (A, B) (2 data points)');
   });
 
   it('ignores negative seat values rather than crashing', () => {

@@ -176,7 +176,7 @@ export function computeWaffleMarks(
     // One SR stop per category: the first cell carries the label, the rest
     // are decorative duplicates (100 cells would drown screen reader users).
     const aria: MarkAria = {
-      label: `${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), locale) : category}: ${count} of ${units} units (${percentStr})`,
+      label: `${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), locale) : category}: ${count} of ${units} unit${units > 1 ? 's' : ''} (${percentStr})`,
     };
 
     for (let k = 0; k < count; k++, cellIndex++) {

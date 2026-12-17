@@ -815,7 +815,10 @@ function computeWaffleTooltips(
               value: formatValue(row[valueCh.field], valueCh.type, getFormatter(fmtCache, valueCh)),
               color: getRepresentativeColor(mark.fill),
             },
-            { label: 'Share', value: `${cellCounts.get(category) ?? 0} of ${units} units` },
+            {
+              label: 'Share',
+              value: `${cellCounts.get(category) ?? 0} of ${units} unit${units > 1 ? 's' : ''}`,
+            },
           ],
         };
       }

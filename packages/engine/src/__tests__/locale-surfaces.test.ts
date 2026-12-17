@@ -482,7 +482,7 @@ it.each([
   ).toEqual(
     type === 'waffle'
       ? ['A: 1 of 3 units (33,3\u00a0%)', 'B: 2 of 3 units (66,7\u00a0%)']
-      : ['A: 1 seats (33,3\u00a0%)', 'B: 2 seats (66,7\u00a0%)'],
+      : ['A: 1 seat (33,3\u00a0%)', 'B: 2 seats (66,7\u00a0%)'],
   );
 });
 

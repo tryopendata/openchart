@@ -27,6 +27,8 @@ import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/sp
  */
 export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: string): string {
   const number = getNumberLocale(locale).format('d');
+  /** A localized count and its English noun, singular only for exactly one. */
+  const counted = (n: number, noun: string) => `${number(n)} ${noun}${n === 1 ? '' : 's'}`;
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);
   let chartName = MARK_DISPLAY_NAMES[markType] ?? `${markType} chart`;
@@ -63,7 +65,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
   // lives on the mark aria labels; the chart-level text carries the total.
   if (markDef.type === 'waffle') {
     const units = markDef.units ?? 100;
-    parts.push(`dividing ${number(units)} units`);
+    parts.push(`dividing ${counted(units, 'unit')}`);
   }
 
   // Parliament: name the total seat count and the majority threshold, the two
@@ -78,7 +80,9 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
       }, 0);
       if (totalSeats > 0) {
         const majority = Math.floor(totalSeats / 2) + 1;
-        parts.push(`with ${number(totalSeats)} seats, ${number(majority)} needed for a majority`);
+        parts.push(
+          `with ${counted(totalSeats, 'seat')}, ${number(majority)} needed for a majority`,
+        );
       }
     }
   }
@@ -141,7 +145,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
   }
 
   // Add data point count
-  parts.push(`(${number(data.length)} data ${data.length === 1 ? 'point' : 'points'})`);
+  parts.push(`(${counted(data.length, 'data point')})`);
 
   return parts.join(' ');
 }
