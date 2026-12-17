@@ -272,7 +272,7 @@ Demo: bun run test -- adapter-appearance strict-update invalid-spec binding-sequ
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/react/ | contracts | | opus | merged | deliver/openchart-v10-8a | React components and hooks |
-| b | M | packages/vue/ | contracts | | opus | running | deliver/openchart-v10-8b | Vue components and composables |
+| b | M | packages/vue/ | contracts | | opus | merged | deliver/openchart-v10-8b | Vue components and composables |
 | c | M | packages/svelte/ | contracts | | opus | running | deliver/openchart-v10-8c | Svelte components and stores |
 
 Phase 4 review requirements for the shared binding and each adapter. A held invalid draft must not replace the last committed spec during structural changes, a graph dimension edit, theme replacement or a generic Visualization family switch. React must route an invalid type discriminator to onInvalidSpec before selecting a new child. For each framework, apply appearance changes to the accepted Race when the rejected draft is unchanged, without replaying the rejected update. A single rejected combined update leaves both accepted inputs intact. Prove corrected retry, exported output and reader state. Test components and hooks, including useTable controlled sort, search, page and selected element updates without losing cell focus. The first three are release blockers.
@@ -522,5 +522,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 7 export review. Accepted the five fixes from 8665c766. Standalone files resolve explicit roles and fallbacks or refuse missing references with typed paths. Omitted leaves inherit committed values and GIFs skip pending root paint and fonts. Layered sequence bases still receive the existing unsupported-chart diagnostic before their theme could affect an image. Direct export with an unreadable getter next to a reference remained broken. Reproduced, projected the checked leaves, and shared the engine parser through the version-locked entry. All 235 focused cases and the build pass.
 
 - 8/a. React added the shared binding, preflight before family switches, controlled table and hook updates and handled rejection. Preserve the default React boundary when onInvalidSpec is absent. Remove diagnostic presence from structure before acceptance.
+
+- 8/b. Vue added deep post-flush binding, provider resolution, family-switch protection, handle forwarding and reactive controlled state. Keep diagnostic handler changes in place before acceptance.
 
 ## Follow-ups

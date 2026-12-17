@@ -1,19 +1,19 @@
 /**
- * Vue Map component: thin wrapper around the vanilla adapter.
+ * Vue GeoMap component: a thin wrapper around the vanilla geo map mount.
  *
- * Mounts a map instance on render, updates when spec changes,
- * and cleans up on unmount. All heavy lifting is done by the vanilla
- * createGeoMap() function.
+ * The shared mount binding decides whether a prop change updates, restyles or recreates the
+ * map. A theme or dark mode change restyles in place, keeping the camera, focus and a
+ * waiting entrance. The reader follows the spec the map accepted.
  */
 
 import type {
+  CompileOptions,
   DarkMode,
   GeoMapSpec,
   GeoReaderSelection,
   ReaderChangeMeta,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
 import {
   type Camera,
   createGeoMap,
@@ -23,19 +23,18 @@ import {
   type GeoMapMarkEvent,
   type GeoMapMountOptions,
   type GeoReaderOptions,
+  type MountFamily,
 } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, defineComponent, h, type PropType, ref, watch } from 'vue';
+import { useMountAppearance } from './binding/appearance';
 import {
-  type CSSProperties,
-  defineComponent,
-  h,
-  inject,
-  onMounted,
-  onUnmounted,
-  type PropType,
-  ref,
-  watch,
-} from 'vue';
-import { VizDarkModeKey, VizThemeKey } from './context';
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+  listensForDiagnostics,
+} from './binding/diagnostics';
+import { preflightGeoMap } from './binding/preflight';
+import { mountTarget, useMountBinding } from './binding/use-mount-binding';
 
 export interface GeoMapProps {
   reader?: false | GeoReaderOptions;
@@ -44,6 +43,10 @@ export interface GeoMapProps {
   spec: GeoMapSpec;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: (message: string) => void;
+  /** Receives structured theme and compile diagnostics in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   class?: string;
   style?: string | CSSProperties;
 }
@@ -69,6 +72,11 @@ export const GeoMap = /* @__PURE__ */ defineComponent({
       type: String as PropType<DarkMode>,
       default: undefined,
     },
+    onWarn: { type: Function as PropType<(message: string) => void>, default: undefined },
+    onDiagnostic: {
+      type: Function as PropType<CompileOptions['onDiagnostic']>,
+      default: undefined,
+    },
     class: {
       type: String,
       default: undefined,
@@ -86,100 +94,75 @@ export const GeoMap = /* @__PURE__ */ defineComponent({
   },
   setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
-    let instance: GeoMapInstance | null = null;
-    let prevSpec = '';
     const readerBinding = createGeoReaderBinding();
+    const appearance = useMountAppearance(() => props);
+
+    const family: MountFamily<
+      GeoMapInstance,
+      GeoMapSpec,
+      object,
+      { diagnostics: boolean },
+      DiagnosticCallbacks
+    > = {
+      validate: preflightGeoMap,
+      create(creation) {
+        return createGeoMap(mountTarget(containerRef), creation.spec, {
+          ...creation.appearance,
+          ...diagnosticSinks(creation.callback, creation.structure?.diagnostics),
+          onMarkClick: (feature) => emit('mark-click', feature),
+          onMarkHover: (feature) => emit('mark-hover', feature),
+          onCameraChange: (camera, meta) =>
+            meta ? emit('camera-change', camera, meta) : emit('camera-change', camera),
+          autoResize: true,
+          labelInventory: props.labelInventory,
+          suppressEntrance: creation.suppressEntrance,
+        });
+      },
+    };
+
+    const { binding, instance } = useMountBinding(family, {
+      container: containerRef,
+      deep: true,
+      read: () => ({
+        spec: props.spec,
+        appearance: appearance(),
+        structure: { diagnostics: listensForDiagnostics(props) },
+        callbacks: diagnosticCallbacks(props),
+      }),
+      afterSync: () => syncReader(),
+      beforeDispose: () => readerBinding.detach(),
+    });
+
     function syncReader() {
-      if (containerRef.value && instance)
+      const map = instance.value;
+      const accepted = binding.accepted;
+      if (containerRef.value && map && accepted)
         readerBinding.sync(
           containerRef.value,
-          instance,
-          props.spec,
+          map,
+          accepted.spec,
           props.reader,
           props.readerSelection,
           (state, meta) => emit('reader-change', state, meta),
         );
     }
 
-    // Inject theme/darkMode from provider as fallbacks
-    const contextTheme = inject(VizThemeKey, undefined);
-    const contextDarkMode = inject(VizDarkModeKey, undefined);
-
-    function resolveTheme(): ThemeConfig | undefined {
-      return mergeThemeConfig(contextTheme?.value, props.theme);
-    }
-
-    function resolveDarkMode(): DarkMode | undefined {
-      return props.darkMode ?? contextDarkMode?.value;
-    }
-
-    function mountMap() {
-      const container = containerRef.value;
-      if (!container) return;
-
-      const options: GeoMapMountOptions = {
-        theme: resolveTheme(),
-        darkMode: resolveDarkMode(),
-        onMarkClick: (feature) => emit('mark-click', feature),
-        onMarkHover: (feature) => emit('mark-hover', feature),
-        onCameraChange: (camera, meta) =>
-          meta ? emit('camera-change', camera, meta) : emit('camera-change', camera),
-        autoResize: true,
-        labelInventory: props.labelInventory,
-      };
-
-      instance = createGeoMap(container, props.spec, options);
-      prevSpec = JSON.stringify(props.spec);
-      syncReader();
-    }
-
-    function destroyMap() {
-      readerBinding.detach();
-      instance?.destroy();
-      instance = null;
-      prevSpec = '';
-    }
-
-    // Expose imperative access to the instance
     expose({
-      get instance() {
-        return instance;
+      /** Resample publisher CSS without changing explicit appearance. */
+      refreshTheme(): void {
+        instance.value?.refreshTheme();
       },
-    });
-
-    onMounted(() => {
-      mountMap();
-    });
-
-    onUnmounted(() => {
-      destroyMap();
-    });
-
-    // Watch spec changes
-    watch([() => JSON.stringify(props.spec), () => props.spec], ([newVal]) => {
-      if (!instance) return;
-      if (newVal !== prevSpec) {
-        instance.update(props.spec);
-        prevSpec = newVal;
-        syncReader();
-      }
+      get instance() {
+        return instance.value ?? null;
+      },
     });
 
     watch(
       () => props.labelInventory,
-      (value) => instance?.setLabelInventory(value),
+      (value) => instance.value?.setLabelInventory(value),
     );
 
     watch([() => props.reader, () => props.readerSelection], () => syncReader(), { deep: false });
-
-    // Apply theme and dark mode changes in place
-    watch(
-      // Structural, so an inline theme object that is re-created each render does not re-apply.
-      [() => JSON.stringify(resolveTheme()), () => resolveDarkMode()],
-      () => {
-        instance?.setTheme({ theme: resolveTheme(), darkMode: resolveDarkMode() });
-      },
-    );
 
     const rootClass = () => {
       const base = 'oc-map-root';

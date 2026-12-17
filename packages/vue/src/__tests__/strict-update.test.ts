@@ -3,8 +3,9 @@
  *
  * A rejected update throws from the wrapper's spec watcher, so Vue hands the
  * structured validation error to the application's errorHandler while the
- * mounted view stays as the last valid spec drew it. A valid retry then commits
- * and keeps the reader's focus and sort.
+ * mounted view stays as the last valid spec drew it. Re-rendering the same rejected
+ * draft reports nothing new. A valid retry then commits and keeps the reader's focus
+ * and sort.
  */
 import type { ChartSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { mount } from '@vue/test-utils';
@@ -137,7 +138,15 @@ describe.each(wrappers)('$name strict update', (wrapper) => {
     expect(view.element.innerHTML).toBe(lastValidMarkup);
     expect(readState()).toEqual(engaged);
 
+    // An equal re-render of the held draft is the same rejection, not a new one.
     await view.setProps({ spec: { ...invalid } as ChartSpec });
+    expect(caught.map((value) => reportedPointers(value as Error))).toEqual([[pointer]]);
+    expect(view.element.innerHTML).toBe(lastValidMarkup);
+
+    // A different invalid draft is reported again.
+    await view.setProps({
+      spec: { ...invalid, chrome: { ...invalid.chrome, title: `${REJECTED} again` } } as ChartSpec,
+    });
     expect(caught.map((value) => reportedPointers(value as Error))).toEqual([[pointer], [pointer]]);
     expect(view.element.innerHTML).toBe(lastValidMarkup);
     expect(readState()).toEqual(engaged);
