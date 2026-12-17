@@ -6,6 +6,7 @@ import {
   type RaceLayout,
   type RaceMarkDef,
 } from '@opendata-ai/openchart-core';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { reportThemeSources, resolveCompileTheme } from '../compile/theme-sources';
 import { raceA11y } from './a11y';
@@ -79,7 +80,9 @@ export function layoutRace(
 ): RaceLayout {
   return reportThemeSources(
     options,
-    (checked) => layoutCheckedRace(model, checked),
+    (checked) =>
+      // The model's spec theme resolved in preparation; the option theme resolves per layout.
+      layoutCheckedRace(model, resolveHeadlessPaint({ theme: model.spec.theme }, checked).options),
     (layout) => ({
       width: layout.width,
       height: layout.height,

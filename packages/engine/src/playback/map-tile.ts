@@ -2,7 +2,12 @@
  * Tile map playback: pivoting the state values over time, the scope that freezes a tile
  * compile's value scale over every period, and the tile paint each frame reads back.
  */
-import type { EncodingChannel, TileMapTileMark, TooltipContent } from '@opendata-ai/openchart-core';
+import type {
+  CompileOptions,
+  EncodingChannel,
+  TileMapTileMark,
+  TooltipContent,
+} from '@opendata-ai/openchart-core';
 import { TILE_MAP_KIND, TILE_MAP_WRONG_TYPE } from '../tilemap/compile-tilemap';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
 import { type PreparedMapSpec, prepareMapSpec, seriesTime } from './map-run';
@@ -32,8 +37,12 @@ export interface TilePlan {
  * @throws {PlaybackDataError} DUPLICATE_KEY_PERIOD when two rows share a state and period.
  * @throws {Error} When the spec has no time channel; callers check first.
  */
-export function planTilePlayback(spec: unknown, warn: (message: string) => void): TilePlan {
-  const prepared = prepareMapSpec(spec, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE);
+export function planTilePlayback(
+  spec: unknown,
+  warn: (message: string) => void,
+  options: CompileOptions,
+): TilePlan {
+  const prepared = prepareMapSpec(spec, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE, options);
   const { encoding, data } = prepared.normalized;
   const time = encoding.time;
   if (!time) {

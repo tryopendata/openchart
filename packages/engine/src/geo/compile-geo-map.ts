@@ -41,6 +41,7 @@ import { type GeoPermissibleObjects, geoArea, geoPath } from 'd3-geo';
 import { mesh as topoMesh } from 'topojson-client';
 import type { GeometryCollection } from 'topojson-specification';
 import { resolveKnockoutColor } from '../charts/utils';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { applySpecSize } from '../compile/prepare';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
@@ -439,13 +440,18 @@ type GeoMapFrameScope = GeoMapPlaybackScope & {
  * authored views have no positive frame.
  */
 export function compileGeoMapFrame(
-  spec: unknown,
+  authored: unknown,
   optionsInput: CompileOptions,
   scope?: GeoMapFrameScope,
 ): GeoMapLayout {
-  // Authored input is checked once here, not on the second fit a width key can need.
-  if (!scope) assertAuthoredKind(spec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
-  const options = applySpecSize(spec, optionsInput);
+  // Authored input is checked and its paint resolved once here, not on the second fit a width
+  // key can need; a playback frame derives from a run that did both.
+  if (!scope) assertAuthoredKind(authored, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
+  const painted = scope
+    ? { spec: authored, options: optionsInput }
+    : resolveHeadlessPaint(authored, optionsInput);
+  const { spec } = painted;
+  const options = applySpecSize(spec, painted.options);
   const events: Array<() => void> = [];
   // A width key can require a second fit once mark bounds are known. Publish
   // diagnostics only for the frame the caller receives.
