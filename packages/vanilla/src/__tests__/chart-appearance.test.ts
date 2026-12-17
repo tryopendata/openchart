@@ -358,6 +358,30 @@ describe('entrance', () => {
     vi.useRealTimers();
   });
 
+  it('transfers a waiting entrance across recreation, then suppresses a repeat after it plays', () => {
+    const host = createContainer(680, 420);
+    const spec = { ...bars, animation: true };
+    const first = createChart(host, spec, { autoResize: false });
+    const waiting = first.hasEntered();
+    expect(waiting).toBe(false);
+    first.destroy();
+    const second = createChart(host, spec, { autoResize: false, suppressEntrance: waiting });
+    expect(
+      host.querySelector<SVGElement>('svg.oc-chart')!.style.getPropertyValue('--oc-play-state'),
+    ).toBe('paused');
+    fake.fire(host, 1, 400);
+    vi.advanceTimersByTime(10_000);
+    const played = second.hasEntered();
+    expect(played).toBe(true);
+    second.destroy();
+    const last = createChart(host, spec, { autoResize: false, suppressEntrance: played });
+    expect(host.querySelector('svg.oc-chart.oc-animate')).toBeNull();
+    expect(last.hasEntered()).toBe(true);
+    last.replayEntrance();
+    expect(host.querySelector('svg.oc-chart.oc-animate')).not.toBeNull();
+    last.destroy();
+  });
+
   it('keeps a waiting entrance armed through a refresh and never replays a played one', () => {
     const host = createContainer(680, 420);
     host.style.setProperty('--oc-title-size', '30px');

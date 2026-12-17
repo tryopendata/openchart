@@ -47,6 +47,8 @@ export function resolveInteractionMode(opts?: {
 }
 
 export interface MountOptions extends ChartEventHandlers {
+  /** Skip an entrance already shown by a prior instance of this figure. */
+  suppressEntrance?: boolean;
   /** Optional playback binding created by chartSequence from the sequence subpath. */
   sequence?: SequenceBinding;
   /** Receives preparation errors and layout warnings, with their authored paths. */
@@ -144,6 +146,8 @@ export interface ChartInstance {
    * Redraws the chart's SVG. Hosts holding the SVG element should re-query it after replay.
    */
   replayEntrance(): void;
+  /** Whether a replacement can skip the initial entrance. Read before destroying. */
+  hasEntered(): boolean;
   /** Geometry currently visible, sampled on demand for reader hit testing. */
   sampleLayout(): ChartLayout;
   /** Export the chart. */

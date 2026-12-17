@@ -198,7 +198,10 @@ export function createChart<TData extends DataRow = DataRow>(
   // Waiting (held until seen): resizes and updates re-render at once and
   // re-arm the paused entrance on the new SVG. Playing: resizes defer and
   // replay after it settles; updates snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    onDeferredResize: () => resize(),
+    suppressEntrance: options?.suppressEntrance,
+  });
 
   // Data-update transition state
   let transitionHandle: TransitionHandle | null = null;
@@ -1276,6 +1279,7 @@ export function createChart<TData extends DataRow = DataRow>(
     beginManualUpdate,
     resize,
     replayEntrance,
+    hasEntered: () => entrance.entered,
     sampleLayout: () =>
       playback.frameLayout() ??
       sampleLayout(
