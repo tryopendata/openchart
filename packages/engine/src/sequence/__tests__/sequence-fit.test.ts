@@ -1,4 +1,5 @@
-/** Discovery, selection and clipping for independent sequence destinations. */
+/** Discovery, series selection, domain fitting and clipping for sequence destinations. */
+
 import type { CompileOptions, SequenceFilter, SequenceViewSpec } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { prepareBase } from '../base';
@@ -6,7 +7,18 @@ import { sequenceCapability } from '../capability';
 import { resolveDomains } from '../domains';
 import { selectSeries } from '../selection';
 import type { Selection } from '../types';
-import { context, rates, sequence, value, zoom } from './rates';
+import { context, north, rates, sequence, value, zoom } from './rates';
+
+it('filters the regional field produced by fold and keeps the base order', () => {
+  expect(value(sequenceCapability(rates())).series).toEqual(['South', 'North', 'West']);
+  expect(value(selectSeries(context(), sequence().steps[1].spec))).toEqual(north());
+});
+
+it('fits before zoom and preserves inherited axes', () => {
+  const c = context();
+  expect(value(resolveDomains(c, north(), sequence().steps[2].spec))).toEqual(zoom);
+  expect(value(resolveDomains(c, north(), {}))).toEqual(c.base.domains);
+});
 
 const year = [Date.UTC(2024, 0, 1), Date.UTC(2024, 11, 1)];
 const spring: [string, string] = ['2024-03-01', '2024-06-01'];
