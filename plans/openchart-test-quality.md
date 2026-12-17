@@ -382,4 +382,8 @@ V10 integration through e81e918c. Retained the 12px and 13px band label cases an
 
 Integrated v10 through 48c8726b. Verified 3/m in the built engine. The original three regions each draw a bar, both compilers report the ignored key and applying the suggested edit to the authored input sets axisTick to 12. All 327 library cases, 3,220 site units and 55 browser typography and GIF checks passed. V10 independently introduced grouped bar fitting. Preserved its font sizing, surface choice and measurement rules with 3/k. 664 chart and annotation cases passed. Dropping measured height fails the tall grouped case and counting the default leading fails the compact outside-value case. Keep these checks for 3/p.
 
+Paired v8 migration reports at 48c8726b compare 526 outputs. Four differ from v10 alone, with 27 differences in label coordinates and connector styles. Ten failing parity cases on clean v10 and 16 here. Recheck after 3/p and compare exact pairs before landing.
+
+Integrated v10 playback labels and temporal anchors through 5d9b587a. The explicit year, epoch and ISO regression moved unchanged to axis-tick-density. Verified 540 tests in 37 files plus the nine static cases, generated output and 1,198 test file paths. Kept the shared mount instructions for both appearance and spec changes.
+
 ## Follow-ups

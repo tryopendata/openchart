@@ -22,6 +22,7 @@
 | Flat stacked-area diagnostic | `packages/engine/src/design/stacked-area-diagnostic.ts` → `stackedAreaDiagnostics()`. |
 | Diagnostic patch safety | `packages/engine/src/design/patch-precondition.ts` leaves advice available without a patch for non-JSON data. |
 | Layer diagnostic paths | `packages/engine/src/compile/layer-diagnostics.ts` → `layerDiagnosticRouter()` traces reports and fixes to the authored scope, including nested layers and shared domains. |
+| Explicit temporal ticks and note anchors | `packages/engine/src/data/temporal-anchor.ts` → `parseTemporalAnchor` distinguishes years from epoch milliseconds. `layout/axes/ticks.ts` uses the same date for tick placement and formatting. |
 | Date-only UTC inference | `packages/engine/src/data/date-only.ts` → `isDateOnlyField()`, shared by temporal scales and timeUnit. |
 | Publication label fitting | `packages/engine/src/charts/bar/ranking.ts` checks row space and plot share. `charts/bar/value-box.ts` measures formatted values. `layout/axes/band-fit.ts` fits categories and `guide-spacing.ts` recovers space for line guides when the gap is automatic. |
 | Axis recovery and facets | `packages/engine/src/layout/axes/tick-recovery.ts` checks the next denser ticks. `compile/faceted.ts` carries fitted tick sizes into the panels. |

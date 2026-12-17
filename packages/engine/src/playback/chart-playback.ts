@@ -197,6 +197,7 @@ export function compilePaintedChartPlayback(
     sampler,
     order,
     time: pivot.time,
+    measureText: options.measureText,
     marksAt,
   });
   const fixedMarks = fixedMarksAt(finalPeriod);

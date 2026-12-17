@@ -48,18 +48,20 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   a chart render does covers the deferred path too.
 - Every mount owns one `createEntranceLifecycle` and resizes through `admitResize()`; don't
   hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
-- All eight mounts restyle in place. The shared adapter binding uses `setTheme` for appearance
-  changes and `update(spec, { appearance })` when the spec changes too. Check that focus, tooltip,
-  camera, selection and a waiting entrance survive where applicable. Use `refreshTheme` to read
-  the host CSS again. Structural changes such as chart renderer or graph dimensions recreate
-  the instance after validation and suppress a previously played entrance. Mount theme options
-  override individual spec values, which in turn override the host defaults.
+- All eight mount families restyle in place with `setTheme({ theme, darkMode })` and resample
+  publisher CSS with `refreshTheme()`. Adapters use the shared mount binding.
+  When the spec and appearance change together, call `update(spec, { appearance })`.
+  Check that focus, tooltip, camera, selection and a waiting entrance survive where applicable.
+  A structural option such as the chart renderer can require replacement. Carry a completed entrance
+  across replacement with `suppressEntrance` and preserve Race playback state.
+  `resolveThemeScope` applies mode defaults, publisher defaults, spec theme and option theme
+  in that order, then derives dependent roles.
 - Specs are inputs, never outputs: compile and scale code must not write into the spec. Spec types
   are permissive and layout types are fully resolved; don't mix them.
 - Invalid specs: `validateSpec` (`packages/engine/src/compiler/validate.ts`) returns errors with
   a path, code, message and suggestion, and the public compile entry points throw them. Internal
   passes assume validated input, so a new spec field or enum gets validation at that boundary.
-  Mount options are not validated today: an unknown option value must fall back to a documented
+  Invalid theme options report diagnostics. Unknown option values must fall back to a documented
   default, never throw or render garbage.
 - Generated files (schema, llms, token and motion CSS) are never edited by hand; change the
   generator and run it.

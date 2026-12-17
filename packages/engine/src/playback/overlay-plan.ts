@@ -7,6 +7,7 @@ import {
   type EncodingChannel,
   estimateTextWidth,
   type Mark,
+  type MeasureTextFn,
   type ResolvedTheme,
 } from '@opendata-ai/openchart-core';
 import type { FrameMark, FrozenChartFrame } from './chart-types';
@@ -114,6 +115,7 @@ export interface OverlayPlanInput {
   /** Matrix key indexes in base order. */
   order: number[];
   time: EncodingChannel;
+  measureText?: MeasureTextFn;
   marksAt(t: number): FrameMark[];
 }
 
@@ -174,6 +176,7 @@ export function planOverlays(input: OverlayPlanInput): OverlayPlan {
       periodFrames(input.marksAt, periodCount),
       frame.theme,
       frame.chartArea,
+      input.measureText,
     ),
     theme: frame.theme,
     area: frame.chartArea,

@@ -227,8 +227,8 @@ such as `/hostTheme/--oc-title-size` through `onDiagnostic` (or `onWarn` without
 it). The resolved values are written as private `--_oc-*` properties on the
 chart's root, tooltip and controls; the public properties are never written on a
 live chart, so read resolved values from `chart.layout.theme` rather than from
-computed style. A rule that sets a public property on `.oc-root` or another
-library element has no effect on a measured role.
+computed style. Use your own selector on the host or an ancestor. A variable set
+only on a descendant cannot affect measurement.
 
 The mount follows attribute changes on its host and ancestors (a class, an inline
 style, a `data-mode` switch), font loads, and the system color scheme under

@@ -12,6 +12,7 @@ import {
   resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
 import type { ScaleBand } from 'd3-scale';
+import { parseTemporalAnchor } from '../../data/temporal-anchor';
 import { resolveFieldFormatter } from '../../format/field-format';
 import type { D3CategoricalScale, D3ContinuousScale, ResolvedScale } from '../scales';
 import { stepTicks } from './tick-step';
@@ -437,12 +438,21 @@ export function categoricalTicks(
 export function resolveExplicitTicks(values: unknown[], resolvedScale: ResolvedScale): AxisTick[] {
   const scale = resolvedScale.scale;
   const tickCtx = computeTickContext(values);
+  if (TEMPORAL_SCALE_TYPES.has(resolvedScale.type)) {
+    const ticks: AxisTick[] = [];
+    for (const value of values) {
+      if (!(value instanceof Date) && typeof value !== 'string' && typeof value !== 'number')
+        continue;
+      const date = value instanceof Date ? value : parseTemporalAnchor(value);
+      if (!Number.isFinite(+date)) continue;
+      const position = (scale as D3ContinuousScale)(date as number & Date) as number;
+      ticks.push({ value, position, label: formatTickLabel(date, resolvedScale, false, tickCtx) });
+    }
+    return ticks;
+  }
   return values.map((value) => {
     let position: number;
-    if (TEMPORAL_SCALE_TYPES.has(resolvedScale.type)) {
-      const d = value instanceof Date ? value : new Date(String(value));
-      position = (scale as D3ContinuousScale)(d as number & Date) as number;
-    } else if (
+    if (
       resolvedScale.type === 'band' ||
       resolvedScale.type === 'point' ||
       resolvedScale.type === 'ordinal'

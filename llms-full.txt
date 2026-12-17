@@ -707,7 +707,7 @@ Three annotation types are available:
 
 ## Dark mode
 
-Three modes: `"auto"` follows system preference, `"force"` always renders dark, `"off"` (default) always renders light.
+Three modes: `"auto"` follows the system preference and restyles when it changes, `"force"` always renders dark, `"off"` (default) always renders light.
 
 ```tsx
 // System preference
@@ -717,11 +717,11 @@ Three modes: `"auto"` follows system preference, `"force"` always renders dark, 
 <Chart spec={spec} darkMode="force" />
 ```
 
-Dark mode adapts the theme automatically: background, text colors, gridlines, axis colors, and palette brightness are all adjusted. You don't need to define a separate dark theme.
+Dark mode adapts the theme automatically: background, text colors, gridlines and axis colors are adjusted, and the series colors switch to a dark palette tuned for contrast on the dark background. You don't need to define a separate dark theme.
 
 ## Custom theme
 
-Override any part of the default theme with a `ThemeConfig` object. Spec, provider, and component themes deep-merge in that order; nested fields survive and arrays/color pairs replace atomically. Mount options have highest precedence. Only authored overrides are stamped inline, so omitted CSS tokens remain available to host styles.
+Override any part of the default theme with a `ThemeConfig` object. Spec, provider, and component themes deep-merge in that order; nested fields survive and arrays/color pairs replace atomically. Mount options have highest precedence. Publisher CSS (`--oc-*` custom properties on the chart's container or an ancestor) sits below all of them, so a value you leave out of the theme can still come from your stylesheet. See [Publisher CSS](./integration-guide.md#publisher-css).
 
 ```tsx
 import { Chart, VizThemeProvider } from "@opendata-ai/openchart-react";
@@ -2051,9 +2051,9 @@ Each field accepts either a plain string or a `ChromeText` object for style over
 
 | Field      | Position                        | Default style                                                |
 | ---------- | ------------------------------- | ------------------------------------------------------------ |
-| `eyebrow`  | Above title                     | 11px, medium (500), uppercase, theme accent, leading accent dot |
-| `title`    | Top, above chart                | 26px, semibold (600), `#09090b`                                  |
-| `subtitle` | Below title                     | 14px, normal (400), `#71717a`                                |
+| `eyebrow`  | Above title                     | 11px, medium (500), uppercase, `#0e7490` (`#06b6d4` in dark mode), leading dot |
+| `title`    | Top, above chart                | 26px, bold (700), Schibsted Grotesk, `#09090b`               |
+| `subtitle` | Below title                     | 15px (14px on Sankey), normal (400), `#71717a`               |
 | `source`   | Below chart area                | 12px, normal (400), `#71717a`                                |
 | `byline`   | Below source                    | 12px, normal (400), `#71717a`                                |
 | `footer`   | Below byline                    | 12px, normal (400), `#71717a`                                |
@@ -2616,7 +2616,7 @@ For bar lists, tile maps, sankeys and geo maps, an `.update()` while the entranc
 
 # Theme
 
-`theme` overrides the default colors, fonts, spacing and chrome styles. The same `ThemeConfig` shape is accepted by the spec, the framework theme providers and the mount options, which merge in that order. `DarkMode` chooses between the light and dark palettes.
+`theme` overrides the default colors, fonts, spacing and chrome styles. The same `ThemeConfig` shape is accepted by the spec, the framework theme providers and the mount options, which merge in that order over the publisher's CSS inputs. `DarkMode` chooses between the light and dark palettes.
 
 See it: [Theming and tokens](https://openchart.steamfield.io/docs/style/theming/), [Presets](https://openchart.steamfield.io/docs/style/presets/) and [Dark mode](https://openchart.steamfield.io/docs/style/dark-mode/).
 
@@ -2624,7 +2624,7 @@ See it: [Theming and tokens](https://openchart.steamfield.io/docs/style/theming/
 
 Public authored theme overrides live in `core/src/types/spec.ts`. Every field is optional. Use `ThemeConfig` for input and `ResolvedTheme` for compiled output; the former public `Theme` alias is removed.
 
-`mergeThemeConfig()` deep-merges authored layers before `resolveTheme()` supplies defaults. Component theme props override provider themes; mount/compile options override the spec. In a `LayerSpec`, chrome, axes and legend use the layer theme (falling back to the first leaf's); each leaf's marks use its theme merged over the layer theme. Nested objects merge, arrays and `{ light, dark }` TokenValues replace atomically, and null replaces. `colors: string[]` is shorthand for `colors.categorical`.
+`mergeThemeConfig()` deep-merges authored layers before `resolveTheme()` supplies defaults. From lowest to highest priority the sources are the built-in defaults, the publisher's `--oc-*` CSS properties (or `hostTheme` on a server), the spec's `theme`, the nearest theme provider, and the component prop or mount/compile option. A nested provider replaces the outer one instead of merging with it. In a `LayerSpec`, chrome, axes and legend use the layer theme (falling back to the first leaf's); each leaf's marks use its theme merged over the layer theme. Nested objects merge, arrays and `{ light, dark }` TokenValues replace atomically, and null replaces. `colors: string[]` is shorthand for `colors.categorical`.
 
 ```ts
 import { broadsheet, mergeThemeConfig } from '@opendata-ai/openchart-core';
@@ -2637,7 +2637,9 @@ const theme: ThemeConfig = mergeThemeConfig(broadsheet, {
 });
 ```
 
-Authored `chrome.<element>.fontSize` takes precedence over propagation from `fonts.sizes`, including across theme layers. Theme chrome values are objects such as `{ color: '#333' }`; string color shorthand is removed. Spec chrome text shorthand (`chrome: { title: 'A title' }`) remains valid.
+Authored `chrome.<element>.fontSize` takes precedence over propagation from `fonts.sizes`, including across theme layers, and either authored size beats the matching CSS input such as `--oc-title-size`. An authored `colors.categorical` without `categoricalFill` supplies the fills too, replacing the `--oc-series-N-fill` inputs. Theme chrome values are objects such as `{ color: '#333' }`; string color shorthand is removed. Spec chrome text shorthand (`chrome: { title: 'A title' }`) remains valid.
+
+A malformed theme in the spec fails validation at its path, such as `/theme/colors/categorical` for an empty palette or `/theme/chrome/subtitel` for a misspelled key, and the chart doesn't compile. The same mistake in a provider, component prop or mount option is skipped: the field falls back to the next lower source, and the compiler reports `theme.invalid-override` at a path such as `/options/theme/colors/categorical` through `onDiagnostic`. Without that callback, `onWarn` receives `Ignored theme override at <path>: <message>`.
 
 ### Color overrides
 
@@ -2645,15 +2647,15 @@ Single colors accept `TokenValue` (`string | { light: string; dark: string }`). 
 
 | Field | Default | Description |
 |---|---|---|
-| `colors.categorical` | Six-hue palette | Nominal-series stroke palette |
+| `colors.categorical` | Six colors led by `#0066a7` blue and `#9b6d1d` ochre (dark `#75c2f2`, `#fecf7e`) | Nominal-series stroke palette. [Migrating to v10](../migrating-v10.md#series-colors) lists every slot. |
 | `colors.categoricalFill` | Default fill palette; inherits an authored categorical palette when omitted | Quieter fill colors for area-filling marks |
 | `colors.sequential` / `diverging` | Named palette maps | Numeric color scales. Each stop is a color string or a `{ light, dark }` pair; dark mode uses the `dark` stop. |
 | `colors.defaultSequential` | First merged sequential ramp (`blue`) | Default sequential ramp for numeric chart colors and legends, geo map choropleths and legends, tile map colors and legends, graph node/edge colors and table heatmaps. Omitted, unknown or empty names use the first merged sequential ramp. Non-string names are invalid in specs; option themes fall back. Explicit ranges, schemes, tile map palettes and table palettes take precedence. |
 | `colors.background` | `transparent` | Visualization background; opaque surfaces derive from the neutral surface |
 | `colors.text` | `#09090b` | Main text ink |
-| `colors.gridline` | `rgba(0,0,0,0.08)` | Grid lines |
-| `colors.hairline` | `rgba(0,0,0,0.14)` | Structural separators |
-| `colors.axis` | `#71717a` | Axis lines and tick text |
+| `colors.gridline` | `rgba(0,0,0,0.05)` | Grid lines |
+| `colors.hairline` | `rgba(0,0,0,0.14)` | Axis domain lines and structural separators |
+| `colors.axis` | `#71717a` | Tick label text |
 | `colors.annotationLabel` | `#333333` | Primary callout ink |
 | `colors.annotationMuted` | `#6b7280` | Subtitle and note ink |
 | `colors.annotationLeader` | `#8f8f8f` | Quiet connector ink |
@@ -2685,17 +2687,17 @@ const theme: ThemeConfig = {
 
 | Field | Default | Description |
 |---|---|---|
-| `fonts.family` | Inter Variable, Inter, system sans-serif | Primary font family |
+| `fonts.family` | Inter Variable, Inter, system sans-serif | Primary font family. Setting it also replaces the default headline face. |
 | `fonts.mono` | JetBrains Mono, Fira Code, Cascadia Code, monospace | Tabular/monospace family |
-| `fonts.sizes.title` / `subtitle` | 26 / 14 | General title sizes |
-| `fonts.sizes.body` / `small` / `axisTick` | 13 / 12 / 12 | Body, small, and tick sizes |
+| `fonts.sizes.title` / `subtitle` | 26 / 15 | General title sizes. Sankey uses a 14px subtitle unless one is set. |
+| `fonts.sizes.body` / `small` / `axisTick` | 13 / 12 / 13 | Body, small, and tick sizes. A category axis falls back to 12px ticks when 13px would skip or cut a label and the size comes from the default. |
 | `fonts.sizes.metricLabel` / `metricValue` | 11 / 22 | Metric row sizes |
 | `fonts.weights.normal` / `medium` / `semibold` / `bold` | 400 / 500 / 600 / 700 | Weight ladder |
-| `chrome.eyebrow` | 11px, 500, `#06b6d4`, 1.4 line-height | Eyebrow style |
-| `chrome.title` | 26px, 600, `#09090b`, 1.15 line-height | Title style |
-| `chrome.subtitle` | 14px, 400, `#71717a`, 1.45 line-height | Subtitle style |
+| `chrome.eyebrow` | 11px, 500, `#0e7490` (dark `#06b6d4`), 1.4 line-height | Eyebrow style |
+| `chrome.title` | 26px, 700, `#09090b`, 1.15 line-height, `-0.022em` tracking | Title style |
+| `chrome.subtitle` | 15px, 400, `#71717a`, 1.45 line-height | Subtitle style |
 | `chrome.source` / `byline` / `footer` | 12px, 400, `#71717a`, 1.4 line-height | Attribution styles |
-| `chrome.<element>.fontFamily` | Theme `fonts.family` | Font family for one chrome element. Mounts re-lay out once the family finishes loading. |
+| `chrome.<element>.fontFamily` | Theme `fonts.family`; the title adds `"Schibsted Grotesk Variable", "Schibsted Grotesk"` in front while no family is set | Font family for one chrome element. Mounts re-lay out once the family finishes loading. OpenChart never downloads a face; load it on the page. |
 | `chrome.<element>.align` | `'left'` | `'left'`, `'center'` or `'right'` for one chrome element |
 | `chrome.<element>.prefix` | none | Text shown before the element's text (for example `'Source: '`) without changing the authored text; works on every chrome element |
 | `spacing.padding` / `chromeGap` | 20 / 6 | Container padding / gap between chrome elements |
@@ -2743,7 +2745,7 @@ The named presets are `essay`, `wire`, `broadsheet`, and `terminal`. Omit `theme
 
 The `wire` preset uses 12px axis ticks, meeting the `type.small-axis` diagnostic's editorial target while retaining its compact body text and spacing.
 
-Only authored theme overrides and derived values are stamped inline. Omitted CSS tokens remain overridable by host styles, including `--oc-border-radius`; removing an override restores the host's previous inline value. Export captures live token values.
+Publisher CSS properties are read from the element a chart mounts into and its ancestors, never from the library's own elements. Live mounts write resolved values only as private `--_oc-*` properties, so read them from `layout.theme`. A mount follows attribute changes on its host chain, font loads and, under `darkMode: 'auto'`, the system color scheme; call `refreshTheme()` after other stylesheet changes. An unusable CSS value falls back to the next lower source and is reported as `theme.invalid-override` at `/hostTheme/<name>`. Exports serialize the committed values, so a detached file needs no page CSS. See [Theming tokens](../theming-tokens.md#css-custom-properties).
 
 ---
 
@@ -2757,7 +2759,7 @@ type DarkMode = "auto" | "force" | "off";
 
 | Value     | Behavior                                                                                 |
 | --------- | ---------------------------------------------------------------------------------------- |
-| `'auto'`  | Checks `window.matchMedia('(prefers-color-scheme: dark)')`. Adapts to system preference. |
+| `'auto'`  | Checks `window.matchMedia('(prefers-color-scheme: dark)')` and restyles as soon as the system preference changes. |
 | `'force'` | Always render in dark mode.                                                              |
 | `'off'`   | Always render in light mode. This is the default.                                        |
 
@@ -3786,8 +3788,8 @@ Options for `createChart`. It extends `ChartEventHandlers`, so every handler in 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `theme` | `ThemeConfig` | `undefined` | Theme overrides, merged over the spec's `theme`. |
-| `darkMode` | `'auto' \| 'force' \| 'off'` | `'off'` | `'auto'` follows the system setting. See [DarkMode](./theme.md#darkmode). |
+| `theme` | `ThemeConfig` | `undefined` | Theme overrides, merged over the spec's `theme`. Both rank above the publisher's `--oc-*` CSS on the container. An invalid leaf falls back and is reported as `theme.invalid-override`. |
+| `darkMode` | `'auto' \| 'force' \| 'off'` | `'off'` | `'auto'` follows the system setting and restyles when it changes. See [DarkMode](./theme.md#darkmode). |
 | `interaction` | `'read' \| 'select' \| 'edit'` | inferred | What the reader can do with chart elements. Omitted, `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and anything else `'read'`. See [Interaction mode](./events.md#interaction-mode). |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `'auto'` | Backend for point marks. `'auto'` moves scatters above 1,000 points to canvas. Ignored, with a console warning, for other marks and for faceted, layered and sparkline charts. See [Canvas mark mode](./marks.md#canvas-mark-mode). |
 | `autoResize` | `boolean` | `true` | Re-render when the container resizes, through `ResizeObserver`. |
@@ -3803,11 +3805,12 @@ What `createChart` returns.
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `update` | `(spec, options?: { revision?, selectedElement? }) => void` | Recompile and re-render with a new spec. Data changes tween when animation is on. Omitting `selectedElement` keeps the current selection. |
+| `update` | `(spec, options?: UpdateOptions) => undefined \| false` | Recompile and re-render with a new spec. Data changes tween when animation is on. Omitting `selectedElement` keeps the current selection. `appearance: { theme, darkMode }` replaces both appearance options in the same render; omit it to keep them, or pass `{}` to clear them. A spec that fails validation throws and keeps the previous view; a sequence rejected through `onSequenceDiagnostic` returns `false`. |
 | `resize` | `() => void` | Recompile at the container's current size. `autoResize` usually calls it for you. |
 | `setTheme` | `(options: { theme?: ThemeConfig, darkMode?: DarkMode }) => void` | Restyle in place with a new theme and dark mode, keeping selection, focus, an open tooltip and a waiting entrance. Both fields replace the current values, so pass the current `darkMode` when only the theme changes. |
+| `refreshTheme` | `() => void` | Read the publisher's `--oc-*` CSS again and restyle in place, keeping the `theme` and `darkMode` options. Call it after a stylesheet change the chart can't observe, such as a stylesheet loaded or edited later. Attribute changes on the container and its ancestors, font loads and system color-scheme changes under `'auto'` are picked up without it. |
 | `replayEntrance` | `() => void` | Play the current chart's entrance again in any interaction mode, keeping selection and the armed placement tool. Does nothing without a resolved entrance, for playback specs or after destroy. Settles immediately under reduced motion. |
-| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'`, `'webp'` and `'gif'` a promise of a `Blob`. See [Export API](./export.md). |
+| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'`, `'webp'` and `'gif'` a promise of a `Blob`. Throws `ExportRequestError` for an unknown format, before the first render or after `destroy`, or for paint only the page could resolve. See [Export API](./export.md#export-errors). |
 | `destroy` | `() => void` | Remove the chart's DOM and disconnect its observers. |
 | `layout` | `ChartLayout` (read-only) | The current compiled layout: dimensions, scales and marks. |
 | `sampleLayout` | `() => ChartLayout` | The geometry on screen right now, including mid-transition, for hit testing. |
@@ -3824,7 +3827,7 @@ What `createChart` returns.
 | `resetDrawing` | `() => void` | Clear a `youDrawIt` guess and return to drawing. |
 | `revealDrawing` | `() => void` | Reveal a `youDrawIt` chart, as the reveal button does. |
 
-Every other instance has `update`, `resize` and `destroy`, and all but `GraphInstance` have `export`. `TableInstance`, `GeoMapInstance` and `RaceInstance` also have `setTheme`, with the same signature as the chart's; the map keeps its camera, focus and open tooltip. The other instances pick up a theme change by being recreated, which the framework wrappers do for you. `TableInstance` adds `getState()` and `setState()`, shown below. `GraphInstance` adds search, selection, highlight and camera methods (see [GraphSpec](./graph-spec.md#vanilla)). `GeoMapInstance` adds `zoomTo`, `panTo`, `fitBounds`, `resetView`, `getCamera`, `getCameras` (every current view camera) and `setCamera`, plus `setLabelInventory(options?)`, which replaces the label disclosure host without resetting the camera. The Sankey, bar list, tile map and map instances also carry a read-only `layout`.
+Every other instance has `update`, `resize`, `destroy`, `setTheme` and `refreshTheme`, and all but `GraphInstance` have `export`. Their `update` takes the same optional `appearance` to change the theme and dark mode in the same render. `setTheme` and `refreshTheme` restyle in place: the map keeps its camera, focus and open tooltip, the graph its camera, simulation positions and selection, the table its focus, selection, sort and query, and Sankey, tile map and bar list their focused mark. `TableInstance` adds `getState()` and `setState()`, shown below. `GraphInstance` adds search, selection, highlight and camera methods (see [GraphSpec](./graph-spec.md#vanilla)). `GeoMapInstance` adds `zoomTo`, `panTo`, `fitBounds`, `resetView`, `getCamera`, `getCameras` (every current view camera) and `setCamera`, plus `setLabelInventory(options?)`, which replaces the label disclosure host without resetting the camera. The Sankey, bar list, tile map and map instances also carry a read-only `layout`.
 
 ### Interaction and placement
 
@@ -4003,7 +4006,7 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 | Component | Renders | Ref handle |
 | --- | --- | --- |
 | `Chart` | `ChartSpec` or `LayerSpec` | `ChartHandle` |
-| `DataTable` | `TableSpec` | none |
+| `DataTable` | `TableSpec` | `DataTableHandle` |
 | `Graph` | `GraphSpec` | `GraphHandle` |
 | `Sankey` | `SankeySpec` | `SankeyHandle` |
 | `TileMap` | `TileMapSpec` | `TileMapHandle` |
@@ -4014,7 +4017,7 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 | `ChartStory` | a chart or map driven through scroll steps | `ChartStoryHandle` |
 | `VizThemeProvider` | nothing; supplies `theme` and `darkMode` to every component inside it | none |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. Use the specific component for mark, row and selection events.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `className` and `style`, except `ChartStory`, which takes `spec`, `className` and `style` but not `theme` or `darkMode`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. Every component applies theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Nested providers don't merge: the nearest `VizThemeProvider` replaces any outer one. To sample the publisher's `--oc-*` CSS again after a change OpenChart can't observe, call `refreshTheme()` on the handle's `instance`; see [Publisher CSS](../integration-guide.md#publisher-css). Use the specific component for mark, row and selection events.
 
 ### Handling invalid drafts
 
@@ -4066,7 +4069,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through `ref.curre
 | `BarList` | `onRowClick`, `onRowHover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (one React node per step), `step` (drives it from outside), `triggerPosition` (default `0.4`), `cameraMode` (`'step'` or `'scrub'`), `mountOptions` (theme, dark mode and the other mount options), `className`, `style` |
 
-The `Sankey`, `TileMap`, `GeoMap` and `BarList` handles expose `instance`. `GraphHandle` has the graph's search, selection, highlight and camera methods, plus `update(spec)` and `instance`. `ChartStoryHandle` has `goTo(index)` and `instance`.
+The `DataTable`, `Sankey`, `TileMap`, `GeoMap`, `BarList` and `Race` handles expose `instance`. `GraphHandle` has the graph's search, selection, highlight and camera methods, plus `update(spec)` and `instance`. `ChartStoryHandle` has `goTo(index)` and `instance`.
 
 ## Hooks
 
@@ -4131,18 +4134,19 @@ defineProps<{ spec: ChartSpec }>();
 
 | Component | Renders | Exposed through a template ref |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `instance` |
-| `DataTable` | `TableSpec` | nothing |
-| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `instance` |
-| `Sankey` | `SankeySpec` | `instance` |
-| `TileMap` | `TileMapSpec` | `instance` |
-| `GeoMap` | `GeoMapSpec` | `instance` |
-| `BarList` | `BarListSpec` | `instance` |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `instance` |
+| `DataTable` | `TableSpec` | `refreshTheme()`, `instance` |
+| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `refreshTheme()`, `instance` |
+| `Sankey` | `SankeySpec` | `refreshTheme()`, `instance` |
+| `TileMap` | `TileMapSpec` | `refreshTheme()`, `instance` |
+| `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `instance` |
+| `Race` | `RaceSpec` | `refreshTheme()`, `instance` |
+| `BarList` | `BarListSpec` | `refreshTheme()`, `instance` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | nothing |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `instance` |
 | `VizThemeProvider` | nothing; provides `theme` and `darkMode` to every component inside it | nothing |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` emits no events; use the specific component when you need them.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. Every component applies theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Each one except `Visualization` and `ChartStory` also exposes `refreshTheme()`, which samples the publisher's `--oc-*` CSS again after a change OpenChart can't observe; see [Publisher CSS](../integration-guide.md#publisher-css). `Visualization` emits no events; use the specific component when you need them.
 
 `select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
@@ -4181,6 +4185,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through the templa
 | `Sankey` | `@node-click`, `@link-click`, `@node-hover`, `@link-hover` | none |
 | `TileMap` | `@tile-click`, `@tile-hover` | none |
 | `GeoMap` | `@mark-click`, `@mark-hover`, `@camera-change`, `@reader-change` | `reader`, `readerSelection`, `labelInventory` |
+| `Race` | `@period` | `autoResize`, `watermark` |
 | `BarList` | `@row-click`, `@row-hover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (or the default slot, one root node per step), `step`, `triggerPosition`, `cameraMode`, `mountOptions` (theme and dark mode go here; the provider is ignored) |
 
@@ -4245,18 +4250,19 @@ let { spec }: { spec: ChartSpec } = $props();
 
 | Component | Renders | Exported methods (through `bind:this`) |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `getInstance()` |
-| `DataTable` | `TableSpec` | none |
-| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, and `update(spec)` |
-| `Sankey` | `SankeySpec` | none |
-| `TileMap` | `TileMapSpec` | none |
-| `GeoMap` | `GeoMapSpec` | `getInstance()` |
-| `BarList` | `BarListSpec` | none |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `getInstance()` |
+| `DataTable` | `TableSpec` | `refreshTheme()` |
+| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)` and `refreshTheme()` |
+| `Sankey` | `SankeySpec` | `refreshTheme()` |
+| `TileMap` | `TileMapSpec` | `refreshTheme()` |
+| `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `getInstance()` |
+| `Race` | `RaceSpec` | `refreshTheme()`, `getInstance()` |
+| `BarList` | `BarListSpec` | `refreshTheme()` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | none |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `getInstance()` |
 | `VizThemeProvider` | its `children` snippet, with `theme` and `darkMode` set for every component inside | none |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` and `class` but no `theme`, `darkMode` or `style`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` takes no callbacks; use the specific component when you need them.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` and `class` but no `theme`, `darkMode` or `style`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. Every component applies theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Each one except `Visualization` and `ChartStory` also exposes `refreshTheme()`, which samples the publisher's `--oc-*` CSS again after a change OpenChart can't observe; see [Publisher CSS](../integration-guide.md#publisher-css). `Visualization` takes no callbacks; use the specific component when you need them.
 
 `select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
@@ -4295,6 +4301,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through `getInstan
 | `Sankey` | `onnodeclick`, `onlinkclick`, `onnodehover`, `onlinkhover` | none |
 | `TileMap` | `ontileclick`, `ontilehover` | none |
 | `GeoMap` | `onmarkclick`, `onmarkhover`, `oncamerachange`, `onreaderchange` | `reader`, `readerSelection`, `labelInventory` |
+| `Race` | `onperiod` | `autoResize`, `watermark` |
 | `BarList` | `onrowclick`, `onrowhover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (an array of snippets, one per step), `step`, `triggerPosition`, `cameraMode`, `mountOptions` (theme and dark mode go here; the provider is ignored), `class` |
 
@@ -4657,6 +4664,30 @@ const svg = await chart.export('svg-with-fonts', {
 ```
 
 A two-number weight string is an inclusive variable-font range (from 1 through 1000, lower bound first). The export embeds it once with that `font-weight` range and uses it for every covered text weight. A matching single weight takes precedence over a range; among overlapping ranges, the narrowest wins. Equal spans use the first supplied match. Faces are emitted widest first and singles last so CSS uses the same precedence. Invalid weights such as `'bold-ish'` or `'900 100'` fall back to a single weight of 400. Text outside the supplied weights still needs a page font source or produces an `onFontWarning` callback.
+
+The default headline face is Schibsted Grotesk, with Inter Variable then Inter for everything else. OpenChart names these families but never downloads them, so supply their bytes here (or load them on the page) when an export should match the live chart. A missing face falls back to the next family in the stack.
+
+### Export errors
+
+Chart, Sankey, bar list, tile map and geo map exports check the request before drawing and throw `ExportRequestError`, exported from `@opendata-ai/openchart-vanilla`. The React, Vue and Svelte packages don't re-export it, so import it from the vanilla package or compare `error.name` with `'ExportRequestError'`. Its `code` is one of:
+
+- `UNKNOWN_FORMAT`: the mount can't encode that format.
+- `NOT_READY`: nothing is rendered yet, or the instance was destroyed.
+- `UNRESOLVED_PAINT`: a color in the spec or in an explicit export `theme` names a page variable with no fallback, or `currentColor`. A standalone file has no page CSS. `error.unresolved` lists each field as `{ path, expression }`, where `path` is a JSON Pointer such as `/labels/color`.
+
+```js
+import { ExportRequestError } from '@opendata-ai/openchart-vanilla';
+
+try {
+  const svg = chart.export('svg');
+} catch (error) {
+  if (error instanceof ExportRequestError && error.code === 'UNRESOLVED_PAINT') {
+    console.warn(error.unresolved.map((field) => field.path));
+  } else throw error;
+}
+```
+
+Use a concrete color, a fallback such as `var(--brand, #1b7fa3)` or an OpenChart role such as `var(--oc-text)` to clear `UNRESOLVED_PAINT`. Table SVG and PNG export, race GIF export and the static renderers (`renderStaticSVG`, `renderStaticPNG`) throw the same `UNRESOLVED_PAINT` error; their other request errors are plain `Error`s. Encoder failures keep their own types, such as `ExportFormatUnsupportedError` for WebP.
 
 ### Animated GIF export
 
@@ -6196,7 +6227,7 @@ Static output never animates, even though live charts do by default, and contain
 
 Use a unique, stable `idPrefix` for each figure in a document. It must start with a letter or underscore and contain only letters, digits, underscores, periods or hyphens. IDs and their references share a per-call scope, so calls can interleave safely. Without `idPrefix`, ids are namespaced `ocs-<hash>-…`, where the hash covers the spec and options, so they never repeat the live charts' `oc-…` ids or those of a different unprefixed figure; identical calls still produce identical ids. The root `id` and map style scoping need an explicit prefix. Identical inputs and options produce identical bytes in the same environment. Temporal scales and date formatting can depend on the host timezone; use a consistent timezone, such as `TZ=UTC`, across builds.
 
-Chart, layer and barlist colors and role styles are serialized as attributes, without CSS variables or a theme stylesheet. Theme them through the `theme` option. Map and tilemap output retains its scoped theme style block. The root carries `data-theme`; a prefixed root also has `id="<idPrefix>-oc-root"`. Serialization escapes XML and adds `xmlns:xlink` when an xlink attribute needs it.
+Chart, layer and barlist colors and role styles are serialized as attributes, without CSS variables or a theme stylesheet. Theme them through the `theme` option. Map and tilemap output retains its scoped theme style block. The root carries `data-theme`; a prefixed root also has `id="<idPrefix>-oc-root"`. A color that names a page variable without a fallback, such as `var(--brand)`, or `currentColor` has nothing to resolve against here, so `renderStaticSVG` and `renderStaticPNG` throw `ExportRequestError` with code `UNRESOLVED_PAINT` and list each field's JSON Pointer in `error.unresolved`. Give the variable a fallback, such as `var(--brand, #1b7fa3)`, or use a concrete color. See [Export errors](./reference/export.md#export-errors). Serialization escapes XML and adds `xmlns:xlink` when an xlink attribute needs it.
 
 ## Publisher defaults in a report
 
@@ -6273,7 +6304,7 @@ const measureText = createFontMeasure(fonts);
 const { width, height } = measureText('Monthly observations', 16, 700, 'Inter, sans-serif');
 ```
 
-`StaticFont` accepts WOFF2, WOFF, TTF and OTF bytes as `Uint8Array`. `family` is the CSS family name to match; `weight` is a number (default 400) or an inclusive `[min, max]` range for a file with a `wght` axis. `style` is `'normal'` (default) or `'italic'`. Supply the faces used by your theme, including separate title and monospace families.
+`StaticFont` accepts WOFF2, WOFF, TTF and OTF bytes as `Uint8Array`. `family` is the CSS family name to match; `weight` is a number (default 400) or an inclusive `[min, max]` range for a file with a `wght` axis. `style` is `'normal'` (default) or `'italic'`. Supply the faces used by your theme, including separate title and monospace families. The default headline stack starts with `"Schibsted Grotesk Variable"`, `"Schibsted Grotesk"`, then `"Inter Variable"` and `Inter`, so supplying only Inter, as above, draws and measures the title in Inter. Supply Schibsted Grotesk bytes under one of those family names to match a browser that loads it.
 
 Both functions choose the first supplied family in the requested CSS stack, comparing names without case or surrounding quotes. If none match, they use the first font's family. Within that family, drawing prefers the requested style; measurement prefers normal, using italic if no normal face exists. Weight matching follows CSS's 400–500 preference rules; exact weights win over overlapping ranges, then narrower ranges win. Variable faces use the requested `wght` and automatic `opsz` at the text size, clamped to the font's axes. Other axes retain their defaults. Supply real bold and italic faces when needed; the renderer does not synthesize them.
 
@@ -6859,9 +6890,9 @@ For controlled component patterns and detailed event handling, see the [integrat
 
 # Theming tokens
 
-`ThemeConfig` fields (set in a spec, a theme provider or a mount option) and `--oc-*` CSS custom properties (set by the host page) control a chart's colors, type, spacing and surfaces, and they share one set of defaults. This page lists both, with the named presets and the derived color ramps. Only the fields you author are written inline, so a token you leave out can still be set from your own stylesheet.
+`ThemeConfig` fields (set in a spec, a theme provider or a mount option) and `--oc-*` CSS custom properties (set by the host page) control a chart's colors, type, spacing and surfaces, and they share one set of defaults. This page lists both, with the named presets and the derived color ramps. Set the CSS properties on the element a chart mounts into or on an ancestor. A theme value from the spec, a provider or a mount option takes priority over the stylesheet for that role.
 
-[Theme](reference/theme.md) has the field-by-field reference and the merge order. For removed forms and legacy styling, see [Migrating to v9](migrating-v9.md).
+[Theme](reference/theme.md) has the field-by-field reference and the merge order, and [Theme roles](theme-roles.md) lists each CSS input with its typed path and default. For the v10 default changes and a recipe that restores the v9 look, see [Migrating to v10](migrating-v10.md). For removed forms and v8 styling, see [Migrating to v9](migrating-v9.md).
 
 See it: [Theming and tokens](https://openchart.steamfield.io/docs/style/theming/) and [Presets](https://openchart.steamfield.io/docs/style/presets/).
 
@@ -7002,8 +7033,8 @@ fixed zinc ladder. A warm or cool custom theme gets warm or cool grays for
 free instead of zinc showing up uninvited beside the palette. The ramp lives
 on `ResolvedTheme.colors.neutral` (`100`/`200`/`300`/`400`/`600`/`800`, plus
 `secondary` = `800`, `faint` = `300`, `border` = `100`, plus `surface`) and is
-computed once in `resolveTheme`/`adaptTheme`. Mounts stamp derived tokens when
-the relevant theme colors are authored; omitted tokens use the CSS cascade. `surface` is the opaque color the theme paints on (the background itself
+computed once in `resolveTheme`/`adaptTheme`. Live mounts write every resolved
+role, derived grays included, as private `--_oc-*` properties on their own root. `surface` is the opaque color the theme paints on (the background itself
 when it is opaque, otherwise the mode's `--oc-bg` token) and is the single
 source for knockout rings, stacked-segment seams, table cell fills, graph node
 rings, annotation marker/plate fills, and authored background tokens. When the
@@ -7024,8 +7055,8 @@ never disagree.
 | `--oc-map-hover-dim` | 0.75 | map-local override; dimming 3000 county paths at 0.3 reads as a blackout, so maps use a lighter dim and only on legend-bin hover, never on feature hover |
 | `--oc-positive-tint` / `--oc-negative-tint` | 10% color-mix toward `--oc-bg` | delta chip backgrounds |
 
-`--oc-border-radius` (8px) drives containers and tooltips. In v9, CSS overrides
-work when `theme.borderRadius` is omitted. An authored `theme.borderRadius`
+`--oc-border-radius` (8px) drives containers and tooltips. A CSS value on the
+host applies when `theme.borderRadius` is omitted. An authored `theme.borderRadius`
 takes precedence. Mark geometry uses the fixed `--oc-radius-sm`
 regardless, so a theme with `borderRadius: 0` still draws a 2px bar-end
 radius.
@@ -7055,11 +7086,40 @@ as `chrome.*.color` and needs no dark-mode branch. `computeChrome` reserves
 
 ### CSS custom properties
 
-Defaults remain in `tokens.css` and `dark.css`. The shared renderer helper stamps
-only authored theme leaves and values derived from them. A host stylesheet can
-override omitted tokens, including `--oc-border-radius`; an authored theme value
-wins via its inline style. Removing a theme override restores the host value.
-SVG and raster exports retain the live CSS token values before leaving the page.
+The public `--oc-*` properties are inputs from the page. Defaults live in
+`tokens.css` and `dark.css` as fallbacks inside private `--_oc-*` properties, so
+setting a public property never fights the library's own declarations. Set
+them on the element passed to the mount or on any ancestor:
+
+```css
+.publication {
+  --oc-title-size: 24px;
+  --oc-series-1: #064983;
+}
+.publication[data-mode="dark"] {
+  --oc-series-1: #75c2f2;
+}
+```
+
+Before it measures, a mount reads each shared role in [Theme roles](theme-roles.md)
+from its host's cascade. It accepts px, rem, em and `calc()` lengths, numeric
+weights, font lists and any color the browser can resolve, and converts colors
+such as `oklch()` to sRGB. A value it can't use is skipped: the role falls back to
+the next lower source and the mount reports `theme.invalid-override` at a path
+such as `/hostTheme/--oc-title-size` through `onDiagnostic` (or `onWarn` without
+it). The resolved values are written as private `--_oc-*` properties on the
+chart's root, tooltip and controls; the public properties are never written on a
+live chart, so read resolved values from `chart.layout.theme` rather than from
+computed style. Use your own selector on the host or an ancestor. A variable set
+only on a descendant cannot affect measurement.
+
+The mount follows attribute changes on its host and ancestors (a class, an inline
+style, a `data-mode` switch), font loads, and the system color scheme under
+`darkMode: 'auto'`. Call `refreshTheme()` after a change it can't observe, such
+as a stylesheet that loads or is edited later. Removing a property restores the
+next lower source. SVG and raster exports serialize the committed values, so a
+detached file needs no page CSS. On a server, pass the same values as `hostTheme`
+([Static rendering](static-rendering.md#publisher-defaults-in-a-report)).
 
 Theme layers deep-merge in this order: spec theme, provider theme, component prop
 (or mount/compile option). For layered charts, chrome, axes and legend use the
@@ -7072,8 +7132,12 @@ preset values; without a preset, width is 40px, thickness is 3px, and color is
 theme text ink. Authored `chrome.<element>.fontSize` overrides the general
 `fonts.sizes` scale. Chrome color shorthand is now `{ color: '...' }`.
 
-The default small/axis tick/source/byline/footer size is 12px; chrome-to-chart
-spacing is 16px and chart-to-footer spacing is 12px. The background remains
+The default headline is Schibsted Grotesk at 26px and weight 700 over Inter
+body text; a theme or stylesheet family replaces both unless
+`chrome.title.fontFamily` is set. The subtitle is 15px (14px in Sankey), axis
+ticks are 13px (12px where a category axis needs it), and small, source, byline
+and footer text is 12px. Padding is 20px, the chrome gap 6px, chrome-to-chart
+spacing 16px and chart-to-footer spacing 12px. The background remains
 transparent. The empty `editorial` preset was removed (omit `theme` instead).
 `clarity` is deprecated and retains only its background, axis, and eyebrow
 colors. Use `ThemeConfig` for input and `ResolvedTheme` for output; the `Theme`
@@ -7095,4 +7159,4 @@ neutral surface unless explicitly authored.
 
 ## Categorical palette slots
 
-`ThemeConfig.colors.categorical` and `categoricalFill` accept arrays of CSS color strings or `{ light, dark }` color pairs. Arrays replace inherited palettes as a whole. Omitted `categoricalFill` inherits the categorical palette, including its pairs; resolved theme colors remain plain strings for the selected mode. Use paired slots when preserving a light palette while retaining a different dark palette. Default v8 migration writes the released v8 colors this way; migration with `{ styling: 'v9' }` adopts the current defaults.
+`ThemeConfig.colors.categorical` and `categoricalFill` accept arrays of CSS color strings or `{ light, dark }` color pairs. Arrays replace inherited palettes as a whole. Omitted `categoricalFill` inherits the categorical palette, including its pairs; resolved theme colors remain plain strings for the selected mode. Use paired slots when preserving a light palette while retaining a different dark palette. Default v8 migration writes the released v8 colors this way; migration with `{ styling: 'v9' }` adopts the current defaults. The CSS equivalents are `--oc-series-1` through `--oc-series-6` and their `-fill` variants, numbered from one. A stroke alone also supplies its slot's fill; a fill alone leaves the stroke unchanged. An authored `categorical` array without `categoricalFill` replaces the CSS fills too.

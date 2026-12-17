@@ -277,8 +277,24 @@ describe('static output equals rc.2 after the intended changes', () => {
             'utf8',
           ),
         );
+        // The automatic tick fit now recovers intermediate quarters. Ask for
+        // the two original years here so the entire legacy SVG remains comparable.
+        const historical =
+          name === 'line' || name === 'chrome'
+            ? {
+                ...staticPlatformSpecs[name],
+                encoding: {
+                  ...staticPlatformSpecs[name].encoding,
+                  x: {
+                    field: 'date',
+                    type: 'temporal' as const,
+                    axis: { values: [Date.UTC(2020, 0, 1), Date.UTC(2021, 0, 1)] },
+                  },
+                },
+              }
+            : spec;
         const actual = parse(
-          renderStaticSVG(spec, {
+          renderStaticSVG(historical, {
             ...optionsFor(name, darkMode),
             // Keep the historical theme explicit so a change to the defaults
             // cannot hide an unrelated serialization or geometry regression.
@@ -329,6 +345,14 @@ describe('static output equals rc.2 after the intended changes', () => {
         }
         normalizeLegacy(legacy, chart, name);
         normalizeActual(actual, legacy, name);
+        if ((name === 'chrome' || name === 'line') && darkMode === 'off') {
+          // Only the two series names change ink to reach 4.5 on white.
+          // Keep every swatch, line, marker and position in the exact comparison.
+          const names = legacy.querySelectorAll<SVGElement>('.oc-endpoint-label');
+          expect(Array.from(names, (el) => el.style.fill)).toEqual(['#048398', '#cc8020']);
+          names[0].style.setProperty('fill', '#048297');
+          names[1].style.setProperty('fill', '#a7681a');
+        }
         if (!chart && darkMode === 'off') {
           // R9: the map block's accent tokens follow the retuned first palette color.
           const [style, legacyStyle] = [actual, legacy].map(

@@ -666,4 +666,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10/a. The migration guide separates CSS defaults from spec overrides and gives the supported import and export paths. Keep the site sparkline accent because one teal works against both panel surfaces. Verified the sample suite. Clarify which element supplies computed properties where a chart also adds oc-root to its own host.
 
+- 10. The grouped-bar pass keeps each value on its own row, down to 9px for dense automatic groups. A wrapped side callout now shifts both baselines around its anchor. Playback names reserve measured bounds and a halo, with one neighbor move as a fallback. Explicit epoch tick values in the legacy SVG comparison exposed undefined pixel coordinates, and numeric years formatted as 1970. Reused the note date parser for ticks, omitting invalid dates. The new case failed before the change. The 181 axis, overlay and exact historical SVG checks passed. Share colorChannels through core/internal to avoid a second 7,265-byte d3-color in graph. Removed the two now-unused manifest entries. Clarified the host selector, Race methods and project guidance, and regenerated the combined reference.
+
 ## Follow-ups

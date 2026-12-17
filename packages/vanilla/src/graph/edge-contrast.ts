@@ -1,14 +1,11 @@
 /** Resting graph strokes over the resolved canvas or WebGL surface. */
 import { contrastRatio } from '@opendata-ai/openchart-core';
+import { colorChannels } from '@opendata-ai/openchart-core/internal';
 import type { GraphCompilation } from '@opendata-ai/openchart-engine';
-import { rgb } from 'd3-color';
 import { formatConcreteColor, parseComputedColor } from '../theme/css/color';
 
 function edgeColor(css: string) {
-  const value = parseComputedColor(css);
-  if (value) return value;
-  const { r, g, b, opacity } = rgb(css);
-  return [r, g, b].every(Number.isFinite) ? { r, g, b, alpha: opacity } : undefined;
+  return parseComputedColor(css) ?? colorChannels(css);
 }
 
 /** Keep a single emphasis tier so color does not turn into a second weight encoding. */
