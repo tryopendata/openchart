@@ -44,9 +44,10 @@ describe('runTransforms', () => {
       { filter: { field: 'binned', gte: 20 } },
     ]);
 
-    expect(result).toHaveLength(2);
-    expect(result[0].value).toBe(25);
-    expect(result[1].value).toBe(35);
+    expect(result).toEqual([
+      { value: 25, binned: 20 },
+      { value: 35, binned: 30 },
+    ]);
   });
 
   it('chains timeUnit and filter', () => {
@@ -61,7 +62,10 @@ describe('runTransforms', () => {
       { filter: { field: 'month', gte: 5 } }, // June onwards (0-indexed)
     ]);
 
-    expect(result).toHaveLength(2);
+    expect(result.map((row) => [(row.date as Date).getMonth(), row.month])).toEqual([
+      [5, 5],
+      [11, 11],
+    ]);
   });
 
   it('returns original data for empty transform array', () => {

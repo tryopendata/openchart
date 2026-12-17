@@ -349,8 +349,9 @@ describe('column width', () => {
     );
     const widths = layout.columns.map((c) => c.width);
     expect(widths.reduce((a, b) => a + b, 0)).toBe(1000);
-    expect(widths.every((w) => w >= 333 && w <= 334)).toBe(true);
-    expect(warnings.some((w) => w.includes('TABLE_WIDTH_OVERFLOW'))).toBe(true);
+    // Three equal shares of 1,000px; the leftover pixel lands on one column.
+    expect([...widths].sort()).toEqual([333, 333, 334]);
+    expect(warnings.filter((w) => w.includes('TABLE_WIDTH_OVERFLOW'))).toHaveLength(1);
   });
 
   it('warns that the table still overflows when scaling hits the minimum width', () => {
@@ -363,7 +364,7 @@ describe('column width', () => {
       },
       { width: 400, height: 600, onWarn: (m) => warnings.push(m) },
     );
-    expect(layout.columns.every((c) => c.width === 60)).toBe(true);
+    expect(layout.columns.map((c) => c.width)).toEqual(Array(8).fill(60));
     const warning = warnings.find((w) => w.includes('TABLE_WIDTH_OVERFLOW'));
     expect(warning).toContain('at least one column hit the 60px minimum');
     expect(warning).toContain('still overflow');

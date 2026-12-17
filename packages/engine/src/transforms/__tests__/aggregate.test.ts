@@ -1,4 +1,6 @@
+import type { ChartSpec, RectMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileChart } from '../../compile';
 import { runAggregate } from '../aggregate';
 
 describe('runAggregate', () => {
@@ -16,11 +18,11 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    expect(result).toHaveLength(2);
-    const north = result.find((r) => r.region === 'North');
-    const south = result.find((r) => r.region === 'South');
-    expect(north?.total_revenue).toBe(300);
-    expect(south?.total_revenue).toBe(450);
+    // One row per group in first-seen order, carrying only the group field and the result.
+    expect(result).toEqual([
+      { region: 'North', total_revenue: 300 },
+      { region: 'South', total_revenue: 450 },
+    ]);
   });
 
   it('computes mean aggregate', () => {
@@ -29,10 +31,10 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const north = result.find((r) => r.region === 'North');
-    const south = result.find((r) => r.region === 'South');
-    expect(north?.avg_revenue).toBe(150); // (100+200)/2
-    expect(south?.avg_revenue).toBe(150); // (150+250+50)/3
+    expect(result).toEqual([
+      { region: 'North', avg_revenue: 150 }, // (100+200)/2
+      { region: 'South', avg_revenue: 150 }, // (150+250+50)/3
+    ]);
   });
 
   it('computes count aggregate', () => {
@@ -41,10 +43,10 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const north = result.find((r) => r.region === 'North');
-    const south = result.find((r) => r.region === 'South');
-    expect(north?.num_rows).toBe(2);
-    expect(south?.num_rows).toBe(3);
+    expect(result).toEqual([
+      { region: 'North', num_rows: 2 },
+      { region: 'South', num_rows: 3 },
+    ]);
   });
 
   it('computes median aggregate', () => {
@@ -53,10 +55,10 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const north = result.find((r) => r.region === 'North');
-    const south = result.find((r) => r.region === 'South');
-    expect(north?.med_revenue).toBe(150); // median of [100, 200]
-    expect(south?.med_revenue).toBe(150); // median of [50, 150, 250]
+    expect(result).toEqual([
+      { region: 'North', med_revenue: 150 }, // median of [100, 200]
+      { region: 'South', med_revenue: 150 }, // median of [50, 150, 250]
+    ]);
   });
 
   it('computes min and max aggregates', () => {
@@ -68,9 +70,10 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const south = result.find((r) => r.region === 'South');
-    expect(south?.min_rev).toBe(50);
-    expect(south?.max_rev).toBe(250);
+    expect(result).toEqual([
+      { region: 'North', min_rev: 100, max_rev: 200 },
+      { region: 'South', min_rev: 50, max_rev: 250 },
+    ]);
   });
 
   it('supports multiple groupby fields', () => {
@@ -79,9 +82,12 @@ describe('runAggregate', () => {
       groupby: ['region', 'product'],
     });
 
-    expect(result).toHaveLength(4);
-    const southA = result.find((r) => r.region === 'South' && r.product === 'A');
-    expect(southA?.total).toBe(200); // 150 + 50
+    expect(result).toEqual([
+      { region: 'North', product: 'A', total: 100 },
+      { region: 'North', product: 'B', total: 200 },
+      { region: 'South', product: 'A', total: 200 }, // 150 + 50
+      { region: 'South', product: 'B', total: 250 },
+    ]);
   });
 
   it('supports multiple aggregate ops in one transform', () => {
@@ -93,9 +99,10 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const north = result.find((r) => r.region === 'North');
-    expect(north?.total_rev).toBe(300);
-    expect(north?.avg_qty).toBe(15); // (10+20)/2
+    expect(result).toEqual([
+      { region: 'North', total_rev: 300, avg_qty: 15 }, // (10+20)/2
+      { region: 'South', total_rev: 450, avg_qty: 15 }, // (15+25+5)/3
+    ]);
   });
 
   it('computes variance aggregate', () => {
@@ -104,9 +111,12 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const south = result.find((r) => r.region === 'South');
-    // South values: [150, 250, 50], mean=150, variance = ((0)^2 + (100)^2 + (-100)^2) / 3
-    expect(south?.var_rev).toBeCloseTo(6666.667, 0);
+    // Population variance. North [100, 200]: (50^2 + 50^2) / 2.
+    // South [150, 250, 50], mean 150: (0^2 + 100^2 + 100^2) / 3.
+    expect(result).toEqual([
+      { region: 'North', var_rev: 2500 },
+      { region: 'South', var_rev: expect.closeTo(6666.666667, 6) },
+    ]);
   });
 
   it('computes stdev aggregate', () => {
@@ -115,9 +125,11 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const south = result.find((r) => r.region === 'South');
-    // sqrt(6666.667) ≈ 81.65
-    expect(south?.sd_rev).toBeCloseTo(81.65, 1);
+    // Square roots of the population variances 2500 and 6666.667.
+    expect(result).toEqual([
+      { region: 'North', sd_rev: 50 },
+      { region: 'South', sd_rev: expect.closeTo(81.649658, 6) },
+    ]);
   });
 
   it('computes distinct aggregate (counts unique raw values)', () => {
@@ -126,10 +138,10 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const north = result.find((r) => r.region === 'North');
-    const south = result.find((r) => r.region === 'South');
-    expect(north?.n_products).toBe(2); // A, B
-    expect(south?.n_products).toBe(2); // A, B (A appears twice but distinct=2)
+    expect(result).toEqual([
+      { region: 'North', n_products: 2 }, // A, B
+      { region: 'South', n_products: 2 }, // A, B (A appears twice but distinct=2)
+    ]);
   });
 
   it('computes q1 and q3 aggregates', () => {
@@ -141,12 +153,12 @@ describe('runAggregate', () => {
       groupby: ['region'],
     });
 
-    const south = result.find((r) => r.region === 'South');
-    // South values sorted: [50, 150, 250]
-    // q1: index = (3-1)*0.25 = 0.5 -> 50 + 0.5*(150-50) = 100
-    // q3: index = (3-1)*0.75 = 1.5 -> 150 + 0.5*(250-150) = 200
-    expect(south?.q1_rev).toBe(100);
-    expect(south?.q3_rev).toBe(200);
+    // North [100, 200]: q1 at index 0.25 -> 125, q3 at index 0.75 -> 175.
+    // South sorted [50, 150, 250]: q1 at index 0.5 -> 100, q3 at index 1.5 -> 200.
+    expect(result).toEqual([
+      { region: 'North', q1_rev: 125, q3_rev: 175 },
+      { region: 'South', q1_rev: 100, q3_rev: 200 },
+    ]);
   });
 
   it('handles empty data', () => {
@@ -190,4 +202,32 @@ it('ignores nonmeasurements in numeric summaries without changing row counts', (
       aggregate: [{ op: 'sum', field: 'value', as: 'sum' }],
     }),
   ).toEqual([{ sum: null }]);
+});
+
+it('draws each group mean as a bar, skipping a missing value and keeping a measured zero', () => {
+  const spec = {
+    mark: 'bar',
+    data: [
+      { region: 'North', revenue: 100 },
+      { region: 'North', revenue: 200 },
+      { region: 'South', revenue: 90 },
+      { region: 'South', revenue: null },
+      { region: 'South', revenue: 30 },
+      { region: 'East', revenue: 0 },
+    ],
+    transform: [{ aggregate: [{ op: 'mean', field: 'revenue', as: 'avg' }], groupby: ['region'] }],
+    encoding: {
+      y: { field: 'region', type: 'nominal' },
+      x: { field: 'avg', type: 'quantitative' },
+    },
+  } as ChartSpec;
+
+  const layout = compileChart(spec, { width: 600, height: 400 });
+
+  // South averages its two measurements (90 + 30) / 2, not three rows with null as zero.
+  expect((layout.marks as RectMark[]).map((mark) => [mark.key, mark.aria?.label])).toEqual([
+    ['|North', 'North: 150'],
+    ['|South', 'South: 60'],
+    ['|East', 'East: 0'],
+  ]);
 });

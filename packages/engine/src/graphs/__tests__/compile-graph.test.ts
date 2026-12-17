@@ -50,6 +50,9 @@ function makeClusteredGraphSpec() {
 
 const compileOptions = { width: 600, height: 400 };
 
+const STROKE_IGNORED_IN_3D =
+  'nodeOverrides/seedNode.style stroke and strokeWidth are not supported in 3D; they will be ignored.';
+
 // ---------------------------------------------------------------------------
 // Full pipeline tests
 // ---------------------------------------------------------------------------
@@ -95,12 +98,13 @@ describe('compileGraph', () => {
     const spec = makeBasicGraphSpec();
     expect(result.nodes.map((n) => n.id)).toEqual(spec.nodes.map((n) => n.id));
     for (const [i, node] of result.nodes.entries()) {
-      expect(node.radius).toBeGreaterThan(0);
+      // No nodeSize encoding: every node takes the 5px default radius.
+      expect(node.radius).toBe(5);
       // No color encoding: every node takes the first categorical color.
       expect(node.fill).toBe(result.theme.colors.categorical[0]);
       // Knockout ring in the canvas color, not a darkened fill.
       expect(node.stroke).toBe(result.theme.colors.neutral.surface);
-      expect(node.strokeWidth).toBeGreaterThan(0);
+      expect(node.strokeWidth).toBe(1.5);
       expect(node.data).toEqual(spec.nodes[i]);
     }
   });
@@ -114,7 +118,7 @@ describe('compileGraph', () => {
       expect(edge.target).toBe(spec.edges[i].target);
       // Both endpoints share one fill, so the blended edge color is that fill.
       expect(edge.stroke).toBe(result.theme.colors.categorical[0]);
-      expect(edge.strokeWidth).toBeGreaterThan(0);
+      expect(edge.strokeWidth).toBe(1);
       expect(edge.style).toBe('solid');
       expect(edge.data).toEqual(spec.edges[i]);
     }
@@ -124,17 +128,27 @@ describe('compileGraph', () => {
     it('applies nodeSize encoding to produce varying radii', () => {
       const result = compileGraph(makeEncodedGraphSpec(), compileOptions);
 
-      const radii = result.nodes.map((n) => n.radius);
-      const uniqueRadii = new Set(radii);
-      expect(uniqueRadii.size).toBeGreaterThan(1);
+      // Square-root scale over values [10, 40] -> [3, 12]px.
+      expect(result.nodes.map((n) => [n.id, n.radius])).toEqual([
+        ['a', 3],
+        ['b', expect.closeTo(6.727922, 6)],
+        ['c', expect.closeTo(9.588457, 6)],
+        ['d', 12],
+      ]);
     });
 
     it('applies nodeColor encoding to produce varying fill colors', () => {
       const result = compileGraph(makeEncodedGraphSpec(), compileOptions);
 
-      const groupXNode = result.nodes.find((n) => n.data.group === 'X')!;
-      const groupYNode = result.nodes.find((n) => n.data.group === 'Y')!;
-      expect(groupXNode.fill).not.toBe(groupYNode.fill);
+      // No scale: the ascending domain [X, Y] takes the theme's first two categorical colors.
+      const [first, second] = result.theme.colors.categorical;
+      expect(first).not.toBe(second);
+      expect(result.nodes.map((n) => [n.id, n.fill])).toEqual([
+        ['a', first],
+        ['b', first],
+        ['c', second],
+        ['d', second],
+      ]);
     });
 
     it('applies nodeLabel encoding for labels', () => {
@@ -147,9 +161,29 @@ describe('compileGraph', () => {
     it('applies edgeWidth encoding to produce varying stroke widths', () => {
       const result = compileGraph(makeEncodedGraphSpec(), compileOptions);
 
-      const widths = result.edges.map((e) => e.strokeWidth);
-      const uniqueWidths = new Set(widths);
-      expect(uniqueWidths.size).toBeGreaterThan(1);
+      // Linear over weights [1, 3] -> [0.5, 4]px, in edge order.
+      expect(result.edges.map((e) => e.strokeWidth)).toEqual([0.5, 2.25, 4, 0.5]);
+    });
+
+    it('maps edgeStyle categories to solid, dashed and dotted in ascending order', () => {
+      const spec = makeBasicGraphSpec();
+      const kinds = ['road', 'air', 'rail', 'air'];
+      const result = compileGraph(
+        {
+          ...spec,
+          edges: spec.edges.map((edge, i) => ({ ...edge, kind: kinds[i] })),
+          encoding: { edgeStyle: { field: 'kind' } },
+        },
+        compileOptions,
+      );
+
+      // Ascending domain [air, rail, road] -> solid, dashed, dotted.
+      expect(result.edges.map((e) => [e.data.kind, e.style])).toEqual([
+        ['road', 'dotted'],
+        ['air', 'solid'],
+        ['rail', 'dashed'],
+        ['air', 'solid'],
+      ]);
     });
   });
 
@@ -174,15 +208,6 @@ describe('compileGraph', () => {
       const yNode = result.nodes.find((n) => n.data.group === 'Y')!;
       expect(xNode.fill).toBe('#ff0000');
       expect(yNode.fill).toBe('#00ff00');
-    });
-
-    it('falls back to auto-derived domain when scale is omitted', () => {
-      const result = compileGraph(makeEncodedGraphSpec(), compileOptions);
-
-      const xNode = result.nodes.find((n) => n.data.group === 'X')!;
-      const yNode = result.nodes.find((n) => n.data.group === 'Y')!;
-      // Should still produce different colors (auto-derived)
-      expect(xNode.fill).not.toBe(yNode.fill);
     });
 
     it('explicit domain controls color ordering', () => {
@@ -316,7 +341,13 @@ describe('compileGraph', () => {
     it('has a data table fallback', () => {
       const result = compileGraph(makeBasicGraphSpec(), compileOptions);
 
-      expect(result.a11y.dataTableFallback).toHaveLength(4);
+      // id, community (none without clustering), label (the id without nodeLabel).
+      expect(result.a11y.dataTableFallback).toEqual([
+        ['a', '', 'a'],
+        ['b', '', 'b'],
+        ['c', '', 'c'],
+        ['d', '', 'd'],
+      ]);
     });
 
     it('is keyboard navigable when nodes exist', () => {
@@ -477,7 +508,7 @@ describe('compileGraph', () => {
       );
 
       expect(result.seedNodeIds).toEqual([]);
-      expect(warnings.some((w) => w.includes('seedNode "nope"'))).toBe(true);
+      expect(warnings).toEqual(['seedNode "nope" does not match any node id; it will be ignored.']);
     });
   });
 
@@ -545,8 +576,10 @@ describe('compileGraph', () => {
         options,
       );
 
-      expect(warnings.some((w) => w.includes('cursorRepulsion'))).toBe(true);
-      expect(warnings.some((w) => w.includes('springyDrag'))).toBe(true);
+      expect(warnings).toEqual([
+        'interaction.cursorRepulsion is not supported in 3D; it will be ignored.',
+        'interaction.springyDrag is not supported in 3D; it will be ignored.',
+      ]);
     });
 
     // radial/hierarchical never reach the 3D gate: spec validation rejects any
@@ -573,7 +606,7 @@ describe('compileGraph', () => {
         options,
       );
 
-      expect(warnings.filter((w) => w.includes('stroke'))).toHaveLength(1);
+      expect(warnings).toEqual([STROKE_IGNORED_IN_3D]);
     });
 
     // seedNode.style is merged into the node overrides, so a stroke set only
@@ -590,7 +623,7 @@ describe('compileGraph', () => {
         options,
       );
 
-      expect(warnings.filter((w) => w.includes('stroke'))).toHaveLength(1);
+      expect(warnings).toEqual([STROKE_IGNORED_IN_3D]);
     });
 
     it('warns when seedNode.style is the only stroke source', () => {
@@ -604,7 +637,7 @@ describe('compileGraph', () => {
         options,
       );
 
-      expect(warnings.filter((w) => w.includes('stroke'))).toHaveLength(1);
+      expect(warnings).toEqual([STROKE_IGNORED_IN_3D]);
     });
 
     it('does not warn about unsupported options in 2D', () => {
@@ -639,7 +672,12 @@ describe('compileGraph', () => {
     });
 
     it('throws for invalid specs', () => {
-      expect(() => compileGraph({}, compileOptions)).toThrow();
+      const spec = makeBasicGraphSpec();
+      const edges = [...spec.edges, { source: 'd', target: 'z' }];
+
+      expect(() => compileGraph({ ...spec, edges }, compileOptions)).toThrow(
+        'Invalid spec:\n/edges/4/target: Spec error: edges[4].target "z" does not reference an existing node id',
+      );
     });
   });
 });

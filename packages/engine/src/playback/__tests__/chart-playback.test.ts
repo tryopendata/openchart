@@ -1,16 +1,9 @@
 import type { DataRow, Mark, PointMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { getChartRenderer } from '../../charts/registry';
-import '../../charts/builtin';
+import { getChartRenderer, registerChartRenderer } from '../../charts/registry';
 import { compileChartPlayback } from '../chart-playback';
 import type { ChartPlayback, FrameMark } from '../chart-types';
 import { bubbleRows, bubbleSpec, compileOptions, syntheticRows, YEARS } from './chart-fixtures';
-
-/**
- * Generous factor for shared CI runners, which run several vitest workers on small machines:
- * the 2ms budget holds on a laptop; CI gets 5x before this fails.
- */
-const CI_FACTOR = 5;
 
 function compile(rows: DataRow[] = bubbleRows(), overrides = {}): ChartPlayback {
   return compileChartPlayback(bubbleSpec(rows, overrides), compileOptions);
@@ -43,56 +36,104 @@ describe('spike: the frozen frame', () => {
     expect(layout.marks).toEqual([]);
   });
 
-  it('draws each period as the renderer does for that period’s rows on the frozen scales', () => {
+  it('draws each period’s rows on scales frozen over every period', () => {
     const playback = compile();
-    const { frame } = playback;
-    const renderer = getChartRenderer('point');
-    if (!renderer) throw new Error('point renderer missing');
+    const { chartArea, scales } = playback.frame;
+    const domain = (scale: unknown) => (scale as { domain(): number[] }).domain();
+    // gdp runs 120 to 9,000 across all three years and nices to [100, 10000]; life spans 40 to 74.
+    expect(domain(scales.x?.scale)).toEqual([100, 10000]);
+    expect(domain(scales.y?.scale)).toEqual([40, 74]);
+    const cx = (gdp: number) => chartArea.x + ((Math.log10(gdp) - 2) / 2) * chartArea.width;
+    const cy = (life: number) =>
+      chartArea.y + chartArea.height - ((life - 40) / 34) * chartArea.height;
+    // pop runs 1M to 12M across the run; radii cover the point default 3 to 30px by area.
+    const r = (pop: number) => 3 + (27 * (Math.sqrt(pop) - 1000)) / (Math.sqrt(12e6) - 1000);
+    // Base order draws the largest bubbles first: Dorne peaks at 12M, Avalon at 3M.
+    const order = ['Dorne', 'Cydonia', 'Borea', 'Avalon'];
     YEARS.forEach((year, period) => {
       const rows = bubbleRows().filter((row) => row.year === year);
-      const expected = renderer(
-        { ...frame.spec, data: rows },
-        frame.scales,
-        frame.chartArea,
-        frame.strategy,
-        frame.theme,
-        compileOptions.width,
-        frame.labelPlan,
-      ).filter((mark): mark is PointMark => mark.type === 'point');
-      const actual = playback.marksAt(period);
-      for (const mark of expected) {
-        const drawn = point(actual, String(mark.key));
-        expect(drawn.cx).toBeCloseTo(mark.cx, 6);
-        expect(drawn.cy).toBeCloseTo(mark.cy, 6);
-        expect(drawn.r).toBeCloseTo(mark.r, 6);
-      }
+      const expected = order.map((key) => {
+        const row = rows.find((candidate) => candidate.country === key) as DataRow;
+        return [
+          key,
+          expect.closeTo(cx(Number(row.gdp)), 6),
+          expect.closeTo(cy(Number(row.life)), 6),
+          expect.closeTo(r(Number(row.pop)), 6),
+        ];
+      });
+      const drawn = playback.marksAt(period).map(({ key, mark }) => {
+        const { cx, cy, r } = mark as PointMark;
+        return [key, cx, cy, r];
+      });
+      expect(drawn).toEqual(expected);
     });
-  });
-
-  it('draws 200 keys in under 2ms per frame (median of 50)', () => {
-    const playback = compileChartPlayback(bubbleSpec(syntheticRows(200, 10)), compileOptions);
-    playback.marksAt(4.5);
-    const runs: number[] = [];
-    for (let run = 0; run < 50; run++) {
-      const t = (run % 9) + 0.37;
-      const start = performance.now();
-      playback.marksAt(t);
-      runs.push(performance.now() - start);
-    }
-    runs.sort((a, b) => a - b);
-    expect(runs[25]).toBeLessThan(2 * CI_FACTOR);
   });
 });
 
 describe('frames', () => {
   it('returns one entry per base key, in base order, at every t', () => {
     const playback = compile();
-    expect(playback.keys).toEqual(expect.arrayContaining(['Avalon', 'Borea', 'Cydonia', 'Dorne']));
-    expect(playback.keys).toHaveLength(4);
+    // Largest peak population first, so small bubbles draw on top.
+    expect(playback.keys).toEqual(['Dorne', 'Cydonia', 'Borea', 'Avalon']);
     for (const t of [0, 0.3, 1, 1.9, 2]) {
       expect(playback.marksAt(t).map((entry) => entry.key)).toEqual(playback.keys);
     }
     expect(playback.base.marks.filter((mark) => mark.type === 'point')).toHaveLength(4);
+  });
+
+  it('draws all 200 keys at fractional playheads while keys enter, leave and skip a year', () => {
+    // 200 keys over 1900-1909: K0000 leaves after 1904, K0001 enters in 1903, K0002 skips 1904.
+    const rows = syntheticRows(200, 10).filter((row) => {
+      const period = Number(row.year) - 1900;
+      if (row.country === 'K0000') return period <= 4;
+      if (row.country === 'K0001') return period >= 3;
+      if (row.country === 'K0002') return period !== 4;
+      return true;
+    });
+    const playback = compile(rows);
+    const playheads = [0.37, 2.75, 4.5, 8.63];
+    expect(new Set(playback.keys).size).toBe(200);
+    for (const t of playheads) {
+      const frame = playback.marksAt(t);
+      expect(frame.map(({ key }) => key)).toEqual(playback.keys);
+      const undrawn = frame.filter(({ mark }) => {
+        const { cx, cy, r } = mark as PointMark;
+        return mark.type !== 'point' || ![cx, cy, r].every(Number.isFinite);
+      });
+      expect(undrawn).toEqual([]);
+    }
+    // Leaving fades out over the first half of 1904-1905, entering fades in over the second
+    // half of 1902-1903, and the skipped year interpolates at full presence.
+    expect(
+      playheads.map((t) => ['K0000', 'K0001', 'K0002'].map((key) => presence(playback, key, t))),
+    ).toEqual([
+      [1, 0, 1],
+      [1, 0.5, 1],
+      [0, 1, 1],
+      [0, 1, 1],
+    ]);
+  });
+
+  // Work budget in place of a wall-clock one (timings live in chart-playback.bench.ts): a frame
+  // is one renderer pass over every key, and asking for the same playhead again draws nothing.
+  it('draws a frame of 200 keys in one renderer pass and reuses it at the same playhead', () => {
+    const point = getChartRenderer('point');
+    if (!point) throw new Error('point renderer missing');
+    let passes = 0;
+    registerChartRenderer('point', (...args) => {
+      passes++;
+      return point(...args);
+    });
+    try {
+      const playback = compile(syntheticRows(200, 10));
+      passes = 0;
+      expect(playback.marksAt(4.37)).toHaveLength(200);
+      playback.marksAt(4.37);
+      playback.marksAt(6.5);
+      expect(passes).toBe(2);
+    } finally {
+      registerChartRenderer('point', point);
+    }
   });
 
   it('clamps t to the periods', () => {
@@ -167,9 +208,10 @@ describe('gaps', () => {
       ...compileOptions,
       onWarn: (message) => warnings.push(message),
     });
-    const warning = playback.warnings.find((message) => message.includes('gdp'));
-    expect(warning).toMatch(/\b2\b/);
-    expect(warnings).toContain(warning);
+    const expected =
+      "2 values <= 0 in 'gdp' can't sit on a log scale, so playback treats them as missing.";
+    expect(playback.warnings).toEqual([expected]);
+    expect(warnings).toEqual([expected]);
   });
 });
 
@@ -207,13 +249,26 @@ describe('entering and leaving', () => {
 describe('text and labels', () => {
   it('formats observed values with the frozen formatter at every period', () => {
     const playback = compile();
-    const formatPop = playback.frame.formatters.pop;
-    for (const [period, year] of YEARS.entries()) {
-      for (const row of bubbleRows().filter((r) => r.year === year)) {
-        const observed = playback.observedAt(String(row.country), period);
-        expect(observed?.values.pop).toBe(formatPop(Number(row.pop)));
-      }
-    }
+    const observed = (key: string) => YEARS.map((_, period) => playback.observedAt(key, period));
+    // One formatter per field for the whole run: 1,500 reads 1.5k because gdp reaches 9,000.
+    expect(observed('Avalon')).toEqual([
+      {
+        periodLabel: '2000',
+        filled: false,
+        values: { region: 'North', gdp: '120', life: '50', pop: '1M' },
+      },
+      {
+        periodLabel: '2001',
+        filled: false,
+        values: { region: 'North', gdp: '400', life: '55', pop: '2M' },
+      },
+      {
+        periodLabel: '2002',
+        filled: false,
+        values: { region: 'North', gdp: '1.5k', life: '60', pop: '3M' },
+      },
+    ]);
+    expect(observed('Dorne').map((entry) => entry?.values.pop)).toEqual(['4M', '8M', '12M']);
   });
 
   it('labels the playback.labels keys at every frame and no other points', () => {
@@ -241,7 +296,7 @@ describe('text and labels', () => {
 
   it('describes a frame with its period', () => {
     const playback = compile();
-    expect(playback.describe(2)).toContain('2002');
+    expect(playback.describe(2)).toBe('2002: 4 of 4 points shown.');
   });
 
   it('describes the period the playhead has reached, like the period label', () => {
@@ -271,16 +326,25 @@ describe('warnings', () => {
     const rows = bubbleRows().filter((row) => row.year === 2000);
     const playback = compileChartPlayback(bubbleSpec(rows), compileOptions);
     expect(playback.periods).toHaveLength(1);
-    expect(playback.warnings.some((message) => /period/i.test(message))).toBe(true);
-    expect(playback.marksAt(0)).toHaveLength(4);
+    expect(playback.warnings).toEqual([
+      "Playback needs at least two periods with values in 'year' and found 1, so the chart renders as a static chart.",
+    ]);
+    expect(playback.marksAt(0).map(({ key, presence }) => [key, presence])).toEqual([
+      ['Dorne', 1],
+      ['Cydonia', 1],
+      ['Borea', 1],
+      ['Avalon', 1],
+    ]);
   });
 
   it('warns above 1,000 marks per period', () => {
-    const rows = syntheticRows(1001, 2);
-    expect(warningsFor(rows).some((message) => message.includes('1001'))).toBe(true);
-    expect(warningsFor(syntheticRows(100, 2)).some((message) => /1,?000/.test(message))).toBe(
-      false,
+    expect(warningsFor(syntheticRows(1001, 2))).toContain(
+      "1001 marks in one period of 'year' is more than the 1,000 that playback draws smoothly in SVG. Filter the data to fewer keys.",
     );
+    // At exactly 1,000 only the separate precomputation warning remains.
+    expect(warningsFor(syntheticRows(1000, 2))).toEqual([
+      "1000 distinct points in 'country' can slow playback precomputation. Filter the data to the points you need.",
+    ]);
   });
 
   it('warns about irregular temporal spacing, naming the range', () => {
@@ -298,11 +362,10 @@ describe('warnings', () => {
   });
 
   it('warns below 50ms of playback per period', () => {
-    expect(
-      warningsFor(bubbleRows(), { playback: { step: 40 } }).some((message) =>
-        /duration|timeUnit/.test(message),
-      ),
-    ).toBe(true);
+    expect(warningsFor(bubbleRows(), { playback: { step: 40 } })).toEqual([
+      "Playback gives each period 40ms, under 50ms. Set a longer playback.duration or a coarser timeUnit on 'year'.",
+    ]);
+    expect(warningsFor(bubbleRows(), { playback: { step: 50 } })).toEqual([]);
   });
 
   it('warns when the matrix passes 2,000,000 cells, naming the counts', () => {
