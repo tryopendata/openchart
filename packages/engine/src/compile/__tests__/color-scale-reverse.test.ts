@@ -70,10 +70,18 @@ describe('scale.reverse on a color channel', () => {
     // cost it the center tick (min / mid / max, not just min / max).
     const forward = compileChart(spec(), OPTIONS).legend;
     const reversed = compileChart(spec(true), OPTIONS).legend;
-    const tickCount = (l: typeof forward) =>
-      (l as { ticks?: unknown[] } | undefined)?.ticks?.length ?? 0;
-    expect(tickCount(forward)).toBe(3);
-    expect(tickCount(reversed)).toBe(tickCount(forward));
+    // Only the colors flip: the value ticks still read min, mid, max from the left.
+    const ticks = (l: typeof forward) =>
+      (l as { ticks?: Array<{ value: number; label: string; anchor: string }> }).ticks?.map(
+        ({ value, label, anchor }) => [value, label, anchor],
+      );
+    const expected = [
+      [-2, '−2', 'start'],
+      [0, '0', 'middle'],
+      [2, '2', 'end'],
+    ];
+    expect(ticks(forward)).toEqual(expected);
+    expect(ticks(reversed)).toEqual(expected);
   });
 
   it('keeps the legend ramp in step with the marks', () => {

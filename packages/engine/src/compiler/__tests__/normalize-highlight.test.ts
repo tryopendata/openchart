@@ -71,8 +71,9 @@ describe('normalizeSpec — highlight', () => {
 
   it('warns when a highlight value does not appear in data', () => {
     const { warnings } = compile(makeSpec(['Spain']));
-    const highlightWarning = warnings.find((w) => w.includes('Spain') && w.includes('highlight'));
-    expect(highlightWarning).toBeDefined();
+    expect(warnings).toEqual([
+      '[openchart] encoding.color.highlight value "Spain" does not match any value in the "country" data column',
+    ]);
   });
 
   it('does not warn when all highlight values appear in data', () => {

@@ -96,7 +96,7 @@ describe('resolveMarkRenderMode', () => {
 
   it('emits exactly one warning per resolve even when several rules refuse', () => {
     const warnings: string[] = [];
-    resolveMarkRenderMode(
+    const mode = resolveMarkRenderMode(
       args({
         requested: 'canvas',
         markType: 'bar',
@@ -106,7 +106,11 @@ describe('resolveMarkRenderMode', () => {
       }),
       warnings,
     );
-    expect(warnings).toHaveLength(1);
+    // The first refusal (the mark type) names the reason; the chart still draws as SVG.
+    expect(mode).toBe('svg');
+    expect(warnings).toEqual([
+      'Chart warning: renderer "canvas" is not supported for bar marks (point marks only); rendering marks as SVG instead.',
+    ]);
   });
 
   it('stays quiet on a refused shape for auto or absent below the warn threshold', () => {

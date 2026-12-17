@@ -102,8 +102,15 @@ describe('endpoint labels taller than the plot (#182)', () => {
     const layout = compile(education(), 720, 400);
     expectNoOverlap(layout);
     expect(columnNames(layout)).toEqual(names);
-    expect(layout.endpointLabels?.entries.every(({ value }) => value !== '')).toBe(true);
-    expect(layout.endpointLabels?.entries.some(({ labelLines }) => labelLines.length >= 2)).toBe(
+    // Each entry keeps its full name across the wrapped lines and its 2024 value.
+    expect(
+      layout.endpointLabels?.entries.map(({ seriesKey, labelLines, value }) => [
+        seriesKey,
+        labelLines.join(' '),
+        value,
+      ]),
+    ).toEqual(names.map((name, index) => [name, name, ['6.2', '4.2', '3.4', '2.3'][index]]));
+    expect(layout.endpointLabels?.entries.every(({ labelLines }) => labelLines.length >= 2)).toBe(
       true,
     );
   });

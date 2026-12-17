@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { LineMark } from '@opendata-ai/openchart-core';
 import Ajv from 'ajv';
 import { describe, expect, it } from 'vitest';
 import { MARK_CONTRACT_TYPES, MARK_OPTION_CASES } from '../../__test-fixtures__/mark-options';
@@ -75,7 +76,27 @@ describe('mark option applicability (v9 errors)', () => {
       },
       { width: 600, height: 400 },
     );
-    expect(layout.marks.length).toBeGreaterThan(0);
+    // The authored options shape the result, not just pass the check.
+    if (type === 'histogram') {
+      // Five bins over 1..4 are half a unit wide, and normalize turns counts into shares.
+      expect(
+        layout.marks.map((m) => {
+          const row = m.data as Record<string, unknown>;
+          return [m.type, row.bin_x, row.bin_x_end, row.__proportion];
+        }),
+      ).toEqual([
+        ['rect', 1, 1.5, 1 / 3],
+        ['rect', 2, 2.5, 1 / 3],
+        ['rect', 4, 4.5, 1 / 3],
+      ]);
+    } else {
+      // 25 steps, and the cumulative curve climbs from 0 to 1.
+      const line = layout.marks.find((m): m is LineMark => m.type === 'line')!;
+      expect(layout.marks.map((m) => m.type)).toEqual(['area', 'line']);
+      expect(line.points).toHaveLength(25);
+      const densities = line.dataPoints?.map(({ datum }) => datum.density);
+      expect([densities?.[0], densities?.at(-1)]).toEqual([0, 1]);
+    }
   });
 });
 

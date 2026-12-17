@@ -44,11 +44,16 @@ describe('measured y-axis headers', () => {
   });
 });
 
+const ANGLE_ERROR =
+  'Invalid spec:\n/encoding/y/axis/titleAngle: Spec error: titleAngle must be a finite angle in degrees';
+const ANCHOR_ERROR =
+  'Invalid spec:\n/encoding/y/axis/titleAnchor: Spec error: titleAnchor must be start, middle, or end';
+
 it.each([
-  { titleAngle: NaN },
-  { titleAngle: 'flat' },
-  { titleAnchor: 'sideways' },
-])('rejects invalid title placement %#', (axis) => {
+  [{ titleAngle: NaN }, ANGLE_ERROR],
+  [{ titleAngle: 'flat' }, ANGLE_ERROR],
+  [{ titleAnchor: 'sideways' }, ANCHOR_ERROR],
+])('rejects invalid title placement %#', (axis, message) => {
   expect(() =>
     compileChart(
       {
@@ -60,7 +65,7 @@ it.each([
       },
       { width: 640, height: 400 },
     ),
-  ).toThrow('/encoding/y/axis/title');
+  ).toThrow(new Error(message));
 });
 
 it.each([

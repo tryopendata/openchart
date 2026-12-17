@@ -63,7 +63,7 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | merged | t3/test-quality-engine-lanes | deterministic data and playback expectations |
 | h | M | packages/engine/src/geo/__tests__/legend-layout.test.ts, packages/engine/src/geo/__tests__/region-legend.test.ts, packages/engine/src/geo/__tests__/compile-geo-map.test-support.ts | 2/b fixtures | | opus | merged | t3/geo-legend-layout-coverage | keep narrow map legend probes as permanent tests |
 | i | M | packages/engine/src/geo/ | measured map key overflow | | opus | running | deliver/openchart-test-quality-2i | keep a measured overlay key inside its frame at 330px |
-| g | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/compile/ | remaining compiler cases | | opus | running | t3/engine-test-quality-lane-2g | finish compiler candidate audit after 2/a |
+| g | M | packages/engine/src/__tests__/, packages/engine/src/compiler/, packages/engine/src/compile/ | remaining compiler cases | | opus | merged | t3/engine-test-quality-lane-2g | finish compiler candidate audit after 2/a |
 | f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | merged | t3/migration-test-quality | packaged migration and artifact contracts, review: lane |
 
 #### Lane 2/a brief
@@ -156,7 +156,7 @@ Demo: `bun run test:scripts`.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | c | M | packages/core/src/accessibility/, packages/engine/src/charts/line/, packages/engine/src/sequence/ | aria labels | | opus | pending | | singular and plural counts for reachable mark and category labels |
 | b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | pending | | preserve the complete top slice label at desktop widths |
-| d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | pending | | fix and verify three expected failures |
+| d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | pending | | fix and verify three expected failures |
 | a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | pending | | CI checks folder map, names and 800-line cap |
 
 #### Lane 4/a brief
@@ -172,6 +172,8 @@ The phase 1 manual exercise also shows a clipped top slice label at 680x400. Use
 Check other singular counts found by the 2/d review through actual rendered or compiled output. Inspect categories in alt-text.ts, line and area counts in charts/line and sequence/observations.ts. Correct only reachable singular errors and test one, several and empty where supported. Preserve number localization, authored descriptions, separate series and existing plural strings. Show the original failures and keep snapshots intact. Run related engine and core tests.
 
 #### Lane 4/d brief
+
+Budget the overflow indicator inside the row limit. In legend.test.ts the eight long names at 500×300 with maxRows 3 currently land on rows 0,0,1,1,2,2,2,3. Check the actual retained labels, number omitted, row indices and height. Preserve explicit columns, a simultaneous symbol limit, no space, and an exact fit. Exercise the rendered result as well.
 
 Replace the inverted legend assertions with tests that can fail in the right direction. The 320px arc legend starts at 14 with width 316. Fix the actual width constraint in the layout plan for affected marks, including top and bottom, with no test-only exceptions. Inspect real renderer positions and independent fallback spacing. Preserve labels, explicit offsets and overflow entries. Check 320 plus both theme sizes at 330, 360 and 680. Mutate full-width measurement, wrong row spacing and ignored entry positions. Verify the original repro, related legend and layout files, root visual and invariant projects.
 
@@ -258,5 +260,7 @@ The 2/f review found that chart.schema.json could accept categorical and the cre
 2/f abc04c7c includes the two reviewed corrections and the shard check. Verified all 28 static test declarations through the script moves. Each of the five v8 changes now fails independently, including the previously missed object arrow. All 1,648 migration and parity cases and 321 Node checks passed. This includes v10's own API inventory update from 3fb7f982. The new packed Chromium exercise reaches WebGL but detects the known provider issue on all three adapters at that commit. Each uses 23px with no diagnostic for a bad local size instead of the provider's 27px. Keep the exact expectation and rerun test:packed-browser after v10 phase 8.
 
 2/e Integrated 429a7849. Compared 117 moved cases, passed 1,366 tests and ran the 200-key benchmark separately. Disabling frame reuse cost three draws for two playheads. Freezing the first period lost four units from the domain. Both failed the new cases. CI guards work per frame. Host-dependent latency stays in the manual benchmark. Kept population variance and standard deviation as already implemented and tested in OpenChart. The reference specifies no sample estimator.
+
+2/g Integrated b5dbb3a3. Of 103 candidates, 37 were strengthened and 66 retained with rationale. All 476 affected tests passed. Removing the symbol clamp and ignoring the column budget failed their cases. Reproduced a fourth row with maxRows 3 and assigned the overflow fix to 4/d. Kept the negative legacy-label check alongside exact endpoint, legend and warning checks to catch a reintroduction.
 
 ## Follow-ups
