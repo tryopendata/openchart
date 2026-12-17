@@ -66,16 +66,17 @@ describe('map flow path geometry', () => {
   });
 
   it('returns the straight centerline and its full length', () => {
-    expect(straightLineGeometry({ x: 1, y: 2 }, { x: 4, y: 6 })).toEqual({
-      centerline: 'M 1 2 C 2 3.333333333333333 3 4.666666666666666 4 6',
-      length: 5,
-      cubic: [
-        { x: 1, y: 2 },
-        { x: 2, y: 2 + 4 / 3 },
-        { x: 3, y: 2 + 8 / 3 },
-        { x: 4, y: 6 },
-      ],
-    });
+    const { centerline, cubic, length } = straightLineGeometry({ x: 1, y: 2 }, { x: 4, y: 6 });
+    const expected = [
+      { x: 1, y: 2 },
+      { x: 2, y: expect.closeTo(10 / 3, 6) },
+      { x: 3, y: expect.closeTo(14 / 3, 6) },
+      { x: 4, y: 6 },
+    ];
+    expect(centerline).toMatch(/^M [^A-Za-z]+ C [^A-Za-z]+$/);
+    expect(vertices(centerline)).toEqual(expected);
+    expect(cubic).toEqual(expected);
+    expect(length).toBe(5);
   });
 
   it('bends west-to-east arcs upward and reversed arcs to the opposite side', () => {

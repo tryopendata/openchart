@@ -33,6 +33,11 @@ When fixing flaky tests, load the ce:writing-tests skill (flaky-test guidance is
 
 ## Layout Geometry Tests
 
+Compare computed coordinates with a tolerance that reflects the drawing precision.
+The chart and map layout snapshots use six decimal places. For individual coordinates,
+use `toBeCloseTo` or `expect.closeTo`. Keep exact checks for labels, row order,
+visibility and boundary decisions such as which bin contains a value.
+
 Collision and fitting logic (label rotation, thinning, tick density) is
 font-size- and width-dependent. Tests for it must sweep both dimensions:
 

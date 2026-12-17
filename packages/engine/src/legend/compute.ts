@@ -694,8 +694,7 @@ export function measureCategoricalLegendContent(
     const ey = placement.row * rowHeight;
     const labelWidth = cappedWidth(entries[i].label);
     const width = SWATCH_SIZE + SWATCH_GAP + labelWidth;
-    // Preserve the accumulation order of the serialized legend bounds.
-    totalWidth = totalWidth + SWATCH_SIZE + SWATCH_GAP + labelWidth + effectiveEntryGap;
+    totalWidth += width + effectiveEntryGap;
     relativePositions.push({
       x: ex,
       y: ey,

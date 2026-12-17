@@ -178,14 +178,19 @@ it('keeps the centerline, length and integrated head on a fixed projection', () 
       strokeWidth,
     }));
   });
+  // Both cubics divide the 115px span into thirds. Only the arc's controls
+  // rise two thirds of the quadratic bend above the 40px baseline.
+  const centerline = (y: number) =>
+    [42.5, 40, 42.5 + 115 / 3, y, 157.5 - 115 / 3, y, 157.5, 40].map((v) => expect.closeTo(v, 6));
   expect(routes).toEqual([
     [
       {
-        centerline: [42.5, 40, 80.83333333333333, 40, 119.16666666666666, 40, 157.5, 40],
+        centerline: centerline(40),
         head: [
-          { x: 150.5, y: 37.02 },
+          // The corners land halfway between hundredths before path rounding.
+          { x: 150.5, y: expect.closeTo(37.025, 1) },
           { x: 157.5, y: 40 },
-          { x: 150.5, y: 42.98 },
+          { x: 150.5, y: expect.closeTo(42.975, 1) },
         ],
         length: 115,
         strokeWidth: 2,
@@ -193,16 +198,13 @@ it('keeps the centerline, length and integrated head on a fixed projection', () 
     ],
     [
       {
-        centerline: [
-          42.5, 40, 80.83333333333333, 24.666666666666668, 119.16666666666667, 24.666666666666668,
-          157.5, 40,
-        ],
+        centerline: centerline(40 - (2 / 3) * 0.2 * 115),
         head: [
           { x: expect.any(Number), y: expect.any(Number) },
           { x: 157.5, y: 40 },
           { x: expect.any(Number), y: expect.any(Number) },
         ],
-        length: expect.closeTo(117.99692905227424, 7),
+        length: expect.closeTo(117.996929, 6),
         strokeWidth: 2,
       },
     ],

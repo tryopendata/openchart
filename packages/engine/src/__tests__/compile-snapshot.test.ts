@@ -1,8 +1,8 @@
 /**
  * Integration snapshots for the complete compiled chart contract.
  *
- * Compiles three representative ChartSpecs that exercise the extracted paths
- * (legend-heavy, clipped-domain, watermark + gradient) and snapshots the full
+ * Compiles four representative ChartSpecs that exercise the extracted paths
+ * (legend-heavy, clipped-domain, gradient and annotated) and snapshots the full
  * ChartLayout. These began as the Step 7 extraction oracle; subsequent intended
  * contract changes are reviewed alongside focused semantic and visual tests.
  *
@@ -13,6 +13,13 @@
 import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
+
+// Match the map snapshots' six decimal places. Subpixel arithmetic can differ
+// in the last few digits when a sum is regrouped. Keep nonfinite values visible.
+expect.addSnapshotSerializer({
+  test: (value) => typeof value === 'number' && Number.isFinite(value) && !Number.isInteger(value),
+  serialize: (value: number) => String(Number(value.toFixed(6))),
+});
 
 type AxisTick = { label?: string; value?: unknown; position?: unknown };
 type AxisShape = Record<string, unknown> & { ticks?: AxisTick[] };
