@@ -10,7 +10,13 @@ import {
 } from './export';
 import type { GIFExportOptions } from './export-gif';
 import { exportEntranceGIF } from './export-gif-lazy';
-import { prepareSettledExportTheme } from './theme-style-block';
+import {
+  invalidStyleLeaves,
+  leafPointer,
+  prepareSettledExportTheme,
+  readThemeLeaf,
+  type ThemeLeafPath,
+} from './theme-style-block';
 
 type ImageFormat = 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif';
 
@@ -25,6 +31,12 @@ export class ExportRequestError extends Error {
   }
 }
 
+/**
+ * Check an export request before any rendering work: the format first, then readiness.
+ *
+ * @throws {ExportRequestError} `UNKNOWN_FORMAT` for a format the mount cannot encode
+ * (`csv` only where `csv` is set), then `NOT_READY` when nothing is rendered or the mount is destroyed.
+ */
 export function assertExportRequest(
   format: unknown,
   live: SVGElement | null,
@@ -40,7 +52,48 @@ export function assertExportRequest(
   if (!live) throw new ExportRequestError('NOT_READY', 'Chart is not rendered yet');
 }
 
-/** Family renderers own terminal geometry and playback. Encoding uses only that scene. */
+/** Copy `value` with the leaf at `path` replaced, leaving the input untouched. */
+function withLeaf(target: unknown, path: ThemeLeafPath, value: unknown): unknown {
+  if (path.length === 0) return value;
+  const [key, ...rest] = path;
+  const base = (target !== null && typeof target === 'object' ? target : {}) as Record<
+    PropertyKey,
+    unknown
+  >;
+  const copy = (Array.isArray(base) ? [...base] : { ...base }) as Record<PropertyKey, unknown>;
+  copy[key] = withLeaf(base[key], rest, value);
+  return copy;
+}
+
+/**
+ * The theme a settled export serializes: the committed layout theme, or an
+ * explicit one whose unusable leaves take the committed values. Callers type
+ * the explicit theme, but plain JavaScript can pass anything, so it is
+ * checked leaf by leaf with the shared theme checks and never spliced raw.
+ */
+export function resolveExportTheme(explicit: unknown, committed: ResolvedTheme): ResolvedTheme {
+  if (explicit === undefined) return committed;
+  const usable = explicit !== null && typeof explicit === 'object' && !Array.isArray(explicit);
+  const invalid = usable ? invalidStyleLeaves(explicit) : [];
+  if (usable && invalid.length === 0) return explicit as ResolvedTheme;
+  console.warn(
+    usable
+      ? `[openchart] Export theme leaves were invalid and use the chart theme instead: ${invalid.map(leafPointer).join(', ')}.`
+      : `[openchart] The export theme must be a resolved theme object, not ${explicit === null ? 'null' : typeof explicit}; using the chart theme instead.`,
+  );
+  if (!usable) return committed;
+  let theme: unknown = explicit;
+  for (const path of invalid) theme = withLeaf(theme, path, readThemeLeaf(committed, path));
+  if (typeof readThemeLeaf(theme, ['isDark']) !== 'boolean')
+    theme = withLeaf(theme, ['isDark'], committed.isDark);
+  return theme as ResolvedTheme;
+}
+
+/**
+ * Encode a settled scene. Family renderers own its geometry and playback; this
+ * owns its appearance, which comes from the committed layout or the caller's
+ * explicit theme and never from the live page.
+ */
 export function exportSettled(
   format: ImageFormat,
   live: SVGElement,
@@ -48,10 +101,11 @@ export function exportSettled(
   layout: { theme: ResolvedTheme; animation?: ResolvedAnimation },
   options?: LossyExportOptions | GIFExportOptions,
 ): string | Promise<string> | Promise<Blob> {
-  const resolved = { ...options, theme: options?.theme ?? layout.theme };
-  prepareSettledExportTheme(live, terminal, resolved.theme, !!options?.theme);
-  if (terminal.classList.contains('oc-barlist') && options?.theme)
-    terminal.style.color = 'var(--oc-text)';
+  const explicit = options?.theme !== undefined;
+  const resolved = { ...options, theme: resolveExportTheme(options?.theme, layout.theme) };
+  prepareSettledExportTheme(live, terminal, resolved.theme, explicit);
+  // Interactive tracks paint `currentColor`, which a detached file only gets from the root.
+  if (terminal.classList.contains('oc-barlist')) terminal.style.color = 'var(--oc-text)';
   switch (format) {
     case 'svg':
       return exportSVG(terminal);
