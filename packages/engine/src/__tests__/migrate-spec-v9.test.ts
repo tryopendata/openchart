@@ -117,6 +117,47 @@ describe('migrateSpecV9 on charts', () => {
     expect(authored).toEqual(before);
   });
 
+  it('requires an explicit true before removing any field', () => {
+    const authored = { ...bar, unexpected: 'keep' };
+    for (const options of [
+      { stripUnknown: 'false' },
+      { stripUnknown: 1 },
+      null,
+      Object.create({ stripUnknown: true }),
+    ]) {
+      const result = migrateSpecV9(authored, options);
+      expect(result.spec).toEqual(authored);
+      expect(result.repairs).toEqual([]);
+    }
+  });
+
+  it('changes only the configuration path when a data row shares that object', () => {
+    const shared = { title: 'Ledger', subtitel: 'keep in data' };
+    const authored = {
+      ...bar,
+      data: [{ ...bar.data[0], raw: shared }],
+      chrome: shared,
+      source: 'A',
+    };
+    const before = structuredClone(authored);
+    const result = migrateSpecV9(authored, { stripUnknown: true });
+    expect(result.spec).toEqual({
+      ...bar,
+      data: before.data,
+      chrome: { title: 'Ledger', source: 'A' },
+    });
+    expect(restore(result.spec, result.repairs)).toEqual(before);
+    expect(authored).toEqual(before);
+  });
+
+  it('does not remove an option from an aliased payload when the credit is absent', () => {
+    const chrome = { title: 'Ledger', subtitel: 'keep in data' };
+    const authored = { ...bar, data: [{ ...bar.data[0], raw: chrome }], chrome };
+    const result = migrateSpecV9(authored, { stripUnknown: true });
+    expect(result.spec).toEqual({ ...bar, data: authored.data, chrome: { title: 'Ledger' } });
+    expect(restore(result.spec, result.repairs)).toEqual(authored);
+  });
+
   it('keeps repair records independent of later edits to the migrated copy', () => {
     // The removed value is also referenced from an open data row, which stays in the copy.
     const shared = { light: 'red' };
@@ -193,12 +234,13 @@ describe('migrateSpecV9 on charts', () => {
 });
 
 describe('migrateSpecV9 source credits', () => {
-  it('moves a top-level source into a new chrome object and records both edits', () => {
+  it('moves a top-level source into a new chrome object and records the container for rollback', () => {
     const { chrome: _chrome, ...untitled } = bar;
     const authored = { ...untitled, title: 'Sales by region', source: 'Company ledger' };
     const result = migrateSpecV9(authored);
     expect(changes(result)).toEqual([
       { path: '/source', from: 'Company ledger', to: undefined },
+      { path: '/chrome', from: undefined, to: {} },
       { path: '/chrome/source', from: undefined, to: 'Company ledger' },
     ]);
     expect(result.spec).toEqual({
@@ -206,8 +248,7 @@ describe('migrateSpecV9 source credits', () => {
       title: 'Sales by region',
       chrome: { source: 'Company ledger' },
     });
-    expect(result.repairs[1].reason).toMatch(/delete the chrome object/);
-    expect(restore(result.spec, result.repairs)).toEqual({ ...authored, chrome: {} });
+    expect(restore(result.spec, result.repairs)).toStrictEqual(authored);
     expect(migrateSpecV9(result.spec)).toEqual(settled(result.spec));
   });
 
@@ -225,6 +266,7 @@ describe('migrateSpecV9 source credits', () => {
     for (const source of ['Company ledger', 'Survey']) {
       const authored = { ...bar, source, chrome: { ...bar.chrome, source: 'Company ledger' } };
       const result = migrateSpecV9(authored, { stripUnknown: false });
+      expect(migrateSpecV9(authored, { stripUnknown: true })).toEqual(result);
       expect(result.spec).toEqual(authored);
       expect(result.repairs).toEqual([]);
     }
@@ -296,6 +338,15 @@ describe('migrateSpecV9 graph stagger', () => {
     const result = migrateSpecV9(authored);
     expect(result.spec).toEqual(authored);
     expect(result.repairs).toEqual([]);
+  });
+
+  it('never rewrites a graph node attribute when fixing a reused animation object', () => {
+    const animation = { enter: { stagger: { delay: 30 } } };
+    const nodes = [{ ...graph.nodes[0], animation }, graph.nodes[1]];
+    const authored = { ...graph, animation, nodes };
+    const result = migrateSpecV9(authored);
+    expect(result.spec).toEqual({ ...authored, animation: { enter: { stagger: true } } });
+    expect(restore(result.spec, result.repairs)).toEqual(authored);
   });
 
   it('keeps object stagger on charts and on other graph phases', () => {

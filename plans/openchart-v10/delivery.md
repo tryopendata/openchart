@@ -261,4 +261,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 4/c. Accepted explicit schema-guided removals with escaped own-key pointers, sequence conversion, graph boolean migration and the v8 race correction. The 86 targeted tests passed. Two script checks depend on generic strict validation. Strengthen restoration of a newly created chrome container, safeguard shared payload references and require literal true for removals during integration.
 
+4/c integration. Six additional regressions failed before the change. Repairs now isolate writes from shared payload objects, log creation of missing chrome, preserve conflicting sources for review and require an own boolean true before stripping. All 90 migration cases passed. The packed guide and import checks passed 27 cases. Rechecked 1,230 inputs including 395 upgraded examples, restored both original credits exactly, and compared 11,070 structural outcomes against Ajv without an unexpected removal. Repeat after strict validator wiring.
+
 ## Follow-ups

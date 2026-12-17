@@ -98,7 +98,11 @@ describe('v9 distribution credits', () => {
       expect(report.spec).toEqual(current);
       expect(report.errors).toEqual([]);
       expect(report.valid).toBe(true);
-      expect(report.repairs.map(({ path }) => path).sort()).toEqual(['/chrome/source', '/source']);
+      expect(report.repairs.map(({ path }) => path).sort()).toEqual([
+        '/chrome',
+        '/chrome/source',
+        '/source',
+      ]);
       const chart = compileChart(report.spec, { width: 680, height: 420 });
       expect(chart.chrome.source?.text).toBe(original.source);
       expect(validateSpec(original).errors.map(({ path }) => path)).toEqual(['/source']);

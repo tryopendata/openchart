@@ -151,7 +151,7 @@ For bar lists, tile maps, sankeys and geo maps, an `.update()` while the entranc
 
 | Phase    | Default                                                          | Notes |
 | -------- | ---------------------------------------------------------------- | ----- |
-| `enter`  | `{ duration: 500, ease: 'smooth', stagger: true, trigger: 'visible' }` | `trigger: 'mount'` plays at mount; `stagger` is on/off only (the `{ delay, order }` object is deprecated and ignored). |
+| `enter`  | `{ duration: 500, ease: 'smooth', stagger: true, trigger: 'visible' }` | `trigger: 'mount'` plays at mount; `stagger` accepts only `true` or `false`. For saved graph specs, see [Migrating to v10](../migrating-v10.md#check-saved-charts-before-upgrading). |
 | `update` | `{ duration: 300, ease: 'smooth' }`                              | Enter-fade for newly added marks. |
 | `exit`   | `{ duration: 300, ease: 'smooth' }`                              | Ghost fade-out for removed marks. |
 | `camera` | duration `'auto'`                                                | Camera flight easing. |

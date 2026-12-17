@@ -1,6 +1,6 @@
 ---
 title: "Migrating to v10"
-description: "Audit imports and use the supported geometry and layout APIs when upgrading from 9.x."
+description: "Check saved charts, review repairs and replace retired imports when upgrading from 9.x."
 section: upgrading
 order: 0
 ---
@@ -10,6 +10,47 @@ order: 0
 v10 removes 25 renderer helpers from the public package roots. These include 20 layout metrics from `@opendata-ai/openchart-core` and five geometry functions from `@opendata-ai/openchart-engine`. They were tuning values and transition internals that OpenChart's own renderers share, so they move to version-locked internal entries. None of them has a drop-in public replacement. This guide shows the supported way to get the result each one was used for, and includes a read-only audit for direct imports and other uses to review. Upgrade the OpenChart packages your project uses together.
 
 If you are still on v8, work through [the v9 migration guide](migrating-v9.md) first.
+
+## Check saved charts before upgrading
+
+v10 checks authored options before it expands shorthand or lays out a chart. A misspelled subtitle now prevents compilation. A running chart keeps its last valid view if an update fails. Read the error’s `path` to find the original field. For example, `/layer/0/encoding/x` points at the first child’s x channel.
+
+Run `migrateSpecV9` on a copy of each saved document and keep the original until you have reviewed the result. In this example, correcting a typo preserves the subtitle.
+
+```ts
+import { migrateSpecV9 } from '@opendata-ai/openchart-engine';
+
+const saved = {
+  mark: 'bar',
+  data: [{ place: 'North', change: 12 }],
+  encoding: {
+    x: { field: 'place', type: 'nominal' },
+    y: { field: 'change', type: 'quantitative' },
+  },
+  chrome: { subtitel: 'Change since 2020, in percent' },
+};
+
+const report = migrateSpecV9(saved);
+for (const issue of report.errors) {
+  console.log(issue.path, issue.message, issue.suggestion);
+}
+
+const corrected = migrateSpecV9({
+  ...saved,
+  chrome: { subtitle: saved.chrome.subtitel },
+});
+if (!corrected.valid) throw new Error(JSON.stringify(corrected.errors));
+console.log(corrected.spec, corrected.repairs);
+```
+
+The helper leaves your input untouched. Inspect `repairs` for each changed path, its previous and new values, and the reason. Save the returned `spec` only after checking `valid` and reviewing those changes. The helper can move a chart’s top-level string `source` into `chrome.source` when the destination is free. Resolve conflicting credits yourself.
+
+- **Unknown options** stay in the copy by default. Use `{ stripUnknown: true }` only after confirming that you want to discard the values. In this example it would delete the subtitle. The helper can remove confirmed unknown fields in closed configuration objects. It leaves data columns, arbitrary metadata and ambiguous alternatives alone. It never guesses a replacement for an invalid enum.
+- **Charts** use `mark` or `layer` to identify the document. Remove `type: 'chart'` from saved chart objects. Keep the family discriminator on tables, graphs and other typed families.
+- **Graph entrances** in both dimensions accept `true` or `false` for `animation.enter.stagger`. The helper converts the object form to `true`, matching how v9 played it. Chart entrances retain their stagger options.
+- **Sequences** take `{ kind: 'sequence' }`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
+
+The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
 
 ## Audit your imports
 

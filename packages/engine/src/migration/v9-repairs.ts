@@ -2,7 +2,7 @@
  * The documented v9 to v10 repairs. Each edits a migration copy in place and returns a record of
  * every changed pointer with its original value, so applying the records in reverse restores it.
  */
-import { copyDocument, isPlainRecord, removeEntryAt, setOwn } from './document';
+import { copyDocument, detachRecord, isPlainRecord, removeEntryAt, setOwn } from './document';
 import type { SpecRepair } from './v8';
 
 const STAGGER_PATH = '/animation/enter/stagger';
@@ -21,9 +21,13 @@ export function repairGraphStagger(graph: Record<string, unknown>): SpecRepair[]
   const animation = ownRecord(graph, 'animation');
   const enter = animation && ownRecord(animation, 'enter');
   const stagger = enter && ownRecord(enter, 'stagger');
-  if (!enter || !stagger) return [];
+  if (!animation || !enter || !stagger) return [];
   const discarded = Object.keys(stagger);
-  setOwn(enter, 'stagger', true);
+  const updated = detachRecord(animation);
+  const phase = detachRecord(enter);
+  setOwn(phase, 'stagger', true);
+  setOwn(updated, 'enter', phase);
+  setOwn(graph, 'animation', updated);
   return [
     {
       path: STAGGER_PATH,
@@ -51,8 +55,9 @@ export function moveChartSource(
   if (!chrome || Object.hasOwn(chrome, 'source')) return [];
   const source = chart.source;
   removeEntryAt(chart, '/source');
-  setOwn(chrome, 'source', source);
-  if (!hasChrome) setOwn(chart, 'chrome', chrome);
+  const credit = detachRecord(chrome);
+  setOwn(credit, 'source', source);
+  setOwn(chart, 'chrome', credit);
   return [
     {
       path: '/source',
@@ -60,14 +65,21 @@ export function moveChartSource(
       to: undefined,
       reason: 'Charts never read a top-level source. The credit moved to chrome.source.',
     },
+    ...(hasChrome
+      ? []
+      : [
+          {
+            path: '/chrome',
+            from: undefined,
+            to: {},
+            reason: 'Created a chrome object for the credit.',
+          },
+        ]),
     {
       path: '/chrome/source',
       from: undefined,
       to: source,
-      reason: hasChrome
-        ? 'Holds the credit moved from the top-level source.'
-        : 'Holds the credit moved from the top-level source. The document had no chrome, so ' +
-          'delete the chrome object, not only this key, to restore the original.',
+      reason: 'Holds the credit moved from the top-level source.',
     },
   ];
 }

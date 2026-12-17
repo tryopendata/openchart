@@ -34,20 +34,24 @@ function report(spec: unknown, repairs: SpecRepair[], errors: ValidationError[])
   return { spec, valid: errors.length === 0, repairs, errors };
 }
 
-function migrateVisualization(spec: unknown, options: MigrationOptions): MigrationResult {
+function migrateVisualization(spec: unknown, stripUnknown: boolean): MigrationResult {
   if (!isPlainRecord(spec)) return report(spec, [], validateSpec(spec).errors);
   const family = specFamily(spec);
   // The stagger repair runs first so the checker sees the boolean the graph grammar declares.
   const repairs = family === 'graph' ? repairGraphStagger(spec) : [];
   const { unknownPaths } = family ? visualizationChecks[family](spec) : { unknownPaths: [] };
-  if (family === 'chart' || family === 'layer')
-    repairs.push(...moveChartSource(spec, unknownPaths));
-  if (options.stripUnknown) repairs.push(...removeUnknownFields(spec, unknownPaths));
+  const chart = family === 'chart' || family === 'layer';
+  if (chart) repairs.push(...moveChartSource(spec, unknownPaths));
+  if (stripUnknown) {
+    // A credit that could not move safely needs an editorial decision.
+    const removable = chart ? unknownPaths.filter((path) => path !== '/source') : unknownPaths;
+    repairs.push(...removeUnknownFields(spec, removable));
+  }
   return report(spec, repairs, validateSpec(spec).errors);
 }
 
-function migrateSequence(companion: unknown, options: MigrationOptions): MigrationResult {
-  const repairs = options.stripUnknown
+function migrateSequence(companion: unknown, stripUnknown: boolean): MigrationResult {
+  const repairs = stripUnknown
     ? removeUnknownFields(companion, checkSequence(companion).unknownPaths)
     : [];
   const checked = validateSequence(companion);
@@ -68,7 +72,9 @@ function migrateSequence(companion: unknown, options: MigrationOptions): Migrati
  */
 export function migrateSpecV9(input: unknown, options: MigrationOptions = {}): MigrationResult {
   const copy = copyDocument(input);
-  return options.kind === 'sequence'
-    ? migrateSequence(copy, options)
-    : migrateVisualization(copy, options);
+  const stripUnknown =
+    options != null && Object.hasOwn(options, 'stripUnknown') && options.stripUnknown === true;
+  return options?.kind === 'sequence'
+    ? migrateSequence(copy, stripUnknown)
+    : migrateVisualization(copy, stripUnknown);
 }

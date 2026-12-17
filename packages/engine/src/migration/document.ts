@@ -67,7 +67,7 @@ function pointerTokens(pointer: string): string[] | undefined {
 const ARRAY_INDEX = /^(0|[1-9]\d*)$/;
 
 function hasOwnEntry(owner: Container, token: string): boolean {
-  if (Array.isArray(owner)) return ARRAY_INDEX.test(token) && Number(token) < owner.length;
+  if (Array.isArray(owner)) return ARRAY_INDEX.test(token) && Object.hasOwn(owner, token);
   return Object.hasOwn(owner, token);
 }
 
@@ -75,14 +75,28 @@ function readOwn(owner: Container, token: string): unknown {
   return Array.isArray(owner) ? owner[Number(token)] : owner[token];
 }
 
+// Configuration can share an object with a data row. Copy the edited path
+// so a repair at one pointer cannot silently change a second pointer.
+export function detachRecord(record: Record<string, unknown>): Record<string, unknown> {
+  const result = Object.create(Object.getPrototypeOf(record));
+  for (const key of Object.keys(record)) writeOwn(result, key, record[key]);
+  return result;
+}
+
 /** The container holding a pointer's last token, when every step is an own entry. */
-function parentOf(document: unknown, pointer: string) {
+function parentOf(document: unknown, pointer: string, editing = false) {
   const tokens = pointerTokens(pointer);
   if (!tokens || tokens.length === 0) return undefined;
   let owner = document;
   for (const token of tokens.slice(0, -1)) {
     if (!isPlainContainer(owner) || !hasOwnEntry(owner, token)) return undefined;
-    owner = readOwn(owner, token);
+    const child = readOwn(owner, token);
+    if (editing && isPlainContainer(child)) {
+      const copy = Array.isArray(child) ? child.slice() : detachRecord(child);
+      if (Array.isArray(owner)) owner[Number(token)] = copy;
+      else writeOwn(owner, token, copy);
+      owner = copy;
+    } else owner = child;
   }
   const key = tokens[tokens.length - 1];
   return isPlainContainer(owner) && hasOwnEntry(owner, key) ? { owner, key } : undefined;
@@ -98,7 +112,7 @@ export function hasEntryAt(document: unknown, pointer: string): boolean {
  * because that would shift every later index.
  */
 export function removeEntryAt(document: unknown, pointer: string): { value: unknown } | undefined {
-  const slot = parentOf(document, pointer);
+  const slot = parentOf(document, pointer, true);
   if (!slot || Array.isArray(slot.owner)) return undefined;
   const value = slot.owner[slot.key];
   delete slot.owner[slot.key];
