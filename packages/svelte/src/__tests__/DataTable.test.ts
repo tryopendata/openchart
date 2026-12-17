@@ -1,8 +1,8 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { fromStore, writable } from 'svelte/store';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DARK_MODE_KEY } from '../context';
 import DataTable from '../DataTable.svelte';
 
@@ -142,46 +142,67 @@ describe('<DataTable /> controlled sort', () => {
 it.each([
   'prop',
   'provider',
-] as const)('updates DataTable appearance in place from %s', async (source) => {
-  const mounts = vi.spyOn(vanilla, 'createTable');
+] as const)('restyles from %s dark mode in place, keeping a pending search and its focus', async (source) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const mode = writable<'off' | 'force'>('off');
   const initialDarkMode: 'off' = 'off';
   const reactiveMode = fromStore(mode);
+  const searches: string[] = [];
   const view = render(DataTable, {
-    props: { spec: tableSpec, ...(source === 'prop' ? { darkMode: initialDarkMode } : {}) },
+    props: {
+      spec: { ...tableSpec, search: true },
+      onsearchchange: (query: string) => searches.push(query),
+      ...(source === 'prop' ? { darkMode: initialDarkMode } : {}),
+    },
     context: new Map([[DARK_MODE_KEY, () => reactiveMode.current]]),
   });
-  try {
-    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
-    const instance = mounts.mock.results[0].value;
-    const setTheme = vi.spyOn(instance, 'setTheme');
-    if (source === 'prop') await view.rerender({ darkMode: 'force' });
-    else mode.set('force');
-    await waitFor(() =>
-      expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' }),
-    );
-    expect(mounts).toHaveBeenCalledTimes(1);
-    expect(view.container.querySelector('.oc-dark')).not.toBeNull();
-  } finally {
+  onTestFinished(() => {
     view.unmount();
-    mounts.mockRestore();
-  }
+    vi.useRealTimers();
+  });
+  const searchInput = () =>
+    view.container.querySelector<HTMLInputElement>('.oc-table-search input')!;
+  const names = () =>
+    [...view.container.querySelectorAll('tbody tr')].map(
+      (row) => row.querySelector('td')?.textContent,
+    );
+  expect(view.container.querySelector('.oc-dark')).toBeNull();
+  searchInput().focus();
+  searchInput().value = 'Bo';
+  searchInput().setSelectionRange(2, 2);
+  searchInput().dispatchEvent(new Event('input', { bubbles: true }));
+
+  if (source === 'prop') await view.rerender({ darkMode: 'force' });
+  else flushSync(() => mode.set('force'));
+
+  expect(view.container.querySelector('.oc-dark')).not.toBeNull();
+  expect(document.activeElement).toBe(searchInput());
+  expect(searchInput().value).toBe('Bo');
+  expect(names()).toEqual(['Alice', 'Bob', 'Charlie']);
+  expect(searches).toEqual([]);
+
+  vi.advanceTimersByTime(200);
+
+  expect(names()).toEqual(['Bob']);
+  expect(searches).toEqual(['Bo']);
+  expect(document.activeElement).toBe(searchInput());
+  expect(view.container.querySelector('.oc-dark')).not.toBeNull();
 });
 
-it('does not redraw for an equivalent theme object', async () => {
-  const mounts = vi.spyOn(vanilla, 'createTable');
+it('leaves the rendered table alone for an equal theme and repaints it for a changed one', async () => {
   const view = render(DataTable, {
-    props: { spec: tableSpec, theme: { fonts: { family: 'Inter' } } },
+    props: { spec: tableSpec, theme: { colors: { background: '#ffffff' } } },
   });
-  try {
-    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
-    const instance = mounts.mock.results[0].value;
-    const setTheme = vi.spyOn(instance, 'setTheme');
-    await view.rerender({ theme: { fonts: { family: 'Inter' } } });
-    expect(setTheme).not.toHaveBeenCalled();
-    expect(mounts).toHaveBeenCalledTimes(1);
-  } finally {
-    view.unmount();
-    mounts.mockRestore();
-  }
+  onTestFinished(() => view.unmount());
+  const wrapper = () => view.container.querySelector<HTMLElement>('.oc-table-wrapper');
+  await waitFor(() => expect(wrapper()).not.toBeNull());
+  const before = wrapper();
+  expect(before?.style.background).toBe('#ffffff');
+
+  await view.rerender({ theme: { colors: { background: '#ffffff' } } });
+  expect(wrapper()).toBe(before);
+
+  await view.rerender({ theme: { colors: { background: '#fafafa' } } });
+  expect(wrapper()?.style.background).toBe('#fafafa');
+  expect(view.container.textContent).toContain('People Table');
 });

@@ -248,15 +248,29 @@ describe('interaction mode and listener parity', () => {
     await flushPromises();
     const host = wrapper.element as HTMLElement;
     const svg = host.querySelector('svg');
-    host.dispatchEvent(new FocusEvent('focus'));
-    expect(before).toHaveBeenCalledTimes(1);
-    expect(before.mock.calls[0][0].datum).toEqual(spec.data[0]);
+    const focus = new FocusEvent('focus');
+    host.dispatchEvent(focus);
+    expect(before).toHaveBeenCalledExactlyOnceWith({
+      datum: { name: 'A', value: 3 },
+      series: 'A',
+      key: '|A',
+      description: 'A: 3',
+      element: host.querySelector('[data-key="|A"]'),
+      event: focus,
+    });
     await wrapper.setProps({ onMarkFocus: after });
-    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowRight' });
+    host.dispatchEvent(arrow);
     expect(host.querySelector('svg')).toBe(svg);
     expect(before).toHaveBeenCalledTimes(1);
-    expect(after).toHaveBeenCalledTimes(1);
-    expect(after.mock.calls[0][0].datum).toEqual(spec.data[1]);
+    expect(after).toHaveBeenCalledExactlyOnceWith({
+      datum: { name: 'B', value: 5 },
+      series: 'B',
+      key: '|B',
+      description: 'B: 5',
+      element: host.querySelector('[data-key="|B"]'),
+      event: arrow,
+    });
     wrapper.unmount();
   });
 

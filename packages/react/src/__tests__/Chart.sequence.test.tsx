@@ -1,15 +1,19 @@
-/** Exercise real sequence lifetimes through the React component and hook. */
+/**
+ * Chart sequences through the React wrappers: real player lifetimes in the Chart component and
+ * useChart hook, restyles that keep the active step, and diagnostics routed through Visualization.
+ */
 import type { ChartSpec, SequenceDiagnostic } from '@opendata-ai/openchart-core';
 import {
   type ChartSequenceController,
   chartSequence,
 } from '@opendata-ai/openchart-vanilla/sequence';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { createRef, StrictMode, useEffect, useImperativeHandle, useState } from 'react';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import { Chart, type ChartHandle } from '../Chart';
 import { type UseChartOptions, type UseChartReturn, useChart } from '../hooks';
+import { Visualization } from '../Visualization';
 
 type Props = {
   highlight?: string[];
@@ -270,6 +274,68 @@ it('publishes the layout once per change when a render creates an equivalent inl
   try {
     view.getByText('Inspect').click();
     expect(view.container.textContent).toContain('April low');
+  } finally {
+    view.unmount();
+  }
+});
+
+it('keeps the selected zoom through a restyle and removes a binding on its own', async () => {
+  const spec = rates();
+  const binding = chartSequence({ ...sequence(), start: 'manual' });
+  const props = { spec, sequence: binding, autoResize: false };
+  const ref = createRef<ChartHandle>();
+  const view = render(
+    <StrictMode>
+      <Chart ref={ref} {...props} />
+    </StrictMode>,
+  );
+  const host = view.container;
+  const getChart = () => ref.current!.instance!;
+  const change = async (remove = false) =>
+    view.rerender(
+      <StrictMode>
+        <Chart ref={ref} {...props} darkMode="force" sequence={remove ? undefined : binding} />
+      </StrictMode>,
+    );
+  await waitFor(() => expect(host.querySelector('svg')).not.toBeNull());
+  const series = () =>
+    Array.from(host.querySelectorAll('.oc-mark-line'), (el) => el.getAttribute('data-key'));
+  try {
+    const player = getChart().sequence!;
+    expect(player.goTo('zoom').ok).toBe(true);
+    expect(series()).toEqual(['North']);
+    await change();
+    expect(getChart().layout.theme.isDark).toBe(true);
+    expect(series()).toEqual(['North']);
+    expect(host.textContent).toContain('April low');
+    await change(true);
+    expect(series()).toEqual(['South', 'North', 'West']);
+    expect(getChart().sequence).toBeNull();
+    expect(player.seek(500).ok).toBe(false);
+  } finally {
+    view.unmount();
+  }
+});
+
+it('reports the original path of a rejected sequence and mounts the base chart', async () => {
+  const broken = sequence();
+  broken.steps[2].atMs = 5500;
+  const errors: SequenceDiagnostic[] = [];
+  const props = {
+    spec: rates(),
+    sequence: chartSequence(broken),
+    onSequenceDiagnostic: (d: SequenceDiagnostic) => errors.push(d),
+  };
+  const view = render(<Visualization {...props} />);
+  const host = view.container;
+  try {
+    await waitFor(() => expect(host.querySelector('svg')).not.toBeNull());
+    expect(errors).toContainEqual(
+      expect.objectContaining({ stepId: 'zoom', path: 'steps[2].atMs' }),
+    );
+    expect(
+      Array.from(host.querySelectorAll('.oc-mark-line'), (el) => el.getAttribute('data-key')),
+    ).toEqual(['South', 'North', 'West']);
   } finally {
     view.unmount();
   }

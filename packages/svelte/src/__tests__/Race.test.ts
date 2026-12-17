@@ -1,7 +1,6 @@
 import type { RaceFrame, RaceSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { installFrameClock } from '../../../vanilla/src/__test-fixtures__/graph-frame-clock';
 import { createFakeObserver } from '../../../vanilla/src/__test-fixtures__/visibility';
 import { setObserverFactory } from '../../../vanilla/src/visibility';
@@ -93,58 +92,47 @@ it('preserves the speed set before playback starts after a theme change', async 
 });
 
 it('updates on in-place spec edits and reuses the chart for equal snapshots', async () => {
-  const { component, getByRole } = render(RaceSpecHarness, { props: { initialSpec: spec } });
+  const { component, container, getByRole } = render(RaceSpecHarness, {
+    props: { initialSpec: spec },
+  });
   const instance = component.getInstance();
   if (!instance) throw new Error('Race did not mount');
-  const update = vi.spyOn(instance, 'update');
+  const bar = () => container.querySelector('.oc-race-rows rect');
+  instance.seek(1.25);
+  expect(bar()?.getAttribute('rx')).toBe('0');
 
-  const roundedMark = { type: 'bar', cornerRadius: 8 };
   await fireEvent.click(getByRole('button', { name: 'Round bars' }));
-  expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mark: roundedMark }));
+  expect(bar()?.getAttribute('rx')).toBe('8');
+  expect(instance.getState()).toMatchObject({ t: 1.25, playing: false });
 
   const chart = getByRole('img');
+  const play = getByRole('button', { name: 'Play' });
+  play.focus();
   await fireEvent.click(getByRole('button', { name: 'Render an equal spec' }));
-  expect(update).toHaveBeenCalledTimes(1);
   expect(getByRole('img')).toBe(chart);
+  expect(getByRole('button', { name: 'Play' })).toBe(play);
+  expect(play).toHaveFocus();
+  expect(bar()?.getAttribute('rx')).toBe('8');
 });
 
 it('moves the initial period subscription to the new instance on remount', async () => {
-  const subscriptions: Array<{
-    instance: vanilla.RaceInstance;
-    events: string[];
-    removed: number;
-  }> = [];
-  const createRace = vanilla.createRace;
-  const mountSpy = vi.spyOn(vanilla, 'createRace').mockImplementation((...args) => {
-    const instance = createRace(...args);
-    const record: (typeof subscriptions)[number] = { instance, events: [], removed: 0 };
-    subscriptions.push(record);
-    const listen = instance.on;
-    vi.spyOn(instance, 'on').mockImplementation((event, callback) => {
-      record.events.push(event);
-      const unsubscribe = listen(event, callback);
-      return () => {
-        record.removed++;
-        unsubscribe();
-      };
-    });
-    return instance;
-  });
-  try {
-    const onPeriod = (_period: RaceFrame['period']) => {};
-    const { component, rerender } = render(Race, { props: { spec, onperiod: onPeriod } });
-    expect(component.getInstance()).toBe(subscriptions[0]?.instance);
+  const periods: RaceFrame['period'][] = [];
+  const onperiod = (period: RaceFrame['period']) => periods.push(period);
+  const { component, container, rerender } = render(Race, { props: { spec, onperiod } });
+  const previous = component.getInstance();
+  if (!previous) throw new Error('Race did not mount');
+  previous.seek(1);
+  const period2021 = { index: 1, value: 2021, label: '2021' };
+  expect(periods).toEqual([period2021]);
 
-    await rerender({ watermark: false });
+  await rerender({ watermark: false });
 
-    expect(component.getInstance()).toBe(subscriptions[1]?.instance);
-    expect(subscriptions.map(({ events, removed }) => ({ events, removed }))).toEqual([
-      { events: ['period'], removed: 1 },
-      { events: ['period'], removed: 0 },
-    ]);
-  } finally {
-    mountSpy.mockRestore();
-  }
+  const current = component.getInstance();
+  expect(current).not.toBe(previous);
+  expect(container.querySelectorAll('svg[role="group"]')).toHaveLength(1);
+  current?.seek(2);
+  previous.seek(0);
+  expect(periods).toEqual([period2021, { index: 2, value: 2022, label: '2022' }]);
 });
 
 it('mounts a playable race and forwards the wrapper props', () => {

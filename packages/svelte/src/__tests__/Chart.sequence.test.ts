@@ -1,12 +1,19 @@
-/** Exercise real sequence lifetimes through the Svelte component and action. */
+/**
+ * Chart sequences through the Svelte wrappers: real player lifetimes in the Chart component and
+ * chart action, restyles and deep state edits that keep the active step, and diagnostics routed
+ * through Visualization.
+ */
 import type { ChartSpec, SequenceDiagnostic } from '@opendata-ai/openchart-core';
+import type { ChartInstance } from '@opendata-ai/openchart-vanilla';
 import { chartSequence } from '@opendata-ai/openchart-vanilla/sequence';
-import { render } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import Chart from '../Chart.svelte';
 import type { UseChartOptions } from '../composables/useChart.svelte.js';
+import Visualization from '../Visualization.svelte';
+import Harness from './SequenceBindingHarness.svelte';
 import SequenceHook from './SequenceHook.svelte';
 
 type Props = {
@@ -154,5 +161,98 @@ it('updates a subscribed clock when only its controller changes', async () => {
     expect(host.querySelector('output')?.textContent).toBe('3200');
   } finally {
     unmount();
+  }
+});
+
+it('keeps the selected zoom through a restyle and removes a binding on its own', async () => {
+  const spec = rates();
+  const binding = chartSequence({ ...sequence(), start: 'manual' });
+  const props = { spec, sequence: binding, autoResize: false };
+  const view = render(Chart, { props });
+  const host = view.container;
+  const getChart = () =>
+    (view.component as unknown as { getInstance(): ChartInstance }).getInstance();
+  const change = async (remove = false) =>
+    view.rerender({ ...props, darkMode: 'force', sequence: remove ? undefined : binding });
+  await waitFor(() => expect(host.querySelector('svg')).not.toBeNull());
+  const series = () =>
+    Array.from(host.querySelectorAll('.oc-mark-line'), (el) => el.getAttribute('data-key'));
+  try {
+    const player = getChart().sequence!;
+    expect(player.goTo('zoom').ok).toBe(true);
+    expect(series()).toEqual(['North']);
+    await change();
+    expect(getChart().layout.theme.isDark).toBe(true);
+    expect(series()).toEqual(['North']);
+    expect(host.textContent).toContain('April low');
+    await change(true);
+    expect(series()).toEqual(['South', 'North', 'West']);
+    expect(getChart().sequence).toBeNull();
+    expect(player.seek(500).ok).toBe(false);
+  } finally {
+    view.unmount();
+  }
+});
+
+it('keeps the zoom when deep state is reassigned with the same binding and a new theme', async () => {
+  const view = render(Harness, {
+    props: { spec: rates(), initial: chartSequence({ ...sequence(), start: 'manual' }) },
+  });
+  try {
+    await waitFor(() => expect(view.container.querySelector('svg')).not.toBeNull());
+    await fireEvent.click(view.getByText('Zoom'));
+    expect(view.container.textContent).toContain('April low');
+    await fireEvent.click(view.getByText('Restyle'));
+    expect(
+      Array.from(view.container.querySelectorAll('.oc-mark-line'), (el) =>
+        el.getAttribute('data-key'),
+      ),
+    ).toEqual(['North']);
+    expect(view.container.textContent).toContain('April low');
+  } finally {
+    view.unmount();
+  }
+});
+
+it('retains a stable controlled highlight through recreation and binding removal', async () => {
+  const view = render(Harness, {
+    props: { spec: rates(), initial: chartSequence({ ...sequence(), start: 'manual' }) },
+  });
+  try {
+    const order = () =>
+      Array.from(view.container.querySelectorAll('.oc-mark-line'), (el) =>
+        el.getAttribute('data-key'),
+      );
+    await waitFor(() => expect(order()).toEqual(['South', 'West', 'North']));
+    await fireEvent.click(view.getByText('Recreate'));
+    expect(order()).toEqual(['South', 'West', 'North']);
+    await fireEvent.click(view.getByText('Remove'));
+    expect(order()).toEqual(['South', 'West', 'North']);
+  } finally {
+    view.unmount();
+  }
+});
+
+it('reports the original path of a rejected sequence and mounts the base chart', async () => {
+  const broken = sequence();
+  broken.steps[2].atMs = 5500;
+  const errors: SequenceDiagnostic[] = [];
+  const props = {
+    spec: rates(),
+    sequence: chartSequence(broken),
+    onSequenceDiagnostic: (d: SequenceDiagnostic) => errors.push(d),
+  };
+  const view = render(Visualization, { props });
+  const host = view.container;
+  try {
+    await waitFor(() => expect(host.querySelector('svg')).not.toBeNull());
+    expect(errors).toContainEqual(
+      expect.objectContaining({ stepId: 'zoom', path: 'steps[2].atMs' }),
+    );
+    expect(
+      Array.from(host.querySelectorAll('.oc-mark-line'), (el) => el.getAttribute('data-key')),
+    ).toEqual(['South', 'North', 'West']);
+  } finally {
+    view.unmount();
   }
 });

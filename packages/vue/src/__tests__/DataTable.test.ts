@@ -1,8 +1,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
 import { VizDarkModeKey } from '../context';
 import { DataTable } from '../DataTable';
 
@@ -136,29 +135,49 @@ describe('DataTable', () => {
 it.each([
   'prop',
   'provider',
-] as const)('updates DataTable appearance in place from %s', async (source) => {
-  const mounts = vi.spyOn(vanilla, 'createTable');
+] as const)('restyles from %s dark mode in place, keeping a pending search and its focus', async (source) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const mode = ref<'off' | 'force'>('off');
   const initialDarkMode: 'off' = 'off';
   const view = mount(DataTable, {
-    props: { spec: tableSpec, ...(source === 'prop' ? { darkMode: initialDarkMode } : {}) },
+    attachTo: document.body,
+    props: {
+      spec: { ...tableSpec, search: true },
+      ...(source === 'prop' ? { darkMode: initialDarkMode } : {}),
+    },
     global: { provide: { [VizDarkModeKey]: mode } },
   });
-  try {
-    await flushPromises();
-    expect(mounts).toHaveBeenCalledTimes(1);
-    const instance = mounts.mock.results[0].value;
-    const setTheme = vi.spyOn(instance, 'setTheme');
-    if (source === 'prop') await view.setProps({ darkMode: 'force' });
-    else mode.value = 'force';
-    await flushPromises();
-    expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' });
-    expect(mounts).toHaveBeenCalledTimes(1);
-    expect(view.element.classList.contains('oc-dark')).toBe(true);
-  } finally {
+  onTestFinished(() => {
     view.unmount();
-    mounts.mockRestore();
-  }
+    vi.useRealTimers();
+  });
+  const searchInput = () => view.element.querySelector<HTMLInputElement>('.oc-table-search input')!;
+  const names = () =>
+    [...view.element.querySelectorAll('tbody tr')].map(
+      (row) => row.querySelector('td')?.textContent,
+    );
+  expect(view.element.classList.contains('oc-dark')).toBe(false);
+  searchInput().focus();
+  searchInput().value = 'Bo';
+  searchInput().setSelectionRange(2, 2);
+  searchInput().dispatchEvent(new Event('input', { bubbles: true }));
+
+  if (source === 'prop') await view.setProps({ darkMode: 'force' });
+  else mode.value = 'force';
+  await nextTick();
+
+  expect(view.element.classList.contains('oc-dark')).toBe(true);
+  expect(document.activeElement).toBe(searchInput());
+  expect(searchInput().value).toBe('Bo');
+  expect(names()).toEqual(['Alice', 'Bob', 'Charlie']);
+  expect(view.emitted('update:search')).toBeUndefined();
+
+  vi.advanceTimersByTime(200);
+
+  expect(names()).toEqual(['Bob']);
+  expect(view.emitted('update:search')).toEqual([['Bo']]);
+  expect(document.activeElement).toBe(searchInput());
+  expect(view.element.classList.contains('oc-dark')).toBe(true);
 });
 
 it('leaves the rendered table alone for an equal theme and repaints it for a changed one', async () => {

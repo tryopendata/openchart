@@ -1,7 +1,6 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
-import { cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DataTable } from '../DataTable';
 import { VizThemeProvider } from '../ThemeContext';
 
@@ -141,31 +140,55 @@ describe('<DataTable /> controlled sort', () => {
 it.each([
   'prop',
   'provider',
-] as const)('updates DataTable appearance in place from %s', async (source) => {
-  const mounts = vi.spyOn(vanilla, 'createTable');
-  try {
-    const component = (mode: 'off' | 'force') =>
-      source === 'prop' ? (
-        <DataTable spec={tableSpec} darkMode={mode} />
-      ) : (
-        <VizThemeProvider theme={undefined} darkMode={mode}>
-          <DataTable spec={tableSpec} />
-        </VizThemeProvider>
-      );
-    const view = render(component('off'));
-    await waitFor(() => expect(mounts).toHaveBeenCalledTimes(1));
-    const instance = mounts.mock.results[0].value;
-    const setTheme = vi.spyOn(instance, 'setTheme');
-    view.rerender(component('force'));
-    await waitFor(() =>
-      expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' }),
+] as const)('restyles from %s dark mode in place, keeping a pending search and its focus', (source) => {
+  vi.useFakeTimers();
+  onTestFinished(() => vi.useRealTimers());
+  const searches: string[] = [];
+  const spec: TableSpec = { ...tableSpec, search: true };
+  const component = (mode: 'off' | 'force') => {
+    const table = (
+      <DataTable
+        spec={spec}
+        darkMode={source === 'prop' ? mode : undefined}
+        onSearchChange={(query) => searches.push(query)}
+      />
     );
-    expect(mounts).toHaveBeenCalledTimes(1);
-    expect(view.container.querySelector('.oc-dark')).not.toBeNull();
-    view.unmount();
-  } finally {
-    mounts.mockRestore();
-  }
+    return source === 'prop' ? (
+      table
+    ) : (
+      <VizThemeProvider theme={undefined} darkMode={mode}>
+        {table}
+      </VizThemeProvider>
+    );
+  };
+  const view = render(component('off'));
+  const searchInput = () =>
+    view.container.querySelector<HTMLInputElement>('.oc-table-search input')!;
+  const names = () =>
+    [...view.container.querySelectorAll('tbody tr')].map(
+      (row) => row.querySelector('td')?.textContent,
+    );
+  expect(view.container.querySelector('.oc-dark')).toBeNull();
+  searchInput().focus();
+  searchInput().value = 'Bo';
+  searchInput().setSelectionRange(2, 2);
+  fireEvent.input(searchInput());
+
+  view.rerender(component('force'));
+
+  expect(view.container.querySelector('.oc-dark')).not.toBeNull();
+  expect(document.activeElement).toBe(searchInput());
+  expect(searchInput().value).toBe('Bo');
+  expect(names()).toEqual(['Alice', 'Bob', 'Charlie']);
+  expect(searches).toEqual([]);
+
+  vi.advanceTimersByTime(200);
+
+  expect(names()).toEqual(['Bob']);
+  expect(searches).toEqual(['Bo']);
+  expect(document.activeElement).toBe(searchInput());
+  expect(view.container.querySelector('.oc-dark')).not.toBeNull();
+  view.unmount();
 });
 
 it('leaves the rendered table alone for an equal theme and repaints it for a changed one', async () => {
