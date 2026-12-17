@@ -104,13 +104,22 @@ describe('interaction mode', () => {
     });
 
     it('chrome and legend are not draggable', () => {
-      const { chart } = mount(fullEditSpec, { interaction: 'read', onEdit: vi.fn() });
-      for (const el of container.querySelectorAll('.oc-chrome text[data-chrome-key]')) {
-        expect((el as HTMLElement).style.cursor).not.toBe('grab');
-      }
-      const legend = container.querySelector('.oc-legend') as SVGGElement | null;
-      if (legend) expect(legend.style.cursor).not.toBe('grab');
-      chart.destroy();
+      // endpointLabels: false brings back the legend the cursor check needs.
+      const spec = { ...fullEditSpec, endpointLabels: false };
+      const cursors = () => ({
+        chrome: [...container.querySelectorAll('.oc-chrome text[data-chrome-key]')].map(
+          (el) => (el as SVGElement).style.cursor,
+        ),
+        legend: (container.querySelector('.oc-legend') as SVGGElement | null)?.style.cursor,
+      });
+      const read = mount(spec, { interaction: 'read', onEdit: vi.fn() });
+      expect(cursors()).toEqual({ chrome: ['', '', ''], legend: '' });
+      read.chart.destroy();
+
+      // The same spec and handler in edit mode make them draggable.
+      const edit = mount(spec, { interaction: 'edit', onEdit: vi.fn() });
+      expect(cursors()).toEqual({ chrome: ['grab', 'grab', 'grab'], legend: 'grab' });
+      edit.chart.destroy();
     });
   });
 
@@ -151,7 +160,10 @@ describe('interaction mode', () => {
       const onSelect = vi.fn();
       const { chart, svg } = mount(fullEditSpec, { interaction: 'select', onSelect });
       key(svg, 'Tab');
-      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect.mock.calls).toEqual([
+        [{ type: 'chrome', key: 'title', path: '/chrome/title' }],
+      ]);
+      expect(chart.getSelectedElement()).toEqual(onSelect.mock.calls[0][0]);
       chart.destroy();
     });
   });
@@ -167,8 +179,17 @@ describe('interaction mode', () => {
       key(svg, 'ArrowRight');
       expect(container.querySelector('.oc-mark-focused')).toBeNull();
       key(svg, 'Escape');
-      expect(transactions).toHaveLength(1);
-      expect(transactions[0].ops.some((op) => op.path.endsWith('/offset'))).toBe(true);
+      // One nudge, 1px right of the authored dx 10, flushed by Escape.
+      const peak = { type: 'text', text: 'Peak' };
+      expect(transactions).toStrictEqual([
+        {
+          ops: [
+            { op: 'set', path: '/annotations/0/anchor', value: 'right', expect: peak },
+            { op: 'set', path: '/annotations/0/offset', value: { dx: 11, dy: 8 }, expect: peak },
+            { op: 'set', path: '/annotations/0/responsive', value: false, expect: peak },
+          ],
+        },
+      ]);
       chart.destroy();
     });
 
@@ -176,7 +197,9 @@ describe('interaction mode', () => {
       const onEdit = vi.fn();
       const { chart, annotation } = mount(textAnnotatedSpec, { onEdit });
       simulateDrag(annotation());
-      expect(onEdit).toHaveBeenCalledTimes(1);
+      expect(
+        onEdit.mock.calls.map(([tx]) => tx.ops.map((op: { path: string }) => op.path)),
+      ).toEqual([['/annotations/0/anchor', '/annotations/0/offset', '/annotations/0/responsive']]);
       chart.destroy();
     });
 

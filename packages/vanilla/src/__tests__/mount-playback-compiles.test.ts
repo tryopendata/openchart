@@ -80,10 +80,25 @@ describe('playback compiles', () => {
   it('compiles nothing for a legend toggle or a re-render at the same size', () => {
     const { container, chart } = mount();
     compiles.mockClear();
-    const south = () => container.querySelector('[data-legend-label="South"]');
-    south()?.dispatchEvent(createMouseEvent('click', 10, 10));
-    south()?.dispatchEvent(createMouseEvent('click', 10, 10));
+    const south = () => {
+      const entry = container.querySelector('[data-legend-label="South"]');
+      if (!entry) throw new Error('no South legend entry');
+      return entry;
+    };
+    const cydonia = () => container.querySelector<SVGElement>('[data-key="Cydonia"]');
+    const renders = () => Number(container.dataset.ocRenderGen);
+    const before = renders();
+
+    // Each toggle re-renders with the series hidden, then shown again.
+    south().dispatchEvent(createMouseEvent('click', 10, 10));
+    expect(south().getAttribute('aria-label')).toBe('South: hidden');
+    expect(cydonia()?.style.display).toBe('none');
+    south().dispatchEvent(createMouseEvent('click', 10, 10));
+    expect(south().getAttribute('aria-label')).toBe('South: visible');
+    expect(cydonia()?.style.display).toBe('');
     chart.resize();
+
+    expect(renders()).toBeGreaterThanOrEqual(before + 3);
     expect(compiles).not.toHaveBeenCalled();
   });
 
@@ -92,9 +107,14 @@ describe('playback compiles', () => {
     compiles.mockClear();
     setWidth(420);
     chart.resize();
-    const heights = compiles.mock.calls.map(([, options]) => options.height);
-    expect(heights.length).toBeGreaterThan(0);
+    expect(chart.layout.dimensions.width).toBe(420);
+    const calls = compiles.mock.calls.map(([, options]) => options);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((options) => options.width === 420)).toBe(true);
+    const heights = calls.map((options) => options.height);
     expect(new Set(heights).size).toBe(heights.length);
+    // The drawn layout is one of the compiled fits.
+    expect(heights).toContain(chart.layout.dimensions.height);
   });
 
   it('recompiles once webfonts finish loading', async () => {
@@ -110,11 +130,19 @@ describe('playback compiles', () => {
     const host = createContainer(640, 480);
     const { container } = mount({ container: host, setWidth: () => {} });
     expect(container.dataset.ocFontsState).toBe('pending');
+    const mountSize = compiles.mock.calls.at(-1)?.[1];
     compiles.mockClear();
     fontsReady();
     await ready;
     await Promise.resolve();
     expect(container.dataset.ocFontsState).toBe('ready');
-    expect(compiles).toHaveBeenCalled();
+    // Exactly one: the cached playbacks were measured with fallback fonts, and the
+    // fixed size leaves the auto-height fit nothing else to try.
+    expect(compiles).toHaveBeenCalledTimes(1);
+    expect(compiles.mock.calls[0][1]).toMatchObject({
+      width: mountSize?.width,
+      height: mountSize?.height,
+    });
+    expect(mountSize?.width).toBe(640);
   });
 });
