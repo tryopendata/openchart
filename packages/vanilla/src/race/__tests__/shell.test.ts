@@ -305,9 +305,11 @@ describe('race shell', () => {
     const { root, svg } = createRaceShell(document.createElement('div'), barLayout(theme), 'theme');
 
     expect(root.classList.contains('oc-dark')).toBe(dark);
-    expect(root.style.getPropertyValue('--oc-font-family')).toBe('Georgia');
-    expect(svg.style.getPropertyValue('--oc-font-family')).toBe('Georgia');
-    expect(svg.style.getPropertyValue('--oc-title-size')).toBe('30px');
+    // Live roots write the effective private scope; public publisher inputs stay untouched.
+    expect(root.style.getPropertyValue('--_oc-font-family')).toBe('Georgia');
+    expect(svg.style.getPropertyValue('--_oc-font-family')).toBe('Georgia');
+    expect(svg.style.getPropertyValue('--_oc-title-size')).toBe('30px');
+    expect(svg.style.getPropertyValue('--oc-font-family')).toBe('');
   });
 
   it('uses an SVG group for a line mark', () => {

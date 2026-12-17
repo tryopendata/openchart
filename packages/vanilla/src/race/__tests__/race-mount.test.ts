@@ -801,13 +801,13 @@ describe('createRace', () => {
     expect(svg().getAttribute('viewBox')).toBe('0 0 360 376');
   });
 
-  it('checks the host font and relayouts once when the pending font loads', async () => {
-    host.style.fontFamily = 'Georgia, serif';
+  it('checks the publisher font and relayouts once when the pending font loads', async () => {
+    host.style.setProperty('--oc-font-family', 'Georgia, serif');
     const fonts = stubFonts();
     const chart = mount();
     chart.seek(1.5);
     const before = svg();
-    expect(before.style.getPropertyValue('--oc-font-family')).toBe('Georgia, serif');
+    expect(before.style.getPropertyValue('--_oc-font-family')).toBe('Georgia, serif');
     const observer = new MutationObserver(() => {});
     observer.observe(host, { childList: true });
     onTestFinished(() => observer.disconnect());
