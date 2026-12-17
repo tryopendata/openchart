@@ -144,6 +144,9 @@ it.each([
   'provider',
 ] as const)('restyles from %s dark mode in place, keeping a pending search and its focus', async (source) => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const mode = writable<'off' | 'force'>('off');
   const initialDarkMode: 'off' = 'off';
   const reactiveMode = fromStore(mode);
@@ -156,10 +159,7 @@ it.each([
     },
     context: new Map([[DARK_MODE_KEY, () => reactiveMode.current]]),
   });
-  onTestFinished(() => {
-    view.unmount();
-    vi.useRealTimers();
-  });
+  onTestFinished(() => view.unmount());
   const searchInput = () =>
     view.container.querySelector<HTMLInputElement>('.oc-table-search input')!;
   const names = () =>

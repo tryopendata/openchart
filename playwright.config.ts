@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { ladleServer } from './scripts/ladle-server.mjs';
 
 /**
  * Playwright config for e2e tests: visual regression + layout invariants.
@@ -12,28 +13,7 @@ import { defineConfig, devices } from '@playwright/test';
  * can run the suite at once. Only the default port reuses a running server.
  */
 
-const DEFAULT_LADLE_PORT = 61000;
-
-/**
- * Reads the Ladle port from OPENCHART_TEST_PORT, defaulting to 61000 when the
- * variable is unset.
- *
- * @throws {Error} When the variable is set to anything but an integer from
- * 1024 to 65535, including an empty value.
- */
-function ladlePort(raw: string | undefined): number {
-  if (raw === undefined) return DEFAULT_LADLE_PORT;
-  const port = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-  if (!(port >= 1024 && port <= 65535)) {
-    throw new Error(
-      `OPENCHART_TEST_PORT must be an integer from 1024 to 65535, got ${JSON.stringify(raw)}`,
-    );
-  }
-  return port;
-}
-
-const port = ladlePort(process.env.OPENCHART_TEST_PORT);
-const ladleUrl = `http://localhost:${port}`;
+const server = ladleServer(process.env);
 
 export default defineConfig({
   // Run serially so the Ladle dev server and chart rendering are deterministic.
@@ -43,7 +23,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: ladleUrl,
+    baseURL: server.url,
     viewport: { width: 1280, height: 900 },
     // Force a consistent device scale so baselines compare cleanly across machines.
     deviceScaleFactor: 1,
@@ -191,12 +171,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // Ladle dev server, on the same port as baseURL above.
-    command: `cd examples && BROWSER=none bunx ladle serve --port ${port}`,
-    url: ladleUrl,
-    // A server already on a custom port may belong to another checkout, so
-    // only the default port is reused, and never on CI.
-    reuseExistingServer: !process.env.CI && port === DEFAULT_LADLE_PORT,
+    ...server,
     timeout: 120_000,
     stdout: 'ignore',
     stderr: 'pipe',

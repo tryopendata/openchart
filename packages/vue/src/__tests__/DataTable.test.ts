@@ -137,6 +137,9 @@ it.each([
   'provider',
 ] as const)('restyles from %s dark mode in place, keeping a pending search and its focus', async (source) => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const mode = ref<'off' | 'force'>('off');
   const initialDarkMode: 'off' = 'off';
   const view = mount(DataTable, {
@@ -147,10 +150,7 @@ it.each([
     },
     global: { provide: { [VizDarkModeKey]: mode } },
   });
-  onTestFinished(() => {
-    view.unmount();
-    vi.useRealTimers();
-  });
+  onTestFinished(() => view.unmount());
   const searchInput = () => view.get<HTMLInputElement>('.oc-table-search input').element;
   const names = () =>
     [...view.element.querySelectorAll('tbody tr')].map(

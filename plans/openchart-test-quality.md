@@ -179,4 +179,6 @@ Phase 1 gate on 7066cc95. Build, lint, typecheck, boundaries, generated assets, 
 
 CI site shards passed 1,254 browser cases with 50 platform exclusions and no flaky cases. Combined the four Playwright reports and ran the repository's timing writer. Under the new assignment all 1,304 cases are listed exactly once with timing data for every project and file. The measured work per shard is 406.9 to 407.4 seconds. Run the anchor fix separately before tagging.
 
+Phase 1 review accepted both findings. The port rules had manual CLI checks only. The config now takes the Ladle command, URL and reuse policy from scripts/ladle-server.mjs. Tests cover local and CI defaults, isolated ports, both boundaries and malformed values. All 13 failed under at least one of ten deliberate changes and passed alone. A real run on 61126 passed, with the same project and title list. The review also found Svelte restored timers too late if mounting failed. Vue had the same gap. In both adapters, a simulated setup failure broke the following case on the old code. With restoration registered immediately after the clock starts, only the injected failure remains. All 35 adapter table cases pass without the injection.
+
 ## Follow-ups
