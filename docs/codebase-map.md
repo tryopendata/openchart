@@ -26,7 +26,7 @@
 | Map coverage in alt text | `packages/engine/src/geo/compile-geo-map.ts` → `describeGeoMap` distinguishes distinct projected regions from those with color data across views. Tested in `geo/__tests__/alt-text-count.test.ts`. |
 | Table total labels | Live `renderTfoot` in `packages/vanilla/src/table-renderer.ts` and static `drawTotal` in `table-svg-renderer.ts` share `totalLabelPlacement` in `table-presentation.ts`. Mobile column filtering for exports runs in `static-table.ts` before label placement. |
 | Map composition and accessible legend scale intervals | `packages/engine/src/geo/layout.ts` (pure measured gutters/fallback; small-frame ladder: `planGeoMapFrame` drops the band legend (`MAP_LEGEND_DROPPED`) before `fitGeoMapChrome` steps chrome full → compact → hidden (`MAP_CHROME_REDUCED`), both against `MIN_GEO_MAP_HEIGHT` = the chart plot floor; under 200px the default watermark hides and the default title shrinks, as on charts — tests: `geo/__tests__/small-frame.test.ts`), `geo/legend-semantics.ts` (scale-faithful descriptions and metadata captions); consumed by `compile-geo-map.ts`. Static legend `textRows` are measured before fitting and painted by `vanilla/src/renderers/legend.ts`; size-key scoring uses complete measured bounds and projected obstacles. |
-| Endpoint and map theme roles | `packages/core/src/theme/{defaults,resolve,dark-mode}.ts`, `styles/token-definitions.ts`; authored overrides stamped by `packages/vanilla/src/theme-tokens.ts`. Zero-gridline colors flow through both SVG axes and scatter canvas. |
+| Endpoint and map theme roles | `packages/core/src/theme/{defaults,resolve,dark-mode}.ts`, `styles/token-catalog.ts`; authored overrides stamped by `packages/vanilla/src/theme-tokens.ts`. Zero-gridline colors flow through both SVG axes and scatter canvas. |
 | Top-level chart spec types (`ChartSpec`, `Encoding`, `Mark`, `Annotation`, `Chrome`) | `packages/core/src/types/spec.ts` (~1670 lines) |
 | Resolved layout types (`ChartLayout`, `ResolvedChrome`, `AxisLayout`, `ResolvedLabel`) | `packages/core/src/types/layout.ts` (~1290 lines) |
 | Theme types (`ThemeConfig` input, `ResolvedTheme` output, `ThemeColors`, `ThemeFonts`, `ThemeChromeDefaults`) | `packages/core/src/types/theme.ts` |
@@ -42,7 +42,7 @@
 | Derived neutral gray ramp (`deriveNeutralRamp`, on `ResolvedTheme.colors.neutral`) | `packages/core/src/colors/neutral.ts`. Also carries `neutral.surface`: the one answer to "what opaque color does this theme paint on" (the background when it is opaque, else the mode's `--oc-bg` token). Knockout rings (`engine/charts/utils.ts` → `resolveKnockoutColor`), table fills (`engine/tables/utils.ts` → `resolveTableSurface`), graph rings (`engine/graphs/encoding.ts` → `resolveGraphSurface`), default annotation marker/plate fills, tilemap label blending and `vanilla/theme-tokens.ts` → `resolvedSurface` all read it — no `--oc-bg` resolution outside core. |
 | Palette a11y guard (contrast, hue adjacency, CVD distance floors and default-threshold results) | `packages/core/src/colors/__tests__/palette-a11y.test.ts` |
 | Color contrast / accessibility helpers | `packages/core/src/colors/contrast.ts`; `colorblind.ts` exposes Machado severity-1.0 `simulateColorBlindness` and CIE76 `checkPaletteDistinguishability` (heuristic default 15). API: `docs/reference/colors.md`; regressions: `colors/__tests__/{colorblind,palette-a11y}.test.ts`. |
-| CSS token source of truth | `packages/core/src/styles/token-definitions.ts` |
+| CSS token source of truth | `packages/core/src/styles/token-catalog.ts` supplies the documented catalog. `token-runtime.ts` reads compact values from `token-defaults.generated.ts` for renderers and exports. |
 | CSS-token / JS-theme parity guard | `packages/core/src/styles/__tests__/token-theme-parity.test.ts` |
 | Animation timing parity guard (engine `ResolvedAnimation` defaults vs `--oc-animation-*` CSS tokens vs the canvas entrance budget) | `packages/engine/src/compiler/__tests__/animation-token-parity.test.ts` |
 | Stroke-vs-fill palette selection, muted color, extended-ramp overflow warning | `packages/engine/src/compile/color-scale-range.ts`; muted from `theme.colors.muted`; explicit range/scheme keeps highlight |
@@ -350,7 +350,7 @@ The vanilla adapter (`mount.ts`) takes the resulting `ChartLayout` and calls `re
 - **User overrides:** public `mergeThemeConfig()` deep-merges authored configuration; arrays and TokenValues are atomic, null replaces. In a layer the root scope (chrome, axes, legend) takes the layer theme (`resolveLayerTheme`) while each leaf's marks merge the leaf theme over it; mount options beat both. Framework providers merge into component props. `resolveTheme()` adds defaults and returns `ResolvedTheme`, retaining internal `_authored` metadata for CSS and dark adaptation. Public `Theme` is removed; `ThemeBase` remains internal.
 - **Dark mode:** `adaptTheme(resolved)` in `dark-mode.ts` swaps surface tokens, adapts categorical palette via binary-search on lightness to preserve contrast against the dark background.
 - **Authored CSS tokens:** `packages/vanilla/src/theme-tokens.ts` → `stampThemeProperties()` is shared by chart/table/graph/map and specialized renderers. It stamps authored overrides only, restoring previous host inline values when an override disappears. `theme-style-block.ts` → `prepareSettledExportTheme()` preserves live computed tokens across chart, map, tilemap, Sankey, and barlist exports, or clears authored inline overrides when an explicit export theme wins.
-- **CSS tokens** (`tokens.css`, `dark.css`) are **generated** from `packages/core/src/styles/token-definitions.ts`. Run `bun run generate:tokens` after editing. CI enforces freshness via `check:generated`.
+- **CSS tokens** (`tokens.css`, `dark.css`) are **generated** from `packages/core/src/styles/token-catalog.ts`. Run `bun run generate:tokens` after editing. CI enforces freshness via `check:generated`.
 - **Motion CSS** (`keyframes.css`, `animation.css`, `table-animation.css`) and `settle-fractions.generated.ts` are generated from `packages/core/src/motion/keyframes.ts` and `choreography.ts`. Run `bun run generate:motion` after editing; never hand-edit those files.
 - **Cascade layers:** all CSS is wrapped in `@layer oc.*` sub-layers declared in `index.css`: `oc.tokens, oc.base, oc.components, oc.animation, oc.reduced-motion`. Consumer un-layered CSS beats all openchart rules (v8 breaking change, see `docs/migrating-v8.md` section 14).
 
@@ -539,7 +539,7 @@ regular, shared-layer and dual-axis column separation.
 
 The seven annotation colors are resolved theme fields in `core/src/types/theme.ts`,
 registered with dark pairs in `theme/resolve.ts` and `theme/dark-mode.ts`, and mirrored
-by `styles/token-definitions.ts` and generated CSS. Existing generic annotation
+by `styles/token-catalog.ts` and generated CSS. Existing generic annotation
 colors retain their previous uses.
 
 ## v9 current contract additions and removals

@@ -447,6 +447,10 @@
     {
       "change": "- @opendata-ai/openchart-engine value refreshConnector",
       "reason": "Transition geometry depends on internal renderer state. Use the compiled marks or annotation preview API."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value CSS_TOKEN_NAMES",
+      "reason": "The version-matched export renderer iterates token names without carrying documentation in the bundle."
     }
   ]
 }

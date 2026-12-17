@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * Generate tokens.css and dark.css from the single source of truth in
- * packages/core/src/styles/token-definitions.ts.
+ * Generate tokens.css, dark.css and the runtime token defaults from the
+ * single source of truth in packages/core/src/styles/token-catalog.ts.
+ * The runtime defaults (token-defaults.generated.ts) carry names and values
+ * only, with easing values rebuilt from their curves, so lookups never bundle
+ * the catalog's documentation.
  *
  * Run with bun (imports TS source directly, no build needed):
  *   bun scripts/generate-css-tokens.mjs
@@ -18,10 +21,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
 const stylesDir = join(repoRoot, 'packages', 'core', 'src', 'styles');
 
+// The catalog imports no generated file, so this runs even when one is missing.
 const { CSS_TOKENS, CSS_TOKEN_ROOT_SELECTORS } = await import(
-  join(stylesDir, 'token-definitions.ts')
+  join(stylesDir, 'token-catalog.ts')
+);
+const { CURVE_NAMES, curveToCSSLinear } = await import(
+  join(repoRoot, 'packages', 'core', 'src', 'motion', 'curves.ts')
 );
 
+// The stylesheets still name token-definitions.ts, the public module that
+// re-exports the catalog, so their bytes stay unchanged.
 const GENERATED_HEADER = `/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-definitions.ts. Regenerate: bun run generate:tokens */`;
 
 function generateTokensCss() {
@@ -159,6 +168,55 @@ ${lines.join('\n')}
 `;
 }
 
+/** A single-quoted TypeScript string literal. */
+function quote(value) {
+  const escaped = JSON.stringify(value).slice(1, -1).replaceAll('\\"', '"').replaceAll("'", "\\'");
+  return `'${escaped}'`;
+}
+
+/** Indent of the tokens.css `linear()` layout, as the catalog passes it. */
+const LINEAR_INDENT = '    ';
+
+/**
+ * A runtime expression for one catalog value. An `--oc-ease-<curve>` value
+ * equal to that curve's `linear()` is rebuilt from the curve stops chart
+ * bundles already carry, instead of baking a second copy in as text.
+ */
+function valueExpression(name, value) {
+  const curve = name.replace(/^--oc-ease-/, '');
+  const fromCurve =
+    curve !== name &&
+    CURVE_NAMES.includes(curve) &&
+    curveToCSSLinear(curve, { indent: LINEAR_INDENT }) === value;
+  return fromCurve ? `curveToCSSLinear(${quote(curve)}, LINEAR_LAYOUT)` : quote(value);
+}
+
+function generateRuntimeDefaults() {
+  const entries = CSS_TOKENS.map(({ name, light, dark }) => {
+    const values = dark === undefined ? [light] : [light, dark];
+    return `    [${quote(name)}, [${values.map((value) => valueExpression(name, value)).join(', ')}]],`;
+  });
+
+  return `/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-catalog.ts. Regenerate: bun run generate:tokens */
+
+import { curveToCSSLinear } from '../motion/curves';
+
+type TokenDefaults = readonly [light: string, dark?: string];
+
+/**
+ * Stylesheet default of every public CSS token, in catalog order, without the
+ * catalog's documentation. A token with one value uses it in both modes.
+ */
+// biome-ignore format: generated, one token per line
+export const CSS_TOKEN_DEFAULTS: ReadonlyMap<string, TokenDefaults> = /* @__PURE__ */ (() => {
+  const LINEAR_LAYOUT = { indent: ${quote(LINEAR_INDENT)} };
+  return new Map<string, TokenDefaults>([
+${entries.join('\n')}
+  ]);
+})();
+`;
+}
+
 function main() {
   const check = process.argv.includes('--check');
   let drifted = false;
@@ -166,6 +224,7 @@ function main() {
   const files = [
     ['tokens.css', generateTokensCss()],
     ['dark.css', generateDarkCss()],
+    ['token-defaults.generated.ts', generateRuntimeDefaults()],
   ];
 
   for (const [filename, content] of files) {

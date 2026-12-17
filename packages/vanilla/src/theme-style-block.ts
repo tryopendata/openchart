@@ -16,7 +16,8 @@
  */
 
 import type { ResolvedTheme } from '@opendata-ai/openchart-core';
-import { adaptForLightLineStroke, CSS_TOKENS, cssTokenDefault } from '@opendata-ai/openchart-core';
+import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
+import { CSS_TOKEN_NAMES } from '@opendata-ai/openchart-core/internal';
 import { PROPORTIONAL_CHROME_ROLES, SVG_NS } from './renderers/svg-dom';
 
 /**
@@ -157,7 +158,7 @@ const ENTRANCE_TIMING_TOKENS = new Set([
 export function copyComputedThemeProperties(source: SVGElement, clone: SVGElement): void {
   if (!source.isConnected) return;
   const computed = getComputedStyle(source);
-  for (const { name } of CSS_TOKENS) {
+  for (const name of CSS_TOKEN_NAMES) {
     if (ENTRANCE_TIMING_TOKENS.has(name)) continue;
     const value = computed.getPropertyValue(name).trim();
     if (value) clone.style.setProperty(name, value);
@@ -174,7 +175,7 @@ export function prepareSettledExportTheme(
   if (explicitTheme) {
     // A re-render may stamp authored mount values inline. They would beat the
     // export theme's stylesheet even when copying the live cascade is skipped.
-    for (const { name } of CSS_TOKENS) {
+    for (const name of CSS_TOKEN_NAMES) {
       if (!ENTRANCE_TIMING_TOKENS.has(name)) settled.style.removeProperty(name);
     }
   } else {
