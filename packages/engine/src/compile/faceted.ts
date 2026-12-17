@@ -460,6 +460,7 @@ export function compileFaceted(
       measure: annotationMeasure,
       fontFamily: theme.fonts.family,
       colors: theme.colors,
+      authoredColors: theme._authored?.colors,
       padding: theme.spacing.padding,
       smallFontSize: theme.fonts.sizes.small,
       onWarn: (message) => emitSpecWarnings([message], options.onWarn),

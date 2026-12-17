@@ -25,6 +25,7 @@ import type {
   Rect,
   ResolvedAnnotation,
   TextAnnotation,
+  ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { ResolvedScales } from '../layout/scales';
@@ -123,7 +124,7 @@ function adoptPointMarker(
 
 export function computeAnnotations(
   spec: NormalizedChartSpec,
-  ctx: AnnotationContext,
+  ctx: AnnotationContext & { authoredColors?: ThemeConfig['colors'] },
 ): ResolvedAnnotation[] {
   const isCompact = ctx.strategy.annotationPosition === 'tooltip-only' && !ctx.autoThin;
 
@@ -212,6 +213,7 @@ export function computeAnnotations(
           ctx.measure,
           ctx.fontFamily,
           ctx.colors,
+          ctx.authoredColors,
         );
         break;
     }
