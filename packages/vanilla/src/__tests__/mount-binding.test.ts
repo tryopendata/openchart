@@ -618,6 +618,7 @@ describe('samePlainData', () => {
     ['NaN', { v: Number.NaN }, { v: Number.NaN }, true],
     ['dates by time', new Date(5), new Date(5), true],
     ['different dates', new Date(5), new Date(6), false],
+    ['sparse draft against populated data', Array(1), [{ v: 1 }], false],
     ['array order', [1, 2], [2, 1], false],
     ['array length', [1], [1, undefined], false],
     ['null against undefined', { a: null }, {}, false],
@@ -626,6 +627,18 @@ describe('samePlainData', () => {
     ['distinct class instances', new Map(), new Map(), false],
   ])('compares %s', (_name, a, b, expected) => {
     expect(samePlainData(a, b)).toBe(expected);
+  });
+
+  it('rejects unequal cycles in either direction without treating shared rows as cycles', () => {
+    const row: Record<string, unknown> = {};
+    row.link = row;
+    const other: Record<string, unknown> = {};
+    other.link = { link: other };
+    expect(samePlainData(row, other)).toBe(false);
+    expect(samePlainData(other, row)).toBe(false);
+    expect(samePlainData([row, row], [row, { link: row }])).toBe(false);
+    const repeated = { v: 1 };
+    expect(samePlainData([repeated, repeated], [{ v: 1 }, { v: 1 }])).toBe(true);
   });
 
   it('compares cyclic data without overflowing', () => {

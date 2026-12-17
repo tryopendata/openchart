@@ -11,6 +11,7 @@
  */
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { cssTokenDefault } from '@opendata-ai/openchart-core';
 import { Chart } from '@opendata-ai/openchart-react';
 import './testing.css';
 
@@ -71,7 +72,7 @@ export const KpiTile = () => (
 export const KpiTileDark = () => (
   <div
     className="tfix-chart oc-dark"
-    style={{ maxWidth: '620px', height: '420px', background: 'var(--oc-bg)' }}
+    style={{ maxWidth: '620px', height: '420px', background: cssTokenDefault('--oc-bg', 'dark') }}
   >
     <Chart spec={kpiSpec} darkMode="force" />
   </div>

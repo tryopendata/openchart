@@ -513,4 +513,8 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. Add a packed Chromium app to the release checklist. Real WebGL mounted with the optional peers and retained the camera and selected node through a publisher restyle. The old React, Vue and Svelte clients all failed the same provider fallback. An invalid local size gave the 23px CSS value without a diagnostic instead of 27px from the provider. Keep this case red through adapter integration. Approved only the five new entrance handoff method and option pairs in the API control. The inventory check passes.
 
+- 8. Comparing a self-cycle with a two-node cycle overflowed the stack. A sparse draft also compared equal to populated data. Both failures reproduced before the fix. Track both active paths and compare every array index. The binding, flow and temporal appearance suites pass all 96 cases.
+
+- 8. The pre-design Playwright run passed 139 of 160. Astra inspected the 21 pairs. Five dark hosts had lost their background after public tokens became inputs. Fix those wrappers with cssTokenDefault and supply fallbacks for nested dashboard references. Both card tests failed before the change. The 400 example checks now pass and all five dark backgrounds are restored. Four screenshots match their v9 baselines. Only title and footer rows differ in the heatmap table. Carry the two stranded title words and mobile lower-edge coverage into design review. No snapshots changed.
+
 ## Follow-ups

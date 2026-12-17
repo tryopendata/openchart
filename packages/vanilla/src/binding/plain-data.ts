@@ -18,24 +18,37 @@ function definedKeys(record: PlainRecord): string[] {
   return Object.keys(record).filter((key) => record[key] !== undefined);
 }
 
-function sameRecords(a: PlainRecord, b: PlainRecord, seen: WeakMap<object, object>): boolean {
-  const keys = definedKeys(a);
-  if (keys.length !== definedKeys(b).length) return false;
-  return keys.every((key) => Object.hasOwn(b, key) && same(a[key], b[key], seen));
+/** Compare positions along the current paths. Shared siblings are independent rows. */
+function same(a: unknown, b: unknown, left: object[], right: object[]): boolean {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return Object.is(a, b);
+  const i = left.indexOf(a);
+  const j = right.indexOf(b);
+  if (i >= 0 || j >= 0) return i === j;
+  if (a === b) return true;
+  if (a instanceof Date && b instanceof Date) return Object.is(a.getTime(), b.getTime());
+  left.push(a);
+  right.push(b);
+  const equal = sameChildren(a, b, left, right);
+  left.pop();
+  right.pop();
+  return equal;
 }
 
-function same(a: unknown, b: unknown, seen: WeakMap<object, object>): boolean {
-  if (Object.is(a, b)) return true;
-  if (a instanceof Date && b instanceof Date) return Object.is(a.getTime(), b.getTime());
-  const arrays = Array.isArray(a) && Array.isArray(b);
-  if (!arrays && !(isPlainRecord(a) && isPlainRecord(b))) return false;
-  const left = a as object;
-  // A cycle already being compared against the same partner adds nothing new.
-  if (seen.get(left) === b) return true;
-  seen.set(left, b as object);
-  if (!arrays) return sameRecords(a as PlainRecord, b as PlainRecord, seen);
-  const [x, y] = [a as unknown[], b as unknown[]];
-  return x.length === y.length && x.every((item, i) => same(item, y[i], seen));
+function sameChildren(a: object, b: object, left: object[], right: object[]): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    // Array.every skips holes, so compare the value at every index.
+    for (let i = 0; i < a.length; i++) {
+      if (!same(a[i], b[i], left, right)) return false;
+    }
+    return true;
+  }
+  if (!isPlainRecord(a) || !isPlainRecord(b)) return false;
+  const keys = definedKeys(a);
+  return (
+    keys.length === definedKeys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && same(a[key], b[key], left, right))
+  );
 }
 
 /**
@@ -44,7 +57,7 @@ function same(a: unknown, b: unknown, seen: WeakMap<object, object>): boolean {
  * identity. Keys whose value is undefined count as absent.
  */
 export function samePlainData(a: unknown, b: unknown): boolean {
-  return same(a, b, new WeakMap());
+  return same(a, b, [], []);
 }
 
 /**

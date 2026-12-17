@@ -10,7 +10,7 @@
  *   per-dashboard advance functions): every plausible live tile ticks with a
  *   seeded random walk every ~5s, and the specs keep `animation: true` so each
  *   tick runs the engine's data-update transition.
- * - The shared surface tokens (`dashTokens`), the `pctChange` helper, the
+ * - The shared surface tokens (`useDashTokens`), the `pctChange` helper, the
  *   `sparklineSpec` builder, and the single `SparklineCard` renderer — all
  *   moved out of the stories file so the layouts can reuse them.
  * - Three tile primitives (`Panel`, `TileTitle`, `StatCard`) shared by the four
@@ -27,7 +27,7 @@
  */
 
 import type { BarListSpec, ChartSpec, SankeySpec, TableSpec } from '@opendata-ai/openchart-core';
-import { DEFAULT_THEME } from '@opendata-ai/openchart-core';
+import { cssTokenDefault, DEFAULT_THEME } from '@opendata-ai/openchart-core';
 import { BarList, Chart, DataTable, Sankey } from '@opendata-ai/openchart-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -184,24 +184,28 @@ export function pctChange(series: ReadonlyArray<{ value: number }>): {
   return { text: `${up ? '+' : ''}${delta.toFixed(2)}%`, up, delta };
 }
 
-/**
- * Dashboard surface tokens.
- *
- * Every value is a `--oc-*` custom property, not a hex literal: the dashboard
- * roots carry `oc-root` (plus `oc-dark`), so the same cascade that themes the
- * charts themes the tiles around them. When the library's card, border, or
- * semantic colors move, these tiles move with them instead of drifting into a
- * private slate palette.
- */
-export function dashTokens() {
+/** A publisher may override each token. Standalone cards also need defaults for nested references. */
+export function useDashTokens() {
+  const mode = useOcMode();
+  function token(name: string): string {
+    const fallback = cssTokenDefault(name, mode).replace(/var\((--oc-[\w-]+)\)/g, (_, key) =>
+      token(key),
+    );
+    return `var(${name}, ${fallback})`;
+  }
   return {
-    surface: 'var(--oc-card)',
-    border: '1px solid var(--oc-border)',
-    text: 'var(--oc-text)',
-    muted: 'var(--oc-text-muted)',
-    faint: 'var(--oc-text-faint)',
-    up: 'var(--oc-positive)',
-    down: 'var(--oc-negative)',
+    surface: token('--oc-card'),
+    border: `1px solid ${token('--oc-border')}`,
+    text: token('--oc-text'),
+    muted: token('--oc-text-muted'),
+    faint: token('--oc-text-faint'),
+    up: token('--oc-positive'),
+    down: token('--oc-negative'),
+    positiveTint: token('--oc-positive-tint'),
+    negativeTint: token('--oc-negative-tint'),
+    hover: token('--oc-hover-bg'),
+    radius: token('--oc-radius-lg'),
+    chipRadius: token('--oc-radius-md'),
     mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace',
   };
 }
@@ -218,14 +222,14 @@ export function useDashRootClass(gridClass: string): string {
 
 /** A bordered dashboard surface. `className` carries the layout's grid spans. */
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  const t = dashTokens();
+  const t = useDashTokens();
   return (
     <div
       className={className}
       style={{
         padding: 16,
         border: t.border,
-        borderRadius: 'var(--oc-radius-lg)',
+        borderRadius: t.radius,
         background: t.surface,
         color: t.text,
         minWidth: 0,
@@ -249,21 +253,16 @@ const tileTitleStyle: CSSProperties = {
  * so it reads as a badge rather than as a second, competing number.
  */
 export function DeltaChip({ text, tone }: { text: string; tone: 'up' | 'down' | 'flat' }) {
-  const t = dashTokens();
+  const t = useDashTokens();
   const color = tone === 'down' ? t.down : tone === 'flat' ? t.muted : t.up;
-  const background =
-    tone === 'down'
-      ? 'var(--oc-negative-tint)'
-      : tone === 'flat'
-        ? 'var(--oc-hover-bg)'
-        : 'var(--oc-positive-tint)';
+  const background = tone === 'down' ? t.negativeTint : tone === 'flat' ? t.hover : t.positiveTint;
   return (
     <span
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         padding: '1px 6px',
-        borderRadius: 'var(--oc-radius-md)',
+        borderRadius: t.chipRadius,
         fontSize: 12,
         fontWeight: 500,
         fontVariantNumeric: 'tabular-nums',
@@ -278,7 +277,7 @@ export function DeltaChip({ text, tone }: { text: string; tone: 'up' | 'down' | 
 
 /** The small caps label a tile carries instead of chart chrome. */
 export function TileTitle({ children }: { children: ReactNode }) {
-  const t = dashTokens();
+  const t = useDashTokens();
   return <div style={{ ...tileTitleStyle, color: t.muted }}>{children}</div>;
 }
 
@@ -300,7 +299,7 @@ export function StatCard({
   timeframe?: string;
   tone?: 'up' | 'down' | 'flat';
 }) {
-  const t = dashTokens();
+  const t = useDashTokens();
   return (
     <Panel>
       <div style={{ fontSize: 11, fontWeight: 500, color: t.muted, marginBottom: 4 }}>{label}</div>
@@ -332,7 +331,7 @@ type IndexSeries = (typeof marketIndices.indices)[number];
 /** One market-index sparkline card: name, symbol, last level, change, spark.
  *  Live: the series advances every ~5s, staggered per card via `phaseMs`. */
 export function SparklineCard({ index, phaseMs = 0 }: { index: IndexSeries; phaseMs?: number }) {
-  const t = dashTokens();
+  const t = useDashTokens();
   const series = useLiveSeries(index.series, phaseMs);
   const change = pctChange(series);
   const last = series[series.length - 1]?.value ?? 0;
@@ -341,7 +340,7 @@ export function SparklineCard({ index, phaseMs = 0 }: { index: IndexSeries; phas
       style={{
         padding: 16,
         border: t.border,
-        borderRadius: 'var(--oc-radius-lg)',
+        borderRadius: t.radius,
         background: t.surface,
       }}
     >
@@ -726,7 +725,7 @@ function OpsSparkCard({
   series: seed,
   phaseMs,
 }: (typeof OPS_CARDS)[number] & { phaseMs: number }) {
-  const t = dashTokens();
+  const t = useDashTokens();
   const series = useLiveSeries(seed, phaseMs);
   const last = series[series.length - 1]?.value ?? 0;
   const change = pctChange(series);
