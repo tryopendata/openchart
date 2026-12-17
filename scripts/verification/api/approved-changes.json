@@ -5157,12 +5157,12 @@
       "reason": "Use signed tracking in both chrome measurement and output. Keep the extra measurement argument optional."
     },
     {
-      "change": "~ declaration vanilla:TableInstance 3486aa597bc0 -> b076f9e79f13",
-      "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications."
+      "change": "~ declaration vanilla:TableInstance 3486aa597bc0 -> ec524f6d7068",
+      "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications. Hand off a waiting or completed entrance on structural replacement."
     },
     {
-      "change": "~ declaration vanilla:TableMountOptions c46bdd954872 -> 2e4817a19693",
-      "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications."
+      "change": "~ declaration vanilla:TableMountOptions c46bdd954872 -> 407e74b2f869",
+      "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications. Hand off a waiting or completed entrance on structural replacement."
     },
     {
       "change": "~ declaration vanilla:TableUpdateOptions e8cd2f6da047 -> b8b775d9fd7f",
@@ -5269,24 +5269,24 @@
       "reason": "Report not-ready and unsupported format failures consistently for image exports."
     },
     {
-      "change": "~ declaration vanilla:BarListInstance 532c83dcfdb5 -> 15a8ead899c6",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:BarListInstance 532c83dcfdb5 -> ee358b22ff74",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
-      "change": "~ declaration vanilla:BarListMountOptions 2f35d8514a97 -> 4a8b924448c7",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:BarListMountOptions 2f35d8514a97 -> 46965ff6f179",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
       "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> 465f2bb388f8",
       "reason": "Add atomic appearance, host refresh and layout notifications. Carry entrance status across recreation and signal a refused sequence update."
     },
     {
-      "change": "~ declaration vanilla:GeoMapInstance 6899a634f6b1 -> 1470b2ec1c7c",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:GeoMapInstance 6899a634f6b1 -> eddd901f1261",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
-      "change": "~ declaration vanilla:GeoMapMountOptions 140c3c63c97f -> 734c86f08061",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:GeoMapMountOptions 140c3c63c97f -> 2ce0fcef9473",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
       "change": "~ declaration vanilla:GraphInstance 447d84a66cf7 -> dafbfb570a7b",
@@ -5317,24 +5317,24 @@
       "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
     },
     {
-      "change": "~ declaration vanilla:SankeyInstance 445cbb0d37d1 -> 0b9323e43022",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:SankeyInstance 445cbb0d37d1 -> dcefb7ce91e8",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
-      "change": "~ declaration vanilla:SankeyMountOptions d2c1c1e44d40 -> 57b0d42322a9",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:SankeyMountOptions d2c1c1e44d40 -> d63e8fefc0b3",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
       "change": "~ declaration vanilla:SequenceBinding 9a809addd67d -> f325b016e575",
       "reason": "Preserve the settled sequence across equivalent inline companion values."
     },
     {
-      "change": "~ declaration vanilla:TileMapInstance a0387ee1579e -> dbd16c2bf654",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:TileMapInstance a0387ee1579e -> 00aae79b8fc3",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
-      "change": "~ declaration vanilla:TileMapMountOptions fdee4a33a342 -> 12136be1b95c",
-      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+      "change": "~ declaration vanilla:TileMapMountOptions fdee4a33a342 -> 93bf1dbc7436",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family. Hand off a waiting or completed entrance on structural replacement."
     },
     {
       "change": "~ declaration vanilla:createGraph3DRenderer 6b169c6558fb -> 1cddf350d004",

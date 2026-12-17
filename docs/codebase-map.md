@@ -12,6 +12,7 @@
 |---|---|
 | Renderer imports | `packages/core/src/internal.ts` exports measured spacing constants. `packages/engine/src/internal.ts` exports connector and flow geometry. Use named imports through the corresponding package's `/internal` entry. |
 | v10 document migration | `packages/engine/src/migration/v9.ts` preflights specs and sequences with `migrateSpecV9`. Repairs live in `v9-repairs.ts`, with pointer and copy logic in `document.ts`. |
+| Installed framework apps and WebGL | `bun run test:packed-browser` runs `scripts/verification/consumers/browser.mjs`. It bundles React, Vue, Svelte and the optional 3D entry from the release tarballs in an isolated consumer. |
 | v10 import migration | `scripts/audit-v10-imports.mjs` and [publisher migration guide](./migrating-v10.md). |
 | Published names and signatures | `scripts/verification/api/cli.mjs check` compares built entry points with the v9 inventory plus reviewed `approved-changes.json`. |
 | Downstream checks | `scripts/__tests__/{packed-consumers,consumer-libs}.test.mjs` verify staged release tarballs and browser and headless declarations. |
