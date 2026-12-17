@@ -88,6 +88,7 @@ for (const [name, schema, accepts] of [['chart', chartSchema, charts], ['vizspec
     assert.equal(accepts(fromFields), true);
     assert.deepEqual(compileChart(fromFields, { ...options, onWarn() {} }).marks, compileChart(chart, options).marks);
     assert.equal(accepts({ ...chart, encoding: { x: { ...x, type: 'unknown' }, y } }), false);
+    assert.equal(accepts({ ...chart, encoding: { x: { ...x, type: 'categorical' }, y } }), false);
   });
 
   test(`${name} limits fieldless counts to position channels`, () => {
