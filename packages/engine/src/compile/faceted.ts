@@ -28,7 +28,11 @@ import {
   planBarLabels,
 } from '../charts/bar/label-plan';
 import { countOverlapFillSeries } from '../charts/line/area';
-import { assignAnimationIndices, resolveRendererKey } from '../charts/post-process';
+import {
+  assignAnimationIndices,
+  computeMarkObstacles,
+  resolveRendererKey,
+} from '../charts/post-process';
 import { getChartRenderer } from '../charts/registry';
 import { groupByField } from '../charts/utils';
 import { collectContrastWarnings } from '../compiler/a11y-warnings';
@@ -458,7 +462,7 @@ export function compileFaceted(
       referenceReserve: gridPanel.referenceReserve,
       strategy,
       isDark: theme.isDark,
-      obstacles: [],
+      obstacles: computeMarkObstacles(panelMarks, panelScales),
       svg: { width: dims.total.width, height: dims.total.height },
       measure: annotationMeasure,
       fontFamily: theme.fonts.family,
