@@ -5,9 +5,9 @@ section: tokens
 order: 3
 ---
 
-<!-- GENERATED FILE — do not edit. Source: packages/core/src/styles/theme-role-catalog.ts. Regenerate: bun run generate:tokens -->
-
 # Theme roles
+
+<!-- GENERATED FILE — do not edit. Source: packages/core/src/styles/theme-role-catalog.ts. Regenerate: bun run generate:tokens -->
 
 Each shared role maps a publisher CSS variable to a typed theme setting.
 For server rendering, pass the concrete values for the selected mode as

@@ -10,7 +10,7 @@ import { resolveThemeScope } from '@opendata-ai/openchart-core/internal';
 import type { PaintEdit } from './copy-on-write';
 import { withEdits } from './copy-on-write';
 import { containsCssInjection } from './css-text';
-import { hasPaintReference } from './expression';
+import { hasPaintReference, needsColorConversion } from './expression';
 import { type PaintField, type PaintPath, paintField, visitThemePaintFields } from './fields';
 import { type PaintExpressionResolver, resolvePaintExpression } from './resolve';
 import {
@@ -61,7 +61,8 @@ export function isExpressionField(
 ): field is PaintField & { value: string } {
   const { value, path, kind, themeAt } = field;
   if (kind !== 'color' || typeof value !== 'string') return false;
-  if (!hasPaintReference(value) || containsCssInjection(value)) return false;
+  if ((!hasPaintReference(value) && !needsColorConversion(value)) || containsCssInjection(value))
+    return false;
   const last = path[path.length - 1];
   return themeAt === undefined || (last !== 'light' && last !== 'dark') || last === mode;
 }

@@ -101,6 +101,9 @@ test('resolves publisher variables, currentColor and modern colors to sRGB in th
       'var(--ink)',
       'var(--size)',
       'light-dark(#111111, var(--brand))',
+      'oklch(50% 0 0)',
+      'color-mix(in srgb, var(--oc-text) 50%, var(--oc-text))',
+      'rgb(10 20 30 / 0.6)',
     ]),
   );
   expect(result).toEqual({
@@ -114,6 +117,9 @@ test('resolves publisher variables, currentColor and modern colors to sRGB in th
       'var(--ink)',
       'var(--size)',
       '#111111',
+      '#636363',
+      '#173949',
+      'rgba(10, 20, 30, 0.6)',
     ],
     unresolved: ['/annotations/6/fill', '/annotations/7/fill'],
     paintKey: expect.any(String),

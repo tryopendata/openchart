@@ -160,6 +160,20 @@ describe('references only a page can resolve', () => {
     expect(paint).toEqual([]);
   });
 
+  it.each([
+    'oklch(50% 0 0)',
+    'color-mix(in srgb, var(--oc-text), red)',
+    'rgb(0 0 0 / .6)',
+  ])('reports %s and uses the default interpolated scale when CSS computation is unavailable', (expression) => {
+    const { result, paint } = collect((options) =>
+      compileChart(scatter(['#ffffff', expression]), options),
+    );
+    expect(fills(result)).toEqual(fills(compileChart(scatter(), viewport)));
+    expect(paint.map(({ code, path }) => [code, path])).toEqual([
+      ['paint.unresolved', '/encoding/color/scale/range/1'],
+    ]);
+  });
+
   it('falls back on an interpolated range and reports the field once', () => {
     const { result, paint } = collect((options) =>
       compileChart(scatter(['#ffffff', 'var(--brand)']), options),

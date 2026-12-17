@@ -4,7 +4,7 @@
  * and `currentColor` the scope doesn't know, then simple `var()` fallbacks.
  */
 import { containsCssInjection } from './css-text';
-import { hasPaintReference, substitute } from './expression';
+import { hasPaintReference, needsColorConversion, substitute } from './expression';
 import type { PaintRoles } from './roles';
 
 /**
@@ -56,7 +56,8 @@ export function resolvePaintExpression(
   const { isRole, role, resolver } = scope;
   if (resolver) {
     const kept = substitute(expression, { isRole, role, keepExternal: true });
-    if (kept && !kept.external) return isConcretePaint(kept.text) ? kept.text : undefined;
+    if (kept && !kept.external && !needsColorConversion(kept.text))
+      return isConcretePaint(kept.text) ? kept.text : undefined;
     const resolved = kept ? resolver(kept.text, scope.roles) : undefined;
     if (isConcretePaint(resolved)) return resolved;
   }
