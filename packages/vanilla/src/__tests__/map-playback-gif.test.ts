@@ -5,7 +5,13 @@
  * happy-dom can't rasterize, so the rasterizer is replaced by one that returns blank
  * canvases, and gifenc by an encoder that records each written frame.
  */
-import { type DataRow, resolveTheme, type TileMapSpec } from '@opendata-ai/openchart-core';
+import {
+  adaptTheme,
+  type DarkMode,
+  type DataRow,
+  resolveTheme,
+  type TileMapSpec,
+} from '@opendata-ai/openchart-core';
 import type { GifencEncoder } from 'gifenc';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
@@ -132,29 +138,33 @@ const topology = {
 };
 
 /** Each map family with publisher-free defaults and a short time run. */
-const playbackMaps: Array<[string, (host: HTMLElement) => { export: TileMapInstance['export'] }]> =
+const playbackMaps: Array<
+  [string, (host: HTMLElement, darkMode?: DarkMode) => { export: TileMapInstance['export'] }]
+> = [
   [
-    ['tile map', (host) => createTileMap(host, tileSpec(false), { autoResize: false })],
-    [
-      'geo map',
-      (host) =>
-        createGeoMap(
-          host,
-          {
-            type: 'map',
-            data: rows(),
-            geo: { projection: 'mercator', features: topology },
-            encoding: {
-              key: { field: 'code', type: 'nominal' },
-              color: { field: 'rate', type: 'quantitative' },
-              time: { field: 'month', type: 'temporal' },
-            },
-            playback: { autoplay: false, duration: RUN_MS, loop: false },
-          } as never,
-          { autoResize: false },
-        ) as unknown as { export: TileMapInstance['export'] },
-    ],
-  ];
+    'tile map',
+    (host, darkMode) => createTileMap(host, tileSpec(false), { autoResize: false, darkMode }),
+  ],
+  [
+    'geo map',
+    (host, darkMode) =>
+      createGeoMap(
+        host,
+        {
+          type: 'map',
+          data: rows(),
+          geo: { projection: 'mercator', features: topology },
+          encoding: {
+            key: { field: 'code', type: 'nominal' },
+            color: { field: 'rate', type: 'quantitative' },
+            time: { field: 'month', type: 'temporal' },
+          },
+          playback: { autoplay: false, duration: RUN_MS, loop: false },
+        } as never,
+        { autoResize: false, darkMode },
+      ) as unknown as { export: TileMapInstance['export'] },
+  ],
+];
 
 describe.each(playbackMaps)("a %s playback GIF's frames", (_name, create) => {
   function mountWithPendingInk() {
@@ -239,5 +249,49 @@ describe.each(playbackMaps)("a %s playback GIF's frames", (_name, create) => {
     live.style.setProperty('--oc-text', '#123456');
     await instance.export('gif', { fps: FPS, embedFonts: false });
     expect(rootToken(finalFrame(), '--oc-text')).toBe(resolveTheme().colors.text);
+  });
+
+  /** Restyle the map's roles, root and host tokens on the page after the map rendered. */
+  function restyleMap(host: HTMLElement) {
+    const sheet = document.createElement('style');
+    sheet.textContent = `
+      .pending-restyle { --oc-text: #246802; --oc-font-family: Pending; }
+      .pending-restyle svg, .pending-restyle svg * {
+        font-size: 31px; font-weight: 900; letter-spacing: 7px; opacity: 0.3;
+        fill: #246802; stroke: #246802; font-family: Pending; direction: rtl;
+      }`;
+    document.head.append(sheet);
+    host.classList.add('pending-restyle');
+    return () => {
+      sheet.remove();
+      host.classList.remove('pending-restyle');
+    };
+  }
+
+  it.each([
+    ['light', 'off', undefined],
+    ['dark', 'force', undefined],
+    ['explicitly themed', 'off', resolveTheme({ colors: { text: '#abcdef' } })],
+  ] as const)('leaves a %s GIF as the map committed it', async (_mode, darkMode, theme) => {
+    const host = createContainer(640, 480);
+    const instance = create(host, darkMode);
+    cleanup.push(() => (instance as unknown as { destroy(): void }).destroy());
+    const exportFinal = async () => {
+      await instance.export('gif', { fps: FPS, embedFonts: false, theme });
+      return new XMLSerializer().serializeToString(finalFrame());
+    };
+    const committed = await exportFinal();
+    const restore = restyleMap(host);
+    try {
+      const restyled = await exportFinal();
+      expect(restyled).toBe(committed);
+      expect(restyled).not.toMatch(
+        /#246802|31px|font-weight: 900|letter-spacing: 7px|opacity: 0\.3|Pending|rtl/,
+      );
+    } finally {
+      restore();
+    }
+    const ink = theme ?? (darkMode === 'force' ? adaptTheme(resolveTheme()) : resolveTheme());
+    expect(rootToken(finalFrame(), '--oc-text')).toBe(ink.colors.text);
   });
 });

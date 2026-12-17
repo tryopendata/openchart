@@ -9,7 +9,7 @@ import type { GIFExportOptions } from '../export-gif';
 import { encodeSVGFrames } from '../gif-frame-encoder';
 import { SVG_NS, setAttrs } from '../renderers/svg-dom';
 import { prepareSettledExportTheme } from '../theme-style-block';
-import { snapshotStyles } from './frame-styles';
+import { type FrameRule, snapshotStyles, themedFrameStyles } from './frame-styles';
 
 /** A mounted playback view to capture frame by frame. */
 export interface PlaybackGIFSource {
@@ -23,8 +23,17 @@ export interface PlaybackGIFSource {
   durationMs: number;
   /** Delay of the settled final frame. */
   holdEndMs: number;
-  /** Class selectors whose computed text and paint styles are snapshotted into the clone, e.g. `.oc-race-mark`. */
+  /**
+   * Class selectors whose computed text and paint styles are snapshotted into a clone
+   * exported without a theme, e.g. `.oc-race-mark`.
+   */
   styleSelectors: string[];
+  /**
+   * The library stylesheet rules the view's roles draw with, read against the theme
+   * block's tokens. A themed clone carries these instead of any page style. Omit when
+   * the marks carry their paint as attributes.
+   */
+  themeRules?: readonly FrameRule[];
   /** Colors reserved in the global palette so series colors survive quantization. */
   paletteSeed: readonly string[];
   /** Names the form in error messages, e.g. `race`. Defaults to `playback`. */
@@ -144,9 +153,10 @@ function cloneFrame(source: PlaybackGIFSource, options: PlaybackGIFOptions | und
   const family =
     frame.style.getPropertyValue('--oc-font-family').trim() || options?.theme?.fonts.family;
   if (family) frame.style.fontFamily = family;
-  const { css, fonts } = snapshotStyles(live, source.styleSelectors, frame.style.fontFamily, {
-    themed,
-  });
+  // A themed frame never reads the page: its roles draw from the library's rules alone.
+  const { css, fonts } = themed
+    ? themedFrameStyles(frame.ownerDocument, source.themeRules ?? [], frame.style.fontFamily)
+    : snapshotStyles(live, source.styleSelectors, frame.style.fontFamily);
   const themeBlock = frame.querySelector('style[data-oc-theme]');
   if (themeBlock) {
     themeBlock.append(`\n${css}`);
