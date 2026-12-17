@@ -152,6 +152,10 @@ export interface AnnotationPlacementTool {
 // Mark events
 // ---------------------------------------------------------------------------
 
+/** Resolve native instances only when the consumer has browser declarations. */
+type BrowserInstance<Name extends string> =
+  typeof globalThis extends Record<Name, { prototype: infer Instance }> ? Instance : unknown;
+
 /**
  * Event fired when a user interacts with a data mark (bar, point, line segment, etc.).
  *
@@ -166,7 +170,7 @@ export interface MarkEvent {
   /** Position of the interaction relative to the chart container. */
   position: { x: number; y: number };
   /** The raw browser MouseEvent. */
-  event: MouseEvent;
+  event: BrowserInstance<'MouseEvent'>;
 }
 
 // ---------------------------------------------------------------------------
@@ -179,8 +183,8 @@ export interface MarkFocusEvent {
   series?: string;
   key: string;
   description?: string;
-  element: SVGElement;
-  event: FocusEvent | KeyboardEvent;
+  element: BrowserInstance<'SVGElement'>;
+  event: BrowserInstance<'FocusEvent'> | BrowserInstance<'KeyboardEvent'>;
 }
 
 /**
@@ -210,7 +214,11 @@ export interface ChartEventHandlers {
    */
   onHighlightChange?: (values: string[]) => void;
   /** Called when an annotation element is clicked. */
-  onAnnotationClick?: (annotation: Annotation, event: MouseEvent, element: ElementRef) => void;
+  onAnnotationClick?: (
+    annotation: Annotation,
+    event: BrowserInstance<'MouseEvent'>,
+    element: ElementRef,
+  ) => void;
   /** Unified edit callback. Fires for any spec-modifying edit (repositioning, deletion, text editing). */
   onEdit?: (transaction: EditTransaction) => void;
   /** Optional source revision, stamped on emitted transactions. */
