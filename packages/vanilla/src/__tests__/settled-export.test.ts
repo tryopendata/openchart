@@ -342,6 +342,106 @@ describe.each(families)('%s settled export', (_name, create) => {
     expect(rootToken(svg, '--oc-text')).toBe('#654321');
   });
 
+  it('keeps committed accent and tracking for leaves an empty or partial explicit theme leaves out', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { instance } = mount(create, {
+      colors: { text: '#654321', categorical: ['#a14d22', '#2266aa'] },
+      chrome: { title: { letterSpacing: 1.5 }, eyebrow: { letterSpacing: 2 } },
+    });
+    for (const theme of [{}, { colors: { text: '#abcdef' } }]) {
+      const svg = await exported(instance, 'svg', { theme });
+      expect({
+        accent: rootToken(svg, '--oc-accent'),
+        title: rootToken(svg, '--oc-title-tracking'),
+        eyebrow: rootToken(svg, '--oc-eyebrow-tracking'),
+      }).toEqual({ accent: '#a14d22', title: '1.5px', eyebrow: '2px' });
+    }
+    expect(rootToken(await exported(instance, 'svg', { theme: {} }), '--oc-text')).toBe('#654321');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('resolves explicit role references and fallbacks into concrete values', async () => {
+    const { instance, live } = mount(create, {
+      colors: { text: '#654321', hairline: '#5a5a5a' },
+      fonts: { family: 'Inter, sans-serif' },
+    });
+    const theme = {
+      colors: {
+        text: 'var(--oc-positive)',
+        positive: '#0b6e4f',
+        gridline: 'var(--rule, #c0c0c0)',
+        negative: 'color-mix(in srgb, var(--oc-text) 50%, white)',
+        // A leaf naming its own role reads the committed value beneath it.
+        hairline: 'var(--oc-axis)',
+        axis: 'var(--publisher-ink, var(--oc-text))',
+      },
+      fonts: { family: 'var(--oc-font-family)', mono: 'var(--brand-mono, Menlo), monospace' },
+    };
+    const before = structuredClone(theme);
+    const markup = live.outerHTML;
+    const svg = await exported(instance, 'svg-with-fonts', { theme });
+    expect(
+      Object.fromEntries(
+        [
+          '--oc-text',
+          '--oc-positive',
+          '--oc-gridline',
+          '--oc-negative',
+          '--oc-axis',
+          '--oc-text-muted',
+          '--oc-font-family',
+          '--oc-font-mono',
+        ].map((name) => [name, rootToken(svg, name)]),
+      ),
+    ).toEqual({
+      '--oc-text': '#0b6e4f',
+      '--oc-positive': '#0b6e4f',
+      '--oc-gridline': '#c0c0c0',
+      '--oc-negative': 'color-mix(in srgb, #0b6e4f 50%, white)',
+      '--oc-axis': '#5a5a5a',
+      '--oc-text-muted': '#0b6e4f',
+      '--oc-font-family': 'Inter, sans-serif',
+      '--oc-font-mono': 'Menlo, monospace',
+    });
+    // The root rule declares every serialized role; none may still need the page.
+    expect(themeText(svg).split('\n')[0]).not.toMatch(/var\(|currentcolor/i);
+    expect(theme).toEqual(before);
+    expect(live.outerHTML).toBe(markup);
+  });
+
+  it.each([
+    'svg',
+    'png',
+  ] as const)('refuses explicit leaves only a page could resolve in %s, naming each pointer', (format) => {
+    const { instance } = mount(create);
+    const theme = {
+      colors: { text: 'var(--brand)', gridline: 'currentColor', axis: 'var(--oc-gridline)' },
+      fonts: { family: 'var(--font)' },
+    };
+    let refusal: unknown;
+    try {
+      instance.export(format, { embedFonts: false, theme });
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(ExportRequestError);
+    const { code, unresolved, message } = refusal as ExportRequestError;
+    expect({ code, unresolved, message }).toEqual({
+      code: 'UNRESOLVED_PAINT',
+      unresolved: [
+        { path: '/theme/fonts/family', expression: 'var(--font)' },
+        { path: '/theme/colors/text', expression: 'var(--brand)' },
+        { path: '/theme/colors/axis', expression: 'var(--oc-gridline)' },
+        { path: '/theme/colors/gridline', expression: 'currentColor' },
+      ],
+      message:
+        'Export cannot resolve /theme/fonts/family ("var(--font)"), /theme/colors/text ("var(--brand)"), ' +
+        '/theme/colors/axis ("var(--oc-gridline)"), /theme/colors/gridline ("currentColor"): ' +
+        'a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), ' +
+        'or a theme role such as var(--oc-text).',
+    });
+  });
+
   it('refuses an unknown format before checking readiness, and a destroyed mount as not ready', () => {
     const { instance } = mount(create);
     instance.destroy();
@@ -370,4 +470,48 @@ it('draws bar list tracks in the exported theme text through currentColor', asyn
       color: svg.style.color,
     }).toEqual({ track: 'currentColor', color: 'var(--oc-text)' });
   }
+});
+
+it('refuses chart paint only a page could resolve with its pointer, after format and readiness', () => {
+  const { instance } = mount(
+    (host) =>
+      createChart(
+        host,
+        {
+          mark: 'bar',
+          animation: false,
+          data: rows,
+          labels: { color: 'var(--unavailable)' },
+          encoding: {
+            x: { field: 'name', type: 'nominal' },
+            y: { field: 'value', type: 'quantitative' },
+          },
+        },
+        { autoResize: false },
+      ) as unknown as Mounted,
+  );
+  const refusal = (format: unknown) => {
+    try {
+      instance.export(format);
+    } catch (error) {
+      if (!(error instanceof ExportRequestError)) return error;
+      return { code: error.code, unresolved: error.unresolved, message: error.message };
+    }
+    return 'no error';
+  };
+  expect(refusal('pdf')).toEqual({
+    code: 'UNKNOWN_FORMAT',
+    unresolved: [],
+    message: 'Unsupported export format: pdf',
+  });
+  expect(refusal('svg')).toEqual({
+    code: 'UNRESOLVED_PAINT',
+    unresolved: [{ path: '/labels/color', expression: 'var(--unavailable)' }],
+    message:
+      'Static rendering cannot resolve /labels/color ("var(--unavailable)"): a standalone file has no page CSS. ' +
+      'Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).',
+  });
+  expect(instance.export('csv')).toContain('Alpha');
+  instance.destroy();
+  expect(refusal('svg')).toMatchObject({ code: 'NOT_READY' });
 });

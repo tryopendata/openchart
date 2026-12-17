@@ -4,6 +4,7 @@
  * page could resolve stops the render with its path.
  */
 import { describe, expect, it } from 'vitest';
+import { ExportRequestError } from '../export-request-error';
 import { renderStaticSVG, type StaticSpec } from '../static';
 
 const rows = [
@@ -71,13 +72,26 @@ describe('renderStaticSVG paint expressions', () => {
       { annotations: [{ type: 'text', x: 'A', y: 1, text: 'Peak', fill: 'currentColor' }] },
       'var(--brand)',
     );
-    expect(() => renderStaticSVG(spec, { idPrefix: 'u' })).toThrow(
-      new Error(
+    let refusal: unknown;
+    try {
+      renderStaticSVG(spec, { idPrefix: 'u' });
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(ExportRequestError);
+    const { name, code, unresolved, message } = refusal as ExportRequestError;
+    expect({ name, code, unresolved, message }).toEqual({
+      name: 'ExportRequestError',
+      code: 'UNRESOLVED_PAINT',
+      unresolved: [
+        { path: '/annotations/0/fill', expression: 'currentColor' },
+        { path: '/encoding/color/value', expression: 'var(--brand)' },
+      ],
+      message:
         'Static rendering cannot resolve /annotations/0/fill ("currentColor"), /encoding/color/value ("var(--brand)"): ' +
-          'a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), ' +
-          'or a theme role such as var(--oc-text).',
-      ),
-    );
+        'a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), ' +
+        'or a theme role such as var(--oc-text).',
+    });
   });
 
   it('refuses an unresolved option theme leaf at its option path', () => {

@@ -138,11 +138,15 @@ function paletteSwatches(svg: SVGElement, colors: readonly string[]): SVGElement
 function cloneFrame(source: PlaybackGIFSource, options: PlaybackGIFOptions | undefined) {
   const live = source.svg;
   const frame = live.ownerDocument.importNode(live, true);
-  prepareSettledExportTheme(live, frame, options?.theme);
+  // The given theme, committed or explicit, beats public tokens a page wrote on the drawn root.
+  const themed = options?.theme !== undefined;
+  prepareSettledExportTheme(live, frame, options?.theme, themed);
   const family =
     frame.style.getPropertyValue('--oc-font-family').trim() || options?.theme?.fonts.family;
   if (family) frame.style.fontFamily = family;
-  const { css, fonts } = snapshotStyles(live, source.styleSelectors, frame.style.fontFamily);
+  const { css, fonts } = snapshotStyles(live, source.styleSelectors, frame.style.fontFamily, {
+    themed,
+  });
   const themeBlock = frame.querySelector('style[data-oc-theme]');
   if (themeBlock) {
     themeBlock.append(`\n${css}`);

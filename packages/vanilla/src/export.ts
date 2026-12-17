@@ -13,7 +13,7 @@ import { embedFonts } from './font-embed';
 export { embedFonts } from './font-embed';
 
 import type { ResolvedTheme } from '@opendata-ai/openchart-core';
-import { prepareSettledExportTheme } from './theme-style-block';
+import { concreteExportTheme, prepareSettledExportTheme } from './theme-style-block';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -56,7 +56,9 @@ export interface SVGExportOptions {
    * Resolved theme to inline as a `<style>` block, so class-based fills (metric
    * cells, eyebrow dot, legend text, endpoint labels) survive
    * serialization away from the page stylesheet. Omit to skip — a chart whose
-   * chrome is all inline-filled exports fine without it.
+   * chrome is all inline-filled exports fine without it. References resolve to
+   * concrete values first; one only a page could resolve (a variable with no
+   * fallback, `currentColor`) rejects with an `ExportRequestError`.
    */
   theme?: ResolvedTheme;
 }
@@ -215,9 +217,10 @@ export async function exportSVGWithFonts(
   svgElement: SVGElement,
   options?: SVGExportOptions,
 ): Promise<string> {
+  const theme = options?.theme && concreteExportTheme(options.theme);
   const clone = svgElement.cloneNode(true) as SVGElement;
   const shouldEmbed = options?.embedFonts ?? true;
-  prepareSettledExportTheme(svgElement, clone, options?.theme, !!options?.theme);
+  prepareSettledExportTheme(svgElement, clone, theme, !!theme);
   if (shouldEmbed) {
     await embedFonts(clone, options);
   }
@@ -340,10 +343,11 @@ async function prepareRasterSVG(
   options?: SVGExportOptions,
 ): Promise<{ svgString: string; width: number; height: number }> {
   const { width, height } = getSVGDimensions(svgElement);
+  const theme = options?.theme && concreteExportTheme(options.theme);
   const clone = svgElement.cloneNode(true) as SVGElement;
   // Inline the theme style block so class-based fills survive the detach from
   // the page stylesheet. A given theme wins over the source's inline tokens.
-  prepareSettledExportTheme(svgElement, clone, options?.theme, !!options?.theme);
+  prepareSettledExportTheme(svgElement, clone, theme, !!theme);
   if (shouldEmbed) {
     await embedFonts(clone, options);
   }
