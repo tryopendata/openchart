@@ -9,7 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { barSpec, scatterSpec } from '../__test-fixtures__/specs';
 import { createChart } from '../mount';
-import { getSvg, selectionSpec, simulateDblClick } from './selection-events.test-support';
+import {
+  chromeRef,
+  getSvg,
+  selectionSpec,
+  simulateClick,
+  simulateDblClick,
+} from './selection-events.test-support';
 
 describe('selection events', () => {
   let container: HTMLDivElement;
@@ -181,10 +187,17 @@ describe('selection events', () => {
     it('after destroy, clicking elements does not fire callbacks', () => {
       const onSelect = vi.fn();
       const chart = createChart(container, selectionSpec, { onSelect });
-      chart.destroy();
+      const titleEl = container.querySelector('[data-chrome-key="title"]');
+      expect(titleEl).not.toBeNull();
+      simulateClick(titleEl!);
+      expect(onSelect.mock.calls).toEqual([[chromeRef('title')]]);
+      chart.deselect();
 
-      // The SVG is removed, so we can't click. But verify no errors.
-      expect(onSelect).not.toHaveBeenCalled();
+      chart.destroy();
+      // The detached title keeps its own listeners unless destroy removed them.
+      simulateClick(titleEl!);
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(chart.getSelectedElement()).toBeNull();
     });
 
     it('getSelectedElement returns null after destroy clears selection', () => {
@@ -193,6 +206,7 @@ describe('selection events', () => {
         onSelect,
         selectedElement: elementRef.chrome('title'),
       });
+      expect(chart.getSelectedElement()).toEqual(chromeRef('title'));
 
       chart.destroy();
 

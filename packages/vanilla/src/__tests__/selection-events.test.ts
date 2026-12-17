@@ -278,14 +278,23 @@ describe('selection events', () => {
 
       // Tab walks chrome then annotations.
       for (let i = 0; i < 4; i++) simulateKeyDown(svg, 'Tab');
+      simulateClick(container.querySelector('[data-chrome-key="source"]')!);
+      simulateClick(container.querySelector('[data-annotation-index="0"]')!);
       chart.select({ type: 'chrome', key: 'subtitle' });
       chart.select({ type: 'annotation', index: 0 });
 
-      expect(selected.map((r) => r.type)).toEqual(expect.arrayContaining(['chrome', 'annotation']));
-      for (const ref of selected) expect(ref.path).toEqual(expect.stringMatching(/^\//));
-      expect(selected.find((r) => r.type === 'chrome')?.path).toBe('/chrome/title');
-      expect(selected.at(-1)).toMatchObject({ type: 'annotation', path: '/annotations/0' });
-      expect(chart.getSelectedElement()?.path).toBe('/annotations/0');
+      const annotation = { type: 'annotation', index: 0, path: '/annotations/0' };
+      expect(selected).toEqual([
+        chromeRef('title'),
+        chromeRef('subtitle'),
+        chromeRef('source'),
+        annotation,
+        chromeRef('source'),
+        annotation,
+        chromeRef('subtitle'),
+        annotation,
+      ]);
+      expect(chart.getSelectedElement()).toEqual(annotation);
 
       chart.destroy();
     });
