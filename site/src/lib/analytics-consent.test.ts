@@ -46,7 +46,7 @@ describe("before consent", () => {
       site: "openchart",
       $cookieless_mode: true,
     });
-    expect(pipeline.only(testEvent).properties).toMatchObject({
+    expect(pipeline.onlyEvent(testEvent).properties).toMatchObject({
       site: "openchart",
       position: 1,
       $cookieless_mode: true,
@@ -78,7 +78,7 @@ describe("following the consent store", () => {
     store.set("granted");
     pipeline.clear();
     analytics.track(testEvent);
-    const event = pipeline.only(testEvent);
+    const event = pipeline.onlyEvent(testEvent);
     expect(event.properties.site).toBe("openchart");
     expect(event.properties.$cookieless_mode).not.toBe(true);
     expect(newStorage()).toEqual(
@@ -100,7 +100,7 @@ describe("following the consent store", () => {
     store.set(null);
     pipeline.clear();
     analytics.track(testEvent);
-    expect(pipeline.only(testEvent).properties).toMatchObject({
+    expect(pipeline.onlyEvent(testEvent).properties).toMatchObject({
       site: "openchart",
       $cookieless_mode: true,
     });
@@ -114,7 +114,7 @@ describe("following the consent store", () => {
     store.set("denied");
     pipeline.clear();
     analytics.track(testEvent);
-    expect(pipeline.only(testEvent).properties).toMatchObject({
+    expect(pipeline.onlyEvent(testEvent).properties).toMatchObject({
       site: "openchart",
       $cookieless_mode: true,
     });
@@ -141,7 +141,7 @@ describe("following the consent store", () => {
       pipeline.clear();
       expect(() => store.set("denied")).not.toThrow();
       analytics.track(testEvent);
-      expect(pipeline.only(testEvent).properties).toMatchObject({
+      expect(pipeline.onlyEvent(testEvent).properties).toMatchObject({
         site: "openchart",
         $cookieless_mode: true,
       });
@@ -156,7 +156,7 @@ describe("following the consent store", () => {
     await firstPageview();
     store.set("denied");
     analytics.track(testEvent);
-    expect(pipeline.only(testEvent).properties.$cookieless_mode).toBe(true);
+    expect(pipeline.onlyEvent(testEvent).properties.$cookieless_mode).toBe(true);
     expect(newStorage()).toEqual([]);
   });
 });

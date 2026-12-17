@@ -74,7 +74,7 @@ export function start(config: Omit<AnalyticsModule.AnalyticsConfig, "key" | "sit
 
 // posthog-js captures the initial $pageview on a timer after loaded.
 export function firstPageview(live: PostHogPipeline = pipeline) {
-  return vi.waitFor(() => live.only("$pageview"), { timeout: 10_000 });
+  return vi.waitFor(() => live.onlyEvent("$pageview"), { timeout: 10_000 });
 }
 
 // The next page in the same tab: the first page unloads (keeping its storage), then a

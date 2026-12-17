@@ -1,7 +1,7 @@
 /**
- * Test-only harness used by `src/lib/analytics.test.ts`: boots the real `posthog-js`
- * offline through `analytics.ts`'s `load` seam, intercepts its transport and CDN
- * script loader, and records post-`before_send` payloads without making network calls.
+ * The `src/lib/analytics-*.test.ts` suites use this harness to boot the real `posthog-js`
+ * offline through the `load` option in `analytics.ts`. It intercepts the transport and CDN
+ * script loader to record post-`before_send` payloads without making network calls.
  */
 
 import type { CaptureResult, PostHog, PostHogConfig } from "posthog-js";
@@ -111,7 +111,7 @@ export type PostHogPipeline = {
    * fails `noUncheckedIndexedAccess` and turns "the event was dropped" into
    * "cannot read properties of undefined".
    */
-  only(name: string): CapturedEvent;
+  onlyEvent(name: string): CapturedEvent;
   /** Drop everything recorded so far. */
   clear(): void;
   /**
@@ -192,7 +192,7 @@ export function createPostHogPipeline(
       return received;
     },
     captured: named,
-    only: (eventName) => {
+    onlyEvent: (eventName) => {
       const matches = named(eventName);
       const [match] = matches;
       if (!match || matches.length > 1) {

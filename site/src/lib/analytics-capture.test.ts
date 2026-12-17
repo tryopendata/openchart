@@ -54,7 +54,7 @@ describe("capture features", () => {
     // each instance listens for.
     history.pushState(null, "", "/docs/#secret-heading");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    const pageview = await vi.waitFor(() => pipeline.only("$pageview"), { timeout: 10_000 });
+    const pageview = await vi.waitFor(() => pipeline.onlyEvent("$pageview"), { timeout: 10_000 });
     expect(pageview.properties.$current_url).toBe(`${location.origin}/docs/`);
     history.pushState(null, "", "/");
   });
@@ -182,7 +182,7 @@ describe("capture features", () => {
     store.set("granted");
     clickOn(button);
     flushHeatmaps();
-    expect(pipeline.only("$$heatmap").properties).toMatchObject({
+    expect(pipeline.onlyEvent("$$heatmap").properties).toMatchObject({
       site: "openchart",
     });
   });
@@ -193,7 +193,7 @@ describe("capture features", () => {
     await firstPageview();
     clickOn(button);
     flushHeatmaps();
-    expect(pipeline.only("$$heatmap").properties).toMatchObject({
+    expect(pipeline.onlyEvent("$$heatmap").properties).toMatchObject({
       site: "openchart",
       $heatmap_data: {
         [location.href]: [{ x: 12, y: 34, target_fixed: false, type: "click" }],

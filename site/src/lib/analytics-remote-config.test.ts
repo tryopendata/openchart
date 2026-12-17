@@ -174,7 +174,7 @@ describe("when the project's remote config turns everything on", () => {
     const { button } = page();
     clickOn(button);
     flushHeatmaps();
-    expect(live.only("$$heatmap").properties).toMatchObject({
+    expect(live.onlyEvent("$$heatmap").properties).toMatchObject({
       site: "openchart",
     });
   });

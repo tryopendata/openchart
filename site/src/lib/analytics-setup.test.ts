@@ -124,7 +124,7 @@ describe("posthog-js contract that beforeSend's site stamp works around", () => 
 
     pipeline.posthog().capture("example_viewed");
 
-    expect(pipeline.only("example_viewed").properties.site).toBeUndefined();
+    expect(pipeline.onlyEvent("example_viewed").properties.site).toBeUndefined();
   });
 
   it("keeps properties registered after opt_in_capturing", () => {
@@ -133,7 +133,7 @@ describe("posthog-js contract that beforeSend's site stamp works around", () => 
 
     pipeline.posthog().capture("example_viewed");
 
-    expect(pipeline.only("example_viewed").properties.site).toBe("openchart");
+    expect(pipeline.onlyEvent("example_viewed").properties.site).toBe("openchart");
   });
 });
 
