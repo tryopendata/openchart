@@ -340,7 +340,7 @@ it.each([
       },
     },
     type: 'point',
-    expected: ['12,34: 1 seats (100\u00a0%)'],
+    expected: ['12,34: 1 seat (100\u00a0%)'],
   },
 ])('localizes numeric $name categories without changing identity', ({ spec, type, expected }) => {
   const layout = compileChart({ ...spec, locale: 'de-DE' }, options);

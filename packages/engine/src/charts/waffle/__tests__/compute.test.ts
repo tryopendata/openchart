@@ -1,4 +1,5 @@
 import type { LayoutStrategy, Rect, RectMark } from '@opendata-ai/openchart-core';
+import { generateAltText } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 
 import { compileChart } from '../../../compile';
@@ -305,8 +306,71 @@ describe('compileChart with waffle marks', () => {
 
   it('generates alt text with the unit framing', () => {
     const layout = compileChart(baseSpec, { width: 600, height: 400 });
-    expect(layout.a11y.altText).toContain('Waffle chart');
-    expect(layout.a11y.altText).toContain('dividing 100 units');
+    expect(layout.a11y.altText).toBe(
+      'Waffle chart dividing 100 units with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+  });
+
+  it('names a one-unit grid in the singular in the alt text, cell label and tooltip', () => {
+    const spec = {
+      ...baseSpec,
+      mark: { type: 'waffle' as const, units: 1 },
+      encoding: {
+        ...baseSpec.encoding,
+        color: {
+          field: 'source',
+          type: 'nominal' as const,
+          scale: { range: ['#111', '#222', '#333'] },
+        },
+      },
+    };
+    expect(generateAltText(spec, spec.data)).toBe(
+      'Waffle chart dividing 1 unit with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+    // A fractional unit count reads as the whole cells the grid draws.
+    expect(generateAltText({ ...spec, mark: { type: 'waffle', units: 2.5 } }, spec.data)).toBe(
+      'Waffle chart dividing 3 units with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+
+    const layout = compileChart(spec, { width: 600, height: 400 });
+    expect(layout.marks.map((m) => [m.type, m.aria])).toEqual([
+      ['rect', { label: 'Fossil: 1 of 1 unit (60%)' }],
+    ]);
+    expect(layout.tooltipDescriptors.get('rect-0')).toEqual({
+      title: 'Fossil',
+      fields: [
+        {
+          role: 'value',
+          source: { field: 'share', channel: 'y' },
+          label: 'share',
+          value: '60',
+          color: '#111',
+        },
+        { label: 'Share', value: '1 of 1 unit' },
+      ],
+    });
+  });
+
+  it('keeps a one-unit share of a larger grid plural', () => {
+    const layout = compileChart(
+      {
+        ...baseSpec,
+        data: [
+          { source: 'Fossil', share: 99 },
+          { source: 'Tidal', share: 1 },
+        ],
+      },
+      { width: 600, height: 400 },
+    );
+    const labeled = layout.marks.flatMap((m, i) => (m.aria.decorative ? [] : [[i, m.aria.label]]));
+    expect(labeled).toEqual([
+      [0, 'Fossil: 99 of 100 units (99%)'],
+      [99, 'Tidal: 1 of 100 units (1%)'],
+    ]);
+    expect(layout.tooltipDescriptors.get('rect-99')?.fields[1]).toEqual({
+      label: 'Share',
+      value: '1 of 100 units',
+    });
   });
 });
 

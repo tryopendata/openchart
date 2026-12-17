@@ -259,7 +259,7 @@ export function computeParliamentMarks(
       const aria: MarkAria =
         k === 0
           ? {
-              label: `${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), theme.locale) : party}: ${count} seats (${shareStr})`,
+              label: `${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), theme.locale) : party}: ${count} seat${count > 1 ? 's' : ''} (${shareStr})`,
             }
           : { label: `${party} seat`, decorative: true };
 
@@ -285,6 +285,9 @@ export function computeParliamentMarks(
   // Majority-threshold line + label.
   const majority = resolveMajority(totalSeats, spec.markDef.majorityLine);
   if (majority && majority.seats > 0 && majority.seats <= totalSeats) {
+    // The guard above keeps the threshold at one seat or more, so `> 1` picks the plural.
+    const { seats } = majority;
+    const seatsText = `${seats} seat${seats > 1 ? 's' : ''}`;
     const lineTop = centerY - outerRadius - seatRadius;
     const line: RuleMarkLayout = {
       type: 'rule',
@@ -297,8 +300,8 @@ export function computeParliamentMarks(
       strokeWidth: 1.5,
       strokeDasharray: '4 3',
       opacity: 0.7,
-      data: { majority: majority.seats } as Record<string, unknown>,
-      aria: { label: `Majority threshold: ${majority.seats} seats`, decorative: true },
+      data: { majority: seats } as Record<string, unknown>,
+      aria: { label: `Majority threshold: ${seatsText}`, decorative: true },
     };
     marks.push(line);
 
@@ -312,8 +315,8 @@ export function computeParliamentMarks(
       fontSize: theme.fonts.sizes.small,
       fontWeight: theme.fonts.weights.semibold,
       textAnchor: 'middle',
-      data: { majority: majority.seats } as Record<string, unknown>,
-      aria: { label: `${majority.seats} seats needed for a majority`, decorative: true },
+      data: { majority: seats } as Record<string, unknown>,
+      aria: { label: `${seatsText} needed for a majority`, decorative: true },
     };
     marks.push(label);
   }
