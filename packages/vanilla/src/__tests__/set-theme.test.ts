@@ -169,29 +169,34 @@ describe('setTheme', () => {
     instance.setTheme(appearance);
     expect(container.innerHTML).toBe(afterDestroy);
   });
-  it('resolves auto at call time without adding a listener', () => {
-    const addEventListener = vi.fn();
+  it('resolves auto immediately and releases the color-scheme listener on destroy', () => {
+    const listeners = new Set<EventListener>();
+    const addEventListener = (_event: string, listener: EventListener) => listeners.add(listener);
+    const removeEventListener = (_event: string, listener: EventListener) =>
+      listeners.delete(listener);
     vi.stubGlobal(
       'matchMedia',
-      vi.fn(() => ({ matches: true, addEventListener })),
+      vi.fn(() => ({ matches: true, addEventListener, removeEventListener })),
     );
     const container = createContainer();
     const instance = createChart(container, chart, { autoResize: false });
     instance.setTheme({ darkMode: 'auto' });
     expect(container.classList.contains('oc-dark')).toBe(true);
-    expect(addEventListener).not.toHaveBeenCalled();
     instance.destroy();
+    expect([...listeners]).toEqual([]);
     const tableHost = createContainer();
     const tableInstance = createTable(tableHost, table, { autoResize: false });
     tableInstance.setTheme({ darkMode: 'auto' });
     expect(tableHost.classList.contains('oc-dark')).toBe(true);
+    expect([...listeners]).toEqual([expect.any(Function)]);
     tableInstance.destroy();
+    expect([...listeners]).toEqual([]);
     const mapHost = createContainer();
     const mapInstance = createGeoMap(mapHost, map, { autoResize: false });
     mapInstance.setTheme({ darkMode: 'auto' });
     expect(mapHost.classList.contains('oc-dark')).toBe(true);
     mapInstance.destroy();
-    expect(addEventListener).not.toHaveBeenCalled();
+    expect([...listeners]).toEqual([]);
     vi.unstubAllGlobals();
   });
   it.each([

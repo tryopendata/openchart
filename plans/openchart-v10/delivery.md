@@ -188,7 +188,7 @@ Demo: bunx playwright test e2e/invariants/publisher-theme.spec.ts --project=inva
 | a | M | packages/vanilla/src/theme/host.ts, packages/vanilla/src/theme/css/, packages/vanilla/src/theme/__tests__/host.test.ts, packages/vanilla/src/resolve-dark-mode.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | merged | deliver/openchart-v10-6a | Normalize sparse publisher inputs with no ambient document |
 | b | M | packages/vanilla/src/theme/subscription.ts, packages/vanilla/src/theme/observers/, packages/vanilla/src/theme/__tests__/subscription.test.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | merged | deliver/openchart-v10-6b | Share signal sources and batch reads before commits |
 | c | M | packages/vanilla/src/mount.ts, packages/vanilla/src/chart-sizing.ts, packages/vanilla/src/chart-appearance.ts, packages/vanilla/src/__tests__/chart-appearance.test.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | running | deliver/openchart-v10-6c | One committed chart appearance across layout, playback and deferred renders |
-| d | M | packages/vanilla/src/table-mount.ts, packages/vanilla/src/table-appearance.ts, packages/vanilla/src/table-renderer.ts, packages/vanilla/src/table-export.ts, packages/vanilla/src/__tests__/table-appearance.test.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | running | deliver/openchart-v10-6d | Table measurement, reader state and exports track the committed appearance |
+| d | M | packages/vanilla/src/table-mount.ts, packages/vanilla/src/table-appearance.ts, packages/vanilla/src/table-renderer.ts, packages/vanilla/src/table-export.ts, packages/vanilla/src/__tests__/table-appearance.test.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | merged | deliver/openchart-v10-6d | Table measurement, reader state and exports track the committed appearance |
 
 The landing branch owns the shared signatures, public types, generated CSS and renderer output, font measurement and tracking, browser integration checks, docs, approvals and controls. Do not edit budgets or update snapshots. Follow theming.md and architecture-debt.md. Every lane tests through the public interface for its own module, covers invalid input and cleanup, and restores mutations. No work on the other mounts in this pilot.
 
@@ -394,5 +394,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 6/a. Accepted one batch of hidden probes with pinned host context and no host writes. Invalid lengths and unresolved aliases fall through. Real inherited units, modern color, transparent paint and role-relative tracking need browser verification.
 
 - 6/b. Accepted per-document observers, auto-mode listeners and generation-checked frames. Ignore private properties. Reparenting takes effect on the next sample or explicit refresh. Shadow boundaries and stylesheet changes require refresh.
+
+- 6/d. Accepted candidate appearance and stable measurement per family. Sort, search, CSV and export use committed values until refresh. Updated the old no-listener assertion for live OS mode and verified listener release. All 175 related cases pass.
 
 ## Follow-ups
