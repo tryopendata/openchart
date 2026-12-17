@@ -13,7 +13,8 @@ import { expectUnlabelledFallback } from './pie.test-support';
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const chartArea = { x: 0, y: 0, width: 400, height: 400 };
+// The fixed 150px arcs need room on both sides for the long browser names.
+const chartArea = { x: -60, y: 0, width: 520, height: 400 };
 const center = { x: 200, y: 200 };
 const outerRadius = 150;
 
@@ -363,6 +364,30 @@ describe('pie text anchors and collision boxes', () => {
   });
 });
 
+it('keeps leaders out of neighboring slices on a short pie with a crowded upper edge', () => {
+  const center = { x: 210, y: 47 };
+  const crowded = Array.from({ length: 6 }, (_, i) => {
+    const degree = Math.PI / 180;
+    const mid = (349 + 2 * i) * degree;
+    return {
+      ...makeArc(`Series ${i + 1}`, 1, mid - degree, mid + degree),
+      center,
+      outerRadius: 40,
+      centroid: { x: center.x + 20 * Math.sin(mid), y: center.y - 20 * Math.cos(mid) },
+    };
+  });
+  const labels = computePieLabels(crowded, { x: 0, y: 0, width: 420, height: 94 });
+  for (const label of labels.filter((line) => line.visible)) {
+    expectSliceEntry(crowded[label.index!], label);
+  }
+  expect(labels.filter((label) => label.visible).map((label) => label.text)).toEqual([
+    'Series 1 1%',
+    'Series 2 1%',
+    'Series 3 1%',
+    'Series 4 1%',
+  ]);
+});
+
 describe('pie labels at the plot edges', () => {
   // The five-country arc with a top legend from layout-invariants.test.ts.
   const COUNTRIES = [
@@ -565,6 +590,31 @@ describe('pie labels at the plot edges', () => {
         expect(mark.label!.x).toBeCloseTo(end.x, 9);
         expect(mark.label!.y).toBeCloseTo(end.y - LINE / 2, 9);
       }
+    });
+
+    it('keeps a sideways nudge inside the left edge on a short pie', () => {
+      const layout = compileChart(
+        {
+          mark: 'arc',
+          data: [75, 7, 6, 5, 4, 3].map((value, i) => ({ label: `Part ${i + 1}`, value })),
+          encoding: {
+            theta: { field: 'value', type: 'quantitative' },
+            color: { field: 'label', type: 'nominal' },
+          },
+          labels: { density: 'auto' },
+          theme: { fonts: { sizes: { axisTick } } },
+        },
+        { width: 280, height: 130 },
+      );
+      expectLabelsInsidePlot(layout);
+      expect(arcs(layout).map((mark) => [mark.label?.text, mark.label?.visible])).toEqual([
+        ['Part 1 75%', true],
+        ['Part 2 7%', true],
+        ['Part 3 6%', true],
+        ['Part 4 5%', true],
+        ['Part 5 4%', false],
+        ['Part 6 3%', false],
+      ]);
     });
 
     it('lifts a bottom label that would end below a short plot', () => {

@@ -168,6 +168,11 @@ export function computePieLabels(
         let x = labelX + dx * width;
         if (side * (x - centerX) < reach - 1e-9) x = centerX + side * reach;
         const box = { x: side < 0 ? x - width : x, y: y - textHeight, width, height: textHeight };
+        // On short pies a large vertical nudge can carry a label around to the
+        // opposite half of the disk, where its leader would cut through another slice.
+        if ((x - centerX) * u + (y - textHeight / 2 - centerY) * v <= 0) continue;
+        const left = side < 0 ? x - textWidth : x;
+        if (left < chartArea.x || left + textWidth > chartArea.x + chartArea.width) continue;
         if (placed.some((other) => detectCollision(box, other))) continue;
         placed.push(box);
         label.x = x;

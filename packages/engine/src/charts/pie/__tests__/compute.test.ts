@@ -312,12 +312,16 @@ describe('computePieMarks', () => {
 // ---------------------------------------------------------------------------
 
 describe('computePieLabels', () => {
-  it('produces labels for each arc mark', () => {
+  function labelledPie() {
     const spec = makeBasicPieSpec();
     const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
-    const labels = computePieLabels(marks, chartArea);
+    // Like the full chart renderer, leave room for text outside the arcs.
+    const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0, undefined, 60);
+    return { marks, labels: computePieLabels(marks, chartArea) };
+  }
 
+  it('produces labels for each arc mark', () => {
+    const { labels } = labelledPie();
     expect(labels.map((l) => [l.text, l.index, l.visible])).toEqual([
       ['A 40%', 0, true],
       ['B 30%', 1, true],
@@ -327,11 +331,7 @@ describe('computePieLabels', () => {
   });
 
   it('labels have connector lines to centroids', () => {
-    const spec = makeBasicPieSpec();
-    const scales = computeScales(spec, chartArea, spec.data);
-    const marks = computePieMarks(spec, scales, chartArea, fullStrategy, 0);
-    const labels = computePieLabels(marks, chartArea);
-
+    const { marks, labels } = labelledPie();
     const visibleLabels = labels.filter((l) => l.visible);
     expect(visibleLabels).toHaveLength(4);
     for (const label of visibleLabels) {
