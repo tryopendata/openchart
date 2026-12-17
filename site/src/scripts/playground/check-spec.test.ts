@@ -210,7 +210,7 @@ describe("checkSpec validation problems", () => {
     expect(rangeText(text, problems[0]?.range)).toBe('"valeu"');
   });
 
-  it("maps an error at /data/0 to the authored /data/values/0 row", () => {
+  it("reports each wrapped row once, at its authored /data/values pointer", () => {
     const text = JSON.stringify({ ...BAR, data: { values: [5, 6] } }, null, 2);
     const { problems } = checkSpec(text);
     const row = (index: number, path: string, message: unknown) => ({
@@ -221,11 +221,10 @@ describe("checkSpec validation problems", () => {
       path,
       range: { offset: text.indexOf(String(5 + index)), length: 1 },
     });
-    // The engine reports the first row twice: its data check names the unwrapped
-    // /data/0, its grammar check the authored /data/values/0. Both land on the row.
+    // The data check's targeted message replaces the grammar's generic one for the
+    // first row; the grammar still reports the second.
     expect(problems).toEqual([
-      row(0, "/data/0", expect.stringContaining("plain object")),
-      row(0, "/data/values/0", "Expected object at /data/values/0, got 5"),
+      row(0, "/data/values/0", 'Spec error: each item in "data" must be a plain object'),
       row(1, "/data/values/1", "Expected object at /data/values/1, got 6"),
     ]);
   });

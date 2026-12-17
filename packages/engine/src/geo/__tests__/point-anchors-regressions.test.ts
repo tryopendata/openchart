@@ -154,13 +154,12 @@ it('warns about the unmatched row when a boundary has a non-scalar join property
   ]);
 });
 
+// Missing only when absent: a null channel is a wrong type and an empty name an invalid value.
 it.each([
-  null,
-  { field: '' },
-])('rejects a feature channel without a usable field: %j', (feature) => {
+  [null, 'INVALID_TYPE'],
+  [{ field: '' }, 'INVALID_VALUE'],
+])('rejects a feature channel without a usable field: %j', (feature, code) => {
   const errors: ValidationError[] = [];
   validateGeoMapSpec({ ...atlasSpec, points: { data: [], feature } }, errors);
-  expect(errors.map(({ path, code }) => [path, code])).toEqual([
-    ['/points/feature/field', 'MISSING_FIELD'],
-  ]);
+  expect(errors.map(({ path, code }) => [path, code])).toEqual([['/points/feature/field', code]]);
 });
