@@ -230,7 +230,7 @@ Demo: bun run test -- publisher-families settled-export mount-binding
 | c | M | packages/vanilla/src/graph-mount.ts, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/__tests__/graph-appearance.test.ts | theming.md | packages/vanilla/src/__tests__/publisher-families.test.ts | opus | merged | deliver/openchart-v10-7c | Both graph renderers repaint without resetting the simulation |
 | d | M | packages/vanilla/src/mount-binding.ts, packages/vanilla/src/binding/, packages/vanilla/src/__tests__/mount-binding.test.ts | architecture-debt.md | | opus | merged | deliver/openchart-v10-7d | One typed adapter reconciliation decision and committed snapshot |
 | e | M | packages/vanilla/src/theme-style-block.ts, packages/vanilla/src/export.ts, packages/vanilla/src/settled-export.ts, packages/vanilla/src/__tests__/settled-export.test.ts, packages/vanilla/src/__tests__/theme-style-block.test.ts | architecture-debt.md, theming.md | | opus | merged | deliver/openchart-v10-7e | Settled image output is portable and respects explicit theme precedence |
-| f | M | packages/vanilla/src/theme/paint.ts, packages/vanilla/src/theme/css/paint.ts, packages/vanilla/src/theme/__tests__/paint.test.ts, e2e/invariants/paint.spec.ts, packages/engine/src/paint/ | theming.md | | opus | running | deliver/openchart-v10-7f | Browser expressions resolve against the active scope and serialize safely |
+| f | M | packages/vanilla/src/theme/paint.ts, packages/vanilla/src/theme/css/paint.ts, packages/vanilla/src/theme/__tests__/paint.test.ts, e2e/invariants/paint.spec.ts, packages/engine/src/paint/ | theming.md | | opus | merged | deliver/openchart-v10-7f | Browser expressions resolve against the active scope and serialize safely |
 
 The landing branch owns the common appearance helper, cross-family controls, chart and table integration, entrance handoff, private output stamps, registration exports, compiler integration, documentation, browser runs and budgets. No other public entries. All lanes add behavioral regression tests, including invalid input, and run typecheck. No edits to budgets or baselines.
 
@@ -462,5 +462,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 7. The new graph wrapper lost prototype methods of external renderers. A class using private state reproduced the missing search method. Bind each operation to its owner. The bundle guard also caught sequence diagnostics in ordinary charts. Keep these with sequence preflight behind the opt-in binding. All 432 focused checks and check:library-bundle passed without changing the boundary.
 
 - 7. Two real companion tests caught an equivalent binding replay and a handled refusal advancing the accepted draft. Binding now uses the companion matcher and keeps the accepted inputs when chart.update returns false from onSequenceDiagnostic. The migration guide records the return. The three graph surface failures read a retired public stamp. Check the private stamp, absent inline public input and actual painted background together.
+
+- 7. Landed f9c22488 after check-lane from 2d66962a and 687 related tests. Cycles now reach validation. Page-dependent paint resolves in the owning scope with bounded probes. The graph background check passed all four browser projects.
 
 ## Follow-ups
