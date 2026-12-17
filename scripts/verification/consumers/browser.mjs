@@ -77,10 +77,13 @@ async function publisher(page, script) {
 }
 
 async function adapters(page) {
-  const base = corpus.find(({ id }) => id === 'comparison/bar-basic').spec;
+  const ranking = corpus.find(({ id }) => id === 'comparison/bar-basic').spec;
+  // Establish a known background when testing override warnings and keep the
+  // transparent first mount as a positive control for structured diagnostics.
+  const base = { ...ranking, theme: { ...ranking.theme, colors: { ...ranking.theme?.colors, background: '#fff' } } };
   const families = ['react', 'vue', 'svelte'];
-  async function step(title, size, provider, component, paths = []) {
-    const spec = { ...base, animation: false, chrome: { title } };
+  async function step(title, size, provider, component, paths = [], source = base) {
+    const spec = { ...source, animation: false, chrome: { title } };
     await page.evaluate((args) => window.app.render(...args), [spec, provider, component]);
     await page.waitForFunction(
       (text) =>
@@ -94,7 +97,7 @@ async function adapters(page) {
       families.map((id) => [id, title, size + 'px', paths]),
     );
   }
-  await step('Publisher', 23);
+  await step('Publisher', 23, undefined, undefined, ['/theme/colors/background'], ranking);
   await step('Provider', 27, 27);
   await step('Local override', 29, 27, 29);
   await step('Bad local size', 27, 27, 'bad', ['/component/theme/chrome/title/fontSize']);

@@ -685,54 +685,6 @@
       "reason": "Graphs accept boolean stagger only. The migration replaces the previously ignored object with true."
     },
     {
-      "change": "~ declaration react:BarListProps b9de8ad08e1d -> 7fbbbbdfc57b",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:ChartProps 74945b776cec -> 54c8e69fbbd8",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:DataTable 3ec9d4940e0a -> 964609362dc9",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:DataTableProps 955bd509c78f -> 8f5f6946b737",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:GeoMapProps 803727fdf37d -> 05c79f871b01",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:GraphProps dea598e6bdbf -> e245c21a13f7",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:ObservationChartProps 4b44edbeeeee -> d127d81ac94a",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:RaceProps 2327bba8a04a -> b4e2ac7eb799",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:SankeyProps de6207790e2e -> 6115e227ea32",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:SliceChartProps b3261c302cd0 -> 7650007cb823",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:TileMapProps 3f7e965ec3d3 -> 6140b6935251",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:UseChartOptions 4433ba74fd6e -> a635dc2d15ab",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
       "change": "~ declaration react:Visualization 6ce03de37142 -> 1702df8591bc",
       "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
     },
@@ -5202,7 +5154,7 @@
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type AcceptedMount",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type AppearanceOptions",
@@ -5214,15 +5166,11 @@
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type BindableInstance",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
-    },
-    {
-      "change": "+ @opendata-ai/openchart-vanilla type BindingCues",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type CallbackRecord",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type GraphRenderer",
@@ -5230,43 +5178,39 @@
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountAction",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountBinding",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountBindingInput",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountCreation",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type MountFamily",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
-    },
-    {
-      "change": "+ @opendata-ai/openchart-vanilla type MountUpdate",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla type StableCallback",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla value composeMountTheme",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla value createMountBinding",
-      "reason": "Expose the shared binding and provider composition for the phase 8 framework adapters."
+      "reason": "Share accepted inputs, callback routing and provider precedence across React, Vue and Svelte."
     },
     {
       "change": "+ @opendata-ai/openchart-vanilla value+type ExportRequestError",
-      "reason": "Report not-ready and unsupported format failures consistently for image exports."
+      "reason": "Distinguish unsupported formats, unready mounts and unresolved paint with the affected pointers."
     },
     {
       "change": "~ declaration vanilla:BarListInstance 532c83dcfdb5 -> ee358b22ff74",
@@ -5343,6 +5287,230 @@
     {
       "change": "~ declaration vanilla:createRace 4205f3d10cb3 -> f590f515ffcc",
       "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value substitutePaintReferences <- engine:substitute",
+      "reason": "Use the same CSS variable parser for detached styles and compiler paint."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type DataTableHandle",
+      "reason": "Expose the current React table through a forwarded handle for export and theme refresh."
+    },
+    {
+      "change": "~ declaration react:BarListProps b9de8ad08e1d -> 230249ed8bde",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:ChartProps 74945b776cec -> 246ab73f401b",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:DataTable 3ec9d4940e0a -> a08912fedcb9",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter. Forward a ref to the current table."
+    },
+    {
+      "change": "~ declaration react:DataTableProps 955bd509c78f -> 49f44a548b79",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:GeoMapProps 803727fdf37d -> 68193173c481",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:GraphProps dea598e6bdbf -> 71d60c834506",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:ObservationChartProps 4b44edbeeeee -> 5ba5fa5937eb",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:RaceProps 2327bba8a04a -> 919e18d13d1d",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:SankeyProps de6207790e2e -> 66a45d0ce80e",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:SliceChartProps b3261c302cd0 -> 131a2f2f3238",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:TileMapProps 3f7e965ec3d3 -> e0b1fbbefbf4",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:UseChartOptions 4433ba74fd6e -> bafa2bb6c31d",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:BarList bb1f72083a8b -> 018f6ba70510",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:BarListProps d6ca4ab62f97 -> dca4224b1a71",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:Chart 1db890cd226f -> bffa1e2ee71e",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:ChartProps e32ab72f0cde -> 28aad4c9e78e",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:DataTable 0eeaf333f235 -> 3889c6b0ad00",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:DataTableProps e7bcaff1b86b -> 6192458f6251",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:GeoMap 88d4294b1adc -> 7f8dc01c5958",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:GeoMapProps caf2524fcc2f -> cc9736817389",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:Graph f8b233e24fce -> 5d60d3d90da1",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:GraphProps 2c01f59fbffc -> b375db85c8b6",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:Race 729fa718269b -> 72315c41543c",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:RaceProps 75233d3bda31 -> 527c3549c7b4",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:Sankey f725267615e1 -> f54ecdf50aa3",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:SankeyProps 524ad6fd4572 -> 5663dc0a0ef0",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:TileMap 2bee417e38ab -> a15bd5aa77e0",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:TileMapProps e9b254a37401 -> 8307e2493756",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:UseChartOptions 4433ba74fd6e -> df0d69127655",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:UseGraphOptions 4e4cab9e9840 -> 3167204749a1",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration svelte:UseGraphReturn 8a4ef684b825 -> cc4547ac7357",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:Visualization ead29613db33 -> 38ec77a1822a",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration svelte:VisualizationProps 62444547bb83 -> 7166759dd6ed",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:BarList e9d51b219169 -> 486037c47937",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:BarListProps 67132766f031 -> 927ff46e031d",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:Chart 7777aa56f9cf -> 4d5ed24a6413",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:ChartProps c88a3ea0f364 -> f11dc2cf32cf",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:DataTable aa494c3016b1 -> cfde83f0e788",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:DataTableProps 82514b2364cb -> d79710fc5f9b",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:GeoMap f121302fa14b -> 31fd2a791dc7",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:GeoMapProps 4129825d138c -> ca827e1cb3c1",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:Graph df48fcd0e55e -> c43cc348c816",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:GraphHandle 3ada1a33f8b6 -> 6fec4e7b4c76",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration vue:GraphProps ddfd774b3a49 -> 9af86447ea95",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:Race a1acf7192e07 -> 1d9826b6e499",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:RaceProps 71db5856d17f -> d7f99fcc058d",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:Sankey 9e990c31bb7e -> a7551057049f",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:SankeyProps 03f54b544ef3 -> 6595e9c49d11",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:TileMap 0a64f2a33a07 -> 40e000de7f25",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:TileMapProps de84071111e2 -> 7d1749f78f21",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:UseChartOptions ef19db6e3c4e -> ebc484f37dae",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:UseGraphReturn 5a00a270dfb6 -> 8984b7199c97",
+      "reason": "Expose the publisher refresh handle and current diagnostic hooks."
+    },
+    {
+      "change": "~ declaration vue:Visualization 931d80dc61df -> 20628bd6603f",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:VisualizationProps 4315e63f7db7 -> 8d0cd1596b0a",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
     }
   ]
 }

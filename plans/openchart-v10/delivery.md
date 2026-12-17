@@ -527,4 +527,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8/c. Svelte added tracked input reads, live warning sinks, typed preflight and accepted layout and reader synchronization. Exercise null roots at the vanilla boundary as well.
 
+- 8. Reviewed the adapter declaration changes and removed unused BindingCues and MountUpdate exports. The emitted declaration and publication checks pass 28 cases. In the packed app all three providers now supply 27px after the invalid local edit. The first transparent chart exposes the expected background diagnostic. A white surface keeps later comparisons specific to the changed inputs. Removing each provider or the WebGL refresh individually failed the test. The restored run passed.
+
 ## Follow-ups
