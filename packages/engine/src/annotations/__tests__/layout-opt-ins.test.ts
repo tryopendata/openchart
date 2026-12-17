@@ -256,6 +256,27 @@ it.each([
   };
   const themed = compileChart({ ...base, annotations, theme }, options);
   expect(themed.annotations[0].stroke).toBe(darkMode ? '#aabbcc' : '#445566');
+  expect(themed.annotations[0].label?.style.fill).toBe(themed.annotations[0].stroke);
+  const panels = compileChart(
+    {
+      ...base,
+      annotations,
+      data: ['east', 'west'].flatMap((region) => [0, 10].map((x) => ({ x, y: x, region }))),
+      encoding: { ...base.encoding, facet: { field: 'region', type: 'nominal', columns: 2 } },
+    },
+    { ...options, theme },
+  ).facet!.panels;
+  const ink = darkMode ? '#aabbcc' : '#445566';
+  expect(panels.map((panel) => panel.annotations[0].label?.style.fill)).toEqual([ink, ink]);
+  const separate = compileChart(
+    { ...base, annotations, theme },
+    {
+      ...options,
+      theme: { colors: { annotationLabel: '#7e1145' } },
+    },
+  );
+  expect(separate.annotations[0].label?.style.fill).toBe('#7e1145');
+  expect(separate.annotations[0].stroke).toBe(themed.annotations[0].stroke);
   expect(themed.annotations[1].fill).toBe(darkMode ? '#bbccdd' : '#556677');
   const explicit = compileChart({ ...base, annotations: legacyInk, theme }, options);
   expect(explicit.annotations[0].stroke).toBe('#666666');

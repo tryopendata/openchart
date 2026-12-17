@@ -614,4 +614,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. Rebuilt and compared 84 renders again. Only Sankey, Graph and the reference text in Broadsheet changed from the previous trial. The 294 deterministic routes repeated exactly after the graph and Sankey fixes. All 21 publication checks and 1,036 built site checks passed. The public inventory had no stale or unapproved entries. Measured the size changes against the phase 8 checkout with separate source maps.
 
+- 9. The archived v8 defaults test caught a lost reference ink in the new text treatment. Preserve the shared ink when a theme names its rule without giving labels a separate color. The released fixture and both mode cases failed first. Dropping the panel handoff failed the added facet assertions. All 79 focused cases now pass. The independent size audit confirmed the eleven adjustments and boundaries. Added ribbon and graph details to the cost breakdown.
+
 ## Follow-ups
