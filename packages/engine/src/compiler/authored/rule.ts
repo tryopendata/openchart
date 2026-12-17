@@ -1,6 +1,7 @@
 /**
  * The compact rule shape that scripts/generate-authored-rules.mjs emits from the published
- * JSON schemas, plus the JSON type bits both sides agree on.
+ * JSON schemas, the JSON type bits both sides agree on, and the helpers the generated module
+ * builds shared object rules with.
  *
  * Keys are one or two letters because every generated rule repeats them. Each field mirrors one
  * JSON Schema keyword; an absent field means the keyword was absent.
@@ -8,6 +9,9 @@
 
 /** A rule, or a thunk for a rule that a recursive reference reaches before it is declared. */
 export type RuleRef = Rule | (() => Rule);
+
+/** A rule's declared properties, keyed by property name. */
+export type RuleProperties = Readonly<Record<string, RuleRef>>;
 
 /** One schema node. */
 export interface Rule {
@@ -18,7 +22,7 @@ export interface Rule {
   /** `enum`. Only primitives are generated. */
   readonly e?: readonly (string | number | boolean | null)[];
   /** `properties`. */
-  readonly p?: Readonly<Record<string, RuleRef>>;
+  readonly p?: RuleProperties;
   /** `required`. */
   readonly r?: readonly string[];
   /** `additionalProperties: false`. */
@@ -70,6 +74,27 @@ export const TYPE_BITS = {
   array: 32,
   object: 64,
 } as const;
+
+/**
+ * Joins property records in order. The generated rules use it where several records share a run of
+ * properties. Keys are defined rather than assigned, so a `__proto__` key stays an own property.
+ */
+export function joinProperties(...parts: RuleProperties[]): RuleProperties {
+  return Object.fromEntries(parts.flatMap((part) => Object.entries(part)));
+}
+
+/**
+ * A closed object rule, `type: object` with `additionalProperties: false`: the shape most generated
+ * rules have. Without a required list the rule has no `r` key, as an object literal would.
+ */
+export function closedObject(p: RuleProperties, r?: readonly string[]): Rule {
+  return r ? { t: TYPE_BITS.object, p, r, x: 1 } : { t: TYPE_BITS.object, p, x: 1 };
+}
+
+/** An object rule with declared properties that also accepts undeclared ones. */
+export function openObject(p: RuleProperties, r?: readonly string[]): Rule {
+  return r ? { t: TYPE_BITS.object, p, r } : { t: TYPE_BITS.object, p };
+}
 
 /** Resolves a thunk left by a recursive reference. */
 export function resolveRule(ref: RuleRef): Rule {
