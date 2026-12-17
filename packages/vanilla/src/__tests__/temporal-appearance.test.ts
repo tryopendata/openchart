@@ -154,6 +154,28 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it.each(['geo map', 'race'])('%s reports a bad option once through passive reflows', (family) => {
+  const { host } = publisherHost();
+  const reported = sinks();
+  const options = {
+    autoResize: true,
+    theme: { chrome: { title: { fontWeight: 'heavy' } } } as never,
+    ...reported.options,
+  };
+  const view =
+    family === 'race'
+      ? createRace(host, raceSpec, options)
+      : createGeoMap(host, mapSpec(), options);
+  view.resize();
+  view.resize();
+  view.refreshTheme();
+  expect(reported.diagnostics.map(({ code, path }) => [code, path])).toEqual([
+    ['theme.invalid-override', '/options/theme/chrome/title/fontWeight'],
+  ]);
+  expect(reported.warnings).toEqual([]);
+  view.destroy();
+});
+
 describe('geo map', () => {
   it('keeps its appearance, camera and silence through a rejected combined update', () => {
     const { host } = publisherHost();

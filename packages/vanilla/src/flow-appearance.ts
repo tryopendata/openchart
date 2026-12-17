@@ -11,6 +11,7 @@ import {
   type Appearance,
   type AppearanceOptions,
   readAppearance,
+  redrawsAppearance,
   sameAppearance,
   watchAppearance,
 } from './theme/appearance';
@@ -42,6 +43,8 @@ export interface FlowAppearance<S> {
    * options, so a refresh never clears an explicit option.
    */
   prepare(spec?: S, options?: AppearanceOptions): Appearance<S>;
+  /** Rebind observer targets and only redraw a changed publisher sample. */
+  refresh(): void;
   /**
    * Compile a candidate's concrete spec. Warnings wait for `commit`, and a redraw of the
    * committed inputs (a resize or font load) delivers none: they were reported when accepted.
@@ -94,16 +97,6 @@ export function createFlowAppearance<S extends { theme?: ThemeConfig }>(
   let subscription: HostSubscription | undefined;
   let disposed = false;
 
-  /** Whether a candidate redraws exactly what was committed: same raw inputs and host sample. */
-  function redraws(candidate: Appearance<S>): boolean {
-    return (
-      !!committed &&
-      candidate.source === committed.source &&
-      candidate.options === committed.options &&
-      sameAppearance(candidate, committed)
-    );
-  }
-
   function commit(candidate: Appearance<S>, viewport: Viewport, deliver?: () => void) {
     const previous = committed;
     accepted = candidate;
@@ -127,9 +120,15 @@ export function createFlowAppearance<S extends { theme?: ThemeConfig }>(
     prepare(nextSpec = accepted.source, nextOptions = accepted.options) {
       return readAppearance(host, nextSpec, nextOptions, accepted);
     },
+    refresh() {
+      if (disposed) return;
+      const next = readAppearance(host, accepted.source, accepted.options, accepted);
+      if (sameAppearance(accepted, next)) subscription?.rebind();
+      else onObserved(next);
+    },
     compile(candidate, viewport, run) {
       const held = holdDiagnostics(diagnostics);
-      const repeat = redraws(candidate);
+      const repeat = redrawsAppearance(candidate, committed);
       const layout = run(candidate.spec, { ...candidate.compile, ...held.sinks });
       return {
         appearance: candidate,

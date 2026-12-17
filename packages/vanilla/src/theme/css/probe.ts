@@ -21,12 +21,17 @@ export interface ProbeRequest {
  * the host's computed values so page rules such as `.chart span { font-size }`
  * cannot shift an `em`, `currentColor`, `bolder` or `light-dark()`.
  */
-const INHERITED_CONTEXT = ['font-size', 'font-weight', 'color', 'color-scheme'] as const;
+const INHERITED_CONTEXT = ['font-size', 'font-weight', 'color'] as const;
 
 type HostContext = readonly (readonly [string, string])[];
 
-function hostContext(hostStyle: CSSStyleDeclaration): HostContext {
-  return INHERITED_CONTEXT.map((property) => [property, hostStyle.getPropertyValue(property)]);
+function hostContext(hostStyle: CSSStyleDeclaration, darkMode: boolean): HostContext {
+  return [
+    ...INHERITED_CONTEXT.map(
+      (property) => [property, hostStyle.getPropertyValue(property)] as const,
+    ),
+    ['color-scheme', darkMode ? 'dark' : 'light'],
+  ];
 }
 
 function pinContext(el: HTMLElement, context: HostContext, except?: ProbeProperty): void {
@@ -46,10 +51,11 @@ export function resolveInHost(
   host: HTMLElement,
   view: Window,
   requests: readonly ProbeRequest[],
+  darkMode: boolean,
 ): (string | undefined)[] {
   if (requests.length === 0) return [];
   const doc = host.ownerDocument;
-  const context = hostContext(view.getComputedStyle(host));
+  const context = hostContext(view.getComputedStyle(host), darkMode);
   const frame = doc.createElement('span');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.setProperty('display', 'none', 'important');

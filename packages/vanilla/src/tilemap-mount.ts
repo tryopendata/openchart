@@ -586,7 +586,7 @@ export function createTileMap(
   }
 
   /** Redraw with new appearance inputs; a played entrance stays played and nothing tweens. */
-  function restyle(next?: AppearanceOptions): void {
+  function restyle(next: AppearanceOptions): void {
     if (destroyed) return;
     render(compile(look.prepare(undefined, next)));
   }
@@ -680,7 +680,7 @@ export function createTileMap(
     update,
     setTheme: (next) => restyle(appearanceOptions(next, look.accepted.options)),
     hasEntered: () => entrance.entered,
-    refreshTheme: () => restyle(),
+    refreshTheme: look.refresh,
     resize,
     export: exportChart,
     destroy,

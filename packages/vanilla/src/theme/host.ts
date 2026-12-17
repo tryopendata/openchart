@@ -77,7 +77,7 @@ export function readHostTheme(host: HTMLElement, mode?: DarkMode): HostSample {
       cssTokenDefault(size, darkMode ? 'dark' : 'light');
     return probes.map((probe) => ({ ...probe, fontSize }));
   });
-  const computed = resolveInHost(host, view, requests.flat());
+  const computed = resolveInHost(host, view, requests.flat(), darkMode);
 
   const candidates: Record<string, string | number> = {};
   const issues: ThemeIssue[] = [];
@@ -112,7 +112,7 @@ export function readHostTheme(host: HTMLElement, mode?: DarkMode): HostSample {
       continue;
     const fontSize = cssTokenDefault(size, darkMode ? 'dark' : 'light');
     const probes = probesFor('length', item.raw).map((probe) => ({ ...probe, fontSize }));
-    const result = roleValue('length', item.raw, resolveInHost(host, view, probes));
+    const result = roleValue('length', item.raw, resolveInHost(host, view, probes, darkMode));
     if ('value' in result) {
       candidates[tracking] = result.value;
       checked = checkHostDefaults(candidates, HOST_PREFIX);

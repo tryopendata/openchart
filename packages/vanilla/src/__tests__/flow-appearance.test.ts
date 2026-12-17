@@ -240,6 +240,7 @@ describe.each(families)('$family appearance', ({ id, create, mark, identity }) =
       onWarn: (message: string) => warnings.push(message),
     });
     instance.setTheme(typed('big'));
+    instance.setTheme(typed('big'));
     expect(titleOf(host)).toEqual(['A', '31px']);
     instance.resize();
     instance.refreshTheme();
@@ -321,6 +322,8 @@ describe.each(families)('$family appearance', ({ id, create, mark, identity }) =
 
     observer.fire(host, 1, 400);
     expect(playState()).toBe('');
+    instance.refreshTheme();
+    expect(svg().classList.contains('oc-animate')).toBe(true);
     vi.runAllTimers();
     expect(svg().classList.contains('oc-animate')).toBe(false);
 

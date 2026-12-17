@@ -5,6 +5,7 @@
 import type { DarkMode } from '@opendata-ai/openchart-core';
 import { Window } from 'happy-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { readAppearance, watchAppearance } from '../appearance';
 import type { HostClient, HostSample, HostSubscription } from '../contract';
 import { subscribeHostTheme } from '../subscription';
 
@@ -184,6 +185,31 @@ describe('publisher attribute changes', () => {
       'commit table 26',
     ]);
     expect(page.pendingFrames()).toBe(0);
+  });
+
+  it('keeps the measurement family of a layer on an observed publisher refresh', async () => {
+    const page = openPage();
+    const host = element(page, page.document.body);
+    const source = {
+      theme: undefined,
+      layer: [{ theme: { fonts: { family: 'Georgia, serif' } } }],
+    };
+    let current = readAppearance(host, source, {}, undefined, (value) => value.layer[0].theme);
+    subscriptions.push(
+      watchAppearance(
+        host,
+        () => current,
+        (next) => {
+          current = next;
+        },
+      ),
+    );
+
+    host.style.setProperty('--oc-title-size', '32px');
+    await deliverMutations();
+    page.runFrame();
+
+    expect([current.hostTheme['--oc-title-size'], current.family]).toEqual([32, 'Georgia, serif']);
   });
 
   it('signals a change made on the host element itself', async () => {
