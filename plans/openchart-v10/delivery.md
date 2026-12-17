@@ -27,7 +27,7 @@ Test cases: unchanged 49 input digest, both modes and 294 routes, headless and b
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs | public-contracts.md | | opus | running | deliver/openchart-v10-1a | Reviewed export inventory detects changes |
+| a | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs | public-contracts.md | | opus | merged | deliver/openchart-v10-1a | Reviewed export inventory detects changes |
 | b | M | scripts/verification/live/ | verification.md, product-design.md | | astra | merged | deliver/openchart-v10-1b | Live matched controls and timings |
 | c | M | scripts/verification/consumers/, scripts/__tests__/packed-consumers.test.mjs | public-contracts.md, .github/workflows/release.yml | | opus | merged | deliver/openchart-v10-1c | Six packages work after packing |
 
@@ -161,5 +161,7 @@ The schema preflight passed all 382 site examples and nine OpenStudio samples. O
 A throwaway split of the chart-only semantic pass reduced a minified browser chart import from 906,150 to 832,184 bytes and preserved all 294 render results. Use this headroom for structural validation. The static import saved only 11,212 bytes because it must support every static kind. Test individual entry budgets again before accepting the rules.
 
 1/c accepted offline installation from packed release files with frozen third-party links. Fix the two missing D3 type dependencies before phase 1 closes. The isolated OpenStudio production build and v9 site checks passed. All Playwright projects on the v9 control finished with 921 passes and 23 project-specific skips.
+
+1/a accepted the compact inventory and exact approvals. Runtime loading is supplemented by static export checks for browser-only entries. Isolated package tests cover framework rendering and compilation. The declaration fixes now pass strict consumers across Node 22.12, 24 and 26.
 
 ## Follow-ups
