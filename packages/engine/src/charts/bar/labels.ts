@@ -108,11 +108,8 @@ export function computeBarLabels(
       },
     };
   });
-  // Moving a value off its row can associate it with another series.
-  const rows =
-    grouped ||
-    (options.placement !== 'column' && !marks.some((mark) => mark.stackGroup !== undefined));
-  return placeValues(boxes, rows);
+  // A free offset can cross into a different series or move inside ink off the fill.
+  return placeValues(boxes, grouped ? [{ dx: 0, dy: 0 }] : undefined);
 }
 
 function barPosition(

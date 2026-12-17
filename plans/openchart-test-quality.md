@@ -397,4 +397,6 @@ Integrated the measured v10 limits in 2c6a7bee unedited. Bundle checks and all 2
 
 3/q V10 independently added both cases in 3ad1544b. Kept its one packed process and direct compile options, avoiding the duplicate fixture and repeated consumer run from 1d02650d. Replayed both dist mutations in the combined tree. A default regression changes 465 to 467, and dropping the override changes 467 to 465. After restoring both distributions, all 342 script checks passed. See 3q-proof.md and pro13-packed logs. Clean 3ad1544b passes all 1,588 migration checks. The remaining seven failures here reflect four bar fixture sizes with 27 changed label positions or connector styles, for 3/p.
 
+The user prioritized a stable intermediate merge to v10 before the remaining review and layout work. Keep 3/k together with its 3/p follow-through as a separate change. The work at 83681b54 preserves the 3/k code and red tests, including the case that prevents a label from landing on the wrong row. Leave the two bar modules and their associated new behavior tests at the v10 behavior for this intermediate merge. The 1,770 bar and migration checks then pass together. The v10 grouping fix and all unrelated bar test improvements stay in place.
+
 ## Follow-ups
