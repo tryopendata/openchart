@@ -64,7 +64,10 @@ const staticSpecs: [string, StaticSpec | SankeySpec][] = [
     {
       type: 'map',
       data: [{ id: 'A', value: 1 }],
-      encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+      encoding: {
+        key: { field: 'id', type: 'nominal' },
+        color: { field: 'value', type: 'quantitative' },
+      },
       geo: {
         projection: 'identity',
         features: {
@@ -93,7 +96,10 @@ const staticSpecs: [string, StaticSpec | SankeySpec][] = [
     {
       type: 'barlist',
       data: [{ category: 'A', value: 1 }],
-      encoding: { label: { field: 'category' }, value: { field: 'value' } },
+      encoding: {
+        label: { field: 'category', type: 'nominal' },
+        value: { field: 'value', type: 'quantitative' },
+      },
     },
   ],
   [

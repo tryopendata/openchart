@@ -330,7 +330,7 @@ it('updates a live slice panel and comparison from the compiled theme locale', (
 const sparkSpec = {
   type: 'table',
   data: [{ values: [12.34, 1234.56] }],
-  columns: [{ key: 'values', cellType: 'sparkline', sparkline: { type: 'line' } }],
+  columns: [{ key: 'values', sparkline: { type: 'line' } }],
 };
 it.each([
   { locale: 'de-DE', expected: ['12,3', '1.235'] },

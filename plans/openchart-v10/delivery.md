@@ -272,4 +272,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 4/b integration at a85c132c restored the documented chromeLayout settings, validated raw static bar list heights and deferred SVG IDs until rendering. Added guards for unsafe semantic traversal. Specialized sweep rejected all 3,643 invalid examples in 4,474 inputs. Legacy tests now specify required channel types, preserve rejection cases and check the currently documented grammar. An Opus integration task owns vanilla fixture corrections only, based at e959c299. The public API fault tests now locate declarations in shared chunks and distinguish a missing entry from the resulting private type dependencies.
 - 4/a landed generic and chart-family validation before sugar. Consolidate the typed error merger on the shared path, check cycles across all kinds and classify schema omissions against documented behavior before running the whole-library gate.
 
+- Integration at 354e049e corrected specialized mount fixtures, kept the mistakes as literal rejection cases on mount, update and supported exports and reproduced the skipped-destroy canvas failures. The corrected graph fixtures reach cleanup. Verify the opening examples in docs/maps.md and docs/sankey.md and the site fixtures before the phase gate.
+
 ## Follow-ups

@@ -39,6 +39,7 @@ const communitySpec: GraphSpec = {
     { source: 'a', target: 'c' },
   ],
   layout: {
+    type: 'force',
     clustering: { field: 'group' },
   },
   chrome: {
@@ -226,7 +227,7 @@ const warmedSpec: GraphSpec = {
     { source: 'b', target: 'c' },
     { source: 'c', target: 'd' },
   ],
-  layout: { warmup: 30 },
+  layout: { type: 'force', warmup: 30 },
 };
 
 describe('createGraph entrance', () => {
@@ -575,7 +576,7 @@ describe('createGraph physics-feel gates', () => {
     }));
     // warmupTicks 0 keeps these large-graph tests fast; positions don't matter
     // for the gate assertions (we spy on the emitted physics calls).
-    return { type: 'graph', nodes, edges, interaction, layout: { warmup: false } };
+    return { type: 'graph', nodes, edges, interaction, layout: { type: 'force', warmup: false } };
   }
 
   beforeEach(() => {

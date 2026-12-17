@@ -48,7 +48,11 @@ const sankey: SankeySpec = {
   type: 'sankey',
   animation: false,
   data: [{ from: 'Alpha', to: 'Beta', value: 4 }],
-  encoding: { source: { field: 'from' }, target: { field: 'to' }, value: { field: 'value' } },
+  encoding: {
+    source: { field: 'from', type: 'nominal' },
+    target: { field: 'to', type: 'nominal' },
+    value: { field: 'value', type: 'quantitative' },
+  },
   chrome,
 };
 const tilemap: TileMapSpec = {
@@ -96,7 +100,10 @@ const map: GeoMapSpec = {
       ],
     },
   },
-  encoding: { key: { field: 'id' }, color: { field: 'kind', type: 'nominal' } },
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'kind', type: 'nominal' },
+  },
   chrome,
   a11y: { description: 'Two regions in the data archive' },
 };
@@ -107,7 +114,10 @@ const barlist: BarListSpec = {
     { name: 'Alpha', value: 8 },
     { name: 'Beta', value: 4 },
   ],
-  encoding: { label: { field: 'name' }, value: { field: 'value' } },
+  encoding: {
+    label: { field: 'name', type: 'nominal' },
+    value: { field: 'value', type: 'quantitative' },
+  },
   chrome,
   a11y: { description: 'Ranked values in the data archive' },
 };
@@ -117,7 +127,7 @@ const groupedBarlist: BarListSpec = {
     { name: 'Alpha', value: 8, group: 'First' },
     { name: 'Beta', value: 4, group: 'Second' },
   ],
-  encoding: { ...barlist.encoding, group: { field: 'group' } },
+  encoding: { ...barlist.encoding, group: { field: 'group', type: 'nominal' } },
   annotations: [{ type: 'refline', x: 3, label: 'Baseline' }],
 };
 
@@ -621,8 +631,8 @@ it('keeps a decorative playback period above the live tiles with a named layer',
         { state: 'AK', value: 8, month: '2020-02-01' },
       ],
       encoding: {
-        state: { field: 'state' },
-        value: { field: 'value' },
+        state: { field: 'state', type: 'nominal' },
+        value: { field: 'value', type: 'quantitative' },
         time: { field: 'month', type: 'temporal' },
       },
       playback: { autoplay: false, period: { position: 'center' } },

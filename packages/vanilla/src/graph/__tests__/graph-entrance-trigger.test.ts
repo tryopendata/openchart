@@ -30,7 +30,7 @@ function spec(enter: Record<string, unknown> = {}): GraphSpec {
       { source: 'b', target: 'c' },
       { source: 'c', target: 'd' },
     ],
-    layout: { warmup: 30 },
+    layout: { type: 'force', warmup: 30 },
     animation: { enter },
   } as GraphSpec;
 }

@@ -93,7 +93,10 @@ it('marks and names an active empty-string category without treating it as missi
       },
     },
     data: [{ id: 'a', category: '' }],
-    encoding: { key: { field: 'id' }, color: { field: 'category', type: 'nominal' as const } },
+    encoding: {
+      key: { field: 'id', type: 'nominal' as const },
+      color: { field: 'category', type: 'nominal' as const },
+    },
     colorKey: { activeValue: true },
   };
   const layout = compileGeoMap(spec, { width: 600, height: 400 });

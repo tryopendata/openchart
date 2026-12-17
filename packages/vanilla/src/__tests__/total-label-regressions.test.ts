@@ -102,7 +102,6 @@ it('keeps one label row through updates and drops it when the label is emptied',
 
 it.each([
   [{}, 'Total'],
-  [{ label: null as unknown as string }, 'Total'],
   [{ label: '' }, ''],
   [{ label: 'Sum' }, 'Sum'],
 ])('normalizes the totals label %j to %j', (totalRow, label) => {

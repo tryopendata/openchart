@@ -73,7 +73,10 @@ describe('static grouped bar lists', () => {
       renderStaticSVG({
         type: 'barlist',
         data: [{ name: 'Alpha', count: 40 }],
-        encoding: { label: { field: 'name' }, value: { field: 'count' } },
+        encoding: {
+          label: { field: 'name', type: 'nominal' },
+          value: { field: 'count', type: 'quantitative' },
+        },
       }),
     );
     expect(doc.querySelector('rect[data-mark="bar"] title')?.textContent).toBe('Alpha: 40');
