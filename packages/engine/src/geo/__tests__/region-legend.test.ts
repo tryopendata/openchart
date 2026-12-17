@@ -212,7 +212,7 @@ describe('compileGeoMap', () => {
   });
 
   it.each(
-    [330, 360, 680].flatMap((width) => [11, 14].map((axisTick) => ({ width, axisTick }))),
+    [330, 360, 680].flatMap((width) => [11, 12, 14].map((axisTick) => ({ width, axisTick }))),
   )('aligns map chrome and top legend at $width px with $axisTick px ticks', ({
     width,
     axisTick,
