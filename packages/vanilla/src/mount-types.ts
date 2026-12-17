@@ -66,6 +66,10 @@ export interface MountOptions extends ChartEventHandlers {
    * When set, warnings go only here and not to the console.
    */
   onWarn?: CompileOptions['onWarn'];
+  /** Receive structured warnings from compilation and publisher defaults. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
+  /** Receive subsequent committed layouts after a reflow or settled update. */
+  onLayoutChange?: (layout: ChartLayout) => void;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode setting: "auto" (system pref), "force", or "off". */
@@ -86,6 +90,8 @@ export interface MountOptions extends ChartEventHandlers {
 }
 
 export interface UpdateOptions {
+  /** Replace both appearance options atomically. Omit to keep them or pass {} to clear. */
+  appearance?: Pick<MountOptions, 'theme' | 'darkMode'>;
   /** Apply a controlled series highlight in the same update. Null clears it.
    * Omitted or malformed values keep the incoming spec's highlight. */
   highlight?: string[] | null;
@@ -121,6 +127,8 @@ export interface ChartInstance {
   update(spec: ChartSpec | LayerSpec, options?: UpdateOptions): void;
   /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
+  /** Resample publisher styles without changing explicit appearance options. */
+  refreshTheme(): void;
   /**
    * Re-render with a new spec and start a MANUAL update transition the caller
    * drives via `handle.step(elapsedMs)`, with no rAF clock. Returns the handle,

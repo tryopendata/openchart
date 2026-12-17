@@ -143,6 +143,7 @@ Exercise the live strict rejection and retry contract through all eight vanilla 
 
 ### Phase 5: Resolve and validate every theme source
 Scaffold: ba8a533ad2823e693c94853b9da5fdfbfbfb7163
+Tag: openchart-v10-phase-5
 
 Depends on: phase 4
 Demo: node --test scripts/__tests__/theme-sources.test.mjs
@@ -179,13 +180,41 @@ Implement only the endpoint optimization in architecture-debt.md. Create a lazy 
 ### Phase 6: Prove publisher CSS in real charts and tables
 
 Depends on: phase 5
-Demo: verify prove publisher css in real charts and tables with the linked verification matrix.
+Demo: bunx playwright test e2e/invariants/publisher-theme.spec.ts --project=invariants
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/vanilla/src/theme/ | contracts | | opus | pending | | Scoped CSS reads, effective writes and shared subscriptions |
-| b | M | packages/vanilla/src/mount.ts, packages/vanilla/src/table-mount.ts, packages/vanilla/src/renderers/ | contracts | | opus | pending | | Chart, canvas, tooltip, table and export pilot |
+| a | M | packages/vanilla/src/theme/host.ts, packages/vanilla/src/theme/css/, packages/vanilla/src/theme/__tests__/host.test.ts, packages/vanilla/src/resolve-dark-mode.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | pending | | Normalize sparse publisher inputs with no ambient document |
+| b | M | packages/vanilla/src/theme/subscription.ts, packages/vanilla/src/theme/observers/, packages/vanilla/src/theme/__tests__/subscription.test.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | pending | | Share signal sources and batch reads before commits |
+| c | M | packages/vanilla/src/mount.ts, packages/vanilla/src/chart-sizing.ts, packages/vanilla/src/chart-appearance.ts, packages/vanilla/src/__tests__/chart-appearance.test.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | pending | | One committed chart appearance across layout, playback and deferred renders |
+| d | M | packages/vanilla/src/table-mount.ts, packages/vanilla/src/table-appearance.ts, packages/vanilla/src/table-renderer.ts, packages/vanilla/src/table-export.ts, packages/vanilla/src/__tests__/table-appearance.test.ts | theming.md, architecture-debt.md | e2e/invariants/publisher-theme.spec.ts | opus | pending | | Table measurement, reader state and exports track the committed appearance |
 
+The landing branch owns the shared signatures, public types, generated CSS and renderer output, font measurement and tracking, browser integration checks, docs, approvals and controls. Do not edit budgets or update snapshots. Follow theming.md and architecture-debt.md. Every lane tests through the public interface for its own module, covers invalid input and cleanup, and restores mutations. No work on the other mounts in this pilot.
+
+#### Lane a brief
+
+Implement readHostTheme from the scaffold with the owning window and registry only. Include CSS alias resolution, rem, em and valid calculations, alpha-preserving concrete sRGB, color-mix and oklch where supported, exact families, bounds and finite checks. Keep zero where valid. Reject unsupported or unsafe values per role. Exclude unset variables so CSS defaults never erase a typed source. No writes to public properties, no leaked probes, no per-mark reads or global document reliance. Match the package's headless import behavior. Test invalid values, aliases, two documents and mode selection. Browser integration runs after merge.
+
+#### Lane b brief
+
+Implement subscribeHostTheme using a lazy registry per owning document. Observe targeted ancestors with class, style and data changes, bind the OS listener only while there are automatic clients, and batch one frame of all dirty samples before the first commit. No polling, subtree-wide observer or extra resize path. Ignore unrelated mutations, private stamp feedback and stale commits. Handle repeated refresh, mode change, reparent, replacement, teardown and removal of the final client with queued work. Preserve the original error and never strand later clients after one fails. Exercise the contract with multiple roots and a second document. Keep observation separate from role parsing, engine compilation and mount state.
+
+#### Lane c brief
+
+Wire the chart to the scaffold contract on initial create, update, refreshTheme, setTheme, font reflow, resize, renderer choice, transition/sequence projection and deferred drag paths. Capture host inputs once per action and use them consistently through all sizing passes. Candidate configuration and effective font precede compilation. Commit only after success. Pending refresh cannot reset options or replay an entrance. Preserve reader focus and overlays, series search, drawing, selection, sequence binding and pending entrances. Publish committed layouts only through the callback in the scaffold, including settled sequence and deferred paths. Keep manual sampling and per-frame playback out of that callback. Cover rejection and retry with simultaneous valid appearance and invalid spec. Exercise the real createChart and export behavior.
+
+#### Lane d brief
+
+Use the same contract for tables and every source of reader reflow including external state and delayed search. Keep initial and current exports on the committed theme and font, with typed overrides retaining their documented priority. Verify updated and cleared options, simultaneous spec and appearance, rejection and retry, focus, selection, sort, query and pagination, a pending debounce and a pending entrance. Keep the existing resize and font lifecycles. Keep synchronous and asynchronous interfaces stable.
+
+#### Shared contracts and tests
+
+Use the signatures in packages/vanilla/src/theme/contract.ts, host.ts, subscription.ts and publisher.ts. readHostTheme(host, mode) returns a HostSample with sparse hostTheme, resolved boolean darkMode and issues under /hostTheme/<escaped CSS name>. Omit invalid roles, use the registry bounds, prefer concrete hex for opaque sRGB and rgba for alpha. No synthesized fonts or colors from generic host styles. The initial scaffold handles an explicit px title for independent mount tests. The subscription takes a host and client. Its mode() reads the current committed option. The queue invokes sample() for each affected host then commit(sample) for each live client. rebind() invalidates any pending delivery after a synchronous commit and tracks the accepted mode and ancestors. dispose() is idempotent. No eager initial commit. A mount subscribes only once after successful creation. A sample equality check includes mode, normalized roles and issues. Paint expressions get a separate integration pass. Use measurementTheme and reportHostIssues from publisher.ts. Supply the complete accepted sample to the compiler and keep host diagnostics outside speculative sizing. The layout supplies the accepted mode and theme to the renderer. Never read public input by temporarily removing a stamp. Keep existing stampThemeProperties calls, the landing branch changes their implementation. Reuse createMeasureText(family, container.ownerDocument) and createFontWatch. Keep clearThemeProperties on chart teardown. The parent owns the public to private CSS switch and markup tests for that switch. Treat --oc-title-tracking and --oc-eyebrow-tracking as the only upcoming new measured lengths, with signed pixel values. Lane a should rely on registry bounds for negative values and preserve em relative to the role font when it becomes available. New callback onLayoutChange sends a committed ChartLayout, not a speculative or sampled frame. Hooks can read instance.layout initially.
+
+- a tests: bun run test -- theme/__tests__/host resolve-dark-mode. Break the px conversion, second-document selection and invalid bound independently. Include cycles and invalid values as browser cases for the landing branch if the fake DOM cannot support them.
+- b tests: bun run test -- theme/__tests__/subscription. Break generation checks, shared media listener and read-before-commit order separately. Document reparent behavior across documents and teardown. No global observers or unbounded history.
+- c tests: bun run test -- chart-appearance lifecycle-contracts strict-update set-theme chart-sizing sequence/ drag. Break combined updates, pending drag refresh and layout notification independently. Include inline CSS changes, clearing and an unchanged explicit call. Hold deferred updates until they are safe to commit. Preserve failed-update state and repeated sizing diagnostics.
+- d tests: bun run test -- table-appearance table-mount table-export lifecycle-contracts strict-update. Break sort preservation, theme removal and export forwarding individually. Current and initial exports must retain the same accepted host snapshot until refresh.
 ### Phase 7: Carry appearance through all mounts and exports
 
 Depends on: phase 6
@@ -352,5 +381,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - Phase 5 size review. Accepted 99af60ab tests. Removing specialized logo, paint and ramp diagnostics saved about 4.2 kB but lost 33 tested messages, codes and paths. Keep specialized guidance ahead of the shared check. All four handoff tests passed and broke with de-duplication disabled. A 40-pair benchmark against phase 4 gave 45.55 to 35.04 ms median and 68.68 to 58.68 ms p95 for the six-series line. Bars measured 0.287 to 0.294 ms median. Both matched geometry hashes.
 
 - Phase 5 gate passed. 16,220 units plus 3 expected failures and 6 skips, 304 scripts, 9 static cases, 34 desktop and narrow browser checks and 3,177 site tests. All 84 live controls match and all static SVGs parse. The budget review accepted the 11 measured adjustments. Corrected the size notes, the fixtures for split declaration files and the warning for unreadable locale properties. Generated theme reference and LLM documents are current.
+
+- Phase 6 scaffold. Established the chart and table appearance contract, document subscription signatures and real publisher fixtures. The four pilot cases were red on phase 5. Chromium measured six Inter tabular ones at 92.94px versus 58.78px from the old measurement callback. The prototype matches the painted advance, including after font load, tracking and combining marks. MeasureTextFn accepts optional tracking after numeric variant. Static and browser controls initially failed on spacing, then 90 focused cases passed. Live automatic refresh and complete registry reads are lane work.
 
 ## Follow-ups

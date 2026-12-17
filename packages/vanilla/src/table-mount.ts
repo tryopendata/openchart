@@ -62,6 +62,10 @@ export interface TableState {
 export type TableInteractionMode = InteractionMode;
 
 export interface TableMountOptions {
+  /** Receive structured warnings from compilation and publisher defaults. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
+  /** Receive string warnings when a structured listener is absent. */
+  onWarn?: MountOptions['onWarn'];
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   /** Observe container resizing (and re-apply width breakpoints). Defaults to true. */
@@ -89,6 +93,8 @@ export interface TableMountOptions {
 
 /** Options for `TableInstance.update`. */
 export interface TableUpdateOptions {
+  /** Replace both appearance options atomically. Omit to keep them or pass {} to clear. */
+  appearance?: Pick<MountOptions, 'theme' | 'darkMode'>;
   /** The column drawn as selected after the update. `null` clears it; omitted keeps the current selection. */
   selectedElement?: ElementRef | null;
 }
@@ -104,6 +110,8 @@ export interface TableInstance {
   update(spec: TableSpec, options?: TableUpdateOptions): void;
   /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
+  /** Resample publisher styles without changing explicit appearance options. */
+  refreshTheme(): void;
   resize(): void;
   /** All filtered and sorted rows as CSV text, not just the current page. */
   export(format: 'csv'): string;
@@ -933,6 +941,9 @@ export function createTable(
 
   return {
     update,
+    refreshTheme() {
+      throw new Error('Publisher refresh not implemented');
+    },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
       appearance = { theme: next.theme, darkMode: next.darkMode };

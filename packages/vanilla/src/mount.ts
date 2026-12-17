@@ -77,7 +77,7 @@ import { createSequenceHost } from './sequence/host';
 import { createSeriesSearch, type SeriesSearchController } from './series-search';
 import { createSeriesVisibility } from './series-visibility';
 import { renderChartSVG } from './svg-renderer';
-import { readWithoutThemeStamp, stampThemeProperties } from './theme-tokens';
+import { clearThemeProperties, readWithoutThemeStamp, stampThemeProperties } from './theme-tokens';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 import { canTransition, runTransition, type TransitionHandle } from './transition';
 import { createYouDrawIt, type YouDrawItController } from './you-draw-it';
@@ -1118,6 +1118,7 @@ export function createChart<TData extends DataRow = DataRow>(
     svgElement?.remove();
     svgElement = null;
     container.classList.remove('oc-dark');
+    clearThemeProperties(container);
     container.classList.remove('oc-root');
   }
 
@@ -1147,6 +1148,9 @@ export function createChart<TData extends DataRow = DataRow>(
     },
     getPlacementTool: () => placement.getTool(),
     update,
+    refreshTheme() {
+      throw new Error('Publisher refresh not implemented');
+    },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
       const hoveredSeries = svgElement

@@ -2498,6 +2498,8 @@ export type MeasureTextFn = (
   fontFamily?: string,
   /** Numeric variant to measure. Static rendering fills omitted values with the SVG root's variant. */
   fontVariantNumeric?: 'normal' | 'tabular-nums',
+  /** Additional letter spacing in CSS pixels, applied once to each shaped text unit. */
+  trackingPx?: number,
 ) => { width: number; height: number };
 
 /**

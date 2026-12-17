@@ -1,6 +1,18 @@
 import type { MeasureTextFn } from '@opendata-ai/openchart-core';
 import type { Font, Glyph, GlyphPosition } from 'fontkit';
 
+// Use exactly the same features for measuring runs and outlining them.
+export function textFeatures(tnum: boolean, spacing: number): Record<string, boolean> {
+  return spacing ? { tnum, liga: false, clig: false, dlig: false, hlig: false } : { tnum };
+}
+
+export function trackingUnits(codes: readonly number[]): number {
+  let units = 0;
+  for (const code of codes)
+    if (!/\p{Mark}|\p{Join_Control}/u.test(String.fromCodePoint(code))) units++;
+  return units;
+}
+
 /** Shape script/direction runs in visual order, using the SVG's default LTR paragraph. */
 export function shapeStaticText(font: Font, text: string, features?: Record<string, boolean>) {
   const { bidi, getScript } = fontRuntime();
@@ -221,7 +233,7 @@ export function loadStaticFonts(fonts: StaticFont[]) {
     return variation;
   }
 
-  const measure: MeasureTextFn = (text, fontSize, weight, family, numeric) => {
+  const measure: MeasureTextFn = (text, fontSize, weight, family, numeric, trackingPx) => {
     if (typeof text !== 'string' || !Number.isFinite(fontSize) || fontSize <= 0)
       throw new StaticFontError(
         '(measurement)',
@@ -230,12 +242,20 @@ export function loadStaticFonts(fonts: StaticFont[]) {
     try {
       const font = select(family, weight, 'normal', fontSize);
       const lines = text.split('\n');
-      const features = { tnum: numeric === 'tabular-nums' };
+      const spacing =
+        typeof trackingPx === 'number' && Number.isFinite(trackingPx) ? trackingPx : 0;
+      const features = textFeatures(numeric === 'tabular-nums', spacing);
+      const advance = (line: string) => {
+        const run = shapeStaticText(font, line, features);
+        const width = (run.advanceWidth * fontSize) / font.unitsPerEm;
+        if (!spacing) return width;
+        return (
+          width +
+          spacing * run.glyphs.reduce((sum, glyph) => sum + trackingUnits(glyph.codePoints), 0)
+        );
+      };
       return {
-        width:
-          (Math.max(...lines.map((line) => shapeStaticText(font, line, features).advanceWidth)) *
-            fontSize) /
-          font.unitsPerEm,
+        width: Math.max(...lines.map(advance)),
         height:
           (((font.ascent - font.descent + font.lineGap) * fontSize) / font.unitsPerEm) *
           lines.length,
@@ -254,7 +274,7 @@ export function loadStaticFonts(fonts: StaticFont[]) {
 /**
  * Measure shaped advance widths in supplied fonts, including variable wght.
  * Uses the first supplied family in the CSS stack, else the first font's family.
- * Pass `tabular-nums` as the fifth argument for tabular figures.
+ * Pass `tabular-nums` as the fifth argument for tabular figures and optional letter spacing in px as the sixth.
  * Missing glyphs retain the font's .notdef advance rather than reporting zero.
  * @throws StaticFontError for empty fonts, invalid descriptors or corrupt bytes.
  */

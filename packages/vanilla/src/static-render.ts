@@ -63,8 +63,10 @@ function staticMeasureText(
 ): StaticRenderOptions['measureText'] {
   // Match the numeric variant inherited from the rendered SVG root.
   if (!measureText) return undefined;
-  return (text, size, weight, family, numeric = defaultNumeric) =>
-    measureText(text, size, weight, family, numeric);
+  return (text, size, weight, family, numeric = defaultNumeric, tracking) =>
+    tracking === undefined
+      ? measureText(text, size, weight, family, numeric)
+      : measureText(text, size, weight, family, numeric, tracking);
 }
 
 /** Resolve the viewport, theme and text metrics shared by static charts and sequence stills. */

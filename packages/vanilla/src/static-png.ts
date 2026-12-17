@@ -18,6 +18,8 @@ import {
   type StaticFont,
   StaticFontError,
   shapeStaticText,
+  textFeatures,
+  trackingUnits,
 } from './static-measure';
 import { renderStaticParts, type StaticSpec } from './static-render';
 import { buildThemeStyleBlock } from './theme-style-block';
@@ -86,8 +88,8 @@ export async function renderStaticPNG(
   };
   const { svg, theme } = renderStaticParts(spec, {
     ...renderOptions,
-    measureText: (text, size, weight, family, numeric) =>
-      fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric),
+    measureText: (text, size, weight, family, numeric, tracking) =>
+      fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric, tracking),
   });
   const root = svg as unknown as StaticElement;
   // Maps use the same CSS theme block as browser exports. Resolve its roles
@@ -256,10 +258,10 @@ function outlineText(root: StaticElement, fonts: ReturnType<typeof loadStaticFon
         if (node instanceof StaticText) {
           try {
             const spacing = length(inherited(el, 'letter-spacing', '0'), size);
-            const features = {
-              tnum: inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
-              ...(spacing ? { liga: false, clig: false, dlig: false, hlig: false } : {}),
-            };
+            const features = textFeatures(
+              inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
+              spacing,
+            );
             const run = shapeStaticText(font, node.data, features);
             const baseline = inherited(el, 'dominant-baseline', 'auto');
             const shift =
@@ -307,12 +309,9 @@ function outlineText(root: StaticElement, fonts: ReturnType<typeof loadStaticFon
                 `translate(${x + position.xOffset * factor} ${y - position.yOffset * factor + shift}) scale(${factor} ${-factor})`,
               );
               chunk.group.appendChild(path);
-              clusterUnits += run.glyphs[i].codePoints.filter(
-                (code) => !/\p{Mark}|\p{Join_Control}/u.test(String.fromCodePoint(code)),
-              ).length;
-              const nextIsMark = run.glyphs[i + 1]?.codePoints.every((code) =>
-                /\p{Mark}|\p{Join_Control}/u.test(String.fromCodePoint(code)),
-              );
+              clusterUnits += trackingUnits(run.glyphs[i].codePoints);
+              const nextGlyph = run.glyphs[i + 1];
+              const nextIsMark = nextGlyph && trackingUnits(nextGlyph.codePoints) === 0;
               const tracking = nextIsMark ? 0 : spacing * clusterUnits;
               if (!nextIsMark) clusterUnits = 0;
               const advance = position.xAdvance * factor + tracking;

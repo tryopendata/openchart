@@ -199,3 +199,13 @@ export function stampThemeProperties(
   }
   stamped.set(el, previous);
 }
+
+/** Remove only properties owned by this mount and leave later host changes intact. */
+export function clearThemeProperties(el: StyledElement): void {
+  for (const [name, entry] of stamped.get(el) ?? []) {
+    if (el.style.getPropertyValue(name) !== entry.value) continue;
+    if (entry.previous) el.style.setProperty(name, entry.previous, entry.priority);
+    else el.style.removeProperty(name);
+  }
+  stamped.delete(el);
+}
