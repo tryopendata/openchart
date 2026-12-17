@@ -154,7 +154,7 @@ test('resolves publisher colors, aliases, calculated tracking and relative units
       --oc-title-tracking:calc(-0.1em + 1px); --oc-eyebrow-size:0.6rem;
       --oc-eyebrow-tracking:0.25em; --oc-subtitle-size:var(--missing);
       --oc-title-weight:var(--circular); --circular:var(--oc-title-weight);
-      --oc-body-size:normal; --oc-bg:rgba(30,30,30,.5);
+      --oc-series-2:12px; --oc-body-size:normal; --oc-bg:rgba(30,30,30,.5);
     `;
     publisher.append(host);
     doc.body.append(publisher);
@@ -164,7 +164,7 @@ test('resolves publisher colors, aliases, calculated tracking and relative units
     frame.remove();
     return {hostTheme,paths:issues.map((issue:{path:string})=>issue.path).sort(),unchanged};
   }, `/@fs${process.cwd()}/packages/vanilla/src/theme/host.ts`);
-  expect(values).toEqual({unchanged:true,paths:['/hostTheme/--oc-bg','/hostTheme/--oc-body-size'],
+  expect(values).toEqual({unchanged:true,paths:['/hostTheme/--oc-bg','/hostTheme/--oc-body-size','/hostTheme/--oc-series-2'],
     hostTheme:{'--oc-text':'#153458','--oc-axis':'#636363','--oc-gridline':'rgba(0, 0, 0, 0)',
       '--oc-series-1':'#660099','--oc-title-size':30,'--oc-title-tracking':-2,
       '--oc-eyebrow-size':12,'--oc-eyebrow-tracking':3}});

@@ -77,8 +77,9 @@ $effect(() => {
     const previous = instance;
     if (previous && nextOptionsKey === mountedOptionsKey) {
       if (nextSpecKey !== mountedSpecKey) {
-        previous.update(spec);
+        previous.update(spec, { appearance: options });
         mountedSpecKey = nextSpecKey;
+        mountedThemeKey = nextThemeKey;
       }
       if (nextThemeKey !== mountedThemeKey) {
         previous.setTheme(options);
@@ -95,6 +96,7 @@ $effect(() => {
     mountedOptionsKey = nextOptionsKey;
     mountedThemeKey = nextThemeKey;
     mountedSpecKey = nextSpecKey;
+        mountedThemeKey = nextThemeKey;
   });
 });
 

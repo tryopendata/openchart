@@ -98,8 +98,9 @@ export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function R
     const specKey = JSON.stringify(spec);
     if (current?.optionsKey === optionsKey) {
       if (specKey !== current.specKey) {
-        if (!submit(() => current.instance.update(spec))) return;
+        if (!submit(() => current.instance.update(spec, { appearance: options }))) return;
         current.specKey = specKey;
+        current.themeKey = themeKey;
       }
       if (themeKey !== current.themeKey) {
         current.instance.setTheme(options);

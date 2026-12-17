@@ -92,27 +92,36 @@ it('preserves the speed set before playback starts after a theme change', async 
 });
 
 it('updates on in-place spec edits and reuses the chart for equal snapshots', async () => {
-  const { component, container, getByRole } = render(RaceSpecHarness, {
+  const { component, getByRole } = render(RaceSpecHarness, {
     props: { initialSpec: spec },
   });
   const instance = component.getInstance();
   if (!instance) throw new Error('Race did not mount');
-  const bar = () => container.querySelector('.oc-race-rows rect');
+  const corners = () => {
+    const bar = getByRole('img').querySelector('.oc-race-rows rect');
+    return [bar?.getAttribute('rx'), bar?.getAttribute('ry')];
+  };
   instance.seek(1.25);
-  expect(bar()?.getAttribute('rx')).toBe('0');
-
+  expect(corners()).toEqual(['0', '0']);
   await fireEvent.click(getByRole('button', { name: 'Round bars' }));
-  expect(bar()?.getAttribute('rx')).toBe('8');
+  expect(corners()).toEqual(['8', '8']);
   expect(instance.getState()).toMatchObject({ t: 1.25, playing: false });
 
+  instance.setSpeed(2);
   const chart = getByRole('img');
   const play = getByRole('button', { name: 'Play' });
   play.focus();
+  const changes: MutationRecord[] = [];
+  const observer = new MutationObserver((records) => changes.push(...records));
+  observer.observe(chart.parentElement!, { childList: true, subtree: true });
+  onTestFinished(() => observer.disconnect());
   await fireEvent.click(getByRole('button', { name: 'Render an equal spec' }));
+  expect([...changes, ...observer.takeRecords()].map((r) => r.target.nodeName)).toEqual([]);
   expect(getByRole('img')).toBe(chart);
   expect(getByRole('button', { name: 'Play' })).toBe(play);
   expect(play).toHaveFocus();
-  expect(bar()?.getAttribute('rx')).toBe('8');
+  expect(corners()).toEqual(['8', '8']);
+  expect(component.getInstance()?.getState()).toMatchObject({ t: 1.25, playing: false, speed: 2 });
 });
 
 it('moves the initial period subscription to the new instance on remount', async () => {

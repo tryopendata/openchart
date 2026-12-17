@@ -5157,14 +5157,6 @@
       "reason": "Use signed tracking in both chrome measurement and output. Keep the extra measurement argument optional."
     },
     {
-      "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> 8f9181fb443b",
-      "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications."
-    },
-    {
-      "change": "~ declaration vanilla:MountOptions 714588037e72 -> eb9ef0449ada",
-      "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications."
-    },
-    {
       "change": "~ declaration vanilla:TableInstance 3486aa597bc0 -> b076f9e79f13",
       "reason": "Chart and table accept atomic appearance updates, host refresh and committed layout notifications."
     },
@@ -5183,6 +5175,174 @@
     {
       "change": "~ declaration engine:prepareRace c6a61e7bf60c -> a673a79c8da4",
       "reason": "Direct race frames accept the same host palette and mode as layout."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal type NormalizedPaint",
+      "reason": "Share paint traversal and path reporting between headless and browser output."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal type PaintExpressionResolver",
+      "reason": "Share paint traversal and path reporting between headless and browser output."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal type PaintScopeOptions",
+      "reason": "Share paint traversal and path reporting between headless and browser output."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal type UnresolvedPaint",
+      "reason": "Share paint traversal and path reporting between headless and browser output."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value assertChartInput",
+      "reason": "Validate chart roots before deriving a theme."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value normalizePaint",
+      "reason": "Share paint traversal and path reporting between headless and browser output."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type AcceptedMount",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type AppearanceOptions",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type AppearanceUpdate",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type BindableInstance",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type BindingCues",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type CallbackRecord",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type GraphRenderer",
+      "reason": "Allow graph renderers to apply an accepted theme without restarting physics."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type MountAction",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type MountBinding",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type MountBindingInput",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type MountCreation",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type MountFamily",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type MountUpdate",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla type StableCallback",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla value composeMountTheme",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla value createMountBinding",
+      "reason": "Share accepted inputs, callbacks and update decisions across the three framework packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vanilla value+type ExportRequestError",
+      "reason": "Report not-ready and unsupported format failures consistently for image exports."
+    },
+    {
+      "change": "~ declaration vanilla:BarListInstance 532c83dcfdb5 -> 15a8ead899c6",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:BarListMountOptions 2f35d8514a97 -> 4a8b924448c7",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> 465f2bb388f8",
+      "reason": "Carry entrance status through structural recreation and distinguish a refused sequence update."
+    },
+    {
+      "change": "~ declaration vanilla:GeoMapInstance 6899a634f6b1 -> 1470b2ec1c7c",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:GeoMapMountOptions 140c3c63c97f -> 734c86f08061",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:GraphInstance 447d84a66cf7 -> dafbfb570a7b",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:GraphMountOptions 8a9da69adb35 -> 2766cb012676",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:GraphRendererFactory 51a642d6df5f -> 593b09391f66",
+      "reason": "Allow graph renderers to apply an accepted theme without restarting physics."
+    },
+    {
+      "change": "~ declaration vanilla:GraphShell 922fd70fd286 -> 7035fa3a676e",
+      "reason": "Allow graph renderers to apply an accepted theme without restarting physics."
+    },
+    {
+      "change": "~ declaration vanilla:MountOptions 714588037e72 -> 5458a1221dee",
+      "reason": "Carry entrance status through structural recreation and distinguish a refused sequence update."
+    },
+    {
+      "change": "~ declaration vanilla:RaceInstance 323cde6a2bd2 -> 9b6c6f1563e3",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:RaceMountOptions 01389361fc52 -> abd08062f20f",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:SankeyInstance 445cbb0d37d1 -> 0b9323e43022",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:SankeyMountOptions d2c1c1e44d40 -> 57b0d42322a9",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:SequenceBinding 9a809addd67d -> f325b016e575",
+      "reason": "Preserve the settled sequence across equivalent inline companion values."
+    },
+    {
+      "change": "~ declaration vanilla:TileMapInstance a0387ee1579e -> dbd16c2bf654",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:TileMapMountOptions fdee4a33a342 -> 12136be1b95c",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
+    },
+    {
+      "change": "~ declaration vanilla:createGraph3DRenderer 6b169c6558fb -> 1cddf350d004",
+      "reason": "Allow graph renderers to apply an accepted theme without restarting physics."
+    },
+    {
+      "change": "~ declaration vanilla:createRace 4205f3d10cb3 -> f590f515ffcc",
+      "reason": "Support publisher refresh, atomic appearance updates and diagnostic callbacks in every family."
     }
   ]
 }

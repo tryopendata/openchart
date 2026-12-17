@@ -131,8 +131,9 @@ export const Race = /* @__PURE__ */ defineComponent({
           return;
         }
         if (nextSpecKey !== mountedSpecKey) {
-          instance.update(props.spec);
+          instance.update(props.spec, { appearance: options.value });
           mountedSpecKey = nextSpecKey;
+          mountedThemeKey = nextThemeKey;
         }
         if (nextThemeKey !== mountedThemeKey) {
           instance.setTheme(options.value);
