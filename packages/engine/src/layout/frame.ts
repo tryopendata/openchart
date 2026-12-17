@@ -77,6 +77,8 @@ export interface BudgetReserves {
   reference: ReferenceReserve;
   /** Rule positions for packing the top lane; without it each label gets its own row. */
   referenceX?: ReferenceXResolver;
+  /** Shared by the summary preview, fit attempts and final figure budget for this compilation. */
+  endpointRows?: EndpointRowsLookup;
 }
 
 /** Per-compile inputs every frame for a chart shares. */
@@ -86,8 +88,6 @@ export interface FrameContext {
   theme: ResolvedTheme;
   strategy: LayoutStrategy | undefined;
   reserves: BudgetReserves;
-  /** The layout plan's endpoint rows, shared by its fit attempts; absent, each frame prepares its own. */
-  endpointRows?: EndpointRowsLookup;
 }
 
 /** What the plan measures and the frame places. */
@@ -173,7 +173,7 @@ export function frameReference(
         ctx.theme,
         ctx.options.measureText,
         undefined,
-        ctx.endpointRows,
+        ctx.reserves.endpointRows,
       ))
     : 0;
   const endpointReserve = endpointWidth + ctx.theme.spacing.endpointColumnGap;
@@ -208,7 +208,13 @@ export function frameMargins(
   if (sup.showEndpointLabels) {
     const endpointWidth =
       measures.endpointNamesOnlyWidth ??
-      predictEndpointLabelsWidth(spec, theme, options.measureText, undefined, ctx.endpointRows);
+      predictEndpointLabelsWidth(
+        spec,
+        theme,
+        options.measureText,
+        undefined,
+        ctx.reserves.endpointRows,
+      );
     if (endpointWidth > 0) {
       // The theme gap is reserved for each enabled endpoint column.
       right = Math.max(right, hPad) + endpointWidth + theme.spacing.endpointColumnGap;

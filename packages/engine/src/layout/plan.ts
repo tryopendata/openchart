@@ -186,12 +186,13 @@ export function endpointLabelsDemotedAt(
   theme: ResolvedTheme,
   width: number,
   measureText?: MeasureTextFn,
+  rows?: BudgetReserves['endpointRows'],
 ): boolean {
   return endpointLabelsTooWide(
     chartSpec,
     theme,
     width,
-    predictEndpointLabelsWidth(chartSpec, theme, measureText),
+    predictEndpointLabelsWidth(chartSpec, theme, measureText, undefined, rows),
   );
 }
 
@@ -493,9 +494,9 @@ export function resolveLayoutPlan(
 
   // Endpoint-label fit check: when autoThin is on, demote endpoint labels to
   // legend if the column would consume more than 30% of the total width.
-  // Every fit attempt below reads the same rows; the plan owns them, so a
-  // layer, a facet panel or a recompile prepares its own.
-  const endpointRows = createEndpointRowsLookup();
+  // The budget and the summary preview use these groups too. Plans created
+  // outside a chart compile (such as facet panels) own their lookup.
+  const endpointRows = reserves?.endpointRows ?? createEndpointRowsLookup();
   const endpointSize = predictEndpointLabelsSize(
     chartSpec,
     theme,
@@ -550,8 +551,7 @@ export function resolveLayoutPlan(
     options,
     theme,
     strategy,
-    reserves: reserves ?? { noteBand: 0, reference: NO_REFERENCE_RESERVE },
-    endpointRows,
+    reserves: { ...(reserves ?? { noteBand: 0, reference: NO_REFERENCE_RESERVE }), endpointRows },
   };
   const spacing = frameSpacing(frameCtx);
   const frameRef = frameReference(frameCtx, spacing, endpointLabelsDemoted);

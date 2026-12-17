@@ -51,6 +51,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import { localeWarnings } from '../compiler/validation/locale';
 import { diagnoseChart, noteCapacityDiagnostic } from '../design/diagnostics';
 import { computeEndpointLabels } from '../endpoint-labels/compute';
+import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import { computeAxes } from '../layout/axes';
 import {
   annotationMeasureFn,
@@ -275,6 +276,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   // Responsive series summary: its text depends only on the series and their
   // last values, never on plot geometry, so it is measured before the plot is
   // sized and joins the note reserve.
+  const endpointRows = createEndpointRowsLookup();
   const wantsSummary = !!responsiveConfig?.labelSummary;
   let endpointSummaryBand = 0;
   if (wantsSummary && !options.frozenBudget) {
@@ -283,6 +285,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       theme,
       options.width,
       options.measureText,
+      endpointRows,
     );
     const summaryLines = seriesSummaryLineCount(
       previewSeriesSummary(chartSpec, renderSpec, strategy, theme, options, {
@@ -303,6 +306,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
 
   // The plan and the budget build the same figure frame from these reserves.
   const budgetReserves = {
+    endpointRows,
     noteBand: noteReserve,
     endpointSummaryBand,
     reference: reserves.reference,
