@@ -519,4 +519,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. Four stale wraps in the 36-case face trial reproduced with Inter as a fallback on both browser engines. WebKit emitted loading and resolved fonts.ready without emitting loadingdone. Refresh only when the active loaded faces change, and include already-loaded registrations on explicit refresh. Chromium and WebKit passed all 10 font probes. The 225 focused checks passed. A leaked listener failed the new teardown check, restored to 32 passing subscription cases.
 
+- 7 export review. Accepted the five fixes from 8665c766. Standalone files resolve explicit roles and fallbacks or refuse missing references with typed paths. Omitted leaves inherit committed values and GIFs skip pending root paint and fonts. Layered sequence bases still receive the existing unsupported-chart diagnostic before their theme could affect an image. Direct export with an unreadable getter next to a reference remained broken. Reproduced, projected the checked leaves, and shared the engine parser through the version-locked entry. All 235 focused cases and the build pass.
+
 ## Follow-ups

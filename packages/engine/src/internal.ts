@@ -4,6 +4,8 @@ export { interpolateAnnotationGeometry } from './annotations/interpolate';
 export { compileSizedBarList } from './barlist/compile-barlist';
 export { assertChartInput } from './compiler/chart-kind';
 export { cubicPath, flowShapeFromPath } from './geo/line-geometry';
+/** Share the CSS variable grammar with detached exporters. */
+export { substitute as substitutePaintReferences } from './paint/expression';
 /** Resolve authored paint expressions for one render, as a copy of the spec and option theme. */
 export {
   type NormalizedPaint,

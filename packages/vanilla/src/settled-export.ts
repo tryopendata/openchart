@@ -11,14 +11,13 @@ import {
 import type { GIFExportOptions } from './export-gif';
 import { exportEntranceGIF } from './export-gif-lazy';
 import { ExportRequestError } from './export-request-error';
+import { resolveStyleReferences, withLeaf } from './export-theme';
 import { unresolvedPaintError } from './static-paint';
 import {
   checkedStyleLeaves,
   leafPointer,
   prepareSettledExportTheme,
   readThemeLeaf,
-  resolveStyleReferences,
-  withLeaf,
 } from './theme-style-block';
 
 export { ExportRequestError } from './export-request-error';

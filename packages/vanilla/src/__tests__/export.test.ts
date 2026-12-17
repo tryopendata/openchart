@@ -6,7 +6,12 @@
  * dimension parsing, CSV formatting, and raster export interfaces.
  */
 
-import { type ChartSpec, type ResolvedTheme, resolveTheme } from '@opendata-ai/openchart-core';
+import {
+  type ChartSpec,
+  cssTokenDefault,
+  type ResolvedTheme,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import type { CompileOptions } from '@opendata-ai/openchart-engine';
 import { compileChart } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -272,6 +277,25 @@ describe('exportSVGWithFonts', () => {
       fonts: { ...base.fonts, family: family ?? base.fonts.family },
     };
   }
+
+  it('keeps resolved siblings of an unreadable direct export leaf', async () => {
+    const theme = themeWith({ text: 'var(--brand, #205032)' });
+    Object.defineProperty(theme.colors, 'gridline', {
+      enumerable: true,
+      get() {
+        throw new Error('unusable paint');
+      },
+    });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const result = await exportSVGWithFonts(renderToSVG(), { embedFonts: false, theme });
+      expect(result).toContain('--oc-text: #205032;');
+      expect(result).toContain(`--oc-gridline: ${cssTokenDefault('--oc-gridline', 'light')};`);
+      expect(warning.mock.calls.flat().join(' ')).toContain('/colors/gridline');
+    } finally {
+      warning.mockRestore();
+    }
+  });
 
   it('declares a given theme with its references made concrete', async () => {
     const theme = themeWith(

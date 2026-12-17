@@ -21,11 +21,8 @@ import {
   CSS_TOKEN_NAMES,
   checkThemeOverrides,
   chromeTracking,
-  HOST_ROLES,
-  type HostRole,
 } from '@opendata-ai/openchart-core/internal';
 import { PROPORTIONAL_CHROME_ROLES, SVG_NS } from './renderers/svg-dom';
-import { unresolvedPaintError } from './static-paint';
 
 /** A path into a resolved theme, such as `['chrome', 'title', 'fontSize']`. */
 export type ThemeLeafPath = readonly (string | number)[];
@@ -144,12 +141,12 @@ export function checkedStyleLeaves(theme: unknown) {
 }
 
 /** The leaf a declared custom property serializes, such as `['colors', 'text']` for `--oc-text`. */
-function styleRolePath(name: string): ThemeLeafPath | undefined {
+export function styleRolePath(name: string): ThemeLeafPath | undefined {
   return STYLE_ROLES.find((role) => role.name === name)?.path;
 }
 
 /** True when the shared theme checks accept `value` for the declared leaf at `path`. */
-function acceptsStyleLeaf(path: ThemeLeafPath, value: unknown): boolean {
+export function acceptsStyleLeaf(path: ThemeLeafPath, value: unknown): boolean {
   const pointer = leafPointer(path);
   const role = STYLE_ROLES.find((candidate) => leafPointer(candidate.path) === pointer);
   return !!role && leafAccepted(role, value);
@@ -158,160 +155,6 @@ function acceptsStyleLeaf(path: ThemeLeafPath, value: unknown): boolean {
 /** Format a path as the JSON pointer a warning names. */
 export function leafPointer(path: ThemeLeafPath): string {
   return `/${path.join('/')}`;
-}
-
-/** Copy `value` with the leaf at `path` replaced, leaving the input untouched. */
-export function withLeaf(target: unknown, path: ThemeLeafPath, value: unknown): unknown {
-  if (path.length === 0) return value;
-  const [key, ...rest] = path;
-  const base = (target !== null && typeof target === 'object' ? target : {}) as Record<
-    PropertyKey,
-    unknown
-  >;
-  const copy = (Array.isArray(base) ? [...base] : { ...base }) as Record<PropertyKey, unknown>;
-  copy[key] = withLeaf(base[key], rest, value);
-  return copy;
-}
-
-const REFERENCE = /var\(|\bcurrentcolor\b/i;
-const REFERENCE_KINDS: ReadonlySet<HostRole['kind']> = new Set(['color', 'surface', 'family']);
-
-/** Index of the `)` closing the `(` at `open`, or -1 when the parentheses don't balance. */
-function closingParen(text: string, open: number): number {
-  let depth = 0;
-  for (let index = open; index < text.length; index++) {
-    if (text[index] === '(') depth++;
-    else if (text[index] === ')' && --depth === 0) return index;
-  }
-  return -1;
-}
-
-/** Split `var()` arguments at the first top-level comma into the name and an optional fallback. */
-function splitArguments(inner: string): { name: string; fallback?: string } {
-  let depth = 0;
-  for (let index = 0; index < inner.length; index++) {
-    if (inner[index] === '(') depth++;
-    else if (inner[index] === ')') depth--;
-    else if (inner[index] === ',' && depth === 0)
-      return { name: inner.slice(0, index).trim(), fallback: inner.slice(index + 1).trim() };
-  }
-  return { name: inner.trim() };
-}
-
-/**
- * Replace each `var()` in `text` with `lookup`'s value, else its fallback, as
- * a standalone file would. Undefined when a reference has neither, for
- * `currentColor` (the page's text color), or for unbalanced parentheses.
- */
-function substituteReferences(
-  text: string,
-  lookup: (name: string) => string | undefined,
-): string | undefined {
-  let output = '';
-  let rest = text;
-  for (let match = REFERENCE.exec(rest); match; match = REFERENCE.exec(rest)) {
-    output += rest.slice(0, match.index);
-    if (match[0].length > 4) return undefined;
-    const open = match.index + 3;
-    const close = closingParen(rest, open);
-    if (close < 0) return undefined;
-    const { name, fallback } = splitArguments(rest.slice(open + 1, close));
-    const value =
-      lookup(name) ?? (fallback === undefined ? undefined : substituteReferences(fallback, lookup));
-    if (value === undefined) return undefined;
-    output += value;
-    rest = rest.slice(close + 1);
-  }
-  return output + rest;
-}
-
-/** The leaf a referenced custom property reads: a serialized role, or a registered color or family. */
-function referencePath(name: string): ThemeLeafPath | undefined {
-  const role = (HOST_ROLES as Record<string, HostRole>)[name];
-  if (role && !REFERENCE_KINDS.has(role.kind)) return undefined;
-  return styleRolePath(name) ?? role?.path;
-}
-
-/**
- * Make each accepted explicit leaf concrete. A role reference reads the
- * explicit leaf for that role, else `base`'s (the committed theme beneath it),
- * else the role's token default; a leaf naming its own role reads `base`.
- * Other variables take their fallback. What only a page could supply (a
- * variable with no fallback, `currentColor`, a cycle) is reported by its
- * pointer under the export options, such as `/theme/colors/text`.
- */
-export function resolveStyleReferences(
-  accepted: readonly { path: ThemeLeafPath; value: unknown }[],
-  base: (path: ThemeLeafPath) => unknown,
-  mode: 'light' | 'dark',
-) {
-  const authored = new Map(accepted.map(({ path, value }) => [leafPointer(path), value]));
-  const visiting = new Set<string>();
-  const within = (key: string, resolve: () => string | undefined) => {
-    if (visiting.has(key)) return undefined;
-    visiting.add(key);
-    try {
-      return resolve();
-    } finally {
-      visiting.delete(key);
-    }
-  };
-  const resolveText = (
-    text: string,
-    at: ThemeLeafPath,
-    explicitLayer: boolean,
-  ): string | undefined =>
-    substituteReferences(text, (name) => {
-      const path = referencePath(name);
-      if (!path) return undefined;
-      const pointer = leafPointer(path);
-      const explicitRole = explicitLayer && pointer !== leafPointer(at);
-      const own = explicitRole ? authored.get(pointer) : undefined;
-      if (typeof own === 'string')
-        return within(`explicit${pointer}`, () => resolveText(own, path, true));
-      const value = base(path);
-      if (typeof value === 'string')
-        return within(`base${pointer}`, () => resolveText(value, path, false));
-      return CSS_TOKEN_NAMES.includes(name) ? cssTokenDefault(name, mode) : undefined;
-    });
-
-  const leaves: { path: ThemeLeafPath; value: unknown }[] = [];
-  const unresolved: { path: string; expression: string }[] = [];
-  const refused: ThemeLeafPath[] = [];
-  for (const { path, value } of accepted) {
-    if (typeof value !== 'string' || !REFERENCE.test(value)) {
-      leaves.push({ path, value });
-      continue;
-    }
-    const pointer = leafPointer(path);
-    const resolved = within(`explicit${pointer}`, () => resolveText(value, path, true));
-    if (resolved === undefined) unresolved.push({ path: `/theme${pointer}`, expression: value });
-    else if (acceptsStyleLeaf(path, resolved)) leaves.push({ path, value: resolved });
-    else refused.push(path);
-  }
-  return { leaves, unresolved, refused };
-}
-
-/**
- * A directly exported theme with its references made concrete, since the
- * detached file has no page CSS. A reference to a role the theme leaves out
- * reads the role's token default. Returns the theme itself when nothing refers
- * to the page; a resolved value the shared checks refuse is cleared, so the
- * style block falls back to its default with a warning.
- *
- * @throws {ExportRequestError} `UNRESOLVED_PAINT` naming each leaf only a page could resolve.
- */
-export function concreteExportTheme(theme: ResolvedTheme): ResolvedTheme {
-  const { accepted } = checkedStyleLeaves(theme);
-  if (!accepted.some(({ value }) => typeof value === 'string' && REFERENCE.test(value)))
-    return theme;
-  const mode = readThemeLeaf(theme, ['isDark']) === true ? 'dark' : 'light';
-  const { leaves, unresolved, refused } = resolveStyleReferences(accepted, () => undefined, mode);
-  if (unresolved.length) throw unresolvedPaintError('Export', unresolved);
-  let concrete: unknown = theme;
-  for (const { path, value } of leaves) concrete = withLeaf(concrete, path, value);
-  for (const path of refused) concrete = withLeaf(concrete, path, undefined);
-  return concrete as ResolvedTheme;
 }
 
 /**

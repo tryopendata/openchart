@@ -13,7 +13,8 @@ import { embedFonts } from './font-embed';
 export { embedFonts } from './font-embed';
 
 import type { ResolvedTheme } from '@opendata-ai/openchart-core';
-import { concreteExportTheme, prepareSettledExportTheme } from './theme-style-block';
+import { concreteExportTheme } from './export-theme';
+import { prepareSettledExportTheme } from './theme-style-block';
 
 // ---------------------------------------------------------------------------
 // Types
