@@ -40,8 +40,31 @@ function pumpRaf(timestamp: number) {
   for (const [, cb] of cbs) cb(timestamp);
 }
 
+/**
+ * Log each `globalAlpha` write into `stub.calls`, in order with the arcs, so a
+ * frame can be read back per circle (the shared stub keeps property writes in a
+ * separate list). `stub.restore()` drops this wrapper with the stub.
+ */
+function logAlphaWrites() {
+  const proto = HTMLCanvasElement.prototype as unknown as {
+    getContext: (this: HTMLCanvasElement, id: string) => object | null;
+  };
+  const stubbed = proto.getContext;
+  proto.getContext = function (id) {
+    const ctx = stubbed.call(this, id);
+    if (!ctx) return ctx;
+    return new Proxy(ctx, {
+      set: (target, prop, value) => {
+        if (prop === 'globalAlpha') stub.calls.push({ method: 'globalAlpha', args: [value] });
+        return Reflect.set(target, prop, value);
+      },
+    });
+  };
+}
+
 beforeEach(() => {
   stub = stubCanvas2D();
+  logAlphaWrites();
   setupRafMock();
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -142,24 +165,37 @@ type Center = [x: number, y: number];
 /**
  * The circles on screen after the last paint, split by the pass that closed
  * them. `filled` lists exit ghosts first, then live points; `stroked` lists only
- * live points (ghosts are never ringed), in the layer's mark order.
+ * live points (ghosts are never ringed), in the layer's mark order, and
+ * `ringAlpha` the alpha each ring was stroked at. The stroke pass reads only the
+ * whole-mark alpha (never `fillOpacity`), so it is the point's own visibility.
  */
-function lastFrame(): { filled: Center[]; stroked: Center[] } {
+function lastFrame(): { filled: Center[]; stroked: Center[]; ringAlpha: number[] } {
   let start = 0;
   for (let i = 0; i < stub.calls.length; i++) {
     if (stub.calls[i].method === 'clearRect') start = i;
   }
   const filled: Center[] = [];
   const stroked: Center[] = [];
+  const ringAlpha: number[] = [];
   let pending: Center[] = [];
+  let alpha = 1;
   for (const call of stub.calls.slice(start)) {
-    if (call.method === 'arc') pending.push([call.args[0] as number, call.args[1] as number]);
+    if (call.method === 'globalAlpha') alpha = call.args[0] as number;
+    else if (call.method === 'arc') pending.push([call.args[0] as number, call.args[1] as number]);
     else if (call.method === 'fill' || call.method === 'stroke') {
+      if (call.method === 'stroke') ringAlpha.push(...pending.map(() => alpha));
       (call.method === 'fill' ? filled : stroked).push(...pending);
       pending = [];
     }
   }
-  return { filled, stroked };
+  return { filled, stroked, ringAlpha };
+}
+
+/** Ring alpha by key, for a frame that strokes every point the layout holds. */
+function alphaByKey(keys: string[]): Map<string, number> {
+  const { stroked, ringAlpha } = lastFrame();
+  expect(stroked).toHaveLength(keys.length);
+  return new Map(keys.map((key, i) => [key, ringAlpha[i]]));
 }
 
 /** Keys of the point marks the chart currently lays out, in paint order. */
@@ -477,18 +513,73 @@ describe('canvas transition interruption', () => {
     expectPartway(interrupted, survivors, start, firstTarget);
 
     // Interrupt. The rewound frame resumes each survivor from where the canvas
-    // last drew it, not from either end of the first update.
+    // last drew it, not from either end of the first update, and the opening
+    // campuses, still invisible when the first update stopped, stay invisible.
     stub.calls.length = 0;
     const handle = chart.beginManualUpdate(scatter(IDS_2025, 66));
     expect(handle).not.toBeNull();
-    const rewound = lastFrame().stroked;
-    const resumed = new Map(pointKeys(chart.layout).map((key, i) => [key, rewound[i]]));
-    expect(survivors.map((key) => resumed.get(key))).toEqual(interrupted);
+    expect(lastFrame().stroked).toEqual(interrupted);
 
-    // And it lands on the second destination, not the first.
+    // They fade in as the second update runs, every other point at full alpha.
+    const keys = pointKeys(chart.layout);
+    const opening = new Set(keys.filter((key) => !start.has(key)));
+    expect(opening.size).toBe(243);
+    stub.calls.length = 0;
+    handle!.step(250);
+    const alpha = alphaByKey(keys);
+    const openingAlpha = new Set(keys.filter((key) => opening.has(key)).map((k) => alpha.get(k)));
+    expect(openingAlpha.size).toBe(1);
+    const [midFade] = openingAlpha;
+    expect(midFade).toBeGreaterThan(0.01);
+    expect(midFade).toBeLessThan(0.99);
+    expect(keys.filter((key) => !opening.has(key) && alpha.get(key) !== 1)).toEqual([]);
+
+    // And it lands on the second destination, not the first, fully drawn.
     stub.calls.length = 0;
     handle!.step(5000);
     expect(lastFrame().stroked).toEqual(finalTarget);
+    expect(lastFrame().ringAlpha.every((a) => a === 1)).toBe(true);
+    chart.destroy();
+  });
+
+  it('continues a half-finished fade-in from the alpha it was drawn at', () => {
+    const start = freshCenters(scatter(IDS_2019, 0));
+    const { chart } = mountCanvas(scatter(IDS_2019, 0));
+
+    // At 470ms the opening campuses are partway through their fade-in.
+    chart.update(scatter(IDS_2025, 33));
+    pumpRaf(0);
+    pumpRaf(470);
+    const keys = pointKeys(chart.layout);
+    const opening = keys.filter((key) => !start.has(key));
+    const drawn = lastFrame();
+    const drawnAlpha = alphaByKey(keys);
+    const [partial] = opening.map((key) => drawnAlpha.get(key)!);
+    expect(partial).toBeGreaterThan(0.01);
+    expect(partial).toBeLessThan(0.99);
+    expect(opening.filter((key) => drawnAlpha.get(key) !== partial)).toEqual([]);
+
+    // The interrupting update first repaints exactly that frame: same places,
+    // same alphas, nothing popping to full opacity.
+    stub.calls.length = 0;
+    const handle = chart.beginManualUpdate(scatter(IDS_2025, 66));
+    expect(handle).not.toBeNull();
+    expect(lastFrame()).toEqual(drawn);
+
+    // Then the fade carries on upward from there, to full alpha at the end.
+    stub.calls.length = 0;
+    handle!.step(250);
+    const mid = alphaByKey(keys);
+    const midAlpha = new Set(opening.map((key) => mid.get(key)));
+    expect(midAlpha.size).toBe(1);
+    const [carried] = midAlpha;
+    expect(carried).toBeGreaterThan(partial);
+    expect(carried).toBeLessThan(0.99);
+    expect(keys.filter((key) => !opening.includes(key) && mid.get(key) !== 1)).toEqual([]);
+
+    stub.calls.length = 0;
+    handle!.step(5000);
+    expect(lastFrame().ringAlpha.every((a) => a === 1)).toBe(true);
     chart.destroy();
   });
 
@@ -513,6 +604,48 @@ describe('canvas transition interruption', () => {
     expect(handle).not.toBeNull();
     expect(container.querySelector('canvas.oc-mark-canvas')).not.toBeNull();
     handle!.step(5000);
+    chart.destroy();
+  });
+});
+
+describe('canvas transition interruption across modes', () => {
+  it('carries an svg fade-in onto the canvas across an svg -> canvas mode flip', () => {
+    // 400 SVG points; the update closes p0..p49 and opens p400..p449. At 470ms
+    // the opening points are partway through their fade-in.
+    const container = createContainer(600, 400);
+    const chart = createChart(container, scatter(range(0, 400), 0));
+    chart.update(scatter(range(50, 450), 33));
+    pumpRaf(0);
+    pumpRaf(470);
+    const opening = range(400, 450).map((i) => `p${i}`);
+    const drawn = new Set(
+      opening.map(
+        (key) => (container.querySelector(`circle[data-key="${key}"]`) as SVGElement).style.opacity,
+      ),
+    );
+    expect(drawn.size).toBe(1);
+    const partial = Number([...drawn][0]);
+    expect(partial).toBeGreaterThan(0.01);
+    expect(partial).toBeLessThan(0.99);
+
+    // The interrupting update flips to canvas. Its first frame rings the 350
+    // survivors at full alpha and the 50 opening points where SVG left them;
+    // the 750 new points wait for their delay.
+    stub.calls.length = 0;
+    const handle = chart.beginManualUpdate(scatter(range(50, 1200), 66));
+    expect(handle).not.toBeNull();
+    expect(container.querySelector('canvas.oc-mark-canvas')).not.toBeNull();
+    const { ringAlpha } = lastFrame();
+    expect(ringAlpha).toHaveLength(400);
+    const fading = ringAlpha.filter((a) => a !== 1);
+    expect(fading).toHaveLength(50);
+    for (const a of fading) expect(a).toBeCloseTo(partial, 6);
+
+    stub.calls.length = 0;
+    handle!.step(5000);
+    const settled = lastFrame().ringAlpha;
+    expect(settled).toHaveLength(1150);
+    expect(settled.every((a) => a === 1)).toBe(true);
     chart.destroy();
   });
 });

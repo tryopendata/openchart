@@ -483,6 +483,29 @@ export function runTransition(args: {
             r: tw.fromR[s] + (tw.toR[s] - tw.fromR[s]) * easedUpdate,
           });
         }
+        // A point still fading in (an enter, or a survivor resuming an earlier
+        // fade) carries the alpha it was drawn at, so the next update carries
+        // the fade on instead of drawing it at full opacity. Enters never move,
+        // so the layer still holds their geometry.
+        const alpha = tw.layer.state.enterAlpha;
+        if (alpha) {
+          const soa = tw.layer.state.marks;
+          for (let i = 0; i < soa.n; i++) {
+            const key = soa.keys[i];
+            if (key === undefined || alpha[i] >= 1) continue;
+            const entry = snap.get(key);
+            if (entry?.type === 'point') entry.opacity = alpha[i];
+            else if (!entry) {
+              snap.set(key, {
+                type: 'point',
+                cx: soa.x[i],
+                cy: soa.y[i],
+                r: soa.r[i],
+                opacity: alpha[i],
+              });
+            }
+          }
+        }
         continue;
       }
 
@@ -501,6 +524,13 @@ export function runTransition(args: {
           const entry: SnapshotGeometry = { type: 'point', cx, cy };
           if (tw.fromR !== undefined && tw.toR !== undefined) {
             entry.r = tw.fromR + (tw.toR - tw.fromR) * easedUpdate;
+          }
+          // Mid-fade (an enter, or a survivor resuming one): carry how far it
+          // got, like the canvas points do.
+          if (tw.fromOpacity !== undefined && tw.toOpacity !== undefined && tw.toOpacity > 0) {
+            const share =
+              (tw.fromOpacity + (tw.toOpacity - tw.fromOpacity) * easedUpdate) / tw.toOpacity;
+            if (share < 1) entry.opacity = share;
           }
           snap.set(key, entry);
           break;

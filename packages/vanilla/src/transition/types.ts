@@ -42,7 +42,15 @@ export interface AreaGhostPaint {
 export type SnapshotGeometry =
   | { type: 'attribute'; value: number }
   | { type: 'rect'; x: number; y: number; width: number; height: number }
-  | { type: 'point'; cx: number; cy: number; r?: number }
+  | {
+      type: 'point';
+      cx: number;
+      cy: number;
+      r?: number;
+      /** How far a point still fading in had got, as a share of its full
+       *  opacity. Absent once it is fully drawn. */
+      opacity?: number;
+    }
   | { type: 'rule'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'tick'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'textMark'; x: number; y: number }
@@ -453,6 +461,12 @@ export interface CanvasPointsTween {
   toR: Float32Array;
   /** Key per surviving point, parallel to `soaIndex`, for `snapshot()`. */
   soaKeys: string[];
+  /**
+   * Alpha each survivor starts from, parallel to `soaIndex`: below 1 for a
+   * point an interrupted update was still fading in, which finishes its fade on
+   * the survivors' clock. Null when no survivor carries one.
+   */
+  fromAlpha: Float32Array | null;
   /** Index into the layer's SoA per ENTERING point (fades in, does not move). */
   enterSoaIndex: Uint32Array;
   /**
