@@ -220,12 +220,46 @@ Use the signatures in packages/vanilla/src/theme/contract.ts, host.ts, subscript
 ### Phase 7: Carry appearance through all mounts and exports
 
 Depends on: phase 6
-Demo: verify carry appearance through all mounts and exports with the linked verification matrix.
+Demo: bun run test -- publisher-families settled-export mount-binding
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/vanilla/src/ | contracts | | opus | pending | | Remaining families, static output and atomic update binding |
-| b | M | packages/core/src/styles/, scripts/ | contracts | | opus | pending | | Complete output token migration and verify coverage |
+| a | M | packages/vanilla/src/sankey-mount.ts, packages/vanilla/src/barlist-mount.ts, packages/vanilla/src/tilemap-mount.ts, packages/vanilla/src/flow-appearance.ts, packages/vanilla/src/__tests__/flow-appearance.test.ts | theming.md | packages/vanilla/src/__tests__/publisher-families.test.ts | opus | pending | | Sankey, bar list and tile map accept publisher and option changes in place |
+| b | M | packages/vanilla/src/map-mount.ts, packages/vanilla/src/map-appearance.ts, packages/vanilla/src/race-mount.ts, packages/vanilla/src/race/, packages/vanilla/src/map-companion.ts, packages/vanilla/src/__tests__/temporal-appearance.test.ts | theming.md | packages/vanilla/src/__tests__/publisher-families.test.ts | opus | pending | | Map and race retain camera, time and identity through a change |
+| c | M | packages/vanilla/src/graph-mount.ts, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/__tests__/graph-appearance.test.ts | theming.md | packages/vanilla/src/__tests__/publisher-families.test.ts | opus | pending | | Both graph renderers repaint without resetting the simulation |
+| d | M | packages/vanilla/src/mount-binding.ts, packages/vanilla/src/binding/, packages/vanilla/src/__tests__/mount-binding.test.ts | architecture-debt.md | | opus | pending | | One typed adapter reconciliation decision and committed snapshot |
+| e | M | packages/vanilla/src/theme-style-block.ts, packages/vanilla/src/export.ts, packages/vanilla/src/settled-export.ts, packages/vanilla/src/__tests__/settled-export.test.ts, packages/vanilla/src/__tests__/theme-style-block.test.ts | architecture-debt.md, theming.md | | opus | pending | | Settled image output is portable and respects explicit theme precedence |
+| f | M | packages/vanilla/src/theme/paint.ts, packages/vanilla/src/theme/css/paint.ts, packages/vanilla/src/theme/__tests__/paint.test.ts, e2e/invariants/paint.spec.ts, packages/engine/src/paint/ | theming.md | | opus | pending | | Browser expressions resolve against the active scope and serialize safely |
+
+The landing branch owns the common appearance helper, cross-family controls, chart and table integration, entrance handoff, private output stamps, registration exports, compiler integration, documentation, browser runs and budgets. No other public entries. All lanes add behavioral regression tests, including invalid input, and run typecheck. No edits to budgets or baselines.
+
+#### Lane a brief
+
+Use the shared contract below in createSankey, createBarList and createTileMap. Update their mount options with onDiagnostic and onWarn where absent. Implement setTheme, refreshTheme, update(spec, options?), resize, font loads, automatic delivery, teardown and all render paths. Keep focus, overlays, selection, ongoing tile playback, entrance status, explicit animation and settled exports. Test both inline and observed changes, a held entrance, removal and failed combined update followed by retry. Break each family's host forwarding, focus and subscription cleanup separately. Run bun run test -- flow-appearance sankey-mount barlist-mount tilemap-mount lifecycle-contracts strict-update publisher-families.
+
+#### Lane b brief
+
+Apply the common contract to createGeoMap and createRace. Include callbacks, reader and companion, zoom and camera, playback and export sources. Supply the same prepared theme, hostTheme and darkMode to prepareRace and layoutRace, emitting diagnostics once. Keep playhead, selected keys, map camera and user pause across restyles, do not reset controllers or bind an initial palette forever. Check fonts in race HTML and SVG titles. Break each family's forwarding, time and camera preservation. Run bun run test -- temporal-appearance map-mount map-playback race/ race-mount set-theme lifecycle-contracts strict-update publisher-families.
+
+#### Lane c brief
+
+Apply the common contract to createGraph plus createGraph3D and both registered renderers. Follow theming.md on material alpha, label sprites and simulation state. Test the existing 3D fakes, no WebGL outside the opt-in entry. Preserve graph view, active flight, positions, search, interaction manager, highlight and selection. Keep wrong dimensions and non-object diagnostics. Break 2D and 3D forwarding, alpha and position retention. Run bun run test -- graph-appearance graph-mount graph-3d graph-entrance lifecycle-contracts strict-update publisher-families.
+
+#### Shared contracts for a, b and c
+
+Use theme/appearance.ts. Keep raw spec and raw options for future calls. Pass the accepted concrete spec and compile options from readAppearance to the layout, render and export paths. Never resample while drawing a playback frame or exporting. Host changes outside registered roles can change authored paint. Compare via sameAppearance and subscribe via watchAppearance. Release after destroy. Use reportHostIssues and buffer diagnostics through final accepted compilation only. Handle malformed appearance as in chart-appearance.ts. Use createFontWatch with the host document. Keep every entrance on createEntranceLifecycle. Public method shapes are setTheme(options: AppearanceOptions): void, refreshTheme(): void and update(spec, options?: AppearanceUpdate): void. Existing map and race setTheme types may stay if structurally identical. Do not edit the settled export helper, preserve its call and call assertStaticPaintResolved(accepted.unresolved) from static-paint.ts after the format guard and before image export. The landing branch changes stamps to private variables for all mounts. Read the phase 6 chart/table examples. The browser paint implementation is parallel so tests using custom var() without fallbacks wait for integration.
+
+#### Lane d brief
+
+Design and implement createMountBinding per architecture-debt.md including phase 8 requirements below. Keep it renderer independent and typed, tree-shakeable, no framework imports. Implement reusable structural validation before any teardown, access to the accepted spec, equality of inline plain data, one-shot explicit clears, revision and cue options, reliable retry after exceptions, appearance replacement while an unchanged invalid draft is held, latest callbacks and disposer. Provide a narrow option to transfer entrance on recreation using an instance's hasEntered() and a creation suppressEntrance boolean. The landing branch implements that method in chart. Use a family-supplied validator instead of importing the full generic validator. Prove the action table by observing real Chart and DataTable output and focus where possible. Break combined updates, rejection bookkeeping, no-op and handoff. Run bun run test -- mount-binding reader-binding lifecycle-contracts strict-update. Report a minimal adapter example. The landing branch re-exports the binding and its named types after this lane.
+
+#### Lane e brief
+
+Follow the settled export contract in architecture-debt.md and theming.md. Finish and harden the scaffold's detached style serialization and shared dispatch. No reads of a pending host cascade, use the committed layout theme or explicit export theme. Preserve bar list currentColor tracks, chrome, tracking, font embedding, idle and playback paths. Keep existing public export types and do not enable unsupported formats. Check safe serialization for malformed typed inputs and hostile font and color values. Assert real detached output for all five families, typed NOT_READY and UNKNOWN_FORMAT errors, explicit theme, valid fallbacks. The landing branch supplies unresolved paint paths at the mount boundary. Break format validation, explicit precedence, pending host read, and serialization separately. Run bun run test -- settled-export theme-style-block export-mount-themes chart-export export-gif.
+
+#### Lane f brief
+
+Implement the browser paint sample in theme/paint.ts using engine/internal normalizePaint. Check its fields and resolver for cycles, unsafe text and modern colors. Preserve standalone behavior. Share the same traversal. Resolve var(), currentColor, modern colors and mixes in the owning host, using bounded probes and a per-action cache. Include external-only changes in the comparison key, never serialize data to form it. Return unresolved paths for actionable export errors. Keep host inputs and raw spec unchanged. Isolate color probes from accidental inherited fallbacks. Use the scaffold signature. Cover ordinary and malicious expressions, aliases, registered roles, gradients, dark pairs, cyclic layers and unresolvable variables, including a browser test through a direct module import. Run bun run test -- theme/__tests__/paint normalize-paint static-paint color-values. Break role lookup, cycle handling, fallback and concrete conversion. The landing branch runs the browser spec on port 61000.
 
 ### Phase 8: Unify adapter updates and preserve interaction state
 

@@ -40,17 +40,8 @@ import type {
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import { cancelAnimations } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
-import {
-  exportJPG,
-  exportPNG,
-  exportSVG,
-  exportSVGWithFonts,
-  exportWEBP,
-  type LossyExportOptions,
-  type SVGExportOptions,
-} from './export';
+import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
-import { exportEntranceGIF } from './export-gif-lazy';
 import {
   captureMarkFocus,
   type NavigableMark,
@@ -93,9 +84,9 @@ import { createMapPlaybackHost } from './playback/map-playback-host';
 import type { PlaybackController } from './playback/types';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
+import { assertExportRequest, exportSettled } from './settled-export';
 import type { Camera } from './story/camera-math';
 import { storyMotion } from './story/tween';
-import { prepareSettledExportTheme } from './theme-style-block';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
 /**
@@ -1414,7 +1405,7 @@ export function createGeoMap(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options_?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    if (!svgElement) return '';
+    assertExportRequest(format, svgElement);
     const playbackGIF =
       format === 'gif' &&
       playback.exportGIF(svgElement, {
@@ -1484,25 +1475,7 @@ export function createGeoMap(
         else el.style.removeProperty('--oc-feature-target-opacity');
       }
     }
-    const resolvedOptions = { theme: currentLayout.theme, ...options_ };
-    prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
-
-    switch (format) {
-      case 'svg':
-        return exportSVG(terminalSvg);
-      case 'svg-with-fonts':
-        return exportSVGWithFonts(terminalSvg, resolvedOptions);
-      case 'png':
-        return exportPNG(terminalSvg, resolvedOptions);
-      case 'jpg':
-        return exportJPG(terminalSvg, resolvedOptions);
-      case 'webp':
-        return exportWEBP(terminalSvg, resolvedOptions);
-      case 'gif':
-        return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
-      default:
-        return '';
-    }
+    return exportSettled(format, svgElement, terminalSvg, currentLayout, options_);
   }
 
   // ---------------------------------------------------------------------------

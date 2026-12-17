@@ -1,8 +1,8 @@
 /**
  * Project resolved theme values to the CSS properties read by each renderer.
  *
- * Charts and tables keep the publisher cascade untouched. The remaining mounts
- * still read public roles directly until they also sample the host.
+ * Live scopes never write publisher variables. Standalone maps preserve their
+ * self-contained declarations without copying the page cascade.
  */
 
 import type { ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
@@ -25,26 +25,11 @@ const stamped = new WeakMap<
   Map<string, { previous: string; priority: string; value: string }>
 >();
 
-/** Read the host cascade without an earlier authored token, then restore it synchronously. */
-export function readWithoutThemeStamp<T>(el: StyledElement, name: string, read: () => T): T {
-  const entry = stamped.get(el)?.get(name);
-  const value = el.style.getPropertyValue(name);
-  if (!entry || value !== entry.value) return read();
-  const priority = el.style.getPropertyPriority(name);
-  try {
-    if (entry.previous) el.style.setProperty(name, entry.previous, entry.priority);
-    else el.style.removeProperty(name);
-    return read();
-  } finally {
-    el.style.setProperty(name, value, priority);
-  }
-}
-
-/** Write a complete private scope on publishers and authored leaves on legacy roots. */
+/** Write a complete private scope on publishers and authored leaves in static output. */
 export function stampThemeProperties(
   el: StyledElement,
   theme: ResolvedTheme,
-  kind?: 'table' | 'chart',
+  kind?: 'table' | 'chart' | 'static',
 ): void {
   el.classList.toggle('oc-dark', theme.isDark);
   const accent = theme.colors.categorical[0] ?? cssTokenDefault('--oc-accent', 'light');
@@ -176,7 +161,7 @@ export function stampThemeProperties(
     if (colorAuthored('gridline'))
       props.find(([name]) => name === '--oc-border')![1] = theme.colors.gridline;
   }
-  const publisher = kind !== undefined;
+  const publisher = kind !== 'static';
   if (publisher) {
     props.push(
       ['--oc-title-tracking', chromeTracking('title', theme.chrome.title.letterSpacing)],

@@ -363,7 +363,7 @@ export function drawTileMapSVG(
 
   const classes = animate ? 'oc-tilemap oc-animate' : 'oc-tilemap';
   svg.setAttribute('class', classes);
-  stampThemeProperties(svg, layout.theme);
+  stampThemeProperties(svg, layout.theme, ctx.interactive ? undefined : 'static');
 
   if (motion && animation?.enter) {
     // Target ~1s total: stagger window ~800ms + per-tile pop ~200ms

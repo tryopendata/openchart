@@ -457,7 +457,7 @@ export function drawMapGraphic(
 
   const classes = animate ? 'oc-map oc-animate' : 'oc-map';
   svg.setAttribute('class', classes);
-  stampThemeProperties(svg, layout.theme);
+  stampThemeProperties(svg, layout.theme, ctx.interactive ? undefined : 'static');
 
   // Export must carry the same authored surface as the embedded map.
   const background = createSVGElement('rect', ctx.factory);

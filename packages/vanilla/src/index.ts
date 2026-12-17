@@ -162,6 +162,7 @@ export type {
   SequenceSnapshot,
   SequenceSpec,
 } from './sequence';
+export { ExportRequestError } from './settled-export';
 // SVG renderer (for advanced usage / custom rendering)
 export { registerMarkRenderer, renderChartSVG } from './svg-renderer';
 export type { KeyboardNavOptions } from './table-keyboard';

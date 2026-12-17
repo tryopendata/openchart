@@ -19,17 +19,8 @@ import { compileBarList } from '@opendata-ai/openchart-engine';
 import { cancelAnimations } from './animation';
 import { renderBarListSVG } from './barlist-renderer';
 import { createEntranceLifecycle } from './entrance-lifecycle';
-import {
-  exportJPG,
-  exportPNG,
-  exportSVG,
-  exportSVGWithFonts,
-  exportWEBP,
-  type LossyExportOptions,
-  type SVGExportOptions,
-} from './export';
+import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
-import { exportEntranceGIF } from './export-gif-lazy';
 import {
   captureMarkFocus,
   type NavigableMark,
@@ -52,7 +43,7 @@ import {
 } from './motion/element-tween';
 import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
-import { prepareSettledExportTheme } from './theme-style-block';
+import { assertExportRequest, exportSettled } from './settled-export';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
 // ---------------------------------------------------------------------------
@@ -430,7 +421,7 @@ export function createBarList(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options_?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    if (!svgElement) return '';
+    assertExportRequest(format, svgElement);
     // Export settled geometry, independent of transient hover and animation.
     // Only the GIF keeps the entrance stamps its frame sampler reads; it drops
     // `oc-animate` so nothing plays on the detached copy.
@@ -440,27 +431,7 @@ export function createBarList(
       animate,
     });
     if (animate) cancelAnimations(terminalSvg);
-    const resolvedOptions = { theme: currentLayout.theme, ...options_ };
-    prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
-    // The detached SVG has no host color for the tracks' currentColor to inherit.
-    if (options_?.theme) terminalSvg.style.color = 'var(--oc-text)';
-
-    switch (format) {
-      case 'svg':
-        return exportSVG(terminalSvg);
-      case 'svg-with-fonts':
-        return exportSVGWithFonts(terminalSvg, resolvedOptions);
-      case 'png':
-        return exportPNG(terminalSvg, resolvedOptions);
-      case 'jpg':
-        return exportJPG(terminalSvg, resolvedOptions);
-      case 'webp':
-        return exportWEBP(terminalSvg, resolvedOptions);
-      case 'gif':
-        return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
-      default:
-        return '';
-    }
+    return exportSettled(format, svgElement, terminalSvg, currentLayout, options_);
   }
 
   function destroy(): void {
