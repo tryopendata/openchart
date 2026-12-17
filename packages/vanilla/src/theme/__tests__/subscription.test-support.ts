@@ -22,6 +22,12 @@ export interface Page {
   observedSubtree(): boolean;
   /** `change` listeners bound to color-scheme media query lists on this page. */
   colorSchemeListeners(): number;
+  /**
+   * Resolves once every MutationObserver in this window has received the records written so far.
+   * A checkpoint observer in the same window writes after the test's writes, and the window
+   * delivers observers' records in the order they were queued.
+   */
+  mutationsDelivered(): Promise<void>;
 }
 
 export const pages: Page[] = [];
@@ -94,6 +100,17 @@ export function openPage(): Page {
     watchedElements: () => new Set([...watched.values()].flatMap((set) => [...set])),
     observedSubtree: () => subtree,
     colorSchemeListeners: () => colorListeners,
+    mutationsDelivered() {
+      const marker = page.document.createElement('span');
+      return new Promise<void>((resolve) => {
+        const checkpoint = new BaseObserver(() => {
+          checkpoint.disconnect();
+          resolve();
+        });
+        checkpoint.observe(marker, { attributes: true });
+        marker.setAttribute('data-checkpoint', '');
+      });
+    },
     pendingFrames: () => frames.size,
     runFrame() {
       const batch = [...frames.values()];
@@ -109,11 +126,6 @@ export function setColorScheme(page: Page, scheme: 'light' | 'dark') {
   page.window.happyDOM.settings.device.prefersColorScheme = scheme;
   // happy-dom re-evaluates media query lists on resize.
   page.window.dispatchEvent(new page.window.Event('resize'));
-}
-
-/** Records delivered by a MutationObserver arrive in a microtask after the write. */
-export async function deliverMutations() {
-  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 export function element(page: Page, parent: Element, attributes: Record<string, string> = {}) {

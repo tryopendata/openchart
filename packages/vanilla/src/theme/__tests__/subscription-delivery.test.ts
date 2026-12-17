@@ -3,7 +3,6 @@ import { readAppearance, watchAppearance } from '../appearance';
 import type { HostClient } from '../contract';
 import { subscribeHostTheme } from '../subscription';
 import {
-  deliverMutations,
   element,
   mount,
   openPage,
@@ -28,7 +27,7 @@ describe('publisher attribute changes', () => {
     section.dataset.edition = 'evening';
     section.classList.add('late');
     section.style.setProperty('--oc-text', '#581525');
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(log).toEqual([]);
     expect(page.pendingFrames()).toBe(1);
 
@@ -61,7 +60,7 @@ describe('publisher attribute changes', () => {
     );
 
     host.style.setProperty('--oc-title-size', '32px');
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
 
     expect([current.hostTheme['--oc-title-size'], current.family]).toEqual([32, 'Georgia, serif']);
@@ -74,7 +73,7 @@ describe('publisher attribute changes', () => {
     mount('chart', host, log);
 
     host.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
 
     expect(log).toEqual(['sample chart evening', 'commit chart 26']);
@@ -98,13 +97,13 @@ describe('publisher attribute changes', () => {
     host.setAttribute('aria-label', 'Rail passengers');
     rendered.dataset.edition = 'evening';
     rendered.style.setProperty('--oc-text', '#000');
-    await deliverMutations();
+    await page.mutationsDelivered();
 
     expect(page.pendingFrames()).toBe(0);
 
     // The same element, with a public declaration this time.
     section.style.setProperty('--oc-text', '#581525');
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(1);
   });
 
@@ -116,11 +115,11 @@ describe('publisher attribute changes', () => {
 
     section.removeAttribute('style');
     section.setAttribute('style', ';;: ;--_oc-bg');
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(0);
 
     section.setAttribute('style', ';;--oc-title-size: 26px;;');
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
     expect(log).toEqual(['sample chart none', 'commit chart 20']);
   });
@@ -132,11 +131,11 @@ describe('publisher attribute changes', () => {
     mount('chart', element(page, section), log);
 
     section.dataset.edition = 'morning';
-    await deliverMutations();
+    await page.mutationsDelivered();
     section.dataset.edition = 'noon';
     page.document.body.classList.add('wide');
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(1);
 
     page.runFrame();
@@ -152,7 +151,7 @@ describe('stale deliveries', () => {
     const chart = mount('chart', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(1);
     chart.subscription.rebind();
 
@@ -173,7 +172,7 @@ describe('stale deliveries', () => {
     table = mount('table', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
 
     expect(log).toEqual(['sample chart evening', 'sample table evening', 'commit chart 26']);
@@ -190,7 +189,7 @@ describe('stale deliveries', () => {
     table = mount('table', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
 
     expect(log).toEqual(['sample chart evening', 'sample table evening', 'commit chart 26']);
@@ -207,7 +206,7 @@ describe('stale deliveries', () => {
     table = mount('table', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
 
     expect(log).toEqual(['sample chart evening', 'commit chart 26']);
@@ -225,11 +224,11 @@ describe('stale deliveries', () => {
     mount('nested', element(page, chartHost), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
-    await deliverMutations();
+    await page.mutationsDelivered();
 
     expect(log).toEqual([
       'sample chart evening',
@@ -251,7 +250,7 @@ describe('stale deliveries', () => {
     host.style.setProperty('--oc-title-size', '32px');
     host.classList.toggle('oc-dark', true);
     chart.subscription.rebind();
-    await deliverMutations();
+    await page.mutationsDelivered();
 
     expect(page.pendingFrames()).toBe(0);
   });
@@ -272,13 +271,13 @@ describe('failures', () => {
     mount('table', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(() => page.runFrame()).toThrow(fault);
     expect(log).toEqual(['sample table evening', 'commit table 26']);
 
     failing = false;
     section.dataset.edition = 'morning';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
     expect(log.slice(2)).toEqual([
       'sample chart morning',
@@ -302,7 +301,7 @@ describe('failures', () => {
     mount('table', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     let thrown: unknown;
     try {
       page.runFrame();
@@ -319,7 +318,7 @@ describe('failures', () => {
 
     failing = false;
     section.dataset.edition = 'morning';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
     expect(log.slice(4, 6)).toEqual(['sample chart morning', 'sample table morning']);
   });
@@ -341,7 +340,7 @@ describe('failures', () => {
     });
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     let thrown: unknown;
     try {
       page.runFrame();
@@ -372,7 +371,7 @@ describe('failures', () => {
 
     expect(() => subscribeHostTheme(element(page, section), client)).toThrow(fault);
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
 
     expect(page.pendingFrames()).toBe(0);
     expect(commits).toBe(0);

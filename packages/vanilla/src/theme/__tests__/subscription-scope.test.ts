@@ -6,14 +6,7 @@
  */
 import type { DarkMode } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import {
-  deliverMutations,
-  element,
-  mount,
-  openPage,
-  setColorScheme,
-  usePages,
-} from './subscription.test-support';
+import { element, mount, openPage, setColorScheme, usePages } from './subscription.test-support';
 
 usePages();
 
@@ -101,12 +94,12 @@ describe('reparenting and documents', () => {
     after.append(host);
     chart.subscription.rebind();
     before.dataset.edition = 'morning';
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(0);
     expect(page.watchedElements().has(before)).toBe(false);
 
     after.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
     expect(log).toEqual(['sample chart evening', 'commit chart 26']);
   });
@@ -121,15 +114,15 @@ describe('reparenting and documents', () => {
 
     after.append(host);
     page.document.body.dataset.edition = 'morning';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
     before.dataset.edition = 'noon';
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(0);
     expect(page.watchedElements().has(before)).toBe(false);
 
     after.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
     expect(log).toEqual([
       'sample chart morning',
@@ -152,11 +145,11 @@ describe('reparenting and documents', () => {
 
     first.document.body.dataset.edition = 'morning';
     setColorScheme(first, 'dark');
-    await deliverMutations();
+    await first.mutationsDelivered();
     expect(first.pendingFrames()).toBe(0);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await second.mutationsDelivered();
     expect(second.pendingFrames()).toBe(1);
     setColorScheme(second, 'dark');
     second.runFrame();
@@ -171,7 +164,7 @@ describe('reparenting and documents', () => {
     mount('second', element(second, second.document.body), log);
 
     second.document.body.dataset.edition = 'evening';
-    await deliverMutations();
+    await second.mutationsDelivered();
 
     expect(first.pendingFrames()).toBe(0);
     second.runFrame();
@@ -228,7 +221,7 @@ describe('teardown', () => {
     const chart = mount('chart', element(page, section), log, { mode: 'auto' });
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(1);
     chart.subscription.dispose();
     chart.subscription.dispose();
@@ -238,7 +231,7 @@ describe('teardown', () => {
     expect(page.colorSchemeListeners()).toBe(0);
     section.dataset.edition = 'morning';
     setColorScheme(page, 'dark');
-    await deliverMutations();
+    await page.mutationsDelivered();
     expect(page.pendingFrames()).toBe(0);
     chart.subscription.rebind();
     expect(page.pendingFrames()).toBe(0);
@@ -253,7 +246,7 @@ describe('teardown', () => {
     mount('table', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     chart.subscription.dispose();
     page.runFrame();
 
@@ -270,7 +263,7 @@ describe('teardown', () => {
 
     right.dataset.edition = 'evening';
     chart.subscription.dispose();
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
 
     expect(log).toEqual(['sample table evening', 'commit table 26']);
@@ -284,7 +277,7 @@ describe('teardown', () => {
     mount('new', element(page, section), log);
 
     section.dataset.edition = 'evening';
-    await deliverMutations();
+    await page.mutationsDelivered();
     page.runFrame();
 
     expect(log).toEqual(['sample new evening', 'commit new 26']);
