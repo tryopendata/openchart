@@ -1,5 +1,6 @@
 /** Shared error ordering and common-field checks for every compiler entry. */
 import { isRaceSpec, jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
+import { describeValue } from '../authored/issues';
 import { collectMarkOptionErrors } from '../mark-options';
 import { collectRemovedSpecErrors } from '../removed-spec-fields';
 import type { SpecFamily } from '../spec-family';
@@ -185,7 +186,7 @@ function unsupportedShapeError(obj: Record<string, unknown>): ValidationError {
   }
   if (obj.type !== undefined) {
     return {
-      message: `Spec error: type ${JSON.stringify(obj.type)} is not a spec type`,
+      message: `Spec error: type ${describeValue(obj.type)} is not a spec type`,
       path: '/type',
       code: 'INVALID_VALUE',
       suggestion:

@@ -475,13 +475,15 @@ function expandCountAggregate(
   inherited?: Record<string, unknown>,
 ): Record<string, unknown> {
   const encoding = spec.encoding as Record<string, unknown> | undefined;
-  if (!encoding || typeof encoding !== 'object') return spec;
+  if (!encoding && !inherited) return spec;
 
   const updated: Record<string, unknown> = { ...encoding };
   let countTransform: AggregateTransform | undefined;
 
   for (const channel of ['x', 'y'] as const) {
-    const ch = updated[channel] as Record<string, unknown> | undefined;
+    // Resolve an inherited count on each leaf, where overrides determine its groups.
+    const source = Object.hasOwn(updated, channel) ? updated : inherited;
+    const ch = source?.[channel] as Record<string, unknown> | undefined;
     if (!ch || typeof ch !== 'object' || Array.isArray(ch)) continue;
     if (ch.aggregate !== 'count' || ch.field != null) continue;
 

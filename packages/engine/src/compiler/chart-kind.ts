@@ -17,7 +17,7 @@ import {
   nonObjectSpecError,
 } from './validation/collect';
 import { explainChartInput } from './validation/raw-chart';
-import { preferTargeted, structuralErrors } from './validation/structural';
+import { structuralErrors } from './validation/structural';
 
 /**
  * Reject a spec object that names another typed family. Call it before sugar
@@ -43,10 +43,7 @@ function chartInputErrors(
 ): ValidationError[] {
   const check = family === 'layer' ? checkLayer : checkChart;
   const explain = (raw: Record<string, unknown>) => explainChartInput(raw, family);
-  return preferTargeted(
-    structuralErrors(spec, check, explain),
-    chartDispatchDiagnostics(spec, family),
-  );
+  return structuralErrors(spec, check, explain, () => chartDispatchDiagnostics(spec, family));
 }
 
 /**

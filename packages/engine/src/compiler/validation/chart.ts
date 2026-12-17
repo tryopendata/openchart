@@ -324,6 +324,7 @@ export function validateChartSpec(
   const transformFields = new Set<string>();
   if (Array.isArray(spec.transform)) {
     for (const t of spec.transform as Record<string, unknown>[]) {
+      if (!t || typeof t !== 'object') continue;
       // filter/bin/calculate/timeUnit/fold write their output(s) to `as`.
       if (typeof t.as === 'string') transformFields.add(t.as);
       if (Array.isArray(t.as)) {

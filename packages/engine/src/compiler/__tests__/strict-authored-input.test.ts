@@ -390,3 +390,35 @@ it('rejects a null drawing configuration at the original field in every chart en
     expect(run).toThrow(expect.objectContaining({ code: 'INVALID_SPEC', errors }));
   }
 });
+
+describe('malformed discriminators', () => {
+  const cyclicType: Record<string, unknown> = {};
+  cyclicType.self = cyclicType;
+  const invalid = { toString: 'ordinary data' };
+  it.each([
+    ['a non-callable toString on a mark', { ...bar, mark: invalid }, '/mark/toString'],
+    ['a nested invalid mark type', { ...bar, mark: { type: invalid } }, '/mark/type'],
+    [
+      'an invalid layer mark',
+      { data, layer: [{ ...leaf, mark: invalid }] },
+      '/layer/0/mark/toString',
+    ],
+    ['a non-string type', { ...bar, type: invalid }, '/type'],
+    ['a null transform', { ...bar, transform: [null] }, '/transform/0'],
+    ['a cyclic discriminator', { type: cyclicType }, '/type'],
+    ['an integer outside JSON', { type: 5n }, '/type'],
+    [
+      'a cyclic channel on an arc',
+      { data, mark: 'arc', encoding: { y: cyclicType } },
+      '/encoding/y/self',
+    ],
+  ] as const)('rejects %s at the authored pointer', (_name, doc, path) => {
+    const result = validateSpec(doc);
+    expect(result.valid).toBe(false);
+    expect(result.errors.map((error) => error.path)).toContain(path);
+    expect(messageOf(() => compile(doc))).toBe(thrown(result.errors));
+    expect(messageOf(() => compileChart(doc as unknown as ChartSpec, size))).toBe(
+      thrown(result.errors),
+    );
+  });
+});

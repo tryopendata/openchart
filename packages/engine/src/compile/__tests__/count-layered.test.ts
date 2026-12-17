@@ -1,6 +1,7 @@
 /** A fieldless count uses every effective grouping channel, even across layer boundaries. */
 import { expect, it } from 'vitest';
-import { compileLayer, validateSpec } from '../../index';
+import { compile, compileLayer, validateSpec } from '../../index';
+import { expandSpecSugar } from '../spec-sugar';
 
 const data = [
   { region: 'North', team: 'a' },
@@ -15,6 +16,7 @@ const mark = 'bar';
 const options = { width: 640, height: 400 };
 
 for (const [name, spec] of [
+  ['fully inherited count', { data, encoding: { x, y, color }, layer: [{ mark }] }],
   ['leaf count', { data, encoding: { x, color }, layer: [{ mark, encoding: { y } }] }],
   ['parent count', { data, encoding: { y }, layer: [{ mark, encoding: { x, color } }] }],
   [
@@ -36,6 +38,21 @@ for (const [name, spec] of [
     const render = (input: unknown) =>
       compileLayer(input as Parameters<typeof compileLayer>[0], options).marks;
     const reference = render({ layer: [{ data, mark, encoding: { x, y, color } }] });
+    const { spec: normalized } = compile(spec);
+    expect(normalized).toMatchObject({
+      encoding: { y: { field: '__count', type: 'quantitative', title: 'Count' } },
+    });
+    const expanded = expandSpecSugar(spec, []);
+    const children = expanded.layer as Record<string, unknown>[];
+    const first = Array.isArray(children[0].layer) ? children[0].layer[0] : children[0];
+    expect(first).toMatchObject({
+      transform: [
+        {
+          aggregate: [{ op: 'count', field: '__count', as: '__count' }],
+          groupby: ['region', 'team'],
+        },
+      ],
+    });
     const marks = render(spec);
     expect(marks).toEqual(reference);
     expect(validateSpec(spec).errors).toEqual([]);

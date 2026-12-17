@@ -124,7 +124,7 @@ test('1 | every mount compiles at layout width and tables keep their breakpoint'
       measure('map', (host) => createGeoMap(host, {
         type: 'map', animation: false, geo: { features, idField: 'name' },
         data: [{ s: 'California', v: 10 }, { s: 'Oregon', v: 20 }],
-        encoding: { key: { field: 's' }, color: { field: 'v', type: 'quantitative' } },
+        encoding: { key: { field: 's', type: 'nominal' }, color: { field: 'v', type: 'quantitative' } },
       }));
       measure('tile map', (host) => createTileMap(host, { type: 'tilemap', data: { CA: 1, OR: 2 }, animation: false }));
       measure('bar list', (host) => createBarList(host, {

@@ -116,10 +116,14 @@ export function structuralErrors(
   spec: Record<string, unknown>,
   check: AuthoredCheck,
   explain?: ExplainStructure,
+  dispatch?: () => TargetedDiagnostic[],
 ): ValidationError[] {
-  const errors = preferTargeted(check(spec).errors, compatibilityDiagnostics(spec));
-  if (errors.length === 0 || !explain || !canExplainInvalidInput(spec)) return errors;
-  return withSemantic(errors, explain(spec));
+  const grammar = check(spec).errors;
+  // Compatibility and dispatch diagnostics also inspect and format rejected fields.
+  if (grammar.length && !canExplainInvalidInput(spec)) return grammar;
+  const errors = preferTargeted(grammar, compatibilityDiagnostics(spec));
+  const explained = errors.length && explain ? withSemantic(errors, explain(spec)) : errors;
+  return dispatch ? preferTargeted(explained, dispatch()) : explained;
 }
 
 /**

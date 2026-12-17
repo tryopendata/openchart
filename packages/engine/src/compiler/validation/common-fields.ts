@@ -5,8 +5,8 @@ import type { ValidationError } from '../types';
 /**
  * Validate the `animation` field for the spec types that carry `AnimationSpec`
  * (everything except graph, which uses the narrower `GraphAnimationSpec`).
- * Only checks values the renderer cannot recover from; unknown keys stay
- * permissive (the generated JSON schema is the whitelist).
+ * The generated grammar checks unknown keys. This pass adds timing and
+ * preset diagnostics with suggestions specific to animation.
  */
 export function validateAnimation(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const animation = spec.animation;

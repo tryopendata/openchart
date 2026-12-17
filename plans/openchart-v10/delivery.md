@@ -283,4 +283,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 2135f319 corrects the Playground verdict and source locations, thumbnail transformations, invalid site fixtures and quick starts. Follow up on wrapped row pointers and map field codes at the shared compiler boundary.
 
+- The input sweep at 08ac567c plus the integration fixes rejected all 8,770 malformed inputs in 11,070 trials. The 118 additional semantic rejections cover missing columns, empty inputs, color and link safety, map features, incompatible channels, numeric and timing bounds. Guarded malformed discriminators, cyclic channels and null transforms after reproducing native exceptions. Expand inherited counts per leaf so generic compilation agrees with the renderers. The focused 1,530 checks passed. The scaled-host fixture also needed a typed map key.
+
 ## Follow-ups
