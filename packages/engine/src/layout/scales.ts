@@ -929,6 +929,19 @@ function withPositionZeroDefaults(markType: string, encoding: Encoding): Encodin
 }
 
 /**
+ * A spec whose rows span several facet panels or playback periods. `stackPartition` names the
+ * field telling them apart, so a stack only sums the rows one panel or frame draws together.
+ */
+export type PartitionedSpec = NormalizedChartSpec & { stackPartition?: string };
+
+/** The rows the renderer stacks together: one band within one panel or period. */
+function stackGroups(data: DataRow[], band: string, partition?: string): DataRow[][] {
+  return [...groupByField(data, partition).values()].flatMap((rows) => [
+    ...groupByField(rows, band).values(),
+  ]);
+}
+
+/**
  * Whether a bar stacks its categorical color with no `stack` set. The bar and
  * column renderers stack any band holding more than one row of a categorical
  * color by default, so the value domain has to reach those stacked totals.
@@ -938,22 +951,19 @@ function stacksByDefault(
   value: EncodingChannel,
   color: Encoding['color'],
   data: DataRow[],
+  partition?: string,
 ): boolean {
   if (value.stack !== undefined) return false;
   if (band?.type !== 'nominal' && band?.type !== 'ordinal') return false;
   if (!color || !('field' in color) || color.type === 'quantitative') return false;
-  return Array.from(groupByField(data, band.field).values()).some((rows) => rows.length > 1);
+  return stackGroups(data, band.field, partition).some((rows) => rows.length > 1);
 }
 
-function largestStack(data: DataRow[], category: string, value: string): number {
-  const totals = new Map<string, number>();
+function largestStack(data: DataRow[], category: string, value: string, partition?: string) {
   let largest = 0;
-  for (const row of data) {
-    const part = finiteNumber(row[value]);
-    if (part === undefined || part <= 0) continue;
-    const key = String(row[category] ?? '');
-    const total = (totals.get(key) ?? 0) + part;
-    totals.set(key, total);
+  for (const rows of stackGroups(data, category, partition)) {
+    let total = 0;
+    for (const row of rows) total += Math.max(0, finiteNumber(row[value]) ?? 0);
     largest = Math.max(largest, total);
   }
   return largest;
@@ -965,6 +975,7 @@ function stackedBarScale(
   category: string | undefined,
   data: DataRow[],
   domainData: DataRow[],
+  partition?: string,
 ): [EncodingChannel, DataRow[]] {
   const { stack, scale, axis } = value;
   if (stack === 'normalize') {
@@ -981,7 +992,7 @@ function stackedBarScale(
     ];
   }
   if (!category) return [value, domainData];
-  const total = largestStack(data, category, value.field);
+  const total = largestStack(data, category, value.field, partition);
   if (stack === 'center') {
     const half = total / 2;
     const domain = applyDomainEnds([-half, half], scale);
@@ -992,13 +1003,14 @@ function stackedBarScale(
 }
 
 export function computeScales(
-  spec: NormalizedChartSpec,
+  spec: PartitionedSpec,
   chartArea: Rect,
   data: DataRow[],
   locale?: string,
 ): ResolvedScales {
   const result: ResolvedScales = {};
   const encoding = withPositionZeroDefaults(spec.markType, spec.encoding as Encoding);
+  const partition = spec.stackPartition;
 
   if (encoding.x) {
     // For stacked bars, the x-domain needs the max category sum, not max individual value.
@@ -1024,14 +1036,15 @@ export function computeScales(
       encoding.x.stack === 'zero' ||
       encoding.x.stack === 'normalize' ||
       encoding.x.stack === 'center' ||
-      (spec.markType === 'bar' && stacksByDefault(encoding.y, encoding.x, encoding.color, data));
+      (spec.markType === 'bar' &&
+        stacksByDefault(encoding.y, encoding.x, encoding.color, data, partition));
     if (
       spec.markType === 'bar' &&
       encoding.color &&
       encoding.x.type === 'quantitative' &&
       xStackEnabled
     ) {
-      [xChannel, xData] = stackedBarScale(encoding.x, encoding.y?.field, data, xData);
+      [xChannel, xData] = stackedBarScale(encoding.x, encoding.y?.field, data, xData, partition);
     }
 
     result.x = buildPositionalScale(
@@ -1092,7 +1105,7 @@ export function computeScales(
       isVerticalBar &&
       (isExplicitlyStacked ||
         (encoding.x?.type === 'temporal' && stackProp === undefined && !!encoding.color) ||
-        stacksByDefault(encoding.x, encoding.y, encoding.color, data));
+        stacksByDefault(encoding.x, encoding.y, encoding.color, data, partition));
 
     // Sparkline tightening: drop the default `zero: true` baseline so the
     // y-domain hugs the actual data range. Without this, a series with
@@ -1170,7 +1183,7 @@ export function computeScales(
         };
       }
     } else if (isBarStacked && encoding.color && encoding.y.type === 'quantitative') {
-      [yChannel, yData] = stackedBarScale(encoding.y, encoding.x?.field, data, yData);
+      [yChannel, yData] = stackedBarScale(encoding.y, encoding.x?.field, data, yData, partition);
     }
 
     // Continuous y runs bottom to top (SVG y goes down); categorical y runs top to bottom so domain[0] is first.

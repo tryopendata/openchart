@@ -396,6 +396,150 @@ describe('grouped and stacked bars over time', () => {
   });
 });
 
+describe('bars that stack by default over time', () => {
+  type Orient = 'horizontal' | 'vertical';
+  const COUNTRIES = [
+    ['US', 'Americas'],
+    ['Brazil', 'Americas'],
+    ['France', 'Europe'],
+    ['Japan', 'Asia'],
+  ];
+  const PERIODS = [2000, 2001, 2002, 2003, 2004, 2005];
+  /** Each country keeps one region, so no band holds two rows in any one period. */
+  const countryRows = COUNTRIES.flatMap(([country, region], c) =>
+    PERIODS.map((year, y) => ({ country, region, year, value: 50 + 10 * c + y })),
+  );
+
+  function countrySpec(orient: Orient, color: boolean, data: DataRow[] = countryRows): ChartSpec {
+    const band = { field: 'country', type: 'nominal' };
+    const value = { field: 'value', type: 'quantitative' };
+    return {
+      mark: 'bar',
+      data,
+      encoding: {
+        ...(orient === 'horizontal' ? { x: value, y: band } : { x: band, y: value }),
+        ...(color ? { color: { field: 'region', type: 'nominal' } } : {}),
+        time: { field: 'year', type: 'ordinal' },
+      },
+    } as ChartSpec;
+  }
+
+  const valueChannel = (orient: Orient) => (orient === 'horizontal' ? 'x' : 'y');
+  const domainOf = (playback: ChartPlayback, orient: Orient) =>
+    playback.frame.scales[valueChannel(orient)]?.scale.domain().map(Number) ?? [];
+  const lengthOf = (rect: RectMark, orient: Orient) =>
+    orient === 'horizontal' ? rect.width : rect.height;
+  const plotLength = ({ frame }: ChartPlayback, orient: Orient) =>
+    orient === 'horizontal' ? frame.chartArea.width : frame.chartArea.height;
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s bars colored by region keep the axis and lengths of uncolored bars', (orient) => {
+    const colored = compileChartPlayback(countrySpec(orient, true), compileOptions);
+    const plain = compileChartPlayback(countrySpec(orient, false), compileOptions);
+    // Japan's 85 in 2005 is the largest value; six periods summed would reach 525.
+    expect(domainOf(colored, orient)).toEqual([0, 90]);
+    expect(domainOf(plain, orient)).toEqual([0, 90]);
+    expect(colored.periods.map(({ value }) => value)).toEqual(PERIODS);
+    expect([...colored.keys].sort()).toEqual([
+      'Americas|Brazil',
+      'Americas|US',
+      'Asia|Japan',
+      'Europe|France',
+    ]);
+    expect(colored.frame.scales.color?.scale.domain()).toEqual(['Americas', 'Asia', 'Europe']);
+    const fills = rectsByKey(compileChart(countrySpec(orient, true), compileOptions).marks);
+    const scale = colored.frame.scales[valueChannel(orient)]?.scale as (value: number) => number;
+    for (const t of PERIODS.keys()) {
+      for (const [c, [country, region]] of COUNTRIES.entries()) {
+        const rect = rectAt(colored, `${region}|${country}`, t);
+        expect(rect.stackGroup).toBeUndefined();
+        expect(rect.fill).toBe(fills.get(`${region}|${country}`)?.fill);
+        expect(lengthOf(rect, orient)).toBeCloseTo(Math.abs(scale(50 + 10 * c + t) - scale(0)), 6);
+        // The legend takes height from colored columns, so compare shares of the plot.
+        expect(
+          lengthOf(rectAt(plain, `|${country}`, t), orient) / plotLength(plain, orient),
+        ).toBeCloseTo(lengthOf(rect, orient) / plotLength(colored, orient), 6);
+      }
+    }
+  });
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s bars whose color changes between periods are never stacked with themselves', (orient) => {
+    // The US moves from Americas to Europe in 2003; it still draws one bar per period.
+    const moving = countryRows.map((row) =>
+      row.country === 'US' && (row.year as number) >= 2003 ? { ...row, region: 'Europe' } : row,
+    );
+    const playback = compileChartPlayback(countrySpec(orient, true, moving), compileOptions);
+    expect(domainOf(playback, orient)).toEqual([0, 90]);
+    expect([...playback.keys].sort()).toEqual([
+      'Americas|Brazil',
+      'Americas|US',
+      'Asia|Japan',
+      'Europe|France',
+      'Europe|US',
+    ]);
+  });
+
+  /** Sales by `team|quarter` per year: Q1 stacks to 40 then 25, Q2 to 20 then 55. */
+  const SALES: Record<string, number[]> = {
+    'A|Q1': [10, 20],
+    'B|Q1': [30, 5],
+    'A|Q2': [15, 15],
+    'B|Q2': [5, 40],
+  };
+  const salesRows = Object.entries(SALES).flatMap(([key, byYear]) => {
+    const [team, quarter] = key.split('|');
+    return byYear.map((sales, period) => ({ team, quarter, year: 2000 + period, sales }));
+  });
+
+  function salesSpec(orient: Orient, stack?: unknown): ChartSpec {
+    const band = { field: 'quarter', type: 'nominal' };
+    const value = {
+      field: 'sales',
+      type: 'quantitative',
+      ...(stack === undefined ? {} : { stack }),
+    };
+    return {
+      mark: 'bar',
+      data: salesRows,
+      encoding: {
+        ...(orient === 'horizontal' ? { x: value, y: band } : { x: band, y: value }),
+        color: { field: 'team', type: 'nominal' },
+        time: { field: 'year', type: 'temporal' },
+      },
+    } as ChartSpec;
+  }
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s default stacks size the axis for the tallest stack in one period', (orient) => {
+    const playback = compileChartPlayback(salesSpec(orient), compileOptions);
+    const explicit = compileChartPlayback(salesSpec(orient, true), compileOptions);
+    // Q2 in 2001 stacks to 15+40 = 55; all periods stacked together would give Q1 65.
+    expect(domainOf(playback, orient)).toEqual([0, 55]);
+    expect(domainOf(explicit, orient)).toEqual([0, 55]);
+    const scale = playback.frame.scales[valueChannel(orient)]?.scale as (value: number) => number;
+    for (const t of [0, 1]) {
+      for (const quarter of ['Q1', 'Q2']) {
+        const a = rectAt(playback, `A|${quarter}`, t);
+        const b = rectAt(playback, `B|${quarter}`, t);
+        expect(a.stackGroup).toBe(quarter);
+        expect(b.stackGroup).toBe(quarter);
+        const total = SALES[`A|${quarter}`][t] + SALES[`B|${quarter}`][t];
+        expect(lengthOf(a, orient) + lengthOf(b, orient)).toBeCloseTo(
+          Math.abs(scale(total) - scale(0)),
+          6,
+        );
+      }
+    }
+  });
+});
+
 describe('bars with encoding.key, which bars ignore', () => {
   const IGNORED_KEY =
     '[openchart] encoding.key is ignored on bars: bars are matched across data updates and periods by color and category.';

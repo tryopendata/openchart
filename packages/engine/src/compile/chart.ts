@@ -61,7 +61,7 @@ import { computeDimensions } from '../layout/dimensions';
 import { MIN_CHART_WIDTH } from '../layout/frame';
 import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, endpointLabelsDemotedAt, resolveLayoutPlan } from '../layout/plan';
-import { computeScales, type ResolvedScales } from '../layout/scales';
+import { computeScales, type PartitionedSpec, type ResolvedScales } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { placeLegend } from '../legend/compute';
 import { placeSizeLegend } from '../legend/size';
@@ -150,9 +150,13 @@ export function compilePreparedChart(
     options.observationWindow?.renderSpec ?? buildRenderSpec(chartSpec),
   );
   chartSpec = desugared.chartSpec;
-  const renderSpec = desugared.renderSpec;
+  const facetChannel = desugared.renderSpec.encoding.facet;
+  // Bars stack within one facet panel or one playback period, never across them.
+  const stackPartition = facetChannel?.field ?? options.periodChannel?.field;
+  const renderSpec: PartitionedSpec = stackPartition
+    ? { ...desugared.renderSpec, stackPartition }
+    : desugared.renderSpec;
 
-  const facetChannel = renderSpec.encoding.facet;
   if (facetChannel?.field) {
     // An authored fixed height in subtract mode is a hard budget: the grid
     // never grows past it.
