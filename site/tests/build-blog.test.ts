@@ -7,6 +7,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it } from "vitest";
+import { getDemo } from "../src/demos/registry";
+import { fenceDemoId } from "../src/lib/demo/dom-id";
+import { mdxToMarkdown } from "../src/lib/mdx-markdown";
 import {
   absolute,
   citesTier1,
@@ -29,6 +32,85 @@ import {
 
 // A test that reads a page or two runs synchronously, so the closes it queued finish here.
 afterEach(freeClosedPages);
+
+/** A figure as its demo module or its post's `json demo` fence declares it. */
+type DeclaredFigure = { kind?: string; title: string; static: boolean; phone: boolean };
+
+/** What a built figure holds: its stage count, its static drawings' themes in order, and its placeholder line. */
+type FigureStage = { stages: number; themes: (string | null)[]; placeholder: string | null };
+
+/** The spec types with no static renderer; their stage shows the drawn-in-the-browser line. */
+const NO_STATIC_RENDERER = new Set(["table", "graph", "sankey"]);
+
+/** The registered demo `id` as its module declares it. */
+function declaredDemo(id: string): DeclaredFigure {
+  const demo = getDemo(id);
+  return {
+    kind: (demo.spec as { type?: string }).type,
+    title: demo.title,
+    static: demo.static ?? true,
+    phone: demo.phoneHeight !== undefined,
+  };
+}
+
+/** The source post is independent of which figures survive in the built page. */
+function postSource(slug: string): string {
+  const file = [`${slug}.mdx`, `${slug}.md`].find((name) =>
+    existsSync(join("src/content/blog", name)),
+  );
+  if (!file) throw new Error(`${slug} has no source file in src/content/blog`);
+  return read("src/content/blog", file);
+}
+
+/** Read the tags with the Markdown exporter so examples in fenced code don't count. */
+function declaredDemoIds(slug: string, source: string): string[] {
+  const ids: string[] = [];
+  mdxToMarkdown(slug, source, (id) => {
+    ids.push(id);
+    return id;
+  });
+  return ids;
+}
+
+function declaredFences(source: string): Map<string, DeclaredFigure> {
+  const fences = source.matchAll(/^```json demo\b([^\n]*)\n([\s\S]*?)\n```$/gm);
+  return new Map(
+    [...fences].map(([, info = "", body = ""]) => [
+      fenceDemoId(body.trim()),
+      {
+        kind: (JSON.parse(body) as { type?: string }).type,
+        title: /\btitle="([^"]*)"/.exec(info)?.[1] ?? "Live example",
+        static: true,
+        phone: /\bphone-height=\d+\b/.test(info),
+      },
+    ]),
+  );
+}
+
+/** One stage with the light then the dark drawing (twice with a phone pair), or the placeholder when there is no static. */
+function expectedStage(figure: DeclaredFigure): FigureStage {
+  if (!figure.static || NO_STATIC_RENDERER.has(figure.kind ?? "")) {
+    return {
+      stages: 1,
+      themes: [],
+      placeholder: `${figure.title}. This chart is drawn in the browser.`,
+    };
+  }
+  const pair = ["light", "dark"];
+  return { stages: 1, themes: figure.phone ? [...pair, ...pair] : pair, placeholder: null };
+}
+
+function builtStage(figure: Element): FigureStage {
+  const stages = [...figure.querySelectorAll("[data-demo-stage]")];
+  const stage = stages[0];
+  return {
+    stages: stages.length,
+    themes: [...(stage?.querySelectorAll("svg.demo-static") ?? [])].map((svg) =>
+      svg.getAttribute("data-theme"),
+    ),
+    placeholder: stage?.querySelector("p[data-demo-placeholder]")?.textContent ?? null,
+  };
+}
 
 describe("the blog's content (lane d)", () => {
   it.each(posts)(
@@ -176,6 +258,34 @@ describe("the blog as an OpenChart showcase", () => {
     },
   );
 
+  it.each(posts)(
+    "$slug draws every figure's stage as its demo or fence declares: both static themes, or the drawn-in-the-browser line",
+    (post) => {
+      const figures = [
+        ...page("dist", postPath(post.slug)).querySelectorAll(
+          "article .docs-prose .demo[data-demo]",
+        ),
+      ];
+      expect(figures.length).toBeGreaterThan(0);
+      const source = postSource(post.slug);
+      const fences = declaredFences(source);
+      const ids = figures.map((figure) => figure.getAttribute("data-demo") ?? "");
+      expect(ids.filter((id) => !id.startsWith("fence-"))).toEqual(
+        declaredDemoIds(post.slug, source),
+      );
+      expect(ids.filter((id) => id.startsWith("fence-")).sort()).toEqual([...fences.keys()].sort());
+      const declared = (id: string) => {
+        if (!id.startsWith("fence-")) return declaredDemo(id);
+        const fence = fences.get(id);
+        if (!fence) throw new Error(`${post.slug}: figure ${id} matches no json demo fence`);
+        return fence;
+      };
+      expect(figures.map((figure, index) => [ids[index], builtStage(figure)])).toEqual(
+        ids.map((id) => [id, expectedStage(declared(id))]),
+      );
+    },
+  );
+
   it.each(posts)("$slug reveals its header, figures and CTA, never a chart stage", (post) => {
     const doc = page("dist", postPath(post.slug));
     expect(
@@ -195,7 +305,7 @@ describe("the blog as an OpenChart showcase", () => {
   });
 
   it.each(posts.filter((post) => post.lead))(
-    "$slug leads with its lead chart as a hero, painted from static SVGs before any script",
+    "$slug leads with its lead chart as a hero, painted before any script from its static SVGs or its placeholder line",
     (post) => {
       const doc = page("dist", postPath(post.slug));
       const heroes = doc.querySelectorAll("article [data-blog-hero]");
@@ -207,17 +317,17 @@ describe("the blog as an OpenChart showcase", () => {
         !!a && !!b && (a.compareDocumentPosition(b) & 4) !== 0;
       expect(follows(header, hero)).toBe(true);
       expect(follows(hero, prose)).toBe(true);
-      const figure = hero?.querySelector(".demo[data-demo]");
-      expect(figure?.getAttribute("data-demo")).toBe(post.lead);
-      const themes = [...(figure?.querySelectorAll("[data-demo-stage] svg.demo-static") ?? [])].map(
-        (svg) => svg.getAttribute("data-theme"),
-      );
-      // A table or sankey lead has no static SVG; its fallback stands in.
-      if (themes.length > 0) expect(themes).toEqual(["light", "dark"]);
-      expect(figure?.querySelector("[data-demo-code]")).toBeNull();
-      expect(figure?.querySelector("a.figure-credit-link")).not.toBeNull();
+      const figures = hero?.querySelectorAll(".demo[data-demo]") ?? [];
+      expect(figures).toHaveLength(1);
+      const figure = figures[0];
+      if (!figure) throw new Error(`${post.slug} hero holds no figure`);
+      expect(figure.getAttribute("data-demo")).toBe(post.lead);
+      // A table or sankey lead has no static SVG; its placeholder line stands in.
+      expect(builtStage(figure)).toEqual(expectedStage(declaredDemo(post.lead ?? "")));
+      expect(figure.querySelector("[data-demo-code]")).toBeNull();
+      expect(figure.querySelector("a.figure-credit-link")).not.toBeNull();
       // Above the fold: no entrance replay over the painted static, no reveal gate.
-      expect(figure?.hasAttribute("data-demo-entrance")).toBe(false);
+      expect(figure.hasAttribute("data-demo-entrance")).toBe(false);
       expect(hero?.querySelector("[data-reveal], [data-motion]")).toBeNull();
       expect(hero?.closest("[data-reveal]:not([data-revealed])") ?? null).toBeNull();
       expect(hero?.closest("[data-motion]") ?? null).toBeNull();

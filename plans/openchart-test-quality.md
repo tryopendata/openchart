@@ -242,10 +242,20 @@ Demo: `bun run test:scripts`.
 | d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | running | deliver/openchart-test-quality-4d | fix and verify three expected failures |
 | a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | merged | t3/test-layout-inventory-gate | CI checks folder map, names and 800-line cap |
 | e | S | packages/engine/src/charts/bar/__tests__/bar-stacking.test.ts | default, explicit and grouped bars | | opus | merged | t3/refine-bar-stacking-tests | consolidate repeated cases against the complete mark result |
-| f | S | site/tests/build-blog.test.ts, site/tests/build-demos.test.ts | static charts and fallback rules | | opus | running | deliver/openchart-test-quality-4f | missing static pairs and missing stages fail even when the whole element is gone |
+| f | S | site/tests/build-blog.test.ts, site/tests/build-demos.test.ts | static charts and fallback rules | | opus | merged | t3/strengthen-blog-demo-tests | missing static pairs and missing stages fail even when the whole element is gone |
 | g | M | packages/engine/src/layout/scales.ts, packages/engine/src/layout/__tests__/bar-stack-domain.test.ts, packages/engine/src/compile/faceted.ts, packages/engine/src/playback/bar-playback.ts, packages/engine/src/playback/freeze.ts, packages/engine/src/playback/__tests__/bar-playback.test.ts | shared value axes | | opus | running | deliver/openchart-test-quality-4g | shared axes size the largest real stack in one period or panel |
 | h | M | packages/vanilla/src/transition/__tests__/interrupted-point-fade.test.ts, packages/vanilla/src/transition/svg-tweens.ts, packages/vanilla/src/svg-renderer.ts, packages/vanilla/src/transition/point-fade.ts | endpoint suppression | | opus | merged | t3/fix-hidden-marker-exit | removed and interrupted points hidden by endpoint markers stay invisible |
 | i | S | packages/vanilla/src/__tests__/chart-appearance.test.ts, packages/vanilla/src/__tests__/graph-appearance.test.ts | theme live controls | | opus | running | deliver/openchart-test-quality-4i | no detached theme subscribers or timer wait in graph delivery |
+| j | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md | real discovery | | opus | running | deliver/openchart-test-quality-4j | actual runner membership catches a new exclusion and tolerates an equivalent config rewrite |
+| k | S | packages/vanilla/src/__tests__/sankey-update-tween.test.ts, packages/vanilla/src/__tests__/tilemap-update-tween.test.ts | 3/n missed mutations | | opus | running | deliver/openchart-test-quality-4k | verify repeated links, hovered exits and playback switches through real mounts |
+
+#### Lane 4/k brief
+
+Three deliberate regressions survived the entire vanilla suite in 3/n. Check a pair of distinct Sankey ribbons with the same source and target during an update, a removed element which was dimmed by real pointer hover, and a tile map updated into playback which must show its actual frame immediately. Reapply each mutation from 3n-proof.md. Check the complete painted results, cleanup and controls. If an outcome is already guaranteed by an earlier step, document why that mutation is equivalent and skip the redundant test. No changes to product code.
+
+#### Lane 4/j brief
+
+The static evidence table missed an actual dropped core suite. Replace source-text matching and the 1000-file count and named-file proxies with a check of the real runner inventories against the filesystem. Use existing CLIs with listing only, avoid browser installs, new dependencies, application builds and arbitrary file-count checks. Keep top-level site sharding and node entry points. Measure cost on a built checkout with no site dist. Exercise a dropped file, wrong environment, duplicate discovery and harmless config formatting. Preserve the useful layout tests and update the map.
 
 #### Lane 4/i brief
 
@@ -489,4 +499,13 @@ Phase 3 tag f199b776 is on v10. The script demo passed 343 cases on prod. I comp
 
 4/a Reviewed a7108bcb with the contribution guides and codebase map linked. The exact-step command from the guide ran one case. The 22 layout checks and 365 script cases passed on m1-linux, along with build, types and lint. The filesystem matched all 1,201 paths. I also added an exclude for defaults.test.ts in the remote core config. Actual Vitest discovery fell from 907 to 906, while the static inclusion check stayed green. Restored the config. Cover the gap with actual runner output in 4/j.
 
+4/f Reviewed 279e7b8d. Six mutations exposed missing stages, fallback text, themes and phone drawings. The initial expected list still started with the tags that survived the build. Read the original MDX demo IDs through the Markdown exporter too. Removing the teacher-pay histogram from the built beeswarm article now fails on that exact missing ID. Restoring it gave 31 passing article cases. The 198-page build, all 455 affected cases, site checks, root typecheck and lint passed on prod.
+
 ## Follow-ups
+
+- The package typechecks exclude most test files. Direct checks on changed suites found pre-existing invalid fixture types, especially in engine and vanilla. Track those before enabling a repository-wide test typecheck.
+- Validation still accepts nonpositive bin steps and zero maxbins. OpenChart retains its shipped default bin origin and population statistics. The transform reference documents those decisions.
+- Decide whether a hidden series should also disappear from the accessibility table, and whether a selection removed by a spec update needs a deselection callback. Neither behavior is specified today.
+- The landing hold for a second link uses the Navigation API. Older browsers still release the previous hold. Following the same hash again fires no hashchange.
+- The interrupted point tests cover survivors and removals. A third update during an exit and partially transparent canvas stroke and fill styles warrant a separate rendering check.
+- The playback bench measures latency outside CI. The normal suite enforces the work per frame and verifies the drawn frames.
