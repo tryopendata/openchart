@@ -148,6 +148,22 @@ describe('sankey update tween', () => {
     });
 
     clock.pump(0);
+    clock.pump(200);
+    const midway = ribbons(container, 'A', 'X');
+    // Both paths must follow the same clock toward their own destination.
+    // Recover progress from a moving coordinate, independently of the easing.
+    const moving = before[0].findIndex((n, j) => Math.abs(after[0][j] - n) > 1);
+    expect(moving).toBeGreaterThanOrEqual(0);
+    const start = before[0][moving];
+    const progress = (midway[0][moving] - start) / (after[0][moving] - start);
+    expect(progress).toBeGreaterThan(0);
+    expect(progress).toBeLessThan(1);
+    expect(midway).toEqual(
+      before.map((path, i) =>
+        path.map((n, j) => expect.closeTo(n + progress * (after[i][j] - n), 4)),
+      ),
+    );
+
     clock.pump(5000);
     expect(ghosts(container)).toHaveLength(0);
     expect(markup(container)).toBe(markup(fresh));

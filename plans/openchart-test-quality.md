@@ -554,6 +554,10 @@ The legend suppression test for disabled data labels and an explicit legend dupl
 
 Final site review. Fixed both false passes on phones by starting the drag and keyboard cases at 844px in landscape and requiring the wide chart first. Added the initial 390px portrait check. Giving the spring low the wrong year failed all six desktop and mobile cases, which passed separately after restoration. The catalog and bar page now compare the ordered demo IDs with the MDX source, as the blog does. Removing bar-sorted failed both with five demos still present. All 817 related cases passed. Verified ETIMEDOUT and cleanup with a stalled build at a shortened test deadline. Restored the Ladle error documentation. Site checks, root types and lint passed.
 
+The site fix review confirmed all four findings closed. Landscape gestures run below the scroll-link threshold. The 1440px responsive-scroll suite still tests the handoff to dragging and the keyboard with that link active.
+
+Final rendering review. Accepted all three follow-ups. A 24px row still advanced 16px when positions were absent, so the renderer now uses the supplied height with the old fallback for layouts lacking both. The real overflow chip ignores clicks and Enter while a neighboring button toggles its series. Crossing two ribbons during interpolation failed the new intermediate-frame check before the final snap could hide the error. Five mutations failed, four cases passed alone, and all 41 related cases, direct test types, root types and lint passed.
+
 ## Follow-ups
 
 - The package typechecks exclude most test files. Direct checks on changed suites found pre-existing invalid fixture types, especially in engine and vanilla. Track those before enabling a repository-wide test typecheck.

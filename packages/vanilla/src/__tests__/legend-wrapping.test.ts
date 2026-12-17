@@ -6,7 +6,9 @@
 
 import type { CategoricalLegendLayout, ChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart } from '@opendata-ai/openchart-engine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createContainer } from '../__test-fixtures__/dom';
+import { createChart } from '../mount';
 import { renderLegend } from '../renderers/legend';
 import { renderChartSVG } from '../svg-renderer';
 
@@ -89,7 +91,7 @@ describe('rendered legend rows', () => {
     expect(new Set(rowStarts)).toEqual(new Set([rowStarts[0]]));
   });
 
-  it('keeps the overflow chip inside the row limit and draws it as an inert entry', () => {
+  it('keeps the overflow chip inside the row limit', () => {
     const { legend, drawn } = render(lineSpec({ position: 'top', maxRows: 2 }), 360);
     const labels = drawn.map(([label]) => label);
     const shown = labels.length - 1;
@@ -97,31 +99,53 @@ describe('rendered legend rows', () => {
     expect(Math.max(...(legend.entryPositions ?? []).map((position) => position.row))).toBe(1);
     expect(drawn).toEqual(placedEntries(legend));
   });
+
+  it('keeps the overflow chip out of keyboard navigation and series toggles', ({
+    onTestFinished,
+  }) => {
+    const host = createContainer(360, 400);
+    onTestFinished(() => host.remove());
+    const onLegendToggle = vi.fn();
+    const chart = createChart(
+      host,
+      { ...lineSpec({ position: 'top', show: true, maxRows: 2 }), animation: false },
+      { autoResize: false, onLegendToggle },
+    );
+    onTestFinished(() => chart.destroy());
+    const series = () =>
+      chart.layout.marks.flatMap((mark) => (mark.type === 'line' ? [mark.seriesKey] : []));
+    const entries = [...host.querySelectorAll('.oc-legend-entry')];
+    const chip = entries.at(-1)!;
+    expect(chip.getAttribute('data-legend-overflow')).toBe('true');
+    expect(chip.getAttribute('opacity')).toBe('0.5');
+    expect(chip.matches('[role], [tabindex], [aria-pressed]')).toBe(false);
+    expect(series()).toEqual(COUNTRIES);
+    chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    chip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(onLegendToggle.mock.calls).toEqual([]);
+    expect(series()).toEqual(COUNTRIES);
+
+    entries[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onLegendToggle.mock.calls).toEqual([[COUNTRIES[0], false]]);
+    expect(series()).toEqual(COUNTRIES.slice(1));
+  });
 });
 
 describe('fallback legend wrap', () => {
-  const fixture: CategoricalLegendLayout = {
-    position: 'top',
-    entries: COUNTRIES.map((label) => ({ label, color: '#1f77b4', shape: 'square', active: true })),
-    swatchSize: 12,
-    swatchGap: 6,
-    entryGap: 16,
-    swatchChipFill: '#f0f0f0',
-    labelStyle: {
-      fontSize: 11,
-      lineHeight: 1.3,
-      fontWeight: 400,
-      fontFamily: 'sans-serif',
-      fill: '#333',
-    },
-    bounds: { x: 10, y: 20, width: 400, height: 80 },
-  };
-
-  it('advances wrapped rows by the swatch plus 4px the engine reserves', () => {
+  it('matches compiled label positions when the renderer has to wrap the rows', () => {
+    const { legend } = render(lineSpec({ position: 'top', maxRows: 8 }), 360);
+    expect(new Set(legend.entryPositions?.map((pos) => pos.row)).size).toBeGreaterThan(2);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    renderLegend(svg, fixture);
-    const ys = [...new Set(drawnEntries(svg).map(([, , y]) => y))];
-    expect(ys.length).toBeGreaterThan(2);
-    expect(ys).toEqual(ys.map((_, row) => 20 + 6 + row * 16));
+    renderLegend(svg, { ...legend, entryPositions: undefined, rowHeight: undefined });
+    expect(drawnEntries(svg)).toEqual(placedEntries(legend));
+  });
+
+  it('uses the supplied row height when a layout omits its entry positions', () => {
+    const { legend } = render(lineSpec({ position: 'top', maxRows: 8 }), 360);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    renderLegend(svg, { ...legend, entryPositions: undefined, rowHeight: 24 });
+    const ys = drawnEntries(svg).map(([, , y]) => y);
+    const first = legend.bounds.y + legend.swatchSize / 2;
+    expect(ys).toEqual(legend.entryPositions?.map(({ row }) => first + row * 24));
   });
 });

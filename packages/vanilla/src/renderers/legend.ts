@@ -395,7 +395,7 @@ export function renderLegend(
       const entryWidth = legend.swatchSize + legend.swatchGap + labelWidth + legend.entryGap;
       if (offsetX + entryWidth > legend.bounds.x + legend.bounds.width) {
         offsetX = legend.bounds.x;
-        offsetY += legend.swatchSize + 4;
+        offsetY += legend.rowHeight ?? legend.swatchSize + 4;
       }
     }
     const entryG = createSVGElement('g', ctx.factory);
