@@ -532,7 +532,8 @@ export function normalizeTableSpec(spec: TableSpec, _warnings: string[]): Normal
     spec.totalRow === true
       ? { label: 'Total' }
       : spec.totalRow && typeof spec.totalRow === 'object'
-        ? { label: spec.totalRow.label ?? 'Total' }
+        ? // An empty string suppresses the label; anything that isn't a string falls back.
+          { label: typeof spec.totalRow.label === 'string' ? spec.totalRow.label : 'Total' }
         : undefined;
 
   return {

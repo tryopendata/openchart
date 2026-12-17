@@ -500,6 +500,23 @@
     }
   }
 
+  /* The label on its own line above the sums: one rule above both rows, and
+     long labels wrap instead of widening the table. It stays in place under
+     a sticky first column, since it belongs to no column. */
+  tfoot.oc-table-total > tr.oc-table-total-label {
+    & > td {
+      position: static;
+      padding-bottom: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    & + tr > td {
+      border-top: none;
+    }
+  }
+
   /* ---------------------------------------------------------------------------
    * Cards mode (below 400px)
    *
@@ -552,6 +569,19 @@
 
       & td {
         border-top: none;
+      }
+    }
+
+    & tfoot tr.oc-table-total-label {
+      display: block;
+      padding-bottom: 0;
+
+      & + tr {
+        border-top: none;
+      }
+
+      & > td::before {
+        content: none;
       }
     }
 
