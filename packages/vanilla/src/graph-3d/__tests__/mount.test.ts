@@ -442,6 +442,41 @@ describe('camera', () => {
 });
 
 describe('emphasis and hover', () => {
+  it('preserves authored ramp colors, alpha and selection when restyling the 3D lines', () => {
+    const { fake, instance } = mount(
+      spec({ encoding: { edgeColor: { field: 'confidence', type: 'quantitative' } } }),
+    );
+    instance.selectNode('b', { fly: false });
+    const camera = instance.getCamera();
+    instance.setTheme({
+      theme: {
+        colors: {
+          defaultSequential: 'ocean',
+          sequential: { ocean: ['#eeffff', 'rgba(0, 51, 68, 0.25)'] },
+        },
+      },
+    });
+    const paint = () =>
+      [0, 1].map((i) => {
+        const { color, opacity } = linkObject(fake, i).material;
+        return [color.value, opacity];
+      });
+    // Selection dims edges. Highlighting the neighborhood then restores
+    // each stroke to its own authored alpha.
+    expect(paint()).toEqual([
+      ['#003344', expect.closeTo(0.025)],
+      ['#eeffff', expect.closeTo(0.1)],
+    ]);
+    instance.highlight({ nodeIds: ['b'] });
+    expect(paint()).toEqual([
+      ['#003344', 0.25],
+      ['#eeffff', 1],
+    ]);
+    expect(instance.getSelectedNodes()).toEqual(['b']);
+    expect(instance.getCamera()).toEqual(camera);
+    instance.destroy();
+  });
+
   it('dims non-neighbors on hover without rebuilding the scene', () => {
     const { fake } = mount();
     (fake.handlers.onNodeHover as (n: Node3D | null) => void)(nodeDatum(fake, 'a'));
