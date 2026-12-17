@@ -11,6 +11,7 @@ const data = [
 const trips = { key: 'Trips' };
 const route = { key: 'Route', total: false };
 const custom = { label: 'All trips' };
+const longLabel = 'All trips to and from the central railway station in the previous calendar year';
 const size = { width: 768, height: 480 };
 
 function parse(svg: string) {
@@ -48,6 +49,13 @@ const cases: {
     totalRow: custom,
     label: 'All trips',
     values: ['All trips', '2,000'],
+  },
+  {
+    name: 'a long label and a free first column',
+    columns: [route, trips],
+    totalRow: { label: longLabel },
+    label: longLabel,
+    values: ['', '2,000'],
   },
   { name: 'one column', columns: [trips], totalRow: true, label: 'Total', values: ['2,000'] },
   {
@@ -140,7 +148,7 @@ it('sums the entire filtered result on a later page and keeps the author descrip
 });
 
 it('fits long labels above sums without clipping the bottom of the image', () => {
-  const label = 'All trips to and from the central railway station in the previous calendar year';
+  const label = longLabel;
   const spec: TableSpec = { type: 'table', data, columns: [trips], totalRow: { label } };
   for (const width of [330, 360, 680])
     for (const axisTick of [12, 14]) {

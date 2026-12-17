@@ -21,7 +21,11 @@ import { createAttributionFooter } from './renderers/attribution-footer';
 import { chromeText } from './renderers/chrome';
 import { renderChromeLogo } from './renderers/logo';
 import { renderCell } from './renderers/table-cells';
-import { TOTAL_LABEL_ROW_CLASS, totalLabelPlacement } from './table-presentation';
+import {
+  type TablePresentation,
+  TOTAL_LABEL_ROW_CLASS,
+  totalLabelPlacement,
+} from './table-presentation';
 import { stampThemeProperties } from './theme-tokens';
 
 /** Options for renderTable(). */
@@ -273,28 +277,30 @@ function renderTbody(rows: TableRow[], columns: ResolvedColumn[]): HTMLTableSect
  * technology, so the visible label row is hidden from it.
  */
 function renderTfoot(
+  layout: TableLayout,
   totalRow: NonNullable<TableLayout['totalRow']>,
-  columns: ResolvedColumn[],
 ): HTMLTableSectionElement {
   const tfoot = document.createElement('tfoot');
   tfoot.className = 'oc-table-total';
   tfoot.setAttribute('role', 'rowgroup');
-  const sums = renderTotalSums(totalRow, columns);
+  const sums = renderTotalSums(totalRow, layout.columns);
   if (totalRow.label) sums.setAttribute('aria-label', totalRow.label);
   tfoot.appendChild(sums);
-  positionTotalLabel(tfoot, totalRow, columns.length, true);
+  positionTotalLabel(tfoot, layout);
   return tfoot;
 }
 
 /** Keep the label visible when a phone layout hides or restores the leading column. */
 export function positionTotalLabel(
   tfoot: HTMLTableSectionElement,
-  totalRow: NonNullable<TableLayout['totalRow']>,
-  columnCount: number,
-  firstVisible: boolean,
+  layout: TableLayout,
+  presentation?: TablePresentation,
 ): void {
-  const placement = totalLabelPlacement(totalRow, firstVisible);
-  if (placement === 'none') return;
+  const totalRow = layout.totalRow;
+  if (!totalRow?.label) return;
+  const placement = totalLabelPlacement(layout, presentation);
+  // Count the visible cells after priority mode has added its Details column.
+  const columnCount = tfoot.querySelectorAll('tr:last-child td:not([hidden])').length;
   const first = tfoot.querySelector('tr:last-child td');
   if (first && !totalRow.cells[0]?.formattedValue)
     first.textContent = placement === 'cell' ? totalRow.label : '';
@@ -532,7 +538,7 @@ export function renderTable(
 
     // Totals footer
     if (layout.totalRow) {
-      table.appendChild(renderTfoot(layout.totalRow, layout.columns));
+      table.appendChild(renderTfoot(layout, layout.totalRow));
     }
 
     scroll.appendChild(table);

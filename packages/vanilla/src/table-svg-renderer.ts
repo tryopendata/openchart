@@ -29,22 +29,7 @@ import {
 import { renderCategoryCellSVG, renderDeltaCellSVG } from './renderers/table-svg-chips';
 import { imageContentHeight, renderImageCellSVG } from './renderers/table-svg-image';
 import { renderSparklineCellSVG, sparklineContentHeight } from './renderers/table-svg-sparkline';
-import { totalLabelPlacement } from './table-presentation';
-
-/** Per-density cell metrics from `table.css`. */
-interface DensityMetrics {
-  paddingX: number;
-  paddingY: number;
-  fontSize: number;
-  headerSize: number;
-  barInset: number;
-}
-
-const DENSITY_METRICS: Record<TableLayout['density'], DensityMetrics> = {
-  condensed: { paddingX: 12, paddingY: 8, fontSize: 13, headerSize: 11, barInset: 5 },
-  regular: { paddingX: 16, paddingY: 12, fontSize: 14, headerSize: 12, barInset: 8 },
-  relaxed: { paddingX: 20, paddingY: 16, fontSize: 14, headerSize: 12, barInset: 12 },
-};
+import { DENSITY_METRICS, type DensityMetrics, totalLabelPlacement } from './table-presentation';
 
 /** The hairline under each row. */
 const RULE = 1;
@@ -229,11 +214,7 @@ function drawTotal(parent: SVGElement, draw: TableDraw, top: number): number {
   const total = draw.cells.render.factory.svg('g');
   total.setAttribute('class', 'oc-table-total');
   const cells = { ...draw.cells, fontWeight: 600 };
-  const firstWidth = (draw.frames[0]?.column.width ?? 0) - 2 * draw.metrics.paddingX;
-  const fits =
-    !totalRow.label.includes('\n') &&
-    cells.measure(totalRow.label, cells.fontSize, cells.fontWeight) <= firstWidth;
-  const placement = totalLabelPlacement(totalRow, fits);
+  const placement = totalLabelPlacement(draw.layout);
   const sumsTop =
     placement === 'row' ? drawTotalLabelLines(total, totalRow.label, top, draw, cells) : top;
   const labeled = totalRow.cells.map((cell, index) =>

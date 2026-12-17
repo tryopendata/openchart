@@ -38,7 +38,7 @@ import { observeResize } from './resize-observer';
 import { resolveDarkMode } from './resolve-dark-mode';
 import { attachKeyboardNav } from './table-keyboard';
 import { resolveTablePresentation } from './table-presentation';
-import { markSelectedColumn, renderTable } from './table-renderer';
+import { markSelectedColumn, positionTotalLabel, renderTable } from './table-renderer';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -381,8 +381,11 @@ export function createTable(
     wrapperElement.classList.toggle('oc-table--cards', presentation.mode === 'cards');
     syncOpenDisclosureRows(wrapperElement, openRows);
     const focusedRowId = focusedDisclosureRowId(wrapperElement);
-    if (currentLayout)
+    if (currentLayout) {
       applyPriorityTable(wrapperElement, currentLayout, presentation.mode === 'priority', openRows);
+      const footer = wrapperElement.querySelector('tfoot');
+      if (footer) positionTotalLabel(footer, currentLayout, presentation);
+    }
     focusDisclosureSummary(wrapperElement, focusedRowId);
 
     if (currentSpec.density !== undefined) return;

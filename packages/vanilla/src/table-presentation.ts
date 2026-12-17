@@ -5,8 +5,8 @@
  * density and totals layout the reader sees at that width.
  */
 
-import type { TableDensity, TableSpec, TableTotalRow } from '@opendata-ai/openchart-core';
-import { BREAKPOINT_COMPACT_MAX } from '@opendata-ai/openchart-core';
+import type { TableDensity, TableLayout, TableSpec } from '@opendata-ai/openchart-core';
+import { BREAKPOINT_COMPACT_MAX, estimateTextWidth } from '@opendata-ai/openchart-core';
 
 /** Width a text column needs before its values start wrapping. */
 const MIN_READABLE_COLUMN_WIDTH = 96;
@@ -68,11 +68,48 @@ function autoDensity(columnCount: number, width: number): TableDensity {
 /** Class on the live footer's spanning label row, which carries no column. */
 export const TOTAL_LABEL_ROW_CLASS = 'oc-table-total-label';
 
+/** Per-density cell metrics from `table.css`. */
+export interface DensityMetrics {
+  paddingX: number;
+  paddingY: number;
+  fontSize: number;
+  headerSize: number;
+  barInset: number;
+}
+
+export const DENSITY_METRICS: Record<TableLayout['density'], DensityMetrics> = {
+  condensed: { paddingX: 12, paddingY: 8, fontSize: 13, headerSize: 11, barInset: 5 },
+  regular: { paddingX: 16, paddingY: 12, fontSize: 14, headerSize: 12, barInset: 8 },
+  relaxed: { paddingX: 20, paddingY: 16, fontSize: 14, headerSize: 12, barInset: 12 },
+};
+
 /** A label can share the first column only if that cell is visible, empty and wide enough. */
 export function totalLabelPlacement(
-  totalRow: TableTotalRow,
-  firstCellAvailable: boolean,
+  layout: TableLayout,
+  { mode, density }: TablePresentation = { mode: 'table', density: layout.density },
 ): 'none' | 'cell' | 'row' {
-  if (!totalRow.label) return 'none';
-  return firstCellAvailable && !totalRow.cells[0]?.formattedValue ? 'cell' : 'row';
+  const { totalRow, columns, measureText } = layout;
+  if (!totalRow?.label) return 'none';
+  const first = columns[0];
+  // Cards hide priority 3 in table.css. Priority mode moves all secondary columns to Details.
+  if (
+    !first ||
+    (mode === 'cards' && first.priority === 3) ||
+    (mode === 'priority' && first.priority > 1) ||
+    totalRow.cells[0]?.formattedValue ||
+    totalRow.label.includes('\n')
+  )
+    return 'row';
+
+  // Match prepareDraw: columns expand proportionally to fill a wider table.
+  const sum = columns.reduce((width, column) => width + column.width, 0);
+  const width =
+    layout.width && sum > 0 && sum < layout.width
+      ? Math.round((first.width / sum) * layout.width)
+      : first.width;
+  const { paddingX, fontSize } = DENSITY_METRICS[density] ?? DENSITY_METRICS.regular;
+  const labelWidth = measureText
+    ? measureText(totalRow.label, fontSize, 600).width
+    : estimateTextWidth(totalRow.label, fontSize, 600);
+  return labelWidth <= width - 2 * paddingX ? 'cell' : 'row';
 }
