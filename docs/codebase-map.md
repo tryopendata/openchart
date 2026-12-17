@@ -20,8 +20,12 @@
 | SVG graphic and accessible controls | `packages/vanilla/src/a11y/graphic-root.ts` → `wrapGraphic()` separates the named graphic from focusable controls. |
 | Area stack order | `packages/engine/src/data/area-stack-order.ts` → `resolveAreaStackOrder()`; reorder crossfades in `packages/vanilla/src/transition/area-reorder.ts`. |
 | Flat stacked-area diagnostic | `packages/engine/src/design/stacked-area-diagnostic.ts` → `stackedAreaDiagnostics()`. |
+| Diagnostic patch safety | `packages/engine/src/design/patch-precondition.ts` leaves advice available without a patch for non-JSON data. |
 | Layer diagnostic paths | `packages/engine/src/compile/layer-diagnostics.ts` → `layerDiagnosticRouter()` traces reports and fixes to the authored scope, including nested layers and shared domains. |
 | Date-only UTC inference | `packages/engine/src/data/date-only.ts` → `isDateOnlyField()`, shared by temporal scales and timeUnit. |
+| Publication label fitting | `packages/engine/src/charts/bar/ranking.ts` checks row space and plot share. `charts/bar/value-box.ts` measures formatted values. `layout/axes/band-fit.ts` fits categories and `guide-spacing.ts` recovers space for line guides when the gap is automatic. |
+| Publication ink | `packages/engine/src/design/mark-opacity.ts` measures composite contrast. `charts/scatter/point-opacity.ts` also supplies the frozen playback opacity. `packages/vanilla/src/graph/edge-contrast.ts` adjusts resting links. |
+| Headline wrapping | `packages/vanilla/src/renderers/chrome.ts` → `chromeLines` and `balanceLastLine` measure with the core chrome run. Caps and explicit breaks take precedence. |
 | Measured bar value modes and common facet value columns | `packages/engine/src/charts/bar/label-plan.ts`; frame ownership in `layout/frame.ts`, validation in `compiler/validation/label-placement.ts`. |
 | Endpoint observation provenance, shared precision and interior area labels | `packages/engine/src/endpoint-labels/{observations,source,precision,formatter,interior}.ts`; `predict.ts` and `compute.ts` share formatting and host measurement. |
 | Measured horizontal axis title headers and authored angle footprint | `packages/engine/src/layout/axis-title-plan.ts`; reserved by frame/plan, positioned by `layout/axes.ts`. |

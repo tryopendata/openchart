@@ -32,7 +32,7 @@ for (const mode of ['light', 'dark'] as const) {
         return {
           size: style.fontSize, weight: style.fontWeight, family: style.fontFamily,
           stroke: colors.categorical[0], fill: colors.categoricalFill[0],
-          painted: div.querySelector('.oc-mark-rect path')!.getAttribute('fill'),
+          painted: div.querySelector('.oc-mark-rect :is(rect, path)')!.getAttribute('fill'),
           ticks: fonts.sizes.axisTick,
         };
       }

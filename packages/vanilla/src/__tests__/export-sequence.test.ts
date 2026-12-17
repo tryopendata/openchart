@@ -176,7 +176,10 @@ async function stubRasterize(
 /** Right edge of bar `A` in a frame's SVG markup (horizontal bars grow rightward). */
 function barRightEdge(svgString: string): number {
   const doc = new DOMParser().parseFromString(svgString, 'image/svg+xml');
-  const d = doc.querySelector('.oc-mark-rect[data-key="|A"] path')?.getAttribute('d') ?? '';
+  const bar = doc.querySelector('.oc-mark-rect[data-key="|A"]');
+  const rect = bar?.querySelector('rect');
+  if (rect) return Number(rect.getAttribute('x')) + Number(rect.getAttribute('width'));
+  const d = bar?.querySelector('path')?.getAttribute('d') ?? '';
   const match = /H([\d.]+)/.exec(d);
   if (!match) throw new Error(`no bar A in frame: ${d}`);
   return Number(match[1]);

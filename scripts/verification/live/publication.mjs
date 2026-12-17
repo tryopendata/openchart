@@ -21,7 +21,6 @@ export function publicationTheme(darkMode) {
       title: { fontFamily: headline, fontWeight: 700, lineHeight: 1.15 },
       subtitle: { fontWeight: 400, lineHeight: 1.45 },
     },
-    spacing: { padding: 20, chromeGap: 6, chromeToChart: 16, chartToFooter: 12 },
     colors: {
       categorical: dark
         ? ['#75c2f2', '#fecf7e', '#1f9a7c', '#f8d6fa', '#9bb272', '#af639d']
