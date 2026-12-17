@@ -4,7 +4,6 @@
    * --------------------------------------------------------------------------- */
 
   .oc-table-wrapper {
-    --_oc-table-control-border: var(--_oc-text-muted);
     font-family: var(--_oc-font-family);
     color: var(--_oc-text);
 
@@ -77,6 +76,7 @@
   }
 
   .oc-table-title {
+    text-wrap: pretty;
     margin-bottom: 4px;
     letter-spacing: var(--_oc-title-tracking);
     font-size: var(--oc-title-computed-size, var(--_oc-title-size));

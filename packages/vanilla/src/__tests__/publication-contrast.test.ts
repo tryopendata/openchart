@@ -252,3 +252,46 @@ it('keeps the default hatch legible over a dark authored missing fill on a light
     ),
   ).toBeGreaterThanOrEqual(3);
 });
+
+it('uses the publisher border colors in map geometry, live paint and the export', async () => {
+  const host = createContainer(680, 420);
+  host.style.setProperty('--oc-map-interior-border', '#123456');
+  host.style.setProperty('--oc-map-outline-border', '#abcdef');
+  const map = createGeoMap(host, regions, { autoResize: false });
+  try {
+    const { borders, features } = map.layout;
+    const expected = ['#123456', '#abcdef'];
+    expect([borders.interiorStroke, borders.outlineStroke]).toEqual(expected);
+    for (const root of [host, parse((await map.export('svg')) as string)]) {
+      expect(
+        [...root.querySelectorAll('.oc-map-borders [stroke]')].map((p) => p.getAttribute('stroke')),
+      ).toEqual(expected);
+      expect(root.querySelector('pattern path')!.getAttribute('stroke')).toBe(
+        features.find((f) => f.pattern)!.pattern!.line,
+      );
+    }
+  } finally {
+    map.destroy();
+  }
+});
+
+it('gives gridline defaults from the publisher and overrides the same table borders', () => {
+  const host = createContainer(680, 420);
+  host.style.setProperty('--oc-gridline', '#122334');
+  const mount = createTable(host, table, { autoResize: false });
+  const borders = () => {
+    const wrapper = host.querySelector<HTMLElement>('.oc-table-wrapper')!;
+    return ['--_oc-border', '--_oc-table-control-border'].map((key) =>
+      wrapper.style.getPropertyValue(key),
+    );
+  };
+  try {
+    expect(borders()).toEqual(['#122334', '#122334']);
+    mount.setTheme({ theme: { colors: { gridline: '#453627' } } });
+    expect(borders()).toEqual(['#453627', '#453627']);
+    mount.setTheme({});
+    expect(borders()).toEqual(['#122334', '#122334']);
+  } finally {
+    mount.destroy();
+  }
+});

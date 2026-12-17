@@ -7,7 +7,7 @@
 
 import type { ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
-import { chromeTracking } from '@opendata-ai/openchart-core/internal';
+import { chromeTracking, hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 
 /**
  * The opaque surface a theme paints on. A transparent theme background has no
@@ -157,10 +157,6 @@ export function stampThemeProperties(
   }
   for (const level of [100, 200, 300, 400, 600, 800])
     enabled[`--oc-gray-${level}`] = neutralAuthored;
-  if (kind === 'table') {
-    if (colorAuthored('gridline'))
-      props.find(([name]) => name === '--oc-border')![1] = theme.colors.gridline;
-  }
   const publisher = kind !== 'static';
   if (publisher) {
     props.push(
@@ -178,6 +174,10 @@ export function stampThemeProperties(
       if (token === '--oc-accent' || token === '--oc-accent-strong') continue;
       next.set(`--_oc-${token.slice(5)}`, value);
     } else if (enabled[token]) next.set(token, value);
+  }
+  if (kind === 'table' && hasExplicitColor(theme, 'gridline')) {
+    next.set('--_oc-border', theme.colors.gridline);
+    next.set('--_oc-table-control-border', theme.colors.gridline);
   }
   const previous = stamped.get(el) ?? new Map();
   for (const [name, entry] of previous) {

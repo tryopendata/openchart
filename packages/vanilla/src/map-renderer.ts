@@ -17,6 +17,7 @@ import {
   type ResolvedAnimation,
   shuffledSweepDelays,
 } from '@opendata-ai/openchart-core';
+import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { type PlaybackOverlayLayout, pointShapePath } from '@opendata-ai/openchart-engine';
 import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { stampAnimationVars } from './animation-vars';
@@ -234,32 +235,30 @@ function renderBorders(parent: SVGElement, layout: GeoMapLayout, ctx: RenderCont
   group.setAttribute('class', 'oc-map-borders');
   const { theme, features, borders } = layout;
   const basemap = features.every((feature) => feature.data == null && !feature.noData);
-  const overrides = theme._authored?.colors;
-  const colors = Array.isArray(overrides) ? undefined : overrides;
   const ink = theme.colors.neutral.secondary;
   const surface = resolvedSurface(theme);
   const casing = features.some((feature) => contrastRatio(ink, feature.fill) < 3)
     ? surface
     : undefined;
   if (borders.interiorPath) {
-    const preserve = basemap || colors?.mapInteriorBorder !== undefined;
+    const preserve = basemap || hasExplicitColor(theme, 'mapInteriorBorder');
     drawBoundary(
       group,
       'interior',
       borders.interiorPath,
-      preserve ? borders.interiorStroke : ink,
+      borders.interiorStroke,
       borders.interiorWidth,
       preserve ? undefined : casing,
       ctx,
     );
   }
   if (borders.outlinePath) {
-    const preserve = basemap || colors?.mapOutlineBorder !== undefined;
+    const preserve = basemap || hasExplicitColor(theme, 'mapOutlineBorder');
     drawBoundary(
       group,
       'outline',
       borders.outlinePath,
-      preserve ? borders.outlineStroke : ink,
+      borders.outlineStroke,
       borders.outlineWidth,
       preserve ? undefined : casing,
       ctx,
@@ -569,15 +568,6 @@ export function drawMapGraphic(
     defs,
     ctx,
   );
-  // The shared hatch paints at 55% opacity. A pale line over the neutral base
-  // disappears at that strength. Keep the same tile for the key and playback.
-  if (layout.theme.colors.mapNoDataHatch === undefined) {
-    const { mapNoDataFill, text, neutral } = layout.theme.colors;
-    const base = mapNoDataFill ?? neutral[100];
-    const ink =
-      contrastRatio(text, base) >= contrastRatio(neutral.surface, base) ? text : neutral.surface;
-    for (const line of defs.querySelectorAll('pattern path')) line.setAttribute('stroke', ink);
-  }
   // A playback frame writer hatches features that lose their value mid-run with this fill.
   if (noDataSwatch?.pattern) {
     svg.setAttribute(NO_DATA_FILL_ATTRIBUTE, resolvePatternFill(noDataSwatch.pattern, patternMap));

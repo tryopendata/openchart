@@ -3,6 +3,7 @@
  * @throws {AssertionError} When a role, series assignment or contrast check fails.
  */
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
 import { lab, rgb } from 'd3-color';
 import {
   adaptTheme,
@@ -65,7 +66,8 @@ function nearest(colors, vision) {
   return { distance, pair };
 }
 
-function screen(label, colors, surface, enforce = true) {
+/** Screen a rendered palette, including simulated color-vision deficiencies. */
+export function screen(label, colors, surface, enforce = true) {
   const ratios = colors.map((ink) => contrast(ink, surface));
   const minimum = Math.min(...ratios);
   const distances = {};
@@ -213,7 +215,8 @@ function reportSurfaces({ colors, chrome }, mode) {
   );
 }
 
-function checkMode(mode) {
+/** Check the actual assignments and typography for a single mode. */
+export function checkMode(mode) {
   const darkMode = mode === 'dark';
   const resolved = darkMode ? adaptTheme(resolveTheme()) : resolveTheme();
   assert.equal(resolved._authored?.spacing?.chromeToChart, undefined, 'leave the gap available to automatic line guides');
@@ -244,5 +247,7 @@ function checkMode(mode) {
   reportSurfaces(resolved, mode);
 }
 
-checkMode('light');
-checkMode('dark');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  checkMode('light');
+  checkMode('dark');
+}

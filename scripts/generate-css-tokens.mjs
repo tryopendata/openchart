@@ -102,6 +102,10 @@ function generateTokensCss() {
 
 ${indentedTokenBlock}
   }
+
+  .oc-table-wrapper {
+    --_oc-table-control-border: var(--oc-border, var(--_oc-text-muted));
+  }
 }
 `;
 }

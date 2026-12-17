@@ -54,6 +54,7 @@
     pointer-events: none;
 
     & .oc-title {
+      text-wrap: pretty;
       font-size: var(--_oc-title-size);
       font-weight: var(--_oc-title-weight);
       letter-spacing: var(--_oc-title-tracking);
