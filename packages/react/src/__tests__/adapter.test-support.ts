@@ -1,7 +1,7 @@
 import type { VizSpec } from '@opendata-ai/openchart-core';
 import fixtures from '../../../../scripts/verification/inputs.json';
 
-export function fixture<S = VizSpec>(kind: string, title: string): S {
+export function fixture<S extends object = VizSpec>(kind: string, title: string): S {
   const row = fixtures.find(
     ({ spec }) => ('type' in spec ? spec.type : 'layer' in spec ? 'layer' : 'chart') === kind,
   );

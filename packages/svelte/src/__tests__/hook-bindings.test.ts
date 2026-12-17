@@ -3,7 +3,8 @@
  * layout the chart last committed, useTable pushes controlled state in place, and useGraph
  * restyles the live graph. Each case checks what the reader sees.
  */
-import type { ChartSpec, GraphSpec, TableSpec, TableState } from '@opendata-ai/openchart-core';
+import type { ChartSpec, GraphSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type { TableState } from '@opendata-ai/openchart-vanilla';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
