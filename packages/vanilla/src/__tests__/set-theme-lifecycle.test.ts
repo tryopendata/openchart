@@ -38,7 +38,7 @@ const map = {
 const table = {
   type: 'table' as const,
   animation: true,
-  search: { show: true },
+  search: true,
   data: [{ x: 'Alpine' }, { x: 'Beta' }],
   columns: [{ key: 'x', label: 'X' }],
 };

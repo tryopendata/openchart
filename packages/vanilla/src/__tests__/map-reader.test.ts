@@ -68,8 +68,8 @@ it('pins A/B without changing camera, retains A on a third pin, and updates auto
 it('keeps unkeyed point pins during resize but clears them on data replacement', () => {
   const points = {
     data: [{ x: 5, y: 5, value: 10 }],
-    longitude: { field: 'x' },
-    latitude: { field: 'y' },
+    longitude: { field: 'x', type: 'quantitative' as const },
+    latitude: { field: 'y', type: 'quantitative' as const },
     size: { field: 'value', type: 'quantitative' as const },
   };
   const spec = { ...base, points };
@@ -109,9 +109,9 @@ it('rejects ambiguous pins but retains each duplicate as an inspectable record',
       { id: 1, x: 5, y: 5, v: 10 },
       { id: '1', x: 6, y: 5, v: 20 },
     ],
-    key: { field: 'id' },
-    longitude: { field: 'x' },
-    latitude: { field: 'y' },
+    key: { field: 'id', type: 'nominal' as const },
+    longitude: { field: 'x', type: 'quantitative' as const },
+    latitude: { field: 'y', type: 'quantitative' as const },
   };
   const spec = { ...base, points };
   const container = createContainer();
