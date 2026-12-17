@@ -177,7 +177,7 @@ export const terminal: ThemeConfig = /* @__PURE__ */ (() => ({
   seriesStrategy: 'accent-neutral',
 }))();
 
-/** @deprecated v9 adopts clarity typography by default. Set its remaining colors explicitly; removed in v10. */
+/** @deprecated Retained for v9 compatibility. Set the three color overrides explicitly when migrating. */
 export const clarity: ThemeConfig = {
   colors: {
     background: { light: '#ffffff', dark: '#09090b' },
