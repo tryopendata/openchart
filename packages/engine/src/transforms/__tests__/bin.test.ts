@@ -1,4 +1,6 @@
+import type { RectMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileChart } from '../../compile';
 import { runBin } from '../bin';
 
 describe('runBin', () => {
@@ -22,8 +24,8 @@ describe('runBin', () => {
       field: 'value',
       as: 'binned',
     });
-    // Five bins over [2, 23] nice to a step of 5 starting at 2.
-    expect(result.map((r) => r.binned)).toEqual([2, 7, 12, 17, 22]);
+    // Five bins over [2, 23] nice to a step of 5, on boundaries that are multiples of 5.
+    expect(result.map((r) => r.binned)).toEqual([0, 5, 10, 15, 20]);
   });
 
   it('bins with explicit step', () => {
@@ -32,8 +34,8 @@ describe('runBin', () => {
       field: 'value',
       as: 'binned',
     });
-    // Step=10 from extent [2,23]: bins at 2, 12, 22
-    expect(result.map((r) => r.binned)).toEqual([2, 2, 12, 12, 22]);
+    // Nice is on by default, so a step of 10 puts the boundaries on multiples of 10.
+    expect(result.map((r) => r.binned)).toEqual([0, 0, 10, 10, 20]);
   });
 
   it('produces [start, end] when as is a tuple', () => {
@@ -43,11 +45,135 @@ describe('runBin', () => {
       as: ['bin_start', 'bin_end'],
     });
     expect(result.map((r) => [r.value, r.bin_start, r.bin_end])).toEqual([
+      [2, 0, 10],
+      [7, 0, 10],
+      [12, 10, 20],
+      [18, 10, 20],
+      [23, 20, 30],
+    ]);
+  });
+
+  it('anchors bins on the data minimum when nice is false', () => {
+    const result = runBin(data, {
+      bin: { step: 10, nice: false },
+      field: 'value',
+      as: ['bin_start', 'bin_end'],
+    });
+    expect(result.map((r) => [r.value, r.bin_start, r.bin_end])).toEqual([
       [2, 2, 12],
       [7, 2, 12],
       [12, 12, 22],
       [18, 12, 22],
       [23, 22, 32],
+    ]);
+  });
+
+  it('puts a supplied extent on nice boundaries unless nice is false', () => {
+    const bin = (nice: boolean) =>
+      runBin(data, { bin: { extent: [1, 30], step: 10, nice }, field: 'value', as: 'binned' }).map(
+        (r) => r.binned,
+      );
+    expect(bin(true)).toEqual([0, 0, 10, 10, 20]);
+    expect(bin(false)).toEqual([1, 1, 11, 11, 21]);
+  });
+
+  it('puts negative values on nice boundaries below zero', () => {
+    const result = runBin(
+      [{ value: -23 }, { value: -20 }, { value: null }, { value: -7 }, { value: -2 }, { value: 3 }],
+      { bin: { maxbins: 5 }, field: 'value', as: ['bin_start', 'bin_end'] },
+    );
+    // [-23, 3] spans 26, so five bins nice to a step of 5. -20 sits on an edge and opens its bin.
+    expect(result.map((r) => [r.value, r.bin_start, r.bin_end])).toEqual([
+      [-23, -25, -20],
+      [-20, -20, -15],
+      [null, null, null],
+      [-7, -10, -5],
+      [-2, -5, 0],
+      [3, 0, 5],
+    ]);
+  });
+
+  it('keeps values on fractional edges in the bin they open', () => {
+    // 0.3 / 0.1 is 2.9999999999999996 in floating point, which would drop 0.3 into the bin below.
+    const result = runBin([{ value: 0.1 }, { value: 0.3 }, { value: 0.6 }, { value: 0.7 }], {
+      bin: { step: 0.1 },
+      field: 'value',
+      as: ['bin_start', 'bin_end'],
+    });
+    expect(result.map((r) => [r.value, r.bin_start, r.bin_end])).toEqual([
+      [0.1, 0.1, 0.2],
+      [0.3, 0.3, 0.4],
+      [0.6, 0.6, 0.7],
+      [0.7, 0.7, 0.8],
+    ]);
+  });
+
+  it('keeps a value just below a fractional edge out of the bin above', () => {
+    // -49.7 - 0.1 is -49.800000000000004, one step below the -49.8 edge, and dividing it by
+    // 0.1 rounds up to -498.
+    const result = runBin([{ value: -50 }, { value: -49.7 - 0.1 }], {
+      bin: { step: 0.1 },
+      field: 'value',
+      as: ['bin_start', 'bin_end'],
+    });
+    expect(result.map((r) => [r.bin_start, r.bin_end])).toEqual([
+      [-50, -49.9],
+      [-49.9, -49.8],
+    ]);
+  });
+
+  it('keeps values on fractional edges in their bin when anchored on the extent', () => {
+    const result = runBin([{ value: 0.05 }, { value: 0.15 }, { value: 0.6 }], {
+      bin: { extent: [0.05, 1], step: 0.1, nice: false },
+      field: 'value',
+      as: ['bin_start', 'bin_end'],
+    });
+    expect(result.map((r) => [r.value, r.bin_start, r.bin_end])).toEqual([
+      [0.05, 0.05, 0.15],
+      [0.15, 0.15, 0.25],
+      [0.6, 0.55, 0.65],
+    ]);
+  });
+
+  it('gives flat data one unit-wide bin that contains it', () => {
+    const bin = (nice: boolean) =>
+      runBin([{ value: 5.5 }, { value: 5.5 }], {
+        bin: { nice },
+        field: 'value',
+        as: ['bin_start', 'bin_end'],
+      }).map((r) => [r.bin_start, r.bin_end]);
+    expect(bin(true)).toEqual([
+      [5, 6],
+      [5, 6],
+    ]);
+    expect(bin(false)).toEqual([
+      [5.5, 6.5],
+      [5.5, 6.5],
+    ]);
+  });
+
+  it('counts a compiled histogram in bins on nice boundaries', () => {
+    const counts = (x: Record<string, unknown>) =>
+      compileChart(
+        { mark: 'bar', data, encoding: { x: { field: 'value', ...x }, y: { aggregate: 'count' } } },
+        { width: 640, height: 400 },
+      )
+        .marks.filter((m): m is RectMark => m.type === 'rect')
+        .map((bar) => {
+          const row = bar.data as Record<string, unknown>;
+          return [row.bin_value, row.bin_value_end, row.__count];
+        });
+    expect(counts({ type: 'quantitative', bin: { maxbins: 5 } })).toEqual([
+      [0, 5, 1],
+      [5, 10, 1],
+      [10, 15, 1],
+      [15, 20, 1],
+      [20, 25, 1],
+    ]);
+    expect(counts({ type: 'quantitative', bin: { step: 10, nice: false } })).toEqual([
+      [2, 12, 2],
+      [12, 22, 2],
+      [22, 32, 1],
     ]);
   });
 
