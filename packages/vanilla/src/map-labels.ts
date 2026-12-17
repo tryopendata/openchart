@@ -10,6 +10,14 @@ import type { Camera } from './map-camera';
 import { geographicInventoryText } from './map-label-inventory';
 import { createRenderContext, type RenderContext } from './render-context';
 
+// Standalone map files embed --oc-bg on their own SVG. A live overlay must
+// use the accepted surface even while the publisher changes CSS underneath it.
+function haloColor(layout: GeoMapLayout, ctx: RenderContext) {
+  if (layout.theme.colors.background !== 'transparent') return layout.theme.colors.background;
+  if (!ctx.interactive) return 'var(--oc-bg, #fff)';
+  return layout.theme.colors.neutral.surface;
+}
+
 function element(
   tag: string,
   attrs: Record<string, string | number> = {},
@@ -166,10 +174,7 @@ export function renderGeoLabelOverlay(
   group.appendChild(defs);
   const viewport = element('g', { 'clip-path': `url(#${clipId})` }, ctx);
   group.appendChild(viewport);
-  const halo =
-    layout.theme.colors.background === 'transparent'
-      ? layout.theme.colors.neutral.surface
-      : layout.theme.colors.background;
+  const halo = haloColor(layout, ctx);
   for (const leader of overlay.leaders)
     viewport.appendChild(
       element(
@@ -244,10 +249,7 @@ export function renderGeoLabelNotes(
   after?: SVGElement,
   ctx: RenderContext = createRenderContext(),
 ): void {
-  const halo =
-    layout.theme.colors.background === 'transparent'
-      ? layout.theme.colors.neutral.surface
-      : layout.theme.colors.background;
+  const halo = haloColor(layout, ctx);
   const notes = element(
     'g',
     {

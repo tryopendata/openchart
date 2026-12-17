@@ -7,6 +7,7 @@ import {
   staticRenderContext,
 } from '../static-common';
 import { staticFactory } from '../static-dom';
+import { resolveStaticPaint } from '../static-paint';
 import { renderStaticChartParts, staticCompileOptions } from '../static-render';
 import { prepareSequenceScene } from './preflight';
 
@@ -68,10 +69,42 @@ export function renderSequenceStepSVG(
   try {
     const precision = validateStaticOptions(options);
     if (!precision.ok) return precision;
-    const plan = prepareSequenceScene(base, sequence, staticCompileOptions(options));
+    const paint = resolveStaticPaint(base, options);
+    // Only the companion's annotations can introduce additional paint. Resolve them
+    // in the chart's scope without changing its authored annotations or ID seed.
+    let companion = sequence;
+    const missing = [...paint.unresolved];
+    if (
+      sequence &&
+      typeof sequence === 'object' &&
+      'annotations' in sequence &&
+      Array.isArray(sequence.annotations)
+    ) {
+      const theme = base && typeof base === 'object' && 'theme' in base ? base.theme : undefined;
+      const notes = resolveStaticPaint({ theme, annotations: sequence.annotations }, options);
+      if (notes.spec.annotations !== sequence.annotations)
+        companion = { ...sequence, annotations: notes.spec.annotations };
+      for (const issue of notes.unresolved) {
+        if (issue.path.startsWith('/annotations/'))
+          missing.push({ ...issue, path: `/sequence${issue.path}` });
+      }
+    }
+    const plan = prepareSequenceScene(paint.spec, companion, staticCompileOptions(paint.options));
     if (!plan.ok) return plan;
     const destination = plan.value.resolveStep(id);
     if (!destination.ok) return destination;
+    if (missing.length)
+      return {
+        ok: false,
+        diagnostics: missing.map(({ path }) => ({
+          code: 'export-failed',
+          path,
+          stepId: id,
+          message: 'This color needs publisher CSS that is unavailable in a standalone SVG.',
+          suggestion:
+            'Use a concrete color, a registered theme role or a CSS variable with a fallback.',
+        })),
+      };
     const { layout, plotClip } = destination.value;
     const original = layout === plan.value.base.layout;
     const context = staticRenderContext(

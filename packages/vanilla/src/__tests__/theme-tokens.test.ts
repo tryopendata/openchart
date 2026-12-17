@@ -21,15 +21,18 @@ describe('authored CSS theme tokens', () => {
         colors: { background: '#faf8f5' },
       }),
     );
-    expect(el.style.getPropertyValue('--oc-border-radius')).toBe('2px');
-    expect(el.style.getPropertyValue('--oc-title-size')).toBe('31px');
-    expect(el.style.getPropertyValue('--oc-bg')).toBe('#faf8f5');
-    expect(el.style.getPropertyValue('--oc-annotation-plate')).toBe('#faf8f5');
-    expect(el.style.getPropertyValue('--oc-border')).not.toBe('');
+    expect(el.style.getPropertyValue('--oc-border-radius')).toBe('20px');
+    expect(el.style.getPropertyValue('--_oc-border-radius')).toBe('2px');
+    expect(el.style.getPropertyValue('--_oc-title-size')).toBe('31px');
+    expect(el.style.getPropertyValue('--_oc-bg')).toBe('#faf8f5');
+    expect(el.style.getPropertyValue('--_oc-annotation-plate')).toBe('#faf8f5');
+    expect(el.style.getPropertyValue('--_oc-border')).not.toBe('');
     expect(el.style.getPropertyValue('--oc-source-size')).toBe('');
     stampThemeProperties(el, adaptTheme(resolveTheme()));
     expect(el.style.getPropertyValue('--oc-border-radius')).toBe('20px');
     expect(el.style.getPropertyValue('--oc-bg')).toBe('');
+    expect(el.style.getPropertyValue('--_oc-bg')).toBe('#09090b');
+    expect(el.style.getPropertyValue('--_oc-title-size')).toBe('26px');
     expect(el.style.getPropertyValue('--oc-title-size')).toBe('');
     expect(el.classList.contains('oc-dark')).toBe(true);
   });
@@ -47,17 +50,18 @@ it('stamps authored endpoint and map controls while preserving unauthored host t
     },
   });
   stampThemeProperties(el, theme);
-  expect(el.style.getPropertyValue('--oc-endpoint-label-size')).toBe('15px');
-  expect(el.style.getPropertyValue('--oc-endpoint-value-size')).toBe('14px');
-  expect(el.style.getPropertyValue('--oc-endpoint-entry-gap')).toBe('8px');
-  expect(el.style.getPropertyValue('--oc-map-no-data-hatch')).toBe('#808080');
-  expect(el.style.getPropertyValue('--oc-gridline-zero')).toBe('#333333');
+  expect(el.style.getPropertyValue('--_oc-endpoint-label-size')).toBe('15px');
+  expect(el.style.getPropertyValue('--_oc-endpoint-value-size')).toBe('14px');
+  expect(el.style.getPropertyValue('--_oc-endpoint-entry-gap')).toBe('8px');
+  expect(el.style.getPropertyValue('--_oc-map-no-data-hatch')).toBe('#808080');
+  expect(el.style.getPropertyValue('--_oc-gridline-zero')).toBe('#333333');
   expect(el.style.getPropertyValue('--oc-map-no-data-fill')).toBe('');
   stampThemeProperties(el, adaptTheme(theme));
-  expect(el.style.getPropertyValue('--oc-map-no-data-hatch')).toBe('#aaaaaa');
-  expect(el.style.getPropertyValue('--oc-gridline-zero')).toBe('#cccccc');
+  expect(el.style.getPropertyValue('--_oc-map-no-data-hatch')).toBe('#aaaaaa');
+  expect(el.style.getPropertyValue('--_oc-gridline-zero')).toBe('#cccccc');
   stampThemeProperties(el, resolveTheme());
   expect(el.style.getPropertyValue('--oc-endpoint-entry-gap')).toBe('11px');
   expect(el.style.getPropertyValue('--oc-map-no-data-hatch')).toBe('');
   expect(el.style.getPropertyValue('--oc-gridline-zero')).toBe('');
+  expect(el.style.getPropertyValue('--_oc-gridline-zero')).toBe(resolveTheme().colors.gridlineZero);
 });

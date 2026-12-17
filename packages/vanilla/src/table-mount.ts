@@ -29,19 +29,22 @@ import type { PNGExportOptions } from './export';
 import { createFontWatch, layoutFontFamilies } from './measure-text';
 import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
+import { assertStaticPaintResolved } from './static-paint';
 import {
-  appearanceCompileOptions,
-  createTableAppearance,
-  type TableAppearanceOptions,
-  type TableAppearanceState,
-} from './table-appearance';
+  type Appearance,
+  appearanceOptions,
+  readAppearance,
+  sameAppearance,
+  watchAppearance,
+} from './theme/appearance';
+
+type TableAppearanceState = Appearance<TableSpec>;
+
 import { attachKeyboardNav } from './table-keyboard';
 import { resolveTablePresentation } from './table-presentation';
 import { markSelectedColumn, positionTotalLabel, renderTable } from './table-renderer';
 import type { HostSample, HostSubscription } from './theme/contract';
-import { readHostTheme } from './theme/host';
-import { newHostIssues, reportHostIssues, sameHostSample } from './theme/publisher';
-import { subscribeHostTheme } from './theme/subscription';
+import { newHostIssues, reportHostIssues } from './theme/publisher';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -220,13 +223,6 @@ interface RenderRequest {
 /** Placeholder viewport height: a table's height follows its rows. */
 const COMPILE_HEIGHT = 600;
 
-/** Appearance options as a whole replacement; a non-object keeps the committed ones. */
-function appearanceOptions(value: unknown): TableAppearanceOptions | undefined {
-  if (value === null || typeof value !== 'object') return undefined;
-  const { theme, darkMode } = value as TableAppearanceOptions;
-  return { theme, darkMode };
-}
-
 // ---------------------------------------------------------------------------
 // Main API
 // ---------------------------------------------------------------------------
@@ -246,7 +242,7 @@ export function createTable(
 ): TableInstance {
   let currentSpec = spec;
   // Samples the host once for the first draw; every later sample is per action.
-  const appearance = createTableAppearance(container, spec, {
+  let accepted = readAppearance(container, spec, {
     theme: options?.theme,
     darkMode: options?.darkMode,
   });
@@ -321,7 +317,6 @@ export function createTable(
   }
 
   function compile(
-    candidate: TableSpec,
     look: TableAppearanceState,
     pending: PendingUpdate | undefined,
     report: boolean,
@@ -332,7 +327,7 @@ export function createTable(
     const compileOpts: CompileTableOptions = {
       width,
       height: COMPILE_HEIGHT,
-      ...appearanceCompileOptions(look),
+      ...look.compile,
       onDiagnostic: report ? options?.onDiagnostic : undefined,
       // A reader redraw recompiles an accepted spec; its warnings went out when it was accepted.
       onWarn: report ? options?.onWarn : () => {},
@@ -344,7 +339,7 @@ export function createTable(
       page: state.page,
     };
 
-    return compileTable(candidate, compileOpts);
+    return compileTable(look.spec, compileOpts);
   }
 
   function sameSort(a: SortState | null, b: SortState | null): boolean {
@@ -443,12 +438,12 @@ export function createTable(
     if (destroyed) return;
     const { pending, suppressEntrance = false, report = false } = request;
     // Only update() changes the spec, and it always prepares a look.
-    const look = request.look ?? appearance.committed;
+    const look = request.look ?? accepted;
 
     // Keep the previous view, state and appearance if validation or compilation rejects an edit.
-    const nextLayout = compile(candidate, look, pending, report);
+    const nextLayout = compile(look, pending, report);
     pending?.commit();
-    appearance.commit(look);
+    accepted = look;
     const active = document.activeElement as HTMLElement | null;
     const bodyFocused = active === wrapperElement?.querySelector('tbody');
     const focusedCell = wrapperElement?.querySelector('.oc-table-cell-focus');
@@ -580,10 +575,10 @@ export function createTable(
     watchFonts(layoutFontFamilies(look.family, currentLayout.chrome));
     if (report) {
       const width = currentLayout.width ?? getContainerDimensions().width;
-      const issues = newHostIssues(look.sample, reportedSample);
-      reportedSample = look.sample;
+      const issues = newHostIssues(look, reportedSample);
+      reportedSample = look;
       if (issues.length)
-        reportHostIssues({ ...look.sample, issues }, { width, height: COMPILE_HEIGHT }, options);
+        reportHostIssues({ ...look, issues }, { width, height: COMPILE_HEIGHT }, options);
     }
     // A fresh sample is now the accepted one: drop older queued deliveries and track the mode.
     if (request.look) subscription?.rebind();
@@ -780,9 +775,12 @@ export function createTable(
         ? toColumnSelection(updateOptions.selectedElement)
         : selectedColumn;
 
-    const look = appearance.prepare(newSpec, {
-      options: appearanceOptions(updateOptions?.appearance),
-    });
+    const look = readAppearance(
+      container,
+      newSpec,
+      appearanceOptions(updateOptions?.appearance, accepted.options),
+      accepted,
+    );
 
     // A spec without a sort compiles to its default order, as an untouched table does.
     rerender(newSpec, {
@@ -816,22 +814,16 @@ export function createTable(
   function resize(): void {
     if (destroyed) return;
     if (!entrance.admitResize()) return;
-    const look = appearance.prepare(currentSpec);
+    const look = readAppearance(container, currentSpec, accepted.options, accepted);
     rerender(currentSpec, {
       look,
-      report: !sameHostSample(look.sample, appearance.committed.sample),
+      report: !sameAppearance(look, accepted),
     });
   }
 
   /** Redraw with new appearance inputs, keeping reader state and a played entrance. */
   function restyle(look: TableAppearanceState): void {
     rerender(currentSpec, { suppressEntrance: true, look, report: true });
-  }
-
-  /** A queued publisher change; one that matches the committed sample draws nothing. */
-  function commitHostSample(sample: HostSample): void {
-    if (sameHostSample(sample, appearance.committed.sample)) return;
-    restyle(appearance.prepare(currentSpec, { sample }));
   }
 
   function doExport(format: 'csv'): string;
@@ -843,12 +835,13 @@ export function createTable(
   ): string | Promise<string | Blob> {
     if (format === 'csv') return exportCSVText();
     if (format === 'svg' || format === 'png') {
+      assertStaticPaintResolved(accepted.unresolved);
       const input = {
-        spec: currentSpec,
+        spec: accepted.spec,
         width: getContainerDimensions().width,
         state: drawnState(),
         options: options ?? {},
-        appearance: appearance.committed,
+        appearance: accepted,
       };
       // Loaded on first use, so tables that never export an image skip the static renderer.
       return import('./table-export').then(({ exportTable }) =>
@@ -871,11 +864,11 @@ export function createTable(
     const { width } = getContainerDimensions();
 
     const fullLayout = compileTable(
-      { ...currentSpec, pagination: false },
+      { ...accepted.spec, pagination: false },
       {
         width,
         height: COMPILE_HEIGHT,
-        ...appearanceCompileOptions(appearance.committed),
+        ...accepted.compile,
         // The drawn table already reported this spec's warnings.
         onWarn: () => {},
         sort: resolveEffectiveSort(state),
@@ -965,13 +958,8 @@ export function createTable(
   }
 
   // Initial render
-  render(currentSpec, { look: appearance.committed, report: true });
-  const readMode = () => appearance.committed.options.darkMode;
-  subscription = subscribeHostTheme(container, {
-    mode: readMode,
-    sample: () => readHostTheme(container, readMode()),
-    commit: commitHostSample,
-  });
+  render(currentSpec, { look: accepted, report: true });
+  subscription = watchAppearance(container, () => accepted, restyle);
 
   // Set up responsive resize with breakpoint detection
   if (options?.autoResize !== false) {
@@ -998,12 +986,13 @@ export function createTable(
     update,
     refreshTheme(): void {
       if (destroyed) return;
-      commitHostSample(readHostTheme(container, readMode()));
-      subscription?.rebind();
+      const next = readAppearance(container, currentSpec, accepted.options, accepted);
+      if (!sameAppearance(next, accepted)) restyle(next);
+      else subscription?.rebind();
     },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      restyle(appearance.prepare(currentSpec, { options: appearanceOptions(next) ?? {} }));
+      restyle(readAppearance(container, currentSpec, appearanceOptions(next), accepted));
     },
     resize,
     export: doExport,

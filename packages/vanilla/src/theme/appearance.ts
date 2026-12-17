@@ -39,10 +39,15 @@ export function readAppearance<S extends { theme?: ThemeConfig }>(
   source: S,
   options: AppearanceOptions,
   previous?: Appearance<S>,
+  themeOf?: (value: S) => ThemeConfig | undefined,
 ): Appearance<S> {
   const sample = readHostTheme(host, options.darkMode);
   const paint = readPaint(host, source, options.theme, sample);
-  const family = measurementTheme(sample, paint.spec?.theme, paint.theme).fonts.family;
+  const family = measurementTheme(
+    sample,
+    themeOf ? themeOf(paint.spec) : paint.spec?.theme,
+    paint.theme,
+  ).fonts.family;
   const document = host.ownerDocument;
   const measureText =
     previous?.family === family && previous.document === document

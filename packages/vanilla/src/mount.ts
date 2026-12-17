@@ -25,14 +25,18 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { isLayerSpec } from '@opendata-ai/openchart-core';
 import type { SequenceTarget } from '@opendata-ai/openchart-engine';
+import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import { cancelAnimations, computeAnimationDuration } from './animation';
 import {
-  type AppearanceCandidate,
-  appearanceCompileOptions,
-  type ChartStyle,
-  createChartAppearance,
-  explicitStyle,
-} from './chart-appearance';
+  type Appearance,
+  type AppearanceOptions,
+  appearanceOptions,
+  readAppearance,
+  sameAppearance,
+} from './theme/appearance';
+
+type AppearanceCandidate = Appearance<ChartSpec | LayerSpec>;
+
 import { createEditSession } from './chart-editing';
 import { createChartExporter } from './chart-export';
 import { createChartSizer } from './chart-sizing';
@@ -79,7 +83,7 @@ import { createSeriesSearch, type SeriesSearchController } from './series-search
 import { createSeriesVisibility } from './series-visibility';
 import { renderChartSVG } from './svg-renderer';
 import type { HostSample, HostSubscription } from './theme/contract';
-import { newHostIssues, reportHostIssues, sameHostSample } from './theme/publisher';
+import { newHostIssues, reportHostIssues } from './theme/publisher';
 import { subscribeHostTheme } from './theme/subscription';
 import { clearThemeProperties, stampThemeProperties } from './theme-tokens';
 import { createTooltipManager, type TooltipManager } from './tooltip';
@@ -186,7 +190,7 @@ export function createChart<TData extends DataRow = DataRow>(
   let pendingThemeRender = false;
   // A restyle or publisher sample that the next compile applies and commits. It waits here
   // while a drag defers the render, and a sequence-bound chart takes it on its next reflow.
-  let pendingAppearance: { style: ChartStyle; sample: HostSample } | undefined;
+  let pendingAppearance: AppearanceCandidate | undefined;
   let pendingHighlight: ChartSpec | undefined;
   let activeSlice: CrosshairController | null = null;
   let gestureWidth = 0;
@@ -257,13 +261,23 @@ export function createChart<TData extends DataRow = DataRow>(
   container.classList.add('oc-root');
 
   // The initial sample is taken once here and reused by every sizing pass of the first render.
-  const appearance = createChartAppearance(container, currentSpec, {
-    theme: options?.theme,
-    darkMode: options?.darkMode,
-  });
+  const themeOf = (value: ChartSpec | LayerSpec) =>
+    isLayerSpec(value) ? resolveLayerTheme(value) : value?.theme;
+  let accepted = readAppearance(
+    container,
+    currentSpec,
+    {
+      theme: options?.theme,
+      darkMode: options?.darkMode,
+    },
+    undefined,
+    themeOf,
+  );
   let reportedSample: HostSample | undefined;
   /** The explicit options the next action applies: a queued restyle wins over the committed one. */
-  const effectiveStyle = () => pendingAppearance?.style ?? appearance.committed.style;
+  const effectiveStyle = () => (pendingAppearance ?? accepted).options;
+  const sample = (style: AppearanceOptions = effectiveStyle(), source = currentSpec) =>
+    readAppearance(container, source, style, accepted, themeOf);
   let renderGen = 0;
   // Initial render publishes nothing; hooks read `instance.layout` after creation.
   let mounted = false;
@@ -309,15 +323,15 @@ export function createChart<TData extends DataRow = DataRow>(
 
   function compile(
     candidate = currentSpec,
-    look: AppearanceCandidate = appearance.committed,
+    look: AppearanceCandidate = accepted,
     runtime = true,
     stableNoteBand = reservesNoteBand(candidate),
     sizingOnly = false,
   ): ChartLayout {
     return sizer.compile(
-      runtime ? visibility.apply(candidate) : candidate,
+      runtime ? visibility.apply(look.spec) : look.spec,
       {
-        ...appearanceCompileOptions(look),
+        ...look.compile,
         renderer: options?.renderer,
         watermark: options?.watermark,
         // The accepted plan reports chart warnings once, after sizing has converged.
@@ -325,15 +339,8 @@ export function createChart<TData extends DataRow = DataRow>(
         onDiagnostic: sizingOnly ? () => {} : options?.onDiagnostic,
         stableNoteBand,
       },
-      playback.compilerFor(candidate),
+      playback.compilerFor(look.spec),
     );
-  }
-
-  /** The candidate a render without a prepared layout compiles: any queued restyle, else the committed one. */
-  function queuedCandidate(): AppearanceCandidate {
-    if (!pendingAppearance) return appearance.committed;
-    const { style, sample } = pendingAppearance;
-    return appearance.prepare(currentSpec, style, sample);
   }
 
   function toggleSeriesVisibility(series: string): boolean {
@@ -402,7 +409,7 @@ export function createChart<TData extends DataRow = DataRow>(
       return;
     }
     const moving = sequenceMode === 'moving';
-    const look = prepared ? undefined : queuedCandidate();
+    const look = prepared ? undefined : (pendingAppearance ?? accepted);
     const nextLayout = prepared ?? compile(currentSpec, look);
 
     // Cancel any in-progress data-update transition
@@ -421,7 +428,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     currentLayout = nextLayout;
     if (look) {
-      appearance.commit(look);
+      accepted = look;
       pendingAppearance = undefined;
     }
     // Recorded for the ResizeObserver's self-induced-resize guard.
@@ -484,7 +491,7 @@ export function createChart<TData extends DataRow = DataRow>(
       playback.render({
         svg: svgElement,
         layout: currentLayout,
-        spec: currentSpec,
+        spec: accepted.spec,
         darkMode: currentLayout.theme.isDark,
       });
     }
@@ -753,7 +760,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     // Apply container classes for CSS variable scoping and dark mode
     container.classList.add('oc-root');
-    container.classList.toggle('oc-dark', appearance.committed.sample.darkMode);
+    container.classList.toggle('oc-dark', accepted.darkMode);
 
     // Stamp resolved theme as CSS custom properties on the container
     // so CSS consumers read from the same source of truth as the JS engine.
@@ -813,14 +820,14 @@ export function createChart<TData extends DataRow = DataRow>(
     }
     sizer.report(currentLayout);
     reportNewHostIssues();
-    watchFonts(layoutFontFamilies(appearance.committed.fontFamily, currentLayout.chrome));
+    watchFonts(layoutFontFamilies(accepted.family, currentLayout.chrome));
     if (mounted && !moving && typeof options?.onLayoutChange === 'function')
       options.onLayoutChange(currentLayout);
   }
 
   /** CSS issues have no viewport until a layout commits; report each new one once. */
   function reportNewHostIssues(): void {
-    const sample = appearance.committed.sample;
+    const sample = accepted;
     if (sample === reportedSample) return;
     const issues = newHostIssues(sample, reportedSample);
     reportedSample = sample;
@@ -920,19 +927,14 @@ export function createChart<TData extends DataRow = DataRow>(
       pendingRender = true;
       return null;
     }
-    const queued = pendingAppearance;
-    const style = (!layoutOnly && explicitStyle(updateOpts?.appearance)) || effectiveStyle();
-    // A reflow applies the sample its trigger queued; an update reads the publisher once,
-    // and every sizing pass below compiles with that one read.
-    const sample = layoutOnly
-      ? (queued?.sample ?? appearance.committed.sample)
-      : appearance.sample(style.darkMode);
+    const look = layoutOnly
+      ? (pendingAppearance ?? accepted)
+      : sample(appearanceOptions(updateOpts?.appearance, effectiveStyle()), newSpec);
     // A refused edit leaves any work queued by the active drag intact.
     if (layoutOnly) {
       pendingAppearance = undefined;
       pendingHighlight = undefined;
     }
-    const look = appearance.prepare(newSpec, style, sample);
     const binding = updateOpts?.sequence;
     const bound = binding !== null && (!!sequenceMode || binding !== undefined);
     let nextLayout: ChartLayout;
@@ -943,7 +945,9 @@ export function createChart<TData extends DataRow = DataRow>(
       sequence.suspend(cause);
       return null;
     }
-    const commit = bound ? sequence.stage(newSpec, sizer.options, binding, layoutOnly) : undefined;
+    const commit = bound
+      ? sequence.stage(look.spec, sizer.options, binding, layoutOnly)
+      : undefined;
     if (commit === null) return null;
     pendingAppearance = undefined;
     pendingHighlight = undefined;
@@ -953,7 +957,7 @@ export function createChart<TData extends DataRow = DataRow>(
     const prevLayout = currentLayout;
     const entranceWasRunning = entrance.playing;
     const settledAnnotations = edits.takeSettled(prevLayout, layoutOnly);
-    appearance.commit(look);
+    accepted = look;
     if (!layoutOnly) hostSubscription?.rebind();
     // Capture only after compilation succeeds, before render() cancels the
     // current motion. A rejected edit must not leave geometry for a later update.
@@ -1045,7 +1049,7 @@ export function createChart<TData extends DataRow = DataRow>(
     if (destroyed) return;
     // A resize, including the one after webfonts load, reads the publisher once. Every
     // sizing pass of this reflow, or of the render it defers to, uses that read.
-    queueHostSample(appearance.sample(effectiveStyle().darkMode));
+    queueHostSample(sample());
     hostSubscription?.rebind();
     // Waiting to be seen: nothing is moving yet, so re-render now (render()
     // re-arms the paused entrance on the new SVG). This also lets the webfont
@@ -1084,10 +1088,9 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   /** Queue a newer publisher sample for the next compile. Returns false when nothing changed. */
-  function queueHostSample(sample: HostSample): boolean {
-    if (sameHostSample(sample, pendingAppearance?.sample ?? appearance.committed.sample))
-      return false;
-    pendingAppearance = { style: effectiveStyle(), sample };
+  function queueHostSample(next: AppearanceCandidate): boolean {
+    if (sameAppearance(next, pendingAppearance ?? accepted)) return false;
+    pendingAppearance = next;
     return true;
   }
 
@@ -1118,7 +1121,7 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   /** Apply a publisher sample from an explicit refresh or the host subscription. */
-  function applyHostSample(sample: HostSample): void {
+  function applyHostSample(sample: AppearanceCandidate): void {
     if (destroyed || !queueHostSample(sample)) return;
     restyle();
   }
@@ -1162,11 +1165,21 @@ export function createChart<TData extends DataRow = DataRow>(
     const spec = pendingHighlight ?? currentSpec;
     const next = withHighlight(spec, values);
     if (next === spec || isLayerSpec(next)) return;
+    // This action edits only highlight. Keep the settled colors, including any
+    // publisher reads already queued by a deferred render.
+    const highlighted = (look: AppearanceCandidate) => ({
+      ...look,
+      source: next,
+      spec: withHighlight(look.spec, values),
+    });
+    if (pendingAppearance) pendingAppearance = highlighted(pendingAppearance);
     if (sequenceMode) {
+      pendingAppearance ??= highlighted(accepted);
       pendingHighlight = next;
       doUpdate(next, undefined, false, true);
     } else {
       currentSpec = next;
+      accepted = highlighted(accepted);
       render();
     }
   }
@@ -1176,15 +1189,14 @@ export function createChart<TData extends DataRow = DataRow>(
     // playback chart exports the frame on screen.
     const settled =
       sequence.base ??
-      (reservesNoteBand(currentSpec)
-        ? compile(currentSpec, appearance.committed, true, false)
-        : currentLayout);
+      (reservesNoteBand(currentSpec) ? compile(currentSpec, accepted, true, false) : currentLayout);
     return {
       svgElement,
       canvasLayer,
       currentLayout: playback.frameLayout(settled) ?? settled,
       currentSpec,
       playback: playback.exportSource(settled),
+      unresolved: accepted.unresolved,
     };
   });
 
@@ -1231,8 +1243,8 @@ export function createChart<TData extends DataRow = DataRow>(
 
   // Validate the base first. A refused companion leaves an ordinary chart.
   if (options?.sequence !== undefined) {
-    compile(currentSpec, appearance.committed, false, undefined, true);
-    const attach = sequence.stage(currentSpec, sizer.options, options.sequence);
+    compile(currentSpec, accepted, false, undefined, true);
+    const attach = sequence.stage(accepted.spec, sizer.options, options.sequence);
     if (attach) attach();
     else render(false, undefined, true);
   } else render();
@@ -1242,7 +1254,7 @@ export function createChart<TData extends DataRow = DataRow>(
   // reads, so a commit here never reads the host again.
   hostSubscription = subscribeHostTheme(container, {
     mode: () => effectiveStyle().darkMode,
-    sample: () => appearance.sample(effectiveStyle().darkMode),
+    sample: () => sample(),
     commit: applyHostSample,
   });
 
@@ -1266,13 +1278,12 @@ export function createChart<TData extends DataRow = DataRow>(
     update,
     refreshTheme(): void {
       if (destroyed) return;
-      applyHostSample(appearance.sample(effectiveStyle().darkMode));
+      applyHostSample(sample());
       hostSubscription?.rebind();
     },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      const style = { theme: next.theme, darkMode: next.darkMode };
-      pendingAppearance = { style, sample: appearance.sample(style.darkMode) };
+      pendingAppearance = sample(appearanceOptions(next));
       restyle();
       hostSubscription?.rebind();
     },

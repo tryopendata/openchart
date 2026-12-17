@@ -286,3 +286,37 @@ it('retains the line description in browser and Node report figures', () => {
   expect(title(value(renderSequenceStepSVG(base, input, 'zoom')))).toBe('North');
   expect(title(value(control.exportSVG('zoom')))).toBe('North');
 });
+
+it('resolves portable sequence base paint and identifies missing publisher colors', () => {
+  const original = rates();
+  const base = { ...original, theme: { colors: { text: 'var(--unavailable)' } } };
+  const missing = renderSequenceStepSVG(base, sequence(), 'zoom');
+  expect(missing).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'export-failed', path: '/theme/colors/text', stepId: 'zoom' }],
+  });
+  const resolved = value(
+    renderSequenceStepSVG(
+      { ...base, theme: { colors: { text: 'var(--unavailable, #276485)' } } },
+      sequence(),
+      'zoom',
+    ),
+  );
+  expect(resolved).toContain('#276485');
+  expect(resolved).not.toContain('var(--unavailable');
+  expect(base.theme.colors.text).toBe('var(--unavailable)');
+});
+
+it('resolves companion annotation paint against the base theme and reports its own path', () => {
+  const base = { ...rates(), theme: { colors: { positive: '#246888' } } };
+  const input = sequence();
+  input.annotations![0].fill = 'var(--oc-positive)';
+  const svg = value(renderSequenceStepSVG(base, input, 'zoom'));
+  expect(svg).toContain('#246888');
+  expect(svg).not.toContain('var(--oc-positive)');
+  input.annotations![0].fill = 'var(--unavailable)';
+  expect(renderSequenceStepSVG(base, input, 'zoom')).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'export-failed', path: '/sequence/annotations/0/fill', stepId: 'zoom' }],
+  });
+});
