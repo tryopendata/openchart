@@ -235,16 +235,36 @@ describe("coordinates", () => {
   });
 
   it.each([
-    [{ longitude: undefined }, "/points/longitude", "MISSING_FIELD"],
-    [{ latitude: { field: "" } }, "/points/latitude/field", "MISSING_FIELD"],
-    [{ longitude: { field: 12 } }, "/points/longitude/field", "MISSING_FIELD"],
-    [{ feature: { field: "id" } }, "/points/feature", "INVALID_VALUE"],
-  ])("reports %j at %s", (invalid, path, code) => {
+    [{ longitude: undefined }, [["/points/longitude", "MISSING_FIELD"]]],
+    [
+      { latitude: { field: "", type: "quantitative" } },
+      [["/points/latitude/field", "MISSING_FIELD"]],
+    ],
+    [
+      { longitude: { field: 12, type: "quantitative" } },
+      [["/points/longitude/field", "MISSING_FIELD"]],
+    ],
+    // A channel written without its type is missing that too.
+    [
+      { latitude: { field: "" } },
+      [
+        ["/points/latitude/field", "MISSING_FIELD"],
+        ["/points/latitude/type", "MISSING_FIELD"],
+      ],
+    ],
+    [
+      { longitude: { field: 12 } },
+      [
+        ["/points/longitude/field", "MISSING_FIELD"],
+        ["/points/longitude/type", "MISSING_FIELD"],
+      ],
+    ],
+    [{ feature: { field: "id" } }, [["/points/feature", "INVALID_VALUE"]]],
+  ])("reports %j at its paths", (invalid, expected) => {
     const { spec, points } = compileDemo(earthquakeSymbolMap);
-    expect(validateSpec({ ...spec, points: { ...points, ...invalid } })).toMatchObject({
-      valid: false,
-      errors: [expect.objectContaining({ path, code })],
-    });
+    const result = validateSpec({ ...spec, points: { ...points, ...invalid } });
+    expect(result.valid).toBe(false);
+    expect(result.errors.map(({ path, code }) => [path, code])).toEqual(expected);
   });
 });
 

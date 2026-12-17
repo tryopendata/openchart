@@ -2,8 +2,8 @@
  * Maps a JSON Pointer from a validation error to a range in the authored text,
  * following the spec sugar rewrites and falling back to the deepest ancestor. Pure.
  *
- * The engine validates the sugar-expanded spec, so its pointers name the
- * canonical spelling (`/data/0`, `/chrome/title`) while the reader may have
+ * The engine's checks that run after sugar expansion name the canonical
+ * spelling (`/data/0`, `/chrome/title`) while the reader may have
  * written the sugar (`data.values`, a top-level `title`). Each pointer is tried
  * as written and in its sugar spellings, and the deepest match wins.
  */
