@@ -5543,6 +5543,30 @@
     {
       "change": "~ declaration engine:FrozenChartFrame 211930cf7a4d -> a471cce6afab",
       "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value hasExplicitColor",
+      "reason": "Resolve publisher and authored map and control colors consistently in version-matched packages."
+    },
+    {
+      "change": "~ declaration core:CATEGORICAL_EXTENDED_PALETTE 30c69130c922 -> 35ce4b4c17af",
+      "reason": "The reviewed publication palette changes the literal color tuple. Keep the export name and slot order."
+    },
+    {
+      "change": "~ declaration core:CATEGORICAL_FILL_PALETTE eef9c61b1da4 -> bf1f36e1eb72",
+      "reason": "The reviewed publication palette changes the literal color tuple. Keep the export name and slot order."
+    },
+    {
+      "change": "~ declaration core:CATEGORICAL_FILL_PALETTE_DARK cb81780c28b4 -> 481bf219a022",
+      "reason": "The reviewed publication palette changes the literal color tuple. Keep the export name and slot order."
+    },
+    {
+      "change": "~ declaration core:CATEGORICAL_PALETTE c284ce38f5be -> 7562eace2e5b",
+      "reason": "The reviewed publication palette changes the literal color tuple. Keep the export name and slot order."
+    },
+    {
+      "change": "~ declaration core:CATEGORICAL_PALETTE_DARK 70ece784bc00 -> d4004655c2ce",
+      "reason": "The reviewed publication palette changes the literal color tuple. Keep the export name and slot order."
     }
   ]
 }

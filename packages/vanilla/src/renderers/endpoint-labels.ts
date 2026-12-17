@@ -9,11 +9,13 @@ import { createRenderContext, type RenderContext } from '../render-context';
  * the engine — when entries is empty, the renderer is a no-op.
  */
 
-import type {
-  ChartLayout,
-  EndpointLabelEntry,
-  EndpointLabelsLayout,
-  Rect,
+import {
+  type ChartLayout,
+  type EndpointLabelEntry,
+  type EndpointLabelsLayout,
+  findAccessibleColor,
+  isOpaqueColor,
+  type Rect,
 } from '@opendata-ai/openchart-core';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
@@ -25,6 +27,7 @@ function renderColumn(
   entries: EndpointLabelEntry[],
   bounds: Rect,
   ep: EndpointLabelsLayout,
+  surface: string,
   leaderAnchorX: number,
   side: 'trailing' | 'leading',
   ctx: RenderContext = createRenderContext(),
@@ -85,10 +88,13 @@ function renderColumn(
     label.setAttribute('class', 'oc-endpoint-label');
     setAttrs(label, { x: textX, y: entry.labelY + labelFontSize });
     applyTextStyle(label, ep.labelStyle);
-    (label as SVGElement & ElementCSSInlineStyle).style.setProperty(
-      'fill',
-      entry.muted ? ep.mutedTextColor : entry.color,
-    );
+    // Keep the swatch, leader and marker in the series ink. Only the name
+    // needs text contrast. Leave unbound CSS colors for the browser.
+    let ink = entry.muted ? ep.mutedTextColor : entry.color;
+    if (!entry.muted && isOpaqueColor(ink) && isOpaqueColor(surface)) {
+      ink = findAccessibleColor(ink, surface);
+    }
+    label.style.setProperty('fill', ink);
 
     if (entry.labelLines.length <= 1) {
       label.textContent = entry.labelLines[0] ?? entry.seriesKey;
@@ -156,6 +162,7 @@ export function renderEndpointLabels(
   if (!ep || (ep.entries.length === 0 && !ep.interior?.length)) return;
 
   const chartArea = layout.area;
+  const surface = layout.theme.colors.neutral.surface;
 
   const root = createSVGElement('g', ctx.factory);
   root.setAttribute('class', 'oc-endpoint-labels');
@@ -164,12 +171,12 @@ export function renderEndpointLabels(
 
   // Trailing column (right side).
   const chartRightX = chartArea.x + chartArea.width;
-  renderColumn(root, ep.entries, ep.bounds, ep, chartRightX, 'trailing', ctx);
+  renderColumn(root, ep.entries, ep.bounds, ep, surface, chartRightX, 'trailing', ctx);
 
   // Leading column (left side) when `ends: 'both'`.
   if (ep.leading && ep.leading.length > 0 && ep.leadingBounds) {
     const chartLeftX = chartArea.x;
-    renderColumn(root, ep.leading, ep.leadingBounds, ep, chartLeftX, 'leading', ctx);
+    renderColumn(root, ep.leading, ep.leadingBounds, ep, surface, chartLeftX, 'leading', ctx);
   }
 
   for (const entry of ep.interior ?? []) {
