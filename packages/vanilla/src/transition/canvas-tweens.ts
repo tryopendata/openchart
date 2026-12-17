@@ -78,6 +78,7 @@ export function buildCanvasPointsTween(
   const toCy = new Float32Array(sn);
   const toR = new Float32Array(sn);
   const soaKeys: string[] = new Array(sn);
+  let fromAlpha: Float32Array | null = null;
 
   for (let s = 0; s < sn; s++) {
     const i = survivors[s];
@@ -97,6 +98,10 @@ export function buildCanvasPointsTween(
       px = snap.cx;
       py = snap.cy;
       if (snap.r !== undefined) pr = snap.r;
+      if (snap.opacity !== undefined && snap.opacity < 1) {
+        fromAlpha ??= new Float32Array(sn).fill(1);
+        fromAlpha[s] = snap.opacity;
+      }
     }
 
     soaIndex[s] = i;
@@ -112,12 +117,12 @@ export function buildCanvasPointsTween(
   }
 
   const enterSoaIndex = Uint32Array.from(enters);
-  if (enters.length > 0) {
+  if (enters.length > 0 || fromAlpha) {
     // Entering points fade via `enterAlpha`, the whole-mark channel the
     // entrance animation uses, NOT `fillOpacity`: on canvas as in SVG,
     // fill-opacity must not drag the stroke down with it. Seed the array at
-    // full alpha so every surviving point stays opaque; the tween only ever
-    // writes the entering indices.
+    // full alpha so every other surviving point stays opaque; the tween only
+    // writes the entering indices and the survivors resuming a fade.
     const alpha = new Float32Array(soa.n).fill(1);
     for (const i of enters) alpha[i] = 0;
     layer.state.enterAlpha = alpha;
@@ -150,6 +155,7 @@ export function buildCanvasPointsTween(
     toCy,
     toR,
     soaKeys,
+    fromAlpha,
     enterSoaIndex,
     exitState,
   });
@@ -177,9 +183,18 @@ export function applyCanvasPointsState(
     soa.r[i] = tw.fromR[s] + (tw.toR[s] - tw.fromR[s]) * easedUpdate;
   }
 
+  // Survivors an interrupted update was still fading in finish that fade from
+  // where it stopped, as they move.
+  const alpha = tw.layer.state.enterAlpha;
+  if (alpha && tw.fromAlpha) {
+    for (let s = 0; s < tw.soaIndex.length; s++) {
+      const from = tw.fromAlpha[s];
+      if (from < 1) alpha[tw.soaIndex[s]] = from + (1 - from) * easedUpdate;
+    }
+  }
+
   // Enters fade in, delayed 40% of the update duration -- same phase math the
   // SVG point path uses, so both modes read as one motion.
-  const alpha = tw.layer.state.enterAlpha;
   if (alpha && tw.enterSoaIndex.length > 0) {
     const easedEnter = sampleMotion(
       enterMotionPhase(clock.update, clock.enterMs),

@@ -720,6 +720,7 @@ export function buildPointTweens(
     let fromCx = prev.cx;
     let fromCy = prev.cy;
     let fromR = prev.r !== next.r ? prev.r : undefined;
+    let fadeShare: number | undefined;
     const snap = fromSnapshot?.get(key);
     if (snap && snap.type === 'point') {
       fromCx = snap.cx;
@@ -727,7 +728,9 @@ export function buildPointTweens(
       if (snap.r !== undefined && snap.r !== next.r) {
         fromR = snap.r;
       }
+      fadeShare = snap.opacity;
     }
+    const targetOpacity = renderedOpacity != null ? Number(renderedOpacity) : 1;
 
     tweens.push({
       tweenType: 'point',
@@ -739,7 +742,12 @@ export function buildPointTweens(
       toCy: next.cy,
       fromR: fromR,
       toR: fromR !== undefined ? next.r : undefined,
-      // Do NOT tween opacity for updated points - preserve renderer state
+      // Do NOT tween opacity for updated points - preserve renderer state. The
+      // one exception is a point an interrupted update was still fading in: it
+      // finishes that fade from where it stopped.
+      ...(fadeShare !== undefined
+        ? { fromOpacity: fadeShare * targetOpacity, toOpacity: targetOpacity }
+        : {}),
       suppressedOpacity: isSuppressed ? '0' : undefined,
     });
   }

@@ -68,7 +68,7 @@ Data-update transitions live in `packages/vanilla/src/transition/` (barrel: `tra
 - For gradient fills: gradient defs are built into the new SVG's `<defs>` so ghost `url(#id)` references resolve correctly
 - Are removed after the transition completes or is cancelled
 
-**Never-tween-opacity-on-updates rule.** Updated marks (same key in prev and next) should NOT have their opacity tweened. The renderer may have set `opacity="0"` on points suppressed under endpoint markers. Tweening opacity would make those points flash visible during the transition. Only enter/exit tweens use opacity.
+**Preserve opacity on updates.** Leave updated marks at the opacity the renderer assigned. In particular, a point suppressed under an endpoint marker must stay invisible throughout the transition. A point still fading in when the next update starts carries its current fade progress into the update and finishes at the new renderer opacity. This applies to SVG, canvas and renderer switches.
 
 **Path-morph interruption.** Line snapshots retain sampled points and point keys, so the next update retargets from visible geometry when correspondence is available. Area snapshots (and line snapshots without point correspondence) retain the current path as a frozen ghost and crossfade to the new final path. Rects and points retarget from their sampled position. Preserve missing-observation gaps in both paths.
 
