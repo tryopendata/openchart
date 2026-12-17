@@ -12,6 +12,16 @@ import {
   placementRangeAxis,
 } from './placement-preview';
 
+const PLACEMENT_SURFACE_CLASS = 'oc-placement-surface';
+
+/**
+ * Report whether an event target is the armed placement surface.
+ * Clicks on it belong to placement, so selection must not reroute them to marks underneath.
+ */
+export function isPlacementSurface(target: EventTarget | null): boolean {
+  return target instanceof Element && target.classList.contains(PLACEMENT_SURFACE_CLASS);
+}
+
 /** The placement tool and its render lifecycle for one chart mount. */
 export interface PlacementSession {
   /** Attach placement interactions to the rendered chart. */
@@ -197,7 +207,7 @@ export function createPlacementSession(deps: {
     const target = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     for (const [key, value] of Object.entries({
       ...layout.area,
-      class: 'oc-placement-surface',
+      class: PLACEMENT_SURFACE_CLASS,
       fill: 'transparent',
       'pointer-events': 'all',
       tabindex: '0',
