@@ -1330,6 +1330,7 @@ export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): Cha
     ...leaves[0],
     data: allData,
     chrome: layerSpec.chrome ?? leaves[0].chrome,
+    chromeLayout: layerSpec.chromeLayout ?? leaves[0].chromeLayout,
     display: layerSpec.display ?? leaves[0].display,
     a11y: layerSpec.a11y ?? leaves[0].a11y,
     frame: layerSpec.frame ?? leaves[0].frame,

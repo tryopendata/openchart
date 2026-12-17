@@ -6,6 +6,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import {
   readStaticPrecision,
+  StaticIdError,
   type StaticRenderOptions,
   staticRenderContext,
 } from '../static-common';
@@ -101,7 +102,9 @@ export function renderSequenceStepSVG(
       message: 'Could not render a standalone SVG for this destination.',
       suggestion: 'Check that the chart and sequence are serializable and use built-in SVG marks.',
     };
-    Object.defineProperty(problem, 'cause', { value: cause });
+    Object.defineProperty(problem, 'cause', {
+      value: cause instanceof StaticIdError ? cause.cause : cause,
+    });
     return { ok: false, diagnostics: [problem] };
   }
 }

@@ -5365,6 +5365,12 @@
             "x": {
               "type": "object",
               "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/definitions/FieldType"
+                },
                 "axis": {
                   "anyOf": [
                     {
@@ -5466,6 +5472,12 @@
             "y": {
               "type": "object",
               "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/definitions/FieldType"
+                },
                 "axis": {
                   "anyOf": [
                     {
@@ -5567,6 +5579,12 @@
             "color": {
               "type": "object",
               "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/definitions/FieldType"
+                },
                 "axis": {
                   "anyOf": [
                     {
@@ -5668,6 +5686,12 @@
             "size": {
               "type": "object",
               "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/definitions/FieldType"
+                },
                 "axis": {
                   "anyOf": [
                     {
@@ -5768,7 +5792,7 @@
             }
           },
           "additionalProperties": false,
-          "description": "Patch axis and scale settings on existing scale-bearing channels; nested properties merge with the base."
+          "description": "Change a field or its type and patch axis or scale settings at this breakpoint."
         },
         "chrome": {
           "$ref": "#/definitions/Chrome",
@@ -8399,8 +8423,182 @@
           "description": "Horizontal position channel. Required for: bar, line, area, point, tick, rect, lollipop. Maps a field to the x-axis. Use `type: 'temporal'` for dates, `'nominal'` for categories, `'quantitative'` for numbers."
         },
         "y": {
-          "$ref": "#/definitions/PositionChannel",
-          "description": "Vertical position channel. Required for: bar, line, area, point, tick, rect, arc, lollipop. For arc marks, this is the value field (slice size). For all others it's the y-axis position."
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "description": "Data field name (column in the data array).\n\nWhen using `ChartSpec<TData>` with a typed data array, this is constrained to the actual column names of `TData`. Typos fail at compile time and IDEs autocomplete your column names."
+            },
+            "type": {
+              "$ref": "#/definitions/FieldType",
+              "description": "How to interpret the field values.\n- quantitative: continuous numbers (scale: linear)\n- temporal: dates/times (scale: time)\n- nominal: unordered categories (scale: ordinal)\n- ordinal: ordered categories (scale: ordinal)"
+            },
+            "interval": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "day"
+                },
+                {
+                  "type": "string",
+                  "const": "week"
+                },
+                {
+                  "type": "string",
+                  "const": "month"
+                },
+                {
+                  "type": "string",
+                  "const": "quarter"
+                },
+                {
+                  "type": "string",
+                  "const": "year"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "Temporal bar position interval; numbers are milliseconds. Bar marks only."
+            },
+            "aggregate": {
+              "$ref": "#/definitions/AggregateOp",
+              "description": "Optional aggregate to apply before encoding."
+            },
+            "axis": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/AxisConfig"
+                },
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Axis configuration. Set to `false` to suppress axis entirely (no space reserved). `null` is accepted as a VL-aligned alias for `false`."
+            },
+            "scale": {
+              "$ref": "#/definitions/ScaleConfig",
+              "description": "Scale configuration."
+            },
+            "stack": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "zero"
+                },
+                {
+                  "type": "string",
+                  "const": "normalize"
+                },
+                {
+                  "type": "string",
+                  "const": "center"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) for grouped/side-by-side bars.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
+            },
+            "bin": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/definitions/BinParams"
+                }
+              ],
+              "description": "Encoding-level bin shorthand (Vega-Lite aligned). When set, auto-generates a BinTransform during normalization and updates the field reference to the binned output (convention: `bin_<fieldName>`).\n- true: bin with default params\n- BinParams: bin with custom params (maxbins, step, etc.)"
+            },
+            "timeUnit": {
+              "$ref": "#/definitions/TimeUnit",
+              "description": "Encoding-level timeUnit shorthand (Vega-Lite aligned). When set, auto-generates a TimeUnitTransform during normalization and updates the field reference to the output (convention: `<timeUnit>_<fieldName>`)."
+            },
+            "sort": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "ascending"
+                },
+                {
+                  "type": "string",
+                  "const": "descending"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "const": "x"
+                },
+                {
+                  "type": "string",
+                  "const": "-x"
+                },
+                {
+                  "type": "string",
+                  "const": "y"
+                },
+                {
+                  "type": "string",
+                  "const": "-y"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "$ref": "#/definitions/SortByField"
+                }
+              ],
+              "description": "Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).\n- 'ascending': sort domain values ascending (default VL behavior)\n- 'descending': sort domain values descending\n- null: use data order (no sorting)\n- undefined: keep data order\n- 'x' | '-x' | 'y' | '-y': sort by another channel's values ('-' prefix   for descending). The VL ranked-bar idiom: `sort: '-y'` orders categories   by value, largest first. Resolved into an explicit domain during the   pre-validation sugar expansion.\n- string[]: explicit value order. Listed values come first (in the given   order); unlisted data values follow in data order.\n- SortByField: sort by the aggregated values of another field. On a categorical (band or point) `y`, the first domain value is drawn at the top, so data order and `sort: '-x'` (largest first) read top to bottom. `scale.reverse` flips it."
+            },
+            "legend": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/LegendConfig"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+            },
+            "title": {
+              "type": "string",
+              "description": "Display title override (Vega-Lite aligned). Used as the label in tooltips instead of the raw field name. Also usable for axis titles, but `axis.title` takes precedence there."
+            },
+            "format": {
+              "type": "string",
+              "description": "Format string for values (Vega-Lite aligned). For quantitative fields: d3-format string (e.g. \",.0f\", \"$,.2f\"), or semantic keyword `'percent'` / `'currency'`. For temporal fields: d3-time-format string (e.g. \"%Y\", \"%b %d\"). Used in tooltips; `axis.format` takes precedence for axis tick labels."
+            },
+            "highlight": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "Emphasis highlight for the color channel. Names one or more series values to visually emphasize; all other series are muted to a neutral gray.\n\nOnly meaningful on the `color` encoding channel. On other channels this property is ignored."
+            }
+          },
+          "additionalProperties": false,
+          "description": "Density supplies the vertical field when omitted."
         },
         "color": {
           "anyOf": [
@@ -8501,6 +8699,10 @@
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+        },
+        "order": {
+          "$ref": "#/definitions/OrderEncoding",
+          "description": "Order the generated curves by a grouping field."
         }
       },
       "required": [

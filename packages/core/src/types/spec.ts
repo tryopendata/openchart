@@ -1959,9 +1959,11 @@ export type Display = 'full' | 'sparkline';
  * when the container matches the breakpoint.
  */
 export interface ChartSpecOverride {
-  /** Patch axis and scale settings on existing scale-bearing channels; nested properties merge with the base. */
+  /** Change a field or its type and patch axis or scale settings at this breakpoint. */
   encoding?: {
     [K in 'x' | 'y' | 'color' | 'size']?: {
+      field?: string;
+      type?: FieldType;
       axis?: AxisConfig | false;
       scale?: Omit<ScaleConfig, 'scheme' | 'reverse'>;
     };
@@ -2183,6 +2185,8 @@ export interface HistogramEncoding<TData extends DataRow = DataRow> extends Enco
  * - `color`: optional grouping, one translucent curve per group
  */
 export interface DensityEncoding<TData extends DataRow = DataRow> extends Encoding<TData> {
+  /** Order the generated curves by a grouping field. */
+  order?: OrderEncoding;
   x: EncodingChannel<TData>;
 }
 
@@ -2711,7 +2715,7 @@ export interface GraphAnimationConfig {
   /** Ghost fade-out for removed marks. Default `{ duration: 300, ease: 'smooth' }`. */
   exit?: GraphPhaseConfig | boolean;
   /** Camera flight easing. Default duration `'auto'` (derived from the zoom distance). */
-  camera?: { duration?: number; ease?: AnimationEase } | boolean;
+  camera?: { duration?: number | 'auto'; ease?: AnimationEase } | boolean;
   /** Hover emphasis crossfade. Default `{ duration: 150, ease: 'smooth' }`. */
   hover?: { duration?: number; ease?: AnimationEase } | boolean;
 }
@@ -2876,6 +2880,8 @@ export interface ResolveConfig {
  * `DataRow`) — children can be independently typed.
  */
 export interface LayerSpec<TData extends DataRow = DataRow> {
+  /** Apply the chrome height budget to the assembled figure. */
+  chromeLayout?: 'grow' | 'subtract';
   /** Display defaults shared by every leaf. */
   display?: Display;
   /** Figure accessibility; hidden cells omit the image role. */

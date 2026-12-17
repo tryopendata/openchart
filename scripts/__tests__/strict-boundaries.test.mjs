@@ -66,7 +66,9 @@ test('generic validation and chart layout preserve valid wrapped data and arbitr
   const plain = { ...bar, data: rows };
   assert.deepEqual(engine.validateSpec(wrapped).errors, []);
   assert.deepEqual(engine.compile(wrapped).spec.data, rows);
-  assert.equal(renderStaticSVG(wrapped, viewport), renderStaticSVG(plain, viewport));
+  // The default SVG ID depends on the original input, including the wrapper.
+  const options = { ...viewport, idPrefix: 'equivalent' };
+  assert.equal(renderStaticSVG(wrapped, options), renderStaticSVG(plain, options));
 });
 
 for (const value of [null, false, 'bar', 3, []]) {

@@ -6,6 +6,7 @@
  * diagnostics that name the replacement, so those replace the generic errors they explain.
  */
 import type { AuthoredCheck } from '../authored/contract';
+import { canExplainInvalidInput } from '../authored/safe-diagnostics';
 import { collectRemovedSpecErrors } from '../removed-spec-fields';
 import type { ValidationError } from '../types';
 import { collectSpecMarkOptionErrors, invalidSpecError, isSpecObject } from './collect';
@@ -117,7 +118,7 @@ export function structuralErrors(
   explain?: ExplainStructure,
 ): ValidationError[] {
   const errors = preferTargeted(check(spec).errors, compatibilityDiagnostics(spec));
-  if (errors.length === 0 || !explain) return errors;
+  if (errors.length === 0 || !explain || !canExplainInvalidInput(spec)) return errors;
   return withSemantic(errors, explain(spec));
 }
 

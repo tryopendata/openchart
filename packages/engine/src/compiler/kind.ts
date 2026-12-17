@@ -13,7 +13,6 @@
  */
 
 import type { AuthoredCheck } from './authored/contract';
-import { canExplainInvalidInput } from './authored/safe-diagnostics';
 import { warnAboutAnnotationIds } from './normalize';
 import type { ValidationError } from './types';
 import {
@@ -22,7 +21,7 @@ import {
   isSpecObject,
   nonObjectSpecError,
 } from './validation/collect';
-import { structuralErrors } from './validation/structural';
+import { assertStructure } from './validation/structural';
 
 export interface SpecKind<Authored, Normalized> {
   /** The spec's `type` discriminator, e.g. 'sankey'. */
@@ -52,31 +51,6 @@ export function assertKindType(
   if (spec.type !== type) throw new Error(wrongTypeMessage);
 }
 
-/** Two non-root pointers name the same field, or one field encloses the other. */
-function overlaps(left: string, right: string): boolean {
-  if (!left || !right) return false;
-  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
-}
-
-/**
- * Every error in raw input: the kind's own diagnostics first, in the order `validateSpec`
- * reports them, then the grammar's errors on fields those don't cover. The kind's own
- * diagnostics name the rule ("unknown breakpoint", "must be 2 or 3") where the grammar can
- * only say a key or value is not allowed.
- */
-function authoredErrors(
-  spec: Record<string, unknown>,
-  kind: SpecKind<unknown, unknown>,
-): ValidationError[] {
-  const structural = structuralErrors(spec, kind.check);
-  if (!structural.length || !canExplainInvalidInput(spec)) return structural;
-  const targeted = semanticErrors(spec, kind);
-  const uncovered = structural.filter(
-    (error) => !targeted.some((candidate) => overlaps(candidate.path, error.path)),
-  );
-  return [...targeted, ...uncovered];
-}
-
 function semanticErrors(
   spec: Record<string, unknown>,
   kind: Pick<SpecKind<unknown, unknown>, 'type' | 'validate'>,
@@ -99,8 +73,7 @@ export function assertAuthoredKind<Authored, Normalized>(
   wrongTypeMessage: string,
 ): asserts spec is Record<string, unknown> {
   assertKindType(spec, kind.type, wrongTypeMessage);
-  const errors = authoredErrors(spec, kind as SpecKind<unknown, unknown>);
-  if (errors.length) throw invalidSpecError(errors);
+  assertStructure(spec, kind.check, (raw) => semanticErrors(raw, kind));
 }
 
 /**

@@ -82,6 +82,11 @@ function positionChannels(defs, marks) {
       { required: ['aggregate'], properties: { aggregate: { const: 'count' } } },
     ],
   };
+  // Density synthesizes its vertical field. An author can set only its axis.
+  const density = defs['DensityEncoding<DataRow>'];
+  if (density.properties.y.$ref !== ref)
+    throw new Error('Review the generated density y channel before allowing an omitted field.');
+  density.properties.y = { ...position, description: 'Density supplies the vertical field when omitted.' };
   const encodings = marks.map(({ encodingRef }) => defs[definitionName(encodingRef)]);
   if (defs['Encoding<DataRow>']) encodings.push(defs['Encoding<DataRow>']);
   for (const encoding of encodings) {

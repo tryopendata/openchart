@@ -345,7 +345,7 @@ describe('strict input of the wrong kind', () => {
     const error = unknownField(
       '/mark',
       'the top level',
-      'Remove it. Allowed fields: type, data, encoding, nodeWidth, nodePadding, nodeAlign, iterations, linkStyle, linkOpacity, other and 9 more.',
+      'Remove it. Allowed fields: type, data, encoding, nodeWidth, nodePadding, nodeAlign, iterations, linkStyle, linkOpacity, other and 10 more.',
     );
     expect(validateSpec(sankey).errors).toEqual([error]);
     expect(messageOf(() => compile(sankey as never))).toBe(thrown([error]));
@@ -368,4 +368,25 @@ describe('strict input of the wrong kind', () => {
     expect(validateSpec(graph).errors).toEqual([error]);
     expect(messageOf(() => compile(graph as never))).toBe(thrown([error]));
   });
+});
+
+it('rejects a null drawing configuration at the original field in every chart entry', () => {
+  const invalid = {
+    ...bar,
+    mark: 'line',
+    encoding: { ...encoding, x: { ...encoding.x, type: 'ordinal' } },
+    youDrawIt: null,
+  };
+  const errors = [
+    {
+      path: '/youDrawIt',
+      code: 'INVALID_TYPE',
+      message: 'Expected object at /youDrawIt, got null',
+      suggestion: 'Provide object here.',
+    },
+  ];
+  expect(validateSpec(invalid)).toEqual({ valid: false, normalized: null, errors });
+  for (const run of [() => compile(invalid), () => compileChart(invalid, size)]) {
+    expect(run).toThrow(expect.objectContaining({ code: 'INVALID_SPEC', errors }));
+  }
 });

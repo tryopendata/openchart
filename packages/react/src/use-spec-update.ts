@@ -13,7 +13,8 @@ export function useSpecUpdate(onInvalidSpec?: (error: Error) => void) {
       if (
         !handler.current ||
         !(error instanceof Error) ||
-        !error.message.startsWith('Invalid spec:\n')
+        !('code' in error) ||
+        error.code !== 'INVALID_SPEC'
       )
         throw error;
       handler.current(error);

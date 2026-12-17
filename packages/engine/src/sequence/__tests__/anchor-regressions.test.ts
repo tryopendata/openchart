@@ -117,12 +117,26 @@ it.each([
 it.each([
   ['missing', undefined],
   ['blank', '  '],
-  ['wrong type', 12],
 ] as const)('requires stable base IDs (%s)', (_, id) => {
   const chart = chartWith([{ ...fixed, id } as Annotation]);
   expect(resolve([], [], chart)).toEqual(
     problem('invalid-annotation-id', 'base.annotations[0].id'),
   );
+});
+
+it('rejects a non-string annotation ID before resolving any sequence step', () => {
+  const input = { ...rates(), annotations: [{ ...fixed, id: 12 }] };
+  const result = prepareBase(freeze(input), { width: 640, height: 420 });
+  expect(result).toMatchObject({
+    ok: false,
+    diagnostics: [
+      {
+        code: 'invalid-base',
+        path: 'base',
+        message: 'Invalid spec:\nExpected string at /annotations/0/id, got 12',
+      },
+    ],
+  });
 });
 
 it('locates a duplicate at its authored breakpoint', () => {

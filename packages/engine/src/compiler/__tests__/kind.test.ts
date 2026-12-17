@@ -254,8 +254,8 @@ describe.each(cases)('$name', ({ run, valid, compileNormalized, wrongType, inval
   });
 });
 
-it('compiles a sankey with a stray mark key as a sankey', () => {
-  expect(compileSankey({ ...sankey, mark: 'bar' }, options)).toEqual(
-    compileSankey(sankey, options),
-  );
+it('rejects a stray mark on a Sankey at the same path as the generic compiler', () => {
+  const invalid = { ...sankey, mark: 'bar' };
+  expect(() => compileSankey(invalid, options)).toThrow(genericError(invalid));
+  expect(() => compileSankey(invalid, options)).toThrow('/mark: Unknown field "mark"');
 });

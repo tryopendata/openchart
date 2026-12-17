@@ -190,8 +190,6 @@ export function validateGraphAnimation(
     const settings = value as Record<string, unknown>;
     validatePhaseTiming(settings, ['animation', phase], errors);
     if (phase !== 'enter') continue;
-    const staggerError = graphStaggerError(settings.stagger);
-    if (staggerError) errors.push(staggerError);
     const trigger = settings.trigger;
     if (trigger !== undefined && trigger !== 'visible' && trigger !== 'mount') {
       errors.push({

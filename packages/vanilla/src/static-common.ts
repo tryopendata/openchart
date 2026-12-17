@@ -59,6 +59,9 @@ export function readStaticPrecision(options: StaticRenderOptions): number | null
   return precision;
 }
 
+/** The sequence API preserves the original serialization cause in its report. */
+export class StaticIdError extends Error {}
+
 /** A non-interactive render context with the call's id scope and precision. */
 export function staticRenderContext(
   spec: unknown,
@@ -94,7 +97,7 @@ function defaultIdPrefix(spec: unknown, options: StaticRenderOptions): string {
     input = JSON.stringify([spec, { ...options, measureText: undefined }]);
   } catch (cause) {
     if (!(cause instanceof TypeError)) throw cause;
-    throw new Error(
+    throw new StaticIdError(
       'Cannot derive SVG IDs from these inputs. Supply a unique idPrefix or use JSON-serializable data.',
       { cause },
     );

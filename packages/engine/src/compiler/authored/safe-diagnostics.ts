@@ -10,6 +10,10 @@ export function canExplainInvalidInput(value: unknown, ancestors = new Set<objec
     return false;
   ancestors.add(value);
   for (const key of Object.keys(value)) {
+    // The dimension and transform validators already handle non-JSON values
+    // with precise suggestions. Do not inspect opaque rows or geography.
+    if (ancestors.size === 1 && ['width', 'height', 'transform', 'data', 'geo'].includes(key))
+      continue;
     if (!canExplainInvalidInput((value as Record<string, unknown>)[key], ancestors)) return false;
   }
   ancestors.delete(value);

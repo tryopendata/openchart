@@ -706,7 +706,7 @@ export function validateChartSpec(
   }
 
   // Validate youDrawIt: line marks only, single-series only, "from" required.
-  if (spec.youDrawIt !== undefined && spec.youDrawIt !== false) {
+  if (spec.youDrawIt != null && spec.youDrawIt !== false) {
     if (markType !== 'line') {
       errors.push({
         message: `Spec error: youDrawIt is only supported on line charts, but mark is "${markType}"`,

@@ -1305,7 +1305,7 @@ describe('compileChart', () => {
     expect(layout).toEqual(compileChart(spec, options));
   });
 
-  it('preserves explicit tooltip arrays when unchecked overrides attempt to patch them', () => {
+  it('rejects tooltip patches and preserves explicit tooltip arrays under a valid override', () => {
     const spec = {
       ...barSpec,
       encoding: {
@@ -1317,11 +1317,13 @@ describe('compileChart', () => {
       },
     };
     const options = { width: 320, height: 240 };
+    const invalid = {
+      ...spec,
+      overrides: { compact: { encoding: { tooltip: { axis: { title: 'Ignored' } } } } },
+    };
+    expect(() => compileChart(invalid, options)).toThrow('/overrides/compact/encoding/tooltip');
     const layout = compileChart(
-      {
-        ...spec,
-        overrides: { compact: { encoding: { tooltip: { axis: { title: 'Ignored' } } } } },
-      },
+      { ...spec, overrides: { compact: { encoding: { x: { axis: false } } } } },
       options,
     );
     expect(layout.tooltipDescriptors).toEqual(compileChart(spec, options).tooltipDescriptors);

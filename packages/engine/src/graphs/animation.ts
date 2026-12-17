@@ -150,7 +150,7 @@ function resolveDurationPhase<T extends { duration: number; ease: AnimationEase 
 }
 
 function resolveCamera(
-  phase: { duration?: number; ease?: AnimationEase } | boolean | undefined,
+  phase: { duration?: number | 'auto'; ease?: AnimationEase } | boolean | undefined,
 ): ResolvedGraphAnimation['camera'] {
   if (phase === false) return null;
   if (phase === undefined || phase === true) return { ...CAMERA_DEFAULT };
