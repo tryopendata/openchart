@@ -6,6 +6,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { resolveCompileTheme } from '../compile/chart';
 import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
+import { checkRace } from '../compiler/authored';
 import { compileKind } from '../compiler/kind';
 import { localeWarnings } from '../compiler/validation/locale';
 import { validateRaceSpec } from '../compiler/validation/race';
@@ -158,6 +159,7 @@ function prepareRanking(
 }
 
 const RACE_KIND = {
+  check: checkRace,
   type: 'race',
   validate: validateRaceSpec,
   normalize: normalizeRaceSpec,

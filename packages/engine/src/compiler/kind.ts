@@ -7,6 +7,7 @@
  * and a bundler drops the rest.
  */
 
+import type { AuthoredCheck } from './authored/contract';
 import { warnAboutAnnotationIds } from './normalize';
 import type { ValidationError } from './types';
 import {
@@ -19,6 +20,8 @@ import {
 export interface SpecKind<Authored, Normalized> {
   /** The spec's `type` discriminator, e.g. 'sankey'. */
   readonly type: string;
+  /** Only the schema for this family belongs in its standalone bundle. */
+  readonly check: AuthoredCheck;
   /** The type's validator, as called by validateSpec. */
   readonly validate: (spec: Record<string, unknown>, errors: ValidationError[]) => void;
   /** The type's normalizer, as called by normalizeSpec. */

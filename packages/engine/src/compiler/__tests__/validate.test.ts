@@ -825,14 +825,18 @@ describe('graph animation validation', () => {
     }
   });
 
-  it('accepts the deprecated stagger object (ignored, warned at compile)', () => {
-    expect(validateSpec(graphWith({ enter: { stagger: { delay: 40 } } })).valid).toBe(true);
-  });
-
-  it('rejects a non-boolean, non-object stagger', () => {
-    const errors = errorsAt({ enter: { stagger: 'yes' } }, '/animation/enter/stagger');
-    expect(errors).toHaveLength(1);
-    expect(errors[0].suggestion).toContain('use stagger: true or false');
+  it.each(
+    [{}, { delay: 40 }, 'yes', null, [], 0].map((value) => [value] as const),
+  )('diagnoses a non-boolean graph stagger %j', (stagger) => {
+    expect(validateSpec(graphWith({ enter: { stagger } })).errors).toEqual([
+      {
+        code: 'INVALID_TYPE',
+        path: '/animation/enter/stagger',
+        message: 'Graph animation.enter.stagger must be true or false.',
+        suggestion:
+          'Graphs reveal nodes in layout order. Use stagger: true or false, or run migrateSpecV9.',
+      },
+    ]);
   });
 
   it('rejects an unknown trigger on enter', () => {

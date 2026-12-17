@@ -1,5 +1,6 @@
 import { resolveCompileTheme } from '../compile/chart';
 import { resolveThemeScheme } from '../compile/theme-scheme';
+import { checkTileMap } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
  * TileMap compilation pipeline.
@@ -150,6 +151,7 @@ function growContentHeight(
 // ---------------------------------------------------------------------------
 
 export const TILE_MAP_KIND = {
+  check: checkTileMap,
   type: 'tilemap',
   validate: validateTileMapSpec,
   normalize: normalizeTileMapSpec,

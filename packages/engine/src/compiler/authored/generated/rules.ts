@@ -650,10 +650,11 @@ const r1t: Rule = {
 const r1u: Rule = { e: ['fluid', 'subtle'] };
 const r1v: Rule = { t: 64, p: { stiffness: r1, damping: r1, mass: r1 }, x: 1 };
 const r1w: Rule = { e: ['smooth', 'snappy', 'gentle'] };
-const r1x: Rule = { t: 64, p: { delay: r1, order: { e: ['index', 'value', 'reverse'] } }, x: 1 };
-const r1y: Rule = { o: [r1x, r9] };
-const r1z: Rule = { e: ['visible', 'mount'] };
-const r20: Rule = {
+const r1x: Rule = {
+  o: [{ t: 64, p: { delay: r1, order: { e: ['index', 'value', 'reverse'] } }, x: 1 }, r9],
+};
+const r1y: Rule = { e: ['visible', 'mount'] };
+const r1z: Rule = {
   o: [
     r9,
     r1u,
@@ -665,7 +666,7 @@ const r20: Rule = {
           o: [
             {
               t: 64,
-              p: { spring: r1v, duration: r1, ease: r1w, stagger: r1y, trigger: r1z },
+              p: { spring: r1v, duration: r1, ease: r1w, stagger: r1x, trigger: r1y },
               x: 1,
             },
             r9,
@@ -675,14 +676,14 @@ const r20: Rule = {
           o: [
             {
               t: 64,
-              p: { spring: r1v, duration: r1, ease: r1w, stagger: r1y, maxMarks: r1 },
+              p: { spring: r1v, duration: r1, ease: r1w, stagger: r1x, maxMarks: r1 },
               x: 1,
             },
             r9,
           ],
         },
         exit: {
-          o: [{ t: 64, p: { spring: r1v, duration: r1, ease: r1w, stagger: r1y }, x: 1 }, r9],
+          o: [{ t: 64, p: { spring: r1v, duration: r1, ease: r1w, stagger: r1x }, x: 1 }, r9],
         },
         annotationDelay: r1,
       },
@@ -690,8 +691,8 @@ const r20: Rule = {
     },
   ],
 };
-const r21: Rule = { e: ['full', 'sparkline'] };
-const r22: Rule = {
+const r20: Rule = { e: ['full', 'sparkline'] };
+const r21: Rule = {
   t: 64,
   p: {
     encoding: { t: 64, p: { x: r1t, y: r1t, color: r1t, size: r1t }, x: 1 },
@@ -700,26 +701,26 @@ const r22: Rule = {
     endpointLabels: r1g,
     legend: r1f,
     annotations: r1c,
-    animation: r20,
-    display: r21,
+    animation: r1z,
+    display: r20,
     watermark: r9,
     crosshair: r9,
   },
   x: 1,
 };
-const r23: Rule = { e: ['shared', 'independent'] };
-const r24: Rule = {
+const r22: Rule = { e: ['shared', 'independent'] };
+const r23: Rule = {
   t: 64,
   p: {
-    scale: { t: 64, p: { x: r23, y: r23, color: r23, size: r23 }, x: 1 },
-    axis: { t: 64, p: { x: r23, y: r23 }, x: 1 },
-    legend: { t: 64, p: { color: r23, size: r23 }, x: 1 },
+    scale: { t: 64, p: { x: r22, y: r22, color: r22, size: r22 }, x: 1 },
+    axis: { t: 64, p: { x: r22, y: r22 }, x: 1 },
+    legend: { t: 64, p: { color: r22, size: r22 }, x: 1 },
   },
   x: 1,
 };
-const r25: Rule = { e: ['interpolate', 'hold', 'drop'] };
-const r26: Rule = { o: [{ c: 'visible' }, r9] };
-const r27: Rule = {
+const r24: Rule = { e: ['interpolate', 'hold', 'drop'] };
+const r25: Rule = { o: [{ c: 'visible' }, r9] };
+const r26: Rule = {
   o: [
     r1q,
     {
@@ -729,23 +730,23 @@ const r27: Rule = {
     },
   ],
 };
-const r28: Rule = {
+const r27: Rule = {
   t: 64,
   p: {
     duration: r1,
     step: r1,
-    gaps: r25,
+    gaps: r24,
     holdEnd: r1,
     loop: r9,
-    autoplay: r26,
+    autoplay: r25,
     controls: r9,
-    period: r27,
+    period: r26,
     labels: rl,
     trails: { o: [r9, rl] },
   },
   x: 1,
 };
-const r29: Rule = {
+const r28: Rule = {
   t: 64,
   p: {
     mark: r0,
@@ -785,8 +786,8 @@ const r29: Rule = {
       t: 64,
       a: { t: 64, p: { lineStyle: r19, showPoints: r9, strokeWidth: r1, opacity: r1 }, x: 1 },
     },
-    overrides: { t: 64, p: { compact: r22, medium: r22, full: r22 }, x: 1 },
-    animation: r20,
+    overrides: { t: 64, p: { compact: r21, medium: r21, full: r21 }, x: 1 },
+    animation: r1z,
     crosshair: r9,
     seriesSearch: { o: [r9, { t: 64, p: { placeholder: r3 }, x: 1 }] },
     youDrawIt: {
@@ -801,71 +802,71 @@ const r29: Rule = {
       r: ['from'],
       x: 1,
     },
-    display: r21,
-    resolve: r24,
+    display: r20,
+    resolve: r23,
     zIndex: r1,
-    playback: r28,
+    playback: r27,
   },
   x: 1,
 };
-const r2a: Rule = { c: 'errorbar' };
-const r2b: Rule = {
+const r29: Rule = { c: 'errorbar' };
+const r2a: Rule = {
   t: 32,
   i: { t: 64, p: { offset: r1, color: r3, opacity: r1 }, r: ['offset', 'color'], x: 1 },
 };
-const r2c: Rule = {
+const r2b: Rule = {
   o: [
     {
       t: 64,
-      p: { gradient: { c: 'linear' }, stops: r2b, x1: r1, y1: r1, x2: r1, y2: r1 },
+      p: { gradient: { c: 'linear' }, stops: r2a, x1: r1, y1: r1, x2: r1, y2: r1 },
       r: ['gradient', 'stops'],
       x: 1,
     },
     {
       t: 64,
-      p: { gradient: { c: 'radial' }, stops: r2b, x1: r1, y1: r1, r1: r1, x2: r1, y2: r1, r2: r1 },
+      p: { gradient: { c: 'radial' }, stops: r2a, x1: r1, y1: r1, r1: r1, x2: r1, y2: r1, r2: r1 },
       r: ['gradient', 'stops'],
       x: 1,
     },
   ],
 };
-const r2d: Rule = { o: [r3, r2c] };
-const r2e: Rule = { t: 3 };
-const r2f: Rule = { e: ['auto', 'none'] };
-const r2g: Rule = {
+const r2c: Rule = { o: [r3, r2b] };
+const r2d: Rule = { t: 3 };
+const r2e: Rule = { e: ['auto', 'none'] };
+const r2f: Rule = {
   o: [
-    r2a,
+    r29,
     {
       t: 64,
       p: {
         ticks: r9,
-        type: r2a,
+        type: r29,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r2h: Rule = { e: ['quantitative', 'temporal', 'nominal', 'ordinal'] };
-const r2i: Rule = { t: 64, p: { value: r3 }, r: ['value'], x: 1 };
-const r2j: Rule = {
-  o: [{ t: 64, p: { type: r2h, format: r3, field: r3 }, r: ['field'], x: 1 }, r2i],
+const r2g: Rule = { e: ['quantitative', 'temporal', 'nominal', 'ordinal'] };
+const r2h: Rule = { t: 64, p: { value: r3 }, r: ['value'], x: 1 };
+const r2i: Rule = {
+  o: [{ t: 64, p: { type: r2g, format: r3, field: r3 }, r: ['field'], x: 1 }, r2h],
 };
-const r2k: Rule = {
+const r2j: Rule = {
   o: [{ c: 'day' }, { c: 'week' }, { c: 'month' }, { c: 'quarter' }, { c: 'year' }, r1],
 };
-const r2l: Rule = { o: [r1p, r1q, r1i] };
-const r2m: Rule = {
+const r2k: Rule = { o: [r1p, r1q, r1i] };
+const r2l: Rule = {
   t: 64,
   p: {
     domain: r1r,
@@ -889,14 +890,14 @@ const r2m: Rule = {
   },
   x: 1,
 };
-const r2n: Rule = { o: [r9, { c: 'zero' }, { c: 'normalize' }, { c: 'center' }, r1i] };
-const r2o: Rule = { o: [r9, ri] };
-const r2p: Rule = { c: 'ascending' };
-const r2q: Rule = { c: 'descending' };
-const r2r: Rule = {
+const r2m: Rule = { o: [r9, { c: 'zero' }, { c: 'normalize' }, { c: 'center' }, r1i] };
+const r2n: Rule = { o: [r9, ri] };
+const r2o: Rule = { c: 'ascending' };
+const r2p: Rule = { c: 'descending' };
+const r2q: Rule = {
   o: [
+    r2o,
     r2p,
-    r2q,
     r1i,
     { c: 'x' },
     { c: '-x' },
@@ -906,21 +907,21 @@ const r2r: Rule = {
     { t: 64, p: { field: r3, op: rn, order: rp }, r: ['field'], x: 1 },
   ],
 };
-const r2s: Rule = { o: [r1f, r1i] };
-const r2t: Rule = {
+const r2r: Rule = { o: [r1f, r1i] };
+const r2s: Rule = {
   t: 64,
   p: {
     field: r3,
-    type: r2h,
-    interval: r2k,
+    type: r2g,
+    interval: r2j,
     aggregate: rn,
-    axis: r2l,
-    scale: r2m,
-    stack: r2n,
-    bin: r2o,
+    axis: r2k,
+    scale: r2l,
+    stack: r2m,
+    bin: r2n,
     timeUnit: rk,
-    sort: r2r,
-    legend: r2s,
+    sort: r2q,
+    legend: r2r,
     title: r3,
     format: r3,
     highlight: rm,
@@ -928,20 +929,20 @@ const r2t: Rule = {
   x: 1,
   o: [{ r: ['field'] }, { p: { aggregate: { c: 'count' } }, r: ['aggregate'] }],
 };
-const r2u: Rule = {
+const r2t: Rule = {
   t: 64,
   p: {
     field: r3,
-    type: r2h,
-    interval: r2k,
+    type: r2g,
+    interval: r2j,
     aggregate: rn,
-    axis: r2l,
-    scale: r2m,
-    stack: r2n,
-    bin: r2o,
+    axis: r2k,
+    scale: r2l,
+    stack: r2m,
+    bin: r2n,
     timeUnit: rk,
-    sort: r2r,
-    legend: r2s,
+    sort: r2q,
+    legend: r2r,
     title: r3,
     format: r3,
     highlight: rm,
@@ -949,17 +950,17 @@ const r2u: Rule = {
   r: ['field'],
   x: 1,
 };
-const r2v: Rule = { o: [r3, r1, r9, r1i, r2c] };
-const r2w: Rule = { t: 64, p: { test: rf, value: r2v, field: r3, type: r2h }, r: ['test'], x: 1 };
-const r2x: Rule = {
+const r2u: Rule = { o: [r3, r1, r9, r1i, r2b] };
+const r2v: Rule = { t: 64, p: { test: rf, value: r2u, field: r3, type: r2g }, r: ['test'], x: 1 };
+const r2w: Rule = {
   t: 64,
-  p: { condition: { o: [r2w, { t: 32, i: r2w }] }, value: r2v },
+  p: { condition: { o: [r2v, { t: 32, i: r2v }] }, value: r2u },
   r: ['condition'],
   x: 1,
 };
-const r2y: Rule = { o: [r2u, r2x, { t: 64, p: { value: r2v }, r: ['value'], x: 1 }] };
-const r2z: Rule = { o: [r2u, { t: 32, i: r2u }] };
-const r30: Rule = {
+const r2x: Rule = { o: [r2t, r2w, { t: 64, p: { value: r2u }, r: ['value'], x: 1 }] };
+const r2y: Rule = { o: [r2t, { t: 32, i: r2t }] };
+const r2z: Rule = {
   t: 64,
   p: {
     field: r3,
@@ -970,35 +971,35 @@ const r30: Rule = {
   r: ['field', 'type'],
   x: 1,
 };
-const r31: Rule = {
+const r30: Rule = {
   t: 64,
   p: {
-    description: r2j,
-    x: r2t,
-    y: r2t,
-    color: r2y,
-    size: r2y,
-    detail: r2u,
-    key: r2u,
-    x2: r2u,
-    y2: r2u,
-    opacity: r2y,
-    strokeDash: r2u,
-    angle: r2u,
-    text: r2u,
-    tooltip: r2z,
-    theta: r2u,
-    facet: r30,
-    row: r30,
-    column: r30,
+    description: r2i,
+    x: r2s,
+    y: r2s,
+    color: r2x,
+    size: r2x,
+    detail: r2t,
+    key: r2t,
+    x2: r2t,
+    y2: r2t,
+    opacity: r2x,
+    strokeDash: r2t,
+    angle: r2t,
+    text: r2t,
+    tooltip: r2y,
+    theta: r2t,
+    facet: r2z,
+    row: r2z,
+    column: r2z,
   },
   r: ['x', 'y'],
   x: 1,
 };
-const r32: Rule = { c: 'arc' };
-const r33: Rule = {
+const r31: Rule = { c: 'arc' };
+const r32: Rule = {
   o: [
-    r32,
+    r31,
     {
       t: 64,
       p: {
@@ -1007,142 +1008,142 @@ const r33: Rule = {
         startAngle: r1,
         endAngle: r1,
         centerLabel: rw,
-        type: r32,
+        type: r31,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r34: Rule = { o: [r2u, r2x] };
-const r35: Rule = { c: 'line' };
-const r36: Rule = {
+const r33: Rule = { o: [r2t, r2w] };
+const r34: Rule = { c: 'line' };
+const r35: Rule = {
   o: [r9, { c: 'transparent' }, { c: 'endpoints' }, { c: 'last' }, { c: 'first' }],
 };
-const r37: Rule = {
+const r36: Rule = {
   e: ['linear', 'monotone', 'step', 'step-before', 'step-after', 'basis', 'cardinal', 'natural'],
 };
-const r38: Rule = {
+const r37: Rule = {
   o: [
-    r35,
+    r34,
     {
       t: 64,
       p: {
-        point: r36,
-        interpolate: r37,
-        type: r35,
+        point: r35,
+        interpolate: r36,
+        type: r34,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r39: Rule = { c: 'bar' };
-const r3a: Rule = { e: ['horizontal', 'vertical'] };
-const r3b: Rule = { o: [r1, { c: 'pill' }] };
-const r3c: Rule = {
+const r38: Rule = { c: 'bar' };
+const r39: Rule = { e: ['horizontal', 'vertical'] };
+const r3a: Rule = { o: [r1, { c: 'pill' }] };
+const r3b: Rule = {
   o: [
-    r39,
+    r38,
     {
       t: 64,
       p: {
-        orient: r3a,
-        cornerRadius: r3b,
+        orient: r39,
+        cornerRadius: r3a,
         mirror: r9,
-        type: r39,
+        type: r38,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3d: Rule = {
+const r3c: Rule = {
   t: 64,
   p: {
-    description: r2j,
-    x: r2t,
-    y: r2t,
-    color: r2y,
-    size: r2y,
-    detail: r2u,
-    key: r2u,
-    x2: r2u,
-    y2: r2u,
-    opacity: r2y,
-    strokeDash: r2u,
-    angle: r2u,
-    text: r2u,
-    tooltip: r2z,
-    theta: r2u,
-    facet: r30,
-    row: r30,
-    column: r30,
-    time: r2u,
+    description: r2i,
+    x: r2s,
+    y: r2s,
+    color: r2x,
+    size: r2x,
+    detail: r2t,
+    key: r2t,
+    x2: r2t,
+    y2: r2t,
+    opacity: r2x,
+    strokeDash: r2t,
+    angle: r2t,
+    text: r2t,
+    tooltip: r2y,
+    theta: r2t,
+    facet: r2z,
+    row: r2z,
+    column: r2z,
+    time: r2t,
   },
   r: ['x', 'y'],
   x: 1,
 };
-const r3e: Rule = { c: 'area' };
-const r3f: Rule = {
+const r3d: Rule = { c: 'area' };
+const r3e: Rule = {
   o: [
-    r3e,
+    r3d,
     {
       t: 64,
       p: {
-        point: r36,
-        interpolate: r37,
-        type: r3e,
+        point: r35,
+        interpolate: r36,
+        type: r3d,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3g: Rule = { t: 64, p: { field: r3, type: r2h, sort: rp }, r: ['field'], x: 1 };
-const r3h: Rule = { c: 'point' };
-const r3i: Rule = {
+const r3f: Rule = { t: 64, p: { field: r3, type: r2g, sort: rp }, r: ['field'], x: 1 };
+const r3g: Rule = { c: 'point' };
+const r3h: Rule = {
   o: [
-    r3h,
+    r3g,
     {
       t: 64,
       p: {
@@ -1152,120 +1153,120 @@ const r3i: Rule = {
             { t: 64, p: { layer: { e: ['above', 'below'] }, stroke: r3, strokeWidth: r1 }, x: 1 },
           ],
         },
-        type: r3h,
+        type: r3g,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3j: Rule = { c: 'circle' };
-const r3k: Rule = {
+const r3i: Rule = { c: 'circle' };
+const r3j: Rule = {
   o: [
-    r3j,
+    r3i,
     {
       t: 64,
       p: {
-        type: r3j,
+        type: r3i,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3l: Rule = { c: 'lollipop' };
-const r3m: Rule = {
+const r3k: Rule = { c: 'lollipop' };
+const r3l: Rule = {
   o: [
-    r3l,
+    r3k,
     {
       t: 64,
       p: {
-        type: r3l,
+        type: r3k,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3n: Rule = { c: 'beeswarm' };
+const r3m: Rule = { c: 'beeswarm' };
+const r3n: Rule = {
+  o: [
+    r3m,
+    {
+      t: 64,
+      p: {
+        type: r3m,
+        size: r1,
+        filled: r9,
+        opacity: r1,
+        fillOpacity: r1,
+        fill: r2c,
+        stroke: r3,
+        strokeWidth: r1,
+        tooltip: r2d,
+        clip: r9,
+        fillPattern: r2e,
+      },
+      r: ['type'],
+      x: 1,
+    },
+  ],
+};
 const r3o: Rule = {
-  o: [
-    r3n,
-    {
-      t: 64,
-      p: {
-        type: r3n,
-        size: r1,
-        filled: r9,
-        opacity: r1,
-        fillOpacity: r1,
-        fill: r2d,
-        stroke: r3,
-        strokeWidth: r1,
-        tooltip: r2e,
-        clip: r9,
-        fillPattern: r2f,
-      },
-      r: ['type'],
-      x: 1,
-    },
-  ],
-};
-const r3p: Rule = {
   t: 64,
   p: {
-    description: r2j,
-    x: r2t,
-    y: r2t,
-    color: r2y,
-    size: r2y,
-    detail: r2u,
-    key: r2u,
-    x2: r2u,
-    y2: r2u,
-    opacity: r2y,
-    strokeDash: r2u,
-    angle: r2u,
-    text: r2u,
-    tooltip: r2z,
-    theta: r2u,
-    facet: r30,
-    row: r30,
-    column: r30,
+    description: r2i,
+    x: r2s,
+    y: r2s,
+    color: r2x,
+    size: r2x,
+    detail: r2t,
+    key: r2t,
+    x2: r2t,
+    y2: r2t,
+    opacity: r2x,
+    strokeDash: r2t,
+    angle: r2t,
+    text: r2t,
+    tooltip: r2y,
+    theta: r2t,
+    facet: r2z,
+    row: r2z,
+    column: r2z,
   },
   x: 1,
 };
-const r3q: Rule = {
+const r3p: Rule = {
   o: [
     r17,
     {
@@ -1278,73 +1279,73 @@ const r3q: Rule = {
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3r: Rule = { c: 'waffle' };
-const r3s: Rule = { o: [r1, { t: 64, p: { threshold: r1, label: r3 }, r: ['threshold'], x: 1 }] };
-const r3t: Rule = {
+const r3q: Rule = { c: 'waffle' };
+const r3r: Rule = { o: [r1, { t: 64, p: { threshold: r1, label: r3 }, r: ['threshold'], x: 1 }] };
+const r3s: Rule = {
   o: [
-    r3r,
+    r3q,
     {
       t: 64,
       p: {
         units: r1,
         columns: r1,
-        other: r3s,
-        cornerRadius: r3b,
-        type: r3r,
+        other: r3r,
+        cornerRadius: r3a,
+        type: r3q,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3u: Rule = {
+const r3t: Rule = {
   t: 64,
   p: {
-    description: r2j,
-    x: r2t,
-    y: r2t,
-    color: r34,
-    size: r2y,
-    detail: r2u,
-    key: r2u,
-    x2: r2u,
-    y2: r2u,
-    opacity: r2y,
-    strokeDash: r2u,
-    angle: r2u,
-    text: r2u,
-    tooltip: r2z,
-    theta: r2u,
-    facet: r30,
-    row: r30,
-    column: r30,
+    description: r2i,
+    x: r2s,
+    y: r2s,
+    color: r33,
+    size: r2x,
+    detail: r2t,
+    key: r2t,
+    x2: r2t,
+    y2: r2t,
+    opacity: r2x,
+    strokeDash: r2t,
+    angle: r2t,
+    text: r2t,
+    tooltip: r2y,
+    theta: r2t,
+    facet: r2z,
+    row: r2z,
+    column: r2z,
   },
   r: ['color'],
   x: 1,
 };
-const r3v: Rule = {
+const r3u: Rule = {
   o: [
     rz,
     {
@@ -1360,258 +1361,258 @@ const r3v: Rule = {
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3w: Rule = { c: 'tick' };
-const r3x: Rule = {
+const r3v: Rule = { c: 'tick' };
+const r3w: Rule = {
   o: [
-    r3w,
+    r3v,
     {
       t: 64,
       p: {
-        type: r3w,
+        type: r3v,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r3y: Rule = { c: 'rect' };
-const r3z: Rule = {
+const r3x: Rule = { c: 'rect' };
+const r3y: Rule = {
   o: [
-    r3y,
+    r3x,
     {
       t: 64,
       p: {
-        cornerRadius: r3b,
-        type: r3y,
+        cornerRadius: r3a,
+        type: r3x,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r40: Rule = { c: 'rule' };
-const r41: Rule = {
+const r3z: Rule = { c: 'rule' };
+const r40: Rule = {
   o: [
-    r40,
+    r3z,
     {
       t: 64,
       p: {
-        type: r40,
+        type: r3z,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r42: Rule = { c: 'calendar' };
-const r43: Rule = {
+const r41: Rule = { c: 'calendar' };
+const r42: Rule = {
   o: [
-    r42,
+    r41,
     {
       t: 64,
       p: {
         weekStart: { e: ['monday', 'sunday'] },
         cellRadius: r1,
-        type: r42,
+        type: r41,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r44: Rule = { c: 'parliament' };
-const r45: Rule = { o: [r1, { c: 'auto' }] };
-const r46: Rule = {
+const r43: Rule = { c: 'parliament' };
+const r44: Rule = { o: [r1, { c: 'auto' }] };
+const r45: Rule = {
   o: [
-    r44,
+    r43,
     {
       t: 64,
       p: {
         shape: { c: 'hemicycle' },
-        seatRadius: r45,
+        seatRadius: r44,
         majorityLine: { o: [r9, { t: 64, p: { seats: r1, label: r3 }, x: 1 }] },
-        type: r44,
+        type: r43,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r47: Rule = { c: 'histogram' };
-const r48: Rule = {
+const r46: Rule = { c: 'histogram' };
+const r47: Rule = {
   o: [
-    r47,
+    r46,
     {
       t: 64,
       p: {
-        orient: r3a,
-        cornerRadius: r3b,
+        orient: r39,
+        cornerRadius: r3a,
         binCount: r1,
         normalize: r9,
-        type: r47,
+        type: r46,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r49: Rule = {
+const r48: Rule = {
   t: 64,
   p: {
-    description: r2j,
-    x: r2t,
-    y: r2t,
-    color: r2y,
-    size: r2y,
-    detail: r2u,
-    key: r2u,
-    x2: r2u,
-    y2: r2u,
-    opacity: r2y,
-    strokeDash: r2u,
-    angle: r2u,
-    text: r2u,
-    tooltip: r2z,
-    theta: r2u,
-    facet: r30,
-    row: r30,
-    column: r30,
+    description: r2i,
+    x: r2s,
+    y: r2s,
+    color: r2x,
+    size: r2x,
+    detail: r2t,
+    key: r2t,
+    x2: r2t,
+    y2: r2t,
+    opacity: r2x,
+    strokeDash: r2t,
+    angle: r2t,
+    text: r2t,
+    tooltip: r2y,
+    theta: r2t,
+    facet: r2z,
+    row: r2z,
+    column: r2z,
   },
   r: ['x'],
   x: 1,
 };
-const r4a: Rule = { c: 'density' };
-const r4b: Rule = {
+const r49: Rule = { c: 'density' };
+const r4a: Rule = {
   o: [
-    r4a,
+    r49,
     {
       t: 64,
       p: {
-        point: r36,
-        interpolate: r37,
+        point: r35,
+        interpolate: r36,
         bandwidth: r1,
         cumulative: r9,
         steps: r1,
-        type: r4a,
+        type: r49,
         size: r1,
         filled: r9,
         opacity: r1,
         fillOpacity: r1,
-        fill: r2d,
+        fill: r2c,
         stroke: r3,
         strokeWidth: r1,
-        tooltip: r2e,
+        tooltip: r2d,
         clip: r9,
-        fillPattern: r2f,
+        fillPattern: r2e,
       },
       r: ['type'],
       x: 1,
     },
   ],
 };
-const r4c: Rule = {
+const r4b: Rule = {
   o: [
-    { all: [r29, { t: 64, p: { mark: r2g, encoding: r31 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r2f, encoding: r30 }, r: ['data', 'encoding', 'mark'] }] },
     {
       all: [
-        r29,
+        r28,
         {
           t: 64,
           p: {
-            mark: r33,
+            mark: r32,
             encoding: {
               t: 64,
               p: {
-                description: r2j,
-                x: r2t,
-                y: r2t,
-                color: r34,
-                size: r2y,
-                detail: r2u,
-                key: r2u,
-                x2: r2u,
-                y2: r2u,
-                opacity: r2y,
-                strokeDash: r2u,
-                angle: r2u,
-                text: r2u,
-                tooltip: r2z,
-                theta: r2u,
-                facet: r30,
-                row: r30,
-                column: r30,
+                description: r2i,
+                x: r2s,
+                y: r2s,
+                color: r33,
+                size: r2x,
+                detail: r2t,
+                key: r2t,
+                x2: r2t,
+                y2: r2t,
+                opacity: r2x,
+                strokeDash: r2t,
+                angle: r2t,
+                text: r2t,
+                tooltip: r2y,
+                theta: r2t,
+                facet: r2z,
+                row: r2z,
+                column: r2z,
               },
               r: ['theta', 'color'],
               x: 1,
@@ -1621,37 +1622,37 @@ const r4c: Rule = {
         },
       ],
     },
-    { all: [r29, { t: 64, p: { mark: r38, encoding: r31 }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r3c, encoding: r3d }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r37, encoding: r30 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3b, encoding: r3c }, r: ['data', 'encoding', 'mark'] }] },
     {
       all: [
-        r29,
+        r28,
         {
           t: 64,
           p: {
-            mark: r3f,
+            mark: r3e,
             encoding: {
               t: 64,
               p: {
-                description: r2j,
-                x: r2t,
-                y: r2t,
-                color: r2y,
-                size: r2y,
-                detail: r2u,
-                key: r2u,
-                x2: r2u,
-                y2: r2u,
-                opacity: r2y,
-                strokeDash: r2u,
-                angle: r2u,
-                text: r2u,
-                tooltip: r2z,
-                theta: r2u,
-                facet: r30,
-                row: r30,
-                column: r30,
-                order: r3g,
+                description: r2i,
+                x: r2s,
+                y: r2s,
+                color: r2x,
+                size: r2x,
+                detail: r2t,
+                key: r2t,
+                x2: r2t,
+                y2: r2t,
+                opacity: r2x,
+                strokeDash: r2t,
+                angle: r2t,
+                text: r2t,
+                tooltip: r2y,
+                theta: r2t,
+                facet: r2z,
+                row: r2z,
+                column: r2z,
+                order: r3f,
               },
               r: ['x', 'y'],
               x: 1,
@@ -1661,40 +1662,40 @@ const r4c: Rule = {
         },
       ],
     },
-    { all: [r29, { t: 64, p: { mark: r3i, encoding: r3d }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r3k, encoding: r3d }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r3m, encoding: r31 }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r3o, encoding: r3p }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r3q, encoding: r31 }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r3t, encoding: r3u }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3h, encoding: r3c }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3j, encoding: r3c }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3l, encoding: r30 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3n, encoding: r3o }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3p, encoding: r30 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3s, encoding: r3t }, r: ['data', 'encoding', 'mark'] }] },
     {
       all: [
-        r29,
+        r28,
         {
           t: 64,
           p: {
-            mark: r3v,
+            mark: r3u,
             encoding: {
               t: 64,
               p: {
-                description: r2j,
-                x: r2t,
-                y: r2t,
-                color: r2y,
-                size: r2y,
-                detail: r2u,
-                key: r2u,
-                x2: r2u,
-                y2: r2u,
-                opacity: r2y,
-                strokeDash: r2u,
-                angle: r2u,
-                text: r2u,
-                tooltip: r2z,
-                theta: r2u,
-                facet: r30,
-                row: r30,
-                column: r30,
+                description: r2i,
+                x: r2s,
+                y: r2s,
+                color: r2x,
+                size: r2x,
+                detail: r2t,
+                key: r2t,
+                x2: r2t,
+                y2: r2t,
+                opacity: r2x,
+                strokeDash: r2t,
+                angle: r2t,
+                text: r2t,
+                tooltip: r2y,
+                theta: r2t,
+                facet: r2z,
+                row: r2z,
+                column: r2z,
               },
               r: ['text'],
               x: 1,
@@ -1704,37 +1705,37 @@ const r4c: Rule = {
         },
       ],
     },
-    { all: [r29, { t: 64, p: { mark: r3x, encoding: r31 }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r3z, encoding: r31 }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r41, encoding: r3p }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3w, encoding: r30 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r3y, encoding: r30 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r40, encoding: r3o }, r: ['data', 'encoding', 'mark'] }] },
     {
       all: [
-        r29,
+        r28,
         {
           t: 64,
           p: {
-            mark: r43,
+            mark: r42,
             encoding: {
               t: 64,
               p: {
-                description: r2j,
-                x: r2t,
-                y: r2t,
-                color: r2u,
-                size: r2y,
-                detail: r2u,
-                key: r2u,
-                x2: r2u,
-                y2: r2u,
-                opacity: r2y,
-                strokeDash: r2u,
-                angle: r2u,
-                text: r2u,
-                tooltip: r2z,
-                theta: r2u,
-                facet: r30,
-                row: r30,
-                column: r30,
+                description: r2i,
+                x: r2s,
+                y: r2s,
+                color: r2t,
+                size: r2x,
+                detail: r2t,
+                key: r2t,
+                x2: r2t,
+                y2: r2t,
+                opacity: r2x,
+                strokeDash: r2t,
+                angle: r2t,
+                text: r2t,
+                tooltip: r2y,
+                theta: r2t,
+                facet: r2z,
+                row: r2z,
+                column: r2z,
               },
               r: ['x', 'color'],
               x: 1,
@@ -1744,97 +1745,97 @@ const r4c: Rule = {
         },
       ],
     },
-    { all: [r29, { t: 64, p: { mark: r46, encoding: r3u }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r48, encoding: r49 }, r: ['data', 'encoding', 'mark'] }] },
-    { all: [r29, { t: 64, p: { mark: r4b, encoding: r49 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r45, encoding: r3t }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r47, encoding: r48 }, r: ['data', 'encoding', 'mark'] }] },
+    { all: [r28, { t: 64, p: { mark: r4a, encoding: r48 }, r: ['data', 'encoding', 'mark'] }] },
   ],
+};
+const r4c: Rule = {
+  t: 64,
+  p: {
+    description: r2i,
+    x: r2s,
+    y: r2s,
+    color: r33,
+    size: r2x,
+    detail: r2t,
+    key: r2t,
+    x2: r2t,
+    y2: r2t,
+    opacity: r2x,
+    strokeDash: r2t,
+    angle: r2t,
+    text: r2t,
+    tooltip: r2y,
+    theta: r2t,
+    facet: r2z,
+    row: r2z,
+    column: r2z,
+  },
+  x: 1,
 };
 const r4d: Rule = {
   t: 64,
   p: {
-    description: r2j,
-    x: r2t,
-    y: r2t,
-    color: r34,
-    size: r2y,
-    detail: r2u,
-    key: r2u,
-    x2: r2u,
-    y2: r2u,
-    opacity: r2y,
-    strokeDash: r2u,
-    angle: r2u,
-    text: r2u,
-    tooltip: r2z,
-    theta: r2u,
-    facet: r30,
-    row: r30,
-    column: r30,
+    description: r2i,
+    x: r2s,
+    y: r2s,
+    color: r2x,
+    size: r2x,
+    detail: r2t,
+    key: r2t,
+    x2: r2t,
+    y2: r2t,
+    opacity: r2x,
+    strokeDash: r2t,
+    angle: r2t,
+    text: r2t,
+    tooltip: r2y,
+    theta: r2t,
+    facet: r2z,
+    row: r2z,
+    column: r2z,
+    time: r2t,
   },
   x: 1,
 };
 const r4e: Rule = {
-  t: 64,
-  p: {
-    description: r2j,
-    x: r2t,
-    y: r2t,
-    color: r2y,
-    size: r2y,
-    detail: r2u,
-    key: r2u,
-    x2: r2u,
-    y2: r2u,
-    opacity: r2y,
-    strokeDash: r2u,
-    angle: r2u,
-    text: r2u,
-    tooltip: r2z,
-    theta: r2u,
-    facet: r30,
-    row: r30,
-    column: r30,
-    time: r2u,
-  },
-  x: 1,
-};
-const r4f: Rule = {
   o: [
     {
       o: [
-        { all: [r29, { t: 64, p: { mark: r2g, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r33, encoding: r4d }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r38, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3c, encoding: r4e }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r2f, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r32, encoding: r4c }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r37, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3b, encoding: r4d }, r: ['mark'] }] },
         {
           all: [
-            r29,
+            r28,
             {
               t: 64,
               p: {
-                mark: r3f,
+                mark: r3e,
                 encoding: {
                   t: 64,
                   p: {
-                    description: r2j,
-                    x: r2t,
-                    y: r2t,
-                    color: r2y,
-                    size: r2y,
-                    detail: r2u,
-                    key: r2u,
-                    x2: r2u,
-                    y2: r2u,
-                    opacity: r2y,
-                    strokeDash: r2u,
-                    angle: r2u,
-                    text: r2u,
-                    tooltip: r2z,
-                    theta: r2u,
-                    facet: r30,
-                    row: r30,
-                    column: r30,
-                    order: r3g,
+                    description: r2i,
+                    x: r2s,
+                    y: r2s,
+                    color: r2x,
+                    size: r2x,
+                    detail: r2t,
+                    key: r2t,
+                    x2: r2t,
+                    y2: r2t,
+                    opacity: r2x,
+                    strokeDash: r2t,
+                    angle: r2t,
+                    text: r2t,
+                    tooltip: r2y,
+                    theta: r2t,
+                    facet: r2z,
+                    row: r2z,
+                    column: r2z,
+                    order: r3f,
                   },
                   x: 1,
                 },
@@ -1843,44 +1844,44 @@ const r4f: Rule = {
             },
           ],
         },
-        { all: [r29, { t: 64, p: { mark: r3i, encoding: r4e }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3k, encoding: r4e }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3m, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3o, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3q, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3t, encoding: r4d }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3v, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3x, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r3z, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r41, encoding: r3p }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3h, encoding: r4d }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3j, encoding: r4d }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3l, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3n, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3p, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3s, encoding: r4c }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3u, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3w, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r3y, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r40, encoding: r3o }, r: ['mark'] }] },
         {
           all: [
-            r29,
+            r28,
             {
               t: 64,
               p: {
-                mark: r43,
+                mark: r42,
                 encoding: {
                   t: 64,
                   p: {
-                    description: r2j,
-                    x: r2t,
-                    y: r2t,
-                    color: r2u,
-                    size: r2y,
-                    detail: r2u,
-                    key: r2u,
-                    x2: r2u,
-                    y2: r2u,
-                    opacity: r2y,
-                    strokeDash: r2u,
-                    angle: r2u,
-                    text: r2u,
-                    tooltip: r2z,
-                    theta: r2u,
-                    facet: r30,
-                    row: r30,
-                    column: r30,
+                    description: r2i,
+                    x: r2s,
+                    y: r2s,
+                    color: r2t,
+                    size: r2x,
+                    detail: r2t,
+                    key: r2t,
+                    x2: r2t,
+                    y2: r2t,
+                    opacity: r2x,
+                    strokeDash: r2t,
+                    angle: r2t,
+                    text: r2t,
+                    tooltip: r2y,
+                    theta: r2t,
+                    facet: r2z,
+                    row: r2z,
+                    column: r2z,
                   },
                   x: 1,
                 },
@@ -1889,46 +1890,46 @@ const r4f: Rule = {
             },
           ],
         },
-        { all: [r29, { t: 64, p: { mark: r46, encoding: r4d }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r48, encoding: r3p }, r: ['mark'] }] },
-        { all: [r29, { t: 64, p: { mark: r4b, encoding: r3p }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r45, encoding: r4c }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r47, encoding: r3o }, r: ['mark'] }] },
+        { all: [r28, { t: 64, p: { mark: r4a, encoding: r3o }, r: ['mark'] }] },
       ],
     },
-    () => r4h,
+    () => r4g,
   ],
 };
-const r4g: Rule = { t: 32, i: r4f };
-const r4h: Rule = {
+const r4f: Rule = { t: 32, i: r4e };
+const r4g: Rule = {
   t: 64,
   p: {
-    display: r21,
+    display: r20,
     a11y: rx,
     frame: r2,
-    layer: r4g,
+    layer: r4f,
     data: r6,
     encoding: {
       t: 64,
       p: {
-        description: r2j,
-        x: r2t,
-        y: r2t,
-        color: r2y,
-        size: r2y,
-        detail: r2u,
-        key: r2u,
-        x2: r2u,
-        y2: r2u,
-        opacity: r2y,
-        strokeDash: r2u,
-        angle: r2u,
-        text: r2u,
-        tooltip: r2z,
-        theta: r2u,
-        facet: r30,
-        row: r30,
-        column: r30,
-        time: r2u,
-        order: r3g,
+        description: r2i,
+        x: r2s,
+        y: r2s,
+        color: r2x,
+        size: r2x,
+        detail: r2t,
+        key: r2t,
+        x2: r2t,
+        y2: r2t,
+        opacity: r2x,
+        strokeDash: r2t,
+        angle: r2t,
+        text: r2t,
+        tooltip: r2y,
+        theta: r2t,
+        facet: r2z,
+        row: r2z,
+        column: r2z,
+        time: r2t,
+        order: r3f,
       },
       x: 1,
     },
@@ -1946,24 +1947,24 @@ const r4h: Rule = {
     theme: r1o,
     locale: r3,
     watermark: r9,
-    resolve: r24,
+    resolve: r23,
     hiddenSeries: rl,
     endpointLabels: r1g,
-    animation: r20,
+    animation: r1z,
   },
   r: ['layer'],
   x: 1,
 };
-const r4i: Rule = { t: 64, p: { description: r3 }, x: 1 };
-const r4j: Rule = { c: 'table' };
-const r4k: Rule = { t: 64, a: r3 };
-const r4l: Rule = {
+const r4h: Rule = { t: 64, p: { description: r3 }, x: 1 };
+const r4i: Rule = { c: 'table' };
+const r4j: Rule = { t: 64, a: r3 };
+const r4k: Rule = {
   t: 64,
   p: {
-    a11y: r4i,
+    a11y: r4h,
     mobileLayout: { e: ['cards', 'priority', 'scroll'] },
     fields: r4,
-    type: r4j,
+    type: r4i,
     data: r5,
     columns: {
       t: 32,
@@ -1994,7 +1995,7 @@ const r4l: Rule = {
           image: { t: 64, p: { width: r1, height: r1, rounded: r9 }, x: 1 },
           flag: r9,
           delta: { o: [r9, { t: 64, p: { invert: r9 }, x: 1 }] },
-          categoryColors: r4k,
+          categoryColors: r4j,
           autoAssign: r9,
         },
         r: ['key'],
@@ -2019,25 +2020,25 @@ const r4l: Rule = {
     },
     totalRow: { o: [r9, { t: 64, p: { label: r3 }, x: 1 }] },
     responsive: r9,
-    animation: r20,
+    animation: r1z,
   },
   r: ['type', 'data', 'columns'],
   x: 1,
 };
-const r4m: Rule = {
+const r4l: Rule = {
   t: 64,
-  p: { field: r3, type: r2h, scale: r2m, sort: { o: [r2p, r2q, r1i, rl] }, highlight: rm },
+  p: { field: r3, type: r2g, scale: r2l, sort: { o: [r2o, r2p, r1i, rl] }, highlight: rm },
   r: ['field'],
   x: 1,
 };
-const r4n: Rule = {
+const r4m: Rule = {
   t: 64,
   p: { fill: r3, radius: r1, strokeWidth: r1, stroke: r3, alwaysShowLabel: r9 },
   x: 1,
 };
-const r4o: Rule = { o: [{ t: 64, p: { duration: r1, ease: r1w, spring: r1v }, x: 1 }, r9] };
-const r4p: Rule = { o: [{ t: 64, p: { duration: r1, ease: r1w }, x: 1 }, r9] };
-const r4q: Rule = {
+const r4n: Rule = { o: [{ t: 64, p: { duration: r1, ease: r1w, spring: r1v }, x: 1 }, r9] };
+const r4o: Rule = { o: [{ t: 64, p: { duration: r1, ease: r1w }, x: 1 }, r9] };
+const r4p: Rule = {
   t: 64,
   p: {
     type: { c: 'graph' },
@@ -2046,14 +2047,14 @@ const r4q: Rule = {
     encoding: {
       t: 64,
       p: {
-        nodeColor: r4m,
-        nodeSize: r4m,
-        nodeOpacity: r4m,
-        edgeColor: r4m,
-        edgeWidth: r4m,
-        edgeStyle: r4m,
-        nodeLabel: r4m,
-        nodeLabelPriority: r4m,
+        nodeColor: r4l,
+        nodeSize: r4l,
+        nodeOpacity: r4l,
+        edgeColor: r4l,
+        edgeWidth: r4l,
+        edgeStyle: r4l,
+        nodeLabel: r4l,
+        nodeLabelPriority: r4l,
       },
       x: 1,
     },
@@ -2075,8 +2076,8 @@ const r4q: Rule = {
       r: ['type'],
       x: 1,
     },
-    nodeOverrides: { t: 64, a: r4n },
-    seedNode: { o: [r3, { t: 64, p: { id: r3, style: r4n }, r: ['id'], x: 1 }] },
+    nodeOverrides: { t: 64, a: r4m },
+    seedNode: { o: [r3, { t: 64, p: { id: r3, style: r4m }, r: ['id'], x: 1 }] },
     chrome: ru,
     annotations: r1c,
     theme: r1o,
@@ -2091,22 +2092,16 @@ const r4q: Rule = {
               o: [
                 {
                   t: 64,
-                  p: {
-                    duration: r1,
-                    ease: r1w,
-                    spring: r1v,
-                    stagger: { o: [r9, r1x] },
-                    trigger: r1z,
-                  },
+                  p: { duration: r1, ease: r1w, spring: r1v, stagger: r9, trigger: r1y },
                   x: 1,
                 },
                 r9,
               ],
             },
-            update: r4o,
-            exit: r4o,
-            camera: r4p,
-            hover: r4p,
+            update: r4n,
+            exit: r4n,
+            camera: r4o,
+            hover: r4o,
           },
           x: 1,
         },
@@ -2133,20 +2128,20 @@ const r4q: Rule = {
   r: ['type', 'nodes', 'edges'],
   x: 1,
 };
-const r4r: Rule = {
+const r4q: Rule = {
   t: 64,
   p: {
     field: r3,
-    type: r2h,
-    interval: r2k,
+    type: r2g,
+    interval: r2j,
     aggregate: rn,
-    axis: r2l,
-    scale: r2m,
-    stack: r2n,
-    bin: r2o,
+    axis: r2k,
+    scale: r2l,
+    stack: r2m,
+    bin: r2n,
     timeUnit: rk,
-    sort: r2r,
-    legend: r2s,
+    sort: r2q,
+    legend: r2r,
     title: r3,
     format: r3,
     highlight: rm,
@@ -2154,21 +2149,21 @@ const r4r: Rule = {
   r: ['field', 'type'],
   x: 1,
 };
-const r4s: Rule = { o: [r4r, { t: 32, i: r4r }] };
-const r4t: Rule = { e: ['auto', 'left', 'right'] };
-const r4u: Rule = {
+const r4r: Rule = { o: [r4q, { t: 32, i: r4q }] };
+const r4s: Rule = { e: ['auto', 'left', 'right'] };
+const r4t: Rule = {
   t: 64,
-  p: { chrome: ru, other: r3s, nodeSort: rl, nodeLabelAlign: r4t, nodePadding: r1 },
+  p: { chrome: ru, other: r3r, nodeSort: rl, nodeLabelAlign: r4s, nodePadding: r1 },
   x: 1,
 };
-const r4v: Rule = {
+const r4u: Rule = {
   t: 64,
   p: {
     type: { c: 'sankey' },
     data: r5,
     encoding: {
       t: 64,
-      p: { source: r4r, target: r4r, value: r4r, color: r4r, tooltip: r4s },
+      p: { source: r4q, target: r4q, value: r4q, color: r4q, tooltip: r4r },
       r: ['source', 'target', 'value'],
       x: 1,
     },
@@ -2178,33 +2173,33 @@ const r4v: Rule = {
     iterations: r1,
     linkStyle: { e: ['gradient', 'source', 'target', 'neutral'] },
     linkOpacity: r1,
-    other: r3s,
-    nodeLabelAlign: r4t,
+    other: r3r,
+    nodeLabelAlign: r4s,
     nodeSort: rl,
     chrome: ru,
     legend: r1f,
     theme: r1o,
     locale: r3,
     watermark: r9,
-    animation: r20,
-    overrides: { t: 64, p: { compact: r4u, medium: r4u }, x: 1 },
+    animation: r1z,
+    overrides: { t: 64, p: { compact: r4t, medium: r4t }, x: 1 },
   },
   r: ['type', 'data', 'encoding'],
   x: 1,
 };
-const r4w: Rule = {
+const r4v: Rule = {
   t: 64,
   p: {
     type: { c: 'tilemap' },
     data: { o: [{ t: 64, a: { t: 29 } }, r5] },
     encoding: {
       t: 64,
-      p: { state: r4r, value: r4r, color: r4r, tooltip: r4s, time: r4r },
+      p: { state: r4q, value: r4q, color: r4q, tooltip: r4r, time: r4q },
       r: ['state', 'value'],
       x: 1,
     },
     palette: { e: ['blue', 'green', 'orange', 'purple', 'teal'] },
-    colors: r4k,
+    colors: r4j,
     chrome: ru,
     chromeLayout: rv,
     width: r1,
@@ -2213,15 +2208,15 @@ const r4w: Rule = {
     theme: r1o,
     locale: r3,
     watermark: r9,
-    animation: r20,
+    animation: r1z,
     valueFormat: r3,
-    playback: r28,
+    playback: r27,
   },
   r: ['type', 'data'],
   x: 1,
 };
-const r4x: Rule = { t: 32, i: r10 };
-const r4y: Rule = {
+const r4w: Rule = { t: 32, i: r10 };
+const r4x: Rule = {
   e: [
     'albersUsa',
     'mercator',
@@ -2233,13 +2228,13 @@ const r4y: Rule = {
     'naturalEarth1',
   ],
 };
-const r4z: Rule = {
+const r4y: Rule = {
   o: [
-    r4y,
+    r4x,
     {
       t: 64,
       p: {
-        type: r4y,
+        type: r4x,
         rotate: { o: [rh, { t: 32, i: r1, n: 3, m: 3 }] },
         parallels: rh,
         center: rh,
@@ -2249,11 +2244,11 @@ const r4z: Rule = {
     },
   ],
 };
-const r50: Rule = { o: [r4r, r2i] };
-const r51: Rule = {
+const r4z: Rule = { o: [r4q, r2h] };
+const r50: Rule = {
   t: 64,
   p: {
-    a11y: r4i,
+    a11y: r4h,
     fields: r4,
     type: { c: 'map' },
     geo: {
@@ -2278,12 +2273,12 @@ const r51: Rule = {
             p: {
               id: r3,
               label: r3,
-              featureIds: r4x,
+              featureIds: r4w,
               placement: { e: ['bottom-left', 'bottom-right'] },
               width: r1,
-              projection: r4z,
+              projection: r4y,
               removeFromMain: r9,
-              pointIds: r4x,
+              pointIds: r4w,
             },
             r: ['id', 'label', 'featureIds', 'placement', 'width'],
             x: 1,
@@ -2292,17 +2287,17 @@ const r51: Rule = {
         features: r0,
         rewind: r9,
         idField: r3,
-        projection: r4z,
+        projection: r4y,
         focus: {
           o: [
             {
               o: [
                 r3,
                 r1,
-                r4x,
+                r4w,
                 {
                   t: 64,
-                  p: { features: { o: [r3, r1, r4x] }, padding: r1 },
+                  p: { features: { o: [r3, r1, r4w] }, padding: r1 },
                   r: ['features'],
                   x: 1,
                 },
@@ -2330,7 +2325,7 @@ const r51: Rule = {
     data: r5,
     encoding: {
       t: 64,
-      p: { key: r4r, color: r4r, text: r4r, textPriority: r4r, tooltip: r4s, time: r4r },
+      p: { key: r4q, color: r4q, text: r4q, textPriority: r4q, tooltip: r4r, time: r4q },
       x: 1,
     },
     chrome: ru,
@@ -2346,18 +2341,18 @@ const r51: Rule = {
       t: 64,
       p: {
         data: r5,
-        longitude: r4r,
-        latitude: r4r,
-        feature: r4r,
-        size: r4r,
-        color: r50,
-        shape: { o: [{ e: ['circle', 'square', 'diamond', 'triangle', 'spike'] }, r4r] },
-        text: r4r,
-        textPriority: r4r,
-        tooltip: r4s,
-        key: r4r,
+        longitude: r4q,
+        latitude: r4q,
+        feature: r4q,
+        size: r4q,
+        color: r4z,
+        shape: { o: [{ e: ['circle', 'square', 'diamond', 'triangle', 'spike'] }, r4q] },
+        text: r4q,
+        textPriority: r4q,
+        tooltip: r4r,
+        key: r4q,
         opacity: r1,
-        time: r4r,
+        time: r4q,
       },
       r: ['data'],
       x: 1,
@@ -2366,22 +2361,22 @@ const r51: Rule = {
       t: 64,
       p: {
         data: r5,
-        longitude: r4r,
-        latitude: r4r,
-        longitude2: r4r,
-        latitude2: r4r,
-        feature: r4r,
-        feature2: r4r,
-        size: r4r,
-        color: r50,
-        key: r4r,
+        longitude: r4q,
+        latitude: r4q,
+        longitude2: r4q,
+        latitude2: r4q,
+        feature: r4q,
+        feature2: r4q,
+        size: r4q,
+        color: r4z,
+        key: r4q,
         curve: { e: ['arc', 'straight', 'great-circle'] },
         arrow: r9,
         bundle: r9,
-        text: r4r,
-        textPriority: r4r,
+        text: r4q,
+        textPriority: r4q,
         opacity: r1,
-        tooltip: r4s,
+        tooltip: r4r,
       },
       r: ['data'],
       x: 1,
@@ -2402,7 +2397,7 @@ const r51: Rule = {
               },
               {
                 t: 64,
-                p: { viewId: r3, layerId: r3, kind: r3h, id: r10 },
+                p: { viewId: r3, layerId: r3, kind: r3g, id: r10 },
                 r: ['id', 'kind'],
                 x: 1,
               },
@@ -2433,13 +2428,13 @@ const r51: Rule = {
         x: 1,
       },
     },
-    animation: r20,
-    playback: r28,
+    animation: r1z,
+    playback: r27,
   },
   r: ['type', 'geo', 'data', 'encoding'],
   x: 1,
 };
-const r52: Rule = {
+const r51: Rule = {
   t: 64,
   p: {
     type: { c: 'barlist' },
@@ -2447,19 +2442,19 @@ const r52: Rule = {
     encoding: {
       t: 64,
       p: {
-        description: r2j,
-        group: r4r,
-        label: r4r,
-        value: r4r,
-        subtitle: r4r,
-        color: r4r,
-        tooltip: r4s,
+        description: r2i,
+        group: r4q,
+        label: r4q,
+        value: r4q,
+        subtitle: r4q,
+        color: r4q,
+        tooltip: r4r,
       },
       r: ['label', 'value'],
       x: 1,
     },
     sort: { e: ['descending', 'ascending', null] },
-    height: r45,
+    height: r44,
     annotations: {
       t: 32,
       i: {
@@ -2490,31 +2485,31 @@ const r52: Rule = {
     labels: { t: 64, p: { format: r3, prefix: r3, suffix: r3 }, x: 1 },
     a11y: rx,
     barHeight: r1,
-    cornerRadius: r3b,
+    cornerRadius: r3a,
     maxItems: r1,
     chrome: ru,
     theme: r1o,
     locale: r3,
     watermark: r9,
-    animation: r20,
+    animation: r1z,
   },
   r: ['type', 'data', 'encoding'],
   x: 1,
 };
-const r53: Rule = {
+const r52: Rule = {
   t: 64,
   p: {
-    type: r2h,
+    type: r2g,
     field: r3,
-    interval: r2k,
+    interval: r2j,
     aggregate: rn,
-    axis: r2l,
-    scale: r2m,
-    stack: r2n,
-    bin: r2o,
+    axis: r2k,
+    scale: r2l,
+    stack: r2m,
+    bin: r2n,
     timeUnit: rk,
-    sort: r2r,
-    legend: r2s,
+    sort: r2q,
+    legend: r2r,
     title: r3,
     format: r3,
     highlight: rm,
@@ -2522,8 +2517,8 @@ const r53: Rule = {
   r: ['field'],
   x: 1,
 };
-const r54: Rule = { t: 64, p: { format: r3 }, x: 1 };
-const r55: Rule = {
+const r53: Rule = { t: 64, p: { format: r3 }, x: 1 };
+const r54: Rule = {
   t: 64,
   p: {
     type: { c: 'race' },
@@ -2533,12 +2528,12 @@ const r55: Rule = {
         { e: ['bar', 'line', 'table'] },
         {
           o: [
-            { t: 64, p: { type: r39, cornerRadius: r1 }, r: ['type'], x: 1 },
-            { t: 64, p: { type: r35, window: { e: ['reveal', 'all'] } }, r: ['type'], x: 1 },
+            { t: 64, p: { type: r38, cornerRadius: r1 }, r: ['type'], x: 1 },
+            { t: 64, p: { type: r34, window: { e: ['reveal', 'all'] } }, r: ['type'], x: 1 },
             {
               t: 64,
               p: {
-                type: r4j,
+                type: r4i,
                 columns: { t: 32, i: { e: ['rank', 'change', 'name', 'bar', 'value', 'share'] } },
               },
               r: ['type'],
@@ -2556,15 +2551,15 @@ const r55: Rule = {
           p: {
             type: { e: ['temporal', 'ordinal', 'quantitative'] },
             field: r3,
-            interval: r2k,
+            interval: r2j,
             aggregate: rn,
-            axis: r2l,
-            scale: r2m,
-            stack: r2n,
-            bin: r2o,
+            axis: r2k,
+            scale: r2l,
+            stack: r2m,
+            bin: r2n,
             timeUnit: rk,
-            sort: r2r,
-            legend: r2s,
+            sort: r2q,
+            legend: r2r,
             title: r3,
             format: r3,
             highlight: rm,
@@ -2572,21 +2567,21 @@ const r55: Rule = {
           r: ['field'],
           x: 1,
         },
-        key: r53,
+        key: r52,
         value: {
           t: 64,
           p: {
             type: { c: 'quantitative' },
             field: r3,
-            interval: r2k,
+            interval: r2j,
             aggregate: rn,
-            axis: r2l,
-            scale: r2m,
-            stack: r2n,
-            bin: r2o,
+            axis: r2k,
+            scale: r2l,
+            stack: r2m,
+            bin: r2n,
             timeUnit: rk,
-            sort: r2r,
-            legend: r2s,
+            sort: r2q,
+            legend: r2r,
             title: r3,
             format: r3,
             highlight: rm,
@@ -2594,21 +2589,21 @@ const r55: Rule = {
           r: ['field'],
           x: 1,
         },
-        color: { o: [r53, r2i] },
+        color: { o: [r52, r2h] },
         label: {
           t: 64,
           p: {
             type: { c: 'nominal' },
             field: r3,
-            interval: r2k,
+            interval: r2j,
             aggregate: rn,
-            axis: r2l,
-            scale: r2m,
-            stack: r2n,
-            bin: r2o,
+            axis: r2k,
+            scale: r2l,
+            stack: r2m,
+            bin: r2n,
             timeUnit: rk,
-            sort: r2r,
-            legend: r2s,
+            sort: r2q,
+            legend: r2r,
             title: r3,
             format: r3,
             highlight: rm,
@@ -2630,12 +2625,12 @@ const r55: Rule = {
         rescale: {
           o: [{ c: 'frame' }, { c: 'fixed' }, { t: 64, p: { min: r1 }, r: ['min'], x: 1 }],
         },
-        gaps: r25,
+        gaps: r24,
         holdEnd: r1,
         loop: r9,
-        autoplay: r26,
+        autoplay: r25,
         controls: r9,
-        period: { o: [r1q, r54] },
+        period: { o: [r1q, r53] },
         summary: { e: ['sum', false] },
       },
       x: 1,
@@ -2645,12 +2640,12 @@ const r55: Rule = {
       p: {
         duration: r1,
         step: r1,
-        gaps: r25,
+        gaps: r24,
         holdEnd: r1,
         loop: r9,
-        autoplay: r26,
+        autoplay: r25,
         controls: r9,
-        period: r27,
+        period: r26,
       },
       x: 1,
     },
@@ -2661,25 +2656,25 @@ const r55: Rule = {
     watermark: r9,
     width: r1,
     height: r1,
-    labels: r54,
-    animation: r20,
+    labels: r53,
+    animation: r1z,
   },
   r: ['type', 'data', 'mark', 'encoding'],
   x: 1,
 };
-const r56: Rule = { t: 8, lo: 0, hi: 9007199254740991 };
-const r57: Rule = { t: 16, re: /\S/u };
-const r58: Rule = { t: 30 };
-const r59: Rule = {
+const r55: Rule = { t: 8, lo: 0, hi: 9007199254740991 };
+const r56: Rule = { t: 16, re: /\S/u };
+const r57: Rule = { t: 30 };
+const r58: Rule = {
   o: [
-    { t: 64, p: { field: r57, equal: r58 }, r: ['field', 'equal'], x: 1 },
-    { t: 64, p: { field: r57, oneOf: { t: 32, i: r58, n: 1 } }, r: ['field', 'oneOf'], x: 1 },
+    { t: 64, p: { field: r56, equal: r57 }, r: ['field', 'equal'], x: 1 },
+    { t: 64, p: { field: r56, oneOf: { t: 32, i: r57, n: 1 } }, r: ['field', 'oneOf'], x: 1 },
   ],
 };
-const r5a: Rule = {
+const r59: Rule = {
   t: 64,
   p: {
-    transform: { t: 32, i: { t: 64, p: { filter: r59 }, r: ['filter'], x: 1 }, n: 1, m: 1 },
+    transform: { t: 32, i: { t: 64, p: { filter: r58 }, r: ['filter'], x: 1 }, n: 1, m: 1 },
     encoding: {
       t: 64,
       p: {
@@ -2705,32 +2700,32 @@ const r5a: Rule = {
       },
       x: 1,
     },
-    annotations: { t: 32, i: { t: 64, p: { ref: r57, visible: r9 }, r: ['ref'], x: 1 } },
+    annotations: { t: 32, i: { t: 64, p: { ref: r56, visible: r9 }, r: ['ref'], x: 1 } },
   },
   x: 1,
 };
-const r5b: Rule = { t: 32, i: () => r5d, n: 1 };
-const r5c: Rule = { t: 64, p: { and: r5b }, r: ['and'], x: 1 };
-const r5d: Rule = {
+const r5a: Rule = { t: 32, i: () => r5c, n: 1 };
+const r5b: Rule = { t: 64, p: { and: r5a }, r: ['and'], x: 1 };
+const r5c: Rule = {
   o: [
-    r59,
-    { t: 64, p: { field: r57, lt: r1 }, r: ['field', 'lt'], x: 1 },
-    { t: 64, p: { field: r57, lte: r1 }, r: ['field', 'lte'], x: 1 },
-    { t: 64, p: { field: r57, gt: r1 }, r: ['field', 'gt'], x: 1 },
-    { t: 64, p: { field: r57, gte: r1 }, r: ['field', 'gte'], x: 1 },
-    { t: 64, p: { field: r57, range: rh }, r: ['field', 'range'], x: 1 },
-    { t: 64, p: { field: r57, valid: r9 }, r: ['field', 'valid'], x: 1 },
-    r5c,
+    r58,
+    { t: 64, p: { field: r56, lt: r1 }, r: ['field', 'lt'], x: 1 },
+    { t: 64, p: { field: r56, lte: r1 }, r: ['field', 'lte'], x: 1 },
+    { t: 64, p: { field: r56, gt: r1 }, r: ['field', 'gt'], x: 1 },
+    { t: 64, p: { field: r56, gte: r1 }, r: ['field', 'gte'], x: 1 },
+    { t: 64, p: { field: r56, range: rh }, r: ['field', 'range'], x: 1 },
+    { t: 64, p: { field: r56, valid: r9 }, r: ['field', 'valid'], x: 1 },
+    r5b,
   ],
 };
-const r5e: Rule = {
+const r5d: Rule = {
   t: 64,
   p: {
     version: { c: 1 },
     start: { e: ['manual', 'visible'] },
     intro: {
       t: 64,
-      p: { style: { e: ['none', 'fade', 'draw'] }, durationMs: r56, spec: r5a },
+      p: { style: { e: ['none', 'fade', 'draw'] }, durationMs: r55, spec: r59 },
       r: ['style', 'durationMs'],
       x: 1,
       f: { p: { style: { c: 'none' } } },
@@ -2743,7 +2738,7 @@ const r5e: Rule = {
           {
             t: 64,
             p: {
-              id: r57,
+              id: r56,
               fill: r3,
               stroke: r3,
               opacity: r1,
@@ -2752,7 +2747,7 @@ const r5e: Rule = {
               type: rz,
               x: r10,
               y: r10,
-              text: r57,
+              text: r56,
               priority: r1,
               subtitle: r3,
               subtitleFontSize: r1,
@@ -2773,7 +2768,7 @@ const r5e: Rule = {
           {
             t: 64,
             p: {
-              id: r57,
+              id: r56,
               fill: r3,
               stroke: r3,
               opacity: r1,
@@ -2799,7 +2794,7 @@ const r5e: Rule = {
           {
             t: 64,
             p: {
-              id: r57,
+              id: r56,
               fill: r3,
               stroke: r3,
               opacity: r1,
@@ -2825,10 +2820,10 @@ const r5e: Rule = {
           {
             t: 64,
             p: {
-              id: r57,
-              point: r5d,
+              id: r56,
+              point: r5c,
               type: rz,
-              text: r57,
+              text: r56,
               priority: r1,
               subtitle: r3,
               subtitleFontSize: r1,
@@ -2860,11 +2855,11 @@ const r5e: Rule = {
         t: 64,
         p: {
           id: { t: 16, re: /\S/u, no: { c: 'intro' } },
-          name: r57,
-          atMs: r56,
-          durationMs: r56,
+          name: r56,
+          atMs: r55,
+          durationMs: r55,
           ease: { e: ['smooth', 'gentle'] },
-          spec: r5a,
+          spec: r59,
         },
         r: ['id', 'atMs', 'durationMs', 'spec'],
         x: 1,
@@ -2880,14 +2875,14 @@ const r5e: Rule = {
 };
 
 export {
-  r4c as chart,
-  r4h as layer,
-  r4l as table,
-  r4q as graph,
-  r4v as sankey,
-  r4w as tileMap,
-  r51 as map,
-  r52 as barList,
-  r55 as race,
-  r5e as sequence,
+  r4b as chart,
+  r4g as layer,
+  r4k as table,
+  r4p as graph,
+  r4u as sankey,
+  r4v as tileMap,
+  r50 as map,
+  r51 as barList,
+  r54 as race,
+  r5d as sequence,
 };

@@ -47,6 +47,7 @@ import { applySpecSize } from '../compile/prepare';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
+import { checkMap } from '../compiler/authored';
 import { assertKindType, compileKind } from '../compiler/kind';
 import { normalizeGeoMapSpec } from '../compiler/normalize';
 import { validateGeoMapSpec } from '../compiler/validation/geo-map';
@@ -403,6 +404,7 @@ function windingRepairWarning(rewound: Array<string | number>): CompileWarning {
 }
 
 export const GEO_MAP_KIND = {
+  check: checkMap,
   type: 'map',
   validate: validateGeoMapSpec,
   normalize: normalizeGeoMapSpec,

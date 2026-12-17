@@ -9593,16 +9593,8 @@
           "description": "Spring mode. Cannot be combined with duration or ease in this phase."
         },
         "stagger": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "$ref": "#/definitions/AnimationStagger"
-            }
-          ],
-          "description": "Stagger the reveal. Default: true. Graphs order their reveal by layout, so only on/off applies.",
-          "deprecated": "The object form (`{ delay, order }`) is ignored: any value\nother than `false` staggers. Use `true` or `false`."
+          "type": "boolean",
+          "description": "Stagger the reveal. Default: true. Graphs order their reveal by layout, so only on/off applies."
         },
         "trigger": {
           "type": "string",

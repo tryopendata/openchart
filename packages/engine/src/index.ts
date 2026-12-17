@@ -250,6 +250,8 @@ export type { GeoReaderIndex, GeoReaderRecord } from './geo/reader-index';
 export { buildGeoReaderIndex, queryGeoReaderRecords } from './geo/reader-index';
 export type { SpecRepair } from './migration/v8';
 export { migrateSpecV8 } from './migration/v8';
+export type { MigrationOptions, MigrationResult } from './migration/v9';
+export { migrateSpecV9 } from './migration/v9';
 export { sequenceCapability } from './sequence/capability';
 export { prepareSequence } from './sequence/prepare';
 export type {

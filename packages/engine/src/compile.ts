@@ -30,6 +30,7 @@ import { compileLayer as compileLayerImpl } from './compile/layer';
 import { applySpecSize } from './compile/prepare';
 import { emitSpecWarnings, expandSpecSugar } from './compile/spec-sugar';
 import { compileTimeChart } from './compile-chart-time';
+import { checkTable } from './compiler/authored';
 import { assertChartFamily } from './compiler/chart-kind';
 import { compileKind } from './compiler/kind';
 import { assertMarkOptions } from './compiler/mark-options';
@@ -123,6 +124,7 @@ export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLay
 // ---------------------------------------------------------------------------
 
 export const TABLE_KIND = {
+  check: checkTable,
   type: 'table',
   validate: validateTableSpec,
   normalize: normalizeTableSpec,

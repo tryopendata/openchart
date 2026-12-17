@@ -31,12 +31,15 @@ const defects = [
 ];
 
 for (const [path, patch] of defects) {
-  test(`v9 grammar discrepancy at ${path}`, () => {
+  test(`strict validation catches the v9 grammar discrepancy at ${path}`, () => {
     const spec = { ...basicBar, ...patch };
     assert.equal(matchesSchema(spec), false);
-    // Control for the strict grammar migration. v9 silently accepted each input.
-    assert.deepEqual(validateSpec(spec).errors, []);
-    assert.equal(compileChart(spec, { width: 680, height: 400 }).chrome.title.text, basicBar.chrome.title);
+    const errors = validateSpec(spec).errors;
+    assert.deepEqual(errors.map(problem => [problem.path, problem.code]), [
+      [path, path === '/theme/colors/text' ? 'INVALID_TYPE' : 'INVALID_VALUE'],
+    ]);
+    assert.throws(() => compileChart(spec, { width: 680, height: 400 }), error =>
+      error instanceof Error && error.message.includes(path));
   });
 }
 

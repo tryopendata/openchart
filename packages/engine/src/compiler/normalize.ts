@@ -599,16 +599,6 @@ export function normalizeGraphSpec(spec: GraphSpec, warnings: string[]): Normali
     seedNode = undefined;
   }
 
-  // The object form of graph enter.stagger is deprecated: graphs order their
-  // reveal by layout, so delay/order have nothing to act on. It still staggers.
-  const enter =
-    spec.animation && typeof spec.animation === 'object' ? spec.animation.enter : undefined;
-  if (enter && typeof enter === 'object' && enter.stagger && typeof enter.stagger === 'object') {
-    warnings.push(
-      'Graph animation.enter.stagger only takes true or false; the object form is ignored (graphs order their reveal by layout).',
-    );
-  }
-
   return {
     type: 'graph',
     nodes: spec.nodes,

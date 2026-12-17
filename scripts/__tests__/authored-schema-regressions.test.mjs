@@ -316,7 +316,7 @@ for (const [name, spec] of [
   });
 }
 
-test('string channels crash the compiler, so no schema treats them as shorthand', () => {
+test('string channels receive an authored pointer before shorthand expansion', () => {
   const standalone = { mark: 'bar', data: rows, encoding: { x: 'region', y: sales } };
   const leaf = {
     data: rows,
@@ -325,7 +325,8 @@ test('string channels crash the compiler, so no schema treats them as shorthand'
   };
   const shared = { data: rows, encoding: { x: 'region', y: sales }, layer: [{ mark: 'bar' }] };
   for (const spec of [standalone, leaf, shared]) {
-    assert.throws(() => compile(spec), TypeError);
+    const path = spec === leaf ? '/layer/0/encoding/x' : '/encoding/x';
+    assert.throws(() => compile(spec), error => !(error instanceof TypeError) && error.message.includes(path));
     assert.equal(viz(spec), false);
   }
   assert.equal(charts(standalone), false);
@@ -354,9 +355,12 @@ test('open dictionaries and data rows stay open inside layers and wrappers', () 
   assert.equal(viz(spec), true);
 });
 
-test('graph animations keep the deprecated stagger object', () => {
+test('graph animations reject the obsolete stagger object and keep boolean toggles', () => {
   const { spec } = inputs.find(({ id }) => id === 'flow/graph-basic');
   const staggered = { ...spec, animation: { enter: { stagger: { delay: 20, order: 'index' } } } };
-  assert.equal(viz(staggered), true);
+  assert.equal(viz(staggered), false);
+  for (const stagger of [true, false]) {
+    assert.equal(viz({ ...spec, animation: { enter: { stagger } } }), true);
+  }
   assert.equal(viz({ ...spec, animation: { enter: { stagger: 'later' } } }), false);
 });

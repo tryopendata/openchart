@@ -6,3 +6,6 @@ export interface AuthoredReport {
   errors: ValidationError[];
   unknownPaths: string[];
 }
+
+/** Structural checker for one authored family, before normalization or expansion. */
+export type AuthoredCheck = (input: unknown) => AuthoredReport;

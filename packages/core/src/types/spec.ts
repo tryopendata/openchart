@@ -2689,11 +2689,8 @@ export interface GraphEnterPhaseConfig extends GraphPhaseConfig {
   /**
    * Stagger the reveal. Default: true. Graphs order their reveal by layout, so
    * only on/off applies.
-   *
-   * @deprecated The object form (`{ delay, order }`) is ignored: any value
-   * other than `false` staggers. Use `true` or `false`.
    */
-  stagger?: boolean | AnimationStagger;
+  stagger?: boolean;
   /**
    * When the entrance starts. Default: 'visible'.
    * - `visible`: wait until the graph is on screen, then play.

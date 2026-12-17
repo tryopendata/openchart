@@ -1,41 +1,22 @@
 /** Layer spec validation, with errors re-rooted from merged leaves to the authored parent. */
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
-import { validateChartSpec } from './chart';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
+import { inheritLayer, validateLayerLeaf } from './layer-scope';
 
-// ---------------------------------------------------------------------------
-// Layer validation
-// ---------------------------------------------------------------------------
-
-/**
- * Re-root an error from a merged layer leaf. Values the leaf inherits (shared
- * data, or an encoding channel it does not override) point at the parent that
- * authored them; everything else points into the leaf.
- */
-function rootLeafPath(
-  path: string,
-  parentPrefix: string,
-  leafPrefix: string,
-  leaf: Record<string, unknown>,
-  inheritsData: boolean,
-): string {
-  const [, first, second] = path.split('/');
-  const leafEncoding = leaf.encoding as Record<string, unknown> | undefined;
-  const inherited =
-    (first === 'data' && inheritsData) ||
-    (first === 'encoding' &&
-      second !== undefined &&
-      !Object.hasOwn(leafEncoding ?? {}, second.replace(/~1/g, '/').replace(/~0/g, '~')));
-  return `${inherited ? parentPrefix : leafPrefix}${path}`;
+/** Validate the authored layer hierarchy and inherited inputs before flattening. */
+export function validateLayerSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  validateLayer(spec, errors, '');
 }
 
-export function validateLayerSpec(
+function validateLayer(
   spec: Record<string, unknown>,
   errors: ValidationError[],
-  prefix = '',
+  prefix: string,
+  parent?: ReturnType<typeof inheritLayer>,
 ): void {
+  const scope = inheritLayer(parent, spec, prefix);
   validateSpecDimensions(spec, errors, prefix);
   validateFrame(spec, errors, prefix);
   const layer = spec.layer as unknown[];
@@ -88,7 +69,7 @@ export function validateLayerSpec(
     }
 
     if (isNestedLayer) {
-      validateLayerSpec(childObj, errors, `${prefix}${jsonPointer('layer', i)}`);
+      validateLayer(childObj, errors, prefix + jsonPointer('layer', i), scope);
     } else if (isChildChart) {
       // Validate mark type
       const mark = childObj.mark;
@@ -109,37 +90,7 @@ export function validateLayerSpec(
         continue;
       }
 
-      // Child layers can inherit data and encoding from parent, so only validate
-      // if the child has its own data (or the parent provides shared data).
-      const hasOwnData = Array.isArray(childObj.data) && (childObj.data as unknown[]).length > 0;
-      const parentHasData = Array.isArray(spec.data) && (spec.data as unknown[]).length > 0;
-      const leafPrefix = `${prefix}${jsonPointer('layer', i)}`;
-
-      if (hasOwnData || parentHasData) {
-        // Build a merged spec for validation purposes
-        const mergedForValidation = { ...childObj };
-        if (!hasOwnData && parentHasData) {
-          mergedForValidation.data = spec.data;
-        }
-        // Merge encoding: parent fields are inherited unless child overrides
-        if (spec.encoding && typeof spec.encoding === 'object') {
-          mergedForValidation.encoding = {
-            ...(spec.encoding as Record<string, unknown>),
-            ...((childObj.encoding as Record<string, unknown>) ?? {}),
-          };
-        }
-        if (mergedForValidation.data && mergedForValidation.encoding) {
-          const leafErrors: ValidationError[] = [];
-          validateChartSpec(mergedForValidation, leafErrors, { inLayer: true });
-          for (const error of leafErrors)
-            errors.push({
-              ...error,
-              path: rootLeafPath(error.path, prefix, leafPrefix, childObj, !hasOwnData),
-            });
-          continue;
-        }
-      }
-      validateSpecDimensions(childObj, errors, leafPrefix);
+      validateLayerLeaf(scope, childObj, prefix + jsonPointer('layer', i), errors);
     }
   }
 }

@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { checkSankey } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Sankey diagram compilation pipeline.
@@ -230,6 +231,7 @@ function rewriteRowsForOther(
 // ---------------------------------------------------------------------------
 
 export const SANKEY_KIND = {
+  check: checkSankey,
   type: 'sankey',
   validate: validateSankeySpec,
   normalize: normalizeSankeySpec,

@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { checkGraph } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Graph compilation pipeline.
@@ -301,6 +302,7 @@ export function buildEdgeTooltip(edge: CompiledGraphEdge, locale?: string): Tool
 // ---------------------------------------------------------------------------
 
 export const GRAPH_KIND = {
+  check: checkGraph,
   type: 'graph',
   validate: validateGraphSpec,
   normalize: normalizeGraphSpec,

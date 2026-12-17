@@ -470,7 +470,10 @@ const COUNT_GROUP_CHANNELS = [
  * bin/timeUnit expansion so binned fields participate in the groupby, and the
  * transform is appended after user transforms so it counts filtered rows.
  */
-function expandCountAggregate(spec: Record<string, unknown>): Record<string, unknown> {
+function expandCountAggregate(
+  spec: Record<string, unknown>,
+  inherited?: Record<string, unknown>,
+): Record<string, unknown> {
   const encoding = spec.encoding as Record<string, unknown> | undefined;
   if (!encoding || typeof encoding !== 'object') return spec;
 
@@ -485,7 +488,10 @@ function expandCountAggregate(spec: Record<string, unknown>): Record<string, unk
     const groupby: string[] = [];
     for (const other of COUNT_GROUP_CHANNELS) {
       if (other === channel) continue;
-      const otherCh = updated[other] as Record<string, unknown> | undefined;
+      // Grouping happens before flattening. Keep the channel on the layer that
+      // authored it so later validation can still locate the original field.
+      const source = Object.hasOwn(updated, other) ? updated : inherited;
+      const otherCh = source?.[other] as Record<string, unknown> | undefined;
       if (otherCh && typeof otherCh === 'object' && typeof otherCh.field === 'string') {
         if (!groupby.includes(otherCh.field)) groupby.push(otherCh.field);
       }
@@ -837,6 +843,7 @@ function expandChartSugar(
   spec: Record<string, unknown>,
   warnings: string[],
   inheritedData?: DataRow[],
+  inheritedEncoding?: Record<string, unknown>,
 ): Record<string, unknown> {
   warnOnPlaybackWithoutTime(spec, warnings);
   let out = unwrapDataValues(spec);
@@ -853,7 +860,7 @@ function expandChartSugar(
   out = expandDensityMark(out);
   out = expandEncodingSugar(out, inheritedData);
   out = resolveSortSugar(out, inheritedData);
-  out = expandCountAggregate(out);
+  out = expandCountAggregate(out, inheritedEncoding);
   out = applyHistogramNormalize(out);
   return out;
 }
@@ -901,7 +908,7 @@ function expandLayerSugar(
         const encoding = { ...mergedEncoding, ...(childObj.encoding as object | undefined) };
         return expandChartSugar({ ...childObj, encoding }, warnings, layerData);
       }
-      return expandChartSugar(childObj, warnings, layerData);
+      return expandChartSugar(childObj, warnings, layerData, mergedEncoding);
     }
     return child;
   });

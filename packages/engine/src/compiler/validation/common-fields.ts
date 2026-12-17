@@ -149,8 +149,7 @@ function validateEase(ease: unknown, path: readonly string[], errors: Validation
 /**
  * Validate a graph's `animation` (GraphAnimationSpec). enter/update/exit take
  * the chart phase timing rules; enter also takes `trigger` and an on/off
- * `stagger`. The deprecated object form of `stagger` is not an error: it is
- * ignored, and normalize warns about it. camera/hover take duration and ease
+ * `stagger`. Camera and hover take duration and ease
  * (camera's duration may also be 'auto').
  */
 export function validateGraphAnimation(
@@ -177,16 +176,13 @@ export function validateGraphAnimation(
     validatePhaseTiming(settings, ['animation', phase], errors);
     if (phase !== 'enter') continue;
     const stagger = settings.stagger;
-    if (
-      stagger !== undefined &&
-      typeof stagger !== 'boolean' &&
-      (!stagger || typeof stagger !== 'object' || Array.isArray(stagger))
-    ) {
+    if (stagger !== undefined && typeof stagger !== 'boolean') {
       errors.push({
-        code: 'INVALID_VALUE',
-        suggestion: 'graphs order their reveal by layout; use stagger: true or false',
+        code: 'INVALID_TYPE',
+        suggestion:
+          'Graphs reveal nodes in layout order. Use stagger: true or false, or run migrateSpecV9.',
         path: '/animation/enter/stagger',
-        message: `Graph animation.enter.stagger must be true or false, got ${JSON.stringify(stagger)}.`,
+        message: 'Graph animation.enter.stagger must be true or false.',
       });
     }
     const trigger = settings.trigger;

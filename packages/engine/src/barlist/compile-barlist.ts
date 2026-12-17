@@ -1,4 +1,5 @@
 import { resolveCompileTheme } from '../compile/chart';
+import { checkBarList } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
  * BarList compilation pipeline.
@@ -64,6 +65,7 @@ const BARLIST_COLORS = ['#06b6d4', '#34d399', '#fbbf24', '#f472b6', '#a78bfa'];
 // ---------------------------------------------------------------------------
 
 export const BARLIST_KIND = {
+  check: checkBarList,
   type: 'barlist',
   validate: validateBarListSpec,
   normalize: normalizeBarListSpec,
