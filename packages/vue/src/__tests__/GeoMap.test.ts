@@ -285,7 +285,7 @@ it.each([
   ).instance;
   const cameraTransform = () =>
     view.element.querySelector('.oc-map-camera')?.getAttribute('transform');
-  const texas = () => view.element.querySelector<SVGElement>('[data-feature-id="48"]')!;
+  const texas = () => view.get<SVGElement>('[data-feature-id="48"]').element;
   const zoomed = { cx: 280, cy: 103.75, k: 2 };
   instance.setCamera(zoomed);
   texas().focus();

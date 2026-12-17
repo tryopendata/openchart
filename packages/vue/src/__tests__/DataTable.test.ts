@@ -151,7 +151,7 @@ it.each([
     view.unmount();
     vi.useRealTimers();
   });
-  const searchInput = () => view.element.querySelector<HTMLInputElement>('.oc-table-search input')!;
+  const searchInput = () => view.get<HTMLInputElement>('.oc-table-search input').element;
   const names = () =>
     [...view.element.querySelectorAll('tbody tr')].map(
       (row) => row.querySelector('td')?.textContent,
@@ -186,9 +186,9 @@ it('leaves the rendered table alone for an equal theme and repaints it for a cha
   });
   try {
     await flushPromises();
-    const wrapper = () => view.element.querySelector<HTMLElement>('.oc-table-wrapper');
+    const wrapper = () => view.get<HTMLElement>('.oc-table-wrapper').element;
     const before = wrapper();
-    expect(before?.style.background).toBe('#ffffff');
+    expect(before.style.background).toBe('#ffffff');
 
     await view.setProps({ theme: { colors: { background: '#ffffff' } } });
     await flushPromises();
@@ -196,7 +196,7 @@ it('leaves the rendered table alone for an equal theme and repaints it for a cha
 
     await view.setProps({ theme: { colors: { background: '#fafafa' } } });
     await flushPromises();
-    expect(wrapper()?.style.background).toBe('#fafafa');
+    expect(wrapper().style.background).toBe('#fafafa');
     expect(view.text()).toContain('People Table');
   } finally {
     view.unmount();

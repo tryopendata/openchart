@@ -18,7 +18,7 @@ async function renderChart(options: vanilla.MountOptions) {
   return {
     container: view.element,
     /** The live chart behind the component's exposed handle. */
-    chart: () => view.vm.instance!,
+    chart: () => (view.vm as unknown as { instance: vanilla.ChartInstance }).instance,
     async setInteraction(interaction: vanilla.InteractionMode) {
       await view.setProps({ interaction });
     },
@@ -108,9 +108,13 @@ describe('Chart interaction props', () => {
     const input = document.createElement('input');
     view.element.append(input);
     input.focus();
-    view.vm.select({ type: 'chrome', key: 'title' }, { focus: false });
+    const handle = view.vm as unknown as Pick<
+      vanilla.ChartInstance,
+      'select' | 'getSelectedElement'
+    >;
+    handle.select({ type: 'chrome', key: 'title' }, { focus: false });
     expect(document.activeElement).toBe(input);
-    expect(view.vm.getSelectedElement()).toEqual({
+    expect(handle.getSelectedElement()).toEqual({
       type: 'chrome',
       key: 'title',
       path: '/chrome/title',
@@ -118,7 +122,7 @@ describe('Chart interaction props', () => {
     expect(view.element.querySelector('.oc-title')?.getAttribute('data-selected')).toBe('true');
     expect(view.element.querySelector('.oc-selection-overlay rect')).not.toBeNull();
     expect(selections).toEqual([{ type: 'chrome', key: 'title', path: '/chrome/title' }]);
-    view.vm.select({ type: 'chrome', key: 'title' });
+    handle.select({ type: 'chrome', key: 'title' });
     expect(document.activeElement).toBe(view.element.querySelector('svg'));
   });
 

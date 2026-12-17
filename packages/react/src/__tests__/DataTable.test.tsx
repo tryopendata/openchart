@@ -142,7 +142,9 @@ it.each([
   'provider',
 ] as const)('restyles from %s dark mode in place, keeping a pending search and its focus', (source) => {
   vi.useFakeTimers();
-  onTestFinished(() => vi.useRealTimers());
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const searches: string[] = [];
   const spec: TableSpec = { ...tableSpec, search: true };
   const component = (mode: 'off' | 'force') => {
