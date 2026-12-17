@@ -19,7 +19,11 @@ import type {
   Rect,
   ResolvedLabel,
 } from '@opendata-ai/openchart-core';
-import { estimateTextWidth, resolveCollisions } from '@opendata-ai/openchart-core';
+import {
+  detectCollision,
+  EXTENDED_OFFSET_STRATEGIES,
+  estimateTextWidth,
+} from '@opendata-ai/openchart-core';
 import { filterByDensity } from '../_shared/density-filter';
 
 // ---------------------------------------------------------------------------
@@ -149,7 +153,7 @@ export function computePieLabels(
       height: textHeight,
       priority: 'data',
       // Index into the ORIGINAL marks array, not `targetMarks`. Density
-      // filtering drops slices and resolveCollisions re-sorts by priority, so
+      // filtering drops slices before collision resolution, so
       // the returned labels line up with neither. Callers assign by this index
       // instead of zipping positionally.
       index: marks.indexOf(mark),
@@ -180,51 +184,65 @@ export function computePieLabels(
       index: c.index,
     }));
   } else {
-    // Run collision detection
-    const boxes = candidates.map((candidate) => {
-      const boxLeft =
-        candidate.style.textAnchor === 'end'
-          ? candidate.anchorX - candidate.width
-          : candidate.anchorX;
-      return { ...candidate, anchorX: boxLeft };
-    });
-    // Placed first, these bands keep a nudged line inside the plot. A box sits
-    // a half line below its drawn line, so each band edge moves down by that.
-    const half = LABEL_FONT_SIZE * 0.6;
-    const bandHeight = 4 * half; // Covers the 1.2-line vertical collision offset.
-    const edge = (y: number) => ({
-      ...boxes[0],
-      anchorX: chartArea.x - chartArea.width,
-      anchorY: y,
-      width: 3 * chartArea.width,
-      height: bandHeight,
-    });
-    resolved = resolveCollisions([
-      edge(chartArea.y + half - bandHeight - 1e-6),
-      edge(chartArea.y + chartArea.height + half + 1e-6),
-      ...boxes,
-    ]).slice(2);
-    // Same priority throughout, so the results keep the boxes' order.
-    resolved.forEach((label, i) => {
-      if (label.style.textAnchor === 'end') label.x += boxes[i].width;
+    // Greedy placement in slice order. A nudge moves a line only outward on its
+    // own side: a left line nudged right could cross the center. The line stays
+    // inside the plot, and a nudge that brings its leader end inside the leader
+    // circle slides it back out along that circle, clear of the slices.
+    const placed: Rect[] = [];
+    resolved = candidates.map((c) => {
+      const side = c.style.textAnchor === 'end' ? -1 : 1;
+      const radius = marks[c.index!].outerRadius + LEADER_LINE_OFFSET;
+      const { text, style, index } = c;
+      const label = { text, x: c.anchorX, y: c.anchorY, style, visible: false, index };
+      for (const { dx, dy } of EXTENDED_OFFSET_STRATEGIES) {
+        const y = c.anchorY + dy * c.height;
+        const reach = Math.sqrt(Math.max(0, radius ** 2 - (y + c.height / 2 - centerY) ** 2));
+        let x = c.anchorX + dx * c.width;
+        if (side * (x - centerX) < reach - 1e-9) x = centerX + side * reach;
+        const box = { ...c, x: side < 0 ? x - c.width : x, y: y - c.height / 2 };
+        if (
+          dx * side >= 0 &&
+          box.y >= chartArea.y - 1e-6 &&
+          box.y + c.height <= chartArea.y + chartArea.height + 1e-6 &&
+          !placed.some((other) => detectCollision(box, other))
+        ) {
+          placed.push(box);
+          return { ...label, x, y, visible: true };
+        }
+      }
+      return label;
     });
   }
 
-  // Add connector lines from centroid to label. Resolve the mark through the
-  // carried index: after collision sorting, resolved[i] is not targetMarks[i],
-  // so zipping positionally drew connectors to the wrong slice.
-  for (let i = 0; i < resolved.length; i++) {
-    const label = resolved[i];
-    const mark = label.index !== undefined ? marks[label.index] : undefined;
-    if (!mark) continue;
+  for (const label of resolved) {
+    if (!label.visible) continue;
+    const { centroid: to, outerRadius: r, startAngle, endAngle } = marks[label.index!];
+    const from = { x: label.x, y: label.y };
+    label.connector = { from, to, stroke: _textFill, style: 'straight', arrow: false };
 
-    if (label.visible) {
-      label.connector = {
-        from: { x: label.x, y: label.y },
-        to: { x: mark.centroid.x, y: mark.centroid.y },
-        stroke: _textFill,
-        style: 'straight',
-        arrow: false,
+    // Viewed from the centroid, the two ends of the outer arc bound the
+    // directions in which a straight leader can leave through its own slice.
+    const mid = (startAngle + endAngle) / 2;
+    const u = Math.sin(mid);
+    const v = -Math.cos(mid);
+    const half = (endAngle - startAngle) / 2;
+    const depth = r - Math.hypot(to.x - centerX, to.y - centerY);
+    const x = from.x - to.x;
+    const y = from.y - to.y;
+    if (
+      Math.abs(x * v - y * u) * (depth + r * (Math.cos(half) - 1)) >
+      (x * u + y * v) * r * Math.sin(half)
+    ) {
+      // Route a displaced leader through the middle of the rim. The quadratic
+      // reaches it at t = distance / (distance + depth), in proportion to the
+      // distances from the label to the rim and from there to the centroid.
+      const dx = x - depth * u;
+      const dy = y - depth * v;
+      const distance = Math.hypot(dx, dy);
+      label.connector.style = 'curve';
+      label.connector.control = {
+        x: to.x + (depth + distance / 2) * u - (depth * dx) / (2 * distance),
+        y: to.y + (depth + distance / 2) * v - (depth * dy) / (2 * distance),
       };
     }
   }
