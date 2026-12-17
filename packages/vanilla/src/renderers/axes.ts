@@ -4,7 +4,8 @@ import { createRenderContext, type RenderContext } from '../render-context';
  */
 
 import type { AxisLayout, ChartLayout } from '@opendata-ai/openchart-core';
-import { axisTitleOffset, estimateTextWidth, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core';
+import { axisTitleOffset, estimateTextWidth } from '@opendata-ai/openchart-core';
+import { TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { serializeKeyValue } from '@opendata-ai/openchart-engine';
 import { applyAxisTickLabel } from './axis-label-geometry';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
@@ -58,7 +59,7 @@ function renderAxis(
       y1: axis.start.y,
       x2: axis.end.x,
       y2: axis.end.y,
-      stroke: layout.theme.colors.axis,
+      stroke: layout.theme.colors.hairline,
       'stroke-width': 1,
     });
     g.appendChild(line);

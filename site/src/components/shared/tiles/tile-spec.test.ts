@@ -6,7 +6,7 @@
 import type { VizSpec } from "@opendata-ai/openchart-core";
 import { validateSpec } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
-import { getDemo } from "../../../demos/registry";
+import { allDemos, getDemo } from "../../../demos/registry";
 import { TILE_TABLE, tileSpec } from "./tile-spec";
 
 type Json = Record<string, unknown>;
@@ -28,6 +28,20 @@ const SPECIMENS = [
 ];
 
 describe("a tile's spec", () => {
+  it("keeps both thumbnail variants valid for every published demo", () => {
+    const problems = allDemos().flatMap(({ id, spec }) =>
+      [false, true].flatMap((keepKey) =>
+        validateSpec(tileSpec(spec, { keepKey })).errors.map(({ path, message }) => ({
+          id,
+          keepKey,
+          path,
+          message,
+        })),
+      ),
+    );
+    expect(problems).toEqual([]);
+  });
+
   it.each(SPECIMENS)("for %s still validates", (id) => {
     expect(validateSpec(tileSpec(getDemo(id).spec)).errors).toEqual([]);
   });

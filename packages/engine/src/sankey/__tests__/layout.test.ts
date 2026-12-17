@@ -58,6 +58,8 @@ describe('computeSankeyLayout', () => {
       6,
     );
 
+    expect(nodes.map((node) => node.id)).toEqual(['A', 'B', 'C']);
+    expect(nodes).toHaveLength(3);
     for (const node of nodes) {
       const computedWidth = (node.x1 ?? 0) - (node.x0 ?? 0);
       expect(computedWidth).toBeCloseTo(nodeWidth, 0);
@@ -81,11 +83,10 @@ describe('computeSankeyLayout', () => {
 
     const col1 = leftNodes.filter((n) => n.depth === 1).sort((a, b) => (a.y0 ?? 0) - (b.y0 ?? 0));
 
-    if (col1.length >= 2) {
-      for (let i = 0; i < col1.length - 1; i++) {
-        const gap = (col1[i + 1].y0 ?? 0) - (col1[i].y1 ?? 0);
-        expect(gap).toBeGreaterThanOrEqual(padding - 1); // Allow 1px rounding
-      }
+    expect(col1.map((n) => n.id)).toEqual(['B', 'C']);
+    for (let i = 0; i < col1.length - 1; i++) {
+      const gap = (col1[i + 1].y0 ?? 0) - (col1[i].y1 ?? 0);
+      expect(gap).toBeGreaterThanOrEqual(padding - 1); // Allow 1px rounding
     }
   });
 
@@ -156,9 +157,7 @@ describe('computeSankeyLayout', () => {
       6,
     );
 
-    for (const link of links) {
-      expect(link.value).toBe(10);
-    }
+    expect(links.map((link) => link.value)).toEqual([10, 10]);
   });
 });
 

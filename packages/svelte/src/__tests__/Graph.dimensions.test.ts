@@ -8,6 +8,7 @@
  */
 
 import type { GraphSpec } from '@opendata-ai/openchart-core';
+import { MAX_3D_NODES } from '@opendata-ai/openchart-engine';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,12 +30,21 @@ const { forceGraphInstances, resetForceGraphFakes } = await import(
   '../../../vanilla/src/graph-3d/__tests__/force-graph-fake'
 );
 const Harness = (await import('./GraphSpecHarness.svelte')).default;
+const HookHarness = (await import('./GraphHookHarness.svelte')).default;
 
 const spec: GraphSpec = {
   type: 'graph',
   nodes: [{ id: 'a', label: 'A' }],
   edges: [],
   chrome: { title: 'First' },
+};
+
+/** A 3D spec one node past the 3D limit, which the engine renders in 2D. */
+const overLimit: GraphSpec = {
+  ...spec,
+  dimensions: 3,
+  nodes: Array.from({ length: MAX_3D_NODES + 1 }, (_, i) => ({ id: `n${i}` })),
+  chrome: { title: 'Over the limit' },
 };
 
 /** Opacity of a 3D node's material: 0 while its entrance is still to play. */
@@ -90,5 +100,62 @@ describe('Graph dimensions', () => {
     await waitFor(() => expect(container.querySelector('.oc-title')?.textContent).toBe('Second'));
     expect(container.querySelector('.oc-graph-wrapper')).toBe(graphWrapper);
     expect(container.querySelectorAll('.oc-graph-wrapper')).toHaveLength(1);
+  });
+});
+
+describe('Graph past the 3D node limit', () => {
+  it('swaps a 3D graph for the 2D renderer when it grows past the limit', async () => {
+    const controller: { setSpec?: (next: GraphSpec) => void } = {};
+    const { container } = render(Harness, {
+      props: { initialSpec: { ...spec, dimensions: 3 }, controller },
+    });
+    await waitFor(() => expect(container.querySelector('.oc-graph-3d')).not.toBeNull());
+    const first = container.querySelector('.oc-graph-wrapper');
+
+    controller.setSpec?.(overLimit);
+    await waitFor(() => expect(container.querySelector('canvas.oc-graph-canvas')).not.toBeNull());
+
+    expect(first?.isConnected).toBe(false);
+    expect(container.querySelectorAll('.oc-graph-wrapper')).toHaveLength(1);
+    expect(container.querySelector('.oc-graph-3d')).toBeNull();
+    // The live graph holds the new spec, not the one the 3D graph mounted with.
+    expect(container.querySelector('.oc-title')?.textContent).toBe('Over the limit');
+  });
+
+  it('returns to the 3D renderer, playing its entrance, when it shrinks back under', async () => {
+    const controller: { setSpec?: (next: GraphSpec) => void } = {};
+    const { container } = render(Harness, { props: { initialSpec: overLimit, controller } });
+    await waitFor(() => expect(container.querySelector('canvas.oc-graph-canvas')).not.toBeNull());
+    const first = container.querySelector('.oc-graph-wrapper');
+
+    controller.setSpec?.({ ...spec, dimensions: 3 });
+    await waitFor(() => expect(container.querySelector('.oc-graph-3d')).not.toBeNull());
+
+    expect(first?.isConnected).toBe(false);
+    expect(container.querySelectorAll('.oc-graph-wrapper')).toHaveLength(1);
+    expect(container.querySelector('canvas.oc-graph-canvas')).toBeNull();
+    expect(container.querySelector('.oc-title')?.textContent).toBe('First');
+    // A suppressed entrance would have snapped the node to full opacity.
+    expect(node3DOpacity('a')).toBe(0);
+  });
+
+  it('swaps the renderer through useGraph when the graph crosses the limit and back', async () => {
+    const view = render(HookHarness, { props: { spec: { ...spec, dimensions: 3 } } });
+    await waitFor(() => expect(view.container.querySelector('.oc-graph-3d')).not.toBeNull());
+    const hook = view.component.getHook();
+
+    await view.rerender({ spec: overLimit });
+    await waitFor(() =>
+      expect(view.container.querySelector('canvas.oc-graph-canvas')).not.toBeNull(),
+    );
+    expect(view.container.querySelector('.oc-graph-3d')).toBeNull();
+    hook.search('n2000');
+    expect(hook.getSearchMatches()).toEqual(['n2000']);
+
+    await view.rerender({ spec: { ...spec, dimensions: 3 } });
+    await waitFor(() => expect(view.container.querySelector('.oc-graph-3d')).not.toBeNull());
+    expect(view.container.querySelector('canvas.oc-graph-canvas')).toBeNull();
+    hook.search('a');
+    expect(hook.getSearchMatches()).toEqual(['a']);
   });
 });

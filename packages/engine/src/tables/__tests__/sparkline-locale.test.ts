@@ -20,12 +20,15 @@ describe('sparkline end labels use the library locale formatter', () => {
   });
 
   it('groups four-digit values in es-ES like the table does', () => {
-    expect(endLabels([1, 1234], 'es-ES')[1]).toBe(formatNumber(1234, 'es-ES'));
+    // Intl leaves four-digit es-ES numbers ungrouped; the library groups them.
+    expect(endLabels([1, 1234], 'es-ES')[1]).toBe('1.234');
+    expect(formatNumber(1234, 'es-ES')).toBe('1.234');
   });
 
   it('keeps en-US grouping and matches the table formatter for negatives', () => {
     expect(endLabels([1234, 5678])).toEqual(['1,234', '5,678']);
-    expect(endLabels([-1234, 5678])[0]).toBe(formatNumber(-1234, 'en-US'));
+    expect(endLabels([-1234, 5678])[0]).toBe('−1,234');
+    expect(formatNumber(-1234, 'en-US')).toBe('−1,234');
   });
 
   it('keeps every digit of integers past 12 significant digits', () => {

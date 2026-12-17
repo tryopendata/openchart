@@ -35,6 +35,28 @@ function computeStep(extent: [number, number], maxbins: number, nice: boolean): 
   return step;
 }
 
+/** Decimal places in the shortest round-trip form of `x`: 2 for 0.05, 6 for 1e-6. */
+function decimalPlaces(x: number): number {
+  const [mantissa, exponent = '0'] = String(Math.abs(x)).split('e');
+  return Math.max(0, (mantissa.split('.')[1]?.length ?? 0) - Number(exponent));
+}
+
+/**
+ * Edge `k` of the linear bin grid that starts at `origin` and steps by `step`.
+ *
+ * Works in scaled integers when the decimals allow it, so a grid of 0.1 has
+ * an edge at 0.3 rather than 0.30000000000000004.
+ */
+function linearEdges(origin: number, step: number): (k: number) => number {
+  const scale = 10 ** Math.max(decimalPlaces(origin), decimalPlaces(step));
+  const scaledOrigin = Math.round(origin * scale);
+  const scaledStep = Math.round(step * scale);
+  if (Number.isSafeInteger(scaledOrigin) && Number.isSafeInteger(scaledStep) && scaledStep > 0) {
+    return (k) => (scaledOrigin + k * scaledStep) / scale;
+  }
+  return (k) => origin + k * step;
+}
+
 /**
  * Compute log-spaced bin edges for a given extent and bin count.
  *
@@ -77,7 +99,7 @@ function computeLogBinEdges(extent: [number, number], maxbins: number): number[]
 export function runBin(data: DataRow[], transform: BinTransform): DataRow[] {
   const params: BinParams = transform.bin === true ? {} : transform.bin;
   const maxbins = params.maxbins ?? 10;
-  const nice = params.nice ?? true;
+  const roundWidth = params.nice ?? true;
   const field = transform.field;
 
   // Compute extent from data if not provided
@@ -128,8 +150,11 @@ export function runBin(data: DataRow[], transform: BinTransform): DataRow[] {
     });
   }
 
-  // Linear binning (original path)
-  const step = params.step ?? computeStep(extent, maxbins, nice);
+  // Published histograms round the width but start at the extent minimum.
+  // Only an explicit nice request moves the grid to multiples of the step.
+  const step = params.step ?? computeStep(extent, maxbins, roundWidth);
+  const origin = params.nice === true ? 0 : extent[0];
+  const edge = linearEdges(origin, step);
 
   return data.map((row) => {
     const v = finiteNumber(row[field]);
@@ -139,9 +164,13 @@ export function runBin(data: DataRow[], transform: BinTransform): DataRow[] {
       newRow[startAs] = null;
       if (endAs) newRow[endAs] = null;
     } else {
-      const binStart = Math.floor((v - extent![0]) / step) * step + extent![0];
-      newRow[startAs] = binStart;
-      if (endAs) newRow[endAs] = binStart + step;
+      // The division can land a value on an edge one bin low or high (0.3 / 0.1
+      // is 2.9999999999999996), so settle on the bin whose edges hold it.
+      let k = Math.floor((v - origin) / step);
+      if (edge(k) > v) k -= 1;
+      else if (edge(k + 1) <= v) k += 1;
+      newRow[startAs] = edge(k);
+      if (endAs) newRow[endAs] = edge(k + 1);
     }
 
     return newRow;

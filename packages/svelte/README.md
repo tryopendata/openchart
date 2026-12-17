@@ -5,7 +5,7 @@ Svelte 5 components for OpenChart. Renders chart specs as SVG and table specs as
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-svelte @opendata-ai/openchart-core
+npm install @opendata-ai/openchart-svelte@next @opendata-ai/openchart-core@next
 ```
 
 ## Quick start

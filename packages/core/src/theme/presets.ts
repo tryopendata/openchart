@@ -6,8 +6,10 @@
  * onto DEFAULT_THEME, so only the deltas are specified here.
  */
 
-import { CATEGORICAL_FILL_PALETTE_DARK, CATEGORICAL_PALETTE_DARK } from '../colors/palettes';
 import type { ThemeConfig } from '../types/spec';
+
+const INTER =
+  '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 /** Essay preset: serif display titles, warmer background, generous spacing. */
 export const essay: ThemeConfig = {
@@ -114,7 +116,8 @@ export const broadsheet: ThemeConfig = {
     annotationText: { light: '#6b645c', dark: '#9aa4ad' },
   },
   fonts: {
-    sizes: { title: 24, subtitle: 14, body: 13, small: 11 },
+    family: INTER,
+    sizes: { title: 24, subtitle: 14, body: 13, small: 11, axisTick: 12 },
   },
   spacing: {
     padding: 20,
@@ -135,7 +138,7 @@ export const broadsheet: ThemeConfig = {
 /**
  * Terminal preset: a dense dark product surface. Dark in BOTH modes — the
  * resolver detects the dark background and adapts chrome text without
- * `darkMode` being set — so it carries the dark palette variants explicitly
+ * `darkMode` being set — so it carries its original cyan palette explicitly
  * rather than waiting for adaptTheme().
  *
  * `seriesStrategy: 'accent-neutral'` keeps one cyan accent against neutral
@@ -143,8 +146,8 @@ export const broadsheet: ThemeConfig = {
  */
 export const terminal: ThemeConfig = /* @__PURE__ */ (() => ({
   colors: {
-    categorical: [...CATEGORICAL_PALETTE_DARK],
-    categoricalFill: [...CATEGORICAL_FILL_PALETTE_DARK],
+    categorical: ['#22d3ee', '#f9be78', '#6591e1', '#d771a4', '#6ebf8c', '#bca1ed'],
+    categoricalFill: ['#72cedc', '#f3c898', '#7698d6', '#d281a8', '#82ba95', '#c2afe7'],
     background: { light: '#0b0f14', dark: '#0b0f14' },
     text: { light: '#e6edf3', dark: '#e6edf3' },
     gridline: { light: 'rgba(230,237,243,0.06)', dark: 'rgba(230,237,243,0.06)' },
@@ -177,7 +180,7 @@ export const terminal: ThemeConfig = /* @__PURE__ */ (() => ({
   seriesStrategy: 'accent-neutral',
 }))();
 
-/** @deprecated v9 adopts clarity typography by default. Set its remaining colors explicitly; removed in v10. */
+/** @deprecated Retained for v9 compatibility. Set the three color overrides explicitly when migrating. */
 export const clarity: ThemeConfig = {
   colors: {
     background: { light: '#ffffff', dark: '#09090b' },
@@ -190,6 +193,7 @@ export const clarity: ThemeConfig = {
 
 /** Documented v8 typography. This does not freeze the layout engine. */
 export const legacyEditorial: ThemeConfig = {
-  fonts: { sizes: { title: 26, subtitle: 14, body: 13, small: 11, axisTick: 11 } },
+  fonts: { family: INTER, sizes: { title: 26, subtitle: 14, body: 13, small: 11, axisTick: 11 } },
+  chrome: { title: { fontWeight: 600 }, eyebrow: { color: '#06b6d4' } },
   spacing: { padding: 20, chromeGap: 6, chromeToChart: 8, chartToFooter: 8 },
 };

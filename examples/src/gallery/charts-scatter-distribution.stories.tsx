@@ -98,7 +98,7 @@ const histogramSpec: ChartSpec = {
   data: campaignDonations,
   title: 'Two campaigns, two donor bases',
   subtitle: 'Individual contributions, by size',
-  source: 'Illustrative data',
+  chrome: { source: 'Illustrative data' },
   encoding: {
     x: { field: 'amount', type: 'quantitative', axis: { title: 'Contribution ($)' } },
     color: { field: 'candidate', type: 'nominal' },
@@ -111,7 +111,7 @@ const densitySpec: ChartSpec = {
   data: campaignDonations,
   title: 'The same two distributions, smoothed',
   subtitle: 'Kernel density estimate, Silverman bandwidth',
-  source: 'Illustrative data',
+  chrome: { source: 'Illustrative data' },
   encoding: {
     x: { field: 'amount', type: 'quantitative', axis: { title: 'Contribution ($)' } },
     color: { field: 'candidate', type: 'nominal' },

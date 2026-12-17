@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { ladleServer } from './scripts/ladle-server.mjs';
 
 /**
  * Playwright config for e2e tests: visual regression + layout invariants.
@@ -7,7 +8,13 @@ import { defineConfig, devices } from '@playwright/test';
  *   bun run test:visual         # visual regression only
  *   bun run test:visual:update  # regenerate visual baselines
  *   bun run test:invariants     # layout invariant checks only
+ *
+ * Set OPENCHART_TEST_PORT to serve Ladle on another port, so two checkouts
+ * can run the suite at once. Only the default port reuses a running server.
  */
+
+const server = ladleServer(process.env);
+
 export default defineConfig({
   // Run serially so the Ladle dev server and chart rendering are deterministic.
   fullyParallel: false,
@@ -16,7 +23,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:61000',
+    baseURL: server.url,
     viewport: { width: 1280, height: 900 },
     // Force a consistent device scale so baselines compare cleanly across machines.
     deviceScaleFactor: 1,
@@ -164,10 +171,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // Ladle dev server. Port pinned so baseURL above matches.
-    command: 'cd examples && BROWSER=none bunx ladle serve --port 61000',
-    url: 'http://localhost:61000',
-    reuseExistingServer: !process.env.CI,
+    ...server,
     timeout: 120_000,
     stdout: 'ignore',
     stderr: 'pipe',

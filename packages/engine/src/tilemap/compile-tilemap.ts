@@ -1,6 +1,3 @@
-import { resolveCompileTheme } from '../compile/chart';
-import { resolveThemeScheme } from '../compile/theme-scheme';
-import { localeWarnings } from '../compiler/validation/locale';
 /**
  * TileMap compilation pipeline.
  *
@@ -35,32 +32,35 @@ import type {
   TooltipField,
 } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
-  CATEGORICAL_PALETTE,
   computeChrome,
   computeFieldFormatContext,
   estimateTextWidth,
+  findAccessibleColor,
   getBreakpoint,
-  HPAD_COMPACT_FRACTION,
-  HPAD_COMPACT_MIN,
-  pickLabelColor,
   SEQUENTIAL_PALETTES,
 } from '@opendata-ai/openchart-core';
-import { interpolateRgb } from 'd3-interpolate';
+import { HPAD_COMPACT_FRACTION, HPAD_COMPACT_MIN } from '@opendata-ai/openchart-core/internal';
 import { scaleLinear } from 'd3-scale';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { applySpecSize } from '../compile/prepare';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { resolveThemeScheme } from '../compile/theme-scheme';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { resolveAnimation } from '../compiler/animation';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { checkTileMap } from '../compiler/authored';
+import { assertAuthoredKind, assertKindType, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeTileMapSpec } from '../compiler/normalize';
+import { localeWarnings } from '../compiler/validation/locale';
 import { validateTileMapSpec } from '../compiler/validation/tilemap';
 import { finiteNumber } from '../data/finite-number';
+import { labelInk } from '../design/label-ink';
 import { resolveFieldFormatter } from '../format/field-format';
 import { resolveChromeLayout } from '../layout/shared';
 import { compileTileMapAtPlayhead } from '../playback/map-playback';
 import type { TileMapPlaybackScope } from '../playback/map-types';
 import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
-import { computeTilePositions, STATE_CODE_SET, STATE_NAMES, US_STATE_TILES } from './layout';
+import { STATE_CODE_SET, STATE_NAMES, US_STATE_TILES } from './layout';
+import { fitTileCodes } from './tile-labels';
 import type { NormalizedTileMapSpec } from './types';
 
 // ---------------------------------------------------------------------------
@@ -89,25 +89,6 @@ const NO_DATA_LABEL_GAP = 5;
 const LEGEND_SWATCH_SIZE = 10;
 const LEGEND_SWATCH_GAP = 6;
 const LEGEND_ENTRY_GAP = 16;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-/**
- * The color a fill at `fillOpacity` actually paints as, over the theme's own
- * canvas. Label contrast has to be judged against this, never against the
- * undimmed fill.
- */
-function blendOnSurface(fill: string, fillOpacity: number, theme: ResolvedTheme): string {
-  const surface = theme.colors.neutral.surface;
-  if (fillOpacity >= 1) return fill;
-  try {
-    return interpolateRgb(surface, fill)(fillOpacity);
-  } catch {
-    return fill;
-  }
-}
 
 /**
  * In chromeLayout 'grow' mode, ensure the content-driven SVG height grows by at
@@ -151,6 +132,7 @@ function growContentHeight(
 // ---------------------------------------------------------------------------
 
 export const TILE_MAP_KIND = {
+  check: checkTileMap,
   type: 'tilemap',
   validate: validateTileMapSpec,
   normalize: normalizeTileMapSpec,
@@ -178,30 +160,35 @@ export function compileTileMap(spec: unknown, options: CompileOptions): TileMapL
 
 /**
  * Compile one tile map frame. `scope` is how a playback run freezes the value scale over
- * every period and reads the tile builder back; without it this is the plain static compile.
+ * every period and reads the tile builder back; without it this is the plain static compile
+ * of authored input. A frame compiled with `scope` must derive from a spec its run checked.
  *
  * @throws Error if spec is invalid or not a tilemap type.
  */
 export function compileTileMapFrame(
-  spec: unknown,
+  authored: unknown,
   optionsInput: CompileOptions,
   scope?: TileMapPlaybackScope,
 ): TileMapLayout {
-  const options = applySpecSize(spec, optionsInput);
-  // 1. Expand deprecated top-level sugar (valueFormat -> encoding.value.format)
-  // before validation, then validate + normalize via the shared compiler
-  // pipeline. Surface any normalize warnings (e.g. "only N of M rows have
-  // valid US state codes", mixed-type coercion) the same way the chart path
-  // does; without this the primary "your data did not map" diagnostic is
-  // computed and then dropped.
-  assertKindType(spec, TILE_MAP_KIND.type, TILE_MAP_WRONG_TYPE);
+  // 1. Check authored input against the tile map grammar before deprecated top-level sugar
+  // (valueFormat -> encoding.value.format) expands. A playback frame (`scope` set) is
+  // derived from a spec its run already checked, so it skips that pass. Then validate and
+  // normalize via the shared compiler pipeline. Surface any normalize warnings (e.g. "only
+  // N of M rows have valid US state codes", mixed-type coercion) the same way the chart
+  // path does; without this the primary "your data did not map" diagnostic is computed
+  // and then dropped.
+  // Authored paint resolves once, after the check; a playback frame derives from a run that
+  // resolved it.
+  if (scope) assertKindType(authored, TILE_MAP_KIND.type, TILE_MAP_WRONG_TYPE);
+  else assertAuthoredKind(authored, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE);
+  const painted = scope
+    ? { spec: authored, options: optionsInput }
+    : resolveHeadlessPaint(authored, optionsInput);
+  const { spec } = painted;
+  const options = applySpecSize(spec, painted.options);
   const sugarWarnings: string[] = [];
   const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
-  const { spec: tilemapSpec, warnings } = compileKind(
-    expandedSpec,
-    TILE_MAP_KIND,
-    TILE_MAP_WRONG_TYPE,
-  );
+  const { spec: tilemapSpec, warnings } = normalizeCheckedKind(expandedSpec, TILE_MAP_KIND);
   emitSpecWarnings(
     [
       ...sugarWarnings,
@@ -217,17 +204,9 @@ export function compileTileMapFrame(
     rawWatermark !== undefined ? tilemapSpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    tilemapSpec.theme,
-    { ...options, darkMode: false },
-    tilemapSpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(tilemapSpec.theme, options, tilemapSpec.locale);
 
-  const isDarkMode = options.darkMode;
+  const isDarkMode = theme.isDark;
 
   // 3. Compute chrome
   const chrome = computeChrome(
@@ -256,14 +235,16 @@ export function compileTileMapFrame(
   // (see placeGridBlock).
   const chromeLayout = resolveChromeLayout(tilemapSpec, options);
   const hasExplicitHeight = typeof expandedSpec.height === 'number';
+  // Chrome starts at the full theme inset even when the grid has compact side margins.
+  const topPadding = chrome.topHeight > 0 ? theme.spacing.padding : padding;
   const fullArea = {
     x: padding,
-    y: padding + chrome.topHeight,
+    y: topPadding + chrome.topHeight,
     width: options.width - padding * 2,
     height:
       chromeLayout === 'grow'
-        ? options.height - padding * 2
-        : options.height - chrome.topHeight - chrome.bottomHeight - padding * 2,
+        ? options.height - topPadding - padding
+        : options.height - chrome.topHeight - chrome.bottomHeight - topPadding - padding,
   };
 
   // Guard against negative dimensions
@@ -282,7 +263,6 @@ export function compileTileMapFrame(
       theme,
       chrome,
       fullArea,
-      isDarkMode,
       watermark,
       chromeLayout,
       hasExplicitHeight,
@@ -357,7 +337,12 @@ function compileQuantitative(
 
   const legendGap = showLegend ? 8 : 0;
   const tileAreaHeight = fullArea.height - legendTotalHeight - legendGap;
-  const tilePositions = computeTilePositions(fullArea.width, tileAreaHeight, 5);
+  const { tilePositions, codeFontSize } = fitTileCodes(
+    fullArea.width,
+    tileAreaHeight,
+    theme,
+    options.measureText,
+  );
 
   const tileGridOffsetX = fullArea.x + (fullArea.width - tilePositions.gridWidth) / 2;
   const { tileGridOffsetY, contentBottom } = placeGridBlock(
@@ -375,8 +360,8 @@ function compileQuantitative(
     context: { ...computeFieldFormatContext(values), locale: theme.locale },
   });
   // The theme's own neutrals, so a warm or cool theme gets matching empty cells.
-  const neutralFill = isDarkMode ? theme.colors.neutral[800] : theme.colors.neutral[100];
-  const neutralStroke = isDarkMode ? theme.colors.neutral[600] : theme.colors.neutral[300];
+  const neutralFill = theme.colors.neutral[100];
+  const neutralStroke = findAccessibleColor(theme.colors.axis, neutralFill, 3);
 
   const tileAt = (stateCode: string, value: number | null): TileMapTileMark => {
     const hasData = value !== null;
@@ -393,7 +378,7 @@ function compileQuantitative(
       formattedValue: hasData ? formatter(value) : '–',
       hasData,
       theme,
-      isDarkMode: !!isDarkMode,
+      codeFontSize,
     });
   };
   const tiles: TileMapTileMark[] = [];
@@ -509,7 +494,6 @@ function compileCategorical(
   theme: ResolvedTheme,
   chrome: ReturnType<typeof computeChrome>,
   fullArea: { x: number; y: number; width: number; height: number },
-  isDarkMode: boolean | undefined,
   watermark: boolean,
   chromeLayout: 'subtract' | 'grow' | 'notes',
   hasExplicitHeight: boolean,
@@ -542,20 +526,13 @@ function compileCategorical(
   }
 
   // Build category -> color mapping
-  const categoryColors = new Map<string, string>();
-  if (tilemapSpec.colors) {
-    for (const cat of categories) {
-      categoryColors.set(
-        cat,
-        tilemapSpec.colors[cat] ??
-          CATEGORICAL_PALETTE[categoryColors.size % CATEGORICAL_PALETTE.length],
-      );
-    }
-  } else {
-    for (let i = 0; i < categories.length; i++) {
-      categoryColors.set(categories[i], CATEGORICAL_PALETTE[i % CATEGORICAL_PALETTE.length]);
-    }
-  }
+  const palette = theme.colors.categorical;
+  const categoryColors = new Map(
+    categories.map((category, index) => [
+      category,
+      tilemapSpec.colors?.[category] ?? palette[index % palette.length],
+    ]),
+  );
 
   const showLegend = tilemapSpec.legend?.show !== false;
   const legendLabelFontSize = 11;
@@ -570,7 +547,12 @@ function compileCategorical(
     ? countLegendRows(legendLabels, fullArea.width, legendLabelFontSize)
     : 0;
   const tileAreaHeight = fullArea.height - legendRowHeight * estimatedRows - legendGap;
-  const tilePositions = computeTilePositions(fullArea.width, tileAreaHeight, 5);
+  const { tilePositions, codeFontSize } = fitTileCodes(
+    fullArea.width,
+    tileAreaHeight,
+    theme,
+    options.measureText,
+  );
 
   const tileGridOffsetX = fullArea.x + (fullArea.width - tilePositions.gridWidth) / 2;
   const legendX = tileGridOffsetX;
@@ -591,8 +573,8 @@ function compileCategorical(
   const legendY = tileGridOffsetY + tilePositions.gridHeight + legendGap;
 
   // The theme's own neutrals, so a warm or cool theme gets matching empty cells.
-  const neutralFill = isDarkMode ? theme.colors.neutral[800] : theme.colors.neutral[100];
-  const neutralStroke = isDarkMode ? theme.colors.neutral[600] : theme.colors.neutral[300];
+  const neutralFill = theme.colors.neutral[100];
+  const neutralStroke = findAccessibleColor(theme.colors.axis, neutralFill, 3);
 
   const tiles: TileMapTileMark[] = [];
   for (const { state: stateCode } of US_STATE_TILES) {
@@ -619,7 +601,7 @@ function compileCategorical(
         formattedValue,
         hasData,
         theme,
-        isDarkMode: !!isDarkMode,
+        codeFontSize,
         category: hasData ? category : undefined,
         showValueLabels: false,
       }),
@@ -716,7 +698,7 @@ interface TileMarkOptions {
   formattedValue: string;
   hasData: boolean;
   theme: ResolvedTheme;
-  isDarkMode: boolean;
+  codeFontSize: number;
   category?: string | null;
   showValueLabels?: boolean;
 }
@@ -735,31 +717,16 @@ function buildTileMark(opts: TileMarkOptions): TileMapTileMark {
     formattedValue,
     hasData,
     theme,
-    isDarkMode,
+    codeFontSize,
     category,
     showValueLabels = true,
   } = opts;
   const tileCenterX = gridOffsetX + pos.x + tileSize / 2;
   const tileTopY = gridOffsetY + pos.y;
 
-  // The ink has to be picked from what the tile actually LOOKS like, not from
-  // its base color: a deep blue drawn at 0.25 alpha on white is a pale blue, and
-  // flipping to white text on the base color put white on near-white for every
-  // low-value tile in the grid.
-  const effectiveColor = hasData ? blendOnSurface(fill, fillOpacity, theme) : fill;
-  const textColor = hasData ? pickLabelColor(effectiveColor, isDarkMode) : theme.colors.axis;
-  const isLightText = textColor === '#ffffff';
-
-  // A two-line layout (code over value) only fits once tiles are large enough;
-  // below that we drop the value and center the code so nothing overflows.
+  const textColor = labelInk(fill, fillOpacity, theme, hasData ? undefined : theme.colors.axis);
   const showValue = showValueLabels && tileSize >= 24;
-
-  // Scale the code font with the tile so a 2-char label always fits its box,
-  // rather than snapping between two fixed sizes. A 2-char string is ~1.2x the
-  // font size wide; capping font at ~0.5x tile width keeps it inside the tile
-  // with margin, then clamp to a legible [6.5, 11] range.
-  const codeFontSize = clamp(Math.round(tileSize * 0.5 * 10) / 10, 7, 12);
-  const valueFontSize = clamp(Math.round(tileSize * 0.42 * 10) / 10, 6.5, 10);
+  const valueFontSize = Math.max(6.5, Math.min(10, Math.round(tileSize * 0.42 * 10) / 10));
 
   const labelStyle: TextStyle = {
     fontFamily: theme.fonts.family,
@@ -777,7 +744,7 @@ function buildTileMark(opts: TileMarkOptions): TileMapTileMark {
     // 300 is a hinting-dependent weight that renders as 400 on most stacks and
     // as a ghost on the ones that have it. 450 is the honest secondary weight.
     fontWeight: 450,
-    fill: isLightText ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.55)',
+    fill: textColor,
     lineHeight: 1.2,
     fontVariant: 'tabular-nums',
   };

@@ -102,14 +102,18 @@ describe('highlight with authored colors', () => {
     input.encoding.y = { field: 'value', type: 'quantitative', stack: 'zero' };
     const layout = compileChart(input, { width: 680, height: 400 });
     const marks = layout.marks.filter((m): m is LineMark | AreaMark => m.type === mark);
-    const muted = marks.find((m) => m.seriesKey === 'A')!;
-    const focus = marks.find((m) => m.seriesKey === 'B')!;
-    if (muted.type === 'area' && focus.type === 'area') {
-      expect(muted.fill).toBe('#d4d4d8');
-      expect(muted.fillOpacity).toBeLessThan(focus.fillOpacity!);
-      expect(muted.strokeWidth).toBe(1.5);
+    expect(marks.map((m) => m.seriesKey)).toEqual(['A', 'B']);
+    const [muted, focus] = marks;
+    // B keeps its domain-indexed range color; A drops to the muted gray.
+    if (mark === 'area') {
+      const [mutedArea, focusArea] = [muted, focus] as AreaMark[];
+      expect(mutedArea.fill).toBe('#d4d4d8');
+      expect(focusArea.fill).toBe('#222');
+      expect(mutedArea.fillOpacity).toBeLessThan(focusArea.fillOpacity!);
+      expect(mutedArea.strokeWidth).toBe(1.5);
     } else {
       expect(muted.stroke).toBe('#d4d4d8');
+      expect(focus.stroke).toBe('#222');
       expect(muted.strokeWidth).toBeLessThan(focus.strokeWidth!);
     }
   });

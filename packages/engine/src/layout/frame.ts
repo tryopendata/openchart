@@ -22,18 +22,21 @@ import type {
 } from '@opendata-ai/openchart-core';
 import {
   BREAKPOINT_COMPACT_MAX,
+  isAxislessMark,
+  NARROW_VIEWPORT_MAX,
+} from '@opendata-ai/openchart-core';
+import {
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
   INLINE_Y_TICK_OFFSET,
-  isAxislessMark,
-  NARROW_VIEWPORT_MAX,
   TOP_PAD_EXTRA_NARROW,
-} from '@opendata-ai/openchart-core';
+} from '@opendata-ai/openchart-core/internal';
 import type { ReferenceReserve } from '../annotations/reference-layout';
 import type { BarLabelPlan } from '../charts/bar/label-plan';
 import type { InternalCompileOptions } from '../compile/internal-options';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { isEndsBoth, predictEndpointLabelsWidth } from '../endpoint-labels/predict';
+import type { EndpointRowsLookup } from '../endpoint-labels/source';
 import { hasLegendContent, type LegendContent } from '../legend/compute';
 import { SIZE_LEGEND_GAP, type SizeLegendContent } from '../legend/size';
 import { countColorSeries, resolveSuppression } from '../legend/suppression';
@@ -74,6 +77,8 @@ export interface BudgetReserves {
   reference: ReferenceReserve;
   /** Rule positions for packing the top lane; without it each label gets its own row. */
   referenceX?: ReferenceXResolver;
+  /** Shared by the summary preview, fit attempts and final figure budget for this compilation. */
+  endpointRows?: EndpointRowsLookup;
 }
 
 /** Per-compile inputs every frame for a chart shares. */
@@ -163,7 +168,13 @@ export function frameReference(
   });
   const endpointWidth = suppression.showEndpointLabels
     ? (endpointNamesOnlyWidth ??
-      predictEndpointLabelsWidth(ctx.spec, ctx.theme, ctx.options.measureText))
+      predictEndpointLabelsWidth(
+        ctx.spec,
+        ctx.theme,
+        ctx.options.measureText,
+        undefined,
+        ctx.reserves.endpointRows,
+      ))
     : 0;
   const endpointReserve = endpointWidth + ctx.theme.spacing.endpointColumnGap;
   const available =
@@ -197,7 +208,13 @@ export function frameMargins(
   if (sup.showEndpointLabels) {
     const endpointWidth =
       measures.endpointNamesOnlyWidth ??
-      predictEndpointLabelsWidth(spec, theme, options.measureText);
+      predictEndpointLabelsWidth(
+        spec,
+        theme,
+        options.measureText,
+        undefined,
+        ctx.reserves.endpointRows,
+      );
     if (endpointWidth > 0) {
       // The theme gap is reserved for each enabled endpoint column.
       right = Math.max(right, hPad) + endpointWidth + theme.spacing.endpointColumnGap;

@@ -1,8 +1,21 @@
 import type { ResolvedAnimation } from '@opendata-ai/openchart-core';
+import type { stampAnimationVars } from './animation-vars';
+import type { linePointDelays } from './renderers/entrance-geometry';
 import { defaultElementFactory, type ElementFactory } from './renderers/svg-dom';
 import { type IdScope, pageIdScope } from './svg-ids';
 
 export { createIdScope, type IdScope, pageIdScope } from './svg-ids';
+
+/**
+ * The entrance timing a render calls only while it plays the entrance. Live
+ * renderers pass these in; static renders call the shared renderers without
+ * them, so headless bundles never carry the choreography or settle tables.
+ */
+export interface EntranceMotion {
+  stampAnimationVars: typeof stampAnimationVars;
+  linePointDelays: typeof linePointDelays;
+}
+
 export interface MarkRenderState {
   animation?: ResolvedAnimation;
   /** Clamped entrance stagger stamped on the root, in ms. */

@@ -16,36 +16,70 @@ import { estimateTextWidth } from '@opendata-ai/openchart-core';
 
 const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
 const BODY_WEIGHT = 400;
-export function createMeasureText(fontFamily: string = DEFAULT_FONT_FAMILY): MeasureTextFn {
-  let canvas: HTMLCanvasElement | null = null;
-  let ctx: CanvasRenderingContext2D | null = null;
+// A ready promise may settle without its identity or the number of faces changing.
+const faceGenerations = /* @__PURE__ */ new WeakMap<FontFaceSet, number>();
+// Variant and spacing are CSS shaping features. Canvas does not expose
+// font-variant-numeric, so use a text run in the owning document when needed.
+function shapedWidth(doc: Document, text: string, font: string, numeric: string, spacing: number) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const run = doc.createElementNS(ns, 'text');
+  if (!doc.body || typeof run.getComputedTextLength !== 'function') return undefined;
+  const svg = doc.createElementNS(ns, 'svg');
+  svg.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0';
+  run.style.cssText = 'all:initial;white-space:pre;visibility:hidden';
+  run.style.font = font;
+  run.style.fontVariantNumeric = numeric;
+  run.style.letterSpacing = spacing ? `${spacing}px` : 'normal';
+  run.textContent = text;
+  svg.append(run);
+  doc.body.append(svg);
+  try {
+    const width = run.getComputedTextLength();
+    return width > 0 ? width : undefined;
+  } finally {
+    svg.remove();
+  }
+}
 
-  return (
-    text: string,
-    fontSize: number,
-    fontWeight?: number,
-    overrideFamily?: string,
-  ): { width: number; height: number } => {
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      ctx = canvas.getContext('2d');
-    }
-    if (!ctx) {
-      // Fallback: heuristic estimation
-      return {
-        width: estimateTextWidth(text, fontSize, fontWeight ?? 400),
-        height: fontSize * 1.2,
-      };
-    }
+/** Cache measurements for one mount and face generation, with a bounded working set. */
+export function createMeasureText(
+  fontFamily: string = DEFAULT_FONT_FAMILY,
+  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
+): MeasureTextFn {
+  let ctx: CanvasRenderingContext2D | null | undefined;
+  const widths = new Map<string, number>();
+  let faces: Promise<FontFaceSet> | undefined;
+  let count: number | undefined;
+  let generation: number | undefined;
 
-    const weight = fontWeight ?? 400;
-    const family = overrideFamily ?? fontFamily;
-    ctx.font = `${weight} ${fontSize}px ${family}`;
-    const metrics = ctx.measureText(text);
-    return {
-      width: metrics.width,
-      height: fontSize * 1.2,
-    };
+  return (text, size, weight = BODY_WEIGHT, override, numeric, tracking) => {
+    const spacing = tracking !== undefined && Number.isFinite(tracking) ? tracking : 0;
+    const font = `${weight} ${size}px ${override ?? fontFamily}`;
+    const fonts = doc?.fonts;
+    const current = fonts && faceGenerations.get(fonts);
+    if (generation !== current || faces !== fonts?.ready || count !== fonts?.size) {
+      generation = current;
+      widths.clear();
+      faces = fonts?.ready;
+      count = fonts?.size;
+    }
+    const key = JSON.stringify([font, numeric, spacing, text]);
+    let width = widths.get(key);
+    if (width === undefined) {
+      if (doc && (spacing || (numeric !== undefined && /\d/.test(text)))) {
+        width = shapedWidth(doc, text, font, numeric ?? 'normal', spacing);
+      }
+      if (width === undefined) {
+        if (ctx === undefined) ctx = doc?.createElement('canvas').getContext('2d') ?? null;
+        if (ctx) ctx.font = font;
+        width = ctx ? ctx.measureText(text).width : estimateTextWidth(text, size, weight);
+        if (spacing)
+          width += spacing * Array.from(text.replace(/[\p{Mark}\p{Join_Control}]/gu, '')).length;
+      }
+      if (widths.size >= 1024) widths.clear();
+      widths.set(key, width);
+    }
+    return { width, height: size * 1.2 };
   };
 }
 
@@ -65,6 +99,8 @@ export function resolveFontFamily(container: HTMLElement): string {
     const style = getComputedStyle(container);
     const custom = style.getPropertyValue('--oc-font-family').trim();
     if (custom) return custom;
+    const effective = style.getPropertyValue('--_oc-font-family').trim();
+    if (effective) return effective;
     const computed = style.fontFamily?.trim();
     if (computed) return computed;
   } catch {
@@ -90,9 +126,12 @@ export function primaryFontName(fontFamily: string): string {
  * The check is made at `weight`, since a family's regular face can be loaded
  * while its bold face is not.
  */
-export function fontsPending(fontFamily: string, weight: number = BODY_WEIGHT): boolean {
-  if (typeof document === 'undefined') return false;
-  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+export function fontsPending(
+  fontFamily: string,
+  weight: number = BODY_WEIGHT,
+  doc: Document | undefined = globalThis.document,
+): boolean {
+  const fonts = doc?.fonts;
   if (!fonts || typeof fonts.check !== 'function') return false;
   const name = primaryFontName(fontFamily);
   if (!name) return false;
@@ -171,16 +210,17 @@ export function scheduleFontReload(
   fontFamily: string | readonly (string | FontRequest)[],
   isAlive: () => boolean,
   onReady: () => void,
+  doc: Document | undefined = globalThis.document,
 ): boolean {
   const requests = (typeof fontFamily === 'string' ? [fontFamily] : fontFamily).map(toRequest);
   const pendingByFace = new Map<string, boolean>();
   const pending = requests.filter(({ family, weight, size }) => {
     const face = `${primaryFontName(family)}|${weight}|${size}`;
-    if (!pendingByFace.has(face)) pendingByFace.set(face, fontsPending(family, weight));
+    if (!pendingByFace.has(face)) pendingByFace.set(face, fontsPending(family, weight, doc));
     return pendingByFace.get(face);
   });
   if (pending.length === 0) return false;
-  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+  const fonts = doc?.fonts;
   if (!fonts) return false;
   const descriptors = pending.map(
     ({ family, weight, size }) => `${weight} ${size}px "${primaryFontName(family)}"`,
@@ -201,7 +241,10 @@ export function scheduleFontReload(
         }
       });
     }
-    if (isAlive()) onReady();
+    if (isAlive()) {
+      faceGenerations.set(fonts, (faceGenerations.get(fonts) ?? 0) + 1);
+      onReady();
+    }
   });
   return true;
 }
@@ -230,6 +273,7 @@ export function createFontWatch(
       families,
       () => isAlive() && current === generation,
       onReady,
+      container.ownerDocument,
     );
     container.dataset.ocFontsState = pending ? 'pending' : 'ready';
   };

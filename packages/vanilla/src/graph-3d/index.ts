@@ -39,6 +39,13 @@ export { LINK_WIDTH_MAX_EDGES } from './links';
 export type { Camera3D, FlyTarget3D } from './mount';
 export { createGraph3DRenderer, FIT_DISTANCE, NODE_FOCUS_DISTANCE } from './mount';
 
+// Preserve malformed roots so the compiler reports the original input.
+function force3D(spec: GraphSpec): GraphSpec {
+  return spec && typeof spec === 'object' && !Array.isArray(spec)
+    ? { ...spec, dimensions: 3 }
+    : spec;
+}
+
 /**
  * Mount a 3D graph without the caller having to set `dimensions: 3` themselves.
  *
@@ -52,5 +59,11 @@ export function createGraph3D(
   spec: GraphSpec,
   options?: GraphMountOptions,
 ): GraphInstance {
-  return createGraph(container, { ...spec, dimensions: 3 }, options);
+  const graph = createGraph(container, force3D(spec), options);
+  const update = graph.update;
+  // The shorthand applies for the handle's lifetime. An explicit change
+  // still reaches the renderer, which enforces the remount boundary.
+  graph.update = (next, ...args) =>
+    update(next?.dimensions === undefined ? force3D(next) : next, ...args);
+  return graph;
 }

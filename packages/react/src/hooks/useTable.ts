@@ -6,13 +6,11 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import {
-  createTable,
-  type TableInstance,
-  type TableMountOptions,
-  type TableState,
-} from '@opendata-ai/openchart-vanilla';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TableInstance, TableMountOptions, TableState } from '@opendata-ai/openchart-vanilla';
+import { useEffect, useRef, useState } from 'react';
+import { useMountAppearance } from '../binding/appearance';
+import { useBoundMount } from '../binding/use-bound-mount';
+import { applyControlledState, type ControlledTableState, tableFamily } from '../families/table';
 
 export interface UseTableReturn {
   /** Ref to attach to the container div. */
@@ -23,76 +21,88 @@ export interface UseTableReturn {
   state: TableState;
 }
 
+const INITIAL_STATE: TableState = { sort: null, search: '', page: 0 };
+
 /**
  * Hook for manual table lifecycle control.
  *
- * Attach the returned ref to a container div. The table mounts
- * automatically and updates when the spec changes.
+ * Attach the returned ref to a container div. The table mounts automatically and updates
+ * when the spec changes. Theme and dark mode restyle in place, composed with the nearest
+ * VizThemeProvider. `externalState` and `selectedElement` apply in place; only the remaining
+ * mount options recreate the table.
  *
  * @param spec - The table spec.
  * @param options - Mount options.
  * @returns { ref, table, state }
  */
-export function useTable(spec: TableSpec, options?: TableMountOptions): UseTableReturn {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const tableRef = useRef<TableInstance | null>(null);
-  const [state, setState] = useState<TableState>({
-    sort: null,
-    search: '',
-    page: 0,
-  });
+export function useTable(
+  spec: TableSpec,
+  options?: TableMountOptions & { onInvalidSpec?: (error: Error) => void },
+): UseTableReturn {
+  const [state, setState] = useState<TableState>(INITIAL_STATE);
+  const appearance = useMountAppearance(options?.theme, options?.darkMode);
+  const external = options?.externalState;
+  const current = useRef(options);
+  current.current = options;
+  const pushed = useRef<ControlledTableState | undefined>(undefined);
 
-  const originalOnStateChange = options?.onStateChange;
-
-  const handleStateChange = useCallback(
-    (newState: TableState) => {
-      setState(newState);
-      originalOnStateChange?.(newState);
+  const mount = useBoundMount(
+    (container) =>
+      tableFamily(container, {
+        controlledState: () => current.current?.externalState,
+        listensForDiagnostics: () => Boolean(current.current?.onDiagnostic),
+      }),
+    {
+      spec,
+      appearance,
+      structure: {
+        autoResize: options?.autoResize,
+        watermark: options?.watermark,
+        interaction: options?.interaction,
+        selectionColor: options?.selectionColor,
+        controlled: Boolean(external),
+      },
+      cues: { selectedElement: options?.selectedElement },
+      callbacks: {
+        onWarn: options?.onWarn ?? console.warn,
+        onDiagnostic: options?.onDiagnostic,
+        onRowClick: options?.onRowClick,
+        onSelect: options?.onSelect,
+        onDeselect: options?.onDeselect,
+        onStateChange(next) {
+          setState(next);
+          options?.onStateChange?.(next);
+        },
+      },
     },
-    [originalOnStateChange],
+    {
+      onInvalidSpec: options?.onInvalidSpec,
+      onSync(action, table) {
+        if (action === 'create' || action === 'recreate') pushed.current = external;
+        if (action !== 'restyle') setState(table.getState());
+      },
+    },
   );
 
-  // Mount / unmount
+  // Controlled reader state applies in place after the binding has the live table.
+  const controlled = external && {
+    sort: external.sort,
+    search: external.search,
+    page: external.page,
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the controlled values are compared by content, not object identity
   useEffect(() => {
-    const container = ref.current;
-    if (!container) return;
-
-    const mountOpts: TableMountOptions = {
-      ...options,
-      onStateChange: handleStateChange,
-    };
-
-    const table = createTable(container, spec, mountOpts);
-    tableRef.current = table;
-    setState(table.getState());
-
-    return () => {
-      table.destroy();
-      tableRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const table = mount.instance();
+    if (!table || !controlled) return;
+    if (applyControlledState(table, controlled, pushed.current)) setState(table.getState());
+    pushed.current = controlled;
   }, [
-    options?.theme,
-    options?.darkMode,
-    options?.onRowClick,
-    options?.autoResize,
-    handleStateChange,
-    options,
-    spec,
+    mount,
+    controlled?.sort?.column,
+    controlled?.sort?.direction,
+    controlled?.search,
+    controlled?.page,
   ]);
 
-  // Update on spec change
-  useEffect(() => {
-    const table = tableRef.current;
-    if (!table) return;
-
-    table.update(spec);
-    setState(table.getState());
-  }, [spec]);
-
-  return {
-    ref,
-    table: tableRef.current,
-    state,
-  };
+  return { ref: mount.containerRef, table: mount.instance(), state };
 }

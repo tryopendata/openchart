@@ -1,8 +1,8 @@
 /**
  * Integration snapshots for the complete compiled chart contract.
  *
- * Compiles three representative ChartSpecs that exercise the extracted paths
- * (legend-heavy, clipped-domain, watermark + gradient) and snapshots the full
+ * Compiles four representative ChartSpecs that exercise the extracted paths
+ * (legend-heavy, clipped-domain, gradient and annotated) and snapshots the full
  * ChartLayout. These began as the Step 7 extraction oracle; subsequent intended
  * contract changes are reviewed alongside focused semantic and visual tests.
  *
@@ -13,6 +13,13 @@
 import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
+
+// Match the map snapshots' six decimal places. Subpixel arithmetic can differ
+// in the last few digits when a sum is regrouped. Keep nonfinite values visible.
+expect.addSnapshotSerializer({
+  test: (value) => typeof value === 'number' && Number.isFinite(value) && !Number.isInteger(value),
+  serialize: (value: number) => String(Number(value.toFixed(6))),
+});
 
 type AxisTick = { label?: string; value?: unknown; position?: unknown };
 type AxisShape = Record<string, unknown> & { ticks?: AxisTick[] };
@@ -85,11 +92,10 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
     // so we strip it from the structural snapshot and assert just the labels.
     expect(serializeLayout(layout, { stripTemporalAxes: true })).toMatchSnapshot();
 
+    // Date-only strings sit on UTC midnights, so the labels are the same in every zone.
     const xAxes = (layout.axes as { x?: AxisShape } | undefined)?.x;
     const tickLabels = (xAxes?.ticks ?? []).map((t: AxisTick) => t.label);
-    expect(tickLabels.length).toBeGreaterThanOrEqual(3);
-    expect(tickLabels.length).toBeLessThanOrEqual(6);
-    expect(tickLabels.every((l) => typeof l === 'string' && l.length > 0)).toBe(true);
+    expect(tickLabels).toEqual(['2020', 'Apr 2020', 'Jul 2020', 'Oct 2020', '2021']);
   });
 
   it('clipped-domain bar chart (data outside scale.domain filtered)', () => {
@@ -125,7 +131,7 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
       mark: {
         type: 'bar' as const,
         fill: {
-          type: 'linear' as const,
+          gradient: 'linear' as const,
           stops: [
             { offset: 0, color: '#ff0000' },
             { offset: 1, color: '#0000ff' },
@@ -150,7 +156,15 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
       watermark: true,
     };
 
-    const layout = compileChart(spec, { width: 600, height: 400 });
+    const options = { width: 600, height: 400 };
+    const legacy = {
+      ...spec,
+      mark: { type: 'bar', fill: { type: 'linear', stops: spec.mark.fill.stops } },
+    };
+    expect(() => compileChart(legacy as unknown as typeof spec, options)).toThrow(
+      'Invalid spec:\n/mark/fill/gradient: Missing required field "gradient" at /mark/fill\n/mark/fill/type: Unknown field "type" at /mark/fill',
+    );
+    const layout = compileChart(spec, options);
     expect(serializeLayout(layout)).toMatchSnapshot();
   });
 

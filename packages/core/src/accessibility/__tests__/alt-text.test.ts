@@ -54,21 +54,114 @@ describe('generateAltText', () => {
     expect(alt).toContain('UK');
   });
 
-  it('includes data point count', () => {
-    const alt = generateAltText(lineSpec, lineSpec.data);
-    expect(alt).toContain('4 data points');
+  it('counts several rows as plural data points', () => {
+    expect(generateAltText(lineSpec, lineSpec.data)).toBe(
+      'Line chart showing GDP Growth Rate from 2020 to 2021 with 2 series (US, UK) (4 data points)',
+    );
   });
 
-  it('handles categorical x-axis', () => {
-    const alt = generateAltText(barSpec, barSpec.data);
-    expect(alt).toContain('Bar chart');
-    expect(alt).toContain('3 categories');
+  it('counts a single row as one data point', () => {
+    expect(generateAltText(lineSpec, [lineSpec.data[0]])).toBe(
+      'Line chart showing GDP Growth Rate with 1 series (US) (1 data point)',
+    );
+  });
+
+  it('counts no rows as zero data points', () => {
+    expect(generateAltText(lineSpec, [])).toBe(
+      'Line chart showing GDP Growth Rate (0 data points)',
+    );
+  });
+
+  it('counts several distinct x values as plural categories', () => {
+    expect(generateAltText(barSpec, barSpec.data)).toBe(
+      'Bar chart across 3 categories (3 data points)',
+    );
+  });
+
+  it('counts repeated rows of one x value as one category', () => {
+    const rows = [barSpec.data[0], { category: 'A', value: 15 }];
+    expect(generateAltText(barSpec, rows)).toBe('Bar chart across 1 category (2 data points)');
+  });
+
+  it('omits the category count when no row has an x value', () => {
+    expect(generateAltText(barSpec, [])).toBe('Bar chart (0 data points)');
+    expect(generateAltText(barSpec, [{ value: 4 }])).toBe('Bar chart (1 data point)');
   });
 
   it('handles missing chrome gracefully', () => {
     const alt = generateAltText(barSpec, barSpec.data);
     expect(alt).toContain('Bar chart');
     expect(alt).not.toContain('showing undefined');
+  });
+});
+
+describe('generateAltText unit and seat counts', () => {
+  const energy = [
+    { source: 'Fossil', share: 60 },
+    { source: 'Renewables', share: 30 },
+  ];
+  const waffle = (mark: 'waffle' | { type: 'waffle'; units: number }) =>
+    generateAltText(
+      {
+        mark,
+        data: energy,
+        encoding: {
+          theta: { field: 'share', type: 'quantitative' },
+          color: { field: 'source', type: 'nominal' },
+        },
+      },
+      energy,
+    );
+  const parliament = (data: Array<{ party: string; seats: number }>) =>
+    generateAltText(
+      {
+        mark: 'parliament',
+        data,
+        encoding: {
+          theta: { field: 'seats', type: 'quantitative' },
+          color: { field: 'party', type: 'nominal' },
+        },
+      },
+      data,
+    );
+
+  it('counts waffle units in the whole cells the grid draws', () => {
+    const tail = 'with 2 series (Fossil, Renewables) (2 data points)';
+    expect(waffle('waffle')).toBe(`Waffle chart dividing 100 units ${tail}`);
+    expect(waffle({ type: 'waffle', units: 1 })).toBe(`Waffle chart dividing 1 unit ${tail}`);
+    expect(waffle({ type: 'waffle', units: 1.4 })).toBe(`Waffle chart dividing 1 unit ${tail}`);
+    expect(waffle({ type: 'waffle', units: 2.5 })).toBe(`Waffle chart dividing 3 units ${tail}`);
+    // The grid never draws fewer than one cell.
+    expect(waffle({ type: 'waffle', units: 0.4 })).toBe(`Waffle chart dividing 1 unit ${tail}`);
+  });
+
+  it('rounds each party to whole seats before totalling the chamber', () => {
+    expect(parliament([{ party: 'A', seats: 0.6 }])).toBe(
+      'Parliament chart with 1 seat, 1 needed for a majority with 1 series (A) (1 data point)',
+    );
+    expect(
+      parliament([
+        { party: 'A', seats: 0.6 },
+        { party: 'B', seats: 0.6 },
+      ]),
+    ).toBe(
+      'Parliament chart with 2 seats, 2 needed for a majority with 2 series (A, B) (2 data points)',
+    );
+    expect(
+      parliament([
+        { party: 'A', seats: 1.4 },
+        { party: 'B', seats: 1.4 },
+        { party: 'C', seats: 0.4 },
+      ]),
+    ).toBe(
+      'Parliament chart with 2 seats, 2 needed for a majority with 3 series (A, B, C) (3 data points)',
+    );
+    expect(
+      parliament([
+        { party: 'A', seats: 0.4 },
+        { party: 'B', seats: 0.4 },
+      ]),
+    ).toBe('Parliament chart with 2 series (A, B) (2 data points)');
   });
 });
 
@@ -99,6 +192,7 @@ describe('generateDataTable', () => {
   });
 
   it('returns empty for spec with no encoding fields', () => {
+    // @ts-expect-error Unvalidated arc input is missing the required channels.
     const spec: ChartSpec = {
       mark: 'arc',
       data: [{ value: 10 }],

@@ -18,6 +18,7 @@ import { max, min } from 'd3-array';
 import { interpolateRgb } from 'd3-interpolate';
 import { scaleLinear, scaleOrdinal, scaleSqrt } from 'd3-scale';
 
+import { quantitativeEdgePaint } from './edge-paint';
 import type { CompiledGraphEdge, CompiledGraphNode } from './types';
 
 // ---------------------------------------------------------------------------
@@ -64,31 +65,6 @@ export function darkenColor(hex: string, amount: number = 0.2): string {
   const b = Math.max(0, Math.round(parseInt(full.substring(4, 6), 16) * (1 - amount)));
 
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
-
-/**
- * Apply opacity to a hex color, returning an rgba string.
- */
-function hexWithOpacity(hex: string, opacity: number): string {
-  const clean = hex.replace(/^#/, '');
-  if (clean.length !== 6 && clean.length !== 3) {
-    // Non-hex input: return as-is with opacity via CSS
-    return hex;
-  }
-
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : clean;
-
-  const r = parseInt(full.substring(0, 2), 16);
-  const g = parseInt(full.substring(2, 4), 16);
-  const b = parseInt(full.substring(4, 6), 16);
-
-  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 }
 
 /**
@@ -407,27 +383,7 @@ export function resolveEdgeVisuals(
     const scaleConfig = encoding.edgeColor.scale;
 
     if (fieldType === 'quantitative') {
-      const values = edges.map((e) => Number(e[field])).filter((v) => Number.isFinite(v));
-      const colorMin = min(values) ?? 0;
-      const colorMax = max(values) ?? 1;
-
-      const palette = theme.colors.sequential[theme.colors.defaultSequential] ?? ['#ccc', '#333'];
-
-      const domain =
-        scaleConfig?.domain && scaleConfig.domain.length === 2
-          ? (scaleConfig.domain as [number, number])
-          : [colorMin, colorMax];
-      const range =
-        scaleConfig?.range && scaleConfig.range.length >= 2
-          ? (scaleConfig.range as string[])
-          : [palette[0], palette[palette.length - 1]];
-
-      const colorScale = scaleLinear<string>().domain(domain).range(range);
-
-      edgeColorFn = (edge: GraphEdge) => {
-        const val = Number(edge[field]);
-        return Number.isFinite(val) ? colorScale(val) : hexWithOpacity(theme.colors.axis, 0.4);
-      };
+      edgeColorFn = quantitativeEdgePaint(edges, field, scaleConfig, theme);
     } else {
       const domain = resolveCategoricalDomain(
         edges.map((e) => String(e[field] ?? '')),
@@ -445,7 +401,7 @@ export function resolveEdgeVisuals(
     }
   }
 
-  const fallbackEdgeColor = hexWithOpacity(theme.colors.axis, 0.4);
+  const fallbackEdgeColor = theme.colors.axis;
 
   /**
    * Unencoded edges take the midpoint of their endpoints' fills, so a bundle of

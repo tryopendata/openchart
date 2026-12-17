@@ -18,6 +18,7 @@ import {
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
 import { validateSpecDimensions } from './dimensions';
+import { validateEffectiveEncoding } from './effective-encoding';
 import { validateFrame } from './frame';
 import {
   checkSchemeName,
@@ -38,6 +39,57 @@ import {
 import { validateMirror } from './mirror';
 import { type TimeValidationContext, validateTimeEncoding } from './time';
 
+const DATA_FORMS =
+  'Provide the rows inline as data: [...] or data: { values: [...] }, e.g. data: [{ x: 1, y: 2 }].';
+
+/**
+ * The error for data that holds no rows. The `{ values }` wrapper is opened before this check,
+ * so an object here is a wrapper that is malformed, names the unsupported `url` form, or lacks
+ * its rows. Missing only when absent; a value of the wrong kind is a wrong type.
+ */
+function dataShapeError(data: unknown): ValidationError {
+  if (data === undefined) {
+    return {
+      message: 'Spec error: chart requires "data"',
+      path: '/data',
+      code: 'MISSING_FIELD',
+      suggestion: DATA_FORMS,
+    };
+  }
+  if (!data || typeof data !== 'object') {
+    return {
+      message: 'Spec error: "data" must be an array',
+      path: '/data',
+      code: 'INVALID_TYPE',
+      suggestion: DATA_FORMS,
+    };
+  }
+  // Near-miss: the VL `data: { url }` form. Fetching is out of scope for a rendering library.
+  if ('url' in data) {
+    return {
+      message: 'Spec error: data.url is not supported (openchart does not fetch remote data)',
+      path: '/data/url',
+      code: 'INVALID_VALUE',
+      suggestion:
+        'Fetch the data in your application and provide the rows inline: data: [...] or data: { values: [...] }',
+    };
+  }
+  if ('values' in data) {
+    return {
+      message: 'Spec error: "data.values" must be an array',
+      path: '/data/values',
+      code: 'INVALID_TYPE',
+      suggestion: DATA_FORMS,
+    };
+  }
+  return {
+    message: 'Spec error: a "data" object must hold its rows in "values"',
+    path: '/data/values',
+    code: 'MISSING_FIELD',
+    suggestion: DATA_FORMS,
+  };
+}
+
 /** Whether the authored mark is `{ type: 'bar', mirror: true }` (any mark type; validation names the mismatch). */
 function isMirroredMark(spec: Record<string, unknown>): boolean {
   const mark = spec.mark;
@@ -54,6 +106,17 @@ export function validateChartSpec(
   spec: Record<string, unknown>,
   errors: ValidationError[],
   context: TimeValidationContext = {},
+): void {
+  validateChartBody(spec, errors, context);
+  validateEffectiveEncoding(spec, errors, (candidate, found) =>
+    validateChartBody(candidate, found, context),
+  );
+}
+
+function validateChartBody(
+  spec: Record<string, unknown>,
+  errors: ValidationError[],
+  context: TimeValidationContext,
 ): void {
   validateSpecDimensions(spec, errors);
   validateLabelPlacement(spec, errors);
@@ -95,26 +158,7 @@ export function validateChartSpec(
 
   // Check data
   if (!Array.isArray(spec.data)) {
-    // Near-miss: the VL `data: { url }` form. Fetching is out of scope for a
-    // rendering library, so reject it with a pointed message. The `{ values }`
-    // form is unwrapped by the pre-validation sugar expansion and never
-    // reaches this check on the compile path.
-    if (spec.data && typeof spec.data === 'object' && 'url' in (spec.data as object)) {
-      errors.push({
-        message: 'Spec error: data.url is not supported (openchart does not fetch remote data)',
-        path: '/data/url',
-        code: 'INVALID_VALUE',
-        suggestion:
-          'Fetch the data in your application and provide the rows inline: data: [...] or data: { values: [...] }',
-      });
-      return;
-    }
-    errors.push({
-      message: 'Spec error: "data" must be an array',
-      path: '/data',
-      code: 'INVALID_TYPE',
-      suggestion: 'Provide data as an array of objects, e.g. data: [{ x: 1, y: 2 }]',
-    });
+    errors.push(dataShapeError(spec.data));
     return; // Can't validate further without data
   }
 
@@ -324,6 +368,7 @@ export function validateChartSpec(
   const transformFields = new Set<string>();
   if (Array.isArray(spec.transform)) {
     for (const t of spec.transform as Record<string, unknown>[]) {
+      if (!t || typeof t !== 'object') continue;
       // filter/bin/calculate/timeUnit/fold write their output(s) to `as`.
       if (typeof t.as === 'string') transformFields.add(t.as);
       if (Array.isArray(t.as)) {
@@ -352,6 +397,12 @@ export function validateChartSpec(
         }
       }
     }
+  }
+  // An authored density mark reads the outputs of the density transform sugar prepends.
+  const authoredDensity = markType === 'density';
+  if (authoredDensity) {
+    transformFields.add('value');
+    transformFields.add('density');
   }
 
   const supportsOrder = isAreaOrderMark(markType);
@@ -413,6 +464,26 @@ export function validateChartSpec(
       continue;
     }
 
+    // Sugar moves a numeric value def onto the mark and would drop any other value unread.
+    if (
+      (channel === 'size' || channel === 'opacity') &&
+      'value' in channelObj &&
+      !('field' in channelObj) &&
+      !('condition' in channelObj)
+    ) {
+      if (typeof channelObj.value !== 'number')
+        errors.push({
+          message: `Spec error: encoding.${channel}.value must be a number`,
+          path: jsonPointer('encoding', channel, 'value'),
+          code: 'INVALID_TYPE',
+          suggestion:
+            channel === 'size'
+              ? 'Use a radius in px, e.g. size: { value: 5 }.'
+              : 'Use an opacity from 0 to 1, e.g. opacity: { value: 0.6 }.',
+        });
+      continue;
+    }
+
     if (channel === 'description' && 'value' in channelObj) {
       if (typeof channelObj.value !== 'string' || 'field' in channelObj)
         errors.push({
@@ -426,6 +497,15 @@ export function validateChartSpec(
 
     // Skip ConditionalValueDef channels (they have 'condition' instead of 'field')
     if (channel !== 'order' && 'condition' in channelObj) continue;
+    // A fieldless count on a position channel is shorthand: sugar counts the rows it groups.
+    if (
+      (channel === 'x' || channel === 'y') &&
+      channelObj.aggregate === 'count' &&
+      channelObj.field === undefined
+    )
+      continue;
+    // Sugar computes a density mark's y, so the author may style it without naming a field.
+    if (authoredDensity && channel === 'y' && channelObj.field === undefined) continue;
 
     // Check field exists
     if (!channelObj.field || typeof channelObj.field !== 'string') {
@@ -671,7 +751,7 @@ export function validateChartSpec(
   }
 
   // Validate youDrawIt: line marks only, single-series only, "from" required.
-  if (spec.youDrawIt !== undefined && spec.youDrawIt !== false) {
+  if (spec.youDrawIt != null && spec.youDrawIt !== false) {
     if (markType !== 'line') {
       errors.push({
         message: `Spec error: youDrawIt is only supported on line charts, but mark is "${markType}"`,

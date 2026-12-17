@@ -27,7 +27,11 @@ See it: [Transforms](https://openchart.steamfield.io/docs/the-spec/transforms/),
 | `window` | `{ window: [{ op, field, as }], groupby, sort, frame }` | Running/ordered computations over a moving frame. |
 | `density` | `{ density, groupby?, bandwidth?, extent?, cumulative?, counts?, steps?, as? }` | Gaussian kernel density estimate. Replaces the rows with one row per evaluation point per group, defaulting to fields `value` and `density`. Groups share one extent so the curves are comparable. |
 
+For `aggregate` and `joinaggregate`, `variance` and `stdev` describe the population of valid values in each group. The variance divides the sum of squared deviations by the number of valid values. For 100 and 200, the variance is 2,500 and the standard deviation is 50. Both operations return zero for one valid value and `null` for a group with none.
+
 For `timeUnit`, an unset `utc` defaults to true when every usable value of the field is date-only ISO text (`2024`, `2024-03`, or `2024-03-15`), matching the temporal axis. Null, blank and unparseable text values are ignored for this test. Datetimes, Date objects and numbers use local time by default. Set `utc: false` for local time or `utc: true` for UTC explicitly.
+
+Linear bins start at the minimum of the data or the supplied `extent`. OpenChart rounds the computed width to a multiple of 1, 2 or 5 times a power of ten. Set `nice: true` to also align the boundaries to multiples of that width. With a minimum of 20 and `step: 50`, the first bin spans 20 to 70 by default and 0 to 50 with `nice: true`. Each bin includes its lower edge and excludes its upper edge. Set `nice: false` to use the exact computed width from the minimum. An explicit `step` always sets the width.
 
 A histogram is a bin plus a count aggregate, which is what `mark: 'histogram'` desugars to:
 

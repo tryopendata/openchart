@@ -1,28 +1,36 @@
 /**
- * DataTable component: React wrapper around the vanilla table adapter.
+ * DataTable component: binds a vanilla table to the render's props.
  *
- * Mounts a table instance on render, updates when spec changes,
- * and cleans up on unmount. Supports both controlled and uncontrolled modes
- * for sort, search, and pagination state.
+ * Supports both controlled and uncontrolled modes for sort, search and pagination.
+ * Controlled values apply in place, so they never rebuild the table or move focus.
  */
 
-import type { DarkMode, SortState, TableSpec, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  createTable,
-  type TableInstance,
-  type TableMountOptions,
-} from '@opendata-ai/openchart-vanilla';
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef } from 'react';
-import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import type {
+  CompileOptions,
+  DarkMode,
+  SortState,
+  TableSpec,
+  ThemeConfig,
+} from '@opendata-ai/openchart-core';
+import type { TableInstance } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { useMountAppearance } from './binding/appearance';
+import { useBoundMount } from './binding/use-bound-mount';
+import { applyControlledState, type ControlledTableState, tableFamily } from './families/table';
 
 export interface DataTableProps {
   /** The table spec to render. */
   spec: TableSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
   darkMode?: DarkMode;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: (message: string) => void;
+  /** Receives structured warnings in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   /** Row click handler. */
   onRowClick?: (row: Record<string, unknown>) => void;
   /** Callback when sort changes. */
@@ -43,138 +51,99 @@ export interface DataTableProps {
   page?: number;
 }
 
+/** Ref handle for imperative table control, such as `refreshTheme` or export. */
+export interface DataTableHandle {
+  /** The underlying table instance (null until mounted). */
+  readonly instance: TableInstance | null;
+}
+
 /**
  * React component that renders a data table from a TableSpec.
  *
  * Uses the vanilla adapter internally. Supports controlled and uncontrolled
  * modes for sort, search, and pagination state.
  */
-export function DataTable({
-  spec,
-  theme: themeProp,
-  darkMode,
-  onRowClick,
-  onSortChange,
-  onSearchChange,
-  onPageChange,
-  className,
-  style,
-  sort,
-  search,
-  page,
-}: DataTableProps) {
-  const contextTheme = useVizTheme();
-  const contextDarkMode = useVizDarkMode();
-  const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
-  const resolvedDarkMode = darkMode ?? contextDarkMode;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const tableRef = useRef<TableInstance | null>(null);
-  const mountedAppearance = useRef({ theme, darkMode: resolvedDarkMode });
-
-  // Store event handlers in refs so they don't trigger table recreation.
-  const handlersRef = useRef<{
-    onRowClick?: DataTableProps['onRowClick'];
-    onSortChange?: DataTableProps['onSortChange'];
-    onSearchChange?: DataTableProps['onSearchChange'];
-    onPageChange?: DataTableProps['onPageChange'];
-  }>({});
-  handlersRef.current = { onRowClick, onSortChange, onSearchChange, onPageChange };
-
-  // Stable callback wrappers that read from refs
-  const stableOnRowClick = useCallback(
-    (row: Record<string, unknown>) => handlersRef.current.onRowClick?.(row),
-    [],
-  );
-  const stableOnStateChange = useCallback(
-    (state: { sort?: SortState | null; search?: string; page?: number }) => {
-      if (state.sort !== undefined) handlersRef.current.onSortChange?.(state.sort);
-      if (state.search !== undefined) handlersRef.current.onSearchChange?.(state.search);
-      if (state.page !== undefined) handlersRef.current.onPageChange?.(state.page);
-    },
-    [],
-  );
-
-  const prevSpecRef = useRef<string>('');
-
-  // Determine if we're in controlled mode
-  const isControlled = sort !== undefined || search !== undefined || page !== undefined;
-
-  // Effect 1: Mount/unmount. Only recreate when structural options change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: spec, sort, search, page intentionally excluded - handled via update()/setState() in Effects 2-3
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const mountOptions: TableMountOptions = {
+export const DataTable = /* @__PURE__ */ forwardRef<DataTableHandle, DataTableProps>(
+  function DataTable(
+    {
+      spec,
+      onInvalidSpec,
       theme,
-      darkMode: resolvedDarkMode,
-      onRowClick: stableOnRowClick,
-      autoResize: true,
-      onStateChange: stableOnStateChange,
-    };
+      darkMode,
+      onWarn,
+      onDiagnostic,
+      onRowClick,
+      onSortChange,
+      onSearchChange,
+      onPageChange,
+      className,
+      style,
+      sort,
+      search,
+      page,
+    },
+    ref,
+  ) {
+    const appearance = useMountAppearance(theme, darkMode);
+    const controlled = sort !== undefined || search !== undefined || page !== undefined;
+    const state: ControlledTableState = { sort, search, page };
+    const current = useRef({ state, onDiagnostic });
+    current.current = { state, onDiagnostic };
+    const pushed = useRef<ControlledTableState | undefined>(undefined);
 
-    if (isControlled) {
-      mountOptions.externalState = {
-        sort: sort ?? null,
-        search: search ?? '',
-        page: page ?? 0,
-      };
-    }
+    const mount = useBoundMount(
+      (container) =>
+        tableFamily(container, {
+          controlledState: () => current.current.state,
+          listensForDiagnostics: () => Boolean(current.current.onDiagnostic),
+        }),
+      {
+        spec,
+        appearance,
+        structure: { autoResize: true, controlled },
+        callbacks: {
+          onWarn: onWarn ?? console.warn,
+          onDiagnostic,
+          onRowClick,
+          onStateChange(next) {
+            onSortChange?.(next.sort);
+            onSearchChange?.(next.search);
+            onPageChange?.(next.page);
+          },
+        },
+      },
+      {
+        onInvalidSpec,
+        onSync(action) {
+          if (action === 'create' || action === 'recreate') pushed.current = current.current.state;
+        },
+      },
+    );
 
-    tableRef.current = createTable(container, spec, mountOptions);
-    mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
-    prevSpecRef.current = JSON.stringify(spec);
+    useImperativeHandle(
+      ref,
+      () => ({
+        get instance() {
+          return mount.instance();
+        },
+      }),
+      [mount],
+    );
 
-    return () => {
-      tableRef.current?.destroy();
-      tableRef.current = null;
-    };
-    // Only recreate on structural option changes.
-    // Controlled state updates are handled in Effect 2.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isControlled, stableOnRowClick, stableOnStateChange]);
+    // Controlled reader state applies in place after the binding has the live table.
+    useEffect(() => {
+      const table: TableInstance | null = mount.instance();
+      if (!table || !controlled) return;
+      applyControlledState(table, { sort, search, page }, pushed.current);
+      pushed.current = { sort, search, page };
+    }, [mount, controlled, sort, search, page]);
 
-  // Apply appearance changes to the mounted table.
-  useEffect(() => {
-    const previous = mountedAppearance.current;
-    if (
-      JSON.stringify(previous.theme) !== JSON.stringify(theme) ||
-      previous.darkMode !== resolvedDarkMode
-    ) {
-      tableRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
-      mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
-    }
-  }, [theme, resolvedDarkMode]);
-
-  // Effect 2: Sync controlled state without remounting.
-  useEffect(() => {
-    const table = tableRef.current;
-    if (!table || !isControlled) return;
-
-    table.setState({
-      sort: sort ?? null,
-      search: search ?? '',
-      page: page ?? 0,
-    });
-  }, [sort, search, page, isControlled]);
-
-  // Effect 3: Sync spec changes via update().
-  useEffect(() => {
-    const table = tableRef.current;
-    if (!table) return;
-
-    const specString = JSON.stringify(spec);
-    if (specString !== prevSpecRef.current) {
-      prevSpecRef.current = specString;
-      table.update(spec);
-    }
-  }, [spec]);
-
-  return (
-    <div
-      ref={containerRef}
-      className={className ? `oc-table-root ${className}` : 'oc-table-root'}
-      style={style}
-    />
-  );
-}
+    return (
+      <div
+        ref={mount.containerRef}
+        className={className ? `oc-table-root ${className}` : 'oc-table-root'}
+        style={style}
+      />
+    );
+  },
+);

@@ -1,23 +1,40 @@
-import type { DarkMode, RaceFrame, RaceSpec, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+/**
+ * Vue Race component: a thin wrapper around the vanilla race mount.
+ *
+ * The shared mount binding decides whether a prop change updates, restyles or recreates the
+ * race. Restyles and updates keep the playhead, pause and entity identity; a recreation
+ * hands the old race's playback state to the new one.
+ */
+import type {
+  CompileOptions,
+  DarkMode,
+  RaceFrame,
+  RaceSpec,
+  ThemeConfig,
+} from '@opendata-ai/openchart-core';
 import {
   createRace,
+  type MountFamily,
   type RaceInstance,
   type RaceMountOptions,
 } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, defineComponent, h, type PropType, ref } from 'vue';
+import { useMountAppearance } from './binding/appearance';
 import {
-  type CSSProperties,
-  computed,
-  defineComponent,
-  h,
-  inject,
-  onMounted,
-  onUnmounted,
-  type PropType,
-  ref,
-  watch,
-} from 'vue';
-import { VizDarkModeKey, VizThemeKey } from './context';
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
+import { preflightRace } from './binding/preflight';
+import { mountTarget, useMountBinding } from './binding/use-mount-binding';
+
+type RaceState = ReturnType<RaceInstance['getState']>;
+
+/** Creation-only options. A change recreates the race. */
+interface RaceStructure {
+  autoResize?: boolean;
+  watermark?: boolean;
+}
 
 /** Options and callbacks for a mounted race chart. */
 export interface RaceProps {
@@ -29,6 +46,8 @@ export interface RaceProps {
   autoResize?: boolean;
   watermark?: boolean;
   onWarn?: RaceMountOptions['onWarn'];
+  /** Receives structured theme and compile diagnostics in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   onPeriod?: (period: RaceFrame['period']) => void;
 }
 
@@ -44,96 +63,89 @@ export const Race = /* @__PURE__ */ defineComponent({
     autoResize: { type: Boolean, default: undefined },
     watermark: { type: Boolean, default: undefined },
     onWarn: { type: Function as PropType<RaceProps['onWarn']>, default: undefined },
+    onDiagnostic: {
+      type: Function as PropType<CompileOptions['onDiagnostic']>,
+      default: undefined,
+    },
     // Vue skips listener-only changes for declared emits. Track this listener as a prop.
     onPeriod: { type: Function as PropType<RaceProps['onPeriod']>, default: undefined },
     onPeriodOnce: { type: Function as PropType<RaceProps['onPeriod']>, default: undefined },
   },
   setup(props, { emit, expose }) {
     const containerRef = ref<HTMLDivElement | null>(null);
-    let instance: RaceInstance | null = null;
-    let mountedOptionsKey = '';
-    let mountedThemeKey = '';
-    let mountedSpecKey = '';
+    const appearance = useMountAppearance(() => props);
+    // Playback state of the race being replaced, handed to its successor.
+    let carried: RaceState | undefined;
     let unsubscribe: (() => void) | undefined;
-    const contextTheme = inject(VizThemeKey, undefined);
-    const contextDarkMode = inject(VizDarkModeKey, undefined);
-    const options = computed<RaceMountOptions>(() => ({
-      theme: mergeThemeConfig(contextTheme?.value, props.theme),
-      darkMode: props.darkMode ?? contextDarkMode?.value,
-      autoResize: props.autoResize,
-      watermark: props.watermark,
-      onWarn: (message) => (props.onWarn ?? console.warn)(message),
-    }));
-    const optionsKey = computed(() =>
-      JSON.stringify({ autoResize: props.autoResize, watermark: props.watermark }),
-    );
-    const themeKey = computed(() => {
-      const { theme, darkMode } = options.value;
-      return JSON.stringify({ theme, darkMode });
-    });
-    const specKey = computed(() => JSON.stringify(props.spec));
+    let subscribed: { instance: RaceInstance; listening: boolean } | undefined;
 
-    function subscribe() {
-      unsubscribe?.();
-      unsubscribe =
-        props.onPeriod || props.onPeriodOnce
-          ? instance?.on('period', (period) => emit('period', period))
-          : undefined;
-    }
+    // The race has no entrance lifecycle: a recreation carries its playhead, speed and pause
+    // through `initialState` instead of a suppressed entrance.
+    const family: MountFamily<RaceInstance, RaceSpec, object, RaceStructure, DiagnosticCallbacks> =
+      {
+        validate: preflightRace,
+        create(creation) {
+          const race = createRace(mountTarget(containerRef), creation.spec, {
+            ...creation.appearance,
+            ...creation.structure,
+            ...diagnosticSinks(creation.callback),
+            initialState: carried,
+          });
+          carried = undefined;
+          return race;
+        },
+        destroy(race) {
+          carried = race.getState();
+          release();
+          race.destroy();
+        },
+      };
 
-    function destroyRace() {
+    function release() {
       unsubscribe?.();
       unsubscribe = undefined;
-      instance?.destroy();
-      instance = null;
+      subscribed = undefined;
     }
 
-    function mountRace() {
-      const container = containerRef.value;
-      if (!container) return;
-      const state = instance?.getState();
-      const current = createRace(container, props.spec, { ...options.value, initialState: state });
-      destroyRace();
-      if (state) current.resize();
-
-      instance = current;
-      mountedOptionsKey = optionsKey.value;
-      mountedThemeKey = themeKey.value;
-      mountedSpecKey = specKey.value;
-      subscribe();
+    /** Follows the live instance and whether a period listener is present. */
+    function subscribe(race: RaceInstance | undefined) {
+      const listening = Boolean(props.onPeriod || props.onPeriodOnce);
+      if (subscribed?.instance === race && subscribed?.listening === listening) return;
+      release();
+      if (!race) return;
+      subscribed = { instance: race, listening };
+      if (listening) unsubscribe = race.on('period', (period) => emit('period', period));
     }
 
-    expose({
-      get instance() {
-        return instance;
-      },
+    const { instance } = useMountBinding(family, {
+      container: containerRef,
+      deep: true,
+      read: () => ({
+        spec: props.spec,
+        appearance: appearance(),
+        structure: {
+          autoResize: props.autoResize,
+          watermark: props.watermark,
+        },
+        callbacks: {
+          ...diagnosticCallbacks(props),
+          // Read so a listener change alone schedules a sync that resubscribes.
+          onPeriod: props.onPeriod ?? props.onPeriodOnce,
+        },
+      }),
+      afterSync: subscribe,
+      beforeDispose: release,
     });
 
-    onMounted(mountRace);
-    onUnmounted(destroyRace);
-
-    watch(
-      [optionsKey, themeKey, specKey, () => props.onPeriod, () => props.onPeriodOnce],
-      (
-        [nextOptionsKey, nextThemeKey, nextSpecKey, onPeriod, onPeriodOnce],
-        [, , , previous, previousOnce],
-      ) => {
-        if (onPeriod !== previous || onPeriodOnce !== previousOnce) subscribe();
-        if (!instance || nextOptionsKey !== mountedOptionsKey) {
-          mountRace();
-          return;
-        }
-        if (nextSpecKey !== mountedSpecKey) {
-          instance.update(props.spec);
-          mountedSpecKey = nextSpecKey;
-        }
-        if (nextThemeKey !== mountedThemeKey) {
-          instance.setTheme(options.value);
-          mountedThemeKey = nextThemeKey;
-        }
+    expose({
+      /** Resample publisher CSS without changing explicit appearance. */
+      refreshTheme(): void {
+        instance.value?.refreshTheme();
       },
-      { flush: 'post' },
-    );
+      get instance() {
+        return instance.value ?? null;
+      },
+    });
 
     return () =>
       h('div', {

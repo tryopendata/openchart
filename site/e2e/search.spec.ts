@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { expect, type Locator, type Page, type Request } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { galleryEntries } from "../src/lib/gallery";
 import { SEARCH_AREAS, SEARCH_UNAVAILABLE } from "../src/lib/search-index";
 import { pageViolations } from "./axe";
@@ -300,19 +300,21 @@ test.describe("loading and layout", () => {
   test("no search code or index loads before the trigger is hovered, and hovering preloads both", async ({
     page,
   }) => {
-    const requests: string[] = [];
-    const isSearchCode = (request: Request) => /\/pagefind\/|search-dialog/.test(request.url());
+    // Every search request in the order it started, from before the page loads; the hover is
+    // logged in the same list, so the order shows what came first.
+    const log: string[] = [];
     page.on("request", (request) => {
-      if (isSearchCode(request)) requests.push(request.url());
+      const path = new URL(request.url()).pathname;
+      if (/^\/_astro\/search-dialog\./.test(path)) log.push("search-dialog");
+      else if (path.startsWith("/pagefind/")) log.push(path);
     });
     await gotoReady(page, BAR);
-    await page.waitForLoadState("networkidle");
-    expect(requests).toEqual([]);
-    const dialogChunk = page.waitForRequest(/search-dialog/);
-    const index = page.waitForRequest(/\/pagefind\/pagefind\.js$/);
+    // Let idle callbacks run, so a preload scheduled for when the page goes idle shows up first.
+    await page.evaluate(() => new Promise<void>((resolve) => requestIdleCallback(() => resolve())));
+    log.push("hover");
     await trigger(page).hover();
-    await dialogChunk;
-    await index;
+    await expect.poll(() => log).toContain("/pagefind/pagefind-entry.json");
+    expect(log.slice(0, 3)).toEqual(["hover", "search-dialog", "/pagefind/pagefind.js"]);
   });
 
   for (const path of [BAR, "/", "/blog/"]) {

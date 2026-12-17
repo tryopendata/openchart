@@ -1,8 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BARLIST_KIND } from '../../barlist/compile-barlist';
-import { TABLE_KIND } from '../../compile';
-import { GEO_MAP_KIND } from '../../geo/compile-geo-map';
-import { GRAPH_KIND } from '../../graphs/compile-graph';
 import {
   compileBarList,
   compileGeoMap,
@@ -10,12 +6,13 @@ import {
   compileSankey,
   compileTable,
   compileTileMap,
+  type NormalizedBarListSpec,
+  type NormalizedGeoMapSpec,
+  type NormalizedSankeySpec,
+  type NormalizedTileMapSpec,
   prepareRace,
 } from '../../index';
-import { SANKEY_KIND } from '../../sankey/compile-sankey';
-import { TILE_MAP_KIND } from '../../tilemap/compile-tilemap';
-import { compile } from '../index';
-import { compileKind } from '../kind';
+import { compile, type NormalizedGraphSpec, type NormalizedTableSpec } from '../index';
 
 const options = { width: 600, height: 400 };
 const sankey = {
@@ -115,19 +112,42 @@ function genericError(spec: unknown): Error {
   throw new Error('Expected the generic compiler to reject the fixture');
 }
 
+/** What a typed entry point produced for an accepted spec, and what it reported to onWarn. */
+interface Accepted {
+  output: unknown;
+  warnings: string[];
+}
+
+function collectWarnings(compileWith: (onWarn: (message: string) => void) => unknown): Accepted {
+  const warnings: string[] = [];
+  const output = compileWith((message) => warnings.push(message));
+  return { output, warnings };
+}
+
+type Normalized = ReturnType<typeof compile>['spec'];
+
 const cases: {
   name: string;
   run: (spec: unknown) => unknown;
-  valid: { type: string };
-  compileNormalized: (spec: unknown, wrongType: string) => ReturnType<typeof compile>;
+  /** A spec the kind's normalizer rewrites or warns about. */
+  accepted: { type: string };
+  /** Run the typed entry point, reading the normalized values its output shows. */
+  accept: (spec: unknown) => Accepted;
+  /** The same values, read from the generic compiler's normalized spec. */
+  normalized: (spec: Normalized) => unknown;
   wrongType: string;
   invalid: Record<string, unknown>;
 }[] = [
   {
     name: 'compileSankey',
     run: (spec) => compileSankey(spec, options),
-    valid: sankey,
-    compileNormalized: (spec, wrongType) => compileKind(spec, SANKEY_KIND, wrongType),
+    accepted: sankey,
+    accept: (spec) =>
+      collectWarnings((onWarn) => {
+        const layout = compileSankey(spec, { ...options, onWarn });
+        return [...new Set(layout.nodes.map((node) => node.width))];
+      }),
+    normalized: (spec) => [(spec as NormalizedSankeySpec).nodeWidth],
     wrongType:
       'compileSankey received a non-sankey spec. Use compileChart, compileTable, or compileGraph instead.',
     invalid: {
@@ -147,8 +167,17 @@ const cases: {
   {
     name: 'compileTable',
     run: (spec) => compileTable(spec, options),
-    valid: table,
-    compileNormalized: (spec, wrongType) => compileKind(spec, TABLE_KIND, wrongType),
+    accepted: { ...table, totalRow: true },
+    accept: (spec) =>
+      collectWarnings((onWarn) => {
+        const layout = compileTable(spec, { ...options, onWarn });
+        const { density, striped, stickyFirstColumn, totalRow } = layout;
+        return { density, striped, stickyFirstColumn, totalRow: totalRow?.label };
+      }),
+    normalized: (spec) => {
+      const { density, striped, stickyFirstColumn, totalRow } = spec as NormalizedTableSpec;
+      return { density, striped, stickyFirstColumn, totalRow: totalRow?.label };
+    },
     wrongType: 'compileTable received a non-table spec. Use compileChart instead.',
     invalid: {
       'empty data': { ...table, data: [] },
@@ -159,8 +188,13 @@ const cases: {
   {
     name: 'compileGraph',
     run: (spec) => compileGraph(spec, options),
-    valid: graph,
-    compileNormalized: (spec, wrongType) => compileKind(spec, GRAPH_KIND, wrongType),
+    accepted: graph,
+    accept: (spec) =>
+      collectWarnings((onWarn) => compileGraph(spec, { ...options, onWarn }).seedNodeIds),
+    normalized: (spec) => {
+      const { seedNode } = spec as NormalizedGraphSpec;
+      return seedNode ? [seedNode.id] : [];
+    },
     wrongType: 'compileGraph received a non-graph spec. Use compileChart or compileTable instead.',
     invalid: {
       'empty nodes': { ...graph, nodes: [] },
@@ -175,8 +209,16 @@ const cases: {
   {
     name: 'compileTileMap',
     run: (spec) => compileTileMap(spec, options),
-    valid: tilemap,
-    compileNormalized: (spec, wrongType) => compileKind(spec, TILE_MAP_KIND, wrongType),
+    accepted: { type: 'tilemap', data: { CA: 5.4, TX: 'high' } },
+    accept: (spec) =>
+      collectWarnings((onWarn) =>
+        compileTileMap(spec, { ...options, onWarn })
+          .tiles.filter((tile) => tile.hasData)
+          .map((tile) => tile.stateCode)
+          .sort(),
+      ),
+    normalized: (spec) =>
+      (spec as NormalizedTileMapSpec).data.map((row) => String(row.state)).sort(),
     wrongType:
       'compileTileMap received a non-tilemap spec. Use compileChart, compileTable, compileGraph, or compileSankey instead.',
     invalid: {
@@ -188,8 +230,16 @@ const cases: {
   {
     name: 'compileGeoMap',
     run: (spec) => compileGeoMap(spec, options),
-    valid: map,
-    compileNormalized: (spec, wrongType) => compileKind(spec, GEO_MAP_KIND, wrongType),
+    accepted: { ...map, chrome: { title: 'Unemployment', source: 'BLS' } },
+    accept: (spec) =>
+      collectWarnings((onWarn) => {
+        const { chrome } = compileGeoMap(spec, { ...options, onWarn });
+        return [chrome.title?.text, chrome.source?.text];
+      }),
+    normalized: (spec) => {
+      const { chrome } = spec as NormalizedGeoMapSpec;
+      return [chrome.title?.text, chrome.source?.text];
+    },
     wrongType:
       'compileGeoMap received a non-map spec. Use compileChart, compileTileMap, compileSankey, or compileBarList instead.',
     invalid: {
@@ -201,8 +251,13 @@ const cases: {
   {
     name: 'compileBarList',
     run: (spec) => compileBarList(spec, options),
-    valid: barlist,
-    compileNormalized: (spec, wrongType) => compileKind(spec, BARLIST_KIND, wrongType),
+    accepted: barlist,
+    accept: (spec) =>
+      collectWarnings((onWarn) => {
+        const layout = compileBarList(spec, { ...options, onWarn });
+        return [...new Set(layout.rows.map((row) => row.bar?.height))];
+      }),
+    normalized: (spec) => [(spec as NormalizedBarListSpec).barHeight],
     wrongType:
       'compileBarList received a non-barlist spec. Use compileChart, compileTable, compileGraph, compileSankey, or compileTileMap instead.',
     invalid: {
@@ -217,11 +272,12 @@ const cases: {
   {
     name: 'prepareRace',
     run: (spec) => prepareRace(spec, {}),
-    valid: race,
-    compileNormalized: (input) => {
-      const { spec, warnings } = prepareRace(input, { onWarn: () => {} });
-      return { spec, warnings };
-    },
+    accepted: race,
+    accept: (spec) =>
+      collectWarnings(
+        (onWarn) => prepareRace(spec, { onWarn: (warning) => onWarn(warning.message) }).spec,
+      ),
+    normalized: (spec) => spec,
     wrongType:
       'prepareRace received a non-race spec. Set type to "race" or use the matching compiler.',
     invalid: {
@@ -235,18 +291,43 @@ const cases: {
   },
 ];
 
-describe.each(cases)('$name', ({ run, valid, compileNormalized, wrongType, invalid }) => {
-  it('matches the normalized spec and warnings from the generic compiler', () => {
-    expect(compileNormalized(valid, wrongType)).toEqual(compile(valid));
+describe.each(cases)('$name', ({ run, accepted, accept, normalized, wrongType, invalid }) => {
+  it('accepts the spec with the normalization and warnings of the generic compiler', () => {
+    const generic = compile(accepted);
+    expect(accept(accepted)).toEqual({
+      output: normalized(generic.spec),
+      warnings: generic.warnings,
+    });
   });
 
   it.each(Object.entries(invalid))('matches the generic compiler for %s', (_name, spec) => {
     expect(() => run(spec)).toThrow(genericError(spec));
   });
 
+  it.each([
+    [{}, 'MISSING_FIELD'],
+    [{ type: 7 }, 'INVALID_TYPE'],
+    [{ type: 'typo' }, 'INVALID_VALUE'],
+  ] as const)('reports a structured discriminator error for %j', (spec, code) => {
+    expect(() => run(spec)).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_SPEC',
+        message: wrongType,
+        errors: [
+          {
+            path: '/type',
+            code,
+            message: wrongType,
+            suggestion: `Set type to "${accepted.type}".`,
+          },
+        ],
+      }),
+    );
+  });
+
   it('rejects an invalid spec of another type before validating that type', () => {
     const other =
-      valid.type === 'table'
+      accepted.type === 'table'
         ? { type: 'graph', nodes: [] }
         : { type: 'table', data: [], compact: true, encoding: { time: { field: 'year' } } };
     expect(() => compile(other)).toThrow(/^Invalid spec:\n/);
@@ -254,8 +335,41 @@ describe.each(cases)('$name', ({ run, valid, compileNormalized, wrongType, inval
   });
 });
 
-it('compiles a sankey with a stray mark key as a sankey', () => {
-  expect(compileSankey({ ...sankey, mark: 'bar' }, options)).toEqual(
-    compileSankey(sankey, options),
-  );
+it('rejects a stray mark on a Sankey at the same path as the generic compiler', () => {
+  const invalid = { ...sankey, mark: 'bar' };
+  expect(() => compileSankey(invalid, options)).toThrow(genericError(invalid));
+  expect(() => compileSankey(invalid, options)).toThrow('/mark: Unknown field "mark"');
+});
+
+it('expands tile map valueFormat that the generic compiler accepts as authored', () => {
+  const canonical = {
+    type: 'tilemap',
+    data: [
+      { state: 'CA', rate: 5.44 },
+      { state: 'TX', rate: 4.12 },
+    ],
+    encoding: {
+      state: { field: 'state', type: 'nominal' },
+      value: { field: 'rate', type: 'quantitative', format: '.1f' },
+    },
+  };
+  const sugar = {
+    ...canonical,
+    encoding: { ...canonical.encoding, value: { field: 'rate', type: 'quantitative' } },
+    valueFormat: '.1f',
+  };
+  expect(compile(sugar).warnings).toEqual([]);
+
+  const expanded = collectWarnings((onWarn) => compileTileMap(sugar, { ...options, onWarn }).tiles);
+  const tiles = compileTileMap(canonical, options).tiles;
+  expect(expanded).toEqual({
+    output: tiles,
+    warnings: ['[openchart] valueFormat is deprecated; use encoding.value.format.'],
+  });
+  expect(
+    tiles
+      .filter((tile) => tile.hasData)
+      .map((tile) => tile.formattedValue)
+      .sort(),
+  ).toEqual(['4.1', '5.4']);
 });

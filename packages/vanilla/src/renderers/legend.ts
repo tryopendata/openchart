@@ -12,7 +12,7 @@ import type {
   SizeLegendLayout,
   TextStyle,
 } from '@opendata-ai/openchart-core';
-import { estimateTextWidth } from '@opendata-ai/openchart-core';
+import { estimateTextWidth, truncateToWidth } from '@opendata-ai/openchart-core';
 import { pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
@@ -353,6 +353,8 @@ export function renderLegend(
   geometry?: LegendPointGeometry,
   /** Stamp `data-bin-index` on binned swatches, for choropleth class hover. */
   indexBins = true,
+  /** The layout's label measure. Given, a label wider than its entry is shortened to fit. */
+  measureLabel?: (text: string, fontSize: number, fontWeight?: number) => number,
 ): void {
   interactive = interactive && ctx.interactive;
   if (legend.type === 'continuous') {
@@ -375,7 +377,9 @@ export function renderLegend(
 
   const isHorizontal =
     legend.position === 'top' || legend.position === 'top-left' || legend.position === 'bottom';
-  const positions = 'entryPositions' in legend ? legend.entryPositions : undefined;
+  const { entryPositions: positions, swatchSize, swatchGap, entryGap, labelStyle } = legend;
+  const { fontSize, fontWeight } = labelStyle;
+  const labelOffset = swatchSize + swatchGap;
   let offsetX = legend.bounds.x;
   let offsetY = legend.bounds.y;
 
@@ -383,21 +387,27 @@ export function renderLegend(
     const entry = legend.entries[i];
 
     const pos = positions?.[i];
+    const labelWidth = estimateTextWidth(entry.label, fontSize, fontWeight);
+    const entryWidth = labelOffset + labelWidth + entryGap;
     if (pos) {
       offsetX = pos.x;
       offsetY = pos.y;
     } else if (isHorizontal && i > 0) {
-      const labelWidth = estimateTextWidth(
-        entry.label,
-        legend.labelStyle.fontSize,
-        legend.labelStyle.fontWeight,
-      );
-      const entryWidth = legend.swatchSize + legend.swatchGap + labelWidth + legend.entryGap;
       if (offsetX + entryWidth > legend.bounds.x + legend.bounds.width) {
         offsetX = legend.bounds.x;
-        offsetY += legend.swatchSize + 6;
+        offsetY += legend.rowHeight ?? swatchSize + 4;
       }
     }
+    // The engine caps an entry at the room its row has; a following entry in
+    // the row sits one gap after it. The half pixel absorbs rounding.
+    const budget =
+      pos && measureLabel
+        ? pos.width - labelOffset - (positions?.[i + 1]?.row === pos.row ? entryGap : 0)
+        : Infinity;
+    const text =
+      measureLabel && measureLabel(entry.label, fontSize, fontWeight) > budget + 0.5
+        ? truncateToWidth(entry.label, budget, fontSize, fontWeight, measureLabel)
+        : entry.label;
     const entryG = createSVGElement('g', ctx.factory);
     entryG.setAttribute('class', 'oc-legend-entry');
     entryG.setAttribute('data-legend-index', String(i));
@@ -426,17 +436,12 @@ export function renderLegend(
 
       // Transparent hit + focus target, at least 24px tall (WCAG 2.2 SC 2.5.8).
       // First child so it paints behind the swatch and label.
-      const labelWidth = estimateTextWidth(
-        entry.label,
-        legend.labelStyle.fontSize,
-        legend.labelStyle.fontWeight,
-      );
       const hit = createSVGElement('rect', ctx.factory);
       hit.setAttribute('class', 'oc-legend-hit');
       setAttrs(hit, {
         x: offsetX - LEGEND_HIT_PAD,
-        y: offsetY + legend.swatchSize / 2 - LEGEND_HIT_HEIGHT / 2,
-        width: legend.swatchSize + legend.swatchGap + labelWidth + LEGEND_HIT_PAD * 2,
+        y: offsetY + swatchSize / 2 - LEGEND_HIT_HEIGHT / 2,
+        width: labelOffset + Math.min(labelWidth, budget) + LEGEND_HIT_PAD * 2,
         height: LEGEND_HIT_HEIGHT,
         rx: 2,
         fill: 'transparent',
@@ -445,19 +450,19 @@ export function renderLegend(
     }
 
     // Swatch: bare colored mark matching the legend entry.
-    const midX = offsetX + legend.swatchSize / 2;
-    const midY = offsetY + legend.swatchSize / 2;
+    const midX = offsetX + swatchSize / 2;
+    const midY = offsetY + swatchSize / 2;
     if (entry.shape === 'circle') {
       const circle = createSVGElement('circle', ctx.factory);
       setAttrs(circle, {
         cx: midX,
         cy: midY,
-        r: legend.swatchSize / 2,
+        r: swatchSize / 2,
         fill: entry.color,
       });
       entryG.appendChild(circle);
     } else if (entry.shape === 'line') {
-      const lineWidth = legend.swatchSize;
+      const lineWidth = swatchSize;
       const line = createSVGElement('line', ctx.factory);
       line.setAttribute('class', 'oc-legend-swatch-line');
       setAttrs(line, {
@@ -474,16 +479,16 @@ export function renderLegend(
     } else if (geometry) {
       const path = createSVGElement('path', ctx.factory);
       setAttrs(path, {
-        d: shapeSwatchPath(entry.shape, legend.swatchSize, midX, midY, geometry),
+        d: shapeSwatchPath(entry.shape, swatchSize, midX, midY, geometry),
         fill: entry.color,
       });
       entryG.appendChild(path);
     } else {
-      const rectSize = Math.round(legend.swatchSize * 0.6);
+      const rectSize = Math.round(swatchSize * 0.6);
       const rect = createSVGElement('rect', ctx.factory);
       rect.setAttribute('class', 'oc-legend-swatch-rect');
       setAttrs(rect, {
-        x: offsetX + (legend.swatchSize - rectSize) / 2,
+        x: offsetX + (swatchSize - rectSize) / 2,
         y: midY - rectSize / 2,
         width: rectSize,
         height: rectSize,
@@ -497,30 +502,27 @@ export function renderLegend(
     // Label
     const label = createSVGElement('text', ctx.factory);
     setAttrs(label, {
-      x: offsetX + legend.swatchSize + legend.swatchGap,
-      y: offsetY + legend.swatchSize / 2,
+      x: offsetX + labelOffset,
+      y: offsetY + swatchSize / 2,
       'dominant-baseline': 'central',
     });
-    applyTextStyle(label, legend.labelStyle);
-    label.textContent = entry.label;
+    applyTextStyle(label, labelStyle);
+    label.textContent = text;
+    // The full name stays reachable on hover, as on truncated axis labels.
+    if (text !== entry.label) {
+      const title = createSVGElement('title', ctx.factory);
+      title.textContent = entry.label;
+      label.appendChild(title);
+    }
     entryG.appendChild(label);
 
     g.appendChild(entryG);
 
     if (!pos) {
       if (isHorizontal) {
-        const labelWidth = estimateTextWidth(
-          entry.label,
-          legend.labelStyle.fontSize,
-          legend.labelStyle.fontWeight,
-        );
-        const entryWidth = legend.swatchSize + legend.swatchGap + labelWidth + legend.entryGap;
         offsetX += entryWidth;
       } else {
-        offsetY +=
-          'rowHeight' in legend && legend.rowHeight
-            ? legend.rowHeight
-            : legend.swatchSize + legend.entryGap;
+        offsetY += legend.rowHeight ?? swatchSize + entryGap;
       }
     }
   }

@@ -28,7 +28,12 @@ function makeSpec(overrides?: Partial<BarListSpec>): BarListSpec {
 describe('compileBarList', () => {
   it('compiles a basic barlist spec with correct row count', () => {
     const layout = compileBarList(makeSpec(), BASE_OPTIONS);
-    expect(layout.rows).toHaveLength(4);
+    expect(layout.rows.map((row) => [row.key, row.label.text, row.formattedValue])).toEqual([
+      ['Alpha', 'Alpha', '100'],
+      ['Beta', 'Beta', '75'],
+      ['Gamma', 'Gamma', '50'],
+      ['Delta', 'Delta', '25'],
+    ]);
   });
 
   it('keys each row by its label value, deduping repeats', () => {
@@ -42,10 +47,12 @@ describe('compileBarList', () => {
       }),
       BASE_OPTIONS,
     );
-    const keys = layout.rows.map((row) => row.key);
-    expect(keys[1]).toBe('Beta');
-    expect(new Set(keys).size).toBe(3);
-    expect(keys.filter((key) => key.startsWith('Alpha'))).toHaveLength(2);
+    // A repeated label gets an occurrence suffix; a unique one keeps its bare value.
+    expect(layout.rows.map((row) => [row.key, row.label.text])).toEqual([
+      ['Alpha⸱0', 'Alpha'],
+      ['Beta', 'Beta'],
+      ['Alpha⸱1', 'Alpha'],
+    ]);
   });
 
   it('keeps a row key stable when its value and rank change', () => {
@@ -95,11 +102,22 @@ describe('compileBarList', () => {
       data: [
         { label: 'Valid', count: 50 },
         { label: 'Null', count: null },
+        { label: 'Zero', count: 0 },
+        { label: 'Missing' },
+        { label: 'Numeric text', count: '12' },
+        { label: 'Not a number', count: 'abc' },
         { label: 'Also valid', count: 25 },
       ],
     });
     const layout = compileBarList(spec, BASE_OPTIONS);
-    expect(layout.rows).toHaveLength(2);
+    // Null, missing and nonnumeric values drop; a measured zero and numeric text stay.
+    expect(layout.rows.map((row) => [row.label.text, row.formattedValue])).toEqual([
+      ['Valid', '50'],
+      ['Also valid', '25'],
+      ['Numeric text', '12'],
+      ['Zero', '0'],
+    ]);
+    expect(layout.rows.at(-1)?.bar.width).toBe(0);
   });
 
   it('assigns cycling colors to rows', () => {
@@ -171,7 +189,9 @@ describe('compileBarList', () => {
 
   it('throws when data is empty', () => {
     const spec = makeSpec({ data: [] });
-    expect(() => compileBarList(spec, BASE_OPTIONS)).toThrow(/empty/i);
+    expect(() => compileBarList(spec, BASE_OPTIONS)).toThrow(
+      'Invalid spec:\n/data: Spec error: "data" array must be non-empty',
+    );
   });
 
   it('formats values with encoding.value.format', () => {

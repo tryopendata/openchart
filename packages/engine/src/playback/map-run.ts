@@ -11,8 +11,9 @@ import type {
   ResolvedTheme,
   TextMarkLayout,
 } from '@opendata-ai/openchart-core';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
-import { assertKindType, compileKind, type SpecKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind, type SpecKind } from '../compiler/kind';
 import type { NormalizedSpec } from '../compiler/types';
 import { mapPeriodPlacement } from './map-period-placement';
 import type { MapSeries, MapSeriesOptions } from './map-series';
@@ -31,6 +32,8 @@ export interface PreparedMapSpec<Normalized extends NormalizedSpec> {
   normalized: Normalized;
   /** The authored `playback` block (normalization drops it). */
   block: PlaybackConfig | undefined;
+  /** The run's compile options, with the authored paint of its option theme resolved. */
+  options: CompileOptions;
 }
 
 /** Warnings deduplicated across the playback's own pass and every frame compile. */
@@ -58,18 +61,23 @@ export function collectWarnings(options: CompileOptions): WarningCollector {
  * @throws The validation error compile throws for an invalid spec.
  */
 export function prepareMapSpec<Authored, Normalized extends NormalizedSpec>(
-  spec: unknown,
+  authored: unknown,
   kind: SpecKind<Authored, Normalized>,
   wrongTypeMessage: string,
+  optionsInput: CompileOptions,
 ): PreparedMapSpec<Normalized> {
-  assertKindType(spec, kind.type, wrongTypeMessage);
+  // The run checks the authored structure and resolves its paint once; its frames derive
+  // from `expanded` and compile with `options`.
+  assertAuthoredKind(authored, kind, wrongTypeMessage);
+  const { spec, options } = resolveHeadlessPaint(authored, optionsInput);
   const expanded = expandTypedSpecSugar(spec);
   // Frame compiles emit the normalize warnings; this pass only needs the normalized spec.
-  const { spec: normalized } = compileKind(expanded, kind, wrongTypeMessage);
+  const { spec: normalized } = normalizeCheckedKind(expanded, kind);
   return {
     expanded,
     normalized,
     block: expanded.playback as PlaybackConfig | undefined,
+    options,
   };
 }
 

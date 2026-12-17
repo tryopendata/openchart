@@ -6,7 +6,7 @@
  */
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createContainer } from '../../__test-fixtures__/dom';
 import { createChartStory } from '../create-chart-story';
 
@@ -226,16 +226,29 @@ describe('createChartStory', () => {
     story.destroy();
   });
 
-  it('re-encode steps (outside the morph gate) swap without throwing', () => {
+  it('re-encode steps (outside the morph gate) crossfade to the next chart', () => {
     const story = createChartStory(container, {
       spec: baseSpec,
-      steps: [{}, { spec: { encoding: { y: { field: 'value', type: 'quantitative' } } } }],
+      steps: [
+        {},
+        {
+          spec: {
+            encoding: { y: { field: 'value', type: 'quantitative', aggregate: 'sum' } },
+            chrome: { title: 'Summed' },
+          },
+        },
+      ],
     });
 
-    // Step 1 re-encodes: this falls outside the morph gate and takes the
-    // crossfade path. It must still land on a valid rendered chart.
+    // Step 1 re-encodes: a new y aggregate falls outside the morph gate and
+    // takes the crossfade path. It must still land on the step's chart.
+    story.goTo(0);
     story.goTo(1);
-    expect(container.querySelector('svg')).not.toBeNull();
+    // The crossfade ghost still shows step 0; the live chart shows step 1.
+    const live = container.querySelector('svg:not([aria-hidden])')!;
+    expect(live.querySelector('.oc-title')?.textContent).toBe('Summed');
+    expect(live.querySelectorAll('.oc-mark-line path')).toHaveLength(2);
+    expect(container.querySelector('svg[aria-hidden] .oc-title')?.textContent).toBe('Base');
 
     story.destroy();
   });
@@ -392,15 +405,45 @@ describe('createChartStory', () => {
   });
 
   it('registerStep and setContainer are safe no-ops in edit mode', () => {
-    const story = createChartStory(
-      container,
-      { spec: baseSpec, steps: [{}, {}] },
-      { onEdit: () => {} },
-    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
 
-    const stepEl = document.createElement('div');
-    expect(() => story.registerStep(0, stepEl)).not.toThrow();
-    expect(() => story.setContainer(document.createElement('div'))).not.toThrow();
+    // Both step tops already sit above the trigger line (0.4 * 800 = 320px), so
+    // a live scroll driver advances to step 1 as soon as both are registered.
+    vi.stubGlobal('innerHeight', 800);
+    const rect = (top: number, height: number) => {
+      const el = document.createElement('div');
+      el.getBoundingClientRect = () => ({ top, bottom: top + height, height }) as DOMRect;
+      return el;
+    };
+    const host = rect(-1000, 2000);
+    const stepEls = [rect(-1000, 1000), rect(0, 1000)];
+    const steps = [{}, { spec: { chrome: { title: 'One' } } }];
+    const register = (story: ReturnType<typeof createChartStory>) => {
+      story.setContainer(host);
+      stepEls.forEach((el, i) => {
+        story.registerStep(i, el);
+      });
+    };
+
+    // Positive control: the same registration drives a reading story to step 1.
+    const reader = createChartStory(container, { spec: baseSpec, steps });
+    register(reader);
+    expect(reader.currentStep).toBe(1);
+    expect(title(container)).toBe('One');
+    reader.destroy();
+
+    const story = createChartStory(container, { spec: baseSpec, steps }, { onEdit: () => {} });
+    register(story);
+    document.dispatchEvent(new Event('scroll'));
+    // No step has activated: the chart still shows the base spec it mounted with.
+    expect(story.currentStep).toBe(-1);
+    expect(title(container)).toBe('Base');
+
+    // goTo stays the live control while the reader's scroll is ignored.
+    story.goTo(1);
+    expect(story.currentStep).toBe(1);
+    expect(title(container)).toBe('One');
 
     story.destroy();
   });

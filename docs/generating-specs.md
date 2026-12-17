@@ -159,7 +159,7 @@ To check a generated spec by eye, paste it into the [playground](https://opencha
 Fetch-capable agents with no local install can pull the schema from two stable
 URLs (both serve the same file that ships in the package):
 
-- unpkg: `https://unpkg.com/@opendata-ai/openchart-core/schema/vizspec.schema.json`
+- unpkg: `https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.1/schema/vizspec.schema.json`
 - GitHub raw, pinned to a release tag:
   `https://raw.githubusercontent.com/tryopendata/openchart/core-v<version>/packages/core/schema/vizspec.schema.json`
 

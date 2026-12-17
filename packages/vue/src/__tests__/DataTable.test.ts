@@ -1,8 +1,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
 import { VizDarkModeKey } from '../context';
 import { DataTable } from '../DataTable';
 
@@ -136,29 +135,49 @@ describe('DataTable', () => {
 it.each([
   'prop',
   'provider',
-] as const)('updates DataTable appearance in place from %s', async (source) => {
-  const mounts = vi.spyOn(vanilla, 'createTable');
+] as const)('restyles from %s dark mode in place, keeping a pending search and its focus', async (source) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const mode = ref<'off' | 'force'>('off');
   const initialDarkMode: 'off' = 'off';
   const view = mount(DataTable, {
-    props: { spec: tableSpec, ...(source === 'prop' ? { darkMode: initialDarkMode } : {}) },
+    attachTo: document.body,
+    props: {
+      spec: { ...tableSpec, search: true },
+      ...(source === 'prop' ? { darkMode: initialDarkMode } : {}),
+    },
     global: { provide: { [VizDarkModeKey]: mode } },
   });
-  try {
-    await flushPromises();
-    expect(mounts).toHaveBeenCalledTimes(1);
-    const instance = mounts.mock.results[0].value;
-    const setTheme = vi.spyOn(instance, 'setTheme');
-    if (source === 'prop') await view.setProps({ darkMode: 'force' });
-    else mode.value = 'force';
-    await flushPromises();
-    expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' });
-    expect(mounts).toHaveBeenCalledTimes(1);
-    expect(view.element.classList.contains('oc-dark')).toBe(true);
-  } finally {
-    view.unmount();
-    mounts.mockRestore();
-  }
+  onTestFinished(() => view.unmount());
+  const searchInput = () => view.get<HTMLInputElement>('.oc-table-search input').element;
+  const names = () =>
+    [...view.element.querySelectorAll('tbody tr')].map(
+      (row) => row.querySelector('td')?.textContent,
+    );
+  expect(view.element.classList.contains('oc-dark')).toBe(false);
+  searchInput().focus();
+  searchInput().value = 'Bo';
+  searchInput().setSelectionRange(2, 2);
+  searchInput().dispatchEvent(new Event('input', { bubbles: true }));
+
+  if (source === 'prop') await view.setProps({ darkMode: 'force' });
+  else mode.value = 'force';
+  await nextTick();
+
+  expect(view.element.classList.contains('oc-dark')).toBe(true);
+  expect(document.activeElement).toBe(searchInput());
+  expect(searchInput().value).toBe('Bo');
+  expect(names()).toEqual(['Alice', 'Bob', 'Charlie']);
+  expect(view.emitted('update:search')).toBeUndefined();
+
+  vi.advanceTimersByTime(200);
+
+  expect(names()).toEqual(['Bob']);
+  expect(view.emitted('update:search')).toEqual([['Bo']]);
+  expect(document.activeElement).toBe(searchInput());
+  expect(view.element.classList.contains('oc-dark')).toBe(true);
 });
 
 it('leaves the rendered table alone for an equal theme and repaints it for a changed one', async () => {
@@ -167,9 +186,9 @@ it('leaves the rendered table alone for an equal theme and repaints it for a cha
   });
   try {
     await flushPromises();
-    const wrapper = () => view.element.querySelector<HTMLElement>('.oc-table-wrapper');
+    const wrapper = () => view.get<HTMLElement>('.oc-table-wrapper').element;
     const before = wrapper();
-    expect(before?.style.background).toBe('#ffffff');
+    expect(before.style.background).toBe('#ffffff');
 
     await view.setProps({ theme: { colors: { background: '#ffffff' } } });
     await flushPromises();
@@ -177,9 +196,35 @@ it('leaves the rendered table alone for an equal theme and repaints it for a cha
 
     await view.setProps({ theme: { colors: { background: '#fafafa' } } });
     await flushPromises();
-    expect(wrapper()?.style.background).toBe('#fafafa');
+    expect(wrapper().style.background).toBe('#fafafa');
     expect(view.text()).toContain('People Table');
   } finally {
     view.unmount();
   }
+});
+
+it('only presents interactive rows while a handler is bound', async () => {
+  const clicked: unknown[] = [];
+  const handler = (row: Record<string, unknown>) => clicked.push(row);
+  const view = await mountTable({ spec: tableSpec });
+  const root = view.element;
+  const change = (onRowClick?: typeof handler) => view.setProps({ onRowClick });
+  const row = () => root.querySelector<HTMLElement>('tbody tr')!;
+  expect(row().closest('.oc-table--clickable')).toBeNull();
+  await change(handler);
+  expect(row().closest('.oc-table--clickable')).not.toBeNull();
+  row().click();
+  await change();
+  expect(row().closest('.oc-table--clickable')).toBeNull();
+  row().click();
+  expect(clicked).toEqual([tableSpec.data[0]]);
+  expect(view.emitted('row-click')).toEqual([[tableSpec.data[0]]]);
+  await view.setProps({ onRowClickOnce: handler });
+  expect(row().closest('.oc-table--clickable')).not.toBeNull();
+  row().click();
+  await flushPromises();
+  expect(row().closest('.oc-table--clickable')).toBeNull();
+  row().click();
+  expect(clicked).toEqual([tableSpec.data[0], tableSpec.data[0]]);
+  view.unmount();
 });

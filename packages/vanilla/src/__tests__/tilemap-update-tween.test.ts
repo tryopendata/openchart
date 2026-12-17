@@ -5,12 +5,15 @@
  */
 
 import type { AnimationSpec, TileMapSpec } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { type FrameClock, installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { createTileMap, type TileMapInstance } from '../tilemap-mount';
+import { stubReducedMotion } from './motion.test-support';
 
 const MOTION: AnimationSpec = { enter: false, update: { duration: 400 } };
+/** BEFORE -> AFTER recolours six elements (the CA and NY rects and their labels); one fewer snaps. */
+const CAP = 5;
 
 const spec = (
   data: Record<string, number | null>,
@@ -42,14 +45,34 @@ const opacity = (c: HTMLElement, state: string) =>
 const markup = (c: HTMLElement) =>
   c.querySelector('svg')!.outerHTML.replace(/oc-[a-z-]+-\d+/g, 'ID');
 
-function stubReducedMotion(): void {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(prefers-reduced-motion: reduce)',
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
+/** Every tile's fill, fill-opacity and label colour, in drawing order. */
+const paint = (c: HTMLElement) =>
+  [...c.querySelectorAll('.oc-tilemap-tile[data-state]')].map((tile) => {
+    const rect = tile.querySelector('rect')!;
+    return [
+      tile.getAttribute('data-state'),
+      rect.getAttribute('fill'),
+      rect.getAttribute('fill-opacity'),
+      tile.querySelector<SVGTextElement>('text')?.style.getPropertyValue('fill'),
+    ].join(' ');
+  });
+
+/** CA, TX and NY over three months: CA falls while NY rises. */
+const timed = (): TileMapSpec => ({
+  type: 'tilemap',
+  animation: MOTION,
+  data: ['2020-01-01', '2020-02-01', '2020-03-01'].flatMap((month, period) => [
+    { code: 'CA', month, rate: 9 - 4 * period },
+    { code: 'TX', month, rate: 5 },
+    { code: 'NY', month, rate: 1 + 4 * period },
+  ]),
+  encoding: {
+    state: { field: 'code', type: 'nominal' },
+    value: { field: 'rate', type: 'quantitative' },
+    time: { field: 'month', type: 'temporal' },
+  },
+  playback: { autoplay: false },
+});
 
 beforeEach(() => {
   clock = installFrameClock();
@@ -84,13 +107,88 @@ describe('tile map update tween', () => {
     const mid = opacity(container, 'CA');
     expect(mid).toBeGreaterThan(Math.min(from, to));
     expect(mid).toBeLessThan(Math.max(from, to));
-    // Labels flip between dark and light text with the tile's luminance.
-    if (fromLabel !== codeLabel(fresh, 'CA').style.getPropertyValue('fill')) {
-      expect(codeLabel(container, 'CA').style.getPropertyValue('fill')).toMatch(/^rgb\(/);
-    }
+    // The label flips from dark to light text as the tile darkens, passing
+    // through the colours between.
+    const toLabel = codeLabel(fresh, 'CA').style.getPropertyValue('fill');
+    expect([fromLabel, toLabel]).toEqual(['#111111', '#ffffff']);
+    const [r, g, b] = (
+      codeLabel(container, 'CA').style.getPropertyValue('fill').match(/\d+/g) ?? []
+    ).map(Number);
+    expect(r).toBeGreaterThan(0x11);
+    expect(r).toBeLessThan(0xff);
+    expect([g, b]).toEqual([r, r]);
 
     clock.pump(5000);
     expect(markup(container)).toBe(markup(fresh));
+  });
+
+  it('recolours a categorical tile through the colours between', () => {
+    const colors = { high: '#ee4a73', low: '#06b6d4' };
+    const categorical = (data: Record<string, string>): TileMapSpec => ({
+      ...spec({}),
+      data,
+      colors,
+    });
+    const { container, chart } = mount(categorical({ CA: 'high', TX: 'low' }));
+    chart.update(categorical({ CA: 'low', TX: 'low' }));
+    const fresh = mount(categorical({ CA: 'low', TX: 'low' })).container;
+    const fill = (c: HTMLElement) => tileRect(c, 'CA').getAttribute('fill');
+    expect(fill(fresh)).toBe(colors.low);
+    // The from-state is the old colour, written in rgb() form.
+    expect(fill(container)).toBe('rgb(238, 74, 115)');
+
+    clock.pump(0);
+    clock.pump(200);
+    const [r, g, b] = (fill(container)!.match(/\d+/g) ?? []).map(Number);
+    // Red falls from 0xee toward 0x06 while green and blue rise.
+    expect(r).toBeLessThan(0xee);
+    expect(r).toBeGreaterThan(0x06);
+    expect(g).toBeGreaterThan(0x4a);
+    expect(b).toBeGreaterThan(0x73);
+
+    clock.pump(5000);
+    expect(markup(container)).toBe(markup(fresh));
+  });
+
+  it('shows the playback frame at once when an update adds time, and its controls drive it', () => {
+    const { container, chart } = mount(spec(BEFORE));
+    const staticPaint = paint(container);
+    chart.update(timed());
+    const fresh = mount(timed());
+    // A time spec's motion is the playback: no recolour from the static tiles.
+    expect(paint(fresh.container)).not.toEqual(staticPaint);
+    expect(paint(container)).toEqual(paint(fresh.container));
+    const stateLabels = () =>
+      ['CA', 'TX', 'NY'].map((state) =>
+        container.querySelector(`[data-state="${state}"]`)?.getAttribute('aria-label'),
+      );
+    expect(stateLabels()).toEqual(['California: 9', 'Texas: 5', 'New York: 1']);
+    expect(chart.playback).not.toBeNull();
+
+    chart.playback!.seek(2);
+    fresh.chart.playback!.seek(2);
+    expect(stateLabels()).toEqual(['California: 1', 'Texas: 5', 'New York: 9']);
+    clock.pump(0);
+    clock.pump(200);
+    expect(paint(container)).toEqual(paint(fresh.container));
+    clock.pump(5000);
+    expect(markup(container)).toBe(markup(fresh.container));
+  });
+
+  it('snaps when more tiles and labels would recolour than update.maxMarks allows', () => {
+    const capped = (n: number): AnimationSpec => ({
+      enter: false,
+      update: { duration: 400, maxMarks: n },
+    });
+    const { container, chart } = mount(spec(BEFORE, capped(CAP)));
+    chart.update(spec(AFTER, capped(CAP)));
+    expect(markup(container)).toBe(markup(mount(spec(AFTER, capped(CAP))).container));
+
+    // Near miss: one more slot and the same update tweens.
+    const roomy = mount(spec(BEFORE, capped(CAP + 1)));
+    const before = opacity(roomy.container, 'CA');
+    roomy.chart.update(spec(AFTER, capped(CAP + 1)));
+    expect(opacity(roomy.container, 'CA')).toBe(before);
   });
 
   it('snaps when update motion is off', () => {

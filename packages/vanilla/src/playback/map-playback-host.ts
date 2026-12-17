@@ -3,9 +3,10 @@
  * re-renders and updates, a controller whose identity survives a restart, playhead-aware
  * tooltip lookups, and the current frame for exports.
  */
-import type { CompileOptions, TooltipContent } from '@opendata-ai/openchart-core';
+import type { CompileOptions, ResolvedTheme, TooltipContent } from '@opendata-ai/openchart-core';
 import { hasMapTimeEncoding } from '@opendata-ai/openchart-engine';
 import type { GIFExportOptions } from '../export-gif';
+import { resolveExportTheme } from '../settled-export';
 import { exportPlaybackGIF, playbackGIFTiming } from './export-gif';
 import { createMapFrameWriter, type MapFrameWriter } from './map-frames';
 import { type AnyMapPlayback, type MapPlaybackMount, mountMapPlayback } from './map-session';
@@ -61,7 +62,11 @@ export interface MapPlaybackHost<Spec, Layout> {
    *
    * @throws {Error} When the encoder is missing or fails (as a rejection).
    */
-  exportGIF(svg: SVGSVGElement, options?: GIFExportOptions): Promise<Blob> | null;
+  exportGIF(
+    svg: SVGSVGElement,
+    theme: ResolvedTheme,
+    options?: GIFExportOptions,
+  ): Promise<Blob> | null;
   destroy(): void;
 }
 
@@ -128,7 +133,9 @@ export function createMapPlaybackHost<Spec, Layout extends TooltipLayout>(
       return run.controller;
     },
     stripHeight(spec) {
-      return stripHeight(hasMapTimeEncoding(spec), (spec as { playback?: unknown }).playback);
+      // Sizes unchecked update input too, so read `playback` only from a spec that plays.
+      const plays = hasMapTimeEncoding(spec);
+      return stripHeight(plays, plays ? (spec as { playback?: unknown }).playback : undefined);
     },
     isPlaybackSpec: (spec) => hasMapTimeEncoding(spec),
     compile(spec, options) {
@@ -167,7 +174,7 @@ export function createMapPlaybackHost<Spec, Layout extends TooltipLayout>(
       writer.draw(playhead());
       writer.destroy();
     },
-    exportGIF(svg, options) {
+    exportGIF(svg, theme, options) {
       if (!current) return null;
       const { playback } = current;
       const { durationMs, holdEndMs, loop } = playbackGIFTiming(playback.timing, options);
@@ -186,7 +193,7 @@ export function createMapPlaybackHost<Spec, Layout extends TooltipLayout>(
           paletteSeed: playback.paletteColors(),
           noun: 'playback',
         },
-        { ...options, loop },
+        { ...options, theme: resolveExportTheme(options?.theme, theme), loop },
       );
     },
     destroy: teardown,

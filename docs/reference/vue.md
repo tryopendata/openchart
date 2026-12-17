@@ -14,7 +14,7 @@ See it: [Frameworks](../integration-guide.md) shows the same chart in React, Vue
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-vue
+npm install @opendata-ai/openchart-vue@next
 ```
 
 Vue 3.3 or later is a peer dependency. Import the stylesheet once, in your app's entry module:
@@ -38,18 +38,19 @@ defineProps<{ spec: ChartSpec }>();
 
 | Component | Renders | Exposed through a template ref |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `instance` |
-| `DataTable` | `TableSpec` | nothing |
-| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `instance` |
-| `Sankey` | `SankeySpec` | `instance` |
-| `TileMap` | `TileMapSpec` | `instance` |
-| `GeoMap` | `GeoMapSpec` | `instance` |
-| `BarList` | `BarListSpec` | `instance` |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `instance` |
+| `DataTable` | `TableSpec` | `refreshTheme()`, `instance` |
+| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `refreshTheme()`, `instance` |
+| `Sankey` | `SankeySpec` | `refreshTheme()`, `instance` |
+| `TileMap` | `TileMapSpec` | `refreshTheme()`, `instance` |
+| `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `instance` |
+| `Race` | `RaceSpec` | `refreshTheme()`, `instance` |
+| `BarList` | `BarListSpec` | `refreshTheme()`, `instance` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | nothing |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `instance` |
 | `VizThemeProvider` | nothing; provides `theme` and `darkMode` to every component inside it | nothing |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` emits no events; use the specific component when you need them.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. At creation, `ChartStory` reads `VizThemeProvider` and applies any local `mountOptions.theme` and `mountOptions.darkMode` over it. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. The eight visualization families apply theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Each one except `Visualization` and `ChartStory` also exposes `refreshTheme()`, which samples the publisher's `--oc-*` CSS again after a change OpenChart can't observe; see [Publisher CSS](../integration-guide.md#publisher-css). `Visualization` accepts `onWarn` and `onDiagnostic` props. Use the specific component for interaction events.
 
 `select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
@@ -88,6 +89,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through the templa
 | `Sankey` | `@node-click`, `@link-click`, `@node-hover`, `@link-hover` | none |
 | `TileMap` | `@tile-click`, `@tile-hover` | none |
 | `GeoMap` | `@mark-click`, `@mark-hover`, `@camera-change`, `@reader-change` | `reader`, `readerSelection`, `labelInventory` |
+| `Race` | `@period` | `autoResize`, `watermark` |
 | `BarList` | `@row-click`, `@row-hover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (or the default slot, one root node per step), `step`, `triggerPosition`, `cameraMode`, `mountOptions` (theme and dark mode go here; the provider is ignored) |
 

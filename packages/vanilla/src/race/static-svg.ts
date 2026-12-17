@@ -22,6 +22,7 @@ import { createRaceLineRenderer } from './render-line';
 import { controlsLift, renderRaceChrome } from './shell';
 import { RACE_CONTROLS_HEIGHT } from './size';
 import { setNumbers } from './svg-attrs';
+import { RACE_THEME_RULES } from './theme-rules';
 
 function drawTable(
   host: SVGElement,
@@ -168,15 +169,25 @@ export function renderRaceStaticParts(
   ctx: RenderContext,
 ) {
   const { factory } = ctx;
-  const model = prepareRace(spec, { onWarn: () => {}, theme: options.theme });
+  const darkMode = options.darkMode === 'force';
+  // Prepare in the layout's theme scope. Only layoutRace reports, so each issue arrives once.
+  const model = prepareRace(spec, {
+    onWarn: () => {},
+    theme: options.theme,
+    hostTheme: options.hostTheme,
+    darkMode,
+  });
   const width = options.width ?? model.spec.width ?? 640;
   const height = options.height ?? model.spec.height ?? 520;
   const controls = model.playback.controls ? RACE_CONTROLS_HEIGHT : 0;
   const layout = layoutRace(model, {
     width,
     height: Math.max(0, height - controls),
-    darkMode: options.darkMode === 'force',
+    darkMode,
     theme: options.theme,
+    hostTheme: options.hostTheme,
+    onDiagnostic: options.onDiagnostic,
+    onWarn: options.onWarn ?? (() => {}),
     watermark: options.watermark,
     measureText: options.measureText,
   });
@@ -202,22 +213,15 @@ export function renderRaceStaticParts(
   const defs = factory.svg('defs');
   const style = factory.svg('style');
   style.textContent = `${buildThemeStyleBlock(layout.theme, id, { proportionalRoot: true })}
-${[
-  ['.oc-race-axis line', 'stroke: var(--oc-gridline)'],
-  ['.oc-race-axis text, .oc-race-summary, .oc-race-line-value', 'fill: var(--oc-text-muted)'],
-  ['.oc-race-summary', 'font-size: var(--oc-source-size)'],
-  ['.oc-race-rows text', 'fill: var(--oc-text); font-size: var(--oc-body-size)'],
-  ['.oc-race-period', 'fill: var(--oc-text-faint); font-weight: 600'],
-  ['.oc-race-line-labels', 'dominant-baseline: central; font-size: var(--oc-body-size)'],
-]
-  .map(
-    ([selectors, declarations]) =>
-      `${selectors
-        .split(', ')
-        .map((selector) => `#${id.replaceAll('.', '\\.')} ${selector}`)
-        .join(', ')} { ${declarations}; }`,
-  )
-  .join('\n')}`;
+${RACE_THEME_RULES.map(
+  ({ selector: selectors, declarations }) =>
+    `${selectors
+      .split(', ')
+      .map((selector) => `#${id.replaceAll('.', '\\.')} ${selector}`)
+      .join(', ')} { ${Object.entries(declarations)
+      .map(([key, value]) => `${key}: ${value}`)
+      .join('; ')}; }`,
+).join('\n')}`;
   defs.append(style);
   svg.append(defs);
 
@@ -272,5 +276,5 @@ ${[
     readout.textContent = period;
     graphic.append(readout);
   }
-  return svg;
+  return { svg, theme: layout.theme };
 }

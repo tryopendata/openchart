@@ -1,5 +1,4 @@
 import {
-  adaptTheme,
   type CompileOptions,
   computeChrome,
   estimateTextWidth,
@@ -7,8 +6,9 @@ import {
   type RaceLayout,
   type RaceMarkDef,
 } from '@opendata-ai/openchart-core';
-import { resolveCompileTheme } from '../compile/chart';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings } from '../compile/spec-sugar';
+import { reportThemeSources, resolveCompileTheme } from '../compile/theme-sources';
 import { raceA11y } from './a11y';
 import { resolveRaceColors } from './colors';
 import { truncateRaceLabel } from './layout-bar';
@@ -24,8 +24,7 @@ function raceLayoutBase(
   const { width, height } = options;
   const { spec } = model;
   const watermark = model.specWatermark ?? options.watermark ?? true;
-  const lightTheme = resolveCompileTheme(spec.theme, { ...options, darkMode: false }, spec.locale);
-  const theme = options.darkMode ? adaptTheme(lightTheme) : lightTheme;
+  const theme = resolveCompileTheme(spec.theme, options, spec.locale);
   const chrome = computeChrome(
     spec.chrome,
     theme,
@@ -76,6 +75,22 @@ function raceLayoutBase(
  * @throws {Error} The selected mark is unregistered.
  */
 export function layoutRace(
+  model: RaceModel,
+  options: CompileOptions & { mark?: RaceMarkDef },
+): RaceLayout {
+  return reportThemeSources(
+    options,
+    (checked) =>
+      // The model's spec theme resolved in preparation; the option theme resolves per layout.
+      layoutCheckedRace(model, resolveHeadlessPaint({ theme: model.spec.theme }, checked).options),
+    (layout) => ({
+      width: layout.width,
+      height: layout.height,
+    }),
+  );
+}
+
+function layoutCheckedRace(
   model: RaceModel,
   options: CompileOptions & { mark?: RaceMarkDef },
 ): RaceLayout {

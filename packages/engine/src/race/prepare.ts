@@ -1,12 +1,19 @@
 import {
+  type CompileOptions,
   type CompileWarning,
   computeFieldFormatContext,
-  resolveTheme,
-  type ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { resolveCompileTheme } from '../compile/chart';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
-import { compileKind } from '../compiler/kind';
+import {
+  checkThemeSources,
+  OPTION_THEME_PATH,
+  resolveCompileTheme,
+  THEME_ISSUE_CODE,
+  themeIssueMessages,
+} from '../compile/theme-sources';
+import { checkRace } from '../compiler/authored';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { localeWarnings } from '../compiler/validation/locale';
 import { validateRaceSpec } from '../compiler/validation/race';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -158,41 +165,56 @@ function prepareRanking(
 }
 
 const RACE_KIND = {
+  check: checkRace,
   type: 'race',
   validate: validateRaceSpec,
   normalize: normalizeRaceSpec,
 };
 
+const RACE_WRONG_TYPE =
+  'prepareRace received a non-race spec. Set type to "race" or use the matching compiler.';
+
 /**
- * Validate and prepare the size-independent race model, including its resolved formatting locale.
+ * Validate and prepare the size-independent race model, including its resolved formatting locale
+ * and the frame colors of its theme scope (`theme`, `hostTheme` and `darkMode`).
+ * Invalid option theme and host leaves are dropped and reported once to `onWarn` with code
+ * `theme.invalid-override`, after preparation succeeds. `layoutRace` reports the issues of the
+ * sources it receives on its own, with its viewport.
  * @throws {Error} Aggregated spec validation errors or a non-race spec.
  * @throws {RaceDataError} Duplicate rows, too few periods, or no finite values.
  * @throws {RangeError} The step multiplied by the period intervals overflows.
  */
 export function prepareRace(
   spec: unknown,
-  options: {
+  options: Pick<CompileOptions, 'theme' | 'hostTheme' | 'darkMode'> & {
     onWarn?: (w: CompileWarning) => void;
     previousModel?: RaceModel;
-    theme?: ThemeConfig;
   },
 ): RaceModel {
-  const { spec: normalized, warnings } = compileKind(
-    spec,
-    RACE_KIND,
-    'prepareRace received a non-race spec. Set type to "race" or use the matching compiler.',
-  );
+  // Same checked scope as layoutRace. Preparation has no viewport, so it reports to onWarn only.
+  assertAuthoredKind(spec, RACE_KIND, RACE_WRONG_TYPE);
+  const sources = checkThemeSources(options);
+  const painted = resolveHeadlessPaint(spec, {
+    theme: sources.theme,
+    hostTheme: sources.hostTheme,
+    darkMode: options.darkMode,
+  });
+  const { spec: normalized, warnings } = normalizeCheckedKind(painted.spec, RACE_KIND);
 
   warnings.push(
     ...localeWarnings(normalized.locale ?? options.theme?.locale ?? normalized.theme?.locale),
   );
   const warn = createRaceWarn(warnings, options.onWarn);
   const { encoding, race } = normalized;
-  const locale = resolveCompileTheme(
+  const preparedTheme = resolveCompileTheme(
     normalized.theme,
-    { width: 0, height: 0, theme: options.theme },
+    { theme: painted.options.theme, hostTheme: sources.hostTheme, darkMode: options.darkMode },
     normalized.locale,
-  ).locale;
+  );
+  const themeWarnings = themeIssueMessages(sources.issues)
+    .filter((issue) => issue.path !== `${OPTION_THEME_PATH}/locale`)
+    .map((issue) => issue.warningText);
+  const { locale } = preparedTheme;
   const inputs = preparationInputs(normalized);
   inputs.options += locale;
   const { previousModel } = options;
@@ -212,7 +234,7 @@ export function prepareRace(
     inputs.warnings = previousInputs.warnings;
     for (const message of inputs.warnings) warn(message);
   }
-  const palette = resolveTheme(normalized.theme).colors.categorical;
+  const palette = preparedTheme.colors.categorical;
   const colorAssignment =
     reusable?.colorAssignment ??
     assignRaceColors(matrix, timeline, encoding.color, encoding.key.field, previousModel);
@@ -238,5 +260,10 @@ export function prepareRace(
     warnings,
   };
   preparedInputs.set(model, inputs);
+  if (typeof options.onWarn === 'function') {
+    for (const message of themeWarnings) options.onWarn({ code: THEME_ISSUE_CODE, message });
+    for (const { code, warningText } of painted.issues)
+      options.onWarn({ code, message: warningText });
+  }
   return model;
 }

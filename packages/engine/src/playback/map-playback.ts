@@ -11,8 +11,8 @@ import type {
   TileMapLayout,
   TileMapTileMark,
 } from '@opendata-ai/openchart-core';
-import { resolveCompileTheme } from '../compile/chart';
 import { applySpecSize } from '../compile/prepare';
+import { reportThemeSources, resolveCompileTheme } from '../compile/theme-sources';
 import { compileGeoMapFrame } from '../geo/compile-geo-map';
 import { compileTileMapFrame } from '../tilemap/compile-tilemap';
 import {
@@ -144,6 +144,10 @@ function compileGeoPlaybackFrame(
   return { layout, scales, overlaysAt: overlaysAt ?? geoPeriodOverlay(run, layout) };
 }
 
+function playbackViewport({ base }: { base: { width: number; height: number } }) {
+  return { width: base.width, height: base.height };
+}
+
 /**
  * Compile a geo map with `encoding.time` or `points.time` into its playback: the base layout
  * at the final period with every point that ever shows, plus pure functions of `t`.
@@ -154,22 +158,34 @@ function compileGeoPlaybackFrame(
  * @throws {Error} When the map has no room to draw at this size.
  */
 export function compileGeoMapPlayback(spec: unknown, optionsInput: CompileOptions): GeoMapPlayback {
+  return reportThemeSources(
+    optionsInput,
+    (checked) => compileCheckedGeoPlayback(spec, checked),
+    playbackViewport,
+  );
+}
+
+function compileCheckedGeoPlayback(spec: unknown, optionsInput: CompileOptions): GeoMapPlayback {
   const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
-  const plan = planGeoPlayback(spec, collector.warn);
+  const plan = planGeoPlayback(spec, collector.warn, collector.options);
+  const frameOptions = plan.prepared.options;
   const run = resolveMapRun(
     plan.primary,
     plan.prepared.block,
     plan.time,
-    resolveCompileTheme(plan.prepared.normalized.theme, options, plan.prepared.normalized.locale)
-      .locale,
+    resolveCompileTheme(
+      plan.prepared.normalized.theme,
+      frameOptions,
+      plan.prepared.normalized.locale,
+    ).locale,
   );
   const last = Math.max(0, run.periods.length - 1);
   const {
     layout,
     scales: captured,
     overlaysAt,
-  } = compileGeoPlaybackFrame(plan, collector.options, run, last, true);
+  } = compileGeoPlaybackFrame(plan, frameOptions, run, last, true);
   const scales = captured ?? UNDRAWN_GEO_SCALES;
   const context = geoPlaybackContext(plan, scales, run.periodLabels, layout);
 
@@ -206,16 +222,20 @@ export function compileGeoMapAtPlayhead(
 ): GeoMapLayout & PlaybackOverlayLayout {
   const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
-  const plan = planGeoPlayback(spec, collector.warn);
+  const plan = planGeoPlayback(spec, collector.warn, collector.options);
+  const frameOptions = plan.prepared.options;
   const run = resolveMapRun(
     plan.primary,
     plan.prepared.block,
     plan.time,
-    resolveCompileTheme(plan.prepared.normalized.theme, options, plan.prepared.normalized.locale)
-      .locale,
+    resolveCompileTheme(
+      plan.prepared.normalized.theme,
+      frameOptions,
+      plan.prepared.normalized.locale,
+    ).locale,
   );
   const t = staticPlayhead(run, options);
-  const { layout, overlaysAt } = compileGeoPlaybackFrame(plan, collector.options, run, t, false);
+  const { layout, overlaysAt } = compileGeoPlaybackFrame(plan, frameOptions, run, t, false);
   return { ...layout, playbackOverlays: overlaysAt(t) };
 }
 
@@ -244,18 +264,30 @@ export function compileTileMapPlayback(
   spec: unknown,
   optionsInput: CompileOptions,
 ): TileMapPlayback {
+  return reportThemeSources(
+    optionsInput,
+    (checked) => compileCheckedTilePlayback(spec, checked),
+    playbackViewport,
+  );
+}
+
+function compileCheckedTilePlayback(spec: unknown, optionsInput: CompileOptions): TileMapPlayback {
   const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
-  const plan = planTilePlayback(spec, collector.warn);
+  const plan = planTilePlayback(spec, collector.warn, collector.options);
+  const frameOptions = plan.prepared.options;
   const run = resolveMapRun(
     plan.series,
     plan.prepared.block,
     plan.time,
-    resolveCompileTheme(plan.prepared.normalized.theme, options, plan.prepared.normalized.locale)
-      .locale,
+    resolveCompileTheme(
+      plan.prepared.normalized.theme,
+      frameOptions,
+      plan.prepared.normalized.locale,
+    ).locale,
   );
   // A compile with no room to draw returns before building tiles, and every frame is empty.
-  const { layout, tiles } = compileTileBase(plan, collector.options, run);
+  const { layout, tiles } = compileTileBase(plan, frameOptions, run);
   const overlaysAt = tilePeriodOverlay(run, layout);
   const drawn = new Set(layout.tiles.map((tile) => tile.stateCode));
   const last = Math.max(0, run.periods.length - 1);
@@ -294,15 +326,19 @@ export function compileTileMapAtPlayhead(
 ): TileMapLayout & PlaybackOverlayLayout {
   const options = applySpecSize(spec, optionsInput);
   const collector = collectWarnings(options);
-  const plan = planTilePlayback(spec, collector.warn);
+  const plan = planTilePlayback(spec, collector.warn, collector.options);
+  const frameOptions = plan.prepared.options;
   const run = resolveMapRun(
     plan.series,
     plan.prepared.block,
     plan.time,
-    resolveCompileTheme(plan.prepared.normalized.theme, options, plan.prepared.normalized.locale)
-      .locale,
+    resolveCompileTheme(
+      plan.prepared.normalized.theme,
+      frameOptions,
+      plan.prepared.normalized.locale,
+    ).locale,
   );
   const t = staticPlayhead(run, options);
-  const layout = compileTileMapFrame(tileFrameSpec(plan, t), collector.options, tileScope(plan));
+  const layout = compileTileMapFrame(tileFrameSpec(plan, t), frameOptions, tileScope(plan));
   return { ...layout, playbackOverlays: tilePeriodOverlay(run, layout)(t) };
 }

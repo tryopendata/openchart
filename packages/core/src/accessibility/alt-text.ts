@@ -27,6 +27,8 @@ import { MARK_DISPLAY_NAMES, resolveMarkDef, resolveMarkType } from '../types/sp
  */
 export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: string): string {
   const number = getNumberLocale(locale).format('d');
+  /** A localized count and its English noun, singular only for exactly one. */
+  const counted = (n: number, noun: string) => `${number(n)} ${noun}${n === 1 ? '' : 's'}`;
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);
   let chartName = MARK_DISPLAY_NAMES[markType] ?? `${markType} chart`;
@@ -60,10 +62,10 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
   }
 
   // Waffle: name the unit framing. Per-category "x of N units" phrasing
-  // lives on the mark aria labels; the chart-level text carries the total.
+  // lives on the mark aria labels; the chart-level text carries the total,
+  // in the whole cells the grid draws (1.4 units is one cell).
   if (markDef.type === 'waffle') {
-    const units = markDef.units ?? 100;
-    parts.push(`dividing ${number(units)} units`);
+    parts.push(`dividing ${counted(Math.max(1, Math.round(markDef.units ?? 100)), 'unit')}`);
   }
 
   // Parliament: name the total seat count and the majority threshold, the two
@@ -72,13 +74,17 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
   if (markType === 'parliament') {
     const valueField = spec.encoding.theta?.field ?? spec.encoding.y?.field;
     if (valueField) {
+      // Whole seats per row, as the hemicycle draws them: two 0.6-seat rows
+      // are two seats, two 0.4-seat rows are none.
       const totalSeats = data.reduce((sum, d) => {
         const v = Number(d[valueField]);
-        return sum + (Number.isFinite(v) && v > 0 ? v : 0);
+        return sum + (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
       }, 0);
       if (totalSeats > 0) {
         const majority = Math.floor(totalSeats / 2) + 1;
-        parts.push(`with ${number(totalSeats)} seats, ${number(majority)} needed for a majority`);
+        parts.push(
+          `with ${counted(totalSeats, 'seat')}, ${number(majority)} needed for a majority`,
+        );
       }
     }
   }
@@ -125,8 +131,8 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
           }
         }
       } else if (spec.encoding.x.type === 'nominal' || spec.encoding.x.type === 'ordinal') {
-        const uniqueValues = [...new Set(values.map(String))];
-        parts.push(`across ${number(uniqueValues.length)} categories`);
+        const count = new Set(values.map(String)).size;
+        parts.push(`across ${number(count)} categor${count === 1 ? 'y' : 'ies'}`);
       }
     }
   }
@@ -141,7 +147,7 @@ export function generateAltText(spec: ChartSpec, data: DataRow[], locale?: strin
   }
 
   // Add data point count
-  parts.push(`(${number(data.length)} data points)`);
+  parts.push(`(${counted(data.length, 'data point')})`);
 
   return parts.join(' ');
 }

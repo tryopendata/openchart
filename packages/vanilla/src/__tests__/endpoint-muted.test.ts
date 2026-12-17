@@ -1,4 +1,4 @@
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { type ChartSpec, contrastRatio } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { createChart } from '../mount';
 import { renderStaticSVG } from '../static';
@@ -72,4 +72,63 @@ describe('muted endpoint rendering', () => {
     );
     expect(france.querySelector('.oc-endpoint-marker')?.getAttribute('stroke')).toBe('#d4d4d8');
   });
+});
+
+describe('endpoint name contrast', () => {
+  for (const [mark, darkMode, surface, series] of [
+    ['line', false, '#fafafa', '#9e6a16'],
+    ['area', false, '#ffffff', '#b08652'],
+    ['area', false, 'transparent', '#b08652'],
+    ['line', false, 'transparent', '#9b6d1d'],
+    ['line', true, '#18181b', '#275b61'],
+  ] as const) {
+    it(`keeps the ${mark} swatches on both ends while fitting the names to ${surface}`, () => {
+      const chartSpec: ChartSpec = {
+        ...spec,
+        mark,
+        encoding: {
+          ...spec.encoding,
+          color: {
+            field: 'country',
+            type: 'nominal',
+            scale: { range: [series, '#805b88', '#116644'] },
+          },
+        },
+        endpointLabels: { ends: 'both' },
+        theme: { colors: { background: surface } },
+      };
+      const check = (root: ParentNode) => {
+        for (const side of ['leading', 'trailing']) {
+          const row = root.querySelector(
+            `[data-endpoint-side="${side}"] [stroke="${series}"].oc-endpoint-swatch-line`,
+          )?.parentElement;
+          const name = row?.querySelector<SVGElement>('.oc-endpoint-label');
+          expect(name?.textContent).toBe('Germany');
+          const paper = surface === 'transparent' ? '#fafafa' : surface;
+          expect(contrastRatio(name!.style.fill, paper)).toBeGreaterThanOrEqual(4.5);
+        }
+      };
+      const host = document.createElement('div');
+      Object.defineProperty(host, 'clientWidth', { value: 880 });
+      Object.defineProperty(host, 'clientHeight', { value: 400 });
+      document.body.appendChild(host);
+      const chart = createChart(host, chartSpec, {
+        autoResize: false,
+        darkMode: darkMode ? 'force' : 'off',
+      });
+      try {
+        check(host);
+        const detached = document.createElement('div');
+        detached.innerHTML = renderStaticSVG(chartSpec, {
+          width: 880,
+          height: 400,
+          darkMode: darkMode ? 'force' : 'off',
+        });
+        check(detached);
+      } finally {
+        chart.destroy();
+        host.remove();
+      }
+    });
+  }
 });

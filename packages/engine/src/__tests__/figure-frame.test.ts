@@ -174,9 +174,20 @@ describe('figure frame: plan and budget place the same plot', () => {
       },
       chrome: { title: 'S&P 500 Sector Weights', source: 'Source: S&P Dow Jones Indices' },
     };
-    const { plan, layout } = compileWithLeaf(spec, { width: 1380, height: 400 });
-    expect(layout.axes.x?.tickAngle).toBe(-45);
-    expect(plan.xAxisExtent).toBeCloseTo(layout.axes.x?.extent ?? 0, 1);
+    for (const [axisTick, width] of [
+      [12, 960],
+      [13, 1030],
+    ]) {
+      const options = { width, height: 400, theme: { fonts: { sizes: { axisTick } } } };
+      const without = {
+        ...spec,
+        encoding: { ...spec.encoding, y: { ...spec.encoding.y, axis: {} } },
+      };
+      expect(compileWithLeaf(without, options).layout.axes.x?.tickAngle).toBeUndefined();
+      const { plan, layout } = compileWithLeaf(spec, options);
+      expect(layout.axes.x?.tickAngle).toBe(-45);
+      expect(plan.xAxisExtent).toBeCloseTo(layout.axes.x?.extent ?? 0, 1);
+    }
   });
 
   it('picks the x-label angle at the plot inline y labels leave', () => {

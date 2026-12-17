@@ -11,7 +11,6 @@ import type {
   Mark,
 } from '@opendata-ai/openchart-core';
 import {
-  AXIS_TITLE_TRAILING_PAD,
   axisTitleOffset,
   BREAKPOINT_COMPACT_MAX,
   computeFieldFormatContext,
@@ -21,8 +20,8 @@ import {
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
-  TICK_LABEL_OFFSET,
 } from '@opendata-ai/openchart-core';
+import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
@@ -40,12 +39,12 @@ import { computeScales, resolveTemporalScaleType } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { resolveTemporalInterval } from '../layout/temporal-interval';
 import { scopeTooltipContent } from '../tooltips/metadata';
-import { resolveCompileTheme } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { type DomainSources, layerDiagnosticRouter } from './layer-diagnostics';
-import { prepareChartSpec } from './prepare';
+import { prepareCheckedChart } from './prepare';
 import { buildRenderSpec } from './render-spec';
 import { emitSpecWarnings } from './spec-sugar';
+import { resolveCompileTheme } from './theme-sources';
 
 type ChartCompiler = (spec: unknown, options: InternalCompileOptions) => ChartLayout;
 
@@ -1230,7 +1229,7 @@ function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptio
   // Use the same transformed observations and domain rules as the leaf
   // compiles. Raw extents cannot represent stacked or normalized marks.
   const prepared = leaves.map((leaf) =>
-    buildRenderSpec(prepareChartSpec(leaf, { ...options, onWarn: () => {} }).chartSpec),
+    buildRenderSpec(prepareCheckedChart(leaf, { ...options, onWarn: () => {} }).chartSpec),
   );
   const domains = prepared.map((spec) =>
     computeScales(spec, { x: 0, y: 0, width: 1, height: 1 }, spec.data),
@@ -1320,8 +1319,18 @@ function withSharedDomains(leaf: ChartSpec, shared: SharedDomains): ChartSpec {
  * whole and the first leaf's is the fallback. Leaf marks are themed separately:
  * each leaf's theme deep-merges over the layer theme for its own marks.
  */
-export function resolveLayerTheme(layerSpec: LayerSpec, primary = flattenLayers(layerSpec)[0]) {
-  return layerSpec.theme ?? primary?.theme;
+export function resolveLayerTheme(layerSpec: LayerSpec, primary?: ChartSpec) {
+  if (layerSpec.theme || primary) return layerSpec.theme ?? primary?.theme;
+  // Mounts measure text before validation. Follow only the first branch, without
+  // expanding transforms or traversing a cycle in a draft the compiler will reject.
+  const seen = new Set<LayerSpec>();
+  let node: ChartSpec | LayerSpec | undefined = layerSpec;
+  while (node && typeof node === 'object' && 'layer' in node) {
+    if (seen.has(node)) return undefined;
+    seen.add(node);
+    node = node.layer?.[0];
+  }
+  return node?.theme;
 }
 
 export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): ChartSpec {
@@ -1331,6 +1340,7 @@ export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): Cha
     ...leaves[0],
     data: allData,
     chrome: layerSpec.chrome ?? leaves[0].chrome,
+    chromeLayout: layerSpec.chromeLayout ?? leaves[0].chromeLayout,
     display: layerSpec.display ?? leaves[0].display,
     a11y: layerSpec.a11y ?? leaves[0].a11y,
     frame: layerSpec.frame ?? leaves[0].frame,

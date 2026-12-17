@@ -23,55 +23,23 @@
  *     only exists because of how the code is currently organized.
  */
 
-import type {
-  Annotation,
-  ChartLayout,
-  ChartSpec,
-  ResolvedAnnotation,
-} from '@opendata-ai/openchart-core';
+import type { ChartLayout, ChartSpec, ResolvedAnnotation } from '@opendata-ai/openchart-core';
 import { describe, expect, test } from 'vitest';
 import {
   ANCHOR_OFFSET,
   ARROWHEAD_LENGTH,
-  DEFAULT_ANNOTATION_FONT_SIZE,
-  DEFAULT_ANNOTATION_FONT_WEIGHT,
   DEFAULT_DOT_RADIUS,
   DEFAULT_DOT_STROKE_WIDTH,
   MIN_CONNECTOR_LENGTH,
-  SUBTITLE_FONT_WEIGHT,
-  subtitleFontSize,
 } from '../annotations/constants';
 import { compileChart } from '../compile';
-
-// --- helpers ---------------------------------------------------------------
-
-const SERIES = [
-  { m: 'Jan', v: 10 },
-  { m: 'Feb', v: 50 },
-  { m: 'Mar', v: 30 },
-  { m: 'Apr', v: 42 },
-];
-
-type Ann = Annotation;
-
-/** Compile a line chart carrying `annotations`, and hand back the resolved ones. */
-function annotationsFor(annotations: Ann[], width = 800, height = 460): ResolvedAnnotation[] {
-  const layout: ChartLayout = compileChart(
-    {
-      mark: 'line',
-      data: SERIES,
-      encoding: {
-        x: { field: 'm', type: 'ordinal' },
-        y: { field: 'v', type: 'quantitative', scale: { zero: true } },
-      },
-      annotations,
-    } as ChartSpec,
-    { width, height },
-  );
-  return layout.annotations ?? [];
-}
-
-const first = (annotations: Ann[]) => annotationsFor(annotations)[0];
+import {
+  type Ann,
+  annotationsFor,
+  first,
+  overlaps,
+  SERIES,
+} from './annotation-behavior.test-support';
 
 /** Length of the leader the renderer will actually stroke. */
 function strokedLength(a: ResolvedAnnotation): number | null {
@@ -79,10 +47,6 @@ function strokedLength(a: ResolvedAnnotation): number | null {
   if (!c) return null;
   const len = Math.hypot(c.to.x - c.from.x, c.to.y - c.from.y);
   return c.arrow ? len - ARROWHEAD_LENGTH : len;
-}
-
-function overlaps(a: { x: number; y: number; width: number; height: number }, b: typeof a) {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
 // --- the block sits where the author asked -------------------------------
@@ -456,137 +420,6 @@ describe('the leader actually connects the words to the data', () => {
   });
 });
 
-// --- typography the reader sees ------------------------------------------
-
-describe('the words are styled the way the design says', () => {
-  test('a plain callout is regular weight at the default size', () => {
-    const a = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak' }]);
-
-    expect(a.label!.style.fontSize).toBe(DEFAULT_ANNOTATION_FONT_SIZE);
-    expect(a.label!.style.fontWeight).toBe(DEFAULT_ANNOTATION_FONT_WEIGHT);
-  });
-
-  test('adding a subtitle preserves the regular primary weight', () => {
-    const a = first([
-      { type: 'text', x: 'Mar', y: 30, text: '+1.17°C', subtitle: 'the warmest year' },
-    ]);
-
-    // Both lines remain regular unless the author explicitly sets a weight.
-    expect(a.label!.style.fontWeight).toBe(DEFAULT_ANNOTATION_FONT_WEIGHT);
-    expect(a.subtitle!.text).toBe('the warmest year');
-    expect(a.subtitle!.style.fontWeight).toBe(SUBTITLE_FONT_WEIGHT);
-    expect(a.subtitle!.style.fontSize).toBe(subtitleFontSize(DEFAULT_ANNOTATION_FONT_SIZE));
-  });
-
-  test('an explicit weight is preserved alongside a subtitle', () => {
-    const a = first([
-      { type: 'text', x: 'Mar', y: 30, text: 'Peak', subtitle: 'context', fontWeight: 500 },
-    ]);
-    expect(a.label!.style.fontWeight).toBe(500);
-  });
-
-  test('the subtitle sits under the primary line and shares its left edge', () => {
-    const a = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak', subtitle: 'context' }]);
-
-    expect(a.subtitle!.y).toBeGreaterThan(a.label!.y);
-    expect(a.subtitle!.x).toBeCloseTo(a.label!.x, 5);
-  });
-
-  test('a subtitle works on a drop-line too', () => {
-    const a = first([
-      { type: 'text', x: 'Mar', y: 30, text: 'Peak', subtitle: 'context', connector: 'drop-line' },
-    ]);
-    expect(a.subtitle?.text).toBe('context');
-    expect(a.label!.style.fontWeight).toBe(DEFAULT_ANNOTATION_FONT_WEIGHT);
-  });
-
-  test('text is never center-aligned; it faces the data', () => {
-    const left = first([{ type: 'text', x: 'Mar', y: 30, text: 'a\nb', anchor: 'left' }]);
-    const right = first([{ type: 'text', x: 'Mar', y: 30, text: 'a\nb', anchor: 'right' }]);
-    const top = first([{ type: 'text', x: 'Mar', y: 30, text: 'a\nb', anchor: 'top' }]);
-
-    // A left-anchored block's right edge faces the point, so it rags right-aligned.
-    expect(left.label!.style.textAnchor).toBe('end');
-    expect(right.label!.style.textAnchor).toBe('start');
-    expect(top.label!.style.textAnchor).toBe('start');
-  });
-
-  test('the block grows to fit a subtitle, so collisions can see it', () => {
-    const plain = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak' }]);
-    const withSub = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak', subtitle: 'context' }]);
-
-    expect(withSub.bounds!.height).toBeGreaterThan(plain.bounds!.height);
-    // ...but the label's own box stays the label's own box (the plate is sized
-    // from it, so a subtitle must not inflate it).
-    expect(withSub.label!.bounds!.height).toBeCloseTo(plain.label!.bounds!.height, 5);
-  });
-});
-
-// --- bold spans ----------------------------------------------------------
-
-describe('**bold** emphasis rides inside the sentence', () => {
-  /**
-   * Compile with a WEIGHT-AWARE measurer, i.e. what a browser gives us.
-   *
-   * The default `heuristicMeasure` (the SSR/static fallback) is weight-blind, so
-   * bold and regular measure identically there and this test would prove nothing.
-   * The real canvas path does distinguish them, and that's the path where a bold
-   * span's extra width has to reach bounds -- otherwise collisions and connector
-   * exits are computed against a box narrower than the drawn text.
-   */
-  const widthWith = (text: string): number => {
-    const layout: ChartLayout = compileChart(
-      {
-        mark: 'line',
-        data: SERIES,
-        encoding: {
-          x: { field: 'm', type: 'ordinal' },
-          y: { field: 'v', type: 'quantitative' },
-        },
-        annotations: [{ type: 'text', x: 'Mar', y: 30, text }],
-      } as never,
-      {
-        width: 800,
-        height: 460,
-        measureText: (t: string, fontSize: number, fontWeight = 400) => ({
-          width: t.length * fontSize * (fontWeight >= 600 ? 0.62 : 0.5),
-          height: fontSize,
-        }),
-      },
-    );
-    return layout.annotations![0].bounds!.width;
-  };
-
-  test('a bold span widens the block, and the ** markers take no space', () => {
-    const plain = widthWith('Jobs fell to 12,000');
-    const bold = widthWith('Jobs fell to **12,000**');
-
-    // Bold is wider than regular: the span is measured at its own weight.
-    expect(bold).toBeGreaterThan(plain);
-
-    // And the `**` markers are consumed, not measured. Four asterisks at 13px
-    // would add ~26px on their own; the real gain is just the 6 bold characters
-    // going from 0.5 to 0.62 width (6 * 13 * 0.12 ≈ 9.4px).
-    expect(bold - plain).toBeLessThan(15);
-  });
-
-  test('an unmatched ** is just text', () => {
-    const a = first([{ type: 'text', x: 'Mar', y: 30, text: 'unmatched ** here' }]);
-    // Round-trips verbatim; the renderer will draw the asterisks.
-    expect(a.label!.text).toBe('unmatched ** here');
-  });
-
-  test('a bold subtitle span is measured too', () => {
-    const plain = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak', subtitle: 'under 0.3C' }]);
-    const bold = first([
-      { type: 'text', x: 'Mar', y: 30, text: 'Peak', subtitle: 'under **0.3C**' },
-    ]);
-    // The markers are stripped from the rendered string in both engines.
-    expect(bold.subtitle!.text).toBe('under **0.3C**');
-    expect(plain.subtitle!.text).toBe('under 0.3C');
-  });
-});
-
 // --- the marker ----------------------------------------------------------
 
 describe('the endpoint marker', () => {
@@ -630,147 +463,6 @@ describe('the endpoint marker', () => {
     const mar = marks[2]; // third datum
     expect(a.dot!.x).toBeCloseTo(mar.x, 1);
     expect(a.dot!.y).toBeCloseTo(mar.y, 1);
-  });
-});
-
-// --- collisions: the reason the mutation passes exist --------------------
-
-describe('callouts get out of each other and stay readable', () => {
-  const crowded = () =>
-    annotationsFor([
-      { type: 'text', x: 'Jan', y: 10, text: 'First callout here' },
-      { type: 'text', x: 'Feb', y: 50, text: 'Second callout here' },
-      { type: 'text', x: 'Mar', y: 30, text: 'Third callout here' },
-      { type: 'text', x: 'Apr', y: 42, text: 'Fourth callout here' },
-    ]);
-
-  test('an auto-placed block sits on the side its text alignment says it does', () => {
-    // The scored search picks a side per callout, and a left-side result gets
-    // textAnchor 'end' -- the text then extends LEFT of `label.x` instead of right.
-    // If `bounds` were computed before that flip were applied, it would sit on the
-    // wrong side of the origin: the box other callouts avoid, and that thinning
-    // measures, would be a mirror image of the words on screen.
-    for (const a of crowded()) {
-      if (a.footnoteIndex != null || !a.bounds || !a.label) continue;
-      const b = a.bounds;
-      const lx = a.label.x;
-
-      if (a.label.style.textAnchor === 'end') {
-        expect(b.x + b.width).toBeCloseTo(lx, 0);
-      } else {
-        expect(b.x).toBeCloseTo(lx, 0);
-      }
-    }
-  });
-
-  test('no two callout blocks overlap each other', () => {
-    const blocks = crowded()
-      .filter((a) => a.footnoteIndex == null)
-      .map((a) => a.bounds!)
-      .filter(Boolean);
-
-    for (let i = 0; i < blocks.length; i++) {
-      for (let j = i + 1; j < blocks.length; j++) {
-        expect(overlaps(blocks[i], blocks[j])).toBe(false);
-      }
-    }
-  });
-
-  test('every callout keeps a leader that still reaches its own point', () => {
-    for (const a of crowded()) {
-      if (!a.label?.connector || !a.dot) continue;
-      const c = a.label.connector;
-      const gap = Math.hypot(a.dot.x - c.to.x, a.dot.y - c.to.y);
-      // After being shoved around, the leader still terminates at its marker.
-      expect(gap).toBeLessThanOrEqual(DEFAULT_DOT_RADIUS + DEFAULT_DOT_STROKE_WIDTH + 3);
-    }
-  });
-
-  test('a nudged callout brings its subtitle with it', () => {
-    const nudged = annotationsFor([
-      { type: 'text', x: 'Jan', y: 10, text: 'First callout', subtitle: 'with context' },
-      { type: 'text', x: 'Feb', y: 50, text: 'Second callout', subtitle: 'with context' },
-      { type: 'text', x: 'Mar', y: 30, text: 'Third callout', subtitle: 'with context' },
-    ]);
-
-    for (const a of nudged) {
-      if (!a.subtitle || !a.label) continue;
-      // The subtitle carries absolute coords; if a pass moves the label and
-      // forgets the subtitle, they separate. They must stay locked.
-      expect(a.subtitle.x).toBeCloseTo(a.label.x, 5);
-      expect(a.subtitle.y).toBeGreaterThan(a.label.y);
-    }
-  });
-
-  test('drop-lines stay vertical even when they collide', () => {
-    const both = annotationsFor([
-      { type: 'text', x: 'Feb', y: 50, text: 'First drop-line here', connector: 'drop-line' },
-      { type: 'text', x: 'Mar', y: 30, text: 'Second drop-line here', connector: 'drop-line' },
-    ]);
-
-    for (const a of both) {
-      const c = a.label?.connector;
-      expect(c).toBeDefined();
-      expect(c!.from.x).toBeCloseTo(c!.to.x, 5);
-      expect(c!.from.x).toBeCloseTo(a.dot!.x, 5);
-    }
-  });
-});
-
-// --- thinning ------------------------------------------------------------
-
-describe('when callouts cannot all fit, they demote to footnotes', () => {
-  const long = (s: string) => s.repeat(10);
-
-  const thinned = () =>
-    compileChart(
-      {
-        mark: 'line',
-        autoThin: true,
-        data: SERIES,
-        encoding: {
-          x: { field: 'm', type: 'ordinal' },
-          y: { field: 'v', type: 'quantitative' },
-        },
-        annotations: [
-          { type: 'text', x: 'Jan', y: 10, text: long('AAA ') },
-          { type: 'text', x: 'Feb', y: 50, text: long('BBB ') },
-          { type: 'text', x: 'Mar', y: 30, text: long('CCC ') },
-          { type: 'text', x: 'Apr', y: 42, text: long('DDD ') },
-        ],
-      } as ChartSpec,
-      { width: 420, height: 300 },
-    );
-
-  test('a demoted callout keeps its marker so the number has something to sit by', () => {
-    const layout = thinned();
-    const demoted = layout.annotations!.filter((a) => a.footnoteIndex != null);
-    expect(demoted.length).toBeGreaterThan(0);
-
-    for (const a of demoted) {
-      expect(a.dot).toBeDefined();
-    }
-  });
-
-  test('every footnote marker points at its own text', () => {
-    const layout = thinned();
-    const byNumber = new Map((layout.chrome.footnotes ?? []).map((f) => [f.index, f.text]));
-
-    let checked = 0;
-    for (const a of layout.annotations!) {
-      if (a.footnoteIndex == null) continue;
-      expect(byNumber.get(a.footnoteIndex)).toBe(a.label?.text);
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  test('the footnote list is numbered from one, with no gaps or repeats', () => {
-    const footnotes = thinned().chrome.footnotes ?? [];
-    expect(footnotes.length).toBeGreaterThan(0);
-    expect(footnotes.map((f) => f.index)).toEqual(
-      Array.from({ length: footnotes.length }, (_, i) => i + 1),
-    );
   });
 });
 

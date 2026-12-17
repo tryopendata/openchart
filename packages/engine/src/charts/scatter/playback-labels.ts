@@ -1,10 +1,11 @@
 /**
  * Name labels for the points `playback.labels` lists. Each is its own text mark beside the
  * bubble and is always visible. A label keeps the side chosen for the whole run unless that
- * side would cover another name label in a frame (see `placeNameLabels`).
+ * side would cover another name or its bubble center (see `placeNameLabels`).
  */
 import {
   estimateTextWidth,
+  type MeasureTextFn,
   type PointMark,
   type Rect,
   type ResolvedTheme,
@@ -36,20 +37,25 @@ function labelFont(theme: ResolvedTheme) {
   return { fontSize: theme.fonts.sizes.small, fontWeight: theme.fonts.weights.medium };
 }
 
-/** Whether a label reading `text` right of `mark` would run past the right edge of `bounds`. */
-export function labelOverflowsRight(
-  mark: PointMark,
+/** Measure once per name for the run, using the same face as the painted text. */
+export function playbackLabelWidth(
   text: string,
   theme: ResolvedTheme,
-  bounds: Rect,
-): boolean {
+  measure?: MeasureTextFn,
+): number {
   const { fontSize, fontWeight } = labelFont(theme);
-  const rightX = mark.cx + mark.r + LABEL_GAP;
-  return rightX + estimateTextWidth(text, fontSize, fontWeight) > bounds.x + bounds.width;
+  return (
+    measure?.(text, fontSize, fontWeight, theme.fonts.family)?.width ??
+    estimateTextWidth(text, fontSize, fontWeight)
+  );
 }
 
-/** A label's anchor point, text anchor and estimated box. */
-interface LabelGeometry {
+export function labelOverflowsRight(mark: PointMark, width: number, bounds: Rect): boolean {
+  return mark.cx + mark.r + LABEL_GAP + width > bounds.x + bounds.width;
+}
+
+/** A label's anchor point, text anchor and collision box. */
+export interface LabelGeometry {
   x: number;
   y: number;
   textAnchor: TextMarkLayout['textAnchor'];
@@ -64,19 +70,17 @@ function centeredX(cx: number, width: number, area: Rect): number {
 }
 
 /**
- * Where a label reading `text` on `side` of `mark` sits and the box it covers, from the
- * engine's text width estimate and the font size as its height. Labels above and below are
+ * Where a label of the given width sits on `side` of `mark`. Labels above and below are
  * centered on the bubble, nudged sideways to stay inside `area`.
  */
 export function playbackLabelGeometry(
   mark: PointMark,
-  text: string,
+  width: number,
   theme: ResolvedTheme,
   side: PlaybackLabelSide,
   area: Rect,
 ): LabelGeometry {
-  const { fontSize, fontWeight } = labelFont(theme);
-  const width = estimateTextWidth(text, fontSize, fontWeight);
+  const { fontSize } = labelFont(theme);
   const offset = mark.r + LABEL_GAP;
   const box = (left: number, y: number) => ({
     x: left,

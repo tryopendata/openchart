@@ -1,18 +1,18 @@
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Count compile entries through the validate/normalize stage every chart
+// Count compile entries through the normalize stage every chart
 // compile passes exactly once. A re-entered compile shows up as a second call.
 // Pass-through wrapper: a re-entered compile returns the same layout, so the
 // entry count is the only direct signal for this single-pass invariant.
 const entries = vi.hoisted(() => ({ count: 0 }));
-vi.mock('../compiler/index', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../compiler/index')>();
+vi.mock('../compiler/chart-kind', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../compiler/chart-kind')>();
   return {
     ...original,
-    compile: (...args: Parameters<typeof original.compile>) => {
+    normalizeCheckedChart: (...args: Parameters<typeof original.normalizeCheckedChart>) => {
       entries.count++;
-      return original.compile(...args);
+      return original.normalizeCheckedChart(...args);
     },
   };
 });

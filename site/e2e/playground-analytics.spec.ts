@@ -4,137 +4,40 @@
  * and checks `playground_opened`, `playground_rendered`, `playground_problem`
  * and `playground_link_copied` go out as often as the catalog says, with only
  * the source, spec kind or problem code, and never spec text, data or the
- * `?src=` URL. The keyed build and the PostHog stub follow `analytics.spec.ts`;
- * a spec file can't import another's fixtures without running its tests.
+ * `?src=` URL. The keyed build, its host and the PostHog stub are shared with
+ * `analytics.spec.ts` through `analytics.test-support.ts`.
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
-import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { basename, dirname, extname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
-import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import { jsonLink, lineSpecText, PLAYGROUND } from "../src/pages/fixtures/playground/_links";
-import { everythingOn } from "../tests/helpers/posthog-remote-config";
+import {
+  capturePostHog,
+  delivery,
+  named,
+  personUserAgent,
+  type Sent,
+  withKeyedSite,
+} from "./analytics.test-support";
 import { fillEditor } from "./playground-editor";
 
 const key = "phc_playground_test";
-const host = "https://posthog.test";
-const siteDir = fileURLToPath(new URL("../", import.meta.url));
-const posthogDist = join(
-  dirname(createRequire(import.meta.url).resolve("posthog-js/package.json")),
-  "dist",
-);
-const remoteConfig = { ...everythingOn, supportedCompression: [] };
 const SOURCE_PATH = "/fixtures/playground/line.json";
-
-type Sent = { event: string; properties: Record<string, unknown> };
-
-const contentTypes: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".json": "application/json",
-};
-
-/** A static host for the build that serves directories by their index.html, as Pages does. */
-async function serve(root: string) {
-  const server = createServer((request, response) => {
-    const path = normalize(decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname));
-    let file = join(root, path);
-    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-    if (!file.startsWith(root) || !existsSync(file)) {
-      response.writeHead(404, { "content-type": "text/html" });
-      response.end(readFileSync(join(root, "404.html")));
-      return;
-    }
-    const type = contentTypes[extname(file)] ?? "application/octet-stream";
-    response.writeHead(200, { "content-type": type });
-    response.end(readFileSync(file));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  return { port, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
-}
 
 const test = base.extend<object, { siteURL: string }>({
   siteURL: [
     async ({ browserName }, use) => {
       expect(browserName).toBe("chromium");
-      const out = mkdtempSync(join(tmpdir(), "openchart-playground-analytics-"));
-      let server: Awaited<ReturnType<typeof serve>> | undefined;
-      try {
-        const build = spawnSync("bunx", ["--no-install", "astro", "build", "--outDir", out], {
-          cwd: siteDir,
-          encoding: "utf8",
-          env: { ...process.env, PUBLIC_POSTHOG_KEY: key, PUBLIC_POSTHOG_HOST: host },
-        });
-        expect(build.status, build.stderr).toBe(0);
-        server = await serve(out);
+      await withKeyedSite(key, async (port) => {
         // Loopback, so the page is a secure context and Copy link can reach the clipboard.
-        await use(`http://127.0.0.1:${server.port}`);
-      } finally {
-        await server?.close();
-        rmSync(out, { recursive: true, force: true });
-      }
+        await use(`http://127.0.0.1:${port}`);
+      });
     },
     { scope: "worker", timeout: 180_000 },
   ],
 });
 
-/** The events in one posthog-js request body: gzipped or not, a batch, a list or one event. */
-function eventsIn(body: Buffer): Sent[] {
-  const gunzipped = (bytes: Buffer) =>
-    bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
-  let text = gunzipped(body).toString("utf8");
-  if (text.startsWith("data=")) {
-    const data = new URLSearchParams(text).get("data") ?? "";
-    text = gunzipped(Buffer.from(data, "base64")).toString("utf8");
-  }
-  const payload: unknown = JSON.parse(text);
-  const batch =
-    typeof payload === "object" && payload !== null && "batch" in payload ? payload.batch : payload;
-  const list = Array.isArray(batch) ? batch : [batch];
-  return list.filter(
-    (item): item is Sent =>
-      typeof item === "object" && item !== null && "event" in item && "properties" in item,
-  );
-}
-
-/** Answers PostHog's config and script requests and records every captured event. */
-async function servePostHog(route: Route, sent: Sent[]) {
-  const url = new URL(route.request().url());
-  if (url.pathname === `/array/${key}/config.js`) {
-    return route.fulfill({
-      contentType: "application/javascript",
-      body: `window._POSTHOG_REMOTE_CONFIG = window._POSTHOG_REMOTE_CONFIG || {};
-window._POSTHOG_REMOTE_CONFIG[${JSON.stringify(key)}] = { config: ${JSON.stringify(remoteConfig)}, siteApps: [] };`,
-    });
-  }
-  if (url.pathname === `/array/${key}/config`) return route.fulfill({ json: remoteConfig });
-  if (url.pathname.startsWith("/static/")) {
-    const file = join(posthogDist, basename(url.pathname));
-    if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
-    return route.fulfill({ contentType: "application/javascript", body: readFileSync(file) });
-  }
-  const body = route.request().postDataBuffer();
-  if (body?.length) sent.push(...eventsIn(body));
-  return route.fulfill({ json: { status: 1 } });
-}
-
-/** Starts capturing PostHog traffic for a browser that posthog-js won't drop as a bot. */
+/** Starts capturing PostHog traffic, with GitHub's star count answered by a stub. */
 async function captureEvents(page: Page): Promise<Sent[]> {
-  const sent: Sent[] = [];
-  await page.context().addInitScript(() => {
-    Object.defineProperty(navigator, "webdriver", { get: () => false });
-    Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
-  });
-  await page.context().route(`${host}/**`, (route) => servePostHog(route, sent));
+  const sent = await capturePostHog(page, key);
   await page.context().route("https://api.github.com/**", (route) =>
     route.fulfill({
       json: { stargazers_count: 0 },
@@ -144,26 +47,23 @@ async function captureEvents(page: Page): Promise<Sent[]> {
   return sent;
 }
 
-const named = (sent: Sent[], event: string) => sent.filter((item) => item.event === event);
 const playgroundEvents = (sent: Sent[]) =>
   sent.filter((item) => item.event.startsWith("playground_"));
-// posthog-js sends in batches every few seconds. A batch still queued when the page
-// unloads isn't reliably sent, so each test waits on the page for its last event.
-const delivery = { timeout: 15_000 };
 const stage = (page: Page) => page.locator("[data-playground-stage]");
 const problem = (page: Page, code: string) =>
   page.locator(`[data-playground-problems] [data-problem-code="${code}"]`).first();
 
-/** Waits until `event` has arrived `count` times in all. */
+/**
+ * Waits until `event` has arrived `count` times in all. A batch still queued when the
+ * page unloads isn't reliably sent, so each test waits on the page for its last event.
+ */
 async function delivered(sent: Sent[], event: string, count = 1) {
   await expect.poll(() => named(sent, event).length, delivery).toBeGreaterThanOrEqual(count);
 }
 
-test.use({
-  userAgent:
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
-  launchOptions: { args: ["--use-angle=swiftshader"] },
-});
+// Chromium's own launch: forcing SwiftShader held a fresh browser's first frame for
+// seconds, and the CodeMirror swap waits for a frame, so the first edit timed out.
+test.use({ userAgent: personUserAgent });
 
 test("a playground visit reports its source, first render, each problem code once and a copied link, and nothing of the spec", async ({
   page,

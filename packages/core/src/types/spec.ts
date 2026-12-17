@@ -1025,7 +1025,7 @@ export interface GraphEncoding {
 /** Layout algorithm for graph visualization. */
 export interface GraphLayoutConfig {
   /** Layout algorithm type. */
-  type: 'force' | 'radial' | 'hierarchical';
+  type: 'force';
   /** Optional clustering configuration. */
   clustering?: {
     /** Field to group nodes by for cluster forces. */
@@ -1415,6 +1415,8 @@ export interface ThemeLogo {
  * Per-element chrome theme typography controls.
  */
 export interface ChromeThemeOverride {
+  /** Additional space between characters in CSS pixels. */
+  letterSpacing?: number;
   /** Font family override for this chrome element. */
   fontFamily?: string;
   /** Horizontal alignment of this chrome element. */
@@ -1605,13 +1607,13 @@ export interface ThemeConfig {
 
 /**
  * Label density mode controlling how many data labels are shown.
- * - 'all': show every label, skip collision detection
+ * - 'all': consider every label. Bars and columns still check for collisions and available space.
  * - 'auto': show labels with collision detection (default)
- * - 'endpoints': show only first and last per series
+ * - 'endpoints': consider the first and last marks
+ * - 'none': hide all value labels
  *
  * Line and area marks draw no value labels; identify their series with
  * `endpointLabels` or the legend.
- * - 'none': hide all labels (rely on tooltips and legend)
  */
 export type LabelDensity = 'all' | 'auto' | 'endpoints' | 'none';
 
@@ -1959,9 +1961,11 @@ export type Display = 'full' | 'sparkline';
  * when the container matches the breakpoint.
  */
 export interface ChartSpecOverride {
-  /** Patch axis and scale settings on existing scale-bearing channels; nested properties merge with the base. */
+  /** Change a field or its type and patch axis or scale settings at this breakpoint. */
   encoding?: {
     [K in 'x' | 'y' | 'color' | 'size']?: {
+      field?: string;
+      type?: FieldType;
       axis?: AxisConfig | false;
       scale?: Omit<ScaleConfig, 'scheme' | 'reverse'>;
     };
@@ -2183,6 +2187,8 @@ export interface HistogramEncoding<TData extends DataRow = DataRow> extends Enco
  * - `color`: optional grouping, one translucent curve per group
  */
 export interface DensityEncoding<TData extends DataRow = DataRow> extends Encoding<TData> {
+  /** Order the generated curves by a grouping field. */
+  order?: OrderEncoding;
   x: EncodingChannel<TData>;
 }
 
@@ -2689,11 +2695,8 @@ export interface GraphEnterPhaseConfig extends GraphPhaseConfig {
   /**
    * Stagger the reveal. Default: true. Graphs order their reveal by layout, so
    * only on/off applies.
-   *
-   * @deprecated The object form (`{ delay, order }`) is ignored: any value
-   * other than `false` staggers. Use `true` or `false`.
    */
-  stagger?: boolean | AnimationStagger;
+  stagger?: boolean;
   /**
    * When the entrance starts. Default: 'visible'.
    * - `visible`: wait until the graph is on screen, then play.
@@ -2714,7 +2717,7 @@ export interface GraphAnimationConfig {
   /** Ghost fade-out for removed marks. Default `{ duration: 300, ease: 'smooth' }`. */
   exit?: GraphPhaseConfig | boolean;
   /** Camera flight easing. Default duration `'auto'` (derived from the zoom distance). */
-  camera?: { duration?: number; ease?: AnimationEase } | boolean;
+  camera?: { duration?: number | 'auto'; ease?: AnimationEase } | boolean;
   /** Hover emphasis crossfade. Default `{ duration: 150, ease: 'smooth' }`. */
   hover?: { duration?: number; ease?: AnimationEase } | boolean;
 }
@@ -2879,6 +2882,8 @@ export interface ResolveConfig {
  * `DataRow`) — children can be independently typed.
  */
 export interface LayerSpec<TData extends DataRow = DataRow> {
+  /** Apply the chrome height budget to the assembled figure. */
+  chromeLayout?: 'grow' | 'subtract';
   /** Display defaults shared by every leaf. */
   display?: Display;
   /** Figure accessibility; hidden cells omit the image role. */
@@ -3023,6 +3028,8 @@ export interface SankeySpec {
   nodeSort?: string[];
   /** Editorial chrome (title, subtitle, source, byline, footer). */
   chrome?: Chrome;
+  /** Subtract chrome from the plot budget or grow the figure to accommodate it. */
+  chromeLayout?: 'subtract' | 'grow';
   /** Legend display configuration. */
   legend?: LegendConfig;
   /** Theme configuration overrides. */
@@ -3530,6 +3537,8 @@ export interface BarListSpec {
   maxItems?: number;
   /** Editorial chrome (title, subtitle, source, byline, footer). */
   chrome?: Chrome;
+  /** Subtract chrome from the plot budget or grow the figure to accommodate it. */
+  chromeLayout?: 'subtract' | 'grow';
   /** Theme configuration overrides. */
   theme?: ThemeConfig;
   /** Number and date formatting locale; overrides the theme locale. */

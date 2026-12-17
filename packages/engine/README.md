@@ -5,7 +5,7 @@ Headless compiler for OpenChart. Takes a spec (plain JSON), validates it, and pr
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-engine
+npm install @opendata-ai/openchart-engine@next
 ```
 
 You typically don't install this directly. The framework packages (`openchart-react`, `openchart-vue`, `openchart-svelte`) and the vanilla adapter include it as a dependency.
@@ -14,17 +14,17 @@ You typically don't install this directly. The framework packages (`openchart-re
 
 ### compile()
 
-The main entry point. Accepts any `VizSpec` and returns the compiled layout:
+`compile` validates the document and returns its normalized spec and warnings. Invalid documents throw an `INVALID_SPEC` error with field paths in `error.errors`. Use a family compiler such as `compileChart` when you need a layout.
 
 ```typescript
-import { compile } from '@opendata-ai/openchart-engine';
+import { compile, migrateSpecV9 } from '@opendata-ai/openchart-engine';
 
-const result = compile(spec, {
-  width: 600,
-  height: 400,
-  darkMode: false,
-});
-// result is a ChartLayout, TableLayout, or GraphCompilation
+const { spec, warnings } = compile(input);
+
+// Review repairs to a saved v9 document before replacing the original.
+const report = migrateSpecV9(savedDocument);
+if (report.valid) console.log(report.spec, report.repairs);
+else console.log(report.errors);
 ```
 
 ### compileChart()
@@ -38,7 +38,6 @@ const layout = compileChart(chartSpec, { width: 600, height: 400 });
 // layout.marks: positioned line paths, bar rects, arc segments, etc.
 // layout.axes: tick positions, labels, format strings
 // layout.legend: entries, position, dimensions
-// layout.endpointLabels: per-series chip+swatch labels at the trailing point (line/area), driven by `layout.endpointLabels: EndpointLabelsLayout` on the spec
 // layout.annotations: pixel-positioned annotation elements
 // layout.theme: fully resolved theme with all defaults filled
 ```
@@ -50,7 +49,7 @@ Compiles a `TableSpec` into a `TableLayout` with resolved columns, formatted cel
 ```typescript
 import { compileTable } from '@opendata-ai/openchart-engine';
 
-const layout = compileTable(tableSpec, { darkMode: false });
+const layout = compileTable(tableSpec, { width: 600, height: 400 });
 ```
 
 ### compileGraph()
@@ -105,7 +104,7 @@ registerChartRenderer('custom', myCustomRenderer);
 
 ## Re-exports
 
-For convenience, this package re-exports all types from `@opendata-ai/openchart-core`, so you can import types from either package.
+The engine re-exports selected core types. Import spec types directly from `@opendata-ai/openchart-core` for the full set.
 
 ## Related docs
 

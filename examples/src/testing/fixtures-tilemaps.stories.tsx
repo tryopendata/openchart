@@ -7,6 +7,7 @@
  */
 
 import type { TileMapSpec } from '@opendata-ai/openchart-core';
+import { cssTokenDefault } from '@opendata-ai/openchart-core';
 import { TileMap } from '@opendata-ai/openchart-react';
 import './testing.css';
 
@@ -174,7 +175,10 @@ const categoricalDarkSpec: TileMapSpec = {
 // The Ladle host page is light and the tilemap paints no full-bleed background
 // of its own, so the fixture container carries the dark surface.
 export const CategoricalDark = () => (
-  <div className="tfix-chart tfix-h-500 oc-dark" style={{ background: 'var(--oc-bg)' }}>
+  <div
+    className="tfix-chart tfix-h-500 oc-dark"
+    style={{ background: cssTokenDefault('--oc-bg', 'dark') }}
+  >
     <TileMap spec={categoricalDarkSpec} darkMode="force" />
   </div>
 );

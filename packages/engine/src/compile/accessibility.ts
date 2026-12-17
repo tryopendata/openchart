@@ -17,7 +17,9 @@ export function buildChartA11y(
   const generated = () => {
     const base = generateAltText(
       {
-        mark: chartSpec.markType,
+        // Only the waffle unit count: the whole markDef would also carry
+        // innerRadius and change the compiled arc chart name.
+        mark: { type: chartSpec.markType, units: chartSpec.markDef.units },
         data: chartSpec.data,
         encoding: chartSpec.encoding,
         chrome: chartSpec.chrome,

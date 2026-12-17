@@ -1,16 +1,15 @@
 /**
- * React Chart component: thin wrapper around the vanilla adapter.
+ * React Chart component: binds a vanilla chart to the render's props.
  *
- * Mounts a chart instance on render, updates when spec changes,
- * and cleans up on unmount. All heavy lifting is done by the vanilla
- * createChart() function.
+ * The shared vanilla binding decides between update, restyle and recreation; this file
+ * keeps React's refs, reader and selection sync, and the imperative handle.
  */
 // biome-ignore-all lint/correctness/useHookAtTopLevel: Biome doesn't recognize overloaded function declarations as React components; hooks are correctly at the top level of ChartInner
 
 import type {
-  AnnotationPlacementTool,
   ChartEventHandlers,
   ChartSpec,
+  CompileOptions,
   DarkMode,
   DataRow,
   ElementRef,
@@ -18,28 +17,20 @@ import type {
   ReaderChangeMeta,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
 import {
   type ChartInstance,
   type ChartReaderProps,
   type ChartReaderSelection,
-  createChart,
   createChartReaderBinding,
   type InteractionMode,
   type MountOptions,
   resolveInteractionMode,
   type SelectOptions,
 } from '@opendata-ai/openchart-vanilla';
-import {
-  type CSSProperties,
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-} from 'react';
-import { useVizDarkMode, useVizTheme } from './ThemeContext';
+import { type CSSProperties, forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { useMountAppearance } from './binding/appearance';
+import { useBoundMount } from './binding/use-bound-mount';
+import { type ChartCallbacks, chartFamily } from './families/chart';
 
 export interface ChartHandle {
   /** Get the currently selected element, or null if none. */
@@ -55,6 +46,8 @@ export interface ChartHandle {
 export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEventHandlers {
   /** The chart spec to render. Graph specs render through `<Graph />` or `<Visualization />`. */
   spec: ChartSpec<TData> | LayerSpec<TData>;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /**
    * Interaction mode: `'read'`, `'select'`, or `'edit'`. When omitted it is
    * inferred from the callbacks (`onEdit` -> edit, `onSelect`/`onDeselect` ->
@@ -78,6 +71,8 @@ export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEv
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
+  /** Receives structured warnings in place of `onWarn`; see the vanilla `MountOptions.onDiagnostic`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   /** Quiet row inspection for simple horizontal bars. */
   rowHover?: boolean;
   /** Observe container resizes. */
@@ -124,332 +119,140 @@ function ChartInner(
 function ChartInner(
   {
     spec,
+    onInvalidSpec,
     reader,
     readerSelection,
     onReaderChange,
-    theme: themeProp,
+    theme,
     darkMode,
     renderer,
     sequence,
     onSequenceDiagnostic,
     onWarn,
+    onDiagnostic,
     rowHover,
     autoResize,
     revision,
-    onEdit,
-    onMarkClick,
-    onMarkHover,
-    onMarkFocus,
-    onMarkLeave,
-    onLegendToggle,
-    onHighlightChange,
-    onAnnotationClick,
-    onSelect,
-    onDeselect,
-    onReveal,
-    onPlacementToolChange,
     interaction,
     selectionColor,
-    selectedElement: selectedElementProp,
+    selectedElement,
     highlight,
     className,
     style,
+    ...handlers
   }: ChartProps,
   ref: React.Ref<ChartHandle>,
 ) {
+  const { onEdit, onSelect, onDeselect } = handlers;
   const mode = resolveInteractionMode({ interaction, onEdit, onSelect, onDeselect });
-  const hasEditListener = Boolean(onEdit);
-  const previousSelectedElement = useRef(selectedElementProp);
-  const contextTheme = useVizTheme();
-  const contextDarkMode = useVizDarkMode();
-  const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
-  const resolvedDarkMode = darkMode ?? contextDarkMode;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<ChartInstance | null>(null);
-  const mountedAppearance = useRef({ theme, darkMode: resolvedDarkMode });
-  const sequenceRef = useRef(sequence);
-  const specRef = useRef<string>('');
+  const previousSelectedElement = useRef(selectedElement);
+  const appearance = useMountAppearance(theme, darkMode);
   const readerBinding = useRef<ReturnType<typeof createChartReaderBinding> | null>(null);
   readerBinding.current ??= createChartReaderBinding();
+  // Read by the family at creation and per compile, so these never recreate the chart.
+  const current = useRef({ mode, selectedElement, onDiagnostic, onSequenceDiagnostic });
+  current.current = { mode, selectedElement, onDiagnostic, onSequenceDiagnostic };
   const readerConfig = useRef({ reader, readerSelection, onReaderChange });
   readerConfig.current = { reader, readerSelection, onReaderChange };
-  const syncReader = () => {
-    if (containerRef.current && chartRef.current) {
-      const config = readerConfig.current;
-      readerBinding.current!.sync(
-        containerRef.current,
-        chartRef.current,
-        spec,
-        config.reader,
-        config.readerSelection,
-        config.onReaderChange as
-          | ((selection: ChartReaderSelection, meta: ReaderChangeMeta) => void)
-          | undefined,
-      );
-    }
-  };
-  const revisionRef = useRef(revision);
-  // Read through a ref so a new function identity never recreates the chart.
-  // The wrapper is stable per component, so vanilla dedupes warnings per mount.
-  const onWarnRef = useRef(onWarn);
-  onWarnRef.current = onWarn;
-  const stableOnWarn = useCallback((message: string) => {
-    if (onWarnRef.current) onWarnRef.current(message);
-    else console.warn(message);
-  }, []);
 
-  // Store event handlers in refs so they don't trigger chart recreation.
-  // Inline arrow functions create new references every render, which would
-  // destroy and recreate the entire chart instance without this pattern.
-  const handlersRef = useRef<{
-    onSequenceDiagnostic?: ChartProps['onSequenceDiagnostic'];
-    onMarkClick?: ChartProps['onMarkClick'];
-    onMarkHover?: ChartProps['onMarkHover'];
-    onMarkFocus?: ChartProps['onMarkFocus'];
-    onMarkLeave?: ChartProps['onMarkLeave'];
-    onLegendToggle?: ChartProps['onLegendToggle'];
-    onHighlightChange?: ChartProps['onHighlightChange'];
-    onAnnotationClick?: ChartProps['onAnnotationClick'];
-    onEdit?: ChartProps['onEdit'];
-    onSelect?: ChartProps['onSelect'];
-    onDeselect?: ChartProps['onDeselect'];
-    onReveal?: ChartProps['onReveal'];
-    onPlacementToolChange?: ChartProps['onPlacementToolChange'];
-  }>({});
-  handlersRef.current = {
+  const callbacks: ChartCallbacks = {
+    ...(handlers as Omit<ChartEventHandlers, 'revision'>),
+    onWarn: onWarn ?? console.warn,
+    onDiagnostic,
     onSequenceDiagnostic,
-    onEdit,
-    onMarkClick,
-    onMarkHover,
-    onMarkFocus,
-    onMarkLeave,
-    onLegendToggle,
-    onHighlightChange,
-    onAnnotationClick,
-    onSelect,
-    onDeselect,
-    onReveal,
-    onPlacementToolChange,
   };
-
-  // Stable callback wrappers that read from refs
-  const stableOnMarkClick = useCallback(
-    (event: import('@opendata-ai/openchart-core').MarkEvent) =>
-      handlersRef.current.onMarkClick?.(event),
-    [],
-  );
-  const stableOnMarkHover = useCallback(
-    (event: import('@opendata-ai/openchart-core').MarkEvent) =>
-      handlersRef.current.onMarkHover?.(event),
-    [],
-  );
-  const stableOnMarkFocus = useCallback(
-    (event: import('@opendata-ai/openchart-core').MarkFocusEvent) =>
-      handlersRef.current.onMarkFocus?.(event),
-    [],
-  );
-  const stableOnMarkLeave = useCallback(() => handlersRef.current.onMarkLeave?.(), []);
-  const stableOnLegendToggle = useCallback(
-    (series: string, visible: boolean) => handlersRef.current.onLegendToggle?.(series, visible),
-    [],
-  );
-  const stableOnHighlightChange = useCallback(
-    (values: string[]) => handlersRef.current.onHighlightChange?.(values),
-    [],
-  );
-  const stableOnAnnotationClick = useCallback(
-    (
-      annotation: import('@opendata-ai/openchart-core').Annotation,
-      event: MouseEvent,
-      element: ElementRef,
-    ) => handlersRef.current.onAnnotationClick?.(annotation, event, element),
-    [],
-  );
-  const stableOnEdit = useCallback(
-    (tx: import('@opendata-ai/openchart-core').EditTransaction) => handlersRef.current.onEdit?.(tx),
-    [],
-  );
-  const stableOnSelect = useCallback(
-    (element: ElementRef) => handlersRef.current.onSelect?.(element),
-    [],
-  );
-  const stableOnDeselect = useCallback(
-    (element: ElementRef) => handlersRef.current.onDeselect?.(element),
-    [],
-  );
-  const stableOnReveal = useCallback(
-    (guess: Array<{ x: string | number; y: number }>) => handlersRef.current.onReveal?.(guess),
-    [],
-  );
-  const stableOnPlacementToolChange = useCallback(
-    (tool: AnnotationPlacementTool | null) => handlersRef.current.onPlacementToolChange?.(tool),
-    [],
+  const mount = useBoundMount(
+    (container) =>
+      chartFamily(container, {
+        creation: () => ({
+          interaction: current.current.mode,
+          selectedElement: current.current.selectedElement,
+        }),
+        listens: (key) => Boolean(current.current[key]),
+        release: () => readerBinding.current?.detach(),
+      }),
+    {
+      spec,
+      appearance,
+      structure: { renderer, rowHover, autoResize, selectionColor },
+      revision,
+      cues: { highlight, sequence: sequence ?? null },
+      callbacks,
+    },
+    { onInvalidSpec, onSync: () => syncReader() },
   );
 
-  // Expose imperative handle for ref-based control
+  /** Reader state follows the accepted spec, never a rejected draft. */
+  function syncReader() {
+    const container = mount.containerRef.current;
+    const chart = mount.instance();
+    const accepted = mount.acceptedSpec();
+    if (!container || !chart || !accepted) return;
+    const config = readerConfig.current;
+    readerBinding.current!.sync(
+      container,
+      chart,
+      accepted,
+      config.reader,
+      config.readerSelection,
+      config.onReaderChange as
+        | ((selection: ChartReaderSelection, meta: ReaderChangeMeta) => void)
+        | undefined,
+    );
+  }
+
   useImperativeHandle(
     ref,
     () => ({
       getSelectedElement() {
-        return chartRef.current?.getSelectedElement() ?? null;
+        return mount.instance()?.getSelectedElement() ?? null;
       },
       select(elementRef: ElementRef, options?: SelectOptions) {
-        chartRef.current?.select(elementRef, options);
+        mount.instance()?.select(elementRef, options);
       },
       deselect() {
-        chartRef.current?.deselect();
+        mount.instance()?.deselect();
       },
       get instance() {
-        return chartRef.current;
+        return mount.instance();
       },
     }),
-    [],
+    [mount.instance],
   );
 
-  // Mount chart and recreate when structural options change.
-  // Event handlers use stable refs so they don't trigger recreation.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: spec intentionally excluded - spec changes handled via update() in Effect 2
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const options: MountOptions = {
-      theme,
-      darkMode: resolvedDarkMode,
-      renderer,
-      sequence,
-      get onSequenceDiagnostic() {
-        return handlersRef.current.onSequenceDiagnostic;
-      },
-      onWarn: stableOnWarn,
-      selectionColor,
-      onMarkClick: stableOnMarkClick,
-      onMarkHover: stableOnMarkHover,
-      onMarkFocus: stableOnMarkFocus,
-      onMarkLeave: stableOnMarkLeave,
-      onLegendToggle: stableOnLegendToggle,
-      onHighlightChange: stableOnHighlightChange,
-      onAnnotationClick: stableOnAnnotationClick,
-      onSelect: stableOnSelect,
-      onDeselect: stableOnDeselect,
-      onPlacementToolChange: stableOnPlacementToolChange,
-      ...(handlersRef.current.onReveal ? { onReveal: stableOnReveal } : {}),
-      interaction: mode,
-      ...(selectedElementProp ? { selectedElement: selectedElementProp } : {}),
-      rowHover,
-      autoResize,
-      revision,
-      onEdit: stableOnEdit,
-    };
-
-    chartRef.current = createChart(container, spec, options);
-    mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
-    specRef.current = JSON.stringify(spec);
-    sequenceRef.current = sequence;
-    revisionRef.current = revision;
-    syncReader();
-
-    return () => {
-      readerBinding.current?.detach();
-      chartRef.current?.destroy();
-      chartRef.current = null;
-    };
-    // Event handlers use stable refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    renderer,
-    stableOnWarn,
-    selectionColor,
-    stableOnAnnotationClick,
-    stableOnEdit,
-    stableOnPlacementToolChange,
-    rowHover,
-    autoResize,
-    stableOnLegendToggle,
-    stableOnHighlightChange,
-    stableOnMarkClick,
-    stableOnMarkHover,
-    stableOnMarkFocus,
-    stableOnMarkLeave,
-    stableOnSelect,
-    stableOnDeselect,
-    stableOnReveal,
-  ]);
-
-  useEffect(() => {
-    const previous = mountedAppearance.current;
-    if (
-      JSON.stringify(previous.theme) !== JSON.stringify(theme) ||
-      previous.darkMode !== resolvedDarkMode
-    ) {
-      chartRef.current?.setTheme({ theme, darkMode: resolvedDarkMode });
-      mountedAppearance.current = { theme, darkMode: resolvedDarkMode };
-    }
-  }, [theme, resolvedDarkMode]);
-
-  useEffect(() => {
-    const chart = chartRef.current;
+    const chart = mount.instance();
     if (chart && chart.getInteraction() !== mode) chart.setInteraction(mode);
-  }, [mode]);
+  }, [mode, mount.instance]);
 
   useEffect(() => {
-    if (mode === 'edit' && !hasEditListener) {
+    if (mode === 'edit' && !onEdit) {
       console.warn(
         "[openchart] interaction: 'edit' was set without an onEdit handler; edit gestures will run but their transactions have no sink.",
       );
     }
-  }, [mode, hasEditListener]);
+  }, [mode, onEdit]);
 
-  // Stable callbacks and host changes update only the reader controller.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: sync reads the current stable instance and callback ref
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sync reads the live instance and the current reader refs
   useEffect(() => {
     syncReader();
   }, [reader, readerSelection, onReaderChange]);
 
-  // Submit the base and its companion in one update.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: sync reads current reader refs after the committed spec update
+  // Controlled selection is a reader interaction: select in place, without moving focus.
   useEffect(() => {
-    const chart = chartRef.current;
+    const chart = mount.instance();
     if (!chart) return;
-
-    const specString = JSON.stringify(spec);
-    const sequenceChanged = sequenceRef.current !== sequence;
-    if (specString !== specRef.current || revisionRef.current !== revision || sequenceChanged) {
-      chart.update(spec, {
-        highlight,
-        ...(revision !== undefined || revisionRef.current !== revision ? { revision } : {}),
-        sequence: sequence ?? (sequenceChanged ? null : undefined),
-      });
-      specRef.current = specString;
-      sequenceRef.current = sequence;
-      revisionRef.current = revision;
-      syncReader();
-    }
-  }, [spec, revision, sequence]);
-
-  // Handle selectedElement prop changes separately (like Vue/Svelte adapters)
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || !chart.select) return;
-
-    if (selectedElementProp) {
-      if (mode !== 'read') chart.select(selectedElementProp, { focus: false });
-    } else if (previousSelectedElement.current && chart.getSelectedElement?.()) {
+    if (selectedElement) {
+      if (mode !== 'read') chart.select(selectedElement, { focus: false });
+    } else if (previousSelectedElement.current && chart.getSelectedElement()) {
       chart.deselect();
     }
-    previousSelectedElement.current = selectedElementProp;
-  }, [selectedElementProp, mode]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mount options recreate the instance and its highlight.
-  useEffect(() => {
-    if (chartRef.current && highlight !== undefined) {
-      chartRef.current.setHighlight(highlight);
-    }
-  }, [highlight, renderer, rowHover, autoResize, selectionColor]);
+    previousSelectedElement.current = selectedElement;
+  }, [selectedElement, mode, mount.instance]);
 
   return (
     <div
-      ref={containerRef}
+      ref={mount.containerRef}
       className={className ? `oc-chart-root ${className}` : 'oc-chart-root'}
       style={style}
     />

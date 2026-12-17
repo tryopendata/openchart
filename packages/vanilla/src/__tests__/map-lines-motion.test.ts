@@ -1,5 +1,6 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { compileGeoMap, flowShapeFromPath } from '@opendata-ai/openchart-engine';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { geoLabelSpec } from '../__test-fixtures__/geo-label-spec';
@@ -126,7 +127,7 @@ it('clears entrance markup on update, resize and theme changes and exports stati
     };
     expectStatic(new DOMParser().parseFromString(map.export('svg'), 'image/svg+xml'));
 
-    map.update({ ...spec, title: 'Updated routes' });
+    map.update({ ...spec, chrome: { title: 'Updated routes' } });
     expectStatic(host);
     host.style.width = '760px';
     map.resize();
@@ -249,13 +250,13 @@ it('keeps the initial reveal owed across redraws while waiting and drops masks a
     host.style.width = '760px';
     map.resize();
     expect(waitingPaint()).toEqual(waiting);
-    map.update({ ...waitingSpec, title: 'Updated before visibility' });
+    map.update({ ...waitingSpec, chrome: { title: 'Updated before visibility' } });
     expect(waitingPaint()).toEqual(waiting);
     map.setTheme({ darkMode: true });
     expect(waitingPaint()).toEqual(waiting);
     fake.fire(host, 0.8, 300);
     expect(waitingPaint()).toEqual({ ...waiting, play: '' });
-    map.update({ ...waitingSpec, title: 'Updated after the draw starts' });
+    map.update({ ...waitingSpec, chrome: { title: 'Updated after the draw starts' } });
     expect(waitingPaint()).toEqual({ play: '', paths: [] });
   } finally {
     map.destroy();

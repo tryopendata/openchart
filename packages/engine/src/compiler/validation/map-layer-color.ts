@@ -1,6 +1,7 @@
 /** Shared `color` rule for geo map overlay layers (`points`, `lines`). */
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
+import { fieldNameCode } from './map-channel';
 
 function object(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -37,7 +38,9 @@ export function validateMapLayerColor(
     errors.push({
       message: `Spec error: ${layer}.color must have a "field" string or a "value" color`,
       path: jsonPointer(layer, 'color', hasBoth || 'value' in channel ? 'value' : 'field'),
-      code: hasBoth ? 'INVALID_VALUE' : 'MISSING_FIELD',
+      code: hasBoth
+        ? 'INVALID_VALUE'
+        : fieldNameCode(channel, 'value' in channel ? 'value' : 'field'),
       suggestion: hasBoth
         ? 'Keep one: color: { field: "myField" } for a scale, or color: { value: "#c00" } for one fixed color'
         : 'Add a field name, e.g. color: { field: "myField" }, or a fixed color, e.g. color: { value: "#c00" }',

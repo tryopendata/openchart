@@ -33,11 +33,9 @@ For Vue, import from `@opendata-ai/openchart-vue`. For Svelte, import from `@ope
 
 ---
 
-## Layout algorithms
+## Force layout
 
-Set via `layout.type` on the spec.
-
-### Force (default)
+Both 2D and 3D graphs use force layout. Omit `layout` for the defaults. Include `type: "force"` when you adjust simulation settings.
 
 Nodes repel each other and edges pull connected nodes together. The simulation runs in a web worker for performance.
 
@@ -49,22 +47,6 @@ layout: {
   collisionPadding: 2,   // extra pixels for collision detection
   centerForce: true,     // keep graph centered in container
 }
-```
-
-### Radial
-
-Nodes arranged in concentric rings around the center. Good for showing hierarchy or distance from a central node.
-
-```ts
-layout: { type: "radial" }
-```
-
-### Hierarchical
-
-Tree layout with parent-child relationships. Good for org charts and dependency trees.
-
-```ts
-layout: { type: "hierarchical" }
 ```
 
 ---
@@ -233,9 +215,10 @@ const spec = {
     subtitle: "500 papers, colored by department",
     source: "Source: University records",
   },
-  darkMode: "auto",
 };
 ```
+
+Dark mode is a mount option, as it is for charts: `createGraph(container, spec, { darkMode: "auto" })`, or the `darkMode` prop on the framework components.
 
 ---
 

@@ -98,39 +98,45 @@ it('reserves all inset frames before root fit, preserves shared fills and explic
   expect(duplicate.views![0].features.map((m) => m.id)).toContain('c');
 });
 it('scales or drops an infeasible inset with a warning naming the geography it removes', () => {
-  const layout = compileGeoMap(
-    {
-      ...base,
-      geo: {
-        ...base.geo,
-        insets: [
-          {
-            id: 'remote',
-            label: 'Remote',
-            featureIds: ['c'],
-            placement: 'bottom-right',
-            width: 800,
-          },
-        ],
+  // An 800px inset never fits a 390px chart: at 400px tall it scales to 120px, at 200px it drops.
+  const compileAt = (height: number) =>
+    compileGeoMap(
+      {
+        ...base,
+        geo: {
+          ...base.geo,
+          insets: [
+            {
+              id: 'remote',
+              label: 'Remote',
+              featureIds: ['c'],
+              placement: 'bottom-right',
+              width: 800,
+            },
+          ],
+        },
       },
-    },
-    { width: 390, height: 200 },
-  );
-  const views = layout.views!;
-  expect(views[0].features.map((mark) => mark.id)).toEqual(['a', 'b']);
-  const remote = views.find((view) => view.viewId === 'remote');
-  const warning = layout.warnings?.find((w) => w.code.startsWith('GEO_INSET_'));
-  if (remote) {
-    expect(remote.frame.width).toBeLessThanOrEqual(layout.area.width);
-    expect(warning).toMatchObject({
-      code: 'GEO_INSET_SCALED',
-      context: { id: 'remote', authoredWidth: 800, width: remote.frame.width },
-    });
-  } else
-    expect(warning).toMatchObject({
-      code: 'GEO_INSET_DROPPED',
-      context: { id: 'remote', featureIds: ['c'], pointRows: 0 },
-    });
+      { width: 390, height },
+    );
+  const insetWarnings = (layout: ReturnType<typeof compileAt>) =>
+    layout.warnings.filter((w) => w.code.startsWith('GEO_INSET_'));
+
+  const scaled = compileAt(400);
+  expect(scaled.views!.map((view) => [view.viewId, view.frame.width])).toEqual([
+    ['root', 370],
+    ['remote', 120],
+  ]);
+  expect(scaled.views![0].features.map((mark) => mark.id)).toEqual(['a', 'b']);
+  expect(insetWarnings(scaled)).toMatchObject([
+    { code: 'GEO_INSET_SCALED', context: { id: 'remote', authoredWidth: 800, width: 120 } },
+  ]);
+
+  const dropped = compileAt(200);
+  expect(dropped.views!.map((view) => view.viewId)).toEqual(['root']);
+  expect(dropped.views![0].features.map((mark) => mark.id)).toEqual(['a', 'b']);
+  expect(insetWarnings(dropped)).toMatchObject([
+    { code: 'GEO_INSET_DROPPED', context: { id: 'remote', featureIds: ['c'], pointRows: 0 } },
+  ]);
 });
 
 it('drops an inset that cannot fit even at the minimum width, and warns for callouts anchored to it', () => {
@@ -199,9 +205,9 @@ it('reuses point sizes/colors in explicit inset membership without changing obse
       { id: 'p', x: 105, y: 5, v: 10 },
       { id: 'q', x: 5, y: 5, v: 1 },
     ],
-    key: { field: 'id' },
-    longitude: { field: 'x' },
-    latitude: { field: 'y' },
+    key: { field: 'id', type: 'nominal' },
+    longitude: { field: 'x', type: 'quantitative' },
+    latitude: { field: 'y', type: 'quantitative' },
     size: { field: 'v', type: 'quantitative' },
     color: { field: 'v', type: 'quantitative' },
   };
@@ -313,36 +319,58 @@ it('rejects malformed authored view contracts while empty opt-outs preserve the 
       ),
     ),
   ).toBe(JSON.stringify(baseline));
-  for (const geo of [
-    { ...base.geo, objectKey: '' },
-    { ...base.geo, detailLayers: [{ id: 'root', features: topology, minZoom: 2 }] },
-    {
-      ...base.geo,
-      detailLayers: [{ id: 'same', features: topology, minZoom: 2 }],
-      insets: [
-        { id: 'same', label: 'Remote', featureIds: ['c'], placement: 'bottom-right', width: 180 },
-      ],
-    },
-    {
-      ...base.geo,
-      insets: [
-        {
-          id: 'remote',
-          label: 'Remote',
-          featureIds: ['c', 'c'],
-          placement: 'bottom-right',
-          width: 180,
-        },
-      ],
-    },
-    {
-      ...base.geo,
-      insets: [
-        { id: 'remote', label: 'Remote', featureIds: ['c'], placement: 'bottom-right', width: NaN },
-      ],
-    },
-  ])
-    expect(() => compileGeoMap({ ...base, geo }, { width: 800, height: 600 })).toThrow();
+  const identifiers =
+    'View and detail layer identifiers must be nonempty, globally unique and cannot be root.';
+  for (const [geo, error] of [
+    [{ ...base.geo, objectKey: '' }, '/geo/objectKey: objectKey must be a nonempty string.'],
+    [
+      { ...base.geo, detailLayers: [{ id: 'root', features: topology, minZoom: 2 }] },
+      `/geo/detailLayers/0/id: ${identifiers}`,
+    ],
+    [
+      {
+        ...base.geo,
+        detailLayers: [{ id: 'same', features: topology, minZoom: 2 }],
+        insets: [
+          { id: 'same', label: 'Remote', featureIds: ['c'], placement: 'bottom-right', width: 180 },
+        ],
+      },
+      `/geo/insets/0/id: ${identifiers}`,
+    ],
+    [
+      {
+        ...base.geo,
+        insets: [
+          {
+            id: 'remote',
+            label: 'Remote',
+            featureIds: ['c', 'c'],
+            placement: 'bottom-right',
+            width: 180,
+          },
+        ],
+      },
+      '/geo/insets/0/featureIds/1: Coverage references must be unique canonical strings or finite numbers.',
+    ],
+    [
+      {
+        ...base.geo,
+        insets: [
+          {
+            id: 'remote',
+            label: 'Remote',
+            featureIds: ['c'],
+            placement: 'bottom-right',
+            width: NaN,
+          },
+        ],
+      },
+      '/geo/insets/0/width: Inset width must be finite and at least 32 CSS pixels.',
+    ],
+  ] as const)
+    expect(() => compileGeoMap({ ...base, geo }, { width: 800, height: 600 })).toThrow(
+      `Invalid spec:\n${error}`,
+    );
 });
 
 it('rejects invalid explicit coordinate scope before mutation while known-layer missing features retain notes', () => {
@@ -383,10 +411,10 @@ it('rejects invalid explicit coordinate scope before mutation while known-layer 
 it('reserves each inset control rectangle in its own label coordinate space', () => {
   const points = {
     data: [{ id: 'p', x: 108, y: 2, name: 'Remote point' }],
-    key: { field: 'id' },
-    longitude: { field: 'x' },
-    latitude: { field: 'y' },
-    text: { field: 'name' },
+    key: { field: 'id', type: 'nominal' },
+    longitude: { field: 'x', type: 'quantitative' },
+    latitude: { field: 'y', type: 'quantitative' },
+    text: { field: 'name', type: 'nominal' },
   };
   const spec = {
     ...base,

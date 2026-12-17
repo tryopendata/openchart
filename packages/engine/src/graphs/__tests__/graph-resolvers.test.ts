@@ -78,11 +78,8 @@ describe('resolveGraphAnimation', () => {
     expect(resolveGraphAnimation(undefined)?.update?.spring).toBeUndefined();
   });
 
-  it('treats any stagger other than false as true (object form is ignored)', () => {
-    expect(
-      resolveGraphAnimation({ enter: { stagger: { delay: 200, order: 'value' } } })?.enter?.stagger,
-    ).toBe(true);
-    expect(resolveGraphAnimation({ enter: { stagger: false } })?.enter?.stagger).toBe(false);
+  it.each([true, false])('uses the graph stagger toggle %s', (stagger) => {
+    expect(resolveGraphAnimation({ enter: { stagger } })?.enter?.stagger).toBe(stagger);
   });
 });
 
@@ -335,20 +332,15 @@ describe('layout presets + seed + highlight', () => {
     expect(onWarn).toHaveBeenCalledWith(expect.stringContaining('sort is ignored'));
   });
 
-  it('warns (not errors) on the deprecated enter.stagger object and still staggers', () => {
-    const onWarn = vi.fn();
-    const r = compileGraph(
-      {
-        type: 'graph' as const,
-        nodes: [{ id: 'a' }, { id: 'b' }],
-        edges: [{ source: 'a', target: 'b' }],
-        animation: { enter: { stagger: { delay: 40 } } },
-      },
-      { ...compileOptions, onWarn },
+  it('rejects obsolete graph stagger settings before laying out nodes', () => {
+    const graph = {
+      type: 'graph',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ source: 'a', target: 'b' }],
+      animation: { enter: { stagger: { delay: 40 } } },
+    };
+    expect(() => compileGraph(graph, compileOptions)).toThrow(
+      '/animation/enter/stagger: Graph animation.enter.stagger must be true or false.',
     );
-    expect(onWarn).toHaveBeenCalledWith(
-      expect.stringContaining('stagger only takes true or false'),
-    );
-    expect(r.animation?.enter?.stagger).toBe(true);
   });
 });

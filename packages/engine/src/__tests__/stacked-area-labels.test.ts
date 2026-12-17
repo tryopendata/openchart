@@ -112,11 +112,11 @@ describe('stacked area endpoint labels', () => {
       'Gas',
       'Renewables',
     ];
-    for (const axisTick of [12, 14]) {
+    for (const axisTick of [12, undefined, 14]) {
       const options = {
         width,
         height: 400,
-        theme: { fonts: { sizes: { axisTick } } },
+        theme: axisTick ? { fonts: { sizes: { axisTick } } } : undefined,
         measureText: heuristicMeasure,
       };
       const endpointLabels = width < 400 ? true : undefined;
@@ -395,7 +395,10 @@ describe('stacked area endpoint labels', () => {
     const spec = { ...stacked(sources, 'Renewables'), frame: { left: 340 } };
     const narrow = compile(spec, 500);
     expect(narrow.endpointLabels).toBeUndefined();
-    expect(legendNames(narrow)).toEqual(sources);
+    // The legend starts at the 340px plot edge, so two rows of the 160px left
+    // hold three names and the chip; Renewables used to be drawn past the frame.
+    expect(legendNames(narrow)).toEqual(['Oil', 'Coal', 'Gas', '+1 more']);
+    expect(narrow.legend.bounds.x + narrow.legend.bounds.width).toBeLessThanOrEqual(500);
     expectColumn(compile({ ...spec, responsive: false }, 500), ['Renewables']);
   });
 
@@ -445,7 +448,11 @@ describe('stacked area endpoint labels', () => {
     expect(fixed.annotations[0].label!.x).toBeGreaterThan(fixed.area.x + fixed.area.width);
   });
 
-  describe.each([12, 14])('with axisTick %ipx', (axisTick) => {
+  describe.each([
+    { axisTick: 12, theme: { fonts: { sizes: { axisTick: 12 } } } },
+    { axisTick: 13, theme: undefined },
+    { axisTick: 14, theme: { fonts: { sizes: { axisTick: 14 } } } },
+  ])('with axisTick $axisTick px', ({ axisTick, theme }) => {
     it.each([
       { count: 6, plotHeight: 300, fits: true },
       { count: 8, plotHeight: 300, fits: false },
@@ -463,7 +470,7 @@ describe('stacked area endpoint labels', () => {
       const layout = compileChart(spec, {
         width: 720,
         height,
-        theme: axisTick === 12 ? undefined : { fonts: { sizes: { axisTick } } },
+        theme,
         measureText: heuristicMeasure,
       });
       if (!fits) {

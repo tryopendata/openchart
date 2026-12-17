@@ -7,7 +7,7 @@ order: 6
 
 # Export API
 
-Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all of them, along with `ExportFormatUnsupportedError`, which WebP export rejects with in browsers whose canvas cannot encode it.
+Every mounted chart can export itself as SVG, PNG, JPG, WebP, CSV or an animated GIF through `chart.export()`. Tables export CSV synchronously and return promises for SVG and PNG. Race exports GIF. Graph instances have no `export()` method. The standalone `exportSVG`, `exportSVGWithFonts`, `exportPNG`, `exportJPG`, `exportWEBP` and `exportCSV` functions take an SVG element (or rows, for CSV) instead of an instance. `exportSpecSequence(specs, options)` mounts an offscreen chart, tweens it through a list of specs and returns a GIF `Blob`; `options` needs `width` and `height`, and like GIF export it needs the optional `gifenc` package. The React, Vue and Svelte packages re-export all of them, along with `ExportFormatUnsupportedError`, which WebP export rejects with in browsers whose canvas cannot encode it.
 
 See it: [Export](https://openchart.steamfield.io/docs/output/export/).
 
@@ -35,11 +35,13 @@ const webpBlob = await chart.export("webp", { quality: 0.8 });
 const csvString = chart.export("csv");
 ```
 
-Tables support CSV export through `TableInstance`:
+A `TableInstance` can export data or an image.
 
 ```ts
 const table = createTable(container, tableSpec);
 const csvString = table.export("csv");
+const svgString = await table.export("svg");
+const pngBlob = await table.export("png");
 ```
 
 Table CSV export respects the current sort and search state but exports all rows (ignores pagination), so you get the full filtered dataset.
@@ -56,6 +58,30 @@ const svg = await chart.export('svg-with-fonts', {
 ```
 
 A two-number weight string is an inclusive variable-font range (from 1 through 1000, lower bound first). The export embeds it once with that `font-weight` range and uses it for every covered text weight. A matching single weight takes precedence over a range; among overlapping ranges, the narrowest wins. Equal spans use the first supplied match. Faces are emitted widest first and singles last so CSS uses the same precedence. Invalid weights such as `'bold-ish'` or `'900 100'` fall back to a single weight of 400. Text outside the supplied weights still needs a page font source or produces an `onFontWarning` callback.
+
+The default headline face is Schibsted Grotesk, with Inter Variable then Inter for everything else. OpenChart names these families but never downloads them, so supply their bytes here (or load them on the page) when an export should match the live chart. A missing face falls back to the next family in the stack.
+
+### Export errors
+
+Chart, Sankey, bar list, tile map and geo map exports check the request before drawing and throw `ExportRequestError`, exported from `@opendata-ai/openchart-vanilla`. The React, Vue and Svelte packages don't re-export it, so import it from the vanilla package or compare `error.name` with `'ExportRequestError'`. Its `code` is one of:
+
+- `UNKNOWN_FORMAT`: the mount can't encode that format.
+- `NOT_READY`: nothing is rendered yet, or the instance was destroyed.
+- `UNRESOLVED_PAINT`: a paint expression still depends on page CSS after resolution. Live exports use the committed host sample. Explicit export themes and static renders cannot read page styles. `error.unresolved` lists each field as `{ path, expression }`, where `path` is a JSON Pointer such as `/labels/color`.
+
+```js
+import { ExportRequestError } from '@opendata-ai/openchart-vanilla';
+
+try {
+  const svg = chart.export('svg');
+} catch (error) {
+  if (error instanceof ExportRequestError && error.code === 'UNRESOLVED_PAINT') {
+    console.warn(error.unresolved.map((field) => field.path));
+  } else throw error;
+}
+```
+
+Use a concrete color, a fallback such as `var(--brand, #1b7fa3)` or an OpenChart role such as `var(--oc-text)` to clear `UNRESOLVED_PAINT`. Table SVG and PNG export, race GIF export and the static renderers (`renderStaticSVG`, `renderStaticPNG`) throw the same `UNRESOLVED_PAINT` error; their other request errors are plain `Error`s. Encoder failures keep their own types, such as `ExportFormatUnsupportedError` for WebP.
 
 ### Animated GIF export
 

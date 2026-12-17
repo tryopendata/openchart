@@ -72,7 +72,7 @@ const spec: ChartSpec = {
     y: {
       field: "revenue",
       type: "quantitative",
-      axis: { label: "Revenue ($)", format: ",.0f" },
+      axis: { title: "Revenue ($)", format: ",.0f" },
     },
     color: { field: "region", type: "nominal" },
   },
@@ -210,12 +210,12 @@ const spec: ChartSpec = {
     x: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP per capita ($)" },
+      axis: { title: "GDP per capita ($)" },
     },
     y: {
       field: "lifeExp",
       type: "quantitative",
-      axis: { label: "Life expectancy" },
+      axis: { title: "Life expectancy" },
     },
     size: { field: "pop", type: "quantitative" },
     color: { field: "country", type: "nominal" },

@@ -62,6 +62,8 @@ export interface EntranceArm {
 }
 
 export interface EntranceLifecycle {
+  /** A previous instance displayed its content and no entrance is still queued. */
+  readonly entered: boolean;
   /** Armed and not yet seen. */
   readonly waiting: boolean;
   /** Seen and not yet settled. */
@@ -88,7 +90,7 @@ export interface EntranceLifecycle {
 }
 
 export function createEntranceLifecycle(
-  hooks: { onDeferredResize?: () => void } = {},
+  hooks: { onDeferredResize?: () => void; suppressEntrance?: boolean } = {},
 ): EntranceLifecycle {
   let cancelSeen: (() => void) | null = null;
   let cancelPlay: (() => void) | null = null;
@@ -96,7 +98,7 @@ export function createEntranceLifecycle(
   let pendingResize = false;
   let destroyed = false;
   // Owed until a render with content claims it (see `claim`).
-  let owed = true;
+  let owed = hooks.suppressEntrance !== true;
   // Bumped by every arm and cancel, so callbacks from a superseded arm (a
   // late canvas promise, a synchronous play re-entering arm) do nothing.
   let generation = 0;
@@ -162,6 +164,9 @@ export function createEntranceLifecycle(
   }
 
   return {
+    get entered() {
+      return !owed && cancelSeen === null;
+    },
     get waiting() {
       return cancelSeen !== null;
     },

@@ -395,6 +395,7 @@ export interface CanvasLayerLike {
       r: Float32Array;
       fill: string[];
       alpha: number;
+      fromAlpha: Float32Array | null;
     } | null;
   };
   repaint(): void;
@@ -453,10 +454,18 @@ export interface CanvasPointsTween {
   toR: Float32Array;
   /** Key per surviving point, parallel to `soaIndex`, for `snapshot()`. */
   soaKeys: string[];
+  /**
+   * Alpha each survivor starts from, parallel to `soaIndex`: below 1 for a
+   * point an interrupted update was still fading in, which finishes its fade on
+   * the survivors' clock. Null when no survivor carries one.
+   */
+  fromAlpha: Float32Array | null;
   /** Index into the layer's SoA per ENTERING point (fades in, does not move). */
   enterSoaIndex: Uint32Array;
   /**
-   * Exit ghost state, painted from the PREV layout under the live points.
+   * Exit ghost state, painted under the live points where each point was last
+   * drawn: the PREV layout, or an interrupted transition's snapshot, whose
+   * drawn alpha a ghost still fading in starts from (`fromAlpha`).
    * Preallocated once; only `.alpha` is mutated per frame (the geometry arrays
    * never change, and allocating a fresh record at 60fps is exactly the cost
    * the typed-array design avoids). Null when nothing exits.
@@ -467,6 +476,7 @@ export interface CanvasPointsTween {
     r: Float32Array;
     fill: string[];
     alpha: number;
+    fromAlpha: Float32Array | null;
   } | null;
   /** Never set; present so the shared opacity step can read the union. */
   fromOpacity?: number;

@@ -12,6 +12,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { resolveMarkFill } from '../gradient-utils';
 import { renderSingleMark } from '../renderers/marks';
+import { hiddenByEndpointMarker } from '../svg-renderer';
 import { resolveLineElement } from './apply';
 import { areaOverlayPeers, buildAreaGhostTweens, hasStackReorder } from './area-reorder';
 import { isPaintReference } from './chrome-tweens';
@@ -22,6 +23,7 @@ import {
   normalizePointArrays,
   resolveRectShapeElement,
 } from './interpolate';
+import { pointFade } from './point-fade';
 import type { ArcGeom, GeometrySnapshot, RectGeom, Tween } from './types';
 
 /**
@@ -720,6 +722,7 @@ export function buildPointTweens(
     let fromCx = prev.cx;
     let fromCy = prev.cy;
     let fromR = prev.r !== next.r ? prev.r : undefined;
+    let fadeShare: number | undefined;
     const snap = fromSnapshot?.get(key);
     if (snap && snap.type === 'point') {
       fromCx = snap.cx;
@@ -727,7 +730,9 @@ export function buildPointTweens(
       if (snap.r !== undefined && snap.r !== next.r) {
         fromR = snap.r;
       }
+      fadeShare = pointFade.get(snap);
     }
+    const targetOpacity = renderedOpacity != null ? Number(renderedOpacity) : 1;
 
     tweens.push({
       tweenType: 'point',
@@ -739,7 +744,12 @@ export function buildPointTweens(
       toCy: next.cy,
       fromR: fromR,
       toR: fromR !== undefined ? next.r : undefined,
-      // Do NOT tween opacity for updated points - preserve renderer state
+      // Do NOT tween opacity for updated points - preserve renderer state. The
+      // one exception is a point an interrupted update was still fading in: it
+      // finishes that fade from where it stopped.
+      ...(fadeShare !== undefined
+        ? { fromOpacity: fadeShare * targetOpacity, toOpacity: targetOpacity }
+        : {}),
       suppressedOpacity: isSuppressed ? '0' : undefined,
     });
   }
@@ -769,6 +779,7 @@ export function buildPointTweens(
   }
 
   // Exiting points: ghost fade out
+  const prevMarkers = prevLayout.endpointLabels?.entries ?? [];
   for (const [key, prev] of prevByKey) {
     if (nextByKey.has(key)) continue;
 
@@ -782,16 +793,28 @@ export function buildPointTweens(
     marksContainer.appendChild(ghost);
     ghosts.push(ghost);
 
+    // A point removed while an interrupted transition was moving or fading it
+    // leaves from where, how big and how opaque it was last drawn. One drawn
+    // hidden under an endpoint marker stays hidden.
+    const snap = fromSnapshot?.get(key);
+    const drawn = snap?.type === 'point' ? snap : undefined;
+    const cx = drawn ? drawn.cx : prev.cx;
+    const cy = drawn ? drawn.cy : prev.cy;
+    const r = drawn?.r !== undefined && drawn.r !== prev.r ? drawn.r : undefined;
     tweens.push({
       tweenType: 'point',
       kind: 'exit',
       el: ghost,
-      fromCx: prev.cx,
-      fromCy: prev.cy,
-      toCx: prev.cx,
-      toCy: prev.cy,
+      fromCx: cx,
+      fromCy: cy,
+      toCx: cx,
+      toCy: cy,
+      fromR: r,
+      toR: r,
       ghost,
-      fromOpacity: 1,
+      fromOpacity: hiddenByEndpointMarker(prevMarkers, prev.cx, prev.cy)
+        ? 0
+        : ((drawn && pointFade.get(drawn)) ?? 1),
       toOpacity: 0,
     });
   }

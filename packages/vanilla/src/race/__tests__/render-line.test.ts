@@ -85,7 +85,7 @@ describe('race line renderer', () => {
       .filter(({ endLabel }) => endLabel.leader)
       .entries()) {
       const leader = leaders[index];
-      expect(leader.getAttribute('stroke')).toBe('var(--oc-text-muted)');
+      expect(leader.getAttribute('stroke')).toBe('var(--_oc-text-muted)');
       expect(leader.getAttribute('stroke-width')).toBe('0.8');
       expect(Number(leader.getAttribute('x2')) - Number(leader.getAttribute('x1'))).toBeGreaterThan(
         8,

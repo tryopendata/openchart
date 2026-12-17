@@ -105,6 +105,7 @@ describe('highlight — color partitioning', () => {
     const marks = layout.marks as LineMark[];
 
     // Every series should get a real palette color
+    expect(marks).toHaveLength(5);
     for (const mark of marks) {
       expect(mark.stroke).not.toBe(MUTED_COLOR);
     }

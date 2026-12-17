@@ -3,36 +3,29 @@
  * chart and no buttons. Without motion the stops are buttons. With motion, on a
  * screen where the pin fits, the block pins and a button scrolls to its stop;
  * on a narrower one a button changes the stop and the old copy crossfades out.
- * `withMotion` is the boundary replaced: it hands over real GSAP, or nothing, as
- * it does for a reader who prefers reduced motion.
+ * The reader's motion preference is happy-dom's own `prefers-reduced-motion`
+ * setting, so the real `withMotion` hands over GSAP, or nothing.
  */
 import type { ChartSpec } from "@opendata-ai/openchart-core";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { houseStyle } from "../../../demos/landing/house-style";
+import { loadMotionTools } from "../../../scripts/motion/register";
 import { loadChartLibrary } from "../../shared/LiveChart";
 import { HOUSE_STYLE_STOPS, houseStyleDiffs } from "./house-styles";
 import { PresetScrub } from "./PresetScrub";
 
-const motion = vi.hoisted(() => ({ on: false }));
+type MotionSettings = { device: { prefersReducedMotion: string } };
+const motionSettings = () =>
+  (window as unknown as { happyDOM: { settings: MotionSettings } }).happyDOM.settings.device;
+const defaultMotion = motionSettings().prefersReducedMotion;
 
-vi.mock("../../../scripts/motion", async () => {
-  const { gsap } = await import("gsap");
-  const { ScrollTrigger } = await import("gsap/ScrollTrigger");
-  const { Flip } = await import("gsap/Flip");
-  const { Draggable } = await import("gsap/Draggable");
-  gsap.registerPlugin(ScrollTrigger, Flip, Draggable);
-  return {
-    prefersReducedMotion: () => !motion.on,
-    withMotion(setup: (tools: unknown) => undefined | (() => void)) {
-      if (!motion.on) return () => undefined;
-      const teardown = setup({ gsap, ScrollTrigger, Flip, Draggable });
-      return () => teardown?.();
-    },
-  };
-});
+/** Sets the reader's motion preference, as the operating system setting would. */
+function allowMotion(allowed: boolean) {
+  motionSettings().prefersReducedMotion = allowed ? "no-preference" : "reduce";
+}
 
 const diffs = houseStyleDiffs();
 const stops = HOUSE_STYLE_STOPS.map((stop, index) => ({ ...stop, diff: diffs[index] ?? [] }));
@@ -57,8 +50,12 @@ function setViewport(width: number, height: number) {
   });
 }
 
+beforeEach(() => {
+  allowMotion(false);
+});
+
 afterEach(() => {
-  motion.on = false;
+  motionSettings().prefersReducedMotion = defaultMotion;
   setViewport(1024, 768);
   window.scrollTo(0, 0);
   document.body.innerHTML = "";
@@ -87,6 +84,8 @@ describe("the house-style scrub", () => {
   it("without motion, moves through every stop on its button and announces each", async () => {
     const user = userEvent.setup();
     const { container } = render(scrub());
+    // GSAP has loaded, so only the reader's preference keeps the block unpinned.
+    await act(() => loadMotionTools());
     for (const stop of stops) {
       await user.click(screen.getByRole("button", { name: stop.label }));
       expect(presetName(container)).toEqual([stop.label]);
@@ -104,7 +103,7 @@ describe("the house-style scrub", () => {
   });
 
   it("with motion where the pin fits, pins the block and sends a button to its stop by scrolling", async () => {
-    motion.on = true;
+    allowMotion(true);
     setViewport(1280, 800);
     const user = userEvent.setup();
     const { container } = render(scrub());
@@ -115,7 +114,7 @@ describe("the house-style scrub", () => {
     expect(window.scrollY).toBeGreaterThan(0);
   });
 
-  // The pinned path, where the scroll reports the stop, needs real layout: e2e/landing.spec.ts
+  // The pinned path, where the scroll reports the stop, needs real layout: e2e/landing-styles.spec.ts
   // checks that scrolling through the pin stays silent and a press is announced.
   it("announces a stop picked from the keyboard", async () => {
     const user = userEvent.setup();
@@ -130,13 +129,13 @@ describe("the house-style scrub", () => {
   });
 
   it("with motion and no room to pin, changes stop on the button and crossfades the old copy out", async () => {
-    motion.on = true;
+    allowMotion(true);
     setViewport(600, 800);
     const user = userEvent.setup();
     const { container } = render(scrub());
-    // Wait for GSAP to reach the island, then change stop.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Wire" })).toBeEnabled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Wait for GSAP to load and reach the island, then change stop.
+    await act(() => loadMotionTools());
+    expect(screen.getByRole("button", { name: "Wire" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Wire" }));
     expect(container.querySelector("[data-pinned]")).toBeNull();
     expect(presetName(container)).toEqual(["Wire"]);

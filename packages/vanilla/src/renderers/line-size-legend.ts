@@ -6,7 +6,7 @@
  */
 
 import type { GeoMapLineSizeLegendLayout } from '@opendata-ai/openchart-core';
-import { flowShapeFromPath } from '@opendata-ai/openchart-engine';
+import { flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { LINE_CASING_WIDTH } from '../map-lines';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';

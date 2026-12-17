@@ -6,8 +6,10 @@ import type {
   SequenceResult,
 } from '@opendata-ai/openchart-core';
 import { compilePreparedChart } from '../compile/chart';
-import { prepareChartSpec } from '../compile/prepare';
-import { collectSpecMarkOptionErrors, isSpecObject } from '../compiler/validate';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
+import { prepareCheckedChart } from '../compile/prepare';
+import { assertChartInput } from '../compiler/chart-kind';
+import { collectSpecMarkOptionErrors, isSpecObject } from '../compiler/validation/collect';
 import { failure, success } from './diagnostics';
 import type { SequenceContext, SequenceTarget } from './types';
 
@@ -65,8 +67,10 @@ export function prepareBase(
           suggestion: e.suggestion ?? 'Check the base mark.',
         })),
       };
-    const prepared = prepareChartSpec(base, {
-      ...options,
+    assertChartInput(base);
+    const paint = resolveHeadlessPaint(base, options, { rampsByDefault: true });
+    const prepared = prepareCheckedChart(paint.spec, {
+      ...paint.options,
       renderer: options.renderer === 'svg' ? 'svg' : 'auto',
       onWarn: (message) =>
         warnings.push({
@@ -95,7 +99,7 @@ export function prepareBase(
         'Expected temporal x, quantitative y and categorical color fields.',
         'Bind x to dates, y to numbers and color to a series field.',
       );
-    const layout = compilePreparedChart(base, prepared.options, prepared);
+    const layout = compilePreparedChart(paint.spec, prepared.options, prepared);
     const xi = layout.xInvert,
       yi = layout.yInvert;
     if (
@@ -176,7 +180,7 @@ export function prepareBase(
         height: Math.abs(yi.bottomPixel - yi.topPixel),
       },
     };
-    const spec = base as unknown as ChartSpec;
+    const spec = paint.spec as unknown as ChartSpec;
     const motion = (spec.overrides?.[prepared.breakpoint]?.animation ?? spec.animation) !== false;
     return success(
       {

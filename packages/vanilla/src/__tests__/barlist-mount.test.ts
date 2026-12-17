@@ -259,7 +259,7 @@ describe('createBarList', () => {
     instance.destroy();
   });
 
-  it('export("svg") returns serialized SVG; unknown format and post-destroy return ""', () => {
+  it('export("svg") returns serialized SVG; invalid formats and unavailable output throw typed errors', () => {
     const instance = createBarList(container, basicSpec, { autoResize: false });
 
     const svgString = instance.export('svg') as string;
@@ -267,10 +267,17 @@ describe('createBarList', () => {
     expect(svgString).toContain('<svg');
     expect(svgString).toContain('oc-barlist');
 
-    expect(instance.export('bogus' as 'svg')).toBe('');
+    expect(() => instance.export('bogus' as 'svg')).toThrow(
+      expect.objectContaining({ name: 'ExportRequestError', code: 'UNKNOWN_FORMAT' }),
+    );
 
     instance.destroy();
-    expect(instance.export('svg')).toBe('');
+    expect(() => instance.export('svg')).toThrow(
+      expect.objectContaining({ name: 'ExportRequestError', code: 'NOT_READY' }),
+    );
+    expect(() => instance.export('bogus' as 'svg')).toThrow(
+      expect.objectContaining({ code: 'UNKNOWN_FORMAT' }),
+    );
   });
 
   it('export("png") and export("jpg") return promises', () => {

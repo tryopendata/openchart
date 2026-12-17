@@ -34,6 +34,51 @@ const spec: ChartSpec = {
 };
 describe('design contracts', () => {
   it.each([
+    'chart',
+    'layer',
+  ] as const)('keeps %s advice without a JSON fix for bigint data', (kind) => {
+    const chart = { ...spec, data: [{ ...spec.data[0], sourceId: 42n }] };
+    const reports: DesignDiagnostic[] = [];
+    const options = {
+      width: 680,
+      height: 400,
+      onDiagnostic: (d: DesignDiagnostic) => reports.push(d),
+    };
+    const layout =
+      kind === 'chart'
+        ? compileChart(chart, options)
+        : compileLayer({ theme: spec.theme, layer: [chart] }, options);
+    const expected = [
+      {
+        code: 'type.small-axis',
+        severity: 'info',
+        status: 'failed',
+        origin: 'author',
+        viewport: layout.dimensions,
+        path: '/theme/fonts/sizes/axisTick',
+        message: 'Axis labels are smaller than the 12px editorial target.',
+      },
+    ];
+    expect(reports.filter((d) => d.code === 'type.small-axis')).toStrictEqual(expected);
+    expect(chart.data[0].sourceId).toBe(42n);
+  });
+
+  it('refuses to apply a JSON suggestion to a document with bigint data', () => {
+    const fix = diagnoseChart(spec, compileChart(spec, { width: 680, height: 400 })).find(
+      (d) => d.code === 'type.small-axis',
+    )!.fix!;
+    const next = { ...spec, data: [{ ...spec.data[0], sourceId: 42n }] };
+    expect(() => applySpecPatch(next, fix)).toThrow('stale');
+    expect(next.theme?.fonts?.sizes?.axisTick).toBe(11);
+    expect(() =>
+      applySpecPatch(spec, {
+        ...fix,
+        changes: [{ op: 'set', path: '/data/0/value', value: 42n }],
+      }),
+    ).toThrow('non-JSON document');
+    expect(spec.data[0].value).toBe(10);
+  });
+  it.each([
     'single leaf',
     'shared',
     'independent',
@@ -115,6 +160,99 @@ describe('design contracts', () => {
     ]);
   });
 
+  describe.each([
+    'chart',
+    'layer',
+  ] as const)('a %s fix targets the authored document across paint resolution', (kind) => {
+    const viewport = { width: 600, height: 400 };
+    const ramp: ChartSpec = {
+      ...spec,
+      encoding: {
+        ...spec.encoding,
+        color: {
+          field: 'value',
+          type: 'quantitative',
+          scale: { range: ['#ffffff', 'var(--brand)'] },
+        },
+      },
+    };
+    const role: ChartSpec = {
+      ...spec,
+      theme: { ...spec.theme, colors: { text: 'var(--oc-text, #222222)' } },
+    };
+    const paint = (path: string): DesignDiagnostic => ({
+      code: 'paint.unresolved',
+      severity: 'warning',
+      status: 'failed',
+      origin: 'author',
+      path: `${path}/encoding/color/scale/range/1`,
+      message:
+        `"var(--brand)" needs a browser to compute this color, so ${path}/encoding/color/scale/range ` +
+        'falls back to its default. Use a concrete color, a fallback such as var(--brand, #1b7fa3), ' +
+        'or a theme role such as var(--oc-text).',
+      viewport,
+    });
+    it.each([
+      { name: 'concrete paint', chart: spec, themed: false, fallback: false },
+      { name: 'a ramp stop only a browser resolves', chart: ramp, themed: false, fallback: true },
+      { name: 'a theme role with a fallback', chart: role, themed: true, fallback: false },
+    ])('with $name', ({ chart, themed, fallback }) => {
+      const { theme, ...leaf } = chart;
+      const authored = kind === 'chart' ? chart : ({ theme, layer: [leaf] } as LayerSpec);
+      const before = JSON.stringify(authored);
+      const compile = (document: unknown) => {
+        const reports: DesignDiagnostic[] = [];
+        const options = { ...viewport, onDiagnostic: (d: DesignDiagnostic) => reports.push(d) };
+        if (kind === 'chart') compileChart(document, options);
+        else compileLayer(document as LayerSpec, options);
+        return reports;
+      };
+      const contrast: DesignDiagnostic = {
+        code: 'contrast.unknown-background',
+        path: '/theme/colors/background',
+        message:
+          'Contrast cannot be verified against a transparent background. Supply the host surface color for a check.',
+        origin: themed ? 'author' : 'default',
+        status: 'uncheckable',
+        severity: 'info',
+        viewport,
+      };
+      const reports = compile(authored);
+      const fix = {
+        label: 'Use 12px axis labels',
+        precondition: before,
+        changes: [{ op: 'set', path: '/theme/fonts/sizes/axisTick', value: 12 }],
+      };
+      const unresolved = fallback ? [paint(kind === 'chart' ? '' : '/layer/0')] : [];
+      expect(reports).toEqual([
+        contrast,
+        {
+          code: 'type.small-axis',
+          path: '/theme/fonts/sizes/axisTick',
+          message: 'Axis labels are smaller than the 12px editorial target.',
+          origin: 'author',
+          status: 'failed',
+          severity: 'info',
+          viewport,
+          fix,
+        },
+        ...unresolved,
+      ]);
+
+      const { spec: next, inverse } = applySpecPatch(authored, reports[1].fix!);
+      expect(next).toEqual({
+        ...authored,
+        theme: { ...theme, fonts: { sizes: { axisTick: 12 } } },
+      });
+      expect(JSON.stringify(authored)).toBe(before);
+      expect(compile(next)).toEqual([contrast, ...unresolved]);
+      expect(() => applySpecPatch(next, reports[1].fix!)).toThrow(
+        'This suggestion is stale. Review the current document again.',
+      );
+      expect(JSON.stringify(applySpecPatch(next, inverse).spec)).toBe(before);
+    });
+  });
+
   it('does not silently rebind ambiguous or unkeyed observations', () => {
     const ids = resolveObservationIdentities(
       [{ id: 1 }, { id: '1' }, { id: null }, { id: 'same' }, { id: 'same' }],
@@ -122,6 +260,57 @@ describe('design contracts', () => {
     );
     expect(ids.map((id) => id.persistent)).toEqual([true, true, false, false, false]);
     expect(new Set(ids.map((id) => id.observation)).size).toBe(5);
+  });
+  it('judges the observation keys of a time spec within each period', () => {
+    const rows = [2000, 2001].flatMap((year) =>
+      ['North', 'South'].map((region, i) => ({ region, year, sales: 10 * (i + 1) + year - 2000 })),
+    );
+    const timed = (data: typeof rows | Array<Record<string, unknown>>, time = true) =>
+      ({
+        mark: 'point',
+        data,
+        encoding: {
+          key: { field: 'region', type: 'nominal' },
+          x: { field: 'year', type: 'quantitative' },
+          y: { field: 'sales', type: 'quantitative' },
+          ...(time ? { time: { field: 'year', type: 'temporal' } } : {}),
+        },
+      }) as ChartSpec;
+    const layout = compileChart(timed(rows, false), { width: 600, height: 400 });
+    const viewport = { width: 600, height: 400 };
+    const contrast: DesignDiagnostic = {
+      code: 'contrast.unknown-background',
+      path: '/theme/colors/background',
+      message:
+        'Contrast cannot be verified against a transparent background. Supply the host surface color for a check.',
+      origin: 'default',
+      status: 'uncheckable',
+      severity: 'info',
+      viewport,
+    };
+    const invalidKey: DesignDiagnostic = {
+      code: 'identity.invalid-key',
+      path: '/encoding/key',
+      message:
+        'Observation keys must be present and unique. Ambiguous selections cannot persist across revisions.',
+      origin: 'author',
+      status: 'failed',
+      severity: 'error',
+      viewport,
+    };
+    // Each region once per year.
+    expect(diagnoseChart(timed(rows), layout)).toEqual([contrast]);
+    // The same rows without time: every region appears twice.
+    expect(diagnoseChart(timed(rows, false), layout)).toEqual([invalidKey, contrast]);
+    // A region twice within one year, or a row without a region.
+    expect(diagnoseChart(timed([...rows, { ...rows[3], sales: 1 }]), layout)).toEqual([
+      invalidKey,
+      contrast,
+    ]);
+    expect(diagnoseChart(timed([...rows, { ...rows[3], region: null }]), layout)).toEqual([
+      invalidKey,
+      contrast,
+    ]);
   });
   it('preserves pinned identity through sorting/filtering and announces deletion', () => {
     const id = resolveObservationIdentities(spec.data, 'id')[0];
@@ -274,6 +463,7 @@ describe('design contracts', () => {
       category: 'category',
     });
     expect(result.recommendations[0].spec).toMatchObject({ data: spec.data });
+    expect(result.recommendations).toHaveLength(2);
     expect(result.recommendations.every((item) => item.tradeoff.length > 0)).toBe(true);
     expect(
       recommendCompositions([...spec.data, spec.data[0]], 'composition', {

@@ -12,14 +12,12 @@
  * - 'none': return empty array
  */
 
-import type {
-  ArcMark,
-  LabelCandidate,
-  LabelDensity,
-  Rect,
-  ResolvedLabel,
+import type { ArcMark, LabelDensity, Rect, ResolvedLabel } from '@opendata-ai/openchart-core';
+import {
+  detectCollision,
+  EXTENDED_OFFSET_STRATEGIES,
+  estimateTextWidth,
 } from '@opendata-ai/openchart-core';
-import { estimateTextWidth, resolveCollisions } from '@opendata-ai/openchart-core';
 import { filterByDensity } from '../_shared/density-filter';
 
 // ---------------------------------------------------------------------------
@@ -69,28 +67,25 @@ export function pieLabelReserve(texts: string[], fontSize: number): number {
  */
 export function computePieLabels(
   marks: ArcMark[],
-  _chartArea: Rect,
+  chartArea: Rect,
   density: LabelDensity = 'auto',
   _textFill = '#333333',
   options: PieLabelOptions = {},
 ): ResolvedLabel[] {
   const fontFamily = options.fontFamily ?? 'system-ui, -apple-system, sans-serif';
   const formatValue = options.formatValue;
-  if (marks.length === 0) return [];
+  if (!marks.length || density === 'none') return [];
 
   // Get the pie center from the first mark's center property
   // (read before filtering — 'endpoints' still needs the original center)
   const centerX = marks[0].center.x;
   const centerY = marks[0].center.y;
 
-  const targetMarks = filterByDensity(marks, density);
-  if (targetMarks.length === 0) return [];
-
-  const candidates: LabelCandidate[] = [];
-  const targetMarkIndices: number[] = [];
-
-  for (let mi = 0; mi < targetMarks.length; mi++) {
-    const mark = targetMarks[mi];
+  const resolved: ResolvedLabel[] = [];
+  const placed: Rect[] = [];
+  for (const mark of filterByDensity(marks, density)) {
+    // Density filtering can drop slices. Keep each one's original index.
+    const index = marks.indexOf(mark);
     // Extract the slice name and its share from the aria label, whose format
     // is "Category: value (percent%)". Split on the FIRST colon so category
     // names containing colons survive, and take the LAST parenthesised group
@@ -108,102 +103,117 @@ export function computePieLabels(
       openParen > firstColon && closeParen > openParen
         ? ariaLabel.slice(openParen + 1, closeParen).trim()
         : '';
-    const rawValue =
-      options.values?.[marks.indexOf(mark)] ?? Number(mark.data[options.valueField ?? 'value']);
+    const rawValue = options.values?.[index] ?? Number(mark.data[options.valueField ?? 'value']);
     const valueText =
       formatValue && Number.isFinite(rawValue) ? formatValue(rawValue) : percentText;
     const labelText = valueText
       ? `${sliceName} ${options.prefix ?? ''}${valueText}${options.suffix ?? ''}`
       : sliceName;
 
-    const textWidth = estimateTextWidth(labelText, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT);
     const textHeight = LABEL_FONT_SIZE * 1.2;
 
     // Position label outward from centroid
     const midAngle = (mark.startAngle + mark.endAngle) / 2;
     const labelRadius = mark.outerRadius + LEADER_LINE_OFFSET;
 
-    const labelX = centerX + Math.sin(midAngle) * labelRadius;
-    const labelY = centerY - Math.cos(midAngle) * labelRadius;
-
     // Determine text anchor based on which side of the pie the label is on
-    const isRight = Math.sin(midAngle) > 0;
+    const u = Math.sin(midAngle);
+    const v = -Math.cos(midAngle);
+    const side = u > 0 ? 1 : -1;
 
-    candidates.push({
+    // The 'central' baseline draws the line a half line above its box, so the
+    // leader end is the text's bottom corner. A line that would leave the plot
+    // slides along the leader circle to the nearest height where it fits.
+    let labelX = centerX + u * labelRadius;
+    const labelY = centerY + v * labelRadius;
+    const fitY = Math.min(
+      Math.max(labelY, chartArea.y + textHeight),
+      chartArea.y + chartArea.height,
+    );
+    if (fitY !== labelY) {
+      const dx = Math.sqrt(Math.max(0, labelRadius ** 2 - (fitY - centerY) ** 2));
+      labelX = centerX + side * dx;
+    }
+
+    const label: ResolvedLabel = {
       text: labelText,
-      anchorX: labelX,
-      anchorY: labelY - textHeight / 2,
-      width: textWidth,
-      height: textHeight,
-      priority: 'data',
-      // Index into the ORIGINAL marks array, not `targetMarks`. Density
-      // filtering drops slices and resolveCollisions re-sorts by priority, so
-      // the returned labels line up with neither. Callers assign by this index
-      // instead of zipping positionally.
-      index: marks.indexOf(mark),
+      x: labelX,
+      y: fitY - textHeight / 2,
+      visible: density === 'all',
+      index,
       style: {
         fontFamily,
         fontSize: LABEL_FONT_SIZE,
         fontWeight: LABEL_FONT_WEIGHT,
         fill: _textFill,
         lineHeight: 1.2,
-        textAnchor: isRight ? 'start' : 'end',
+        textAnchor: side > 0 ? 'start' : 'end',
         dominantBaseline: 'central',
         fontVariant: 'tabular-nums',
       },
-    });
-
-    targetMarkIndices.push(mi);
-  }
-
-  if (candidates.length === 0) return [];
-
-  // 'all': skip collision detection, mark everything visible
-  let resolved: ResolvedLabel[];
-  if (density === 'all') {
-    resolved = candidates.map((c) => ({
-      text: c.text,
-      x: c.anchorX,
-      y: c.anchorY,
-      style: c.style,
-      visible: true,
-      ...(c.index !== undefined ? { index: c.index } : {}),
-    }));
-  } else {
-    // Run collision detection
-    const boxes = candidates.map((candidate) => {
-      const boxLeft =
-        candidate.style.textAnchor === 'end'
-          ? candidate.anchorX - candidate.width
-          : candidate.anchorX;
-      return { ...candidate, anchorX: boxLeft };
-    });
-    resolved = resolveCollisions(boxes);
-    for (const label of resolved) {
-      if (label.style.textAnchor === 'end') {
-        label.x += estimateTextWidth(label.text, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT);
+    };
+    resolved.push(label);
+    if (density !== 'all') {
+      // Leave half a line of clearance between labels forced onto the same edge.
+      const textWidth = estimateTextWidth(labelText, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT);
+      const width = textWidth + (fitY === labelY ? 0 : textHeight / 2);
+      for (const { dx, dy } of EXTENDED_OFFSET_STRATEGIES) {
+        if (dx * side < 0) continue;
+        const y = fitY + dy * textHeight;
+        if (y - textHeight < chartArea.y - 1e-6 || y > chartArea.y + chartArea.height + 1e-6)
+          continue;
+        // A vertical move may hit the pie. Slide back out to the leader circle
+        // on the same side, preserving the exact anchor when it already fits.
+        const reach = Math.sqrt(Math.max(0, labelRadius ** 2 - (y - centerY) ** 2));
+        let x = labelX + dx * width;
+        if (side * (x - centerX) < reach - 1e-9) x = centerX + side * reach;
+        const box = { x: side < 0 ? x - width : x, y: y - textHeight, width, height: textHeight };
+        // On short pies a large vertical nudge can carry a label around to the
+        // opposite half of the disk, where its leader would cut through another slice.
+        if ((x - centerX) * u + (y - textHeight / 2 - centerY) * v <= 0) continue;
+        const left = side < 0 ? x - textWidth : x;
+        if (left < chartArea.x || left + textWidth > chartArea.x + chartArea.width) continue;
+        if (placed.some((other) => detectCollision(box, other))) continue;
+        placed.push(box);
+        label.x = x;
+        label.y = y - textHeight / 2;
+        label.visible = true;
+        break;
       }
     }
-  }
-
-  // Add connector lines from centroid to label. Resolve the mark through the
-  // carried index: after collision sorting, resolved[i] is not targetMarks[i],
-  // so zipping positionally drew connectors to the wrong slice.
-  for (let i = 0; i < resolved.length; i++) {
-    const label = resolved[i];
-    const mark = label.index !== undefined ? marks[label.index] : undefined;
-    if (!mark) continue;
-
-    if (label.visible) {
-      label.connector = {
-        from: { x: label.x, y: label.y },
-        to: { x: mark.centroid.x, y: mark.centroid.y },
-        stroke: _textFill,
-        style: 'straight',
-        arrow: false,
-      };
-    }
+    if (!label.visible) continue;
+    connectSlice(label, mark, u, v);
   }
 
   return resolved;
+}
+
+/** Connect the visible label to its slice along the midpoint direction (u, v). */
+function connectSlice(label: ResolvedLabel, mark: ArcMark, u: number, v: number) {
+  const { centroid: to, outerRadius: r, startAngle, endAngle, center } = mark;
+  const from = { x: label.x, y: label.y };
+  label.connector = { from, to, stroke: label.style.fill, style: 'straight', arrow: false };
+
+  // Viewed from the centroid, the two ends of the outer arc bound the
+  // directions in which a straight leader can leave through its own slice.
+  const half = (endAngle - startAngle) / 2;
+  const depth = r - Math.hypot(to.x - center.x, to.y - center.y);
+  const x = from.x - to.x;
+  const y = from.y - to.y;
+  if (
+    Math.abs(x * v - y * u) * (depth + r * (Math.cos(half) - 1)) >
+    (x * u + y * v) * r * Math.sin(half)
+  ) {
+    // Route a displaced leader through the middle of the rim. The quadratic
+    // reaches it at t = distance / (distance + depth), in proportion to the
+    // distances from the label to the rim and from there to the centroid.
+    const dx = x - depth * u;
+    const dy = y - depth * v;
+    const distance = Math.hypot(dx, dy);
+    label.connector.style = 'curve';
+    label.connector.control = {
+      x: to.x + (depth + distance / 2) * u - (depth * dx) / (2 * distance),
+      y: to.y + (depth + distance / 2) * v - (depth * dy) / (2 * distance),
+    };
+  }
 }

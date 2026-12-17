@@ -6,18 +6,41 @@
  * NormalizedSpec that the rest of the engine can work with safely.
  */
 
+import type { VizSpec } from '@opendata-ai/openchart-core';
+import { expandCheckedSpecSugar } from '../compile/spec-sugar';
+import { authoredChartErrors } from './chart-kind';
 import { normalizeSpec } from './normalize';
+import { specFamily } from './spec-family';
 import type { CompileResult } from './types';
-import { invalidSpecError, validateSpec } from './validate';
+import { validateSpec } from './validate';
+import { invalidSpecError, isSpecObject } from './validation/collect';
+
+// Charts and layers normalize their expansion, so wrapped data and shorthand compile the way
+// compileChart compiles them. The raw document is checked once, as validateSpec checks it.
+function compileChartFamilyDocument(
+  spec: Record<string, unknown>,
+  family: 'chart' | 'layer',
+): CompileResult {
+  const errors = authoredChartErrors(spec, family);
+  if (errors.length) throw invalidSpecError(errors);
+  const warnings: string[] = [];
+  const expanded = expandCheckedSpecSugar(spec, warnings);
+  const normalized = normalizeSpec(expanded as unknown as VizSpec, warnings);
+  return { spec: normalized, warnings: [...new Set(warnings)] };
+}
 
 /**
  * Compile a raw spec through the validate -> normalize pipeline.
  *
  * @param spec - Raw spec input (unknown type, could be anything).
  * @returns CompileResult with the normalized spec and any warnings.
- * @throws Error if the spec is invalid.
+ * @throws Error if the spec is invalid, naming each authored JSON Pointer.
  */
 export function compile(spec: unknown): CompileResult {
+  const family = isSpecObject(spec) ? specFamily(spec) : undefined;
+  if (family === 'chart' || family === 'layer') {
+    return compileChartFamilyDocument(spec as Record<string, unknown>, family);
+  }
   const validation = validateSpec(spec);
 
   if (!validation.valid || !validation.normalized) {

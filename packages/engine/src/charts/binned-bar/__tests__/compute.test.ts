@@ -32,7 +32,6 @@ type Spec = Record<string, unknown>;
 function histogram(overrides: Spec = {}, data = donations()): Spec {
   const { encoding, ...rest } = overrides as { encoding?: Record<string, unknown> };
   return {
-    type: 'chart',
     mark: 'bar',
     data,
     encoding: {
@@ -56,6 +55,12 @@ describe('binned bar (histogram)', () => {
   it('renders bars from a raw quantitative field plus a count aggregate', () => {
     const bars = barsOf(histogram());
     expect(bars.length).toBeGreaterThan(0);
+  });
+
+  it("rejects a v9 type: 'chart' discriminator on a chart spec", () => {
+    expect(() => compile({ type: 'chart', ...histogram() })).toThrow(
+      '/type: Unknown field "type" at the top level',
+    );
   });
 
   it('gives every bin the same pixel width', () => {
@@ -94,11 +99,13 @@ describe('binned bar (histogram)', () => {
 
   it('drops fill opacity so overlapping distributions stay readable', () => {
     const bars = barsOf(histogram({ encoding: { color: { field: 'candidate' } } }));
+    expect(bars).toHaveLength(40);
     expect(bars.every((b) => b.fillOpacity === 0.55)).toBe(true);
   });
 
   it('leaves a single distribution fully opaque', () => {
     // No fill-opacity attribute at all, so an ordinary bar's SVG is unchanged.
+    expect(barsOf(histogram())).toHaveLength(20);
     expect(barsOf(histogram()).every((b) => b.fillOpacity === undefined)).toBe(true);
   });
 
@@ -109,6 +116,7 @@ describe('binned bar (histogram)', () => {
         encoding: { color: { field: 'candidate' } },
       }),
     );
+    expect(bars).toHaveLength(40);
     expect(bars.every((b) => b.fillOpacity === 0.3)).toBe(true);
   });
 
@@ -220,7 +228,6 @@ describe('binned bar (histogram)', () => {
     // Regression guard on the sugar change: only a quantitative x on a bar
     // gains the paired bin output and the x2 channel.
     const bars = barsOf({
-      type: 'chart',
       mark: 'bar',
       data: donations(),
       encoding: {
@@ -235,7 +242,6 @@ describe('binned bar (histogram)', () => {
 describe("mark: 'histogram' sugar", () => {
   it('compiles to the same marks as the canonical bar + bin + count spec', () => {
     const sugar = barsOf({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 20 },
       data: donations(),
       encoding: {
@@ -255,7 +261,6 @@ describe("mark: 'histogram' sugar", () => {
     // The canonical spelling the docs advertise. Without type inference here
     // the channel falls through to a band scale labelled with raw bin edges.
     const bars = barsOf({
-      type: 'chart',
       mark: 'bar',
       data: donations(),
       encoding: {
@@ -269,7 +274,6 @@ describe("mark: 'histogram' sugar", () => {
 
   it('defaults to 20 bins when binCount is omitted', () => {
     const bars = barsOf({
-      type: 'chart',
       mark: 'histogram',
       data: donations(),
       encoding: { x: { field: 'amount', type: 'quantitative' } },
@@ -281,7 +285,6 @@ describe("mark: 'histogram' sugar", () => {
   it('respects an explicit y over the count sugar', () => {
     const data = donations().map((d) => ({ ...d, weight: 2 }));
     const bars = barsOf({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 10 },
       data,
       encoding: {
@@ -298,7 +301,6 @@ describe("mark: 'histogram' sugar", () => {
       ...values(60, 600, 400).map((amount) => ({ amount, candidate: 'Paxton' })),
     ];
     const layout = compile({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 20, normalize: true },
       data,
       encoding: {
@@ -308,6 +310,7 @@ describe("mark: 'histogram' sugar", () => {
     });
     const bars = layout.marks.filter((m): m is RectMark => m.type === 'rect');
     const totals = new Map<string, number>();
+    expect(bars).toHaveLength(16);
     for (const bar of bars) {
       const row = bar.data as Record<string, unknown> | undefined;
       const share = Number(row?.__proportion ?? 0);
@@ -333,7 +336,6 @@ describe('log-spaced histogram', () => {
 
   it('spreads skewed data across multiple bins instead of collapsing', () => {
     const bars = barsOf({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 10 },
       data: skewedDonations(),
       encoding: {
@@ -348,7 +350,6 @@ describe('log-spaced histogram', () => {
 
   it('produces bins with variable data-space widths (equal in log space)', () => {
     const bars = barsOf({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 5 },
       data: skewedDonations(),
       encoding: {
@@ -368,7 +369,6 @@ describe('log-spaced histogram', () => {
 
   it('works with normalize: true on a log scale', () => {
     const layout = compile({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 8, normalize: true },
       data: skewedDonations(),
       encoding: {
@@ -388,7 +388,6 @@ describe('log-spaced histogram', () => {
 
   it('handles color groups with log-spaced bins', () => {
     const bars = barsOf({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 8 },
       data: skewedDonations(),
       encoding: {
@@ -404,7 +403,6 @@ describe('log-spaced histogram', () => {
 
   it('leaves linear binning unchanged when no log scale', () => {
     const linearBars = barsOf({
-      type: 'chart',
       mark: { type: 'histogram', binCount: 10 },
       data: skewedDonations(),
       encoding: {
@@ -424,7 +422,6 @@ describe('authored bar + x2 (migration section 25)', () => {
     // Pins the documented behavior change: this shape used to render through
     // the ordinary bar path. Authors who meant a span want mark: 'range'.
     const bars = barsOf({
-      type: 'chart',
       mark: 'bar',
       data: [
         { start: 0, end: 10, value: 3 },
@@ -443,7 +440,6 @@ describe('authored bar + x2 (migration section 25)', () => {
 
   it('leaves a nominal-y floating bar on the band path', () => {
     const spec: Spec = {
-      type: 'chart',
       mark: 'bar',
       data: [
         { start: 0, end: 10, phase: 'Design' },

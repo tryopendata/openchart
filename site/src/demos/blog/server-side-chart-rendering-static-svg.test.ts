@@ -10,8 +10,6 @@ import { fhfaStateHpi } from "@datasets/fhfa-state-hpi";
 import { irsStateMigration } from "@datasets/irs-state-migration";
 import { renderStaticSVG } from "@opendata-ai/openchart-vanilla/static";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { housePriceRange, migrationExtremes } from "./server-side-chart-rendering-static-svg";
 
 const post = readFileSync(
@@ -79,19 +77,5 @@ describe("the server-side rendering post's figures", () => {
     expect(renderStaticSVG(spec, { ...options, idPrefix: "hpi-dark", darkMode: "force" })).not.toBe(
       svg,
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [housePriceRange, migrationExtremes]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 420,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

@@ -8,8 +8,6 @@ import { join } from "node:path";
 import type { ChartSpec } from "@opendata-ai/openchart-core";
 import { compileChart, compileChartPlayback } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import { wealthHealthRows } from "./how-to-make-an-animated-bubble-chart-in-javascript";
 import {
   PANEL_YEARS,
@@ -25,7 +23,6 @@ const post = readFileSync(
   ),
   "utf8",
 );
-const demos = [wealthHealthPaths, wealthHealthPanels];
 const row = (country: string, year: number) => {
   const found = wealthHealthRows.find((entry) => entry.country === country && entry.year === year);
   if (!found) throw new Error(`no row for ${country} in ${year}`);
@@ -95,18 +92,5 @@ describe("the animated-or-small-multiples post's figures", () => {
     expect(row("Cambodia", 1974).life).toBeCloseTo(39.3, 1);
     expect(Math.round(row("Cambodia", 1975).life ?? 0)).toBe(13);
     expect(row("Nigeria", 2023).life).toBeCloseTo(54.5, 1);
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of demos) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

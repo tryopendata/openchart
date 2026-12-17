@@ -114,14 +114,25 @@ async function placeFigure(page: Page, share: number) {
   await settle(page);
 }
 
-/** Opens the page and waits for the island to hydrate and every lazy chunk it asked for to arrive. */
+/** Resolves once the web fonts have loaded, after the page's own font callbacks (a ScrollTrigger refresh). */
+const fontsLoaded = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+/**
+ * Waits until GSAP has loaded. The hero's demo control appears only once it has,
+ * and until then the frame is the reader's at any window size, so a check that
+ * the scroll leaves the width alone would pass before the link could come on.
+ */
+const motionLoaded = (page: Page) =>
+  expect(page.locator("#desk").getByRole("button", { name: / demo$/ })).toBeAttached();
+
+/** Opens the page and waits for the island to hydrate, its live chart and the web fonts. */
 async function openFrame(page: Page) {
   await page.goto("/");
   await section(page).scrollIntoViewIfNeeded();
   await expect(section(page).locator("astro-island[ssr]")).toHaveCount(0);
   await expect(slider(page)).toBeVisible();
   await expect(section(page).locator("[data-resize-frame] svg:not(.demo-static)")).toBeAttached();
-  await page.waitForLoadState("networkidle");
+  await fontsLoaded(page);
 }
 
 /** Opens the page with the scroll driving the frame, parked where the section arrives. */
@@ -195,7 +206,7 @@ test("on a link to the section the frame stays full until the reader scrolls", a
     taller.style.height = "120px";
     element.before(taller);
   });
-  await page.waitForLoadState("networkidle");
+  await fontsLoaded(page);
   await settle(page);
   await expect
     .poll(() => section(page).evaluate((element) => element.getBoundingClientRect().top))
@@ -217,7 +228,8 @@ test("the styles pin starts where its block is centred after a section above it 
   const block = page.locator("#styles .scrub-block");
   await block.scrollIntoViewIfNeeded();
   await expect(block).toHaveAttribute("data-pinned", "");
-  await page.waitForLoadState("networkidle");
+  // The pin re-measures itself once the web fonts have loaded.
+  await fontsLoaded(page);
   // The frame's island has not hydrated, so nothing in the responsive section re-measures the page.
   await expect(section(page).locator("astro-island[ssr]")).toHaveCount(1);
 
@@ -270,10 +282,14 @@ test("on a page opened part-way through the section the frame waits for a scroll
   // The section is already mid-way when the link loads, as on a reload or a back navigation.
   await openFrame(page);
   await placeFigure(page, MIDWAY);
+  const restoredY = await page.evaluate(() => window.scrollY);
   await page.reload();
   await expect(slider(page)).toBeVisible();
   await expect(hint(page)).toHaveText(FOLLOW_HINT);
-  await page.waitForLoadState("networkidle");
+  // The browser has put the scroll back, a scroll the frame must not take for the reader's.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(restoredY);
+  await fontsLoaded(page);
+  await settle(page);
   const full = await fullWidth(page);
   expect(await widthNow(page), "the frame does not move on its own").toBe(full);
 
@@ -434,6 +450,7 @@ test("under 700px tall the scroll never changes the width, and a taller window h
 }) => {
   await page.setViewportSize({ width: 1440, height: 650 });
   await openFrame(page);
+  await motionLoaded(page);
   await expect(hint(page)).toHaveText(HANDLE_HINT);
   await expectScrollLeaves(page, await fullWidth(page));
 

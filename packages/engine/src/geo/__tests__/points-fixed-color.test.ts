@@ -58,7 +58,8 @@ describe('points.color: { value } paints every point one color (#195)', () => {
     const tooltipLabels = [...layout.tooltipDescriptors.values()].flatMap((tooltip) =>
       tooltip.fields.map((field) => field.label),
     );
-    expect(tooltipLabels).not.toContain('color');
+    // Only the authored tooltip fields: a constant color says nothing about either point.
+    expect(tooltipLabels).toEqual(['city', 'pop', 'city', 'pop']);
     const records = buildGeoReaderIndex(spec as never, layout).records.filter(
       (record) => record.observation.entity.kind === 'point',
     );
@@ -69,7 +70,6 @@ describe('points.color: { value } paints every point one color (#195)', () => {
   it.each([
     ['an empty value', { value: '' }, '/points/color/value'],
     ['a blank value', { value: '   ' }, '/points/color/value'],
-    ['field and value together', { field: 'city', value: '#c00' }, '/points/color/value'],
     ['neither field nor value', { type: 'nominal' }, '/points/color/field'],
   ])('rejects %s', (_, color, path) => {
     expect(pointColorErrors(fixedColorMap(color))).toEqual([
@@ -77,6 +77,21 @@ describe('points.color: { value } paints every point one color (#195)', () => {
         path,
         message: 'Spec error: points.color must have a "field" string or a "value" color',
       }),
+    ]);
+  });
+
+  it('reports both sides of a mutually exclusive field and value', () => {
+    expect(pointColorErrors(fixedColorMap({ field: 'city', value: '#c00' }))).toMatchObject([
+      {
+        path: '/points/color/value',
+        code: 'INVALID_VALUE',
+        message: 'Spec error: points.color must have a "field" string or a "value" color',
+      },
+      {
+        path: '/points/color/field',
+        code: 'INVALID_VALUE',
+        message: 'Unknown field "field" at /points/color',
+      },
     ]);
   });
 

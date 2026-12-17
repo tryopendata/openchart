@@ -16,7 +16,6 @@ import type {
   CompileTableOptions,
   DarkMode,
   ElementRef,
-  MeasureTextFn,
   SortState,
   TableLayout,
   TableSpec,
@@ -25,20 +24,28 @@ import type {
 import { elementRef } from '@opendata-ai/openchart-core';
 import { compileTable, resolveDefaultTableSort } from '@opendata-ai/openchart-engine';
 import { TABLE_CLEANUP_PAD_MS } from './animation';
+import { watchCallback } from './binding/callbacks';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { PNGExportOptions } from './export';
-import {
-  createFontWatch,
-  createMeasureText,
-  layoutFontFamilies,
-  resolveFontFamily,
-} from './measure-text';
+import { createFontWatch, layoutFontFamilies } from './measure-text';
 import type { InteractionMode, MountOptions } from './mount-types';
 import { observeResize } from './resize-observer';
-import { resolveDarkMode } from './resolve-dark-mode';
+import { assertStaticPaintResolved } from './static-paint';
+import {
+  type Appearance,
+  appearanceOptions,
+  readAppearance,
+  sameAppearance,
+  watchAppearance,
+} from './theme/appearance';
+
+type TableAppearanceState = Appearance<TableSpec>;
+
 import { attachKeyboardNav } from './table-keyboard';
 import { resolveTablePresentation } from './table-presentation';
 import { markSelectedColumn, positionTotalLabel, renderTable } from './table-renderer';
+import type { HostSample, HostSubscription } from './theme/contract';
+import { newHostIssues, reportHostIssues } from './theme/publisher';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -62,6 +69,12 @@ export interface TableState {
 export type TableInteractionMode = InteractionMode;
 
 export interface TableMountOptions {
+  /** Skip an entrance that already played on the instance being replaced. */
+  suppressEntrance?: boolean;
+  /** Receive structured warnings from compilation and publisher defaults. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
+  /** Receive string warnings when a structured listener is absent. */
+  onWarn?: MountOptions['onWarn'];
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   /** Observe container resizing (and re-apply width breakpoints). Defaults to true. */
@@ -89,6 +102,8 @@ export interface TableMountOptions {
 
 /** Options for `TableInstance.update`. */
 export interface TableUpdateOptions {
+  /** Replace both appearance options atomically. Omit to keep them or pass {} to clear. */
+  appearance?: Pick<MountOptions, 'theme' | 'darkMode'>;
   /** The column drawn as selected after the update. `null` clears it; omitted keeps the current selection. */
   selectedElement?: ElementRef | null;
 }
@@ -104,6 +119,10 @@ export interface TableInstance {
   update(spec: TableSpec, options?: TableUpdateOptions): void;
   /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
+  /** Resample publisher styles without changing explicit appearance options. */
+  refreshTheme(): void;
+  /** Whether a replacement can skip the entrance. */
+  hasEntered(): boolean;
   resize(): void;
   /** All filtered and sorted rows as CSV text, not just the current page. */
   export(format: 'csv'): string;
@@ -192,6 +211,23 @@ interface PendingUpdate {
   commit(): void;
 }
 
+/** How one redraw compiles and what it commits besides the layout. */
+interface RenderRequest {
+  pending?: PendingUpdate;
+  /** Keep a played entrance from replaying, as a restyle does. */
+  suppressEntrance?: boolean;
+  /**
+   * A freshly prepared appearance to commit with the layout. Omitted redraws
+   * reader state (sort, search, paging) with the committed appearance.
+   */
+  look?: TableAppearanceState;
+  /** Deliver compile and host diagnostics. Reader redraws stay silent. */
+  report?: boolean;
+}
+
+/** Placeholder viewport height: a table's height follows its rows. */
+const COMPILE_HEIGHT = 600;
+
 // ---------------------------------------------------------------------------
 // Main API
 // ---------------------------------------------------------------------------
@@ -210,8 +246,15 @@ export function createTable(
   options?: TableMountOptions,
 ): TableInstance {
   let currentSpec = spec;
-  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
+  // Samples the host once for the first draw; every later sample is per action.
+  let accepted = readAppearance(container, spec, {
+    theme: options?.theme,
+    darkMode: options?.darkMode,
+  });
+  let reportedSample: HostSample | undefined;
+  let subscription: HostSubscription | null = null;
   let currentLayout: TableLayout;
+  let clickable = false;
   let wrapperElement: HTMLElement | null = null;
   let disconnectResize: (() => void) | null = null;
   let cleanupKeyboard: (() => void) | null = null;
@@ -219,22 +262,11 @@ export function createTable(
   // data arrives enters on the first update that brings some.
   // Waiting (held until seen): every re-render re-arms it on the new wrapper.
   // Playing: resizes defer and replay after it settles; other renders snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    suppressEntrance: options?.suppressEntrance,
+    onDeferredResize: () => resize(),
+  });
   let destroyed = false;
-  function effectiveFont(forSpec: TableSpec = currentSpec): string {
-    return (
-      appearance.theme?.fonts?.family ??
-      forSpec.theme?.fonts?.family ??
-      resolveFontFamily(container)
-    );
-  }
-  let measured: { family: string; measure: MeasureTextFn } | null = null;
-  /** Canvas measurement for the current font, so chrome wraps at the widths the browser draws. */
-  function measureText(forSpec: TableSpec = currentSpec): MeasureTextFn {
-    const family = effectiveFont(forSpec);
-    if (measured?.family !== family) measured = { family, measure: createMeasureText(family) };
-    return measured.measure;
-  }
   // Whether the user has touched sorting. Once they have, a null sort means
   // "explicitly unsorted" and must not fall back to the spec/bar-column default.
   let sortTouched = false;
@@ -293,17 +325,21 @@ export function createTable(
     }
   }
 
-  function compile(candidate: TableSpec, pending?: PendingUpdate): TableLayout {
+  function compile(
+    look: TableAppearanceState,
+    pending: PendingUpdate | undefined,
+    report: boolean,
+  ): TableLayout {
     const state = getState();
-    const darkMode = resolveDarkMode(appearance.darkMode);
     const { width } = getContainerDimensions();
 
     const compileOpts: CompileTableOptions = {
       width,
-      height: 600,
-      theme: appearance.theme,
-      darkMode,
-      measureText: measureText(candidate),
+      height: COMPILE_HEIGHT,
+      ...look.compile,
+      onDiagnostic: report ? options?.onDiagnostic : undefined,
+      // A reader redraw recompiles an accepted spec; its warnings went out when it was accepted.
+      onWarn: report ? options?.onWarn : () => {},
       watermark: options?.watermark,
       // undefined lets the compiler apply the default. null requests the
       // original row order. Initial controlled `sort: null` defers to the default.
@@ -312,7 +348,7 @@ export function createTable(
       page: state.page,
     };
 
-    return compileTable(candidate, compileOpts);
+    return compileTable(look.spec, compileOpts);
   }
 
   function sameSort(a: SortState | null, b: SortState | null): boolean {
@@ -407,16 +443,16 @@ export function createTable(
     },
   );
 
-  function render(
-    candidate = currentSpec,
-    pending?: PendingUpdate,
-    suppressEntrance = false,
-  ): void {
+  function render(candidate = currentSpec, request: RenderRequest = {}): void {
     if (destroyed) return;
+    const { pending, suppressEntrance = false, report = false } = request;
+    // Only update() changes the spec, and it always prepares a look.
+    const look = request.look ?? accepted;
 
-    // Keep the previous view and state if validation or compilation rejects an edit.
-    const nextLayout = compile(candidate, pending);
+    // Keep the previous view, state and appearance if validation or compilation rejects an edit.
+    const nextLayout = compile(look, pending, report);
     pending?.commit();
+    accepted = look;
     const active = document.activeElement as HTMLElement | null;
     const bodyFocused = active === wrapperElement?.querySelector('tbody');
     const focusedCell = wrapperElement?.querySelector('.oc-table-cell-focus');
@@ -483,13 +519,8 @@ export function createTable(
       });
     }
 
-    // Apply dark mode class
-    const isDark = resolveDarkMode(appearance.darkMode);
-    if (isDark) {
-      container.classList.add('oc-dark');
-    } else {
-      container.classList.remove('oc-dark');
-    }
+    // The accepted mode, as the layout resolved it.
+    container.classList.toggle('oc-dark', currentLayout.theme.isDark);
 
     // Apply responsive breakpoint
     applyBreakpointClass();
@@ -497,11 +528,6 @@ export function createTable(
     if (selectMode) {
       selectedColumn = selectionInLayout(selectedColumn, currentLayout);
       markSelectedColumn(wrapperElement, selectedColumn?.index ?? null);
-    }
-
-    // Add clickable class if onRowClick is provided
-    if (options?.onRowClick) {
-      wrapperElement.classList.add('oc-table--clickable');
     }
 
     // Wire up event handlers
@@ -512,12 +538,9 @@ export function createTable(
       cleanupKeyboard = attachKeyboardNav({
         wrapper: wrapperElement,
         initialCell,
-        onRowActivate: options?.onRowClick
-          ? (rowId) => {
-              const row = currentLayout.rows.find((item) => item.id === rowId);
-              if (row) options.onRowClick?.(row.data);
-            }
-          : undefined,
+        get onRowActivate() {
+          return clickable ? activateRow : undefined;
+        },
         onSort: sortColumn,
         onClearSearch: () => {
           if (searchDebounceTimer !== null) clearTimeout(searchDebounceTimer);
@@ -550,7 +573,16 @@ export function createTable(
         wrapperElement?.querySelector<HTMLElement>('tbody')
       )?.focus();
     }
-    watchFonts(layoutFontFamilies(effectiveFont(), currentLayout.chrome));
+    watchFonts(layoutFontFamilies(look.family, currentLayout.chrome));
+    if (report) {
+      const width = currentLayout.width ?? getContainerDimensions().width;
+      const issues = newHostIssues(look, reportedSample);
+      reportedSample = look;
+      if (issues.length)
+        reportHostIssues({ ...look, issues }, { width, height: COMPILE_HEIGHT }, options);
+    }
+    // A fresh sample is now the accepted one: drop older queued deliveries and track the mode.
+    if (request.look) subscription?.rebind();
   }
 
   function wireEvents(): void {
@@ -584,12 +616,21 @@ export function createTable(
       btn.addEventListener('click', handlePageClick);
     }
 
-    // Row click
-    if (options?.onRowClick) {
-      const rows = wrapperElement.querySelectorAll('tbody tr');
-      for (const row of rows) {
-        row.addEventListener('click', handleRowClick);
-      }
+    if (clickable) wireRowClick(true);
+  }
+
+  function activateRow(rowId: string) {
+    const row = currentLayout.rows.find((item) => item.id === rowId);
+    if (row) options?.onRowClick?.(row.data);
+  }
+
+  function wireRowClick(active: boolean) {
+    clickable = active;
+    if (!wrapperElement) return;
+    wrapperElement.classList.toggle('oc-table--clickable', active);
+    for (const row of wrapperElement.querySelectorAll('tbody tr')) {
+      if (active) row.addEventListener('click', handleRowClick);
+      else row.removeEventListener('click', handleRowClick);
     }
   }
 
@@ -699,20 +740,13 @@ export function createTable(
     const rowId = tr.getAttribute('data-row-id');
     if (!rowId || !currentLayout) return;
 
-    const row = currentLayout.rows.find((r) => r.id === rowId);
-    if (row) {
-      options?.onRowClick?.(row.data);
-    }
+    activateRow(rowId);
   }
 
   /**
    * Re-render the table, preserving search input focus across the DOM rebuild.
    */
-  function rerender(
-    candidate = currentSpec,
-    pending?: PendingUpdate,
-    suppressEntrance = false,
-  ): void {
+  function rerender(candidate = currentSpec, request: RenderRequest = {}): void {
     if (destroyed) return;
 
     // Capture current search input state before re-render
@@ -724,7 +758,7 @@ export function createTable(
     const selectionStart = searchInput?.selectionStart ?? 0;
     const selectionEnd = searchInput?.selectionEnd ?? 0;
 
-    render(candidate, pending, suppressEntrance);
+    render(candidate, request);
 
     // Restore search focus after re-render
     if (hadFocus) {
@@ -741,20 +775,33 @@ export function createTable(
 
   function update(newSpec: TableSpec, updateOptions?: TableUpdateOptions): void {
     if (destroyed) return;
-    const specSort = newSpec.sort ?? null;
+    // The spec is unchecked until it compiles: a null or missing root must reach the
+    // compiler, which rejects it with its typed error, instead of failing this read.
+    const specSort = newSpec?.sort ?? null;
     const specSortChanged = !sameSort(specSort, currentSpec.sort ?? null);
     const selection =
       selectMode && updateOptions?.selectedElement !== undefined
         ? toColumnSelection(updateOptions.selectedElement)
         : selectedColumn;
 
+    const look = readAppearance(
+      container,
+      newSpec,
+      appearanceOptions(updateOptions?.appearance, accepted.options),
+      accepted,
+    );
+
     // A spec without a sort compiles to its default order, as an untouched table does.
     rerender(newSpec, {
-      sort: specSortChanged ? (specSort ?? undefined) : resolveEffectiveSort(getState()),
-      commit() {
-        if (specSortChanged) dropReaderSort(specSort);
-        selectedColumn = selection;
+      pending: {
+        sort: specSortChanged ? (specSort ?? undefined) : resolveEffectiveSort(getState()),
+        commit() {
+          if (specSortChanged) dropReaderSort(specSort);
+          selectedColumn = selection;
+        },
       },
+      look,
+      report: true,
     });
     if (specSortChanged && isControlled) options?.onStateChange?.(getState());
   }
@@ -776,7 +823,22 @@ export function createTable(
   function resize(): void {
     if (destroyed) return;
     if (!entrance.admitResize()) return;
-    rerender();
+    const look = readAppearance(container, currentSpec, accepted.options, accepted);
+    rerender(currentSpec, {
+      look,
+      report: !sameAppearance(look, accepted),
+    });
+  }
+
+  /** Redraw with new appearance inputs, keeping reader state and a played entrance. */
+  function restyle(look: TableAppearanceState): void {
+    if (
+      look.options === accepted.options &&
+      look.faces !== accepted.faces &&
+      !entrance.admitResize()
+    )
+      return;
+    rerender(currentSpec, { suppressEntrance: true, look, report: true });
   }
 
   function doExport(format: 'csv'): string;
@@ -788,11 +850,13 @@ export function createTable(
   ): string | Promise<string | Blob> {
     if (format === 'csv') return exportCSVText();
     if (format === 'svg' || format === 'png') {
+      assertStaticPaintResolved(accepted.unresolved);
       const input = {
-        spec: currentSpec,
+        spec: accepted.spec,
         width: getContainerDimensions().width,
         state: drawnState(),
         options: options ?? {},
+        appearance: accepted,
       };
       // Loaded on first use, so tables that never export an image skip the static renderer.
       return import('./table-export').then(({ exportTable }) =>
@@ -812,17 +876,16 @@ export function createTable(
     // Export all filtered/sorted data (not just current page)
     // Re-compile without pagination
     const state = getState();
-    const darkMode = resolveDarkMode(appearance.darkMode);
     const { width } = getContainerDimensions();
 
     const fullLayout = compileTable(
-      { ...currentSpec, pagination: false },
+      { ...accepted.spec, pagination: false },
       {
         width,
-        height: 600,
-        theme: appearance.theme,
-        darkMode,
-        measureText: measureText(),
+        height: COMPILE_HEIGHT,
+        ...accepted.compile,
+        // The drawn table already reported this spec's warnings.
+        onWarn: () => {},
         sort: resolveEffectiveSort(state),
         search: state.search || undefined,
         // No page/pageSize: get all rows
@@ -881,9 +944,12 @@ export function createTable(
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
+    stopRowClick?.();
     pendingSortAnnouncement = null;
 
     entrance.destroy();
+    subscription?.dispose();
+    subscription = null;
     if (cleanupKeyboard) {
       cleanupKeyboard();
       cleanupKeyboard = null;
@@ -907,8 +973,10 @@ export function createTable(
     container.classList.remove('oc-dark');
   }
 
+  const stopRowClick = watchCallback(options?.onRowClick, wireRowClick);
   // Initial render
-  render();
+  render(currentSpec, { look: accepted, report: true });
+  subscription = watchAppearance(container, () => accepted, restyle);
 
   // Set up responsive resize with breakpoint detection
   if (options?.autoResize !== false) {
@@ -933,10 +1001,18 @@ export function createTable(
 
   return {
     update,
+    hasEntered: () => entrance.entered,
+    refreshTheme(): void {
+      if (destroyed) return;
+      const next = readAppearance(container, currentSpec, accepted.options, accepted);
+      if (!sameAppearance(next, accepted)) restyle(next);
+      else subscription?.rebind();
+    },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      appearance = { theme: next.theme, darkMode: next.darkMode };
-      rerender(currentSpec, undefined, true);
+      restyle(
+        readAppearance(container, currentSpec, appearanceOptions(next, accepted.options), accepted),
+      );
     },
     resize,
     export: doExport,

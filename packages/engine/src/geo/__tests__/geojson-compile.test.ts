@@ -95,6 +95,7 @@ describe('compiling GeoJSON map boundaries', () => {
 
     expect(marks(production)).toEqual(marks(reference));
     expect(marks(dev)).toEqual(marks(reference));
+    expect(dev.features.map(({ id }) => id)).toEqual([STATES[0].id, STATES[2].id]);
     for (const { path, bounds } of dev.features) {
       expect(path).toMatch(/^M[-\d.,LZ]+Z$/);
       expect(pathNumbers(path).every(Number.isFinite)).toBe(true);

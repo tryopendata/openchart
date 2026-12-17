@@ -8,6 +8,7 @@ import type { GraphSpec } from '@opendata-ai/openchart-core';
 import * as engine from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createGraph } from '../../graph-mount';
+import { makeContainer } from './graph-host.test-support';
 
 const catSpec: GraphSpec = {
   type: 'graph',
@@ -24,25 +25,6 @@ const catSpec: GraphSpec = {
   ],
   encoding: { nodeColor: { field: 'kind', type: 'nominal' } },
 };
-
-function makeContainer(): HTMLElement {
-  const el = document.createElement('div');
-  Object.defineProperty(el, 'getBoundingClientRect', {
-    value: () => ({
-      width: 800,
-      height: 600,
-      top: 0,
-      left: 0,
-      bottom: 600,
-      right: 800,
-      x: 0,
-      y: 0,
-      toJSON: () => {},
-    }),
-  });
-  document.body.appendChild(el);
-  return el;
-}
 
 let container: HTMLElement;
 afterEach(() => {

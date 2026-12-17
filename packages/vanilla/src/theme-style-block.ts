@@ -16,13 +16,184 @@
  */
 
 import type { ResolvedTheme } from '@opendata-ai/openchart-core';
-import { adaptForLightLineStroke, CSS_TOKENS, cssTokenDefault } from '@opendata-ai/openchart-core';
+import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
+import {
+  CSS_TOKEN_NAMES,
+  checkThemeOverrides,
+  chromeTracking,
+} from '@opendata-ai/openchart-core/internal';
 import { PROPORTIONAL_CHROME_ROLES, SVG_NS } from './renderers/svg-dom';
+
+/** A path into a resolved theme, such as `['chrome', 'title', 'fontSize']`. */
+export type ThemeLeafPath = readonly (string | number)[];
+
+/** One custom property the block declares, and the theme leaf it serializes. */
+interface StyleRole {
+  readonly name: string;
+  readonly path: ThemeLeafPath;
+  /** The authored leaf whose shared check and bounds apply, when it differs from `path`. */
+  readonly check?: ThemeLeafPath;
+  /** Formats a checked value. Roles without one write the value as is. */
+  readonly format?: (value: unknown) => string;
+  /** An absent value is valid and formats to the role's own default. */
+  readonly optional?: boolean;
+}
+
+const px = (value: unknown) => `${value}px`;
+const TEXT_CHECK = ['colors', 'text'];
+
+/** Every role the block serializes, in declaration order. */
+const STYLE_ROLES: readonly StyleRole[] = [
+  { name: '--oc-font-family', path: ['fonts', 'family'] },
+  { name: '--oc-font-mono', path: ['fonts', 'mono'] },
+  { name: '--oc-title-size', path: ['chrome', 'title', 'fontSize'], format: px },
+  { name: '--oc-title-weight', path: ['chrome', 'title', 'fontWeight'] },
+  {
+    name: '--oc-title-tracking',
+    path: ['chrome', 'title', 'letterSpacing'],
+    format: (value) => chromeTracking('title', value as number | undefined),
+    optional: true,
+  },
+  { name: '--oc-subtitle-size', path: ['chrome', 'subtitle', 'fontSize'], format: px },
+  { name: '--oc-subtitle-weight', path: ['chrome', 'subtitle', 'fontWeight'] },
+  { name: '--oc-source-size', path: ['chrome', 'source', 'fontSize'], format: px },
+  { name: '--oc-source-weight', path: ['chrome', 'source', 'fontWeight'] },
+  { name: '--oc-body-size', path: ['fonts', 'sizes', 'body'], format: px },
+  { name: '--oc-eyebrow-size', path: ['chrome', 'eyebrow', 'fontSize'], format: px },
+  { name: '--oc-eyebrow-weight', path: ['chrome', 'eyebrow', 'fontWeight'] },
+  {
+    name: '--oc-eyebrow-tracking',
+    path: ['chrome', 'eyebrow', 'letterSpacing'],
+    format: (value) => chromeTracking('eyebrow', value as number | undefined),
+    optional: true,
+  },
+  { name: '--oc-bg', path: ['colors', 'neutral', 'surface'], check: ['colors', 'background'] },
+  { name: '--oc-text', path: ['colors', 'text'] },
+  { name: '--oc-text-muted', path: ['colors', 'axis'] },
+  { name: '--oc-text-secondary', path: ['colors', 'neutral', 'secondary'], check: TEXT_CHECK },
+  { name: '--oc-text-faint', path: ['colors', 'neutral', 'faint'], check: TEXT_CHECK },
+  { name: '--oc-border', path: ['colors', 'neutral', 'border'], check: TEXT_CHECK },
+  { name: '--oc-gridline', path: ['colors', 'gridline'] },
+  // Hairline, not the tick-label ink.
+  { name: '--oc-axis', path: ['colors', 'hairline'] },
+  { name: '--oc-border-radius', path: ['borderRadius'], format: px },
+  {
+    name: '--oc-accent',
+    path: ['colors', 'categorical', 0],
+    check: TEXT_CHECK,
+    format: (value) => (value as string | undefined) ?? cssTokenDefault('--oc-accent', 'light'),
+    optional: true,
+  },
+  { name: '--oc-positive', path: ['colors', 'positive'] },
+  { name: '--oc-negative', path: ['colors', 'negative'] },
+  {
+    name: '--oc-space-2',
+    path: ['spacing', 'chromeGap'],
+    format: (value) => `${(value as number) * 2}px`,
+  },
+  { name: '--oc-space-4', path: ['spacing', 'padding'], format: px },
+];
+
+/** A theme leaf whose read threw, which no check can accept. */
+const UNREADABLE = Symbol('unreadable');
+
+/** Read a leaf without trusting the theme's shape: a missing branch reads as undefined. */
+export function readThemeLeaf(theme: unknown, path: ThemeLeafPath): unknown {
+  try {
+    let value = theme;
+    for (const key of path) {
+      if (value === null || typeof value !== 'object') return undefined;
+      value = (value as Record<PropertyKey, unknown>)[key];
+    }
+    return value;
+  } catch {
+    // A hostile getter or proxy: the leaf is unusable, and the caller reports its path.
+    return UNREADABLE;
+  }
+}
+
+/** Wrap `value` at `path` so the shared authored-theme check can judge one leaf alone. */
+function nestLeaf(path: ThemeLeafPath, value: unknown): unknown {
+  return path.reduceRight<unknown>((inner, key) => ({ [key]: inner }), value);
+}
+
+function leafAccepted(role: StyleRole, value: unknown): boolean {
+  // Resolved leaves are scalar. A portable light/dark object is not a serialized color.
+  if (value === UNREADABLE || typeof value === 'object') return false;
+  if (value === undefined) return !!role.optional;
+  return checkThemeOverrides(nestLeaf(role.check ?? role.path, value), '').issues.length === 0;
+}
+
+/**
+ * Read each explicit leaf once. Never spread or re-read untrusted branches. An
+ * absent leaf is neither accepted nor invalid: the caller keeps its own value.
+ */
+export function checkedStyleLeaves(theme: unknown) {
+  const invalid: ThemeLeafPath[] = [];
+  const accepted: { path: ThemeLeafPath; value: unknown }[] = [];
+  for (const role of STYLE_ROLES) {
+    const value = readThemeLeaf(theme, role.path);
+    if (value === undefined) continue;
+    if (leafAccepted(role, value)) accepted.push({ path: role.path, value });
+    else invalid.push(role.path);
+  }
+  return { invalid, accepted };
+}
+
+/** The leaf a declared custom property serializes, such as `['colors', 'text']` for `--oc-text`. */
+export function styleRolePath(name: string): ThemeLeafPath | undefined {
+  return STYLE_ROLES.find((role) => role.name === name)?.path;
+}
+
+/** True when the shared theme checks accept `value` for the declared leaf at `path`. */
+export function acceptsStyleLeaf(path: ThemeLeafPath, value: unknown): boolean {
+  const pointer = leafPointer(path);
+  const role = STYLE_ROLES.find((candidate) => leafPointer(candidate.path) === pointer);
+  return !!role && leafAccepted(role, value);
+}
+
+/** Format a path as the JSON pointer a warning names. */
+export function leafPointer(path: ThemeLeafPath): string {
+  return `/${path.join('/')}`;
+}
+
+/**
+ * Declarations for each role. A leaf the shared theme checks refuse never
+ * reaches the CSS text: its token default for the theme's mode takes its place.
+ */
+function styleDeclarations(theme: ResolvedTheme): { props: string[]; invalid: ThemeLeafPath[] } {
+  const mode = readThemeLeaf(theme, ['isDark']) === true ? 'dark' : 'light';
+  const props: string[] = [];
+  const invalid: ThemeLeafPath[] = [];
+  for (const role of STYLE_ROLES) {
+    const value = readThemeLeaf(theme, role.path);
+    let declared: string;
+    if (leafAccepted(role, value)) declared = role.format ? role.format(value) : `${value}`;
+    else {
+      invalid.push(role.path);
+      declared = cssTokenDefault(role.name, mode);
+    }
+    props.push(`${role.name}: ${declared}`);
+    if (role.name === '--oc-accent')
+      props.push(`--oc-accent-strong: ${adaptForLightLineStroke(declared)}`);
+    if (role.name === '--oc-negative')
+      props.push(`--oc-legend-text: ${cssTokenDefault('--oc-legend-text', mode)}`);
+  }
+  return { props, invalid };
+}
+
+/** Escape a root id for an id selector, keeping the established `\.` form for dots. */
+function selectorId(id: string): string {
+  return id.replace(/[^\w\u0080-\uFFFF-]/g, (char) =>
+    /[!-~]/.test(char) ? `\\${char}` : `\\${char.codePointAt(0)!.toString(16)} `,
+  );
+}
 
 /**
  * Build the theme `<style>` block CSS text for a resolved theme. Sets the
  * `--oc-*` custom properties on each supported SVG root and defines every class-based
- * chrome rule against them.
+ * chrome rule against them. Leaves the shared theme checks refuse fall back to
+ * the token default with one console warning naming their paths.
  *
  * `proportionalRoot` marks a block for a root that already draws proportional
  * figures (a race frame), where the per-role proportional rule is redundant and,
@@ -33,41 +204,11 @@ export function buildThemeStyleBlock(
   rootId?: string,
   { proportionalRoot = false }: { proportionalRoot?: boolean } = {},
 ): string {
-  const accent = theme.colors.categorical[0] ?? cssTokenDefault('--oc-accent', 'light');
-  const bg = theme.colors.neutral.surface;
-
-  const props = [
-    `--oc-font-family: ${theme.fonts.family}`,
-    `--oc-font-mono: ${theme.fonts.mono}`,
-    `--oc-title-size: ${theme.chrome.title.fontSize}px`,
-    `--oc-title-weight: ${theme.chrome.title.fontWeight}`,
-    `--oc-title-tracking: ${cssTokenDefault('--oc-title-tracking', 'light')}`,
-    `--oc-subtitle-size: ${theme.chrome.subtitle.fontSize}px`,
-    `--oc-subtitle-weight: ${theme.chrome.subtitle.fontWeight}`,
-    `--oc-source-size: ${theme.chrome.source.fontSize}px`,
-    `--oc-source-weight: ${theme.chrome.source.fontWeight}`,
-    `--oc-body-size: ${theme.fonts.sizes.body}px`,
-    `--oc-eyebrow-size: ${theme.chrome.eyebrow.fontSize}px`,
-    `--oc-eyebrow-weight: ${theme.chrome.eyebrow.fontWeight}`,
-    `--oc-eyebrow-tracking: ${cssTokenDefault('--oc-eyebrow-tracking', 'light')}`,
-    `--oc-bg: ${bg}`,
-    `--oc-text: ${theme.colors.text}`,
-    `--oc-text-muted: ${theme.colors.axis}`,
-    `--oc-text-secondary: ${theme.colors.neutral.secondary}`,
-    `--oc-text-faint: ${theme.colors.neutral.faint}`,
-    `--oc-border: ${theme.colors.neutral.border}`,
-    `--oc-gridline: ${theme.colors.gridline}`,
-    // Hairline, not the tick-label ink.
-    `--oc-axis: ${theme.colors.hairline}`,
-    `--oc-border-radius: ${theme.borderRadius}px`,
-    `--oc-accent: ${accent}`,
-    `--oc-accent-strong: ${adaptForLightLineStroke(accent)}`,
-    `--oc-positive: ${theme.colors.positive}`,
-    `--oc-negative: ${theme.colors.negative}`,
-    `--oc-legend-text: ${theme.isDark ? cssTokenDefault('--oc-legend-text', 'dark') : cssTokenDefault('--oc-legend-text', 'light')}`,
-    `--oc-space-2: ${theme.spacing.chromeGap * 2}px`,
-    `--oc-space-4: ${theme.spacing.padding}px`,
-  ];
+  const { props, invalid } = styleDeclarations(theme);
+  if (invalid.length)
+    console.warn(
+      `[openchart] Export theme leaves were invalid and use the default theme instead: ${invalid.map(leafPointer).join(', ')}.`,
+    );
 
   const rules = [
     // Tabular figures keep ticks, values and legend entries aligned.
@@ -104,7 +245,7 @@ export function buildThemeStyleBlock(
 
   const css = rules.join('\n');
   if (!rootId) return css;
-  const selectorId = rootId.replaceAll('.', '\\.');
+  const id = selectorId(rootId);
   return css.replace(
     /([^{}]+)\{/g,
     (_match, selectors: string) =>
@@ -112,7 +253,7 @@ export function buildThemeStyleBlock(
         .split(',')
         .map((selector) => {
           const value = selector.trim();
-          return value.startsWith('svg.') ? `${value}#${selectorId}` : `#${selectorId} ${value}`;
+          return value.startsWith('svg.') ? `${value}#${id}` : `#${id} ${value}`;
         })
         .join(', ')} {`,
   );
@@ -157,28 +298,34 @@ const ENTRANCE_TIMING_TOKENS = new Set([
 export function copyComputedThemeProperties(source: SVGElement, clone: SVGElement): void {
   if (!source.isConnected) return;
   const computed = getComputedStyle(source);
-  for (const { name } of CSS_TOKENS) {
+  for (const name of CSS_TOKEN_NAMES) {
     if (ENTRANCE_TIMING_TOKENS.has(name)) continue;
     const value = computed.getPropertyValue(name).trim();
     if (value) clone.style.setProperty(name, value);
   }
 }
 
-/** Prepare detached settled geometry with its live cascade or an export override. */
+/**
+ * Prepare a detached copy for export. With a theme, the copy carries that
+ * theme alone and never reads the live cascade, which may hold a publisher
+ * change no render has committed. An explicit theme also clears inline public
+ * tokens, which would otherwise beat its stylesheet. Without a theme (a direct
+ * export of an element no mount owns), an attached source keeps its cascade.
+ */
 export function prepareSettledExportTheme(
   source: SVGElement,
   settled: SVGElement,
   theme: ResolvedTheme | undefined,
   explicitTheme = false,
 ): void {
+  if (!theme) {
+    copyComputedThemeProperties(source, settled);
+    return;
+  }
   if (explicitTheme) {
-    // A re-render may stamp authored mount values inline. They would beat the
-    // export theme's stylesheet even when copying the live cascade is skipped.
-    for (const { name } of CSS_TOKENS) {
+    for (const name of CSS_TOKEN_NAMES) {
       if (!ENTRANCE_TIMING_TOKENS.has(name)) settled.style.removeProperty(name);
     }
-  } else {
-    copyComputedThemeProperties(source, settled);
   }
   injectThemeStyleBlock(settled, theme);
 }

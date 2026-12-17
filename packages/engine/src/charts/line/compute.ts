@@ -1,4 +1,3 @@
-import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Line chart mark computation.
  *
@@ -19,7 +18,7 @@ import type {
   Rect,
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
-import { getRepresentativeColor } from '@opendata-ai/openchart-core';
+import { formatRawNumber, getRepresentativeColor } from '@opendata-ai/openchart-core';
 import { line } from 'd3-shape';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
@@ -127,18 +126,6 @@ export function computeLineMarks(
     const color: string | GradientDef = isSequentialColor
       ? getSequentialColor(scales, _getMidValue(rows, sequentialColorField!))
       : getColor(scales, seriesKey);
-    // markDef.stroke wins over the scale-derived color when set explicitly.
-    // Sparkline mode injects this via applySparklineDefaults to carry the
-    // trend color; users can also set it directly to override the palette.
-    //
-    // A palette-derived stroke on a light canvas goes through
-    // resolveSeriesStroke first: the accent (cyan-500) is tuned as a fill and
-    // only clears 2.4:1 on white, which is too thin for a 2px line. The
-    // darkened variant clears 3:1. An explicit markDef.stroke is the author's
-    // call and passes through untouched, as does an explicit
-    // encoding.color.scale.range, as does anything on a dark canvas.
-    // Legend swatches and endpoint labels call the same helper so the chrome
-    // can never show a different color than the line it names.
     const strokeColor = spec.markDef.stroke ?? resolveSeriesStroke(spec, color, theme);
 
     // Sort rows by x-axis field so lines draw left-to-right.
@@ -267,7 +254,7 @@ export function computeLineMarks(
       stroke: strokeColor,
       strokeWidth: resolvedStrokeWidth,
       strokeDasharray,
-      opacity: styleOverride?.opacity,
+      opacity: styleOverride?.opacity ?? spec.markDef.opacity,
       seriesKey: seriesStyleKey,
       data: linePointsWithData.map((p) => p.row),
       dataPoints: linePointsWithData.map((p) => ({ x: p.x, y: p.y, datum: p.row })),

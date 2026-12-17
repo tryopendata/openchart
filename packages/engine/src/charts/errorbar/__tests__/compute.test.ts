@@ -44,6 +44,7 @@ describe('explicit errorbars', () => {
           expect(
             Math.abs(vertical ? whisker.y1 - whisker.y2 : whisker.x1 - whisker.x2),
           ).toBeGreaterThan(0);
+          expect(caps).toHaveLength(2);
           for (const cap of caps) {
             expect(cap.type).toBe('tick');
             if (cap.type !== 'tick') throw new Error('Missing cap');

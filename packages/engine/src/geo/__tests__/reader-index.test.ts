@@ -80,8 +80,8 @@ describe('map reader index', () => {
       ...base,
       points: {
         data: [{ x: 5, y: 5, value: 10 }],
-        longitude: { field: 'x' },
-        latitude: { field: 'y' },
+        longitude: { field: 'x', type: 'quantitative' },
+        latitude: { field: 'y', type: 'quantitative' },
         size: { field: 'value', type: 'quantitative' },
       },
     };
@@ -92,7 +92,7 @@ describe('map reader index', () => {
       ...spec,
       points: {
         ...spec.points,
-        key: { field: 'id' },
+        key: { field: 'id', type: 'nominal' },
         data: [
           { id: 1, x: 3, y: 5, value: 10 },
           { id: '1', x: 8, y: 5, value: 20 },
@@ -165,9 +165,9 @@ it('preserves duplicate point observations when view representation copies are d
   const spec = {
     ...base,
     points: {
-      key: { field: 'id' },
-      longitude: { field: 'x' },
-      latitude: { field: 'y' },
+      key: { field: 'id', type: 'nominal' },
+      longitude: { field: 'x', type: 'quantitative' },
+      latitude: { field: 'y', type: 'quantitative' },
       size: { field: 'v', type: 'quantitative' },
       data: [
         { id: 1, x: 3, y: 5, v: 10 },

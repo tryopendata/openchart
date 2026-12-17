@@ -244,34 +244,37 @@ it('proves120k-vertex simple interiors without retaining their rings', () => {
   expect(result.canonicalAnchor!.y).toBeCloseTo(50);
 });
 it('streaming fallback never puts a canonical anchor inside a hole or unproven thin strip', () => {
-  for (const component of [
-    donut,
-    {
-      index: 0,
-      exterior: square,
-      holes: [
-        ring([
-          [0.000001, 0.000001],
-          [0.000001, 99.999999],
-          [99.999999, 99.999999],
-          [99.999999, 0.000001],
-        ]),
-      ],
-    },
-  ]) {
-    const coords = [component.exterior, ...component.holes].map((r) =>
-      [...r, r[0]].map((p) => [p.x, p.y]),
-    );
-    const result = captureGeoLabelGeometry(
+  const capture = (component: GeoLabelComponent) =>
+    captureGeoLabelGeometry(
       'hole',
-      { type: 'Polygon', coordinates: coords } as never,
+      {
+        type: 'Polygon',
+        coordinates: [component.exterior, ...component.holes].map((r) =>
+          [...r, r[0]].map((p) => [p.x, p.y]),
+        ),
+      } as never,
       geoIdentity(),
       { maxCaptureVertices: 3 },
     );
-    if (result.canonicalAnchor)
-      expect(componentContains(component, result.canonicalAnchor)).toBe(true);
-    else expect(result.mode).toBe('unresolved');
-  }
+  // The donut keeps a wide ring, so the fallback still finds an anchor in its filled part.
+  const ringResult = capture(donut);
+  expect(ringResult.mode).toBe('fallback');
+  expect(componentContains(donut, ringResult.canonicalAnchor!)).toBe(true);
+  // A hole that leaves only a hairline strip can't be proven, so no anchor is guessed.
+  const strip = capture({
+    index: 0,
+    exterior: square,
+    holes: [
+      ring([
+        [0.000001, 0.000001],
+        [0.000001, 99.999999],
+        [99.999999, 99.999999],
+        [99.999999, 0.000001],
+      ]),
+    ],
+  });
+  expect(strip.mode).toBe('unresolved');
+  expect(strip.canonicalAnchor).toBeUndefined();
 });
 
 it('preserves hole subtraction where an antimeridian cut opens the hole into two exterior notches', () => {

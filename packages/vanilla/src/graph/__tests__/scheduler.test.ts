@@ -108,7 +108,8 @@ describe('AnimationScheduler', () => {
 
   it('remove is safe mid-tick', () => {
     const s = new AnimationScheduler(vi.fn());
-    const b = fakeAnim(100);
+    const inner = fakeAnim(100);
+    const b: GraphAnimation = { ...inner, tick: vi.fn(inner.tick) };
     const a = fakeAnim(100, undefined);
     // Wrap a.tick so it removes b during iteration.
     const aWrapped: GraphAnimation = {
@@ -121,7 +122,11 @@ describe('AnimationScheduler', () => {
     };
     s.add(aWrapped);
     s.add(b);
-    expect(() => s.tick(1)).not.toThrow();
+    expect(s.tick(1)).toBe(true);
+    s.tick(2);
+    // b left the set before its turn in the snapshot, so it never ran; a keeps going.
+    expect(b.tick).not.toHaveBeenCalled();
+    expect(s.active).toBe(true);
   });
 });
 

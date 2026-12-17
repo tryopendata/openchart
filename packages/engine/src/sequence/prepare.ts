@@ -7,6 +7,8 @@ import {
   type SequenceViewSpec,
   sequenceSchedule,
 } from '@opendata-ai/openchart-core';
+import { reportThemeSources } from '../compile/theme-sources';
+import { normalizePaint } from '../paint/normalize';
 import { resolveSequenceAnnotations } from './annotations';
 import { prepareBase } from './base';
 import { failure, success } from './diagnostics';
@@ -84,14 +86,33 @@ export function prepareSequence(
   input: unknown,
   options?: CompileOptions,
 ): SequenceResult<PreparedSequence> {
+  if (!options) return prepareCheckedSequence(base, input);
+  // A failed preparation keeps no view, so it reports no theme fallback either.
+  return reportThemeSources(
+    options,
+    (checked) => prepareCheckedSequence(base, input, checked),
+    (result) => (result.ok ? result.value.base.layout.dimensions : undefined),
+  );
+}
+
+function prepareCheckedSequence(
+  base: unknown,
+  input: unknown,
+  options?: CompileOptions,
+): SequenceResult<PreparedSequence> {
   const validated = validateSequence(input);
   if (!validated.ok) return validated;
-  const spec = validated.value;
-  const clock = sequenceSchedule(spec);
+  const clock = sequenceSchedule(validated.value);
   if (!clock.ok) return clock;
   const prepared = prepareBase(base, options);
   if (!prepared.ok) return prepared;
   const context = prepared.value;
+  // Notes share the base chart's effective ink. Resolve the authored list
+  // once, before a step selects, reorders or projects its annotations.
+  const spec = validated.value.annotations?.length
+    ? normalizePaint({ ...validated.value, theme: context.spec.theme }, context.prepared.options)
+        .spec
+    : validated.value;
   const warnings = [...validated.warnings, ...prepared.warnings];
   const targets = new Map<string, SequenceTarget>();
   let previous = context.base;

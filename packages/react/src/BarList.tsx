@@ -1,33 +1,37 @@
 /**
- * React BarList component: thin wrapper around the vanilla adapter.
+ * React BarList component: binds a vanilla bar list to the render's props.
  *
- * Mounts a barlist instance on render, updates when spec changes,
- * and cleans up on unmount. All heavy lifting is done by the vanilla
- * createBarList() function.
+ * The shared vanilla binding decides between update, restyle and recreation.
  */
 
-import type { BarListSpec, DarkMode, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import type {
+  BarListSpec,
+  CompileOptions,
+  DarkMode,
+  ThemeConfig,
+} from '@opendata-ai/openchart-core';
+import { compileBarList } from '@opendata-ai/openchart-engine';
+import { type BarListInstance, createBarList } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
+import { useMountAppearance } from './binding/appearance';
 import {
-  type BarListInstance,
-  type BarListMountOptions,
-  createBarList,
-} from '@opendata-ai/openchart-vanilla';
-import {
-  type CSSProperties,
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-} from 'react';
-import { useVizDarkMode, useVizTheme } from './ThemeContext';
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
+import { PREFLIGHT } from './binding/preflight';
+import { useBoundMount } from './binding/use-bound-mount';
 
 export interface BarListProps {
   spec: BarListSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: (message: string) => void;
+  /** Receives structured warnings in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   onRowClick?: (row: { label: string; value: number; data: Record<string, unknown> }) => void;
   onRowHover?: (
     row: {
@@ -44,83 +48,56 @@ export interface BarListHandle {
   readonly instance: BarListInstance | null;
 }
 
+/**
+ * Checks a bar list draft with its typed compiler before a structural teardown.
+ *
+ * @throws The engine's `INVALID_SPEC` error for an unusable draft, null root included.
+ */
+export function preflightBarList(spec: BarListSpec): void {
+  compileBarList(spec, PREFLIGHT);
+}
+
+type BarListCallbacks = Pick<BarListProps, 'onRowClick' | 'onRowHover'> & DiagnosticCallbacks;
+
 export const BarList = /* @__PURE__ */ forwardRef<BarListHandle, BarListProps>(function BarList(
-  { spec, theme: themeProp, darkMode, onRowClick, onRowHover, className, style },
+  { spec, onInvalidSpec, theme, darkMode, onWarn, onDiagnostic, className, style, ...handlers },
   ref,
 ) {
-  const contextTheme = useVizTheme();
-  const contextDarkMode = useVizDarkMode();
-  const theme = useMemo(() => mergeThemeConfig(contextTheme, themeProp), [contextTheme, themeProp]);
-  const resolvedDarkMode = darkMode ?? contextDarkMode;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const instanceRef = useRef<BarListInstance | null>(null);
-  const specRef = useRef<string>('');
-
-  const handlersRef = useRef<{
-    onRowClick?: BarListProps['onRowClick'];
-    onRowHover?: BarListProps['onRowHover'];
-  }>({});
-  handlersRef.current = { onRowClick, onRowHover };
-
-  const stableOnRowClick = useCallback(
-    (row: { label: string; value: number; data: Record<string, unknown> }) =>
-      handlersRef.current.onRowClick?.(row),
-    [],
-  );
-  const stableOnRowHover = useCallback(
-    (row: { label: string; value: number; data: Record<string, unknown> } | null) =>
-      handlersRef.current.onRowHover?.(row),
-    [],
+  const appearance = useMountAppearance(theme, darkMode);
+  const mount = useBoundMount<BarListInstance, BarListSpec, object, undefined, BarListCallbacks>(
+    (container) => ({
+      validate: preflightBarList,
+      create: (m) =>
+        createBarList(container, m.spec, {
+          ...m.appearance,
+          autoResize: true,
+          suppressEntrance: m.suppressEntrance,
+          ...diagnosticSinks(m.callback),
+          onRowClick: m.callback('onRowClick'),
+          onRowHover: m.callback('onRowHover'),
+        }),
+    }),
+    {
+      spec,
+      appearance,
+      callbacks: { ...handlers, ...diagnosticCallbacks({ onWarn, onDiagnostic }) },
+    },
+    { onInvalidSpec },
   );
 
   useImperativeHandle(
     ref,
     () => ({
       get instance() {
-        return instanceRef.current;
+        return mount.instance();
       },
     }),
-    [],
+    [mount],
   );
-
-  // Mount barlist and recreate when theme/darkMode change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: spec intentionally excluded - spec changes handled via update() in Effect 2
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const options: BarListMountOptions = {
-      theme,
-      darkMode: resolvedDarkMode,
-      onRowClick: stableOnRowClick,
-      onRowHover: stableOnRowHover,
-      autoResize: true,
-    };
-
-    instanceRef.current = createBarList(container, spec, options);
-    specRef.current = JSON.stringify(spec);
-
-    return () => {
-      instanceRef.current?.destroy();
-      instanceRef.current = null;
-    };
-  }, [theme, resolvedDarkMode, stableOnRowClick, stableOnRowHover]);
-
-  // Update barlist when spec changes.
-  useEffect(() => {
-    const instance = instanceRef.current;
-    if (!instance) return;
-
-    const specString = JSON.stringify(spec);
-    if (specString === specRef.current) return;
-
-    specRef.current = specString;
-    instance.update(spec);
-  }, [spec]);
 
   return (
     <div
-      ref={containerRef}
+      ref={mount.containerRef}
       className={className ? `oc-barlist-root ${className}` : 'oc-barlist-root'}
       style={style}
     />

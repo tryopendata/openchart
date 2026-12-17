@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureMapSnapshot, runMapFillTransition } from '../map-transition';
+import { pumpRaf, rafCallbacks, runToCompletion, setupRafMock } from './transition.test-support';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -45,45 +46,6 @@ function pointAt(svg: SVGElement, index: number): Element {
 
 function featureAt(svg: SVGElement, index: number): Element {
   return svg.querySelectorAll('.oc-map-feature')[index];
-}
-
-// ---------------------------------------------------------------------------
-// rAF mock (same manual-pump pattern as transition.test.ts so tweens are
-// deterministic: no real timers, we control the frame clock)
-// ---------------------------------------------------------------------------
-
-let rafCallbacks: Map<number, FrameRequestCallback>;
-let nextRafId: number;
-
-function setupRafMock() {
-  rafCallbacks = new Map();
-  nextRafId = 1;
-
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback): number => {
-    const id = nextRafId++;
-    rafCallbacks.set(id, cb);
-    return id;
-  });
-
-  vi.stubGlobal('cancelAnimationFrame', (id: number): void => {
-    rafCallbacks.delete(id);
-  });
-}
-
-/** Pump all pending rAF callbacks at the given timestamp. */
-function pumpRaf(timestamp: number) {
-  const cbs = Array.from(rafCallbacks.entries());
-  rafCallbacks.clear();
-  for (const [, cb] of cbs) {
-    cb(timestamp);
-  }
-}
-
-/** Run the rAF loop to completion by advancing past the tween duration. */
-function runToCompletion(totalMs = 2000) {
-  // First pump at t=0 sets startTime, then jump way past the end.
-  pumpRaf(0);
-  pumpRaf(totalMs);
 }
 
 beforeEach(() => {
@@ -305,20 +267,23 @@ describe('runMapFillTransition', () => {
     pumpRaf(0);
     pumpRaf(50);
 
+    const mid = featureAt(svg, 0).getAttribute('fill');
+    expect(mid).toMatch(/^rgb\(/);
+    expect(mid).not.toBe('rgb(255, 0, 0)');
     const midFills = captureMapSnapshot(svg).fills;
     first.cancel();
 
     // Simulate the re-render assigning a new target color.
     featureAt(svg, 0).setAttribute('fill', '#00ff00');
 
-    expect(() => {
-      runMapFillTransition(
-        svg,
-        { fills: midFills, points: new Map() },
-        { update: { duration: 100 } },
-      );
-      runToCompletion();
-    }).not.toThrow();
+    runMapFillTransition(
+      svg,
+      { fills: midFills, points: new Map() },
+      { update: { duration: 100 } },
+    );
+    // The second tween starts from the colour on screen, not the old target.
+    expect(featureAt(svg, 0).getAttribute('fill')).toBe(mid);
+    runToCompletion();
 
     expect(featureAt(svg, 0).getAttribute('fill')).toBe('#00ff00');
   });
@@ -356,14 +321,15 @@ describe('runMapFillTransition', () => {
       ['back\\slash', '#ff0000'],
     ]);
 
-    expect(() => {
-      runMapFillTransition(
-        svg,
-        { fills: prevFills, points: new Map() },
-        { update: { duration: 100 } },
-      );
-      runToCompletion();
-    }).not.toThrow();
+    runMapFillTransition(
+      svg,
+      { fills: prevFills, points: new Map() },
+      { update: { duration: 100 } },
+    );
+    // Both keys matched their previous colour, so both start from it.
+    expect(featureAt(svg, 0).getAttribute('fill')).toBe('rgb(255, 0, 0)');
+    expect(featureAt(svg, 1).getAttribute('fill')).toBe('rgb(255, 0, 0)');
+    runToCompletion();
 
     expect(featureAt(svg, 0).getAttribute('fill')).toBe('#0000ff');
     expect(featureAt(svg, 1).getAttribute('fill')).toBe('#00ff00');

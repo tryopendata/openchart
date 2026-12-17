@@ -4,7 +4,7 @@ import { resolve, dirname } from 'path';
 import { execSync } from 'child_process';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: ['src/index.ts', 'src/internal.ts'],
   format: ['esm'],
   dts: true,
   sourcemap: true,

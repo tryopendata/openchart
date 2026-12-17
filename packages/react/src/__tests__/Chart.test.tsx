@@ -218,6 +218,7 @@ it('merges spec, provider, and prop themes at authored leaves', async () => {
 
 describe('interaction prop', () => {
   afterEach(cleanup);
+  const titleRef = { type: 'chrome', key: 'title', path: '/chrome/title' };
   const clickTitle = (container: HTMLElement) =>
     container
       .querySelector('[data-chrome-key="title"]')!
@@ -230,18 +231,18 @@ describe('interaction prop', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('changing interaction recreates the chart in the new mode', async () => {
+  it('changing interaction switches the mounted chart to the new mode', async () => {
     const onSelect = vi.fn();
     const { container, rerender } = await renderChart({
       spec: lineSpec,
       interaction: 'read',
       onSelect,
     });
+    const svg = container.querySelector('svg');
     rerender(<Chart spec={lineSpec} interaction="select" onSelect={onSelect} />);
-    await waitFor(() => {
-      clickTitle(container);
-      expect(onSelect).toHaveBeenCalled();
-    });
+    clickTitle(container);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(titleRef);
+    expect(container.querySelector('svg')).toBe(svg);
   });
 
   it('adding onSelect later re-infers select mode', async () => {
@@ -249,10 +250,8 @@ describe('interaction prop', () => {
     const { container, rerender } = await renderChart({ spec: lineSpec });
     clickTitle(container);
     rerender(<Chart spec={lineSpec} onSelect={onSelect} />);
-    await waitFor(() => {
-      clickTitle(container);
-      expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ path: '/chrome/title' }));
-    });
+    clickTitle(container);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(titleRef);
   });
 });
 it('forwards rowHover and removes its runtime treatment when toggled off', async () => {
@@ -333,14 +332,28 @@ describe('interaction mode and listener parity', () => {
     });
     const host = container.querySelector<HTMLElement>('.oc-chart-root')!;
     const svg = host.querySelector('svg');
-    host.dispatchEvent(new FocusEvent('focus'));
-    expect(before).toHaveBeenCalledTimes(1);
-    expect(before.mock.calls[0][0].datum).toEqual(barSpec.data[0]);
+    const focus = new FocusEvent('focus');
+    host.dispatchEvent(focus);
+    expect(before).toHaveBeenCalledExactlyOnceWith({
+      datum: { name: 'A', value: 10 },
+      series: 'A',
+      key: '|A',
+      description: 'A: 10',
+      element: host.querySelector('[data-key="|A"]'),
+      event: focus,
+    });
     rerender(<Chart spec={barSpec} autoResize={false} onMarkFocus={after} />);
-    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowRight' });
+    host.dispatchEvent(arrow);
     expect(host.querySelector('svg')).toBe(svg);
     expect(before).toHaveBeenCalledTimes(1);
-    expect(after).toHaveBeenCalledTimes(1);
-    expect(after.mock.calls[0][0].datum).toEqual(barSpec.data[1]);
+    expect(after).toHaveBeenCalledExactlyOnceWith({
+      datum: { name: 'B', value: 30 },
+      series: 'B',
+      key: '|B',
+      description: 'B: 30',
+      element: host.querySelector('[data-key="|B"]'),
+      event: arrow,
+    });
   });
 });

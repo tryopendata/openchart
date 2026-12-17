@@ -40,23 +40,15 @@ import type {
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import { cancelAnimations } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
-import {
-  exportJPG,
-  exportPNG,
-  exportSVG,
-  exportSVGWithFonts,
-  exportWEBP,
-  type LossyExportOptions,
-  type SVGExportOptions,
-} from './export';
+import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
-import { exportEntranceGIF } from './export-gif-lazy';
 import {
   captureMarkFocus,
   type NavigableMark,
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
+import { createMountAppearance, type DiagnosticSinks } from './map-appearance';
 import {
   animateMapCamera,
   applyMapCamera,
@@ -74,12 +66,7 @@ import { clearLineEntrance, lineCasingFor } from './map-lines';
 import { renderMapGraphic } from './map-renderer';
 import { captureMapSnapshot, runMapFillTransition } from './map-transition';
 import { createMapZoomController, type MapZoomController } from './map-zoom';
-import {
-  createFontWatch,
-  createMeasureText,
-  layoutFontFamilies,
-  resolveFontFamily,
-} from './measure-text';
+import { createFontWatch, layoutFontFamilies } from './measure-text';
 import { prefersReducedMotion } from './motion/tween';
 import type { MountOptions } from './mount-types';
 import { geoMapPlaybackAdapter } from './playback/map-adapters';
@@ -92,10 +79,16 @@ import { withMapPointPaths } from './playback/map-frames';
 import { createMapPlaybackHost } from './playback/map-playback-host';
 import type { PlaybackController } from './playback/types';
 import { observeResize } from './resize-observer';
-import { resolveDarkMode } from './resolve-dark-mode';
+import { assertExportRequest, exportSettled } from './settled-export';
+import { assertStaticPaintResolved } from './static-paint';
 import type { Camera } from './story/camera-math';
 import { storyMotion } from './story/tween';
-import { prepareSettledExportTheme } from './theme-style-block';
+import {
+  type Appearance,
+  type AppearanceUpdate,
+  appearanceOptions,
+  sameAppearance,
+} from './theme/appearance';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
 /**
@@ -214,6 +207,8 @@ export interface GeoMapCameraChangeMeta {
 }
 
 export interface GeoMapMountOptions {
+  /** Skip an entrance that already played on the instance being replaced. */
+  suppressEntrance?: boolean;
   /** Optional host for the visible Map places and notes disclosure. */
   labelInventory?: LabelInventoryOptions;
   /** Theme overrides. */
@@ -237,15 +232,34 @@ export interface GeoMapMountOptions {
    * zoom factor (1 = full map).
    */
   onCameraChange?: (camera: Camera, meta?: GeoMapCameraChangeMeta) => void;
+  /**
+   * Receives warnings once a render, update, restyle or resize is accepted, including
+   * unusable publisher CSS when `onDiagnostic` is absent. A rejected update reports nothing.
+   */
+  onWarn?: CompileOptions['onWarn'];
+  /** Receives structured theme diagnostics, including unusable publisher CSS, in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
 }
 
 export interface GeoMapInstance {
   /** Replace the disclosure host without resetting the camera or map. */
   setLabelInventory(options?: LabelInventoryOptions): void;
-  /** Re-compile and re-render with a new spec. */
-  update(spec: GeoMapSpec): void;
+  /**
+   * Re-compile and re-render with a new spec. A present `options.appearance` replaces both
+   * theme overrides and dark mode in the same change; `{}` clears them.
+   * @throws If the spec is invalid. The map keeps its view, appearance, camera and playback.
+   */
+  update(spec: GeoMapSpec, options?: AppearanceUpdate): void;
   /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
+  /**
+   * Re-read publisher CSS on the host and restyle when it changed, keeping the camera,
+   * playback, focus and explicit options. For changes the map can't observe: stylesheet
+   * loads, CSSOM edits and selectors on anything but the host's and its ancestors' attributes.
+   */
+  refreshTheme(): void;
+  /** Whether a replacement can skip the entrance. */
+  hasEntered(): boolean;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /** Export the map. */
@@ -307,7 +321,6 @@ export function createGeoMap(
   let currentSpec = spec;
   let currentLayout: GeoMapLayout;
   let destroyed = false;
-  let appearance = { theme: options?.theme, darkMode: options?.darkMode };
   let readerOwned = false;
   const readerListeners = new Set<(event: ReaderHostEvent) => void>();
   const emitReader = (kind: ReaderHostEvent['kind']) => {
@@ -359,7 +372,10 @@ export function createGeoMap(
   // mounted before its data arrives enters on the first update that brings some.
   // Waiting (held until seen): every re-render re-arms it on the new SVG.
   // Playing: resizes defer and replay after it settles; updates snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    suppressEntrance: options?.suppressEntrance,
+    onDeferredResize: () => resize(),
+  });
   // Re-shows the hovered mark's tooltip; playback calls it when the period changes.
   let refreshHoveredTooltip: (() => void) | null = null;
   // Where the open tooltip is anchored, relative to the SVG, for re-renders.
@@ -502,19 +518,15 @@ export function createGeoMap(
   // Set when webfonts have loaded and a recompile is owed.
   let fontsReloadPending = false;
 
-  // Apply the root class up front so getComputedStyle sees --oc-font-family
+  // The root class goes on first so the publisher sample reads the cascade the map paints in.
   container.classList.add('oc-map-root');
-
-  // Resolve the effective font the same way compile() will.
-  function resolveEffectiveFont(candidate = currentSpec): string {
-    return (
-      appearance.theme?.fonts?.family ??
-      candidate.theme?.fonts?.family ??
-      resolveFontFamily(container)
-    );
-  }
-  let fontFamily = resolveEffectiveFont();
-  let measureText = createMeasureText(fontFamily);
+  // Raw spec and options stay on the appearance for later samples; compiles use its copy.
+  const look = createMountAppearance(
+    container,
+    spec,
+    { theme: options?.theme, darkMode: options?.darkMode },
+    { onWarn: options?.onWarn, onDiagnostic: options?.onDiagnostic },
+  );
   let renderGen = 0;
 
   // ---------------------------------------------------------------------------
@@ -534,7 +546,8 @@ export function createGeoMap(
     const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
 
     // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
-    if (typeof candidate.height === 'number') return { width, height: candidate.height };
+    // It is unchecked here: a null or missing root sizes nothing, and the compiler rejects it.
+    if (typeof candidate?.height === 'number') return { width, height: candidate.height };
 
     // Explicit host height is a hard budget: return it as-is so the
     // compiler keeps the SVG inside its box.
@@ -544,25 +557,26 @@ export function createGeoMap(
     }
 
     // Auto-height host: pick our own budget.
-    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    const budgetWidth = typeof candidate?.width === 'number' ? candidate.width : width;
     return { width, height: Math.round(budgetWidth * 0.625) };
   }
 
-  function compile(candidate = currentSpec, measure = measureText): GeoMapLayout {
+  /** Compile the candidate's concrete spec with its theme, host sample, mode and measurement. */
+  function compile(next: Appearance<GeoMapSpec>, sinks: DiagnosticSinks): GeoMapLayout {
+    const candidate = next.spec;
     const { width, height } = getContainerDimensions(candidate);
-    const darkMode = resolveDarkMode(appearance.darkMode);
 
     const compileOpts: CompileOptions = {
       width,
       height,
-      theme: appearance.theme,
-      darkMode,
+      ...next.compile,
+      onWarn: sinks.onWarn,
+      onDiagnostic: sinks.onDiagnostic,
       watermark: options?.watermark,
-      measureText: measure,
       // The aspect-ratio budget grows around wrapped titles and sources. With
       // an authored height, let the engine resolve the spec's chrome layout.
       chromeLayout:
-        typeof candidate.height === 'number'
+        typeof candidate?.height === 'number'
           ? undefined
           : isAutoHeight === true
             ? 'grow'
@@ -1172,7 +1186,7 @@ export function createGeoMap(
       svg: newSvg,
       layout: currentLayout,
       spec: currentSpec,
-      darkMode: resolveDarkMode(appearance.darkMode),
+      darkMode: look.committed.darkMode,
     });
     mapHostHeight.rendered(currentLayout.height, playback.stripHeight(currentSpec));
     const labelDesc = graphic.querySelector('desc[data-geo-label-inventory]');
@@ -1278,20 +1292,22 @@ export function createGeoMap(
     });
     settleLabels();
     emitReader('layout');
-    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
+    watchFonts(layoutFontFamilies(look.committed.family, currentLayout.chrome));
     if (hovered?.line && !restored) notifyMarkHover(null);
   }
 
-  function update(newSpec: GeoMapSpec): void {
+  function update(newSpec: GeoMapSpec, updateOptions?: AppearanceUpdate): void {
     if (destroyed) return;
-    // Compile before adopting an edit: a rejected spec must leave the last
-    // valid view, its interactions, and future resize/export calls intact.
-    const nextFont = resolveEffectiveFont(newSpec);
-    const nextMeasure = nextFont === fontFamily ? measureText : createMeasureText(nextFont);
-    const nextLayout = compile(newSpec, nextMeasure);
+    // Compile before adopting an edit: a rejected spec or appearance must leave
+    // the last valid view, its interactions, and future resize/export calls intact.
+    const next = look.prepare(
+      newSpec,
+      appearanceOptions(updateOptions?.appearance, look.committed.options),
+    );
+    const nextLayout = look.attempt((sinks) => compile(next, sinks));
     currentSpec = newSpec;
-    fontFamily = nextFont;
-    measureText = nextMeasure;
+    look.commit(next);
+    container.classList.toggle('oc-dark', next.darkMode);
 
     // Capture the drawn features, points and flows before render settles any
     // in-flight tween. The new layout controls whether the next tween runs.
@@ -1359,17 +1375,32 @@ export function createGeoMap(
       driveCamera(focusCamera, reducedMotion ? 0 : duration);
       applyFocusDim(currentFocusIds);
     }
+    look.rebind();
+    look.report(currentLayout, true);
   }
 
   function resize(): void {
     if (destroyed) return;
     // If the entrance is playing, queue the resize for after it settles
     if (!entrance.admitResize()) return;
+    reflow(look.prepare(currentSpec));
+  }
+
+  /**
+   * Lay out `next` at the current size and redraw, keeping the camera, focus and playback.
+   * A restyle also keeps the hovered mark and never replays a completed entrance. A rejected
+   * candidate leaves the committed view and appearance in place.
+   */
+  function reflow(next: Appearance<GeoMapSpec>, restyle = false): void {
+    const hovered = restyle ? captureHoveredMark() : undefined;
+    const nextLayout = look.attempt((sinks) => compile(next, sinks));
+    look.commit(next);
+    container.classList.toggle('oc-dark', next.darkMode);
 
     // The initial ResizeObserver delivery can arrive after the first update.
     // Keep the flight if its viewport and destination still match.
     const prev = currentLayout;
-    currentLayout = compile();
+    currentLayout = nextLayout;
     if (
       !cameraTween ||
       prev.mapSize.width !== currentLayout.mapSize.width ||
@@ -1394,7 +1425,7 @@ export function createGeoMap(
         currentCamera = cameraForTarget(currentLayout, currentLayout.focus.target);
       }
     }
-    render();
+    render(restyle, hovered);
     applyFocusDim(currentFocusIds);
     zoomController?.onCamera();
     if (currentLayout.views) {
@@ -1404,6 +1435,20 @@ export function createGeoMap(
     }
     settleLabels();
     emitReader('camera');
+    look.report(currentLayout);
+  }
+
+  /** Restyle from an explicit or observed appearance change, then track the host again. */
+  function restyle(next: Appearance<GeoMapSpec>, rebind: boolean): void {
+    if (destroyed) return;
+    if (
+      next.options === look.committed.options &&
+      next.faces !== look.committed.faces &&
+      !entrance.admitResize()
+    )
+      return;
+    reflow(next, true);
+    if (rebind) look.rebind();
   }
 
   // ---------------------------------------------------------------------------
@@ -1414,13 +1459,11 @@ export function createGeoMap(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options_?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    if (!svgElement) return '';
+    assertExportRequest(format, svgElement);
+    assertStaticPaintResolved(look.committed.unresolved);
     const playbackGIF =
       format === 'gif' &&
-      playback.exportGIF(svgElement, {
-        theme: currentLayout.theme,
-        ...(options_ as GIFExportOptions | undefined),
-      });
+      playback.exportGIF(svgElement, currentLayout.theme, options_ as GIFExportOptions | undefined);
     if (playbackGIF) return playbackGIF;
 
     // Export settled geometry, independent of transient hover and animation.
@@ -1484,25 +1527,7 @@ export function createGeoMap(
         else el.style.removeProperty('--oc-feature-target-opacity');
       }
     }
-    const resolvedOptions = { theme: currentLayout.theme, ...options_ };
-    prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
-
-    switch (format) {
-      case 'svg':
-        return exportSVG(terminalSvg);
-      case 'svg-with-fonts':
-        return exportSVGWithFonts(terminalSvg, resolvedOptions);
-      case 'png':
-        return exportPNG(terminalSvg, resolvedOptions);
-      case 'jpg':
-        return exportJPG(terminalSvg, resolvedOptions);
-      case 'webp':
-        return exportWEBP(terminalSvg, resolvedOptions);
-      case 'gif':
-        return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
-      default:
-        return '';
-    }
+    return exportSettled(format, svgElement, terminalSvg, currentLayout, options_);
   }
 
   // ---------------------------------------------------------------------------
@@ -1513,6 +1538,7 @@ export function createGeoMap(
     if (destroyed) return;
     destroyed = true;
     emitReader('destroy');
+    look.dispose();
     unregisterReader?.();
     readerListeners.clear();
     cancelLabelSettle();
@@ -1571,13 +1597,14 @@ export function createGeoMap(
   // Initialize
   // ---------------------------------------------------------------------------
 
-  if (resolveDarkMode(appearance.darkMode)) {
-    container.classList.add('oc-dark');
-  }
+  container.classList.toggle('oc-dark', look.committed.darkMode);
 
   // Initial compile and render (animate on first mount)
-  currentLayout = compile();
+  currentLayout = look.attempt((sinks) => compile(look.committed, sinks));
   render();
+  look.report(currentLayout);
+  // Publisher changes arrive batched per frame, after the document's reads.
+  if (!destroyed) look.watch((next) => restyle(next, false));
 
   // Setup responsive resizing
   if (options?.autoResize !== false) {
@@ -1625,17 +1652,15 @@ export function createGeoMap(
     update,
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      appearance = { theme: next.theme, darkMode: next.darkMode };
-      const nextFont = resolveEffectiveFont();
-      const changed = nextFont !== fontFamily;
-      if (changed) {
-        fontFamily = nextFont;
-        measureText = createMeasureText(nextFont);
-      }
-      const hovered = captureHoveredMark();
-      currentLayout = compile();
-      container.classList.toggle('oc-dark', resolveDarkMode(appearance.darkMode));
-      render(true, hovered);
+      const options = appearanceOptions(next, look.committed.options);
+      restyle(look.prepare(currentSpec, options), true);
+    },
+    hasEntered: () => entrance.entered,
+    refreshTheme(): void {
+      if (destroyed) return;
+      const next = look.prepare(currentSpec);
+      if (sameAppearance(next, look.committed)) look.rebind();
+      else restyle(next, true);
     },
     resize,
     export: exportChart,

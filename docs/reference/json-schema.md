@@ -25,7 +25,7 @@ See it: [Generating specs](../generating-specs.md) uses the schema as a tool def
 import vizSchema from "@opendata-ai/openchart-core/schema" with { type: "json" };
 ```
 
-Without a local install, fetch the file from `https://unpkg.com/@opendata-ai/openchart-core/schema/vizspec.schema.json`. The schema checks shape only; it can't know which fields your data has, so validate with `validateSpec` before rendering.
+Without a local install, fetch the file from `https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.1/schema/vizspec.schema.json`. The schema checks shape only; it can't know which fields your data has, so validate with `validateSpec` before rendering.
 
 ## Validation
 

@@ -145,14 +145,24 @@ test('chrome measurement uses the authored title family and host subtitle family
     const { createChart } = await import(modulePath);
     const records: Array<[string, string]> = []; const original = CanvasRenderingContext2D.prototype.measureText;
     CanvasRenderingContext2D.prototype.measureText = function (text: string) { if (text === 'Theme headline' || text === 'Host subtitle') records.push([text, this.font]); return original.call(this, text); };
+    // Tracking and proportional numerals require shaping in the owning SVG document.
+    const length = SVGTextContentElement.prototype.getComputedTextLength;
+    SVGTextContentElement.prototype.getComputedTextLength = function () {
+      if (this.textContent === 'Theme headline' || this.textContent === 'Host subtitle') {
+        const style = getComputedStyle(this);
+        const weight = style.fontWeight === '400' ? '' : style.fontWeight + ' ';
+        records.push([this.textContent, weight + style.fontSize + ' ' + style.fontFamily]);
+      }
+      return length.call(this);
+    };
     const host = document.createElement('div'); host.style.width = '600px'; host.style.height = '400px'; host.style.setProperty('--oc-font-family', 'HostFont'); document.body.appendChild(host);
     const chart = createChart(host, { mark: 'bar', animation: false, data: [{ x: 'A', y: 1 }], encoding: { x: { field: 'x', type: 'nominal' }, y: { field: 'y', type: 'quantitative' } }, chrome: { title: 'Theme headline', subtitle: 'Host subtitle' }, theme: { chrome: { title: { fontFamily: 'HeadlineFont' } } } }, { autoResize: false });
     try { return { records, title: host.querySelector<SVGElement>('.oc-title')?.style.fontFamily, subtitle: host.querySelector<SVGElement>('.oc-subtitle')?.style.fontFamily }; }
-    finally { chart.destroy(); host.remove(); CanvasRenderingContext2D.prototype.measureText = original; }
+    finally { chart.destroy(); host.remove(); CanvasRenderingContext2D.prototype.measureText = original; SVGTextContentElement.prototype.getComputedTextLength = length; }
   }, mount);
   const title = result.records.filter(([text]) => text === 'Theme headline'); const subtitle = result.records.filter(([text]) => text === 'Host subtitle');
   expect(title.length).toBeGreaterThan(0); expect(subtitle.length).toBeGreaterThan(0);
-  expect([...new Set(title.map(([, font]) => font))]).toEqual(['600 26px HeadlineFont']);
-  expect([...new Set(subtitle.map(([, font]) => font))]).toEqual(['14px HostFont']);
+  expect([...new Set(title.map(([, font]) => font))]).toEqual(['700 26px HeadlineFont']);
+  expect([...new Set(subtitle.map(([, font]) => font))]).toEqual(['15px HostFont']);
   expect(result.title).toBe('HeadlineFont');
 });

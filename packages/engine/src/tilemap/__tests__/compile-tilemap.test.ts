@@ -76,7 +76,11 @@ const defaultOptions = { width: 600, height: 400 };
 describe('compileTileMap', () => {
   it('always renders all 51 state tiles', () => {
     const result = compileTileMap(basicSpec, defaultOptions);
-    expect(result.tiles).toHaveLength(51);
+    // The 50 states plus DC, each once, whether or not the data names it.
+    const codes = result.tiles.map((t) => t.stateCode);
+    expect(codes).toHaveLength(51);
+    expect(new Set(codes).size).toBe(51);
+    expect(codes).toEqual(expect.arrayContaining(['AK', 'DC', 'HI', 'ME', 'CA', 'TX']));
   });
 
   it('marks data-bearing states as hasData: true', () => {
@@ -243,8 +247,11 @@ describe('compileTileMap', () => {
       expect(high.label.style.fill).toBe('#ffffff');
     });
 
-    it('gives empty tiles axis-colored labels, not white on white', () => {
-      const result = compileTileMap(twoTone, defaultOptions);
+    it('keeps legible axis ink on empty tiles', () => {
+      const result = compileTileMap(twoTone, {
+        ...defaultOptions,
+        theme: { colors: { axis: '#434343' } },
+      });
       const empty = result.tiles.find((t) => !t.hasData)!;
       expect(empty.label.style.fill).toBe(result.theme.colors.axis);
     });
@@ -353,7 +360,16 @@ describe('compileTileMap', () => {
     it('has a data table fallback', () => {
       const result = compileTileMap(basicSpec, defaultOptions);
 
-      expect(result.a11y.dataTableFallback.length).toBeGreaterThan(0);
+      // One row per tile in grid order; states without data read as a dash.
+      const rows = result.a11y.dataTableFallback;
+      expect(rows.map(([code]) => code)).toEqual(result.tiles.map((t) => t.stateCode));
+      expect(rows.filter(([, value]) => value !== '–')).toEqual([
+        ['NY', '4.50'],
+        ['IL', '4.60'],
+        ['CA', '5.40'],
+        ['TX', '4.10'],
+        ['FL', '3.30'],
+      ]);
     });
   });
 
@@ -377,7 +393,9 @@ describe('compileTileMap', () => {
         data: {} as Record<string, number>,
       };
 
-      expect(() => compileTileMap(spec, defaultOptions)).toThrow();
+      expect(() => compileTileMap(spec, defaultOptions)).toThrow(
+        'Invalid spec:\n/data: Spec error: "data" must have at least one entry',
+      );
     });
   });
 
@@ -493,6 +511,9 @@ describe('compileTileMap', () => {
     it('renders 51 tiles with record-map string data', () => {
       const result = compileTileMap(categoricalRecordSpec, defaultOptions);
       expect(result.tiles).toHaveLength(51);
+      expect(result.tiles.filter((t) => t.hasData).length).toBe(
+        Object.keys(categoricalRecordSpec.data).length,
+      );
     });
 
     it('assigns distinct fill colors per category', () => {
@@ -674,28 +695,33 @@ describe('compileTileMap', () => {
     it('shows value labels by default in quantitative mode (when tile size permits)', () => {
       const result = compileTileMap(basicSpec, defaultOptions);
 
-      // Tiles should have valueLabel.visible = true when tileSize >= 24 in quantitative mode
+      // 600px wide gives 29px tiles, past the 24px threshold for value labels.
       const dataTiles = result.tiles.filter((t) => t.hasData);
-      const tilesWithVisibleLabels = dataTiles.filter((t) => t.valueLabel.visible);
-
-      // At least some tiles should have visible value labels (depends on computed tile size)
-      // If tileSize is large enough (>= 24), all data tiles should show value labels
-      if (dataTiles.length > 0 && dataTiles[0].size >= 24) {
-        expect(tilesWithVisibleLabels.length).toBe(dataTiles.length);
-      }
+      expect(dataTiles[0].size).toBeGreaterThanOrEqual(24);
+      expect(dataTiles.map((t) => [t.stateCode, t.valueLabel.visible, t.valueLabel.text])).toEqual([
+        ['NY', true, '4.50'],
+        ['IL', true, '4.60'],
+        ['CA', true, '5.40'],
+        ['TX', true, '4.10'],
+        ['FL', true, '3.30'],
+      ]);
     });
 
     it('hides value labels when tile size is too small (< 24px)', () => {
       // Use a very narrow container to force small tiles
       const result = compileTileMap(basicSpec, { width: 200, height: 400 });
 
+      // 200px wide gives 10px tiles, under the 24px threshold.
       const dataTiles = result.tiles.filter((t) => t.hasData);
-      if (dataTiles.length > 0 && dataTiles[0].size < 24) {
-        // When tiles are small, value labels should be hidden
-        for (const tile of dataTiles) {
-          expect(tile.valueLabel.visible).toBe(false);
-        }
-      }
+      expect(dataTiles).toHaveLength(5);
+      expect(dataTiles[0].size).toBeLessThan(24);
+      expect(dataTiles.map((t) => t.valueLabel.visible)).toEqual([
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
     });
   });
 });
@@ -722,7 +748,10 @@ describe('tilemap numeric observations', () => {
           { state: 'TX', value: 0 },
           { state: 'NY', value: ' 20 ' },
         ],
-        encoding: { state: { field: 'state' }, value: { field: 'value' } },
+        encoding: {
+          state: { field: 'state', type: 'nominal' },
+          value: { field: 'value', type: 'quantitative' },
+        },
       },
       defaultOptions,
     );

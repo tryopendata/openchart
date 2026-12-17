@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 /**
  * Generate keyframes.css, animation.css and table-animation.css from the
- * choreography table in packages/core/src/motion/choreography.ts.
+ * choreography table in packages/core/src/motion/choreography.ts, and the
+ * per-keyframe settle shares in motion/settle-fractions.generated.ts from the
+ * stops in motion/keyframes.ts.
  *
  * Run with bun (imports TS source directly, no build needed):
  *   bun scripts/generate-motion-css.mjs
  *
  * Pass --check to fail (exit 1) if the committed files differ from a
- * fresh generation (used by CI to guarantee the motion CSS never drifts).
+ * fresh generation (used by CI to guarantee the motion output never drifts).
+ *
+ * choreography.ts imports the settle table, so the table is generated from
+ * keyframes.ts alone and written before choreography.ts is loaded. That keeps
+ * a deleted or stale table regenerable.
  *
  * Output is passed through `biome format` so `bun run lint` accepts it as-is.
  */
@@ -20,10 +26,17 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
 const stylesDir = join(repoRoot, 'packages', 'core', 'src', 'styles');
+const motionDir = join(repoRoot, 'packages', 'core', 'src', 'motion');
+const SETTLE_FILE = 'settle-fractions.generated.ts';
 
-const { anchorMs, ENTRANCE_ROLES, FADE_CURVE, KEYFRAMES, keyframeValueToCSS } = await import(
-  join(repoRoot, 'packages', 'core', 'src', 'motion', 'choreography.ts')
+const { KEYFRAMES, keyframeSettleFractions, keyframeValueToCSS } = await import(
+  join(motionDir, 'keyframes.ts')
 );
+// choreography.ts imports the settle table, so syncMotionCss loads these only
+// once the table is on disk.
+let anchorMs;
+let ENTRANCE_ROLES;
+let FADE_CURVE;
 
 const GENERATED_HEADER = `/* GENERATED FILE — do not edit. Source: packages/core/src/motion/choreography.ts. Regenerate: bun run generate:motion */`;
 
@@ -231,6 +244,31 @@ ${blocks.join('\n\n')}
 `;
 }
 
+const SETTLE_HEADER = `/* GENERATED FILE, do not edit. Source: the stops in packages/core/src/motion/keyframes.ts. Regenerate: bun run generate:motion */`;
+
+/** The settle table entrance timing reads, one `[geometry, opacity]` row per keyframe. */
+function generateSettleFractionsTs() {
+  const rows = Object.keys(KEYFRAMES).map((name) => {
+    const { geometryFraction, opacityFraction } = keyframeSettleFractions(name);
+    return `  '${name}': [${geometryFraction}, ${opacityFraction}],`;
+  });
+  return `${SETTLE_HEADER}
+
+import type { KeyframeName } from './keyframes';
+
+/**
+ * When each keyframe stops changing, as shares of its duration: its non-opacity
+ * properties at geometryFraction and its own opacity at opacityFraction (0 when
+ * none animate). Entrance timing reads this so it never loads the frames.
+ */
+export const KEYFRAME_SETTLE: Readonly<
+  Record<KeyframeName, readonly [geometryFraction: number, opacityFraction: number]>
+> = {
+${rows.join('\n')}
+};
+`;
+}
+
 function biomeFormat(content, outPath) {
   const bin = join(repoRoot, 'node_modules', '.bin', 'biome');
   return execFileSync(bin, ['format', `--stdin-file-path=${relative(repoRoot, outPath)}`], {
@@ -240,34 +278,53 @@ function biomeFormat(content, outPath) {
   });
 }
 
-function main() {
-  const check = process.argv.includes('--check');
-  let drifted = false;
+/**
+ * Writes one generated file, or with --check compares it with the committed copy.
+ * @returns Whether the committed copy is missing or out of date (always false when writing).
+ */
+function syncGenerated(outPath, raw, check) {
+  const filename = relative(repoRoot, outPath);
+  const content = biomeFormat(raw, outPath);
+  if (!check) {
+    writeFileSync(outPath, content);
+    console.log(`Wrote ${filename} (${content.length} bytes)`);
+    return false;
+  }
+  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : null;
+  if (current === content) return false;
+  const state = current === null ? 'missing' : 'out of date';
+  console.error(`Motion drift: ${filename} is ${state}. Run: bun run generate:motion`);
+  return true;
+}
 
-  const files = [
+/**
+ * Loads choreography.ts, which needs the settle table on disk, then writes or
+ * checks the three stylesheets.
+ * @returns Whether any committed stylesheet is missing or out of date.
+ */
+async function syncMotionCss(check) {
+  ({ anchorMs, ENTRANCE_ROLES, FADE_CURVE } = await import(join(motionDir, 'choreography.ts')));
+  const cssFiles = [
     ['keyframes.css', generateKeyframesCss()],
     ['animation.css', generateAnimationCss()],
     ['table-animation.css', generateTableAnimationCss()],
   ];
-
-  for (const [filename, raw] of files) {
-    const outPath = join(stylesDir, filename);
-    const content = biomeFormat(raw, outPath);
-
-    if (check) {
-      const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : '';
-      if (current !== content) {
-        drifted = true;
-        console.error(`Motion CSS drift: ${filename} is out of date. Run: bun run generate:motion`);
-      }
-    } else {
-      writeFileSync(outPath, content);
-      console.log(`Wrote ${filename} (${content.length} bytes)`);
-    }
+  let drifted = false;
+  for (const [filename, raw] of cssFiles) {
+    drifted = syncGenerated(join(stylesDir, filename), raw, check) || drifted;
   }
-
-  if (check && drifted) process.exit(1);
-  if (check) console.log('Motion CSS is up to date.');
+  return drifted;
 }
 
-main();
+const check = process.argv.includes('--check');
+const settlePath = join(motionDir, SETTLE_FILE);
+const settleDrifted = syncGenerated(settlePath, generateSettleFractionsTs(), check);
+
+if (existsSync(settlePath)) {
+  const cssDrifted = await syncMotionCss(check);
+  if (check && (settleDrifted || cssDrifted)) process.exitCode = 1;
+  else if (check) console.log('Motion CSS and settle fractions are up to date.');
+} else {
+  console.error(`Skipped the motion CSS check: choreography.ts cannot load without ${SETTLE_FILE}.`);
+  process.exitCode = 1;
+}

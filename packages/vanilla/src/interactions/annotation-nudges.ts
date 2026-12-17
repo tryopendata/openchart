@@ -1,3 +1,4 @@
+/** Batch keyboard nudges for text annotations and range labels. */
 import type {
   ChartLayout,
   ElementRef,
@@ -11,8 +12,53 @@ import {
   previewAnnotationMove,
 } from '@opendata-ai/openchart-engine';
 import { updateAnnotationGeometry } from '../renderers/annotations';
+import { createLabelGesture } from './editing-drags';
 import type { GestureEdit } from './gesture-edit';
 import { findElementByRef } from './selection';
+
+type PendingNudge = { dx: number; dy: number } & (
+  | { gesture: ReturnType<typeof createLabelGesture> }
+  | {
+      ctx: ReturnType<typeof createAnnotationEditContext>;
+      ref: ElementRef;
+      authored: TextAnnotation;
+      original: ResolvedAnnotation;
+    }
+);
+
+function beginNudge(
+  layout: ChartLayout,
+  spec: unknown,
+  svg: SVGElement,
+  ref: Extract<ElementRef, { type: 'annotation' }>,
+): PendingNudge | undefined {
+  const authored = annotationSource(spec).annotations[ref.index];
+  if (authored?.type === 'range') {
+    const label = findElementByRef(svg, ref)?.querySelector<SVGTextElement>('.oc-annotation-label');
+    if (!label) return;
+    return { gesture: createLabelGesture(label, authored, ref), dx: 0, dy: 0 };
+  }
+  if (authored?.type !== 'text') return;
+  const ctx = createAnnotationEditContext(layout, spec);
+  try {
+    previewAnnotationMove(ctx, ref, { dx: 0, dy: 0 });
+  } catch (cause) {
+    // A stale selection or a shared facet reference has no single label to move.
+    if (
+      cause instanceof Error &&
+      cause.message === 'Annotation reference is missing or ambiguous in this edit context'
+    )
+      return;
+    throw cause;
+  }
+  const annotations =
+    ref.facetInstance !== undefined
+      ? layout.facet?.panels.find((panel) => panel.key === ref.facetInstance)?.annotations
+      : layout.annotations;
+  const original = annotations?.find((annotation) => annotation.specIndex === ref.index);
+  if (!original) return;
+  return { ctx, ref, authored, original, dx: 0, dy: 0 };
+}
 
 /** Batch keyboard repeats into one placement transaction; flush before other gestures. */
 export function createAnnotationNudges(
@@ -24,16 +70,7 @@ export function createAnnotationNudges(
   },
   emit: (edit: GestureEdit) => void,
 ) {
-  let pending:
-    | {
-        ctx: ReturnType<typeof createAnnotationEditContext>;
-        ref: ElementRef;
-        authored: TextAnnotation;
-        original: ResolvedAnnotation;
-        dx: number;
-        dy: number;
-      }
-    | undefined;
+  let pending: PendingNudge | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     if (timer !== undefined) clearTimeout(timer);
@@ -41,6 +78,11 @@ export function createAnnotationNudges(
     const batch = pending;
     pending = undefined;
     if (!batch) return;
+    if ('gesture' in batch) {
+      batch.gesture.restore();
+      emit(batch.gesture.edit(batch.dx, batch.dy));
+      return;
+    }
     const preview = previewAnnotationMove(batch.ctx, batch.ref, batch);
     const placement = inverseLabelPlacement(batch.ctx, batch.ref, preview.bounds!);
     const { svg, layout } = read();
@@ -66,34 +108,22 @@ export function createAnnotationNudges(
       return false;
     const { layout, spec, svg, selected } = read();
     if (!svg || selected?.type !== 'annotation') return false;
-    const authored = annotationSource(spec).annotations[selected.index];
-    if (authored?.type !== 'text') return false;
-    if (!pending) {
-      const ctx = createAnnotationEditContext(layout, spec);
-      try {
-        previewAnnotationMove(ctx, selected, { dx: 0, dy: 0 });
-      } catch {
-        return false;
-      }
-      const annotations =
-        selected.facetInstance !== undefined
-          ? layout.facet?.panels.find((panel) => panel.key === selected.facetInstance)?.annotations
-          : layout.annotations;
-      const original = annotations?.find((annotation) => annotation.specIndex === selected.index);
-      if (!original) return false;
-      pending = { ctx, ref: selected, authored, original, dx: 0, dy: 0 };
-    }
+    pending ??= beginNudge(layout, spec, svg, selected);
+    if (!pending) return false;
     event.preventDefault();
     const step = event.shiftKey ? 10 : 1;
     pending.dx += event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
     pending.dy += event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
-    const target = findElementByRef(svg, pending.ref);
-    if (target)
-      updateAnnotationGeometry(
-        target,
-        previewAnnotationMove(pending.ctx, pending.ref, pending),
-        layout.theme.colors.neutral.surface,
-      );
+    if ('gesture' in pending) pending.gesture.preview(pending.dx, pending.dy);
+    else {
+      const target = findElementByRef(svg, pending.ref);
+      if (target)
+        updateAnnotationGeometry(
+          target,
+          previewAnnotationMove(pending.ctx, pending.ref, pending),
+          layout.theme.colors.neutral.surface,
+        );
+    }
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     return true;

@@ -199,10 +199,43 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
       .replace(/svg\.oc-race \{[^}]*\}\n/, '')
       .replace(/^\.oc-eyebrow, \.oc-title, [^{]+\{ font-variant-numeric: normal;\}\n/m, '');
   }
+  // The contrast treatment changes boundary paint and can reuse the same
+  // geometry twice. Keep the original path comparison and inventory binding.
+  if (name === 'map') {
+    const outline = root.querySelector('.oc-map-border-outline')!;
+    const prior = legacyRoot.querySelector('.oc-map-border-outline')!;
+    const path = outline.querySelector('path') ?? outline;
+    expect(path.getAttribute('d')).toBe(prior.getAttribute('d'));
+    outline.replaceWith(prior.cloneNode(true));
+    // A two-ink border consumes an id before the label clip.
+    const clip = root.querySelector('[id*="oc-map-label-clip"]')!;
+    const labels = root.querySelector('[clip-path*="oc-map-label-clip"]')!;
+    expect(labels.getAttribute('clip-path')).toBe(`url(#${clip.id})`);
+    clip.id = legacyRoot.querySelector('[id*="oc-map-label-clip"]')!.id;
+    labels.setAttribute('clip-path', `url(#${clip.id})`);
+    const desc = root.querySelector('desc[data-geo-label-inventory]');
+    if (desc) {
+      expect(root.getAttribute('aria-describedby')).toBe(desc.id);
+      desc.id = legacyRoot.querySelector('desc[data-geo-label-inventory]')!.id;
+      root.setAttribute('aria-describedby', desc.id);
+    }
+  }
   const legacyNodes = [legacyRoot, ...legacyRoot.querySelectorAll('*')];
   [root, ...root.querySelectorAll('*')].forEach((el, i) => {
     const legacy = legacyNodes[i];
     if (!legacy || legacy.tagName !== el.tagName) return; // the structural comparison reports it
+    // Tile ink, no-data fill and boundary contrast are pinned in both mode goldens.
+    if (name === 'tilemap' && el.localName === 'rect') {
+      for (const key of ['stroke', 'fill']) {
+        if (el.hasAttribute(key) && legacy.hasAttribute(key))
+          el.setAttribute(key, legacy.getAttribute(key)!);
+      }
+    }
+    if (name === 'tilemap' && el.localName === 'text') {
+      const fill = /fill:[^;]+/.exec(legacy.getAttribute('style') ?? '')?.[0];
+      if (fill && el.hasAttribute('style'))
+        el.setAttribute('style', el.getAttribute('style')!.replace(/fill:[^;]+/, fill));
+    }
     if (el.hasAttribute('data-mark')) {
       for (const attr of Array.from(el.attributes))
         if (attr.name.startsWith('data-') && !legacy.hasAttribute(attr.name))
@@ -244,15 +277,82 @@ describe('static output equals rc.2 after the intended changes', () => {
             'utf8',
           ),
         );
+        // The automatic tick fit now recovers intermediate quarters. Ask for
+        // the two original years here so the entire legacy SVG remains comparable.
+        const historical =
+          name === 'line' || name === 'chrome'
+            ? {
+                ...staticPlatformSpecs[name],
+                encoding: {
+                  ...staticPlatformSpecs[name].encoding,
+                  x: {
+                    field: 'date',
+                    type: 'temporal' as const,
+                    axis: { values: [Date.UTC(2020, 0, 1), Date.UTC(2021, 0, 1)] },
+                  },
+                },
+              }
+            : spec;
         const actual = parse(
-          renderStaticSVG(spec, {
+          renderStaticSVG(historical, {
             ...optionsFor(name, darkMode),
-            // R9; map and tilemap output does not use the categorical palettes.
-            theme: darkMode === 'off' && chart ? { colors: RC2_LIGHT_PALETTES } : undefined,
+            // Keep the historical theme explicit so a change to the defaults
+            // cannot hide an unrelated serialization or geometry regression.
+            theme: {
+              fonts: {
+                sizes: { axisTick: 12, subtitle: 14 },
+                family:
+                  '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              },
+              chrome: { title: { fontWeight: 600 }, eyebrow: { color: '#06b6d4' } },
+              colors: {
+                ...(darkMode === 'off'
+                  ? RC2_LIGHT_PALETTES
+                  : {
+                      categorical: [
+                        '#22d3ee',
+                        '#f9be78',
+                        '#6591e1',
+                        '#d771a4',
+                        '#6ebf8c',
+                        '#bca1ed',
+                      ],
+                      categoricalFill: [
+                        '#72cedc',
+                        '#f3c898',
+                        '#7698d6',
+                        '#d281a8',
+                        '#82ba95',
+                        '#c2afe7',
+                      ],
+                    }),
+                sequential: {
+                  blue: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'],
+                },
+              },
+            },
           }),
         );
+        if (!chart) {
+          // Only these explicit migration declarations are new on the SVG root.
+          const accents = darkMode === 'off' ? ['#06b6d4', '#048398'] : ['#22d3ee', '#0facc4'];
+          expect(actual.getAttribute('style')).toBe(
+            '--oc-font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; ' +
+              '--oc-title-weight: 600; --oc-subtitle-size: 14px; ' +
+              `--oc-accent: ${accents[0]}; --oc-accent-strong: ${accents[1]};`,
+          );
+          actual.removeAttribute('style');
+        }
         normalizeLegacy(legacy, chart, name);
         normalizeActual(actual, legacy, name);
+        if ((name === 'chrome' || name === 'line') && darkMode === 'off') {
+          // Only the two series names change ink to reach 4.5 on off-white.
+          // Keep every swatch, line, marker and position in the exact comparison.
+          const names = legacy.querySelectorAll<SVGElement>('.oc-endpoint-label');
+          expect(Array.from(names, (el) => el.style.fill)).toEqual(['#048398', '#cc8020']);
+          names[0].style.setProperty('fill', '#047f94');
+          names[1].style.setProperty('fill', '#a26619');
+        }
         if (!chart && darkMode === 'off') {
           // R9: the map block's accent tokens follow the retuned first palette color.
           const [style, legacyStyle] = [actual, legacy].map(

@@ -106,6 +106,7 @@ describe('spreadLabelBlocks', () => {
     ];
     const { centres, fits } = spreadLabelBlocks(blocks, 0, 50);
     expect(fits).toBe(false);
+    expect(blocks).toHaveLength(2);
     for (const block of blocks) {
       const centre = centres.get(block.id)!;
       expect(centre - block.height / 2).toBeGreaterThanOrEqual(0);

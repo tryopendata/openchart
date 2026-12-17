@@ -35,7 +35,7 @@
   --color-muted: #6b6b66;
   --color-line: #e3e3de;
   --color-line-strong: #101010;
-  /* The library palette's first series color (#0a879e), darkened until it clears
+  /* OpenChart's first series color before v10 (#0a879e), darkened until it clears
      4.5:1 on the panel as well as the page. */
   --color-accent: #07798d;
   --color-accent-ink: #ffffff;

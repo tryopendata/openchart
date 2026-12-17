@@ -10,8 +10,7 @@
  * - object -> per-phase resolution; a per-phase `false` -> that phase is `null`
  *
  * A phase with `spring` lasts `springDuration(spring)`. The enter `stagger` is
- * on/off only: graphs order their reveal by layout, so the deprecated object
- * form counts as `true`.
+ * on/off only because graphs order their reveal by layout.
  *
  * `reheatAlpha` for the update impulse and the entrance `cameraFit` toggle are
  * internal vanilla constants, not spec surface. Warmup is NOT part of this block
@@ -151,7 +150,7 @@ function resolveDurationPhase<T extends { duration: number; ease: AnimationEase 
 }
 
 function resolveCamera(
-  phase: { duration?: number; ease?: AnimationEase } | boolean | undefined,
+  phase: { duration?: number | 'auto'; ease?: AnimationEase } | boolean | undefined,
 ): ResolvedGraphAnimation['camera'] {
   if (phase === false) return null;
   if (phase === undefined || phase === true) return { ...CAMERA_DEFAULT };

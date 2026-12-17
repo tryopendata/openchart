@@ -1,6 +1,6 @@
 import { assertMarkOptions } from '../compiler/mark-options';
 import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/removed-spec-fields';
-import { invalidSpecError } from '../compiler/validate';
+import { invalidSpecError } from '../compiler/validation/collect';
 import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
 /**
@@ -470,22 +470,30 @@ const COUNT_GROUP_CHANNELS = [
  * bin/timeUnit expansion so binned fields participate in the groupby, and the
  * transform is appended after user transforms so it counts filtered rows.
  */
-function expandCountAggregate(spec: Record<string, unknown>): Record<string, unknown> {
+function expandCountAggregate(
+  spec: Record<string, unknown>,
+  inherited?: Record<string, unknown>,
+): Record<string, unknown> {
   const encoding = spec.encoding as Record<string, unknown> | undefined;
-  if (!encoding || typeof encoding !== 'object') return spec;
+  if (!encoding && !inherited) return spec;
 
   const updated: Record<string, unknown> = { ...encoding };
   let countTransform: AggregateTransform | undefined;
 
   for (const channel of ['x', 'y'] as const) {
-    const ch = updated[channel] as Record<string, unknown> | undefined;
+    // Resolve an inherited count on each leaf, where overrides determine its groups.
+    const source = Object.hasOwn(updated, channel) ? updated : inherited;
+    const ch = source?.[channel] as Record<string, unknown> | undefined;
     if (!ch || typeof ch !== 'object' || Array.isArray(ch)) continue;
     if (ch.aggregate !== 'count' || ch.field != null) continue;
 
     const groupby: string[] = [];
     for (const other of COUNT_GROUP_CHANNELS) {
       if (other === channel) continue;
-      const otherCh = updated[other] as Record<string, unknown> | undefined;
+      // Grouping happens before flattening. Keep the channel on the layer that
+      // authored it so later validation can still locate the original field.
+      const source = Object.hasOwn(updated, other) ? updated : inherited;
+      const otherCh = source?.[other] as Record<string, unknown> | undefined;
       if (otherCh && typeof otherCh === 'object' && typeof otherCh.field === 'string') {
         if (!groupby.includes(otherCh.field)) groupby.push(otherCh.field);
       }
@@ -837,6 +845,7 @@ function expandChartSugar(
   spec: Record<string, unknown>,
   warnings: string[],
   inheritedData?: DataRow[],
+  inheritedEncoding?: Record<string, unknown>,
 ): Record<string, unknown> {
   warnOnPlaybackWithoutTime(spec, warnings);
   let out = unwrapDataValues(spec);
@@ -853,7 +862,7 @@ function expandChartSugar(
   out = expandDensityMark(out);
   out = expandEncodingSugar(out, inheritedData);
   out = resolveSortSugar(out, inheritedData);
-  out = expandCountAggregate(out);
+  out = expandCountAggregate(out, inheritedEncoding);
   out = applyHistogramNormalize(out);
   return out;
 }
@@ -901,7 +910,7 @@ function expandLayerSugar(
         const encoding = { ...mergedEncoding, ...(childObj.encoding as object | undefined) };
         return expandChartSugar({ ...childObj, encoding }, warnings, layerData);
       }
-      return expandChartSugar(childObj, warnings, layerData);
+      return expandChartSugar(childObj, warnings, layerData, mergedEncoding);
     }
     return child;
   });
@@ -983,10 +992,23 @@ export function expandSpecSugar(
 ): Record<string, unknown> {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
   if (spec.type === 'race') return spec;
-  if (typeof spec.type === 'string' && !('mark' in spec)) {
-    return expandTypedSpecSugar(spec, warnings, checkMarkOptions);
-  }
   checkSugarInput(spec, checkMarkOptions);
+  return expandCheckedSpecSugar(spec, warnings);
+}
+
+/**
+ * `expandSpecSugar` for authored input whose structure, retired fields and mark options were
+ * already checked, so the expansion never repeats those checks.
+ */
+export function expandCheckedSpecSugar(
+  spec: Record<string, unknown>,
+  warnings: string[] = [],
+): Record<string, unknown> {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
+  if (spec.type === 'race') return spec;
+  if (typeof spec.type === 'string' && !('mark' in spec)) {
+    return expandValueFormatSugar(spec, warnings);
+  }
   if (Array.isArray(spec.layer) && typeof spec.type !== 'string') {
     return expandLayerSugar(spec, warnings);
   }

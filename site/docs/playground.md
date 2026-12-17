@@ -103,8 +103,8 @@ A property is a code or a kind, never text from the reader.
 | --- | --- |
 | Unit tests for each module | `src/scripts/playground/*.test.ts`; `check-spec-parity.test.ts` compares `checkSpec` with the compilers on every registry demo |
 | Link recipes and example links in the docs | `link-codec-recipes.test.ts`, with fixtures in `fixtures/` |
-| The CSP block | `src/integrations/playground-csp.test.ts`, then `tests/build.test.ts` checks every inline script's hash against the built `_headers`, and `tests/deploy.test.mjs` checks the header on `/playground/` only |
+| The CSP block | `src/integrations/playground-csp.test.ts`, then `tests/build-site.test.ts` and `tests/build-variants.test.ts` check the inline script hashes in `_headers` for the default and keyed builds, and `tests/deploy.test.mjs` checks the header on `/playground/` only |
 | Browser behavior | `e2e/playground.spec.ts`, `e2e/playground-security.spec.ts`, `e2e/playground-controls.spec.ts`, `e2e/playground-demo-links.spec.ts`, `e2e/playground-analytics.spec.ts`, `e2e/playground-wiring.spec.ts`, `e2e/playground-editor.spec.ts` (CodeMirror: lazy load, diagnostics, shortcuts, fallback when the chunk fails), and `e2e/playground-editor.ts`, the helper every spec uses to reach the editor |
-| Every demo links to the playground | `tests/build.test.ts`: each non-hero toolbar has the link and its `src` file exists |
+| Every demo links to the playground | `tests/build-site.test.ts` checks for a link in each non-hero toolbar. `e2e/playground-demo-links.spec.ts` requests each linked JSON file on the catalog page. |
 
 Run one unit file with `bunx vitest run src/scripts/playground/<file>`. Run an e2e file after `bunx astro build` with `PORT_E2E=$(free-port 4400) bunx playwright test e2e/<file> --project=desktop`.

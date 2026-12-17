@@ -4,7 +4,8 @@ import type {
   GeoMapSpec,
   GeoViewLayout,
 } from '@opendata-ai/openchart-core';
-import { compileGeoMap, cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { installFrameClock } from '../__test-fixtures__/graph-frame-clock';
@@ -13,6 +14,7 @@ import { createGeoMap, type GeoMapInstance } from '../map-mount';
 import { renderMapSVG } from '../map-renderer';
 import { findGeoViewScene, geoViewMapLayout } from '../map-view-renderer';
 import { renderStaticSVG } from '../static';
+import { mockReducedMotion } from './motion.test-support';
 
 const SIZE = { width: 600, height: 400 };
 
@@ -152,22 +154,6 @@ afterEach(() => {
   for (const el of cleanupContainers.splice(0)) el.remove();
   vi.restoreAllMocks();
 });
-
-function mockReducedMotion() {
-  return vi.spyOn(window, 'matchMedia').mockImplementation(
-    (q) =>
-      ({
-        matches: q.includes('reduced-motion'),
-        media: '',
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }) as MediaQueryList,
-  );
-}
 
 function denseFlowSpec(): GeoMapSpec & { lines: NonNullable<GeoMapSpec['lines']> } {
   return {

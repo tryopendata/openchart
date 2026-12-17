@@ -6,21 +6,26 @@
  */
 
 import type { ChartLayout, ChartSpec, DarkMode, LayerSpec } from '@opendata-ai/openchart-core';
-import { type ChartInstance, createChart, type MountOptions } from '@opendata-ai/openchart-vanilla';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChartInstance, MountOptions } from '@opendata-ai/openchart-vanilla';
+import { useEffect, useRef, useState } from 'react';
+import { useMountAppearance } from './binding/appearance';
+import { useBoundMount } from './binding/use-bound-mount';
+import { chartFamily } from './families/chart';
 
 // ---------------------------------------------------------------------------
 // useChart
 // ---------------------------------------------------------------------------
 
 export interface UseChartOptions {
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   /** Optional binding from chartSequence. Replace it to change the sequence. */
   sequence?: MountOptions['sequence'];
   /** Receives diagnostics from the active chart. */
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
-  /** Theme overrides. */
+  /** Theme overrides, composed over the nearest VizThemeProvider's theme per leaf. */
   theme?: MountOptions['theme'];
-  /** Dark mode setting. */
+  /** Dark mode setting. Overrides the nearest VizThemeProvider's mode. */
   darkMode?: MountOptions['darkMode'];
   /** Observe container resizes. Defaults to true. */
   autoResize?: boolean;
@@ -28,6 +33,8 @@ export interface UseChartOptions {
   renderer?: MountOptions['renderer'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: MountOptions['onWarn'];
+  /** Receives structured warnings in place of `onWarn`; see the vanilla `MountOptions.onDiagnostic`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
 }
 
 export interface UseChartReturn {
@@ -35,114 +42,55 @@ export interface UseChartReturn {
   ref: React.RefObject<HTMLDivElement | null>;
   /** The chart instance (null until mounted). */
   chart: ChartInstance | null;
-  /** The current compiled layout (null until mounted). */
+  /** The layout the chart last committed, including resizes and restyles (null until mounted). */
   layout: ChartLayout | null;
 }
 
 /**
  * Hook for manual chart lifecycle control.
  *
- * Attach the returned ref to a container div. The chart mounts
- * automatically and updates when the spec changes.
+ * Attach the returned ref to a container div. The chart mounts automatically, updates
+ * when the spec changes, and publishes every committed layout.
  *
  * @param spec - The visualization spec.
  * @param options - Mount options.
  * @returns { ref, chart, layout }
  */
 export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions): UseChartReturn {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const chartRef = useRef<ChartInstance | null>(null);
   const [layout, setLayout] = useState<ChartLayout | null>(null);
-  const specRef = useRef<string>('');
-  const { sequence, theme, darkMode } = options ?? {};
-  const sequenceRef = useRef(sequence);
-  const publishedLayout = useRef<ChartLayout | null>(null);
-  const appearanceRef = useRef('');
-  const diagnosticRef = useRef(options?.onSequenceDiagnostic);
-  diagnosticRef.current = options?.onSequenceDiagnostic;
-  // Read through a ref so a new function identity never recreates the chart.
-  const onWarnRef = useRef(options?.onWarn);
-  onWarnRef.current = options?.onWarn;
-  const stableOnWarn = useCallback((message: string) => {
-    if (onWarnRef.current) onWarnRef.current(message);
-    else console.warn(message);
-  }, []);
-
-  // Mount / unmount
-  // biome-ignore lint/correctness/useExhaustiveDependencies: spec intentionally excluded - spec changes handled via update() in the update effect
-  useEffect(() => {
-    const container = ref.current;
-    if (!container) return;
-
-    const mountOpts: MountOptions = {
-      theme,
-      darkMode,
-      sequence,
-      get onSequenceDiagnostic() {
-        return diagnosticRef.current;
+  const appearance = useMountAppearance(options?.theme, options?.darkMode);
+  const listeners = useRef(options);
+  listeners.current = options;
+  const mount = useBoundMount(
+    (container) =>
+      chartFamily(container, {
+        // The family always passes handler wrappers, so never let the mount infer edit mode.
+        creation: () => ({ interaction: 'read' }),
+        listens: (key) => Boolean(listeners.current?.[key]),
+      }),
+    {
+      spec,
+      appearance,
+      structure: { renderer: options?.renderer, autoResize: options?.autoResize },
+      cues: { sequence: options?.sequence ?? null },
+      callbacks: {
+        onWarn: options?.onWarn ?? console.warn,
+        onDiagnostic: options?.onDiagnostic,
+        onSequenceDiagnostic: options?.onSequenceDiagnostic,
+        onLayoutChange: setLayout,
       },
-      autoResize: options?.autoResize,
-      renderer: options?.renderer,
-      onWarn: stableOnWarn,
-    };
-
-    const chart = createChart(container, spec, mountOpts);
-    chartRef.current = chart;
-    setLayout(chart.layout);
-    specRef.current = JSON.stringify(spec);
-    sequenceRef.current = sequence;
-    appearanceRef.current = JSON.stringify([theme, darkMode]);
-
-    return () => {
-      chart.destroy();
-      chartRef.current = null;
-      setLayout(null);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options?.autoResize, options?.renderer, stableOnWarn]);
-
-  useEffect(() => {
-    const chart = chartRef.current;
-    const appearance = JSON.stringify([theme, darkMode]);
-    if (!chart || appearance === appearanceRef.current) return;
-    chart.setTheme({ theme, darkMode });
-    appearanceRef.current = appearance;
-    setLayout(chart.layout);
-  }, [theme, darkMode]);
-
-  // Sequence bindings are opaque. A fresh binding is a replacement, even with the same base.
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart) return;
-
-    const specString = JSON.stringify(spec);
-    // Publishing a layout renders the caller again. An inline binding created
-    // during that render must not trigger a second replacement and render loop.
-    const publishing = publishedLayout.current !== layout;
-    publishedLayout.current = layout;
-    const previousBinding = sequenceRef.current;
-    const duplicate =
-      publishing &&
-      typeof previousBinding?.matches === 'function' &&
-      previousBinding.matches(sequence);
-    const sequenceChanged = previousBinding !== sequence && !duplicate;
-    const specChanged = specString !== specRef.current;
-    if (specChanged || sequenceChanged) {
-      const previous = chart.sequence;
-      chart.update(spec, { sequence: sequence ?? (sequenceChanged ? null : undefined) });
-      specRef.current = specString;
-      sequenceRef.current = sequence;
-      if (specChanged || previous !== chart.sequence) setLayout(chart.layout);
-    }
-  }, [spec, sequence, layout]);
-
-  return {
-    ref,
-    chart: chartRef.current,
-    get layout() {
-      return chartRef.current?.layout ?? layout;
     },
-  };
+    {
+      onInvalidSpec: options?.onInvalidSpec,
+      // A new instance's first layout is read once; later commits arrive through onLayoutChange.
+      onSync: (action, chart) => {
+        if (action === 'create' || action === 'recreate') setLayout(chart.layout);
+      },
+    },
+  );
+  useEffect(() => () => setLayout(null), []);
+
+  return { ref: mount.containerRef, chart: mount.instance(), layout };
 }
 
 // ---------------------------------------------------------------------------

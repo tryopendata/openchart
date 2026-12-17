@@ -11,10 +11,20 @@
  */
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
 import { type CanvasStub, stubCanvas2D } from '../scatter-canvas/__tests__/canvas-stub';
+import {
+  type Circle,
+  IDS_2019,
+  IDS_2025,
+  lastCircles,
+  logAlphaWrites,
+  pointKeys,
+  range,
+  scatter,
+} from '../transition/__tests__/canvas-transition.test-support';
 
 let stub: CanvasStub;
 let rafCallbacks: Map<number, FrameRequestCallback>;
@@ -42,6 +52,7 @@ function pumpRaf(timestamp: number) {
 
 beforeEach(() => {
   stub = stubCanvas2D();
+  logAlphaWrites(stub);
   setupRafMock();
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -54,46 +65,8 @@ afterEach(() => {
   stub.restore();
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
-
-/**
- * A deterministic keyed scatter. `ids` selects which campuses exist, `shift`
- * moves every y so surviving points have somewhere to travel to.
- */
-function scatter(
-  ids: number[],
-  shift: number,
-  opts: { maxMarks?: number; trendline?: boolean } = {},
-): ChartSpec {
-  return {
-    // Entrance off: gate 5 blocks updates while one is in flight, and an
-    // entrance armed on mount would veto every transition under test. This is
-    // also how the GIF/scrolly callers drive an update-only chart.
-    //
-    // The backend is the mount-level `renderer` option (or `'auto'` point-count
-    // promotion) since v8 — specs no longer carry it.
-    animation: {
-      enter: false,
-      update: opts.maxMarks !== undefined ? { maxMarks: opts.maxMarks } : true,
-    },
-    mark: {
-      type: 'point',
-      ...(opts.trendline ? { trendline: true } : {}),
-    },
-    data: ids.map((i) => ({ id: `p${i}`, x: i % 200, y: (i * 7 + shift) % 100 })),
-    encoding: {
-      x: { field: 'x', type: 'quantitative' },
-      y: { field: 'y', type: 'quantitative' },
-      key: { field: 'id', type: 'nominal' },
-    },
-  };
-}
-
-const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
-
-/** 2019 -> 2025: 4,198 campuses become 4,341, with 100 closing and 243 opening. */
-const IDS_2019 = range(0, 4198);
-const IDS_2025 = range(100, 4441);
 
 /**
  * Count arcs belonging to FILL passes only.
@@ -137,6 +110,66 @@ function lastFrameCenters(): string[] {
     .map((c) => `${(c.args[0] as number).toFixed(2)},${(c.args[1] as number).toFixed(2)}`);
 }
 
+type Center = [x: number, y: number];
+
+/** `lastCircles` as centers, plus the alpha each ring was stroked at. */
+function lastFrame(): { filled: Center[]; stroked: Center[]; ringAlpha: number[] } {
+  const { fills, rings } = lastCircles(stub);
+  const center = (c: Circle): Center => [c.x, c.y];
+  return {
+    filled: fills.map(center),
+    stroked: rings.map(center),
+    ringAlpha: rings.map((c) => c.alpha),
+  };
+}
+
+/** Ring alpha by key, for a frame that strokes every point the layout holds. */
+function alphaByKey(keys: string[]): Map<string, number> {
+  const { stroked, ringAlpha } = lastFrame();
+  expect(stroked).toHaveLength(keys.length);
+  return new Map(keys.map((key, i) => [key, ringAlpha[i]]));
+}
+
+/** Where a fresh mount of `spec` paints each point, by key: the independent oracle. */
+function freshCenters(spec: ChartSpec): Map<string, Center> {
+  const fresh = mountCanvas(spec);
+  const keys = pointKeys(fresh.chart.layout);
+  const { stroked } = lastFrame();
+  fresh.chart.destroy();
+  expect(stroked).toHaveLength(keys.length);
+  return new Map(keys.map((key, i) => [key, stroked[i]]));
+}
+
+/**
+ * Assert every painted survivor sits on the straight line from its `from` to
+ * its `to` center at one shared progress strictly between the ends, and return
+ * that progress. A stale frame (progress 0), a snapped one (1) or a point that
+ * drifted off its path all fail.
+ */
+function expectPartway(
+  painted: Center[],
+  keys: string[],
+  from: Map<string, Center>,
+  to: Map<string, Center>,
+): number {
+  expect(painted).toHaveLength(keys.length);
+  const [k0] = keys;
+  const progress = (painted[0][1] - from.get(k0)![1]) / (to.get(k0)![1] - from.get(k0)![1]);
+  expect(progress).toBeGreaterThan(0.01);
+  expect(progress).toBeLessThan(0.99);
+  const off = keys.filter((key, i) => {
+    const [fx, fy] = from.get(key)!;
+    const [tx, ty] = to.get(key)!;
+    const [px, py] = painted[i];
+    return (
+      Math.abs(px - (fx + (tx - fx) * progress)) > 1e-3 ||
+      Math.abs(py - (fy + (ty - fy) * progress)) > 1e-3
+    );
+  });
+  expect(off).toEqual([]);
+  return progress;
+}
+
 function mountCanvas(spec: ChartSpec) {
   const container = createContainer(600, 400);
   const chart = createChart(container, spec, { width: 600, height: 400 });
@@ -152,13 +185,6 @@ function mountCanvas(spec: ChartSpec) {
 vi.setConfig({ testTimeout: 20_000 });
 
 describe('canvas keyed morph', () => {
-  it('runs a transition for a 4,341-point keyed update', () => {
-    const { chart } = mountCanvas(scatter(IDS_2019, 0));
-    const handle = chart.beginManualUpdate(scatter(IDS_2025, 33));
-    expect(handle).not.toBeNull();
-    chart.destroy();
-  });
-
   it('paints the rewound from-state synchronously, before the first step', () => {
     // render() already rebuilt the canvas at the DESTINATION geometry, so the
     // bitmap shows the final state until something repaints the rewound
@@ -288,23 +314,55 @@ describe('canvas keyed morph', () => {
 });
 
 describe('canvas transition gating', () => {
-  it('runs above the SVG cap without any maxMarks override', () => {
+  it('runs a 4,341-point keyed update above the SVG cap without any maxMarks override', () => {
+    // The gate has to admit the update, and the canvas has to actually paint it
+    // mid-flight: every survivor partway along its own path.
+    const from = freshCenters(scatter(IDS_2019, 0));
+    const to = freshCenters(scatter(IDS_2025, 33));
+
     const { chart } = mountCanvas(scatter(IDS_2019, 0));
-    expect(chart.beginManualUpdate(scatter(IDS_2025, 33))).not.toBeNull();
+    const handle = chart.beginManualUpdate(scatter(IDS_2025, 33));
+    expect(handle).not.toBeNull();
+
+    // t=250: the exit ghosts have faded and the enters wait for their delay, so
+    // both passes draw exactly the survivors, in the destination's mark order.
+    stub.calls.length = 0;
+    handle!.step(250);
+    const survivors = pointKeys(chart.layout).filter((key) => from.has(key));
+    expect(survivors).toHaveLength(4098);
+    const { filled, stroked } = lastFrame();
+    expectPartway(stroked, survivors, from, to);
+    expect(filled).toEqual(stroked);
+
     chart.destroy();
   });
 
   it('falls back to an instant swap past the canvas cap', () => {
     const big = range(0, 20_002);
+    const destination = [...freshCenters(scatter(big, 33)).values()];
+
     const { chart } = mountCanvas(scatter(big, 0));
+    stub.calls.length = 0;
     expect(chart.beginManualUpdate(scatter(big, 33))).toBeNull();
+
+    // No tween: the swap already painted the destination, and frames change nothing.
+    expect(lastFrame().stroked).toEqual(destination);
+    pumpRaf(250);
+    expect(lastFrame().stroked).toEqual(destination);
     chart.destroy();
   });
 
   it('honors an explicit maxMarks above the canvas cap', () => {
     const big = range(0, 20_002);
     const { chart } = mountCanvas(scatter(big, 0, { maxMarks: 30_000 }));
+    const before = lastFrame().stroked;
+    expect(before).toHaveLength(big.length);
+
+    // Every point survives, so the rewound from-state repaints the prior frame
+    // exactly, in place of the destination render() just drew.
+    stub.calls.length = 0;
     expect(chart.beginManualUpdate(scatter(big, 33, { maxMarks: 30_000 }))).not.toBeNull();
+    expect(lastFrame().stroked).toEqual(before);
     chart.destroy();
   });
 
@@ -350,28 +408,106 @@ describe('canvas transition gating', () => {
       addEventListener() {},
       removeEventListener() {},
     }));
+    const destination = [...freshCenters(scatter(IDS_2025, 33)).values()];
+
     const { chart } = mountCanvas(scatter(IDS_2019, 0));
+    stub.calls.length = 0;
     expect(chart.beginManualUpdate(scatter(IDS_2025, 33))).toBeNull();
+
+    // Reduced motion still gets the new data, painted at once and left alone.
+    expect(lastFrame().stroked).toEqual(destination);
+    pumpRaf(250);
+    expect(lastFrame().stroked).toEqual(destination);
     chart.destroy();
   });
 });
 
 describe('canvas transition interruption', () => {
   it('retargets a second update from the interrupted positions', () => {
-    const { chart } = mountCanvas(scatter(IDS_2019, 0));
+    const start = freshCenters(scatter(IDS_2019, 0));
+    const firstTarget = freshCenters(scatter(IDS_2025, 33));
+    const finalTarget = [...freshCenters(scatter(IDS_2025, 66)).values()];
 
-    // Start an auto (rAF) transition and let it run partway.
+    const { chart } = mountCanvas(scatter(IDS_2019, 0));
+    onTestFinished(() => chart.destroy());
+
+    // Start an auto (rAF) transition and let it run partway. At 300ms the
+    // survivors are moving and the entering campuses are still held back.
     chart.update(scatter(IDS_2025, 33));
     pumpRaf(0);
-    pumpRaf(200);
+    pumpRaf(300);
+    const survivors = pointKeys(chart.layout).filter((key) => start.has(key));
+    const interrupted = lastFrame().stroked;
+    expectPartway(interrupted, survivors, start, firstTarget);
 
-    // Interrupt. The second update must produce a live handle -- a snapshot
-    // that failed to key against the canvas arrays would leave nothing to
-    // retarget, and this is where that shows up.
+    // Interrupt. The rewound frame resumes each survivor from where the canvas
+    // last drew it, not from either end of the first update, and the opening
+    // campuses, still invisible when the first update stopped, stay invisible.
+    stub.calls.length = 0;
     const handle = chart.beginManualUpdate(scatter(IDS_2025, 66));
     expect(handle).not.toBeNull();
+    expect(lastFrame().stroked).toEqual(interrupted);
+
+    // They fade in as the second update runs, every other point at full alpha.
+    const keys = pointKeys(chart.layout);
+    const opening = new Set(keys.filter((key) => !start.has(key)));
+    expect(opening.size).toBe(243);
+    stub.calls.length = 0;
+    handle!.step(250);
+    const alpha = alphaByKey(keys);
+    const openingAlpha = new Set(keys.filter((key) => opening.has(key)).map((k) => alpha.get(k)));
+    expect(openingAlpha.size).toBe(1);
+    const [midFade] = openingAlpha;
+    expect(midFade).toBeGreaterThan(0.01);
+    expect(midFade).toBeLessThan(0.99);
+    expect(keys.filter((key) => !opening.has(key) && alpha.get(key) !== 1)).toEqual([]);
+
+    // And it lands on the second destination, not the first, fully drawn.
+    stub.calls.length = 0;
     handle!.step(5000);
-    chart.destroy();
+    expect(lastFrame().stroked).toEqual(finalTarget);
+    expect(lastFrame().ringAlpha.every((a) => a === 1)).toBe(true);
+  });
+
+  it('continues a half-finished fade-in from the alpha it was drawn at', () => {
+    const start = freshCenters(scatter(IDS_2019, 0));
+    const { chart } = mountCanvas(scatter(IDS_2019, 0));
+    onTestFinished(() => chart.destroy());
+
+    // At 470ms the opening campuses are partway through their fade-in.
+    chart.update(scatter(IDS_2025, 33));
+    pumpRaf(0);
+    pumpRaf(470);
+    const keys = pointKeys(chart.layout);
+    const opening = keys.filter((key) => !start.has(key));
+    const drawn = lastFrame();
+    const drawnAlpha = alphaByKey(keys);
+    const [partial] = opening.map((key) => drawnAlpha.get(key)!);
+    expect(partial).toBeGreaterThan(0.01);
+    expect(partial).toBeLessThan(0.99);
+    expect(opening.filter((key) => drawnAlpha.get(key) !== partial)).toEqual([]);
+
+    // The interrupting update first repaints exactly that frame: same places,
+    // same alphas, nothing popping to full opacity.
+    stub.calls.length = 0;
+    const handle = chart.beginManualUpdate(scatter(IDS_2025, 66));
+    expect(handle).not.toBeNull();
+    expect(lastFrame()).toEqual(drawn);
+
+    // Then the fade carries on upward from there, to full alpha at the end.
+    stub.calls.length = 0;
+    handle!.step(250);
+    const mid = alphaByKey(keys);
+    const midAlpha = new Set(opening.map((key) => mid.get(key)));
+    expect(midAlpha.size).toBe(1);
+    const [carried] = midAlpha;
+    expect(carried).toBeGreaterThan(partial);
+    expect(carried).toBeLessThan(0.99);
+    expect(keys.filter((key) => !opening.includes(key) && mid.get(key) !== 1)).toEqual([]);
+
+    stub.calls.length = 0;
+    handle!.step(5000);
+    expect(lastFrame().ringAlpha.every((a) => a === 1)).toBe(true);
   });
 
   it('survives an interruption across an svg -> canvas mode flip', () => {
@@ -396,6 +532,48 @@ describe('canvas transition interruption', () => {
     expect(container.querySelector('canvas.oc-mark-canvas')).not.toBeNull();
     handle!.step(5000);
     chart.destroy();
+  });
+});
+
+describe('canvas transition interruption across modes', () => {
+  it('carries an svg fade-in onto the canvas across an svg -> canvas mode flip', () => {
+    // 400 SVG points; the update closes p0..p49 and opens p400..p449. At 470ms
+    // the opening points are partway through their fade-in.
+    const container = createContainer(600, 400);
+    const chart = createChart(container, scatter(range(0, 400), 0));
+    onTestFinished(() => chart.destroy());
+    chart.update(scatter(range(50, 450), 33));
+    pumpRaf(0);
+    pumpRaf(470);
+    const opening = range(400, 450).map((i) => `p${i}`);
+    const drawn = new Set(
+      opening.map(
+        (key) => (container.querySelector(`circle[data-key="${key}"]`) as SVGElement).style.opacity,
+      ),
+    );
+    expect(drawn.size).toBe(1);
+    const partial = Number([...drawn][0]);
+    expect(partial).toBeGreaterThan(0.01);
+    expect(partial).toBeLessThan(0.99);
+
+    // The interrupting update flips to canvas. Its first frame rings the 350
+    // survivors at full alpha and the 50 opening points where SVG left them;
+    // the 750 new points wait for their delay.
+    stub.calls.length = 0;
+    const handle = chart.beginManualUpdate(scatter(range(50, 1200), 66));
+    expect(handle).not.toBeNull();
+    expect(container.querySelector('canvas.oc-mark-canvas')).not.toBeNull();
+    const { ringAlpha } = lastFrame();
+    expect(ringAlpha).toHaveLength(400);
+    const fading = ringAlpha.filter((a) => a !== 1);
+    expect(fading).toHaveLength(50);
+    for (const a of fading) expect(a).toBeCloseTo(partial, 6);
+
+    stub.calls.length = 0;
+    handle!.step(5000);
+    const settled = lastFrame().ringAlpha;
+    expect(settled).toHaveLength(1150);
+    expect(settled.every((a) => a === 1)).toBe(true);
   });
 });
 

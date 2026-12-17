@@ -12,6 +12,7 @@ import { validateSpecDimensions } from './dimensions';
 import { validateGeoMapLines } from './geo-map-lines';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
+import { fieldNameCode } from './map-channel';
 import { validateMapLayerColor } from './map-layer-color';
 
 // ---------------------------------------------------------------------------
@@ -571,7 +572,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   const keyCh = encoding.key as Record<string, unknown> | undefined;
   // Only the missing-key error depends on basemap-only mode: a key that is given
   // is joined on, so its shape is checked either way.
-  if (keyCh === undefined || keyCh === null) {
+  if (keyCh === undefined) {
     if (!isBasemapOnly) {
       errors.push({
         message: 'Spec error: map encoding requires "key" channel',
@@ -580,11 +581,11 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         suggestion: 'Add encoding.key, e.g. key: { field: "id", type: "nominal" }',
       });
     }
-  } else if (typeof keyCh !== 'object' || !keyCh.field || typeof keyCh.field !== 'string') {
+  } else if (!object(keyCh)?.field || typeof keyCh.field !== 'string') {
     errors.push({
       message: 'Spec error: encoding.key must have a "field" string',
       path: '/encoding/key/field',
-      code: 'MISSING_FIELD',
+      code: fieldNameCode(keyCh),
       suggestion: 'Add a field name, e.g. key: { field: "id" }',
     });
   }
@@ -592,7 +593,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   // color is required UNLESS a points or lines layer is present (basemap-only mode)
   const colorCh = encoding.color as Record<string, unknown> | undefined;
   if (!hasOverlayLayer) {
-    if (!colorCh || typeof colorCh !== 'object') {
+    if (colorCh === undefined) {
       errors.push({
         message:
           'Spec error: map encoding requires "color" channel (or add a "points" or "lines" layer for basemap-only mode)',
@@ -600,11 +601,11 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         code: 'MISSING_FIELD',
         suggestion: 'Add encoding.color, e.g. color: { field: "value", type: "quantitative" }',
       });
-    } else if (!colorCh.field || typeof colorCh.field !== 'string') {
+    } else if (!object(colorCh)?.field || typeof colorCh.field !== 'string') {
       errors.push({
         message: 'Spec error: encoding.color must have a "field" string',
         path: '/encoding/color/field',
-        code: 'MISSING_FIELD',
+        code: fieldNameCode(colorCh),
         suggestion: 'Add a field name, e.g. color: { field: "value" }',
       });
     }
@@ -616,7 +617,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     errors.push({
       message: 'Spec error: encoding.color must have a "field" string when provided',
       path: '/encoding/color/field',
-      code: 'MISSING_FIELD',
+      code: fieldNameCode(colorCh),
       suggestion: 'Add a field name, e.g. color: { field: "value" }',
     });
   }
@@ -642,7 +643,7 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
         errors.push({
           message: `Spec error: points.${ch} must have a "field" string when provided`,
           path: jsonPointer('points', ch, 'field'),
-          code: 'MISSING_FIELD',
+          code: fieldNameCode(enc),
           suggestion: `Add a field name, e.g. ${ch}: { field: "myField" }`,
         });
       }
@@ -677,7 +678,7 @@ function validatePointShape(shape: unknown, errors: ValidationError[]): void {
   if (typeof channel.field !== 'string' || !channel.field) {
     errors.push({
       path: `${path}/field`,
-      code: 'MISSING_FIELD',
+      code: fieldNameCode(channel),
       message: 'A point shape channel requires a field name.',
       suggestion: 'Use a nonempty field name, such as "category".',
     });
@@ -734,7 +735,7 @@ function validatePointFeature(points: Record<string, unknown>, errors: Validatio
     errors.push({
       message: 'Spec error: points.feature must have a "field" string',
       path: '/points/feature/field',
-      code: 'MISSING_FIELD',
+      code: fieldNameCode(points.feature),
       suggestion: 'Add a region field, e.g. feature: { field: "region", type: "nominal" }',
     });
   }
@@ -759,7 +760,7 @@ function validatePointCoordinates(
       errors.push({
         message: `Spec error: points.${ch} must have a "field" string`,
         path: jsonPointer('points', ch, 'field'),
-        code: 'MISSING_FIELD',
+        code: fieldNameCode(enc),
         suggestion: `Add a field name, e.g. ${ch}: { field: "${exampleField}" }`,
       });
     }
@@ -796,7 +797,11 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
       if (scope[name] === undefined) continue;
       const channel = object(scope[name]);
       if (!channel || typeof channel.field !== 'string' || !channel.field.trim())
-        fail(`${path}/${name}/field`, `${name} requires a field string.`, 'INVALID_TYPE');
+        fail(
+          `${path}/${name}/field`,
+          `${name} requires a field string.`,
+          fieldNameCode(scope[name]),
+        );
       if (name === 'textPriority' && (!scope.text || channel?.type !== 'quantitative'))
         fail(`${path}/${name}`, 'textPriority requires text and a quantitative channel.');
     }
@@ -910,7 +915,7 @@ function validateGeoMapLabels(spec: Record<string, unknown>, errors: ValidationE
       fail(
         '/points/key',
         'Point labels and point callouts require a unique points.key.',
-        'MISSING_FIELD',
+        fieldNameCode(points?.key),
       );
     else if (Array.isArray(points?.data))
       checkIds(points.data, (row) => row[String(key.field)], '/points/data');

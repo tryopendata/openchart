@@ -1,6 +1,6 @@
 /** Fit bands before measuring their labels. Keep authored indices for placement diagnostics. */
 import type { Annotation } from '@opendata-ai/openchart-core';
-import { parseTemporalAnchor } from '../annotations/position';
+import { parseTemporalAnchor } from '../data/temporal-anchor';
 import type { SequenceDomains } from './types';
 
 function fit(a: number, b: number, [lo, hi]: SequenceDomains['x']) {

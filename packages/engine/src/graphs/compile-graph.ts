@@ -1,4 +1,6 @@
-import { resolveCompileTheme } from '../compile/chart';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
+import { resolveCompileTheme } from '../compile/theme-sources';
+import { checkGraph } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Graph compilation pipeline.
@@ -26,9 +28,9 @@ import type {
   TooltipContent,
   TooltipField,
 } from '@opendata-ai/openchart-core';
-import { adaptTheme, computeChrome, defaultNumberFormatter } from '@opendata-ai/openchart-core';
+import { computeChrome, defaultNumberFormatter } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings } from '../compile/spec-sugar';
-import { compileKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeGraphSpec } from '../compiler/normalize';
 import type { NormalizedGraphSpec } from '../compiler/types';
 import { validateGraphSpec } from '../compiler/validation/graph';
@@ -301,6 +303,7 @@ export function buildEdgeTooltip(edge: CompiledGraphEdge, locale?: string): Tool
 // ---------------------------------------------------------------------------
 
 export const GRAPH_KIND = {
+  check: checkGraph,
   type: 'graph',
   validate: validateGraphSpec,
   normalize: normalizeGraphSpec,
@@ -328,13 +331,17 @@ export const GRAPH_KIND = {
  * @returns GraphCompilation with resolved visual properties.
  * @throws Error if spec is invalid or not a graph type.
  */
-export function compileGraph(spec: unknown, options: CompileOptions): GraphCompilation {
-  // 1. Validate + normalize
-  const { spec: graphSpec, warnings } = compileKind(
+export function compileGraph(spec: unknown, optionsInput: CompileOptions): GraphCompilation {
+  // 1. Validate, resolve authored paint, normalize. Both renderers paint on canvas, so no
+  // color can stay a CSS reference.
+  assertAuthoredKind(
     spec,
     GRAPH_KIND,
     'compileGraph received a non-graph spec. Use compileChart or compileTable instead.',
   );
+  const painted = resolveHeadlessPaint(spec, optionsInput, { canvas: true });
+  const { options } = painted;
+  const { spec: graphSpec, warnings } = normalizeCheckedKind(painted.spec, GRAPH_KIND);
   emitSpecWarnings(
     [
       ...warnings,
@@ -363,14 +370,7 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
   const watermark = rawWatermark !== undefined ? graphSpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  let theme: ResolvedTheme = resolveCompileTheme(
-    graphSpec.theme,
-    { ...options, darkMode: false },
-    graphSpec.locale,
-  );
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(graphSpec.theme, options, graphSpec.locale);
 
   // 3. Resolve node visuals. A `seedNode` contributes a synthetic override so
   // the seed gets its ring + always-on label without a hand-written
@@ -566,13 +566,8 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
  * have to strip them).
  */
 function resolveNumDimensions(spec: NormalizedGraphSpec, onWarn: CompileOptions['onWarn']): 2 | 3 {
-  const requested = spec.dimensions;
-  if (requested !== undefined && requested !== 2 && requested !== 3) {
-    throw new Error(
-      `Spec error: graph "dimensions" must be 2 or 3, received ${JSON.stringify(requested)}.`,
-    );
-  }
-  if (requested !== 3) return 2;
+  // Validation rejects any value other than 2 or 3 (validateGraphSpec).
+  if (spec.dimensions !== 3) return 2;
 
   if (spec.nodes.length > MAX_3D_NODES) {
     onWarn?.(

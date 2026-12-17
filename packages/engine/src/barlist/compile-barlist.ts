@@ -1,4 +1,5 @@
-import { resolveCompileTheme } from '../compile/chart';
+import { reportThemeSources, resolveCompileTheme } from '../compile/theme-sources';
+import { checkBarList } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
  * BarList compilation pipeline.
@@ -25,17 +26,13 @@ import type {
   TooltipContent,
   TooltipField,
 } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  computeChrome,
-  estimateTextWidth,
-  formatRawNumber,
-} from '@opendata-ai/openchart-core';
+import { computeChrome, estimateTextWidth, formatRawNumber } from '@opendata-ai/openchart-core';
 import { descriptionForRows, identityForRows } from '../charts/_shared/mark-metadata';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
 import { dedupeKeys, serializeKeyValue } from '../compiler/keys';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeBarListSpec } from '../compiler/normalize';
 import { validateBarListSpec } from '../compiler/validation/barlist';
 import { finiteNumber } from '../data/finite-number';
@@ -64,6 +61,7 @@ const BARLIST_COLORS = ['#06b6d4', '#34d399', '#fbbf24', '#f472b6', '#a78bfa'];
 // ---------------------------------------------------------------------------
 
 export const BARLIST_KIND = {
+  check: checkBarList,
   type: 'barlist',
   validate: validateBarListSpec,
   normalize: normalizeBarListSpec,
@@ -73,15 +71,41 @@ const WRONG_TYPE =
   'compileBarList received a non-barlist spec. Use compileChart, compileTable, compileGraph, compileSankey, or compileTileMap instead.';
 
 export function compileBarList(spec: unknown, options: CompileOptions): BarListLayout {
-  // Expand deprecated top-level sugar (valueFormat -> encoding.value.format)
-  // before validation, then validate + normalize via the shared pipeline.
-  assertKindType(spec, BARLIST_KIND.type, WRONG_TYPE);
+  return compileSizedBarList(spec, options);
+}
+
+/** Static exports may override the viewport after validating the authored height. */
+export function compileSizedBarList(
+  spec: unknown,
+  options: CompileOptions,
+  exportHeight?: number | 'auto',
+): BarListLayout {
+  return reportThemeSources(
+    options,
+    (checked) => compileBarListLayout(spec, checked, exportHeight),
+    (layout) => ({ width: layout.width, height: layout.height }),
+  );
+}
+
+function compileBarListLayout(
+  spec: unknown,
+  optionsInput: CompileOptions,
+  exportHeight?: number | 'auto',
+): BarListLayout {
+  // The authored spec is checked before deprecated top-level sugar
+  // (valueFormat -> encoding.value.format) expands, then validated and normalized.
+  // Authored paint resolves between the check and the rewrite.
   const sugarWarnings: string[] = [];
-  const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
-  const { spec: barlistSpec, warnings } = compileKind(expandedSpec, BARLIST_KIND, WRONG_TYPE);
+  assertAuthoredKind(spec, BARLIST_KIND, WRONG_TYPE);
+  const painted = resolveHeadlessPaint(spec, optionsInput);
+  const { options } = painted;
+  const { spec: barlistSpec, warnings } = normalizeCheckedKind(
+    expandTypedSpecSugar(painted.spec, sugarWarnings),
+    BARLIST_KIND,
+  );
   emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
 
-  const rawWatermark = spec.watermark;
+  const rawWatermark = (spec as Record<string, unknown>).watermark;
   const watermark =
     rawWatermark !== undefined ? barlistSpec.watermark : (options.watermark ?? true);
 
@@ -97,15 +121,7 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   );
 
   // Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    barlistSpec.theme,
-    { ...options, darkMode: false },
-    barlistSpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(barlistSpec.theme, options, barlistSpec.locale);
 
   // Compute chrome
   const chrome = computeChrome(
@@ -157,15 +173,16 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
     ? new Set(candidates.map((row) => String(row[groupField] ?? ''))).size
     : 0;
   const chromeLayout = resolveChromeLayout(spec as { chromeLayout?: 'subtract' | 'grow' }, options);
-  const auto = barlistSpec.height === 'auto';
+  const height = exportHeight ?? barlistSpec.height;
+  const auto = height === 'auto';
   const baseHeight = auto
     ? candidates.length * rowHeight +
       groupsCount * groupHeight +
       annotationLane +
       padding * 2 +
       (chromeLayout === 'grow' ? 0 : chrome.topHeight + chrome.bottomHeight)
-    : typeof barlistSpec.height === 'number'
-      ? barlistSpec.height
+    : typeof height === 'number'
+      ? height
       : options.height;
   const grownHeight =
     chromeLayout === 'grow' ? baseHeight + chrome.topHeight + chrome.bottomHeight : baseHeight;
@@ -205,7 +222,7 @@ export function compileBarList(spec: unknown, options: CompileOptions): BarListL
   const droppedCount = candidates.length - validRows.length;
   // Only an authored numeric height warns: the author can switch it to 'auto'.
   // A container-driven cap re-fits on every resize and stays silent, as in rc.2.
-  if (droppedCount > 0 && typeof barlistSpec.height === 'number') {
+  if (droppedCount > 0 && typeof height === 'number') {
     const message = `Bar list height drops ${droppedCount} rows; use height: 'auto' to fit every row.`;
     compileWarnings.push({ code: 'BARLIST_ROWS_DROPPED', message, context: { droppedCount } });
     emitSpecWarnings([message], options.onWarn);

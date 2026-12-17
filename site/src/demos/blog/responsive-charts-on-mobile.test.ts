@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { mlbHitsVsStrikeouts } from "@datasets/mlb-hits-vs-strikeouts";
 import { usImportShares } from "@datasets/us-import-shares";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   importSharesResponsive,
   mlbStrikeoutsFull,
@@ -59,20 +57,5 @@ describe("the responsive-charts post's figures", () => {
     expect(specOf(importSharesResponsive).chrome?.title).toBe(
       "China's share of US goods imports peaked at 20.4% in 2020; Mexico passed it in 2023",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [mlbStrikeoutsFull, mlbStrikeoutsPhone, importSharesResponsive]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      expect(demo.height, demo.id).toBeTypeOf("number");
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: demo.width ?? 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

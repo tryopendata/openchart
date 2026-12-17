@@ -1,27 +1,22 @@
 /** `chart.export()`: serialize the rendered chart as SVG, raster, GIF, or CSV. */
 
 import type { ChartLayout, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { UnresolvedPaint } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations } from './animation';
-import {
-  exportCSV,
-  exportJPG,
-  exportPNG,
-  exportSVG,
-  exportSVGWithFonts,
-  exportWEBP,
-  type SVGExportOptions,
-} from './export';
+import { exportCSV, type SVGExportOptions } from './export';
 import { materializeCanvasModeSVG } from './export-canvas';
 import type { GIFExportOptions } from './export-gif';
-import { exportEntranceGIF } from './export-gif-lazy';
 import type { ChartInstance, ExportOptions } from './mount-types';
 import type { PlaybackExportSource } from './playback/chart-playback-host';
 import type { ScatterCanvasLayer } from './scatter-canvas/layer';
+import { assertExportRequest, exportSettled, resolveExportTheme } from './settled-export';
+import { assertStaticPaintResolved } from './static-paint';
 import { renderChartSVG } from './svg-renderer';
 import { prepareSettledExportTheme } from './theme-style-block';
 
 /** The mounted chart as export reads it at call time. */
 export interface ExportState {
+  unresolved?: readonly UnresolvedPaint[];
   svgElement: SVGElement | null;
   canvasLayer: ScatterCanvasLayer | null;
   currentLayout: ChartLayout;
@@ -65,12 +60,11 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif' | 'csv',
     exportOptions?: ExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    const { svgElement, canvasLayer, currentLayout, currentSpec, playback } = state();
-    if (!svgElement) {
-      throw new Error('Chart is not rendered yet');
-    }
+    const { svgElement, canvasLayer, currentLayout, currentSpec, playback, unresolved } = state();
+    assertExportRequest(format, svgElement, true);
+    if (format !== 'csv' && unresolved) assertStaticPaintResolved(unresolved);
     if (format === 'gif' && playback) {
-      const theme = exportOptions?.theme ?? playback.layout.theme;
+      const theme = resolveExportTheme(exportOptions?.theme, playback.layout.theme);
       return exportPlaybackChartGIF(
         svgElement,
         playback,
@@ -97,45 +91,12 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
           })
         : renderChartSVG(currentLayout, document.createElement('div'), { animate });
     if (animate) cancelAnimations(svg);
-    // The resolved theme, defaulted into the export options, so class-based
-    // chrome fills (metrics, eyebrow dot, legend) survive serialization away from
-    // the page stylesheet. An explicit options.theme still wins.
-    const theme = 'theme' in currentLayout ? currentLayout.theme : undefined;
-    // Re-rendering preserves settled geometry, but the detached scene has no
-    // host cascade. Carry the live tokens across unless export overrides them.
-    prepareSettledExportTheme(
-      svgElement,
-      svg,
-      exportOptions?.theme ?? theme,
-      !!exportOptions?.theme,
-    );
-    const withTheme = <T extends { theme?: unknown }>(o: T | undefined): T =>
-      ({ theme, ...(o ?? {}) }) as T;
-
-    switch (format) {
-      case 'svg':
-        return exportSVG(svg);
-      case 'svg-with-fonts':
-        return exportSVGWithFonts(svg, withTheme(exportOptions as SVGExportOptions | undefined));
-      case 'png':
-        return exportPNG(svg, withTheme(exportOptions as ExportOptions | undefined));
-      case 'jpg':
-        return exportJPG(svg, withTheme(exportOptions as ExportOptions | undefined));
-      case 'webp':
-        return exportWEBP(svg, withTheme(exportOptions as ExportOptions | undefined));
-      case 'gif':
-        return exportEntranceGIF(
-          svg,
-          currentLayout.animation,
-          withTheme(exportOptions as GIFExportOptions | undefined),
-        );
-      case 'csv':
-        return exportCSV(
-          'data' in currentSpec && Array.isArray(currentSpec.data) ? currentSpec.data : [],
-        );
-      default:
-        throw new Error(`Unsupported export format: ${format}`);
+    if (format === 'csv') {
+      return exportCSV(
+        'data' in currentSpec && Array.isArray(currentSpec.data) ? currentSpec.data : [],
+      );
     }
+    return exportSettled(format, svgElement, svg, currentLayout, exportOptions);
   }
 
   return doExport;

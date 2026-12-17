@@ -23,6 +23,20 @@ describe('localized accessibility', () => {
     const rows = Array.from({ length: 1500 }, () => ({ value: 1 }));
     expect(generateAltText(spec, rows, 'de-DE')).toBe('Line chart (1500 data points)');
   });
+  it('keeps category counts ungrouped and the words English', () => {
+    const bars: ChartSpec = {
+      mark: 'bar',
+      data: [],
+      encoding: { x: { field: 'c', type: 'nominal' }, y: { field: 'v', type: 'quantitative' } },
+    };
+    const many = Array.from({ length: 1500 }, (_, i) => ({ c: `c${i}` }));
+    expect(generateAltText(bars, [{ c: 'A' }], 'de-DE')).toBe(
+      'Bar chart across 1 category (1 data point)',
+    );
+    expect(generateAltText(bars, many, 'de-DE')).toBe(
+      'Bar chart across 1500 categories (1500 data points)',
+    );
+  });
   it('formats numeric years as years with one granularity for the column', () => {
     expect(generateDataTable(spec, [{ date: 2020 }, { date: 2021 }], 'de-DE')).toEqual([
       ['date', 'value'],

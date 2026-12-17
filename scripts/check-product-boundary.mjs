@@ -1,16 +1,31 @@
 /** Keep the optional authoring product out of every published library package. */
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { STATIC_PNG_PEERS } from './static-png-peers.mjs';
 const forbidden =
   /(?:from|import\s*\()\s*['"](?:[^'"]*(?:apps\/studio|examples\/src)|motion(?:\/[^'"]*)?|d3-dsv|world-atlas|@opendata-ai\/studio)['"]/;
+const internalEntry =
+  /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"`]@opendata-ai\/openchart-(core|engine)\/internal['"`]/g;
+
+function checkRendererImports(file, source) {
+  const [owner, directory] = relative('packages', file).split(sep);
+  if (directory !== 'src') return;
+  for (const [, provider] of source.matchAll(internalEntry)) {
+    if (owner === 'vanilla' || (owner === 'engine' && provider === 'core')) continue;
+    throw new Error(`Internal renderer import in ${file.split(sep).join('/')}`);
+  }
+}
+
 async function walk(path) {
   for (const entry of await readdir(path, { withFileTypes: true })) {
     if (['node_modules', 'dist', '__tests__'].includes(entry.name)) continue;
     const file = join(path, entry.name);
     if (entry.isDirectory()) await walk(file);
-    else if (/\.(?:tsx?|json)$/.test(file) && forbidden.test(await readFile(file, 'utf8')))
-      throw new Error(`Product dependency in library: ${file}`);
+    else if (/\.(?:[cm]?[jt]sx?|svelte|vue|json)$/.test(file)) {
+      const source = await readFile(file, 'utf8');
+      if (forbidden.test(source)) throw new Error(`Product dependency in library: ${file}`);
+      checkRendererImports(file, source);
+    }
   }
 }
 await walk('packages');

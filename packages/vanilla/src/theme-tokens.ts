@@ -1,12 +1,13 @@
 /**
- * Project authored theme leaves to scoped CSS custom properties.
+ * Project resolved theme values to the CSS properties read by each renderer.
  *
- * Unauthored values remain in tokens.css / dark.css, leaving host CSS in
- * control. Derived neutral values follow authored text/background changes.
+ * Live scopes never write publisher variables. Standalone maps preserve their
+ * self-contained declarations without copying the page cascade.
  */
 
 import type { ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
 import { adaptForLightLineStroke, cssTokenDefault } from '@opendata-ai/openchart-core';
+import { chromeTracking, hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 
 /**
  * The opaque surface a theme paints on. A transparent theme background has no
@@ -24,125 +25,97 @@ const stamped = new WeakMap<
   Map<string, { previous: string; priority: string; value: string }>
 >();
 
-/** Read the host cascade without an earlier authored token, then restore it synchronously. */
-export function readWithoutThemeStamp<T>(el: StyledElement, name: string, read: () => T): T {
-  const entry = stamped.get(el)?.get(name);
-  const value = el.style.getPropertyValue(name);
-  if (!entry || value !== entry.value) return read();
-  const priority = el.style.getPropertyPriority(name);
-  try {
-    if (entry.previous) el.style.setProperty(name, entry.previous, entry.priority);
-    else el.style.removeProperty(name);
-    return read();
-  } finally {
-    el.style.setProperty(name, value, priority);
-  }
-}
-
-/** Stamp only authored theme leaves. Defaults stay in CSS so host rules can override them. */
+/** Write a complete private scope on publishers and authored leaves in static output. */
 export function stampThemeProperties(
   el: StyledElement,
   theme: ResolvedTheme,
-  kind?: 'table',
+  kind?: 'table' | 'chart' | 'static',
 ): void {
   el.classList.toggle('oc-dark', theme.isDark);
-  const accent = theme.colors.categorical[0] ?? cssTokenDefault('--oc-accent', 'light');
-  const bg = resolvedSurface(theme);
-
-  const n = theme.colors.neutral;
-
-  const props: [string, string][] = [
-    ['--oc-font-family', theme.fonts.family],
-    ['--oc-font-mono', theme.fonts.mono],
-    ['--oc-title-size', `${theme.chrome.title.fontSize}px`],
-    ['--oc-title-weight', `${theme.chrome.title.fontWeight}`],
-    ['--oc-subtitle-size', `${theme.chrome.subtitle.fontSize}px`],
-    ['--oc-subtitle-weight', `${theme.chrome.subtitle.fontWeight}`],
-    ['--oc-source-size', `${theme.chrome.source.fontSize}px`],
-    ['--oc-source-weight', `${theme.chrome.source.fontWeight}`],
-    ['--oc-body-size', `${theme.fonts.sizes.body}px`],
-    ['--oc-endpoint-label-size', `${theme.fonts.sizes.endpointLabel}px`],
-    ['--oc-endpoint-value-size', `${theme.fonts.sizes.endpointValue}px`],
-    ['--oc-endpoint-entry-gap', `${theme.spacing.endpointEntryGap}px`],
-    ['--oc-endpoint-value-gap', `${theme.spacing.endpointValueGap}px`],
-    ['--oc-endpoint-column-gap', `${theme.spacing.endpointColumnGap}px`],
-    ['--oc-eyebrow-size', `${theme.chrome.eyebrow.fontSize}px`],
-    ['--oc-eyebrow-weight', `${theme.chrome.eyebrow.fontWeight}`],
-    ['--oc-bg', bg],
-    ['--oc-text', theme.colors.text],
-    ['--oc-text-muted', theme.colors.axis],
-    // Secondary grays are derived from the theme's own text/background pair
-    // (ResolvedTheme.colors.neutral), so a warm or cool theme gets warm or
-    // cool grays instead of zinc. One direction only: theme -> CSS.
-    ['--oc-text-secondary', n.secondary],
-    ['--oc-text-faint', n.faint],
-    ['--oc-border', n.border],
-    ['--oc-gray-100', n[100]],
-    ['--oc-gray-200', n[200]],
-    ['--oc-gray-300', n[300]],
-    ['--oc-gray-400', n[400]],
-    ['--oc-gray-600', n[600]],
-    ['--oc-gray-800', n[800]],
-    ['--oc-gridline', theme.colors.gridline],
-    // --oc-axis is the hairline the axis line is drawn with, not the ink its
-    // tick labels take (that is --oc-text-muted, above).
-    ['--oc-axis', theme.colors.hairline],
-    ['--oc-border-radius', `${theme.borderRadius}px`],
-    ['--oc-accent', accent],
-    ['--oc-accent-strong', adaptForLightLineStroke(accent)],
-    ['--oc-positive', theme.colors.positive],
-    ['--oc-negative', theme.colors.negative],
-    ['--oc-space-2', `${theme.spacing.chromeGap * 2}px`],
-    ['--oc-space-4', `${theme.spacing.padding}px`],
-  ];
-
+  const { fonts, spacing, chrome, colors } = theme;
+  const n = colors.neutral;
   const authored = theme._authored;
-  const colors = authored?.colors && !Array.isArray(authored.colors) ? authored.colors : {};
-  const neutralAuthored = colors.text !== undefined || colors.background !== undefined;
+  const overrides = authored?.colors;
+  const paletteAuthored = Array.isArray(overrides) || overrides?.categorical !== undefined;
   const colorAuthored = (key: keyof Exclude<ThemeConfig['colors'], string[] | undefined>) =>
-    colors[key] !== undefined;
-  const chromeAuthored = (
-    element: 'title' | 'subtitle' | 'source' | 'eyebrow',
-    field: 'fontSize' | 'fontWeight',
-  ) => {
-    if (authored?.chrome?.[element]?.[field] !== undefined) return true;
-    if (field === 'fontWeight' || element === 'eyebrow') return false;
-    return authored?.fonts?.sizes?.[element === 'source' ? 'small' : element] !== undefined;
-  };
-  const paletteAuthored = Array.isArray(authored?.colors) || colors.categorical !== undefined;
-  const enabled: Record<string, boolean> = {
-    '--oc-font-family': authored?.fonts?.family !== undefined,
-    '--oc-font-mono': authored?.fonts?.mono !== undefined,
-    '--oc-title-size': chromeAuthored('title', 'fontSize'),
-    '--oc-title-weight': chromeAuthored('title', 'fontWeight'),
-    '--oc-subtitle-size': chromeAuthored('subtitle', 'fontSize'),
-    '--oc-subtitle-weight': chromeAuthored('subtitle', 'fontWeight'),
-    '--oc-source-size': chromeAuthored('source', 'fontSize'),
-    '--oc-source-weight': chromeAuthored('source', 'fontWeight'),
-    '--oc-body-size': authored?.fonts?.sizes?.body !== undefined,
-    '--oc-endpoint-label-size': authored?.fonts?.sizes?.endpointLabel !== undefined,
-    '--oc-endpoint-value-size': authored?.fonts?.sizes?.endpointValue !== undefined,
-    '--oc-endpoint-entry-gap': authored?.spacing?.endpointEntryGap !== undefined,
-    '--oc-endpoint-value-gap': authored?.spacing?.endpointValueGap !== undefined,
-    '--oc-endpoint-column-gap': authored?.spacing?.endpointColumnGap !== undefined,
-    '--oc-eyebrow-size': chromeAuthored('eyebrow', 'fontSize'),
-    '--oc-eyebrow-weight': chromeAuthored('eyebrow', 'fontWeight'),
-    '--oc-bg': colorAuthored('background'),
-    '--oc-text': colorAuthored('text'),
-    '--oc-text-muted': colorAuthored('axis') || (kind === 'table' && neutralAuthored),
-    '--oc-text-secondary': neutralAuthored,
-    '--oc-text-faint': neutralAuthored,
-    '--oc-border': neutralAuthored || (kind === 'table' && colorAuthored('gridline')),
-    '--oc-gridline': colorAuthored('gridline'),
-    '--oc-axis': colorAuthored('hairline'),
-    '--oc-border-radius': authored?.borderRadius !== undefined,
-    '--oc-accent': paletteAuthored,
-    '--oc-accent-strong': paletteAuthored,
-    '--oc-positive': colorAuthored('positive'),
-    '--oc-negative': colorAuthored('negative'),
-    '--oc-space-2': authored?.spacing?.chromeGap !== undefined,
-    '--oc-space-4': authored?.spacing?.padding !== undefined,
-  };
+    !Array.isArray(overrides) && overrides?.[key] !== undefined;
+  const neutralAuthored = colorAuthored('text') || colorAuthored('background');
+  const next = new Map<string, string>();
+
+  // Live renderers read private properties. Standalone maps serialize only
+  // authored properties, in the same order as their live counterparts.
+  function token(name: `--oc-${string}`, value: string, includeInStatic: boolean) {
+    if (kind !== 'static') next.set(`--_oc-${name.slice(5)}`, value);
+    else if (includeInStatic) next.set(name, value);
+  }
+
+  function heading(role: 'title' | 'subtitle' | 'source' | 'eyebrow') {
+    const custom = authored?.chrome?.[role];
+    const fontSize =
+      role === 'eyebrow' ? undefined : authored?.fonts?.sizes?.[role === 'source' ? 'small' : role];
+    token(
+      `--oc-${role}-size`,
+      `${chrome[role].fontSize}px`,
+      custom?.fontSize !== undefined || fontSize !== undefined,
+    );
+    token(`--oc-${role}-weight`, String(chrome[role].fontWeight), custom?.fontWeight !== undefined);
+  }
+
+  token('--oc-font-family', fonts.family, authored?.fonts?.family !== undefined);
+  token('--oc-font-mono', fonts.mono, authored?.fonts?.mono !== undefined);
+  heading('title');
+  heading('subtitle');
+  heading('source');
+  token('--oc-body-size', `${fonts.sizes.body}px`, authored?.fonts?.sizes?.body !== undefined);
+  token(
+    '--oc-endpoint-label-size',
+    `${fonts.sizes.endpointLabel}px`,
+    authored?.fonts?.sizes?.endpointLabel !== undefined,
+  );
+  token(
+    '--oc-endpoint-value-size',
+    `${fonts.sizes.endpointValue}px`,
+    authored?.fonts?.sizes?.endpointValue !== undefined,
+  );
+  token(
+    '--oc-endpoint-entry-gap',
+    `${spacing.endpointEntryGap}px`,
+    authored?.spacing?.endpointEntryGap !== undefined,
+  );
+  token(
+    '--oc-endpoint-value-gap',
+    `${spacing.endpointValueGap}px`,
+    authored?.spacing?.endpointValueGap !== undefined,
+  );
+  token(
+    '--oc-endpoint-column-gap',
+    `${spacing.endpointColumnGap}px`,
+    authored?.spacing?.endpointColumnGap !== undefined,
+  );
+  heading('eyebrow');
+  token('--oc-bg', resolvedSurface(theme), colorAuthored('background'));
+  token('--oc-text', colors.text, colorAuthored('text'));
+  token('--oc-text-muted', colors.axis, colorAuthored('axis'));
+  token('--oc-text-secondary', n.secondary, neutralAuthored);
+  token('--oc-text-faint', n.faint, neutralAuthored);
+  token('--oc-border', n.border, neutralAuthored);
+  for (const level of [100, 200, 300, 400, 600, 800] as const) {
+    token(`--oc-gray-${level}`, n[level], neutralAuthored);
+  }
+  token('--oc-gridline', colors.gridline, colorAuthored('gridline'));
+  token('--oc-axis', colors.hairline, colorAuthored('hairline'));
+  token('--oc-border-radius', `${theme.borderRadius}px`, authored?.borderRadius !== undefined);
+
+  // Only standalone maps derive the UI accent from the first data color.
+  if (kind === 'static' && paletteAuthored) {
+    const accent = colors.categorical[0] ?? cssTokenDefault('--oc-accent', 'light');
+    next.set('--oc-accent', accent);
+    next.set('--oc-accent-strong', adaptForLightLineStroke(accent));
+  }
+  token('--oc-positive', colors.positive, colorAuthored('positive'));
+  token('--oc-negative', colors.negative, colorAuthored('negative'));
+  token('--oc-space-2', `${spacing.chromeGap * 2}px`, authored?.spacing?.chromeGap !== undefined);
+  token('--oc-space-4', `${spacing.padding}px`, authored?.spacing?.padding !== undefined);
   for (const key of [
     'annotationLabel',
     'annotationMuted',
@@ -151,51 +124,62 @@ export function stampThemeProperties(
     'annotationRangeFill',
     'annotationMarkerFill',
     'annotationPlate',
-  ] as const) {
-    const name = `--oc-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
-    props.push([name, theme.colors[key]]);
-    enabled[name] =
-      colorAuthored(key) ||
-      ((key === 'annotationMarkerFill' || key === 'annotationPlate') && neutralAuthored);
-  }
-  for (const key of [
     'gridlineZero',
     'mapNoDataFill',
     'mapNoDataHatch',
     'mapInteriorBorder',
     'mapOutlineBorder',
   ] as const) {
-    const name = `--oc-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
-    if (theme.colors[key] !== undefined) props.push([name, theme.colors[key]]);
-    enabled[name] = colorAuthored(key);
+    const value = colors[key];
+    if (value === undefined) continue;
+    const name = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+    const derived = key === 'annotationMarkerFill' || key === 'annotationPlate';
+    token(`--oc-${name}`, value, colorAuthored(key) || (derived && neutralAuthored));
   }
-  for (const level of [100, 200, 300, 400, 600, 800])
-    enabled[`--oc-gray-${level}`] = neutralAuthored;
-  if (kind === 'table') {
-    if (!colorAuthored('axis')) props.find(([name]) => name === '--oc-text-muted')![1] = n[600];
-    if (colorAuthored('gridline'))
-      props.find(([name]) => name === '--oc-border')![1] = theme.colors.gridline;
+  if (kind !== 'static') {
+    next.set('--_oc-title-tracking', chromeTracking('title', chrome.title.letterSpacing));
+    next.set('--_oc-eyebrow-tracking', chromeTracking('eyebrow', chrome.eyebrow.letterSpacing));
+    next.set('--_oc-gridline-zero', colors.gridlineZero ?? colors.gridline);
+    next.set('--_oc-legend-text', n.secondary);
+    next.set('--_oc-tooltip-text', colors.text);
+  }
+  if (kind === 'table' && hasExplicitColor(theme, 'gridline')) {
+    next.set('--_oc-border', theme.colors.gridline);
+    next.set('--_oc-table-control-border', theme.colors.gridline);
   }
   const previous = stamped.get(el) ?? new Map();
   for (const [name, entry] of previous) {
-    if (!enabled[name]) {
-      // Do not erase a host change made since our last stamp.
-      if (el.style.getPropertyValue(name) === entry.value) {
-        if (entry.previous) el.style.setProperty(name, entry.previous, entry.priority);
-        else el.style.removeProperty(name);
-      }
+    if (!next.has(name)) {
+      restoreProperty(el, name, entry);
       previous.delete(name);
     }
   }
-  for (const [name, value] of props) {
-    if (!enabled[name]) continue;
+  for (const [name, value] of next) {
     const old = previous.get(name);
     previous.set(name, {
       previous: old?.previous ?? el.style.getPropertyValue(name),
       priority: old?.priority ?? el.style.getPropertyPriority(name),
       value,
     });
-    el.style.setProperty(name, value);
+    if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
   }
   stamped.set(el, previous);
+}
+
+/** Remove only properties owned by this mount and leave later host changes intact. */
+export function clearThemeProperties(el: StyledElement): void {
+  for (const [name, entry] of stamped.get(el) ?? []) {
+    restoreProperty(el, name, entry);
+  }
+  stamped.delete(el);
+}
+
+function restoreProperty(
+  el: StyledElement,
+  name: string,
+  entry: { previous: string; priority: string; value: string },
+): void {
+  if (el.style.getPropertyValue(name) !== entry.value) return;
+  if (entry.previous) el.style.setProperty(name, entry.previous, entry.priority);
+  else el.style.removeProperty(name);
 }

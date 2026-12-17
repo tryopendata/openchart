@@ -24,7 +24,8 @@ function frameAt(model: RaceModel, t: number, colors: string[], labels: string[]
 }
 
 /**
- * Return a standalone frame with the prepared spec-theme colors and full labels.
+ * Return a standalone frame with the colors of the theme the model was prepared with, and full
+ * labels.
  * Finite times outside the race clamp to its endpoints.
  * @throws {RangeError} The frame time is not finite.
  */

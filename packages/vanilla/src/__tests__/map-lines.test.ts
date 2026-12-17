@@ -1,5 +1,6 @@
 import type { GeoMapLineMark, GeoMapSpec } from '@opendata-ai/openchart-core';
-import { compileGeoMap, flowShapeFromPath } from '@opendata-ai/openchart-engine';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import usStates from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
 import { renderMapGraphic, renderMapSVG } from '../map-renderer';

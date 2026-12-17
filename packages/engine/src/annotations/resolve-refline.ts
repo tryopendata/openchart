@@ -10,6 +10,7 @@ import type {
   ResolvedAnnotation,
   ResolvedLabel,
   ThemeColors,
+  ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import type { ResolvedScales } from '../layout/scales';
 import { DARK_REFLINE_STROKE, DEFAULT_REFLINE_DASH, LIGHT_REFLINE_STROKE } from './constants';
@@ -26,6 +27,7 @@ export function resolveRefLineAnnotation(
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   fontFamily?: string,
   colors?: ThemeColors,
+  authored?: ThemeConfig['colors'],
 ): ResolvedAnnotation | null {
   let start: Point;
   let end: Point;
@@ -147,10 +149,14 @@ export function resolveRefLineAnnotation(
 
     const defaultStroke =
       colors?.annotationRule ?? (isDark ? DARK_REFLINE_STROKE : LIGHT_REFLINE_STROKE);
+    // Older themes set a single rule color for both the line and the name.
+    // Use distinct label ink for defaults or when the theme supplies both.
+    const useRule =
+      authored && !Array.isArray(authored) && authored.annotationRule && !authored.annotationLabel;
     const style = makeAnnotationLabelStyle(
       annotation.fontSize ?? 11,
       annotation.fontWeight ?? 400,
-      annotation.stroke ?? defaultStroke,
+      annotation.stroke ?? (useRule ? defaultStroke : (colors?.annotationLabel ?? defaultStroke)),
       isDark,
       fontFamily,
     );

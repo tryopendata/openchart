@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { ThemeConfig } from '../../types/spec';
+import { adaptTheme } from '../dark-mode';
 import { DEFAULT_THEME } from '../defaults';
+import { mergeThemeConfig } from '../merge';
 import { resolveTheme } from '../resolve';
 
 describe('resolveTheme', () => {
@@ -46,7 +49,7 @@ describe('resolveTheme', () => {
     const resolved = resolveTheme({ chrome: { subtitle: { color: '#d0d6e0' } } });
     expect(resolved.chrome.subtitle.color).toBe('#d0d6e0');
     // Non-color chrome fields come from the typography scale, untouched.
-    expect(resolved.chrome.subtitle.fontSize).toBe(14);
+    expect(resolved.chrome.subtitle.fontSize).toBe(15);
     expect(resolved.chrome.subtitle.fontWeight).toBe(400);
     // Other chrome elements keep their defaults.
     expect(resolved.chrome.title.color).toBe('#09090b');
@@ -299,5 +302,121 @@ describe('categoricalFill', () => {
     const theme = resolveTheme();
     expect(theme.colors.categoricalFill).not.toEqual(theme.colors.categorical);
     expect(theme.colors.categoricalFill).toHaveLength(6);
+  });
+});
+
+describe('malformed direct overrides', () => {
+  // Each malformed leaf sits beside a valid sibling; the result must be the
+  // theme the sibling alone resolves to, in light and dark, provenance included.
+  const cases: [string, unknown, ThemeConfig][] = [
+    [
+      'a null eyebrow',
+      { chrome: { eyebrow: null, title: { fontSize: 30 } } },
+      { chrome: { title: { fontSize: 30 } } },
+    ],
+    [
+      'a null title',
+      { chrome: { title: null, subtitle: { color: '#333333' } } },
+      { chrome: { subtitle: { color: '#333333' } } },
+    ],
+    [
+      'a null title color',
+      { chrome: { title: { color: null, fontWeight: 800 } } },
+      { chrome: { title: { fontWeight: 800 } } },
+    ],
+    [
+      'a numeric title color',
+      { chrome: { title: { color: 3, fontWeight: 800 } } },
+      { chrome: { title: { fontWeight: 800 } } },
+    ],
+    [
+      'a pair with a non-string half',
+      { colors: { text: { light: 3, dark: '#ffffff' }, accent: '#cc0000' } },
+      { colors: { accent: '#cc0000' } },
+    ],
+    ['a null rule color', { rule: { color: null, width: 60 } }, { rule: { width: 60 } }],
+    ['a bare string rule', { rule: 'x', borderRadius: 2 }, { borderRadius: 2 }],
+    [
+      'a string palette',
+      { colors: { categorical: 'red', text: '#222222' } },
+      { colors: { text: '#222222' } },
+    ],
+    [
+      'a palette with a null color',
+      { colors: { categorical: [null, '#ff0000'], text: '#222222' } },
+      { colors: { text: '#222222' } },
+    ],
+    [
+      'a palette with a hole',
+      // biome-ignore lint/suspicious/noSparseArray: the hole is the malformed input.
+      { colors: { categorical: [, '#ff0000'], text: '#222222' } },
+      { colors: { text: '#222222' } },
+    ],
+    [
+      'an empty palette',
+      { colors: { categorical: [], text: '#222222' } },
+      { colors: { text: '#222222' } },
+    ],
+    [
+      'a fill palette with a null color beside strokes',
+      { colors: { categorical: ['#111111', '#222222'], categoricalFill: [null] } },
+      { colors: { categorical: ['#111111', '#222222'] } },
+    ],
+    [
+      'a shorthand palette with a null color',
+      { colors: [null], borderRadius: 2 },
+      { borderRadius: 2 },
+    ],
+  ];
+
+  it.each(cases)('ignores %s and keeps its siblings', (_label, malformed, sibling) => {
+    const theme = resolveTheme(malformed as ThemeConfig);
+    expect(theme).toEqual(resolveTheme(sibling));
+    expect(adaptTheme(theme)).toEqual(adaptTheme(resolveTheme(sibling)));
+  });
+
+  it('ignores a malformed leaf when adapting a theme copied from its values', () => {
+    const copy = (authored: unknown) => ({
+      ...resolveTheme({ chrome: { title: { fontSize: 30 } } }),
+      _authored: authored as ThemeConfig,
+    });
+    expect(adaptTheme(copy({ chrome: { eyebrow: null, title: { fontSize: 30 } } }))).toEqual(
+      adaptTheme(copy({ chrome: { title: { fontSize: 30 } } })),
+    );
+  });
+
+  it('lets a lower source show through a malformed option leaf', () => {
+    const spec: ThemeConfig = {
+      chrome: { title: { color: '#123456' } },
+      colors: { categorical: ['#111111', '#222222'] },
+    };
+    const option = {
+      chrome: { title: null, subtitle: { fontSize: 18 } },
+      colors: { categorical: [null] },
+    } as unknown as ThemeConfig;
+    expect(mergeThemeConfig(spec, option)).toEqual({
+      chrome: { title: { color: '#123456' }, subtitle: { fontSize: 18 } },
+      colors: { categorical: ['#111111', '#222222'] },
+    });
+  });
+
+  it('keeps a well-formed theme as its provenance and never modifies malformed input', () => {
+    const wellFormed: ThemeConfig = {
+      colors: { text: { light: '#111111', dark: '#eeeeee' }, categorical: ['#111111'] },
+      chrome: { title: { color: '#123456' } },
+      rule: null,
+    };
+    expect(resolveTheme(wellFormed)._authored).toBe(wellFormed);
+    const malformed = { chrome: { eyebrow: null, title: { color: null } } };
+    const before = structuredClone(malformed);
+    resolveTheme(malformed as unknown as ThemeConfig);
+    expect(malformed).toEqual(before);
+  });
+
+  it('still rejects a bare chrome string beside a malformed element', () => {
+    const theme = { chrome: { title: 'red', subtitle: null } } as unknown as ThemeConfig;
+    expect(() => resolveTheme(theme)).toThrow(
+      'theme.chrome string colors were removed in v9; use { color }.',
+    );
   });
 });

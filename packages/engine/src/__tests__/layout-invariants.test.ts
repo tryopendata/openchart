@@ -1,3 +1,5 @@
+import type { CategoricalLegendLayout } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import { checkLayoutInvariants } from './helpers/invariants';
@@ -310,8 +312,7 @@ describe('layout invariants', () => {
       );
     });
 
-    // Legend entry positions overflow bounds at narrow width with long labels
-    it.fails('pie with long labels, top legend at 320px', () => {
+    it('pie with long labels, top legend at 320px', () => {
       compileAndCheck(
         {
           mark: 'arc',
@@ -324,6 +325,114 @@ describe('layout invariants', () => {
           chrome: TITLE_ONLY,
         },
         320,
+      );
+    });
+
+    // An axisless legend starts at the 2 * hPad plot margin, so its row budget
+    // has to leave that inset or the legend runs past the right edge.
+    describe.each(['arc', 'waffle'])('%s legend rows inside the frame', (mark) => {
+      it.each(
+        ['top', 'bottom'].flatMap((position) =>
+          [320, 330, 360, 680].flatMap((width) =>
+            [12, 14].map((size) => ({ position, width, size })),
+          ),
+        ),
+      )('$position legend at $width px with $size px labels', ({ position, width, size }) => {
+        const spec = {
+          mark,
+          data: makePieData(LONG_LABELS),
+          encoding: {
+            theta: { field: 'value', type: 'quantitative' },
+            color: { field: 'category', type: 'nominal' },
+          },
+          legend: { position, show: true },
+          chrome: TITLE_ONLY,
+          theme: { fonts: { sizes: { axisTick: size, small: size } } },
+        };
+        compileAndCheck(spec, width);
+        const legend = compileChart(spec, { width, height: HEIGHT })
+          .legend as CategoricalLegendLayout;
+        const { fontSize, fontWeight } = legend.labelStyle;
+        expect(legend.entryPositions).toHaveLength(legend.entries.length);
+        const labelEnds = legend.entries.map(
+          (entry, i) =>
+            legend.entryPositions![i].labelX + estimateTextWidth(entry.label, fontSize, fontWeight),
+        );
+        // Every drawn label ends inside the SVG, and the legend shows the
+        // first category plus either the rest or a "+N more" chip for them.
+        expect(Math.max(...labelEnds)).toBeLessThanOrEqual(width);
+        const labels = legend.entries.map((entry) => entry.label);
+        const kept = labels.filter((label) => LONG_LABELS.includes(label));
+        expect(kept.length).toBeGreaterThan(0);
+        expect(kept).toEqual(LONG_LABELS.slice(0, kept.length));
+        expect(labels.slice(kept.length)).toEqual(
+          kept.length < LONG_LABELS.length ? [`+${LONG_LABELS.length - kept.length} more`] : [],
+        );
+      });
+    });
+
+    it('keeps the fifth name when only the trailing gap would overflow', () => {
+      // Rounded Inter widths at 14px. From x=34 the first three names end
+      // at x=673, but reserving a gap after the third would take us to 689.
+      const widths = [165, 210, 178, 192, 183];
+      const layout = compileChart(
+        {
+          mark: 'arc',
+          data: makePieData(LONG_LABELS),
+          encoding: {
+            theta: { field: 'value', type: 'quantitative' },
+            color: { field: 'category', type: 'nominal' },
+          },
+          legend: { position: 'top', show: true },
+          theme: { fonts: { sizes: { axisTick: 14, small: 14 } } },
+        },
+        {
+          width: 680,
+          height: HEIGHT,
+          measureText: (text, size) => ({
+            width: widths[LONG_LABELS.indexOf(text)] ?? estimateTextWidth(text, size),
+            height: size,
+          }),
+        },
+      );
+      const legend = layout.legend as CategoricalLegendLayout;
+      expect(legend.entries.map((entry) => entry.label)).toEqual(LONG_LABELS);
+      expect(legend.entryPositions?.map((p) => p.row)).toEqual([0, 0, 0, 1, 1]);
+      expect(checkLayoutInvariants(layout, { svgWidth: 680, svgHeight: HEIGHT })).toEqual([]);
+    });
+
+    it('moves an axisless legend by its explicit offset without changing its rows', () => {
+      const spec = {
+        mark: 'arc',
+        data: makePieData(LONG_LABELS),
+        encoding: {
+          theta: { field: 'value', type: 'quantitative' },
+          color: { field: 'category', type: 'nominal' },
+        },
+        chrome: TITLE_ONLY,
+      };
+      const placed = compileChart(
+        { ...spec, legend: { position: 'top', show: true } },
+        { width: 360, height: HEIGHT },
+      ).legend as CategoricalLegendLayout;
+      const nudged = compileChart(
+        { ...spec, legend: { position: 'top', show: true, offset: { dx: -6, dy: 4 } } },
+        { width: 360, height: HEIGHT },
+      ).legend as CategoricalLegendLayout;
+      expect(nudged.entries).toEqual(placed.entries);
+      expect(nudged.bounds).toEqual({
+        ...placed.bounds,
+        x: placed.bounds.x - 6,
+        y: placed.bounds.y + 4,
+      });
+      expect(nudged.entryPositions).toEqual(
+        placed.entryPositions?.map((p) => ({
+          ...p,
+          x: p.x - 6,
+          labelX: p.labelX - 6,
+          y: p.y + 4,
+          labelY: p.labelY + 4,
+        })),
       );
     });
 

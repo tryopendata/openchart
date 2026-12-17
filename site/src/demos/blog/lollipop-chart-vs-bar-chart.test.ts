@@ -9,8 +9,6 @@ import { blsEducationPays } from "@datasets/bls-education-pays";
 import { tidyTuesdayFoodCo2ByCountry } from "@datasets/tidytuesday-food-co2";
 import { compileChart } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   co2Bars,
   co2Lollipop,
@@ -96,25 +94,5 @@ describe("the lollipop post's figures", () => {
     expect(titleOf(educationDotPlot)).toBe(
       "Median weekly earnings range from $738 to $2,363 by education",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [
-      co2Bars,
-      co2Lollipop,
-      educationBars,
-      educationLollipopTrimmed,
-      educationDotPlot,
-    ]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

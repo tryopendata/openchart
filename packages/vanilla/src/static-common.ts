@@ -12,6 +12,7 @@ import type {
   SortState,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
+import { checkHostDefaults, checkThemeOverrides } from '@opendata-ai/openchart-core/internal';
 import { createIdScope, createRenderContext, type RenderContext } from './render-context';
 import { applyRoleStyle, type ElementFactory, SVG_NS, XLINK_NS } from './renderers/svg-dom';
 import { StaticElement } from './static-dom';
@@ -24,6 +25,12 @@ export interface StaticRenderOptions {
   /** Ignored for tables, whose height follows their rows. */
   height?: number;
   theme?: ThemeConfig;
+  /** Concrete publisher defaults for the selected mode. */
+  hostTheme?: CompileOptions['hostTheme'];
+  /** Receive structured warnings with a viewport and a field path. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
+  /** Receives warning messages when a structured listener is absent. */
+  onWarn?: CompileOptions['onWarn'];
   /** `auto` resolves to light without a browser. */
   darkMode?: DarkMode;
   renderer?: 'auto' | 'svg' | 'canvas';
@@ -59,6 +66,9 @@ export function readStaticPrecision(options: StaticRenderOptions): number | null
   return precision;
 }
 
+/** The sequence API preserves the original serialization cause in its report. */
+export class StaticIdError extends Error {}
+
 /** A non-interactive render context with the call's id scope and precision. */
 export function staticRenderContext(
   spec: unknown,
@@ -66,9 +76,18 @@ export function staticRenderContext(
   factory: ElementFactory,
   precision: number | null,
 ): RenderContext {
+  // Wait until the renderer asks for an ID. Hashing before compilation would
+  // report a serialization failure instead of the path to a cyclic option.
+  let ids: RenderContext['ids'] | undefined;
+  const scope = () => (ids ??= createIdScope(options.idPrefix ?? defaultIdPrefix(spec, options)));
   return createRenderContext({
     factory,
-    ids: createIdScope(options.idPrefix ?? defaultIdPrefix(spec, options)),
+    ids: {
+      get prefix() {
+        return scope().prefix;
+      },
+      next: (kind) => scope().next(kind),
+    },
     interactive: false,
     precision,
   });
@@ -80,7 +99,28 @@ export function staticRenderContext(
  * calls byte-identical while separating different figures.
  */
 function defaultIdPrefix(spec: unknown, options: StaticRenderOptions): string {
-  const input = JSON.stringify([spec, { ...options, measureText: undefined }]);
+  let input: string;
+  try {
+    // The compiler already reported invalid overrides. Never let a discarded
+    // leaf (for example a cyclic value) fail standalone ID generation.
+    input = JSON.stringify([
+      spec,
+      {
+        ...options,
+        measureText: undefined,
+        onDiagnostic: undefined,
+        onWarn: undefined,
+        theme: checkThemeOverrides(options.theme, '/options/theme').value,
+        hostTheme: checkHostDefaults(options.hostTheme, '/hostTheme').value,
+      },
+    ]);
+  } catch (cause) {
+    if (!(cause instanceof TypeError)) throw cause;
+    throw new StaticIdError(
+      'Cannot derive SVG IDs from these inputs. Supply a unique idPrefix or use JSON-serializable data.',
+      { cause },
+    );
+  }
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) hash = Math.imul(hash ^ input.charCodeAt(i), 0x01000193);
   return `ocs-${(hash >>> 0).toString(36)}`;

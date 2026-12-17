@@ -1,7 +1,12 @@
 /** Stage all destinations and check the renderer before installing any view. */
-import type { CompileOptions, SequenceResult } from '@opendata-ai/openchart-core';
+import type {
+  CompileOptions,
+  SequenceDiagnostic,
+  SequenceResult,
+} from '@opendata-ai/openchart-core';
 import { type PreparedSequence, prepareSequence } from '@opendata-ai/openchart-engine';
 
+import type { UnresolvedPaint } from '@opendata-ai/openchart-engine/internal';
 import { hasSequenceRenderer } from '../renderers/marks';
 
 /** Check the mark registry once, outside the render and seek paths. */
@@ -35,4 +40,24 @@ export function prepareSequenceScene(
       };
   }
   return result;
+}
+
+/** Only a sequence’s annotations add paint to the base chart’s scope. */
+export function companionIssues(issues: readonly UnresolvedPaint[]): UnresolvedPaint[] {
+  return issues
+    .filter(({ path }) => path.startsWith('/annotations/'))
+    .map(({ path, expression }) => ({ path: `/sequence${path}`, expression }));
+}
+
+export function paintDiagnostics(
+  issues: readonly UnresolvedPaint[],
+  stepId: string,
+): SequenceDiagnostic[] {
+  return issues.map(({ path }) => ({
+    code: 'export-failed',
+    path,
+    stepId,
+    message: 'This color needs publisher CSS that is unavailable in a standalone SVG.',
+    suggestion: 'Use a concrete color, a registered theme role or a CSS variable with a fallback.',
+  }));
 }

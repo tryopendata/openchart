@@ -1,5 +1,5 @@
 import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
-import { createRenderContext, type RenderContext } from './render-context';
+import { createRenderContext, type EntranceMotion, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
  * TileMap SVG renderer: converts a TileMapLayout into SVG DOM elements.
@@ -338,22 +338,37 @@ export function renderTileMapSVG(
   layout: TileMapLayout,
   opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
+  return drawTileMapSVG(layout, {
+    context: opts?.context,
+    motion: opts?.animate ? { stampAnimationVars } : undefined,
+  });
+}
+
+/**
+ * Draw a tile map, playing the entrance only when the caller supplies `motion`.
+ * Static renders call this directly, so they never reach the entrance timing.
+ */
+export function drawTileMapSVG(
+  layout: TileMapLayout,
+  opts?: { motion?: Pick<EntranceMotion, 'stampAnimationVars'>; context?: RenderContext },
+): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, tiles, a11y, animation } = layout;
-  const animate = opts?.animate && !!animation?.enter;
+  const motion = opts?.motion;
+  const animate = !!motion && !!animation?.enter;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
   const classes = animate ? 'oc-tilemap oc-animate' : 'oc-tilemap';
   svg.setAttribute('class', classes);
-  stampThemeProperties(svg, layout.theme);
+  stampThemeProperties(svg, layout.theme, ctx.interactive ? undefined : 'static');
 
-  if (animate && animation?.enter) {
+  if (motion && animation?.enter) {
     // Target ~1s total: stagger window ~800ms + per-tile pop ~200ms
     const stagger = Math.max(5, Math.round(800 / Math.max(tiles.length, 1)));
-    stampAnimationVars(svg, {
+    motion.stampAnimationVars(svg, {
       duration: animation.enter.duration,
       spring: animation.enter.spring,
       stagger,

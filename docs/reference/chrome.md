@@ -31,9 +31,9 @@ Each field accepts either a plain string or a `ChromeText` object for style over
 
 | Field      | Position                        | Default style                                                |
 | ---------- | ------------------------------- | ------------------------------------------------------------ |
-| `eyebrow`  | Above title                     | 11px, medium (500), uppercase, theme accent, leading accent dot |
-| `title`    | Top, above chart                | 26px, semibold (600), `#09090b`                                  |
-| `subtitle` | Below title                     | 14px, normal (400), `#71717a`                                |
+| `eyebrow`  | Above title                     | 11px, medium (500), uppercase, `#0e7490` (`#06b6d4` in dark mode), leading dot |
+| `title`    | Top, above chart                | 26px, bold (700), Schibsted Grotesk, `#09090b`               |
+| `subtitle` | Below title                     | 15px (14px on Sankey), normal (400), `#71717a`               |
 | `source`   | Below chart area                | 12px, normal (400), `#71717a`                                |
 | `byline`   | Below source                    | 12px, normal (400), `#71717a`                                |
 | `footer`   | Below byline                    | 12px, normal (400), `#71717a`                                |
@@ -158,12 +158,12 @@ For stacked bars, `label` is the series name; for simple bars it is the category
 
 ### LabelDensity
 
-| Value         | Behavior                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `'all'`       | Show every label. No collision detection. Can overlap.                                                                   |
-| `'auto'`      | Show labels with collision detection. Overlapping labels are hidden and only appear in tooltips.                         |
-| `'endpoints'` | Show only the first and last label per series. Good for line charts where the trend matters more than individual values. |
-| `'none'`      | Hide all labels. Rely on tooltips and the legend for value readout.                                                      |
+| Value | Behavior |
+| --- | --- |
+| `'all'` | Consider every label. Bars and columns still check for collisions and hide labels that cannot fit. |
+| `'auto'` | Let the chart place labels and hide overlaps. The values remain available in tooltips. |
+| `'endpoints'` | Consider the first and last marks for value labels. For names at the ends of lines and areas, use [endpoint labels](#endpoint-labels). |
+| `'none'` | Hide all value labels. |
 
 ---
 

@@ -12,7 +12,7 @@ order: 1
 See it: [Frameworks](../integration-guide.md) shows the same chart mounted from each package.
 
 ```bash
-npm install @opendata-ai/openchart-vanilla
+npm install @opendata-ai/openchart-vanilla@next
 ```
 
 Import the stylesheet once: `import "@opendata-ai/openchart-vanilla/styles.css"`.
@@ -45,8 +45,8 @@ Options for `createChart`. It extends `ChartEventHandlers`, so every handler in 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `theme` | `ThemeConfig` | `undefined` | Theme overrides, merged over the spec's `theme`. |
-| `darkMode` | `'auto' \| 'force' \| 'off'` | `'off'` | `'auto'` follows the system setting. See [DarkMode](./theme.md#darkmode). |
+| `theme` | `ThemeConfig` | `undefined` | Theme overrides, merged over the spec's `theme`. Both rank above the publisher's `--oc-*` CSS on the container. An invalid leaf falls back and is reported as `theme.invalid-override`. |
+| `darkMode` | `'auto' \| 'force' \| 'off'` | `'off'` | `'auto'` follows the system setting and restyles when it changes. See [DarkMode](./theme.md#darkmode). |
 | `interaction` | `'read' \| 'select' \| 'edit'` | inferred | What the reader can do with chart elements. Omitted, `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and anything else `'read'`. See [Interaction mode](./events.md#interaction-mode). |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `'auto'` | Backend for point marks. `'auto'` moves scatters above 1,000 points to canvas. Ignored, with a console warning, for other marks and for faceted, layered and sparkline charts. See [Canvas mark mode](./marks.md#canvas-mark-mode). |
 | `autoResize` | `boolean` | `true` | Re-render when the container resizes, through `ResizeObserver`. |
@@ -62,11 +62,12 @@ What `createChart` returns.
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `update` | `(spec, options?: { revision?, selectedElement? }) => void` | Recompile and re-render with a new spec. Data changes tween when animation is on. Omitting `selectedElement` keeps the current selection. |
+| `update` | `(spec, options?: UpdateOptions) => undefined \| false` | Recompile and re-render with a new spec. Data changes tween when animation is on. Omitting `selectedElement` keeps the current selection. `appearance: { theme, darkMode }` replaces both appearance options in the same render; omit it to keep them, or pass `{}` to clear them. A spec that fails validation throws and keeps the previous view; a sequence rejected through `onSequenceDiagnostic` returns `false`. |
 | `resize` | `() => void` | Recompile at the container's current size. `autoResize` usually calls it for you. |
 | `setTheme` | `(options: { theme?: ThemeConfig, darkMode?: DarkMode }) => void` | Restyle in place with a new theme and dark mode, keeping selection, focus, an open tooltip and a waiting entrance. Both fields replace the current values, so pass the current `darkMode` when only the theme changes. |
+| `refreshTheme` | `() => void` | Read the publisher's `--oc-*` CSS again and restyle in place, keeping the `theme` and `darkMode` options. Call it after a stylesheet change the chart can't observe, such as a stylesheet loaded or edited later. Attribute changes on the container and its ancestors, font loads and system color-scheme changes under `'auto'` are picked up without it. |
 | `replayEntrance` | `() => void` | Play the current chart's entrance again in any interaction mode, keeping selection and the armed placement tool. Does nothing without a resolved entrance, for playback specs or after destroy. Settles immediately under reduced motion. |
-| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'`, `'webp'` and `'gif'` a promise of a `Blob`. See [Export API](./export.md). |
+| `export` | `(format, options?) => string \| Promise<Blob> \| Promise<string>` | `'svg'` and `'csv'` return a string; `'svg-with-fonts'` a promise of a string; `'png'`, `'jpg'`, `'webp'` and `'gif'` a promise of a `Blob`. Throws `ExportRequestError` for an unknown format, before the first render or after `destroy`, or for paint only the page could resolve. See [Export API](./export.md#export-errors). |
 | `destroy` | `() => void` | Remove the chart's DOM and disconnect its observers. |
 | `layout` | `ChartLayout` (read-only) | The current compiled layout: dimensions, scales and marks. |
 | `sampleLayout` | `() => ChartLayout` | The geometry on screen right now, including mid-transition, for hit testing. |
@@ -83,7 +84,7 @@ What `createChart` returns.
 | `resetDrawing` | `() => void` | Clear a `youDrawIt` guess and return to drawing. |
 | `revealDrawing` | `() => void` | Reveal a `youDrawIt` chart, as the reveal button does. |
 
-Every other instance has `update`, `resize` and `destroy`, and all but `GraphInstance` have `export`. `TableInstance`, `GeoMapInstance` and `RaceInstance` also have `setTheme`, with the same signature as the chart's; the map keeps its camera, focus and open tooltip. The other instances pick up a theme change by being recreated, which the framework wrappers do for you. `TableInstance` adds `getState()` and `setState()`, shown below. `GraphInstance` adds search, selection, highlight and camera methods (see [GraphSpec](./graph-spec.md#vanilla)). `GeoMapInstance` adds `zoomTo`, `panTo`, `fitBounds`, `resetView`, `getCamera`, `getCameras` (every current view camera) and `setCamera`, plus `setLabelInventory(options?)`, which replaces the label disclosure host without resetting the camera. The Sankey, bar list, tile map and map instances also carry a read-only `layout`.
+Every other instance has `update`, `resize`, `destroy`, `setTheme` and `refreshTheme`, and all but `GraphInstance` have `export`. Their `update` takes the same optional `appearance` to change the theme and dark mode in the same render. `setTheme` and `refreshTheme` restyle in place: the map keeps its camera, focus and open tooltip, the graph its camera, simulation positions and selection, the table its focus, selection, sort and query, and Sankey, tile map and bar list their focused mark. `TableInstance` adds `getState()` and `setState()`, shown below. `GraphInstance` adds search, selection, highlight and camera methods (see [GraphSpec](./graph-spec.md#vanilla)). `GeoMapInstance` adds `zoomTo`, `panTo`, `fitBounds`, `resetView`, `getCamera`, `getCameras` (every current view camera) and `setCamera`, plus `setLabelInventory(options?)`, which replaces the label disclosure host without resetting the camera. The Sankey, bar list, tile map and map instances also carry a read-only `layout`.
 
 ### Interaction and placement
 

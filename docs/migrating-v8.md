@@ -784,10 +784,10 @@ budget truncates warmup, so some visible settling remains at scale.
 
 ```js
 // v7 behavior — first paint shows the raw initial ticks:
-layout: { warmup: false }
+layout: { type: 'force', warmup: false }
 
 // Or a custom tick count (still capped by the 250ms budget):
-layout: { warmup: 40 }
+layout: { type: 'force', warmup: 40 }
 ```
 
 **Graph channel `sort` defaults to `'ascending'`.** This affects graph encoding

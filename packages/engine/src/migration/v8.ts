@@ -1,7 +1,6 @@
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import {
-  CATEGORICAL_FILL_PALETTE_DARK,
-  CATEGORICAL_PALETTE_DARK,
+  adaptTheme,
   encodePointerToken,
   legacyEditorial,
   resolveTheme,
@@ -15,6 +14,9 @@ import { countColorSeries, resolveSuppression } from '../legend/suppression';
 // Released v8 defaults are migration data, independent of the current palette.
 const V8_CATEGORICAL = ['#06b6d4', '#e29e47', '#4170cb', '#b2417f', '#3ca368', '#a584dc'];
 const V8_CATEGORICAL_FILL = ['#51bccc', '#dda96b', '#587fc8', '#bf6291', '#62ab7d', '#ae96da'];
+
+const V8_DARK_STROKE = ['#22d3ee', '#f9be78', '#6591e1', '#d771a4', '#6ebf8c', '#bca1ed'];
+const V8_DARK_FILL = ['#72cedc', '#f3c898', '#7698d6', '#d281a8', '#82ba95', '#c2afe7'];
 
 /** A documented authored-spec change made by migrateSpecV8. */
 export interface SpecRepair {
@@ -116,6 +118,7 @@ export function migrateSpecV8<T>(
       replace(mark, 'render', undefined, `${path}/mark`, 'Use the renderer mount option.');
     const markType = typeof current.mark === 'string' ? current.mark : mark?.type;
     const encoding = node(current.encoding);
+    const effectiveEncodingOf = (key: string) => encoding?.[key] ?? node(inherited.encoding)?.[key];
     if (encoding) {
       for (const key of ['radius', 'shape', 'href', 'order']) {
         if (key in encoding)
@@ -186,6 +189,13 @@ export function migrateSpecV8<T>(
           };
           if (annotation.type === 'refline' || annotation.type === 'range')
             setDefault('fontSize', 11);
+          // An explicit top anchor keeps the old centered position over line peaks.
+          if (
+            annotation.type === 'range' &&
+            annotation.label &&
+            annotation.labelOffset === undefined
+          )
+            setDefault('labelAnchor', 'top');
           if (annotation.type === 'text') {
             setDefault('maxWidth', null);
             if (annotation.subtitle) {
@@ -255,6 +265,27 @@ export function migrateSpecV8<T>(
         );
       const isChart = current.mark !== undefined || Array.isArray(current.layer);
       const isLayer = Array.isArray(current.layer);
+      // v8 placed every bar and column value adaptively at 11px (bars) and 10px
+      // (columns) on rounded ends. An explicit adaptive placement keeps that model;
+      // the omitted default now chooses the ranking column and fitted column type.
+      // Horizontal facet panels already use adaptive labels. An explicit placement
+      // would reserve extra lanes there. Vertical panels can still enlarge values.
+      const valueLabels = current.labels ?? inherited.labels;
+      const faceted = ['facet', 'row', 'column'].some((key) => effectiveEncodingOf(key));
+      if (
+        markType === 'bar' &&
+        !isLayer &&
+        (!faceted ||
+          ['nominal', 'ordinal'].includes(String(node(effectiveEncodingOf('x'))?.type))) &&
+        valueLabels !== false &&
+        node(valueLabels)?.placement === undefined &&
+        node(valueLabels)?.density !== 'none'
+      )
+        rewrite(
+          'labels',
+          { ...node(valueLabels), placement: 'adaptive' },
+          'Preserve v8 adaptive bar and column value labels.',
+        );
       if (isChart && !isLayer && current.chromeLayout === undefined)
         rewrite('chromeLayout', 'subtract', 'Preserve the v8 fixed figure budget.');
       if (
@@ -324,9 +355,14 @@ export function migrateSpecV8<T>(
         for (const [key, value] of Object.entries(legacyEditorial.fonts!.sizes!)) {
           if (newSizes[key] === undefined) newSizes[key] = value;
         }
-        const legacyDark = resolveTheme(oldTheme).isDark;
+        const legacyTheme = resolveTheme(oldTheme);
+        const legacyDark = legacyTheme.isDark;
         const legacySurface = legacyDark ? '#0a0a0a' : '#ffffff';
-        const newChrome = { ...chromeDefaults };
+        const newChrome: Node = {
+          ...chromeDefaults,
+          title: { ...legacyEditorial.chrome?.title, ...node(chromeDefaults.title) },
+          eyebrow: { ...legacyEditorial.chrome?.eyebrow, ...node(chromeDefaults.eyebrow) },
+        };
         for (const key of ['byline', 'source', 'footer']) {
           const entry = node(newChrome[key]) ?? {};
           if (entry.fontSize === undefined)
@@ -346,13 +382,13 @@ export function migrateSpecV8<T>(
           colors: {
             categorical: V8_CATEGORICAL.map((light, index) => ({
               light,
-              dark: CATEGORICAL_PALETTE_DARK[index],
+              dark: V8_DARK_STROKE[index],
             })),
             categoricalFill:
               authoredColors.categorical ??
               V8_CATEGORICAL_FILL.map((light, index) => ({
                 light,
-                dark: CATEGORICAL_FILL_PALETTE_DARK[index],
+                dark: V8_DARK_FILL[index],
               })),
             annotationRule: { light: '#666666', dark: '#666666' },
             annotationRangeFill: { light: '#000000', dark: '#000000' },
@@ -369,13 +405,22 @@ export function migrateSpecV8<T>(
                     light: legacyDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.55)',
                     dark: 'rgba(255,255,255,0.45)',
                   },
+                  // v8 hatched missing regions with the theme's own neutral 300.
+                  mapNoDataHatch: {
+                    light: legacyTheme.colors.neutral[300],
+                    dark: adaptTheme(legacyTheme).colors.neutral[300],
+                  },
                 }
               : {}),
             ...authoredColors,
+            sequential: {
+              blue: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'],
+              ...node(authoredColors.sequential),
+            },
             // Preserve v8's default-valued string adaptation as a mode pair.
             gridline,
           },
-          fonts: { ...fonts, sizes: newSizes },
+          fonts: { family: legacyEditorial.fonts!.family, ...fonts, sizes: newSizes },
           spacing: {
             ...legacyEditorial.spacing,
             endpointEntryGap: 6,
@@ -395,7 +440,7 @@ export function migrateSpecV8<T>(
                 ? ' Updated static map captions, neutral-class context geometry and occupied size-key placement have no legacy opt-out; their layout cannot be preserved.'
                 : '') +
               (hasCorrectedValueLabels(current) &&
-              resolveTheme(oldTheme).fonts.family !== 'system-ui, -apple-system, sans-serif'
+              legacyTheme.fonts.family !== 'system-ui, -apple-system, sans-serif'
                 ? ' Corrected value labels now follow the resolved theme font; their former system-font mismatch cannot be preserved independently.'
                 : ''),
           );
@@ -517,6 +562,9 @@ export function migrateSpecV8<T>(
     }
   }
   const root = node(spec);
+  // Races first shipped in 9.1, so no v8 document holds one, and the v8 chart defaults
+  // below would add layout fields the race grammar does not accept.
+  if (root?.type === 'race') return { spec, repairs };
   if (root) visit(root, '');
   return { spec, repairs };
 }

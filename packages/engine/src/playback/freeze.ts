@@ -5,18 +5,17 @@
 import type {
   ChartLayout,
   ChartSpec,
-  CompileOptions,
   DataRow,
   Encoding,
+  EncodingChannel,
   LegendLayout,
   MarkType,
 } from '@opendata-ai/openchart-core';
-import { pointFillOpacity } from '../charts/scatter/compute';
 import { freezePointRenderSpec } from '../charts/scatter/playback-spec';
+import { playbackPointOpacity, pointFillOpacity } from '../charts/scatter/point-opacity';
 import { compileChartInternal } from '../compile/chart';
-import type { FrameCapture } from '../compile/internal-options';
+import type { FrameCapture, InternalCompileOptions } from '../compile/internal-options';
 import { resolveFieldFormatter } from '../format/field-format';
-import { summedStackFields, tallestStackRows } from './bar-playback';
 import { channelField, isDrawnChannel, matrixChannelEncoding } from './channels';
 import type { FrozenChartFrame } from './chart-types';
 import type { PlaybackMatrix } from './matrix';
@@ -55,7 +54,9 @@ export function specMarkType(spec: ChartSpec): MarkType {
 
 function envelopeRows(spec: ChartSpec, matrix: PlaybackMatrix): DataRow[] {
   const encoding = spec.encoding as Encoding & { time?: unknown };
-  const keyField = channelField(encoding.key);
+  // Bars ignore encoding.key: their identity is the derived color|category key, and the key
+  // field keeps the value its statics carry (it may be the category or the color).
+  const keyField = specMarkType(spec) === 'bar' ? undefined : channelField(encoding.key);
   const timeField = channelField(encoding.time);
   const channels = Object.entries(matrix.values).map(([name, series]) => ({
     field: matrixChannelEncoding(encoding, name)?.field ?? name,
@@ -83,9 +84,8 @@ function envelopeRows(spec: ChartSpec, matrix: PlaybackMatrix): DataRow[] {
  * (statics attached, the time field set to the cell's period), `encoding.time`, `playback`
  * and `hiddenSeries` removed, and the playback overrides applied (no trendline). `transform`
  * is dropped too, since the matrix was built from rows the transforms already produced.
- * Hidden series stay in the envelope so hiding one never moves an axis. A stacked bar keeps
- * each category's tallest period only (`tallestStackRows`), so its axis isn't sized from
- * every period stacked together.
+ * Hidden series stay in the envelope so hiding one never moves an axis. Its bars stack per
+ * period (`periodChannel`), so a stacked axis isn't sized from every period stacked together.
  *
  * When no cell is present (every row filtered out, or no drawable values), the envelope
  * keeps the spec's own data and transforms so the frame compiles the chart's empty state.
@@ -110,10 +110,7 @@ export function buildEnvelopeSpec(spec: ChartSpec, matrix: PlaybackMatrix): Char
   const rows = envelopeRows(spec, matrix);
   if (rows.length === 0)
     return { ...rest, mark, encoding, transform, data: spec.data, crosshair: false } as ChartSpec;
-  const stack = summedStackFields(spec);
-  const timeField = channelField((spec.encoding as Encoding & { time?: unknown }).time);
-  const data = stack && timeField ? tallestStackRows(rows, stack, timeField) : rows;
-  return { ...rest, mark, encoding, data, crosshair: false } as ChartSpec;
+  return { ...rest, mark, encoding, data: rows, crosshair: false } as ChartSpec;
 }
 
 function resolveFormatters(
@@ -163,13 +160,14 @@ function frameLayout(layout: ChartLayout, hiddenSeries: string[] | undefined): C
  */
 export function freezeChartFrame(
   spec: ChartSpec,
-  options: CompileOptions,
+  options: InternalCompileOptions,
   matrix: PlaybackMatrix,
 ): FrozenChartFrame {
   const capture: FrameCapture = {};
   const layout = compileChartInternal(buildEnvelopeSpec(spec, matrix), {
     ...options,
     frameCapture: capture,
+    periodChannel: (spec.encoding as { time?: EncodingChannel }).time,
   });
   const { scales, chartArea, renderSpec, strategy, labelPlan } = capture;
   if (!scales || !chartArea || !renderSpec || !strategy) {
@@ -178,7 +176,10 @@ export function freezeChartFrame(
     );
   }
   const isPoint = renderSpec.markType === 'point';
-  const pointOpacity = renderSpec.markDef.opacity ?? pointFillOpacity(largestPeriodCount(matrix));
+  const largest = largestPeriodCount(matrix);
+  const pointOpacity = isPoint
+    ? playbackPointOpacity(renderSpec, layout.marks, largest)
+    : (renderSpec.markDef.opacity ?? pointFillOpacity(largest));
   const frame = frameLayout(layout, spec.hiddenSeries);
   return {
     layout: frame,

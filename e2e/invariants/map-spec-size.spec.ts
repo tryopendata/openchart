@@ -63,7 +63,7 @@ function mountMap(
         geo: { features, idField: 'name', zoom: true },
         data: [{ state: 'California', value: 10 }],
         encoding: {
-          key: { field: 'state' },
+          key: { field: 'state', type: 'nominal' },
           color: { field: 'value', type: 'quantitative' },
         },
         chrome: { title: 'Population by state', source: 'Test source' },

@@ -1,12 +1,16 @@
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { type EncodingChannel, resolveTheme, type ScaleConfig } from '@opendata-ai/openchart-core';
 import { tickStep } from 'd3-array';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
+import { validateSpec } from '../../compiler/validate';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
+import { MAP_PALETTE_NAMES } from '../../compiler/validation/helpers';
 import { resolveRampColors, sampleRampColors } from '../../legend/continuous';
+import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { geoColorKeyPosition } from '../color-key';
 import { resolveMapColorScale } from '../color-scale';
-import { compileGeoMap } from '../compile-geo-map';
 import {
   colorRegions,
   colorValidationSpec,
@@ -15,6 +19,7 @@ import {
   MAP_OPTIONS,
   pointRegions,
   RAMP_COLORS,
+  rampPlaybackSpec,
   rgbColor,
   sampleGradient,
 } from './fixtures/color-regions';
@@ -88,6 +93,41 @@ describe('continuous map scales with domainMid', () => {
     );
     expect(rgbColor(ramp.color(10))).toBe(expectedRampColor(0.5));
   });
+});
+
+it('falls back before interpolating unbound colors in midpoint classes', () => {
+  const spec = colorRegions(
+    { domainMid: 0, range: ['var(--low)', '#dddddd', 'var(--high)'] },
+    [-10, 0, 10],
+  );
+  const paths: string[] = [];
+  const actual = compileGeoMap(spec, {
+    ...MAP_OPTIONS,
+    onDiagnostic(issue) {
+      if (issue.code === 'paint.unresolved') paths.push(issue.path!);
+    },
+  });
+  const control = compileGeoMap(
+    colorRegions({ domainMid: 0, scheme: 'redBlue', range: undefined }, [-10, 0, 10]),
+    MAP_OPTIONS,
+  );
+  expect(paths).toEqual(['/encoding/color/scale/range/0', '/encoding/color/scale/range/2']);
+  expect(actual.features.map(({ id, fill, binIndex }) => [id, fill, binIndex])).toEqual([
+    ['FR', '#d6604d', 1],
+    ['DE', '#92c5de', 3],
+    ['PL', '#2166ac', 5],
+  ]);
+  expect(actual.features.map((f) => f.fill)).toEqual(control.features.map((f) => f.fill));
+  expect(actual.continuousLegend?.bins.map((bin) => bin.color)).toEqual([
+    '#b2182b',
+    '#d6604d',
+    '#f4a582',
+    '#92c5de',
+    '#4393c3',
+    '#2166ac',
+  ]);
+  expect(actual.continuousLegend?.ticks.map((tick) => tick.value)).toEqual([-10, -5, 0, 5, 10]);
+  expect(actual.continuousLegend).toEqual(control.continuousLegend);
 });
 
 describe('classed map scales with domainMid', () => {
@@ -295,5 +335,385 @@ describe.each(['features', 'points'])('domainMid validation for %s', (layer) => 
     { name: 'an authored range', scale: { range: RAMP_COLORS, domainMid: 5 } },
   ])('accepts domainMid with $name', ({ scale }) => {
     expect(pathsFor(scale)).toEqual([]);
+  });
+});
+
+describe.each([12, 14])('gradient tick labels at %ipx', (small) => {
+  it.each([
+    330, 360, 680,
+  ])('keeps the midpoint instead of its nearby round tick at %ipx', (width) => {
+    const domainMid = 40.01;
+    const spec = colorRegions({ type: 'linear', domainMid }, [0, domainMid, 100]);
+    const color = spec.encoding.color;
+    if (!color) throw new Error('Expected a feature color channel');
+    color.format = '.2f';
+    spec.theme = { fonts: { sizes: { small } } };
+    const { continuousLegend: legend } = compileGeoMap(spec, { ...MAP_OPTIONS, width });
+    if (!legend) throw new Error('Expected a gradient legend');
+    const { bar, ticks } = legend;
+    expect(
+      ticks
+        .filter(({ value }) => [0, 40, domainMid, 100].includes(value))
+        .map(({ label, x }) => [label, (x - bar.x) / bar.width]),
+    ).toEqual([
+      ['0.00', 0],
+      ['40.01', expect.closeTo(0.5, 8)],
+      ['100.00', 1],
+    ]);
+  });
+});
+
+const CLASS_COLORS = ['#102040', '#478c79', '#ffc857', '#ff9922'];
+
+it.each([
+  { type: 'quantize', domainMid: 20, breaks: [-30, 20, 70], colors: [1, 1, 3] },
+  { type: 'quantile', domainMid: 100, breaks: [4.5, 100, 150], colors: [0, 1, 2] },
+] satisfies Array<{
+  type: ScaleConfig['type'];
+  domainMid: number;
+  breaks: number[];
+  colors: number[];
+}>)('uses the $type midpoint classes for point fills and the key', (testCase) => {
+  const spec = pointRegions();
+  if (!spec.points?.color || !('field' in spec.points.color))
+    throw new Error('Expected a point color channel');
+  spec.points.color.scale = {
+    type: testCase.type,
+    range: CLASS_COLORS,
+    domainMid: testCase.domainMid,
+  };
+  spec.colorKey = { distribution: true };
+  const { pointMarks, pointContinuousLegend, colorKeys } = compileGeoMap(spec, MAP_OPTIONS);
+  expect(pointContinuousLegend?.ticks.map(({ value }) => value)).toEqual(testCase.breaks);
+  expect(pointMarks.map(({ key, fill }) => [key, rgbColor(fill)])).toEqual(
+    ['Paris', 'Berlin', 'Warsaw'].map((key, index) => [
+      key,
+      rgbColor(CLASS_COLORS[testCase.colors[index]]),
+    ]),
+  );
+  expect(
+    colorKeys?.points?.classes.map(({ lower, upper, color, count }) => [
+      lower,
+      upper,
+      rgbColor(color),
+      count,
+    ]),
+  ).toEqual(
+    CLASS_COLORS.map((color, index) => [
+      testCase.breaks[index - 1],
+      testCase.breaks[index],
+      rgbColor(color),
+      testCase.colors.filter((bin) => bin === index).length,
+    ]),
+  );
+});
+
+it('uses the inverse midpoint transform for all log distribution boundaries', () => {
+  const spec = colorRegions({ type: 'log', domainMid: 10 }, [1, 10, 1000]);
+  spec.colorKey = { distribution: true };
+  const key = compileGeoMap(spec, MAP_OPTIONS).colorKeys?.features;
+  const boundary = (index: number) =>
+    index <= 12 ? 10 ** (index / 12) : 10 ** (1 + (index - 12) / 6);
+  expect(key?.classes.map(({ lower, upper, count }) => [lower, upper, count])).toEqual(
+    Array.from({ length: 24 }, (_, index) => [
+      index === 0 ? undefined : expect.closeTo(boundary(index), 8),
+      index === 23 ? undefined : expect.closeTo(boundary(index + 1), 8),
+      [0, 12, 23].includes(index) ? 1 : 0,
+    ]),
+  );
+});
+
+it('paints interpolated playback values against the midpoint and all periods', () => {
+  const spec: GeoMapSpec = {
+    ...rampPlaybackSpec,
+    encoding: {
+      ...rampPlaybackSpec.encoding,
+      color: {
+        field: 'rate',
+        type: 'quantitative',
+        scale: {
+          ...rampPlaybackSpec.encoding.color?.scale,
+          type: 'linear',
+          domainMid: 40,
+        },
+      },
+    },
+  };
+  const playback = compileGeoMapPlayback(spec, MAP_OPTIONS);
+  expect(
+    Object.fromEntries(
+      playback
+        .fillsAt(0.5)
+        .map(({ key, fill, binIndex, noData }) => [
+          key,
+          { fill: rgbColor(fill), binIndex, noData },
+        ]),
+    ),
+  ).toEqual({
+    FR: { fill: expectedRampColor(0.375), binIndex: undefined, noData: false },
+    DE: { fill: expectedRampColor(0.3125), binIndex: undefined, noData: false },
+    PL: { fill: expectedRampColor(0.75), binIndex: undefined, noData: false },
+  });
+});
+
+it.each([
+  { layer: 'features', path: '/encoding/color/scale/domainMid' },
+  { layer: 'points', path: '/points/color/scale/domainMid' },
+])('requires actual ramp colors when $layer supply an empty range', ({ layer, path }) => {
+  const spec = colorValidationSpec(layer, { domainMid: 5, range: [] }, 2);
+  expect(validateSpec(spec).errors.map(({ path, code }) => [path, code])).toEqual([
+    [path, 'INVALID_VALUE'],
+  ]);
+});
+
+describe('authored midpoint ranges, class colors and validation', () => {
+  const theme = resolveTheme({});
+  const scheme = 'redBlue';
+  const range = ['#f00', '#fff', '#00f'];
+
+  function classesFor(values: number[], scale: ScaleConfig) {
+    const resolved = resolveMapColorScale(
+      values,
+      { field: 'rate', type: 'quantitative', scale },
+      theme,
+      'quantize',
+    );
+    if (resolved?.kind !== 'classed') throw new Error('Expected map color classes');
+    return resolved.classes;
+  }
+
+  function pointSpec(scale: ScaleConfig, values: number[]) {
+    const spec = pointRegions();
+    if (!spec.points) throw new Error('Expected a point layer');
+    spec.data = [];
+    spec.encoding = {};
+    spec.points.data = spec.points.data.map((row, index) => ({ ...row, volume: values[index] }));
+    spec.points.color = { field: 'volume', type: 'quantitative', format: '.1f', scale };
+    spec.colorKey = { activeValue: true };
+    return spec;
+  }
+
+  it('interpolates the odd authored range consistently in feature fills, legend and key', () => {
+    const spec = colorRegions({ range, domainMid: 50 }, [0, 30, 50]);
+    spec.colorKey = { activeValue: true };
+    const { features, continuousLegend, colorKeys } = compileGeoMap(spec, MAP_OPTIONS);
+    const colors = ['rgb(255, 0, 0)', 'rgb(255, 170, 170)', 'rgb(170, 170, 255)', 'rgb(0, 0, 255)'];
+    expect(features.map(({ id, fill }) => [id, rgbColor(fill)])).toEqual([
+      ['FR', colors[0]],
+      ['DE', colors[1]],
+      ['PL', colors[2]],
+    ]);
+    expect(continuousLegend?.bins.map(({ color }) => rgbColor(color))).toEqual(colors);
+    expect(
+      colorKeys?.features?.classes.map(({ lower, upper, color }) => [
+        lower,
+        upper,
+        rgbColor(color),
+      ]),
+    ).toEqual([
+      [undefined, 30, colors[0]],
+      [30, 50, colors[1]],
+      [50, 70, colors[2]],
+      [70, undefined, colors[3]],
+    ]);
+  });
+
+  it.each([5, 7])('spaces class colors evenly across %i authored stops', (stopCount) => {
+    const colorAt = (green: number) => `rgb(255, ${green}, 0)`;
+    const stops = Array.from({ length: stopCount }, (_, i) => colorAt(i * stopCount));
+    const { colors } = classesFor([0, 100], { range: stops, domainMid: 50 });
+    expect(colors).toEqual(
+      Array.from({ length: stopCount + 1 }, (_, i) => colorAt(i * (stopCount - 1))),
+    );
+  });
+
+  it.each([
+    {
+      name: 'a lone lower observation',
+      values: [10, 60, 70, 80, 90],
+      breaks: [30, 40, 50, 70, 80],
+      bins: [0, 3, 4, 5, 5],
+    },
+    {
+      name: 'a lone upper observation close to the midpoint',
+      values: [10, 20, 30, 40, 51],
+      breaks: [20, 30, 50, 50.2, 50.4],
+      bins: [0, 1, 2, 2, 5],
+    },
+    {
+      name: 'tied interior upper quantiles',
+      values: [10, 20, 30, 40, 60, 70, 70, 70, 90],
+      breaks: [20, 30, 50, 60, 70],
+      bins: [0, 1, 2, 2, 4, 5, 5, 5, 5],
+    },
+  ])('uses round-step quantile breaks for $name', ({ values, breaks, bins }) => {
+    const classes = classesFor(values, { type: 'quantile', scheme, domainMid: 50 });
+    expect({ breaks: classes.breaks, bins: values.map(classes.binIndex) }).toEqual({
+      breaks,
+      bins,
+    });
+  });
+
+  it.each([
+    { midpoint: 1e20, breaks: [0, 5e19, 1e20, 1.5e20, 2e20] },
+    { midpoint: 0.002, breaks: [0.001, 0.0015, 0.002, 0.0025, 0.003] },
+    { midpoint: 1.77e308, breaks: [1.27e308, 1.77e308, Number.MAX_VALUE] },
+    { midpoint: Number.MAX_VALUE, breaks: [Number.MAX_VALUE] },
+  ])('keeps magnitude-sized distinct boundaries around a constant $midpoint', ({
+    midpoint,
+    breaks,
+  }) => {
+    const classes = classesFor([midpoint], { scheme, domainMid: midpoint });
+    expect({
+      breaks: classes.breaks,
+      bins: breaks.map(classes.binIndex),
+    }).toEqual({ breaks, bins: breaks.map((_, index) => index + 1) });
+  });
+
+  it('tidies computed key bounds while keeping the authored midpoint exact', () => {
+    const domainMid = 5.400000000000001;
+    const spec = colorRegions({ domainMid, range: undefined, scheme }, [3, domainMid, 9]);
+    spec.colorKey = { activeValue: true };
+    const { colorKeys } = compileGeoMap(spec, MAP_OPTIONS);
+    expect(colorKeys?.features?.classes.map(({ lower, upper }) => [lower, upper])).toEqual([
+      [undefined, 3.4],
+      [3.4, 4.4],
+      [4.4, domainMid],
+      [domainMid, 6.4],
+      [6.4, 7.4],
+      [7.4, undefined],
+    ]);
+  });
+
+  describe.each(['features', 'points'])('midpoint validation for %s', (layer) => {
+    const channel = layer === 'features' ? 'encoding.color' : 'points.color';
+    const path = `/${channel.replace('.', '/')}/scale`;
+    function errorsFor(scale: Record<string, unknown>) {
+      const errors: ValidationError[] = [];
+      validateGeoMapSpec(colorValidationSpec(layer, scale, 2), errors);
+      return errors;
+    }
+
+    it.each([
+      { name: 'below domainMin', domainMin: 51 },
+      { name: 'at domainMin', domainMin: 50 },
+      { name: 'above domainMax', domainMax: 49 },
+      { name: 'at domainMax', domainMax: 50 },
+    ])('rejects a continuous midpoint $name and accepts the same classed bounds', ({
+      domainMin,
+      domainMax,
+    }) => {
+      const scale = { scheme, domainMid: 50, domainMin, domainMax };
+      expect([
+        errorsFor({ ...scale, type: 'linear' }),
+        errorsFor({ ...scale, type: 'quantile' }),
+      ]).toEqual([
+        [
+          {
+            path: `${path}/domainMid`,
+            code: 'INVALID_VALUE',
+            message: 'domainMid must lie strictly inside the authored domain.',
+            suggestion: 'Correct or omit domainMid.',
+          },
+        ],
+        [],
+      ]);
+    });
+
+    it.each([
+      'redBleu',
+      'constructor',
+    ])('reports the unknown palette %s once with suggestions', (name) => {
+      expect(errorsFor({ scheme: name, domainMid: 50 })).toEqual([
+        {
+          path: `${path}/scheme`,
+          code: 'INVALID_VALUE',
+          message: `Spec error: ${channel}.scale.scheme "${name}" is not a supported map palette`,
+          suggestion: `Maps support sequential and diverging palettes: ${MAP_PALETTE_NAMES}. The default is the theme's default sequential ramp ("blue" unless colors.defaultSequential is set).`,
+        },
+      ]);
+    });
+
+    it.each([
+      {
+        name: 'a reversed domain',
+        bounds: { domain: [100, 0] },
+        message: 'Domain [100, 0] must be in ascending order for',
+      },
+      {
+        name: 'reversed one-sided bounds',
+        bounds: { domainMin: 100, domainMax: 0 },
+        message: 'domainMin (100) must be below domainMax (0) for',
+      },
+    ])('reports $name once as out of order', ({ bounds, message }) => {
+      expect(errorsFor({ type: 'linear', domainMid: 50, ...bounds })).toEqual([
+        {
+          path,
+          code: 'INVALID_VALUE',
+          message: `${message} "${channel === 'points.color' ? 'volume' : 'rate'}".`,
+          suggestion: 'Put the lower bound first.',
+        },
+      ]);
+    });
+  });
+
+  it.each([
+    { name: 'with a midpoint', domainMid: 50 },
+    { name: 'without a midpoint', domainMid: undefined },
+  ])('matches the explicit quantile key and active marker for default point classing $name', ({
+    domainMid,
+  }) => {
+    const scale = { scheme, domainMid, domain: [0, 100] };
+    const compileKey = (config: ScaleConfig) => {
+      const key = compileGeoMap(pointSpec(config, [0, 50, 150]), MAP_OPTIONS).colorKeys?.points;
+      if (!key) throw new Error('Expected a point color key');
+      return key;
+    };
+    const key = compileKey(scale);
+    expect(key).toEqual(compileKey({ ...scale, type: 'quantile' }));
+    const outer = key.classes.at(-1);
+    if (!outer) throw new Error('Expected an outer point color class');
+    expect([
+      key.clampDomain,
+      key.activeLabels?.['number:150'],
+      geoColorKeyPosition(key, 150),
+    ]).toEqual([
+      undefined,
+      ['A: 150.0'],
+      { x: outer.x + outer.width / 2, outside: false, missing: false },
+    ]);
+  });
+
+  it('reverses named schemes and preserves authored color order when classing around a midpoint', () => {
+    const lowest = (scale: ScaleConfig) => rgbColor(classesFor([0, 100], scale).color(0));
+    const domains = [undefined, 50].map((domainMid) => ({ domainMid, reverse: true }));
+    expect(
+      domains.map((scale) => [lowest({ ...scale, range }), lowest({ ...scale, scheme })]),
+    ).toEqual(
+      domains.map(() => ['rgb(255, 0, 0)', rgbColor(theme.colors.diverging.redBlue.at(-1) ?? '')]),
+    );
+  });
+
+  it.each([
+    'features',
+    'points',
+  ])('describes the formatted center of a continuous ramp for %s', (layer) => {
+    const scale: ScaleConfig = { type: 'linear', range, domain: [-10, 20] };
+    const compileText = (domainMid?: number) => {
+      const values = [-10, 0, 20];
+      const config = { ...scale, domainMid };
+      const spec = layer === 'points' ? pointSpec(config, values) : colorRegions(config, values);
+      if (spec.encoding.color) spec.encoding.color.format = '.1f';
+      return compileGeoMap(spec, MAP_OPTIONS).a11y.altText;
+    };
+    const prefix =
+      layer === 'features'
+        ? 'Map showing 3 regions with quantitative data. '
+        : 'Map showing 3 regions with 3 point markers ';
+    const suffix = layer === 'features' ? '.' : ' for points.';
+    expect([compileText(0), compileText()]).toEqual([
+      `${prefix}Color ramp from −10.0 to 20.0, centered on 0.0${suffix}`,
+      `${prefix}Color ramp from −10.0 to 20.0${suffix}`,
+    ]);
   });
 });

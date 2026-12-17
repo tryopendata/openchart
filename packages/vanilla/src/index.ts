@@ -37,6 +37,7 @@ export {
 export type { BarListInstance, BarListMountOptions } from './barlist-mount';
 // BarList mount API
 export { createBarList } from './barlist-mount';
+export { captureMountDraft } from './binding/appearance';
 export type {
   ExportFont,
   FontEmbedWarning,
@@ -65,6 +66,7 @@ export { exportSpecSequence } from './export-sequence';
 export type { CameraFlightOptions } from './graph/camera';
 // Graph renderer registry: the 3D subpath registers itself here on import.
 export type {
+  GraphRenderer,
   GraphRendererContext,
   GraphRendererFactory,
   GraphShell,
@@ -119,6 +121,19 @@ export type {
 } from './mount';
 // Main mount API
 export { createChart, resolveInteractionMode } from './mount';
+// Framework lifecycle helpers. Each family supplies its own validator and creation function.
+export {
+  type AcceptedMount,
+  type BindableInstance,
+  type CallbackRecord,
+  createMountBinding,
+  type MountAction,
+  type MountBinding,
+  type MountBindingInput,
+  type MountCreation,
+  type MountFamily,
+  type StableCallback,
+} from './mount-binding';
 export type { PlaybackController, PlaybackPeriod, PlaybackState } from './playback/types';
 export type { RaceInstance, RaceMountOptions } from './race-mount';
 export { createRace } from './race-mount';
@@ -162,6 +177,7 @@ export type {
   SequenceSnapshot,
   SequenceSpec,
 } from './sequence';
+export { ExportRequestError } from './settled-export';
 // SVG renderer (for advanced usage / custom rendering)
 export { registerMarkRenderer, renderChartSVG } from './svg-renderer';
 export type { KeyboardNavOptions } from './table-keyboard';
@@ -186,6 +202,8 @@ export { renderTable } from './table-renderer';
 export { renderTableSVG } from './table-svg-renderer';
 export type { TextEditOverlayConfig } from './text-edit-overlay';
 export { createTextEditOverlay } from './text-edit-overlay';
+export { composeMountTheme } from './theme/adapter';
+export type { AppearanceOptions, AppearanceUpdate } from './theme/appearance';
 export type { TileMapInstance, TileMapMountOptions } from './tilemap-mount';
 // TileMap mount API
 export { createTileMap } from './tilemap-mount';

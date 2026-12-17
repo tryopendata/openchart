@@ -99,6 +99,7 @@ describe('default numeric tick precision', () => {
     expect(labels).toContain('3.6');
     expect(labels).toContain('4');
     expect(new Set(labels).size).toBe(labels.length);
+    expect(labels).toHaveLength(9);
     for (const label of labels) expect(label).not.toMatch(/\.\d*0$/);
   });
 
@@ -112,6 +113,7 @@ describe('default numeric tick precision', () => {
     );
     const labels = layout.axes.y!.ticks.map((t) => t.label);
     expect(labels.some((l) => /\.\d5$/.test(l))).toBe(true);
+    expect(labels).toHaveLength(5);
     for (const label of labels) expect(label).not.toMatch(/\.\d*0$/);
   });
 

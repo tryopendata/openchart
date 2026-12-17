@@ -1,23 +1,30 @@
+/**
+ * React Race component: binds a vanilla race to the render's props.
+ *
+ * The shared vanilla binding decides between update, restyle and recreation. A race has
+ * no entrance; a recreation carries the playback state across instead.
+ */
 import type { DarkMode, RaceFrame, RaceSpec, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
+import { prepareRace } from '@opendata-ai/openchart-engine';
 import {
   createRace,
   type RaceInstance,
   type RaceMountOptions,
 } from '@opendata-ai/openchart-vanilla';
+import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
+import { useMountAppearance } from './binding/appearance';
 import {
-  type CSSProperties,
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-} from 'react';
-import { useVizDarkMode, useVizTheme } from './ThemeContext';
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
+import { useBoundMount } from './binding/use-bound-mount';
 
 /** Options and callbacks for a mounted race chart. */
 export interface RaceProps {
   spec: RaceSpec;
+  /** Handle rejected spec updates in place. Without a handler React receives the error. */
+  onInvalidSpec?: (error: Error) => void;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   className?: string;
@@ -25,6 +32,8 @@ export interface RaceProps {
   autoResize?: boolean;
   watermark?: boolean;
   onWarn?: RaceMountOptions['onWarn'];
+  /** Receives structured warnings in place of `onWarn`. */
+  onDiagnostic?: RaceMountOptions['onDiagnostic'];
   onPeriod?: (period: RaceFrame['period']) => void;
 }
 
@@ -33,90 +42,95 @@ export interface RaceHandle {
   readonly instance: RaceInstance | null;
 }
 
+interface RaceStructure {
+  autoResize?: boolean;
+  watermark?: boolean;
+}
+
+type RaceCallbacks = Pick<RaceProps, 'onPeriod'> & DiagnosticCallbacks;
+
+type RaceState = RaceMountOptions['initialState'];
+
+const SILENT = { onWarn() {} };
+
+/**
+ * Checks a race draft with its preparation step before a structural teardown.
+ *
+ * @throws The engine's `INVALID_SPEC` error for an unusable draft, null root included.
+ */
+export function preflightRace(spec: RaceSpec): void {
+  prepareRace(spec, SILENT);
+}
+
 /** Render an interactive race chart. */
 export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function Race(
-  { spec, theme, darkMode, className, style, autoResize, watermark, onWarn, onPeriod },
+  {
+    spec,
+    onInvalidSpec,
+    theme,
+    darkMode,
+    className,
+    style,
+    autoResize,
+    watermark,
+    onWarn,
+    onDiagnostic,
+    onPeriod,
+  },
   ref,
 ) {
-  const contextTheme = useVizTheme();
-  const contextDarkMode = useVizDarkMode();
-  const resolvedDarkMode = darkMode ?? contextDarkMode;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mounted = useRef<{
-    instance: RaceInstance;
-    optionsKey: string;
-    themeKey: string;
-    specKey: string;
-  } | null>(null);
-  const warnRef = useRef(onWarn);
-  useEffect(() => {
-    warnRef.current = onWarn;
-  }, [onWarn]);
-
-  const options = useMemo<RaceMountOptions>(
-    () => ({
-      theme: mergeThemeConfig(contextTheme, theme),
-      darkMode: resolvedDarkMode,
-      autoResize,
-      watermark,
-      onWarn: (message) => (warnRef.current ?? console.warn)(message),
-    }),
-    [contextTheme, theme, resolvedDarkMode, autoResize, watermark],
+  const appearance = useMountAppearance(theme, darkMode);
+  const mount = useBoundMount<RaceInstance, RaceSpec, object, RaceStructure, RaceCallbacks>(
+    (container) => {
+      // Playback state of the instance just destroyed, for the one that replaces it.
+      let carried: RaceState;
+      let unsubscribe: (() => void) | undefined;
+      return {
+        validate: preflightRace,
+        create(m) {
+          const initialState = carried;
+          const race = createRace(container, m.spec, {
+            ...m.appearance,
+            ...m.structure,
+            initialState,
+            ...diagnosticSinks(m.callback),
+          });
+          // Kept until a creation succeeds, so a recovery onto the accepted spec restores it too.
+          carried = undefined;
+          unsubscribe = race.on('period', m.callback('onPeriod'));
+          if (initialState) race.resize();
+          return race;
+        },
+        destroy(race) {
+          carried = race.getState();
+          unsubscribe?.();
+          unsubscribe = undefined;
+          race.destroy();
+        },
+      };
+    },
+    {
+      spec,
+      appearance,
+      structure: { autoResize, watermark },
+      callbacks: { ...diagnosticCallbacks({ onWarn, onDiagnostic }), onPeriod },
+    },
+    { onInvalidSpec },
   );
-  const optionsKey = JSON.stringify({ autoResize, watermark });
-  const themeKey = JSON.stringify({ theme: options.theme, darkMode: options.darkMode });
 
   useImperativeHandle(
     ref,
     () => ({
       get instance() {
-        return mounted.current?.instance ?? null;
+        return mount.instance();
       },
     }),
-    [],
-  );
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const current = mounted.current;
-    const specKey = JSON.stringify(spec);
-    if (current?.optionsKey === optionsKey) {
-      if (specKey !== current.specKey) {
-        current.instance.update(spec);
-        current.specKey = specKey;
-      }
-      if (themeKey !== current.themeKey) {
-        current.instance.setTheme(options);
-        current.themeKey = themeKey;
-      }
-      return;
-    }
-
-    const state = current?.instance.getState();
-    const instance = createRace(container, spec, { ...options, initialState: state });
-    current?.instance.destroy();
-    if (state) instance.resize();
-    mounted.current = { instance, optionsKey, themeKey, specKey };
-  }, [spec, options, optionsKey, themeKey]);
-
-  useEffect(() => {
-    const current = mounted.current;
-    if (current?.optionsKey === optionsKey && onPeriod)
-      return current.instance.on('period', onPeriod);
-  }, [optionsKey, onPeriod]);
-
-  useEffect(
-    () => () => {
-      mounted.current?.instance.destroy();
-      mounted.current = null;
-    },
-    [],
+    [mount],
   );
 
   return (
     <div
-      ref={containerRef}
+      ref={mount.containerRef}
       className={className ? `oc-root ${className}` : 'oc-root'}
       style={style}
     />

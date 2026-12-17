@@ -15,6 +15,7 @@ import { createGraph } from '../../graph-mount';
 import { setObserverFactory } from '../../visibility';
 import { GraphCanvasRenderer } from '../canvas-renderer';
 import type { GraphRenderState } from '../types';
+import { makeContainer } from './graph-host.test-support';
 
 function spec(enter: Record<string, unknown> = {}): GraphSpec {
   return {
@@ -30,28 +31,9 @@ function spec(enter: Record<string, unknown> = {}): GraphSpec {
       { source: 'b', target: 'c' },
       { source: 'c', target: 'd' },
     ],
-    layout: { warmup: 30 },
+    layout: { type: 'force', warmup: 30 },
     animation: { enter },
   } as GraphSpec;
-}
-
-function makeContainer(): HTMLElement {
-  const el = document.createElement('div');
-  Object.defineProperty(el, 'getBoundingClientRect', {
-    value: () => ({
-      width: 800,
-      height: 600,
-      top: 0,
-      left: 0,
-      bottom: 600,
-      right: 800,
-      x: 0,
-      y: 0,
-      toJSON: () => {},
-    }),
-  });
-  document.body.appendChild(el);
-  return el;
 }
 
 let clock: FrameClock;

@@ -28,7 +28,11 @@ import {
   planBarLabels,
 } from '../charts/bar/label-plan';
 import { countOverlapFillSeries } from '../charts/line/area';
-import { assignAnimationIndices, resolveRendererKey } from '../charts/post-process';
+import {
+  assignAnimationIndices,
+  computeMarkObstacles,
+  resolveRendererKey,
+} from '../charts/post-process';
 import { getChartRenderer } from '../charts/registry';
 import { groupByField } from '../charts/utils';
 import { collectContrastWarnings } from '../compiler/a11y-warnings';
@@ -92,9 +96,13 @@ export function compileFaceted(
     endpointLabels: false,
   };
   // Value lanes belong to each panel, never also to the outer figure frame.
-  let figureSpec = renderSpec.labels.placement
-    ? { ...panelSpec, labels: { ...panelSpec.labels, placement: undefined } }
-    : panelSpec;
+  let figureSpec =
+    renderSpec.markType === 'bar' || renderSpec.labels.placement
+      ? {
+          ...panelSpec,
+          labels: { ...panelSpec.labels, placement: undefined, density: 'none' as const },
+        }
+      : panelSpec;
   const hasAxisHeader = isYAxisHeader(panelEncoding.y);
   if (hasAxisHeader && figureSpec.encoding.y?.axis) {
     figureSpec = {
@@ -159,11 +167,11 @@ export function compileFaceted(
     // for the outer axes.
     const labelMeasurements = new Map<string, { width: number; height: number }>();
     const measureLabel: typeof options.measureText = options.measureText
-      ? (text, fontSize, weight) => {
-          const key = JSON.stringify([text, fontSize, weight]);
+      ? (...args) => {
+          const key = JSON.stringify(args);
           const cached = labelMeasurements.get(key);
           if (cached) return cached;
-          const measured = options.measureText!(text, fontSize, weight);
+          const measured = options.measureText!(...args);
           labelMeasurements.set(key, measured);
           return measured;
         }
@@ -382,6 +390,9 @@ export function compileFaceted(
       : computeAxes(panelScales, gridPanel.area, strategy, theme, options.measureText, {
           data: panelData,
           axisTitleHeader: grid.axisTitleHeader,
+          // The gutter and x extent were reserved at the plan's fitted sizes.
+          xTickSize: plan.xTickSize,
+          yTickSize: plan.yTickSize,
           encoding: panelSpecWithDomains.encoding as Encoding,
           markType: chartSpec.markType,
           // Tick positions are figure coordinates, so the label clamp's right
@@ -451,11 +462,12 @@ export function compileFaceted(
       referenceReserve: gridPanel.referenceReserve,
       strategy,
       isDark: theme.isDark,
-      obstacles: [],
+      obstacles: computeMarkObstacles(panelMarks, panelScales),
       svg: { width: dims.total.width, height: dims.total.height },
       measure: annotationMeasure,
       fontFamily: theme.fonts.family,
       colors: theme.colors,
+      authoredColors: theme._authored?.colors,
       padding: theme.spacing.padding,
       smallFontSize: theme.fonts.sizes.small,
       onWarn: (message) => emitSpecWarnings([message], options.onWarn),

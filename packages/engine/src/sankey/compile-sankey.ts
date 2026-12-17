@@ -1,5 +1,3 @@
-import { resolveCompileTheme } from '../compile/chart';
-import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Sankey diagram compilation pipeline.
  *
@@ -30,7 +28,6 @@ import type {
   TooltipField,
 } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
   buildD3Formatter,
   computeChrome,
   computeFieldFormatContext,
@@ -38,10 +35,14 @@ import {
   estimateTextWidth,
   formatRawNumber,
 } from '@opendata-ai/openchart-core';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { resolveAnimation } from '../compiler/animation';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { checkSankey } from '../compiler/authored';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeSankeySpec } from '../compiler/normalize';
+import { localeWarnings } from '../compiler/validation/locale';
 import { validateSankeySpec } from '../compiler/validation/sankey';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -49,6 +50,7 @@ import { resolveChromeLayout } from '../layout/shared';
 import { ENTRY_GAP, measureLegendWrap, SWATCH_GAP, SWATCH_SIZE } from '../legend/wrap';
 import { LABEL_GAP, shouldPlaceLabelsInside } from './label-placement';
 import { type ComputedNode, computeSankeyLayout, generateLinkPath } from './layout';
+import { linkPaint } from './link-paint';
 import { labelsLeftForDepth, resolveNodeLabels, VALUE_GAP } from './node-labels';
 import { applySankeyOverride } from './overrides';
 import type { NormalizedSankeySpec } from './types';
@@ -57,12 +59,6 @@ import type { NormalizedSankeySpec } from './types';
 // Constants
 // ---------------------------------------------------------------------------
 
-const LINK_OPACITY_LIGHT = 0.5;
-/**
- * Dark-mode link opacity. Light ribbons on a dark ground gain apparent weight,
- * so 0.75 turned every crossing into a solid slab; 0.6 keeps overlaps readable.
- */
-const LINK_OPACITY_DARK = 0.6;
 const NODE_CORNER_RADIUS = 2;
 /** Share of the drawing width either label gutter may claim. */
 const MAX_LABEL_GUTTER = 0.35;
@@ -123,27 +119,6 @@ function buildNodeColorMap(
   }
 
   return colorMap;
-}
-
-/**
- * Get colors for a link based on the linkStyle strategy.
- */
-function getLinkColors(
-  linkStyle: string,
-  sourceColor: string,
-  targetColor: string,
-  neutralColor: string,
-): { sourceColor: string; targetColor: string } {
-  switch (linkStyle) {
-    case 'source':
-      return { sourceColor, targetColor: sourceColor };
-    case 'target':
-      return { sourceColor: targetColor, targetColor };
-    case 'neutral':
-      return { sourceColor: neutralColor, targetColor: neutralColor };
-    default:
-      return { sourceColor, targetColor };
-  }
 }
 
 /** Resolved form of the opt-in `other` bucketing config. */
@@ -230,6 +205,7 @@ function rewriteRowsForOther(
 // ---------------------------------------------------------------------------
 
 export const SANKEY_KIND = {
+  check: checkSankey,
   type: 'sankey',
   validate: validateSankeySpec,
   normalize: normalizeSankeySpec,
@@ -246,18 +222,19 @@ const WRONG_TYPE =
  * @returns SankeyLayout with all computed positions and visual properties.
  * @throws Error if spec is invalid or not a sankey type.
  */
-export function compileSankey(spec: unknown, options: CompileOptions): SankeyLayout {
-  // 1. Expand deprecated top-level sugar (valueFormat -> encoding.value.format)
-  // before validation, then validate + normalize via the shared compiler pipeline.
-  assertKindType(spec, SANKEY_KIND.type, WRONG_TYPE);
+export function compileSankey(spec: unknown, optionsInput: CompileOptions): SankeyLayout {
+  // 1. Check the authored spec, overrides included, before anything rewrites it. Then the
+  // active breakpoint's override block merges in, so semantic validation sees the spec as
+  // it applies at this width, and deprecated top-level sugar expands
+  // (valueFormat -> encoding.value.format).
+  // Authored paint resolves between the check and the rewrite.
   const sugarWarnings: string[] = [];
-  // The active breakpoint's override block merges in first, so everything
-  // after (validation included) sees the spec as it applies at this width.
-  const expandedSpec = expandTypedSpecSugar(
-    applySankeyOverride(spec, options.width),
-    sugarWarnings,
+  assertAuthoredKind(spec, SANKEY_KIND, WRONG_TYPE);
+  const { spec: painted, options } = resolveHeadlessPaint(spec, optionsInput);
+  const { spec: sankeySpec, warnings } = normalizeCheckedKind(
+    expandTypedSpecSugar(applySankeyOverride(painted, options.width), sugarWarnings),
+    SANKEY_KIND,
   );
-  const { spec: sankeySpec, warnings } = compileKind(expandedSpec, SANKEY_KIND, WRONG_TYPE);
   emitSpecWarnings(
     [
       ...sugarWarnings,
@@ -271,27 +248,25 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   const resolvedValueFormat = sankeySpec.encoding.value.format;
 
   // Resolve watermark: explicit spec value wins, then options fallback, then default true.
-  const rawWatermark = spec.watermark;
+  const rawWatermark = (spec as Record<string, unknown>).watermark;
   const watermark = rawWatermark !== undefined ? sankeySpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    sankeySpec.theme,
-    { ...options, darkMode: false },
-    sankeySpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-    // Sankey nodes and link gradients need vivid colors that stand out on dark
-    // backgrounds. The adapted palette preserves contrast ratios designed for
-    // text, but those contrast-matched colors are too dark for filled shapes.
-    // Use the original light-theme categorical palette for node/link colors.
-    theme = {
-      ...theme,
-      colors: { ...theme.colors, categorical: lightTheme.colors.categorical },
-    };
-  }
+  const resolved = resolveCompileTheme(sankeySpec.theme, options, sankeySpec.locale);
+  // Reserve the extra line of flow space on dense diagrams. A supplied
+  // subtitle size, including the ordinary default, remains authoritative.
+  const customSubtitle =
+    resolved._authored?.chrome?.subtitle?.fontSize ??
+    resolved._authored?.fonts?.sizes?.subtitle ??
+    options.hostTheme?.['--oc-subtitle-size'];
+  const theme =
+    customSubtitle !== undefined
+      ? resolved
+      : {
+          ...resolved,
+          chrome: { ...resolved.chrome, subtitle: { ...resolved.chrome.subtitle, fontSize: 14 } },
+          fonts: { ...resolved.fonts, sizes: { ...resolved.fonts.sizes, subtitle: 14 } },
+        };
 
   // 3. Compute chrome
   const chrome = computeChrome(
@@ -308,9 +283,7 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   // budget (chrome is not subtracted) and the returned SVG height grows by the
   // chrome height. In the default 'subtract' mode both are unchanged.
   const padding = theme.spacing.padding;
-  // Read chromeLayout from the raw spec: normalizeSankeySpec does not carry it
-  // through, and SankeySpec has no chromeLayout field, so the option default is
-  // the primary control (a user-authored spec.chromeLayout still wins here).
+  // Normalization leaves the choice of chrome layout to the viewport.
   const chromeLayout = resolveChromeLayout(
     spec as { chromeLayout?: 'subtract' | 'grow' } | undefined,
     options,
@@ -544,7 +517,7 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   // An "Other" bucket is a residual, not a category: it takes neutral ink so it
   // never competes with the real flows for attention.
   for (const otherId of otherMembers.keys()) {
-    nodeColorMap.set(otherId, theme.colors.neutral[300]);
+    nodeColorMap.set(otherId, theme.colors.axis);
   }
 
   // 8. Resolve each node's label and whether its value is drawn.
@@ -599,21 +572,16 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
   }
 
   // 11. Build SankeyLinkMark[]
-  const neutralColor = theme.colors.gridline;
   const linkMarks: SankeyLinkMark[] = links.map((link, i) => {
     const sourceNode = link.source as ComputedNode;
     const targetNode = link.target as ComputedNode;
     const srcColor = nodeColorMap.get(sourceNode.id) ?? theme.colors.categorical[0];
     const tgtColor = nodeColorMap.get(targetNode.id) ?? theme.colors.categorical[0];
-    const colors = getLinkColors(sankeySpec.linkStyle, srcColor, tgtColor, neutralColor);
 
     return {
       type: 'sankeyLink' as const,
       path: generateLinkPath(link),
-      sourceColor: colors.sourceColor,
-      targetColor: colors.targetColor,
-      fillOpacity:
-        sankeySpec.linkOpacity ?? (options.darkMode ? LINK_OPACITY_DARK : LINK_OPACITY_LIGHT),
+      ...linkPaint(sankeySpec, theme, srcColor, tgtColor),
       sourceId: sourceNode.id,
       targetId: targetNode.id,
       width: link.width ?? 0,

@@ -119,24 +119,33 @@ export function colorValidationSpec(
   };
 }
 
-export const invalidScales = [
-  { name: 'log with a zero observation', scale: { type: 'log' }, value: 0, log: true },
-  { name: 'log with a negative observation', scale: { type: 'log' }, value: -1, log: true },
-  { name: 'log with a negative numeric string', scale: { type: 'log' }, value: '-1', log: true },
+export const invalidScales: Array<{
+  name: string;
+  scale: Record<string, unknown>;
+  value?: number | string;
+  rule: 'log' | 'ends';
+}> = [
+  { name: 'log with a zero observation', scale: { type: 'log' }, value: 0, rule: 'log' },
+  { name: 'log with a negative observation', scale: { type: 'log' }, value: -1, rule: 'log' },
+  { name: 'log with a negative numeric string', scale: { type: 'log' }, value: '-1', rule: 'log' },
   {
     name: 'log with a zero authored domain bound',
     scale: { type: 'log', domain: [0, 100] },
-    log: true,
+    rule: 'log',
   },
-  { name: 'log with a negative one-sided bound', scale: { type: 'log', domainMin: -1 }, log: true },
+  {
+    name: 'log with a negative one-sided bound',
+    scale: { type: 'log', domainMin: -1 },
+    rule: 'log',
+  },
   {
     name: 'equal one-sided bounds',
     scale: { type: 'linear', domainMin: 4, domainMax: 4 },
-    ends: true,
+    rule: 'ends',
   },
   {
     name: 'reversed one-sided bounds',
     scale: { type: 'linear', domainMin: 5, domainMax: 4 },
-    ends: true,
+    rule: 'ends',
   },
 ];

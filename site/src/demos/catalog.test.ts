@@ -1,6 +1,6 @@
 // Every demo on the site, checked in one place: a spec that fails validation
 // would otherwise only surface as a failed page build.
-import { isGeoMapSpec } from "@opendata-ai/openchart-core";
+import { isGeoMapSpec, MARK_TYPES } from "@opendata-ai/openchart-core";
 import { describe, expect, it } from "vitest";
 import { validateDemo } from "../lib/demo/validate";
 import { allDemos } from "./registry";
@@ -54,4 +54,29 @@ describe("registered demos", () => {
       expect(demo.controls?.states?.others.every(({ spec }) => isGeoMapSpec(spec))).toBe(true);
     }
   });
+});
+
+it("covers the public marks and specialized mount families in the demo index", () => {
+  const marks = new Set<string>();
+  const mounts = new Set<string>();
+  function record(spec: unknown) {
+    if (!spec || typeof spec !== "object") return;
+    if ("layer" in spec && Array.isArray(spec.layer)) {
+      spec.layer.forEach(record);
+    } else if ("mark" in spec && !("type" in spec)) {
+      const mark = spec.mark;
+      if (typeof mark === "string") marks.add(mark);
+      else if (mark && typeof mark === "object" && "type" in mark) marks.add(String(mark.type));
+    } else if ("type" in spec) {
+      mounts.add(String(spec.type));
+    }
+  }
+  for (const demo of allDemos()) {
+    record(demo.spec);
+    for (const state of demo.controls?.states?.others ?? []) record(state.spec);
+  }
+  expect(marks).toEqual(new Set(MARK_TYPES));
+  expect(mounts).toEqual(
+    new Set(["barlist", "graph", "map", "race", "sankey", "table", "tilemap"]),
+  );
 });

@@ -35,7 +35,9 @@ function makeMultiSeriesLineSpec(
     annotations: [],
     responsive: true,
     theme: {},
-    darkMode: 'off',
+    chromeLayout: 'notes',
+    autoThin: true,
+    highlight: [],
     labels: { density: 'auto', format: '', prefix: '' },
     hiddenSeries: [],
     seriesStyles: {},
@@ -202,19 +204,21 @@ describe('resolveSuppression - special cases', () => {
     expect(result.showEndpointLabels).toBe(false);
   });
 
-  it('labels.density does not suppress the endpoint column or legend', () => {
-    const spec = makeMultiSeriesLineSpec({ labels: { density: 'none' } });
-    const result = resolveSuppression(spec, baseCtx);
-    expect(result.showEndpointLabels).toBe(true);
-    // Cell 1 (legend unset, endpointLabels unset): traditional legend hidden.
-    expect(result.showTraditionalLegend).toBe(false);
-  });
-
-  it('labels.density === none + legend.show: true: legend stays shown', () => {
-    const spec = makeMultiSeriesLineSpec({ legend: { show: true } });
-    const result = resolveSuppression(spec, baseCtx);
-    expect(result.showTraditionalLegend).toBe(true);
-    expect(result.showEndpointLabels).toBe(true);
+  it.each([
+    { legend: undefined, visible: false },
+    { legend: { show: true }, visible: true },
+  ])('labels.density none keeps endpoint labels and legend visibility $visible', ({
+    legend,
+    visible,
+  }) => {
+    const spec = makeMultiSeriesLineSpec({
+      labels: { density: 'none', format: '', prefix: '' },
+      legend,
+    });
+    expect(resolveSuppression(spec, baseCtx)).toEqual({
+      showTraditionalLegend: visible,
+      showEndpointLabels: true,
+    });
   });
 
   it('stacked area: endpoint column shown by default, legend hidden', () => {

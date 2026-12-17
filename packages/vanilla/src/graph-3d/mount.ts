@@ -1,6 +1,6 @@
 import { layoutScale } from '../layout-size';
 /**
- * The 3D graph renderer: a `GraphInstance` backed by `3d-force-graph`.
+ * The 3D graph renderer: a `GraphRenderer` backed by `3d-force-graph`.
  *
  * Registered against `dimensions: 3` by `./index`. `createGraph()` builds the
  * shared shell (wrapper, chrome, legend slot, tooltip manager, resize wiring)
@@ -32,13 +32,18 @@ import {
   type ThemeConfig,
   type TooltipContent,
 } from '@opendata-ai/openchart-core';
-import type { CompiledGraphEdge, CompiledGraphNode } from '@opendata-ai/openchart-engine';
+import type {
+  CompiledGraphEdge,
+  CompiledGraphNode,
+  GraphCompilation,
+} from '@opendata-ai/openchart-engine';
 import { buildEdgeTooltip } from '@opendata-ai/openchart-engine';
 import ForceGraph3D from '3d-force-graph';
 import type { Object3D } from 'three';
 import { Raycaster, Vector2 } from 'three';
 import { createEntranceLifecycle, type EntrancePlay } from '../entrance-lifecycle';
 import type { CameraFlightOptions } from '../graph/camera';
+import { restingEdgeAlpha } from '../graph/edge-contrast';
 import { ENTRANCE_STAGGER_MAX_NODES, popAlpha, popScale } from '../graph/entrance';
 import {
   composeStandingFocus,
@@ -50,19 +55,14 @@ import {
   resolveHighlightTarget as resolveHighlightTargetIds,
 } from '../graph/highlight';
 import { createGraphLegend, type GraphLegendController } from '../graph/legend';
-import type { GraphRendererContext } from '../graph/renderer-registry';
+import type { GraphRenderer, GraphRendererContext } from '../graph/renderer-registry';
 import { GraphSearchManager } from '../graph/search';
 import { seedNodePositions } from '../graph/seed';
 import { getContainerDimensions } from '../graph/shell';
 import type { GraphCamera, GraphFlyTarget, PositionedEdge, PositionedNode } from '../graph/types';
 import { diffGraphUpdate, reheatAlpha } from '../graph/update-diff';
 import type { SimNode } from '../graph/worker-protocol';
-import type {
-  GraphHighlightTarget,
-  GraphInstance,
-  GraphLegendData,
-  GraphTooltipFormatter,
-} from '../graph-mount';
+import type { GraphHighlightTarget, GraphLegendData, GraphTooltipFormatter } from '../graph-mount';
 import { AnimationScheduler, type Animation as GraphAnimation } from '../motion/scheduler';
 import {
   createTween,
@@ -72,7 +72,7 @@ import {
   resolveCameraEase,
 } from '../motion/tween';
 import { resolvedSurface } from '../theme-tokens';
-import { resolveEmphasis } from './emphasis';
+import { EDGE_ALPHA_DEFAULT, resolveEmphasis } from './emphasis';
 import { ENTRANCE_CAMERA_PULLBACK, elementProgress, planEntrance } from './entrance';
 import { computeFit, normalize } from './fit';
 import { applySimulationConfig, beginUpdateReheat, endUpdateReheat } from './forces';
@@ -166,7 +166,7 @@ export type FlyTarget3D = GraphFlyTarget;
 // Renderer
 // ---------------------------------------------------------------------------
 
-export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance {
+export function createGraph3DRenderer(ctx: GraphRendererContext): GraphRenderer {
   const { shell, options } = ctx;
   let currentSpec = ctx.spec;
   let compilation = ctx.compilation;
@@ -212,7 +212,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
   let nodeDataMap = new Map<string, Record<string, unknown>>();
   let nodeCategory = new Map<string, string>();
   let seedIds = new Set<string>();
-  let edgeBaseAlpha: Map<number, number> | undefined;
+  let edgeBaseAlpha = new Map<number, number>();
   let useLinkWidth = false;
 
   // -- Interaction state ---------------------------------------------------
@@ -337,7 +337,13 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     // width encoding becomes a resting-opacity ramp on plain lines.
     const widthEncoded = currentSpec.encoding?.edgeWidth != null;
     useLinkWidth = widthEncoded && compilation.edges.length <= LINK_WIDTH_MAX_EDGES;
-    edgeBaseAlpha = widthEncoded && !useLinkWidth ? widthAsAlpha(compilation.edges) : undefined;
+    if (widthEncoded && !useLinkWidth) {
+      edgeBaseAlpha = widthAsAlpha(compilation.edges);
+      return;
+    }
+    const alpha = restingEdgeAlpha(compilation);
+    edgeBaseAlpha.clear();
+    for (let i = 0; i < compilation.edges.length; i++) edgeBaseAlpha.set(i, alpha);
   }
 
   /** Label sprite color: the theme's text ink, as in 2D's canvas label layer. */
@@ -410,7 +416,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
       obj = createNodeObject(datum.node, labelColor());
       obj.group.userData.nodeId = datum.id;
       nodeObjects.set(datum.id, obj);
-      const base = displayNodeAlpha.get(datum.id) ?? datum.node.opacity;
+      const base = obj.paintAlpha * (displayNodeAlpha.get(datum.id) ?? datum.node.opacity);
       if (entranceActive) {
         obj.material.opacity = base * (entranceNodeAlpha.get(datum.id) ?? 0);
         obj.mesh.scale.setScalar(entranceNodeScale.get(datum.id) ?? ENTRANCE_MIN_SCALE);
@@ -439,10 +445,10 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
   function linkObjectFor(datum: Link3D): LinkObject3D {
     let obj = linkObjects.get(datum.key);
     if (!obj) {
-      const resting = edgeBaseAlpha?.get(datum.edgeIndex) ?? 0.3;
+      const resting = edgeBaseAlpha.get(datum.edgeIndex) ?? EDGE_ALPHA_DEFAULT;
       obj = createLinkObject(datum.edge, useLinkWidth, resting);
       linkObjects.set(datum.key, obj);
-      const base = displayEdgeAlpha.get(datum.edgeIndex) ?? resting;
+      const base = obj.paintAlpha * (displayEdgeAlpha.get(datum.edgeIndex) ?? resting);
       obj.material.opacity = entranceActive
         ? base * (entranceEdgeAlpha.get(datum.edgeIndex) ?? 0)
         : base;
@@ -489,11 +495,16 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
    * Push the composed opacity (and, mid-entrance, the pop scale) onto every
    * material. Called from both the emphasis tween and the entrance tween, so it
    * allocates nothing: every map it reads is preallocated and reused.
+   *
+   * Each opacity is recomputed from its factors, never scaled from the current
+   * value: the paint's own alpha, the emphasis alpha and the entrance factor,
+   * once each, so any number of restyles lands on the same settled opacity.
    */
   function paint(): void {
     for (const [id, obj] of nodeObjects) {
-      const a = displayNodeAlpha.get(id);
-      if (a === undefined) continue;
+      const emphasis = displayNodeAlpha.get(id);
+      if (emphasis === undefined) continue;
+      const a = obj.paintAlpha * emphasis;
       if (entranceActive) {
         const factor = entranceNodeAlpha.get(id) ?? 0;
         obj.material.opacity = a * factor;
@@ -509,8 +520,9 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     // keyed by edge index while the objects are keyed by edge identity.
     for (const datum of linkData) {
       const obj = linkObjects.get(datum.key);
-      const a = displayEdgeAlpha.get(datum.edgeIndex);
-      if (!obj || a === undefined) continue;
+      const emphasis = displayEdgeAlpha.get(datum.edgeIndex);
+      if (!obj || emphasis === undefined) continue;
+      const a = obj.paintAlpha * emphasis;
       obj.material.opacity = entranceActive ? a * (entranceEdgeAlpha.get(datum.edgeIndex) ?? 0) : a;
     }
   }
@@ -685,8 +697,18 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
 
       // Same declutter contract as 2D's `drawLabels`: forced labels reserve
       // their box unconditionally, everything else takes the first free slot.
-      const projected = graph.graph2ScreenCoords(datum.x ?? 0, datum.y ?? 0, datum.z ?? 0);
-      const box = labelBox(projected, obj.labelText, LABEL_SCREEN_PX * factor);
+      const labelHeight = LABEL_TEXT_HEIGHT * factor;
+      const projected = graph.graph2ScreenCoords(
+        datum.x ?? 0,
+        (datum.y ?? 0) + obj.labelOffset + labelHeight / 2,
+        datum.z ?? 0,
+      );
+      const box = labelBox(
+        projected,
+        obj.labelText,
+        labelHeight / (worldPerPixel * dist || 1),
+        compilation.measureText,
+      );
       if (box && !forced.has(id) && placed.some((other) => overlaps(box, other))) continue;
       if (box) placed.push(box);
 
@@ -696,6 +718,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
       labelShown.add(id);
       if (obj.labelBaseScale) {
         sprite.scale.set(obj.labelBaseScale.x * factor, obj.labelBaseScale.y * factor, 0);
+        sprite.position.y = obj.labelOffset + sprite.scale.y / 2;
       }
     }
 
@@ -818,6 +841,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
   function fitNow(opts?: CameraFlightOptions & { padding?: number }, zoom = 1): void {
     if (destroyed || nodeData.length === 0) return;
     const camera = graph.camera() as { fov?: number; aspect?: number } | undefined;
+    const pose = getCamera();
     const fit = computeFit(
       nodeData.map((d) => ({
         x: d.x ?? 0,
@@ -826,7 +850,9 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
         radius: d.node.radius ?? 0,
       })),
       {
-        cameraPos: getCamera().position,
+        cameraPos: pose.position,
+        cameraTarget: pose.target,
+        insetTop: shell.chromeEl.offsetHeight,
         fovDeg: camera?.fov ?? DEFAULT_FOV_DEG,
         aspect: camera?.aspect ?? 1,
         viewportHeight: shell.getSize().height,
@@ -1273,8 +1299,8 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
   ): Ghost {
     const obj = createNodeObject(node, labelColor());
     obj.group.position.set(pos.x, pos.y, pos.z);
-    obj.material.opacity = alpha;
-    const fades: Ghost['fades'] = [{ material: obj.material, base: alpha }];
+    obj.material.opacity = alpha * obj.paintAlpha;
+    const fades: Ghost['fades'] = [{ material: obj.material, base: obj.material.opacity }];
     if (withLabel) {
       const sprite = ensureLabelSprite(obj);
       if (sprite) {
@@ -1300,7 +1326,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     placeGhostLink(obj, start, end);
     return {
       object: obj.object,
-      fades: [{ material: obj.material, base: alpha }],
+      fades: [{ material: obj.material, base: obj.material.opacity }],
       dispose: () => disposeLinkObject(obj),
     };
   }
@@ -1490,14 +1516,11 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
    * respawning, but they do drift; `d3AlphaDecay` from the compiled `settle`
    * bounds how far.
    */
-  function update(newSpec: GraphSpec): void {
+  function update(newSpec: GraphSpec, compiled?: GraphCompilation): void {
     if (destroyed) return;
-
-    const next = ctx.compile(newSpec);
-    if (next.numDimensions !== 3) {
-      shell.warn('createGraph: update() cannot change dimensions; remount the graph');
-      return;
-    }
+    // `createGraph()` compiles with the candidate appearance and keeps the
+    // dimension count before handing the result here.
+    const next = compiled ?? ctx.compile(newSpec);
 
     // An entrance still waiting to be seen stays primed (marks hidden, pull 1)
     // and armed on the same host, so it plays on the updated graph once seen.
@@ -1544,6 +1567,8 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     shell.renderChrome(compilation);
     graph.width(shell.getSize().width).height(shell.getSize().height);
     renderLegend();
+    // The spec's own theme, or an appearance in the same update, can change it.
+    paintBackground();
     refreshTransientHighlight();
     recomputeHighlight();
     reRunSearch();
@@ -1561,23 +1586,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     if (useLinkWidth !== prevUseLinkWidth) graph.linkHoverPrecision(useLinkWidth ? 4 : 8);
 
     if (diff.visualOnly) {
-      // Same ids in the same order, so the datum's compiled node/edge can be
-      // swapped under the existing scene objects with no layout restart.
-      for (let i = 0; i < compilation.nodes.length; i++) {
-        const node = compilation.nodes[i];
-        nodeData[i].node = node;
-        const obj = nodeObjects.get(node.id);
-        if (obj) applyNodeVisuals(obj, node, labelColor());
-      }
-      for (let i = 0; i < compilation.edges.length; i++) {
-        const edge = compilation.edges[i];
-        linkData[i].edge = edge;
-        if (shapeClassChanged) continue;
-        const obj = linkObjects.get(linkData[i].key);
-        // Width, dash pattern and color all move here: color alone would leave
-        // a cylinder at its old radius and a line at its old dash geometry.
-        if (obj) applyLinkVisuals(obj, edge, useLinkWidth);
-      }
+      repaintInPlace(shapeClassChanged);
       if (shapeClassChanged) {
         // Re-setting `linkThreeObject` makes three-forcegraph clear its link
         // mapper and re-digest the links alone, so every link object is
@@ -1726,6 +1735,68 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     armEmphasis();
   }
 
+  /**
+   * Swap the compiled node and edge under the existing datums and scene
+   * objects. Same ids in the same order, so the layout never restarts.
+   */
+  function repaintInPlace(shapeClassChanged: boolean): void {
+    for (let i = 0; i < compilation.nodes.length; i++) {
+      const node = compilation.nodes[i];
+      nodeData[i].node = node;
+      const obj = nodeObjects.get(node.id);
+      if (obj) applyNodeVisuals(obj, node, labelColor());
+    }
+    for (let i = 0; i < compilation.edges.length; i++) {
+      const edge = compilation.edges[i];
+      linkData[i].edge = edge;
+      if (shapeClassChanged) continue;
+      const obj = linkObjects.get(linkData[i].key);
+      // Width, dash pattern and color all move here: color alone would leave
+      // a cylinder at its old radius and a line at its old dash geometry.
+      if (obj) applyLinkVisuals(obj, edge, useLinkWidth);
+    }
+  }
+
+  /**
+   * Repaint an appearance change in place: background, chrome, legend,
+   * materials and label sprites. Unlike `update()` nothing is finished or
+   * re-laid out, so the simulation, a camera flight, an entrance (waiting or
+   * playing) and an update fade carry on under the new colors.
+   */
+  function restyle(newSpec: GraphSpec, next: GraphCompilation): void {
+    if (destroyed) return;
+    currentSpec = newSpec;
+    compilation = next;
+    renderedTooltip = null;
+    rebuildDerived();
+    shell.renderChrome(compilation);
+    renderLegend();
+    paintBackground();
+    repaintInPlace(false);
+    armEmphasis();
+    // A hover tween only reaches the materials on its next frame; the new
+    // paint alpha has to land now.
+    paint();
+  }
+
+  /**
+   * The renderer clears to the theme surface. A transparent background the
+   * spec or an option asked for shows the host page instead, which also means
+   * the wrapper must not paint `--oc-bg` behind the canvas. The authored
+   * value decides: the default resolved theme reports 'transparent' too, and
+   * keying off it would make every 3D graph see-through. 2D resolves
+   * transparent to an opaque surface because it paints on a canvas.
+   */
+  function paintBackground(): void {
+    if (themeBackground(compilation.theme._authored) === 'transparent') {
+      graph.backgroundColor('rgba(0,0,0,0)');
+      shell.wrapper.style.background = 'transparent';
+    } else {
+      graph.backgroundColor(resolvedSurface(compilation.theme));
+      shell.wrapper.style.removeProperty('background');
+    }
+  }
+
   function pruneInteractionState(): void {
     const ids = new Set(compilation.nodes.map((n) => n.id));
     if (hoveredNodeId && !ids.has(hoveredNodeId)) hoveredNodeId = null;
@@ -1806,19 +1877,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
     recomputeHighlight();
   }
 
-  // Read the SPEC's background, not the resolved theme's: the default resolved
-  // theme also reports 'transparent', so keying off the compilation would make
-  // every 3D graph see-through. 2D resolves transparent to an opaque surface
-  // because it paints on a canvas; 3D honours it only when a host asked for it.
-  const requestedBackground = themeBackground(options?.theme) ?? themeBackground(currentSpec.theme);
-  if (requestedBackground === 'transparent') {
-    graph.backgroundColor('rgba(0,0,0,0)');
-    // The shared wrapper paints `--oc-bg` behind the canvas, which would defeat
-    // the transparent renderer clear color.
-    shell.wrapper.style.background = 'transparent';
-  } else {
-    graph.backgroundColor(resolvedSurface(compilation.theme));
-  }
+  paintBackground();
 
   graph
     .showNavInfo(false)
@@ -1852,7 +1911,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
   // Resting opacities before the first frame, so nothing flashes at full alpha.
   for (const n of compilation.nodes) displayNodeAlpha.set(n.id, n.opacity);
   for (let i = 0; i < compilation.edges.length; i++) {
-    displayEdgeAlpha.set(i, edgeBaseAlpha?.get(i) ?? 0.3);
+    displayEdgeAlpha.set(i, edgeBaseAlpha.get(i) ?? EDGE_ALPHA_DEFAULT);
   }
   armEmphasis();
   primeEntrance();
@@ -1951,6 +2010,7 @@ export function createGraph3DRenderer(ctx: GraphRendererContext): GraphInstance 
 
   return {
     update,
+    restyle,
     search,
     clearSearch,
     zoomToFit,

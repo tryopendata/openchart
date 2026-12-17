@@ -117,14 +117,10 @@ Table cells use a discriminated union on the `cellType` field. Each cell type ha
 
 ## Test conventions
 
-- **Framework**: Vitest with workspace projects (root `vitest.config.ts` references per-package configs)
-- **Location**: Co-located `__tests__/` directories next to the source
-- **File naming**: `<source-file>.test.ts` (e.g., `compute.ts` -> `__tests__/compute.test.ts`)
-- **Environment**: `node` for core and engine (no DOM needed), `happy-dom` for vanilla and react
-- **Pattern**: Create fixture factory functions at the top of the file, then `describe` blocks per function under test
-- **Imports**: Import from vitest (`describe`, `it`, `expect`), then from the module under test using relative paths
-
-Run all tests: `bun run test` from the repo root.
+Use the [test map](docs/test-map.md) for file placement, naming rules and runner commands.
+Keep a regression in the suite that owns the behavior. Give shared fixtures a local
+`*.test-support.ts` module. See [Writing tests](CONTRIBUTING.md#writing-tests) for
+examples of checking complete results and verifying a failure.
 
 ## Theme conventions
 

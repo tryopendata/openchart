@@ -250,15 +250,29 @@ describe('interaction mode and listener parity', () => {
     });
     const host = container.querySelector<HTMLElement>('.oc-chart-root')!;
     const svg = host.querySelector('svg');
-    host.dispatchEvent(new FocusEvent('focus'));
-    expect(before).toHaveBeenCalledTimes(1);
-    expect(before.mock.calls[0][0].datum).toEqual(barSpec.data[0]);
+    const focus = new FocusEvent('focus');
+    host.dispatchEvent(focus);
+    expect(before).toHaveBeenCalledExactlyOnceWith({
+      datum: { name: 'A', value: 10 },
+      series: 'A',
+      key: '|A',
+      description: 'A: 10',
+      element: host.querySelector('[data-key="|A"]'),
+      event: focus,
+    });
     await rerender({ spec: barSpec, autoResize: false, onmarkfocus: after });
-    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowRight' });
+    host.dispatchEvent(arrow);
     expect(host.querySelector('svg')).toBe(svg);
     expect(before).toHaveBeenCalledTimes(1);
-    expect(after).toHaveBeenCalledTimes(1);
-    expect(after.mock.calls[0][0].datum).toEqual(barSpec.data[1]);
+    expect(after).toHaveBeenCalledExactlyOnceWith({
+      datum: { name: 'B', value: 30 },
+      series: 'B',
+      key: '|B',
+      description: 'B: 30',
+      element: host.querySelector('[data-key="|B"]'),
+      event: arrow,
+    });
   });
 
   const clickTitle = (container: HTMLElement) =>
@@ -272,8 +286,11 @@ describe('interaction mode and listener parity', () => {
     clickTitle(container);
     await rerender({ spec: lineSpec, autoResize: false, onselect });
     clickTitle(container);
-    expect(onselect).toHaveBeenCalledTimes(1);
-    expect(onselect.mock.calls[0][0]).toMatchObject({ type: 'chrome', path: '/chrome/title' });
+    expect(onselect).toHaveBeenCalledExactlyOnceWith({
+      type: 'chrome',
+      key: 'title',
+      path: '/chrome/title',
+    });
   });
 
   it("interaction='read' suppresses selection; switching to 'select' recreates", async () => {

@@ -1,17 +1,3 @@
-import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
-import { cameraForTarget } from './map-camera';
-import { renderStaticGeoColorKeys } from './map-color-key';
-import {
-  describeGeoLabelInventory,
-  renderGeoLabelOverlay,
-  resolveMapLabelOverlay,
-} from './map-labels';
-import { renderLineMarks } from './map-lines';
-import { renderGeoMapViews } from './map-view-renderer';
-import { NO_DATA_FILL_ATTRIBUTE } from './playback/map-frames';
-import { renderMapOverlays } from './playback/map-overlays';
-import { createRenderContext, type RenderContext } from './render-context';
-import { createSVGElement } from './renderers/svg-dom';
 /**
  * Map SVG renderer: converts a GeoMapLayout into SVG DOM elements.
  *
@@ -22,7 +8,7 @@ import { createSVGElement } from './renderers/svg-dom';
 
 import {
   clampStaggerDelay,
-  type GeoMapBorders,
+  contrastRatio,
   type GeoMapFeatureMark,
   type GeoMapFocusLayout,
   type GeoMapLayout,
@@ -31,14 +17,28 @@ import {
   type ResolvedAnimation,
   shuffledSweepDelays,
 } from '@opendata-ai/openchart-core';
+import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { type PlaybackOverlayLayout, pointShapePath } from '@opendata-ai/openchart-engine';
+import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
 import { stampAnimationVars } from './animation-vars';
-import { FOCUS_DIM_OPACITY } from './map-camera';
+import { cameraForTarget, FOCUS_DIM_OPACITY } from './map-camera';
+import { renderStaticGeoColorKeys } from './map-color-key';
+import {
+  describeGeoLabelInventory,
+  renderGeoLabelOverlay,
+  resolveMapLabelOverlay,
+} from './map-labels';
+import { renderLineMarks } from './map-lines';
+import { renderGeoMapViews } from './map-view-renderer';
 import { buildPatternDefs, resolvePatternFill } from './pattern-utils';
+import { NO_DATA_FILL_ATTRIBUTE } from './playback/map-frames';
+import { renderMapOverlays } from './playback/map-overlays';
+import { createRenderContext, type EntranceMotion, type RenderContext } from './render-context';
 import { renderAttributionBrand } from './renderers/brand';
 import { renderChromeElement } from './renderers/chrome';
 import { renderLegend, renderMapPointLegend } from './renderers/legend';
 import { renderLineSizeLegend } from './renderers/line-size-legend';
+import { createSVGElement } from './renderers/svg-dom';
 import { resolvedSurface, stampThemeProperties } from './theme-tokens';
 
 // Above this count, skip per-feature CSS fill animations (not GPU-compositable)
@@ -184,45 +184,102 @@ function renderChrome(
 // Border rendering
 // ---------------------------------------------------------------------------
 
-function renderBorders(
-  parent: SVGElement,
-  borders: GeoMapBorders,
-  ctx: RenderContext = createRenderContext(),
+// A shared mesh needs one weight per view. Use the typical short side in
+// projected pixels so neither a lone island nor a wide, short frame decides it.
+function boundaryScale(features: GeoMapFeatureMark[]): number {
+  const spans = features
+    .map(({ bounds }) => Math.min(bounds.width, bounds.height))
+    .sort((a, b) => a - b);
+  const span = spans[Math.floor(spans.length / 2)];
+  // Keep a hairline on the smallest maps and the full 2.1px cased outline
+  // once it covers only about a tenth of a typical region.
+  return Math.max(0.2, Math.min(1, span / 20));
+}
+
+function drawBoundary(
+  group: SVGElement,
+  role: 'interior' | 'outline',
+  geometry: string,
+  stroke: string,
+  width: number,
+  casing: { color: string; extraWidth: number } | undefined,
+  ctx: RenderContext,
 ): void {
-  const g = createSVGElement('g', ctx.factory);
-  g.setAttribute('class', 'oc-map-borders');
+  const path = createSVGElement('path', ctx.factory);
+  const className = `oc-map-border-${role}`;
+  setAttrs(path, {
+    d: geometry,
+    fill: 'none',
+    'stroke-linejoin': 'round',
+    'pointer-events': 'none',
+  });
+  if (!casing) {
+    setAttrs(path, { class: className, stroke, 'stroke-width': width });
+    group.appendChild(path);
+    return;
+  }
+  // Share a single mesh between the two inks, including the camera's vector effect.
+  const band = createSVGElement('g', ctx.factory);
+  band.setAttribute('class', className);
+  const id = ctx.ids.next(className);
+  path.setAttribute('id', id);
+  const defs = createSVGElement('defs', ctx.factory);
+  defs.appendChild(path);
+  band.appendChild(defs);
+  for (const [color, size] of [
+    [casing.color, width + casing.extraWidth],
+    [stroke, width],
+  ] as const) {
+    const line = createSVGElement('use', ctx.factory);
+    setAttrs(line, {
+      href: `#${id}`,
+      stroke: color,
+      'stroke-width': size,
+      'pointer-events': 'none',
+    });
+    band.appendChild(line);
+  }
+  group.appendChild(band);
+}
 
-  // Interior borders (between features)
+function renderBorders(parent: SVGElement, layout: GeoMapLayout, ctx: RenderContext): void {
+  const group = createSVGElement('g', ctx.factory);
+  group.setAttribute('class', 'oc-map-borders');
+  const { theme, features, borders } = layout;
+  const basemap = features.every((feature) => feature.data == null && !feature.noData);
+  const scale = basemap ? 1 : boundaryScale(features);
+  const ink = theme.colors.neutral.secondary;
+  // At hairline sizes the two inks blend together and obscure the fill.
+  // Grow the casing from zero to one pixel over the upper half of the scale.
+  const casing =
+    scale > 0.5 && features.some((feature) => contrastRatio(ink, feature.fill) < 3)
+      ? { color: resolvedSurface(theme), extraWidth: 2 * scale - 1 }
+      : undefined;
   if (borders.interiorPath) {
-    const interior = createSVGElement('path', ctx.factory);
-    setAttrs(interior, {
-      d: borders.interiorPath,
-      fill: 'none',
-      stroke: borders.interiorStroke,
-      'stroke-width': borders.interiorWidth,
-      'stroke-linejoin': 'round',
-    });
-    interior.setAttribute('class', 'oc-map-border-interior');
-    interior.setAttribute('pointer-events', 'none');
-    g.appendChild(interior);
+    const preserve = basemap || hasExplicitColor(theme, 'mapInteriorBorder');
+    drawBoundary(
+      group,
+      'interior',
+      borders.interiorPath,
+      borders.interiorStroke,
+      preserve ? borders.interiorWidth : borders.interiorWidth * scale,
+      preserve ? undefined : casing,
+      ctx,
+    );
   }
-
-  // Outline border (coastline / outer boundary)
   if (borders.outlinePath) {
-    const outline = createSVGElement('path', ctx.factory);
-    setAttrs(outline, {
-      d: borders.outlinePath,
-      fill: 'none',
-      stroke: borders.outlineStroke,
-      'stroke-width': borders.outlineWidth,
-      'stroke-linejoin': 'round',
-    });
-    outline.setAttribute('class', 'oc-map-border-outline');
-    outline.setAttribute('pointer-events', 'none');
-    g.appendChild(outline);
+    const preserve = basemap || hasExplicitColor(theme, 'mapOutlineBorder');
+    drawBoundary(
+      group,
+      'outline',
+      borders.outlinePath,
+      borders.outlineStroke,
+      preserve ? borders.outlineWidth : borders.outlineWidth * scale,
+      preserve ? undefined : casing,
+      ctx,
+    );
   }
-
-  parent.appendChild(g);
+  parent.appendChild(group);
 }
 
 // ---------------------------------------------------------------------------
@@ -431,10 +488,25 @@ export function renderMapGraphic(
   layout: GeoMapLayout,
   opts?: { animate?: boolean; context?: RenderContext },
 ): { svg: SVGSVGElement; graphic: SVGElement } {
+  return drawMapGraphic(layout, {
+    context: opts?.context,
+    motion: opts?.animate ? { stampAnimationVars } : undefined,
+  });
+}
+
+/**
+ * Draw a geo map, playing the entrance only when the caller supplies `motion`.
+ * Static renders call this directly, so they never reach the entrance timing.
+ */
+export function drawMapGraphic(
+  layout: GeoMapLayout,
+  opts?: { motion?: Pick<EntranceMotion, 'stampAnimationVars'>; context?: RenderContext },
+): { svg: SVGSVGElement; graphic: SVGElement } {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
-  const { width, height, features, borders, a11y, animation } = layout;
-  const animate = opts?.animate && !!animation?.enter;
+  const { width, height, features, a11y, animation } = layout;
+  const motion = opts?.motion;
+  const animate = !!motion && !!animation?.enter;
   const animateLines = !!animate;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
@@ -442,7 +514,7 @@ export function renderMapGraphic(
 
   const classes = animate ? 'oc-map oc-animate' : 'oc-map';
   svg.setAttribute('class', classes);
-  stampThemeProperties(svg, layout.theme);
+  stampThemeProperties(svg, layout.theme, ctx.interactive ? undefined : 'static');
 
   // Export must carry the same authored surface as the embedded map.
   const background = createSVGElement('rect', ctx.factory);
@@ -462,10 +534,10 @@ export function renderMapGraphic(
     ? layout.views.reduce((count, view) => count + view.pointMarks.length, 0)
     : layout.pointMarks.length;
   let entrancePlan: MapEntrancePlan | undefined;
-  if (animate && animation?.enter) {
+  if (motion && animation?.enter) {
     const bulk = sweptFeatures.length > BULK_ANIMATION_THRESHOLD;
     const sweep = mapSweepTiming(animation.enter.duration, sweptFeatures.length, bulk);
-    stampAnimationVars(svg, {
+    motion.stampAnimationVars(svg, {
       duration: sweep.featureDurationMs,
       spring: animation.enter.spring,
       stagger: sweep.staggerMs,
@@ -507,7 +579,7 @@ export function renderMapGraphic(
   // so buildPatternDefs dedups them onto a single def).
   const noDataSwatch = layout.continuousLegend?.noData ?? layout.categoricalLegend?.noData;
   const patternMap = buildPatternDefs(
-    noDataSwatch ? [...features, noDataSwatch] : features,
+    noDataSwatch ? [...sweptFeatures, noDataSwatch] : sweptFeatures,
     defs,
     ctx,
   );
@@ -531,7 +603,7 @@ export function renderMapGraphic(
             patterns,
             ctx,
           ),
-        borders: (parent, borders) => renderBorders(parent, borders, ctx),
+        borders: (parent, view) => renderBorders(parent, view, ctx),
         lines: (parent, marks, indexOffset) =>
           renderLineMarks(parent, marks, ctx, animateLines, indexOffset),
         points: (parent, marks, indexOffset) =>
@@ -592,7 +664,7 @@ export function renderMapGraphic(
     );
 
     // Render borders on top of features
-    renderBorders(cameraGroup, borders, ctx);
+    renderBorders(cameraGroup, layout, ctx);
 
     // Render flow lines inside camera group (above borders, below points).
     renderLineMarks(cameraGroup, layout.lineMarks ?? [], ctx, animateLines);

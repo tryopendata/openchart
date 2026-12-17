@@ -2,9 +2,8 @@
  * Refline labels are collision citizens: they get measured bounds, they move off
  * marks, and later text annotations route around them.
  *
- * Geometry here is font-size- and width-dependent, so the placement cases sweep
- * the two axis-tick sizes the repo cares about (11 default, 14 deployed) and the
- * three canonical widths (blog mobile, small phone, desktop).
+ * Sweep the migrated v8 label size (11px), current default (12px) and larger
+ * labels (14px) at each of the three layout widths.
  */
 
 import type { Annotation, ChartSpec, LayoutStrategy, Rect } from '@opendata-ai/openchart-core';
@@ -26,7 +25,7 @@ const strategy: LayoutStrategy = {
 };
 
 const WIDTHS = [330, 360, 680];
-const FONT_SIZES = [11, 14];
+const FONT_SIZES = [11, 12, 14];
 
 function makeSpec(annotations: Annotation[]): NormalizedChartSpec {
   return {
@@ -94,9 +93,21 @@ describe('refline label bounds', () => {
         const spec = makeSpec([{ type: 'refline', y: 25, label: 'avg: 25', fontSize }]);
         const [refline] = run(spec, area, [], { width, height: 320 });
 
-        expect(refline.bounds).toBeDefined();
-        expect(refline.bounds!.width).toBeGreaterThan(0);
-        expect(refline.bounds!.height).toBeGreaterThan(0);
+        // The bounds are the label's own text box: measured at its size and weight,
+        // ending at the end-anchored label x.
+        const label = refline.label!;
+        const textWidth = heuristicMeasure(label.text, {
+          fontSize,
+          fontWeight: label.style.fontWeight ?? 400,
+        });
+        expect([label.text, label.style.fontSize, label.style.textAnchor]).toEqual([
+          'avg: 25',
+          fontSize,
+          'end',
+        ]);
+        expect(refline.bounds!.width).toBeCloseTo(textWidth, 6);
+        expect(refline.bounds!.x + refline.bounds!.width).toBeCloseTo(label.x, 6);
+        expect(refline.bounds!.height).toBeCloseTo(fontSize * 1.3, 6);
       });
     }
   }

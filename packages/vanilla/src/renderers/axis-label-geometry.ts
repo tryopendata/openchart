@@ -2,10 +2,9 @@ import {
   type AxisLayout,
   type AxisTick,
   type ChartLayout,
-  INLINE_Y_TICK_OFFSET,
-  TICK_LABEL_OFFSET,
   textAscent,
 } from '@opendata-ai/openchart-core';
+import { INLINE_Y_TICK_OFFSET, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 
 import { applyTextStyle, setAttrs } from './svg-dom';
 

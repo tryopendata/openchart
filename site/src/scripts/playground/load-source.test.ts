@@ -1,7 +1,8 @@
 /**
- * Behavior tests for choosing the editor's first text and fetching `?src=`.
- * Only the network and the clock are faked; `fetch` is a function returning
- * real `Response` objects.
+ * Behavior tests for choosing the editor's first text and fetching `?src=`: which
+ * source wins, the full problem a refused or corrupted link falls back with, and
+ * every `?src=` refusal and failure. Only the network and the clock are faked;
+ * `fetch` is a function returning real `Response` objects.
  */
 import { deflateRawSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +41,17 @@ const respondingWith =
 const failingFetch: typeof fetch = async () => {
   throw new Error("fetch must not be reached");
 };
+
+const NOT_BASE64_PROBLEM = {
+  severity: "error",
+  code: "LINK_DECODE",
+  message:
+    "This link's spec could not be decoded (base64). The link's spec payload is not base64url. Copy the whole link again.",
+};
+
+/** The message a refused `?src=` carries, naming the value as written. */
+const refusedSource = (raw: string) =>
+  `The playground loads ?src= only from https: URLs or paths on this site starting with /; got "${raw}".`;
 
 function depsFor(url: string, overrides: Partial<Omit<LoadDeps, "url">> = {}): LoadDeps {
   return { url: new URL(url), fetch: failingFetch, draft: undefined, sample: SAMPLE, ...overrides };
@@ -136,22 +148,58 @@ describe("loadInitialSource precedence", () => {
 
 describe("loadInitialSource failures fall back with a problem", () => {
   it.each([
-    ["a payload that is not base64", "#spec=abc$def", "base64"],
-    ["an empty #spec= payload", "#spec=", "base64"],
-  ])("returns the draft and a LINK_DECODE problem for %s", async (_name, hash, reason) => {
+    ["a payload that is not base64", "#spec=abc$def"],
+    ["an empty #spec= payload", "#spec="],
+  ])("returns the draft and a LINK_DECODE problem for %s", async (_name, hash) => {
     const result = await loadInitialSource(depsFor(`${PAGE}${hash}`, { draft: DRAFT }));
 
-    expect(result.source).toEqual({ kind: "draft", text: DRAFT });
-    expect(result.problem).toMatchObject({ severity: "error", code: "LINK_DECODE" });
-    expect(result.problem?.message).toContain("This link's spec could not be decoded");
-    expect(result.problem?.message).toContain(reason);
+    expect(result).toEqual({
+      source: { kind: "draft", text: DRAFT },
+      host: { theme: "spec" },
+      problem: NOT_BASE64_PROBLEM,
+    });
+  });
+
+  it("returns the draft and a LINK_DECODE problem for a link cut to a stray-bit length", async () => {
+    const whole = deflateRawSync(Buffer.from('{"title":"cut short"}')).toString("base64url");
+    const cut = whole.slice(0, whole.length - (whole.length % 4) - 3);
+    expect(cut.length % 4).toBe(1);
+
+    const result = await loadInitialSource(depsFor(`${PAGE}#spec=${cut}`, { draft: DRAFT }));
+
+    expect(result).toEqual({
+      source: { kind: "draft", text: DRAFT },
+      host: { theme: "spec" },
+      problem: NOT_BASE64_PROBLEM,
+    });
+  });
+
+  it("returns the draft and a LINK_DECODE problem naming the reason for a corrupted deflate stream", async () => {
+    const whole = deflateRawSync(Buffer.from(JSON.stringify({ rows: Array(200).fill("abc") })));
+    const truncated = whole.subarray(0, Math.floor(whole.length / 2)).toString("base64url");
+
+    const result = await loadInitialSource(depsFor(`${PAGE}#spec=${truncated}`, { draft: DRAFT }));
+
+    expect(result).toEqual({
+      source: { kind: "draft", text: DRAFT },
+      host: { theme: "spec" },
+      problem: {
+        severity: "error",
+        code: "LINK_DECODE",
+        message:
+          "This link's spec could not be decoded (deflate). The link's spec payload is not valid deflate data. The link may be cut short.",
+      },
+    });
   });
 
   it("returns the sample when a bad link has no draft behind it", async () => {
     const result = await loadInitialSource(depsFor(`${PAGE}#spec=abc$def`));
 
-    expect(result.source).toEqual({ kind: "sample", text: SAMPLE });
-    expect(result.problem?.code).toBe("LINK_DECODE");
+    expect(result).toEqual({
+      source: { kind: "sample", text: SAMPLE },
+      host: { theme: "spec" },
+      problem: NOT_BASE64_PROBLEM,
+    });
   });
 
   it("returns the draft and a SOURCE_FETCH problem when ?src= fails to load", async () => {
@@ -162,23 +210,65 @@ describe("loadInitialSource failures fall back with a problem", () => {
       }),
     );
 
-    expect(result.source).toEqual({ kind: "draft", text: DRAFT });
-    expect(result.problem).toMatchObject({ severity: "error", code: "SOURCE_FETCH" });
-    expect(result.problem?.message).toContain("404");
+    expect(result).toEqual({
+      source: { kind: "draft", text: DRAFT },
+      host: { theme: "spec" },
+      problem: {
+        severity: "error",
+        code: "SOURCE_FETCH",
+        message:
+          "example.com answered 404 for https://example.com/missing.json. Check the ?src= address.",
+      },
+    });
   });
 
   it("returns the sample and a SOURCE_FETCH problem when ?src= is refused", async () => {
     const result = await loadInitialSource(depsFor(`${PAGE}?src=http://example.com/a.json`));
 
-    expect(result.source).toEqual({ kind: "sample", text: SAMPLE });
-    expect(result.problem?.code).toBe("SOURCE_FETCH");
+    expect(result).toEqual({
+      source: { kind: "sample", text: SAMPLE },
+      host: { theme: "spec" },
+      problem: {
+        severity: "error",
+        code: "SOURCE_FETCH",
+        message: refusedSource("http://example.com/a.json"),
+      },
+    });
   });
 
   it("returns a SOURCE_FETCH problem for a ?src= that is not a URL", async () => {
     const result = await loadInitialSource(depsFor(`${PAGE}?src=not%20a%20url`));
 
-    expect(result.source).toEqual({ kind: "sample", text: SAMPLE });
-    expect(result.problem?.code).toBe("SOURCE_FETCH");
+    expect(result).toEqual({
+      source: { kind: "sample", text: SAMPLE },
+      host: { theme: "spec" },
+      problem: { severity: "error", code: "SOURCE_FETCH", message: refusedSource("not a url") },
+    });
+  });
+
+  it("falls back to the draft with a SOURCE_FETCH problem and logs an unexpected failure", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("body stream broke");
+
+    const result = await loadInitialSource(
+      depsFor(`${PAGE}?src=https://example.com/a.json`, {
+        draft: DRAFT,
+        fetch: async () => {
+          throw failure;
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      source: { kind: "draft", text: DRAFT },
+      host: { theme: "spec" },
+      problem: {
+        severity: "error",
+        code: "SOURCE_FETCH",
+        message: "The ?src= spec could not be loaded.",
+      },
+    });
+    expect(logged.mock.calls).toEqual([[failure]]);
   });
 });
 
@@ -208,17 +298,27 @@ describe("loadInitialSource host options", () => {
 
 describe("fetchSource schemes", () => {
   it.each([
-    ["http:", "http://example.com/a.json"],
-    ["data:", "data:application/json,%7B%7D"],
-    ["javascript:", "javascript:alert(1)"],
-    ["a relative path without a leading slash", "a.json"],
-    ["a protocol-relative URL", "//example.com/a.json"],
-    ["text that is not a URL", "https://"],
-    ["an empty value", ""],
-  ])("refuses %s before any request", async (_name, raw) => {
-    const error = await fetchFailure(raw, respondingWith("{}"));
+    ["http:", "http://example.com/a.json", "example.com"],
+    ["data:", "data:application/json,%7B%7D", ""],
+    ["javascript:", "javascript:alert(1)", ""],
+    ["a relative path without a leading slash", "a.json", ""],
+    ["a protocol-relative URL", "//example.com/a.json", ""],
+    ["text that is not a URL", "https://", ""],
+    ["an empty value", "", ""],
+    // These start with one slash yet resolve to another host.
+    ["a backslash after the slash", "/\\evil.com/a.json", "evil.com"],
+    ["a tab after the slash", "/\t/evil.com/x", "evil.com"],
+  ])("refuses %s before any request", async (_name, raw, host) => {
+    const requested: string[] = [];
+    const recordingFetch: typeof fetch = async (input) => {
+      requested.push(String(input));
+      return new Response("{}");
+    };
 
-    expect(error.reason).toBe("scheme");
+    const error = await fetchFailure(raw, recordingFetch);
+
+    expect(error).toMatchObject({ reason: "scheme", host, message: refusedSource(raw) });
+    expect(requested).toEqual([]);
   });
 
   it("accepts https: URLs", async () => {
@@ -238,6 +338,16 @@ describe("fetchSource schemes", () => {
     const result = await fetchSource("/a b.json", ORIGIN, respondingWith("{}"));
 
     expect(result).toEqual({ text: "{}", url: `${ORIGIN}/a%20b.json` });
+  });
+
+  it("still loads a same-origin path in a browser without URL.parse, as Safari before 18 must", async () => {
+    vi.spyOn(URL, "parse").mockImplementation(() => {
+      throw new TypeError("URL.parse is not a function");
+    });
+
+    const result = await fetchSource("/a.json", ORIGIN, async () => new Response("{}"));
+
+    expect(result).toEqual({ text: "{}", url: `${ORIGIN}/a.json` });
   });
 });
 

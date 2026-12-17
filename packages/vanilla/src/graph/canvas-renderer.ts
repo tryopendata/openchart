@@ -285,11 +285,23 @@ const DASH_PATTERNS: Record<string, number[]> = {
 // GraphCanvasRenderer
 // ---------------------------------------------------------------------------
 
+/**
+ * The default one-unit stroke can split across two device pixels at fit.
+ * Let it taper with a crowded fit down to one physical pixel. Leave zoomed
+ * strokes and the full width scale (including its one-unit values) alone.
+ */
+function edgeWidthScale(edges: PositionedEdge[], zoom: number, dpr: number): number {
+  const pixels = zoom * dpr;
+  if (pixels >= 1.75 || edges.some((edge) => edge.strokeWidth !== 1)) return 1;
+  return Math.max(1, Math.min(1.75, 1.75 * zoom), pixels) / pixels;
+}
+
 export class GraphCanvasRenderer {
   private canvas: HTMLCanvasElement;
   // biome-ignore lint/correctness/noUnusedPrivateClassMembers: accessed via this-destructuring
   private ctx: CanvasRenderingContext2D;
   private dpr: number;
+  private edgeScale = 1;
   // biome-ignore lint/correctness/noUnusedPrivateClassMembers: accessed via this-destructuring
   private cssWidth = 0;
   // biome-ignore lint/correctness/noUnusedPrivateClassMembers: accessed via this-destructuring
@@ -352,7 +364,8 @@ export class GraphCanvasRenderer {
     const visibleEdges = edges.filter((e) => edgeInView(e, rect));
 
     const isDark = theme.isDark;
-    const edgeAlphaDefault = isDark ? EDGE_ALPHA_DEFAULT_DARK : EDGE_ALPHA_DEFAULT_LIGHT;
+    const edgeAlphaDefault =
+      state.restingEdgeAlpha ?? (isDark ? EDGE_ALPHA_DEFAULT_DARK : EDGE_ALPHA_DEFAULT_LIGHT);
     const showGlow = isDark && !isGesturing && visibleNodes.length < GLOW_NODE_THRESHOLD;
     // Minimum radius in graph coordinates so nodes stay visible when zoomed out
     const minRadius = MIN_SCREEN_RADIUS / transform.k;
@@ -375,9 +388,11 @@ export class GraphCanvasRenderer {
     // Removed nodes/edges fade out beneath the live graph. Not hit-tested (the
     // mount never rebuilds the spatial index with them), just painted.
     if (state.exiting && state.exiting.alpha > 0) {
+      this.edgeScale = edgeWidthScale(state.exiting.edges, transform.k, dpr);
       this.drawGhosts(ctx, state.exiting, rect, edgeAlphaDefault);
     }
 
+    this.edgeScale = edgeWidthScale(edges, transform.k, dpr);
     // -- Draw edges (batched) -- crossfade path only mid-transition, else the
     // fast 3-bucket steady-state path. Degrade to snap for huge edge sets.
     if (crossfade && visibleEdges.length <= CROSSFADE_MAX_EDGES) {
@@ -604,7 +619,7 @@ export class GraphCanvasRenderer {
     const dash = DASH_PATTERNS[hoveredEdge.style] ?? DASH_PATTERNS.solid;
     ctx.setLineDash(dash);
     ctx.strokeStyle = hoveredEdge.stroke;
-    ctx.lineWidth = hoveredEdge.strokeWidth * 2;
+    ctx.lineWidth = hoveredEdge.strokeWidth * this.edgeScale * 2;
     ctx.globalAlpha = EDGE_ALPHA_CONNECTED;
     ctx.beginPath();
     ctx.moveTo(hoveredEdge.sourceX, hoveredEdge.sourceY);
@@ -651,7 +666,7 @@ export class GraphCanvasRenderer {
       const dash = DASH_PATTERNS[sample.style] ?? DASH_PATTERNS.solid;
       ctx.setLineDash(dash);
       ctx.strokeStyle = sample.stroke;
-      ctx.lineWidth = sample.strokeWidth;
+      ctx.lineWidth = sample.strokeWidth * this.edgeScale;
       const groupAlpha = alpha * enter;
 
       if (!searchMatches) {
@@ -1001,16 +1016,13 @@ export class GraphCanvasRenderer {
       ctx.globalAlpha = (dimmed ? SEARCH_NON_MATCH_ALPHA : 1) * la * enterAlphaFor(node.id);
       const labelY = node.y + node.radius + 3;
 
-      // Halo is reserved for the labels that must win over whatever they cross:
-      // painting one behind every label thickens the whole type layer into a
-      // gray mat on a dense graph.
-      if (isForced) {
-        ctx.strokeStyle = haloColor;
-        ctx.lineWidth = 3;
-        ctx.lineJoin = 'round';
-        ctx.miterLimit = 2;
-        ctx.strokeText(node.label as string, node.x, labelY);
-      }
+      // Keep ordinary names legible across edges. Forced names retain the
+      // wider halo and stronger ink that distinguish them during inspection.
+      ctx.strokeStyle = isForced ? haloColor : (theme.colors.neutral?.surface ?? haloColor);
+      ctx.lineWidth = isForced ? 3 : 2;
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.strokeText(node.label as string, node.x, labelY);
 
       ctx.fillStyle = isForced ? theme.colors.text : theme.colors.axis;
       ctx.fillText(node.label as string, node.x, labelY);
@@ -1073,7 +1085,7 @@ export class GraphCanvasRenderer {
       const dash = DASH_PATTERNS[sample.style] ?? DASH_PATTERNS.solid;
       ctx.setLineDash(dash);
       ctx.strokeStyle = sample.stroke;
-      ctx.lineWidth = sample.strokeWidth;
+      ctx.lineWidth = sample.strokeWidth * this.edgeScale;
       ctx.globalAlpha = edgeAlphaDefault * alpha;
       ctx.beginPath();
       for (const edge of group) {

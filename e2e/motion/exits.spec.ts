@@ -5,12 +5,14 @@ import { expect, test } from '@playwright/test';
  * moves onto the space it occupied.
  *
  * Method: update transitions run on the driver's own rAF loop, which a page
- * can't seek (unlike the CSS entrances in choreography.spec.ts). So a recorder
- * rides rAF alongside it and, every frame, reads the ghost's computed opacity
- * and every bar's getBBox(). Each frame's reads come from one DOM state (the
- * driver writes once per frame, before or after the recorder, never during),
- * so opacity and geometry are always paired; the only tolerance is 0.5px on
- * geometry for antialiasing-free box arithmetic.
+ * can't seek (unlike the CSS entrances in choreography.spec.ts). The page runs
+ * on Playwright's held clock instead, which drives rAF at 16ms steps of fake
+ * time, so every frame lands at the same point in the transition on any host.
+ * A recorder rides rAF alongside the driver and, every frame, reads the
+ * ghost's computed opacity and every bar's getBBox(). Each frame's reads come
+ * from one DOM state (the driver writes once per frame, before or after the
+ * recorder, never during), so opacity and geometry are always paired; the only
+ * tolerance is 0.5px on geometry for antialiasing-free box arithmetic.
  *
  * Fixture: the "Update transitions (interactive)" demo in
  * examples/src/gallery/features-animation.stories.tsx. "Remove point" drops the
@@ -33,6 +35,7 @@ interface Frame {
 }
 
 test('a removed bar fades out before its neighbours cover its slot', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto(STORY);
   // The demo card lazy-mounts when it nears the viewport.
   await page.getByRole('heading', { name: 'Update transitions (interactive)' }).scrollIntoViewIfNeeded();
@@ -49,6 +52,8 @@ test('a removed bar fades out before its neighbours cover its slot', async ({ pa
     return !!svg && svg.querySelectorAll('.oc-mark-rect').length === 6 && !svg.classList.contains('oc-animate');
   });
 
+  // Hold the clock: from here on, frames run only when the test runs it.
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
   // Note the slot of the bar that is about to go, then start recording.
   const slot = await page.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find(
@@ -82,15 +87,8 @@ test('a removed bar fades out before its neighbours cover its slot', async ({ pa
   });
 
   await remove.click();
-  // Record until the ghost has come and gone and the update (500ms after the
-  // 120ms exit hold) has had time to land.
-  await page.waitForFunction(() => {
-    const frames = (window as unknown as { __frames: Frame[] }).__frames;
-    const first = frames.findIndex((f) => f.ghost !== null);
-    if (first < 0) return false;
-    const last = frames[frames.length - 1];
-    return last.ghost === null && last.t - frames[first].t > 800;
-  });
+  // Well past the 120ms exit hold and the 500ms update that follows it.
+  await page.clock.runFor(2000);
   const frames = await page.evaluate(() => {
     const w = window as unknown as { __frames: unknown[]; __recording: boolean };
     w.__recording = false;

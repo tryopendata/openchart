@@ -8,7 +8,7 @@ order: 1
 import Demo from "../../../components/demo/Demo.astro";
 import "../../../styles/preset-fonts.css";
 
-A theme sets a chart's colors, type and spacing, and leaves its data and encoding alone. This chart has no `theme` field, so it draws in the library default: Inter, a transparent background and the six-hue palette.
+A theme sets a chart's colors, type and spacing, and leaves its data and encoding alone. This chart has no `theme` field, so it draws in the library default: a bold Schibsted Grotesk headline over Inter text, a transparent background and the six-color palette led by blue. The library names both faces without loading them. This page loads them; without Schibsted Grotesk the headline falls back to Inter, and without either face everything falls back to the system sans.
 
 <Demo id="style/theming-default" />
 
@@ -41,10 +41,10 @@ In React, Vue and Svelte, wrap the page in `<VizThemeProvider theme={houseTheme}
 
 ## CSS tokens
 
-A page stylesheet can restyle charts without a theme. Every chart's root element reads CSS custom properties, and the library defines their defaults in a cascade layer, so ordinary page CSS overrides them:
+A page stylesheet can restyle charts without a theme. Set the `--oc-*` custom properties on the element you mount the chart into, or on any ancestor such as a section of the page:
 
 ```css title="charts.css"
-.oc-root {
+.chart-host {
   /* Series not under the pointer fade to 15% instead of 30%. */
   --oc-hover-dim: 0.15;
   /* Square tooltips. */
@@ -52,7 +52,9 @@ A page stylesheet can restyle charts without a theme. Every chart's root element
 }
 ```
 
-A token only applies where the chart's theme leaves that value unset. If a spec or mount option sets `borderRadius`, the theme wins, because the library writes authored values inline on the chart. [Theming tokens](/docs/tokens/theming-tokens/) lists every token and its dark-mode value.
+Set them on your own container or an ancestor. OpenChart measures values such as `--oc-border-radius` on the host. A variable set only on a descendant cannot change that measurement.
+
+A token only applies where the chart's theme leaves that value unset. If the spec, a theme provider or a mount option sets `borderRadius`, the theme wins. The chart follows attribute changes on its host and ancestors, such as `class`, `style` or `data-*`, on its own. After any other stylesheet change, such as a newly loaded stylesheet, call `chart.refreshTheme()`. [Theming tokens](/docs/tokens/theming-tokens/) lists every token and its dark-mode value.
 
 ## Fields that matter
 

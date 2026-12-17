@@ -15,7 +15,8 @@
  */
 
 import type { GeoMapLayout, GeoMapLineMark } from '@opendata-ai/openchart-core';
-import { cubicPath, flowShapeFromPath, type ScreenPoint } from '@opendata-ai/openchart-engine';
+import type { ScreenPoint } from '@opendata-ai/openchart-engine';
+import { cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { interpolate, interpolateRgb } from 'd3-interpolate';
 import { lineOutlineZoom, MAX_ANIMATED_FLOW_LINES, registerLineExitOutline } from './map-camera';
 import { LINE_CASING_WIDTH, lineCasingFor } from './map-lines';

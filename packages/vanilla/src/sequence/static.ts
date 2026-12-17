@@ -1,17 +1,20 @@
 /** Render a single prepared destination in a browser-free, isolated SVG tree. */
 import {
-  resolveTheme,
+  isLayerSpec,
   type SequenceDiagnostic,
   type SequenceResult,
 } from '@opendata-ai/openchart-core';
+import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import {
   readStaticPrecision,
+  StaticIdError,
   type StaticRenderOptions,
   staticRenderContext,
 } from '../static-common';
 import { staticFactory } from '../static-dom';
+import { resolveStaticPaint } from '../static-paint';
 import { renderStaticChartParts, staticCompileOptions } from '../static-render';
-import { prepareSequenceScene } from './preflight';
+import { companionIssues, paintDiagnostics, prepareSequenceScene } from './preflight';
 
 function invalidOption(path: string, suggestion: string): SequenceResult<never> {
   return {
@@ -28,7 +31,7 @@ function isObject(input: unknown): boolean {
 
 function validateStaticOptions(options: StaticRenderOptions): SequenceResult<number | null> {
   if (!isObject(options)) return invalidOption('options', 'Supply a static render options object.');
-  const { width, height, renderer, darkMode, measureText, watermark, theme, idPrefix, precision } =
+  const { width, height, renderer, darkMode, measureText, watermark, idPrefix, precision } =
     options;
   if (width !== undefined && !(Number.isFinite(width) && width > 0))
     return invalidOption('options.width', 'Use a positive finite width in pixels.');
@@ -42,20 +45,12 @@ function validateStaticOptions(options: StaticRenderOptions): SequenceResult<num
     return invalidOption('options.measureText', 'Supply a text measurement function.');
   if (watermark !== undefined && typeof watermark !== 'boolean')
     return invalidOption('options.watermark', 'Use true or false.');
-  if (theme !== undefined && !isObject(theme))
-    return invalidOption('options.theme', 'Supply a theme object.');
-  if (theme) {
-    try {
-      resolveTheme(theme);
-    } catch (cause) {
-      const result = invalidOption(
-        'options.theme',
-        cause instanceof Error ? cause.message : 'Check the supplied theme overrides.',
-      );
-      if (!result.ok) Object.defineProperty(result.diagnostics[0], 'cause', { value: cause });
-      return result;
-    }
-  }
+  if (options.onDiagnostic !== undefined && typeof options.onDiagnostic !== 'function')
+    return invalidOption('options.onDiagnostic', 'Supply a diagnostic callback.');
+  if (options.onWarn !== undefined && typeof options.onWarn !== 'function')
+    return invalidOption('options.onWarn', 'Supply a warning callback.');
+  // Theme sources use the same per-leaf fallback and diagnostics as static charts.
+  // Resolving an unchecked patch here would bypass that compiler contract.
   if (idPrefix !== undefined && typeof idPrefix !== 'string')
     return invalidOption('options.idPrefix', 'Supply an XML-safe string.');
   let path = 'options.idPrefix';
@@ -69,6 +64,17 @@ function validateStaticOptions(options: StaticRenderOptions): SequenceResult<num
   }
 }
 
+/**
+ * The theme a base chart's annotations paint in, as the live mount reads it: a
+ * layer's own theme, else its first leaf's. A malformed base reads no theme and
+ * reaches compilation for its normal diagnostic.
+ */
+function chartTheme(base: unknown): unknown {
+  if (!isObject(base)) return undefined;
+  const spec = base as Record<string, unknown>;
+  return isLayerSpec(spec) ? resolveLayerTheme(spec) : spec.theme;
+}
+
 /** Render the named settled destination, including intro, without starting playback. */
 export function renderSequenceStepSVG(
   base: unknown,
@@ -79,10 +85,34 @@ export function renderSequenceStepSVG(
   try {
     const precision = validateStaticOptions(options);
     if (!precision.ok) return precision;
-    const plan = prepareSequenceScene(base, sequence, staticCompileOptions(options));
+    const paint = resolveStaticPaint(base, options);
+    // Only the companion's annotations can introduce additional paint. Resolve them
+    // in the chart's scope without changing its authored annotations or ID seed.
+    let companion = sequence;
+    const missing = [...paint.unresolved];
+    if (
+      sequence &&
+      typeof sequence === 'object' &&
+      'annotations' in sequence &&
+      Array.isArray(sequence.annotations)
+    ) {
+      const notes = resolveStaticPaint(
+        { theme: chartTheme(base), annotations: sequence.annotations },
+        options,
+      );
+      if (notes.spec.annotations !== sequence.annotations)
+        companion = { ...sequence, annotations: notes.spec.annotations };
+      missing.push(...companionIssues(notes.unresolved));
+    }
+    const plan = prepareSequenceScene(paint.spec, companion, staticCompileOptions(paint.options));
     if (!plan.ok) return plan;
     const destination = plan.value.resolveStep(id);
     if (!destination.ok) return destination;
+    if (missing.length)
+      return {
+        ok: false,
+        diagnostics: paintDiagnostics(missing, id),
+      };
     const { layout, plotClip } = destination.value;
     const original = layout === plan.value.base.layout;
     const context = staticRenderContext(
@@ -101,7 +131,9 @@ export function renderSequenceStepSVG(
       message: 'Could not render a standalone SVG for this destination.',
       suggestion: 'Check that the chart and sequence are serializable and use built-in SVG marks.',
     };
-    Object.defineProperty(problem, 'cause', { value: cause });
+    Object.defineProperty(problem, 'cause', {
+      value: cause instanceof StaticIdError ? cause.cause : cause,
+    });
     return { ok: false, diagnostics: [problem] };
   }
 }

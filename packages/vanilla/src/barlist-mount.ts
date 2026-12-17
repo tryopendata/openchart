@@ -19,29 +19,16 @@ import { compileBarList } from '@opendata-ai/openchart-engine';
 import { cancelAnimations } from './animation';
 import { renderBarListSVG } from './barlist-renderer';
 import { createEntranceLifecycle } from './entrance-lifecycle';
-import {
-  exportJPG,
-  exportPNG,
-  exportSVG,
-  exportSVGWithFonts,
-  exportWEBP,
-  type LossyExportOptions,
-  type SVGExportOptions,
-} from './export';
+import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
-import { exportEntranceGIF } from './export-gif-lazy';
+import { createFlowAppearance, type FlowCompilation } from './flow-appearance';
 import {
   captureMarkFocus,
   type NavigableMark,
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
-import {
-  createFontWatch,
-  createMeasureText,
-  layoutFontFamilies,
-  resolveFontFamily,
-} from './measure-text';
+import { createFontWatch, layoutFontFamilies } from './measure-text';
 import {
   currentOffset,
   type ElementTween,
@@ -51,8 +38,13 @@ import {
   runElementTweens,
 } from './motion/element-tween';
 import { observeResize } from './resize-observer';
-import { resolveDarkMode } from './resolve-dark-mode';
-import { prepareSettledExportTheme } from './theme-style-block';
+import { assertExportRequest, exportSettled } from './settled-export';
+import { assertStaticPaintResolved } from './static-paint';
+import {
+  type AppearanceOptions,
+  type AppearanceUpdate,
+  appearanceOptions,
+} from './theme/appearance';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
 // ---------------------------------------------------------------------------
@@ -60,6 +52,8 @@ import { createTooltipManager, type TooltipManager } from './tooltip';
 // ---------------------------------------------------------------------------
 
 export interface BarListMountOptions {
+  /** Skip an entrance that already played on the instance being replaced. */
+  suppressEntrance?: boolean;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   /** Observe container resizing. Defaults to true. */
@@ -70,10 +64,26 @@ export interface BarListMountOptions {
   onRowHover?: (
     row: { label: string; value: number; data: Record<string, unknown> } | null,
   ) => void;
+  /** Structured theme and compile warnings, delivered once a render is accepted. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
+  /** Warning messages, used when `onDiagnostic` is absent. */
+  onWarn?: CompileOptions['onWarn'];
 }
 
 export interface BarListInstance {
-  update(spec: BarListSpec): void;
+  /**
+   * Re-compile and re-render with a new spec. A present `appearance` replaces the explicit
+   * theme and mode together (`{}` clears both); an omitted one keeps them.
+   *
+   * @throws The spec validation error; the previous view, appearance and export stay.
+   */
+  update(spec: BarListSpec, options?: AppearanceUpdate): void;
+  /** Replace the explicit theme and mode, keeping focus and a waiting entrance. */
+  setTheme(options: AppearanceOptions): void;
+  /** Re-read the publisher CSS now, for changes the host subscription cannot see. */
+  refreshTheme(): void;
+  /** Whether a replacement can skip the entrance. */
+  hasEntered(): boolean;
   resize(): void;
   export(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
@@ -159,7 +169,6 @@ export function createBarList(
   spec: BarListSpec,
   options?: BarListMountOptions,
 ): BarListInstance {
-  let currentSpec = spec;
   let currentLayout: BarListLayout;
   let destroyed = false;
 
@@ -171,7 +180,10 @@ export function createBarList(
   // its data arrives enters on the first update that brings some.
   // Waiting (held until seen): every re-render re-arms it on the new SVG.
   // Playing: resizes defer and replay after it settles; updates snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    suppressEntrance: options?.suppressEntrance,
+    onDeferredResize: () => resize(),
+  });
   // In-flight data-update tween; every render() and destroy() snaps it.
   let updateTween: ElementTweenHandle | null = null;
 
@@ -181,23 +193,18 @@ export function createBarList(
   // the entrance animation.
   let fontsReloadPending = false;
 
-  // Apply the root class up front so getComputedStyle sees --oc-font-family
-  // before the text measurer is built.
+  // Apply the root class up front so the first sample reads the cascade the
+  // bar list paints in.
   container.classList.add('oc-barlist-root');
 
-  // Resolve the effective font the way compile() will: compile merges
-  // { ...spec.theme, ...options.theme }, so options.theme wins over the
-  // spec-level theme; fall back to the container's computed font. Measuring a
-  // different font than gets rendered desyncs layout metrics and the reload watcher.
-  function resolveEffectiveFont(candidate = currentSpec): string {
-    return (
-      options?.theme?.fonts?.family ??
-      candidate.theme?.fonts?.family ??
-      resolveFontFamily(container)
-    );
-  }
-  let fontFamily = resolveEffectiveFont();
-  let measureText = createMeasureText(fontFamily);
+  const look = createFlowAppearance(
+    container,
+    spec,
+    appearanceOptions(options),
+    options ?? {},
+    () => entrance.admitResize(),
+    (candidate) => render(compile(candidate)),
+  );
   let renderGen = 0;
 
   function getContainerDimensions(): { width: number; height: number } {
@@ -208,22 +215,25 @@ export function createBarList(
     };
   }
 
-  function compile(candidate = currentSpec, measure = measureText): BarListLayout {
-    const { width, height } = getContainerDimensions();
-    const darkMode = resolveDarkMode(options?.darkMode);
+  /** Compile a candidate at the current size; nothing commits until it is drawn. */
+  function compile(
+    candidate = look.prepare(look.accepted.source),
+    authoredUpdate = false,
+  ): FlowCompilation<BarListSpec, BarListLayout> {
+    const viewport = getContainerDimensions();
+    return look.compile(
+      candidate,
+      viewport,
+      (concrete, appearance) =>
+        fitToRows(
+          compileBarList(concrete, { ...viewport, ...appearance, watermark: options?.watermark }),
+        ),
+      authoredUpdate,
+    );
+  }
 
-    const compileOpts: CompileOptions = {
-      width,
-      height,
-      theme: options?.theme,
-      darkMode,
-      watermark: options?.watermark,
-      measureText: measure,
-    };
-
-    const layout = compileBarList(candidate, compileOpts);
-
-    // Auto-size height to content so few-row lists don't leave empty space.
+  /** Auto-size height to content so few-row lists don't leave empty space. */
+  function fitToRows(layout: BarListLayout): BarListLayout {
     if (layout.rows.length > 0) {
       const lastRow = layout.rows[layout.rows.length - 1];
       const contentBottom =
@@ -335,7 +345,9 @@ export function createBarList(
     },
   );
 
-  function render(): void {
+  function render(next: FlowCompilation<BarListSpec, BarListLayout>): void {
+    if (destroyed) return;
+    currentLayout = next.layout;
     const focusedMark = captureMarkFocus(svgElement);
     tooltipManager?.hide();
     updateTween?.cancel();
@@ -357,6 +369,7 @@ export function createBarList(
     });
     container.appendChild(newSvg);
     svgElement = newSvg;
+    container.classList.toggle('oc-dark', next.appearance.darkMode);
 
     cleanupTooltipEvents = wireTooltipAndInteraction(newSvg, currentLayout);
 
@@ -384,19 +397,19 @@ export function createBarList(
       container.dataset.ocFontsState = 'ready';
     }
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
-    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
+    next.commit();
+    watchFonts(layoutFontFamilies(next.appearance.family, currentLayout.chrome));
   }
 
-  function update(newSpec: BarListSpec): void {
+  function update(newSpec: BarListSpec, updateOptions?: AppearanceUpdate): void {
     if (destroyed) return;
     // Compile before adopting an edit: a rejected spec must leave the last
-    // valid view, its interactions, and future resize/export calls intact.
-    const nextFont = resolveEffectiveFont(newSpec);
-    const nextMeasure = nextFont === fontFamily ? measureText : createMeasureText(nextFont);
-    const nextLayout = compile(newSpec, nextMeasure);
-    currentSpec = newSpec;
-    fontFamily = nextFont;
-    measureText = nextMeasure;
+    // valid view, its appearance, interactions, and future resize/export calls intact.
+    const next = compile(
+      look.prepare(newSpec, appearanceOptions(updateOptions?.appearance, look.accepted.options)),
+      true,
+    );
+    const nextLayout = next.layout;
 
     // Read the rows as drawn before render() snaps any in-flight tween, so an
     // interrupting update continues from what is on screen.
@@ -404,10 +417,9 @@ export function createBarList(
     const prevRows =
       update && !entrance.playing && !entrance.waiting ? captureRows(svgElement) : null;
 
-    currentLayout = nextLayout;
     // An update while the entrance waits to be seen re-arms it on the new
     // data; one while it plays snaps.
-    render();
+    render(next);
 
     // No tween when this render armed the entrance (the list's first rows).
     if (update && prevRows?.size && svgElement && !entrance.waiting && !entrance.playing) {
@@ -422,15 +434,21 @@ export function createBarList(
   function resize(): void {
     if (destroyed) return;
     if (!entrance.admitResize()) return;
-    currentLayout = compile();
-    render();
+    render(compile());
+  }
+
+  /** Redraw with new appearance inputs; a played entrance stays played and nothing tweens. */
+  function restyle(next: AppearanceOptions): void {
+    if (destroyed) return;
+    render(compile(look.prepare(look.accepted.source, next)));
   }
 
   function exportChart(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options_?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    if (!svgElement) return '';
+    assertExportRequest(format, svgElement);
+    assertStaticPaintResolved(look.accepted.unresolved);
     // Export settled geometry, independent of transient hover and animation.
     // Only the GIF keeps the entrance stamps its frame sampler reads; it drops
     // `oc-animate` so nothing plays on the detached copy.
@@ -440,32 +458,13 @@ export function createBarList(
       animate,
     });
     if (animate) cancelAnimations(terminalSvg);
-    const resolvedOptions = { theme: currentLayout.theme, ...options_ };
-    prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
-    // The detached SVG has no host color for the tracks' currentColor to inherit.
-    if (options_?.theme) terminalSvg.style.color = 'var(--oc-text)';
-
-    switch (format) {
-      case 'svg':
-        return exportSVG(terminalSvg);
-      case 'svg-with-fonts':
-        return exportSVGWithFonts(terminalSvg, resolvedOptions);
-      case 'png':
-        return exportPNG(terminalSvg, resolvedOptions);
-      case 'jpg':
-        return exportJPG(terminalSvg, resolvedOptions);
-      case 'webp':
-        return exportWEBP(terminalSvg, resolvedOptions);
-      case 'gif':
-        return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
-      default:
-        return '';
-    }
+    return exportSettled(format, svgElement, terminalSvg, currentLayout, options_);
   }
 
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
+    look.dispose();
 
     entrance.destroy();
     updateTween?.cancel();
@@ -495,12 +494,7 @@ export function createBarList(
   }
 
   // Initialize
-  if (resolveDarkMode(options?.darkMode)) {
-    container.classList.add('oc-dark');
-  }
-
-  currentLayout = compile();
-  render();
+  render(compile(look.accepted));
 
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, () => resize());
@@ -508,6 +502,9 @@ export function createBarList(
 
   return {
     update,
+    setTheme: (next) => restyle(appearanceOptions(next, look.accepted.options)),
+    hasEntered: () => entrance.entered,
+    refreshTheme: look.refresh,
     resize,
     export: exportChart,
     destroy,

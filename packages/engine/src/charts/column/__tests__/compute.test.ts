@@ -240,6 +240,7 @@ describe('computeColumnMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeColumnMarks(spec, scales, chartArea, fullStrategy);
 
+      expect(marks).toHaveLength(6);
       for (const mark of marks) {
         expect(mark.cornerRadius).toBe(2);
         expect(mark.cornerRadiusSides).toEqual({ tl: true, tr: true, br: false, bl: false });
@@ -306,6 +307,7 @@ describe('computeColumnMarks', () => {
       const scales = computeScales(spec, chartArea, spec.data);
       const marks = computeColumnMarks(spec, scales, chartArea, fullStrategy);
 
+      expect(marks).toHaveLength(4);
       for (const mark of marks) {
         expect(mark.height).toBeGreaterThan(0);
       }
@@ -546,6 +548,7 @@ describe('stack modes', () => {
     const marksNull = computeColumnMarks(specNull, scalesNull, chartArea, fullStrategy);
 
     // Grouped mode: no stackGroup
+    expect(marksNull).toHaveLength(4);
     for (const mark of marksNull) {
       expect(mark.stackGroup).toBeUndefined();
     }
@@ -554,6 +557,7 @@ describe('stack modes', () => {
     const scalesFalse = computeScales(specFalse, chartArea, specFalse.data);
     const marksFalse = computeColumnMarks(specFalse, scalesFalse, chartArea, fullStrategy);
 
+    expect(marksFalse).toHaveLength(4);
     for (const mark of marksFalse) {
       expect(mark.stackGroup).toBeUndefined();
     }

@@ -102,6 +102,7 @@ describe('computeDotMarks', () => {
       const marks = computeDotMarks(spec, scales, chartArea, fullStrategy);
 
       const stems = marks.filter((m): m is RectMark => m.type === 'rect');
+      expect(stems).toHaveLength(4);
       for (const stem of stems) {
         expect(stem.width).toBeGreaterThan(0);
         expect(stem.height).toBe(2); // STEM_WIDTH
@@ -199,6 +200,7 @@ describe('computeDotMarks', () => {
       const marks = computeDotMarks(spec, scales, chartArea, fullStrategy);
 
       const bars = marks.filter((m): m is RectMark => m.type === 'rect');
+      expect(bars).toHaveLength(3);
       for (const bar of bars) {
         expect(bar.fill).toBe('#cccccc');
       }
@@ -288,6 +290,7 @@ describe('computeDotMarks', () => {
       const marks = computeDotMarks(spec, scales, chartArea, fullStrategy);
 
       const stems = marks.filter((m): m is RectMark => m.type === 'rect');
+      expect(stems).toHaveLength(2);
       for (const stem of stems) {
         expect(stem.x).toBeGreaterThanOrEqual(chartArea.x);
         expect(stem.x + stem.width).toBeLessThanOrEqual(chartArea.x + chartArea.width);

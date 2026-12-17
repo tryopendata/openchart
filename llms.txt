@@ -5,11 +5,11 @@
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-react    # React
-npm install @opendata-ai/openchart-vue      # Vue 3
-npm install @opendata-ai/openchart-svelte   # Svelte 5
-npm install @opendata-ai/openchart-vanilla  # Vanilla JS / any framework
-npm install @opendata-ai/openchart-core     # Types + JSON Schema only
+npm install @opendata-ai/openchart-react@next    # React
+npm install @opendata-ai/openchart-vue@next      # Vue 3
+npm install @opendata-ai/openchart-svelte@next   # Svelte 5
+npm install @opendata-ai/openchart-vanilla@next  # Vanilla JS / any framework
+npm install @opendata-ai/openchart-core@next     # Types + JSON Schema only
 ```
 
 ## Core concept
@@ -87,7 +87,7 @@ Common MarkDef options:
 
 ### Static SVG and statistics
 
-Import `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static`. It renders chart, layer, barlist, tilemap, geomap and race specs (a race renders its final period) without a browser or DOM shim. Options include per-call `theme`, `measureText`, `idPrefix`, `darkMode` and `precision` (0–15 or null; default 3). Render separate light/dark SVGs with distinct stable prefixes; keep build timezones consistent. The host supplies captions and HTML tables. See [static rendering](./docs/static-rendering.md).
+Import `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static`. It renders chart, layer, table, barlist, tilemap, geomap and race specs (a race renders its final period) without a browser or DOM shim. Options include per-call `theme`, `measureText`, `idPrefix`, `darkMode` and `precision` (0–15 or null; default 3). Render separate light/dark SVGs with distinct stable prefixes; keep build timezones consistent. The host supplies captions and HTML tables. See [static rendering](./docs/static-rendering.md).
 
 `encoding.description` accepts a constant value or field. A series path needs constant text within each series; add a point layer for per-observation descriptions. Static data shapes carry titles and identity attributes; live mounts use authored descriptions for keyboard inspection. `a11y.table: false` suppresses the generated live table, while `a11y.hidden: true` hides decorative cells.
 
@@ -161,6 +161,8 @@ Editorial framing rendered around the plot:
 Each accepts a string or `{ text, style?, offset? }`.
 
 ## Theme
+
+Live mounts read publisher `--oc-*` variables from the host. Pass equivalent defaults as `hostTheme` for headless rendering. Spec and option themes override publisher defaults. Call `refreshTheme()` after editing stylesheet rules.
 
 `theme` overrides design tokens: `{ colors?, fonts?, spacing?, borderRadius?, chrome? }`. `colors` accepts a categorical array or an object (`categorical`, `sequential`, `diverging`, `background`, `text`, `gridline`, `positive`, `negative`, ...). Dark mode is not a spec field: pass `darkMode` ("auto" | "force" | "off") as a mount option or component prop.
 
@@ -409,6 +411,7 @@ Vanilla ships a scrollytelling story API on a subpath: `@opendata-ai/openchart-v
 - Generating specs (schema + tool use): [docs/generating-specs.md](./docs/generating-specs.md)
 - Complete field reference: [docs/spec-reference.md](./docs/spec-reference.md)
 - Agent patterns cookbook: [docs/agent-patterns.md](./docs/agent-patterns.md)
+- [Migrating to v10](./docs/migrating-v10.md) covers retired imports, `migrateSpecV9` for saved documents and design changes.
 - Getting started guide: [docs/getting-started.md](./docs/getting-started.md)
 - Integration guide: [docs/integration-guide.md](./docs/integration-guide.md)
 - Architecture: [docs/architecture.md](./docs/architecture.md)

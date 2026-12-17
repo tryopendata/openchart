@@ -51,6 +51,8 @@ export interface Point {
 
 /** Resolved text style with all computed values. */
 export interface TextStyle {
+  /** Additional space between characters in CSS pixels. */
+  letterSpacing?: number;
   /** Font family. */
   fontFamily: string;
   /** Font size in pixels. */
@@ -2498,6 +2500,8 @@ export type MeasureTextFn = (
   fontFamily?: string,
   /** Numeric variant to measure. Static rendering fills omitted values with the SVG root's variant. */
   fontVariantNumeric?: 'normal' | 'tabular-nums',
+  /** Additional letter spacing in CSS pixels, applied once to each shaped text unit. */
+  trackingPx?: number,
 ) => { width: number; height: number };
 
 /**
@@ -2533,6 +2537,8 @@ export interface CompileOptions {
   stableNoteBand?: boolean;
   /** Theme overrides. */
   theme?: import('./spec').ThemeConfig;
+  /** Concrete publisher defaults, lower priority than the spec. */
+  hostTheme?: import('../styles/host-roles').HostThemeDefaults;
   /**
    * Resolved dark mode boolean.
    *

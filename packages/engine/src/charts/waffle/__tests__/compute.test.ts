@@ -1,4 +1,4 @@
-import type { LayoutStrategy, Rect, RectMark } from '@opendata-ai/openchart-core';
+import type { ChartLayout, LayoutStrategy, Rect, RectMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 
 import { compileChart } from '../../../compile';
@@ -106,6 +106,7 @@ describe('largestRemainderCells', () => {
 
 describe('computeWaffleMarks', () => {
   it('marks every waffle unit as a grid cell', () => {
+    expect(marksFor(makeWaffleSpec())).toHaveLength(100);
     for (const mark of marksFor(makeWaffleSpec())) expect(mark.cell).toBe(true);
   });
 
@@ -304,8 +305,107 @@ describe('compileChart with waffle marks', () => {
 
   it('generates alt text with the unit framing', () => {
     const layout = compileChart(baseSpec, { width: 600, height: 400 });
-    expect(layout.a11y.altText).toContain('Waffle chart');
-    expect(layout.a11y.altText).toContain('dividing 100 units');
+    expect(layout.a11y.altText).toBe(
+      'Waffle chart dividing 100 units with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+  });
+
+  it('names a one-unit grid in the singular in the alt text, cell label and tooltip', () => {
+    const spec = {
+      ...baseSpec,
+      mark: { type: 'waffle' as const, units: 1 },
+      encoding: {
+        ...baseSpec.encoding,
+        color: {
+          field: 'source',
+          type: 'nominal' as const,
+          scale: { range: ['#111', '#222', '#333'] },
+        },
+      },
+    };
+    const layout = compileChart(spec, { width: 600, height: 400 });
+    expect(layout.a11y.altText).toBe(
+      'Waffle chart dividing 1 unit with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+    expect(layout.marks.map((m) => [m.type, m.aria])).toEqual([
+      ['rect', { label: 'Fossil: 1 of 1 unit (60%)' }],
+    ]);
+    expect(layout.tooltipDescriptors.get('rect-0')).toEqual({
+      title: 'Fossil',
+      fields: [
+        {
+          role: 'value',
+          source: { field: 'share', channel: 'y' },
+          label: 'share',
+          value: '60',
+          color: '#111',
+        },
+        { label: 'Share', value: '1 of 1 unit' },
+      ],
+    });
+  });
+
+  it('describes the authored grid size in the compiled alt text, in whole cells', () => {
+    const grid = (units: number) =>
+      compileChart({ ...baseSpec, mark: { type: 'waffle', units } }, { width: 600, height: 400 });
+    const labeled = (layout: ChartLayout) =>
+      layout.marks.flatMap((m, i) => (m.aria.decorative ? [] : [[i, m.aria.label]]));
+
+    const forty = grid(40);
+    expect(forty.a11y.altText).toBe(
+      'Waffle chart dividing 40 units with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+    expect(forty.marks).toHaveLength(40);
+    expect(labeled(forty)).toEqual([
+      [0, 'Fossil: 24 of 40 units (60%)'],
+      [24, 'Renewables: 12 of 40 units (30%)'],
+      [36, 'Nuclear: 4 of 40 units (10%)'],
+    ]);
+
+    // 1.4 units draws one cell, so the chart is one unit, not "1 units".
+    const fractional = grid(1.4);
+    expect(fractional.a11y.altText).toBe(
+      'Waffle chart dividing 1 unit with 3 series (Fossil, Renewables, Nuclear) (3 data points)',
+    );
+    expect(labeled(fractional)).toEqual([[0, 'Fossil: 1 of 1 unit (60%)']]);
+  });
+
+  it('keeps an authored description in place of the compiled unit count', () => {
+    const oneCell = { ...baseSpec, mark: { type: 'waffle' as const, units: 1 } };
+    const viaA11y = compileChart(
+      { ...oneCell, a11y: { description: 'Fossil fuels fill the only cell.' } },
+      { width: 600, height: 400 },
+    );
+    expect(viaA11y.a11y.altText).toBe('Fossil fuels fill the only cell.');
+    const viaTopLevel = compileChart(
+      { ...oneCell, description: 'One cell, fossil fuels.' },
+      { width: 600, height: 400 },
+    );
+    expect(viaTopLevel.a11y.altText).toBe('One cell, fossil fuels.');
+    // The marks keep their own generated labels.
+    expect(viaTopLevel.marks.map((m) => m.aria)).toEqual([{ label: 'Fossil: 1 of 1 unit (60%)' }]);
+  });
+
+  it('keeps a one-unit share of a larger grid plural', () => {
+    const layout = compileChart(
+      {
+        ...baseSpec,
+        data: [
+          { source: 'Fossil', share: 99 },
+          { source: 'Tidal', share: 1 },
+        ],
+      },
+      { width: 600, height: 400 },
+    );
+    const labeled = layout.marks.flatMap((m, i) => (m.aria.decorative ? [] : [[i, m.aria.label]]));
+    expect(labeled).toEqual([
+      [0, 'Fossil: 99 of 100 units (99%)'],
+      [99, 'Tidal: 1 of 100 units (1%)'],
+    ]);
+    expect(layout.tooltipDescriptors.get('rect-99')?.fields[1]).toEqual({
+      label: 'Share',
+      value: '1 of 100 units',
+    });
   });
 });
 
@@ -336,6 +436,7 @@ describe('waffle "other" bucketing (opt-in)', () => {
   /** Category -> cell count, read off the compiled marks. */
   function cellsByCategory(layout: ReturnType<typeof compileChart>): Map<string, number> {
     const counts = new Map<string, number>();
+    expect(layout.marks).toHaveLength(100);
     for (const mark of layout.marks) {
       if (mark.type !== 'rect') continue;
       const cat = String((mark.data as Record<string, unknown>).source);

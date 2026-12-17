@@ -20,17 +20,9 @@ import { BREAKPOINT_COMPACT_MAX, BREAKPOINT_MEDIUM_MAX } from '@opendata-ai/open
 import { compileTileMap } from '@opendata-ai/openchart-engine';
 import { cancelAnimations } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
-import {
-  exportJPG,
-  exportPNG,
-  exportSVG,
-  exportSVGWithFonts,
-  exportWEBP,
-  type LossyExportOptions,
-  type SVGExportOptions,
-} from './export';
+import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
-import { exportEntranceGIF } from './export-gif-lazy';
+import { createFlowAppearance, type FlowCompilation } from './flow-appearance';
 import {
   captureMarkFocus,
   type NavigableMark,
@@ -38,12 +30,7 @@ import {
   wireMarkNavigation,
 } from './interactions/mark-navigation';
 import { createMapHostHeight } from './map-host-height';
-import {
-  createFontWatch,
-  createMeasureText,
-  layoutFontFamilies,
-  resolveFontFamily,
-} from './measure-text';
+import { createFontWatch, layoutFontFamilies } from './measure-text';
 import {
   type ElementTween,
   type ElementTweenHandle,
@@ -54,8 +41,13 @@ import { tileMapPlaybackAdapter } from './playback/map-adapters';
 import { createMapPlaybackHost } from './playback/map-playback-host';
 import type { PlaybackController } from './playback/types';
 import { observeResize } from './resize-observer';
-import { resolveDarkMode } from './resolve-dark-mode';
-import { prepareSettledExportTheme } from './theme-style-block';
+import { assertExportRequest, exportSettled } from './settled-export';
+import { assertStaticPaintResolved } from './static-paint';
+import {
+  type AppearanceOptions,
+  type AppearanceUpdate,
+  appearanceOptions,
+} from './theme/appearance';
 import { renderTileMapSVG } from './tilemap-renderer';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
@@ -91,6 +83,8 @@ function pickTargetTileSize(width: number): number {
 // ---------------------------------------------------------------------------
 
 export interface TileMapMountOptions {
+  /** Skip an entrance that already played on the instance being replaced. */
+  suppressEntrance?: boolean;
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode setting: "auto" (system pref), "force", or "off". */
@@ -117,11 +111,26 @@ export interface TileMapMountOptions {
       data: Record<string, unknown>;
     } | null,
   ) => void;
+  /** Structured theme and compile warnings, delivered once a render is accepted. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
+  /** Warning messages, used when `onDiagnostic` is absent. */
+  onWarn?: CompileOptions['onWarn'];
 }
 
 export interface TileMapInstance {
-  /** Re-compile and re-render with a new spec. */
-  update(spec: TileMapSpec): void;
+  /**
+   * Re-compile and re-render with a new spec. A present `appearance` replaces the explicit
+   * theme and mode together (`{}` clears both); an omitted one keeps them.
+   *
+   * @throws The spec validation error; the previous view, appearance, playback and export stay.
+   */
+  update(spec: TileMapSpec, options?: AppearanceUpdate): void;
+  /** Replace the explicit theme and mode, keeping focus, playback and a waiting entrance. */
+  setTheme(options: AppearanceOptions): void;
+  /** Re-read the publisher CSS now, for changes the host subscription cannot see. */
+  refreshTheme(): void;
+  /** Whether a replacement can skip the entrance. */
+  hasEntered(): boolean;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /** Export the tilemap. */
@@ -217,7 +226,6 @@ export function createTileMap(
   spec: TileMapSpec,
   options?: TileMapMountOptions,
 ): TileMapInstance {
-  let currentSpec = spec;
   let currentLayout: TileMapLayout;
   let destroyed = false;
 
@@ -234,7 +242,10 @@ export function createTileMap(
   // data arrives enters on the first update that brings some.
   // Waiting (held until seen): every re-render re-arms it on the new SVG.
   // Playing: resizes defer and replay after it settles; updates snap.
-  const entrance = createEntranceLifecycle({ onDeferredResize: () => resize() });
+  const entrance = createEntranceLifecycle({
+    suppressEntrance: options?.suppressEntrance,
+    onDeferredResize: () => resize(),
+  });
   // Re-shows the hovered tile's tooltip; playback calls it when the period changes.
   let refreshHoveredTooltip: (() => void) | null = null;
   // A time spec's motion is the playback itself: no entrance, no update tween.
@@ -258,30 +269,25 @@ export function createTileMap(
   // the entrance animation.
   let fontsReloadPending = false;
 
-  // Apply the root class up front so getComputedStyle sees --oc-font-family
-  // before the text measurer is built.
+  // Apply the root class up front so the first sample reads the cascade the
+  // tile map paints in.
   container.classList.add('oc-tilemap-root');
 
-  // Resolve the effective font the way compile() will: compile merges
-  // { ...spec.theme, ...options.theme }, so options.theme wins over the
-  // spec-level theme; fall back to the container's computed font. Measuring a
-  // different font than gets rendered desyncs layout metrics and the reload watcher.
-  function resolveEffectiveFont(candidate = currentSpec): string {
-    return (
-      options?.theme?.fonts?.family ??
-      candidate.theme?.fonts?.family ??
-      resolveFontFamily(container)
-    );
-  }
-  let fontFamily = resolveEffectiveFont();
-  let measureText = createMeasureText(fontFamily);
+  const look = createFlowAppearance(
+    container,
+    spec,
+    appearanceOptions(options),
+    options ?? {},
+    () => entrance.admitResize(),
+    (candidate) => render(compile(candidate)),
+  );
   let renderGen = 0;
 
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
 
-  function getContainerDimensions(candidate = currentSpec): { width: number; height: number } {
+  function getContainerDimensions(candidate: TileMapSpec): { width: number; height: number } {
     const rect = layoutSize(container);
     const width = Math.max(rect.width || 600, 100);
 
@@ -291,7 +297,8 @@ export function createTileMap(
     const hostHeight = isAutoHeight === false ? mapHostHeight.measure(rect.height) : 0;
 
     // The spec sizes the SVG. Keep the host measurement latched for when that size is removed.
-    if (typeof candidate.height === 'number') return { width, height: candidate.height };
+    // It is unchecked here: a null or missing root sizes nothing, and the compiler rejects it.
+    if (typeof candidate?.height === 'number') return { width, height: candidate.height };
 
     // An explicit host height is a hard budget: the compiler derives a tight
     // content height from whatever we pass, so handing it the container's own
@@ -309,7 +316,7 @@ export function createTileMap(
     // the grid after chrome, so give it a height budget sized to a comfortable
     // target tile instead — the map then grows taller as needed rather than
     // shrinking the tiles.
-    const budgetWidth = typeof candidate.width === 'number' ? candidate.width : width;
+    const budgetWidth = typeof candidate?.width === 'number' ? candidate.width : width;
     if (budgetWidth >= BREAKPOINT_MEDIUM_MAX) {
       return { width, height: budgetWidth };
     }
@@ -321,22 +328,27 @@ export function createTileMap(
     return { width, height };
   }
 
-  function compile(candidate = currentSpec, measure = measureText): TileMapLayout {
-    const { width, height } = getContainerDimensions(candidate);
-    const darkMode = resolveDarkMode(options?.darkMode);
-
-    const compileOpts: CompileOptions = {
-      width,
-      height,
-      theme: options?.theme,
-      darkMode,
-      watermark: options?.watermark,
-      measureText: measure,
-    };
-
-    return playback.isPlaybackSpec(candidate)
-      ? playback.compile(candidate, compileOpts)
-      : compileTileMap(candidate, compileOpts);
+  /** Compile a candidate at the current size; nothing commits until it is drawn. */
+  function compile(
+    candidate = look.prepare(look.accepted.source),
+    authoredUpdate = false,
+  ): FlowCompilation<TileMapSpec, TileMapLayout> {
+    const viewport = getContainerDimensions(candidate.spec);
+    return look.compile(
+      candidate,
+      viewport,
+      (concrete, appearance) => {
+        const compileOpts: CompileOptions = {
+          ...viewport,
+          ...appearance,
+          watermark: options?.watermark,
+        };
+        return playback.isPlaybackSpec(concrete)
+          ? playback.compile(concrete, compileOpts)
+          : compileTileMap(concrete, compileOpts);
+      },
+      authoredUpdate,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -467,7 +479,11 @@ export function createTileMap(
     },
   );
 
-  function render(): void {
+  function render(next: FlowCompilation<TileMapSpec, TileMapLayout>): void {
+    if (destroyed) return;
+    currentLayout = next.layout;
+    // The concrete spec: same structure as the authored one, paint resolved for this scope.
+    const drawnSpec = next.appearance.spec;
     const focusedMark = captureMarkFocus(svgElement);
     hideTooltip();
     updateTween?.cancel();
@@ -477,7 +493,7 @@ export function createTileMap(
     const hasData = currentLayout.tiles.some((tile) => tile.hasData);
     const animate = entrance.claim(
       hasData,
-      !!currentLayout.animation?.enter && !playback.isPlaybackSpec(currentSpec),
+      !!currentLayout.animation?.enter && !playback.isPlaybackSpec(drawnSpec),
     );
 
     // Remove old SVG
@@ -495,17 +511,18 @@ export function createTileMap(
       animate,
     });
     // Keep authored dimensions in CSS pixels as well as in the viewBox.
-    if (typeof currentSpec.width === 'number') newSvg.style.width = `${currentLayout.width}px`;
-    if (typeof currentSpec.height === 'number') newSvg.style.height = `${currentLayout.height}px`;
+    if (typeof drawnSpec.width === 'number') newSvg.style.width = `${currentLayout.width}px`;
+    if (typeof drawnSpec.height === 'number') newSvg.style.height = `${currentLayout.height}px`;
     container.appendChild(newSvg);
     svgElement = newSvg;
+    container.classList.toggle('oc-dark', next.appearance.darkMode);
     playback.render({
       svg: newSvg,
       layout: currentLayout,
-      spec: currentSpec,
-      darkMode: resolveDarkMode(options?.darkMode),
+      spec: drawnSpec,
+      darkMode: next.appearance.darkMode,
     });
-    mapHostHeight.rendered(currentLayout.height, playback.stripHeight(currentSpec));
+    mapHostHeight.rendered(currentLayout.height, playback.stripHeight(drawnSpec));
 
     // Wire interactions
     cleanupTooltipEvents = wireTooltipAndInteraction(newSvg, currentLayout);
@@ -535,19 +552,20 @@ export function createTileMap(
       container.dataset.ocFontsState = 'ready';
     }
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
-    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
+    next.commit();
+    watchFonts(layoutFontFamilies(next.appearance.family, currentLayout.chrome));
   }
 
-  function update(newSpec: TileMapSpec): void {
+  function update(newSpec: TileMapSpec, updateOptions?: AppearanceUpdate): void {
     if (destroyed) return;
     // Compile before adopting an edit: a rejected spec must leave the last
-    // valid view, its interactions, and future resize/export calls intact.
-    const nextFont = resolveEffectiveFont(newSpec);
-    const nextMeasure = nextFont === fontFamily ? measureText : createMeasureText(nextFont);
-    const nextLayout = compile(newSpec, nextMeasure);
-    currentSpec = newSpec;
-    fontFamily = nextFont;
-    measureText = nextMeasure;
+    // valid view, its appearance, playback, interactions, and future
+    // resize/export calls intact.
+    const next = compile(
+      look.prepare(newSpec, appearanceOptions(updateOptions?.appearance, look.accepted.options)),
+      true,
+    );
+    const nextLayout = next.layout;
 
     // Read the tiles as drawn before render() snaps any in-flight tween, so
     // an interrupting update continues from what is on screen.
@@ -555,10 +573,9 @@ export function createTileMap(
     const prevTiles =
       update && !entrance.playing && !entrance.waiting ? captureTiles(svgElement) : null;
 
-    currentLayout = nextLayout;
     // An update while the entrance waits to be seen re-arms it on the new
     // data; one while it plays snaps.
-    render();
+    render(next);
 
     // No tween when this render armed the entrance (the map's first data).
     if (update && prevTiles?.size && svgElement && !entrance.waiting && !entrance.playing) {
@@ -576,8 +593,13 @@ export function createTileMap(
     // If the entrance is playing, queue the resize for after it settles
     if (!entrance.admitResize()) return;
 
-    currentLayout = compile();
-    render();
+    render(compile());
+  }
+
+  /** Redraw with new appearance inputs; a played entrance stays played and nothing tweens. */
+  function restyle(next: AppearanceOptions): void {
+    if (destroyed) return;
+    render(compile(look.prepare(look.accepted.source, next)));
   }
 
   // ---------------------------------------------------------------------------
@@ -588,13 +610,11 @@ export function createTileMap(
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif',
     options_?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    if (!svgElement) return '';
+    assertExportRequest(format, svgElement);
+    assertStaticPaintResolved(look.accepted.unresolved);
     const playbackGIF =
       format === 'gif' &&
-      playback.exportGIF(svgElement, {
-        theme: currentLayout.theme,
-        ...(options_ as GIFExportOptions | undefined),
-      });
+      playback.exportGIF(svgElement, currentLayout.theme, options_ as GIFExportOptions | undefined);
     if (playbackGIF) return playbackGIF;
 
     // Export settled geometry, independent of transient hover and animation.
@@ -608,25 +628,7 @@ export function createTileMap(
     if (animate) cancelAnimations(terminalSvg);
     // A time map exports the frame on screen.
     playback.drawFrame(terminalSvg);
-    const resolvedOptions = { theme: currentLayout.theme, ...options_ };
-    prepareSettledExportTheme(svgElement, terminalSvg, resolvedOptions.theme, !!options_?.theme);
-
-    switch (format) {
-      case 'svg':
-        return exportSVG(terminalSvg);
-      case 'svg-with-fonts':
-        return exportSVGWithFonts(terminalSvg, resolvedOptions);
-      case 'png':
-        return exportPNG(terminalSvg, resolvedOptions);
-      case 'jpg':
-        return exportJPG(terminalSvg, resolvedOptions);
-      case 'webp':
-        return exportWEBP(terminalSvg, resolvedOptions);
-      case 'gif':
-        return exportEntranceGIF(terminalSvg, currentLayout.animation, resolvedOptions);
-      default:
-        return '';
-    }
+    return exportSettled(format, svgElement, terminalSvg, currentLayout, options_);
   }
 
   // ---------------------------------------------------------------------------
@@ -636,6 +638,7 @@ export function createTileMap(
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
+    look.dispose();
 
     // Cancel the running entrance and any update tween
     entrance.destroy();
@@ -675,15 +678,8 @@ export function createTileMap(
   // Initialize
   // ---------------------------------------------------------------------------
 
-  // Root class was applied before the measurer was built (see above); dark
-  // mode class still applies here.
-  if (resolveDarkMode(options?.darkMode)) {
-    container.classList.add('oc-dark');
-  }
-
   // Initial compile and render (animate on first mount)
-  currentLayout = compile();
-  render();
+  render(compile(look.accepted));
 
   if (options?.autoResize !== false) {
     disconnectResize = observeResize(container, () => {
@@ -693,6 +689,9 @@ export function createTileMap(
 
   return {
     update,
+    setTheme: (next) => restyle(appearanceOptions(next, look.accepted.options)),
+    hasEntered: () => entrance.entered,
+    refreshTheme: look.refresh,
     resize,
     export: exportChart,
     destroy,

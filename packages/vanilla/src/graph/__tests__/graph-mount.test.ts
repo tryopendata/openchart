@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGraph } from '../../graph-mount';
 import { SpatialIndex } from '../../spatial-index';
 import { SimulationManager } from '../simulation';
+import { makeContainer } from './graph-host.test-support';
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -39,6 +40,7 @@ const communitySpec: GraphSpec = {
     { source: 'a', target: 'c' },
   ],
   layout: {
+    type: 'force',
     clustering: { field: 'group' },
   },
   chrome: {
@@ -49,27 +51,6 @@ const communitySpec: GraphSpec = {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function makeContainer(): HTMLElement {
-  const el = document.createElement('div');
-  // happy-dom doesn't auto-size elements; we need to provide dimensions
-  // for getBoundingClientRect to return useful values
-  Object.defineProperty(el, 'getBoundingClientRect', {
-    value: () => ({
-      width: 800,
-      height: 600,
-      top: 0,
-      left: 0,
-      bottom: 600,
-      right: 800,
-      x: 0,
-      y: 0,
-      toJSON: () => {},
-    }),
-  });
-  document.body.appendChild(el);
-  return el;
-}
 
 // ---------------------------------------------------------------------------
 // Cleanup
@@ -226,7 +207,7 @@ const warmedSpec: GraphSpec = {
     { source: 'b', target: 'c' },
     { source: 'c', target: 'd' },
   ],
-  layout: { warmup: 30 },
+  layout: { type: 'force', warmup: 30 },
 };
 
 describe('createGraph entrance', () => {
@@ -575,7 +556,7 @@ describe('createGraph physics-feel gates', () => {
     }));
     // warmupTicks 0 keeps these large-graph tests fast; positions don't matter
     // for the gate assertions (we spy on the emitted physics calls).
-    return { type: 'graph', nodes, edges, interaction, layout: { warmup: false } };
+    return { type: 'graph', nodes, edges, interaction, layout: { type: 'force', warmup: false } };
   }
 
   beforeEach(() => {

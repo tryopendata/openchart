@@ -23,6 +23,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { lazyImportsExternal } from './bundle-boundaries.mjs';
 import { checkSequenceBundle, consumerMap } from './check-library-bundle.mjs';
 import { forbidStaticPNGPeers, STATIC_PNG_PEERS } from './static-png-peers.mjs';
 
@@ -52,7 +53,9 @@ const RESIDUE_BUDGET = 1024;
 /** [package directory, import specifier]. Svelte ships uncompiled components. */
 const RESIDUE_ENTRIES = [
   ['core', `${SCOPE}core`],
+  ['core', `${SCOPE}core/internal`],
   ['engine', `${SCOPE}engine`],
+  ['engine', `${SCOPE}engine/internal`],
   ['vanilla', `${SCOPE}vanilla`],
   ['vanilla', `${SCOPE}vanilla/static`],
   // Awaiting optional ESM peers preserves a synchronous Node 18 measurer and
@@ -79,6 +82,12 @@ const OTHER_TYPES = {
 const allBut = (...types) =>
   Object.entries(OTHER_TYPES).flatMap(([type, ids]) => (types.includes(type) ? [] : ids));
 
+const NON_CHART_VALIDATORS = [
+  ...MAP_SIZE_KEY_ONLY,
+  ...allBut().filter((name) => name.startsWith('validate')),
+  'validateRaceSpec',
+];
+
 const kB = (n) => n * 1024;
 const vanilla = (name, maxBytes, forbid) => ({
   pkg: 'vanilla',
@@ -95,12 +104,15 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
   forbid,
 });
 
+// Standalone output can resolve portable paint without browser observation or probes.
+const HOST_ONLY = ['readHostTheme', 'readPaint', 'watchAppearance'];
+
 /**
- * Single-import budgets, in minified bytes: the measured size when the budget
- * was set plus about 10%. `forbid` lists declarations that must not survive in
- * that bundle. Raise a budget on purpose, in the change that needs it.
+ * Measure single imports in minified bytes. Raise only the entries that need
+ * it, rounding the measured bytes up to the next KiB in the change that
+ * needs the increase. The forbid lists exclude unrelated declarations.
  *
- * Charts need every chart renderer and the generic validator. Shaped map size
+ * Charts need every chart renderer and only the chart validator. Shaped map size
  * keys belong only to geographic maps.
  */
 const IMPORT_BUDGETS = [
@@ -109,21 +121,22 @@ const IMPORT_BUDGETS = [
     specifier: `${SCOPE}vanilla/sequence`,
     name: 'chartSequence',
     maxBytes: kB(690),
-    forbid: MAP_SIZE_KEY_ONLY,
+    forbid: NON_CHART_VALIDATORS,
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderSequenceStepSVG',
     maxBytes: kB(670),
-    forbid: MAP_SIZE_KEY_ONLY,
+    forbid: [...MAP_SIZE_KEY_ONLY, ...HOST_ONLY],
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(990),
+    maxBytes: kB(1017),
     forbid: [
+      ...HOST_ONLY,
       'loadStaticFonts',
       'outlineText',
       'createFontMeasure',
@@ -136,8 +149,8 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1000),
-    forbid: [],
+    maxBytes: kB(1027),
+    forbid: HOST_ONLY,
   },
   {
     pkg: 'vanilla',
@@ -146,20 +159,19 @@ const IMPORT_BUDGETS = [
     maxBytes: kB(4.5),
     forbid: ['compileChart', 'renderChartSVG', 'outlineText'],
   },
-  vanilla('createSankey', kB(214), [...CHART_ONLY, ...allBut('sankey')]),
-  vanilla('createTable', kB(201), [...CHART_ONLY, ...allBut('table')]),
-  vanilla('createBarList', kB(209), [...CHART_ONLY, ...allBut('barlist')]),
-  vanilla('createGraph', kB(245), [...CHART_ONLY, ...allBut('graph')]),
-  // Map budgets round the measured size up to the next 5 kB and add 5 kB.
-  vanilla('createTileMap', kB(266), [...CHART_ONLY, ...allBut('tilemap')]),
-  vanilla('createGeoMap', kB(550), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(885), MAP_SIZE_KEY_ONLY),
-  wrapper('react', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('react', 'DataTable', kB(205), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
-  wrapper('vue', 'Sankey', kB(217), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
-  wrapper('svelte', 'Chart', kB(925), MAP_SIZE_KEY_ONLY),
+  vanilla('createSankey', kB(252), [...CHART_ONLY, ...allBut('sankey')]),
+  vanilla('createTable', kB(232), [...CHART_ONLY, ...allBut('table')]),
+  vanilla('createBarList', kB(246), [...CHART_ONLY, ...allBut('barlist')]),
+  vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
+  vanilla('createTileMap', kB(307), [...CHART_ONLY, ...allBut('tilemap')]),
+  vanilla('createGeoMap', kB(590), [...CHART_ONLY, ...allBut('map')]),
+  vanilla('createChart', kB(885), NON_CHART_VALIDATORS),
+  wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
+  wrapper('react', 'Chart', kB(927), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('vue', 'Chart', kB(928), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(926), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {
@@ -189,19 +201,6 @@ function forceSideEffects(pkg) {
     },
   };
 }
-
-/**
- * Leave dynamic `import()` targets out of the bundle. They load on demand
- * (GIF export), so they are not part of what an entry costs up front.
- */
-const lazyImportsExternal = {
-  name: 'lazy-imports-external',
-  setup(b) {
-    b.onResolve({ filter: /.*/ }, (args) =>
-      args.kind === 'dynamic-import' ? { path: args.path, external: true } : undefined,
-    );
-  },
-};
 
 const BUNDLE = {
   bundle: true,

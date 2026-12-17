@@ -1,14 +1,16 @@
 import type { GraphSpec } from '@opendata-ai/openchart-core';
 import { compileGraph, MAX_3D_NODES } from '@opendata-ai/openchart-engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createGraph, type GraphInstance } from '../../graph-mount';
+import { createGraph } from '../../graph-mount';
 import {
   GRAPH_3D_NOT_REGISTERED_ERROR,
+  type GraphRenderer,
   type GraphRendererContext,
   registerGraphRenderer,
   resetGraphRendererRegistry,
 } from '../renderer-registry';
 import { createGraphShell } from '../shell';
+import { makeContainer } from './graph-host.test-support';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -26,27 +28,8 @@ const basicSpec: GraphSpec = {
 
 const spec3d: GraphSpec = { ...basicSpec, dimensions: 3 };
 
-function makeContainer(): HTMLElement {
-  const el = document.createElement('div');
-  Object.defineProperty(el, 'getBoundingClientRect', {
-    value: () => ({
-      width: 800,
-      height: 600,
-      top: 0,
-      left: 0,
-      bottom: 600,
-      right: 800,
-      x: 0,
-      y: 0,
-      toJSON: () => {},
-    }),
-  });
-  document.body.appendChild(el);
-  return el;
-}
-
-/** A GraphInstance whose every verb is a spy-free no-op. */
-function fakeInstance(): GraphInstance {
+/** A renderer whose every verb is a spy-free no-op. */
+function fakeInstance(): GraphRenderer {
   return {
     update: () => {},
     search: () => {},
@@ -67,6 +50,7 @@ function fakeInstance(): GraphInstance {
     getActiveCategories: () => [],
     resize: () => {},
     destroy: () => {},
+    entrancePlayed: true,
   };
 }
 
@@ -95,9 +79,19 @@ describe('createGraph dimension dispatch', () => {
     expect(container.classList.contains('oc-dark')).toBe(false);
   });
 
-  it('hands a mounted shell to the registered 3D factory and returns its instance', () => {
+  it('hands a mounted shell to the registered 3D factory and serves its methods', () => {
     container = makeContainer();
-    const instance = fakeInstance();
+    class Renderer {
+      #matches: string[] = [];
+      search(query: string) {
+        this.#matches = [query];
+      }
+      getSearchMatches() {
+        return this.#matches;
+      }
+    }
+    const { search: _search, getSearchMatches: _matches, ...stub } = fakeInstance();
+    const instance = Object.assign(new Renderer(), stub);
     let received: GraphRendererContext | null = null;
     registerGraphRenderer(3, (ctx) => {
       received = ctx;
@@ -106,7 +100,12 @@ describe('createGraph dimension dispatch', () => {
 
     const returned = createGraph(container, spec3d);
 
-    expect(returned).toBe(instance);
+    // createGraph owns the appearance methods; everything else is the renderer's.
+    returned.search('Ada');
+    expect(returned.getSearchMatches()).toEqual(['Ada']);
+    expect(returned.getCamera()).toEqual({ x: 0, y: 0, k: 1 });
+    expect(typeof returned.setTheme).toBe('function');
+    expect(typeof returned.refreshTheme).toBe('function');
 
     const ctx = received as unknown as GraphRendererContext;
     expect(ctx).not.toBeNull();
@@ -193,10 +192,10 @@ describe('update() across a dimension change', () => {
 });
 
 describe('createGraphShell', () => {
-  function shellFor(options?: Parameters<typeof createGraphShell>[3]) {
+  function shellFor(options?: Parameters<typeof createGraphShell>[3], darkMode = false) {
     container = makeContainer();
     // createGraph would mount the 2D renderer, so compile the spec directly.
-    const compilation = compileGraph(basicSpec, { width: 800, height: 600 });
+    const compilation = compileGraph(basicSpec, { width: 800, height: 600, darkMode });
     return createGraphShell(container, basicSpec, compilation, options, () => {});
   }
 
@@ -236,7 +235,8 @@ describe('createGraphShell', () => {
   });
 
   it('destroy removes the wrapper and the container dark class', () => {
-    const shell = shellFor({ darkMode: 'force' });
+    // The compiled theme decides the mode, as it does for every later restyle.
+    const shell = shellFor({}, true);
     expect(container.classList.contains('oc-dark')).toBe(true);
 
     shell.destroy();

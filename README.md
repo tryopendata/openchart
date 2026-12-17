@@ -16,8 +16,10 @@ Because a chart is a JSON document, OpenChart works well as a render target for 
 
 ## Quick start
 
+These examples target the v10 release candidate. [Migrating from v9](docs/migrating-v10.md) covers saved specs, import changes and how to pin `10.0.0-rc.1`.
+
 ```bash
-npm install @opendata-ai/openchart-react
+npm install @opendata-ai/openchart-react@next
 ```
 
 ```tsx
@@ -56,6 +58,20 @@ That's the whole interface. `encoding` maps data fields to visual channels. `chr
 
 The fixed-height wrapper is optional. Without one, the chart sizes itself: a 400px budget for the visualization (axes + plot), and titles, legends, and other chrome grow the figure on top of that. Give the wrapper an explicit height and set `chromeLayout: 'subtract'` when the chart must fit an exact slot; otherwise annotation notes can grow the figure.
 
+## Match your publication
+
+Set the theme on a container shared by charts and tables. For example, wrap the chart above in an element with class `report`.
+
+```css
+.report {
+  --oc-font-family: "Inter Variable", system-ui, sans-serif;
+  --oc-text: #1c303e;
+  --oc-series-1: #0066a7;
+}
+```
+
+A theme in the spec overrides these defaults. A theme passed to the mount or component takes priority over the spec. For server rendering, pass the same values as `hostTheme` with lengths in pixels. See the [publisher variables](docs/theme-roles.md) and the [upgrade guide](docs/migrating-v10.md).
+
 ## Features
 
 | Category    | What you get                                                                        |
@@ -83,17 +99,18 @@ Tables are a first-class visualization type with heatmaps, sparklines, inline ba
 
 ## Installation
 
-| Use case                     | Install                                                         |
-| ---------------------------- | --------------------------------------------------------------- |
-| React                        | `npm install @opendata-ai/openchart-react`                      |
-| Vue 3                        | `npm install @opendata-ai/openchart-vue`                        |
-| Svelte 5                     | `npm install @opendata-ai/openchart-svelte`                     |
-| Vanilla JS / any framework   | `npm install @opendata-ai/openchart-vanilla`                    |
-| Types only / custom renderer | `npm install @opendata-ai/openchart-core @opendata-ai/openchart-engine` |
+| Use case | Install v10 |
+| --- | --- |
+| React | `npm install @opendata-ai/openchart-react@next` |
+| Vue 3 | `npm install @opendata-ai/openchart-vue@next` |
+| Svelte 5 | `npm install @opendata-ai/openchart-svelte@next` |
+| Vanilla JS / any framework | `npm install @opendata-ai/openchart-vanilla@next` |
+| Types and schema | `npm install @opendata-ai/openchart-core@next` |
+| Headless compiler | `npm install @opendata-ai/openchart-engine@next` |
 
 Each package re-exports the types you need, so you typically only install one.
 
-Release candidates publish under the `next` dist-tag, so a plain install always gets the latest stable. To try one: `npm install @opendata-ai/openchart-react@next`.
+The `next` tag follows release candidates. A plain install still selects stable v9.
 
 ## Documentation
 
@@ -118,6 +135,7 @@ Read the full documentation at [openchart.steamfield.io/docs](https://openchart.
 | [Accessibility](docs/accessibility.md) | What's automatic, what's opt-in (alt text, pattern fills, contrast warnings), WCAG mapping |
 | [Agent patterns](docs/agent-patterns.md) | Visualization patterns and cookbook for LLM-generated charts |
 | [Architecture](docs/architecture.md) | Compilation pipeline, package boundaries, design decisions |
+| [Migrating to v10](docs/migrating-v10.md) | Check saved specs, audit imports and preserve v9 styling |
 | [Migrating to v9](docs/migrating-v9.md) | Annotation defaults, transaction editing, theme precedence, and retired APIs |
 | [Migrating to v8](docs/migrating-v8.md) | Breaking changes, before/after specs, and jq codemod recipes for the v8 upgrade |
 | [Theming tokens](docs/theming-tokens.md) | Design token system, `TokenValue` light/dark pairs, `seriesStrategy`, named presets |
@@ -161,4 +179,4 @@ Apache 2.0
 
 ### Static SVG
 
-Render standalone charts, layers, bar lists and maps on the server with `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static`. No browser or DOM shim is required. See [static rendering](docs/static-rendering.md) for deterministic IDs, two-theme figures, accessible table cells and aligned temporal charts.
+Render standalone charts, layers, bar lists, tables, tile maps, geo maps and the final period of a race on the server with `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static`. No browser or DOM shim is required. See [static rendering](docs/static-rendering.md) for deterministic IDs, two-theme figures, accessible table cells and aligned temporal charts.

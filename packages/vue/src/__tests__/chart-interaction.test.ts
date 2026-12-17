@@ -1,5 +1,5 @@
-import type { ChartSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
+import type { ChartSpec, EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
+import type * as vanilla from '@opendata-ai/openchart-vanilla';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chart } from '../Chart';
@@ -17,6 +17,8 @@ async function renderChart(options: vanilla.MountOptions) {
   unmounts.push(() => view.unmount());
   return {
     container: view.element,
+    /** The live chart behind the component's exposed handle. */
+    chart: () => (view.vm as unknown as { instance: vanilla.ChartInstance }).instance,
     async setInteraction(interaction: vanilla.InteractionMode) {
       await view.setProps({ interaction });
     },
@@ -41,14 +43,26 @@ const spec: ChartSpec = {
   annotations: [{ type: 'text', x: 1, y: 10, text: 'Note', id: 'note', responsive: false }],
 };
 
-const mounts = vi.spyOn(vanilla, 'createChart');
-
-function currentChart(): vanilla.ChartInstance {
-  return mounts.mock.results.at(-1)!.value;
-}
+const title: ElementRef = { type: 'chrome', key: 'title', path: '/chrome/title' };
+const note: ElementRef = { type: 'annotation', index: 0, id: 'note', path: '/annotations/0' };
+const removeNote: EditTransaction = {
+  ops: [
+    { op: 'remove', path: '/annotations/0', expect: { id: 'note', text: 'Note', type: 'text' } },
+  ],
+};
 
 function click(container: HTMLElement, selector: string) {
   container.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+}
+
+function pressDelete(container: HTMLElement) {
+  container
+    .querySelector('svg')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+}
+
+function lineStroke(container: HTMLElement) {
+  return container.querySelector('.oc-mark-line path')?.getAttribute('stroke');
 }
 
 describe('Chart interaction props', () => {
@@ -66,7 +80,7 @@ describe('Chart interaction props', () => {
         selectedElement: { type: 'chrome', key: 'title' },
       });
       expect(document.activeElement).toBe(input);
-      expect(currentChart().getSelectedElement()).toEqual({
+      expect(view.chart().getSelectedElement()).toEqual({
         type: 'chrome',
         key: 'title',
         path: '/chrome/title',
@@ -94,9 +108,13 @@ describe('Chart interaction props', () => {
     const input = document.createElement('input');
     view.element.append(input);
     input.focus();
-    view.vm.select({ type: 'chrome', key: 'title' }, { focus: false });
+    const handle = view.vm as unknown as Pick<
+      vanilla.ChartInstance,
+      'select' | 'getSelectedElement'
+    >;
+    handle.select({ type: 'chrome', key: 'title' }, { focus: false });
     expect(document.activeElement).toBe(input);
-    expect(view.vm.getSelectedElement()).toEqual({
+    expect(handle.getSelectedElement()).toEqual({
       type: 'chrome',
       key: 'title',
       path: '/chrome/title',
@@ -104,27 +122,39 @@ describe('Chart interaction props', () => {
     expect(view.element.querySelector('.oc-title')?.getAttribute('data-selected')).toBe('true');
     expect(view.element.querySelector('.oc-selection-overlay rect')).not.toBeNull();
     expect(selections).toEqual([{ type: 'chrome', key: 'title', path: '/chrome/title' }]);
-    view.vm.select({ type: 'chrome', key: 'title' });
+    handle.select({ type: 'chrome', key: 'title' });
     expect(document.activeElement).toBe(view.element.querySelector('svg'));
   });
 
-  it('switches explicit modes on the same instance and SVG', async () => {
-    const onSelect = vi.fn(),
-      onEdit = vi.fn();
-    const view = await renderChart({ interaction: 'read', onSelect, onEdit });
-    const chart = currentChart(),
-      svg = view.container.querySelector('svg');
-    const switchMode = vi.spyOn(chart, 'setInteraction');
+  it('switches explicit modes on the same SVG and applies each mode to the next gesture', async () => {
+    const selections: ElementRef[] = [],
+      edits: EditTransaction[] = [];
+    const props = {
+      onSelect: (element: ElementRef) => selections.push(element),
+      onEdit: (tx: EditTransaction) => edits.push(tx),
+    };
+    const view = await renderChart({ interaction: 'read', ...props });
+    const svg = view.container.querySelector('svg');
     click(view.container, '.oc-title');
-    expect(onSelect).not.toHaveBeenCalled();
-    for (const interaction of ['select', 'edit', 'read'] as const) {
-      await view.rerender({ interaction, onSelect, onEdit });
-      expect(currentChart()).toBe(chart);
-      expect(view.container.querySelector('svg')).toBe(svg);
-      expect(chart.getInteraction()).toBe(interaction);
-      expect(switchMode).toHaveBeenLastCalledWith(interaction);
-    }
-    expect(switchMode).toHaveBeenCalledTimes(3);
+    expect(selections).toEqual([]);
+
+    await view.rerender({ interaction: 'select', ...props });
+    click(view.container, '[data-annotation-index="0"]');
+    pressDelete(view.container);
+    expect(selections).toEqual([note]);
+    expect(edits).toEqual([]);
+
+    await view.rerender({ interaction: 'edit', ...props });
+    pressDelete(view.container);
+    expect(edits).toEqual([removeNote]);
+
+    await view.rerender({ interaction: 'read', ...props });
+    expect(view.chart().getSelectedElement()).toBeNull();
+    click(view.container, '.oc-title');
+    pressDelete(view.container);
+    expect(selections).toEqual([note]);
+    expect(edits).toEqual([removeNote]);
+    expect(view.container.querySelector('svg')).toBe(svg);
   });
 
   it('adds, replaces and removes inferred listeners without remounting', async () => {
@@ -132,46 +162,32 @@ describe('Chart interaction props', () => {
       onEdit = vi.fn(),
       nextEdit = vi.fn();
     const view = await renderChart({});
-    const chart = currentChart(),
-      svg = view.container.querySelector('svg');
-    expect(chart.getInteraction()).toBe('read');
+    const svg = view.container.querySelector('svg');
+    expect(view.chart().getInteraction()).toBe('read');
     await view.rerender({ onSelect });
-    expect(currentChart()).toBe(chart);
-    expect(chart.getInteraction()).toBe('select');
+    expect(view.chart().getInteraction()).toBe('select');
     click(view.container, '.oc-title');
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith({
-      type: 'chrome',
-      key: 'title',
-      path: '/chrome/title',
-    });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(title);
     await view.rerender({ onSelect, onEdit });
-    expect(currentChart()).toBe(chart);
-    expect(chart.getInteraction()).toBe('edit');
+    expect(view.chart().getInteraction()).toBe('edit');
     await view.rerender({ onSelect, onEdit: nextEdit });
     click(view.container, '[data-annotation-index="0"]');
-    view.container
-      .querySelector('svg')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    pressDelete(view.container);
     expect(onEdit).not.toHaveBeenCalled();
-    expect(nextEdit).toHaveBeenCalledTimes(1);
-    expect(nextEdit.mock.calls[0][0].ops).toEqual([
-      { op: 'remove', path: '/annotations/0', expect: { id: 'note', text: 'Note', type: 'text' } },
-    ]);
+    expect(nextEdit).toHaveBeenCalledExactlyOnceWith(removeNote);
     await view.rerender({ onSelect, onEdit: undefined });
-    expect(chart.getInteraction()).toBe('select');
+    expect(view.chart().getInteraction()).toBe('select');
     await view.rerender({ onSelect: undefined, onEdit: undefined });
-    expect(chart.getInteraction()).toBe('read');
+    expect(view.chart().getInteraction()).toBe('read');
     expect(view.container.querySelector('svg')).toBe(svg);
-    expect(currentChart()).toBe(chart);
   });
 
   it('infers select mode from a deselect listener added after mount', async () => {
     const view = await renderChart({});
-    const chart = currentChart(),
-      svg = view.container.querySelector('svg');
+    const svg = view.container.querySelector('svg');
     const onDeselect = vi.fn();
     await view.rerender({ onDeselect });
-    expect(currentChart()).toBe(chart);
+    const chart = view.chart();
     expect(chart.getInteraction()).toBe('select');
     click(view.container, '.oc-title');
     chart.deselect();
@@ -187,14 +203,12 @@ describe('Chart interaction props', () => {
 
   it('keeps an explicit read mode when listeners change', async () => {
     const view = await renderChart({ interaction: 'read' });
-    const chart = currentChart(),
-      svg = view.container.querySelector('svg');
+    const svg = view.container.querySelector('svg');
     const onEdit = vi.fn(),
       onSelect = vi.fn();
     await view.rerender({ interaction: 'read', onEdit, onSelect });
-    expect(currentChart()).toBe(chart);
     expect(view.container.querySelector('svg')).toBe(svg);
-    expect(chart.getInteraction()).toBe('read');
+    expect(view.chart().getInteraction()).toBe('read');
     click(view.container, '.oc-title');
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -207,7 +221,7 @@ describe('Chart interaction props', () => {
     const onEdit = vi.fn(),
       onSelect = vi.fn();
     const view = await renderChart({ interaction: 'read', selectedElement, onEdit, onSelect });
-    const chart = currentChart(),
+    const chart = view.chart(),
       svg = view.container.querySelector('svg');
     expect(chart.getSelectedElement()).toBeNull();
     await view.setInteraction(interaction);
@@ -217,7 +231,6 @@ describe('Chart interaction props', () => {
     expect(chart.getSelectedElement()).toBeNull();
     await view.setInteraction(interaction);
     expect(chart.getSelectedElement()).toEqual({ ...selectedElement, path: '/chrome/title' });
-    expect(currentChart()).toBe(chart);
     expect(view.container.querySelector('svg')).toBe(svg);
     expect(onSelect).toHaveBeenCalledTimes(2);
     await view.rerender({
@@ -231,7 +244,7 @@ describe('Chart interaction props', () => {
   it('preserves uncontrolled selection when switching from select to edit', async () => {
     const onEdit = vi.fn();
     const view = await renderChart({ interaction: 'select', onEdit });
-    const chart = currentChart();
+    const chart = view.chart();
     click(view.container, '.oc-title');
     const selected = chart.getSelectedElement();
     await view.rerender({ interaction: 'edit', onEdit });
@@ -281,13 +294,12 @@ describe('Chart interaction props', () => {
       before = vi.fn(),
       after = vi.fn();
     const view = await renderChart({ interaction: 'edit', onEdit, onPlacementToolChange: before });
-    const chart = currentChart(),
+    const chart = view.chart(),
       svg = view.container.querySelector('svg');
     chart.setPlacementTool({ type: 'text' });
     expect(before).not.toHaveBeenCalled();
     await view.rerender({ interaction: 'edit', onEdit, onPlacementToolChange: after });
     expect(view.container.querySelector('svg')).toBe(svg);
-    expect(currentChart()).toBe(chart);
     view.container
       .querySelector('.oc-placement-surface')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -296,18 +308,34 @@ describe('Chart interaction props', () => {
     expect(chart.getPlacementTool()).toBeNull();
   });
 
-  it('updates the theme on the same instance and keeps the current mode', async () => {
-    const view = await renderChart({ interaction: 'select' });
-    const chart = currentChart(),
-      svg = view.container.querySelector('svg');
-    const theme = { colors: { categorical: ['#ff0000'] } };
-    const setTheme = vi.spyOn(chart, 'setTheme');
-    const mountCount = mounts.mock.calls.length;
-    await view.rerender({ interaction: 'select', theme });
-    expect(mounts.mock.calls).toHaveLength(mountCount);
-    expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme, darkMode: undefined });
-    expect(currentChart()).toBe(chart);
+  it('restyles in place, keeping the selection, focus and mode through theme and dark mode', async () => {
+    const selections: ElementRef[] = [];
+    const onSelect = (element: ElementRef) => selections.push(element);
+    const view = await renderChart({
+      interaction: 'select',
+      onSelect,
+      theme: { colors: { categorical: ['#0a879e'] } },
+    });
+    const svg = view.container.querySelector('svg');
+    click(view.container, '.oc-title');
+    expect(document.activeElement).toBe(svg);
+    expect(lineStroke(view.container)).toBe('#0a879e');
+
+    const theme = { colors: { categorical: ['#06b6d4'] } };
+    await view.rerender({ interaction: 'select', onSelect, theme });
+    // Light mode darkens the authored cyan to keep contrast against the background.
+    expect(lineStroke(view.container)).toBe('#048398');
+    expect(view.container.querySelector('svg')?.getAttribute('data-theme')).toBe('light');
+
+    await view.rerender({ interaction: 'select', onSelect, theme, darkMode: 'force' });
+    expect(lineStroke(view.container)).toBe('#06b6d4');
+    expect(view.container.querySelector('svg')?.getAttribute('data-theme')).toBe('dark');
+
     expect(view.container.querySelector('svg')).toBe(svg);
-    expect(currentChart().getInteraction()).toBe('select');
+    expect(document.activeElement).toBe(svg);
+    expect(view.chart().getSelectedElement()).toEqual(title);
+    expect(view.container.querySelector('.oc-title')?.getAttribute('data-selected')).toBe('true');
+    expect(view.chart().getInteraction()).toBe('select');
+    expect(selections).toEqual([title]);
   });
 });

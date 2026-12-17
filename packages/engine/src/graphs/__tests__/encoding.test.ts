@@ -44,8 +44,12 @@ describe('resolveNodeVisuals', () => {
 
       const nodes = resolveNodeVisuals(basicNodes, encoding, basicEdges, theme);
 
-      const radii = new Set(nodes.map((n) => n.radius));
-      expect(radii.size).toBeGreaterThan(1);
+      // Square-root scale over [10, 100] -> [3, 12]px: 3 + 9 * (sqrt(50) - sqrt(10)) / (10 - sqrt(10)).
+      expect(nodes.map((n) => [n.id, n.radius])).toEqual([
+        ['a', 3],
+        ['b', expect.closeTo(8.144858, 6)],
+        ['c', 12],
+      ]);
     });
 
     it('maps min data value to min radius and max to max radius', () => {
@@ -59,17 +63,15 @@ describe('resolveNodeVisuals', () => {
       const maxNode = nodes.find((n) => n.data.value === 100)!;
 
       // Min value should get min radius (3px)
-      expect(minNode.radius).toBeCloseTo(3, 0);
+      expect(minNode.radius).toBeCloseTo(3, 6);
       // Max value should get max radius (12px)
-      expect(maxNode.radius).toBeCloseTo(12, 0);
+      expect(maxNode.radius).toBeCloseTo(12, 6);
     });
 
     it('uses default radius when no nodeSize encoding', () => {
       const nodes = resolveNodeVisuals(basicNodes, {}, basicEdges, theme);
 
-      for (const node of nodes) {
-        expect(node.radius).toBe(5);
-      }
+      expect(nodes.map((n) => n.radius)).toEqual([5, 5, 5]);
     });
   });
 
@@ -106,9 +108,12 @@ describe('resolveNodeVisuals', () => {
 
       const nodes = resolveNodeVisuals(basicNodes, encoding, basicEdges, theme);
 
-      // Different values should produce different colors
-      const colors = new Set(nodes.map((n) => n.fill));
-      expect(colors.size).toBeGreaterThan(1);
+      // The default blue ramp runs #e2eff5 -> #08456e; 50 sits 40/90 of the way along it.
+      expect(nodes.map((n) => n.fill)).toEqual([
+        'rgb(226, 239, 245)',
+        'rgb(129, 163, 185)',
+        'rgb(8, 69, 110)',
+      ]);
     });
   });
 
@@ -267,14 +272,6 @@ describe('resolveNodeVisuals', () => {
   });
 
   describe('defaults when no encoding specified', () => {
-    it('all nodes have same default radius', () => {
-      const nodes = resolveNodeVisuals(basicNodes, {}, basicEdges, theme);
-
-      for (const node of nodes) {
-        expect(node.radius).toBe(5);
-      }
-    });
-
     it('all nodes have same default color', () => {
       const nodes = resolveNodeVisuals(basicNodes, {}, basicEdges, theme);
 
@@ -285,9 +282,7 @@ describe('resolveNodeVisuals', () => {
     it('stroke width defaults to the 1.5px knockout ring', () => {
       const nodes = resolveNodeVisuals(basicNodes, {}, basicEdges, theme);
 
-      for (const node of nodes) {
-        expect(node.strokeWidth).toBe(1.5);
-      }
+      expect(nodes.map((n) => n.strokeWidth)).toEqual([1.5, 1.5, 1.5]);
     });
   });
 
@@ -371,8 +366,8 @@ describe('resolveEdgeVisuals', () => {
 
       const edges = resolveEdgeVisuals(basicEdges, encoding, theme);
 
-      const widths = new Set(edges.map((e) => e.strokeWidth));
-      expect(widths.size).toBeGreaterThan(1);
+      // Linear over weights [1, 10] -> [0.5, 4]px: weight 5 is 4/9 of the way along.
+      expect(edges.map((e) => e.strokeWidth)).toEqual([0.5, expect.closeTo(2.055556, 6), 4]);
     });
 
     it('larger weight values produce thicker edges', () => {
@@ -400,9 +395,15 @@ describe('resolveEdgeVisuals', () => {
     it('falls back to the axis gray when endpoint colors are unknown', () => {
       const edges = resolveEdgeVisuals(basicEdges, {}, theme);
 
-      for (const edge of edges) {
-        expect(edge.stroke).toContain('rgba');
-      }
+      expect(edges.map((edge) => edge.stroke)).toEqual(Array(3).fill(theme.colors.axis));
+    });
+
+    it('preserves an explicit translucent fallback when endpoint colors are unknown', () => {
+      const axis = 'rgba(113, 113, 122, 0.4)';
+      const custom = resolveTheme({ colors: { axis } });
+      expect(resolveEdgeVisuals(basicEdges, {}, custom).map((edge) => edge.stroke)).toEqual(
+        basicEdges.map(() => axis),
+      );
     });
 
     it('blends the endpoint fills when node colors are supplied', () => {
@@ -441,14 +442,6 @@ describe('resolveEdgeVisuals', () => {
   });
 
   describe('defaults', () => {
-    it('style defaults to solid', () => {
-      const edges = resolveEdgeVisuals(basicEdges, {}, theme);
-
-      for (const edge of edges) {
-        expect(edge.style).toBe('solid');
-      }
-    });
-
     it('source and target are preserved', () => {
       const edges = resolveEdgeVisuals(basicEdges, {}, theme);
 
@@ -470,11 +463,8 @@ describe('resolveEdgeVisuals', () => {
 
       const edges = resolveEdgeVisuals(styledEdges, encoding, theme);
 
-      // Three unique values should map to solid, dashed, dotted
-      const styles = edges.map((e) => e.style);
-      expect(styles).toContain('solid');
-      expect(styles).toContain('dashed');
-      expect(styles).toContain('dotted');
+      // Sorted domain [colleague, family, friend] -> solid, dashed, dotted, read in data order.
+      expect(edges.map((e) => e.style)).toEqual(['dotted', 'solid', 'dashed']);
     });
 
     it('wraps around when more unique values than style options', () => {
@@ -527,9 +517,7 @@ describe('resolveEdgeVisuals', () => {
     it('defaults to solid when no edgeStyle encoding', () => {
       const edges = resolveEdgeVisuals(basicEdges, {}, theme);
 
-      for (const edge of edges) {
-        expect(edge.style).toBe('solid');
-      }
+      expect(edges.map((e) => e.style)).toEqual(['solid', 'solid', 'solid']);
     });
   });
 
@@ -537,8 +525,7 @@ describe('resolveEdgeVisuals', () => {
     it('original edge data is preserved', () => {
       const edges = resolveEdgeVisuals(basicEdges, {}, theme);
 
-      const firstEdge = edges[0];
-      expect(firstEdge.data.weight).toBe(1);
+      expect(edges.map((e) => e.data)).toEqual(basicEdges);
     });
   });
 });

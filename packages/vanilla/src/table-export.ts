@@ -12,6 +12,7 @@ import { resolveDarkMode } from './resolve-dark-mode';
 import type { StaticRenderOptions } from './static-common';
 import { renderStaticTableParts } from './static-table';
 import type { TableExportOptions, TableMountOptions, TableState } from './table-mount';
+import type { Appearance } from './theme/appearance';
 
 /** What `exportTable` needs from a mounted table. */
 export interface TableExportInput {
@@ -21,8 +22,13 @@ export interface TableExportInput {
   width: number;
   /** The reader's current sort, search and page, or `null` when the table has not drawn. */
   state: TableState | null;
-  /** The mount options, for theme, dark mode and watermark. */
+  /** The mount options, for the watermark, and for theme and dark mode without `appearance`. */
   options: TableMountOptions;
+  /**
+   * The appearance the table last drew with: typed theme, host sample and measurer.
+   * Mounted tables pass it so both current and initial exports match the live view.
+   */
+  appearance?: Appearance<TableSpec>;
 }
 
 /**
@@ -68,13 +74,16 @@ function staticOptions(
   state: TableState,
   which: 'current' | 'initial',
 ): StaticRenderOptions {
-  const { theme, darkMode, watermark } = input.options;
+  const { appearance, options } = input;
+  // The static renderer cannot read the reader's color scheme, so `auto` is resolved here.
+  const dark = appearance ? appearance.darkMode : resolveDarkMode(options.darkMode);
   return {
     width: input.width,
-    theme,
-    // The static renderer cannot read the reader's color scheme, so `auto` is resolved here.
-    darkMode: resolveDarkMode(darkMode) ? 'force' : 'off',
-    watermark,
+    theme: appearance ? appearance.theme : options.theme,
+    hostTheme: appearance?.hostTheme,
+    measureText: appearance?.compile.measureText,
+    darkMode: dark ? 'force' : 'off',
+    watermark: options.watermark,
     table:
       which === 'initial'
         ? { page: 0 }

@@ -3,6 +3,10 @@ import type { SequenceInterval, SequenceResult, SequenceSample } from '@opendata
 import type { PreparedSequence, SequenceTarget } from '@opendata-ai/openchart-engine';
 import type { PlaybackFrameScheduler } from '../playback/clock';
 
+/** Browser instances are opaque when a Node consumer only prepares a sequence. */
+export type BrowserInstance<Name extends string> =
+  typeof globalThis extends Record<Name, { prototype: infer Instance }> ? Instance : unknown;
+
 /** One installed endpoint, with a canonical source scene kept offscreen. */
 export interface MotionScene {
   source: SVGElement;
@@ -15,7 +19,10 @@ export interface Painter {
   dispose(): void;
 }
 export type PreparePaint = (scene: MotionScene) => Painter;
-export type InstallView = (target: SequenceTarget, mode: 'moving' | 'settled') => SVGElement;
+export type InstallView = (
+  target: SequenceTarget,
+  mode: 'moving' | 'settled',
+) => BrowserInstance<'SVGElement'>;
 export interface FrameSink {
   still(target: SequenceTarget): void;
   sample(sample: SequenceSample): void;

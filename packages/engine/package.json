@@ -21,6 +21,10 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "import": "./dist/internal.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
@@ -45,6 +49,8 @@
   },
   "dependencies": {
     "@opendata-ai/openchart-core": "workspace:*",
+    "@types/d3-scale": "^4.0.8",
+    "@types/d3-shape": "^3.1.6",
     "@types/topojson-specification": "^1.0.5",
     "d3-array": "^3.2.0",
     "d3-format": "^3.1.2",
@@ -64,8 +70,6 @@
     "@types/d3-geo": "^3.1.0",
     "@types/d3-interpolate": "^3.0.4",
     "@types/d3-sankey": "^0.12.5",
-    "@types/d3-scale": "^4.0.8",
-    "@types/d3-shape": "^3.1.6",
     "@types/d3-time": "^3.0.4",
     "@types/topojson-client": "^3.1.0",
     "@types/topojson-server": "^3.0.4"

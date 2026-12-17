@@ -66,6 +66,26 @@ function difference(
 
 describe('renderStaticPNG without a DOM', () => {
   it.each([
+    'bar',
+    'line',
+    'table',
+    'map',
+  ])('uses the same publisher roles for %s measurement and PNG paint', async (name) => {
+    const spec = { ...fixtures[name], theme: undefined, chrome: { title: 'AVATAR Toffee office' } };
+    const hostTheme = { '--oc-font-family': family, '--oc-title-size': 35, '--oc-text': '#3a2170' };
+    const theme = {
+      fonts: { family },
+      chrome: { title: { fontSize: 35 } },
+      colors: { text: '#3a2170' },
+    };
+    const expected = decode(await renderStaticPNG(spec, { ...options, theme }));
+    const actual = decode(await renderStaticPNG(spec, { ...options, hostTheme }));
+    const plain = decode(await renderStaticPNG(spec, options));
+    expect(actual.data.equals(expected.data)).toBe(true);
+    expect(actual.data.equals(plain.data)).toBe(false);
+  });
+
+  it.each([
     'line',
     'bar',
     'table',

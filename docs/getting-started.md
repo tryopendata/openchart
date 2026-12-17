@@ -15,16 +15,16 @@ Install the package for your framework:
 
 ```bash
 # React
-bun add @opendata-ai/openchart-react
+bun add @opendata-ai/openchart-react@next
 
 # Vue 3
-bun add @opendata-ai/openchart-vue
+bun add @opendata-ai/openchart-vue@next
 
 # Svelte 5
-bun add @opendata-ai/openchart-svelte
+bun add @opendata-ai/openchart-svelte@next
 
 # Vanilla JS
-bun add @opendata-ai/openchart-vanilla
+bun add @opendata-ai/openchart-vanilla@next
 ```
 
 Each framework package pulls in `core` and `engine` as dependencies. You don't need to install them separately.
@@ -226,7 +226,7 @@ const spec = {
     y: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP Growth (%)" },
+      axis: { title: "GDP Growth (%)" },
     },
     color: { field: "country", type: "nominal" },
   },
@@ -238,7 +238,7 @@ const spec = {
 };
 ```
 
-The `axis.label` property on an encoding channel customizes the axis title. Without it, the field name is used.
+The `axis.title` property on an encoding channel customizes the axis title. Without it, the field name is used.
 
 ## Annotations
 
@@ -260,7 +260,7 @@ const spec = {
     y: {
       field: "gdp",
       type: "quantitative",
-      axis: { label: "GDP Growth (%)" },
+      axis: { title: "GDP Growth (%)" },
     },
     color: { field: "country", type: "nominal" },
   },
@@ -295,7 +295,7 @@ Three annotation types are available:
 
 ## Dark mode
 
-Three modes: `"auto"` follows system preference, `"force"` always renders dark, `"off"` (default) always renders light.
+Three modes: `"auto"` follows the system preference and restyles when it changes, `"force"` always renders dark, `"off"` (default) always renders light.
 
 ```tsx
 // System preference
@@ -305,11 +305,11 @@ Three modes: `"auto"` follows system preference, `"force"` always renders dark, 
 <Chart spec={spec} darkMode="force" />
 ```
 
-Dark mode adapts the theme automatically: background, text colors, gridlines, axis colors, and palette brightness are all adjusted. You don't need to define a separate dark theme.
+Dark mode adapts the theme automatically: background, text colors, gridlines and axis colors are adjusted, and the series colors switch to a dark palette tuned for contrast on the dark background. You don't need to define a separate dark theme.
 
 ## Custom theme
 
-Override any part of the default theme with a `ThemeConfig` object. Spec, provider, and component themes deep-merge in that order; nested fields survive and arrays/color pairs replace atomically. Mount options have highest precedence. Only authored overrides are stamped inline, so omitted CSS tokens remain available to host styles.
+Override any part of the default theme with a `ThemeConfig` object. Spec, provider, and component themes deep-merge in that order; nested fields survive and arrays/color pairs replace atomically. Mount options have highest precedence. Publisher CSS (`--oc-*` custom properties on the chart's container or an ancestor) sits below all of them, so a value you leave out of the theme can still come from your stylesheet. See [Publisher CSS](./integration-guide.md#publisher-css).
 
 ```tsx
 import { Chart, VizThemeProvider } from "@opendata-ai/openchart-react";
@@ -589,7 +589,7 @@ Graphs render on canvas (not SVG) and use a force simulation to position nodes. 
 If you're not using React, install the vanilla package directly:
 
 ```bash
-bun add @opendata-ai/openchart-vanilla
+bun add @opendata-ai/openchart-vanilla@next
 ```
 
 ### Chart
@@ -643,7 +643,7 @@ chart.destroy();
 | `export(format)` | Export as `'svg'`, `'png'`, `'jpg'`, `'webp'`, `'gif'` (animated, needs the optional `gifenc` peer), or `'csv'` |
 | `destroy()`      | Remove DOM elements, disconnect observers  |
 
-`autoResize` (enabled by default) uses `ResizeObserver` so charts resize with their container. The spec `responsive` field controls layout adaptation, not observation. For transaction-based editing and changed defaults, see [Migrating to v9](migrating-v9.md).
+`autoResize` (enabled by default) uses `ResizeObserver` so charts resize with their container. The spec `responsive` field controls layout adaptation, not observation. For saved specs, imports and design changes, see [Migrating to v10](migrating-v10.md).
 
 ### Table
 

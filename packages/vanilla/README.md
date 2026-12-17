@@ -5,7 +5,7 @@ DOM rendering adapter for OpenChart. Creates SVG charts, HTML tables, and canvas
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-vanilla
+npm install @opendata-ai/openchart-vanilla@next
 ```
 
 You typically don't install this directly unless you're working without a framework. The framework packages (`openchart-react`, `openchart-vue`, `openchart-svelte`) include it as a dependency and wrap it with lifecycle management.
@@ -25,7 +25,9 @@ const chart = createChart(container, spec, {
   onAnnotationClick: (annotation, event) => console.log(annotation),
 });
 
-chart.update(newSpec);          // Re-render with new spec
+chart.update(newSpec);          // Keep the current theme and dark mode
+chart.update(newSpec, { appearance: { theme, darkMode: 'force' } });
+chart.refreshTheme();           // Re-read publisher CSS after a stylesheet edit
 chart.resize();                 // Manual resize trigger
 chart.export('svg');            // Export as SVG string
 await chart.export('png');      // Export as PNG Blob
@@ -49,7 +51,9 @@ const table = createTable(container, tableSpec, {
 table.update(newSpec);
 table.getState();               // { sort, search, page }
 table.setState({ page: 2 });    // Programmatic state control
-table.export('csv');             // CSV export (respects sort/search, ignores pagination)
+table.export('csv');             // Respects sort and search, ignores pagination
+await table.export('svg');       // SVG string
+await table.export('png');       // PNG Blob
 table.destroy();
 ```
 
@@ -168,4 +172,4 @@ import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 const svg = renderStaticSVG(spec, { idPrefix: 'figure-light', darkMode: 'off' });
 ```
 
-Server rendering supports charts, layers, bar lists and maps without a browser or DOM shim. Render each theme separately with distinct stable prefixes. See [static rendering](../../docs/static-rendering.md) for options, authored descriptions and host-owned tables.
+Server rendering supports charts, layers, bar lists, tables, tile maps, geo maps and the final period of a race without a browser or DOM shim. Render each theme separately with distinct stable prefixes. See [static rendering](../../docs/static-rendering.md) for options, authored descriptions and host-owned tables.

@@ -17,8 +17,10 @@
  */
 
 import type { ChartLayout, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
-import { type ChartInstance, createChart, type MountOptions } from '@opendata-ai/openchart-vanilla';
-import { untrack } from 'svelte';
+import type { ChartInstance, MountOptions } from '@opendata-ai/openchart-vanilla';
+import { providedAppearance } from '../binding/appearance.js';
+import { chartFamily } from '../binding/chart.js';
+import { bindMount } from '../binding/mount.svelte.js';
 
 export interface UseChartOptions {
   /** Optional binding from chartSequence. Replace it to change the sequence. */
@@ -35,6 +37,8 @@ export interface UseChartOptions {
   renderer?: MountOptions['renderer'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: MountOptions['onWarn'];
+  /** Receives structured theme and layout diagnostics in place of `onWarn`. */
+  onDiagnostic?: MountOptions['onDiagnostic'];
 }
 
 export interface UseChartReturn {
@@ -42,10 +46,23 @@ export interface UseChartReturn {
   action: (node: HTMLElement) => { destroy: () => void };
   /** The chart instance (null until mounted). */
   readonly chart: ChartInstance | null;
-  /** The current compiled layout (null until mounted). */
+  /**
+   * The layout the chart last committed (null until mounted). Follows resizes, font loads,
+   * restyles and accepted updates; a rejected update leaves the previous layout.
+   */
   readonly layout: ChartLayout | null;
 }
 
+/**
+ * Mounts a chart on the node the returned action is attached to.
+ *
+ * Spec, theme and sequence changes update or restyle the live chart; only `renderer` and
+ * `autoResize` recreate it. Call during component initialisation: the nearest
+ * `VizThemeProvider` supplies the theme beneath `options().theme`.
+ *
+ * @throws From the action's effect, the chart's `Invalid spec:` error for a rejected spec;
+ *   the last valid chart and its layout stay.
+ */
 export function useChart(
   spec: () => ChartSpec | LayerSpec,
   options?: () => UseChartOptions | undefined,
@@ -53,66 +70,55 @@ export function useChart(
   let chart = $state.raw<ChartInstance | null>(null);
   let player = $state.raw<ChartInstance['sequence']>(null);
   let layout = $state.raw<ChartLayout | null>(null);
+  const appearanceOf = providedAppearance();
 
   function action(node: HTMLElement) {
-    let prevSpec = '';
-    let prevSequence: MountOptions['sequence'];
-    let mountedConfig = '';
-    let mountedAppearance = '';
+    // Removing the companion option removes the companion; it doesn't just stop controlling it.
+    let sequenceSeen = false;
 
-    // Stable per action and read untracked at call time, so a new function never remounts the chart.
-    const onWarn = (message: string) => {
-      const handler = untrack(() => options?.()?.onWarn);
-      if (handler) handler(message);
-      else console.warn(message);
-    };
-
-    // A getter can return a fresh options object on any change. Only structural
-    // changes require replacing the instance and its playback controller.
-    $effect(() => {
-      const { sequence, theme, darkMode, renderer, autoResize = true } = options?.() ?? {};
-      const currentSpec = spec();
-      const specString = JSON.stringify(currentSpec);
-      const config = JSON.stringify([renderer, autoResize]);
-      const appearance = JSON.stringify([theme, darkMode]);
-
-      untrack(() => {
-        if (!chart || mountedConfig !== config) {
-          chart?.destroy();
-          chart = createChart(node, currentSpec, {
-            theme,
-            darkMode,
-            renderer,
-            autoResize,
-            sequence,
-            onWarn,
-            get onSequenceDiagnostic() {
-              return untrack(() => options?.()?.onSequenceDiagnostic);
+    bindMount(
+      (latest) =>
+        chartFamily(latest, {
+          host: () => node,
+          interaction: () => 'read',
+          selectedElement: () => undefined,
+        }),
+      () => {
+        const opts = options?.() ?? {};
+        if (opts.sequence) sequenceSeen = true;
+        return {
+          spec: spec(),
+          appearance: appearanceOf({ theme: opts.theme, darkMode: opts.darkMode }),
+          structure: { renderer: opts.renderer, autoResize: opts.autoResize ?? true },
+          cues: { sequence: opts.sequence ?? (sequenceSeen ? null : undefined) },
+          callbacks: {
+            onSequenceDiagnostic: opts.onSequenceDiagnostic,
+            onWarn: opts.onWarn,
+            onDiagnostic: opts.onDiagnostic,
+            onLayoutChange: (next: ChartLayout) => {
+              layout = next;
             },
-          });
-        } else {
-          if (appearance !== mountedAppearance) chart.setTheme({ theme, darkMode });
-          if (specString !== prevSpec || sequence !== prevSequence) {
-            chart.update(currentSpec, {
-              sequence: sequence ?? (sequence !== prevSequence ? null : undefined),
-            });
-          }
-        }
-        mountedConfig = config;
-        mountedAppearance = appearance;
-        prevSpec = specString;
-        prevSequence = sequence;
-        player = chart.sequence;
-        layout = chart.layout;
-      });
+          },
+        };
+      },
+      (binding) => {
+        const live = binding.instance ?? null;
+        // A new chart's first layout is read once; later ones arrive through onLayoutChange.
+        if (live !== chart) layout = live?.layout ?? null;
+        chart = live;
+        player = live?.sequence ?? null;
+      },
+    );
+
+    $effect(() => () => {
+      chart = null;
+      player = null;
+      layout = null;
     });
 
     return {
       destroy() {
-        chart?.destroy();
-        chart = null;
-        player = null;
-        layout = null;
+        // The binding's effect teardown destroys the chart.
       },
     };
   }

@@ -1,9 +1,16 @@
-import type { ChartLayout, ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
+import type {
+  ChartLayout,
+  ChartSpec,
+  DataRow,
+  DesignDiagnostic,
+  EncodingChannel,
+} from '@opendata-ai/openchart-core';
 import { computeLabelBounds, contrastRatio, isOpaqueColor } from '@opendata-ai/openchart-core';
 import { MIN_CHART_WIDTH } from '../layout/frame';
 import { unplacedAnnotationDiagnostics } from './annotation-diagnostic';
 import { outsideDomainDiagnostics } from './domain-diagnostic';
-import { resolveObservationIdentities } from './identity';
+import { observationKey, resolveObservationIdentities } from './identity';
+import { patchPrecondition } from './patch-precondition';
 import { stackedAreaDiagnostics } from './stacked-area-diagnostic';
 
 /** A fixed figure budget may be exhausted by the stable source-note capacity. */
@@ -21,6 +28,25 @@ export function noteCapacityDiagnostic(layout: ChartLayout): DesignDiagnostic | 
   };
 }
 
+/**
+ * A time spec observes each key once per period, so a key recurs across periods; it must
+ * be present and unique within each one. Without time, every row is its own observation.
+ */
+function hasAmbiguousKeys(spec: ChartSpec, key: string): boolean {
+  const ambiguous = (rows: DataRow[]) =>
+    resolveObservationIdentities(rows, key).some((id) => !id.persistent);
+  const time = (spec.encoding as { time?: EncodingChannel }).time?.field;
+  if (!time) return ambiguous(spec.data);
+  const periods = new Map<string | null, DataRow[]>();
+  for (const row of spec.data) {
+    const period = observationKey(row[time]);
+    const rows = periods.get(period);
+    if (rows) rows.push(row);
+    else periods.set(period, [row]);
+  }
+  return [...periods.values()].some(ambiguous);
+}
+
 /** Checks use resolved geometry and authored metadata, never headline interpretation. */
 export function diagnoseChart(spec: ChartSpec, layout: ChartLayout): DesignDiagnostic[] {
   const diagnostics: DesignDiagnostic[] = [];
@@ -36,7 +62,7 @@ export function diagnoseChart(spec: ChartSpec, layout: ChartLayout): DesignDiagn
     diagnostics.push({ code, path, message, origin, status, severity, viewport });
   };
   const key = spec.encoding.key?.field;
-  if (key && resolveObservationIdentities(spec.data, key).some((id) => !id.persistent)) {
+  if (key && hasAmbiguousKeys(spec, key)) {
     emit(
       'identity.invalid-key',
       '/encoding/key',
@@ -165,17 +191,19 @@ export function diagnoseChart(spec: ChartSpec, layout: ChartLayout): DesignDiagn
       'info',
     );
     // `set` needs the parent object; `add` creates any missing theme containers.
-    diagnostics[diagnostics.length - 1].fix = {
-      label: 'Use 12px axis labels',
-      precondition: JSON.stringify(spec),
-      changes: [
-        {
-          op: spec.theme?.fonts?.sizes ? 'set' : 'add',
-          path: '/theme/fonts/sizes/axisTick',
-          value: 12,
-        },
-      ],
-    };
+    const precondition = patchPrecondition(spec);
+    if (precondition !== undefined)
+      diagnostics[diagnostics.length - 1].fix = {
+        label: 'Use 12px axis labels',
+        precondition,
+        changes: [
+          {
+            op: spec.theme?.fonts?.sizes ? 'set' : 'add',
+            path: '/theme/fonts/sizes/axisTick',
+            value: 12,
+          },
+        ],
+      };
   }
   diagnostics.push(
     ...outsideDomainDiagnostics(spec, layout),

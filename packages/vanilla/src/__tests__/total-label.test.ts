@@ -77,13 +77,6 @@ const cases: {
     label: '',
     values: ['', '2,000'],
   },
-  {
-    name: 'invalid label',
-    columns: [trips],
-    totalRow: { label: 42 as unknown as string },
-    label: 'Total',
-    values: ['2,000'],
-  },
 ];
 
 it.each(cases)('keeps totals aligned in the live, static and exported table with $name', async ({

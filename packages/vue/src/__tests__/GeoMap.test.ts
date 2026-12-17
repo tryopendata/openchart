@@ -1,7 +1,6 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { ref } from 'vue';
 import { VizDarkModeKey } from '../context';
 import { GeoMap } from '../GeoMap';
@@ -268,27 +267,41 @@ it('emits scoped camera metadata from its exposed instance', async () => {
 it.each([
   'prop',
   'provider',
-] as const)('updates GeoMap appearance in place from %s', async (source) => {
-  const mounts = vi.spyOn(vanilla, 'createGeoMap');
+] as const)('restyles from %s dark mode in place, keeping the camera and focused state', async (source) => {
   const mode = ref<'off' | 'force'>('off');
   const initialDarkMode: 'off' = 'off';
   const view = mount(GeoMap, {
-    props: { spec: mapSpec, ...(source === 'prop' ? { darkMode: initialDarkMode } : {}) },
+    attachTo: document.body,
+    props: {
+      spec: { ...mapSpec, animation: false, geo: { ...mapSpec.geo, zoom: true } },
+      ...(source === 'prop' ? { darkMode: initialDarkMode } : {}),
+    },
     global: { provide: { [VizDarkModeKey]: mode } },
   });
-  try {
-    await flushPromises();
-    expect(mounts).toHaveBeenCalledTimes(1);
-    const instance = mounts.mock.results[0].value;
-    const setTheme = vi.spyOn(instance, 'setTheme');
-    if (source === 'prop') await view.setProps({ darkMode: 'force' });
-    else mode.value = 'force';
-    await flushPromises();
-    expect(setTheme).toHaveBeenCalledExactlyOnceWith({ theme: undefined, darkMode: 'force' });
-    expect(mounts).toHaveBeenCalledTimes(1);
-    expect(view.element.classList.contains('oc-dark')).toBe(true);
-  } finally {
-    view.unmount();
-    mounts.mockRestore();
-  }
+  onTestFinished(() => view.unmount());
+  await flushPromises();
+  const instance = (
+    view.vm as unknown as { instance: import('@opendata-ai/openchart-vanilla').GeoMapInstance }
+  ).instance;
+  const cameraTransform = () =>
+    view.element.querySelector('.oc-map-camera')?.getAttribute('transform');
+  const texas = () => view.get<SVGElement>('[data-feature-id="48"]').element;
+  const zoomed = { cx: 280, cy: 103.75, k: 2 };
+  instance.setCamera(zoomed);
+  texas().focus();
+  expect(view.emitted('camera-change')).toEqual([[zoomed]]);
+  expect(view.element.classList.contains('oc-dark')).toBe(false);
+  const centerY = instance.layout.mapSize.height / 2;
+  const transformed = `translate(280 ${centerY}) scale(2) translate(-280 -103.75)`;
+  expect(cameraTransform()).toBe(transformed);
+
+  if (source === 'prop') await view.setProps({ darkMode: 'force' });
+  else mode.value = 'force';
+  await flushPromises();
+
+  expect(view.element.classList.contains('oc-dark')).toBe(true);
+  expect(cameraTransform()).toBe(transformed);
+  expect(instance.getCamera()).toEqual(zoomed);
+  expect(document.activeElement).toBe(texas());
+  expect(view.emitted('camera-change')).toEqual([[zoomed]]);
 });

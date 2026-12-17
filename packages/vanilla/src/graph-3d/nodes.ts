@@ -15,6 +15,7 @@
 import type { CompiledGraphNode } from '@opendata-ai/openchart-engine';
 import { Group, Mesh, MeshLambertMaterial, SphereGeometry } from 'three';
 import SpriteText from 'three-spritetext';
+import { materialPaint } from './material-paint';
 
 /** Sphere tessellation. 12 is the library's default and reads smooth at our radii. */
 const SPHERE_SEGMENTS = 12;
@@ -29,6 +30,11 @@ export interface NodeObject3D {
   mesh: Mesh;
   geometry: SphereGeometry;
   material: MeshLambertMaterial;
+  /**
+   * The fill's own alpha, which the material's color can't carry. Every
+   * opacity the mount writes is this times the emphasis and entrance factors.
+   */
+  paintAlpha: number;
   /** Null until {@link ensureLabelSprite} builds it, and for unlabelled nodes. */
   sprite: SpriteText | null;
   /** Compiled label text, or null when the node has none. */
@@ -52,10 +58,11 @@ export interface NodeObject3D {
  */
 export function createNodeObject(node: CompiledGraphNode, labelColor: string): NodeObject3D {
   const geometry = new SphereGeometry(node.radius, SPHERE_SEGMENTS, SPHERE_SEGMENTS);
+  const paint = materialPaint(node.fill);
   const material = new MeshLambertMaterial({
-    color: node.fill,
+    color: paint.color,
     transparent: true,
-    opacity: node.opacity,
+    opacity: node.opacity * paint.alpha,
   });
   const mesh = new Mesh(geometry, material);
 
@@ -67,6 +74,7 @@ export function createNodeObject(node: CompiledGraphNode, labelColor: string): N
     mesh,
     geometry,
     material,
+    paintAlpha: paint.alpha,
     sprite: null,
     labelBaseScale: null,
     labelText: node.label ?? null,
@@ -92,7 +100,7 @@ export function ensureLabelSprite(obj: NodeObject3D): SpriteText | null {
   if (obj.sprite) return obj.sprite;
   if (!obj.labelText) return null;
   const sprite = new SpriteText(obj.labelText, LABEL_TEXT_HEIGHT, obj.labelColor);
-  sprite.position.y = obj.labelOffset;
+  sprite.position.y = obj.labelOffset + sprite.scale.y / 2;
   sprite.raycast = () => {};
   sprite.visible = false;
   obj.group.add(sprite);
@@ -103,15 +111,18 @@ export function ensureLabelSprite(obj: NodeObject3D): SpriteText | null {
 
 /**
  * Re-apply compiled visuals to an existing node object. Used by the
- * visual-only update path, which must not touch `graphData()` (that would
- * restart the layout).
+ * visual-only update and restyle paths, which must not touch `graphData()`
+ * (that would restart the layout). Opacity is left to the mount's next paint,
+ * which composes the new `paintAlpha`.
  */
 export function applyNodeVisuals(
   obj: NodeObject3D,
   node: CompiledGraphNode,
   labelColor: string,
 ): void {
-  obj.material.color.set(node.fill);
+  const paint = materialPaint(node.fill);
+  obj.material.color.set(paint.color);
+  obj.paintAlpha = paint.alpha;
   if (obj.geometry.parameters.radius !== node.radius) {
     const next = new SphereGeometry(node.radius, SPHERE_SEGMENTS, SPHERE_SEGMENTS);
     obj.mesh.geometry = next;
@@ -126,7 +137,7 @@ export function applyNodeVisuals(
       (node.label && obj.sprite.text !== node.label) || obj.sprite.color !== labelColor;
     if (node.label && obj.sprite.text !== node.label) obj.sprite.text = node.label;
     obj.sprite.color = labelColor;
-    obj.sprite.position.y = obj.labelOffset;
+    obj.sprite.position.y = obj.labelOffset + obj.sprite.scale.y / 2;
     // A regenerated texture resets `scale`, so the captured base has to follow.
     if (regenerates) obj.labelBaseScale = { x: obj.sprite.scale.x, y: obj.sprite.scale.y };
   }

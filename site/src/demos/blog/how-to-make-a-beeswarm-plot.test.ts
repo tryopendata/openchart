@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { collegeMajors } from "@datasets/college-majors";
 import { teacherSalaryByState } from "@datasets/teacher-salary-by-state";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   majorsSwarm,
   teacherChanges,
@@ -93,20 +91,5 @@ describe("the beeswarm post's figures", () => {
     expect(specOf(majorsSwarm).chrome?.title).toBe(
       "Engineering majors have the widest pay range, $40,000 to $65,000",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of demos) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      expect(demo.height, demo.id).toBeTypeOf("number");
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

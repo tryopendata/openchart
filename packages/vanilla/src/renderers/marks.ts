@@ -1,4 +1,4 @@
-import { createRenderContext, type RenderContext } from '../render-context';
+import { createRenderContext, type EntranceMotion, type RenderContext } from '../render-context';
 /**
  * Mark rendering: dispatches to per-mark-type sub-renderers (line, area, rect,
  * arc, point, text, rule, tick).
@@ -20,11 +20,11 @@ import type {
   TextMarkLayout,
   TickMarkLayout,
 } from '@opendata-ai/openchart-core';
+import { playbackLabelPointKey } from '@opendata-ai/openchart-engine';
 import { resolveMarkFill } from '../gradient-utils';
 import { resolvePatternFill } from '../pattern-utils';
 import {
   cellSweepDelays,
-  linePointDelays,
   revealFrom,
   roundStamp,
   scaleOrigin,
@@ -407,6 +407,16 @@ function renderTextMark(
     text.setAttribute('dominant-baseline', mark.dominantBaseline);
   }
   (text as SVGElement & ElementCSSInlineStyle).style.setProperty('fill', mark.fill);
+  // A playback name can cross other bubbles and trails as its point moves.
+  // Ordinary text marks can have the same key from user data.
+  if (
+    mark.aria?.decorative &&
+    mark.key &&
+    playbackLabelPointKey(mark.key) !== null &&
+    ctx.marks.surface
+  ) {
+    applyKnockoutHalo(text, ctx.marks.surface, mark.fontSize);
+  }
   if (mark.fontWeight) {
     text.setAttribute('font-weight', String(mark.fontWeight));
   }
@@ -588,7 +598,7 @@ function getMarkSeries(mark: Mark): string | undefined {
 export function renderMarks(
   parent: SVGElement,
   layout: ChartLayout,
-  opts?: { skipPoints?: boolean; markIndexOffset?: number },
+  opts?: { skipPoints?: boolean; markIndexOffset?: number; motion?: EntranceMotion },
   ctx: RenderContext = createRenderContext(),
 ): SVGElement | undefined {
   const g = createSVGElement('g', ctx.factory);
@@ -598,9 +608,11 @@ export function renderMarks(
   // has drawn, grid cells start on scattered slots; stacked labels take their
   // stack's index.
   const enter = ctx.marks.animation?.enter;
-  const pointDelays = enter
-    ? linePointDelays(layout.marks, enter, ctx.marks.staggerMs ?? 0, opts?.markIndexOffset)
-    : undefined;
+  const motion = opts?.motion;
+  const pointDelays =
+    enter && motion
+      ? motion.linePointDelays(layout.marks, enter, ctx.marks.staggerMs ?? 0, opts?.markIndexOffset)
+      : undefined;
   const cellDelays = enter ? cellSweepDelays(layout.marks, opts?.markIndexOffset) : undefined;
   const stacks = enter ? stackExtents(layout.marks) : undefined;
 

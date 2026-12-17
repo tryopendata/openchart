@@ -14,7 +14,7 @@ See it: [Frameworks](../integration-guide.md) shows the same chart in React, Vue
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-svelte
+npm install @opendata-ai/openchart-svelte@next
 ```
 
 Svelte 5 is a peer dependency; the components use runes and don't run on Svelte 4. Import the stylesheet once, in your root layout or entry module:
@@ -36,18 +36,19 @@ let { spec }: { spec: ChartSpec } = $props();
 
 | Component | Renders | Exported methods (through `bind:this`) |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `getInstance()` |
-| `DataTable` | `TableSpec` | none |
-| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, and `update(spec)` |
-| `Sankey` | `SankeySpec` | none |
-| `TileMap` | `TileMapSpec` | none |
-| `GeoMap` | `GeoMapSpec` | `getInstance()` |
-| `BarList` | `BarListSpec` | none |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `getInstance()` |
+| `DataTable` | `TableSpec` | `refreshTheme()` |
+| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)` and `refreshTheme()` |
+| `Sankey` | `SankeySpec` | `refreshTheme()` |
+| `TileMap` | `TileMapSpec` | `refreshTheme()` |
+| `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `getInstance()` |
+| `Race` | `RaceSpec` | `refreshTheme()`, `getInstance()` |
+| `BarList` | `BarListSpec` | `refreshTheme()` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | none |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `getInstance()` |
 | `VizThemeProvider` | its `children` snippet, with `theme` and `darkMode` set for every component inside | none |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` and `class` but no `theme`, `darkMode` or `style`. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` takes no callbacks; use the specific component when you need them.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` and `class` but no `theme`, `darkMode` or `style`. At creation, `ChartStory` reads `VizThemeProvider` and applies any local `mountOptions.theme` and `mountOptions.darkMode` over it. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. The eight visualization families apply theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Each one except `Visualization` and `ChartStory` also exposes `refreshTheme()`, which samples the publisher's `--oc-*` CSS again after a change OpenChart can't observe; see [Publisher CSS](../integration-guide.md#publisher-css). `Visualization` accepts `onWarn` and `onDiagnostic`. Use the specific component for interaction callbacks.
 
 `select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 
@@ -86,6 +87,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through `getInstan
 | `Sankey` | `onnodeclick`, `onlinkclick`, `onnodehover`, `onlinkhover` | none |
 | `TileMap` | `ontileclick`, `ontilehover` | none |
 | `GeoMap` | `onmarkclick`, `onmarkhover`, `oncamerachange`, `onreaderchange` | `reader`, `readerSelection`, `labelInventory` |
+| `Race` | `onperiod` | `autoResize`, `watermark` |
 | `BarList` | `onrowclick`, `onrowhover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (an array of snippets, one per step), `step`, `triggerPosition`, `cameraMode`, `mountOptions` (theme and dark mode go here; the provider is ignored), `class` |
 

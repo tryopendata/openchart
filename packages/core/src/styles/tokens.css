@@ -1,11 +1,10 @@
-/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-definitions.ts. Regenerate: bun run generate:tokens */
+/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-catalog.ts. Regenerate: bun run generate:tokens */
 
 @layer oc.tokens {
   /* ---------------------------------------------------------------------------
    * Custom properties (light mode defaults)
    *
-   * Defaults remain in CSS so host styles can override them. The JS theme
-   * engine stamps only authored theme overrides (theme-tokens.ts).
+   * Public inputs inherit from the publisher. Private values belong to each root.
    * --------------------------------------------------------------------------- */
 
   .oc-root,
@@ -25,9 +24,17 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
 
-    --oc-font-family:
-      "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --oc-font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
+    --_oc-font-family: var(
+      --oc-font-family,
+      "Inter Variable",
+      Inter,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      sans-serif
+    );
+    --_oc-font-mono: var(--oc-font-mono, "JetBrains Mono", "Fira Code", "Cascadia Code", monospace);
 
     /* Animation easing presets via CSS linear() */
     --oc-ease-smooth: linear(
@@ -210,40 +217,43 @@
     --oc-annotation-delay: 150ms;
 
     /* Typography scale (editorial design system) */
-    --oc-title-size: 26px;
-    --oc-title-weight: 600; /* one ladder: 400 regular / 500 medium / 600 semibold / 700 bold */
-    --oc-title-tracking: -0.022em;
-    --oc-subtitle-size: 14px;
-    --oc-subtitle-weight: 400;
-    --oc-source-size: 12px;
-    --oc-source-weight: 400;
-    --oc-body-size: 13px;
+    --_oc-title-size: var(--oc-title-size, 26px);
+    /* one ladder: 400 regular / 500 medium / 600 semibold / 700 bold */
+    --_oc-title-weight: var(--oc-title-weight, 700);
+    --_oc-title-tracking: var(--oc-title-tracking, -0.022em);
+    --_oc-subtitle-size: var(--oc-subtitle-size, 15px);
+    --_oc-subtitle-weight: var(--oc-subtitle-weight, 400);
+    --_oc-source-size: var(--oc-source-size, 12px);
+    --_oc-source-weight: var(--oc-source-weight, 400);
+    --_oc-body-size: var(--oc-body-size, 13px);
     /* Emphasis for existing zero rules; does not change the domain */
-    --oc-gridline-zero: rgba(0, 0, 0, 0.22);
-    --oc-endpoint-label-size: 13px;
-    --oc-endpoint-value-size: 12px;
-    --oc-endpoint-entry-gap: 6px;
-    --oc-endpoint-value-gap: 4px;
-    --oc-endpoint-column-gap: 18px;
-    --oc-map-no-data-fill: #f0f0f0; /* Engine omission derives neutral[100] from the active theme */
-    --oc-map-no-data-hatch: #c9c9c9; /* Engine omission derives neutral[300] from the active theme */
-    --oc-map-interior-border: rgba(0, 0, 0, 0.14);
-    --oc-map-outline-border: rgba(0, 0, 0, 0.4);
-    --oc-annotation-label: #333333;
-    --oc-annotation-muted: #6b7280;
-    --oc-annotation-leader: #8f8f8f;
-    --oc-annotation-rule: #888888;
-    --oc-annotation-range-fill: #f0c040;
-    --oc-annotation-marker-fill: #ffffff;
-    --oc-annotation-plate: #ffffff;
-    --oc-eyebrow-size: 11px;
-    --oc-eyebrow-weight: 500;
-    --oc-eyebrow-tracking: 0.08em;
+    --_oc-gridline-zero: var(--oc-gridline-zero, rgba(0, 0, 0, 0.22));
+    --_oc-endpoint-label-size: var(--oc-endpoint-label-size, 13px);
+    --_oc-endpoint-value-size: var(--oc-endpoint-value-size, 12px);
+    --_oc-endpoint-entry-gap: var(--oc-endpoint-entry-gap, 6px);
+    --_oc-endpoint-value-gap: var(--oc-endpoint-value-gap, 4px);
+    --_oc-endpoint-column-gap: var(--oc-endpoint-column-gap, 18px);
+    /* Engine omission derives neutral[100] from the active theme */
+    --_oc-map-no-data-fill: var(--oc-map-no-data-fill, #f0f0f0);
+    /* Engine omission derives neutral[300] from the active theme */
+    --_oc-map-no-data-hatch: var(--oc-map-no-data-hatch, #c9c9c9);
+    --_oc-map-interior-border: var(--oc-map-interior-border, rgba(0, 0, 0, 0.14));
+    --_oc-map-outline-border: var(--oc-map-outline-border, rgba(0, 0, 0, 0.4));
+    --_oc-annotation-label: var(--oc-annotation-label, #333333);
+    --_oc-annotation-muted: var(--oc-annotation-muted, #6b7280);
+    --_oc-annotation-leader: var(--oc-annotation-leader, #8f8f8f);
+    --_oc-annotation-rule: var(--oc-annotation-rule, #888888);
+    --_oc-annotation-range-fill: var(--oc-annotation-range-fill, #f0c040);
+    --_oc-annotation-marker-fill: var(--oc-annotation-marker-fill, #ffffff);
+    --_oc-annotation-plate: var(--oc-annotation-plate, #ffffff);
+    --_oc-eyebrow-size: var(--oc-eyebrow-size, 11px);
+    --_oc-eyebrow-weight: var(--oc-eyebrow-weight, 500);
+    --_oc-eyebrow-tracking: var(--oc-eyebrow-tracking, 0.08em);
 
     /* Surfaces (light mode defaults) */
-    --oc-bg: #ffffff;
-    --oc-card: #ffffff;
-    --oc-secondary: #f4f4f5; /* zinc-100, raised surface */
+    --_oc-bg: var(--oc-bg, #ffffff);
+    --_oc-card: var(--oc-card, #ffffff);
+    --_oc-secondary: var(--oc-secondary, #f4f4f5); /* zinc-100, raised surface */
 
     /*
    * Text levels. Names invert across modes: in light mode "muted" sits at
@@ -257,10 +267,10 @@
    *   Dark mode (dark.css): inverts the surface tokens but keeps the same
    *               muted -> subtle -> faint progression away from primary.
    */
-    --oc-text: #09090b;
-    --oc-text-secondary: #3f3f46;
-    --oc-text-muted: #71717a;
-    --oc-text-faint: #d4d4d8;
+    --_oc-text: var(--oc-text, #09090b);
+    --_oc-text-secondary: var(--oc-text-secondary, #3f3f46);
+    --_oc-text-muted: var(--oc-text-muted, #71717a);
+    --_oc-text-faint: var(--oc-text-faint, #d4d4d8);
 
     /*
    * Derived neutral ramp. Named by the share of *text* in a text-toward-
@@ -269,59 +279,77 @@
    * restamp them from ResolvedTheme.colors.neutral, which a custom warm or
    * cool theme derives from its own text/background pair.
    */
-    --oc-gray-100: #f0f0f0;
-    --oc-gray-200: #e1e1e2;
-    --oc-gray-300: #c9c9c9;
-    --oc-gray-400: #9d9d9d;
-    --oc-gray-600: #787879;
-    --oc-gray-800: #474748;
+    --_oc-gray-100: var(--oc-gray-100, #f0f0f0);
+    --_oc-gray-200: var(--oc-gray-200, #e1e1e2);
+    --_oc-gray-300: var(--oc-gray-300, #c9c9c9);
+    --_oc-gray-400: var(--oc-gray-400, #9d9d9d);
+    --_oc-gray-600: var(--oc-gray-600, #787879);
+    --_oc-gray-800: var(--oc-gray-800, #474748);
 
     /* Lines */
-    --oc-gridline: rgba(0, 0, 0, 0.05);
-    --oc-axis: rgba(0, 0, 0, 0.14); /* hairline = theme.colors.hairline, not the tick-label ink */
-    --oc-border: rgba(0, 0, 0, 0.08);
-    --oc-border-radius: 8px; /* containers and tooltips; marks use --oc-radius-sm */
+    --_oc-gridline: var(--oc-gridline, rgba(0, 0, 0, 0.05));
+    /* hairline = theme.colors.hairline, not the tick-label ink */
+    --_oc-axis: var(--oc-axis, rgba(0, 0, 0, 0.14));
+    --_oc-border: var(--oc-border, rgba(0, 0, 0, 0.08));
+    /* containers and tooltips; marks use --oc-radius-sm */
+    --_oc-border-radius: var(--oc-border-radius, 8px);
 
     /* Radius ladder */
-    --oc-radius-sm: 2px;
-    --oc-radius-md: 6px;
-    --oc-radius-lg: var(--oc-border-radius);
-    --oc-radius-full: 999px;
+    --_oc-radius-sm: var(--oc-radius-sm, 2px);
+    --_oc-radius-md: var(--oc-radius-md, 6px);
+    --_oc-radius-lg: var(--oc-radius-lg, var(--_oc-border-radius));
+    --_oc-radius-full: var(--oc-radius-full, 999px);
 
     /* Brand and semantic */
-    --oc-accent: #06b6d4;
-    --oc-accent-strong: #0891b2; /* darker cyan for line strokes on light bg */
+    --_oc-accent: var(--oc-accent, #06b6d4);
+    /* darker cyan for line strokes on light bg */
+    --_oc-accent-strong: var(--oc-accent-strong, #0891b2);
     /* kept equal to DEFAULT_THEME.colors.positive (token-theme-parity test) */
-    --oc-positive: #15803d;
-    --oc-negative: #dc2626;
+    --_oc-positive: var(--oc-positive, #15803d);
+    --_oc-negative: var(--oc-negative, #dc2626);
     /* delta chip background */
-    --oc-positive-tint: color-mix(in srgb, var(--oc-positive) 10%, var(--oc-bg));
-    --oc-negative-tint: color-mix(in srgb, var(--oc-negative) 10%, var(--oc-bg));
-    --oc-focus: #3b82f6;
+    --_oc-positive-tint: var(
+      --oc-positive-tint,
+      color-mix(in srgb, var(--_oc-positive) 10%, var(--_oc-bg))
+    );
+    --_oc-negative-tint: var(
+      --oc-negative-tint,
+      color-mix(in srgb, var(--_oc-negative) 10%, var(--_oc-bg))
+    );
+    --_oc-focus: var(--oc-focus, #3b82f6);
     /* static, intentionally NOT derived from --oc-focus and NOT flipped in dark mode */
-    --oc-focus-ring: rgba(59, 130, 246, 0.1);
-    --oc-focus-ring-strong: rgba(59, 130, 246, 0.25);
-    --oc-editable-hover: rgba(79, 70, 229, 0.35); /* edit-mode hover outline, indigo one-off */
+    --_oc-focus-ring: var(--oc-focus-ring, rgba(59, 130, 246, 0.1));
+    --_oc-focus-ring-strong: var(--oc-focus-ring-strong, rgba(59, 130, 246, 0.25));
+    /* edit-mode hover outline, indigo one-off */
+    --_oc-editable-hover: var(--oc-editable-hover, rgba(79, 70, 229, 0.35));
 
     /* Spacing scale (4px base) — only --oc-space-2/4 are consumed (JS-stamped) */
-    --oc-space-2: 8px;
-    --oc-space-4: 16px;
+    --_oc-space-2: var(--oc-space-2, 8px);
+    --_oc-space-4: var(--oc-space-4, 16px);
 
     /*
    * Hover language. The hovered element goes to full ink; the rest of its
    * group drops to --oc-hover-dim over --oc-hover-duration. Maps override the
    * dim locally (3000 county paths at 0.3 reads as a blackout, not a hint).
    */
-    --oc-hover-dim: 0.3;
+    --_oc-hover-dim: var(--oc-hover-dim, 0.3);
     --oc-hover-duration: 140ms;
-    --oc-map-hover-dim: 0.75;
+    --_oc-map-hover-dim: var(--oc-map-hover-dim, 0.75);
 
     /* Interactive states */
-    --oc-hover-bg: rgba(0, 0, 0, 0.025);
-    --oc-tooltip-bg: rgba(255, 255, 255, 0.88);
-    --oc-tooltip-border: rgba(0, 0, 0, 0.08);
-    --oc-tooltip-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 0 1px rgba(0, 0, 0, 0.12);
-    --oc-tooltip-text: #09090b;
-    --oc-legend-text: #3f3f46;
+    --_oc-hover-bg: var(--oc-hover-bg, rgba(0, 0, 0, 0.025));
+    --_oc-tooltip-bg: var(--oc-tooltip-bg, rgba(255, 255, 255, 0.88));
+    --_oc-tooltip-border: var(--oc-tooltip-border, rgba(0, 0, 0, 0.08));
+    --_oc-tooltip-shadow: var(
+      --oc-tooltip-shadow,
+      0 2px 8px rgba(0, 0, 0, 0.08),
+      0 0 1px rgba(0, 0, 0, 0.12)
+    );
+    --_oc-tooltip-text: var(--oc-tooltip-text, #09090b);
+    --_oc-legend-text: var(--oc-legend-text, #3f3f46);
+  }
+
+  .oc-table-wrapper {
+    --_oc-table-control-border: var(--oc-border, var(--_oc-text-muted));
   }
 }

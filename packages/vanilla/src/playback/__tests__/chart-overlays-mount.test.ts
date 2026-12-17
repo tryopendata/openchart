@@ -10,10 +10,12 @@ import type {
   PointMark,
   TextMarkLayout,
 } from '@opendata-ai/openchart-core';
+import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import { compileChartPlayback } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createContainer, createMouseEvent } from '../../__test-fixtures__/dom';
 import { createChart } from '../../mount';
+import { renderStaticSVG } from '../../static';
 import { layoutAtPlayhead } from '../frame-layout';
 
 const PERIOD_KEY = 'oc-playback-period';
@@ -145,6 +147,70 @@ describe('pointer on a playback pyramid’s fixed labels', () => {
 });
 
 describe('overlays in the layout at the playhead', () => {
+  it('leaves an ordinary text mark alone when its category looks like a playback name key', () => {
+    const svg = renderStaticSVG({
+      mark: 'text',
+      data: [{ category: AVALON_LABEL, name: 'Avalon' }],
+      encoding: {
+        x: { field: 'category', type: 'nominal' },
+        text: { field: 'name', type: 'nominal' },
+      },
+    });
+    const root = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const label = root.querySelector(`[data-key="${AVALON_LABEL}"]`)!;
+    expect(label.textContent).toBe('Avalon');
+    expect(label.getAttribute('stroke')).toBeNull();
+  });
+
+  it.each([
+    ['light', 'off', '#09090b', '#ffffff'],
+    ['dark', 'force', '#f7f8f8', '#09090b'],
+    ['authored', 'off', '#251644', '#fcf7ea'],
+  ] as const)('keeps names legible over other points in the %s theme', (theme, darkMode, ink, surface) => {
+    // Borea travels through the space occupied by Avalon's name.
+    const crowded: ChartSpec = {
+      ...spec,
+      theme: theme === 'authored' ? { colors: { text: ink, background: surface } } : undefined,
+      data: rows().map((row) =>
+        row.country === 'Borea'
+          ? { ...row, gdp: 100 * (Number(row.year) - 1990) + 100, life: Number(row.life) - 5 }
+          : row,
+      ),
+    };
+    const container = createContainer(640, 480);
+    const chart = createChart(container, crowded, { autoResize: false, darkMode });
+    cleanup.push(() => chart.destroy());
+    const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml');
+    for (const t of [0.5, 2]) {
+      chart.playback!.seek(t);
+      for (const root of [
+        container,
+        parse(String(chart.export('svg'))),
+        parse(renderStaticSVG(crowded, { width: 640, height: 480, darkMode, t })),
+      ]) {
+        const byKey = (key: string) => root.querySelector<SVGElement>(`[data-key="${key}"]`)!;
+        expect(byKey(PERIOD_KEY).getAttribute('stroke')).toBeNull();
+        expect(byKey('Borea').getAttribute('cy')).toBe(byKey(AVALON_LABEL).getAttribute('y'));
+        const offset =
+          Number(byKey('Borea').getAttribute('cx')) - Number(byKey(AVALON_LABEL).getAttribute('x'));
+        expect(offset).toBeGreaterThan(0);
+        expect(offset).toBeLessThan(estimateTextWidth('Avalon', 12, 500));
+        for (const [key, name] of [
+          [AVALON_LABEL, 'Avalon'],
+          [CYDONIA_LABEL, 'Cydonia'],
+        ]) {
+          const label = byKey(key);
+          expect(label.textContent).toBe(name);
+          expect(label.style.fill).toBe(ink);
+          expect(label.getAttribute('stroke')).toBe(surface);
+          expect(label.getAttribute('stroke-width')).toBe('4');
+          expect(label.getAttribute('stroke-linejoin')).toBe('round');
+          expect(label.getAttribute('paint-order')).toBe('stroke');
+        }
+      }
+    }
+  });
+
   it('reads the paused period and puts each name label beside its bubble at t', () => {
     const { chart, controller } = mount();
     controller.seek(0.5);

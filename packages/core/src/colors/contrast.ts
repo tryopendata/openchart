@@ -28,6 +28,12 @@ export function relativeLuminance(color: string): number {
 // Public API
 // ---------------------------------------------------------------------------
 
+/** Parse CSS named colors and legacy functions for contrast checks in both renderers. */
+export function colorChannels(color: string) {
+  const { r, g, b, opacity } = rgb(color);
+  return [r, g, b].every(Number.isFinite) ? { r, g, b, alpha: opacity } : undefined;
+}
+
 /**
  * Check whether a color string parses to a fully opaque color.
  * Contrast ratios are only meaningful against opaque backgrounds; the

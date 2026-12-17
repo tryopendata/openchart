@@ -1,63 +1,66 @@
-/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-definitions.ts. Regenerate: bun run generate:tokens */
+/* GENERATED FILE — do not edit. Source: packages/core/src/styles/token-catalog.ts. Regenerate: bun run generate:tokens */
 
 @layer oc.tokens {
   /* ---------------------------------------------------------------------------
    * Dark mode overrides (fallback defaults)
    *
-   * Dark defaults stay in CSS; authored theme overrides are resolved and
-   * stamped by the JS theme engine.
+   * Explicit publisher inputs take precedence over these mode defaults.
    * --------------------------------------------------------------------------- */
 
   .oc-dark {
     /* Surfaces (zinc-based achromatic ramp) */
-    --oc-bg: #09090b;
-    --oc-card: #111113;
-    --oc-secondary: #27272a;
+    --_oc-bg: var(--oc-bg, #09090b);
+    --_oc-card: var(--oc-card, #111113);
+    --_oc-secondary: var(--oc-secondary, #27272a);
 
     /* Text levels — see tokens.css for the cross-mode naming rationale */
-    --oc-text: #f7f8f8;
-    --oc-text-secondary: #d0d6e0;
-    --oc-text-muted: #a1a1aa;
-    --oc-text-faint: #52525b;
+    --_oc-text: var(--oc-text, #f7f8f8);
+    --_oc-text-secondary: var(--oc-text-secondary, #d0d6e0);
+    --_oc-text-muted: var(--oc-text-muted, #a1a1aa);
+    --_oc-text-faint: var(--oc-text-faint, #52525b);
 
     /* Lines */
-    --oc-gridline: rgba(255, 255, 255, 0.06);
-    --oc-axis: rgba(255, 255, 255, 0.14);
-    --oc-border: rgba(255, 255, 255, 0.1);
+    --_oc-gridline: var(--oc-gridline, rgba(255, 255, 255, 0.06));
+    --_oc-axis: var(--oc-axis, rgba(255, 255, 255, 0.14));
+    --_oc-border: var(--oc-border, rgba(255, 255, 255, 0.1));
 
     /* Brand and semantic — accent stays cyan (no darkening on dark bg) */
-    --oc-accent: #06b6d4;
-    --oc-accent-strong: #06b6d4;
-    --oc-positive: #4ade80;
-    --oc-negative: #f87171;
-    --oc-focus: #60a5fa;
+    --_oc-accent: var(--oc-accent, #06b6d4);
+    --_oc-accent-strong: var(--oc-accent-strong, #06b6d4);
+    --_oc-positive: var(--oc-positive, #4ade80);
+    --_oc-negative: var(--oc-negative, #f87171);
+    --_oc-focus: var(--oc-focus, #60a5fa);
 
     /* Interactive states */
-    --oc-hover-bg: rgba(255, 255, 255, 0.05);
-    --oc-tooltip-bg: rgba(17, 17, 19, 0.92);
-    --oc-tooltip-border: rgba(255, 255, 255, 0.08);
-    --oc-tooltip-shadow: 0 2px 8px rgba(0, 0, 0, 0.3), 0 0 1px rgba(0, 0, 0, 0.4);
-    --oc-tooltip-text: #f7f8f8;
-    --oc-legend-text: #d0d6e0;
+    --_oc-hover-bg: var(--oc-hover-bg, rgba(255, 255, 255, 0.05));
+    --_oc-tooltip-bg: var(--oc-tooltip-bg, rgba(17, 17, 19, 0.92));
+    --_oc-tooltip-border: var(--oc-tooltip-border, rgba(255, 255, 255, 0.08));
+    --_oc-tooltip-shadow: var(
+      --oc-tooltip-shadow,
+      0 2px 8px rgba(0, 0, 0, 0.3),
+      0 0 1px rgba(0, 0, 0, 0.4)
+    );
+    --_oc-tooltip-text: var(--oc-tooltip-text, #f7f8f8);
+    --_oc-legend-text: var(--oc-legend-text, #d0d6e0);
 
     /* Annotation and neutral colors */
-    --oc-gridline-zero: rgba(255, 255, 255, 0.24);
-    --oc-map-no-data-fill: #171719;
-    --oc-map-no-data-hatch: #3d3e3f;
-    --oc-map-interior-border: rgba(255, 255, 255, 0.18);
-    --oc-map-outline-border: rgba(255, 255, 255, 0.38);
-    --oc-annotation-label: #d1d5db;
-    --oc-annotation-muted: #9ca3af;
-    --oc-annotation-leader: #9aa0a6;
-    --oc-annotation-rule: #9ca3af;
-    --oc-annotation-range-fill: #f0c040;
-    --oc-annotation-marker-fill: #09090b;
-    --oc-annotation-plate: #09090b;
-    --oc-gray-100: #171719;
-    --oc-gray-200: #262627;
-    --oc-gray-300: #3d3e3f;
-    --oc-gray-400: #68696a;
-    --oc-gray-600: #8c8c8d;
-    --oc-gray-800: #bcbcbd;
+    --_oc-gridline-zero: var(--oc-gridline-zero, rgba(255, 255, 255, 0.24));
+    --_oc-map-no-data-fill: var(--oc-map-no-data-fill, #171719);
+    --_oc-map-no-data-hatch: var(--oc-map-no-data-hatch, #3d3e3f);
+    --_oc-map-interior-border: var(--oc-map-interior-border, rgba(255, 255, 255, 0.18));
+    --_oc-map-outline-border: var(--oc-map-outline-border, rgba(255, 255, 255, 0.38));
+    --_oc-annotation-label: var(--oc-annotation-label, #d1d5db);
+    --_oc-annotation-muted: var(--oc-annotation-muted, #9ca3af);
+    --_oc-annotation-leader: var(--oc-annotation-leader, #9aa0a6);
+    --_oc-annotation-rule: var(--oc-annotation-rule, #9ca3af);
+    --_oc-annotation-range-fill: var(--oc-annotation-range-fill, #f0c040);
+    --_oc-annotation-marker-fill: var(--oc-annotation-marker-fill, #09090b);
+    --_oc-annotation-plate: var(--oc-annotation-plate, #09090b);
+    --_oc-gray-100: var(--oc-gray-100, #171719);
+    --_oc-gray-200: var(--oc-gray-200, #262627);
+    --_oc-gray-300: var(--oc-gray-300, #3d3e3f);
+    --_oc-gray-400: var(--oc-gray-400, #68696a);
+    --_oc-gray-600: var(--oc-gray-600, #8c8c8d);
+    --_oc-gray-800: var(--oc-gray-800, #bcbcbd);
   }
 }

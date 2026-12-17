@@ -1,4 +1,3 @@
-import { layoutSize } from '../layout-size';
 /**
  * Shared graph mount shell.
  *
@@ -11,21 +10,55 @@ import { layoutSize } from '../layout-size';
  * See {@link GraphShell} in ./renderer-registry for the contract.
  */
 
-import type { GraphSpec, ResolvedChromeElement } from '@opendata-ai/openchart-core';
+import type { GraphSpec, ResolvedChromeElement, ResolvedTheme } from '@opendata-ai/openchart-core';
+import { chromeTracking } from '@opendata-ai/openchart-core/internal';
 import type { GraphCompilation } from '@opendata-ai/openchart-engine';
 import type { GraphMountOptions } from '../graph-mount';
+import { layoutSize } from '../layout-size';
 import { createRenderContext } from '../render-context';
 import { createAttributionFooter } from '../renderers/attribution-footer';
 import { chromeText } from '../renderers/chrome';
 import { renderChromeLogo } from '../renderers/logo';
 import { observeResize } from '../resize-observer';
-import { resolveDarkMode } from '../resolve-dark-mode';
 import { stampThemeProperties } from '../theme-tokens';
 import { createTooltipManager } from '../tooltip';
 import type { GraphShell } from './renderer-registry';
 
 /** Minimum surface height, so a collapsed container still paints something. */
 const MIN_SURFACE_HEIGHT = 200;
+
+function heading(
+  element: ResolvedChromeElement,
+  role: 'title' | 'subtitle',
+  topLogo: boolean,
+  theme: ResolvedTheme,
+): HTMLElement {
+  const tag = document.createElement(role === 'title' ? 'h2' : 'p');
+  tag.className = `oc-${role}`;
+  tag.textContent = chromeText(element);
+  const { style } = element;
+  if (style.fontFamily !== theme.fonts.family || theme._authored?.fonts?.family !== undefined)
+    tag.style.fontFamily = style.fontFamily;
+  tag.style.fontSize = `${style.fontSize}px`;
+  tag.style.lineHeight = String(style.lineHeight);
+  tag.style.fontWeight = String(style.fontWeight);
+  tag.style.letterSpacing =
+    role === 'title' ? chromeTracking(role, style.letterSpacing) : `${style.letterSpacing ?? 0}px`;
+  tag.style.color = style.fill;
+  if (style.textAnchor === 'middle') tag.style.textAlign = 'center';
+  else if (style.textAnchor === 'end') tag.style.textAlign = 'right';
+  else if (theme.chrome[role].align === 'left') tag.style.textAlign = 'left';
+  if (!topLogo) return tag;
+
+  tag.style.position = 'absolute';
+  tag.style.left = `${element.x}px`;
+  tag.style.top = `${element.y}px`;
+  tag.style.width = `${element.maxWidth}px`;
+  tag.style.margin = '0';
+  if (style.textAnchor === 'middle') tag.style.transform = 'translateX(-50%)';
+  else if (style.textAnchor === 'end') tag.style.transform = 'translateX(-100%)';
+  return tag;
+}
 
 /**
  * Container size used for compilation. Falls back to 600x400 for an unmeasured
@@ -54,21 +87,18 @@ export function createGraphShell(
   options: GraphMountOptions | undefined,
   warn: (message: string) => void,
 ): GraphShell {
-  const isDark = resolveDarkMode(options?.darkMode);
-
   const wrapper = document.createElement('div');
-  wrapper.className = isDark ? 'oc-graph-wrapper oc-dark' : 'oc-graph-wrapper';
-  if (isDark) {
-    container.classList.add('oc-dark');
-  } else {
-    container.classList.remove('oc-dark');
+  wrapper.className = 'oc-graph-wrapper';
+  let isDark = false;
+  // Chrome HTML, the legend and the tooltip read the committed theme from
+  // private properties on the wrapper, so a consumer's theme.colors.text
+  // reaches the title as well as the canvas labels.
+  function applyTheme(theme: ResolvedTheme): void {
+    isDark = theme.isDark;
+    container.classList.toggle('oc-dark', isDark);
+    stampThemeProperties(wrapper, theme);
   }
-
-  // Apply theme colors as CSS custom properties so chrome HTML picks them up.
-  // Without this, consumer-supplied theme.colors.text only affects canvas-drawn
-  // labels but not the HTML title/subtitle which read from --oc-text.
-  const resolvedTheme = compilation.theme;
-  if (resolvedTheme) stampThemeProperties(wrapper, resolvedTheme);
+  applyTheme(compilation.theme);
 
   const chromeEl = document.createElement('div');
   chromeEl.className = 'oc-graph-chrome';
@@ -100,7 +130,10 @@ export function createGraphShell(
     chromeEl,
     legendEl,
     tooltipManager,
-    isDark,
+    get isDark() {
+      return isDark;
+    },
+    applyTheme,
 
     mountSurface(el: HTMLElement): void {
       surface = el;
@@ -132,34 +165,10 @@ export function createGraphShell(
         chromeEl.style.padding = '';
         chromeEl.style.height = '';
       }
-      const addHeading = (element: ResolvedChromeElement, tag: 'h2' | 'p', className: string) => {
-        const heading = document.createElement(tag);
-        heading.className = className;
-        heading.textContent = chromeText(element);
-        if (element.style.fontFamily !== next.theme.fonts.family)
-          heading.style.fontFamily = element.style.fontFamily;
-        if (element.style.textAnchor === 'middle') heading.style.textAlign = 'center';
-        else if (element.style.textAnchor === 'end') heading.style.textAlign = 'right';
-        else if (
-          next.theme.chrome[className === 'oc-title' ? 'title' : 'subtitle'].align === 'left'
-        )
-          heading.style.textAlign = 'left';
-        if (topLogo) {
-          heading.style.fontSize = `${element.style.fontSize}px`;
-          heading.style.lineHeight = String(element.style.lineHeight);
-          heading.style.position = 'absolute';
-          heading.style.left = `${element.x}px`;
-          heading.style.top = `${element.y}px`;
-          heading.style.width = `${element.maxWidth}px`;
-          heading.style.margin = '0';
-          if (element.style.textAnchor === 'middle') heading.style.transform = 'translateX(-50%)';
-          else if (element.style.textAnchor === 'end')
-            heading.style.transform = 'translateX(-100%)';
-        }
-        chromeEl.appendChild(heading);
-      };
-      if (next.chrome.title) addHeading(next.chrome.title, 'h2', 'oc-title');
-      if (next.chrome.subtitle) addHeading(next.chrome.subtitle, 'p', 'oc-subtitle');
+      if (next.chrome.title)
+        chromeEl.appendChild(heading(next.chrome.title, 'title', !!topLogo, next.theme));
+      if (next.chrome.subtitle)
+        chromeEl.appendChild(heading(next.chrome.subtitle, 'subtitle', !!topLogo, next.theme));
       chromeEl.style.display = chromeEl.childElementCount ? '' : 'none';
       footer?.remove();
       const footerChrome = topLogo ? { ...next.chrome, logo: undefined } : next.chrome;
@@ -221,6 +230,7 @@ export function createGraphShell(
   return shell;
 }
 
+/** Escape graph text for HTML content. */
 export function escapeHtml(str: string): string {
   return str
     .replace(/&/g, '&amp;')

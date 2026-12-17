@@ -17,11 +17,12 @@ const series: ChartSpec = {
 };
 
 for (const position of ['right', 'bottom-right'] as const) {
+  // Independent y keeps one endpoint column entry per layer series; the legend dedupes them.
   it.each([
-    'chart',
-    'shared',
-    'independent',
-  ] as const)(`places ${position} legend in its reserved gutter for %s`, (kind) => {
+    ['chart', ['North', 'South']],
+    ['shared', ['North', 'South']],
+    ['independent', ['North', 'South', 'North', 'South']],
+  ] as const)(`places ${position} legend in its reserved gutter for %s`, (kind, endpointKeys) => {
     const spec: ChartSpec = {
       ...series,
       legend: { show: true, position },
@@ -39,13 +40,18 @@ for (const position of ['right', 'bottom-right'] as const) {
     };
     const layout = kind === 'chart' ? compileChart(spec, options) : compileLayer(layered, options);
     const column = layout.endpointLabels!;
-    expect(column.entries.length).toBeGreaterThan(0);
+    expect(column.entries.map((entry) => entry.seriesKey)).toEqual(endpointKeys);
     const legend = layout.legend;
+    expect(legend.type === 'categorical' && legend.entries.map((entry) => entry.label)).toEqual([
+      'North',
+      'South',
+    ]);
     expect(legend.bounds.width).toBeGreaterThan(0);
     expect(legend.bounds.x).toBeGreaterThanOrEqual(column.bounds.x + column.bounds.width + 7.99);
     expect(legend.bounds.x + legend.bounds.width).toBeLessThanOrEqual(options.width);
-    if ('entryPositions' in legend) {
-      expect(legend.entryPositions!.every((entry) => entry.x >= legend.bounds.x)).toBe(true);
-    }
+    expect(
+      'entryPositions' in legend &&
+        legend.entryPositions?.map((entry) => entry.x >= legend.bounds.x),
+    ).toEqual([true, true]);
   });
 }

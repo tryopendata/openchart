@@ -111,6 +111,7 @@ describe.each([330, 360, 680])('categorical y at %ipx', (width) => {
       spec.encoding.facet = { field: 'panel', type: 'nominal' };
       const layout = compileChart(spec, options);
       expect(layout.facet?.panels).toHaveLength(2);
+      expect(layout.facet!.panels).toHaveLength(2);
       for (const panel of layout.facet!.panels) {
         expect(rects(panel).map((m) => m.data.category)).toEqual(['A', 'B']);
       }

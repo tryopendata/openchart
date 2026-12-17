@@ -5,8 +5,8 @@ import type { ValidationError } from '../types';
 /**
  * Validate the `animation` field for the spec types that carry `AnimationSpec`
  * (everything except graph, which uses the narrower `GraphAnimationSpec`).
- * Only checks values the renderer cannot recover from; unknown keys stay
- * permissive (the generated JSON schema is the whitelist).
+ * The generated grammar checks unknown keys. This pass adds timing and
+ * preset diagnostics with suggestions specific to animation.
  */
 export function validateAnimation(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const animation = spec.animation;
@@ -147,10 +147,24 @@ function validateEase(ease: unknown, path: readonly string[], errors: Validation
 }
 
 /**
+ * The targeted error for a graph `animation.enter.stagger` that is not a boolean, such as the
+ * v9 object form, which migrateSpecV9 repairs. Undefined for an omitted or boolean stagger.
+ */
+export function graphStaggerError(stagger: unknown): ValidationError | undefined {
+  if (stagger === undefined || typeof stagger === 'boolean') return undefined;
+  return {
+    code: 'INVALID_TYPE',
+    suggestion:
+      'Graphs reveal nodes in layout order. Use stagger: true or false, or run migrateSpecV9.',
+    path: '/animation/enter/stagger',
+    message: 'Graph animation.enter.stagger must be true or false.',
+  };
+}
+
+/**
  * Validate a graph's `animation` (GraphAnimationSpec). enter/update/exit take
  * the chart phase timing rules; enter also takes `trigger` and an on/off
- * `stagger`. The deprecated object form of `stagger` is not an error: it is
- * ignored, and normalize warns about it. camera/hover take duration and ease
+ * `stagger`. Camera and hover take duration and ease
  * (camera's duration may also be 'auto').
  */
 export function validateGraphAnimation(
@@ -176,19 +190,6 @@ export function validateGraphAnimation(
     const settings = value as Record<string, unknown>;
     validatePhaseTiming(settings, ['animation', phase], errors);
     if (phase !== 'enter') continue;
-    const stagger = settings.stagger;
-    if (
-      stagger !== undefined &&
-      typeof stagger !== 'boolean' &&
-      (!stagger || typeof stagger !== 'object' || Array.isArray(stagger))
-    ) {
-      errors.push({
-        code: 'INVALID_VALUE',
-        suggestion: 'graphs order their reveal by layout; use stagger: true or false',
-        path: '/animation/enter/stagger',
-        message: `Graph animation.enter.stagger must be true or false, got ${JSON.stringify(stagger)}.`,
-      });
-    }
     const trigger = settings.trigger;
     if (trigger !== undefined && trigger !== 'visible' && trigger !== 'mount') {
       errors.push({

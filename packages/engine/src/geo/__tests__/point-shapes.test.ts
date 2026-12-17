@@ -88,7 +88,8 @@ function readPath(path: string) {
   };
 }
 
-it.each(closedShapes)('draws a closed, centered, equal-area %s path', (shape) => {
+/** Read a closed shape path and check it encloses the area of a circle of radius `size`. */
+function equalAreaPath(shape: GeoMapPointShape) {
   const { vertices, arcs, closed } = readPath(pointShapePath(shape, size, cx, cy));
   expect(closed).toBe(true);
   let twiceArea = 0;
@@ -103,21 +104,33 @@ it.each(closedShapes)('draws a closed, centered, equal-area %s path', (shape) =>
   }
   const area = Math.abs(twiceArea / 2 + arcs.reduce((sum, arc) => sum + arc.area, 0));
   expect(Math.abs(area - Math.PI * size ** 2)).toBeLessThanOrEqual(1e-6);
-  if (arcs.length) {
-    expect(shape).toBe('circle');
-    for (const { center, radius } of arcs) {
-      expect(center[0]).toBeCloseTo(cx, 6);
-      expect(center[1]).toBeCloseTo(cy, 6);
-      expect(radius).toBeCloseTo(size, 6);
-    }
-  } else {
-    const unique = new Set(vertices.map((vertex) => vertex.join(',')));
-    if (shape !== 'circle') expect(unique.size).toBe(shape === 'triangle' ? 3 : 4);
-    if (shape === 'square') expect(new Set(vertices.map(([x]) => x)).size).toBe(2);
-    if (shape === 'diamond') expect(new Set(vertices.map(([x]) => x)).size).toBe(3);
-    expect(momentX / (3 * twiceArea)).toBeCloseTo(cx, 6);
-    expect(momentY / (3 * twiceArea)).toBeCloseTo(cy, 6);
+  return { vertices, arcs, twiceArea, momentX, momentY };
+}
+
+// The circle is two half-circle arcs about the point, with no polygon corners of its own.
+it.each(['circle'] as const)('draws a closed, centered, equal-area %s path', (shape) => {
+  const { arcs } = equalAreaPath(shape);
+  expect(arcs).toHaveLength(2);
+  for (const { center, radius } of arcs) {
+    expect(center[0]).toBeCloseTo(cx, 6);
+    expect(center[1]).toBeCloseTo(cy, 6);
+    expect(radius).toBeCloseTo(size, 6);
   }
+});
+
+// Polygons are straight-edged and centered by area: a square has two vertex columns, while
+// a diamond and a triangle each have three.
+it.each([
+  { shape: 'square', corners: 4, columns: 2 },
+  { shape: 'diamond', corners: 4, columns: 3 },
+  { shape: 'triangle', corners: 3, columns: 3 },
+] as const)('draws a closed, centered, equal-area $shape path', ({ shape, corners, columns }) => {
+  const { vertices, arcs, twiceArea, momentX, momentY } = equalAreaPath(shape);
+  expect(arcs).toEqual([]);
+  expect(new Set(vertices.map((vertex) => vertex.join(','))).size).toBe(corners);
+  expect(new Set(vertices.map(([x]) => x)).size).toBe(columns);
+  expect(momentX / (3 * twiceArea)).toBeCloseTo(cx, 6);
+  expect(momentY / (3 * twiceArea)).toBeCloseTo(cy, 6);
 });
 
 it('draws a 7 px spike base on its anchor and a tip one height above', () => {

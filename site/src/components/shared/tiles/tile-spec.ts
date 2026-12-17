@@ -49,7 +49,10 @@ function tileAxis(axis: unknown): unknown {
   return { ...config, title: "", tickCount: Math.min(tickCount, TILE_TICKS) };
 }
 
-/** Positional channels lose their axis titles; a color channel loses its legend unless kept. */
+/**
+ * Positional channels lose their axis titles; a color field loses its legend
+ * unless kept. A color written as a value or condition draws no legend.
+ */
 function tileEncoding(encoding: unknown, keepKey: boolean): unknown {
   if (!isObject(encoding)) return encoding;
   const result: Json = { ...encoding };
@@ -57,7 +60,9 @@ function tileEncoding(encoding: unknown, keepKey: boolean): unknown {
     const value = result[channel];
     if (isObject(value)) result[channel] = { ...value, axis: tileAxis(value.axis) };
   }
-  if (isObject(result.color) && !keepKey) result.color = { ...result.color, legend: null };
+  if (isObject(result.color) && "field" in result.color && !keepKey) {
+    result.color = { ...result.color, legend: null };
+  }
   return result;
 }
 
@@ -143,13 +148,13 @@ function tileTable(
   };
 }
 
-/** A sankey, map, tile map or bar list: these take a top-level legend switch. */
+/** A sankey, map or tile map takes a top-level legend switch; a bar list draws no legend. */
 function tileOther(
   { chrome: _chrome, annotations: _annotations, ...rest }: Json,
   keepKey: boolean,
 ): Json {
   const tile: Json = { ...rest, encoding: tileEncoding(rest.encoding, keepKey) };
-  if (!keepKey) tile.legend = { show: false };
+  if (!keepKey && rest.type !== "barlist") tile.legend = { show: false };
   // Every label right of its node: "auto" sets the first column's outside-left, where the
   // engine's label-width estimate falls short and the longest name runs off the tile.
   if (rest.type === "sankey") tile.nodeLabelAlign = "right";
@@ -161,7 +166,11 @@ export function tileSpec(spec: VizSpec, options: TileSpecOptions = {}): VizSpec 
   const keepKey = options.keepKey ?? false;
   const source = spec as unknown as Json;
   let tile: Json;
-  if ("mark" in source || "layer" in source) {
+  // A race has its own mark and label settings. Preserve them for the final frame.
+  if (source.type === "race") {
+    const { chrome: _chrome, ...frame } = source;
+    tile = frame;
+  } else if ("mark" in source || "layer" in source) {
     tile = tileChart(source, keepKey);
     if (!keepKey) tile.legend = { show: false };
   } else if (source.type === "graph") tile = tileGraph(source);

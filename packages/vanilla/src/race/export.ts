@@ -1,12 +1,13 @@
 /**
  * Race GIF export: the shared playback GIF export with the race's fixed settings
- * (one device pixel per CSS pixel, a 1.5 s end hold, `.oc-race-*` styles, series
- * colors reserved in the palette).
+ * (one device pixel per CSS pixel, a 1.5 s end hold, the `.oc-race-*` rules from
+ * race.css, series colors reserved in the palette).
  */
 import type { RaceLayout } from '@opendata-ai/openchart-core';
 import type { GIFExportOptions } from '../export-gif';
 import { exportPlaybackGIF } from '../playback/export-gif';
 import type { RaceShell } from './shell';
+import { RACE_THEME_RULES } from './theme-rules';
 
 interface RaceExportView {
   layout: RaceLayout;
@@ -42,6 +43,7 @@ export async function exportRaceGIF(
       durationMs: layout.playback.durationMs,
       holdEndMs: END_HOLD_MS,
       styleSelectors: RACE_STYLE_SELECTORS,
+      themeRules: RACE_THEME_RULES,
       paletteSeed: layout.colors,
       noun: 'race',
       signal,

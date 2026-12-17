@@ -226,6 +226,15 @@ export function validateGraphSpec(spec: Record<string, unknown>, errors: Validat
     );
   }
 
+  const requested = spec.dimensions;
+  if (requested !== undefined && requested !== 2 && requested !== 3)
+    errors.push({
+      code: 'INVALID_VALUE',
+      path: '/dimensions',
+      message: `Spec error: graph "dimensions" must be 2 or 3, received ${JSON.stringify(requested)}.`,
+      suggestion: 'Use 2 or 3.',
+    });
+
   // Validate layout type if specified
   if (spec.layout && typeof spec.layout === 'object') {
     const layout = spec.layout as Record<string, unknown>;

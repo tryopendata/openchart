@@ -1,8 +1,7 @@
 import type { ChartLayout } from '@opendata-ai/openchart-core';
-import { HEIGHT_SHORT_MAX } from '@opendata-ai/openchart-core';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
-import { checkLayoutInvariants } from './helpers/invariants';
+import { checkLayoutInvariants, extractBoxes } from './helpers/invariants';
 
 // ---------------------------------------------------------------------------
 // Seeded PRNG (mulberry32)
@@ -211,6 +210,7 @@ function generateSpec(rand: () => number): {
   spec: Record<string, unknown>;
   width: number;
   height: number;
+  darkMode: boolean;
 } {
   const markType = pick(rand, CHART_VARIANTS);
   const width = pick(rand, WIDTHS);
@@ -284,75 +284,60 @@ function generateSpec(rand: () => number): {
     encoding,
     ...(chrome ? { chrome } : {}),
     ...(hasColor ? { legend: { position: legendPosition } } : {}),
-    ...(darkMode ? { darkMode: 'force' } : {}),
   };
 
-  return { spec, width, height };
+  // Dark mode is a compile option since v9; the spec field is rejected.
+  return { spec, width, height, darkMode };
 }
 
 // ---------------------------------------------------------------------------
 // Fuzz test
 // ---------------------------------------------------------------------------
 
-// Short-container threshold below which the rotated-label starvation family is
-// tolerated (see the legend-overflow allowlist below).
-const STARVATION_HEIGHT_MAX = HEIGHT_SHORT_MAX;
-
-// Known engine bugs that the fuzz legitimately catches. Filter these so the
-// suite passes while still failing on NEW violation types. `ctx` scopes the
-// space-starvation allowlist so ordinary-size regressions still fail.
-function isKnownViolation(v: string, ctx: { height: number; rotatedTicks: boolean }): boolean {
-  if (v.startsWith('legend entry ') || v.startsWith('legend-entry-')) return true;
-  if (v.startsWith('x-axis-labels outside SVG viewport')) return true;
-  // Space starvation at extreme aspect ratios: a very short container (e.g.
-  // 240px tall) with title chrome + auto-rotated long category labels + a
-  // bottom legend cannot fit everything. Reserving the correct rotated-label
-  // extent (textWidth*|sin θ| + lineHeight*|cos θ|) pushes the bottom legend
-  // past the viewport. The previous under-reservation only "fit" by letting
-  // rotated ticks overlap the legend/source, which was the very bug the extent
-  // fix addresses. Only tolerate it in that family (short container AND rotated
-  // ticks present); an ordinary-size legend overflow is a real regression.
-  if (v.startsWith('legend outside SVG viewport')) {
-    return ctx.height <= STARVATION_HEIGHT_MAX && ctx.rotatedTicks;
-  }
-  return false;
+function axisTickFills(layout: ChartLayout): string[] {
+  return [layout.axes.x?.tickLabelStyle.fill, layout.axes.y?.tickLabelStyle.fill].filter(
+    (fill): fill is string => fill !== undefined,
+  );
 }
-
-let compileSkipCount = 0;
 
 describe('layout fuzz', () => {
   const rand = mulberry32(SEED);
 
-  afterAll(() => {
-    if (compileSkipCount > 0) {
-      console.warn(`layout fuzz: ${compileSkipCount} cases skipped due to compile errors`);
-    }
-  });
-
   for (let i = 0; i < CASE_COUNT; i++) {
-    const { spec, width, height } = generateSpec(rand);
+    const { spec, width, height, darkMode } = generateSpec(rand);
 
     it(`fuzz case ${i} (seed=${SEED})`, () => {
+      const context = [
+        `Seed: ${SEED}, Case: ${i}, Size: ${width}x${height}, darkMode: ${darkMode}`,
+        `Spec: ${JSON.stringify(spec, null, 2)}`,
+      ].join('\n');
+
       let layout: ChartLayout;
       try {
-        layout = compileChart(spec, { width, height });
-      } catch {
-        compileSkipCount++;
-        return;
+        layout = compileChart(spec, { width, height, darkMode });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`${context}\nCompile failed: ${message}`, { cause: error });
       }
-      const violations = checkLayoutInvariants(layout, { svgWidth: width, svgHeight: height });
-      const rotatedTicks = Math.abs(layout.axes.x?.tickAngle ?? 0) > 10;
-      const novel = violations.filter((v) => !isKnownViolation(v, { height, rotatedTicks }));
-      if (novel.length > 0) {
-        const msg = [
-          `Seed: ${SEED}, Case: ${i}`,
-          `Spec: ${JSON.stringify(spec, null, 2)}`,
-          `Size: ${width}x${height}`,
-          'Novel violations:',
-          ...novel,
-        ].join('\n');
-        expect.fail(msg);
+
+      expect(layout.theme.isDark, context).toBe(darkMode);
+      if (darkMode) {
+        // Dark mode repaints the same layout: identical boxes, different ink.
+        const light = compileChart(spec, { width, height, darkMode: false });
+        expect(extractBoxes(layout), context).toEqual(extractBoxes(light));
+        const lightFills = axisTickFills(light);
+        const darkFills = axisTickFills(layout);
+        expect(lightFills.length, context).toBeGreaterThan(0);
+        expect(darkFills, context).toHaveLength(lightFills.length);
+        for (const [k, fill] of darkFills.entries()) {
+          expect(fill, context).not.toBe(lightFills[k]);
+        }
       }
+
+      expect(
+        checkLayoutInvariants(layout, { svgWidth: width, svgHeight: height }),
+        context,
+      ).toEqual([]);
     });
   }
 });

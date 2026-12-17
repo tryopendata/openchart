@@ -10,8 +10,8 @@
     height: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    color: var(--oc-text);
-    font-family: var(--oc-font-family);
+    color: var(--_oc-text);
+    font-family: var(--_oc-font-family);
     font-weight: var(--oc-race-table-body-weight, 400);
     line-height: 1.2;
     font-variant-numeric: normal;
@@ -28,7 +28,7 @@
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0 max(0px, calc(var(--oc-race-table-row-height) - 1px)),
-      var(--oc-border) 0 var(--oc-race-table-row-height)
+      var(--_oc-border) 0 var(--oc-race-table-row-height)
     );
   }
 
@@ -40,7 +40,7 @@
   }
 
   .oc-race-table-grid thead tr {
-    box-shadow: inset 0 -1px var(--oc-border);
+    box-shadow: inset 0 -1px var(--_oc-border);
   }
 
   .oc-race-table-grid tbody tr {
@@ -65,7 +65,7 @@
   }
 
   .oc-race-table-grid th {
-    color: var(--oc-text-muted);
+    color: var(--_oc-text-muted);
     font-weight: var(--oc-race-table-heading-weight, 600);
   }
 
@@ -78,15 +78,15 @@
 
   .oc-race-table-change,
   .oc-race-table-share {
-    color: var(--oc-text-muted);
+    color: var(--_oc-text-muted);
   }
 
   .oc-race-table-change[data-direction="up"] {
-    color: var(--oc-positive);
+    color: var(--_oc-positive);
   }
 
   .oc-race-table-change[data-direction="down"] {
-    color: var(--oc-negative);
+    color: var(--_oc-negative);
   }
 
   td.oc-race-table-name {
@@ -104,7 +104,7 @@
     flex: none;
     width: 8px;
     height: 8px;
-    border-radius: var(--oc-radius-full);
+    border-radius: var(--_oc-radius-full);
   }
 
   td.oc-race-table-bar {
@@ -118,7 +118,7 @@
     top: 50%;
     left: 0;
     height: min(8px, 55%);
-    border-radius: var(--oc-radius-sm);
+    border-radius: var(--_oc-radius-sm);
     translate: 0 -50%;
     transform-origin: 0 50%;
   }

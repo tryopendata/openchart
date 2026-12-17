@@ -7,14 +7,11 @@
 -->
 <script lang="ts">
 import type { DarkMode, SortState, TableSpec, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  createTable,
-  type TableInstance,
-  type TableMountOptions,
-} from '@opendata-ai/openchart-vanilla';
-import { onMount, untrack } from 'svelte';
-import { getVizDarkMode, getVizTheme } from './context.js';
+import type { TableMountOptions } from '@opendata-ai/openchart-vanilla';
+import { untrack } from 'svelte';
+import { providedAppearance } from './binding/appearance.js';
+import { bindMount } from './binding/mount.svelte.js';
+import { sameTableState, tableFamily } from './binding/table.js';
 
 let {
   spec,
@@ -24,6 +21,8 @@ let {
   onsortchange,
   onsearchchange,
   onpagechange,
+  onWarn,
+  onDiagnostic,
   sort,
   search,
   page,
@@ -37,6 +36,10 @@ let {
   onsortchange?: (sort: SortState | null) => void;
   onsearchchange?: (query: string) => void;
   onpagechange?: (page: number) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: TableMountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: TableMountOptions['onDiagnostic'];
   sort?: SortState | null;
   search?: string;
   page?: number;
@@ -45,92 +48,53 @@ let {
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance: TableInstance | null = null;
+const appearanceOf = providedAppearance();
 
-const ctxTheme = getVizTheme();
-const ctxDarkMode = getVizDarkMode();
+/** The controlled state, or undefined while the reader owns sort, search and page. */
+const controlled = $derived(
+  sort !== undefined || search !== undefined || page !== undefined
+    ? { sort: sort ?? null, search: search ?? '', page: page ?? 0 }
+    : undefined,
+);
 
-const isControlled = $derived(sort !== undefined || search !== undefined || page !== undefined);
-
-onMount(() => {
-  return () => {
-    instance?.destroy();
-    instance = null;
-  };
-});
-
-let prevSpec = '';
-let mountedConfig = '';
-
-// Effect 1: Mount the table and apply appearance changes.
-$effect(() => {
-  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
-  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
-  const config = JSON.stringify([resolvedTheme, resolvedDarkMode]);
-  if (instance && config === mountedConfig) return;
-  mountedConfig = config;
-  // Read spec and controlled state without tracking
-  const currentSpec = untrack(() => spec);
-  const currentIsControlled = untrack(() => isControlled);
-  const currentSort = untrack(() => sort);
-  const currentSearch = untrack(() => search);
-  const currentPage = untrack(() => page);
-
-  if (instance) {
-    instance.setTheme({ theme: resolvedTheme, darkMode: resolvedDarkMode });
-    return;
-  }
-
-  const mountOptions: TableMountOptions = {
-    theme: resolvedTheme,
-    darkMode: resolvedDarkMode,
-    onRowClick: (row: Record<string, unknown>) => untrack(() => onrowclick)?.(row),
-    autoResize: true,
-    onStateChange: (state) => {
-      if (state.sort !== undefined) untrack(() => onsortchange)?.(state.sort);
-      if (state.search !== undefined) untrack(() => onsearchchange)?.(state.search);
-      if (state.page !== undefined) untrack(() => onpagechange)?.(state.page);
+const mount = bindMount(
+  (latest) =>
+    tableFamily(
+      latest,
+      () => containerEl,
+      () => controlled,
+    ),
+  () => ({
+    spec,
+    appearance: appearanceOf({ theme, darkMode }),
+    structure: { autoResize: true },
+    callbacks: {
+      onRowClick: onrowclick,
+      onStateChange: (state) => {
+        if (state.sort !== undefined) onsortchange?.(state.sort);
+        if (state.search !== undefined) onsearchchange?.(state.search);
+        if (state.page !== undefined) onpagechange?.(state.page);
+      },
+      onWarn,
+      onDiagnostic,
     },
-  };
+  }),
+);
 
-  if (currentIsControlled) {
-    mountOptions.externalState = {
-      sort: currentSort ?? null,
-      search: currentSearch ?? '',
-      page: currentPage ?? 0,
-    };
-  }
-
-  instance = createTable(containerEl, currentSpec, mountOptions);
-  prevSpec = JSON.stringify(currentSpec);
-});
-
-// Effect 2: Update table when spec changes (no destroy/recreate).
+// Controlled state reaches the live table in place, keeping focus and the debounced query.
 $effect(() => {
-  const currentSpec = spec;
-  if (!instance) return;
-
-  const specString = JSON.stringify(currentSpec);
-  if (specString !== prevSpec) {
-    prevSpec = specString;
-    instance.update(currentSpec);
-  }
-});
-
-// Effect 3: Sync controlled state without remounting.
-$effect(() => {
-  const currentIsControlled = isControlled;
-  const currentSort = sort;
-  const currentSearch = search;
-  const currentPage = page;
-  if (!instance || !currentIsControlled) return;
-
-  instance.setState({
-    sort: currentSort ?? null,
-    search: currentSearch ?? '',
-    page: currentPage ?? 0,
+  const next = controlled;
+  const table = mount.instance;
+  if (!table || !next) return;
+  untrack(() => {
+    if (!sameTableState(table.getState(), next)) table.setState(next);
   });
 });
+
+/** Re-read publisher CSS the table can't observe, keeping explicit theme props. */
+export function refreshTheme(): void {
+  mount.instance?.refreshTheme();
+}
 </script>
 
 <div

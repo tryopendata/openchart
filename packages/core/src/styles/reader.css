@@ -1,8 +1,8 @@
 @layer oc.components {
   .oc-reader-panel,
   .oc-map-companion {
-    color: var(--oc-text);
-    font-family: var(--oc-font-family);
+    color: var(--_oc-text);
+    font-family: var(--_oc-font-family);
     font-size: 14px;
     line-height: 1.5;
     min-width: 0;
@@ -13,7 +13,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: 16px;
     padding: 16px 0;
-    border-block: 1px solid var(--oc-border);
+    border-block: 1px solid var(--_oc-border);
   }
 
   .oc-reader-panel article {
@@ -31,7 +31,7 @@
 
   .oc-reader-panel p {
     margin: 0 0 8px;
-    color: var(--oc-text-secondary);
+    color: var(--_oc-text-secondary);
   }
 
   .oc-reader-panel dl {
@@ -43,7 +43,7 @@
   }
 
   .oc-reader-panel dt {
-    color: var(--oc-text-muted);
+    color: var(--_oc-text-muted);
   }
   .oc-reader-panel dd {
     margin: 0;
@@ -63,9 +63,9 @@
   .oc-map-inspect-places {
     font: inherit;
     font-size: 13px;
-    color: var(--oc-text-secondary);
+    color: var(--_oc-text-secondary);
     background: transparent;
-    border: 1px solid var(--oc-border);
+    border: 1px solid var(--_oc-border);
     border-radius: 5px;
     padding: 6px 10px;
     min-height: 36px;
@@ -79,12 +79,12 @@
   .oc-reader-panel button:hover,
   .oc-map-companion button:hover,
   .oc-map-inspect-places:hover {
-    background: var(--oc-hover-bg);
+    background: var(--_oc-hover-bg);
   }
   .oc-reader-panel button:focus-visible,
   .oc-map-companion :is(button, input):focus-visible,
   .oc-map-inspect-places:focus-visible {
-    outline: 2px solid var(--oc-focus);
+    outline: 2px solid var(--_oc-focus);
     outline-offset: 2px;
   }
 
@@ -92,10 +92,10 @@
     width: 100%;
     box-sizing: border-box;
     padding: 10px 12px;
-    border: 1px solid var(--oc-border);
+    border: 1px solid var(--_oc-border);
     border-radius: 5px;
     background: transparent;
-    color: var(--oc-text);
+    color: var(--_oc-text);
     font: inherit;
   }
 
@@ -110,7 +110,7 @@
     justify-content: space-between;
     gap: 12px;
     padding-block: 6px;
-    border-bottom: 1px solid var(--oc-border);
+    border-bottom: 1px solid var(--_oc-border);
   }
   .oc-map-companion li > button:first-child {
     flex: 1 1 auto;

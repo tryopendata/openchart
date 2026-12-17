@@ -7,6 +7,7 @@
  */
 
 import type { SankeySpec } from '@opendata-ai/openchart-core';
+import { cssTokenDefault } from '@opendata-ai/openchart-core';
 import { Sankey } from '@opendata-ai/openchart-react';
 import './testing.css';
 
@@ -65,7 +66,10 @@ export const Energy = () => (
 // The Ladle host page is light and the sankey paints no full-bleed background
 // of its own, so the fixture container carries the dark surface.
 export const EnergyDark = () => (
-  <div className="tfix-chart tfix-h-500 oc-dark" style={{ background: 'var(--oc-bg)' }}>
+  <div
+    className="tfix-chart tfix-h-500 oc-dark"
+    style={{ background: cssTokenDefault('--oc-bg', 'dark') }}
+  >
     <Sankey spec={baseSpec} darkMode="force" />
   </div>
 );

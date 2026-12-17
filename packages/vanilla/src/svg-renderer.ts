@@ -1,5 +1,5 @@
 import { wireAnnotationNotes } from './interactions/annotation-notes';
-import { createRenderContext, type RenderContext } from './render-context';
+import { createRenderContext, type EntranceMotion, type RenderContext } from './render-context';
 /**
  * SVG renderer: converts a ChartLayout into SVG DOM elements.
  *
@@ -13,12 +13,13 @@ import { createRenderContext, type RenderContext } from './render-context';
 
 import type {
   ChartLayout,
+  EndpointLabelEntry,
   FacetPanelLayout,
   Mark,
   Rect,
   ResolvedFillPattern,
 } from '@opendata-ai/openchart-core';
-import { computeNoteBandHeight, roleVars } from '@opendata-ai/openchart-core';
+import { computeNoteBandHeight, estimateTextWidth, roleVars } from '@opendata-ai/openchart-core';
 import { clampStaggerDelay } from '@opendata-ai/openchart-engine';
 import { prepareNoteTargets, wrapGraphic } from './a11y/graphic-root';
 import { stampAnimationVars } from './animation-vars';
@@ -30,7 +31,7 @@ import { renderAxes } from './renderers/axes';
 import { renderBrand } from './renderers/brand';
 import { renderChrome } from './renderers/chrome';
 import { renderEndpointLabels } from './renderers/endpoint-labels';
-import { revealFrom, stackExtents } from './renderers/entrance-geometry';
+import { linePointDelays, revealFrom, stackExtents } from './renderers/entrance-geometry';
 import { renderLegend } from './renderers/legend';
 import { renderChromeLogo } from './renderers/logo';
 import { renderMarks } from './renderers/marks';
@@ -57,6 +58,21 @@ function mirrorHalfLabelsTop(marks: readonly Mark[]): number {
 }
 
 /**
+ * Whether an endpoint marker covers a point drawn at (cx, cy). The renderer
+ * hides such a point; an update transition keeps it hidden as it leaves.
+ */
+export function hiddenByEndpointMarker(
+  entries: readonly EndpointLabelEntry[],
+  cx: number,
+  cy: number,
+): boolean {
+  for (const { marker } of entries) {
+    if (marker && Math.abs(cx - marker.dataX) < 0.5 && Math.abs(cy - marker.y) < 0.5) return true;
+  }
+  return false;
+}
+
+/**
  * Render a compiled ChartLayout into an SVG element and append it to a container.
  *
  * @param layout - Compiled ChartLayout from compileChart().
@@ -76,6 +92,24 @@ export function renderChartSVG(
     context?: RenderContext;
   },
 ): SVGElement {
+  const { animate, ...rest } = opts ?? {};
+  return drawChartSVG(layout, container, {
+    ...rest,
+    motion: animate ? { stampAnimationVars, linePointDelays } : undefined,
+  });
+}
+
+/**
+ * Draw a chart, playing the entrance only when the caller supplies `motion`.
+ * Static renders call this directly, so they never reach the entrance timing.
+ */
+export function drawChartSVG(
+  layout: ChartLayout,
+  container: HTMLElement,
+  opts?: Omit<NonNullable<Parameters<typeof renderChartSVG>[2]>, 'animate'> & {
+    motion?: EntranceMotion;
+  },
+): SVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height } = layout.dimensions;
@@ -84,7 +118,8 @@ export function renderChartSVG(
   // Entrance stamps (`--oc-*` timing vars, mark indexes, stack reveals) only
   // on a render that plays the entrance: re-renders, exports and resizes of an
   // interactive chart carry none of them.
-  const animation = interactive && opts?.animate ? layout.animation : undefined;
+  const motion = interactive ? opts?.motion : undefined;
+  const animation = motion ? layout.animation : undefined;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   setAttrs(svg, {
@@ -116,14 +151,14 @@ export function renderChartSVG(
 
   // oc-animate must be set before the SVG enters the DOM to prevent a flash
   // of the final state. mount.ts passes animate: true only on genuine first render.
-  const classes = opts?.animate ? 'oc-chart oc-animate' : 'oc-chart';
+  const classes = opts?.motion ? 'oc-chart oc-animate' : 'oc-chart';
   svg.setAttribute('class', classes);
   svg.setAttribute('data-theme', layout.theme.isDark ? 'dark' : 'light');
 
   // Set animation CSS custom properties when the enter phase is enabled
   const enterPhase = animation?.enter;
   let staggerMs: number | undefined;
-  if (enterPhase) {
+  if (enterPhase && motion) {
     // Annotations wait for the last mark's stagger slot.
     const panelMarks = layout.facet ? layout.facet.panels.flatMap((p) => p.marks) : layout.marks;
     let lastMarkIndex = 0;
@@ -134,7 +169,7 @@ export function renderChartSVG(
     // of a stack shares its stack's slot, so 4 stacks of 3 segments are 4 slots.
     staggerMs = clampStaggerDelay(enterPhase.staggerDelay, lastMarkIndex + 1);
 
-    stampAnimationVars(svg, {
+    motion.stampAnimationVars(svg, {
       duration: enterPhase.duration,
       spring: enterPhase.spring,
       stagger: staggerMs,
@@ -224,7 +259,7 @@ export function renderChartSVG(
   });
   if (layout.facet) {
     // Faceted rendering: per-panel axes, marks, annotations
-    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveControls, ctx);
+    renderFacetedPanels(svg, layout, layout.facet.panels, defs, interactiveControls, ctx, motion);
   } else {
     // Standard (non-faceted) rendering
     // Axes render outside clip (labels extend beyond chart area).
@@ -247,7 +282,12 @@ export function renderChartSVG(
     const clippedGroup = createSVGElement('g', ctx.factory);
     clippedGroup.setAttribute('data-oc-marks-group', 'true');
     clipGroup.appendChild(clippedGroup);
-    const markLabelsOverlay = renderMarks(clippedGroup, layout, { skipPoints: canvasMarks }, ctx);
+    const markLabelsOverlay = renderMarks(
+      clippedGroup,
+      layout,
+      { skipPoints: canvasMarks, motion },
+      ctx,
+    );
     if (enterPhase) wrapStackReveals(clippedGroup, layout, ctx);
 
     // Single query+parse pass over point circles, reused below by both the
@@ -356,16 +396,9 @@ export function renderChartSVG(
     if (epEntries.length > 0) {
       const pointEls = getPointCircles();
       const coords = getPointCircleCoords();
-      for (const entry of epEntries) {
-        if (!entry.marker) continue;
-        const mx = entry.marker.dataX;
-        const my = entry.marker.y;
-        for (let i = 0; i < pointEls.length; i++) {
-          const { cx, cy } = coords[i];
-          if (Math.abs(cx - mx) < 0.5 && Math.abs(cy - my) < 0.5) {
-            pointEls[i].setAttribute('opacity', '0');
-          }
-        }
+      for (let i = 0; i < pointEls.length; i++) {
+        const { cx, cy } = coords[i];
+        if (hiddenByEndpointMarker(epEntries, cx, cy)) pointEls[i].setAttribute('opacity', '0');
       }
     }
 
@@ -403,8 +436,15 @@ export function renderChartSVG(
   // Every legend, not just the primary: a bubble chart carries a color legend
   // AND a size legend. Falls back to the singular slot for layouts built by
   // paths that don't populate `legends` (graph, sankey).
+  // Legend names are fitted with the measure the engine sized them with.
+  const measure = layout.measureText;
+  const legendLabelWidth = (text: string, size: number, weight?: number) => {
+    // SVG collapses explicit line breaks in a series name to spaces.
+    const line = text.replace(/[\t\r\n ]+/g, ' ');
+    return measure ? measure(line, size, weight).width : estimateTextWidth(line, size, weight);
+  };
   for (const legend of layout.legends ?? [layout.legend]) {
-    renderLegend(svg, legend, interactiveControls, ctx);
+    renderLegend(svg, legend, interactiveControls, ctx, undefined, true, legendLabelWidth);
   }
 
   // Chrome renders on top so titles are never obscured by chart elements
@@ -462,6 +502,7 @@ function renderFacetedPanels(
   defs: SVGElement,
   interactive = true,
   ctx: RenderContext = createRenderContext(),
+  motion?: EntranceMotion,
 ): void {
   let markIndexOffset = 0;
   for (const panel of panels) {
@@ -525,7 +566,12 @@ function renderFacetedPanels(
     const clippedGroup = createSVGElement('g', ctx.factory);
     clippedGroup.setAttribute('clip-path', `url(#${panelClipId})`);
     // Figure-level tooltip descriptors and navigation index the pooled marks.
-    const panelLabelsOverlay = renderMarks(clippedGroup, panelLayout, { markIndexOffset }, ctx);
+    const panelLabelsOverlay = renderMarks(
+      clippedGroup,
+      panelLayout,
+      { markIndexOffset, motion },
+      ctx,
+    );
     if (ctx.marks.animation?.enter) wrapStackReveals(clippedGroup, panelLayout, ctx);
     markIndexOffset += panel.marks.length;
     g.appendChild(clippedGroup);

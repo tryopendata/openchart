@@ -24,16 +24,24 @@ import type {
   TableLayout,
   TileMapLayout,
 } from '@opendata-ai/openchart-core';
-import { isRaceSpec } from '@opendata-ai/openchart-core';
 import { compileBarList as compileBarListImpl } from './barlist/compile-barlist';
-import { compileChartInternal, resolveCompileTheme } from './compile/chart';
+import { compileChartInternal } from './compile/chart';
+import { resolveHeadlessPaint } from './compile/headless-paint';
 import { compileLayer as compileLayerImpl } from './compile/layer';
 import { applySpecSize } from './compile/prepare';
-import { emitSpecWarnings, expandSpecSugar } from './compile/spec-sugar';
+import { emitSpecWarnings, expandCheckedSpecSugar } from './compile/spec-sugar';
+import {
+  reportThemeSources,
+  requestedViewport,
+  resolveCompileTheme,
+} from './compile/theme-sources';
 import { compileTimeChart } from './compile-chart-time';
-import { compileKind } from './compiler/kind';
-import { assertMarkOptions } from './compiler/mark-options';
+import { checkTable } from './compiler/authored';
+import { assertChartInput } from './compiler/chart-kind';
+import { assertAuthoredKind, normalizeCheckedKind } from './compiler/kind';
 import { normalizeTableSpec } from './compiler/normalize';
+import { specFamily } from './compiler/spec-family';
+import { isSpecObject } from './compiler/validation/collect';
 import { validateTableSpec } from './compiler/validation/table';
 import { noteCapacityDiagnostic } from './design/diagnostics';
 import { compileGeoMap as compileGeoMapImpl } from './geo/compile-geo-map';
@@ -73,30 +81,64 @@ export type { RaceModel } from './race/types';
  * @throws Error if spec is invalid or not a chart type.
  */
 export function compileChart(spec: unknown, optionsInput: CompileOptions): ChartLayout {
-  if (isRaceSpec(spec)) {
-    throw new Error('compileChart received a race spec. Use prepareRace and layoutRace instead.');
-  }
-  assertMarkOptions(spec);
-  // Playback charts compile once over every period and draw one frame; the envelope
-  // compile inside goes through compileChartInternal without `time`, so this never recurses.
-  if (hasTimeEncoding(spec)) return compileTimeChart(spec as ChartSpec, optionsInput);
-  return compileChartInternal(spec, optionsInput);
+  // The raw document is checked once here; every internal compile it starts trusts it.
+  assertChartInput(spec);
+  return reportThemeSources(
+    optionsInput,
+    (checked) => {
+      const { spec: painted, options } = resolveHeadlessPaint(spec, checked, CHART_PAINT);
+      // Fixes target the document as authored, before paint resolution.
+      const internal = { ...options, authoredSpec: spec };
+      // Playback charts compile once over every period and draw one frame; the envelope
+      // compile inside goes through compileChartInternal without `time`, so this never recurses.
+      return hasTimeEncoding(painted)
+        ? compileTimeChart(painted as unknown as ChartSpec, internal)
+        : compileChartInternal(painted, internal);
+    },
+    chartViewport,
+  );
+}
+
+/** Charts interpolate a continuous color channel's range unless a scale type says otherwise. */
+const CHART_PAINT = { rampsByDefault: true };
+
+function chartViewport(layout: Pick<ChartLayout, 'dimensions'>) {
+  return layout.dimensions;
 }
 
 // ---------------------------------------------------------------------------
 // Layer compilation
 // ---------------------------------------------------------------------------
 
+/**
+ * Compile a layered chart spec into one ChartLayout.
+ *
+ * The raw document is checked once, in context: inherited data, channels and transforms are
+ * validated against the leaves that use them, and errors name the layer that authored the
+ * field. Leaf compiles then trust that check.
+ *
+ * @throws {Error} "Invalid spec:" with one line per error; the wrong-compiler error when the
+ *   spec belongs to another typed family.
+ */
 export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLayout {
-  // Expand VL-idiom sugar on the layer spec and every child up front. Leaf
-  // compiles re-run the (idempotent) expansion after encoding inheritance;
-  // warning triggers are stripped or stamped here so each warns exactly once.
-  const sugarWarnings: string[] = [];
-  const expanded = expandSpecSugar(
-    spec as unknown as Record<string, unknown>,
-    sugarWarnings,
-  ) as unknown as LayerSpec;
-  emitSpecWarnings(sugarWarnings, options.onWarn);
+  assertLayerInput(spec);
+  return reportThemeSources(
+    options,
+    (checked) => {
+      const painted = resolveHeadlessPaint(spec, checked, CHART_PAINT);
+      const expanded = expandLayer(painted.spec, options) as unknown as LayerSpec;
+      // Fixes target the document as authored, before paint resolution.
+      return compileCheckedLayer(spec, expanded, painted.options);
+    },
+    chartViewport,
+  );
+}
+
+function compileCheckedLayer(
+  spec: LayerSpec,
+  expanded: LayerSpec,
+  options: CompileOptions,
+): ChartLayout {
   const resolvedOptions = applySpecSize(expanded, options);
   // Leaves can each report the overflow of the shared note band; keep one.
   let noteOverflow: DesignDiagnostic | undefined;
@@ -120,11 +162,33 @@ export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLay
   return layout;
 }
 
+/** Check a layer document at the authored boundary, in context. */
+function assertLayerInput(spec: unknown): asserts spec is Record<string, unknown> {
+  if (isSpecObject(spec) && specFamily(spec) === 'chart')
+    throw new Error(
+      'compileLayer received a chart spec without a layer array. Use compileChart instead.',
+    );
+  assertChartInput(spec);
+}
+
+/**
+ * Expand a checked layer document's sugar once. Leaf compiles re-run the (idempotent)
+ * expansion after encoding inheritance; warning triggers are stripped or stamped here so each
+ * warns exactly once.
+ */
+function expandLayer(spec: Record<string, unknown>, options: CompileOptions) {
+  const warnings: string[] = [];
+  const expanded = expandCheckedSpecSugar(spec, warnings);
+  emitSpecWarnings(warnings, options.onWarn);
+  return expanded;
+}
+
 // ---------------------------------------------------------------------------
 // Table compilation
 // ---------------------------------------------------------------------------
 
 export const TABLE_KIND = {
+  check: checkTable,
   type: 'table',
   validate: validateTableSpec,
   normalize: normalizeTableSpec,
@@ -142,22 +206,32 @@ export const TABLE_KIND = {
  * @returns Fully resolved TableLayout.
  */
 export function compileTable(spec: unknown, options: CompileTableOptions): TableLayout {
-  const { spec: tableSpec, warnings: normalizeWarnings } = compileKind(
-    spec,
-    TABLE_KIND,
-    'compileTable received a non-table spec. Use compileChart instead.',
+  assertAuthoredKind(spec, TABLE_KIND, TABLE_WRONG_TYPE);
+  return reportThemeSources(
+    options,
+    (checked) => {
+      const painted = resolveHeadlessPaint(spec, checked);
+      const { spec: tableSpec, warnings: normalizeWarnings } = normalizeCheckedKind(
+        painted.spec,
+        TABLE_KIND,
+      );
+      emitSpecWarnings(normalizeWarnings, options.onWarn);
+
+      // Resolve watermark: spec-level wins, then options, then default true
+      const rawWatermark = spec.watermark;
+      const watermark =
+        rawWatermark !== undefined ? tableSpec.watermark : (options.watermark ?? true);
+      return compileTableLayout(
+        { ...tableSpec, watermark },
+        painted.options,
+        resolveCompileTheme(tableSpec.theme, painted.options, tableSpec.locale),
+      );
+    },
+    (layout) => ({ width: layout.width ?? options.width, height: options.height }),
   );
-  emitSpecWarnings(normalizeWarnings, options.onWarn);
-
-  // Resolve theme: merge spec-level theme with options-level overrides
-  const theme = resolveCompileTheme(tableSpec.theme, options, tableSpec.locale);
-
-  // Resolve watermark: spec-level wins, then options, then default true
-  const rawWatermark = (spec as Record<string, unknown>).watermark;
-  const watermark = rawWatermark !== undefined ? tableSpec.watermark : (options.watermark ?? true);
-
-  return compileTableLayout({ ...tableSpec, watermark }, options, theme);
 }
+
+const TABLE_WRONG_TYPE = 'compileTable received a non-table spec. Use compileChart instead.';
 
 // ---------------------------------------------------------------------------
 // Graph compilation
@@ -177,7 +251,11 @@ export function compileTable(spec: unknown, options: CompileTableOptions): Table
  * @throws Error if spec is invalid or not a graph type.
  */
 export function compileGraph(spec: unknown, options: CompileOptions): GraphCompilation {
-  return compileGraphImpl(spec, options);
+  return reportThemeSources(
+    options,
+    (checked) => compileGraphImpl(spec, checked),
+    requestedViewport,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -197,7 +275,7 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
  * @throws Error if spec is invalid or not a sankey type.
  */
 export function compileSankey(spec: unknown, options: CompileOptions): SankeyLayout {
-  return compileSankeyImpl(spec, options);
+  return reportThemeSources(options, (checked) => compileSankeyImpl(spec, checked), chartViewport);
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +295,11 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
  * @throws Error if spec is invalid or not a tilemap type.
  */
 export function compileTileMap(spec: unknown, options: CompileOptions): TileMapLayout {
-  return compileTileMapImpl(spec, options);
+  return reportThemeSources(options, (checked) => compileTileMapImpl(spec, checked), mapViewport);
+}
+
+function mapViewport(layout: { width: number; height: number }) {
+  return { width: layout.width, height: layout.height };
 }
 
 // ---------------------------------------------------------------------------
@@ -237,7 +319,7 @@ export function compileTileMap(spec: unknown, options: CompileOptions): TileMapL
  * @throws Error if spec is invalid or not a map type.
  */
 export function compileGeoMap(spec: unknown, options: CompileOptions): GeoMapLayout {
-  return compileGeoMapImpl(spec, options);
+  return reportThemeSources(options, (checked) => compileGeoMapImpl(spec, checked), mapViewport);
 }
 
 // ---------------------------------------------------------------------------

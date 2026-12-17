@@ -6,7 +6,12 @@
  * dimension parsing, CSV formatting, and raster export interfaces.
  */
 
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import {
+  type ChartSpec,
+  cssTokenDefault,
+  type ResolvedTheme,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import type { CompileOptions } from '@opendata-ai/openchart-engine';
 import { compileChart } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +25,7 @@ import {
   exportSVGWithFonts,
   getSVGBackgroundColor,
 } from '../export';
+import { ExportRequestError } from '../export-request-error';
 import { createChart } from '../mount';
 import { createSankey } from '../sankey-mount';
 import { type CanvasStub, stubCanvas2D } from '../scatter-canvas/__tests__/canvas-stub';
@@ -260,6 +266,83 @@ describe('exportSVGWithFonts', () => {
     // should gracefully return nothing and the export should still work
     const result = await exportSVGWithFonts(svg);
     expect(result).toContain('viewBox="0 0 600 400"');
+  });
+
+  /** A theme over the defaults whose leaves refer to roles, fallbacks or the page. */
+  function themeWith(colors: Record<string, string>, family?: string): ResolvedTheme {
+    const base = resolveTheme();
+    return {
+      ...base,
+      colors: { ...base.colors, ...colors },
+      fonts: { ...base.fonts, family: family ?? base.fonts.family },
+    };
+  }
+
+  it('keeps resolved siblings of an unreadable direct export leaf', async () => {
+    const theme = themeWith({ text: 'var(--brand, #205032)' });
+    Object.defineProperty(theme.colors, 'gridline', {
+      enumerable: true,
+      get() {
+        throw new Error('unusable paint');
+      },
+    });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const result = await exportSVGWithFonts(renderToSVG(), { embedFonts: false, theme });
+      expect(result).toContain('--oc-text: #205032;');
+      expect(result).toContain(`--oc-gridline: ${cssTokenDefault('--oc-gridline', 'light')};`);
+      expect(warning.mock.calls.flat().join(' ')).toContain('/colors/gridline');
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
+  it('declares a given theme with its references made concrete', async () => {
+    const theme = themeWith(
+      { text: 'var(--oc-positive)', positive: '#0b6e4f', gridline: 'var(--rule, #c0c0c0)' },
+      'var(--brand-font, Georgia), serif',
+    );
+    const before = structuredClone(theme);
+    const result = await exportSVGWithFonts(renderToSVG(), { embedFonts: false, theme });
+    const declared = (name: string) => result.match(new RegExp(`${name}: ([^;]+);`))?.[1];
+    expect(['--oc-text', '--oc-gridline', '--oc-font-family'].map(declared)).toEqual([
+      '#0b6e4f',
+      '#c0c0c0',
+      'Georgia, serif',
+    ]);
+    expect(theme).toEqual(before);
+  });
+
+  it.each([
+    ['exportSVGWithFonts', exportSVGWithFonts],
+    ['exportPNG', exportPNG],
+  ] as const)('%s rejects a theme leaf only a page could resolve, by pointer', async (_name, run) => {
+    const theme = themeWith({ text: 'var(--brand)', gridline: 'currentColor' });
+    const refusal = await run(renderToSVG(), { embedFonts: false, theme }).catch((error) => error);
+    expect(refusal).toBeInstanceOf(ExportRequestError);
+    expect({ code: refusal.code, unresolved: refusal.unresolved }).toEqual({
+      code: 'UNRESOLVED_PAINT',
+      unresolved: [
+        { path: '/theme/colors/text', expression: 'var(--brand)' },
+        { path: '/theme/colors/gridline', expression: 'currentColor' },
+      ],
+    });
+    expect(refusal.message).toMatch(/^Export cannot resolve \/theme\/colors\/text/);
+  });
+
+  it('rejects roles that refer to each other, and resolves one beside the cycle', async () => {
+    const theme = themeWith({
+      text: 'var(--oc-gridline)',
+      gridline: 'var(--oc-text)',
+      positive: 'var(--oc-negative)',
+    });
+    const refusal = await exportSVGWithFonts(renderToSVG(), { embedFonts: false, theme }).catch(
+      (error) => error,
+    );
+    expect(refusal.unresolved).toEqual([
+      { path: '/theme/colors/text', expression: 'var(--oc-gridline)' },
+      { path: '/theme/colors/gridline', expression: 'var(--oc-text)' },
+    ]);
   });
 });
 

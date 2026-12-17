@@ -23,341 +23,22 @@ import {
   isMonotoneCurve,
   type MonotoneCurveName,
 } from './curves';
+import type { KeyframeName } from './keyframes';
+import { ROLE_CSS, ROLE_MATCH } from './role-styles';
 import type { MotionPhase } from './sample';
 import { sampleMotion } from './sample';
+import { KEYFRAME_SETTLE } from './settle-fractions.generated';
 import { MAP_POINT_STAGGER_FALLBACK_MS, MAP_SWEEP_BUDGET_MS, mapFeatureDuration } from './stagger';
 
 export { evalCubicBezier } from './curves';
-
-// ---------------------------------------------------------------------------
-// Keyframes
-// ---------------------------------------------------------------------------
-
-export type KeyframeProperty =
-  | 'opacity'
-  | 'clip-path'
-  | 'transform'
-  | 'fill'
-  | 'r'
-  | 'fill-opacity'
-  | 'stroke-dashoffset';
-
-export type KeyframeValue =
-  | { type: 'number'; value: number }
-  /** clip-path: inset(top right bottom left), each in percent. */
-  | { type: 'inset'; top: number; right: number; bottom: number; left: number }
-  | { type: 'translateY'; value: number; unit: 'px' | 'em' }
-  | { type: 'translate'; x: number; y: number }
-  | { type: 'scale'; value: number }
-  /** A value JS cannot interpolate (custom properties); switches discretely. */
-  | { type: 'css'; css: string };
-
-export interface KeyframeStop {
-  /** Offset in [0, 1] (0 = from, 1 = to). */
-  offset: number;
-  values: Readonly<Partial<Record<KeyframeProperty, KeyframeValue>>>;
-}
-
-export interface KeyframeDef {
-  comment: string;
-  stops: readonly KeyframeStop[];
-}
-
-const num = (value: number): KeyframeValue => ({ type: 'number', value });
-const inset = (top: number, right: number, bottom: number, left: number): KeyframeValue => ({
-  type: 'inset',
-  top,
-  right,
-  bottom,
-  left,
-});
-const translateY = (value: number, unit: 'px' | 'em' = 'px'): KeyframeValue => ({
-  type: 'translateY',
-  value,
-  unit,
-});
-const translate = (x: number, y: number): KeyframeValue => ({ type: 'translate', x, y });
-const scale = (value: number): KeyframeValue => ({ type: 'scale', value });
-const css = (value: string): KeyframeValue => ({ type: 'css', css: value });
-
-/** Every @keyframes in styles/keyframes.css, in emission order. */
-export const KEYFRAMES = /* @__PURE__ */ (() =>
-  ({
-    'oc-enter-bar': {
-      comment:
-        'Bar entrance: clip-path reveal from the baseline (vertical columns), no fade:\na value mark is solid from its first frame. Grows bottom-to-top unless the\nrenderer stamps --oc-bar-from (a negative column grows top-to-bottom).',
-      stops: [
-        { offset: 0, values: { 'clip-path': css('inset(var(--oc-bar-from, 100% 0 0 0))') } },
-        { offset: 1, values: { 'clip-path': inset(0, 0, 0, 0) } },
-      ],
-    },
-    'oc-enter-bar-h': {
-      comment:
-        'Bar entrance: clip-path reveal from the baseline (horizontal bars), no fade.\nGrows left-to-right unless --oc-bar-from is stamped (negative bars).',
-      stops: [
-        { offset: 0, values: { 'clip-path': css('inset(var(--oc-bar-from, 0 100% 0 0))') } },
-        { offset: 1, values: { 'clip-path': inset(0, 0, 0, 0) } },
-      ],
-    },
-    'oc-enter-stack': {
-      comment:
-        'Stack entrance: one clip over the whole stack, no fade. Grows bottom-to-top\nfrom --oc-stack-from, which the renderer stamps when the baseline is not the\nbottom edge, so the clip starts collapsed on the baseline and grows both\nways from it.',
-      stops: [
-        { offset: 0, values: { 'clip-path': css('inset(var(--oc-stack-from, 100% 0 0 0))') } },
-        { offset: 1, values: { 'clip-path': inset(0, 0, 0, 0) } },
-      ],
-    },
-    'oc-enter-stack-h': {
-      comment:
-        'Horizontal stack entrance: grows left-to-right, or both ways from the\nbaseline when --oc-stack-from is stamped.',
-      stops: [
-        { offset: 0, values: { 'clip-path': css('inset(var(--oc-stack-from, 0 100% 0 0))') } },
-        { offset: 1, values: { 'clip-path': inset(0, 0, 0, 0) } },
-      ],
-    },
-    'oc-enter-line': {
-      comment:
-        'Line/area entrance: clip-path reveal left-to-right + fade in.\nLines draw in following reading direction with a soft lead-in.',
-      stops: [
-        { offset: 0, values: { 'clip-path': inset(0, 100, 0, 0), opacity: num(0) } },
-        { offset: 0.15, values: { opacity: num(1) } },
-        { offset: 1, values: { 'clip-path': inset(0, 0, 0, 0), opacity: num(1) } },
-      ],
-    },
-    'oc-enter-point': {
-      comment: 'Point/arc entrance: scale up + fade in from center',
-      stops: [
-        { offset: 0, values: { opacity: num(0), transform: scale(0.3) } },
-        { offset: 1, values: { opacity: num(1), transform: scale(1) } },
-      ],
-    },
-    'oc-enter-map-fill': {
-      comment:
-        'Map feature entrance: fade in while transitioning fill from a neutral base\nto the data-driven color stored in --oc-feature-fill. The target opacity is\n--oc-feature-target-opacity (default 1) so features under a focus dim\nanimate straight to their dimmed rest opacity instead of hitting 1 and then\nsnapping down when the dim is applied post-animation.\nNon-interpolable fills (the url(#pattern) hatch on no-data features) do not\ntransition: the browser holds the neutral and flips to the pattern when the\neased progress passes 50%, so those features fade in rather than\ncross-fade.',
-      stops: [
-        { offset: 0, values: { fill: css('var(--oc-secondary)'), opacity: num(0) } },
-        {
-          offset: 1,
-          values: {
-            fill: css('var(--oc-feature-fill)'),
-            opacity: css('var(--oc-feature-target-opacity, 1)'),
-          },
-        },
-      ],
-    },
-    'oc-enter-map-line': {
-      comment: 'Map flow reveal: draw the mask stroke along the centerline.',
-      stops: [
-        { offset: 0, values: { 'stroke-dashoffset': num(1) } },
-        { offset: 1, values: { 'stroke-dashoffset': num(0) } },
-      ],
-    },
-    'oc-enter-map-point': {
-      comment:
-        "Map point pop-in: gentle scale from 0.75 + fade. Uses transform-origin to\nscale from the circle's own center (cx/cy) rather than the SVG origin.",
-      stops: [
-        { offset: 0, values: { opacity: num(0), transform: scale(0.75) } },
-        { offset: 1, values: { opacity: num(1), transform: scale(1) } },
-      ],
-    },
-    'oc-enter-pop': {
-      comment:
-        'Line point pop: fade in while scaling up from 0.4. The renderer stamps an\ninline px transform-origin at the point centre, so it grows in place\n(and in GIF frames, which carry no animation CSS).',
-      stops: [
-        { offset: 0, values: { opacity: num(0), transform: scale(0.4) } },
-        { offset: 1, values: { opacity: num(1), transform: scale(1) } },
-      ],
-    },
-    'oc-enter-cell': {
-      comment:
-        'Grid cell pop: fade in while scaling up from 0.85 about the cell centre\n(inline px transform-origin stamped by the renderer).',
-      stops: [
-        { offset: 0, values: { opacity: num(0), transform: scale(0.85) } },
-        { offset: 1, values: { opacity: num(1), transform: scale(1) } },
-      ],
-    },
-    'oc-enter-arc': {
-      comment:
-        "Slice growth: fade in while scaling up from 0.94. The slice path is drawn\naround its group's local origin (the group carries translate(cx, cy)), so\nthe default transform-origin of 0 0 is the pie centre.",
-      stops: [
-        { offset: 0, values: { opacity: num(0), transform: scale(0.94) } },
-        { offset: 1, values: { opacity: num(1), transform: scale(1) } },
-      ],
-    },
-    'oc-enter-fade-only': {
-      comment:
-        'Pure opacity fade (no transform). Safe for elements with existing transforms\nlike arc groups that use translate() for positioning.',
-      stops: [
-        { offset: 0, values: { opacity: num(0) } },
-        { offset: 1, values: { opacity: num(1) } },
-      ],
-    },
-    'oc-enter-fade': {
-      comment: 'Fade + subtle slide up (table chrome)',
-      stops: [
-        { offset: 0, values: { opacity: num(0), transform: translateY(4) } },
-        { offset: 1, values: { opacity: num(1), transform: translateY(0) } },
-      ],
-    },
-    'oc-enter-rise': {
-      comment: 'Text rise: 0.6em up to rest. Its opacity runs as a separate quick fade.',
-      stops: [
-        { offset: 0, values: { transform: translateY(0.6, 'em') } },
-        { offset: 1, values: { transform: translateY(0) } },
-      ],
-    },
-    'oc-enter-slide': {
-      comment: 'Row slide: 4px up to rest. Its opacity runs as a separate quick fade.',
-      stops: [
-        { offset: 0, values: { transform: translateY(4) } },
-        { offset: 1, values: { transform: translateY(0) } },
-      ],
-    },
-    'oc-table-enter-row': {
-      comment:
-        'Table row entrance: slide up only, no opacity (cells fade independently\nto avoid opacity compounding between row and cell animations)',
-      stops: [
-        { offset: 0, values: { transform: translateY(6) } },
-        { offset: 1, values: { transform: translateY(0) } },
-      ],
-    },
-    'oc-table-enter-bar-fill': {
-      comment:
-        'Table bar fill entrance: clip-path grow only, no opacity\n(preserves resting opacity: 0.15 from table.css)',
-      stops: [
-        { offset: 0, values: { 'clip-path': inset(0, 100, 0, 0) } },
-        { offset: 1, values: { 'clip-path': inset(0, 0, 0, 0) } },
-      ],
-    },
-    'oc-pulse': {
-      comment:
-        'Live-tile pulse: the terminator dot of a sparkline swells once when new\ndata lands, so a glance at a wall of tiles catches which one just moved.\n`r` is animated as a presentation attribute (SVG geometry properties are\nanimatable in CSS); the fallback is simply no swell.',
-      stops: [
-        { offset: 0, values: { r: css('var(--oc-pulse-r, 4px)'), 'fill-opacity': num(1) } },
-        {
-          offset: 0.45,
-          values: { r: css('calc(var(--oc-pulse-r, 4px) * 1.8)'), 'fill-opacity': num(0.5) },
-        },
-        { offset: 1, values: { r: css('var(--oc-pulse-r, 4px)'), 'fill-opacity': num(1) } },
-      ],
-    },
-    'oc-tooltip-in': {
-      comment: 'Tooltip entrance',
-      stops: [
-        { offset: 0, values: { opacity: num(0), transform: translateY(2) } },
-        { offset: 1, values: { opacity: num(1), transform: translateY(0) } },
-      ],
-    },
-  }) as const satisfies Record<string, KeyframeDef>)();
-
-export type KeyframeName = keyof typeof KEYFRAMES;
-
-function pct(v: number): string {
-  return v === 0 ? '0' : `${v}%`;
-}
-
-/** Serialize a keyframe value as CSS. */
-export function keyframeValueToCSS(value: KeyframeValue): string {
-  switch (value.type) {
-    case 'number':
-      return String(value.value);
-    case 'inset':
-      return `inset(${pct(value.top)} ${pct(value.right)} ${pct(value.bottom)} ${pct(value.left)})`;
-    case 'translateY':
-      return value.value === 0 ? 'translateY(0)' : `translateY(${value.value}${value.unit})`;
-    case 'translate':
-      return `translate(${value.x}px, ${value.y}px)`;
-    case 'scale':
-      return `scale(${value.value})`;
-    case 'css':
-      return value.css;
-    default:
-      return value satisfies never;
-  }
-}
-
-function lerp(a: number, b: number, e: number): number {
-  return a + (b - a) * e;
-}
-
-function interpolateValue(a: KeyframeValue, b: KeyframeValue, e: number): KeyframeValue {
-  if (a.type === 'number' && b.type === 'number') return num(lerp(a.value, b.value, e));
-  if (a.type === 'inset' && b.type === 'inset') {
-    return inset(
-      lerp(a.top, b.top, e),
-      lerp(a.right, b.right, e),
-      lerp(a.bottom, b.bottom, e),
-      lerp(a.left, b.left, e),
-    );
-  }
-  if (a.type === 'translateY' && b.type === 'translateY') {
-    // A unitless 0 end takes the other end's unit.
-    const unit = a.value === 0 ? b.unit : a.unit;
-    return translateY(lerp(a.value, b.value, e), unit);
-  }
-  if (a.type === 'translate' && b.type === 'translate') {
-    return translate(lerp(a.x, b.x, e), lerp(a.y, b.y, e));
-  }
-  if (a.type === 'scale' && b.type === 'scale') return scale(lerp(a.value, b.value, e));
-  // Non-interpolable pairs flip at the eased midpoint, as the browser does.
-  return e < 0.5 ? a : b;
-}
-
-/**
- * Evaluate a keyframe at time progress t in [0, 1], CSS-style: each property
- * interpolates between the stops that specify it, and `ease` is applied within
- * each such segment (the animation-timing-function applies per keyframe
- * segment, not across the whole animation).
- */
-export function evalKeyframes(
-  name: KeyframeName,
-  t: number,
-  ease: (progress: number) => number,
-): Partial<Record<KeyframeProperty, KeyframeValue>> {
-  const x = t < 0 ? 0 : t > 1 ? 1 : t;
-  const stops: readonly KeyframeStop[] = KEYFRAMES[name].stops;
-  const out: Partial<Record<KeyframeProperty, KeyframeValue>> = {};
-  for (const prop of keyframeProperties(name)) {
-    const own = stops.filter((s) => s.values[prop] !== undefined);
-    let i = 0;
-    while (i < own.length - 2 && own[i + 1].offset <= x) i++;
-    const a = own[i];
-    const b = own[i + 1] ?? a;
-    const span = b.offset - a.offset;
-    const local = span > 0 ? Math.min(1, Math.max(0, (x - a.offset) / span)) : 1;
-    out[prop] = interpolateValue(a.values[prop]!, b.values[prop]!, ease(local));
-  }
-  return out;
-}
-
-/** Properties a keyframe animates, in first-seen order. */
-export function keyframeProperties(name: KeyframeName): KeyframeProperty[] {
-  const seen: KeyframeProperty[] = [];
-  for (const stop of KEYFRAMES[name].stops as readonly KeyframeStop[]) {
-    for (const prop of Object.keys(stop.values) as KeyframeProperty[]) {
-      if (!seen.includes(prop)) seen.push(prop);
-    }
-  }
-  return seen;
-}
-
-/**
- * Offset at which the given properties stop changing (0 when none animate).
- * oc-enter-line's opacity settles at 0.15; its clip-path at 1.
- */
-function settleOffset(name: KeyframeName, props: KeyframeProperty[]): number {
-  let end = 0;
-  const stops: readonly KeyframeStop[] = KEYFRAMES[name].stops;
-  for (const prop of props) {
-    const own = stops.filter((s) => s.values[prop] !== undefined);
-    for (let i = 1; i < own.length; i++) {
-      const changed =
-        keyframeValueToCSS(own[i].values[prop]!) !== keyframeValueToCSS(own[i - 1].values[prop]!);
-      if (changed) end = Math.max(end, own[i].offset);
-    }
-  }
-  return end;
-}
+export type {
+  KeyframeDef,
+  KeyframeName,
+  KeyframeProperty,
+  KeyframeStop,
+  KeyframeValue,
+} from './keyframes';
+export { evalKeyframes, KEYFRAMES, keyframeProperties, keyframeValueToCSS } from './keyframes';
 
 // ---------------------------------------------------------------------------
 // Roles
@@ -527,16 +208,17 @@ const when = (of: EntranceRole, progress: number): DelayAnchor => ({
   of,
 });
 
-const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
+// Keep CSS comments and selectors out of headless timing. The two keyed
+// tables are exhaustive over EntranceRole and inherit this order.
+type RoleSchedule = Omit<
+  EntranceRoleDef,
+  'selectors' | 'suppress' | 'horizontalKeyframe' | 'emit' | 'accent' | 'comment'
+>;
+const ROLE_DEFS: readonly RoleSchedule[] = /* @__PURE__ */ (() => [
   {
     name: 'bar',
     scope: 'chart',
-    comment:
-      'Vertical bars (default): the author curve over the full duration, no fade.\noc-mark-bar is reserved for future mark type aliases.\nA bar with a value-end radius draws as <path> rather than <rect>\n(SVG rx rounds all four corners or none), so both shapes match.',
-    selectors: ['.oc-mark-rect :is(rect, path)', '.oc-mark-bar :is(rect, path)'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-bar',
-    horizontalKeyframe: 'oc-enter-bar-h',
     timing: AUTHOR,
     durationBasis: 'phase',
     duration: base(1),
@@ -545,12 +227,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'bar-h',
     scope: 'chart',
-    comment: 'Horizontal bars (data-orient is on the mark group, not the SVG root)',
-    selectors: [
-      '.oc-mark-rect[data-orient="horizontal"] :is(rect, path)',
-      '.oc-mark-bar[data-orient="horizontal"] :is(rect, path)',
-    ],
-    emit: ['name'],
     keyframe: 'oc-enter-bar-h',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -560,10 +236,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'cell',
     scope: 'chart',
-    comment:
-      'Grid cells (heatmap, waffle, calendar) have no baseline to grow from:\neach pops in on its own scattered start. The renderer stamps\n--oc-cell-delay from a seeded shuffle over CELL_SWEEP_BUDGET_MS, so the\ngrid fills in no particular pattern.',
-    selectors: ['.oc-mark-rect[data-cell] :is(rect, path)'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-cell',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -573,23 +245,15 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'stack-reveal',
     scope: 'chart',
-    comment:
-      'Stacked bars reveal as one group per stack, each on its own stagger slot;\ntheir segments do not animate. A stack that crosses zero grows both ways\nfrom the baseline (--oc-stack-from).',
-    selectors: ['.oc-stack-reveal'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-stack',
-    horizontalKeyframe: 'oc-enter-stack-h',
     timing: AUTHOR,
     durationBasis: 'phase',
     duration: base(1),
     delay: { stagger: 'mark' },
-    suppress: ['.oc-stack-reveal .oc-mark-rect :is(rect, path)'],
   },
   {
     name: 'stack-reveal-h',
     scope: 'chart',
-    selectors: ['.oc-stack-reveal[data-orient="horizontal"]'],
-    emit: ['name'],
     keyframe: 'oc-enter-stack-h',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -599,9 +263,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'line-area',
     scope: 'chart',
-    comment: 'Line and area marks: entire group clips left-to-right + fades in',
-    selectors: ['.oc-mark-line', '.oc-mark-area'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-line',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -611,10 +272,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'arc',
     scope: 'chart',
-    comment:
-      'Arc marks (pie/donut slices): each slice path fades and grows from the pie\ncentre. The transform goes on the path, never the group, whose translate()\nattribute positions the slice.',
-    selectors: ['.oc-mark-arc > path'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-arc',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -624,10 +281,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'point',
     scope: 'chart',
-    comment:
-      'Point marks (scatter, dot): a quick fade on the author curve, no scale.\nPoints render as bare <circle> elements with class oc-mark-point directly,\nnot wrapped in a group, so we target circle.oc-mark-point (not descendant).',
-    selectors: ['circle.oc-mark-point', 'circle.oc-mark-circle'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -637,24 +290,15 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'line-point',
     scope: 'chart',
-    comment:
-      "Points on line/area charts pop in once their own line has drawn (0.97),\ncascading left to right over LINE_POINT_CASCADE_MS. The renderer stamps\neach point's delay and marks it data-line-point (a scatter's trendline also\nprecedes its circles, so position can't select these). Points hidden under an endpoint marker stay hidden.",
-    selectors: ['circle.oc-mark-point[data-line-point]'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-pop',
     timing: { kind: 'curve', curve: 'punch' },
-    accent: true,
     durationBasis: 'phase',
     duration: fixed(LINE_POINT_POP_MS),
     delay: { after: when('line-area', 0.97), stagger: 'mark' },
-    suppress: ['circle.oc-mark-point[opacity="0"]'],
   },
   {
     name: 'text',
     scope: 'chart',
-    comment: 'Text marks: rise 0.6em on the author curve, with a quick fade',
-    selectors: ['.oc-mark-text text'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-rise',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -665,9 +309,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'rule',
     scope: 'chart',
-    comment: 'Rule marks: fade in place, never translate (a moving rule reads a wrong value)',
-    selectors: ['.oc-mark-rule line'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -677,9 +318,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'tick',
     scope: 'chart',
-    comment: 'Tick marks: fade in place',
-    selectors: ['.oc-mark-tick line'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -689,10 +327,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'label',
     scope: 'chart',
-    comment:
-      "Data labels (bar values, line end labels) fade in place once their mark has\nlanded: when the bar at the label's --oc-mark-index reaches 0.995, within a\npixel of its end, so a label never shows while its bar is still growing.\nLines share the bar's duration and curve, so the bar anchor stands in for\nthem. Labels never move during the entrance.",
-    selectors: ['.oc-mark-label'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -702,9 +336,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'arc-label',
     scope: 'chart',
-    comment: 'Pie/donut slice labels fade in place once their own slice reaches 0.97.',
-    selectors: ['.oc-mark-arc > .oc-mark-label'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -714,13 +345,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'endpoint-label',
     scope: 'chart',
-    comment:
-      "Trailing endpoint labels (marker, name, value) and area interior labels:\nfade in as their own series' line reaches the end, never before it. The\nrenderer stamps each entry with its series' --oc-mark-index.",
-    selectors: [
-      '.oc-endpoint-label-entry[data-endpoint-side="trailing"]',
-      '.oc-area-interior-label',
-    ],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -730,9 +354,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'annotation',
     scope: 'chart',
-    comment: 'Annotations: fade in once the last mark is 90% of the way there',
-    selectors: ['.oc-annotation'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: { kind: 'curve', curve: 'glide' },
     durationBasis: 'phase',
@@ -746,10 +367,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'tilemap-tile',
     scope: 'chart',
-    comment:
-      'Tilemap tiles: fade in with jittered stagger for organic feel.\nPer-tile delay is computed in the renderer with pseudo-random variation.',
-    selectors: ['.oc-tilemap-tile'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: EASE_IN,
     durationBasis: 'phase',
@@ -759,10 +376,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'map-feature',
     scope: 'chart',
-    comment:
-      'Map features: fill color reveal with shuffled stagger.\nPer-feature --oc-map-delay is computed in the renderer via a seeded\nFisher-Yates shuffle so features pop in organically.',
-    selectors: ['.oc-map-feature'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-map-fill',
     timing: AUTHOR,
     durationBasis: 'map',
@@ -772,23 +385,15 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'map-bulk',
     scope: 'chart',
-    comment:
-      'Bulk mode: high feature counts (counties, ~3k+) get a single group\nfade instead of per-feature fill animations. opacity is GPU-compositable\nso this stays smooth regardless of child count.',
-    selectors: ['.oc-map-features[data-bulk-animate]'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'map',
     duration: base(1),
     delay: { stagger: 'none' },
-    suppress: ['.oc-map-features[data-bulk-animate] .oc-map-feature'],
   },
   {
     name: 'map-border',
     scope: 'chart',
-    comment: 'Map borders: fade in once most of the feature sweep has started',
-    selectors: ['.oc-map-borders path'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: EASE_IN,
     durationBasis: 'map',
@@ -798,9 +403,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'map-line',
     scope: 'chart',
-    comment: 'Map flows: reveal the fill and outline together through a centerline mask.',
-    selectors: ['.oc-map-line-reveal'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-map-line',
     timing: AUTHOR,
     durationBasis: 'map',
@@ -810,10 +412,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'map-point',
     scope: 'chart',
-    comment:
-      "Map points: gentle scale (0.75->1) + fade pop-in just after the borders.\ntransform-origin set per-circle in the renderer so scale happens\naround each circle's own center, not the SVG origin.",
-    selectors: ['.oc-map-point'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-map-point',
     timing: AUTHOR,
     durationBasis: 'map',
@@ -823,9 +421,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'sankey-node',
     scope: 'chart',
-    comment: 'Sankey nodes: fade in with stagger by column depth (left-to-right)',
-    selectors: ['.oc-sankey-node rect'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -835,10 +430,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'sankey-link',
     scope: 'chart',
-    comment:
-      "Sankey links: fade in when their source node is halfway in. Each link\ncarries its source node's --oc-mark-index.",
-    selectors: ['.oc-sankey-link path'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -848,9 +439,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'barlist-row',
     scope: 'chart',
-    comment: 'Barlist rows: slide up with a quick fade per row; bars grow left-to-right',
-    selectors: ['.oc-barlist-row'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-slide',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -861,8 +449,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'barlist-bar',
     scope: 'chart',
-    selectors: ['.oc-barlist-bar'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-bar-h',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -872,9 +458,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-chrome',
     scope: 'table',
-    comment: 'Chrome (title/subtitle): fade + slide up',
-    selectors: ['> .oc-chrome'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -884,9 +467,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-thead',
     scope: 'table',
-    comment: 'Table header: quick fade before rows start',
-    selectors: ['thead'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -896,10 +476,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-row',
     scope: 'table',
-    comment:
-      'Row entrance: slide up only, no opacity (cells handle their own fading\nto avoid opacity compounding between row and cell animations)',
-    selectors: ['tbody tr'],
-    emit: 'shorthand',
     keyframe: 'oc-table-enter-row',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -909,9 +485,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-cell',
     scope: 'table',
-    comment: 'Cell text: fade in synced with row slide',
-    selectors: ['tbody td'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -921,9 +494,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-heatmap-cell',
     scope: 'table',
-    comment: 'Heatmap/category cell backgrounds: longer fade, once the row is halfway in',
-    selectors: ['td.oc-table-heatmap', 'td.oc-table-category'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -933,10 +503,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-bar-fill',
     scope: 'table',
-    comment:
-      'Bar fill: clip-path grow only (no opacity change to preserve resting\nopacity: 0.15 from table.css), once the row is halfway in',
-    selectors: ['.oc-table-bar-fill'],
-    emit: 'shorthand',
     keyframe: 'oc-table-enter-bar-fill',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -946,10 +512,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-sparkline',
     scope: 'table',
-    comment:
-      'Sparkline SVG: clip-path reveal left-to-right once the row is mostly in.\nTargets the SVG directly (not the wrapper) to avoid clipping\nabsolutely-positioned dots and labels.',
-    selectors: ['.oc-table-sparkline > svg'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-line',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -959,9 +521,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-sparkline-dot',
     scope: 'table',
-    comment: 'Sparkline dots and labels: fade in as the line draws through the end',
-    selectors: ['.oc-table-sparkline-dot', '.oc-table-sparkline-labels'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -971,9 +530,6 @@ const ROLE_DEFS: readonly EntranceRoleDef[] = /* @__PURE__ */ (() => [
   {
     name: 'table-search-pagination',
     scope: 'table',
-    comment: 'Search and pagination: quick fade on mount',
-    selectors: ['.oc-table-search', '.oc-table-pagination'],
-    emit: 'shorthand',
     keyframe: 'oc-enter-fade-only',
     timing: AUTHOR,
     durationBasis: 'phase',
@@ -1007,22 +563,37 @@ export function roleVars(role: EntranceRole): { delay: string; duration: string;
   };
 }
 
-const NON_OPACITY: KeyframeProperty[] = [
-  'clip-path',
-  'transform',
-  'fill',
-  'r',
-  'fill-opacity',
-  'stroke-dashoffset',
-];
+/**
+ * Every entrance role, in CSS emission order (order matters for the cascade).
+ * The settle shares come from the generated table, so building the rows never
+ * loads the keyframes themselves.
+ */
+const SCHEDULES = /* @__PURE__ */ ROLE_DEFS.map((def) => {
+  const [geometryFraction, opacityFraction] = KEYFRAME_SETTLE[def.keyframe];
+  return { ...def, geometryFraction, opacityFraction, vars: roleVars(def.name) };
+});
 
-/** Every entrance role, in CSS emission order (order matters for the cascade). */
-export const ENTRANCE_ROLES: readonly EntranceRoleRow[] = /* @__PURE__ */ ROLE_DEFS.map((def) => ({
-  ...def,
-  geometryFraction: settleOffset(def.keyframe, NON_OPACITY),
-  opacityFraction: settleOffset(def.keyframe, ['opacity']),
-  vars: roleVars(def.name),
+const TIMING_BY_NAME = /* @__PURE__ */ (() => new Map(SCHEDULES.map((row) => [row.name, row])))();
+
+function schedule(role: EntranceRole) {
+  const row = TIMING_BY_NAME.get(role);
+  if (!row) throw new Error(`Unknown entrance role "${role}"`);
+  return row;
+}
+
+/** Timing and selector data used by the version-matched browser cleanup pass. */
+export const ENTRANCE_MATCHERS = /* @__PURE__ */ SCHEDULES.map((row) => ({
+  ...row,
+  ...ROLE_MATCH[row.name],
 }));
+
+/** Full public catalog in cascade order, including CSS emission and documentation. */
+export const ENTRANCE_ROLES: readonly EntranceRoleRow[] = /* @__PURE__ */ ENTRANCE_MATCHERS.map(
+  (row) => ({
+    ...row,
+    ...ROLE_CSS[row.name],
+  }),
+);
 
 const ROLE_BY_NAME = /* @__PURE__ */ (() =>
   new Map(ENTRANCE_ROLES.map((row) => [row.name, row])))();
@@ -1087,13 +658,13 @@ function clean(ms: number): number {
 
 /** The base duration D a role's CSS sees as `--oc-animation-duration`. */
 export function roleBaseDuration(role: EntranceRole, phase: MotionPhase): number {
-  return entranceRole(role).durationBasis === 'map'
+  return schedule(role).durationBasis === 'map'
     ? mapFeatureDuration(phase.duration)
     : phase.duration;
 }
 
 function roleDurationMs(role: EntranceRole, phase: MotionPhase): number {
-  const row = entranceRole(role);
+  const row = schedule(role);
   return row.duration.kind === 'base'
     ? roleBaseDuration(role, phase) * row.duration.factor
     : row.duration.ms;
@@ -1157,7 +728,7 @@ export function anchorMs(
   phase: MotionPhase,
   context: EntranceTimingContext = {},
 ): number {
-  const anchor = entranceRole(role).delay.after;
+  const anchor = schedule(role).delay.after;
   if (!anchor) return 0;
   const stamped = context.afterMs?.[role];
   if (stamped !== undefined) return stamped;
@@ -1177,7 +748,7 @@ export function entranceAnchorVars(
   scope: 'chart' | 'table' = 'chart',
 ): Record<string, string> {
   const vars: Record<string, string> = {};
-  for (const row of ENTRANCE_ROLES) {
+  for (const row of SCHEDULES) {
     if (row.scope !== scope || !row.delay.after) continue;
     vars[row.vars.after] = `${anchorMs(row.name, phase, context)}ms`;
   }
@@ -1194,7 +765,7 @@ export function entranceTiming(
   phase: MotionPhase,
   context: EntranceTimingContext = {},
 ): EntranceTiming {
-  const row = entranceRole(role);
+  const row = schedule(role);
   const wholeDuration = roleDurationMs(role, phase);
   const durationMs =
     role === 'map-line' ? wholeDuration * (context.linePartFraction ?? 1) : wholeDuration;
@@ -1281,7 +852,7 @@ export function entranceEndMs(context: EntranceEndContext): number {
  * registry curve. Mirrors the CSS, so it can overshoot on a spring.
  */
 export function evalRoleEase(role: EntranceRole, phase: MotionPhase, t: number): number {
-  const { timing } = entranceRole(role);
+  const { timing } = schedule(role);
   switch (timing.kind) {
     case 'author': {
       if (phase.spring) {
@@ -1328,7 +899,7 @@ function firstReach(f: (t: number) => number, p: number): number {
  * springs and CSS beziers are searched.
  */
 export function invertRoleEase(role: EntranceRole, phase: MotionPhase, p: number): number {
-  const { timing } = entranceRole(role);
+  const { timing } = schedule(role);
   if (timing.kind === 'author' && !phase.spring) {
     return invertCurve(phase.ease ?? 'smooth', p);
   }

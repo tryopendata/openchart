@@ -7,14 +7,10 @@
 -->
 <script lang="ts">
 import type { DarkMode, SankeySpec, ThemeConfig } from '@opendata-ai/openchart-core';
-import { mergeThemeConfig } from '@opendata-ai/openchart-core';
-import {
-  createSankey,
-  type SankeyInstance,
-  type SankeyMountOptions,
-} from '@opendata-ai/openchart-vanilla';
-import { onMount, untrack } from 'svelte';
-import { getVizDarkMode, getVizTheme } from './context.js';
+import type { SankeyMountOptions } from '@opendata-ai/openchart-vanilla';
+import { providedAppearance } from './binding/appearance.js';
+import { bindMount } from './binding/mount.svelte.js';
+import { sankeyFamily } from './binding/sankey.js';
 
 let {
   spec,
@@ -24,6 +20,8 @@ let {
   onlinkclick,
   onnodehover,
   onlinkhover,
+  onWarn,
+  onDiagnostic,
   class: className,
   style,
 }: {
@@ -34,58 +32,37 @@ let {
   onlinkclick?: (link: Record<string, unknown>) => void;
   onnodehover?: (node: Record<string, unknown> | null) => void;
   onlinkhover?: (link: Record<string, unknown> | null) => void;
+  /** Receives compile warnings instead of the console. */
+  onWarn?: SankeyMountOptions['onWarn'];
+  /** Receives structured theme diagnostics in place of `onWarn`. */
+  onDiagnostic?: SankeyMountOptions['onDiagnostic'];
   class?: string;
   style?: string;
 } = $props();
 
 let containerEl: HTMLDivElement;
-let instance: SankeyInstance | null = null;
+const appearanceOf = providedAppearance();
 
-const ctxTheme = getVizTheme();
-const ctxDarkMode = getVizDarkMode();
+const mount = bindMount(
+  (latest) => sankeyFamily(latest, () => containerEl),
+  () => ({
+    spec,
+    appearance: appearanceOf({ theme, darkMode }),
+    callbacks: {
+      onNodeClick: onnodeclick,
+      onLinkClick: onlinkclick,
+      onNodeHover: onnodehover,
+      onLinkHover: onlinkhover,
+      onWarn,
+      onDiagnostic,
+    },
+  }),
+);
 
-onMount(() => {
-  return () => {
-    instance?.destroy();
-    instance = null;
-  };
-});
-
-let prevSpec = '';
-
-// Effect 1: Mount/recreate sankey on theme/darkMode changes.
-$effect(() => {
-  const resolvedTheme = mergeThemeConfig(ctxTheme?.(), theme);
-  const resolvedDarkMode = darkMode ?? ctxDarkMode?.();
-  const currentSpec = untrack(() => spec);
-
-  instance?.destroy();
-
-  const options: SankeyMountOptions = {
-    theme: resolvedTheme,
-    darkMode: resolvedDarkMode,
-    onNodeClick: (node: Record<string, unknown>) => untrack(() => onnodeclick)?.(node),
-    onLinkClick: (link: Record<string, unknown>) => untrack(() => onlinkclick)?.(link),
-    onNodeHover: (node: Record<string, unknown> | null) => untrack(() => onnodehover)?.(node),
-    onLinkHover: (link: Record<string, unknown> | null) => untrack(() => onlinkhover)?.(link),
-    autoResize: true,
-  };
-
-  instance = createSankey(containerEl, currentSpec, options);
-  prevSpec = JSON.stringify(currentSpec);
-});
-
-// Effect 2: Update sankey when spec changes (no destroy/recreate).
-$effect(() => {
-  const currentSpec = spec;
-  if (!instance) return;
-
-  const specString = JSON.stringify(currentSpec);
-  if (specString !== prevSpec) {
-    prevSpec = specString;
-    instance.update(currentSpec);
-  }
-});
+/** Re-read publisher CSS the diagram can't observe, keeping explicit theme props. */
+export function refreshTheme(): void {
+  mount.instance?.refreshTheme();
+}
 </script>
 
 <div

@@ -3,7 +3,8 @@
 Instructions for coding agents that load AGENTS.md (Codex and others). Claude Code reads
 `.claude/CLAUDE.md`, which holds the package layout, commands and conventions; read it first.
 Then use `docs/codebase-map.md` to find files and functions instead of exploring, and
-`docs/architecture.md` for the compile pipeline and theme resolution. `CONVENTIONS.md` predates
+`docs/architecture.md` for the compile pipeline and theme resolution. `docs/test-map.md` says
+where each feature's tests live and which runner discovers them. `CONVENTIONS.md` predates
 the move to Biome and six packages; where it disagrees with `.claude/CLAUDE.md`, the latter wins.
 
 Path-scoped rules live in `.claude/rules/`. Read the ones that cover your change before editing:
@@ -25,7 +26,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | `bun run test:visual` | Playwright screenshot baselines, for rendering changes (see `visual-regression.md`) |
 | `bun run test:invariants` | Playwright layout invariants across viewports |
 
-A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts`, and the Playwright invariant and a11y projects.
+A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts` (including the test layout check against `docs/test-map.md`), and the Playwright invariant and a11y projects.
 
 ## Invariants
 
@@ -48,19 +49,20 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   a chart render does covers the deferred path too.
 - Every mount owns one `createEntranceLifecycle` and resizes through `admitResize()`; don't
   hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
-- Theme: chart, table, map and race restyle in place with `setTheme({ theme, darkMode })`, which
-  keeps focus, tooltip, camera and a waiting entrance; every adapter calls it instead of
-  recreating. Changing renderer or selectionColor on the chart path still recreates the vanilla
-  instance, passing `suppressEntrance` when the entrance already played, and sankey, tilemap,
-  barlist and graph still recreate on theme changes. A theme is resolved as
-  `resolveTheme(mergeThemeConfig(spec.theme, options.theme))`, then dark-adapted, so mount options
-  win over the spec per leaf and spec-level overrides still apply.
+- All eight mount families restyle in place with `setTheme({ theme, darkMode })` and resample
+  publisher CSS with `refreshTheme()`. Adapters use the shared mount binding.
+  When the spec and appearance change together, call `update(spec, { appearance })`.
+  Check that focus, tooltip, camera, selection and a waiting entrance survive where applicable.
+  A structural option such as the chart renderer can require replacement. Carry a completed entrance
+  across replacement with `suppressEntrance` and preserve Race playback state.
+  `resolveThemeScope` applies mode defaults, publisher defaults, spec theme and option theme
+  in that order, then derives dependent roles.
 - Specs are inputs, never outputs: compile and scale code must not write into the spec. Spec types
   are permissive and layout types are fully resolved; don't mix them.
 - Invalid specs: `validateSpec` (`packages/engine/src/compiler/validate.ts`) returns errors with
   a path, code, message and suggestion, and the public compile entry points throw them. Internal
   passes assume validated input, so a new spec field or enum gets validation at that boundary.
-  Mount options are not validated today: an unknown option value must fall back to a documented
+  Invalid theme options report diagnostics. Unknown option values must fall back to a documented
   default, never throw or render garbage.
 - Generated files (schema, llms, token and motion CSS) are never edited by hand; change the
   generator and run it.
@@ -69,7 +71,7 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
 ## Code Review Rules
 
 - A change to one mount, lifecycle method or adapter is checked against its siblings: every
-  other mount type, `update`, `resize`, `destroy`, `setTheme` and theme recreation, deferred drag renders and
+  other mount type, `update`, `resize`, `destroy`, `setTheme`, `refreshTheme` and structural recreation, deferred drag renders and
   the three framework wrappers.
 - State a user can see (focus, tooltip, selection, drag, a waiting entrance, camera) survives
   every re-render path the change touches, with a test per path.

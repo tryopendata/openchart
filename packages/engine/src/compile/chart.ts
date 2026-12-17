@@ -1,5 +1,3 @@
-import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
-import { fitAxisLabels } from '../layout/axes/fit-labels';
 /**
  * Single-chart compilation, in phases:
  *
@@ -13,7 +11,6 @@ import type {
   AnnotationFootnote,
   ChartLayout,
   ChartSpec,
-  CompileOptions,
   Encoding,
   LayoutStrategy,
   LegendLayout,
@@ -23,19 +20,14 @@ import type {
   ResolvedTheme,
   ResponsiveConfig,
 } from '@opendata-ai/openchart-core';
-import {
-  adaptTheme,
-  estimateTextWidth,
-  isAxislessMark,
-  mergeThemeConfig,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+import { estimateTextWidth, isAxislessMark } from '@opendata-ai/openchart-core';
 import { collectPinnedOverlapWarnings } from '../annotations/collisions';
 import { computeAnnotations } from '../annotations/compute';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
 import { resolvePosition } from '../annotations/position';
 import { admitReferenceRows } from '../annotations/reference-layout';
 import { thinAnnotations } from '../annotations/thinning';
+import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
 import type { BarLabelPlan } from '../charts/bar/label-plan';
 import { emitValueLabelDiagnostic, offsetValueLabelAxes } from '../charts/bar/label-plan';
 import { mirrorAxisTicks, mirrorGeometry } from '../charts/bar/mirror';
@@ -50,8 +42,11 @@ import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { localeWarnings } from '../compiler/validation/locale';
 import { diagnoseChart, noteCapacityDiagnostic } from '../design/diagnostics';
+import { patchPrecondition } from '../design/patch-precondition';
 import { computeEndpointLabels } from '../endpoint-labels/compute';
+import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import { computeAxes } from '../layout/axes';
+import { fitAxisLabels } from '../layout/axes/fit-labels';
 import {
   annotationMeasureFn,
   buildSeriesSummary,
@@ -66,7 +61,7 @@ import { computeDimensions } from '../layout/dimensions';
 import { MIN_CHART_WIDTH } from '../layout/frame';
 import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, endpointLabelsDemotedAt, resolveLayoutPlan } from '../layout/plan';
-import { computeScales, type ResolvedScales } from '../layout/scales';
+import { computeScales, type PartitionedSpec, type ResolvedScales } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { placeLegend } from '../legend/compute';
 import { placeSizeLegend } from '../legend/size';
@@ -79,26 +74,14 @@ import { compileFaceted } from './faceted';
 import { applyFillPatterns } from './fill-patterns';
 import { type HeightContext, heightContextResolver, isCompactContainer } from './height-context';
 import type { InternalCompileOptions } from './internal-options';
-import { type PreparedChart, prepareChartSpec } from './prepare';
+import { type PreparedChart, prepareCheckedChart } from './prepare';
 import { buildRenderSpec, desugarRowColumn } from './render-spec';
 import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
 import { emitSpecWarnings } from './spec-sugar';
 import { applyThemeScheme } from './theme-scheme';
+import { resolveCompileTheme } from './theme-sources';
 import { resolveYouDrawIt } from './you-draw-it';
-
-/** Merge the spec theme with host overrides, then adapt for dark mode. */
-export function resolveCompileTheme(
-  specTheme: Parameters<typeof mergeThemeConfig>[0],
-  options: CompileOptions,
-  specLocale?: string,
-): ResolvedTheme {
-  const config = mergeThemeConfig(specTheme, options.theme);
-  const theme = resolveTheme(
-    specLocale === undefined ? config : mergeThemeConfig(config, { locale: specLocale }),
-  );
-  return options.darkMode ? adaptTheme(theme) : theme;
-}
 
 /** Internal passes use options validated at the public authored boundary. */
 export function compileChartInternal(
@@ -109,7 +92,7 @@ export function compileChartInternal(
   return compilePreparedChart(
     spec,
     optionsInput,
-    prepareChartSpec(spec, optionsInput),
+    prepareCheckedChart(spec, optionsInput),
     hideArcLabels,
   );
 }
@@ -167,9 +150,13 @@ export function compilePreparedChart(
     options.observationWindow?.renderSpec ?? buildRenderSpec(chartSpec),
   );
   chartSpec = desugared.chartSpec;
-  const renderSpec = desugared.renderSpec;
+  const facetChannel = desugared.renderSpec.encoding.facet;
+  // Bars stack within one facet panel or one playback period, never across them.
+  const stackPartition = facetChannel?.field ?? options.periodChannel?.field;
+  const renderSpec: PartitionedSpec = stackPartition
+    ? { ...desugared.renderSpec, stackPartition }
+    : desugared.renderSpec;
 
-  const facetChannel = renderSpec.encoding.facet;
   if (facetChannel?.field) {
     // An authored fixed height in subtract mode is a hard budget: the grid
     // never grows past it.
@@ -222,13 +209,19 @@ export function compilePreparedChart(
   if (options.onDiagnostic) {
     // Diagnostics inspect the same rows/fields as the compiled scene, including
     // data.values and derived channels. Fixes still target the authored document.
+    // A playback envelope (one row per key and period) is judged per authored period.
+    const time = options.periodChannel;
     const diagnosticSpec = {
       ...(prepared.expandedSpec as ChartSpec),
       data: chartSpec.data,
-      encoding: chartSpec.encoding,
+      encoding: time ? { ...chartSpec.encoding, time } : chartSpec.encoding,
     } as ChartSpec;
     for (const diagnostic of diagnoseChart(diagnosticSpec, layout)) {
-      if (diagnostic.fix) diagnostic.fix.precondition = JSON.stringify(spec);
+      if (diagnostic.fix) {
+        const precondition = patchPrecondition(options.authoredSpec ?? spec);
+        if (precondition === undefined) delete diagnostic.fix;
+        else diagnostic.fix.precondition = precondition;
+      }
       options.onDiagnostic(diagnostic);
     }
   }
@@ -275,6 +268,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   // Responsive series summary: its text depends only on the series and their
   // last values, never on plot geometry, so it is measured before the plot is
   // sized and joins the note reserve.
+  const endpointRows = createEndpointRowsLookup();
   const wantsSummary = !!responsiveConfig?.labelSummary;
   let endpointSummaryBand = 0;
   if (wantsSummary && !options.frozenBudget) {
@@ -283,6 +277,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       theme,
       options.width,
       options.measureText,
+      endpointRows,
     );
     const summaryLines = seriesSummaryLineCount(
       previewSeriesSummary(chartSpec, renderSpec, strategy, theme, options, {
@@ -303,6 +298,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
 
   // The plan and the budget build the same figure frame from these reserves.
   const budgetReserves = {
+    endpointRows,
     noteBand: noteReserve,
     endpointSummaryBand,
     reference: reserves.reference,
@@ -430,6 +426,8 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
         mirrorXTicks,
         data: renderSpec.data,
         axisTitleHeader: plan.axisTitleHeader,
+        xTickSize: plan.xTickSize,
+        yTickSize: plan.yTickSize,
         preserveEnd: responsiveConfig ? responsiveConfig.preserveEnd : false,
         encoding: renderSpec.encoding as Encoding,
         skipX,
@@ -450,7 +448,13 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     const available = Math.max(0, chartSpec.frame.left - (axes.y.labelPadding ?? 6) - 4);
     const fitted = fitAxisLabels(axes.y.ticks, available, (text) =>
       options.measureText
-        ? options.measureText(text, style.fontSize, style.fontWeight).width
+        ? options.measureText(
+            text,
+            style.fontSize,
+            style.fontWeight,
+            style.fontFamily,
+            'tabular-nums',
+          ).width
         : estimateTextWidth(text, style.fontSize, style.fontWeight),
     );
     axes.y.ticks = fitted.ticks;
@@ -609,6 +613,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     measure: annotationMeasure,
     fontFamily: theme.fonts.family,
     colors: theme.colors,
+    authoredColors: theme._authored?.colors,
     padding: theme.spacing.padding,
     smallFontSize: theme.fonts.sizes.small,
     onWarn: (message) => emitSpecWarnings([message], options.onWarn),

@@ -19,6 +19,7 @@ import { createGraph } from '../../graph-mount';
 import { GraphCanvasRenderer } from '../canvas-renderer';
 import type { FocusSnapshot } from '../focus-transition';
 import type { GraphRenderState, PositionedNode } from '../types';
+import { makeContainer } from './graph-host.test-support';
 
 // ---------------------------------------------------------------------------
 // Alpha probe canvas: records the globalAlpha in effect at each arc/segment.
@@ -300,25 +301,6 @@ function seedSpec(seedId = 'a'): GraphSpec {
     encoding: { nodeColor: { field: 'kind', type: 'nominal' } },
     seedNode: seedId,
   };
-}
-
-function makeContainer(): HTMLElement {
-  const el = document.createElement('div');
-  Object.defineProperty(el, 'getBoundingClientRect', {
-    value: () => ({
-      width: 800,
-      height: 600,
-      top: 0,
-      left: 0,
-      bottom: 600,
-      right: 800,
-      x: 0,
-      y: 0,
-      toJSON: () => {},
-    }),
-  });
-  document.body.appendChild(el);
-  return el;
 }
 
 let container: HTMLElement;

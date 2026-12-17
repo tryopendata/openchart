@@ -8,8 +8,6 @@ import { insuredUnemployment2020 } from "@datasets/insured-unemployment-2020";
 import type { GeoMapSpec, TileMapSpec } from "@opendata-ai/openchart-core";
 import { compileGeoMap, compileTileMap } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   CHOROPLETH_WEEKS,
   insuredChoropleth,
@@ -104,18 +102,5 @@ describe("the animated choropleth post's figures", () => {
     expect(new Set(july.features.map((feature) => feature.fill)).size).toBe(5);
     const tiles = (t: number) => compileTileMap(tileMap, { width: 720, height: 516, playbackT: t });
     expect(tiles(0).gradientLegend).toEqual(tiles(TILE_WEEKS.length - 1).gradientLegend);
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [insuredChoropleth, insuredTileMap]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

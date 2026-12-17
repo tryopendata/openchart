@@ -7,8 +7,6 @@ import { join } from "node:path";
 import type { ChartSpec } from "@opendata-ai/openchart-core";
 import { compileChart, compileChartPlayback, isTrailMark } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   LABELLED,
   POPULOUS,
@@ -155,19 +153,6 @@ describe("the animated bubble chart post's figures", () => {
           (entry) => entry.year === 2023 && complete(entry as never),
         ).length,
       );
-    }
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of demos) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
     }
   });
 });

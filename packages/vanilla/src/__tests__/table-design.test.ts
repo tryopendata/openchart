@@ -217,11 +217,13 @@ describe('table theme custom properties', () => {
     // scrolling under them, so a transparent value shows rows through them.
     const bg = props().getPropertyValue('--oc-bg');
     expect(bg).toBe('');
+    expect(props().getPropertyValue('--_oc-bg')).toBe('#ffffff');
     t.destroy();
     const themed = createTable(container, makeSpec(), {
       theme: { colors: { background: '#faf8f5' } },
     });
-    expect(props().getPropertyValue('--oc-bg')).toBe('#faf8f5');
+    expect(props().getPropertyValue('--oc-bg')).toBe('');
+    expect(props().getPropertyValue('--_oc-bg')).toBe('#faf8f5');
     themed.destroy();
   });
 
@@ -233,12 +235,14 @@ describe('table theme custom properties', () => {
     const plain = createTable(container, makeSpec());
     const border = props().getPropertyValue('--oc-border');
     expect(border).toBe('');
+    expect(props().getPropertyValue('--_oc-border').replaceAll(' ', '')).toBe('rgba(0,0,0,0.08)');
     plain.destroy();
 
     const themed = createTable(container, makeSpec(), {
       theme: { colors: { gridline: 'rgb(255, 0, 0)' } },
     });
-    expect(props().getPropertyValue('--oc-border')).toBe('rgb(255, 0, 0)');
+    expect(props().getPropertyValue('--oc-border')).toBe('');
+    expect(props().getPropertyValue('--_oc-border')).toBe('rgb(255, 0, 0)');
     themed.destroy();
   });
 });

@@ -25,7 +25,10 @@ const mapWithCallout = (features: unknown, anchorId: string) => ({
   type: 'map',
   geo: { features, objectKey: 'areas', idField: 'name', projection: 'identity' },
   data: [{ name: 'North', v: 1 }],
-  encoding: { key: { field: 'name' }, color: { field: 'v', type: 'quantitative' } },
+  encoding: {
+    key: { field: 'name', type: 'nominal' },
+    color: { field: 'v', type: 'quantitative' },
+  },
   callouts: [{ id: 'c1', text: 'Note', anchor: { kind: 'feature', id: anchorId } }],
 });
 const errorPaths = (spec: unknown) => validateSpec(spec).errors.map((error) => error.path);

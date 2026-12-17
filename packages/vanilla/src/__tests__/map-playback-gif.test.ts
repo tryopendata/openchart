@@ -5,12 +5,19 @@
  * happy-dom can't rasterize, so the rasterizer is replaced by one that returns blank
  * canvases, and gifenc by an encoder that records each written frame.
  */
-import type { DataRow, TileMapSpec } from '@opendata-ai/openchart-core';
+import {
+  adaptTheme,
+  type DarkMode,
+  type DataRow,
+  resolveTheme,
+  type TileMapSpec,
+} from '@opendata-ai/openchart-core';
 import type { GifencEncoder } from 'gifenc';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import * as exportModule from '../export';
-import { createTileMap } from '../tilemap-mount';
+import { createGeoMap } from '../map-mount';
+import { createTileMap, type TileMapInstance } from '../tilemap-mount';
 
 const { encoder } = vi.hoisted(() => ({
   encoder: {
@@ -108,5 +115,183 @@ describe("a time-encoded map's export('gif')", () => {
     await mount(tileSpec(false)).export('gif', { fps: FPS, durationMs: 500, embedFonts: false });
     expect(encoder.writeFrame).toHaveBeenCalledTimes(5 + 1);
     expect(writtenRepeat()).toBe(-1);
+  });
+});
+
+const topology = {
+  type: 'Topology',
+  objects: {
+    regions: {
+      type: 'GeometryCollection',
+      geometries: [{ type: 'Polygon', id: 'CA', properties: { name: 'CA' }, arcs: [[0]] }],
+    },
+  },
+  arcs: [
+    [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
+  ],
+};
+
+/** Each map family with publisher-free defaults and a short time run. */
+const playbackMaps: Array<
+  [string, (host: HTMLElement, darkMode?: DarkMode) => { export: TileMapInstance['export'] }]
+> = [
+  [
+    'tile map',
+    (host, darkMode) => createTileMap(host, tileSpec(false), { autoResize: false, darkMode }),
+  ],
+  [
+    'geo map',
+    (host, darkMode) =>
+      createGeoMap(
+        host,
+        {
+          type: 'map',
+          data: rows(),
+          geo: { projection: 'mercator', features: topology },
+          encoding: {
+            key: { field: 'code', type: 'nominal' },
+            color: { field: 'rate', type: 'quantitative' },
+            time: { field: 'month', type: 'temporal' },
+          },
+          playback: { autoplay: false, duration: RUN_MS, loop: false },
+        } as never,
+        { autoResize: false, darkMode },
+      ) as unknown as { export: TileMapInstance['export'] },
+  ],
+];
+
+describe.each(playbackMaps)("a %s playback GIF's frames", (_name, create) => {
+  function mountWithPendingInk() {
+    const sheet = document.createElement('style');
+    // A publisher restyle that no sample has committed: rules aimed at the drawn text and root.
+    sheet.textContent =
+      '.pending-ink { --oc-text: #246802; } .pending-ink svg, .pending-ink text { fill: #246802; font-family: Pending; }';
+    document.head.append(sheet);
+    cleanup.push(() => sheet.remove());
+    const host = createContainer(640, 480);
+    const instance = create(host);
+    cleanup.push(() => (instance as unknown as { destroy(): void }).destroy());
+    host.classList.add('pending-ink');
+    return { host, instance, live: host.querySelector('svg') as SVGSVGElement };
+  }
+
+  /** The markup of the settled final frame, as the rasterizer receives it. */
+  function finalFrame(): Document {
+    const calls = vi.mocked(exportModule.rasterizeSVGToCanvas).mock.calls;
+    return new DOMParser().parseFromString(calls.at(-1)![0], 'image/svg+xml');
+  }
+
+  /** A root token as a detached viewer computes it: inline beats the embedded sheet. */
+  function rootToken(doc: Document, name: string): string {
+    const root = doc.documentElement as unknown as SVGElement;
+    const inline = root.style.getPropertyValue(name).trim();
+    if (inline) return inline;
+    let value = '';
+    for (const style of doc.querySelectorAll('style')) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(style.textContent ?? '');
+      for (const rule of sheet.cssRules)
+        if (rule instanceof CSSStyleRule && root.matches(rule.selectorText))
+          value = rule.style.getPropertyValue(name).trim() || value;
+    }
+    return value;
+  }
+
+  it('draws committed paint and fonts, not a pending publisher restyle', async () => {
+    const { instance } = mountWithPendingInk();
+    await instance.export('gif', { fps: FPS, embedFonts: false });
+    const frame = finalFrame();
+    const markup = new XMLSerializer().serializeToString(frame);
+    expect(markup).not.toMatch(/#246802|Pending/);
+    expect(rootToken(frame, '--oc-text')).toBe(resolveTheme().colors.text);
+  });
+
+  it('embeds the committed fonts, not a pending publisher face', async () => {
+    const { host, instance } = mountWithPendingInk();
+    const faces = document.createElement('style');
+    const face = (family: string) =>
+      `@font-face { font-family: ${family}; src: url(data:font/woff2;base64,d09GMgABAAAAAA==) format('woff2'); }`;
+    faces.textContent = `${face('Pending')}\n${face('Committed')}`;
+    document.head.append(faces);
+    cleanup.push(() => faces.remove());
+    host.style.setProperty('--oc-font-family', 'Committed');
+    (instance as unknown as { refreshTheme(): void }).refreshTheme();
+    await instance.export('gif', { fps: FPS });
+    const markup = new XMLSerializer().serializeToString(finalFrame());
+    const embedded = [...markup.matchAll(/@font-face \{ font-family: '([^']+)'/g)].map((m) => m[1]);
+    expect(embedded).toEqual(['Committed']);
+    expect(markup).not.toContain('Pending');
+  });
+
+  it('lets an explicit theme beat inline publisher tokens on the drawn root', async () => {
+    const { instance, live } = mountWithPendingInk();
+    live.style.setProperty('--oc-text', '#123456');
+    live.style.setProperty('--oc-bg', '#fedcba');
+    const theme = resolveTheme({ colors: { text: '#abcdef', background: '#0f1e2d' } });
+    await instance.export('gif', { fps: FPS, embedFonts: false, theme });
+    const frame = finalFrame();
+    expect([rootToken(frame, '--oc-text'), rootToken(frame, '--oc-bg')]).toEqual([
+      '#abcdef',
+      theme.colors.neutral.surface,
+    ]);
+    expect(new XMLSerializer().serializeToString(frame)).not.toMatch(/#123456|#fedcba|#246802/);
+    expect(live.style.getPropertyValue('--oc-text')).toBe('#123456');
+  });
+
+  it('keeps the committed theme over inline publisher tokens without an explicit theme', async () => {
+    const { instance, live } = mountWithPendingInk();
+    live.style.setProperty('--oc-text', '#123456');
+    await instance.export('gif', { fps: FPS, embedFonts: false });
+    expect(rootToken(finalFrame(), '--oc-text')).toBe(resolveTheme().colors.text);
+  });
+
+  /** Restyle the map's roles, root and host tokens on the page after the map rendered. */
+  function restyleMap(host: HTMLElement) {
+    const sheet = document.createElement('style');
+    sheet.textContent = `
+      .pending-restyle { --oc-text: #246802; --oc-font-family: Pending; }
+      .pending-restyle svg, .pending-restyle svg * {
+        font-size: 31px; font-weight: 900; letter-spacing: 7px; opacity: 0.3;
+        fill: #246802; stroke: #246802; font-family: Pending; direction: rtl;
+      }`;
+    document.head.append(sheet);
+    host.classList.add('pending-restyle');
+    return () => {
+      sheet.remove();
+      host.classList.remove('pending-restyle');
+    };
+  }
+
+  it.each([
+    ['light', 'off', undefined],
+    ['dark', 'force', undefined],
+    ['explicitly themed', 'off', resolveTheme({ colors: { text: '#abcdef' } })],
+  ] as const)('leaves a %s GIF as the map committed it', async (_mode, darkMode, theme) => {
+    const host = createContainer(640, 480);
+    const instance = create(host, darkMode);
+    cleanup.push(() => (instance as unknown as { destroy(): void }).destroy());
+    const exportFinal = async () => {
+      await instance.export('gif', { fps: FPS, embedFonts: false, theme });
+      return new XMLSerializer().serializeToString(finalFrame());
+    };
+    const committed = await exportFinal();
+    const restore = restyleMap(host);
+    try {
+      const restyled = await exportFinal();
+      expect(restyled).toBe(committed);
+      expect(restyled).not.toMatch(
+        /#246802|31px|font-weight: 900|letter-spacing: 7px|opacity: 0\.3|Pending|rtl/,
+      );
+    } finally {
+      restore();
+    }
+    const ink = theme ?? (darkMode === 'force' ? adaptTheme(resolveTheme()) : resolveTheme());
+    expect(rootToken(finalFrame(), '--oc-text')).toBe(ink.colors.text);
   });
 });

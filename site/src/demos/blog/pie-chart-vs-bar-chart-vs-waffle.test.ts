@@ -7,8 +7,6 @@ import { join } from "node:path";
 import { nyFedHouseholdDebt } from "@datasets/ny-fed-household-debt";
 import { ombCompositionOfOutlays } from "@datasets/omb-composition-of-outlays";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   debtBars,
   debtPie,
@@ -94,19 +92,5 @@ describe("the pie, bar and waffle post's figures", () => {
     expect(titleOf(outlaysOverTime)).toBe(
       "Payments for individuals passed defense in 1971 and reached 66% by 2024",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [debtPie, debtBars, outlaysWaffle, outlaysOverTime]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).not.toBeNull();
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

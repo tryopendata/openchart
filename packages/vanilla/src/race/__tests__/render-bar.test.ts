@@ -240,7 +240,9 @@ describe('race bar renderer', () => {
     const line = twentyNode?.querySelector('line');
     const text = twentyNode?.querySelector('text');
     expect(axis?.children).toHaveLength(2);
-    expect(twentyNode?.getAttribute('opacity')).toBe('0.46');
+    expect(twentyNode?.getAttribute('opacity')).toBeNull();
+    expect(text?.getAttribute('opacity')).toBeNull();
+    expect(line?.getAttribute('opacity')).toBe('0.46');
     expect(line?.getAttribute('x1')).toBe('200');
     expect(line?.getAttribute('x2')).toBe('200');
     expect(line?.getAttribute('y1')).toBe('22.12');
@@ -253,7 +255,9 @@ describe('race bar renderer', () => {
     expect(axis?.firstElementChild).toBe(twentyNode);
     expect(twentyNode?.querySelector('line')).toBe(line);
     expect(twentyNode?.querySelector('text')).toBe(text);
-    expect(twentyNode?.getAttribute('opacity')).toBe('0.75');
+    expect(twentyNode?.getAttribute('opacity')).toBeNull();
+    expect(text?.getAttribute('opacity')).toBeNull();
+    expect(line?.getAttribute('opacity')).toBe('0.75');
     expect(line?.getAttribute('x1')).toBe('185.68');
     expect(line?.getAttribute('x2')).toBe('185.68');
     expect(text?.getAttribute('x')).toBe('185.68');

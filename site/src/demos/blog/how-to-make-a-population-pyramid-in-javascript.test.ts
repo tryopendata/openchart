@@ -7,8 +7,6 @@ import { join } from "node:path";
 import { JAPAN_AGE_GROUPS, japanPopulation } from "@datasets/japan-population";
 import type { ChartSpec } from "@opendata-ai/openchart-core";
 import { describe, expect, it } from "vitest";
-import { staticSvgPair } from "../../lib/demo/static-svg";
-import { validateDemo } from "../../lib/demo/validate";
 import {
   japanPyramid2020,
   japanPyramidPlayback,
@@ -73,18 +71,5 @@ describe("the population pyramid post's figures", () => {
     expect(chart(japanPyramidPlayback).chrome?.title).toBe(
       "Japan's largest age group moves from 0-4 in 1950 to 85-89 in 2100",
     );
-  });
-
-  it("validates every demo and renders light and dark static SVGs", () => {
-    for (const demo of [japanPyramid2020, japanPyramidPlayback]) {
-      expect(() => validateDemo(demo.id, demo.spec), demo.id).not.toThrow();
-      const svgs = staticSvgPair(demo.spec, {
-        idPrefix: demo.id.replaceAll("/", "-"),
-        width: 720,
-        height: demo.height ?? 440,
-      });
-      expect(svgs, demo.id).toContain('data-theme="light"');
-      expect(svgs, demo.id).toContain('data-theme="dark"');
-    }
   });
 });

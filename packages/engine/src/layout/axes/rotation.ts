@@ -29,10 +29,16 @@
  * the source line).
  */
 
-import { TICK_LINE_HEIGHT_FACTOR, X_AXIS_ROTATED_EXTENT_CAP } from '@opendata-ai/openchart-core';
+import {
+  TICK_LINE_HEIGHT_FACTOR,
+  X_AXIS_ROTATED_EXTENT_CAP,
+} from '@opendata-ai/openchart-core/internal';
 
 /** Band fraction above which flat labels are considered too wide to fit. */
 const BAND_FIT_FRACTION = 0.85;
+
+/** Clearance between horizontal labels sharing the space between bands. */
+const FLAT_LABEL_GAP = 8;
 
 /** Diagonal angle tried first when flat labels don't fit. */
 const AUTO_ROTATE_ANGLE = -45;
@@ -79,8 +85,8 @@ function rotatedLabelsFit(
  * Decide the effective x tick angle for a band scale: the shallowest angle in
  * the ladder (flat → -45° → -90°) at which adjacent labels don't touch.
  *
- * The flat trigger compares the widest label against the bandwidth (does the
- * flat label fit its band?) — the long-standing rule, kept for stability.
+ * Flat labels can use the inner band padding when the measured runs still
+ * leave enough space between adjacent anchors.
  * The rotated steps use the parallel-ribbon fit test above.
  *
  * -90° projects the full label length vertically, so labels longer than the
@@ -96,6 +102,7 @@ function rotatedLabelsFit(
  *   This is the band step when every category gets a tick, but a multiple of
  *   it when an explicit tickCount capped the tick set upstream.
  * @param fontSize - Tick label font size (ribbon thickness term).
+ * @param flatSpacing - Usable space for a horizontal label before it covers an adjacent band.
  * @returns The explicit angle, `-45`, `-90`, or `undefined` (no rotation).
  */
 export function resolveBandTickAngle(
@@ -105,10 +112,15 @@ export function resolveBandTickAngle(
   labelCount: number,
   spacing: number,
   fontSize: number,
+  flatSpacing = bandwidth,
 ): number | undefined {
   if (explicitAngle !== undefined) return explicitAngle;
   if (labelCount < 2) return undefined;
-  if (maxLabelWidth <= bandwidth * BAND_FIT_FRACTION) return undefined;
+  if (
+    maxLabelWidth <= bandwidth * BAND_FIT_FRACTION ||
+    maxLabelWidth + FLAT_LABEL_GAP <= flatSpacing
+  )
+    return undefined;
   if (rotatedLabelsFit(spacing, AUTO_ROTATE_ANGLE, fontSize, maxLabelWidth)) {
     return AUTO_ROTATE_ANGLE;
   }

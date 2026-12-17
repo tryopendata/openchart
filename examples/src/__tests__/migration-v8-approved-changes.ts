@@ -351,57 +351,10 @@ export const APPROVED_PRE_RFC_LAYOUT: Record<
   },
   '../testing/fixtures-misc.stories.tsx.rotatedSpec @1280': {
     reason:
-      '93112314 frame reserves actual rotated categorical labels, keeping footer within the fixed figure.',
+      '93112314 frame keeps the footer within the fixed figure. v10 band fitting draws these labels flat, so the plot itself is back at v8 geometry.',
     changes: {
-      area: {
-        'rect.height': [229.2, 156.86],
-      },
       chrome: {
         bottomAnchorY: [414.74, 342.4],
-      },
-      axes: {
-        'x.end.y': [316.4, 244.06],
-        'x.start.y': [316.4, 244.06],
-        'y.end.y': [316.4, 244.06],
-        'y.gridlines': [8, 4],
-        'y.tick.0.position': [316.4, 244.06],
-        'y.tick.1.label': ['5', '10'],
-        'y.tick.1.position': [283.66, 199.24],
-        'y.tick.2.label': ['10', '20'],
-        'y.tick.2.position': [250.91, 154.42],
-        'y.tick.3.label': ['15', '30'],
-        'y.tick.3.position': [218.17, 109.61],
-        'y.tick.4.label': ['20', undefined],
-        'y.tick.4.position': [185.43, undefined],
-        'y.tick.5.label': ['25', undefined],
-        'y.tick.5.position': [152.69, undefined],
-        'y.tick.6.label': ['30', undefined],
-        'y.tick.6.position': [119.94, undefined],
-        'y.tick.7.label': ['35', undefined],
-        'y.tick.7.position': [87.2, undefined],
-        'y.titlePosition.y': [201.8, 165.63],
-      },
-      marks: {
-        '0.height': [212.17, 145.2],
-        '0.y': [104.23, 98.85],
-        '1.height': [85.79, 58.71],
-        '1.y': [230.61, 185.35],
-        '2.height': [83.82, 57.36],
-        '2.y': [232.58, 186.69],
-        '3.height': [68.76, 47.06],
-        '3.y': [247.64, 197],
-        '4.height': [58.28, 39.89],
-        '4.y': [258.12, 204.17],
-        '5.height': [55.01, 37.65],
-        '5.y': [261.39, 206.41],
-      },
-      labels: {
-        '0.label.y': [92.23, 86.85],
-        '1.label.y': [218.61, 173.35],
-        '2.label.y': [220.58, 174.69],
-        '3.label.y': [235.64, 185],
-        '4.label.y': [246.12, 192.17],
-        '5.label.y': [249.39, 194.41],
       },
     },
   },
@@ -9591,3 +9544,34 @@ export const APPROVED_9_14_1_LAYOUT: typeof APPROVED_MAP_KEY_PLACEMENT = {
     },
   },
 };
+
+// Only the source credit changed in these four layouts. Keep all mark coordinates pinned.
+export const APPROVED_V10_CREDITS: typeof APPROVED_MAP_KEY_PLACEMENT = {};
+for (const name of ['histogramSpec', 'densitySpec']) {
+  for (const [width, x, maxWidth, fontSize] of [
+    [390, 16, 285.9, 10],
+    [1280, 17, 1173.9, 11],
+  ] as const) {
+    APPROVED_V10_CREDITS[`../gallery/charts-scatter-distribution.stories.tsx.${name} @${width}`] = {
+      reason: 'A top-level source ignored by v8 now renders in chrome.',
+      changes: {
+        chrome: {
+          'source.maxWidth': [undefined, maxWidth],
+          'source.x': [undefined, x],
+          'source.y': [undefined, 8],
+        },
+      },
+      style: {
+        'chrome.source.style.fill': [undefined, '#71717a'],
+        'chrome.source.style.fontFamily': [
+          undefined,
+          '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        ],
+        'chrome.source.style.fontSize': [undefined, fontSize],
+        'chrome.source.style.fontWeight': [undefined, 400],
+        'chrome.source.style.lineHeight': [undefined, 1.4],
+        'chrome.source.text': [undefined, 'Illustrative data'],
+      },
+    };
+  }
+}

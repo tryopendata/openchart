@@ -17,8 +17,9 @@ import {
   type ChartStoryOptions,
   createChartStory,
 } from '@opendata-ai/openchart-vanilla/story';
-import type { Ref } from 'react';
+import type { JSX, Ref } from 'react';
 import { type CSSProperties, type ReactNode, useEffect, useImperativeHandle, useRef } from 'react';
+import { useMountAppearance } from './binding/appearance';
 
 export interface ChartStoryHandle {
   /** Jump the story to a step index (applies patches 0..n, animates the diff). */
@@ -99,7 +100,7 @@ export function ChartStory<TData extends DataRow = DataRow>({
   className,
   style,
   ref,
-}: ChartStoryProps<TData>) {
+}: ChartStoryProps<TData>): JSX.Element {
   const sectionRef = useRef<HTMLElement | null>(null);
   const chartMountRef = useRef<HTMLDivElement | null>(null);
   const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -111,16 +112,21 @@ export function ChartStory<TData extends DataRow = DataRow>({
     );
   }
 
+  // The story reads its options once, so the nearest provider's theme and dark mode are
+  // composed under the component's own at creation; the component's leaves win.
+  const appearance = useMountAppearance(mountOptions?.theme, mountOptions?.darkMode);
+
   // Mount once; the vanilla driver owns updates so React never re-mounts on
   // spec/step churn (matching the <Chart /> imperative-update pattern).
-  const optionsRef = useRef<{
-    spec: typeof spec;
-    steps: typeof steps;
-    triggerPosition?: number;
-    cameraMode?: 'step' | 'scrub';
-    mountOptions?: MountOptions;
-  }>({ spec, steps, triggerPosition, cameraMode, mountOptions });
-  optionsRef.current = { spec, steps, triggerPosition, cameraMode, mountOptions };
+  const options = {
+    spec,
+    steps,
+    triggerPosition,
+    cameraMode,
+    mountOptions: { ...mountOptions, ...appearance },
+  };
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   useEffect(() => {
     const mount = chartMountRef.current;

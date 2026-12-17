@@ -1,9 +1,4 @@
-import {
-  CATEGORICAL_FILL_PALETTE,
-  CATEGORICAL_FILL_PALETTE_DARK,
-  CATEGORICAL_PALETTE,
-  CATEGORICAL_PALETTE_DARK,
-} from '@opendata-ai/openchart-core';
+import { CATEGORICAL_FILL_PALETTE, CATEGORICAL_PALETTE } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileGeoMap } from '../compile';
 import { migrateSpecV8 } from '../migration/v8';
@@ -22,14 +17,15 @@ describe('serialized migration palettes', () => {
     for (const darkMode of [undefined, false, true]) {
       const layout = compileChart(migrated, { width: 400, height: 300, darkMode });
       expect(layout.theme.colors.categorical).toEqual(
-        darkMode ? CATEGORICAL_PALETTE_DARK : oldStroke,
+        darkMode ? ['#22d3ee', '#f9be78', '#6591e1', '#d771a4', '#6ebf8c', '#bca1ed'] : oldStroke,
       );
       expect(layout.theme.colors.categoricalFill).toEqual(
-        darkMode ? CATEGORICAL_FILL_PALETTE_DARK : oldFill,
+        darkMode ? ['#72cedc', '#f3c898', '#7698d6', '#d281a8', '#82ba95', '#c2afe7'] : oldFill,
       );
     }
     expect(migrateSpecV8(migrated)).toEqual({ spec: migrated, repairs: [] });
     const v9 = migrateSpecV8(spec, { styling: 'v9' }).spec;
+    expect(v9).not.toHaveProperty('theme');
     const light = compileChart(v9, { width: 400, height: 300 }).theme.colors;
     expect(light.categorical).toEqual(CATEGORICAL_PALETTE);
     expect(light.categoricalFill).toEqual(CATEGORICAL_FILL_PALETTE);
@@ -84,7 +80,6 @@ const map = {
     projection: 'identity',
   },
   encoding: { key: { field: 'id', type: 'nominal' }, color: { field: 'group', type: 'nominal' } },
-  join: { on: 'id', featureKey: 'id' },
   points: {
     data: [
       { lon: 2, lat: 2, group: 'First' },
@@ -94,6 +89,13 @@ const map = {
     latitude: { field: 'lat', type: 'quantitative' },
   },
 };
+
+it('rejects the legacy top-level join instead of silently ignoring it', () => {
+  const invalid = { ...map, join: { on: 'id', featureKey: 'id' } };
+  expect(() => compileGeoMap(migrateSpecV8(invalid).spec, { width: 600, height: 400 })).toThrow(
+    '/join',
+  );
+});
 
 it.each([
   false,

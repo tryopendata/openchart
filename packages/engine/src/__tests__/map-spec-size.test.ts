@@ -201,23 +201,17 @@ describe('GeoMapSpec width, height, and chromeLayout', () => {
       chrome: { title: 'Chart' },
       height: 600,
     };
-    const chartSidewaysValidation = validateSpec({ ...chartSpec, chromeLayout: 'sideways' });
-    const mapSidewaysValidation = validateSpec(
-      baseGeoMapSpec({ height: 900, chromeLayout: 'sideways' }),
-    );
-    expect(mapSidewaysValidation.valid).toBe(chartSidewaysValidation.valid);
-
-    const chartOmitted = compileChart(chartSpec, OPTS);
-    const chartSideways = compileChart({ ...chartSpec, chromeLayout: 'sideways' } as never, OPTS);
-    expect(chartSideways.dimensions.height).toBe(chartOmitted.dimensions.height);
-
-    const mapOmitted = compileGeoMap(baseGeoMapSpec({ height: 900 }), OPTS);
-    const mapSideways = compileGeoMap(
-      baseGeoMapSpec({ height: 900, chromeLayout: 'sideways' }),
-      OPTS,
-    );
-    expect(mapSideways.height).toBe(900);
-    expect(mapSideways.height).toBe(mapOmitted.height);
+    const chart = { ...chartSpec, chromeLayout: 'sideways' };
+    const map = baseGeoMapSpec({ height: 900, chromeLayout: 'sideways' });
+    for (const spec of [chart, map]) {
+      expect(validateSpec(spec).errors).toMatchObject([
+        { path: '/chromeLayout', code: 'INVALID_VALUE' },
+      ]);
+    }
+    expect(() => compileChart(chart, OPTS)).toThrow('/chromeLayout');
+    expect(() => compileGeoMap(map, OPTS)).toThrow('/chromeLayout');
+    expect(compileChart(chartSpec, OPTS).dimensions.height).toBe(600);
+    expect(compileGeoMap(baseGeoMapSpec({ height: 900 }), OPTS).height).toBe(900);
   });
 });
 
@@ -289,24 +283,20 @@ describe('TileMapSpec width, height, and chromeLayout', () => {
     expect(Math.abs(topGap - bottomGap)).toBeLessThanOrEqual(1);
   });
 
-  it('Test 4c: tile map supports chromeLayout default, subtract, grow, and sideways, plus width/height overrides', () => {
+  it('Test 4c: tile map supports chromeLayout default, subtract and grow, rejects sideways, plus width/height overrides', () => {
     const omitted = compileTileMap(baseTileMapSpec({ height: 900 }), OPTS);
     const subtract = compileTileMap(
       baseTileMapSpec({ height: 900, chromeLayout: 'subtract' }),
       OPTS,
     );
     const grow = compileTileMap(baseTileMapSpec({ height: 900, chromeLayout: 'grow' }), OPTS);
-    const sideways = compileTileMap(
-      baseTileMapSpec({ height: 900, chromeLayout: 'sideways' }),
-      OPTS,
-    );
-
+    const sideways = baseTileMapSpec({ height: 900, chromeLayout: 'sideways' });
     expect(omitted.height).toBe(900);
     expect(subtract.height).toBe(900);
-    expect(sideways.height).toBe(omitted.height);
-    expect(validateSpec(baseTileMapSpec({ height: 900, chromeLayout: 'sideways' })).valid).toBe(
-      true,
-    );
+    expect(() => compileTileMap(sideways, OPTS)).toThrow('/chromeLayout');
+    expect(validateSpec(sideways).errors).toMatchObject([
+      { path: '/chromeLayout', code: 'INVALID_VALUE' },
+    ]);
 
     const titleMeasuredHeight = measureText(
       grow.chrome.title!.text,

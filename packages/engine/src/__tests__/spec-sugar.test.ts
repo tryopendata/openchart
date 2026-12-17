@@ -295,7 +295,9 @@ describe('axis: null and scale.scheme', () => {
         },
         OPTIONS,
       ),
-    ).toThrow(/not a supported scheme name/);
+    ).toThrow(
+      /^Invalid spec:\n\/encoding\/color\/scale\/scheme: .*"viridis" is not a supported scheme name$/,
+    );
   });
 });
 
@@ -424,7 +426,9 @@ describe('count aggregate without a field', () => {
       },
       OPTIONS,
     );
-    expect(layout.marks.filter((m) => m.type === 'rect')).toHaveLength(2);
+    const rects = layout.marks.filter((m) => m.type === 'rect');
+    expect(rects.map((m) => `${m.data.cat}=${m.data.__count}`)).toEqual(['A=2', 'B=1']);
+    expect(rects[0].height).toBeCloseTo(2 * rects[1].height, 6);
   });
 });
 
@@ -688,14 +692,15 @@ describe('removed fields and retained warnings', () => {
   });
 
   it("does not warn for the canonical 'refline' annotation type", () => {
-    compileChart(
+    const layout = compileChart(
       {
         ...base,
         annotations: [{ type: 'refline', y: 1, label: 'target' }],
       },
       OPTIONS,
     );
-    expect(warned().filter((m) => m.includes("annotation type 'rule'"))).toHaveLength(0);
+    expect(layout.annotations.map((a) => [a.type, a.label?.text])).toEqual([['refline', 'target']]);
+    expect(warned().filter((m) => /\brule\b|refline|annotation type/i.test(m))).toEqual([]);
   });
 });
 

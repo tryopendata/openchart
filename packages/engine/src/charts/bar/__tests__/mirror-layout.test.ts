@@ -180,6 +180,7 @@ describe('mirrored bar inputs', () => {
     const femaleFirst = [...data].sort((a, b) => a.sex.localeCompare(b.sex));
     const layout = compile({ ...pyramid(true), data: femaleFirst }, 640);
     const middle = layout.area.x + layout.area.width / 2;
+    expect(rects(layout)).toHaveLength(data.length);
     for (const mark of rects(layout)) {
       const onLeft = mark.x + mark.width <= middle;
       expect([mark.data.sex, onLeft]).toEqual([mark.data.sex, mark.data.sex === 'Male']);

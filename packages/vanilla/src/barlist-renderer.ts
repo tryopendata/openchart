@@ -1,5 +1,5 @@
 import { isGraphicNavigable, wrapGraphic } from './a11y/graphic-root';
-import { createRenderContext, type RenderContext } from './render-context';
+import { createRenderContext, type EntranceMotion, type RenderContext } from './render-context';
 import { createSVGElement } from './renderers/svg-dom';
 /**
  * BarList SVG renderer: converts a BarListLayout into SVG DOM elements.
@@ -209,10 +209,25 @@ export function renderBarListSVG(
   layout: BarListLayout,
   opts?: { animate?: boolean; context?: RenderContext },
 ): SVGSVGElement {
+  return drawBarListSVG(layout, {
+    context: opts?.context,
+    motion: opts?.animate ? { stampAnimationVars } : undefined,
+  });
+}
+
+/**
+ * Draw a bar list, playing the entrance only when the caller supplies `motion`.
+ * Static renders call this directly, so they never reach the entrance timing.
+ */
+export function drawBarListSVG(
+  layout: BarListLayout,
+  opts?: { motion?: Pick<EntranceMotion, 'stampAnimationVars'>; context?: RenderContext },
+): SVGSVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
   const { width, height, a11y, animation } = layout;
-  const animate = ctx.interactive && opts?.animate && !!animation?.enter;
+  const motion = ctx.interactive ? opts?.motion : undefined;
+  const animate = !!motion && !!animation?.enter;
   const navigable = isGraphicNavigable(ctx, a11y.hidden) && layout.rows.length > 0;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
@@ -225,8 +240,8 @@ export function renderBarListSVG(
   svg.setAttribute('class', classes);
   if (ctx.interactive) stampThemeProperties(svg, layout.theme);
 
-  if (animate && animation?.enter) {
-    stampAnimationVars(svg, {
+  if (motion && animation?.enter) {
+    motion.stampAnimationVars(svg, {
       duration: animation.enter.duration,
       spring: animation.enter.spring,
       stagger: clampStaggerDelay(animation.enter.staggerDelay, layout.rows.length),

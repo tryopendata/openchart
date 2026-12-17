@@ -1,3 +1,4 @@
+/** Projects map layers and their shared keys into the chart frame. */
 import type {
   CategoricalLegendLayout,
   CompileOptions,
@@ -27,32 +28,37 @@ import type {
   TooltipField,
 } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
   buildD3Formatter,
   computeChrome,
+  contrastRatio,
   estimateTextWidth,
   formatNumber,
   formatRawNumber,
   getBreakpoint,
   getHeightClass,
+} from '@opendata-ai/openchart-core';
+import {
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
-  pickLabelColor,
-} from '@opendata-ai/openchart-core';
+  hasExplicitColor,
+} from '@opendata-ai/openchart-core/internal';
 import { type GeoPermissibleObjects, geoArea, geoPath } from 'd3-geo';
 import { mesh as topoMesh } from 'topojson-client';
 import type { GeometryCollection } from 'topojson-specification';
 import { resolveKnockoutColor } from '../charts/utils';
-import { resolveCompileTheme } from '../compile/chart';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { applySpecSize } from '../compile/prepare';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { resolveAnimation } from '../compiler/animation';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { checkMap } from '../compiler/authored';
+import { assertAuthoredKind, assertKindType, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeGeoMapSpec } from '../compiler/normalize';
 import { validateGeoMapSpec } from '../compiler/validation/geo-map';
 import { localeWarnings } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
+import { labelInk } from '../design/label-ink';
 import { resolveChromeLayout } from '../layout/shared';
 import { type ClassScale, CONTINUOUS_BAR_HEIGHT, CONTINUOUS_LABEL_GAP } from '../legend/continuous';
 import { computeLineSizeLegendContent } from '../legend/line-size';
@@ -404,6 +410,7 @@ function windingRepairWarning(rewound: Array<string | number>): CompileWarning {
 }
 
 export const GEO_MAP_KIND = {
+  check: checkMap,
   type: 'map',
   validate: validateGeoMapSpec,
   normalize: normalizeGeoMapSpec,
@@ -432,17 +439,25 @@ type GeoMapFrameScope = GeoMapPlaybackScope & {
 
 /**
  * Compile one geo map frame. `scope` is how a playback run freezes the scales over every
- * period and reads them back; without it this is the plain static compile.
+ * period and reads them back; without it this is the plain static compile of authored
+ * input. A frame compiled with `scope` must derive from a spec its run checked.
  *
  * @throws The validation error for an invalid spec, and `GeoViewGeometryError` when the
  * authored views have no positive frame.
  */
 export function compileGeoMapFrame(
-  spec: unknown,
+  authored: unknown,
   optionsInput: CompileOptions,
   scope?: GeoMapFrameScope,
 ): GeoMapLayout {
-  const options = applySpecSize(spec, optionsInput);
+  // Authored input is checked and its paint resolved once here, not on the second fit a width
+  // key can need; a playback frame derives from a run that did both.
+  if (!scope) assertAuthoredKind(authored, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
+  const painted = scope
+    ? { spec: authored, options: optionsInput }
+    : resolveHeadlessPaint(authored, optionsInput);
+  const { spec } = painted;
+  const options = applySpecSize(spec, painted.options);
   const events: Array<() => void> = [];
   // A width key can require a second fit once mark bounds are known. Publish
   // diagnostics only for the frame the caller receives.
@@ -552,11 +567,14 @@ function compileGeoMapImpl(
   retrySizeKey?: () => GeoMapLayout,
   useSizeGutter = false,
 ): GeoMapLayout {
-  // 1. Sugar expansion + validate + normalize
+  // 1. Sugar expansion + validate + normalize. compileGeoMapFrame checked the authored
+  // structure, or the playback run did for the spec this frame derives from.
   assertKindType(spec, GEO_MAP_KIND.type, GEO_MAP_WRONG_TYPE);
   const sugarWarnings: string[] = [];
-  const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
-  const { spec: mapSpec, warnings } = compileKind(expandedSpec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
+  const { spec: mapSpec, warnings } = normalizeCheckedKind(
+    expandTypedSpecSugar(spec, sugarWarnings),
+    GEO_MAP_KIND,
+  );
   const lines = mapSpec.lines;
   const colorEncoding = lines && mapSpec.data.length === 0 ? undefined : mapSpec.encoding.color;
   if (!useSizeGutter)
@@ -594,15 +612,12 @@ function compileGeoMapImpl(
     rawWatermark !== undefined ? mapSpec.watermark : (options.watermark ?? defaultWatermark);
 
   // 3. Resolve theme
-  const lightTheme: ResolvedTheme = resolveCompileTheme(
-    mapSpec.theme,
-    { ...options, darkMode: false },
-    mapSpec.locale,
-  );
-  let theme: ResolvedTheme = lightTheme;
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(mapSpec.theme, options, mapSpec.locale);
+  // Categorical fills keep the vivid light palette on a dark canvas.
+  const lightPalette = options.darkMode
+    ? resolveCompileTheme(mapSpec.theme, { ...options, darkMode: false }, mapSpec.locale).colors
+        .categorical
+    : theme.colors.categorical;
   const isDarkMode = options.darkMode;
 
   // Chrome and legends share the same responsive gutter.
@@ -1141,15 +1156,13 @@ function compileGeoMapImpl(
         legendPointColorChannel,
         pointColorScale,
         theme,
-        pointLegendOverlay && useSizeGutter ? overlayWidth : fullArea.width,
+        pointLegendOverlay ? overlayWidth : fullArea.width,
       )
     : null;
 
   const planOverlayCaption = (
     channel: EncodingChannel | undefined,
-    width = pointLegendOverlay && useSizeGutter
-      ? Math.max(1, Math.min(overlayWidth, keyTextWidth))
-      : keyTextWidth,
+    width = pointLegendOverlay ? Math.max(1, Math.min(overlayWidth, keyTextWidth)) : keyTextWidth,
   ) =>
     measureOverlayKeyCaption(channel, channel && mapFields?.[channel.field], {
       width,
@@ -1185,7 +1198,7 @@ function compileGeoMapImpl(
   const pointPalette =
     Array.isArray(authoredColors) && authoredColors.every((color) => typeof color === 'string')
       ? authoredColors
-      : lightTheme.colors.categorical;
+      : lightPalette;
   const paletteFill = new Map(
     pointColorCategories.map((label, index) => [label, pointPalette[index % pointPalette.length]]),
   );
@@ -1713,7 +1726,13 @@ function compileGeoMapImpl(
   const noDataPattern: ResolvedFillPattern = {
     type: 'diagonal',
     base: neutralFill,
-    line: theme.colors.mapNoDataHatch ?? theme.colors.neutral[300],
+    line:
+      theme.colors.mapNoDataHatch ??
+      // The hatch is translucent. Use the stronger of the two endpoint inks.
+      (contrastRatio(theme.colors.text, neutralFill) >=
+      contrastRatio(theme.colors.neutral.surface, neutralFill)
+        ? theme.colors.text
+        : theme.colors.neutral.surface),
   };
 
   let featureMarks: GeoMapFeatureMark[];
@@ -1843,7 +1862,7 @@ function compileGeoMapImpl(
                   y: bar.y + (bar.height + labelStyle.fontSize * 0.7) / 2,
                   style: {
                     ...labelStyle,
-                    fill: pickLabelColor(continuousContent.bins[neutralContext.index].color),
+                    fill: labelInk(continuousContent.bins[neutralContext.index].color, 1, theme),
                   },
                   role: 'midpoint' as const,
                   anchor: 'middle' as const,
@@ -1902,7 +1921,7 @@ function compileGeoMapImpl(
       neutralFill,
       noDataPattern,
       theme,
-      palette: lightTheme.colors.categorical,
+      palette: lightPalette,
       fullArea,
       mapAreaHeight,
       legendReserveGap,
@@ -1988,9 +2007,15 @@ function compileGeoMapImpl(
   // divisions inside one shape; the outline is heavier and darker so the country
   // (or state set) reads as a single silhouette against the page.
   const interiorStroke =
-    theme.colors.mapInteriorBorder ?? (isDarkMode ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.25)');
+    !isBasemapOnly && !hasExplicitColor(theme, 'mapInteriorBorder')
+      ? theme.colors.neutral.secondary
+      : (theme.colors.mapInteriorBorder ??
+        (isDarkMode ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.25)'));
   const outlineStroke =
-    theme.colors.mapOutlineBorder ?? (isDarkMode ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.55)');
+    !isBasemapOnly && !hasExplicitColor(theme, 'mapOutlineBorder')
+      ? theme.colors.neutral.secondary
+      : (theme.colors.mapOutlineBorder ??
+        (isDarkMode ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.55)'));
   const borders: GeoMapBorders = {
     interiorPath,
     outlinePath,
@@ -2708,7 +2733,7 @@ function compileGeoMapImpl(
               neutralFill,
               noDataPattern,
               theme,
-              palette: lightTheme.colors.categorical,
+              palette: lightPalette,
               fullArea,
               mapAreaHeight,
               legendReserveGap,

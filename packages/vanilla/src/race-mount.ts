@@ -1,8 +1,6 @@
 import type {
   CompileOptions,
-  CompileWarning,
   DarkMode,
-  MeasureTextFn,
   RaceFrame,
   RaceGeometry,
   RaceLayout,
@@ -10,7 +8,6 @@ import type {
   RaceSpec,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import { matchLocale } from '@opendata-ai/openchart-core';
 import {
   layoutRace,
   prepareRace,
@@ -19,12 +16,8 @@ import {
   raceGeometryAt,
 } from '@opendata-ai/openchart-engine';
 import type { GIFExportOptions } from './export-gif';
-import {
-  createFontWatch,
-  createMeasureText,
-  layoutFontFamilies,
-  resolveFontFamily,
-} from './measure-text';
+import { type BufferedSinks, createMountAppearance } from './map-appearance';
+import { createFontWatch, layoutFontFamilies } from './measure-text';
 import type { PlaybackClockState } from './playback/clock';
 import { createPlaybackSession, type PlaybackSessionTiming } from './playback/session';
 import { createRaceA11y } from './race/a11y-dom';
@@ -33,8 +26,14 @@ import { exportRaceGIF } from './race/export';
 import { RACE_RENDERERS } from './race/renderers';
 import { createRaceShell, type RaceMarkHost } from './race/shell';
 import { measureRaceSize, RACE_CONTROLS_HEIGHT } from './race/size';
-import { resolveDarkMode } from './resolve-dark-mode';
+import { assertStaticPaintResolved } from './static-paint';
 import { pageIdScope } from './svg-ids';
+import {
+  type Appearance,
+  type AppearanceUpdate,
+  appearanceOptions,
+  sameAppearance,
+} from './theme/appearance';
 
 export interface RaceMountOptions {
   /** Mount-level theme overrides. */
@@ -50,8 +49,13 @@ export interface RaceMountOptions {
    * if the spec uses visibility autoplay.
    */
   initialState?: PlaybackClockState;
-  /** Receives warnings from preparing the initial or updated spec. */
+  /**
+   * Receives warnings once an initial render, update, restyle or resize is accepted, including
+   * unusable publisher CSS when `onDiagnostic` is absent. A rejected update reports nothing.
+   */
   onWarn?: CompileOptions['onWarn'];
+  /** Receives structured theme diagnostics, including unusable publisher CSS, in place of `onWarn`. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
 }
 
 export interface RaceInstance {
@@ -71,11 +75,19 @@ export interface RaceInstance {
   setSpeed(speed: number): void;
   /**
    * Apply a spec change, including its theme, and retain playback at the clamped playhead.
-   * @throws If the spec is invalid. The mounted race and its playback state stay intact.
+   * A present `options.appearance` replaces both mount-level theme and color scheme in the
+   * same change; `{}` clears them.
+   * @throws If the spec is invalid. The mounted race, its appearance and playback state stay intact.
    */
-  update(spec: RaceSpec): void;
+  update(spec: RaceSpec, options?: AppearanceUpdate): void;
   /** Replace mount-level theme overrides and redraw without interrupting playback. */
   setTheme(options: Pick<RaceMountOptions, 'theme' | 'darkMode'>): void;
+  /**
+   * Re-read publisher CSS on the host and redraw when it changed, keeping playback, explicit
+   * options and the entities' colors. For changes the race can't observe: stylesheet loads,
+   * CSSOM edits and selectors on anything but the host's and its ancestors' attributes.
+   */
+  refreshTheme(): void;
   /** Measure and redraw the race at the current playhead. */
   resize(): void;
   /** Export the full bar or line race as a GIF. Rejects for table marks and on destruction. */
@@ -182,36 +194,51 @@ function playbackTimingChanged(a: RaceModel, b: RaceModel): boolean {
 
 /**
  * Mount a race in a host element. Use setTheme() to replace the mount-level theme or color scheme.
- * After destruction, valid playback calls, update(), setTheme(), and resize() have no effect.
+ * Publisher CSS on the host (`--oc-*` roles) is read on mount and on every explicit change, and
+ * observed afterward; refreshTheme() re-reads it for changes the race can't observe.
+ * After destruction, valid playback calls, update(), setTheme(), refreshTheme() and resize() have no effect.
  * @throws If the spec is invalid or the selected mark is unavailable.
  */
 export function createRace(
   container: HTMLElement,
   spec: RaceSpec,
-  { theme, darkMode, autoResize = true, watermark, onWarn, initialState }: RaceMountOptions = {},
+  {
+    theme,
+    darkMode,
+    autoResize = true,
+    watermark,
+    onWarn,
+    onDiagnostic,
+    initialState,
+  }: RaceMountOptions = {},
 ): RaceInstance {
-  const warn = onWarn && ((warning: CompileWarning) => onWarn(warning.message));
-  let currentSpec = spec;
-  let model = prepareRace(spec, { onWarn: warn, theme });
+  const look = createMountAppearance(
+    container,
+    spec,
+    { theme, darkMode },
+    { onWarn, onDiagnostic },
+  );
   const idScope = pageIdScope.next('race');
   const exportLifetime = new AbortController();
   let destroyed = false;
   let resizeFrame: number | undefined;
   let view: ReturnType<typeof mountView> | undefined;
   let a11y: ReturnType<typeof createRaceA11y> | undefined;
-  let appearance = { theme, darkMode };
-  let font = resolveFont(model);
 
-  function resolveFont(
-    candidate: RaceModel,
-    previous?: { family: string; measureText: MeasureTextFn },
-    { theme } = appearance,
-  ) {
-    const family =
-      theme?.fonts?.family ?? candidate.spec.theme.fonts?.family ?? resolveFontFamily(container);
-    return previous?.family === family
-      ? previous
-      : { family, measureText: createMeasureText(family) };
+  /** Preparation and layout read one candidate, so frames and layout share its palette. */
+  function prepare(
+    next: Appearance<RaceSpec>,
+    sinks: BufferedSinks,
+    previousModel?: RaceModel,
+  ): RaceModel {
+    const { theme, hostTheme, darkMode } = next.compile;
+    return prepareRace(next.spec, {
+      theme,
+      hostTheme,
+      darkMode,
+      previousModel,
+      onWarn: sinks.onPrepareWarn,
+    });
   }
 
   function dimensions(candidate: RaceModel) {
@@ -225,21 +252,26 @@ export function createRace(
 
   function compileLayout(
     candidate: RaceModel,
-    text = font,
+    next: Appearance<RaceSpec>,
+    sinks: BufferedSinks,
     size = dimensions(candidate),
-    { theme, darkMode: colorScheme } = appearance,
-  ) {
-    const darkMode = resolveDarkMode(colorScheme);
+  ): RaceLayout {
     const layout = layoutRace(candidate, {
       ...size,
-      theme: { ...theme, fonts: { ...theme?.fonts, family: text.family } },
+      ...next.compile,
       watermark,
-      darkMode,
-      measureText: text.measureText,
+      onWarn: sinks.onWarn,
+      onDiagnostic: sinks.onDiagnostic,
     });
     rendererFor(layout.mark);
-    return { layout, darkMode };
+    return layout;
   }
+
+  let model!: RaceModel;
+  const initialLayout = look.attempt((sinks) => {
+    model = prepare(look.committed, sinks);
+    return compileLayout(model, look.committed, sinks);
+  });
 
   function periodAt(index: number): RaceFrame['period'] {
     return { index, value: model.matrix.periods[index].value, label: model.periodLabels[index] };
@@ -249,7 +281,6 @@ export function createRace(
     if (!model.spec.a11y?.hidden) a11y?.announce(raceFrameAt(model, t));
   }
 
-  const initialLayout = compileLayout(model);
   // Playback starts only after the first render, so a render that throws leaves no clock running.
   const session = createPlaybackSession({
     container,
@@ -282,14 +313,10 @@ export function createRace(
     },
   );
 
-  function render(
-    { layout, darkMode }: ReturnType<typeof compileLayout>,
-    focus = focusedControl(),
-    anchor?: ChildNode | null,
-  ) {
+  function render(layout: RaceLayout, focus = focusedControl(), anchor?: ChildNode | null) {
     const previousView = view;
     const fragment = container.ownerDocument.createDocumentFragment();
-    view = mountView(fragment, model, layout, darkMode, idScope);
+    view = mountView(fragment, model, layout, look.committed.darkMode, idScope);
     if (!a11y?.attach(view.shell, model)) {
       a11y?.destroy();
       a11y = createRaceA11y(view.shell, model);
@@ -303,30 +330,18 @@ export function createRace(
     if (focus) {
       session.controlsElement?.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     }
-    watchFonts(layoutFontFamilies(font.family, layout.chrome));
+    watchFonts(layoutFontFamilies(look.committed.family, layout.chrome));
+  }
+
+  /** Redraw the committed race at `size`, keeping its model and appearance. */
+  function relayout(size?: { width: number; height: number }) {
+    const layout = look.attempt((sinks) => compileLayout(model, look.committed, sinks, size));
+    render(layout);
+    look.report(layout);
   }
 
   function resize() {
-    if (!destroyed) render(compileLayout(model));
-  }
-
-  function setTheme({ theme, darkMode }: Pick<RaceMountOptions, 'theme' | 'darkMode'>) {
-    if (destroyed) return;
-    const nextAppearance = { theme, darkMode };
-    const effectiveLocale =
-      model.spec.locale ?? theme?.locale ?? model.spec.theme.locale ?? 'en-US';
-    const nextLocale = matchLocale(effectiveLocale) ?? 'en-US';
-    const nextModel =
-      nextLocale !== model.locale || theme?.locale !== appearance.theme?.locale
-        ? prepareRace(currentSpec, { onWarn: warn, previousModel: model, theme })
-        : model;
-    const nextFont = resolveFont(nextModel, font, nextAppearance);
-    const nextLayout = compileLayout(nextModel, nextFont, dimensions(nextModel), nextAppearance);
-    if (nextModel !== model) session.retime(sessionTiming(nextModel), nextModel.periodLabels);
-    model = nextModel;
-    appearance = nextAppearance;
-    font = nextFont;
-    render(nextLayout);
+    if (!destroyed) relayout();
   }
 
   /** Remove the view before new timing rebuilds the clock, and return where it stood. */
@@ -338,31 +353,56 @@ export function createRace(
     return anchor;
   }
 
-  function update(nextSpec: RaceSpec) {
-    if (destroyed) return;
-    const next = prepareRace(nextSpec, {
-      onWarn: warn,
-      previousModel: model,
-      theme: appearance.theme,
+  /**
+   * Prepare, lay out and commit one candidate: a spec change, an appearance change or both.
+   * The model keeps its entities' color slots and the playhead stays put; a rejected
+   * candidate leaves the model, appearance, view and clock as they were.
+   */
+  function apply(next: Appearance<RaceSpec>, authoredUpdate = false) {
+    const { nextModel, layout } = look.attempt((sinks) => {
+      const nextModel = prepare(next, sinks, model);
+      return { nextModel, layout: compileLayout(nextModel, next, sinks) };
     });
-    if (destroyed) return;
-    const nextFont = resolveFont(next, font);
-    const nextLayout = compileLayout(next, nextFont);
     const focus = focusedControl();
-    const anchor = playbackTimingChanged(model, next) ? detachViewForRetime() : undefined;
-    model = next;
-    currentSpec = nextSpec;
-    font = nextFont;
+    const anchor = playbackTimingChanged(model, nextModel) ? detachViewForRetime() : undefined;
+    model = nextModel;
+    look.commit(next);
     session.retime(sessionTiming(model), model.periodLabels);
-    render(nextLayout, focus, anchor);
+    render(layout, focus, anchor);
     session.syncPeriod();
+    look.report(layout, authoredUpdate);
+  }
+
+  function update(nextSpec: RaceSpec, options?: AppearanceUpdate) {
+    if (destroyed) return;
+    const next = look.prepare(
+      nextSpec,
+      appearanceOptions(options?.appearance, look.committed.options),
+    );
+    apply(next, true);
+    look.rebind();
+  }
+
+  function setTheme(options: Pick<RaceMountOptions, 'theme' | 'darkMode'>) {
+    if (destroyed) return;
+    apply(look.prepare(look.committed.source, appearanceOptions(options, look.committed.options)));
+    look.rebind();
+  }
+
+  function refreshTheme() {
+    if (destroyed) return;
+    const next = look.prepare(look.committed.source);
+    if (!sameAppearance(next, look.committed)) apply(next);
+    look.rebind();
   }
 
   render(initialLayout);
   session.start();
+  look.report(initialLayout);
+  if (!destroyed) look.watch((next) => apply(next));
 
   let observer: ResizeObserver | undefined;
-  if (autoResize && typeof ResizeObserver === 'function') {
+  if (autoResize && typeof ResizeObserver === 'function' && !destroyed) {
     observer = new ResizeObserver(() => {
       if (destroyed || resizeFrame !== undefined) return;
       resizeFrame = requestAnimationFrame(() => {
@@ -370,7 +410,7 @@ export function createRace(
         if (destroyed) return;
         const size = dimensions(model);
         if (view?.layout.width !== size.width || view.layout.height !== size.height) {
-          render(compileLayout(model, font, size));
+          relayout(size);
         }
       });
     });
@@ -384,12 +424,14 @@ export function createRace(
     setSpeed: session.setSpeed,
     update,
     setTheme,
+    refreshTheme,
     resize,
     async export(format, options) {
       if (destroyed) throw new Error('This race was destroyed. Create a new race to export.');
       if (format !== 'gif')
         throw new Error(`Race export supports "gif" only, received "${format}".`);
       if (!view) throw new Error('Race is not rendered');
+      assertStaticPaintResolved(look.committed.unresolved);
       const { layout, shell, mountExportRenderer } = view;
       return exportRaceGIF(
         { layout, shell, mountExportRenderer, signal: exportLifetime.signal },
@@ -406,6 +448,7 @@ export function createRace(
       if (destroyed) return;
       destroyed = true;
       exportLifetime.abort(new Error('Race was destroyed during GIF export'));
+      look.dispose();
       observer?.disconnect();
       if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
       session.destroy();

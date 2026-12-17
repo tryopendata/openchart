@@ -1,5 +1,6 @@
 /**
- * Vue Graph wrapper: entrance suppression on recreation + full imperative API.
+ * Vue Graph wrapper: entrance handling across restyles and recreation, plus the full
+ * imperative API.
  *
  * Renders the real vanilla graph. Whether the entrance played is read off the
  * public camera: a played entrance opens pulled back from the fit and flies in,
@@ -22,6 +23,7 @@ import { setObserverFactory } from '../../../vanilla/src/visibility';
 import { Graph } from '../Graph';
 
 interface Handle {
+  update(spec: GraphSpec): void;
   search: (q: string) => void;
   clearSearch: () => void;
   zoomToFit: (o?: unknown) => void;
@@ -83,21 +85,31 @@ describe('Graph suppressEntrance', () => {
     expect(await playsEntrance(clock, () => handle().getCamera().k)).toBe(true);
   });
 
-  it('a theme change recreates the graph without replaying the entrance', async () => {
+  it('a theme change restyles the same graph without replaying the entrance', async () => {
     wrapper = mount(Graph, { props: { spec, darkMode: 'off' }, attachTo: document.body });
     expect(await playsEntrance(clock, () => handle().getCamera().k)).toBe(true);
     const first = wrapper.element.querySelector('.oc-graph-wrapper');
 
     await wrapper.setProps({ darkMode: 'force' });
     await flushPromises();
-    // Recreated: a new wrapper, now dark.
     const second = wrapper.element.querySelector('.oc-graph-wrapper');
-    expect(second).not.toBe(first);
+    expect(second).toBe(first);
     expect(second?.classList.contains('oc-dark')).toBe(true);
     expect(await playsEntrance(clock, () => handle().getCamera().k, 2000)).toBe(false);
   });
 
-  it('a theme change while the entrance still waits to be seen replays it on the new graph', async () => {
+  it('a structural recreation after the entrance played does not replay it', async () => {
+    wrapper = mount(Graph, { props: { spec }, attachTo: document.body });
+    expect(await playsEntrance(clock, () => handle().getCamera().k)).toBe(true);
+    const first = wrapper.element.querySelector('.oc-graph-wrapper');
+
+    await wrapper.setProps({ tooltip: false });
+    await flushPromises();
+    expect(wrapper.element.querySelector('.oc-graph-wrapper')).not.toBe(first);
+    expect(await playsEntrance(clock, () => handle().getCamera().k, 2000)).toBe(false);
+  });
+
+  it('a theme change while the entrance still waits to be seen keeps it armed', async () => {
     // Default trigger ('visible'), held by a fake observer the test drives.
     const visibleSpec: GraphSpec = { ...spec, animation: undefined };
     const observer = createFakeObserver();
@@ -185,4 +197,25 @@ describe('Graph suppressEntrance', () => {
 
     expect(h.instance?.getCamera()).toEqual(h.getCamera());
   });
+});
+
+it('retains the graph supplied through update across recreation until the prop changes', async () => {
+  wrapper = mount(Graph, { props: { spec }, attachTo: document.body });
+  const api = handle();
+  const graph = (label: string): GraphSpec => ({
+    ...spec,
+    nodes: spec.nodes.map((node) => (node.id === 'a' ? { ...node, label } : node)),
+    encoding: { nodeLabel: { field: 'label' } },
+  });
+  const finds = (label: string) => {
+    api.search(label);
+    return api.getSearchMatches();
+  };
+  api.update(graph('Newspaper'));
+  expect(finds('Newspaper')).toEqual(['a']);
+  await wrapper.setProps({ spec: { ...spec }, legend: false });
+  expect(finds('Newspaper')).toEqual(['a']);
+  await wrapper.setProps({ spec: graph('Magazine') });
+  expect(finds('Magazine')).toEqual(['a']);
+  expect(finds('Newspaper')).toEqual([]);
 });

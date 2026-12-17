@@ -300,10 +300,15 @@ describe('the Japan pyramid, 1950 to 2100', () => {
     const weight = narrow.frame.theme.fonts.weights.bold;
     const labelLeft = label.x - estimateTextWidth('2100', label.fontSize, weight);
     const labelBottom = label.y + label.fontSize * 0.8;
+    // Bars level with the label in some year, so the clearance check below has rows to check.
+    let barsBesideLabel = 0;
     for (let period = 0; period < narrow.periods.length; period++) {
       for (const { mark } of narrow.marksAt(period)) {
         if (mark.type !== 'rect') continue;
-        if (mark.y < labelBottom) expect(mark.x + mark.width).toBeLessThanOrEqual(labelLeft);
+        if (mark.y < labelBottom) {
+          barsBesideLabel++;
+          expect(mark.x + mark.width).toBeLessThanOrEqual(labelLeft);
+        }
         const value = mark.label;
         if (!value?.visible || value.style.textAnchor === 'end') continue;
         const { fontSize, fontWeight, dominantBaseline } = value.style;
@@ -315,6 +320,7 @@ describe('the Japan pyramid, 1950 to 2100', () => {
         );
       }
     }
+    expect(barsBesideLabel).toBeGreaterThan(0);
   });
 
   it('stacks the oldest group on top and the youngest at the bottom', () => {
@@ -387,5 +393,303 @@ describe('grouped and stacked bars over time', () => {
     if (label?.type !== 'textMark') throw new Error('no period label');
     expect(label.textAnchor).toBe('end');
     expect(label.dominantBaseline).toBe('hanging');
+  });
+});
+
+describe('bars that stack by default over time', () => {
+  type Orient = 'horizontal' | 'vertical';
+  const COUNTRIES = [
+    ['US', 'Americas'],
+    ['Brazil', 'Americas'],
+    ['France', 'Europe'],
+    ['Japan', 'Asia'],
+  ];
+  const PERIODS = [2000, 2001, 2002, 2003, 2004, 2005];
+  /** Each country keeps one region, so no band holds two rows in any one period. */
+  const countryRows = COUNTRIES.flatMap(([country, region], c) =>
+    PERIODS.map((year, y) => ({ country, region, year, value: 50 + 10 * c + y })),
+  );
+
+  function countrySpec(orient: Orient, color: boolean, data: DataRow[] = countryRows): ChartSpec {
+    const band = { field: 'country', type: 'nominal' };
+    const value = { field: 'value', type: 'quantitative' };
+    return {
+      mark: 'bar',
+      data,
+      encoding: {
+        ...(orient === 'horizontal' ? { x: value, y: band } : { x: band, y: value }),
+        ...(color ? { color: { field: 'region', type: 'nominal' } } : {}),
+        time: { field: 'year', type: 'ordinal' },
+      },
+    } as ChartSpec;
+  }
+
+  const valueChannel = (orient: Orient) => (orient === 'horizontal' ? 'x' : 'y');
+  const domainOf = (playback: ChartPlayback, orient: Orient) =>
+    playback.frame.scales[valueChannel(orient)]?.scale.domain().map(Number) ?? [];
+  const lengthOf = (rect: RectMark, orient: Orient) =>
+    orient === 'horizontal' ? rect.width : rect.height;
+  const plotLength = ({ frame }: ChartPlayback, orient: Orient) =>
+    orient === 'horizontal' ? frame.chartArea.width : frame.chartArea.height;
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s bars colored by region keep the axis and lengths of uncolored bars', (orient) => {
+    const colored = compileChartPlayback(countrySpec(orient, true), compileOptions);
+    const plain = compileChartPlayback(countrySpec(orient, false), compileOptions);
+    // Japan's 85 in 2005 is the largest value; six periods summed would reach 525.
+    expect(domainOf(colored, orient)).toEqual([0, 90]);
+    expect(domainOf(plain, orient)).toEqual([0, 90]);
+    expect(colored.periods.map(({ value }) => value)).toEqual(PERIODS);
+    expect([...colored.keys].sort()).toEqual([
+      'Americas|Brazil',
+      'Americas|US',
+      'Asia|Japan',
+      'Europe|France',
+    ]);
+    expect(colored.frame.scales.color?.scale.domain()).toEqual(['Americas', 'Asia', 'Europe']);
+    const fills = rectsByKey(compileChart(countrySpec(orient, true), compileOptions).marks);
+    const scale = colored.frame.scales[valueChannel(orient)]?.scale as (value: number) => number;
+    for (const t of PERIODS.keys()) {
+      for (const [c, [country, region]] of COUNTRIES.entries()) {
+        const rect = rectAt(colored, `${region}|${country}`, t);
+        expect(rect.stackGroup).toBeUndefined();
+        expect(rect.fill).toBe(fills.get(`${region}|${country}`)?.fill);
+        expect(lengthOf(rect, orient)).toBeCloseTo(Math.abs(scale(50 + 10 * c + t) - scale(0)), 6);
+        // The legend takes height from colored columns, so compare shares of the plot.
+        expect(
+          lengthOf(rectAt(plain, `|${country}`, t), orient) / plotLength(plain, orient),
+        ).toBeCloseTo(lengthOf(rect, orient) / plotLength(colored, orient), 6);
+      }
+    }
+  });
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s bars whose color changes between periods are never stacked with themselves', (orient) => {
+    // The US moves from Americas to Europe in 2003; it still draws one bar per period.
+    const moving = countryRows.map((row) =>
+      row.country === 'US' && (row.year as number) >= 2003 ? { ...row, region: 'Europe' } : row,
+    );
+    const playback = compileChartPlayback(countrySpec(orient, true, moving), compileOptions);
+    expect(domainOf(playback, orient)).toEqual([0, 90]);
+    expect([...playback.keys].sort()).toEqual([
+      'Americas|Brazil',
+      'Americas|US',
+      'Asia|Japan',
+      'Europe|France',
+      'Europe|US',
+    ]);
+  });
+
+  /** Sales by `team|quarter` per year: Q1 stacks to 40 then 25, Q2 to 20 then 55. */
+  const SALES: Record<string, number[]> = {
+    'A|Q1': [10, 20],
+    'B|Q1': [30, 5],
+    'A|Q2': [15, 15],
+    'B|Q2': [5, 40],
+  };
+  const salesRows = Object.entries(SALES).flatMap(([key, byYear]) => {
+    const [team, quarter] = key.split('|');
+    return byYear.map((sales, period) => ({ team, quarter, year: 2000 + period, sales }));
+  });
+
+  function salesSpec(orient: Orient, stack?: unknown): ChartSpec {
+    const band = { field: 'quarter', type: 'nominal' };
+    const value = {
+      field: 'sales',
+      type: 'quantitative',
+      ...(stack === undefined ? {} : { stack }),
+    };
+    return {
+      mark: 'bar',
+      data: salesRows,
+      encoding: {
+        ...(orient === 'horizontal' ? { x: value, y: band } : { x: band, y: value }),
+        color: { field: 'team', type: 'nominal' },
+        time: { field: 'year', type: 'temporal' },
+      },
+    } as ChartSpec;
+  }
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s default stacks size the axis for the tallest stack in one period', (orient) => {
+    const playback = compileChartPlayback(salesSpec(orient), compileOptions);
+    const explicit = compileChartPlayback(salesSpec(orient, true), compileOptions);
+    // Q2 in 2001 stacks to 15+40 = 55; all periods stacked together would give Q1 65.
+    expect(domainOf(playback, orient)).toEqual([0, 55]);
+    expect(domainOf(explicit, orient)).toEqual([0, 55]);
+    const scale = playback.frame.scales[valueChannel(orient)]?.scale as (value: number) => number;
+    for (const t of [0, 1]) {
+      for (const quarter of ['Q1', 'Q2']) {
+        const a = rectAt(playback, `A|${quarter}`, t);
+        const b = rectAt(playback, `B|${quarter}`, t);
+        expect(a.stackGroup).toBe(quarter);
+        expect(b.stackGroup).toBe(quarter);
+        const total = SALES[`A|${quarter}`][t] + SALES[`B|${quarter}`][t];
+        expect(lengthOf(a, orient) + lengthOf(b, orient)).toBeCloseTo(
+          Math.abs(scale(total) - scale(0)),
+          6,
+        );
+      }
+    }
+  });
+});
+
+describe('bars with encoding.key, which bars ignore', () => {
+  const IGNORED_KEY =
+    '[openchart] encoding.key is ignored on bars: bars are matched across data updates and periods by color and category.';
+  /** Sales per region in 2000 and 2001. */
+  const SALES: Record<string, number[]> = { East: [10, 30], North: [20, 25], South: [40, 15] };
+  const REGIONS = Object.keys(SALES);
+  const salesRows = REGIONS.flatMap((region) =>
+    SALES[region].map((sales, period) => ({ region, year: 2000 + period, sales })),
+  );
+  /** Sales by `team|quarter` per year, drawn as grouped columns. */
+  const TEAMS: Record<string, number[]> = {
+    'A|Q1': [10, 20],
+    'B|Q1': [30, 5],
+    'A|Q2': [15, 15],
+    'B|Q2': [5, 40],
+  };
+  const teamRows = Object.entries(TEAMS).flatMap(([key, byYear]) => {
+    const [team, quarter] = key.split('|');
+    return byYear.map((sales, period) => ({ team, quarter, year: 2000 + period, sales }));
+  });
+
+  function barSpec(key?: string): ChartSpec {
+    const type = key === 'sales' ? 'quantitative' : 'nominal';
+    return {
+      mark: 'bar',
+      data: salesRows,
+      encoding: {
+        y: { field: 'region', type: 'nominal' },
+        x: { field: 'sales', type: 'quantitative' },
+        ...(key ? { key: { field: key, type } } : {}),
+        time: { field: 'year', type: 'temporal' },
+      },
+    } as ChartSpec;
+  }
+
+  function groupedSpec(key?: string): ChartSpec {
+    return {
+      mark: 'bar',
+      data: teamRows,
+      encoding: {
+        x: { field: 'quarter', type: 'nominal' },
+        y: { field: 'sales', type: 'quantitative' },
+        color: { field: 'team', type: 'nominal' },
+        ...(key ? { key: { field: key, type: 'nominal' } } : {}),
+        time: { field: 'year', type: 'temporal' },
+      },
+    } as ChartSpec;
+  }
+
+  function compileBoth(spec: ChartSpec) {
+    const playbackWarnings: string[] = [];
+    const chartWarnings: string[] = [];
+    const playback = compileChartPlayback(spec, {
+      ...compileOptions,
+      onWarn: (message) => playbackWarnings.push(message),
+    });
+    const chart = compileChart(spec, {
+      ...compileOptions,
+      onWarn: (message) => chartWarnings.push(message),
+    });
+    return { playback, chart, playbackWarnings, chartWarnings };
+  }
+
+  const labelText = (rect: RectMark) => (rect.label?.visible ? rect.label.text : undefined);
+
+  it.each([
+    'region',
+    'sales',
+  ])('draws every bar in its own row at its value when the key is %s', (key) => {
+    const { playback, chart, playbackWarnings, chartWarnings } = compileBoth(barSpec(key));
+    expect(playbackWarnings).toEqual([IGNORED_KEY]);
+    expect(playback.warnings).toEqual([IGNORED_KEY]);
+    expect(chartWarnings).toEqual([IGNORED_KEY]);
+    expect([...playback.keys].sort()).toEqual(['|East', '|North', '|South']);
+
+    const x = playback.frame.scales.x?.scale as (value: number) => number;
+    const y = playback.frame.scales.y?.scale as ((value: string) => number) & {
+      domain(): string[];
+    };
+    expect([...y.domain()].sort()).toEqual(REGIONS);
+    for (const t of [0, 1]) {
+      for (const region of REGIONS) {
+        const rect = rectAt(playback, `|${region}`, t);
+        expect(rect.data.region).toBe(region);
+        expect(rect.y).toBeCloseTo(y(region), 6);
+        expect(rect.width).toBeCloseTo(x(SALES[region][t]) - x(0), 6);
+        expect(labelText(rect)).toBe(String(SALES[region][t]));
+      }
+    }
+
+    const finalBars = rectsByKey(chart.marks);
+    expect([...finalBars.keys()].sort()).toEqual(['|East', '|North', '|South']);
+    for (const region of REGIONS) {
+      const bar = finalBars.get(`|${region}`)!;
+      expect(bar.data.region).toBe(region);
+      expect(bar.y).toBeCloseTo(y(region), 6);
+      expect(bar.width).toBeCloseTo(x(SALES[region][1]) - x(0), 6);
+      expect(labelText(bar)).toBe(String(SALES[region][1]));
+    }
+    // Ignored means ignored: the same marks as without the key.
+    const unkeyed = compileBoth(barSpec());
+    expect(unkeyed.chartWarnings).toEqual([]);
+    expect(chart.marks).toEqual(unkeyed.chart.marks);
+    for (const t of [0, 0.5, 1]) expect(playback.marksAt(t)).toEqual(unkeyed.playback.marksAt(t));
+  });
+
+  it.each([
+    'team',
+    'quarter',
+  ])('keeps grouped columns in their quarter and team color when the key is %s', (key) => {
+    const { playback, chart, playbackWarnings, chartWarnings } = compileBoth(groupedSpec(key));
+    expect(playbackWarnings).toEqual([IGNORED_KEY]);
+    expect(chartWarnings).toEqual([IGNORED_KEY]);
+    expect([...playback.keys].sort()).toEqual(Object.keys(TEAMS).sort());
+
+    const legend = chart.legend;
+    if (!('entries' in legend)) throw new Error('no categorical legend');
+    expect(legend.entries.map(({ label }) => label)).toEqual(['A', 'B']);
+    const teamColor = new Map(legend.entries.map(({ label, color }) => [label, color]));
+    const y = playback.frame.scales.y?.scale as (value: number) => number;
+    const x = playback.frame.scales.x?.scale as ((value: string) => number) & {
+      domain(): string[];
+      bandwidth(): number;
+    };
+    expect([...x.domain()].sort()).toEqual(['Q1', 'Q2']);
+    const inQuarter = (rect: RectMark, quarter: string) => {
+      expect(rect.x).toBeGreaterThanOrEqual(x(quarter));
+      expect(rect.x + rect.width).toBeLessThanOrEqual(x(quarter) + x.bandwidth() + 1e-6);
+    };
+    const finalBars = rectsByKey(chart.marks);
+    expect([...finalBars.keys()].sort()).toEqual(Object.keys(TEAMS).sort());
+    for (const [key, byYear] of Object.entries(TEAMS)) {
+      const [team, quarter] = key.split('|');
+      for (const t of [0, 1]) {
+        const rect = rectAt(playback, key, t);
+        expect(rect.data).toMatchObject({ team, quarter });
+        expect(rect.fill).toBe(teamColor.get(team));
+        expect(rect.height).toBeCloseTo(y(0) - y(byYear[t]), 6);
+        inQuarter(rect, quarter);
+        expect(labelText(rect)).toBe(String(byYear[t]));
+      }
+      const bar = finalBars.get(key)!;
+      expect(bar.fill).toBe(teamColor.get(team));
+      inQuarter(bar, quarter);
+      expect(bar.height).toBeCloseTo(y(0) - y(byYear[1]), 6);
+      expect(labelText(bar)).toBe(String(byYear[1]));
+    }
+    const unkeyed = compileBoth(groupedSpec());
+    expect(chart.marks).toEqual(unkeyed.chart.marks);
+    expect(chart.legend).toEqual(unkeyed.chart.legend);
+    for (const t of [0, 0.5, 1]) expect(playback.marksAt(t)).toEqual(unkeyed.playback.marksAt(t));
   });
 });

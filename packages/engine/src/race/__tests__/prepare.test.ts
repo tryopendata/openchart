@@ -50,16 +50,29 @@ describe('race preparation', () => {
     expect(updated.timeline.valueAt(0, 2)).toBe(40);
   });
 
-  it('ignores unconsumed metadata on encoding and scaling options when reusing ranking', () => {
-    const metadata = {
-      toJSON() {
-        throw new Error('Metadata is not part of the race');
-      },
+  it('rejects enumerable configuration keys outside the race grammar', () => {
+    const input = {
+      ...spec,
+      encoding: { ...spec.encoding, color: { field: 'country', toJSON: () => null } },
+      race: { ...spec.race, rescale: { min: 30, toJSON: () => null } },
     };
+    expect(() => prepareRace(input, {})).toThrow(
+      /\/encoding\/color\/toJSON:.*\n\/race\/rescale\/toJSON:/,
+    );
+  });
+
+  it('ignores non-enumerable metadata when reusing ranking', () => {
+    function withMetadata<T extends object>(value: T): T {
+      return Object.defineProperty(value, 'toJSON', {
+        value() {
+          throw new Error('Metadata is not part of the race');
+        },
+      });
+    }
     const input: RaceSpec = {
       ...spec,
-      encoding: { ...spec.encoding, color: { ...metadata, field: 'country' } },
-      race: { ...spec.race, rescale: { ...metadata, min: 30 } },
+      encoding: { ...spec.encoding, color: withMetadata({ field: 'country' }) },
+      race: { ...spec.race, rescale: withMetadata({ min: 30 }) },
     };
     const previousModel = prepareRace(input, {});
     const next = prepareRace({ ...input, mark: 'line' }, { previousModel });

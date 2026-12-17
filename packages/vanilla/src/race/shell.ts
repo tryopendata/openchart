@@ -139,7 +139,7 @@ export function createRaceShell(
   svg.style.display = 'block';
   svg.style.width = '100%';
   svg.style.height = `${height}px`;
-  svg.style.fontFamily = 'var(--oc-font-family)';
+  svg.style.fontFamily = theme.fonts.family;
   svg.style.fontWeight = String(theme.fonts.weights.normal);
   stampThemeProperties(svg, theme);
   root.append(svg);
@@ -154,10 +154,7 @@ export function createRaceShell(
   const { markHost, controlsSlot } = createMarkHost(root, graphic, layout);
   controlsSlot.style.setProperty('--oc-race-padding', `${theme.spacing.padding}px`);
   if (layout.chrome.source) {
-    controlsSlot.style.setProperty('--oc-source-size', `${layout.chrome.source.style.fontSize}px`);
-  }
-  if (root.style.getPropertyValue('--oc-accent')) {
-    controlsSlot.style.setProperty('--oc-race-progress-color', 'var(--oc-accent)');
+    controlsSlot.style.setProperty('--_oc-source-size', `${layout.chrome.source.style.fontSize}px`);
   }
   if (layout.playback.controls) {
     controlsSlot.style.setProperty('--oc-race-controls-lift', `${controlsLift(layout)}px`);

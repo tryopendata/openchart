@@ -5,20 +5,21 @@
  * This module handles lifecycle: cleanup after completion, cancellation on update.
  *
  * Which element plays which entrance role is read from the choreography table
- * (`ENTRANCE_ROLES` in core), using the same selectors the generated CSS uses,
+ * (`ENTRANCE_MATCHERS` in core), using the same selectors the generated CSS uses,
  * so cleanup timing and GIF export can't drift from the stylesheet.
  */
 
 import {
-  ENTRANCE_ROLES,
   type EntranceRole,
   type EntranceRoleExtent,
-  type EntranceRoleRow,
   type EntranceTimingContext,
   entranceEndMs,
   type KeyframeName,
   type MotionPhase,
 } from '@opendata-ai/openchart-core';
+import { ENTRANCE_MATCHERS } from '@opendata-ai/openchart-core/internal';
+
+type EntranceMatcher = (typeof ENTRANCE_MATCHERS)[number];
 
 /**
  * Cancel entrance animations and clean up.
@@ -80,11 +81,11 @@ function scopeSelector(selector: string): string {
   return selector.startsWith('>') ? `:scope ${selector}` : selector;
 }
 
-function rolesFor(root: Element): EntranceRoleRow[] {
+function rolesFor(root: Element): EntranceMatcher[] {
   if (root.classList.contains('oc-table-wrapper')) {
-    return ENTRANCE_ROLES.filter((r) => r.scope === 'table');
+    return ENTRANCE_MATCHERS.filter((r) => r.scope === 'table');
   }
-  return ENTRANCE_ROLES.filter((r) => r.scope === 'chart');
+  return ENTRANCE_MATCHERS.filter((r) => r.scope === 'chart');
 }
 
 /**
@@ -93,8 +94,8 @@ function rolesFor(root: Element): EntranceRoleRow[] {
  * rules). Returns undefined when no entrance rule matches, or when a role
  * suppresses it (stack-reveal segments, bulk-mode map features).
  */
-function roleOf(el: Element, roles: readonly EntranceRoleRow[]): EntranceRoleRow | undefined {
-  let match: EntranceRoleRow | undefined;
+function roleOf(el: Element, roles: readonly EntranceMatcher[]): EntranceMatcher | undefined {
+  let match: EntranceMatcher | undefined;
   for (const row of roles) {
     if (row.suppress?.some((s) => el.matches(s))) return undefined;
     if (row.selectors.some((s) => !s.startsWith('>') && el.matches(s))) match = row;
@@ -102,7 +103,7 @@ function roleOf(el: Element, roles: readonly EntranceRoleRow[]): EntranceRoleRow
   return match;
 }
 
-function keyframeFor(row: EntranceRoleRow, el: Element, root?: Element): KeyframeName {
+function keyframeFor(row: EntranceMatcher, el: Element, root?: Element): KeyframeName {
   if (!row.horizontalKeyframe) return row.keyframe;
   const oriented = el.closest('[data-orient]');
   const inside = !!oriented && (!root || oriented === root || root.contains(oriented));
@@ -113,7 +114,7 @@ function keyframeFor(row: EntranceRoleRow, el: Element, root?: Element): Keyfram
 
 function describe(
   el: Element,
-  row: EntranceRoleRow,
+  row: EntranceMatcher,
   root: Element,
   rootContext: EntranceTimingContext,
 ): EntranceElement {
@@ -199,7 +200,7 @@ export function scanEntrance(root: StyledElement): EntranceScan {
     }
   }
   // Scope-relative selectors (`> .oc-chrome`) can't be tested with matches().
-  const direct = new Map<Element, EntranceRoleRow>();
+  const direct = new Map<Element, EntranceMatcher>();
   for (const row of roles) {
     for (const s of row.selectors) {
       if (!s.startsWith('>')) continue;

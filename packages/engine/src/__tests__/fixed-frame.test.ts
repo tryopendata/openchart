@@ -1,4 +1,4 @@
-import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { CategoricalLegendLayout, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../compile';
 
@@ -98,22 +98,49 @@ describe('authored fixed gutters', () => {
         expect(warnings.filter((warning) => warning.includes('shortened'))).toHaveLength(1);
       });
 
+  it('rejects a top-level highlight instead of rendering the chart unhighlighted', () => {
+    const spec = {
+      mark: 'line',
+      data,
+      encoding: { ...encoding, y: { field: 'rate', type: 'quantitative' } },
+      highlight: ['First'],
+    } as unknown as ChartSpec;
+    expect(() => compileChart(spec, { width: 680, height: 360 })).toThrow(
+      '/highlight: Unknown field "highlight" at the top level',
+    );
+  });
+
   it('demotes even explicit highlighted endpoints when the fixed gutter cannot fit them', () => {
     const spec: ChartSpec = {
       mark: 'line',
       data,
       frame: { left: 48, right: 12 },
-      encoding: { ...encoding, y: { field: 'rate', type: 'quantitative' } },
+      encoding: {
+        ...encoding,
+        color: { ...encoding.color, highlight: ['First'] },
+        y: { field: 'rate', type: 'quantitative' },
+      },
       endpointLabels: true,
-      highlight: ['First'],
     };
     const layout = compileChart(spec, { width: 680, height: 360 });
     expect(layout.area.x).toBe(48);
     expect(layout.area.width).toBe(620);
     expect(layout.endpointLabels?.entries ?? []).toHaveLength(0);
-    expect(layout.legend.type).toBe('categorical');
-    if (layout.legend.type === 'categorical')
-      expect(layout.legend.entries.length).toBeGreaterThan(0);
+    // The legend takes over identification for both series, with the same emphasis as the lines.
+    const strokes = new Map(
+      layout.marks.flatMap((mark) => (mark.type === 'line' ? [[mark.seriesKey, mark.stroke]] : [])),
+    );
+    const legend = layout.legend as CategoricalLegendLayout;
+    expect(legend.entries.map(({ label, color }) => [label, color])).toEqual([
+      ['First', '#0066a7'],
+      ['Second', '#d4d4d8'],
+    ]);
+    expect(strokes).toEqual(
+      new Map([
+        ['Second', '#d4d4d8'],
+        ['First', '#0066a7'],
+      ]),
+    );
   });
 
   it('falls back from an outside reference lane instead of growing the fixed gutter', () => {
@@ -152,8 +179,10 @@ describe('authored fixed gutters', () => {
       { width: 330, height: 360, onWarn: (warning) => warnings.push(warning) },
     );
     expect(layout.area.x).toBe(30);
-    expect(layout.axes.y?.ticks.every((tick) => tick.label.endsWith('…'))).toBe(true);
-    expect(warnings.filter((warning) => warning.includes('shortened'))).toHaveLength(1);
+    expect(layout.axes.y?.ticks.map(({ label, fullLabel }) => [label, fullLabel])).toEqual(
+      data.map(({ category }) => ['…', category]),
+    );
+    expect(warnings).toEqual(['[openchart] Y-axis labels were shortened to fit frame.left.']);
   });
 
   it.each([96, 150])('keeps overcommitted frame geometry finite with right=%s', (right) => {
@@ -163,10 +192,26 @@ describe('authored fixed gutters', () => {
     );
     expect(layout.area.x).toBe(48);
     expect(layout.area.width).toBe(0);
-    for (const mark of layout.marks)
-      for (const [key, value] of Object.entries(mark)) {
-        if (typeof value === 'number') expect(Number.isFinite(value), key).toBe(true);
-      }
+    // Both series still draw in both layers, collapsed onto the left gutter.
+    expect(layout.marks.map((m) => [m.type, 'seriesKey' in m ? m.seriesKey : undefined])).toEqual([
+      ['area', 'First'],
+      ['area', 'Second'],
+      ['line', 'First'],
+      ['line', 'Second'],
+      ['line', 'First'],
+      ['line', 'Second'],
+    ]);
+    const numbers = (value: unknown, path: string): [string, number][] =>
+      typeof value === 'number'
+        ? [[path, value]]
+        : value && typeof value === 'object'
+          ? Object.entries(value).flatMap(([key, item]) => numbers(item, `${path}.${key}`))
+          : typeof value === 'string' && /NaN|Infinity/.test(value)
+            ? [[path, Number.NaN]]
+            : [];
+    const geometry = numbers(layout.marks, 'marks');
+    expect(geometry.length).toBeGreaterThan(layout.marks.length);
+    expect(geometry.filter(([, value]) => !Number.isFinite(value))).toEqual([]);
   });
 
   it('honors fixed gutters in sparkline mode too', () => {
@@ -186,7 +231,9 @@ describe('authored fixed gutters', () => {
   });
   it.each([-1, Infinity, NaN, '48'])('rejects an invalid gutter %s', (left) => {
     expect(() => compileChart({ ...weekly, frame: { left } }, { width: 680, height: 360 })).toThrow(
-      /Frame gutters/,
+      new Error(
+        'Invalid spec:\n/frame/left: Frame gutters must be finite nonnegative left/right values.',
+      ),
     );
   });
 });

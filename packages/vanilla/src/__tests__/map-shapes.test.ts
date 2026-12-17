@@ -153,7 +153,7 @@ it('preserves the original SVG circle element and attributes when shape is omitt
         cx: String(cx),
         cy: String(cy),
         r: String(r),
-        fill: '#0a879e',
+        fill: '#0066a7',
         'fill-opacity': '0.85',
         stroke: '#ffffff',
         'stroke-width': '1',

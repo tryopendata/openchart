@@ -119,10 +119,18 @@ it('retains every custom name beyond200, prioritizes IDs deterministically and e
   const result = resolveGeoOverlay(source, { k: 1, tx: 0, ty: 0 });
   expect(result.inventory).toHaveLength(204);
   expect(result.inventory.find((e) => e.id === 'zoom')!.visibility).toBe('zoom-range');
-  expect(result.inventory.filter((e) => e.limitation === 'candidate-limit').length).toBeGreaterThan(
-    0,
-  );
-  expect(result.labels[0].id).toBe('0');
+  // The 200-candidate budget keeps the first IDs in string order and cuts the rest, whatever
+  // else would have hidden them, while the raised priority still wins the one visible slot.
+  expect(
+    result.inventory
+      .filter((e) => e.limitation === 'candidate-limit')
+      .map(({ id, visibility }) => [id, visibility]),
+  ).toEqual([
+    ['99', 'geometry-budget'],
+    ['off', 'geometry-budget'],
+    ['unresolved', 'geometry-budget'],
+  ]);
+  expect(result.labels.map(({ id }) => id)).toEqual(['0']);
   expect(result.inventory.every((e) => e.text.startsWith('Custom '))).toBe(true);
 });
 it('retains fallback limitation and only shows canonical fallback while insideviewport', () => {

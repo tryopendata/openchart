@@ -118,11 +118,18 @@ export function resolveNodeLabels(
   }
 
   const maxDepth = labelNodes.reduce((max, n) => Math.max(max, n.depth), 0);
+  const leftEdge = labelNodes.reduce((x, node) => Math.min(x, node.x0), Infinity);
+  const rightEdge = labelNodes.reduce((x, node) => Math.max(x, node.x1), -Infinity);
   const nextColumnLeft = new Map(
     [...columnEdges(labelNodes)].map(([depth, edges]) => [depth - 1, edges.left]),
   );
   for (const node of labelNodes) {
     const label = outsideLabelMark(node, maxDepth, ctx);
+    // A wide layout still puts interior labels over the ribbons. A forced
+    // side can also turn an outer label inward.
+    if (label.style.textAnchor === 'end' ? node.x0 > leftEdge : node.x1 < rightEdge) {
+      label.halo = true;
+    }
     const keepValue = outsideValueFits(node, label, maxDepth, nextColumnLeft, ctx.align, metrics);
     resolved.set(node.id, {
       label,
@@ -176,6 +183,12 @@ function insideLabelMark(
     visible: true,
     maxWidth: placed.maxWidth,
     halo: true,
+    connector: placed.leader && {
+      ...placed.leader,
+      stroke: theme.colors.text,
+      style: 'straight',
+      arrow: false,
+    },
   };
 }
 

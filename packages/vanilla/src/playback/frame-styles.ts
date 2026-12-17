@@ -1,7 +1,8 @@
 /**
- * Style snapshot for detached playback frames. A cloned SVG leaves the page's
- * stylesheets behind, so this reads the computed text and paint styles of one
- * sample element per role class and writes them out as CSS rules for the clone.
+ * Styles for detached playback frames. A cloned SVG leaves the page's stylesheets
+ * behind. A themed frame carries the library's own role rules, written against its
+ * theme block. An unthemed frame snapshots the computed text and paint styles of
+ * one sample element per role class instead.
  */
 import { SVG_NS } from '../renderers/svg-dom';
 
@@ -25,6 +26,12 @@ const FRAME_STYLE_PROPERTIES = [
   'direction',
 ] as const;
 const PAINT_PROPERTIES: ReadonlySet<string> = new Set(['fill', 'stroke', 'opacity']);
+
+/** A library stylesheet rule for a role, with declarations that read the theme block's tokens. */
+export interface FrameRule {
+  selector: string;
+  declarations: Readonly<Record<string, string>>;
+}
 
 /** The library class that names an element's role, e.g. `oc-race-period`. */
 function roleClass(element: Element): string | undefined {
@@ -74,9 +81,18 @@ function frameDeclarations(element: Element, computed: CSSStyleDeclaration): str
   return declarations;
 }
 
+/** A probe text element that tells font discovery a family and weight are in use. */
+function fontProbe(doc: Document, family: string, weight: string): SVGTextElement {
+  const probe = doc.createElementNS(SVG_NS, 'text');
+  probe.style.fontFamily = family;
+  probe.style.fontWeight = weight;
+  return probe;
+}
+
 /**
  * Snapshot the computed styles of the live SVG's root and of one element per role class
  * inside `styleSelectors`, as CSS rules, plus a font probe per family and weight they use.
+ * For a frame without a theme, which keeps the page's cascade.
  * Returns an empty snapshot when the SVG's document has no window to compute styles in.
  */
 export function snapshotStyles(
@@ -98,11 +114,29 @@ export function snapshotStyles(
     const family = computed.fontFamily || fallbackFont;
     const weight = computed.fontWeight;
     const key = `${family}:${weight}`;
-    if (fonts.has(key)) continue;
-    const probe = doc.createElementNS(SVG_NS, 'text');
-    probe.style.fontFamily = family;
-    probe.style.fontWeight = weight;
-    fonts.set(key, probe);
+    if (!fonts.has(key)) fonts.set(key, fontProbe(doc, family, weight));
   }
   return { css: rules.join('\n'), fonts: [...fonts.values()] };
+}
+
+/**
+ * The styles of a themed frame: the library's role rules alone, plus a font probe per
+ * weight they set in the frame's family. It reads nothing from the page, whose cascade
+ * may hold a publisher restyle no render committed; authored paint stays on the marks.
+ */
+export function themedFrameStyles(
+  doc: Document,
+  rules: readonly FrameRule[],
+  family: string,
+): FrameStyleSnapshot {
+  const weights = new Set<string>();
+  const css = rules.map(({ selector, declarations }) => {
+    const body = Object.entries(declarations).map(([property, value]) => {
+      if (property === 'font-weight') weights.add(value);
+      return `${property}: ${value};`;
+    });
+    return `${selector} { ${body.join(' ')} }`;
+  });
+  const fonts = family ? [...weights].map((weight) => fontProbe(doc, family, weight)) : [];
+  return { css: css.join('\n'), fonts };
 }

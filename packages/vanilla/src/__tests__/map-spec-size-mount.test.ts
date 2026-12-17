@@ -32,7 +32,7 @@ const spec: GeoMapSpec = {
   },
   data: [{ id: 'region', value: 10 }],
   encoding: {
-    key: { field: 'id' },
+    key: { field: 'id', type: 'nominal' },
     color: { field: 'value', type: 'quantitative' },
   },
   legend: { show: false },

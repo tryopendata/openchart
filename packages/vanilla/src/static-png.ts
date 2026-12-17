@@ -1,10 +1,9 @@
+import { isLayerSpec, type ResolvedTheme } from '@opendata-ai/openchart-core';
 import {
-  adaptTheme,
-  isLayerSpec,
-  mergeThemeConfig,
-  type ResolvedTheme,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+  checkHostDefaults,
+  checkThemeOverrides,
+  resolveThemeScope,
+} from '@opendata-ai/openchart-core/internal';
 import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import { inlineStaticStyles, type StaticRenderOptions } from './static-common';
 import {
@@ -19,6 +18,8 @@ import {
   type StaticFont,
   StaticFontError,
   shapeStaticText,
+  textFeatures,
+  trackingUnits,
 } from './static-measure';
 import { renderStaticParts, type StaticSpec } from './static-render';
 import { buildThemeStyleBlock } from './theme-style-block';
@@ -74,22 +75,25 @@ export async function renderStaticPNG(
   let resolvedTheme: ResolvedTheme | undefined;
   const getTheme = () => {
     if (!resolvedTheme) {
-      const base = resolveTheme(
-        mergeThemeConfig(isLayerSpec(spec) ? resolveLayerTheme(spec) : spec.theme, options.theme),
-      );
-      resolvedTheme = options.darkMode === 'force' ? adaptTheme(base) : base;
+      // A measurement without a family can run before a layout exists. The
+      // compiler owns diagnostics, so this fallback only reads checked values.
+      resolvedTheme = resolveThemeScope({
+        specTheme: isLayerSpec(spec) ? resolveLayerTheme(spec) : spec.theme,
+        theme: checkThemeOverrides(options.theme, '/options/theme').value,
+        hostTheme: checkHostDefaults(options.hostTheme, '/hostTheme').value,
+        darkMode: options.darkMode === 'force',
+      });
     }
     return resolvedTheme;
   };
-  const { svg } = renderStaticParts(spec, {
+  const { svg, theme } = renderStaticParts(spec, {
     ...renderOptions,
-    measureText: (text, size, weight, family, numeric) =>
-      fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric),
+    measureText: (text, size, weight, family, numeric, tracking) =>
+      fonts.measure(text, size, weight, family ?? getTheme().fonts.family, numeric, tracking),
   });
   const root = svg as unknown as StaticElement;
   // Maps use the same CSS theme block as browser exports. Resolve its roles
   // to presentation attributes before outlining, as the chart/table path does.
-  const theme = getTheme();
   if (!root.classList.contains('oc-race')) inlineStaticStyles(svg, theme);
   resolveStaticStyles(root, buildThemeStyleBlock(theme));
   // Preserve the SVG's geometry precision before adding font-unit transforms.
@@ -254,10 +258,10 @@ function outlineText(root: StaticElement, fonts: ReturnType<typeof loadStaticFon
         if (node instanceof StaticText) {
           try {
             const spacing = length(inherited(el, 'letter-spacing', '0'), size);
-            const features = {
-              tnum: inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
-              ...(spacing ? { liga: false, clig: false, dlig: false, hlig: false } : {}),
-            };
+            const features = textFeatures(
+              inherited(el, 'font-variant-numeric', 'normal').includes('tabular-nums'),
+              spacing,
+            );
             const run = shapeStaticText(font, node.data, features);
             const baseline = inherited(el, 'dominant-baseline', 'auto');
             const shift =
@@ -305,12 +309,9 @@ function outlineText(root: StaticElement, fonts: ReturnType<typeof loadStaticFon
                 `translate(${x + position.xOffset * factor} ${y - position.yOffset * factor + shift}) scale(${factor} ${-factor})`,
               );
               chunk.group.appendChild(path);
-              clusterUnits += run.glyphs[i].codePoints.filter(
-                (code) => !/\p{Mark}|\p{Join_Control}/u.test(String.fromCodePoint(code)),
-              ).length;
-              const nextIsMark = run.glyphs[i + 1]?.codePoints.every((code) =>
-                /\p{Mark}|\p{Join_Control}/u.test(String.fromCodePoint(code)),
-              );
+              clusterUnits += trackingUnits(run.glyphs[i].codePoints);
+              const nextGlyph = run.glyphs[i + 1];
+              const nextIsMark = nextGlyph && trackingUnits(nextGlyph.codePoints) === 0;
               const tracking = nextIsMark ? 0 : spacing * clusterUnits;
               if (!nextIsMark) clusterUnits = 0;
               const advance = position.xAdvance * factor + tracking;

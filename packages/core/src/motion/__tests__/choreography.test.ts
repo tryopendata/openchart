@@ -23,7 +23,9 @@ import {
   updateTimeline,
 } from '../choreography';
 import { evalCurve, invertCurve } from '../curves';
+import { type KeyframeName, keyframeSettleFractions } from '../keyframes';
 import { FLUID_SPRING, type MotionPhase, sampleMotion } from '../sample';
+import { KEYFRAME_SETTLE } from '../settle-fractions.generated';
 import { clampStaggerDelay } from '../stagger';
 
 const stylesDir = resolve(__dirname, '../../styles');
@@ -430,6 +432,85 @@ describe('role easing', () => {
   });
 });
 
+// [geometryFraction, opacityFraction]: when a keyframe's non-opacity properties
+// and its own opacity stop changing, read off the stops in keyframes.css.
+const SETTLE: Record<KeyframeName, [number, number]> = {
+  'oc-enter-bar': [1, 0],
+  'oc-enter-bar-h': [1, 0],
+  'oc-enter-stack': [1, 0],
+  'oc-enter-stack-h': [1, 0],
+  'oc-enter-line': [1, 0.15],
+  'oc-enter-point': [1, 1],
+  'oc-enter-map-fill': [1, 1],
+  'oc-enter-map-line': [1, 0],
+  'oc-enter-map-point': [1, 1],
+  'oc-enter-pop': [1, 1],
+  'oc-enter-cell': [1, 1],
+  'oc-enter-arc': [1, 1],
+  'oc-enter-fade-only': [0, 1],
+  'oc-enter-fade': [1, 1],
+  'oc-enter-rise': [1, 0],
+  'oc-enter-slide': [1, 0],
+  'oc-table-enter-row': [1, 0],
+  'oc-table-enter-bar-fill': [1, 0],
+  'oc-pulse': [1, 0],
+  'oc-tooltip-in': [1, 1],
+};
+
+describe('settle fractions', () => {
+  it('the generated table holds every keyframe in emission order', () => {
+    expect(Object.entries(KEYFRAME_SETTLE)).toEqual(Object.entries(SETTLE));
+  });
+
+  it.each(
+    Object.keys(SETTLE) as KeyframeName[],
+  )('%s settles where its stops stop changing', (name) => {
+    const [geometryFraction, opacityFraction] = SETTLE[name];
+    expect(keyframeSettleFractions(name)).toEqual({ geometryFraction, opacityFraction });
+  });
+
+  it("every role row carries its keyframe's settle shares, in cascade order", () => {
+    const rows = ENTRANCE_ROLES.map((r) => [r.name, r.geometryFraction, r.opacityFraction]);
+    expect(rows).toEqual([
+      ['bar', 1, 0],
+      ['bar-h', 1, 0],
+      ['cell', 1, 1],
+      ['stack-reveal', 1, 0],
+      ['stack-reveal-h', 1, 0],
+      ['line-area', 1, 0.15],
+      ['arc', 1, 1],
+      ['point', 0, 1],
+      ['line-point', 1, 1],
+      ['text', 1, 0],
+      ['rule', 0, 1],
+      ['tick', 0, 1],
+      ['label', 0, 1],
+      ['arc-label', 0, 1],
+      ['endpoint-label', 0, 1],
+      ['annotation', 0, 1],
+      ['tilemap-tile', 0, 1],
+      ['map-feature', 1, 1],
+      ['map-bulk', 0, 1],
+      ['map-border', 0, 1],
+      ['map-line', 1, 0],
+      ['map-point', 1, 1],
+      ['sankey-node', 0, 1],
+      ['sankey-link', 0, 1],
+      ['barlist-row', 1, 0],
+      ['barlist-bar', 1, 0],
+      ['table-chrome', 1, 1],
+      ['table-thead', 0, 1],
+      ['table-row', 1, 0],
+      ['table-cell', 0, 1],
+      ['table-heatmap-cell', 0, 1],
+      ['table-bar-fill', 1, 0],
+      ['table-sparkline', 1, 0.15],
+      ['table-sparkline-dot', 0, 1],
+      ['table-search-pagination', 0, 1],
+    ]);
+  });
+});
+
 describe('evalKeyframes', () => {
   it('eases each property within its own keyframe segments, like CSS', () => {
     const linear = (x: number) => x;
@@ -453,7 +534,7 @@ describe('evalKeyframes', () => {
     const linear = (x: number) => x;
     expect(evalKeyframes('oc-enter-map-fill', 0.4, linear).fill).toEqual({
       type: 'css',
-      css: 'var(--oc-secondary)',
+      css: 'var(--_oc-secondary)',
     });
     expect(evalKeyframes('oc-enter-map-fill', 0.6, linear).fill).toEqual({
       type: 'css',

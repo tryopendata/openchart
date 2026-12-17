@@ -5,10 +5,11 @@
  */
 
 import type { AnimationSpec, BarListSpec } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { type FrameClock, installFrameClock } from '../__test-fixtures__/graph-frame-clock';
 import { type BarListInstance, createBarList } from '../barlist-mount';
+import { stubReducedMotion } from './motion.test-support';
 
 const MOTION: AnimationSpec = { enter: false, update: { duration: 400 } };
 
@@ -50,19 +51,15 @@ function mount(s: BarListSpec): { container: HTMLElement; chart: BarListInstance
 const row = (c: HTMLElement, key: string) => c.querySelector(`.oc-barlist-row[data-key="${key}"]`);
 const bar = (c: HTMLElement, key: string) => row(c, key)?.querySelector('.oc-barlist-bar');
 const ghosts = (c: HTMLElement) => c.querySelectorAll('.oc-ghost');
+/** Where a bar's top is drawn: its `y` plus the row's in-flight slide offset. */
+const drawnTop = (c: HTMLElement, key: string) => {
+  const dy = /translate\(0, ([-\d.]+)\)/.exec(row(c, key)!.getAttribute('transform') ?? '')?.[1];
+  return Number(bar(c, key)!.getAttribute('y')) + Number(dy ?? 0);
+};
 
 /** The rendered SVG with page-scoped ids normalized, for comparing renders. */
 const markup = (c: HTMLElement) =>
   c.querySelector('svg')!.outerHTML.replace(/oc-[a-z-]+-\d+/g, 'ID');
-
-function stubReducedMotion(): void {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(prefers-reduced-motion: reduce)',
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
 
 beforeEach(() => {
   clock = installFrameClock();
@@ -90,9 +87,8 @@ describe('bar list update tween', () => {
 
     // B moved up a slot and grew, but nothing has painted yet: it is drawn
     // where it was, at its old width.
-    const b = row(container, 'B')!;
-    const dy = Number(/translate\(0, ([-\d.]+)\)/.exec(b.getAttribute('transform') ?? '')?.[1]);
-    expect(Number(bar(container, 'B')!.getAttribute('y')) + dy).toBeCloseTo(fromY, 6);
+    expect(row(container, 'B')!.getAttribute('transform')).toMatch(/^translate\(/);
+    expect(drawnTop(container, 'B')).toBeCloseTo(fromY, 6);
     expect(bar(container, 'B')!.getAttribute('width')).toBe(fromWidth);
     // D is new and starts invisible; C is a ghost at full opacity.
     expect(row(container, 'D')!.getAttribute('opacity')).toBe('0');
@@ -119,6 +115,49 @@ describe('bar list update tween', () => {
     expect(row(container, 'B')!.hasAttribute('transform')).toBe(false);
     expect(row(container, 'D')!.hasAttribute('opacity')).toBe(false);
     expect(markup(container)).toBe(markup(fresh));
+  });
+
+  it('continues an interrupted update from the rows as drawn', () => {
+    const { container, chart } = mount(spec(BEFORE));
+    const startTop = drawnTop(container, 'B');
+    chart.update(spec(AFTER));
+    const firstTop = drawnTop(mount(spec(AFTER)).container, 'B');
+    clock.pump(0);
+    clock.pump(300);
+    // B is partway up to its new slot and partway grown.
+    const top = drawnTop(container, 'B');
+    const width = Number(bar(container, 'B')!.getAttribute('width'));
+    expect(top).toBeLessThan(startTop);
+    expect(top).toBeGreaterThan(firstTop);
+
+    // Back to the original order: B starts its slide down from where it is drawn.
+    chart.update(spec(BEFORE));
+    expect(drawnTop(container, 'B')).toBeCloseTo(top, 6);
+    expect(Number(bar(container, 'B')!.getAttribute('width'))).toBeCloseTo(width, 6);
+
+    clock.pump(1000);
+    clock.pump(6000);
+    expect(ghosts(container)).toHaveLength(0);
+    expect(markup(container)).toBe(markup(mount(spec(BEFORE)).container));
+  });
+
+  it('snaps when more rows would move than update.maxMarks allows', () => {
+    const capped = (n: number): AnimationSpec => ({
+      enter: false,
+      update: { duration: 400, maxMarks: n },
+    });
+    // Six distinct elements would move: rows A, B and D, the C ghost, and the
+    // A and B bars, which resize as the longest bar changes.
+    const { container, chart } = mount(spec(BEFORE, capped(5)));
+    chart.update(spec(AFTER, capped(5)));
+    expect(ghosts(container)).toHaveLength(0);
+    expect(markup(container)).toBe(markup(mount(spec(AFTER, capped(5))).container));
+
+    // Near miss: room for exactly those six, so it tweens.
+    const roomy = mount(spec(BEFORE, capped(6)));
+    roomy.chart.update(spec(AFTER, capped(6)));
+    expect(ghosts(roomy.container)).toHaveLength(1);
+    expect(row(roomy.container, 'D')!.getAttribute('opacity')).toBe('0');
   });
 
   it('snaps when update motion is off', () => {

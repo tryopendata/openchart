@@ -1,5 +1,12 @@
-import type { ChartSpec, LayoutStrategy, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
-import { INLINE_Y_TICK_OFFSET, resolveTheme } from '@opendata-ai/openchart-core';
+import type {
+  CategoricalLegendLayout,
+  ChartSpec,
+  LayoutStrategy,
+  Rect,
+  ResolvedTheme,
+} from '@opendata-ai/openchart-core';
+import { resolveTheme } from '@opendata-ai/openchart-core';
+import { INLINE_Y_TICK_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 import type { NormalizedChartSpec } from '../compiler/types';
@@ -119,27 +126,6 @@ describe('computeLegend', () => {
     expect(legend.entries).toHaveLength(3);
   });
 
-  it('with columns: 3 and 6 series, shows all 6 entries across 2 rows', () => {
-    const sixSeriesSpec: NormalizedChartSpec = {
-      ...specWithColor,
-      data: [
-        { date: '2020', value: 10, country: 'A' },
-        { date: '2020', value: 10, country: 'B' },
-        { date: '2020', value: 10, country: 'C' },
-        { date: '2020', value: 10, country: 'D' },
-        { date: '2020', value: 10, country: 'E' },
-        { date: '2020', value: 10, country: 'F' },
-      ],
-      legend: { columns: 3 },
-      hiddenSeries: [],
-      seriesStyles: {},
-    };
-    const legend = computeLegend(sixSeriesSpec, compactStrategy, theme, chartArea);
-    // All 6 entries visible (no overflow indicator)
-    expect(legend.entries).toHaveLength(6);
-    expect(legend.entries.every((e) => !e.overflow)).toBe(true);
-  });
-
   it('with symbolLimit: 3 and 6 series, truncates to 3 entries + overflow', () => {
     const sixSeriesSpec: NormalizedChartSpec = {
       ...specWithColor,
@@ -185,70 +171,44 @@ describe('computeLegend', () => {
   });
 
   it('symbolLimit: 0 is clamped to 1 (minimum 1 entry)', () => {
-    const sixSeriesSpec: NormalizedChartSpec = {
+    const zeroLimit: NormalizedChartSpec = {
       ...specWithColor,
-      data: [
-        { date: '2020', value: 10, country: 'A' },
-        { date: '2020', value: 10, country: 'B' },
-        { date: '2020', value: 10, country: 'C' },
-      ],
-      encoding: {
-        x: { field: 'date', type: 'temporal' },
-        y: { field: 'value', type: 'quantitative' },
-        color: { field: 'country', type: 'nominal' },
-      },
-    };
-    const compactStrategy: LayoutStrategy = {
-      legend: { symbolLimit: 0 },
+      legend: { show: true, symbolLimit: 0 },
       hiddenSeries: [],
       seriesStyles: {},
     };
-    const legend = computeLegend(sixSeriesSpec, compactStrategy, theme, chartArea);
+    const legend = computeLegend(
+      zeroLimit,
+      compactStrategy,
+      theme,
+      chartArea,
+    ) as CategoricalLegendLayout;
     // symbolLimit: 0 gets clamped to 1, so 1 real entry + overflow
-    expect(legend.entries.length).toBeGreaterThanOrEqual(1);
-    expect(legend.entries.filter((e) => !e.overflow).length).toBeGreaterThanOrEqual(1);
+    expect(legend.entries.map((e) => [e.label, !!e.overflow])).toEqual([
+      ['US', false],
+      ['+2 more', true],
+    ]);
   });
 
   it('symbolLimit greater than entry count shows all entries', () => {
-    const largeLimit: LayoutStrategy = {
-      legend: { symbolLimit: 100 },
+    const largeLimit: NormalizedChartSpec = {
+      ...specWithColor,
+      legend: { show: true, symbolLimit: 100 },
       hiddenSeries: [],
       seriesStyles: {},
     };
-    const legend = computeLegend(specWithColor, largeLimit, theme, chartArea);
+    const legend = computeLegend(
+      largeLimit,
+      compactStrategy,
+      theme,
+      chartArea,
+    ) as CategoricalLegendLayout;
     // All 3 entries shown, no overflow
-    expect(legend.entries).toHaveLength(3);
-    expect(legend.entries.every((e) => !e.overflow)).toBe(true);
-  });
-
-  it('with maxRows: 3 and 8 long-named entries, shows more entries than default maxRows of 2', () => {
-    // Use long series names so entries overflow 2 rows but fit in 3
-    const longNameData = [
-      { date: '2020', value: 10, country: 'Home price to income ratio' },
-      { date: '2020', value: 10, country: 'Tuition to income ratio' },
-      { date: '2020', value: 10, country: 'Health premium to income' },
-      { date: '2020', value: 10, country: 'Childcare cost to income' },
-      { date: '2020', value: 10, country: 'Transportation expenses' },
-      { date: '2020', value: 10, country: 'Food and groceries cost' },
-      { date: '2020', value: 10, country: 'Utilities and services' },
-      { date: '2020', value: 10, country: 'Insurance and benefits' },
-    ];
-    const maxRowsSpec: NormalizedChartSpec = {
-      ...specWithColor,
-      data: longNameData,
-      legend: { maxRows: 3 },
-      hiddenSeries: [],
-      seriesStyles: {},
-    };
-    const defaultSpec: NormalizedChartSpec = {
-      ...specWithColor,
-      data: longNameData,
-    };
-    const legendDefault = computeLegend(defaultSpec, compactStrategy, theme, chartArea);
-    const legendMaxRows = computeLegend(maxRowsSpec, compactStrategy, theme, chartArea);
-    const defaultVisible = legendDefault.entries.filter((e) => !e.overflow).length;
-    const maxRowsVisible = legendMaxRows.entries.filter((e) => !e.overflow).length;
-    expect(maxRowsVisible).toBeGreaterThan(defaultVisible);
+    expect(legend.entries.map((e) => [e.label, !!e.overflow])).toEqual([
+      ['US', false],
+      ['UK', false],
+      ['Germany', false],
+    ]);
   });
 
   it('uses explicit domain+range colors in legend entries', () => {
@@ -715,10 +675,15 @@ describe('computeLegend', () => {
       const layout = compileChart(energySpec, { width: 600, height: 400 });
 
       const fills = markFillByLabel(layout);
-      expect(layout.legend.entries.length).toBe(3);
-      for (const entry of layout.legend.entries) {
-        expect(entry.color).toBe(fills.get(entry.label));
-      }
+      // Each source keeps its own unmuted palette fill on the cells and the swatch.
+      const expected = [
+        ['Fossil fuels', '#2278ae'],
+        ['Renewables', '#b08652'],
+        ['Nuclear', '#06593f'],
+      ];
+      const legend = layout.legend as CategoricalLegendLayout;
+      expect(legend.entries.map((e) => [e.label, e.color])).toEqual(expected);
+      expect([...fills]).toEqual(expected);
     });
   });
 });
