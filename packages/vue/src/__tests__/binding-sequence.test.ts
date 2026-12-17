@@ -247,6 +247,7 @@ describe('useChart layout publication', () => {
     } as unknown as ChartSpec;
     await flushPromises();
     expect(errors).toHaveLength(1);
+    expect((errors[0] as Error).message).toContain('/chrome/subtitel');
     expect(exposed.layout).toBe(kept);
     expect(title(view.element)).toBe('Kept');
 
@@ -270,6 +271,13 @@ describe('useChart layout publication', () => {
     replaced.setTheme({ theme: { fonts: { sizes: { title: 44 } } } });
     await nextTick();
     expect(exposed.layout).toBe(current);
+    expect(view.element.querySelector('output')?.textContent).toBe('26');
+
+    // The same restyle on the live chart is published.
+    exposed.chart!.setTheme({ theme: { fonts: { sizes: { title: 44 } } } });
+    await nextTick();
+    expect(exposed.layout).toBe(exposed.chart!.layout);
+    expect(view.element.querySelector('output')?.textContent).toBe('44');
     view.unmount();
   });
 
@@ -326,8 +334,9 @@ describe('useTable', () => {
     body.focus();
     body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     const focused = root.querySelector('.oc-table-cell-focus')?.textContent;
-    expect(focused).toBeTruthy();
-    expect(exposed.state.sort).toMatchObject({ column: 'population' });
+    expect(focused).toBe('South Korea');
+    const sorted = { column: 'population', direction: 'asc' };
+    expect(exposed.state.sort).toEqual(sorted);
 
     options.theme = { fonts: { sizes: { title: 29 } } };
     await flushPromises();
@@ -345,7 +354,7 @@ describe('useTable', () => {
     expect(root.querySelector('th[data-column="population"]')?.getAttribute('aria-sort')).not.toBe(
       'none',
     );
-    expect(exposed.state.sort).toMatchObject({ column: 'population' });
+    expect(exposed.state.sort).toEqual(sorted);
     expect(root.querySelector('.oc-table-cell-focus')?.textContent).toBe(focused);
     view.unmount();
   });

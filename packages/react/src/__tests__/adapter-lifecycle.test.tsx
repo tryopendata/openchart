@@ -263,12 +263,39 @@ describe('Chart callbacks and recreation', () => {
   } as ChartSpec;
 
   it('delivers a reveal handler supplied after mount', () => {
+    type Guess = Array<{ x: string | number; y: number }>;
     const ref = createRef<ChartHandle>();
     const view = render(<Chart ref={ref} spec={drawing} />);
-    const onReveal = vi.fn();
-    view.rerender(<Chart ref={ref} spec={drawing} onReveal={onReveal} />);
-    act(() => ref.current!.instance!.revealDrawing());
-    expect(onReveal).toHaveBeenCalledWith(expect.any(Array));
+    const first: Guess[] = [];
+    const latest: Guess[] = [];
+    view.rerender(<Chart ref={ref} spec={drawing} onReveal={(guess) => first.push(guess)} />);
+    view.rerender(<Chart ref={ref} spec={drawing} onReveal={(guess) => latest.push(guess)} />);
+
+    // The reader draws a flat line from the last known value (2010: 102) to the end.
+    const chart = ref.current!.instance!;
+    const { fromX, anchor, samples } = chart.layout.youDrawIt!;
+    const overlay = view.container.querySelector('[data-ydi-overlay]')!;
+    const pointer = (type: string, clientX: number) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerId: 1,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX,
+        clientY: anchor!.y,
+      });
+    overlay.dispatchEvent(pointer('pointerdown', fromX));
+    overlay.dispatchEvent(pointer('pointermove', samples.at(-1)!.px));
+    overlay.dispatchEvent(pointer('pointerup', samples.at(-1)!.px));
+    act(() => chart.revealDrawing());
+
+    expect(latest).toEqual([
+      [
+        { x: '2015', y: 102 },
+        { x: '2020', y: 102 },
+      ],
+    ]);
+    expect(first).toEqual([]);
+    expect(ref.current!.instance).toBe(chart);
   });
 
   it('recreates on the last good spec for a rejected structural update, then retries', () => {
@@ -320,11 +347,19 @@ describe('Chart callbacks and recreation', () => {
         <Chart ref={ref} spec={bars('Handle')} interaction="select" renderer="svg" />
       </StrictMode>,
     );
-    const target = view.container.querySelector<SVGElement>('[data-series="q"]')!;
-    expect(target).not.toBeNull();
+    expect(view.container.querySelectorAll('.oc-chart-root > svg')).toHaveLength(1);
     const instance = ref.current!.instance as ChartInstance;
     expect(instance.export('svg')).toContain('Handle');
-    expect(view.container.querySelectorAll('.oc-chart-root > svg')).toHaveLength(1);
+
+    // The handle drives the chart the reader sees, not one StrictMode or the swap retired.
+    ref.current!.select({ type: 'chrome', key: 'title' }, { focus: false });
+    expect(view.container.querySelector('.oc-title')?.getAttribute('data-selected')).toBe('true');
+    expect(ref.current!.getSelectedElement()).toEqual({
+      type: 'chrome',
+      key: 'title',
+      path: '/chrome/title',
+    });
+    expect(ref.current!.instance).toBe(instance);
   });
 
   it('releases a controlled highlight on undefined and clears once on null', () => {
@@ -415,7 +450,8 @@ describe('useChart layout publication', () => {
   it('follows restyles, CSS refresh and resize, and ignores a rejected change', () => {
     seen.length = 0;
     const handle = createRef<ChartInstance | null>();
-    const onInvalidSpec = vi.fn();
+    const reports: string[] = [];
+    const onInvalidSpec = (error: Error) => reports.push(error.message);
     const options = { autoResize: false, onInvalidSpec };
     const view = render(<Host spec={bars('Layout')} options={options} handle={handle} />);
     const output = () => view.getByRole('status').textContent;
@@ -445,7 +481,7 @@ describe('useChart layout publication', () => {
         handle={handle}
       />,
     );
-    expect(onInvalidSpec).toHaveBeenCalledTimes(1);
+    expect(reports).toEqual([expect.stringContaining('/locale')]);
     expect(seen).toHaveLength(published);
     expect(handle.current).toBe(host);
   });
@@ -727,17 +763,24 @@ describe('hooks share the component protocol', () => {
 
 describe('callbacks and warnings', () => {
   it('calls the latest row handler without recreating the bar list', () => {
+    type Row = { label: string; value: number; data: Record<string, unknown> };
     const list = fixture<BarListSpec>('barlist', 'Clicks');
-    const first = vi.fn();
-    const latest = vi.fn();
-    const view = render(<BarList spec={list} onRowClick={first} />);
+    const first: Row[] = [];
+    const latest: Row[] = [];
+    const view = render(<BarList spec={list} onRowClick={(r) => first.push(r)} />);
     const row = () => view.container.querySelector('.oc-barlist-row')!;
     const drawn = row();
-    view.rerender(<BarList spec={list} onRowClick={(r) => latest(r)} />);
+    view.rerender(<BarList spec={list} onRowClick={(r) => latest.push(r)} />);
     row().dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(row()).toBe(drawn);
-    expect(first).not.toHaveBeenCalled();
-    expect(latest).toHaveBeenCalledWith(expect.objectContaining({ label: expect.any(String) }));
+    expect(first).toEqual([]);
+    expect(latest).toEqual([
+      {
+        label: 'Python',
+        value: 23.4,
+        data: { language: 'Python', pct: 23.4, category: 'general' },
+      },
+    ]);
   });
 
   it('warns on the console when neither listener is supplied', () => {
@@ -745,6 +788,10 @@ describe('callbacks and warnings', () => {
     render(
       <Sankey spec={fixture('sankey', 'Console')} theme={{ colors: { text: 42 } } as never} />,
     );
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('/component/theme/colors/text'));
+    expect(warn.mock.calls).toEqual([
+      [
+        '/component/theme/colors/text: colors.text must be a color string or a { light, dark } pair.',
+      ],
+    ]);
   });
 });

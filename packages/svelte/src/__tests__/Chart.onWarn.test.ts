@@ -3,7 +3,8 @@ import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Chart from '../Chart.svelte';
 
-const SCHEMA_WARNING = /"\$schema" is accepted for Vega-Lite compatibility but ignored/;
+const SCHEMA_WARNING =
+  '[openchart] "$schema" is accepted for Vega-Lite compatibility but ignored; it can be removed.';
 
 const warningSpec = {
   $schema: 'https://vega.github.io/schema/vega-lite/v5.json',
@@ -28,13 +29,15 @@ describe('Chart onWarn', () => {
 
   it('sends compile warnings to onWarn instead of the console', async () => {
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const onWarn = vi.fn();
+    const warnings: string[] = [];
 
-    const { container } = render(Chart, { props: { spec: warningSpec, onWarn } });
+    const { container } = render(Chart, {
+      props: { spec: warningSpec, onWarn: (message: string) => warnings.push(message) },
+    });
     await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
 
-    expect(onWarn.mock.calls.some(([m]) => SCHEMA_WARNING.test(m))).toBe(true);
-    expect(consoleWarnings(consoleWarn).some((m) => SCHEMA_WARNING.test(m))).toBe(false);
+    expect(warnings).toEqual([SCHEMA_WARNING]);
+    expect(consoleWarnings(consoleWarn)).toEqual([]);
   });
 
   it('falls back to console.warn when onWarn is not given', async () => {
@@ -43,20 +46,31 @@ describe('Chart onWarn', () => {
     const { container } = render(Chart, { props: { spec: warningSpec } });
     await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
 
-    expect(consoleWarnings(consoleWarn).some((m) => SCHEMA_WARNING.test(m))).toBe(true);
+    expect(consoleWarnings(consoleWarn)).toEqual([SCHEMA_WARNING]);
   });
 
   it('keeps the same chart when onWarn gets a new function identity', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const first: string[] = [];
+    const latest: string[] = [];
     const { container, rerender } = render(Chart, {
-      props: { spec: warningSpec, onWarn: () => {} },
+      props: { spec: warningSpec, onWarn: (message: string) => first.push(message) },
     });
     await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
     const svgBefore = container.querySelector('svg');
+    expect(first).toEqual([SCHEMA_WARNING]);
 
-    await rerender({ onWarn: () => {} });
-
+    await rerender({ onWarn: (message: string) => latest.push(message) });
     expect(container.querySelector('svg')).toBe(svgBefore);
+
+    // The next compile warns the handler the chart holds now, not the one it mounted with.
+    const retitled = { ...warningSpec, chrome: { title: 'Retitled' } } as ChartSpec;
+    await rerender({ spec: retitled });
+    expect(container.querySelector('.oc-title')?.textContent).toBe('Retitled');
+    expect(container.querySelector('svg')).toBe(svgBefore);
+    expect(latest).toEqual([SCHEMA_WARNING]);
+    expect(first).toEqual([SCHEMA_WARNING]);
+    expect(consoleWarnings(consoleWarn)).toEqual([]);
   });
 });
 

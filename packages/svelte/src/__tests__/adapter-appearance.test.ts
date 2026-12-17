@@ -3,13 +3,14 @@
  *
  * Each family renders a real corpus spec under a VizThemeProvider, and every case checks
  * what the reader sees: the title text and size, the reader's focus or equivalent state,
- * and, where the family exports SVG, the exported document.
+ * and, where the component hands out its instance (Chart, GeoMap, Race), the instance and
+ * its exported document.
  */
 import type { DesignDiagnostic, ThemeConfig } from '@opendata-ai/openchart-core';
 import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../scripts/verification/inputs.json';
 import BarList from '../BarList.svelte';
 import Chart from '../Chart.svelte';
@@ -30,36 +31,12 @@ type Spec = Record<string, unknown> & { chrome?: Record<string, unknown> };
 type View = ReturnType<typeof render<typeof ProviderHarness>>;
 type Exportable = { export(format: 'svg'): string | Promise<string> };
 
-const CREATORS = [
-  'createChart',
-  'createTable',
-  'createGraph',
-  'createSankey',
-  'createBarList',
-  'createTileMap',
-  'createGeoMap',
-  'createRace',
-] as const;
-
-/** Every vanilla instance the wrappers create, newest last, for exports and playback. */
-let created: unknown[] = [];
-
-beforeEach(() => {
-  created = [];
-  for (const name of CREATORS) {
-    // biome-ignore lint/performance/noDynamicNamespaceImportAccess: a test spies on all eight creators.
-    const real = vanilla[name] as (...args: unknown[]) => unknown;
-    vi.spyOn(vanilla, name).mockImplementation(((...args: unknown[]) => {
-      const instance = real(...args);
-      created.push(instance);
-      return instance;
-    }) as never);
-  }
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+/** The live instance, through the `getInstance` the component exports. */
+function liveInstance<T>(view: View): T {
+  const instance = view.component.call('getInstance') as T | null;
+  if (!instance) throw new Error('The component has no live instance');
+  return instance;
+}
 
 function corpus(id: string, title: string, animation = true): Spec {
   const row = (fixtures as unknown as Array<{ id: string; spec: Spec }>).find((r) => r.id === id);
@@ -128,12 +105,12 @@ function selectGraphNode(_root: Element, view: View) {
   return () => view.component.call('getSelectedNodes');
 }
 
-function seekRace() {
-  const race = created.at(-1) as vanilla.RaceInstance;
+function seekRace(_root: Element, view: View) {
+  const race = liveInstance<vanilla.RaceInstance>(view);
   race.pause();
   race.seek(1.5);
   return () => {
-    const { t, playing } = (created.at(-1) as vanilla.RaceInstance).getState();
+    const { t, playing } = liveInstance<vanilla.RaceInstance>(view).getState();
     return { t, playing };
   };
 }
@@ -143,6 +120,11 @@ interface Family {
   component: Component<never>;
   spec: (title: string) => Spec;
   engage: (root: Element, view: View) => () => unknown;
+  /** The family's vanilla mount, to compare what the component reports with vanilla's own. */
+  create: (...args: unknown[]) => { destroy(): void };
+  /** Whether the component exports `getInstance`. */
+  handle: boolean;
+  /** Whether that instance exports SVG. */
   exports: boolean;
 }
 
@@ -150,57 +132,73 @@ const families: Family[] = [
   {
     name: 'Chart',
     component: Chart as Component<never>,
+    create: vanilla.createChart as Family['create'],
     spec: (title) => corpus('comparison/bar-basic', title),
     engage: focusChartMark,
+    handle: true,
     exports: true,
   },
   {
     name: 'DataTable',
     component: DataTable as Component<never>,
+    create: vanilla.createTable as Family['create'],
     spec: (title) => corpus('tables/basic', title),
     engage: sortAndFocusTable,
-    exports: true,
+    handle: false,
+    exports: false,
   },
   {
     name: 'Graph',
     component: Graph as Component<never>,
+    create: vanilla.createGraph as Family['create'],
     spec: (title) => corpus('flow/graph-basic', title),
     engage: selectGraphNode,
+    handle: false,
     exports: false,
   },
   {
     name: 'Sankey',
     component: Sankey as Component<never>,
+    create: vanilla.createSankey as Family['create'],
     spec: (title) => corpus('flow/sankey-basic', title),
     engage: focusMark('.oc-sankey-node'),
-    exports: true,
+    handle: false,
+    exports: false,
   },
   {
     name: 'BarList',
     component: BarList as Component<never>,
+    create: vanilla.createBarList as Family['create'],
     spec: (title) => corpus('comparison/barlist-groups', title),
     engage: focusMark('.oc-barlist-row'),
-    exports: true,
+    handle: false,
+    exports: false,
   },
   {
     name: 'TileMap',
     component: TileMap as Component<never>,
+    create: vanilla.createTileMap as Family['create'],
     spec: (title) => corpus('maps/tile-basic', title),
     engage: focusMark('.oc-tilemap-tile'),
-    exports: true,
+    handle: false,
+    exports: false,
   },
   {
     name: 'GeoMap',
     component: GeoMap as Component<never>,
+    create: vanilla.createGeoMap as Family['create'],
     spec: (title) => corpus('maps/choropleth-basic', title),
     engage: focusMark('.oc-map-feature'),
+    handle: true,
     exports: true,
   },
   {
     name: 'Race',
     component: Race as Component<never>,
+    create: vanilla.createRace as Family['create'],
     spec: (title) => corpus('change-over-time/race', title, false),
     engage: seekRace,
+    handle: true,
     exports: false,
   },
 ];
@@ -219,8 +217,13 @@ function mount(family: Family, props: Record<string, unknown>, providerTheme?: T
   });
 }
 
-async function exported(): Promise<string> {
-  return await (created.at(-1) as Exportable).export('svg');
+async function exported(view: View): Promise<string> {
+  return await liveInstance<Exportable>(view).export('svg');
+}
+
+/** Reads the live instance where the component hands it out, else nothing to compare. */
+function instanceOf(family: Family, view: View): unknown {
+  return family.handle ? liveInstance(view) : null;
 }
 
 describe.each(families)('$name appearance', (family) => {
@@ -230,7 +233,7 @@ describe.each(families)('$name appearance', (family) => {
       { spec: family.spec(ORIGINAL), theme: { colors: { text: '#123456' } } },
       providerSize(30),
     );
-    const live = created.at(-1);
+    const live = instanceOf(family, view);
     const title = titleNode(view.container);
     expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '30px' });
 
@@ -239,13 +242,13 @@ describe.each(families)('$name appearance', (family) => {
       childProps: { spec: family.spec(ORIGINAL), theme: { colors: { text: '#123456' } } },
     });
 
-    expect(created.at(-1)).toBe(live);
+    expect(instanceOf(family, view)).toBe(live);
     expect(titleNode(view.container)).toBe(title);
   });
 
   it('restyles in place for a changed provider and keeps the reader state', async () => {
     const view = mount(family, { spec: family.spec(ORIGINAL) }, providerSize(30));
-    const live = created.at(-1);
+    const live = instanceOf(family, view);
     const readState = family.engage(view.container, view);
     const engaged = readState();
     expect(engaged).toBeTruthy();
@@ -256,7 +259,8 @@ describe.each(families)('$name appearance', (family) => {
     });
 
     expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '36px' });
-    expect(created.at(-1)).toBe(live);
+    // A replacement would start without the reader's focus, sort, selection or playhead.
+    expect(instanceOf(family, view)).toBe(live);
     expect(readState()).toEqual(engaged);
   });
 
@@ -275,7 +279,7 @@ describe.each(families)('$name appearance', (family) => {
     expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '30px' });
     expect(readState()).toEqual(engaged);
     if (family.exports) {
-      const svg = await exported();
+      const svg = await exported(view);
       expect(svg).toContain(ORIGINAL);
       expect(svg).not.toContain(REJECTED);
     }
@@ -284,7 +288,7 @@ describe.each(families)('$name appearance', (family) => {
 
     expect(drawn(view.container)).toEqual({ title: RETRIED, size: '40px' });
     expect(readState()).toEqual(engaged);
-    if (family.exports) expect(await exported()).toContain(RETRIED);
+    if (family.exports) expect(await exported(view)).toContain(RETRIED);
   });
 
   it('restyles the accepted view while a rejected draft is held, without reporting it again', async () => {
@@ -297,7 +301,7 @@ describe.each(families)('$name appearance', (family) => {
     await view.rerender({ childProps: { spec: { ...invalid }, theme: localSize(44) } });
 
     expect(drawn(view.container)).toEqual({ title: ORIGINAL, size: '44px' });
-    if (family.exports) expect(await exported()).not.toContain(REJECTED);
+    if (family.exports) expect(await exported(view)).not.toContain(REJECTED);
   });
 
   it('falls back past malformed provider and component leaves and reports each path', async () => {
@@ -345,14 +349,12 @@ describe.each(families)('$name appearance', (family) => {
     const host = document.createElement('div');
     host.style.setProperty('--oc-title-weight', 'heavy');
     document.body.append(host);
-    // biome-ignore lint/performance/noDynamicNamespaceImportAccess: one creator per family.
-    const create = vanilla[CREATORS[families.indexOf(family)]] as (...args: unknown[]) => {
-      destroy(): void;
-    };
-    create(host, spec, {
-      theme: vanilla.composeMountTheme(provider, local),
-      onWarn: (message: string) => direct.push(message),
-    }).destroy();
+    family
+      .create(host, spec, {
+        theme: vanilla.composeMountTheme(provider, local),
+        onWarn: (message: string) => direct.push(message),
+      })
+      .destroy();
     host.remove();
 
     const warnings: string[] = [];

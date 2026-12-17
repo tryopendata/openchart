@@ -86,19 +86,22 @@ describe('<Graph /> suppressEntrance', () => {
     expect(await playsEntrance(clock, () => ref.current!.getCamera().k, 2000)).toBe(false);
   });
 
-  it('a theme change while the entrance still waits to be seen replays it on the new graph', async () => {
+  it('a theme change while the entrance still waits to be seen keeps it armed', async () => {
     // Default trigger ('visible'), held by a fake observer the test drives.
     const visibleSpec: GraphSpec = { ...spec, animation: undefined };
     const observer = createFakeObserver();
     setObserverFactory(observer.factory);
     try {
       const ref = createRef<GraphHandle>();
-      const { rerender } = render(<Graph ref={ref} spec={visibleSpec} darkMode="off" />);
+      const { container, rerender } = render(<Graph ref={ref} spec={visibleSpec} darkMode="off" />);
       await Promise.resolve();
       clock.pump(0);
       expect(ref.current!.instance!.entrancePlayed).toBe(false);
+      const first = wrapperEl(container);
 
       rerender(<Graph ref={ref} spec={visibleSpec} darkMode="force" />);
+      expect(wrapperEl(container)).toBe(first);
+      expect(first?.classList.contains('oc-dark')).toBe(true);
       expect(
         await playsEntranceOnSeen(clock, observer, () => ref.current!.getCamera().k, 100),
       ).toBe(true);

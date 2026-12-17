@@ -14,7 +14,7 @@ import type {
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { defineComponent, h, reactive, ref } from 'vue';
 import fixtures from '../../../../scripts/verification/inputs.json';
 import {
@@ -213,6 +213,11 @@ describe('useTable entrance across a recreation', () => {
     const fake = createFakeObserver();
     setObserverFactory(fake.factory);
     const layout = stubPageLayout();
+    // Restored even when a case fails, so the fakes never reach the next file's mounts.
+    onTestFinished(() => {
+      setObserverFactory(null);
+      layout.mockRestore();
+    });
     const options = reactive<Options>({ watermark: true });
     let table: { value: Entering | null } = { value: null };
     const Host = defineComponent({
@@ -224,6 +229,7 @@ describe('useTable entrance across a recreation', () => {
       },
     });
     const wrapper = mount(Host, { attachTo: document.body });
+    onTestFinished(() => wrapper.unmount());
     await flushPromises();
     const animating = () =>
       [...wrapper.element.querySelectorAll('*')].some((el) => el.classList.contains('oc-animate'));
@@ -233,11 +239,6 @@ describe('useTable entrance across a recreation', () => {
       animating,
       seeEverything: () => {
         for (const element of [...fake.observed]) fake.fire(element, 1, 400);
-      },
-      done: () => {
-        wrapper.unmount();
-        setObserverFactory(null);
-        layout.mockRestore();
       },
     };
   }
@@ -255,7 +256,6 @@ describe('useTable entrance across a recreation', () => {
 
     view.seeEverything();
     expect(view.table().hasEntered()).toBe(true);
-    view.done();
   });
 
   it('does not replay a completed entrance on the replacement', async () => {
@@ -269,6 +269,5 @@ describe('useTable entrance across a recreation', () => {
     expect(view.table()).not.toBe(first);
     expect(view.table().hasEntered()).toBe(true);
     expect(view.animating()).toBe(false);
-    view.done();
   });
 });

@@ -166,6 +166,7 @@ describe('useTable controlled options', () => {
     const { wrapper, root, focused, hook } = await mountControlled(options);
     const live = hook.table.value;
     const cell = focused();
+    expect(cell).toBe('China');
 
     const sort = { column: 'population', direction: 'desc' as const };
     options.externalState = { sort, search: '', page: 0 };
@@ -180,12 +181,12 @@ describe('useTable controlled options', () => {
     options.externalState!.page = 1;
     await flushPromises();
     expect(hook.state.value).toEqual({ sort, search: '', page: 1 });
-    expect(focused()).not.toBeNull();
+    expect(focused()).toBe('United Kingdom');
 
     options.externalState = { sort, search: 'an', page: 0 };
     await flushPromises();
     expect(hook.state.value).toEqual({ sort, search: 'an', page: 0 });
-    expect(focused()).not.toBeNull();
+    expect(focused()).toBe('Japan');
     expect(hook.table.value).toBe(live);
     wrapper.unmount();
   });
@@ -201,7 +202,7 @@ describe('useTable controlled options', () => {
     options.selectedElement = { type: 'column', key: 'population', index: 1 };
     await flushPromises();
     expect(selected()).toBe(1);
-    expect(focused()).not.toBeNull();
+    expect(focused()).toBe('China');
 
     options.selectedElement = null;
     await flushPromises();

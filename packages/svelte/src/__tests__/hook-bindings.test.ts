@@ -3,9 +3,9 @@
  * layout the chart last committed, useTable pushes controlled state in place, and useGraph
  * restyles the live graph. Each case checks what the reader sees.
  */
-import type { ChartSpec, GraphSpec, TableSpec } from '@opendata-ai/openchart-core';
-import * as vanilla from '@opendata-ai/openchart-vanilla';
+import type { ChartSpec, GraphSpec, TableSpec, TableState } from '@opendata-ai/openchart-core';
 import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixtures from '../../../../scripts/verification/inputs.json';
 import {
@@ -29,24 +29,12 @@ const bars = corpus<ChartSpec>('comparison/bar-basic');
 const typo = { ...bars, mark: 'barr' } as unknown as ChartSpec;
 const titled = (title: number) => ({ chrome: { title: { fontSize: title } } });
 
-/** Every chart, table and graph the hooks create, newest last. */
-let created: unknown[] = [];
 /** The width every element reports, so a resize can change it. */
 let hostWidth = 640;
 const fontsDescriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
 
 beforeEach(() => {
-  created = [];
   hostWidth = 640;
-  for (const name of ['createChart', 'createTable', 'createGraph'] as const) {
-    // biome-ignore lint/performance/noDynamicNamespaceImportAccess: a test spies on three creators.
-    const real = vanilla[name] as (...args: unknown[]) => unknown;
-    vi.spyOn(vanilla, name).mockImplementation(((...args: unknown[]) => {
-      const instance = real(...args);
-      created.push(instance);
-      return instance;
-    }) as never);
-  }
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     () =>
       ({
@@ -69,8 +57,6 @@ afterEach(() => {
   else Object.defineProperty(document, 'fonts', { configurable: true, value: undefined });
 });
 
-const latest = <T>() => created.at(-1) as T;
-
 describe('useChart layout publication', () => {
   function mountChart(props: Record<string, unknown> = {}) {
     const view = render(ChartHookHarness, {
@@ -86,8 +72,7 @@ describe('useChart layout publication', () => {
 
   it('reads the first layout once and follows resize, CSS refresh and restyles', async () => {
     const { view, hook, shown } = mountChart();
-    const chart = latest<vanilla.ChartInstance>();
-    expect(hook.chart).toBe(chart);
+    const chart = hook.chart!;
     expect(hook.layout).toBe(chart.layout);
     expect(shown().width).toBe('640');
     const update = vi.spyOn(chart, 'update');
@@ -116,10 +101,11 @@ describe('useChart layout publication', () => {
     expect(hook.layout).toBe(chart.layout);
 
     // Publishing a layout never feeds back into the binding: the prop edit restyled once,
-    // nothing updated, and the same chart stayed throughout.
+    // nothing updated, and the same chart stayed throughout. A redundant pass would redraw
+    // the same picture, so only the work count shows it.
     expect(setTheme).toHaveBeenCalledTimes(2);
     expect(update).not.toHaveBeenCalled();
-    expect(created).toHaveLength(1);
+    expect(hook.chart).toBe(chart);
   });
 
   it('publishes the layout after a webfont finishes loading', async () => {
@@ -132,7 +118,7 @@ describe('useChart layout publication', () => {
       value: { check: (font: string) => !font.includes('LateFace'), ready },
     });
     const { view, hook } = mountChart();
-    const chart = latest<vanilla.ChartInstance>();
+    const chart = hook.chart!;
 
     await view.rerender({
       spec: bars,
@@ -147,12 +133,12 @@ describe('useChart layout publication', () => {
     await Promise.resolve();
     expect(hook.layout).not.toBe(beforeLoad);
     expect(hook.layout).toBe(chart.layout);
-    expect(created).toHaveLength(1);
+    expect(hook.chart).toBe(chart);
   });
 
   it('keeps the committed layout through a rejected change, then applies the retry', async () => {
     const { view, hook, shown } = mountChart({ theme: titled(30) });
-    const chart = latest<vanilla.ChartInstance>();
+    const chart = hook.chart!;
     const committed = hook.layout;
 
     await expect(
@@ -173,23 +159,29 @@ describe('useChart layout publication', () => {
       theme: titled(38),
     });
     expect(hook.layout?.chrome.title?.text).toBe('Retried headline');
-    expect(created).toHaveLength(1);
+    expect(hook.chart).toBe(chart);
   });
 
   it('reads the new chart layout on recreation, ignores the old chart, and clears on teardown', async () => {
     const { view, hook, shown } = mountChart({ theme: titled(30) });
-    const first = latest<vanilla.ChartInstance>();
+    const first = hook.chart!;
 
     await view.rerender({ spec: bars, autoResize: false, renderer: 'svg', theme: titled(34) });
-    const second = latest<vanilla.ChartInstance>();
+    const second = hook.chart!;
     expect(second).not.toBe(first);
-    expect(hook.chart).toBe(second);
     expect(hook.layout).toBe(second.layout);
     expect(shown().size).toBe('34');
 
-    // The replaced chart is gone; nothing it does reaches the hook.
+    // The replaced chart is gone; nothing it does reaches the hook, while the live one does.
+    hostWidth = 480;
     first.resize();
+    await Promise.resolve();
     expect(hook.layout).toBe(second.layout);
+    expect(shown().width).toBe('640');
+    second.resize();
+    await Promise.resolve();
+    expect(hook.layout).toBe(second.layout);
+    expect(shown().width).toBe('480');
 
     view.unmount();
     expect(hook.chart).toBeNull();
@@ -207,15 +199,16 @@ describe('useTable controlled state', () => {
     const body = root.querySelector<HTMLElement>('tbody')!;
     body.focus();
     body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    const focused = () => root.querySelector('.oc-table-cell-focus');
+    const focused = () => root.querySelector('.oc-table-cell-focus')?.textContent ?? null;
     return { view, root, focused, hook: view.component.getHook() };
   }
 
   it('applies controlled sort, search and page in place without losing the focused cell', async () => {
-    const onStateChange = vi.fn();
+    const reported: TableState[] = [];
+    const onStateChange = (state: TableState) => reported.push(state);
     const { view, root, focused, hook } = mountTable({ onStateChange });
-    const live = latest<vanilla.TableInstance>();
-    expect(focused()).not.toBeNull();
+    const live = hook.table;
+    expect(focused()).toBe('China');
 
     const sort = { column: 'population', direction: 'desc' as const };
     await view.rerender({
@@ -227,8 +220,8 @@ describe('useTable controlled state', () => {
     expect(root.querySelector('th[data-column="population"]')?.getAttribute('aria-sort')).toBe(
       'descending',
     );
-    expect(focused()).not.toBeNull();
-    expect(hook.state.sort).toEqual(sort);
+    expect(focused()).toBe('China');
+    expect(hook.state).toEqual({ sort, search: '', page: 0 });
 
     await view.rerender({
       spec: table,
@@ -236,8 +229,8 @@ describe('useTable controlled state', () => {
       onStateChange,
       externalState: { sort, search: '', page: 1 },
     });
-    expect(hook.state.page).toBe(1);
-    expect(focused()).not.toBeNull();
+    expect(hook.state).toEqual({ sort, search: '', page: 1 });
+    expect(focused()).toBe('United Kingdom');
 
     await view.rerender({
       spec: table,
@@ -245,21 +238,28 @@ describe('useTable controlled state', () => {
       onStateChange,
       externalState: { sort, search: 'an', page: 0 },
     });
-    expect(hook.state.search).toBe('an');
-    expect(focused()).not.toBeNull();
-    expect(JSON.parse(view.getByTestId('state').textContent ?? '{}')).toMatchObject({
-      search: 'an',
-      page: 0,
-    });
+    const filtered = { sort, search: 'an', page: 0 };
+    expect(hook.state).toEqual(filtered);
+    expect(focused()).toBe('Japan');
+    expect(JSON.parse(view.getByTestId('state').textContent ?? '{}')).toEqual(filtered);
+    // Pushed state is not a reader action, so nothing was reported back.
+    expect(reported).toEqual([]);
 
-    expect(created).toHaveLength(1);
+    // A reader's sort is reported once, and the hook's state follows it.
+    root.querySelector<HTMLElement>('[data-sort-column="country"]')!.click();
+    await tick();
+    const resorted = { sort: { column: 'country', direction: 'asc' }, search: 'an', page: 0 };
+    expect(reported).toEqual([resorted]);
+    expect(hook.state).toEqual(resorted);
+    expect(JSON.parse(view.getByTestId('state').textContent ?? '{}')).toEqual(resorted);
     expect(hook.table).toBe(live);
   });
 
   it('selects a column through the cue and keeps the focused cell', async () => {
     const column = { type: 'column', key: 'population', index: 1 } as const;
-    const { view, root, focused } = mountTable({ interaction: 'select' });
-    expect(focused()).not.toBeNull();
+    const { view, root, focused, hook } = mountTable({ interaction: 'select' });
+    const live = hook.table;
+    expect(focused()).toBe('China');
     const selected = () =>
       [...root.querySelectorAll('thead th')].findIndex((th) => th.hasAttribute('data-selected'));
 
@@ -270,7 +270,7 @@ describe('useTable controlled state', () => {
       selectedElement: column,
     });
     expect(selected()).toBe(1);
-    expect(focused()).not.toBeNull();
+    expect(focused()).toBe('China');
 
     await view.rerender({
       spec: table,
@@ -279,21 +279,25 @@ describe('useTable controlled state', () => {
       selectedElement: null,
     });
     expect(selected()).toBe(-1);
-    expect(created).toHaveLength(1);
+    expect(hook.table).toBe(live);
   });
 
   it('rejects a malformed table, keeps the live one and clears on teardown', async () => {
     const { view, hook, focused } = mountTable();
-    const live = latest<vanilla.TableInstance>();
+    const live = hook.table;
+    const cell = focused();
 
     await expect(
       view.rerender({ spec: { ...table, columns: 'country' } as never, autoResize: false }),
     ).rejects.toThrow(/^Invalid spec:/);
     expect(hook.table).toBe(live);
-    expect(focused()).not.toBeNull();
+    expect(focused()).toBe(cell);
 
+    // Svelte detaches only the harness; the table removes its own wrapper on destroy.
+    const wrapper = view.container.querySelector('.oc-table-wrapper')!;
     view.unmount();
     expect(hook.table).toBeNull();
+    expect(wrapper.parentNode).toBeNull();
   });
 });
 
@@ -319,37 +323,47 @@ describe('useTable entrance handoff', () => {
     const view = render(TableHookHarness, {
       props: { spec: table, autoResize: false, interaction: 'read' },
     });
+    const hook = view.component.getHook();
     const first = wrapper(view.container);
     expect(first.classList.contains('oc-animate')).toBe(true);
 
     await view.rerender({ spec: table, autoResize: false, interaction: 'select' });
-    expect(created).toHaveLength(2);
-    expect(wrapper(view.container)).not.toBe(first);
-    expect(wrapper(view.container).classList.contains('oc-animate')).toBe(true);
+    const second = wrapper(view.container);
+    expect(second).not.toBe(first);
+    expect(second.classList.contains('oc-animate')).toBe(true);
+    const replaced = hook.table;
 
     fake.fire(view.container.querySelector('div')!, 1, 400);
     await view.rerender({ spec: table, autoResize: false, interaction: 'read' });
-    expect(created).toHaveLength(3);
+    expect(wrapper(view.container)).not.toBe(second);
+    expect(hook.table).not.toBe(replaced);
     expect(wrapper(view.container).classList.contains('oc-animate')).toBe(false);
   });
 });
 
 describe('useGraph', () => {
   const graph = corpus<GraphSpec>('flow/graph-basic');
-  const title = (root: Element) => root.querySelector<HTMLElement>('.oc-title, .oc-graph-title');
+  /** The title size the graph's theme scope sets above its HTML title. */
+  const titleSize = (root: Element) =>
+    root
+      .querySelector<HTMLElement>('.oc-graph-wrapper')
+      ?.style.getPropertyValue('--_oc-title-size')
+      .trim();
 
   it('restyles the live graph, keeps its selection through a rejection, and destroys on teardown', async () => {
     const view = render(GraphHookHarness, {
       props: { spec: graph, autoResize: false, theme: titled(30) },
     });
-    const live = latest<vanilla.GraphInstance>();
     const hook = view.component.getHook();
+    const canvas = view.container.querySelector('canvas');
+    expect(canvas).not.toBeNull();
+    expect(titleSize(view.container)).toBe('30px');
     hook.selectNode('Mia');
     expect(hook.getSelectedNodes()).toEqual(['Mia']);
 
     await view.rerender({ spec: graph, autoResize: false, theme: titled(36) });
-    expect(created).toHaveLength(1);
-    expect(title(view.container)?.textContent).toBeTruthy();
+    expect(view.container.querySelector('canvas')).toBe(canvas);
+    expect(titleSize(view.container)).toBe('36px');
     expect(hook.getSelectedNodes()).toEqual(['Mia']);
 
     await expect(
@@ -359,12 +373,13 @@ describe('useGraph', () => {
         theme: titled(36),
       }),
     ).rejects.toThrow(/^Invalid spec:/);
-    expect(created).toHaveLength(1);
+    expect(view.container.querySelector('canvas')).toBe(canvas);
     expect(hook.getSelectedNodes()).toEqual(['Mia']);
 
-    const destroy = vi.spyOn(live, 'destroy');
+    // Svelte detaches only the harness; the graph removes its own wrapper on destroy.
+    const wrapper = view.container.querySelector('.oc-graph-wrapper')!;
     view.unmount();
-    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(wrapper.parentNode).toBeNull();
     expect(hook.getSelectedNodes()).toEqual([]);
   });
 });
