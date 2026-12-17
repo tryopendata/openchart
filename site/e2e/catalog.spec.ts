@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { chartTheme } from "../src/lib/demo/chart-theme";
 import { catalogPages } from "../tests/catalog-pages";
 import { pageViolations } from "./axe";
 import { test } from "./test";
@@ -38,6 +39,19 @@ const RACE = "/docs/change-over-time/race/";
 const RACE_SUFFIXES = ["", "-line", "-table", "-loop", "-fixed"];
 const raceDemo = (page: Page, suffix = "") =>
   page.locator(`[data-demo="change-over-time/race${suffix}"]`);
+
+/** The site chart theme's text ink for the light or dark page, as getComputedStyle reports it. */
+function siteInk(dark: boolean): string {
+  const { colors } = chartTheme(dark);
+  const text = colors && !Array.isArray(colors) ? colors.text : undefined;
+  const hex = typeof text === "string" ? text : "";
+  const channels = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!channels) throw new Error(`Expected the site chart theme's text as #rrggbb, got "${hex}".`);
+  return `rgb(${channels
+    .slice(1)
+    .map((channel) => Number.parseInt(channel, 16))
+    .join(", ")})`;
+}
 
 test("the GDP race waits for the viewport, then keeps its playhead across mark swaps", async ({
   page,
@@ -179,7 +193,10 @@ test("all race demos open on the final frame with reduced motion and follow the 
     const slider = demo.getByRole("slider", { name: "Time" });
     await expect(slider).toHaveValue("44");
     await expect(slider).toHaveAttribute("aria-valuetext", "2024");
-    await expect(demo.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+    const play = demo.getByRole("button", { name: "Play", exact: true });
+    await expect(play).toBeVisible();
+    // The controls take the host theme's text color, so the site's charts and players match.
+    await expect(play).toHaveCSS("color", siteInk(false));
   }
   const barStage = raceDemo(page).locator("[data-demo-stage]");
   const rowPositions = await barStage.evaluate((stage) => {
@@ -230,21 +247,19 @@ test("all race demos open on the final frame with reduced motion and follow the 
     .toBe(0);
   await expect(roots).toHaveCount(5);
   await expect(page.locator(".oc-race-root.oc-dark")).toHaveCount(0);
-  const ink = () =>
-    roots.evaluateAll((elements) =>
-      elements.map((el) => getComputedStyle(el).getPropertyValue("--oc-text")),
-    );
-  const lightInk = await ink();
   const bar = raceDemo(page);
   const scrubber = bar.getByRole("slider", { name: "Time" });
   await scrubber.fill("18");
   await bar.getByRole("button", { name: "Line", exact: true }).click();
   await page.locator("[data-theme-toggle]").click();
   await expect(page.locator(".oc-race-root.oc-dark")).toHaveCount(5);
-  expect((await ink()).every((color, i) => color && color !== lightInk[i])).toBe(true);
   await expect(bar.locator(".oc-race-root .oc-race-line")).toBeVisible();
   await expect(scrubber).toHaveValue("18");
-  await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  for (const suffix of RACE_SUFFIXES) {
+    const play = raceDemo(page, suffix).getByRole("button", { name: "Play", exact: true });
+    await expect(play).toBeVisible();
+    await expect(play).toHaveCSS("color", siteInk(true));
+  }
   expect(await pageViolations(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -263,10 +278,14 @@ test("race values match measured figures and fit right through playback", async 
   await page.evaluate(() => document.fonts.ready);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  const result = await slider.evaluate((input: HTMLInputElement) => {
-    const svg = input.closest(".oc-race-root")?.querySelector("svg.oc-race");
+  // Look the slider up from the stage: every race redraw (a late font load, a resize)
+  // rebuilds the controls, so a slider resolved before one is no longer in the race.
+  const result = await demo.locator("[data-demo-stage]").evaluate((stage) => {
+    const input = stage.querySelector<HTMLInputElement>(".oc-race-root .oc-race-scrub");
+    const svg = input?.closest(".oc-race-root")?.querySelector("svg.oc-race");
     const canvas = document.createElement("canvas").getContext("2d");
-    if (!svg || !canvas) throw new Error("Expected a race SVG and a text measurer.");
+    if (!input || !svg || !canvas)
+      throw new Error("Expected a race slider, SVG and text measurer.");
     const clip = svg.querySelector(".oc-race-mark clipPath rect");
     if (!clip) throw new Error("Expected the bar clipping rectangle.");
     const edge = Number(clip.getAttribute("x")) + Number(clip.getAttribute("width"));
