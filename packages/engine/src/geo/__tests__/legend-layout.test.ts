@@ -2,11 +2,21 @@
  * Map key layout: side and bottom key stacks, fallbacks when a side key cannot fit,
  * measured size keys and the complete bounds of point captions and gutters.
  */
-import { contrastRatio, estimateTextWidth } from '@opendata-ai/openchart-core';
+import { contrastRatio, estimateTextWidth, type Rect } from '@opendata-ai/openchart-core';
 import { interpolateRgb } from 'd3-interpolate';
 import { describe, expect, it } from 'vitest';
 import { compileGeoMap } from '../../compile';
-import { DEFAULT_OPTIONS, MINI_TOPO } from './compile-geo-map.test-support';
+import {
+  continuousKeyInk,
+  DEFAULT_OPTIONS,
+  expectDisjoint,
+  expectInside,
+  KEY_LAYOUT_SWEEP,
+  MINI_TOPO,
+  measureMonospace,
+  overlapArea,
+  sweepOptions,
+} from './compile-geo-map.test-support';
 
 describe('map side legend composition', () => {
   const spec = {
@@ -395,6 +405,28 @@ describe('measured map size key', () => {
   });
 });
 
+const CAPTION_TITLE = 'A very long quantitative measure title';
+const CAPTION_UNIT = 'A separately supplied long measurement unit';
+/** Points keyed by color and size, with a long color title and a long field unit. */
+const captionMap = (position: string) => ({
+  type: 'map',
+  geo: { features: MINI_TOPO, projection: 'mercator' },
+  data: [],
+  encoding: {},
+  legend: { position },
+  points: {
+    data: [
+      { lon: -100, lat: 31, value: 10 },
+      { lon: -74, lat: 41, value: 100 },
+    ],
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    color: { field: 'value', type: 'quantitative', title: CAPTION_TITLE },
+    size: { field: 'value', type: 'quantitative' },
+  },
+  fields: { value: { unit: CAPTION_UNIT } },
+});
+
 // A right-side key lists its classes as range entries; the other positions draw a ramp with ticks.
 it.each([
   { position: 'top-left', ticks: 4, ranges: 0 },
@@ -406,34 +438,13 @@ it.each([
   ticks,
   ranges,
 }) => {
-  const title = 'A very long quantitative measure title';
-  const layout = compileGeoMap(
-    {
-      type: 'map',
-      geo: { features: MINI_TOPO, projection: 'mercator' },
-      data: [],
-      encoding: {},
-      legend: { position },
-      points: {
-        data: [
-          { lon: -100, lat: 31, value: 10 },
-          { lon: -74, lat: 41, value: 100 },
-        ],
-        longitude: { field: 'lon', type: 'quantitative' },
-        latitude: { field: 'lat', type: 'quantitative' },
-        color: { field: 'value', type: 'quantitative', title },
-        size: { field: 'value', type: 'quantitative' },
-      },
-      fields: { value: { unit: 'A separately supplied long measurement unit' } },
-    },
-    {
-      width: 1280,
-      height: 600,
-      measureText: (text, size) => ({ width: text.length * size * 0.6, height: size }),
-    },
-  );
+  const layout = compileGeoMap(captionMap(position), {
+    width: 1280,
+    height: 600,
+    measureText: measureMonospace,
+  });
   const key = layout.pointContinuousLegend!;
-  expect(key.textRows!.map((row) => row.text).join(' ')).toContain(title);
+  expect(key.textRows!.map((row) => row.text).join(' ')).toContain(CAPTION_TITLE);
   expect(key.ticks).toHaveLength(ticks);
   expect(key.rangeEntries ?? []).toHaveLength(ranges);
   for (const entry of key.rangeEntries ?? []) {
@@ -459,21 +470,137 @@ it.each([
     expect(left + width).toBeLessThanOrEqual(key.bounds.x + key.bounds.width);
   }
   // The size key never covers the color key, wherever the keys go.
-  {
-    const size = layout.pointSizeLegend!.bounds;
-    const overlap =
-      Math.max(
-        0,
-        Math.min(size.x + size.width, key.bounds.x + key.bounds.width) -
-          Math.max(size.x, key.bounds.x),
-      ) *
-      Math.max(
-        0,
-        Math.min(size.y + size.height, key.bounds.y + key.bounds.height) -
-          Math.max(size.y, key.bounds.y),
-      );
-    expect(overlap).toBe(0);
-  }
+  expect(overlapArea(layout.pointSizeLegend!.bounds, key.bounds)).toBe(0);
+});
+
+describe('point continuous captions across phone and desktop frames', () => {
+  // How each frame wraps the caption: at 0.6em per glyph a band key wraps at the narrower of
+  // the map width and 350px, so 14px text breaks the unit everywhere and the title at 330.
+  const captions: Record<string, [role: string, text: string][]> = {
+    '330x12': [
+      ['title', CAPTION_TITLE],
+      ['unit', CAPTION_UNIT],
+    ],
+    '330x14': [
+      ['title', 'A very long quantitative measure'],
+      ['title', 'title'],
+      ['unit', 'A separately supplied long'],
+      ['unit', 'measurement unit'],
+    ],
+    '360x12': [
+      ['title', CAPTION_TITLE],
+      ['unit', CAPTION_UNIT],
+    ],
+    '360x14': [
+      ['title', CAPTION_TITLE],
+      ['unit', 'A separately supplied long measurement'],
+      ['unit', 'unit'],
+    ],
+    '680x12': [
+      ['title', CAPTION_TITLE],
+      ['unit', CAPTION_UNIT],
+    ],
+    '680x14': [
+      ['title', CAPTION_TITLE],
+      ['unit', 'A separately supplied long measurement'],
+      ['unit', 'unit'],
+    ],
+  };
+  // [10, 100] on five classes steps by 18; a side key lists each class, a ramp labels the breaks.
+  const ranges = ['< 28', '28 \u2013 < 46', '46 \u2013 < 64', '64 \u2013 < 82', '\u2265 82'];
+  const breaks = ['28', '46', '64', '82'];
+  // Where the color key sits against the map area, and how far clear of it.
+  const placement = {
+    'top-left': (key: Rect, area: Rect) => [key.x - area.x, key.y - area.y],
+    top: (key: Rect, area: Rect) => [key.x - area.x, area.y - (key.y + key.height)],
+    bottom: (key: Rect, area: Rect) => [key.x - area.x, key.y - (area.y + area.height)],
+    right: (key: Rect, area: Rect) => [key.x - (area.x + area.width), key.y - area.y],
+  };
+  const expectedPlacement = { 'top-left': [18, 18], top: [0, 8], bottom: [0, 8], right: [16, 0] };
+
+  it.each(
+    KEY_LAYOUT_SWEEP.flatMap(({ width, fontSize }) =>
+      (['top-left', 'right', 'top', 'bottom'] as const).map((authored) => ({
+        width,
+        fontSize,
+        authored,
+        // Only the desktop frame has room for the side gutter.
+        placed: authored === 'right' && width < 680 ? ('top' as const) : authored,
+      })),
+    ),
+  )('places an authored $authored key at $placed ($width px, $fontSize px text)', ({
+    width,
+    fontSize,
+    authored,
+    placed,
+  }) => {
+    const diagnostics: string[] = [];
+    const layout = compileGeoMap(
+      captionMap(authored),
+      sweepOptions(width, fontSize, (diagnostic) => diagnostics.push(diagnostic.code)),
+    );
+    const key = layout.pointContinuousLegend!;
+    const size = layout.pointSizeLegend!;
+    const side = placed === 'right';
+    expect(key.position).toBe(placed);
+    expect(diagnostics).toEqual(placed === authored ? [] : ['MAP_SIDE_LEGEND_FALLBACK']);
+    expect(key.textRows!.map((row) => [row.role, row.text])).toEqual([
+      ...captions[`${width}x${fontSize}`],
+      ...(side ? ranges.map((range) => ['context', range]) : []),
+    ]);
+    expect(key.textRows!.map((row) => row.style.fontSize)).toEqual(
+      key.textRows!.map(() => fontSize),
+    );
+    expect(key.ticks.map((tick) => [tick.label, tick.anchor, tick.offsetY ?? 0])).toEqual(
+      side ? [] : breaks.map((label) => [label, 'middle', 0]),
+    );
+    expect(key.rangeEntries?.map((entry) => entry.index)).toEqual(
+      side ? [0, 1, 2, 3, 4] : undefined,
+    );
+
+    // Everything the key draws stays in its box, and no label collides with another or a swatch.
+    const ink = continuousKeyInk(key);
+    expect(ink.swatches).toHaveLength(5);
+    expect(ink.midpoint).toEqual([]);
+    expectInside([...ink.text, ...ink.swatches], key.bounds);
+    expectDisjoint([...ink.text, ...ink.swatches]);
+
+    expect(placement[placed](key.bounds, layout.area)).toEqual(expectedPlacement[placed]);
+    // The key never runs past the frame's right padding, which mirrors its left one. The
+    // top-left overlay is left out: it wraps its caption at the band width, not the width
+    // inside its 18px insets, so at 330 px with 12 px text the unit row ends at 337.6.
+    if (placed !== 'top-left')
+      expect(key.bounds.x + key.bounds.width).toBeLessThanOrEqual(layout.width - layout.area.x);
+
+    // The size key never covers the color key: it stacks below it in the side gutter, or else
+    // floats in a corner of the map.
+    const keyBottom = key.bounds.y + key.bounds.height;
+    const gutterBelowKey = {
+      x: key.bounds.x,
+      y: keyBottom,
+      width: layout.width - layout.area.x - key.bounds.x,
+      height: layout.area.y + layout.area.height - keyBottom,
+    };
+    expect(overlapArea(size.bounds, key.bounds)).toBe(0);
+    expect(size.position).toBe(side ? 'right' : 'bottom-right');
+    expectInside([size.bounds], side ? gutterBelowKey : layout.area);
+  });
+
+  it.each(
+    KEY_LAYOUT_SWEEP.filter(({ width }) => width < 680),
+  )('falls back from the right gutter to the exact top key at $width px with $fontSize px text', ({
+    width,
+    fontSize,
+  }) => {
+    const ignore = () => {};
+    const right = compileGeoMap(captionMap('right'), sweepOptions(width, fontSize, ignore));
+    const top = compileGeoMap(captionMap('top'), sweepOptions(width, fontSize, ignore));
+    expect(right.pointContinuousLegend).toEqual(top.pointContinuousLegend);
+    expect(right.area).toEqual(top.area);
+    expect(right.pointMarks.map((point) => [point.cx, point.cy, point.r])).toEqual(
+      top.pointMarks.map((point) => [point.cx, point.cy, point.r]),
+    );
+  });
 });
 
 it('uses compact measured right gutters and truthful vertical range entries', () => {
