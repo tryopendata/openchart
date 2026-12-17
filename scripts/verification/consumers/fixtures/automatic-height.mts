@@ -48,10 +48,13 @@ const facetedSpec = {
 
 export default function automaticHeightCaller() {
   const compileAt = (height: number) => compileChart(facetedSpec, { width: 680, height });
+  const withV9Ticks = (height: number) =>
+    compileChart(facetedSpec, { width: 680, height, theme: { fonts: { sizes: { axisTick: 12 } } } });
   return {
     facetMinHeight: facetMinHeight(4, 2),
     legendGap: [legendGap(320), legendGap(680)],
     facetPanels: compileAt(PLOT_HEIGHT).facet?.panels.length,
     automaticHeight: automaticHeight(680, compileAt),
+    heightWithV9Ticks: automaticHeight(680, withV9Ticks),
   };
 }

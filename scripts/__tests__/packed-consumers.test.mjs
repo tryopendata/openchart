@@ -166,9 +166,14 @@ describe('packed release consumers', () => {
     assert.deepEqual(types.diagnostics, []);
     assert.deepEqual(types.unpackagedFiles, []);
     const { result, loadedFiles } = runConsumer(bare, 'automatic-height.mts');
-    // 467 is the v9 automatic height for this chart at 680px; a change here changes
-    // the height of OpenStudio's width-only exports.
-    assert.deepEqual(result, { facetMinHeight: 300, legendGap: [0, 8], facetPanels: 4, automaticHeight: 467 });
+    // Each sizing pass subtracts an extra pixel of facet growth with 13px ticks.
+    assert.deepEqual(result, {
+      facetMinHeight: 300,
+      legendGap: [0, 8],
+      facetPanels: 4,
+      automaticHeight: 465,
+      heightWithV9Ticks: 467,
+    });
     assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
   });
 

@@ -672,4 +672,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10. All 24 publication controls and stress checks passed with the reviewed candidate hashes. Relative to the promoted trial the final contrast adjustment changed only endpoint names in seven light SVGs. The 294 routes retain the exact frozen input digest. Accounted for fourteen entry overruns, rounding just those measurements up to a whole KiB. The parser consolidation reduced the measured graph entry from 285.9 to 278.8 KiB.
 
+- 10. Accepted 150 Darwin screenshot changes after reviewing the original comparisons and all 27 subsequent corrections. Ten controls were unchanged. The grouped-value parity checks cover 527 exact changes in four saved layouts. Very dense groups can still omit values to avoid labeling the wrong series. The packed OpenStudio example now checks 465px for 13px ticks and the v9 467px at 12px. Substituting 13px for the compatibility case failed the gate. The independent budget review confirmed all 14 limits, the single color parser and the extra 0.2 KiB of shared tokens and 293 bytes of Sankey subtitle handling. Site build and 1,036 build checks passed. All six staged packages upgraded together and both saved SVGs matched byte for byte after rollback.
+
 ## Follow-ups
