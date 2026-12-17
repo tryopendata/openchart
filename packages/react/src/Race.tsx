@@ -89,13 +89,14 @@ export const Race = /* @__PURE__ */ forwardRef<RaceHandle, RaceProps>(function R
         validate: preflightRace,
         create(m) {
           const initialState = carried;
-          carried = undefined;
           const race = createRace(container, m.spec, {
             ...m.appearance,
             ...m.structure,
             initialState,
             ...diagnosticSinks(m.callback),
           });
+          // Kept until a creation succeeds, so a recovery onto the accepted spec restores it too.
+          carried = undefined;
           unsubscribe = race.on('period', m.callback('onPeriod'));
           if (initialState) race.resize();
           return race;

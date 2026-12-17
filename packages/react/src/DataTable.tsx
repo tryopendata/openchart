@@ -100,7 +100,7 @@ export const DataTable = /* @__PURE__ */ forwardRef<DataTableHandle, DataTablePr
       {
         spec,
         appearance,
-        structure: { autoResize: true, controlled, clickable: Boolean(onRowClick) },
+        structure: { autoResize: true, controlled },
         callbacks: {
           onWarn: onWarn ?? console.warn,
           onDiagnostic,

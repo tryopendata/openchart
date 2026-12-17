@@ -26,8 +26,6 @@ export interface TableStructure {
   selectionColor?: string;
   /** Whether sort, search and page come from the host. Their values never recreate. */
   controlled: boolean;
-  /** Whether rows render as clickable. */
-  clickable: boolean;
 }
 
 /** Callbacks the binding keeps current. `onWarn` always has a sink, the console by default. */
@@ -72,10 +70,7 @@ export function tableFamily(
   return {
     validate: preflightTable,
     create(m) {
-      const { controlled, clickable, ...structure } = m.structure ?? {
-        controlled: false,
-        clickable: false,
-      };
+      const { controlled, ...structure } = m.structure ?? { controlled: false };
       const diagnostic = m.callback('onDiagnostic');
       const state = controlled ? host.controlledState() : undefined;
       return createTable(container, m.spec, {
@@ -94,7 +89,9 @@ export function tableFamily(
         get onDiagnostic() {
           return host.listensForDiagnostics() ? diagnostic : undefined;
         },
-        onRowClick: clickable ? m.callback('onRowClick') : undefined,
+        // Always wired, as in Vue and Svelte: adding, replacing or removing the handler
+        // later reaches the live table without a rebuild that would drop focus and state.
+        onRowClick: m.callback('onRowClick'),
         onStateChange: m.callback('onStateChange'),
         onSelect: m.callback('onSelect'),
         onDeselect: m.callback('onDeselect'),
