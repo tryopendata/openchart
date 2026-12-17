@@ -8,6 +8,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { TableInstance, TableMountOptions, TableState } from '@opendata-ai/openchart-vanilla';
 import { useEffect, useRef, useState } from 'react';
+import { useMountAppearance } from '../binding/appearance';
 import { useBoundMount } from '../binding/use-bound-mount';
 import { applyControlledState, type ControlledTableState, tableFamily } from '../families/table';
 
@@ -26,8 +27,9 @@ const INITIAL_STATE: TableState = { sort: null, search: '', page: 0 };
  * Hook for manual table lifecycle control.
  *
  * Attach the returned ref to a container div. The table mounts automatically and updates
- * when the spec changes. `externalState` and `selectedElement` apply in place; only the
- * remaining mount options recreate the table.
+ * when the spec changes. Theme and dark mode restyle in place, composed with the nearest
+ * VizThemeProvider. `externalState` and `selectedElement` apply in place; only the remaining
+ * mount options recreate the table.
  *
  * @param spec - The table spec.
  * @param options - Mount options.
@@ -38,6 +40,7 @@ export function useTable(
   options?: TableMountOptions & { onInvalidSpec?: (error: Error) => void },
 ): UseTableReturn {
   const [state, setState] = useState<TableState>(INITIAL_STATE);
+  const appearance = useMountAppearance(options?.theme, options?.darkMode);
   const external = options?.externalState;
   const current = useRef(options);
   current.current = options;
@@ -51,7 +54,7 @@ export function useTable(
       }),
     {
       spec,
-      appearance: { theme: options?.theme, darkMode: options?.darkMode },
+      appearance,
       structure: {
         autoResize: options?.autoResize,
         watermark: options?.watermark,

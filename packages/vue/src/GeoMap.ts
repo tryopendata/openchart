@@ -31,7 +31,6 @@ import {
   type DiagnosticCallbacks,
   diagnosticCallbacks,
   diagnosticSinks,
-  listensForDiagnostics,
 } from './binding/diagnostics';
 import { preflightGeoMap } from './binding/preflight';
 import { mountTarget, useMountBinding } from './binding/use-mount-binding';
@@ -97,28 +96,23 @@ export const GeoMap = /* @__PURE__ */ defineComponent({
     const readerBinding = createGeoReaderBinding();
     const appearance = useMountAppearance(() => props);
 
-    const family: MountFamily<
-      GeoMapInstance,
-      GeoMapSpec,
-      object,
-      { diagnostics: boolean },
-      DiagnosticCallbacks
-    > = {
-      validate: preflightGeoMap,
-      create(creation) {
-        return createGeoMap(mountTarget(containerRef), creation.spec, {
-          ...creation.appearance,
-          ...diagnosticSinks(creation.callback, creation.structure?.diagnostics),
-          onMarkClick: (feature) => emit('mark-click', feature),
-          onMarkHover: (feature) => emit('mark-hover', feature),
-          onCameraChange: (camera, meta) =>
-            meta ? emit('camera-change', camera, meta) : emit('camera-change', camera),
-          autoResize: true,
-          labelInventory: props.labelInventory,
-          suppressEntrance: creation.suppressEntrance,
-        });
-      },
-    };
+    const family: MountFamily<GeoMapInstance, GeoMapSpec, object, undefined, DiagnosticCallbacks> =
+      {
+        validate: preflightGeoMap,
+        create(creation) {
+          return createGeoMap(mountTarget(containerRef), creation.spec, {
+            ...creation.appearance,
+            ...diagnosticSinks(creation.callback),
+            onMarkClick: (feature) => emit('mark-click', feature),
+            onMarkHover: (feature) => emit('mark-hover', feature),
+            onCameraChange: (camera, meta) =>
+              meta ? emit('camera-change', camera, meta) : emit('camera-change', camera),
+            autoResize: true,
+            labelInventory: props.labelInventory,
+            suppressEntrance: creation.suppressEntrance,
+          });
+        },
+      };
 
     const { binding, instance } = useMountBinding(family, {
       container: containerRef,
@@ -126,7 +120,6 @@ export const GeoMap = /* @__PURE__ */ defineComponent({
       read: () => ({
         spec: props.spec,
         appearance: appearance(),
-        structure: { diagnostics: listensForDiagnostics(props) },
         callbacks: diagnosticCallbacks(props),
       }),
       afterSync: () => syncReader(),

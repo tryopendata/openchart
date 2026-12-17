@@ -12,6 +12,7 @@ import {
   type GraphTooltipFormatter,
   type MountFamily,
 } from '@opendata-ai/openchart-vanilla';
+import { type DiagnosticCallbacks, diagnosticSinks } from '../binding/diagnostics';
 import { PREFLIGHT } from '../binding/preflight';
 
 /** Creation-only options. Changing one recreates the graph without replaying its entrance. */
@@ -19,14 +20,10 @@ export interface GraphStructure {
   tooltip: boolean;
   legend: GraphMountOptions['legend'];
   fitOnLoad?: boolean;
-  /** Whether structured warnings have a listener; the mount fixes its sinks at creation. */
-  diagnostics: boolean;
 }
 
 /** Callbacks the binding keeps current, including the tooltip formatter. */
-export type GraphCallbacks = {
-  onWarn: (message: string) => void;
-  onDiagnostic?: GraphMountOptions['onDiagnostic'];
+export type GraphCallbacks = DiagnosticCallbacks & {
   onNodeClick?: (node: Record<string, unknown>) => void;
   onNodeDoubleClick?: (node: Record<string, unknown>) => void;
   onNodeHover?: (node: Record<string, unknown> | null) => void;
@@ -75,7 +72,7 @@ export function graphFamily(
     validate: preflightGraph,
     structureOf: graphDimensions,
     create(m) {
-      const structure = m.structure ?? { tooltip: true, legend: true, diagnostics: false };
+      const structure = m.structure ?? { tooltip: true, legend: true };
       const format = m.callback('tooltipFormatter');
       const handlers = Object.fromEntries(HANDLERS.map((key) => [key, m.callback(key)]));
       return createGraph(container, m.spec, {
@@ -90,8 +87,7 @@ export function graphFamily(
         initialZoom: initialZoom(),
         autoResize: true,
         suppressEntrance: m.suppressEntrance,
-        onWarn: m.callback('onWarn'),
-        onDiagnostic: structure.diagnostics ? m.callback('onDiagnostic') : undefined,
+        ...diagnosticSinks(m.callback),
       });
     },
   };

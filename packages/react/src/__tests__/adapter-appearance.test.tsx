@@ -6,8 +6,19 @@
  * focused element or playback time, and supported exports.
  */
 import type { DesignDiagnostic, ThemeConfig, VizSpec } from '@opendata-ai/openchart-core';
+import {
+  composeMountTheme,
+  createBarList,
+  createChart,
+  createGeoMap,
+  createGraph,
+  createRace,
+  createSankey,
+  createTable,
+  createTileMap,
+} from '@opendata-ai/openchart-vanilla';
 import { act, render } from '@testing-library/react';
-import { createRef, type ReactElement, type Ref } from 'react';
+import { type CSSProperties, createRef, type ReactElement, type Ref } from 'react';
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../scripts/verification/inputs.json';
 import { BarList } from '../BarList';
@@ -37,6 +48,7 @@ type Props = {
   onInvalidSpec?: (error: Error) => void;
   onWarn?: (message: string) => void;
   onDiagnostic?: (diagnostic: DesignDiagnostic) => void;
+  style?: CSSProperties;
 };
 type Family = {
   name: string;
@@ -89,6 +101,18 @@ const families: Family[] = [
   },
   { name: 'Race', kind: 'race', view: (p, r) => <Race ref={r as any} {...(p as any)} /> },
 ];
+
+/** Each family's vanilla mount, to compare what the adapter reports with vanilla's own. */
+const create: Record<string, (host: HTMLElement, spec: any, options: any) => unknown> = {
+  chart: createChart,
+  table: createTable,
+  graph: createGraph,
+  sankey: createSankey,
+  tilemap: createTileMap,
+  barlist: createBarList,
+  map: createGeoMap,
+  race: createRace,
+};
 
 // biome-ignore-end lint/suspicious/noExplicitAny: each family takes its own spec type
 
@@ -149,6 +173,22 @@ function holdReaderState(family: Family, view: Mounted): () => void {
   const before = identity(document.activeElement);
   return () => {
     expect(view.container.contains(document.activeElement)).toBe(true);
+    expect(identity(document.activeElement)).toBe(before);
+  };
+}
+
+/**
+ * Focuses the first keyboard stop and returns a check that the same control still holds
+ * focus inside the figure. A restyle may redraw the control, so compare what it is.
+ */
+function holdFocus(container: HTMLElement): () => void {
+  const target = container.querySelector<HTMLElement>('[tabindex], button');
+  if (!target) throw new Error('Nothing focusable rendered');
+  act(() => target.focus());
+  const identity = (el: Element | null) => el && `${el.tagName}|${el.getAttribute('aria-label')}`;
+  const before = identity(target);
+  return () => {
+    expect(container.contains(document.activeElement)).toBe(true);
     expect(identity(document.activeElement)).toBe(before);
   };
 }
@@ -272,5 +312,90 @@ describe.each(families)('$name', (family) => {
     const view = render(tree(malformedInk(42)));
     expect(view.container.textContent).toContain('Default title');
     expect(warnings.some((w) => w.includes('/provider/theme/colors/text'))).toBe(true);
+  });
+
+  it('keeps the figure and reader state while diagnostic handlers come and go', () => {
+    const warnings: string[] = [];
+    const first: DesignDiagnostic[] = [];
+    const second: DesignDiagnostic[] = [];
+    const onWarn = (message: string) => warnings.push(message);
+    const ref = createRef<Handle>();
+    // Each step breaks one more theme leaf, so every step has a new report to route.
+    const tree = (theme: Record<string, unknown>, onDiagnostic?: (d: DesignDiagnostic) => void) =>
+      family.view(
+        { spec: fixture(kind, 'Handler title'), theme: theme as ThemeConfig, onWarn, onDiagnostic },
+        ref,
+      );
+    const reached = (list: DesignDiagnostic[], path: string) =>
+      list.filter((d) => d.path === path).length;
+    const warned = (path: string) => warnings.filter((w) => w.includes(path)).length;
+    const TEXT = '/component/theme/colors/text';
+    const TITLE = '/component/theme/fonts/sizes/title';
+    const SUBTITLE = '/component/theme/fonts/sizes/subtitle';
+    const SOURCE = '/component/theme/fonts/sizes/source';
+
+    const view = render(tree({ colors: { text: 42 } }));
+    const mounted = { ...view, instance: () => ref.current?.instance as Instance };
+    const stillReading = holdReaderState(family, mounted as unknown as Mounted);
+    // A race carries its playhead into a replacement, so also hold keyboard focus there.
+    const stillFocused = kind === 'race' ? holdFocus(view.container) : () => {};
+    expect(warned(TEXT)).toBe(1);
+
+    const titled = { colors: { text: 42 }, fonts: { sizes: { title: 'big' } } };
+    view.rerender(tree(titled, (d) => first.push(d)));
+    expect(reached(first, TITLE)).toBe(1);
+    expect(warned(TITLE)).toBe(0);
+    stillReading();
+    stillFocused();
+
+    const subtitled = { ...titled, fonts: { sizes: { title: 'big', subtitle: -4 } } };
+    view.rerender(tree(subtitled, (d) => second.push(d)));
+    expect(reached(second, SUBTITLE)).toBe(1);
+    expect(reached(first, SUBTITLE)).toBe(0);
+    expect(warned(SUBTITLE)).toBe(0);
+    stillReading();
+    stillFocused();
+
+    view.rerender(
+      tree({ ...titled, fonts: { sizes: { title: 'big', subtitle: -4, source: 'x' } } }),
+    );
+    expect(warned(SOURCE)).toBe(1);
+    expect(reached(first, SOURCE) + reached(second, SOURCE)).toBe(0);
+    stillReading();
+    stillFocused();
+  });
+
+  it('warns with the text vanilla writes when no structured listener is installed', () => {
+    const provider = malformedInk(42);
+    const local = { fonts: { sizes: { subtitle: -4 } } } as unknown as ThemeConfig;
+    // A spec color the engine can only compute in a browser falls back headlessly.
+    const spec = {
+      ...fixture(kind, 'Warning title'),
+      theme: { colors: { gridline: 'color-mix(in srgb, var(--missing) 50%, red)' } },
+    } as unknown as VizSpec;
+    const publisher = { '--oc-title-weight': 'heavy' } as CSSProperties;
+
+    const direct: string[] = [];
+    const host = document.createElement('div');
+    host.style.setProperty('--oc-title-weight', 'heavy');
+    document.body.append(host);
+    create[kind](host, spec, {
+      theme: composeMountTheme(provider, local),
+      onWarn: (message: string) => direct.push(message),
+    });
+
+    const warnings: string[] = [];
+    render(
+      <VizThemeProvider theme={provider}>
+        {family.view(
+          { spec, theme: local, style: publisher, onWarn: (message) => warnings.push(message) },
+          createRef<Handle>(),
+        )}
+      </VizThemeProvider>,
+    );
+    expect(direct.some((w) => w.includes('/hostTheme/--oc-title-weight'))).toBe(true);
+    expect(direct.some((w) => w.includes('/provider/theme/colors/text'))).toBe(true);
+    expect(warnings).toEqual(direct);
+    host.remove();
   });
 });

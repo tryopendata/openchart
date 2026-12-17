@@ -69,6 +69,7 @@ export function useChart(
   const layout = shallowRef<ChartLayout | null>(null);
   const appearance = useMountAppearance(() => options ?? {});
   const family = chartFamily(containerRef, {
+    listensForDiagnostics: () => listensForDiagnostics(options ?? {}),
     listensForSequence: () => Boolean(options?.onSequenceDiagnostic),
     // A replaced chart is destroyed before its successor exists and publishes nothing after.
     options: () => ({
@@ -88,7 +89,6 @@ export function useChart(
       structure: {
         renderer: options?.renderer,
         autoResize: options?.autoResize,
-        diagnostics: listensForDiagnostics(options ?? {}),
       },
       cues: { sequence: toRaw(options?.sequence) ?? null },
       callbacks: {

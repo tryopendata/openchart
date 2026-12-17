@@ -24,6 +24,14 @@ export interface BoundMount<I, S> {
   instance(): I | null;
   /** The spec the live instance accepted, never a rejected draft. */
   acceptedSpec(): S | undefined;
+  /**
+   * Applies a spec from an imperative handle through the binding, so a later restyle or
+   * recreation starts from what the reader sees. It holds while the render's own spec keeps
+   * its content; a changed spec prop replaces it. Does nothing before the first mount.
+   *
+   * @throws The binding's error for a rejected spec; the accepted view stays.
+   */
+  replaceSpec(spec: S): void;
 }
 
 /** Options around the shared synchronization. */
@@ -50,12 +58,25 @@ export function useBoundMount<I extends BindableInstance<S, U>, S, U, T, C exten
   const bound = useRef<{ container: HTMLElement; binding: MountBinding<I, S, U, T, C> } | null>(
     null,
   );
+  // The last render's input, and a spec applied through the handle since then.
+  const latest = useRef<MountBindingInput<S, U, T, C> | null>(null);
+  const imperative = useRef<{ spec: S; unchanged: (next: S) => boolean } | null>(null);
+  const hooks = useRef(options);
+  hooks.current = options;
   const mount = useRef<BoundMount<I, S> | null>(null);
   mount.current ??= {
     containerRef: { current: null },
     instance: () => bound.current?.binding.instance ?? null,
     acceptedSpec: () =>
       (bound.current?.binding.accepted as AcceptedMount<S, U, T> | undefined)?.spec,
+    replaceSpec(spec) {
+      const binding = bound.current?.binding;
+      const input = latest.current;
+      if (!binding || !input) return;
+      const action = binding.sync({ ...input, spec });
+      imperative.current = { spec, unchanged: sameContentAs(input.spec) };
+      if (action !== 'keep' && binding.instance) hooks.current.onSync?.(action, binding.instance);
+    },
   };
   const { containerRef } = mount.current;
 
@@ -68,12 +89,17 @@ export function useBoundMount<I extends BindableInstance<S, U>, S, U, T, C exten
       bound.current = { container, binding: createMountBinding(familyFor(container)) };
     }
     const { binding } = bound.current;
+    latest.current = input;
+    const override = imperative.current;
+    let next = input;
+    if (override?.unchanged(input.spec)) next = { ...input, spec: override.spec };
+    else imperative.current = null;
     const previous = binding.instance;
     let action: MountAction = 'keep';
     let rejected = false;
     let rejection: unknown;
     try {
-      action = binding.sync(input);
+      action = binding.sync(next);
     } catch (error) {
       rejected = true;
       rejection = error;
@@ -87,4 +113,21 @@ export function useBoundMount<I extends BindableInstance<S, U>, S, U, T, C exten
   useEffect(() => () => bound.current?.binding.dispose(), []);
 
   return mount.current;
+}
+
+/** A probe that accepts every spec, so a binding over it only compares content. */
+const PROBE: BindableInstance<unknown, object> = {
+  update: () => undefined,
+  setTheme: () => {},
+  destroy: () => {},
+};
+
+/**
+ * Compares later specs with `base` by content, using the binding's own equality: a sync
+ * that keeps the probe saw the same content.
+ */
+function sameContentAs<S>(base: S): (next: S) => boolean {
+  const probe = createMountBinding<BindableInstance<S, object>, S>({ create: () => PROBE });
+  probe.sync({ spec: base });
+  return (next) => probe.sync({ spec: next }) === 'keep';
 }

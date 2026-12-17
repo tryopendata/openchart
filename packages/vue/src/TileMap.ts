@@ -23,7 +23,6 @@ import {
   type DiagnosticCallbacks,
   diagnosticCallbacks,
   diagnosticSinks,
-  listensForDiagnostics,
 } from './binding/diagnostics';
 import { preflightTileMap } from './binding/preflight';
 import { mountTarget, useMountBinding } from './binding/use-mount-binding';
@@ -88,14 +87,14 @@ export const TileMap = /* @__PURE__ */ defineComponent({
       TileMapInstance,
       TileMapSpec,
       object,
-      { diagnostics: boolean },
+      undefined,
       DiagnosticCallbacks
     > = {
       validate: preflightTileMap,
       create(creation) {
         return createTileMap(mountTarget(containerRef), creation.spec, {
           ...creation.appearance,
-          ...diagnosticSinks(creation.callback, creation.structure?.diagnostics),
+          ...diagnosticSinks(creation.callback),
           onTileClick: (tile: TileMapTileEvent) => emit('tile-click', tile),
           onTileHover: (tile: TileMapTileEvent | null) => emit('tile-hover', tile),
           autoResize: true,
@@ -110,7 +109,6 @@ export const TileMap = /* @__PURE__ */ defineComponent({
       read: () => ({
         spec: props.spec,
         appearance: appearance(),
-        structure: { diagnostics: listensForDiagnostics(props) },
         callbacks: diagnosticCallbacks(props),
       }),
     });
