@@ -84,7 +84,8 @@ describe('near-miss validation messages', () => {
         color: { field: 'value', type: 'quantitative', scale: { scheme: 'blues' } },
       },
     });
-    expect(result.errors.filter((e) => e.path === '/encoding/color/scale/scheme')).toHaveLength(0);
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
   });
 });
 
@@ -207,11 +208,13 @@ describe('scale.scheme on map specs', () => {
       geo: { features: topo },
       data: [{ id: '01', value: 5 }],
       encoding: {
-        key: { field: 'id' },
+        // A complete key, so the whole document must validate, not just the scheme path.
+        key: { field: 'id', type: 'nominal' },
         color: { field: 'value', type: 'quantitative', scale: { scheme: 'green' } },
       },
     });
-    expect(result.errors.filter((e) => e.path === '/encoding/color/scale/scheme')).toHaveLength(0);
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
   });
 
   it('rejects any scheme on a categorical map color channel as dead config', () => {

@@ -196,8 +196,31 @@ describe('bump chart recipe', () => {
     const points = layout.marks.filter(
       (m): m is PointMark => m.type === 'point' && m.opacity !== 0,
     );
-    // 5 teams x 6 seasons.
+    // 5 teams x 6 seasons, each marker on its own team's line vertex.
     expect(points).toHaveLength(30);
+    const lines = layout.marks.filter((m): m is LineMark => m.type === 'line');
+    expect(lines.map((line) => line.seriesKey)).toEqual([
+      'Mercedes',
+      'Red Bull',
+      'Ferrari',
+      'McLaren',
+      'Alpine',
+    ]);
+    for (const line of lines) {
+      const markers = points.filter((point) => point.data.team === line.seriesKey);
+      expect(markers.map((point) => point.data.season)).toEqual([
+        '2019',
+        '2020',
+        '2021',
+        '2022',
+        '2023',
+        '2024',
+      ]);
+      markers.forEach((point, index) => {
+        expect(point.cx).toBeCloseTo(line.points[index].x, 6);
+        expect(point.cy).toBeCloseTo(line.points[index].y, 6);
+      });
+    }
   });
 
   it('orders both-end name labels by rank at each end', () => {

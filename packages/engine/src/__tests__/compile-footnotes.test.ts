@@ -49,8 +49,13 @@ describe('auto-thinning footnote reserve', () => {
     const layout = compileChart(crowdedSpec, { width: 200, height: 340 });
 
     // Collision-only thinning left these inline, overflowing the plot. They
-    // should now be footnotes instead.
-    expect(layout.chrome.footnotes?.length ?? 0).toBeGreaterThan(0);
+    // should now be numbered footnotes, while the callout that fits stays inline.
+    expect(layout.chrome.footnotes?.map(({ specIndex, lines }) => [specIndex, lines])).toEqual([
+      [1, ['2. Early peak']],
+      [2, ['3. Strong rebound']],
+      [3, ['4. New high']],
+      [4, ['5. Record territory']],
+    ]);
   });
 
   it('reserves bottom space so the footnote list clears the footer row', () => {
@@ -221,7 +226,11 @@ describe('auto-thinning footnote reserve', () => {
     const reserved = compileChart(spec, options);
     const band = reserved.chrome.noteBandHeight!;
     expect(band).toBeGreaterThan(0);
-    if (!pinned) expect(reserved.chrome.footnotes?.length).toBeGreaterThan(0);
+    // Five callouts share one point: the automatic ones fold all but the first
+    // into notes, and pinned ones never fold.
+    expect(reserved.chrome.footnotes?.map(({ text }) => text)).toEqual(
+      pinned ? undefined : ['Early peak', 'Strong rebound', 'New high', 'Record territory'],
+    );
     expect(reserved.area.height).toBeCloseTo(
       baseline.area.height - (chromeLayout === 'subtract' ? band : 0),
       8,

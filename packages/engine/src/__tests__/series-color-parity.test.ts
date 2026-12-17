@@ -7,7 +7,13 @@
  * the reader sees one cyan in the legend and a different one on the line.
  */
 
-import type { AreaMark, ChartSpec, LineMark, TextMarkLayout } from '@opendata-ai/openchart-core';
+import type {
+  AreaMark,
+  CategoricalLegendLayout,
+  ChartSpec,
+  LineMark,
+  TextMarkLayout,
+} from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 
@@ -56,6 +62,12 @@ describe('series color parity', () => {
     for (const entry of layout.legend.entries) {
       expect(entry.color).toBe(strokes.get(entry.label));
     }
+    // South's palette fill (#bf7e1f) is too light for a stroke, so both surfaces darken it.
+    const legend = layout.legend as CategoricalLegendLayout;
+    expect(legend.entries.map((e) => [e.label, e.color])).toEqual([
+      ['North', '#0a879e'],
+      ['South', '#8a5b16'],
+    ]);
   });
 
   it('the swatch follows stroke adaptation for an authored bright palette', () => {
@@ -63,7 +75,8 @@ describe('series color parity', () => {
     const palette = layout.theme.colors.categorical;
     const north = layout.legend.entries.find((e) => e.label === 'North')!;
 
-    expect(north.color).not.toBe(palette[0]);
+    expect(palette.slice(0, 2)).toEqual(['#06b6d4', '#e29e47']);
+    expect(north.color).toBe('#048398');
     expect(north.color).toBe(lineStrokes(layout).get('North'));
   });
 
@@ -140,9 +153,14 @@ describe('series color parity', () => {
   it('legend swatches match line strokes in dark mode too', () => {
     const layout = compileChart(lineSpec(), { ...SIZE, darkMode: true });
     const strokes = lineStrokes(layout);
-    for (const entry of layout.legend.entries) {
-      expect(entry.color).toBe(strokes.get(entry.label));
-    }
+    const expected = [
+      ['North', '#22d3ee'],
+      ['South', '#f9be78'],
+    ];
+    expect(
+      (layout.legend as CategoricalLegendLayout).entries.map((e) => [e.label, e.color]),
+    ).toEqual(expected);
+    expect([...strokes]).toEqual(expected);
   });
 
   it("an area's top stroke matches the line drawn over it", () => {
@@ -153,13 +171,15 @@ describe('series color parity', () => {
     const areas = layout.marks.filter((m): m is AreaMark => m.type === 'area');
     const strokes = lineStrokes(layout);
 
-    expect(areas.length).toBeGreaterThan(0);
-    for (const area of areas) {
-      expect(area.stroke).toBe(strokes.get(area.seriesKey!));
-    }
-    for (const entry of layout.legend.entries) {
-      expect(entry.color).toBe(strokes.get(entry.label));
-    }
+    const expected = [
+      ['North', '#1390a0'],
+      ['South', '#896234'],
+    ];
+    expect(areas.map((area) => [area.seriesKey, area.stroke])).toEqual(expected);
+    expect([...strokes]).toEqual(expected);
+    expect(
+      (layout.legend as CategoricalLegendLayout).entries.map((e) => [e.label, e.color]),
+    ).toEqual(expected);
   });
 
   it('single-series area top stroke matches its own line mark', () => {
@@ -193,7 +213,10 @@ describe('series color parity', () => {
     const strokes = lineStrokes(layout);
     const entries = layout.endpointLabels?.entries ?? [];
 
-    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.map((entry) => [entry.seriesKey, entry.color])).toEqual([
+      ['North', '#0a879e'],
+      ['South', '#8a5b16'],
+    ]);
     for (const entry of entries) {
       expect(entry.color).toBe(strokes.get(entry.seriesKey));
     }

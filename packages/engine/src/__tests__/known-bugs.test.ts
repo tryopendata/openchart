@@ -105,6 +105,9 @@ describe('known layout bugs', () => {
       }
     }
 
+    // The label sits over the line's x-span, so the overlap check below has a line to compare.
+    expect(Number.isFinite(lineMinY) && Number.isFinite(lineMaxY)).toBe(true);
+
     // The label bounding box should NOT vertically overlap with the line's y-range.
     // The label sits ANCHOR_OFFSET (28px) off its anchor point on the line, which
     // is sized to clear both the marker and the line path.
@@ -313,11 +316,24 @@ describe('known layout bugs', () => {
 
     test('the block bounds cover the subtitle, so collisions see it', () => {
       const annotation = dropLineWithSubtitle();
-      const bounds = annotation?.bounds;
-      const labelBounds = annotation?.label?.bounds;
+      const bounds = annotation!.bounds!;
+      const labelBounds = annotation!.label!.bounds!;
+      const subtitle = annotation!.subtitle!;
       // `bounds` is the union; `label.bounds` stays label-only (the renderer sizes
       // the background plate from it).
-      expect(bounds?.height).toBeGreaterThan(labelBounds?.height ?? Number.NaN);
+      expect(bounds.height).toBeGreaterThan(labelBounds.height);
+      // The union contains the label box and the whole end-anchored subtitle line below it.
+      const subtitleWidth = estimateTextWidth(
+        subtitle.text,
+        subtitle.style.fontSize,
+        subtitle.style.fontWeight,
+      );
+      expect(subtitle.style.textAnchor).toBe('end');
+      expect(bounds.x).toBeLessThanOrEqual(labelBounds.x);
+      expect(bounds.y).toBeLessThanOrEqual(labelBounds.y);
+      expect(bounds.x).toBeLessThanOrEqual(subtitle.x - subtitleWidth + 1e-6);
+      expect(bounds.x + bounds.width).toBeGreaterThanOrEqual(subtitle.x - 1e-6);
+      expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(subtitle.y);
     });
   });
 

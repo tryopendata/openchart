@@ -2,6 +2,11 @@ import type { ChartSpec, RectMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
 
+const ORIENTATION_ERROR =
+  'Invalid spec:\n/labels/placement: Spec error: value placement applies only to horizontal bars and vertical columns';
+const COLUMN_ERROR =
+  'Invalid spec:\n/labels/placement: Spec error: column requires a simple horizontal bar with one value per category in each facet; grouped, stacked and ranged bars are unsupported';
+
 const bars: ChartSpec = {
   mark: 'bar',
   data: [
@@ -59,7 +64,7 @@ describe('authored value placement through the shared frame', () => {
         } as ChartSpec,
         { width: 680, height: 400 },
       ),
-    ).toThrow('/labels/placement');
+    ).toThrow(new Error(ORIENTATION_ERROR));
   });
   it('rejects a value column on grouped bars', () => {
     expect(() =>
@@ -72,7 +77,7 @@ describe('authored value placement through the shared frame', () => {
         },
         { width: 680, height: 400 },
       ),
-    ).toThrow('/labels/placement');
+    ).toThrow(new Error(COLUMN_ERROR));
   });
   it('rejects stacked-band options on a line', () => {
     expect(() =>
@@ -228,7 +233,15 @@ it('allows category-colored simple bars in a value column', () => {
     },
     { width: 640, height: 400 },
   );
-  expect(layout.marks.filter((m) => m.type === 'rect')).toHaveLength(3);
+  const rects = layout.marks.filter((m): m is RectMark => m.type === 'rect');
+  expect(rects.map((mark) => [mark.data.name, mark.label?.text])).toEqual([
+    ['Alpha', '100'],
+    ['Beta', '−25'],
+    ['Gamma', '0'],
+  ]);
+  // The column sits outside the plot, one shared x for every value.
+  expect(new Set(rects.map((mark) => mark.label?.x)).size).toBe(1);
+  expect(rects[0].label!.x).toBeGreaterThan(layout.area.x + layout.area.width);
 });
 
 it('accepts an inferred nominal category for a simple value column', () => {
@@ -283,5 +296,5 @@ it('still rejects genuinely grouped values after preparation at the authored pla
       },
       { width: 680, height: 400 },
     ),
-  ).toThrow('/labels/placement');
+  ).toThrow(new Error(COLUMN_ERROR));
 });

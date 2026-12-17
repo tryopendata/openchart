@@ -397,26 +397,39 @@ describe('malformed discriminators', () => {
   cyclicType.self = cyclicType;
   const invalid = { toString: 'ordinary data' };
   it.each([
-    ['a non-callable toString on a mark', { ...bar, mark: invalid }, '/mark/toString'],
-    ['a nested invalid mark type', { ...bar, mark: { type: invalid } }, '/mark/type'],
+    [
+      'a non-callable toString on a mark',
+      { ...bar, mark: invalid },
+      ['/mark/type MISSING_FIELD', '/mark/toString INVALID_VALUE'],
+    ],
+    [
+      'a nested invalid mark type',
+      { ...bar, mark: { type: invalid } },
+      ['/mark/type INVALID_TYPE'],
+    ],
     [
       'an invalid layer mark',
       { data, layer: [{ ...leaf, mark: invalid }] },
-      '/layer/0/mark/toString',
+      ['/layer/0/mark/type MISSING_FIELD', '/layer/0/mark/toString INVALID_VALUE'],
     ],
-    ['a non-string type', { ...bar, type: invalid }, '/type'],
-    ['a null transform', { ...bar, transform: [null] }, '/transform/0'],
-    ['a cyclic discriminator', { type: cyclicType }, '/type'],
-    ['an integer outside JSON', { type: 5n }, '/type'],
+    ['a non-string type', { ...bar, type: invalid }, ['/type INVALID_VALUE']],
+    ['a null transform', { ...bar, transform: [null] }, ['/transform/0 INVALID_TYPE']],
+    ['a cyclic discriminator', { type: cyclicType }, ['/type INVALID_VALUE']],
+    ['an integer outside JSON', { type: 5n }, ['/type INVALID_VALUE']],
     [
       'a cyclic channel on an arc',
       { data, mark: 'arc', encoding: { y: cyclicType } },
-      '/encoding/y/self',
+      [
+        '/encoding/theta MISSING_FIELD',
+        '/encoding/color MISSING_FIELD',
+        '/encoding/y/self INVALID_VALUE',
+        '/encoding/y/field MISSING_FIELD',
+      ],
     ],
-  ] as const)('rejects %s at the authored pointer', (_name, doc, path) => {
+  ] as const)('rejects %s at the authored pointer', (_name, doc, expected) => {
     const result = validateSpec(doc);
     expect(result.valid).toBe(false);
-    expect(result.errors.map((error) => error.path)).toContain(path);
+    expect(result.errors.map((error) => `${error.path} ${error.code}`)).toEqual(expected);
     expect(messageOf(() => compile(doc))).toBe(thrown(result.errors));
     expect(messageOf(() => compileChart(doc as unknown as ChartSpec, size))).toBe(
       thrown(result.errors),

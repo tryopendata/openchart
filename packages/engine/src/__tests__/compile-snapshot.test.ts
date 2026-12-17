@@ -85,11 +85,10 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
     // so we strip it from the structural snapshot and assert just the labels.
     expect(serializeLayout(layout, { stripTemporalAxes: true })).toMatchSnapshot();
 
+    // Date-only strings sit on UTC midnights, so the labels are the same in every zone.
     const xAxes = (layout.axes as { x?: AxisShape } | undefined)?.x;
     const tickLabels = (xAxes?.ticks ?? []).map((t: AxisTick) => t.label);
-    expect(tickLabels.length).toBeGreaterThanOrEqual(3);
-    expect(tickLabels.length).toBeLessThanOrEqual(6);
-    expect(tickLabels.every((l) => typeof l === 'string' && l.length > 0)).toBe(true);
+    expect(tickLabels).toEqual(['2020', 'Apr 2020', 'Jul 2020', 'Oct 2020', '2021']);
   });
 
   it('clipped-domain bar chart (data outside scale.domain filtered)', () => {
