@@ -8,7 +8,8 @@ import { createRenderContext, type RenderContext } from './render-context';
  */
 
 import type { GeoMapLayout, GeoMapPointShape, GeoMapZoomConfig } from '@opendata-ai/openchart-core';
-import { flowShapeFromPath, pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
+import { pointShapeBounds, pointShapePath } from '@opendata-ai/openchart-engine';
+import { flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { LINE_CASING_WIDTH } from './map-lines';
 import { numAttr } from './motion/element-tween';
 import type { Camera, CameraTarget, ViewBoxSize } from './story/camera-math';

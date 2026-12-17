@@ -1,5 +1,6 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { compileGeoMap, flowShapeFromPath } from '@opendata-ai/openchart-engine';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { geoLabelSpec } from '../__test-fixtures__/geo-label-spec';

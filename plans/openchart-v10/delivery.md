@@ -52,7 +52,7 @@ Demo: node --test scripts/__tests__/subpaths.test.mjs
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/index.ts, packages/engine/src/index.ts, packages/engine/src/__tests__/, packages/engine/src/charts/, packages/engine/src/compile/layer.ts, packages/engine/src/geo/, packages/engine/src/layout/, packages/engine/src/tilemap/, packages/vanilla/src/ | public-contracts.md | scripts/__tests__/subpaths.test.mjs | opus | running | deliver/openchart-v10-2a | Migrate audited internal helpers and retire the agreed aliases |
+| a | M | packages/core/src/index.ts, packages/engine/src/index.ts, packages/engine/src/__tests__/, packages/engine/src/charts/, packages/engine/src/compile/layer.ts, packages/engine/src/geo/, packages/engine/src/layout/, packages/engine/src/tilemap/, packages/vanilla/src/ | public-contracts.md | scripts/__tests__/subpaths.test.mjs | opus | merged | deliver/openchart-v10-2a | Migrate audited internal helpers and retire the agreed aliases |
 | b | M | scripts/audit-v10-imports.mjs, scripts/__tests__/import-migration.test.mjs, docs/migrating-v10.md | contracts | | opus | running | deliver/openchart-v10-2b | Audit old imports and document supported alternatives |
 | c | M | packages/engine/src/compiler/, packages/engine/src/compile/prepare.ts, packages/engine/src/compile/__tests__/chart-boundary.test.ts | public-contracts.md | scripts/__tests__/publication-controls.test.mjs | opus | running | deliver/openchart-v10-2c | Chart-only imports omit specialized validators |
 
@@ -74,9 +74,34 @@ Isolate the validated chart and layer path used by prepareChartSpec from the gen
 
 Core moves the numeric constants from responsive/metrics.ts except NARROW_VIEWPORT_MAX. Their owning contract is engine reservation and renderer placement. Keep the public helpers for measuring extents and axis titles. Engine moves refreshConnector, automaticControlPoint and interpolateAnnotationGeometry for rebuilding connectors during transitions, and cubicPath and flowShapeFromPath for map camera updates. Retain the public editing and preview functions and the documented computeArrowheadPoints. Keep related published types. The scaffold owns manifests, subpath builds, resolver aliases, explicit public API approvals and the regression tests for these decisions.
 
-### Phase 3: Enforce the authored grammar and migrate v9 documents
+### Phase 3: Publish and exercise the authored grammar
 
 Depends on: phase 2
+Demo: node --test scripts/__tests__/authored-schema.test.mjs and bun run test -- authored-rules
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | scripts/generate-schema.mjs, scripts/schema/, packages/core/schema/, packages/core/src/types/schema-roots.ts, scripts/__tests__/authored-schema-regressions.test.mjs | public-contracts.md, compile/spec-sugar.ts | scripts/__tests__/authored-schema.test.mjs | opus | pending | | Published grammar covers accepted authored forms |
+| b | M | scripts/generate-authored-rules.mjs, scripts/authored-rules/, packages/engine/src/compiler/authored/, scripts/__tests__/rule-generation.test.mjs | public-contracts.md, generate-schema.mjs | | opus | pending | | Compact structural checkers for each kind agree with Ajv |
+| c | M | packages/core/src/styles/, packages/core/src/internal.ts, packages/vanilla/src/theme-style-block.ts, scripts/generate-css-tokens.mjs, scripts/__tests__/token-payload.test.mjs | architecture-debt.md | | opus | pending | | Runtime does not import catalog prose |
+
+Keep enforcement and migration in phase 4. The generator consumes the existing committed public schema files in isolation. Run it again after integrating grammar corrections. Do not ship a temporary schema interpreter or require Ajv at runtime. No phase 3 lane edits budgets, approvals, the main entry points, root scripts in package.json or frozen inputs. The landing branch owns integration of generation checks, public signature review and a differential sweep across actual inputs.
+
+#### Lane a brief
+
+Extend the generated public schema to cover valid authored inputs already handled by chart and layer compilation. Preserve existing canonical and all mark-specific restrictions. A chart accepts data arrays and a closed single-key values wrapper, and layers can supply data and channels to child charts recursively. An individual leaf may omit data, encoding or channels provided by ancestors. Document the contextual checks left to the semantic pass. Standalone charts retain required fields. Test valid partial and nested layers, closed wrappers, nested misspellings, mark-specific enums and shorthand. Inspect spec-sugar and current sugar tests for additional accepted forms. Never treat a crashing string channel as shorthand. Keep open dictionaries and arbitrary data values open. Retain compatibility fields including $schema, VL titles, legend and axis forms. Keep graph stagger for now. No hand edits to generated files. Verify both spellings of schema references and malformed inputs against Ajv and the frozen corpus. Prove missing wrapper support and dropped mark narrowing fail, then restore both. Run bun run generate:schema, node scripts/generate-schema.mjs --check and node --test scripts/__tests__/authored-schema*.test.mjs.
+
+#### Lane b brief
+
+Generate compact per-kind runtime rules from packages/core/schema/vizspec.schema.json and sequence.schema.json. Read contracts 0B. The entry scripts/generate-authored-rules.mjs supports default write and --check. Produce deterministic TypeScript inside packages/engine/src/compiler/authored/generated/. Supply named checkChart, checkLayer, checkTable, checkGraph, checkSankey, checkTileMap, checkMap, checkBarList, checkRace and checkSequence functions reachable from compiler/authored/index.ts without pulling unrelated rules into a single import. Each takes unknown and returns the internal AuthoredReport from contract.ts. No public routing in this lane. Only schema-confirmed unknown keys on closed objects in unambiguous branches may populate unknownPaths. Never infer removals for a bad discriminator or payload. Respect allOf, anyOf, tuple arrays, dictionary value constraints, recursive references and escaped pointers. Guard cycles and nonfinite numbers safely. Avoid arbitrary data walks beyond declared constraints and keep authored values intact. Prefer a compact native representation with shared fragments and a small visitor. Reject unsupported schema keywords during generation. Use existing didYouMean and ValidationError. Test all ten kinds against Ajv, including ambiguity, malformed discriminators, invalid arrays, null, nested typos, arbitrary data columns, escaped keys, cycles and unknowns. Mutate a rule away, break an enum and change a generated file. Prove each fails and restore. Verify with node scripts/generate-authored-rules.mjs --check, bun run test -- authored-rules and node --test scripts/__tests__/rule-generation.test.mjs. Measure tree shaking of checkTable versus the full rule set.
+
+#### Lane c brief
+
+Implement the compact runtime token projection in architecture-debt.md. Public CSS_TOKENS and cssTokenDefault retain their signatures and values. Derive the documentation-free runtime data from the same source using the existing generation command and --check. The generator must bootstrap cleanly, including after deleting the generated file. Replace the two CSS_TOKENS iterations in theme-style-block with named internal runtime data from core/internal. Ensure both modes of every token agree, including missing values and the public catalog. Inspect real esbuild consumer imports of createChart, createTable, createTileMap, renderStaticSVG and the public catalog for documentation strings. Prove a changed dark token and a leaked catalog fail, restore both. Record minified and gzip deltas. Run bun run generate:tokens, bun scripts/generate-css-tokens.mjs --check, bun run test -- token-theme-parity theme-style-block and node --test scripts/__tests__/token-payload.test.mjs. No budget changes or CSS output drift.
+
+### Phase 4: Enforce the authored grammar and migrate v9 documents
+
+Depends on: phase 3
 Demo: verify enforce the authored grammar and migrate v9 documents with the linked verification matrix.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -85,9 +110,9 @@ Demo: verify enforce the authored grammar and migrate v9 documents with the link
 | b | M | packages/engine/src/compile/, packages/engine/src/sequence/, packages/engine/src/index.ts | contracts | | opus | pending | | Validate raw public inputs across compilation and sequence |
 | c | M | packages/core/, packages/engine/src/migration/ | contracts | | opus | pending | | Non-destructive migration and opt-in repairs |
 
-### Phase 4: Resolve and validate every theme source
+### Phase 5: Resolve and validate every theme source
 
-Depends on: phase 3
+Depends on: phase 4
 Demo: verify resolve and validate every theme source with the linked verification matrix.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -95,9 +120,9 @@ Demo: verify resolve and validate every theme source with the linked verificatio
 | a | M | packages/core/, scripts/ | contracts | | opus | pending | | Registry, derived tokens and validation |
 | b | M | packages/engine/ | contracts | | opus | pending | | Source precedence, headless defaults and diagnostics |
 
-### Phase 5: Prove publisher CSS in real charts and tables
+### Phase 6: Prove publisher CSS in real charts and tables
 
-Depends on: phase 4
+Depends on: phase 5
 Demo: verify prove publisher css in real charts and tables with the linked verification matrix.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -105,9 +130,9 @@ Demo: verify prove publisher css in real charts and tables with the linked verif
 | a | M | packages/vanilla/src/theme/ | contracts | | opus | pending | | Scoped CSS reads, effective writes and shared subscriptions |
 | b | M | packages/vanilla/src/mount.ts, packages/vanilla/src/table-mount.ts, packages/vanilla/src/renderers/ | contracts | | opus | pending | | Chart, canvas, tooltip, table and export pilot |
 
-### Phase 6: Carry appearance through all mounts and exports
+### Phase 7: Carry appearance through all mounts and exports
 
-Depends on: phase 5
+Depends on: phase 6
 Demo: verify carry appearance through all mounts and exports with the linked verification matrix.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -115,9 +140,9 @@ Demo: verify carry appearance through all mounts and exports with the linked ver
 | a | M | packages/vanilla/src/ | contracts | | opus | pending | | Remaining families, static output and atomic update binding |
 | b | M | packages/core/src/styles/, scripts/ | contracts | | opus | pending | | Complete output token migration and verify coverage |
 
-### Phase 7: Unify adapter updates and preserve interaction state
+### Phase 8: Unify adapter updates and preserve interaction state
 
-Depends on: phase 6
+Depends on: phase 7
 Demo: verify unify adapter updates and preserve interaction state with the linked verification matrix.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -126,9 +151,9 @@ Demo: verify unify adapter updates and preserve interaction state with the linke
 | b | M | packages/vue/ | contracts | | opus | pending | | Vue components and composables |
 | c | M | packages/svelte/ | contracts | | opus | pending | | Svelte components and stores |
 
-### Phase 8: Choose and implement the publication design
+### Phase 9: Choose and implement the publication design
 
-Depends on: phase 7
+Depends on: phase 8
 Demo: verify choose and implement the publication design with the linked verification matrix.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -137,9 +162,9 @@ Demo: verify choose and implement the publication design with the linked verific
 | b | M | packages/engine/ | contracts | | astra | pending | | Family fitting, baseline and typography |
 | c | M | packages/vanilla/ | contracts | | astra | pending | | Renderer fidelity, opacity, interactions and exports |
 
-### Phase 9: Promote defaults and verify the upgrade
+### Phase 10: Promote defaults and verify the upgrade
 
-Depends on: phase 8
+Depends on: phase 9
 Demo: verify promote defaults and verify the upgrade with the linked verification matrix.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -156,9 +181,9 @@ Phase 1 evidence at 8a297532. The 294-case replay matched the published digest a
 
 The consumer audit covered named imports plus text searches in the six packages, examples, site, docs, OpenStudio, OpenData and the MCP app. OpenStudio at a39bf0bc still starts tables with clarity. Retain its deprecated export for compatibility until a downstream switch is verified. Keep facetMinHeight and legendGap for automatic sizing and NARROW_VIEWPORT_MAX for the v9 migration path. An isolated copy of the downstream web app passed its typecheck and production build using released v9.18.1.
 
-1/b accepted the separate publisher benchmark and per-layer visibility controls. Repeated captures matched all 84 image hashes. Review the unintended race headline fallback, Sankey halos and graph edge contrast in phase 8.
+1/b accepted the separate publisher benchmark and per-layer visibility controls. Repeated captures matched all 84 image hashes. Review the unintended race headline fallback, Sankey halos and graph edge contrast in phase 9.
 
-The schema preflight passed all 382 site examples and nine OpenStudio samples. Of 371 gallery specs, two cast top-level source into a ChartSpec. The title and subtitle render, but the credit silently disappears. In phase 3 preserve the original invalid examples as regression inputs and move their credits to chrome.source. Offer that repair only when there is no authored source conflict.
+The schema preflight passed all 382 site examples and nine OpenStudio samples. Of 371 gallery specs, two cast top-level source into a ChartSpec. The title and subtitle render, but the credit silently disappears. In phase 4 preserve the original invalid examples as regression inputs and move their credits to chrome.source. Offer that repair only when there is no authored source conflict.
 
 A throwaway split of the chart-only semantic pass reduced a minified browser chart import from 906,150 to 832,184 bytes and preserved all 294 render results. Use this headroom for structural validation. The static import saved only 11,212 bytes because it must support every static kind. Test individual entry budgets again before accepting the rules.
 
@@ -169,5 +194,9 @@ A throwaway split of the chart-only semantic pass reduced a minified browser cha
 Phase 1 review. Reproduced and fixed all three findings. The inventory now follows unexported types from public declarations with a recursion guard. Required-field mutations on BaseChartSpec and AnnotationBase both fail. The sequence entry compiles without DOM ambient types. The v9 render control reports a digest per route, width and mode. Hiding one bar chart identified exactly the affected case. React JSX return annotations make declaration output identical in clean and pre-existing workspaces.
 
 Phase 1 recheck confirmed all fixes. Both suggestions were reproducible with injected faults. A public name in a different declaration no longer hides a private base, and sequence browser types are asserted directly. The phase 2 scaffold flags 85 expected root removals still pending. Its tree-shaking checks caught seven unrelated validators on both chart-only imports.
+
+Phase 2 preflight. compileChart accepted a top-level data.values wrapper, but both schema and validateSpec rejected it. compileLayer and validateSpec accepted leaves inheriting parent data and encoding, but the schema rejected them. A string channel passed validation and then threw a native TypeError. Separate publishing and verifying the grammar from enabling it on every input. Regenerate rules after any schema change. This adds a checkpoint before 0B. The token projection moves forward to free space for enforcement.
+
+2/a. Accepted the three-step move, including the independent SVG clearance assertion. The alias-only commit is independently reversible. The first negative packed import test detected AXIS_TITLE_GAP, and ignoring a moved connector endpoint failed the packed public geometry check. Cover untitled right-axis reservation separately.
 
 ## Follow-ups

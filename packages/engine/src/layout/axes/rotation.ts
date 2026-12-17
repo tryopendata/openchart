@@ -29,7 +29,10 @@
  * the source line).
  */
 
-import { TICK_LINE_HEIGHT_FACTOR, X_AXIS_ROTATED_EXTENT_CAP } from '@opendata-ai/openchart-core';
+import {
+  TICK_LINE_HEIGHT_FACTOR,
+  X_AXIS_ROTATED_EXTENT_CAP,
+} from '@opendata-ai/openchart-core/internal';
 
 /** Band fraction above which flat labels are considered too wide to fit. */
 const BAND_FIT_FRACTION = 0.85;

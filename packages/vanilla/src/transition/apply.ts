@@ -1,5 +1,6 @@
 import { sampleMotion } from '@opendata-ai/openchart-core';
-import { buildArcPath, interpolateAnnotationGeometry } from '@opendata-ai/openchart-engine';
+import { buildArcPath } from '@opendata-ai/openchart-engine';
+import { interpolateAnnotationGeometry } from '@opendata-ai/openchart-engine/internal';
 import { syncNoteTargetGeometry } from '../a11y/graphic-root';
 import { updateAnnotationGeometry } from '../renderers/annotations';
 

@@ -4,7 +4,8 @@ import type {
   GeoMapSpec,
   GeoViewLayout,
 } from '@opendata-ai/openchart-core';
-import { compileGeoMap, cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { installFrameClock } from '../__test-fixtures__/graph-frame-clock';

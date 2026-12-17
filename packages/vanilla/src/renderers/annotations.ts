@@ -12,14 +12,13 @@ import type {
 } from '@opendata-ai/openchart-core';
 import {
   ARROWHEAD_LENGTH,
-  automaticControlPoint,
   BOLD_SPAN_FONT_WEIGHT,
   computeArrowheadPoints,
   DEFAULT_ANNOTATION_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
   parseAnnotationSpans,
-  refreshConnector,
 } from '@opendata-ai/openchart-engine';
+import { automaticControlPoint, refreshConnector } from '@opendata-ai/openchart-engine/internal';
 import { resolvedSurface } from '../theme-tokens';
 import { applyKnockoutHalo, applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 

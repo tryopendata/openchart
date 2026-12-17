@@ -9,7 +9,6 @@ import type {
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
 import {
-  AXIS_TITLE_TRAILING_PAD,
   axisTitleOffset,
   BREAKPOINT_COMPACT_MAX,
   COMPACT_WIDTH,
@@ -19,18 +18,21 @@ import {
   defaultNumberFormatter,
   estimateTextWidth,
   getHeightClass,
+  isAxislessMark,
+  NARROW_VIEWPORT_MAX,
+  resolveNumberFormatter,
+} from '@opendata-ai/openchart-core';
+import {
+  AXIS_TITLE_TRAILING_PAD,
   HPAD_COMPACT_FRACTION,
   HPAD_COMPACT_MIN,
-  isAxislessMark,
   LABEL_GAP_COMPACT,
   LABEL_GAP_DEFAULT,
   MAX_LEFT_LABEL_FRACTION_COMPACT,
   MAX_LEFT_LABEL_FRACTION_DEFAULT,
   MAX_LEFT_LABEL_FRACTION_MEDIUM,
   MAX_LEFT_LABEL_FRACTION_MEDIUM_MAX,
-  NARROW_VIEWPORT_MAX,
-  resolveNumberFormatter,
-} from '@opendata-ai/openchart-core';
+} from '@opendata-ai/openchart-core/internal';
 import { NO_REFERENCE_RESERVE } from '../annotations/reference-layout';
 import { type BarLabelPlan, planBarLabels } from '../charts/bar/label-plan';
 import { isBinnedBarEncoding } from '../charts/post-process';

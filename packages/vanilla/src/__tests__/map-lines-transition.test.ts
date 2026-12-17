@@ -14,12 +14,8 @@ import {
   sampleMotion,
   updateTimeline,
 } from '@opendata-ai/openchart-core';
-import {
-  compileGeoMap,
-  cubicPath,
-  flowShapeFromPath,
-  type ScreenPoint,
-} from '@opendata-ai/openchart-engine';
+import { compileGeoMap, type ScreenPoint } from '@opendata-ai/openchart-engine';
+import { cubicPath, flowShapeFromPath } from '@opendata-ai/openchart-engine/internal';
 import { interpolateRgb, interpolateString } from 'd3-interpolate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';

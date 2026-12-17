@@ -10,6 +10,11 @@
 
 | Looking for... | File |
 |---|---|
+| Renderer imports | `packages/core/src/internal.ts` exports measured spacing constants. `packages/engine/src/internal.ts` exports connector and flow geometry. Use named imports through the corresponding package's `/internal` entry. |
+| v10 import migration | `scripts/audit-v10-imports.mjs` and [publisher migration guide](./migrating-v10.md). |
+| Published names and signatures | `scripts/verification/api/cli.mjs check` compares built entry points with the v9 inventory plus reviewed `approved-changes.json`. |
+| Downstream checks | `scripts/__tests__/{packed-consumers,consumer-libs}.test.mjs` verify staged release tarballs and browser and headless declarations. |
+| Reference renders and timing | `scripts/verification/inputs.json`, `capture.mjs` and [live controls](../scripts/verification/live/README.md). Run `endpoint-benchmark.mjs` and `validation-benchmark.mjs` with Node after building. |
 | SVG graphic and accessible controls | `packages/vanilla/src/a11y/graphic-root.ts` → `wrapGraphic()` separates the named graphic from focusable controls. |
 | Area stack order | `packages/engine/src/data/area-stack-order.ts` → `resolveAreaStackOrder()`; reorder crossfades in `packages/vanilla/src/transition/area-reorder.ts`. |
 | Flat stacked-area diagnostic | `packages/engine/src/design/stacked-area-diagnostic.ts` → `stackedAreaDiagnostics()`. |
@@ -505,7 +510,7 @@ transitions accept `MapTransitionSnapshot` only.
 | Concern | Source / exports |
 | --- | --- |
 | Frozen compiled annotation editing geometry | `packages/engine/src/annotations/edit-context.ts`: `createAnnotationEditContext`, `previewAnnotationMove`, `previewConnectorBend`, `previewConnectorOffset`, `inverseLabelPlacement`; uses actual compiled annotation objects with private measurement metadata |
-| Curve control and per-frame annotation geometry | `annotations/geometry.ts`: `automaticControlPoint`, `refreshConnector`; `annotations/interpolate.ts`: `interpolateAnnotationGeometry`; all exported from engine |
+| Curve control and per-frame annotation geometry | `annotations/geometry.ts`: `automaticControlPoint`, `refreshConnector`; `annotations/interpolate.ts`: `interpolateAnnotationGeometry`; available to renderers through `@opendata-ai/openchart-engine/internal` |
 | Cancellable mouse/touch gestures and keyboard batches | `packages/vanilla/src/interactions/drag-handler.ts`, `annotation-nudges.ts`; mount flushes pending edits before gesture starts and retargets after synchronous host updates |
 | In-place annotation drawing shared by preview and animation | `packages/vanilla/src/renderers/annotations.ts`: `updateAnnotationGeometry`; transition gate/build/apply consume resolved geometry |
 | Cross-browser geometry contract | `e2e/annotation-invariants/`; two dedicated projects; gallery `AnnotationCurves` and `AnnotationGestures` provide dedicated fixtures; visual-suite selection lives in `e2e/visual/stories.spec.ts` |

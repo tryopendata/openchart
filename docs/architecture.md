@@ -23,6 +23,12 @@ Dependencies are strictly one-directional. Core imports from nothing. Engine imp
 
 Each package re-exports core types for consumer convenience, so users typically only import from one package.
 
+### Shared renderer code
+
+Core and engine each expose a version-locked `/internal` entry for sibling packages. The compiler reserves space using the same pixel metrics that vanilla uses to place marks. The renderer recomputes connector and map geometry during interaction with the same functions that produce the layout. Keep these entries as explicit named re-exports so registration, compilation and rendering share one implementation. The release workflow pins sibling dependencies to the same version.
+
+Publishers can read the plot area, axes and map paths from compiled layouts and use the public annotation preview API for editing. See [migrating to v10](./migrating-v10.md) for the import audit. When changing exports, build all six packages and run `node scripts/verification/api/cli.mjs check`. Review each difference against the existing inventory and add the exact change and rationale to `scripts/verification/api/approved-changes.json`. Keep the original inventory intact for the release comparison.
+
 ## Separate authoring product
 
 [OpenStudio](https://github.com/tryopendata/openstudio) is a separate browser application that consumes published core, engine and vanilla packages. It owns authoring controls, imports, project persistence, reference data, assets and GitHub Pages hosting. OpenChart owns the reusable spec, diagnostics, recommendations, identity, motion and rendering contracts. The library never imports application code or product dependencies. Library CI checks that boundary in source manifests and a bundled consumer.

@@ -35,10 +35,9 @@ import {
   formatRawNumber,
   getBreakpoint,
   getHeightClass,
-  HPAD_COMPACT_FRACTION,
-  HPAD_COMPACT_MIN,
   pickLabelColor,
 } from '@opendata-ai/openchart-core';
+import { HPAD_COMPACT_FRACTION, HPAD_COMPACT_MIN } from '@opendata-ai/openchart-core/internal';
 import { type GeoPermissibleObjects, geoArea, geoPath } from 'd3-geo';
 import { mesh as topoMesh } from 'topojson-client';
 import type { GeometryCollection } from 'topojson-specification';
