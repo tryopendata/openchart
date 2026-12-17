@@ -7,6 +7,7 @@ import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { validateChartFamilySpec } from './chart-family';
 import { collectAuthoredSpecErrors, isSpecObject } from './collect';
+import { distinctErrors } from './structural';
 
 // Layers are the only recursion the semantic validators do without a guard.
 function hasLayerCycle(spec: Record<string, unknown>, ancestors: ReadonlySet<object>): boolean {
@@ -45,17 +46,6 @@ function authoredDataPath(path: string, opened: readonly string[]): string {
   return path;
 }
 
-// Leaves that inherit the same input report the same error at its single authored pointer.
-function distinct(errors: readonly ValidationError[]): ValidationError[] {
-  const seen = new Set<string>();
-  return errors.filter(({ path, code, message }) => {
-    const key = `${path}\0${code}\0${message}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 /**
  * The chart family's semantic errors for a raw document. A document whose layers contain
  * themselves gets none: the validators recurse through layers, and its cycle error stands alone.
@@ -70,7 +60,7 @@ export function explainChartInput(
   const errors = collectAuthoredSpecErrors(rows, family, (obj, found) =>
     validateChartFamilySpec(obj, family, found),
   );
-  return distinct(
+  return distinctErrors(
     errors.map((error) => {
       const path = authoredDataPath(error.path, opened);
       return path === error.path ? error : { ...error, path };

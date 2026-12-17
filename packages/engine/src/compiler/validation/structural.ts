@@ -47,10 +47,10 @@ export function preferTargeted(
   const missing = targeted
     .map(({ error }) => error)
     .filter((error) => !keptKeys.has(errorKey(error)));
-  return distinct([...missing, ...kept]);
+  return distinctErrors([...missing, ...kept]);
 }
 
-function distinct(errors: readonly ValidationError[]): ValidationError[] {
+export function distinctErrors(errors: readonly ValidationError[]): ValidationError[] {
   const seen = new Set<string>();
   return errors.filter((error) => {
     const key = errorKey(error);
@@ -103,7 +103,7 @@ function withSemantic(
   const uncovered = structural.filter(
     (error) => !semantic.some((candidate) => covers(candidate, error)),
   );
-  return distinct([...semantic, ...uncovered]);
+  return distinctErrors([...semantic, ...uncovered]);
 }
 
 /**

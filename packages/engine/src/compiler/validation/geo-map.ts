@@ -12,6 +12,7 @@ import { validateSpecDimensions } from './dimensions';
 import { validateGeoMapLines } from './geo-map-lines';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
+import { fieldNameCode } from './map-channel';
 import { validateMapLayerColor } from './map-layer-color';
 
 // ---------------------------------------------------------------------------
@@ -22,18 +23,6 @@ function object(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
-}
-
-/**
- * The code for a channel without a usable field name. Missing only when the channel or its field
- * is absent; a channel that is not an object or a field that is not a string is a wrong type, and
- * an empty name is an invalid value.
- */
-function fieldNameCode(channel: unknown): ValidationError['code'] {
-  const fields = object(channel);
-  if (!fields) return channel === undefined ? 'MISSING_FIELD' : 'INVALID_TYPE';
-  if (fields.field === undefined) return 'MISSING_FIELD';
-  return typeof fields.field === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE';
 }
 
 function hasNonpositiveLogValue(scale: Record<string, unknown>, rows: unknown, field: string) {

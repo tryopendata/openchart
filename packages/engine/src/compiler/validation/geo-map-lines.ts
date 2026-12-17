@@ -2,6 +2,7 @@
 import { type GeoMapLineCurve, jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { didYouMean } from './helpers';
+import { fieldNameCode } from './map-channel';
 import { validateMapLayerColor } from './map-layer-color';
 
 const LINE_CURVES: readonly GeoMapLineCurve[] = ['arc', 'straight', 'great-circle'];
@@ -85,7 +86,7 @@ function validateChannelField(
     errors.push({
       message: `Spec error: ${label} must be an object with a non-empty "field" string`,
       path: jsonPointer(...path, 'field'),
-      code: 'MISSING_FIELD',
+      code: fieldNameCode(raw),
       suggestion: `Provide an encoding channel with a field name, e.g. { field: "${columns?.list[0] ?? 'myField'}" }`,
     });
     return undefined;

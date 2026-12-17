@@ -261,6 +261,51 @@ const nominal = (field: unknown) => ({ field, type: 'nominal' });
 
 const mapCases: [string, Record<string, unknown>, string, ValidationError['code']][] = [
   [
+    'a numeric line field',
+    {
+      ...choropleth({}),
+      lines: { data: [{ from: 'A', to: 'A' }], feature: nominal(16), feature2: nominal('to') },
+    },
+    '/lines/feature/field',
+    'INVALID_TYPE',
+  ],
+  [
+    'a null point color field',
+    symbols({ color: nominal(null) }),
+    '/points/color/field',
+    'INVALID_TYPE',
+  ],
+  [
+    'a blank fixed color',
+    symbols({ color: { value: '' } }),
+    '/points/color/value',
+    'INVALID_VALUE',
+  ],
+  [
+    'a numeric region time field',
+    choropleth({ time: quantitative(13) }),
+    '/encoding/time/field',
+    'INVALID_TYPE',
+  ],
+  [
+    'a null point time field',
+    symbols({ key: nominal('id'), time: quantitative(null) }),
+    '/points/time/field',
+    'INVALID_TYPE',
+  ],
+  [
+    'a numeric point key during playback',
+    symbols({ key: nominal(12), time: quantitative('size') }),
+    '/points/key/field',
+    'INVALID_TYPE',
+  ],
+  [
+    'a numeric region key during playback',
+    choropleth({ key: nominal(12), time: quantitative('value') }),
+    '/encoding/key/field',
+    'INVALID_TYPE',
+  ],
+  [
     'a numeric longitude field',
     symbols({ longitude: quantitative(12) }),
     '/points/longitude/field',

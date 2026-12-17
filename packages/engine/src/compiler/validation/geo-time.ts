@@ -8,6 +8,7 @@ import { jsonPointer } from '@opendata-ai/openchart-core';
 import { firstDuplicateCell } from '../../playback/duplicate-cells';
 import type { PlaybackTimeType } from '../../playback/periods';
 import type { ValidationError } from '../types';
+import { fieldNameCode } from './map-channel';
 import { validatePlaybackBlock } from './playback';
 
 type Record_ = Record<string, unknown>;
@@ -21,7 +22,9 @@ function isRecord(value: unknown): value is Record_ {
 }
 
 function fieldOf(channel: unknown): string | undefined {
-  return isRecord(channel) && typeof channel.field === 'string' ? channel.field : undefined;
+  return isRecord(channel) && typeof channel.field === 'string' && channel.field.trim()
+    ? channel.field
+    : undefined;
 }
 
 /** The time type a channel declares, when it's one playback reads. */
@@ -40,7 +43,7 @@ function invalid(path: string, message: string, suggestion: string): ValidationE
 function checkTimeChannel(channel: unknown, path: string, errors: ValidationError[]): void {
   if (!fieldOf(channel)) {
     errors.push({
-      code: 'MISSING_FIELD',
+      code: fieldNameCode(channel),
       path: `${path}/field`,
       message: 'Spec error: a time channel needs a "field" string',
       suggestion:
@@ -103,7 +106,7 @@ function checkPlaybackBlock(spec: Record_, errors: ValidationError[]): void {
 function checkChoroplethTime(spec: Record_, encoding: Record_, errors: ValidationError[]): void {
   checkTimeChannel(encoding.time, '/encoding/time', errors);
   const keyField = fieldOf(encoding.key);
-  if (!keyField) {
+  if (encoding.key === undefined) {
     errors.push({
       code: 'MISSING_FIELD',
       path: '/encoding/key',
@@ -129,7 +132,7 @@ function checkChoroplethTime(spec: Record_, encoding: Record_, errors: Validatio
 function checkPointsTime(points: Record_, errors: ValidationError[]): void {
   checkTimeChannel(points.time, '/points/time', errors);
   const keyField = fieldOf(points.key);
-  if (!keyField) {
+  if (points.key === undefined) {
     errors.push({
       code: 'MISSING_FIELD',
       path: '/points/key',

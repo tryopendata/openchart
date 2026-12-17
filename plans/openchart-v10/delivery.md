@@ -295,4 +295,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - fbb33409 remaps wrapped row errors through the original values key and deduplicates inherited errors. The change also distinguishes absent, malformed and empty map field names. The landing branch will apply the same rule to lines, overlay colors and time channels. The overlapping chart validator and strict input tests merged cleanly with the null transform guard and malformed discriminator cases intact.
 
+- Seven further fixtures exposed the same diagnostic distinction on line endpoints, point colors, region and point time, and playback keys. Use a shared field classifier and emit the missing playback key error only for absent keys. Deduplicate through one shared error helper. All 411 targeted cases passed.
+
 ## Follow-ups

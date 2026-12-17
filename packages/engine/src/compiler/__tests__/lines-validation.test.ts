@@ -462,31 +462,54 @@ describe('map lines layer validation', () => {
 
   describe('rule 4: channel objects require a non-empty string field', () => {
     it.each([
-      ['feature', validFeatureLines({ feature: { type: 'nominal' } }), '/lines/feature/field'],
+      [
+        'feature',
+        validFeatureLines({ feature: { type: 'nominal' } }),
+        '/lines/feature/field',
+        'MISSING_FIELD',
+      ],
       [
         'feature2',
         validFeatureLines({ feature2: { field: '', type: 'nominal' } }),
         '/lines/feature2/field',
+        'INVALID_VALUE',
       ],
       [
         'longitude',
         validCoordLines({ longitude: { field: '   ', type: 'quantitative' } }),
         '/lines/longitude/field',
+        'INVALID_VALUE',
       ],
       [
         'latitude',
         validCoordLines({ latitude: { field: 42, type: 'quantitative' } }),
         '/lines/latitude/field',
+        'INVALID_TYPE',
       ],
-      ['longitude2', validCoordLines({ longitude2: 'lon2' }), '/lines/longitude2/field'],
-      ['latitude2', validCoordLines({ latitude2: null }), '/lines/latitude2/field'],
-      ['size', validFeatureLines({ size: { type: 'quantitative' } }), '/lines/size/field'],
-      ['key', validFeatureLines({ key: { field: '', type: 'nominal' } }), '/lines/key/field'],
-    ])('rejects malformed %s channel at %s', (_label, lines, path) => {
+      [
+        'longitude2',
+        validCoordLines({ longitude2: 'lon2' }),
+        '/lines/longitude2/field',
+        'INVALID_TYPE',
+      ],
+      ['latitude2', validCoordLines({ latitude2: null }), '/lines/latitude2/field', 'INVALID_TYPE'],
+      [
+        'size',
+        validFeatureLines({ size: { type: 'quantitative' } }),
+        '/lines/size/field',
+        'MISSING_FIELD',
+      ],
+      [
+        'key',
+        validFeatureLines({ key: { field: '', type: 'nominal' } }),
+        '/lines/key/field',
+        'INVALID_VALUE',
+      ],
+    ])('rejects malformed %s channel at %s', (_label, lines, path, code) => {
       expect(validateSpec(basemapLinesSpec(lines)).errors).toEqual([
         expect.objectContaining({
           path,
-          code: 'MISSING_FIELD',
+          code,
           message: expect.stringMatching(/^Spec error: .*field/),
         }),
       ]);
@@ -498,7 +521,7 @@ describe('map lines layer validation', () => {
       ).toEqual([
         expect.objectContaining({
           path: '/lines/tooltip/field',
-          code: 'MISSING_FIELD',
+          code: 'INVALID_TYPE',
           message: expect.stringMatching(/^Spec error: lines\.tooltip.*field/),
         }),
       ]);
@@ -522,7 +545,7 @@ describe('map lines layer validation', () => {
       ).toEqual([
         expect.objectContaining({
           path: '/lines/tooltip/1/field',
-          code: 'MISSING_FIELD',
+          code: 'INVALID_TYPE',
           message: expect.stringMatching(/^Spec error: lines\.tooltip\[1\].*field/),
         }),
       ]);
@@ -541,7 +564,7 @@ describe('map lines layer validation', () => {
       ).toEqual([
         expect.objectContaining({
           path: '/lines/tooltip/1/field',
-          code: 'MISSING_FIELD',
+          code: 'INVALID_VALUE',
           message: expect.stringMatching(/^Spec error: lines\.tooltip\[1\].*field/),
         }),
       ]);
@@ -818,11 +841,11 @@ describe('map lines layer validation', () => {
     });
 
     it.each([
-      ['an empty value', { value: '' }, '/lines/color/value', 'MISSING_FIELD'],
-      ['a blank value', { value: '   ' }, '/lines/color/value', 'MISSING_FIELD'],
+      ['an empty value', { value: '' }, '/lines/color/value', 'INVALID_VALUE'],
+      ['a blank value', { value: '   ' }, '/lines/color/value', 'INVALID_VALUE'],
       ['neither field nor value', { type: 'nominal' }, '/lines/color/field', 'MISSING_FIELD'],
-      ['an empty field', { field: '', type: 'nominal' }, '/lines/color/field', 'MISSING_FIELD'],
-      ['a blank field', { field: '   ', type: 'nominal' }, '/lines/color/field', 'MISSING_FIELD'],
+      ['an empty field', { field: '', type: 'nominal' }, '/lines/color/field', 'INVALID_VALUE'],
+      ['a blank field', { field: '   ', type: 'nominal' }, '/lines/color/field', 'INVALID_VALUE'],
     ])('rejects lines.color with %s', (_label, color, path, code) => {
       expect(validateSpec(basemapLinesSpec(validFeatureLines({ color }))).errors).toEqual([
         expect.objectContaining({
@@ -989,17 +1012,19 @@ describe('map lines layer validation', () => {
           data: [{ name: 'Alpha', lon: -7.5, lat: 2.5 }],
           longitude: { field: 'lon', type: 'quantitative' },
           latitude: { field: 'lat', type: 'quantitative' },
-          color: { field: '  ' },
+          color: { field: '  ', type: 'nominal' },
         },
       };
-      const lines = basemapLinesSpec(validFeatureLines({ color: { field: '  ' } }));
+      const lines = basemapLinesSpec(
+        validFeatureLines({ color: { field: '  ', type: 'nominal' } }),
+      );
       for (const [spec, path] of [
         [points, '/points/color/field'],
         [lines, '/lines/color/field'],
       ] as const) {
-        expect(validateSpec(spec).errors).toContainEqual(
-          expect.objectContaining({ path, code: 'MISSING_FIELD' }),
-        );
+        expect(validateSpec(spec).errors).toEqual([
+          expect.objectContaining({ path, code: 'INVALID_VALUE' }),
+        ]);
       }
     });
   });
