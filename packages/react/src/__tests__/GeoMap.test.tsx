@@ -340,12 +340,14 @@ it.each([
   texas().focus();
   expect(cameras).toEqual([zoomed]);
   expect(view.container.querySelector('.oc-dark')).toBeNull();
-  expect(cameraTransform()).toBe('translate(280 77.5) scale(2) translate(-280 -103.75)');
+  const centerY = ref.current!.instance!.layout.mapSize.height / 2;
+  const transformed = `translate(280 ${centerY}) scale(2) translate(-280 -103.75)`;
+  expect(cameraTransform()).toBe(transformed);
 
   view.rerender(component('force'));
 
   expect(view.container.querySelector('.oc-dark')).not.toBeNull();
-  expect(cameraTransform()).toBe('translate(280 77.5) scale(2) translate(-280 -103.75)');
+  expect(cameraTransform()).toBe(transformed);
   expect(ref.current!.instance!.getCamera()).toEqual(zoomed);
   expect(document.activeElement).toBe(texas());
   expect(cameras).toEqual([zoomed]);

@@ -132,13 +132,13 @@ describe('authored fixed gutters', () => {
     );
     const legend = layout.legend as CategoricalLegendLayout;
     expect(legend.entries.map(({ label, color }) => [label, color])).toEqual([
-      ['First', '#0a879e'],
+      ['First', '#0066a7'],
       ['Second', '#d4d4d8'],
     ]);
     expect(strokes).toEqual(
       new Map([
         ['Second', '#d4d4d8'],
-        ['First', '#0a879e'],
+        ['First', '#0066a7'],
       ]),
     );
   });

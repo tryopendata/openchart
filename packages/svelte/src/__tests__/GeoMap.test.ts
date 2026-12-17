@@ -187,13 +187,15 @@ it.each([
   region().focus();
   expect(cameras).toEqual([zoomed]);
   expect(view.container.querySelector('.oc-dark')).toBeNull();
-  expect(cameraTransform()).toBe('translate(280 113.19999999999999) scale(2) translate(-40 -60)');
+  const centerY = instance.layout.mapSize.height / 2;
+  const transformed = `translate(280 ${centerY}) scale(2) translate(-40 -60)`;
+  expect(cameraTransform()).toBe(transformed);
 
   if (source === 'prop') await view.rerender({ darkMode: 'force' });
   else flushSync(() => mode.set('force'));
 
   expect(view.container.querySelector('.oc-dark')).not.toBeNull();
-  expect(cameraTransform()).toBe('translate(280 113.19999999999999) scale(2) translate(-40 -60)');
+  expect(cameraTransform()).toBe(transformed);
   expect(instance.getCamera()).toEqual(zoomed);
   expect(document.activeElement).toBe(region());
   expect(cameras).toEqual([zoomed]);

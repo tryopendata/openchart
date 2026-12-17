@@ -740,9 +740,9 @@ describe('computeLegend', () => {
       const fills = markFillByLabel(layout);
       // Each source keeps its own unmuted palette fill on the cells and the swatch.
       const expected = [
-        ['Fossil fuels', '#1390a0'],
-        ['Renewables', '#b58245'],
-        ['Nuclear', '#587fc8'],
+        ['Fossil fuels', '#2278ae'],
+        ['Renewables', '#b08652'],
+        ['Nuclear', '#06593f'],
       ];
       const legend = layout.legend as CategoricalLegendLayout;
       expect(legend.entries.map((e) => [e.label, e.color])).toEqual(expected);

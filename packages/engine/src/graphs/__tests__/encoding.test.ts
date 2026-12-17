@@ -108,11 +108,11 @@ describe('resolveNodeVisuals', () => {
 
       const nodes = resolveNodeVisuals(basicNodes, encoding, basicEdges, theme);
 
-      // The default blue ramp runs #deebf7 -> #08519c; 50 sits 40/90 of the way along it.
+      // The default blue ramp runs #e2eff5 -> #08456e; 50 sits 40/90 of the way along it.
       expect(nodes.map((n) => n.fill)).toEqual([
-        'rgb(222, 235, 247)',
-        'rgb(127, 167, 207)',
-        'rgb(8, 81, 156)',
+        'rgb(226, 239, 245)',
+        'rgb(129, 163, 185)',
+        'rgb(8, 69, 110)',
       ]);
     });
   });

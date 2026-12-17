@@ -92,11 +92,11 @@ export const CSS_TOKENS: readonly CssTokenDef[] = /* @__PURE__ */ (() => [
   { section: 'Typography scale (editorial design system)', name: '--oc-title-size', light: '26px' },
   {
     name: '--oc-title-weight',
-    light: '600',
+    light: '700',
     comment: 'one ladder: 400 regular / 500 medium / 600 semibold / 700 bold',
   },
   { name: '--oc-title-tracking', light: '-0.022em' },
-  { name: '--oc-subtitle-size', light: '14px' },
+  { name: '--oc-subtitle-size', light: '15px' },
   { name: '--oc-subtitle-weight', light: '400' },
   { name: '--oc-source-size', light: '12px' },
   { name: '--oc-source-weight', light: '400' },

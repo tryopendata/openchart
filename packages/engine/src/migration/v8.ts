@@ -261,14 +261,15 @@ export function migrateSpecV8<T>(
       // v8 placed every bar and column value adaptively at 11px (bars) and 10px
       // (columns) on rounded ends. An explicit adaptive placement keeps that model;
       // the omitted default now chooses the ranking column and fitted column type.
-      // Facet panels never take either default, and an authored placement there
-      // reserves per-panel value lanes, so faceted bars keep the omission.
+      // Horizontal facet panels already use adaptive labels. An explicit placement
+      // would reserve extra lanes there. Vertical panels can still enlarge values.
       const valueLabels = current.labels ?? inherited.labels;
       const faceted = ['facet', 'row', 'column'].some((key) => effectiveEncodingOf(key));
       if (
         markType === 'bar' &&
         !isLayer &&
-        !faceted &&
+        (!faceted ||
+          ['nominal', 'ordinal'].includes(String(node(effectiveEncodingOf('x'))?.type))) &&
         valueLabels !== false &&
         node(valueLabels)?.placement === undefined &&
         node(valueLabels)?.density !== 'none'
@@ -350,7 +351,11 @@ export function migrateSpecV8<T>(
         const legacyTheme = resolveTheme(oldTheme);
         const legacyDark = legacyTheme.isDark;
         const legacySurface = legacyDark ? '#0a0a0a' : '#ffffff';
-        const newChrome = { ...chromeDefaults };
+        const newChrome: Node = {
+          ...chromeDefaults,
+          title: { ...legacyEditorial.chrome?.title, ...node(chromeDefaults.title) },
+          eyebrow: { ...legacyEditorial.chrome?.eyebrow, ...node(chromeDefaults.eyebrow) },
+        };
         for (const key of ['byline', 'source', 'footer']) {
           const entry = node(newChrome[key]) ?? {};
           if (entry.fontSize === undefined)
@@ -401,10 +406,14 @@ export function migrateSpecV8<T>(
                 }
               : {}),
             ...authoredColors,
+            sequential: {
+              blue: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'],
+              ...node(authoredColors.sequential),
+            },
             // Preserve v8's default-valued string adaptation as a mode pair.
             gridline,
           },
-          fonts: { ...fonts, sizes: newSizes },
+          fonts: { family: legacyEditorial.fonts!.family, ...fonts, sizes: newSizes },
           spacing: {
             ...legacyEditorial.spacing,
             endpointEntryGap: 6,

@@ -8,6 +8,9 @@
 
 import type { ThemeConfig } from '../types/spec';
 
+const INTER =
+  '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
 /** Essay preset: serif display titles, warmer background, generous spacing. */
 export const essay: ThemeConfig = {
   colors: {
@@ -113,7 +116,8 @@ export const broadsheet: ThemeConfig = {
     annotationText: { light: '#6b645c', dark: '#9aa4ad' },
   },
   fonts: {
-    sizes: { title: 24, subtitle: 14, body: 13, small: 11 },
+    family: INTER,
+    sizes: { title: 24, subtitle: 14, body: 13, small: 11, axisTick: 12 },
   },
   spacing: {
     padding: 20,
@@ -189,6 +193,7 @@ export const clarity: ThemeConfig = {
 
 /** Documented v8 typography. This does not freeze the layout engine. */
 export const legacyEditorial: ThemeConfig = {
-  fonts: { sizes: { title: 26, subtitle: 14, body: 13, small: 11, axisTick: 11 } },
+  fonts: { family: INTER, sizes: { title: 26, subtitle: 14, body: 13, small: 11, axisTick: 11 } },
+  chrome: { title: { fontWeight: 600 }, eyebrow: { color: '#06b6d4' } },
   spacing: { padding: 20, chromeGap: 6, chromeToChart: 8, chartToFooter: 8 },
 };

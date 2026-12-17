@@ -206,13 +206,22 @@ it('holds an incoming date label until the projected axis has room for it', () =
     Array.from(pair.svg.querySelectorAll<SVGElement>('.oc-axis-x text.oc-axis-tick')).find(
       (el) => el.textContent === text && !el.classList.contains('oc-ghost'),
     )!;
+  const dates = ['Mar 2024', 'May 2024', 'Jun 2024'];
+  const display = () => dates.map((date) => label(date).getAttribute('display'));
+  const opacity = () => dates.map((date) => attr(label(date), 'opacity'));
   frames.paint(0.3);
-  expect(attr(label('Mar 2024'), 'opacity')).toBeGreaterThan(0.2);
-  expect(attr(label('May 2024'), 'opacity')).toBe(0);
-  expect(attr(label('Jun 2024'), 'opacity')).toBe(0);
+  expect(display()).toEqual([null, 'none', 'none']);
+  expect(opacity()).toEqual([expect.closeTo(0.263, 2), 0, 0]);
   frames.paint(0.7);
-  expect(attr(label('May 2024'), 'opacity')).toBeGreaterThan(0.3);
-  expect(attr(label('Jun 2024'), 'opacity')).toBeGreaterThan(0.3);
+  expect(display()).toEqual([null, null, null]);
+  // At the 13px tick size the close pair starts fading later than March.
+  expect(opacity()).toEqual([
+    expect.closeTo(0.684, 2),
+    expect.closeTo(0.267, 2),
+    expect.closeTo(0.267, 2),
+  ]);
+  frames.paint(1);
+  expect(opacity()).toEqual([1, 1, 1]);
   frames.dispose();
 });
 

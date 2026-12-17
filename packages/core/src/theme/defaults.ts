@@ -1,8 +1,8 @@
 /**
  * Default theme definition.
  *
- * Editorial design system with a cyan-led six-hue categorical palette, Inter
- * Variable typography (weights 400/500/600/700), and zinc-based achromatic
+ * Editorial design system with a blue-led six-hue categorical palette, Inter
+ * Variable body text and Schibsted Grotesk headings, and zinc-based achromatic
  * surfaces. Light is the default surface; dark adaptation lives in
  * dark-mode.ts.
  *
@@ -20,10 +20,10 @@ import type { ThemeBase } from '../types/theme';
 
 const FONT_SIZES = {
   title: 26,
-  subtitle: 14,
+  subtitle: 15,
   body: 13,
   small: 12,
-  axisTick: 12,
+  axisTick: 13,
   metricLabel: 11,
   metricValue: 22,
   endpointLabel: 13,
@@ -73,7 +73,7 @@ export const DEFAULT_THEME: ThemeBase = /* @__PURE__ */ (() => ({
     mono: '"JetBrains Mono", "Fira Code", "Cascadia Code", monospace',
     sizes: FONT_SIZES,
     // One ladder everywhere: 400 regular / 500 medium (eyebrow, labels, UI,
-    // values) / 600 semibold (title, series names, annotation lede) / 700 bold.
+    // values) / 600 semibold (series names, annotation lede) / 700 bold (title).
     weights: {
       normal: 400,
       medium: 500,
@@ -104,12 +104,12 @@ export const DEFAULT_THEME: ThemeBase = /* @__PURE__ */ (() => ({
     eyebrow: {
       fontSize: 11,
       fontWeight: 500,
-      color: '#06b6d4',
+      color: '#0e7490',
       lineHeight: 1.4,
     },
     title: {
       fontSize: FONT_SIZES.title,
-      fontWeight: 600,
+      fontWeight: 700,
       color: '#09090b',
       lineHeight: 1.15,
     },

@@ -65,8 +65,8 @@ describe('series color parity', () => {
     // Both colors clear 3:1 against the light surface and keep their original hues.
     const legend = layout.legend as CategoricalLegendLayout;
     expect(legend.entries.map((e) => [e.label, e.color])).toEqual([
-      ['North', '#0a879e'],
-      ['South', '#bf7e1f'],
+      ['North', '#0066a7'],
+      ['South', '#9b6d1d'],
     ]);
   });
 
@@ -154,8 +154,8 @@ describe('series color parity', () => {
     const layout = compileChart(lineSpec(), { ...SIZE, darkMode: true });
     const strokes = lineStrokes(layout);
     const expected = [
-      ['North', '#22d3ee'],
-      ['South', '#f9be78'],
+      ['North', '#75c2f2'],
+      ['South', '#fecf7e'],
     ];
     expect(
       (layout.legend as CategoricalLegendLayout).entries.map((e) => [e.label, e.color]),
@@ -172,8 +172,8 @@ describe('series color parity', () => {
     const strokes = lineStrokes(layout);
 
     const expected = [
-      ['North', '#1390a0'],
-      ['South', '#b58245'],
+      ['North', '#2278ae'],
+      ['South', '#b08652'],
     ];
     expect(areas.map((area) => [area.seriesKey, area.stroke])).toEqual(expected);
     expect([...strokes]).toEqual(expected);
@@ -214,8 +214,8 @@ describe('series color parity', () => {
     const entries = layout.endpointLabels?.entries ?? [];
 
     expect(entries.map((entry) => [entry.seriesKey, entry.color])).toEqual([
-      ['North', '#0a879e'],
-      ['South', '#bf7e1f'],
+      ['North', '#0066a7'],
+      ['South', '#9b6d1d'],
     ]);
     for (const entry of entries) {
       expect(entry.color).toBe(strokes.get(entry.seriesKey));

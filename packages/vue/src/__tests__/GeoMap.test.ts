@@ -291,14 +291,16 @@ it.each([
   texas().focus();
   expect(view.emitted('camera-change')).toEqual([[zoomed]]);
   expect(view.element.classList.contains('oc-dark')).toBe(false);
-  expect(cameraTransform()).toBe('translate(280 77.5) scale(2) translate(-280 -103.75)');
+  const centerY = instance.layout.mapSize.height / 2;
+  const transformed = `translate(280 ${centerY}) scale(2) translate(-280 -103.75)`;
+  expect(cameraTransform()).toBe(transformed);
 
   if (source === 'prop') await view.setProps({ darkMode: 'force' });
   else mode.value = 'force';
   await flushPromises();
 
   expect(view.element.classList.contains('oc-dark')).toBe(true);
-  expect(cameraTransform()).toBe('translate(280 77.5) scale(2) translate(-280 -103.75)');
+  expect(cameraTransform()).toBe(transformed);
   expect(instance.getCamera()).toEqual(zoomed);
   expect(document.activeElement).toBe(texas());
   expect(view.emitted('camera-change')).toEqual([[zoomed]]);

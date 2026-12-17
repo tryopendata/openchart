@@ -58,14 +58,16 @@ describe('authored zero gridline role', () => {
       },
       { width: 640, height: 400 },
     );
+    const top = chart.area.y;
+    const bottom = top + chart.area.height;
     // Both decades keep an ordinary rule: no zero tick is invented and none takes the zero color.
     expect(chart.axes.y?.ticks.map((t) => [t.value, t.position])).toEqual([
-      [10, 311.4],
-      [100, 23],
+      [10, bottom],
+      [100, top],
     ]);
     expect(chart.axes.y?.gridlines).toEqual([
-      { position: 311.4, major: true },
-      { position: 23, major: true },
+      { position: bottom, major: true },
+      { position: top, major: true },
     ]);
   });
 });

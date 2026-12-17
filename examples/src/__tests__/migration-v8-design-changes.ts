@@ -7104,7 +7104,30 @@ for (const width of [390, 1280]) {
   }
 }
 
+// The extended palette has no independent spec field. Extending the six
+// migrated categorical slots would change the scale and its overflow warning.
+const overflow: DesignApproval = {
+  change: 'The seventh slice uses the first blue-and-ochre overflow color.',
+  promotion: 'Keep the six migrated categorical slots and the extended scale warning.',
+  approvals: {},
+};
+for (const fixture of [
+  '../gallery/charts-pie-donut.stories.tsx.leaderLineSpec',
+  '../gallery/features-animation.stories.tsx.pieSweepSpec',
+  '../gallery/features-animation.stories.tsx.donutSweepSpec',
+  '../testing/fixtures-donuts.stories.tsx.donutSpec',
+]) {
+  for (const width of [390, 1280]) {
+    overflow.approvals[`${fixture} @${width}`] = {
+      reason: 'Retain the overflow category and its position in the key.',
+      changes: {},
+      style: { 'marks.1.fill': ['#8e8f19', '#6e9b82'] },
+    };
+  }
+}
+
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
+  overflow,
   sankeyLabels,
   APPROVED_V10_VALUE_LABEL_INK,
   APPROVED_V10_SERIES_STROKES,
