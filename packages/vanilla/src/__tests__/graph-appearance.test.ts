@@ -26,7 +26,7 @@ import {
 } from '../graph-3d/__tests__/force-graph-fake';
 import type { Group } from '../graph-3d/__tests__/three-fake';
 import type { Node3D } from '../graph-3d/types';
-import { createGraph, type GraphMountOptions } from '../graph-mount';
+import { createGraph, type GraphInstance, type GraphMountOptions } from '../graph-mount';
 import { setObserverFactory } from '../visibility';
 
 const network: GraphSpec = {
@@ -62,8 +62,31 @@ const wrapper = (el: HTMLElement) => el.querySelector<HTMLElement>('.oc-graph-wr
 const titleSize = (el: HTMLElement) => wrapper(el).style.getPropertyValue('--_oc-title-size');
 const titleText = (el: HTMLElement) => el.querySelector('.oc-title')?.textContent;
 
-/** Records delivered by a MutationObserver arrive in a task after the write. */
-const deliverMutations = () => new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * Resolves once every MutationObserver in the element's window has received the records written
+ * so far. A checkpoint observer writes after the test's writes, and the window delivers
+ * observers' records in the order they were queued.
+ */
+function mutationsDelivered(el: HTMLElement): Promise<void> {
+  const doc = el.ownerDocument;
+  const marker = doc.createElement('span');
+  return new Promise((resolve) => {
+    const checkpoint = new doc.defaultView!.MutationObserver(() => {
+      checkpoint.disconnect();
+      resolve();
+    });
+    checkpoint.observe(marker, { attributes: true });
+    marker.setAttribute('data-checkpoint', '');
+  });
+}
+
+/** Every graph a case mounts, destroyed after the case even when it fails part way. */
+const graphs: GraphInstance[] = [];
+function mountGraph(...args: Parameters<typeof createGraph>): GraphInstance {
+  const graph = createGraph(...args);
+  graphs.push(graph);
+  return graph;
+}
 
 /** A document whose `PendingFace` webfont is still loading until `finish()`. */
 function pendingFonts() {
@@ -84,6 +107,7 @@ function pendingFonts() {
 const fontsDescriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
 
 afterEach(() => {
+  for (const graph of graphs.splice(0)) graph.destroy();
   if (fontsDescriptor) Object.defineProperty(document, 'fonts', fontsDescriptor);
   else Object.defineProperty(document, 'fonts', { configurable: true, value: undefined });
   document.body.replaceChildren();
@@ -146,7 +170,7 @@ describe('2D canvas graph', () => {
 
   it('restyles in place, keeping positions, camera, selection, search and highlight', async () => {
     const el = host();
-    const graph = createGraph(el, network, { autoResize: false });
+    const graph = mountGraph(el, network, { autoResize: false });
     await settle();
     graph.selectNode('a', { fly: false });
     graph.search('b');
@@ -179,7 +203,7 @@ describe('2D canvas graph', () => {
 
   it('keeps a running camera flight going through a restyle', async () => {
     const el = host();
-    const graph = createGraph(
+    const graph = mountGraph(
       el,
       { ...network, animation: { enter: false } },
       { autoResize: false },
@@ -205,7 +229,7 @@ describe('2D canvas graph', () => {
     setObserverFactory(observer.factory);
     stubPageLayout();
     const el = host();
-    const graph = createGraph(
+    const graph = mountGraph(
       el,
       { ...network, animation: { enter: { duration: 400 } } },
       { autoResize: false },
@@ -228,7 +252,7 @@ describe('2D canvas graph', () => {
 
   it('keeps the previous view when a combined update is rejected, then accepts the retry', async () => {
     const el = host();
-    const graph = createGraph(el, network, { autoResize: false });
+    const graph = mountGraph(el, network, { autoResize: false });
     await settle();
     const appearance = { theme: brand, darkMode: 'force' as const };
 
@@ -256,7 +280,7 @@ describe('2D canvas graph', () => {
 
   it('treats a malformed appearance as no change and an empty one as a clear', () => {
     const el = host();
-    const graph = createGraph(el, network, { autoResize: false });
+    const graph = mountGraph(el, network, { autoResize: false });
     graph.setTheme({ darkMode: 'force' });
     graph.setTheme('dark' as never);
     graph.update(network, { appearance: 7 as never });
@@ -270,7 +294,7 @@ describe('2D canvas graph', () => {
 
   it('follows the publisher until an explicit option wins, and again once it is cleared', () => {
     const el = host();
-    const graph = createGraph(el, network, { autoResize: false });
+    const graph = mountGraph(el, network, { autoResize: false });
     expect(titleSize(el)).toBe('30px');
     el.style.setProperty('--oc-title-size', '26px');
     graph.resize();
@@ -288,7 +312,7 @@ describe('2D canvas graph', () => {
 
   it('leaves the chrome alone when an explicit refresh finds nothing new', () => {
     const el = host();
-    const graph = createGraph(el, network, { autoResize: false });
+    const graph = mountGraph(el, network, { autoResize: false });
     const title = el.querySelector('.oc-title');
     graph.refreshTheme();
     expect(el.querySelector('.oc-title')).toBe(title);
@@ -298,19 +322,19 @@ describe('2D canvas graph', () => {
   it('follows a publisher change automatically and stops after destroy', async () => {
     const el = host();
     const diagnostics: DesignDiagnostic[] = [];
-    const graph = createGraph(el, network, {
+    const graph = mountGraph(el, network, {
       autoResize: false,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     });
     // A live graph in the same document shows when the next delivery has rendered.
     const control = host();
     const controlDiagnostics: DesignDiagnostic[] = [];
-    createGraph(control, network, {
+    mountGraph(control, network, {
       autoResize: false,
       onDiagnostic: (diagnostic) => controlDiagnostics.push(diagnostic),
     });
     el.style.setProperty('--oc-title-size', '24px');
-    await deliverMutations();
+    await mutationsDelivered(el);
     pump(now + 16);
     expect(titleSize(el)).toBe('24px');
 
@@ -318,7 +342,7 @@ describe('2D canvas graph', () => {
     el.style.setProperty('--oc-title-weight', 'heavy');
     control.style.setProperty('--oc-title-weight', 'heavy');
     control.style.setProperty('--oc-title-size', '20px');
-    await deliverMutations();
+    await mutationsDelivered(control);
     pump(now + 16);
     expect(titleSize(control)).toBe('20px');
     expect(controlDiagnostics.map((d) => d.path)).toEqual(['/hostTheme/--oc-title-weight']);
@@ -330,7 +354,7 @@ describe('2D canvas graph', () => {
   it('reflows once a pending chrome webfont loads, reading the publisher again', async () => {
     const fonts = pendingFonts();
     const el = host();
-    const graph = createGraph(
+    const graph = mountGraph(
       el,
       { ...network, theme: { fonts: { family: 'PendingFace' } } },
       { autoResize: false },
@@ -348,7 +372,7 @@ describe('2D canvas graph', () => {
     el.style.setProperty('--oc-title-weight', 'heavy');
     const diagnostics: DesignDiagnostic[] = [];
     const onWarn = vi.fn();
-    const graph = createGraph(el, network, {
+    const graph = mountGraph(el, network, {
       autoResize: false,
       onWarn,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
@@ -375,7 +399,7 @@ describe('2D canvas graph', () => {
     const el = host();
     const onWarn = vi.fn();
     const diagnostics: DesignDiagnostic[] = [];
-    const graph = createGraph(el, network, {
+    const graph = mountGraph(el, network, {
       autoResize: false,
       onWarn,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
@@ -400,9 +424,9 @@ describe('2D canvas graph', () => {
 
   it('reports a malformed root through the compiler on create and update', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => createGraph(host(), null as never)).toThrow(/non-null object/);
+    expect(() => mountGraph(host(), null as never)).toThrow(/non-null object/);
     const el = host();
-    const graph = createGraph(el, network, { autoResize: false });
+    const graph = mountGraph(el, network, { autoResize: false });
     expect(() => graph.update(5 as never, { appearance: { darkMode: 'force' } })).toThrow(
       /non-null object/,
     );
@@ -418,6 +442,7 @@ describe('3D WebGL graph', () => {
   function mount(spec: GraphSpec = spatial, options?: GraphMountOptions) {
     const el = host();
     const graph = createGraph3D(el, spec, { autoResize: false, ...options });
+    graphs.push(graph);
     const fake = forceGraphInstances[forceGraphInstances.length - 1]!;
     fake.flush();
     return { el, graph, fake };
