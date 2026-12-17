@@ -14,6 +14,7 @@ import type {
 } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, forwardRef, useImperativeHandle, useRef } from 'react';
 import { useMountAppearance } from './binding/appearance';
+import { diagnosticCallbacks } from './binding/diagnostics';
 import { useBoundMount } from './binding/use-bound-mount';
 import { graphFamily } from './families/graph';
 import type { GraphHandle } from './hooks/useGraph';
@@ -118,12 +119,10 @@ export const Graph = /* @__PURE__ */ forwardRef<GraphHandle, GraphProps>(functio
         tooltip: tooltip !== false,
         legend: legend ?? true,
         fitOnLoad,
-        diagnostics: Boolean(onDiagnostic),
       },
       callbacks: {
         ...handlers,
-        onWarn: onWarn ?? console.warn,
-        onDiagnostic,
+        ...diagnosticCallbacks({ onWarn, onDiagnostic }),
         tooltipFormatter: typeof tooltip === 'object' ? tooltip.formatter : undefined,
       },
     },
@@ -150,7 +149,8 @@ export const Graph = /* @__PURE__ */ forwardRef<GraphHandle, GraphProps>(functio
       getLegend: () => graph()?.getLegend() ?? null,
       setActiveCategories: (values: string[]) => graph()?.setActiveCategories(values),
       getActiveCategories: () => graph()?.getActiveCategories() ?? [],
-      update: (next: GraphSpec) => graph()?.update(next),
+      // Through the binding, so a later restyle or recreation keeps the imperative spec.
+      update: (next: GraphSpec) => mount.replaceSpec(next),
       get instance(): GraphInstance | null {
         return graph();
       },

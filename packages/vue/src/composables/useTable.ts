@@ -10,7 +10,7 @@ import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { TableInstance, TableMountOptions, TableState } from '@opendata-ai/openchart-vanilla';
 import { type Ref, ref, type ShallowRef, shallowRef } from 'vue';
 import { useMountAppearance } from '../binding/appearance';
-import { diagnosticCallbacks, listensForDiagnostics } from '../binding/diagnostics';
+import { diagnosticCallbacks } from '../binding/diagnostics';
 import { tableFamily } from '../binding/table-family';
 import { useMountBinding } from '../binding/use-mount-binding';
 
@@ -59,7 +59,6 @@ export function useTable(spec: Ref<TableSpec>, options?: TableMountOptions): Use
         watermark: options?.watermark,
         interaction: options?.interaction,
         selectionColor: options?.selectionColor,
-        diagnostics: listensForDiagnostics(options ?? {}),
       },
       callbacks: {
         ...diagnosticCallbacks(options ?? {}),

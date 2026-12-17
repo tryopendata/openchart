@@ -23,6 +23,7 @@ import { setObserverFactory } from '../../../vanilla/src/visibility';
 import { Graph } from '../Graph';
 
 interface Handle {
+  update(spec: GraphSpec): void;
   search: (q: string) => void;
   clearSearch: () => void;
   zoomToFit: (o?: unknown) => void;
@@ -196,4 +197,25 @@ describe('Graph suppressEntrance', () => {
 
     expect(h.instance?.getCamera()).toEqual(h.getCamera());
   });
+});
+
+it('retains the graph supplied through update across recreation until the prop changes', async () => {
+  wrapper = mount(Graph, { props: { spec }, attachTo: document.body });
+  const api = handle();
+  const graph = (label: string): GraphSpec => ({
+    ...spec,
+    nodes: spec.nodes.map((node) => (node.id === 'a' ? { ...node, label } : node)),
+    encoding: { nodeLabel: { field: 'label' } },
+  });
+  const finds = (label: string) => {
+    api.search(label);
+    return api.getSearchMatches();
+  };
+  api.update(graph('Newspaper'));
+  expect(finds('Newspaper')).toEqual(['a']);
+  await wrapper.setProps({ spec: { ...spec }, legend: false });
+  expect(finds('Newspaper')).toEqual(['a']);
+  await wrapper.setProps({ spec: graph('Magazine') });
+  expect(finds('Magazine')).toEqual(['a']);
+  expect(finds('Newspaper')).toEqual([]);
 });

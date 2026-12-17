@@ -279,6 +279,7 @@ describe('theme role registry', () => {
           if (
             [
               'race/static-svg.ts',
+              'race/theme-rules.ts',
               'theme-style-block.ts',
               'settled-export.ts',
               'static-paint.ts',

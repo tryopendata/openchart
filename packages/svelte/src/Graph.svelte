@@ -181,7 +181,7 @@ export function getActiveCategories(): string[] {
   return instance?.getActiveCategories() ?? [];
 }
 export function update(nextSpec: GraphSpec): void {
-  instance?.update(nextSpec);
+  mount.replaceSpec(nextSpec);
 }
 </script>
 

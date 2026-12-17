@@ -77,6 +77,12 @@ export interface MountBinding<I, S, U, T, C> {
    * state stays, and an unchanged rejected draft is not replayed on later syncs.
    */
   sync(input: MountBindingInput<S, U, T, C>): MountAction;
+  /**
+   * Apply an imperative edit to the accepted view until the spec prop changes.
+   * Before mounting or after disposal this does nothing.
+   * @throws The family's error when the edit is rejected.
+   */
+  replaceSpec(spec: S): MountAction;
   readonly instance: I | undefined;
   readonly accepted: AcceptedMount<S, U, T> | undefined;
   /** A stable wrapper that calls the latest callback supplied for `key`. */

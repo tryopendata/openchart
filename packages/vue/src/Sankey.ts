@@ -23,7 +23,6 @@ import {
   type DiagnosticCallbacks,
   diagnosticCallbacks,
   diagnosticSinks,
-  listensForDiagnostics,
 } from './binding/diagnostics';
 import { preflightSankey } from './binding/preflight';
 import { mountTarget, useMountBinding } from './binding/use-mount-binding';
@@ -79,27 +78,22 @@ export const Sankey = /* @__PURE__ */ defineComponent({
     const containerRef = ref<HTMLDivElement | null>(null);
     const appearance = useMountAppearance(() => props);
 
-    const family: MountFamily<
-      SankeyInstance,
-      SankeySpec,
-      object,
-      { diagnostics: boolean },
-      DiagnosticCallbacks
-    > = {
-      validate: preflightSankey,
-      create(creation) {
-        return createSankey(mountTarget(containerRef), creation.spec, {
-          ...creation.appearance,
-          ...diagnosticSinks(creation.callback, creation.structure?.diagnostics),
-          onNodeClick: (node: Record<string, unknown>) => emit('node-click', node),
-          onLinkClick: (link: Record<string, unknown>) => emit('link-click', link),
-          onNodeHover: (node: Record<string, unknown> | null) => emit('node-hover', node),
-          onLinkHover: (link: Record<string, unknown> | null) => emit('link-hover', link),
-          autoResize: true,
-          suppressEntrance: creation.suppressEntrance,
-        });
-      },
-    };
+    const family: MountFamily<SankeyInstance, SankeySpec, object, undefined, DiagnosticCallbacks> =
+      {
+        validate: preflightSankey,
+        create(creation) {
+          return createSankey(mountTarget(containerRef), creation.spec, {
+            ...creation.appearance,
+            ...diagnosticSinks(creation.callback),
+            onNodeClick: (node: Record<string, unknown>) => emit('node-click', node),
+            onLinkClick: (link: Record<string, unknown>) => emit('link-click', link),
+            onNodeHover: (node: Record<string, unknown> | null) => emit('node-hover', node),
+            onLinkHover: (link: Record<string, unknown> | null) => emit('link-hover', link),
+            autoResize: true,
+            suppressEntrance: creation.suppressEntrance,
+          });
+        },
+      };
 
     const { instance } = useMountBinding(family, {
       container: containerRef,
@@ -107,7 +101,6 @@ export const Sankey = /* @__PURE__ */ defineComponent({
       read: () => ({
         spec: props.spec,
         appearance: appearance(),
-        structure: { diagnostics: listensForDiagnostics(props) },
         callbacks: diagnosticCallbacks(props),
       }),
     });

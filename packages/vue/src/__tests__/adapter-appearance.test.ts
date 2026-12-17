@@ -9,6 +9,17 @@
  * and the instance's own export.
  */
 import type { CompileOptions, DesignDiagnostic, ThemeConfig } from '@opendata-ai/openchart-core';
+import {
+  composeMountTheme,
+  createBarList,
+  createChart,
+  createGeoMap,
+  createGraph,
+  createRace,
+  createSankey,
+  createTable,
+  createTileMap,
+} from '@opendata-ai/openchart-vanilla';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Component, createSSRApp, defineComponent, h, reactive, ref } from 'vue';
@@ -101,12 +112,32 @@ interface FamilyCase {
   exportsSvg: boolean;
   /** Whether the mount has an entrance the binding hands to a replacement. */
   entrance: boolean;
+  /** A creation-only prop change that recreates the instance, where the component has one. */
+  restructure?: Record<string, unknown>;
+  /** The family's vanilla mount, to compare what the adapter reports with vanilla's own. */
+  // biome-ignore lint/suspicious/noExplicitAny: each family takes its own spec and options
+  create: (host: HTMLElement, spec: any, options: any) => unknown;
+}
+
+/**
+ * Focuses the first keyboard stop and returns a reading of whether the same control still
+ * holds focus inside the figure. A restyle may redraw the control, so compare what it is.
+ */
+function holdFocus(root: HTMLElement): () => boolean {
+  const target = root.querySelector<HTMLElement>('[tabindex], button');
+  if (!target) throw new Error('Nothing focusable rendered');
+  target.focus();
+  const identity = (el: Element | null) => el && `${el.tagName}|${el.getAttribute('aria-label')}`;
+  const before = identity(target);
+  return () => root.contains(document.activeElement) && identity(document.activeElement) === before;
 }
 
 const families: FamilyCase[] = [
   {
     name: 'Chart',
     component: Chart,
+    create: createChart,
+    restructure: { selectionColor: '#c0392b' },
     spec: (title) => ({ ...corpusSpec('comparison/bar-basic', title), animation: false }),
     engage: focusChartMark,
     exportsSvg: true,
@@ -115,6 +146,7 @@ const families: FamilyCase[] = [
   {
     name: 'DataTable',
     component: DataTable,
+    create: createTable,
     spec: (title) => ({ ...corpusSpec('tables/basic', title), animation: false }),
     engage: sortAndFocusTable,
     exportsSvg: true,
@@ -123,6 +155,7 @@ const families: FamilyCase[] = [
   {
     name: 'Graph',
     component: Graph,
+    create: createGraph,
     spec: (title) => corpusSpec('flow/graph-basic', title),
     engage: (_root, child) => {
       const graph = child.instance as unknown as {
@@ -139,6 +172,7 @@ const families: FamilyCase[] = [
   {
     name: 'Sankey',
     component: Sankey,
+    create: createSankey,
     spec: (title) => ({ ...corpusSpec('flow/sankey-basic', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
@@ -147,6 +181,7 @@ const families: FamilyCase[] = [
   {
     name: 'BarList',
     component: BarList,
+    create: createBarList,
     spec: (title) => ({ ...corpusSpec('comparison/barlist-groups', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
@@ -155,6 +190,7 @@ const families: FamilyCase[] = [
   {
     name: 'TileMap',
     component: TileMap,
+    create: createTileMap,
     spec: (title) => ({ ...corpusSpec('maps/tile-basic', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
@@ -163,6 +199,7 @@ const families: FamilyCase[] = [
   {
     name: 'GeoMap',
     component: GeoMap,
+    create: createGeoMap,
     spec: (title) => ({ ...corpusSpec('maps/choropleth-basic', title), animation: false }),
     engage: focusSecondMark,
     exportsSvg: true,
@@ -171,6 +208,7 @@ const families: FamilyCase[] = [
   {
     name: 'Race',
     component: Race,
+    create: createRace,
     spec: (title) => corpusSpec('change-over-time/race', title),
     engage: (_root, child) => {
       const race = child.instance as unknown as {
@@ -347,31 +385,86 @@ describe.each(families)('$name under the adapter contract', (family) => {
     view.unmount();
   });
 
-  it('warns through onWarn without a structured listener, then follows a listener added later', async () => {
+  it('keeps the figure and reader state while diagnostic handlers come and go', async () => {
     const warnings: string[] = [];
-    const view = await mountFamily(family, {
-      spec: family.spec(ACCEPTED),
-      theme: { fonts: { sizes: { title: 'huge' } } } as unknown as ThemeConfig,
-      onWarn: (message: string) => warnings.push(message),
-    });
-    expect(warnings.some((text) => text.includes('/component/theme/fonts/sizes/title'))).toBe(true);
-
     const first: DesignDiagnostic[] = [];
     const second: DesignDiagnostic[] = [];
-    view.props.onDiagnostic = (diagnostic: DesignDiagnostic) => first.push(diagnostic);
-    await flushPromises();
-    view.props.onDiagnostic = (diagnostic: DesignDiagnostic) => second.push(diagnostic);
-    // A leaf already reported stays quiet until cleared, so break a different one.
-    view.props.theme = { fonts: { sizes: { title: 'huge', subtitle: -4 } } };
-    await flushPromises();
+    const reached = (list: DesignDiagnostic[], path: string) =>
+      list.filter((d) => d.path === path).length;
+    const warned = (path: string) => warnings.filter((w) => w.includes(path)).length;
+    // Each step breaks one more leaf, so every step has a new report to route.
+    const theme = (sizes: Record<string, unknown>) => ({ fonts: { sizes } }) as never;
+    const view = await mountFamily(family, {
+      spec: family.spec(ACCEPTED),
+      theme: theme({ title: 'huge' }),
+      onWarn: (message: string) => warnings.push(message),
+    });
+    const readState = family.engage(view.root, view.child);
+    const engaged = readState();
+    // A race carries its playhead into a replacement, so also hold keyboard focus there.
+    const focused = family.name === 'Race' ? holdFocus(view.root) : () => true;
+    const unchanged = () => {
+      expect(readState()).toEqual(engaged);
+      expect(focused()).toBe(true);
+    };
+    expect(warned('/component/theme/fonts/sizes/title')).toBe(1);
 
-    expect(first.map((diagnostic) => diagnostic.path)).toContain(
-      '/component/theme/fonts/sizes/title',
-    );
-    const later = second.map((diagnostic) => diagnostic.path);
-    expect(later).toContain('/component/theme/fonts/sizes/subtitle');
-    expect(later).not.toContain('/component/theme/fonts/sizes/title');
+    view.props.onDiagnostic = (diagnostic: DesignDiagnostic) => first.push(diagnostic);
+    view.props.theme = theme({ title: 'huge', subtitle: -4 });
+    await flushPromises();
+    expect(reached(first, '/component/theme/fonts/sizes/subtitle')).toBe(1);
+    expect(warned('/component/theme/fonts/sizes/subtitle')).toBe(0);
+    unchanged();
+
+    view.props.onDiagnostic = (diagnostic: DesignDiagnostic) => second.push(diagnostic);
+    view.props.theme = theme({ title: 'huge', subtitle: -4, source: 'x' });
+    await flushPromises();
+    expect(reached(second, '/component/theme/fonts/sizes/source')).toBe(1);
+    expect(reached(first, '/component/theme/fonts/sizes/source')).toBe(0);
+    unchanged();
+
+    view.props.onDiagnostic = undefined;
+    view.props.theme = theme({ title: 'huge', subtitle: -4, source: 'x', axisTick: 0 });
+    await flushPromises();
+    expect(warned('/component/theme/fonts/sizes/axisTick')).toBe(1);
+    expect(reached(second, '/component/theme/fonts/sizes/axisTick')).toBe(0);
+    unchanged();
     expect(view.errors).toEqual([]);
+    view.unmount();
+  });
+
+  it('warns with the text vanilla writes when no structured listener is installed', async () => {
+    const provider = { colors: { text: 42 } } as unknown as ThemeConfig;
+    const local = { fonts: { sizes: { subtitle: -4 } } } as unknown as ThemeConfig;
+    // A spec color the engine can only compute in a browser falls back headlessly.
+    const spec = {
+      ...family.spec(ACCEPTED),
+      theme: { colors: { gridline: 'color-mix(in srgb, var(--missing) 50%, red)' } },
+    };
+
+    const direct: string[] = [];
+    const host = document.createElement('div');
+    host.style.setProperty('--oc-title-weight', 'heavy');
+    document.body.append(host);
+    family.create(host, spec, {
+      theme: composeMountTheme(provider, local),
+      onWarn: (message: string) => direct.push(message),
+    });
+
+    const warnings: string[] = [];
+    const view = await mountFamily(
+      family,
+      {
+        spec,
+        theme: local,
+        style: { '--oc-title-weight': 'heavy' },
+        onWarn: (message: string) => warnings.push(message),
+      },
+      { theme: provider },
+    );
+    expect(direct.some((w) => w.includes('/hostTheme/--oc-title-weight'))).toBe(true);
+    expect(direct.some((w) => w.includes('/provider/theme/colors/text'))).toBe(true);
+    expect(warnings).toEqual(direct);
     view.unmount();
   });
 
@@ -443,15 +536,16 @@ describe.each(
     for (const element of [...fake.observed]) fake.fire(element, 1, 400);
   }
 
-  // Adding a structured diagnostics listener is a creation option on every family.
-  const listen = () => {};
+  /** A creation-only prop change: a replacement for families that have one. */
+  const restructure = () => Object.assign(view.props, family.restructure);
+  let view: Awaited<ReturnType<typeof mountFamily>>;
 
-  it('keeps a waiting entrance armed on the replacement', async () => {
-    const view = await mountFamily(family, { spec: animated(ACCEPTED) });
+  it.runIf(family.restructure)('keeps a waiting entrance armed on the replacement', async () => {
+    view = await mountFamily(family, { spec: animated(ACCEPTED) });
     const first = view.child.instance as unknown as Entering;
     expect(first.hasEntered()).toBe(false);
 
-    view.props.onDiagnostic = listen;
+    restructure();
     await flushPromises();
     const second = view.child.instance as unknown as Entering;
     expect(second).not.toBe(first);
@@ -463,18 +557,38 @@ describe.each(
     view.unmount();
   });
 
-  it('does not replay a completed entrance on the replacement', async () => {
-    const view = await mountFamily(family, { spec: animated(ACCEPTED) });
-    seeEverything();
-    const first = view.child.instance as unknown as Entering;
-    expect(first.hasEntered()).toBe(true);
+  it.runIf(family.restructure)(
+    'does not replay a completed entrance on the replacement',
+    async () => {
+      view = await mountFamily(family, { spec: animated(ACCEPTED) });
+      seeEverything();
+      const first = view.child.instance as unknown as Entering;
+      expect(first.hasEntered()).toBe(true);
 
-    view.props.onDiagnostic = listen;
+      restructure();
+      await flushPromises();
+      const second = view.child.instance as unknown as Entering;
+      expect(second).not.toBe(first);
+      expect(second.hasEntered()).toBe(true);
+      expect(animating(view.root)).toBe(false);
+      view.unmount();
+    },
+  );
+
+  it('keeps a waiting entrance armed while diagnostic handlers come and go', async () => {
+    view = await mountFamily(family, { spec: animated(ACCEPTED) });
+    const entering = view.child.instance as unknown as Entering;
+
+    view.props.onDiagnostic = () => {};
     await flushPromises();
-    const second = view.child.instance as unknown as Entering;
-    expect(second).not.toBe(first);
-    expect(second.hasEntered()).toBe(true);
-    expect(animating(view.root)).toBe(false);
+    view.props.onDiagnostic = undefined;
+    await flushPromises();
+    expect(entering.hasEntered()).toBe(false);
+    expect(animating(view.root)).toBe(true);
+
+    seeEverything();
+    expect(entering.hasEntered()).toBe(true);
+    expect(view.child.instance).toBe(entering);
     view.unmount();
   });
 });

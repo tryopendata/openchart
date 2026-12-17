@@ -12,7 +12,7 @@ import {
   type UpdateOptions,
 } from '@opendata-ai/openchart-vanilla';
 import type { Ref } from 'vue';
-import { type DiagnosticCallbacks, diagnosticSinks } from './diagnostics';
+import type { DiagnosticCallbacks } from './diagnostics';
 import { preflightChart } from './preflight';
 import { mountTarget } from './use-mount-binding';
 
@@ -27,8 +27,6 @@ export interface ChartStructure {
   selectionColor?: string;
   rowHover?: boolean;
   autoResize?: boolean;
-  /** Whether the host listens through `onDiagnostic`. */
-  diagnostics: boolean;
 }
 
 export type ChartCallbacks = DiagnosticCallbacks & {
@@ -49,6 +47,8 @@ export type ChartCreation = MountCreation<
 export interface ChartHost {
   /** Mount options particular to the caller (emitters, selection, layout publication). */
   options(creation: ChartCreation): MountOptions;
+  /** Whether a structured diagnostic listener is installed right now. */
+  listensForDiagnostics(): boolean;
   /** Whether a sequence diagnostic listener is installed right now. */
   listensForSequence(): boolean;
 }
@@ -61,22 +61,30 @@ export function chartFamily(
   return {
     validate: preflightChart,
     create(creation) {
-      const { diagnostics, ...structure } = creation.structure ?? { diagnostics: false };
       const options: MountOptions = {
         ...host.options(creation),
-        ...structure,
+        ...creation.structure,
         ...creation.appearance,
-        ...diagnosticSinks(creation.callback, diagnostics),
+        onWarn: creation.callback('onWarn'),
         revision: creation.revision,
         sequence: creation.cues.sequence ?? undefined,
         suppressEntrance: creation.suppressEntrance,
       };
-      // The chart treats a present listener as handling refusals itself, so presence must
-      // follow the host's current listener. A getter survives only on the final object.
-      const forward = creation.callback('onSequenceDiagnostic');
-      Object.defineProperty(options, 'onSequenceDiagnostic', {
-        enumerable: true,
-        get: () => (host.listensForSequence() ? forward : undefined),
+      // The chart reads both listeners per compile and treats a present one as handling its
+      // reports (design checks run only for a structured listener, and a sequence listener
+      // takes over refusals), so presence follows the host's current listeners without a
+      // recreation. A getter survives only on the final object.
+      const diagnostic = creation.callback('onDiagnostic');
+      const sequence = creation.callback('onSequenceDiagnostic');
+      Object.defineProperties(options, {
+        onDiagnostic: {
+          enumerable: true,
+          get: () => (host.listensForDiagnostics() ? diagnostic : undefined),
+        },
+        onSequenceDiagnostic: {
+          enumerable: true,
+          get: () => (host.listensForSequence() ? sequence : undefined),
+        },
       });
       const chart = createChart(mountTarget(container), creation.spec, options);
       // A controlled highlight, or its explicit clear, applies over the authored one.

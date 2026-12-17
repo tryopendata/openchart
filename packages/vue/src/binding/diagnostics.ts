@@ -1,15 +1,33 @@
 /**
- * Warning and diagnostic sinks for mounts. Structured diagnostics go to `onDiagnostic` when
- * the host installed one; otherwise the engine formats each as a warning for `onWarn`, and
- * without `onWarn` the warning goes to the console.
+ * Warning and diagnostic sinks a mount receives once and keeps for its whole life.
+ *
+ * Most mounts decide at creation whether a structured listener exists, so following the
+ * presence of `onDiagnostic` would mean a new instance, losing focus, camera and playback.
+ * These sinks are always installed instead and route each report to the handlers the host
+ * holds when it arrives. Without a structured handler, theme and paint fallbacks reach
+ * `onWarn` with the text vanilla writes when no listener is installed, and other
+ * structured-only diagnostics are dropped as vanilla drops them. Without `onWarn`, warnings
+ * go to the console.
+ *
+ * A chart reads `onDiagnostic` on every compile and runs its design checks only while one is
+ * present, so the chart family passes the listener through a getter instead.
  */
-import type { CompileOptions } from '@opendata-ai/openchart-core';
+import type { CompileOptions, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { StableCallback } from '@opendata-ai/openchart-vanilla';
 
-/** The callbacks every family forwards. */
+type OnWarn = (message: string) => void;
+type OnDiagnostic = NonNullable<CompileOptions['onDiagnostic']>;
+
+/** The optional handlers a component or composable accepts. */
+export interface DiagnosticHandlers {
+  onWarn?: OnWarn;
+  onDiagnostic?: OnDiagnostic;
+}
+
+/** The binding's callback entries for the two sinks. Both always hold a function. */
 export type DiagnosticCallbacks = {
-  onWarn?: (message: string) => void;
-  onDiagnostic?: CompileOptions['onDiagnostic'];
+  onWarn: OnWarn;
+  onDiagnostic: OnDiagnostic;
 };
 
 /** Reads `console.warn` per call, so a later spy or replacement still receives warnings. */
@@ -17,34 +35,47 @@ export function warnToConsole(message: string): void {
   console.warn(message);
 }
 
-/**
- * The callbacks to hand the binding on every sync. `onWarn` always holds a function so a
- * warning is never dropped.
- */
-export function diagnosticCallbacks(
-  host: DiagnosticCallbacks,
-): Required<Pick<DiagnosticCallbacks, 'onWarn'>> & DiagnosticCallbacks {
-  return { onWarn: host.onWarn ?? warnToConsole, onDiagnostic: host.onDiagnostic };
-}
+/** Theme issue paths the engine reports itself, with its own warning prefix. */
+const ENGINE_THEME_PATHS = ['/theme/', '/options/theme/'];
 
 /**
- * Whether the host listens for structured diagnostics. Mounts choose between the two sinks
- * at creation, so this belongs in a family's structure: adding or removing the listener
- * recreates the mount, keeping its entrance status.
+ * The warning vanilla writes for a diagnostic when no structured listener is installed, or
+ * undefined for a diagnostic that has no warning form. Provider, component and publisher
+ * CSS issues are written as path and message; a theme the engine checks itself (the spec's
+ * or an unchecked option) and a paint fallback carry the engine's prefix.
  */
-export function listensForDiagnostics(host: DiagnosticCallbacks): boolean {
+function fallbackWarning({ code, path, message }: DesignDiagnostic): string | undefined {
+  if (code === 'paint.unresolved') return `Ignored paint at ${path}: ${message}`;
+  if (code !== 'theme.invalid-override') return undefined;
+  return ENGINE_THEME_PATHS.some((prefix) => path.startsWith(prefix))
+    ? `Ignored theme override at ${path}: ${message}`
+    : `${path}: ${message}`;
+}
+
+/** The callbacks to hand the binding on every sync. */
+export function diagnosticCallbacks(host: DiagnosticHandlers): DiagnosticCallbacks {
+  const onWarn = host.onWarn ?? warnToConsole;
+  return {
+    onWarn,
+    onDiagnostic:
+      host.onDiagnostic ??
+      ((diagnostic) => {
+        const warning = fallbackWarning(diagnostic);
+        if (warning !== undefined) onWarn(warning);
+      }),
+  };
+}
+
+/** Whether the host supplies a structured listener right now. */
+export function listensForDiagnostics(host: DiagnosticHandlers): boolean {
   return typeof host.onDiagnostic === 'function';
 }
 
-/** The mount options for the two sinks, from the binding's stable callback wrappers. */
+/** The mount options for both sinks, from the binding's stable callback wrappers. */
 export function diagnosticSinks(
   callback: <K extends keyof DiagnosticCallbacks>(
     key: K,
   ) => StableCallback<NonNullable<DiagnosticCallbacks[K]>>,
-  structured: boolean | undefined,
 ): DiagnosticCallbacks {
-  return {
-    onWarn: callback('onWarn'),
-    onDiagnostic: structured ? callback('onDiagnostic') : undefined,
-  };
+  return { onWarn: callback('onWarn'), onDiagnostic: callback('onDiagnostic') };
 }

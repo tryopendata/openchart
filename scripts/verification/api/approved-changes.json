@@ -685,14 +685,6 @@
       "reason": "Graphs accept boolean stagger only. The migration replaces the previously ignored object with true."
     },
     {
-      "change": "~ declaration react:Visualization 6ce03de37142 -> 1702df8591bc",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
-      "change": "~ declaration react:VisualizationProps cae0222c867e -> bdb45cf671f3",
-      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
-    },
-    {
       "change": "~ declaration react:useTable 7a4cc1fd3f12 -> 1ec7bdaba3e8",
       "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view."
     },
@@ -5437,10 +5429,6 @@
       "reason": "Expose publisher warnings and diagnostics through the framework adapter."
     },
     {
-      "change": "~ declaration vue:Chart 7777aa56f9cf -> 4d5ed24a6413",
-      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
-    },
-    {
       "change": "~ declaration vue:ChartProps c88a3ea0f364 -> f11dc2cf32cf",
       "reason": "Expose publisher warnings and diagnostics through the framework adapter."
     },
@@ -5510,6 +5498,18 @@
     },
     {
       "change": "~ declaration vue:VisualizationProps 4315e63f7db7 -> 8d0cd1596b0a",
+      "reason": "Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:Visualization 6ce03de37142 -> a7eea999b80b",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration react:VisualizationProps cae0222c867e -> 00cb3cac8c8e",
+      "reason": "Allow React applications to handle a rejected draft through onInvalidSpec without unmounting the previous view. Expose publisher warnings and diagnostics through the framework adapter."
+    },
+    {
+      "change": "~ declaration vue:Chart 7777aa56f9cf -> c7f43252b88e",
       "reason": "Expose publisher warnings and diagnostics through the framework adapter."
     }
   ]

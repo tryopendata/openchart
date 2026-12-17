@@ -14,6 +14,11 @@ import { compileBarList } from '@opendata-ai/openchart-engine';
 import { type BarListInstance, createBarList } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, forwardRef, useImperativeHandle } from 'react';
 import { useMountAppearance } from './binding/appearance';
+import {
+  type DiagnosticCallbacks,
+  diagnosticCallbacks,
+  diagnosticSinks,
+} from './binding/diagnostics';
 import { PREFLIGHT } from './binding/preflight';
 import { useBoundMount } from './binding/use-bound-mount';
 
@@ -52,22 +57,14 @@ export function preflightBarList(spec: BarListSpec): void {
   compileBarList(spec, PREFLIGHT);
 }
 
-type BarListCallbacks = Pick<BarListProps, 'onDiagnostic' | 'onRowClick' | 'onRowHover'> & {
-  onWarn: (message: string) => void;
-};
+type BarListCallbacks = Pick<BarListProps, 'onRowClick' | 'onRowHover'> & DiagnosticCallbacks;
 
 export const BarList = /* @__PURE__ */ forwardRef<BarListHandle, BarListProps>(function BarList(
   { spec, onInvalidSpec, theme, darkMode, onWarn, onDiagnostic, className, style, ...handlers },
   ref,
 ) {
   const appearance = useMountAppearance(theme, darkMode);
-  const mount = useBoundMount<
-    BarListInstance,
-    BarListSpec,
-    object,
-    { diagnostics: boolean },
-    BarListCallbacks
-  >(
+  const mount = useBoundMount<BarListInstance, BarListSpec, object, undefined, BarListCallbacks>(
     (container) => ({
       validate: preflightBarList,
       create: (m) =>
@@ -75,9 +72,7 @@ export const BarList = /* @__PURE__ */ forwardRef<BarListHandle, BarListProps>(f
           ...m.appearance,
           autoResize: true,
           suppressEntrance: m.suppressEntrance,
-          onWarn: m.callback('onWarn'),
-          // The mount fixes its sinks at creation, so a listener's presence is structural.
-          onDiagnostic: m.structure?.diagnostics ? m.callback('onDiagnostic') : undefined,
+          ...diagnosticSinks(m.callback),
           onRowClick: m.callback('onRowClick'),
           onRowHover: m.callback('onRowHover'),
         }),
@@ -85,8 +80,7 @@ export const BarList = /* @__PURE__ */ forwardRef<BarListHandle, BarListProps>(f
     {
       spec,
       appearance,
-      structure: { diagnostics: Boolean(onDiagnostic) },
-      callbacks: { ...handlers, onWarn: onWarn ?? console.warn, onDiagnostic },
+      callbacks: { ...handlers, ...diagnosticCallbacks({ onWarn, onDiagnostic }) },
     },
     { onInvalidSpec },
   );

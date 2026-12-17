@@ -18,6 +18,8 @@ import { untrack } from 'svelte';
 
 /** A mount driven by one binding, with its live instance as reactive state. */
 export interface BoundMount<I, S, U, T, C> {
+  /** Apply an imperative spec edit and publish any replacement instance. */
+  replaceSpec(spec: S): void;
   readonly binding: MountBinding<I, S, U, T, C>;
   /** The live instance; replaced when a structural change recreates it. Reactive. */
   readonly instance: I | null;
@@ -82,6 +84,13 @@ export function bindMount<
 
   return {
     binding,
+    replaceSpec(spec) {
+      try {
+        binding.replaceSpec(spec);
+      } finally {
+        publish();
+      }
+    },
     get instance() {
       return instance;
     },

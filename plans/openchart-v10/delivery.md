@@ -568,4 +568,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. Detached GIF isolation. Race GIF and static SVG share the role declarations, and themed playback frames ignore uncommitted page styles. The focused run passed 478 checks, then the fresh build matched all 294 headless controls. A live replay hit an initial resize during Chromium face inspection. Re-query one visible heading on a detached or glyphless node and keep the glyph assertion. All 84 fresh PNGs matched the phase 7 replay.
 
+- 8. Listener changes now keep the live mount and React hooks inherit provider settings. React Visualization also forwards both sinks. Vue and Svelte reproduced the stale graph after a handle edit and structural change. Use one binding replacement path for all three handles. Real adapter, binding and CSS checks passed 871 cases. Ten Vue replacement cases have no possible creation-only prop, so the listener and waiting-entrance tests cover those families in place. Installed React, Vue, Svelte and WebGL passed again. The CSS check recognizes the detached-only Race rules alongside the existing static renderer.
+
 ## Follow-ups

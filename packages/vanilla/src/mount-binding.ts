@@ -69,6 +69,7 @@ export function createMountBinding<
   let accepted: Draft<S, U, T> | undefined;
   let held: Held<S, U> | undefined;
   let failedReplacement: Draft<S, U, T> | undefined;
+  let replacedProp: { spec: S } | undefined;
   let entered = false;
   const callbacks = createLatestCallbacks<C>();
 
@@ -239,7 +240,12 @@ export function createMountBinding<
   return {
     sync(input) {
       callbacks.set(input.callbacks);
-      const draft = readDraft(input);
+      let draft = readDraft(input);
+      if (replacedProp && accepted && samePlainData(replacedProp.spec, draft.spec)) {
+        draft = { ...draft, spec: accepted.spec };
+      } else {
+        replacedProp = undefined;
+      }
       if (
         instance &&
         failedReplacement &&
@@ -257,6 +263,17 @@ export function createMountBinding<
       if (content === 'changed') return respec(draft) ?? update(draft);
       return restyle(draft, content);
     },
+    replaceSpec(spec) {
+      if (!instance || !accepted) return 'keep';
+      const draft = { ...accepted, spec };
+      const prop = replacedProp ?? { spec: accepted.spec };
+      const action = respec(draft) ?? update(draft);
+      if (action !== 'keep') {
+        replacedProp = prop;
+        failedReplacement = undefined;
+      }
+      return action;
+    },
     get instance() {
       return instance;
     },
@@ -267,6 +284,7 @@ export function createMountBinding<
     dispose() {
       teardown();
       failedReplacement = accepted = held = undefined;
+      replacedProp = undefined;
       entered = false;
       callbacks.set(undefined);
     },
