@@ -7,7 +7,7 @@
  */
 
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
-import { AXIS_TITLE_GAP, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
+import { AXIS_TITLE_GAP } from '@opendata-ai/openchart-core/internal';
 import type { ChartSpec, CompileOptions } from '@opendata-ai/openchart-engine';
 import { compileChart, compileLayer } from '@opendata-ai/openchart-engine';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -889,7 +889,7 @@ describe('left y-axis title spacing', () => {
   });
 
   // Clearance = (widest tick label's left edge) - (title glyph's right edge).
-  // Tick labels: text-anchor=end at x = area.x - 6, so left edge = anchorX - width.
+  // Tick labels: end-anchored at their rendered x, so left edge = x - width.
   // Title: text-anchor=middle, rotated, center at the title's x attr; its glyph
   // box extends fontSize/2 toward the labels (the +x direction).
   const measureClearance = (axisTitleSize: number, values: number[]): number => {
@@ -906,11 +906,17 @@ describe('left y-axis title spacing', () => {
     const titleNearEdge = titleCenterX + axisTitleSize / 2;
 
     const tickStyle = layout.axes.y!.tickLabelStyle;
-    const tickAnchorX = layout.area.x - TICK_LABEL_OFFSET;
-    let widestLeftEdge = tickAnchorX;
-    for (const t of layout.axes.y!.ticks) {
-      const w = estimateTextWidth(t.label, tickStyle.fontSize, tickStyle.fontWeight ?? 400);
-      widestLeftEdge = Math.min(widestLeftEdge, tickAnchorX - w);
+    const labels = [...svg.querySelectorAll('.oc-axis-y .oc-axis-tick')];
+    expect(labels.length).toBe(layout.axes.y!.ticks.length);
+    let widestLeftEdge = Number.POSITIVE_INFINITY;
+    for (const label of labels) {
+      expect(label.getAttribute('text-anchor')).toBe('end');
+      const w = estimateTextWidth(
+        label.textContent ?? '',
+        tickStyle.fontSize,
+        tickStyle.fontWeight ?? 400,
+      );
+      widestLeftEdge = Math.min(widestLeftEdge, Number(label.getAttribute('x')) - w);
     }
 
     return widestLeftEdge - titleNearEdge;
