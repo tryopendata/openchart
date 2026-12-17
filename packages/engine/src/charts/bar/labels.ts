@@ -88,7 +88,10 @@ export function computeBarLabels(
       },
     };
   });
-  return placeValues(boxes);
+  // Unstacked values stay on their rows or hide; stacks and the value column keep their nudges.
+  const rows =
+    options.placement !== 'column' && !marks.some((mark) => mark.stackGroup !== undefined);
+  return placeValues(boxes, rows);
 }
 
 function barPosition(

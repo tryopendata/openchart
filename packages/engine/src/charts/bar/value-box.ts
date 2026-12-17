@@ -61,11 +61,21 @@ function displayLabel(box: ValueBox, resolved?: ResolvedLabel): ResolvedLabel {
   };
 }
 
-/** Preserve mark order and hidden entries when the collision solver reorders candidates. */
-export function placeValues(boxes: ValueBox[]): ResolvedLabel[] {
+/**
+ * Preserve mark order and hidden entries when the collision solver reorders candidates.
+ * With `rows`, a value never leaves its row: it shows at its anchor or hides. Rows clash
+ * only when their glyphs would touch, so each box keeps the em height, not the leading;
+ * a chart's values share one font, so this trims every box alike.
+ */
+export function placeValues(boxes: ValueBox[], rows = false): ResolvedLabel[] {
   const candidates = boxes.flatMap(({ fits, inside: _inside, ...box }, index) =>
-    fits ? [{ ...box, index }] : [],
+    fits ? [{ ...box, index, ...(rows ? { height: box.style.fontSize } : {}) }] : [],
   );
-  const positioned = new Map(resolveCollisions(candidates).map((label) => [label.index, label]));
+  const positioned = new Map(
+    resolveCollisions(candidates, rows ? [{ dx: 0, dy: 0 }] : undefined).map((label) => [
+      label.index,
+      label,
+    ]),
+  );
   return boxes.map((box, index) => displayLabel(box, positioned.get(index)));
 }
