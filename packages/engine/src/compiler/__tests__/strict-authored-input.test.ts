@@ -110,9 +110,10 @@ const invalid: [string, Record<string, unknown>, ValidationError[]][] = [
     [
       {
         code: 'INVALID_TYPE',
-        path: '/data',
-        message: 'Spec error: "data" must be an array',
-        suggestion: 'Provide data as an array of objects, e.g. data: [{ x: 1, y: 2 }]',
+        path: '/data/values',
+        message: 'Spec error: "data.values" must be an array',
+        suggestion:
+          'Provide the rows inline as data: [...] or data: { values: [...] }, e.g. data: [{ x: 1, y: 2 }].',
       },
     ],
   ],

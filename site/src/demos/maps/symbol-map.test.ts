@@ -234,28 +234,31 @@ describe("coordinates", () => {
     }
   });
 
+  // A field is missing only when it is absent: a number is a wrong type and an empty
+  // name an invalid value.
   it.each([
     [{ longitude: undefined }, [["/points/longitude", "MISSING_FIELD"]]],
+    [{ longitude: { type: "quantitative" } }, [["/points/longitude/field", "MISSING_FIELD"]]],
     [
       { latitude: { field: "", type: "quantitative" } },
-      [["/points/latitude/field", "MISSING_FIELD"]],
+      [["/points/latitude/field", "INVALID_VALUE"]],
     ],
     [
       { longitude: { field: 12, type: "quantitative" } },
-      [["/points/longitude/field", "MISSING_FIELD"]],
+      [["/points/longitude/field", "INVALID_TYPE"]],
     ],
     // A channel written without its type is missing that too.
     [
       { latitude: { field: "" } },
       [
-        ["/points/latitude/field", "MISSING_FIELD"],
+        ["/points/latitude/field", "INVALID_VALUE"],
         ["/points/latitude/type", "MISSING_FIELD"],
       ],
     ],
     [
       { longitude: { field: 12 } },
       [
-        ["/points/longitude/field", "MISSING_FIELD"],
+        ["/points/longitude/field", "INVALID_TYPE"],
         ["/points/longitude/type", "MISSING_FIELD"],
       ],
     ],

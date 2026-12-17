@@ -38,6 +38,57 @@ import {
 import { validateMirror } from './mirror';
 import { type TimeValidationContext, validateTimeEncoding } from './time';
 
+const DATA_FORMS =
+  'Provide the rows inline as data: [...] or data: { values: [...] }, e.g. data: [{ x: 1, y: 2 }].';
+
+/**
+ * The error for data that holds no rows. The `{ values }` wrapper is opened before this check,
+ * so an object here is a wrapper that is malformed, names the unsupported `url` form, or lacks
+ * its rows. Missing only when absent; a value of the wrong kind is a wrong type.
+ */
+function dataShapeError(data: unknown): ValidationError {
+  if (data === undefined) {
+    return {
+      message: 'Spec error: chart requires "data"',
+      path: '/data',
+      code: 'MISSING_FIELD',
+      suggestion: DATA_FORMS,
+    };
+  }
+  if (!data || typeof data !== 'object') {
+    return {
+      message: 'Spec error: "data" must be an array',
+      path: '/data',
+      code: 'INVALID_TYPE',
+      suggestion: DATA_FORMS,
+    };
+  }
+  // Near-miss: the VL `data: { url }` form. Fetching is out of scope for a rendering library.
+  if ('url' in data) {
+    return {
+      message: 'Spec error: data.url is not supported (openchart does not fetch remote data)',
+      path: '/data/url',
+      code: 'INVALID_VALUE',
+      suggestion:
+        'Fetch the data in your application and provide the rows inline: data: [...] or data: { values: [...] }',
+    };
+  }
+  if ('values' in data) {
+    return {
+      message: 'Spec error: "data.values" must be an array',
+      path: '/data/values',
+      code: 'INVALID_TYPE',
+      suggestion: DATA_FORMS,
+    };
+  }
+  return {
+    message: 'Spec error: a "data" object must hold its rows in "values"',
+    path: '/data/values',
+    code: 'MISSING_FIELD',
+    suggestion: DATA_FORMS,
+  };
+}
+
 /** Whether the authored mark is `{ type: 'bar', mirror: true }` (any mark type; validation names the mismatch). */
 function isMirroredMark(spec: Record<string, unknown>): boolean {
   const mark = spec.mark;
@@ -95,26 +146,7 @@ export function validateChartSpec(
 
   // Check data
   if (!Array.isArray(spec.data)) {
-    // Near-miss: the VL `data: { url }` form. Fetching is out of scope for a
-    // rendering library, so reject it with a pointed message. The `{ values }`
-    // form is unwrapped by the pre-validation sugar expansion and never
-    // reaches this check on the compile path.
-    if (spec.data && typeof spec.data === 'object' && 'url' in (spec.data as object)) {
-      errors.push({
-        message: 'Spec error: data.url is not supported (openchart does not fetch remote data)',
-        path: '/data/url',
-        code: 'INVALID_VALUE',
-        suggestion:
-          'Fetch the data in your application and provide the rows inline: data: [...] or data: { values: [...] }',
-      });
-      return;
-    }
-    errors.push({
-      message: 'Spec error: "data" must be an array',
-      path: '/data',
-      code: 'INVALID_TYPE',
-      suggestion: 'Provide data as an array of objects, e.g. data: [{ x: 1, y: 2 }]',
-    });
+    errors.push(dataShapeError(spec.data));
     return; // Can't validate further without data
   }
 

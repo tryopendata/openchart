@@ -321,8 +321,11 @@ it('requires both coordinates when feature placement is omitted and suggests fea
   ]);
 });
 
-it.each([{}, { field: 15 }])('requires a string feature field for %j', (feature) => {
+it.each([
+  [{}, 'MISSING_FIELD'],
+  [{ field: 15 }, 'INVALID_TYPE'],
+])('requires a string feature field for %j', (feature, code) => {
   expect(pathsAndCodes(pointErrors({ feature }))).toEqual([
-    { path: '/points/feature/field', code: 'MISSING_FIELD' },
+    { path: '/points/feature/field', code },
   ]);
 });

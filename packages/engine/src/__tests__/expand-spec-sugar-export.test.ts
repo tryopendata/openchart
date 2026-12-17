@@ -23,8 +23,9 @@ describe('expandSpecSugar export', () => {
 
   it('still rejects a data object that is not the values wrapper', () => {
     const spec = { mark: 'bar', data: { value: rows }, encoding };
-    expect(validateSpec(spec).errors).toContainEqual(
-      expect.objectContaining({ path: '/data', code: 'INVALID_TYPE' }),
-    );
+    expect(validateSpec(spec).errors.map(({ path, code }) => [path, code])).toEqual([
+      ['/data/values', 'MISSING_FIELD'],
+      ['/data/value', 'INVALID_VALUE'],
+    ]);
   });
 });

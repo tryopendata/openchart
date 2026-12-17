@@ -293,4 +293,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 7fbcfd06 keeps live animation timing, keyframes and settle tables out of static SVG and PNG. The isolated build saved 11,350 bytes per static entry. Static and live tests now check both sides of that split. The complete motion defaults and affected invariant files passed on rerun (121 passed and three standard skips), including all 27 prior failures. The WebKit seam case passed five more repetitions. The WebP suite passed all 53 on its own after timing out under concurrent load.
 
+- fbb33409 remaps wrapped row errors through the original values key and deduplicates inherited errors. The change also distinguishes absent, malformed and empty map field names. The landing branch will apply the same rule to lines, overlay colors and time channels. The overlapping chart validator and strict input tests merged cleanly with the null transform guard and malformed discriminator cases intact.
+
 ## Follow-ups

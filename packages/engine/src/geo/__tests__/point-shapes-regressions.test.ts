@@ -298,7 +298,7 @@ it('freezes shape domain order from the input and sizes mixed playback points in
 it.each([
   ['a null shape', null, '/points/shape', 'INVALID_TYPE'],
   ['a channel without a type', { field: 'category' }, '/points/shape/type', 'INVALID_TYPE'],
-  ['an empty field', { ...category, field: '' }, '/points/shape/field', 'MISSING_FIELD'],
+  ['an empty field', { ...category, field: '' }, '/points/shape/field', 'INVALID_VALUE'],
   [
     'a scalar range',
     { ...category, scale: { range: 'square' } },
