@@ -154,11 +154,14 @@ export function createCompiler(document) {
   }
 
   function translateObject(schema, pointer, node) {
-    if (schema.properties) {
-      node.p = {};
-      for (const [key, value] of Object.entries(schema.properties))
-        node.p[key] = child(value, `${pointer}/properties`, key);
-    }
+    // Defined rather than assigned, so a property named `__proto__` stays a property.
+    if (schema.properties)
+      node.p = Object.fromEntries(
+        Object.entries(schema.properties).map(([key, value]) => [
+          key,
+          child(value, `${pointer}/properties`, key),
+        ]),
+      );
     if (schema.required !== undefined && !Array.isArray(schema.required))
       throw new UnsupportedSchemaError(pointer, 'non-array required');
     if (schema.required?.length) node.r = [...new Set(schema.required)];
@@ -212,11 +215,8 @@ function checkPattern(pattern, pointer) {
 }
 
 function translateDependencies(dependencies, pointer) {
-  const keyLists = {};
-  for (const [key, needs] of Object.entries(dependencies)) {
+  for (const [key, needs] of Object.entries(dependencies))
     if (!Array.isArray(needs))
       throw new UnsupportedSchemaError(pointer, `schema dependency "${key}" (only key lists)`);
-    keyLists[key] = needs;
-  }
-  return keyLists;
+  return Object.fromEntries(Object.entries(dependencies));
 }

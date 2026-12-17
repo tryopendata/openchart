@@ -1,7 +1,7 @@
 /** The authored rule generator: drift, refused keywords, Ajv agreement and per-family bundle cost. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -33,6 +33,53 @@ describe('generated module', () => {
       { status: run.status, stdout: run.stdout, stderr: run.stderr },
       { status: 0, stdout: 'Authored rules are up to date.\n', stderr: '' },
     );
+  });
+});
+
+const CHILD_FIELDS = new Set(['a', 'i', 'no', 'f', 'y', 'z']);
+const CHILD_LISTS = new Set(['u', 'o', 'one', 'all']);
+
+// Walks a built rule beside the compiled node it came from, thunks resolved and each pair visited
+// once, so recursion ends. Property and required-key order count; so does every absent field.
+function assertSameRule(built, compiled, at, visited = new Map()) {
+  const rule = typeof built === 'function' ? built() : built;
+  if (visited.get(compiled)?.has(rule)) return;
+  visited.set(compiled, (visited.get(compiled) ?? new Set()).add(rule));
+  assert.deepEqual(Object.keys(rule).sort(), Object.keys(compiled).sort(), at);
+  for (const [field, want] of Object.entries(compiled)) {
+    const got = rule[field];
+    if (CHILD_FIELDS.has(field)) assertSameRule(got, want, `${at}/${field}`, visited);
+    else if (CHILD_LISTS.has(field)) {
+      assert.equal(got.length, want.length, `${at}/${field}`);
+      want.forEach((item, index) => assertSameRule(got[index], item, `${at}/${field}/${index}`, visited));
+    } else if (field === 'p') {
+      assert.deepEqual(Object.keys(got), Object.keys(want), `${at}/p`);
+      for (const key of Object.keys(want)) assertSameRule(got[key], want[key], `${at}/p/${key}`, visited);
+    } else if (field === 're') assert.equal(String(got), String(new RegExp(want, 'u')), `${at}/re`);
+    else assert.deepEqual(got, want, `${at}/${field}`);
+  }
+}
+
+describe('committed module', async () => {
+  const read = (file) =>
+    JSON.parse(readFileSync(join(repoRoot, 'packages/core/schema', `${file}.schema.json`), 'utf8'));
+  const compiled = compileFamilies({ vizspec: read('vizspec'), sequence: read('sequence') });
+  const result = await build({
+    stdin: {
+      contents: `export * as rules from ${JSON.stringify(join(repoRoot, RULES_PATH))};`,
+      resolveDir: repoRoot,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    outfile: join(scratch, 'committed-rules.mjs'),
+  });
+  assert.deepEqual(result.errors, []);
+  const { rules } = await import(pathToFileURL(join(scratch, 'committed-rules.mjs')).href);
+
+  test('builds every rule the published schemas compile to, in the same property order', () => {
+    for (const [name, root] of compiled) assertSameRule(rules[name], root, name);
   });
 });
 
@@ -72,6 +119,12 @@ describe('schemas the runtime cannot enforce', () => {
     assert.throws(() => compileRoot(schema), /at \/definitions\/Leaf\/properties\/a~1b: keyword "format"/);
   });
 });
+
+const PAINT = {
+  fill: { type: 'string' },
+  stroke: { type: 'string' },
+  opacity: { type: 'number', minimum: 0, maximum: 1 },
+};
 
 // A grammar using every supported keyword, with references spelled raw, percent-encoded and with
 // escaped `/` and `~`.
@@ -123,6 +176,10 @@ const SYNTHETIC = {
         },
         id: { type: 'string', not: { const: 'reserved' } },
         link: { type: 'string', pattern: '^https?://[^/]+/?$' },
+        marks: {
+          type: 'array',
+          items: { anyOf: [{ $ref: '#/definitions/Dot' }, { $ref: '#/definitions/Bar' }] },
+        },
       },
     },
     'a/b~c': { type: 'object', additionalProperties: false, properties: { color: { type: 'string' } } },
@@ -146,11 +203,34 @@ const SYNTHETIC = {
       required: ['type', 'side'],
       properties: { type: { type: 'string', const: 'square' }, side: { type: 'number' } },
     },
+    // Two marks listing the same run of paint properties in the same order, one at its end and
+    // one between other properties.
+    Dot: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kind'],
+      properties: { kind: { const: 'dot' }, radius: { type: 'number' }, ...PAINT },
+    },
+    Bar: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kind'],
+      properties: {
+        kind: { const: 'bar' },
+        width: { type: 'number' },
+        ...PAINT,
+        title: { type: 'string' },
+      },
+    },
   },
 };
 
+// The emitted module imports its helpers from `../rule`, so it is written one folder below a
+// re-export of the real rule runtime.
 async function bundleChecker(families) {
-  const rulesFile = join(scratch, `rules-${families.map(([name]) => name).join('-')}.ts`);
+  mkdirSync(join(scratch, 'generated'), { recursive: true });
+  writeFileSync(join(scratch, 'rule.ts'), `export * from ${JSON.stringify(join(authoredDir, 'rule.ts'))};`);
+  const rulesFile = join(scratch, 'generated', `rules-${families.map(([name]) => name).join('-')}.ts`);
   writeFileSync(rulesFile, emitRules(families, 'Synthetic rules for tests.'));
   const entry = `export { checkAuthored } from ${JSON.stringify(join(authoredDir, 'check.ts'))};
 export * as rules from ${JSON.stringify(rulesFile)};`;
@@ -188,6 +268,10 @@ describe('rules generated from a synthetic grammar', async () => {
     mode: { style: 'none', ms: 0 },
     id: 'free',
     link: 'https://example.com/',
+    marks: [
+      { kind: 'dot', radius: 1, fill: 'red', stroke: 'blue', opacity: 0.5 },
+      { kind: 'bar', width: 2, fill: 'red', opacity: 1, title: 'b' },
+    ],
   };
   const brief = (report) => ({
     errors: report.errors.map(({ code, path }) => ({ code, path })),
@@ -229,6 +313,9 @@ describe('rules generated from a synthetic grammar', async () => {
     ['id', 'reserved', ['INVALID_VALUE@/id'], []],
     ['kind', 'dog', ['INVALID_VALUE@/kind'], []],
     ['link', 'https://example.com/a', ['INVALID_VALUE@/link'], []],
+    ['marks', [{ kind: 'bar', opacity: 2 }], ['INVALID_VALUE@/marks/0/opacity'], []],
+    ['marks', [{ kind: 'bar', fill: 'red', title: 5 }], ['INVALID_TYPE@/marks/0/title'], []],
+    ['marks', [{ kind: 'bar', strok: 'red' }], ['INVALID_VALUE@/marks/0/strok'], ['/marks/0/strok']],
   ];
   for (const [field, value, errors, unknownPaths] of CASES) {
     test(`${field} ${JSON.stringify(value)} agrees with Ajv`, () => {
@@ -269,10 +356,49 @@ describe('rules generated from a synthetic grammar', async () => {
   });
 });
 
+// Ajv treats a declared `__proto__` property as undeclared, so this grammar is checked on its own.
+describe('a __proto__ property inside a shared run', async () => {
+  const run = { fill: { type: 'string' }, ['__proto__']: { type: 'string' } };
+  const closed = (kind, extra) => ({
+    type: 'object',
+    additionalProperties: false,
+    properties: { kind: { const: kind }, ...run, ...extra },
+  });
+  const grammar = {
+    definitions: {
+      Root: {
+        type: 'object',
+        properties: { a: closed('a', {}), b: closed('b', { tail: { type: 'number' } }) },
+      },
+    },
+  };
+  const families = compileFamilies({ p: grammar }, [['proto', 'p', 'Root']]);
+  const { checkAuthored, rules } = await bundleChecker(families);
+  const errors = (value) =>
+    checkAuthored(rules.proto, value).errors.map(({ code, path }) => `${code}@${path}`);
+
+  test('is declared once in the shared run', () => {
+    const source = emitRules(families, 'x');
+    assert.equal(source.split('["__proto__"]:').length - 1, 1, source);
+  });
+
+  test('stays a declared property of every record that uses the run', () => {
+    const own = JSON.parse('{"a":{"kind":"a","__proto__":"x"},"b":{"kind":"b","__proto__":"y","tail":1}}');
+    assert.deepEqual(errors(own), []);
+    const wrong = JSON.parse('{"a":{"kind":"a","__proto__":5},"b":{"kind":"b","__proto__":6}}');
+    assert.deepEqual(errors(wrong), ['INVALID_TYPE@/a/__proto__', 'INVALID_TYPE@/b/__proto__']);
+  });
+});
+
 describe('emitted constants', () => {
   test('share one constant for a definition reached by both reference spellings', () => {
     const [[, root]] = compileFamilies({ s: SYNTHETIC }, [['doc', 's', 'Doc<Root>']]);
     assert.equal(root.p.shape.o[0], root.p.again);
+  });
+
+  test('declare a run of properties several records list once', () => {
+    const source = emitRules(compileFamilies({ s: SYNTHETIC }, [['doc', 's', 'Doc<Root>']]), 'x');
+    assert.equal(source.split('stroke:').length - 1, 1, source);
   });
 
   test('declare each recursive rule once and reach it through a thunk', () => {
@@ -286,9 +412,9 @@ describe('emitted constants', () => {
 
 describe('bundle cost per family', async () => {
   const index = join(authoredDir, 'index.ts');
-  async function measure(names) {
+  async function measure(names, from = index) {
     const result = await build({
-      stdin: { contents: `export { ${names} } from ${JSON.stringify(index)};`, resolveDir: repoRoot, loader: 'ts' },
+      stdin: { contents: `export { ${names} } from ${JSON.stringify(from)};`, resolveDir: repoRoot, loader: 'ts' },
       bundle: true,
       minify: true,
       format: 'esm',
@@ -303,13 +429,18 @@ describe('bundle cost per family', async () => {
     'checkBarList, checkChart, checkGraph, checkLayer, checkMap, checkRace, checkSankey, checkSequence, checkTable, checkTileMap',
   );
 
+  // Every import pays for the checker itself; the share compared is the rules on top of it.
+  const checker = await measure('checkAuthored', join(authoredDir, 'check.ts'));
+
   for (const name of ['checkTable', 'checkTileMap', 'checkSequence']) {
     test(`${name} alone carries no chart rules`, async (t) => {
       const one = await measure(name);
-      t.diagnostic(`${name}: ${one.minified} B min, ${one.gzip} B gzip; all ten: ${all.minified} B min, ${all.gzip} B gzip`);
+      t.diagnostic(`${name}: ${one.minified} B min, ${one.gzip} B gzip; all ten: ${all.minified} B min, ${all.gzip} B gzip; checker alone: ${checker.minified} B min`);
       assert.equal(one.code.includes('errorbar'), false);
       assert.ok(all.code.includes('errorbar'));
-      assert.ok(one.minified < all.minified * 0.35, `${one.minified} vs ${all.minified}`);
+      const rules = one.minified - checker.minified;
+      const allRules = all.minified - checker.minified;
+      assert.ok(rules < allRules * 0.35, `${rules} vs ${allRules} bytes of rules`);
     });
   }
 });
