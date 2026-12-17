@@ -349,4 +349,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 5 integration. The first combined build retained 1,803 core bytes on a bare import. A pure role factory dropped that to zero for core and internal. Shared scalar and spacing keys and compact generated host descriptors removed 1,441 bytes from createChart and 1,441 bytes from createTileMap. 403 role and resolver cases plus 15 generator and bundle checks passed.
 
+- Phase 5 size review. Accepted 99af60ab tests. Removing specialized logo, paint and ramp diagnostics saved about 4.2 kB but lost 33 tested messages, codes and paths. Keep specialized guidance ahead of the shared check. All four handoff tests passed and broke with de-duplication disabled. A 40-pair benchmark against phase 4 gave 45.55 to 35.04 ms median and 68.68 to 58.68 ms p95 for the six-series line. Bars measured 0.287 to 0.294 ms median. Both matched geometry hashes.
+
 ## Follow-ups
