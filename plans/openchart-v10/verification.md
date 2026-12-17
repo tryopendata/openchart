@@ -63,6 +63,7 @@ bun run check:tree-shaking
 bun run check:generated
 bun run test:static
 bun run test:scripts
+bun run test:packed-browser
 bun run test:visual
 bun run test:invariants
 bunx playwright test --project=a11y --project=motion --project=motion-webkit
