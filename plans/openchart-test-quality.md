@@ -322,4 +322,6 @@ Synced v10 fcbd84a1 and 49fb9da4. At fcbd84a1 the parity dump matched untouched 
 
 Synced 8130fcb5. The zero-baseline article found no bars with its old rounded-path selector. The v10 rect selector passed all four cases. Updated LabelDensity guidance for bars and columns in the reference, comparison and type documentation. The all mode offers all labels for placement and still resolves collisions. Both schemas and llms-full were regenerated. Generated checks and the 76 schema and public API cases passed without approval changes.
 
+Synced v10 reference labels and Sankey through db7ce07b. All 259 affected tests, nine dist tests, generated checks and 339 scripts passed. The 526 parity results matched a separate db7ce07b build byte for byte. The same 237 cases differ from the pre-design reference in both. The fcbd84a1 browser run passed 480 with 17 skips in Chromium library projects. Site had 1,259 passes, 50 existing skips and three failures in the 3/j brief. Its unit run passed 3,217.
+
 ## Follow-ups

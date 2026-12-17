@@ -606,4 +606,8 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. The zero-baseline article test read widths from arc commands and failed on the square ranking rectangles. Measure those actual bars instead. The focused five and all 3,178 site tests pass. Site lint and 198-page generation passed.
 
+- 9. The Broadsheet reference label used rule grey as text (3.35:1). Labels now use annotationLabel like range annotations. Explicit strokes still control both label and line. Three tests failed on the original, two on a mutation that dropped explicit ink. All 364 annotation cases passed. Checked 30 changed corpus SVGs, four site goldens and the scatter snapshot for text-fill-only changes. The browser invariants and a11y run passed 612 with 23 skipped, and all eight remaining recipe cases passed on rerun after selecting either square or rounded bars.
+
+- 9. Accepted the Sankey label corrections in 7a4c57bb. Surface halos protect text on ribbons, and a short leader connects a displaced name to its node. Dark Electricity generation and Residential reached 18.70:1. Checked the 360px capture and the 320–680 browser and export evidence. Kept both the resting contrast and whole-path hover assertions when resolving the overlapping test. Sankey and renderer checks passed 176 cases.
+
 ## Follow-ups

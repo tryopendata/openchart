@@ -459,6 +459,39 @@ function fillInlineLabel(
   }
 }
 
+function withLeader(text: SVGElement, label: SankeyNodeMark['label'], surface: string): SVGElement {
+  // Keep the leader and label together for path highlighting and keyed
+  // updates. The mount reads the anchor and paint order from the keyed mark.
+  if (!label.connector) return text;
+  const { from, to, stroke } = label.connector;
+  const mark = createSVGElement('g');
+  setAttrs(mark, {
+    x: label.x,
+    y: label.y,
+    'text-anchor': label.style.textAnchor ?? 'start',
+    'paint-order': 'stroke',
+  });
+  for (const [color, width] of [
+    [surface, 3],
+    [stroke, 1.25],
+  ] as const) {
+    const line = createSVGElement('line');
+    setAttrs(line, {
+      x1: from.x,
+      y1: from.y,
+      x2: to.x,
+      y2: to.y,
+      stroke: color,
+      'stroke-width': width,
+      'stroke-linecap': 'round',
+      'aria-hidden': 'true',
+    });
+    mark.appendChild(line);
+  }
+  mark.appendChild(text);
+  return mark;
+}
+
 /**
  * Draw every visible node label. Whether a node's value is drawn is the
  * engine's call: the renderer draws the value whenever the layout carries one.
@@ -479,9 +512,6 @@ function renderLabels(
     const text = createSVGElement('text');
     setAttrs(text, { x: label.x, y: label.y });
     applyTextStyle(text, label.style);
-    // Path highlighting dims labels alongside their node.
-    text.setAttribute('class', 'oc-sankey-label');
-    text.setAttribute('data-node-id', node.nodeId);
     // Sankey labels carry a halo only where the engine asks for one, on labels
     // placed over the flow. Outside labels sit on the bare background.
     if (label.halo === true) applyKnockoutHalo(text, surface, label.style.fontSize);
@@ -489,7 +519,10 @@ function renderLabels(
     if (label.lines) fillStackedLabel(text, node, label.lines);
     else fillInlineLabel(text, node, measureText);
 
-    g.appendChild(text);
+    const mark = withLeader(text, label, surface);
+    mark.setAttribute('class', 'oc-sankey-label');
+    mark.setAttribute('data-node-id', node.nodeId);
+    g.appendChild(mark);
   }
 
   parent.appendChild(g);
