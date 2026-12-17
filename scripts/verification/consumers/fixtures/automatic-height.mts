@@ -2,9 +2,11 @@
  * OpenStudio's automatic-height caller (packages/core/src/render-report/automatic-height.ts
  * in that repository, pinned to OpenChart 9.18.1), kept as written: it imports
  * facetMinHeight and legendGap from the engine root to size a width-only export.
+ * The chart's spec-level theme is the one input, so the same caller can size it
+ * at the default tick size and under a publisher theme.
  * Runs under Node's type stripping and type-checks as a NodeNext project.
  */
-import type { ChartLayout } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ThemeConfig } from '@opendata-ai/openchart-core';
 import { compileChart, facetMinHeight, legendGap } from '@opendata-ai/openchart-engine';
 
 const PLOT_HEIGHT = 400;
@@ -46,8 +48,9 @@ const facetedSpec = {
   },
 };
 
-export default function automaticHeightCaller() {
-  const compileAt = (height: number) => compileChart(facetedSpec, { width: 680, height });
+export default function automaticHeightCaller(theme?: ThemeConfig) {
+  const spec = theme ? { ...facetedSpec, theme } : facetedSpec;
+  const compileAt = (height: number) => compileChart(spec, { width: 680, height });
   return {
     facetMinHeight: facetMinHeight(4, 2),
     legendGap: [legendGap(320), legendGap(680)],

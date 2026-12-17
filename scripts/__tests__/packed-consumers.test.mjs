@@ -161,15 +161,21 @@ describe('packed release consumers', () => {
     assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
   });
 
-  test("OpenStudio's automatic-height caller keeps facetMinHeight and legendGap from the engine root", () => {
+  test("OpenStudio's automatic-height caller sizes default and 12px-tick exports from the engine root", () => {
     const types = typecheckConsumer(bare, 'automatic-height.mts', { resolution: 'nodenext', dom: false });
     assert.deepEqual(types.diagnostics, []);
     assert.deepEqual(types.unpackagedFiles, []);
-    const { result, loadedFiles } = runConsumer(bare, 'automatic-height.mts');
-    // 467 is the v9 automatic height for this chart at 680px; a change here changes
-    // the height of OpenStudio's width-only exports.
-    assert.deepEqual(result, { facetMinHeight: 300, legendGap: [0, 8], facetPanels: 4, automaticHeight: 467 });
-    assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
+    // Heights of OpenStudio's width-only exports of this chart at 680px. v10's 13px
+    // default ticks give 465; a theme pinning v9's 12px ticks keeps the v9 height, 467.
+    const cases = [
+      { label: 'default ticks', args: [], automaticHeight: 465 },
+      { label: '12px ticks', args: [{ fonts: { sizes: { axisTick: 12 } } }], automaticHeight: 467 },
+    ];
+    for (const { label, args, automaticHeight } of cases) {
+      const { result, loadedFiles } = runConsumer(bare, 'automatic-height.mts', { args });
+      assert.deepEqual(result, { facetMinHeight: 300, legendGap: [0, 8], facetPanels: 4, automaticHeight }, label);
+      assert.deepEqual(unpackagedFiles(loadedFiles, bare), [], label);
+    }
   });
 
   test('each framework adapter server-renders its Chart from the packed tarballs', () => {
