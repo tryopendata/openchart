@@ -34,6 +34,8 @@ Use `<GeoMap>` in React, Vue or Svelte, or call `createGeoMap` in vanilla JS. Bo
 | `animation`   | `AnimationSpec`   | on          | Animation configuration. On by default; `false` disables it.                         |
 | `a11y` | `A11yDescriptionConfig` | `undefined` | Author-written `description` for assistive technology. |
 
+On a choropleth with partial coverage, the generated description gives both the number of regions drawn and the number with color data. Zero is a value. A region shown on the main map and in an inset counts once.
+
 `a11y?: A11yDescriptionConfig` accepts `{ description?: string }`. A non-empty `a11y.description` replaces the map's generated alt text, including the color-range sentence. Omitted or whitespace-only text keeps the generated description. Maps do not accept the top-level `description` shorthand or the chart-only `a11y.table` and `a11y.hidden` fields.
 
 ```ts
