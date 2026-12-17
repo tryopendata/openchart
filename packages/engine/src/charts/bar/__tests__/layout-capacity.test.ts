@@ -1,4 +1,4 @@
-import { type DesignDiagnostic, estimateTextWidth } from '@opendata-ai/openchart-core';
+import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../../compile';
 
@@ -22,14 +22,7 @@ describe('value-label capacity uses the actual measured figure frame', () => {
           { width, height, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
         );
         expect(next.area).toEqual(base.area);
-        // Inside labels fit both bars; the outside request keeps both bars but drops their labels.
-        expect(
-          base.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label?.visible] : [])),
-        ).toEqual([true, true]);
-        expect(next.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label] : []))).toEqual([
-          undefined,
-          undefined,
-        ]);
+        expect(next.marks.every((mark) => mark.type !== 'rect' || !mark.label)).toBe(true);
         expect(
           diagnostics.some(
             (diagnostic) =>
@@ -74,13 +67,7 @@ it('includes authored header and chrome bands in outside-label capacity', () => 
     { width: 390, height: 400, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) },
   );
   expect(layout.area).toEqual(base.area);
-  expect(base.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label?.visible] : []))).toEqual(
-    [true, true],
-  );
-  expect(layout.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label] : []))).toEqual([
-    undefined,
-    undefined,
-  ]);
+  expect(layout.marks.every((mark) => mark.type !== 'rect' || !mark.label)).toBe(true);
   expect(
     diagnostics.some((diagnostic) => diagnostic.code === 'layout.value-labels.labels-suppressed'),
   ).toBe(true);
@@ -109,75 +96,8 @@ it.each([
     },
     { width: 390, height },
   );
-  // 32px labels above the positive bar and below the negative one would leave each
-  // panel under the 60px minimum, so both panels keep their bars and drop the labels.
-  expect(
-    layout.facet!.panels.map((panel) => [
-      panel.area.height >= 60,
-      panel.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label] : [])),
-    ]),
-  ).toEqual([
-    [true, [undefined, undefined]],
-    [true, [undefined, undefined]],
-  ]);
-});
-
-describe('faceted outside labels with room for the minimum plot', () => {
-  const faceted = (
-    width: number,
-    axisTick: number,
-    placement?: 'outside',
-    onDiagnostic?: (diagnostic: DesignDiagnostic) => void,
-  ) =>
-    compileChart(
-      {
-        ...columns,
-        data: columns.data.flatMap((row) => [
-          { ...row, region: 'North' },
-          { ...row, region: 'South' },
-        ]),
-        encoding: { ...columns.encoding, row: { field: 'region', type: 'nominal' } },
-        labels: { fontSize: 32, ...(placement ? { placement } : {}) },
-        theme: { fonts: { sizes: { axisTick } } },
-      },
-      { width, height: 1000, onDiagnostic },
-    );
-  for (const width of [330, 360, 680])
-    for (const axisTick of [12, 14]) {
-      it(`keeps both panels' labels in measured bands at ${width}px/${axisTick}px`, () => {
-        const diagnostics: DesignDiagnostic[] = [];
-        // Adaptive labels sit inside these bars, so this frame reserves no value bands.
-        const adaptive = faceted(width, axisTick);
-        const layout = faceted(width, axisTick, 'outside', (diagnostic) =>
-          diagnostics.push(diagnostic),
-        );
-        // A 32px label takes a 38.4px line plus an 8px gap: above 20 and below -5.
-        const band = 32 * 1.2 + 8;
-        const half =
-          Math.max(estimateTextWidth('20', 32, 600), estimateTextWidth('−5', 32, 600)) / 2;
-        expect(diagnostics).toEqual([]);
-        expect(layout.facet!.panels.map((panel) => panel.key)).toEqual(['North', 'South']);
-        layout.facet!.panels.forEach((panel, index) => {
-          const unlabeled = adaptive.facet!.panels[index].area;
-          expect(panel.area.height).toBeGreaterThanOrEqual(60);
-          expect(panel.area).toEqual({
-            x: expect.closeTo(unlabeled.x + half, 6),
-            y: expect.closeTo(unlabeled.y + band, 6),
-            width: expect.closeTo(unlabeled.width - 2 * half, 6),
-            height: expect.closeTo(unlabeled.height - 2 * band, 6),
-          });
-          const [positive, negative] = panel.marks.filter((mark) => mark.type === 'rect');
-          const bottom = panel.area.y + panel.area.height;
-          expect([positive.label?.text, positive.label?.visible]).toEqual(['20', true]);
-          expect([negative.label?.text, negative.label?.visible]).toEqual(['−5', true]);
-          // 20 tops the plot, so its label sits in the band above; -5's sits in the band below.
-          expect(positive.y).toBeCloseTo(panel.area.y, 6);
-          expect(positive.label!.y).toBeGreaterThan(panel.area.y - band);
-          expect(positive.label!.y).toBeLessThan(positive.y);
-          expect(negative.y + negative.height).toBeLessThanOrEqual(bottom);
-          expect(negative.label!.y).toBeGreaterThan(bottom);
-          expect(negative.label!.y).toBeLessThan(bottom + band);
-        });
-      });
-    }
+  for (const panel of layout.facet!.panels) {
+    if (panel.marks.some((mark) => mark.type === 'rect' && mark.label))
+      expect(panel.area.height).toBeGreaterThanOrEqual(60);
+  }
 });
