@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { attachGraphKeyboardNav, type KeyboardNavOptions } from '../keyboard';
 import type { PositionedNode } from '../types';
 
@@ -359,19 +359,30 @@ describe('attachGraphKeyboardNav', () => {
 
   describe('/ (search)', () => {
     it('triggers focusSearch when provided', () => {
-      keydown(canvas, '/');
-      expect(callbacks.onFocusSearch).toHaveBeenCalled();
+      const slash = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+      canvas.dispatchEvent(slash);
+      expect(callbacks.onFocusSearch.mock.calls).toEqual([[]]);
+      // The search field takes the key instead of the browser's quick find.
+      expect(slash.defaultPrevented).toBe(true);
+      expect(callbacks.onSelect).not.toHaveBeenCalled();
+      expect(callbacks.onZoom).not.toHaveBeenCalled();
+      expect(callbacks.onFitAll).not.toHaveBeenCalled();
     });
 
     it('does not throw when onFocusSearch is not provided', () => {
-      const { options, canvas: c } = createOptions();
-      // Remove the onFocusSearch callback
-      delete (options as Partial<KeyboardNavOptions>).onFocusSearch;
-      const cl = attachGraphKeyboardNav(options);
+      const { options, callbacks: cb, canvas: c } = createOptions({ onFocusSearch: undefined });
+      onTestFinished(attachGraphKeyboardNav(options));
 
-      expect(() => keydown(c, '/')).not.toThrow();
+      const slash = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+      expect(() => c.dispatchEvent(slash)).not.toThrow();
+      // With no search to focus, the key stays the browser's.
+      expect(slash.defaultPrevented).toBe(false);
 
-      cl();
+      // Navigation is still live afterwards.
+      keydown(c, 'ArrowRight');
+      expect(cb.onSelect.mock.calls).toEqual([['right']]);
+      expect(cb.onZoom).not.toHaveBeenCalled();
+      expect(cb.onFitAll).not.toHaveBeenCalled();
     });
   });
 

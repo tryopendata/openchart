@@ -87,17 +87,20 @@ it('inspects category and value zones without intercepting annotations, legends 
   expect(paint.getAttribute('display')).toBeNull();
   move(svg, chart.layout.dimensions.width - 1);
   expect(paint.getAttribute('display')).toBeNull();
-  for (const className of ['oc-annotations', 'oc-legend']) {
-    const excluded = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    excluded.setAttribute('class', className);
-    svg.append(excluded);
+  const excludedTargets: Element[] = ['oc-annotations', 'oc-legend'].map((className) => {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    group.setAttribute('class', className);
+    svg.append(group);
+    return group;
+  });
+  excludedTargets.push(container.appendChild(document.createElement('button')));
+  for (const excluded of excludedTargets) {
+    // Each exclusion has to clear live paint, not just find it already hidden.
+    move(svg, 10);
+    expect(paint.getAttribute('display')).toBeNull();
     move(excluded, 10);
     expect(paint.getAttribute('display')).toBe('none');
   }
-  const button = document.createElement('button');
-  container.append(button);
-  move(button, 10);
-  expect(paint.getAttribute('display')).toBe('none');
 });
 it('does not invent a single row for grouped bars', () => {
   const container = createContainer();
