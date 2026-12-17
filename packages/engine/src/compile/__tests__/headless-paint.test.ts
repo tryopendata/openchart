@@ -214,21 +214,71 @@ describe('references only a page can resolve', () => {
     expect(theme.colors.sequential.blue).toBe(ramp);
   });
 
-  it('reports a playback chart once across its frames', () => {
+  it('reports a playback chart once and paints every frame from the default ramp', () => {
+    const range = ['#ffffff', 'var(--brand)'];
+    // Each region keeps its margin, and so its color, while its sales move between periods.
     const spec = {
-      ...scatter(['#ffffff', 'var(--brand)']),
-      data: [2020, 2021, 2022].flatMap((year) => rows.map((row) => ({ ...row, year }))),
+      ...scatter(range),
+      data: [2020, 2021, 2022].flatMap((year, period) =>
+        rows.map((row) => ({ ...row, year, sales: row.sales + period * 5 })),
+      ),
       encoding: {
-        ...(scatter(['#ffffff', 'var(--brand)']).encoding as Spec),
+        ...(scatter(range).encoding as Spec),
         key: { field: 'region' },
         time: { field: 'year', type: 'quantitative' },
       },
     };
-    expect(collect((options) => compileChart(spec, options)).paint).toHaveLength(1);
+    const before = structuredClone(spec);
+    const path = '/encoding/color/scale/range/1';
+    const message =
+      '"var(--brand)" needs a browser to compute this color, so /encoding/color/scale/range ' +
+      'falls back to its default. Use a concrete color, a fallback such as var(--brand, #1b7fa3), ' +
+      'or a theme role such as var(--oc-text).';
+    const report = [
+      {
+        code: 'paint.unresolved',
+        path,
+        message,
+        severity: 'warning',
+        status: 'failed',
+        origin: 'author',
+        viewport: { width: 640, height: 400 },
+      },
+    ];
+    const ramp = new Map(
+      compileChart(scatter(), viewport)
+        .marks.filter((mark) => mark.type === 'point')
+        .map((mark) => [mark.data.region, (mark as Mark & { fill?: string }).fill]),
+    );
+    const expected = ['East', 'North', 'South'].map((key) => ({
+      key,
+      presence: 1,
+      fill: ramp.get(key),
+    }));
+    expect(new Set(expected.map(({ fill }) => fill)).size).toBe(3);
+    expect(expected.every(({ fill }) => /^rgb\(\d+, \d+, \d+\)$/.test(fill ?? ''))).toBe(true);
+
     const playback = collect((options) => compileChartPlayback(spec as never, options));
-    expect(playback.paint).toHaveLength(1);
-    const frame = playback.result.marksAt(0.5) as Array<{ fill?: string }>;
-    expect(frame.every(({ fill }) => !fill?.includes('var('))).toBe(true);
+    for (const t of [0, 0.5, 2]) {
+      const frame = playback.result.marksAt(t).map(({ key, presence, mark }) => ({
+        key,
+        presence,
+        fill: (mark as Mark & { fill?: string }).fill,
+      }));
+      expect(frame, `frame at t=${t}`).toEqual(expected);
+    }
+    expect(playback.paint).toEqual(report);
+    expect(collect((options) => compileChart(spec, options)).paint).toEqual(report);
+
+    const warnings: string[] = [];
+    compileChartPlayback(spec as never, {
+      ...viewport,
+      onWarn: (warning) => warnings.push(String(warning)),
+    }).marksAt(1.5);
+    expect(warnings.filter((warning) => warning.includes('paint'))).toEqual([
+      `Ignored paint at ${path}: ${message}`,
+    ]);
+    expect(spec).toEqual(before);
   });
 });
 
