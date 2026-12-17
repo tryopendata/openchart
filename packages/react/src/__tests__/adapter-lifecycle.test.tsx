@@ -7,11 +7,12 @@ import type {
   BarListSpec,
   ChartLayout,
   ChartSpec,
+  SortState,
   TableSpec,
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import type { ChartInstance, TableMountOptions } from '@opendata-ai/openchart-vanilla';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import {
   Component,
   createRef,
@@ -19,6 +20,7 @@ import {
   type Ref,
   StrictMode,
   useImperativeHandle,
+  useState,
 } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +80,41 @@ function fills(container: HTMLElement): Record<string, string | null> {
   );
 }
 
+/** What a reader sees of a table: visible rows, pager, sorted headers and the focused cell. */
+function readTable(container: HTMLElement) {
+  const grid = () => container.querySelector<HTMLElement>('tbody[tabindex]')!;
+  const button = (label: string) =>
+    container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.disabled
+      ? 'disabled'
+      : 'enabled';
+  return {
+    grid,
+    read: () => ({
+      rows: [...container.querySelectorAll('tbody tr')].map(
+        (row) => row.firstElementChild!.textContent,
+      ),
+      info: container.querySelector('.oc-table-pagination-info')?.textContent,
+      previous: button('Previous page'),
+      next: button('Next page'),
+      sorted: [...container.querySelectorAll('th[aria-sort]')]
+        .filter((th) => th.getAttribute('aria-sort') !== 'none')
+        .map((th) => `${th.textContent}:${th.getAttribute('aria-sort')}`),
+    }),
+    /** The focused cell's row and column, or null when the grid lost focus. */
+    focused() {
+      if (document.activeElement !== grid()) return null;
+      const id = grid().getAttribute('aria-activedescendant');
+      const cell = id ? document.getElementById(id) : null;
+      if (!cell) return null;
+      const index = [...cell.parentElement!.children].indexOf(cell);
+      return {
+        row: cell.parentElement!.firstElementChild!.textContent,
+        column: container.querySelectorAll('thead th')[index]?.textContent,
+      };
+    },
+  };
+}
+
 class Boundary extends Component<{ children: ReactNode; onError: (e: unknown) => void }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -129,6 +166,53 @@ describe('Visualization family switches', () => {
     );
     expect(view.container.querySelector('.oc-barlist-root')).toBeNull();
     expect(view.container.textContent).toContain('Table title');
+  });
+
+  const cyclic = (spec: VizSpec) => {
+    const draft = { ...spec, meta: {} as Record<string, unknown> };
+    draft.meta.self = draft;
+    return draft as unknown as VizSpec;
+  };
+  it.each([
+    ['a bigint', (spec: VizSpec) => ({ ...spec, meta: { total: 10n } }) as unknown as VizSpec],
+    ['a cycle', cyclic],
+  ])('reports a refused switch holding %s once while its handler re-renders the parent', (_name, withExtra) => {
+    const reports: string[] = [];
+    const list = fixture<BarListSpec>('barlist', 'Bar list title');
+    const typo = withExtra({ ...list, type: 'barlis' } as unknown as VizSpec);
+    // A parent that shows the latest rejection re-renders with an equal, fresh draft each
+    // time. The cap ends the loop the content identity exists to prevent.
+    function Parent({ spec, color }: { spec: () => VizSpec; color: string }) {
+      const [, setError] = useState<Error | null>(null);
+      return (
+        <Visualization
+          spec={spec()}
+          theme={ink(color)}
+          onInvalidSpec={(error) => {
+            reports.push(error.message);
+            if (reports.length < 5) setError(error);
+          }}
+        />
+      );
+    }
+    const view = render(<Parent spec={() => list} color={INK} />);
+    const rows = view.container.querySelector('.oc-barlist-root')!.innerHTML;
+
+    view.rerender(<Parent spec={() => withExtra(typo)} color={NEXT_INK} />);
+    expect(reports).toEqual([expect.stringContaining('/type')]);
+    // The refused draft's appearance never reaches the mounted bars.
+    expect(view.container.querySelector('.oc-barlist-root')!.innerHTML).toBe(rows);
+
+    // An independent restyle of the held draft applies without a second report.
+    view.rerender(<Parent spec={() => withExtra(typo)} color={OTHER_INK} />);
+    expect(reports).toHaveLength(1);
+    expect(view.container.innerHTML.toLowerCase()).toContain(OTHER_INK);
+    expect(view.container.textContent).toContain('Bar list title');
+
+    view.rerender(<Parent spec={() => fixture('table', 'Table title')} color={OTHER_INK} />);
+    expect(view.container.querySelector('.oc-barlist-root')).toBeNull();
+    expect(view.container.textContent).toContain('Table title');
+    expect(reports).toHaveLength(1);
   });
 
   it('keeps the figure for a null root and forwards same-family drafts to the child', () => {
@@ -425,6 +509,109 @@ describe('controlled tables update in place', () => {
     });
     expect(rows().length).toBeLessThan(unsorted.length);
     expect(document.activeElement).toBe(grid());
+  });
+
+  type Reader = { sort: SortState | null; page: number };
+  function ControlledHook({ sort, page }: Reader) {
+    const { ref } = useTable(table, { externalState: { sort, search: '', page } });
+    return <div ref={ref} />;
+  }
+  it.each([
+    ['DataTable', (state: Reader) => <DataTable spec={table} search="" {...state} />],
+    ['useTable', (state: Reader) => <ControlledHook {...state} />],
+  ])('%s turns controlled pages and sorts in place under the focused cell', (_name, tree) => {
+    const view = render(tree({ sort: null, page: 0 }));
+    const reader = readTable(view.container);
+    act(() => reader.grid().focus());
+    fireEvent.keyDown(reader.grid(), { key: 'ArrowDown' });
+    fireEvent.keyDown(reader.grid(), { key: 'ArrowRight' });
+    expect(reader.focused()).toEqual({ row: 'China', column: 'Population' });
+
+    view.rerender(tree({ sort: null, page: 1 }));
+    expect(reader.read()).toEqual({
+      rows: ['United Kingdom', 'France', 'South Korea', 'Canada'],
+      info: 'Showing 9-12 of 12',
+      previous: 'enabled',
+      next: 'disabled',
+      sorted: [],
+    });
+    // Focus follows its row while the row is visible, else the first visible row, same column.
+    expect(reader.focused()).toEqual({ row: 'United Kingdom', column: 'Population' });
+
+    view.rerender(tree({ sort: { column: 'country', direction: 'asc' }, page: 1 }));
+    expect(reader.read()).toEqual({
+      rows: ['Mexico', 'South Korea', 'United Kingdom', 'United States'],
+      info: 'Showing 9-12 of 12',
+      previous: 'enabled',
+      next: 'disabled',
+      sorted: ['Country:ascending'],
+    });
+    expect(reader.focused()).toEqual({ row: 'United Kingdom', column: 'Population' });
+
+    view.rerender(tree({ sort: { column: 'country', direction: 'desc' }, page: 1 }));
+    expect(reader.read()).toEqual({
+      rows: ['France', 'China', 'Canada', 'Brazil'],
+      info: 'Showing 9-12 of 12',
+      previous: 'enabled',
+      next: 'disabled',
+      sorted: ['Country:descending'],
+    });
+    expect(reader.focused()).toEqual({ row: 'France', column: 'Population' });
+
+    view.rerender(tree({ sort: { column: 'country', direction: 'desc' }, page: 0 }));
+    expect(reader.read()).toEqual({
+      rows: [
+        'United States',
+        'United Kingdom',
+        'South Korea',
+        'Mexico',
+        'Japan',
+        'Indonesia',
+        'India',
+        'Germany',
+      ],
+      info: 'Showing 1-8 of 12',
+      previous: 'disabled',
+      next: 'enabled',
+      sorted: ['Country:descending'],
+    });
+    expect(reader.focused()).toEqual({ row: 'United States', column: 'Population' });
+  });
+
+  type RowClick = (row: Record<string, unknown>) => void;
+  function ClickHook({ onRowClick }: { onRowClick?: RowClick }) {
+    const { ref } = useTable(table, { onRowClick });
+    return <div ref={ref} />;
+  }
+  it.each([
+    ['DataTable', (onRowClick?: RowClick) => <DataTable spec={table} onRowClick={onRowClick} />],
+    ['useTable', (onRowClick?: RowClick) => <ClickHook onRowClick={onRowClick} />],
+  ])('%s takes a row handler added, replaced or removed late without a rebuild', (_name, tree) => {
+    const view = render(tree());
+    const reader = readTable(view.container);
+    // The reader sorts, pages and focuses a cell in an uncontrolled table.
+    fireEvent.click(view.getByRole('button', { name: 'Sort by Country' }));
+    fireEvent.click(view.getByRole('button', { name: 'Next page' }));
+    act(() => reader.grid().focus());
+    fireEvent.keyDown(reader.grid(), { key: 'ArrowDown' });
+    fireEvent.keyDown(reader.grid(), { key: 'ArrowRight' });
+    const seen = reader.read();
+    expect(seen.rows).toEqual(['Mexico', 'South Korea', 'United Kingdom', 'United States']);
+    expect(seen.sorted).toEqual(['Country:ascending']);
+    expect(reader.focused()).toEqual({ row: 'South Korea', column: 'Population' });
+    const clickRow = (index: number) =>
+      fireEvent.click(view.container.querySelectorAll('tbody tr')[index]!);
+
+    const clicked: string[] = [];
+    view.rerender(tree((row) => clicked.push(`first:${row.country}`)));
+    clickRow(0);
+    view.rerender(tree((row) => clicked.push(`latest:${row.country}`)));
+    clickRow(3);
+    view.rerender(tree());
+    clickRow(1);
+    expect(clicked).toEqual(['first:Mexico', 'latest:United States']);
+    expect(reader.read()).toEqual(seen);
+    expect(reader.focused()).toEqual({ row: 'South Korea', column: 'Population' });
   });
 
   it('applies useTable external state and selection without recreating', () => {

@@ -1,7 +1,8 @@
 import type { RaceFrame, RaceSpec } from '@opendata-ai/openchart-core';
+import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef, StrictMode } from 'react';
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { installFrameClock } from '../../../vanilla/src/__test-fixtures__/graph-frame-clock';
 import { createFakeObserver } from '../../../vanilla/src/__test-fixtures__/visibility';
 import { setObserverFactory } from '../../../vanilla/src/visibility';
@@ -151,6 +152,33 @@ it('moves the initial period subscription to the new instance on remount', () =>
   current?.seek(2);
   previous.seek(0);
   expect(periods).toEqual([period2021, { index: 2, value: 2022, label: '2022' }]);
+});
+
+it('restores the playhead on the race it falls back to when a replacement fails', () => {
+  const created: vanilla.RaceInstance[] = [];
+  const createRace = vanilla.createRace;
+  const mountSpy = vi.spyOn(vanilla, 'createRace').mockImplementation((...args) => {
+    const race = createRace(...args);
+    created.push(race);
+    return race;
+  });
+  onTestFinished(() => mountSpy.mockRestore());
+  const ref = createRef<RaceHandle>();
+  const { rerender } = render(<Race spec={spec} ref={ref} />);
+  ref.current!.instance!.seek(1.25);
+  ref.current!.instance!.setSpeed(2);
+  // The draft passes preflight, then its first warning throws inside creation. The binding
+  // falls back to the accepted spec under the new structure before the error surfaces.
+  const warns: RaceSpec = { ...spec, race: { ...spec.race, top: 2 } };
+  const strict = (message: string) => {
+    throw new Error(`Strict: ${message}`);
+  };
+  expect(() => rerender(<Race spec={warns} ref={ref} watermark={false} onWarn={strict} />)).toThrow(
+    'Strict: race.top is 2',
+  );
+
+  expect(created).toHaveLength(2);
+  expect(created[1]!.getState()).toMatchObject({ t: 1.25, playing: false, speed: 2 });
 });
 
 it('mounts one playable race in Strict Mode and forwards the wrapper props', () => {

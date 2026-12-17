@@ -61,7 +61,6 @@ export function useTable(
         interaction: options?.interaction,
         selectionColor: options?.selectionColor,
         controlled: Boolean(external),
-        clickable: Boolean(options?.onRowClick),
       },
       cues: { selectedElement: options?.selectedElement },
       callbacks: {

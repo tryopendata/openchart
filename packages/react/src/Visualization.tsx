@@ -23,7 +23,7 @@ import type {
   TileMapSpec,
   VizSpec,
 } from '@opendata-ai/openchart-core';
-import type { MountOptions } from '@opendata-ai/openchart-vanilla';
+import { captureMountDraft, type MountOptions } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from 'react';
 import { BarList, preflightBarList } from './BarList';
 import { reportInvalidSpec } from './binding/invalid-spec';
@@ -83,16 +83,6 @@ function familyOf(spec: unknown): Family {
     : 'chart';
 }
 
-/** Content identity for a draft or appearance, so an equivalent re-render is recognized. */
-function contentKey(value: unknown): string | undefined {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    // Unserializable input never matches, so it is checked again on every render.
-    return undefined;
-  }
-}
-
 type Look = Pick<VisualizationProps, 'theme' | 'darkMode'>;
 
 /** What the mounted child last received; it keeps this while a switch is pending or refused. */
@@ -101,11 +91,11 @@ interface Forwarded {
   look: Look;
 }
 
-/** A refused switch draft and the appearance it came with. */
-interface Refusal {
-  spec: string | undefined;
-  look: string | undefined;
-}
+/**
+ * A refused switch draft and the appearance it came with, compared by content so an
+ * equivalent re-render (bigints and cycles included) is recognized and never reported twice.
+ */
+type Refusal = ReturnType<typeof captureMountDraft>;
 
 /**
  * Routes a VizSpec to the appropriate rendering component.
@@ -130,13 +120,11 @@ export function Visualization({
   const forwarded = useRef<Forwarded>({ spec, look: { theme, darkMode } });
   const refused = useRef<Refusal | undefined>(undefined);
   const switching = family !== mounted;
-  const draft = switching ? contentKey(spec) : undefined;
-  const look = contentKey({ theme, darkMode });
   const held = refused.current;
-  const isHeld = switching && draft !== undefined && held?.spec === draft;
+  const isHeld = switching && held !== undefined && held.matchesSpec(spec);
   // A switch commits spec and appearance together. Only a restyle made after the refusal,
   // with the refused draft unchanged, reaches the mounted child.
-  const restyled = isHeld && held.look !== look;
+  const restyled = isHeld && !held.matchesAppearance({ theme, darkMode });
   const child: Forwarded = !switching
     ? { spec, look: { theme, darkMode } }
     : {
@@ -152,13 +140,13 @@ export function Visualization({
     }
     if (isHeld) {
       forwarded.current = { ...forwarded.current, look: child.look };
-      refused.current = { spec: draft, look };
+      if (restyled) refused.current = captureMountDraft(spec, { theme, darkMode });
       return;
     }
     try {
       PREFLIGHTS[family](spec as never);
     } catch (error) {
-      refused.current = { spec: draft, look };
+      refused.current = captureMountDraft(spec, { theme, darkMode });
       reportInvalidSpec(error, onInvalidSpec);
       return;
     }
