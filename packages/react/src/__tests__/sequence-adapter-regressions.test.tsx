@@ -159,7 +159,7 @@ it('retains controlled highlighting through a new companion, recreation and remo
   }
 });
 
-it('publishes a replacement controller and base layout even when the spec is unchanged', () => {
+it('keeps the step for an equivalent companion and publishes the base layout for a changed one', () => {
   const spec = rates();
   let active: ChartSequenceController | null | undefined;
   function Host({ binding }: { binding: UseChartOptions['sequence'] }) {
@@ -180,11 +180,19 @@ it('publishes a replacement controller and base layout even when the spec is unc
   const fresh = () => chartSequence({ ...sequence(), start: 'manual' });
   const view = render(<Host binding={fresh()} />);
   try {
-    active!.goTo('zoom');
+    const first = active!;
+    first.goTo('zoom');
     view.rerender(<Host binding={fresh()} />);
-    expect(view.getByRole('status').textContent).toBe('South,North,West');
-    expect(active!.goTo('zoom').ok).toBe(true);
+    expect(active).toBe(first);
+    expect(view.getByRole('status').textContent).toBe('North');
     expect(view.container.textContent).toContain('April low');
+
+    const shorter = { ...sequence(), start: 'manual' as const };
+    view.rerender(
+      <Host binding={chartSequence({ ...shorter, steps: shorter.steps.slice(0, 1) })} />,
+    );
+    expect(active).not.toBe(first);
+    expect(view.getByRole('status').textContent).toBe('South,North,West');
   } finally {
     view.unmount();
   }
