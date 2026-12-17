@@ -650,4 +650,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10. Review fixes preserve host-supplied borders, move no-data hatch and data boundary ink into geo compilation, support named and HSL graph inks with the existing d3-color dependency now declared in vanilla, use pretty wrapping on HTML headlines and release one-shot Vue row activation. The palette checks run in test:scripts. Named colors had forced 100% edge opacity against 50% for equivalent hex. Unsupported OKLCH edge ranges already take the checked compiler fallback. The focused run passed 333 tests. Removing either palette threshold or changing reference slots failed the new script tests.
 
+- 10. Kept rc.2 serialization references byte-specific through explicit historical colors and sizes. The new defaults change the sequence clip by one tick pixel per side, the measured mobile frame plot by one pixel and the first marker ink. Migrated palette tests pin v8 cyan independently of the current palette. A local isolated pack rehearsal built 9.18.1 from 8a297532, staged all six as 10.0.0-rc.0 without editing workspace versions, reviewed a saved source repair, and restored identical v9 documents and SVGs after reinstalling 9.18.1.
+
 ## Follow-ups

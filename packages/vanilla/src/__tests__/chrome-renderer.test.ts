@@ -402,7 +402,7 @@ it('treats a chrome family equal to the body family as unset when measuring', ()
   expect([...new Set(families)]).toEqual([undefined]);
 });
 
-it('keeps unthemed table and graph headings inheriting RTL alignment and the host font', async () => {
+it('uses the display stack and inherits RTL alignment on table and graph headings', async () => {
   const { compileGraph, compileTable } = await import('@opendata-ai/openchart-engine');
   const { renderTable } = await import('../table-renderer');
   const { createGraphShell } = await import('../graph/shell');
@@ -424,7 +424,12 @@ it('keeps unthemed table and graph headings inheriting RTL alignment and the hos
     title.style.fontFamily,
     title.style.textAlign,
     title.closest('[dir]')?.getAttribute('dir'),
-  ]).toEqual(['Title', '', '', 'rtl']);
+  ]).toEqual([
+    'Title',
+    expect.stringMatching(/^\x22Schibsted Grotesk Variable\x22, .*Inter Variable/),
+    '',
+    'rtl',
+  ]);
   const spec = {
     type: 'graph' as const,
     nodes: [{ id: 'a' }],
@@ -441,7 +446,12 @@ it('keeps unthemed table and graph headings inheriting RTL alignment and the hos
       heading.style.fontFamily,
       heading.style.textAlign,
       heading.closest('[dir]')?.getAttribute('dir'),
-    ]).toEqual(['Title', '', '', 'rtl']);
+    ]).toEqual([
+      'Title',
+      expect.stringMatching(/^\x22Schibsted Grotesk Variable\x22, .*Inter Variable/),
+      '',
+      'rtl',
+    ]);
   } finally {
     shell.destroy();
   }

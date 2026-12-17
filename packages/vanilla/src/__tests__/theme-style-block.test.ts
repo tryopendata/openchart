@@ -163,7 +163,7 @@ describe('unsafe theme leaves', () => {
         t.chrome.title.fontWeight = 5000;
       },
       '--oc-title-weight',
-      '600',
+      '700',
     ],
     [
       'a string spacing',

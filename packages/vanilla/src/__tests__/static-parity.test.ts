@@ -280,10 +280,53 @@ describe('static output equals rc.2 after the intended changes', () => {
         const actual = parse(
           renderStaticSVG(spec, {
             ...optionsFor(name, darkMode),
-            // R9; map and tilemap output does not use the categorical palettes.
-            theme: darkMode === 'off' && chart ? { colors: RC2_LIGHT_PALETTES } : undefined,
+            // Keep the historical theme explicit so a change to the defaults
+            // cannot hide an unrelated serialization or geometry regression.
+            theme: {
+              fonts: {
+                sizes: { axisTick: 12, subtitle: 14 },
+                family:
+                  '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              },
+              chrome: { title: { fontWeight: 600 }, eyebrow: { color: '#06b6d4' } },
+              colors: {
+                ...(darkMode === 'off'
+                  ? RC2_LIGHT_PALETTES
+                  : {
+                      categorical: [
+                        '#22d3ee',
+                        '#f9be78',
+                        '#6591e1',
+                        '#d771a4',
+                        '#6ebf8c',
+                        '#bca1ed',
+                      ],
+                      categoricalFill: [
+                        '#72cedc',
+                        '#f3c898',
+                        '#7698d6',
+                        '#d281a8',
+                        '#82ba95',
+                        '#c2afe7',
+                      ],
+                    }),
+                sequential: {
+                  blue: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'],
+                },
+              },
+            },
           }),
         );
+        if (!chart) {
+          // Only these explicit migration declarations are new on the SVG root.
+          const accents = darkMode === 'off' ? ['#06b6d4', '#048398'] : ['#22d3ee', '#0facc4'];
+          expect(actual.getAttribute('style')).toBe(
+            '--oc-font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; ' +
+              '--oc-title-weight: 600; --oc-subtitle-size: 14px; ' +
+              `--oc-accent: ${accents[0]}; --oc-accent-strong: ${accents[1]};`,
+          );
+          actual.removeAttribute('style');
+        }
         normalizeLegacy(legacy, chart, name);
         normalizeActual(actual, legacy, name);
         if (!chart && darkMode === 'off') {
