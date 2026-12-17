@@ -297,6 +297,8 @@ Replace the inverted legend assertions with tests that can fail in the right dir
 
 ## Log
 
+The test review followed OpenStudio's consolidation and test layout plans and the writing-tests references `typescript-react.md`, `flaky-tests.md`, `waiting-typescript.md`, `slow-tests.md`, `test-value.md` and `reviewing-tests.md`. For each cut, identify the remaining test that catches the same defect. For changes to setup or assertions, temporarily break the behavior and verify the intended case fails. For a split, compare the cases before and after under the actual runner.
+
 Plan review added missing test folders, CI discovery and rebuild requirements, isolated Ladle ports, sensitive coverage reviews and explicit split ownership. The engine has keyed snapshots. Vanilla also compares static SVG files with toMatchFileSnapshot. The final guard follows the moves. Phase 2 uses phase 1's browser configuration for validation. Preserve the known-bugs-render cases for the legend work, outside the general DOM split. Phase 4 checks the same test directories, with the legend fix in the existing folders. Phase 1 and 2 precede layout enforcement so a move never obscures a weakened check.
 Fast-forwarded to f946a530 before dispatch. The earlier head rejected a site gallery race at /labels.
 
@@ -500,6 +502,8 @@ Phase 3 tag f199b776 is on v10. The script demo passed 343 cases on prod. I comp
 4/a Reviewed a7108bcb with the contribution guides and codebase map linked. The exact-step command from the guide ran one case. The 22 layout checks and 365 script cases passed on m1-linux, along with build, types and lint. The filesystem matched all 1,201 paths. I also added an exclude for defaults.test.ts in the remote core config. Actual Vitest discovery fell from 907 to 906, while the static inclusion check stayed green. Restored the config. Cover the gap with actual runner output in 4/j.
 
 4/f Reviewed 279e7b8d. Six mutations exposed missing stages, fallback text, themes and phone drawings. The initial expected list still started with the tags that survived the build. Read the original MDX demo IDs through the Markdown exporter too. Removing the teacher-pay histogram from the built beeswarm article now fails on that exact missing ID. Restoring it gave 31 passing article cases. The 198-page build, all 455 affected cases, site checks, root typecheck and lint passed on prod.
+
+The legend suppression test for disabled data labels and an explicit legend duplicated the default density case. Set density to none for both rows and compare both returned visibility flags. Forcing both flags off independently on each path failed the corresponding case, and both passed in isolation after restoration. All 31 suppression cases and a direct test typecheck passed.
 
 ## Follow-ups
 
