@@ -26,6 +26,24 @@ describe('generateAriaLabels', () => {
     expect(labels.get('mark-0')).toContain('2 points');
   });
 
+  it('counts line points as one, several or none', () => {
+    const line = (count: number): Mark => ({
+      type: 'line',
+      points: Array.from({ length: count }, (_, i) => ({ x: i, y: i })),
+      stroke: '#333',
+      strokeWidth: 2,
+      seriesKey: 'US',
+      data: [],
+      aria: defaultAria,
+    });
+
+    expect([...generateAriaLabels([line(1), line(2), line(0)])]).toEqual([
+      ['mark-0', 'Line series: US with 1 point'],
+      ['mark-1', 'Line series: US with 2 points'],
+      ['mark-2', 'Line series: US with 0 points'],
+    ]);
+  });
+
   it('generates labels for rect marks', () => {
     const marks: Mark[] = [
       {

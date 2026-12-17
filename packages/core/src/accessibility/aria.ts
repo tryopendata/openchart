@@ -32,7 +32,10 @@ export function generateAriaLabels(marks: Mark[], locale?: string): Map<string, 
       case 'line': {
         const series = mark.seriesKey ?? 'Series';
         const pointCount = mark.points.length;
-        labels.set(key, `Line series: ${series} with ${countFormatter(pointCount)} points`);
+        labels.set(
+          key,
+          `Line series: ${series} with ${countFormatter(pointCount)} point${pointCount === 1 ? '' : 's'}`,
+        );
         break;
       }
 
