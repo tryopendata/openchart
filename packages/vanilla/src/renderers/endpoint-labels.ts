@@ -162,7 +162,11 @@ export function renderEndpointLabels(
   if (!ep || (ep.entries.length === 0 && !ep.interior?.length)) return;
 
   const chartArea = layout.area;
-  const surface = layout.theme.colors.neutral.surface;
+  const { background, neutral } = layout.theme.colors;
+  // A transparent chart can sit on off-white paper. Leave enough contrast
+  // on #fafafa when the light reference surface is plain white.
+  const surface =
+    background === 'transparent' && neutral.surface === '#ffffff' ? '#fafafa' : neutral.surface;
 
   const root = createSVGElement('g', ctx.factory);
   root.setAttribute('class', 'oc-endpoint-labels');

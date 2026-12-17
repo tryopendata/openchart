@@ -89,6 +89,7 @@ A default can give way where it would cost content. Each rule applies only to an
 
 - A category axis keeps 13px ticks unless they would skip a label or cut a rotated one short. If 12px shows every label whole, the axis uses 12px. Set `fonts.sizes.axisTick` or `--oc-axis-tick-size` to keep one size everywhere.
 - A ranking is a horizontal bar chart with one series, no stacking, no negative values, one bar per category and value labels with no `placement`. Its values move to the right-aligned column only when the plot keeps at least 140px and 70% of the available width, and every row is at least 1px taller than a label. Otherwise the v9 placement applies. Set `labels: { placement: 'adaptive' }` to keep the v9 placement, size and 2px ends.
+- Horizontal grouped bars keep each value on its own row. In dense groups, automatic values can shrink to 9px. A value with no room can be omitted to avoid labeling the wrong bar.
 - Simple column charts, one value per category with no color channel, stacking or `placement`, use 13px values when every label fits inside the plot and stays 2px from its neighbors. Otherwise they use 10px.
 - A wrapped headline that would end on one word carries a word down from the line above, when that line keeps enough text and the headline needs no extra line. Explicit line breaks, `maxLines` and authored alignment are kept.
 - A Sankey diagram keeps a 14px subtitle to leave room for its flows, unless a theme or stylesheet sets the subtitle size.

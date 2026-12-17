@@ -78,6 +78,8 @@ describe('endpoint name contrast', () => {
   for (const [mark, darkMode, surface, series] of [
     ['line', false, '#fafafa', '#9e6a16'],
     ['area', false, '#ffffff', '#b08652'],
+    ['area', false, 'transparent', '#b08652'],
+    ['line', false, 'transparent', '#9b6d1d'],
     ['line', true, '#18181b', '#275b61'],
   ] as const) {
     it(`keeps the ${mark} swatches on both ends while fitting the names to ${surface}`, () => {
@@ -102,7 +104,8 @@ describe('endpoint name contrast', () => {
           )?.parentElement;
           const name = row?.querySelector<SVGElement>('.oc-endpoint-label');
           expect(name?.textContent).toBe('Germany');
-          expect(contrastRatio(name!.style.fill, surface)).toBeGreaterThanOrEqual(4.5);
+          const paper = surface === 'transparent' ? '#fafafa' : surface;
+          expect(contrastRatio(name!.style.fill, paper)).toBeGreaterThanOrEqual(4.5);
         }
       };
       const host = document.createElement('div');

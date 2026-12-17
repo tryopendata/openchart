@@ -27,6 +27,8 @@ Run the [public contract tests](public-contracts.md#whole-library-proof-and-rele
 
 ## First design review
 
+The [publication design review](design-review.md) records the chosen treatments, measurements and remaining limits.
+
 Lead with `comparison/bar-basic`, `comparison/bar-grouped`, `change-over-time/line-series`, `correlation/scatter-basic`, `correlation/heatmap-basic`, `maps/choropleth-basic`, `tables/basic`, `flow/sankey-basic`, `flow/graph-basic`, `change-over-time/race`, `framing/chrome-byline` and `style/presets-broadsheet`. Render v9, shared theme alone and theme plus family changes with the same inputs. Use a bare mount first, then the site's `chartTheme` separately. Review actual-size stills and live cases. Record the chosen approach, rationale and remaining risks for each family. Freeze approved values in the registry and update the migration table.
 
 Add stress fixtures alongside the frozen set for missing chrome, empty data where supported, one value, zero, negatives, long translated labels, dense categories, overflow palettes, layers, independent axes, facets, custom annotations, tiny parts, dark transparent hosts and partial presets. Include examples of every supported mark and every mount beyond the 49. Check the site's demo index against the family list when adding a new mark.
