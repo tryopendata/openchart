@@ -9,10 +9,13 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { color } from 'd3-color';
 import { describe, expect, it } from 'vitest';
 import { adaptTheme } from '../../theme/dark-mode';
 import { DEFAULT_THEME } from '../../theme/defaults';
 import { resolveTheme } from '../../theme/resolve';
+import { HOST_ROLES } from '../host-roles';
+import { THEME_ROLES } from '../theme-role-catalog';
 import { CSS_TOKENS, cssTokenDefault } from '../token-definitions';
 import { CSS_TOKEN_NAMES } from '../token-runtime';
 
@@ -147,5 +150,120 @@ describe('runtime token defaults', () => {
       'Unknown CSS token: --oc-missing',
     );
     expect(() => cssTokenDefault('constructor', 'dark')).toThrow('Unknown CSS token: constructor');
+  });
+});
+
+/** Equal as text, or as the same sRGB color (`rgba(0,0,0,0.40)` and `rgba(0, 0, 0, 0.4)`). */
+function sameValue(a: string, b: string): boolean {
+  if (norm(a) === norm(b)) return true;
+  const [left, right] = [color(a), color(b)];
+  return !!left && !!right && left.formatRgb() === right.formatRgb();
+}
+
+describe('theme role registry', () => {
+  const tokens = new Map(CSS_TOKENS.map((token) => [token.name, token]));
+  const roles = new Map(THEME_ROLES.map((role) => [role.name, role]));
+  const packages = new URL('../../../../', import.meta.url);
+  const at = (node: unknown, path: readonly (string | number)[]) =>
+    path.reduce<unknown>(
+      (value, key) => (value as Record<string, unknown> | undefined)?.[key],
+      node,
+    );
+
+  it('classifies every public token exactly once', () => {
+    expect(roles.size).toBe(THEME_ROLES.length);
+    expect(CSS_TOKENS.filter((token) => !roles.has(token.name)).map((token) => token.name)).toEqual(
+      [],
+    );
+  });
+
+  it('gives each shared role a kind and each numeric kind its bounds', () => {
+    for (const role of THEME_ROLES) {
+      const numeric = role.kind === 'length' || role.kind === 'weight' || role.kind === 'number';
+      expect([role.name, role.role === 'shared'], role.name).toEqual([
+        role.name,
+        role.path !== undefined && role.kind !== undefined,
+      ]);
+      expect([role.name, role.bounds !== undefined], role.name).toEqual([role.name, numeric]);
+    }
+  });
+
+  it('keeps every stylesheet default equal to the resolved theme in both modes', () => {
+    const mismatches: string[] = [];
+    for (const role of THEME_ROLES) {
+      const path = role.resolved ?? (role.path?.length ? role.path : undefined);
+      if (!path || !tokens.has(role.name)) continue;
+      for (const [mode, theme] of [
+        ['light', light],
+        ['dark', dark],
+      ] as const) {
+        const expected = `${at(theme, path)}${role.kind === 'length' ? 'px' : ''}`;
+        const actual = cssTokenDefault(role.name, mode);
+        if (sameValue(actual, expected)) continue;
+        mismatches.push(`${role.name} ${mode}: ${actual} != ${expected}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('names typed paths the published ThemeConfig schema declares', () => {
+    const schema = JSON.parse(
+      readFileSync(new URL('core/schema/chart.schema.json', packages), 'utf8'),
+    );
+    const definitions = schema.definitions as Record<string, Record<string, unknown>>;
+    const follow = (node: Record<string, unknown>): Record<string, unknown>[] => {
+      if (typeof node.$ref === 'string') return follow(definitions[node.$ref.split('/').at(-1)!]);
+      const options = (node.anyOf as Record<string, unknown>[] | undefined) ?? [node];
+      return options.flatMap((option) => (option.$ref ? follow(option) : [option]));
+    };
+    const declares = (path: readonly (string | number)[]) =>
+      path.reduce<Record<string, unknown>[]>(
+        (nodes, key) =>
+          nodes.flatMap(follow).flatMap((node) => {
+            const next =
+              typeof key === 'number'
+                ? node.items
+                : (node.properties as Record<string, unknown> | undefined)?.[key];
+            return next ? [next as Record<string, unknown>] : [];
+          }),
+        [definitions.ThemeConfig],
+      ).length > 0;
+    const shared = THEME_ROLES.filter((role) => role.role === 'shared' && role.path!.length > 0);
+    expect(shared.filter((role) => !declares(role.path!)).map((role) => role.name)).toEqual([]);
+  });
+
+  it('projects exactly the shared roles into HOST_ROLES', () => {
+    const projected = THEME_ROLES.filter((role) => role.role === 'shared').map((role) => [
+      role.name,
+      {
+        kind: role.kind,
+        path: role.path,
+        ...(role.bounds ? { min: role.bounds.min, max: role.bounds.max } : {}),
+      },
+    ]);
+    expect(Object.entries(HOST_ROLES)).toEqual(projected);
+  });
+
+  it('never gives an input-only role a stylesheet default on visualization roots', () => {
+    const css = readFileSync(new URL('../tokens.css', import.meta.url), 'utf8');
+    for (const role of THEME_ROLES.filter((entry) => !tokens.has(entry.name))) {
+      expect(role.role, role.name).toBe('shared');
+      expect(css).not.toContain(`${role.name}:`);
+    }
+  });
+
+  it('lists consumers that exist and read the role or its typed leaf', () => {
+    const stale: string[] = [];
+    for (const role of THEME_ROLES) {
+      const leaf = [...(role.path ?? []), ...(role.resolved ?? [])]
+        .filter((key) => typeof key === 'string')
+        .at(-1);
+      for (const file of role.consumers) {
+        const source = readFileSync(new URL(file, packages), 'utf8');
+        if (!source.includes(role.name) && !(leaf && source.includes(leaf)))
+          stale.push(`${role.name} in ${file}`);
+      }
+    }
+    expect(stale).toEqual([]);
   });
 });

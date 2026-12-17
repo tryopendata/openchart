@@ -1,0 +1,60 @@
+/* GENERATED FILE — do not edit. Source: packages/core/src/styles/theme-role-catalog.ts. Regenerate: bun run generate:tokens */
+
+import type { HostRole } from './host-roles';
+
+/**
+ * Shared theme roles a host snapshot may supply, keyed by public CSS name in
+ * registry order: canonical typed path, value kind and inclusive bounds.
+ */
+// biome-ignore format: generated, one role per line
+export const HOST_ROLES = {
+  '--oc-font-family': { kind: 'family', path: ['fonts', 'family'] },
+  '--oc-font-mono': { kind: 'family', path: ['fonts', 'mono'] },
+  '--oc-title-size': { kind: 'length', path: ['chrome', 'title', 'fontSize'], min: 1, max: 512 },
+  '--oc-title-weight': { kind: 'weight', path: ['chrome', 'title', 'fontWeight'], min: 1, max: 1000 },
+  '--oc-subtitle-size': { kind: 'length', path: ['chrome', 'subtitle', 'fontSize'], min: 1, max: 512 },
+  '--oc-subtitle-weight': { kind: 'weight', path: ['chrome', 'subtitle', 'fontWeight'], min: 1, max: 1000 },
+  '--oc-eyebrow-size': { kind: 'length', path: ['chrome', 'eyebrow', 'fontSize'], min: 1, max: 512 },
+  '--oc-eyebrow-weight': { kind: 'weight', path: ['chrome', 'eyebrow', 'fontWeight'], min: 1, max: 1000 },
+  '--oc-source-size': { kind: 'length', path: ['chrome', 'source', 'fontSize'], min: 1, max: 512 },
+  '--oc-source-weight': { kind: 'weight', path: ['chrome', 'source', 'fontWeight'], min: 1, max: 1000 },
+  '--oc-body-size': { kind: 'length', path: ['fonts', 'sizes', 'body'], min: 1, max: 512 },
+  '--oc-axis-tick-size': { kind: 'length', path: ['fonts', 'sizes', 'axisTick'], min: 1, max: 512 },
+  '--oc-endpoint-label-size': { kind: 'length', path: ['fonts', 'sizes', 'endpointLabel'], min: 1, max: 512 },
+  '--oc-endpoint-value-size': { kind: 'length', path: ['fonts', 'sizes', 'endpointValue'], min: 1, max: 512 },
+  '--oc-endpoint-entry-gap': { kind: 'length', path: ['spacing', 'endpointEntryGap'], min: 0, max: 4096 },
+  '--oc-endpoint-value-gap': { kind: 'length', path: ['spacing', 'endpointValueGap'], min: 0, max: 4096 },
+  '--oc-endpoint-column-gap': { kind: 'length', path: ['spacing', 'endpointColumnGap'], min: 0, max: 4096 },
+  '--oc-border-radius': { kind: 'length', path: ['borderRadius'], min: 0, max: 4096 },
+  '--oc-bg': { kind: 'surface', path: [] },
+  '--oc-text': { kind: 'color', path: ['colors', 'text'] },
+  '--oc-text-muted': { kind: 'color', path: ['colors', 'axis'] },
+  '--oc-gridline': { kind: 'color', path: ['colors', 'gridline'] },
+  '--oc-axis': { kind: 'color', path: ['colors', 'hairline'] },
+  '--oc-gridline-zero': { kind: 'color', path: ['colors', 'gridlineZero'] },
+  '--oc-positive': { kind: 'color', path: ['colors', 'positive'] },
+  '--oc-negative': { kind: 'color', path: ['colors', 'negative'] },
+  '--oc-annotation-label': { kind: 'color', path: ['colors', 'annotationLabel'] },
+  '--oc-annotation-muted': { kind: 'color', path: ['colors', 'annotationMuted'] },
+  '--oc-annotation-leader': { kind: 'color', path: ['colors', 'annotationLeader'] },
+  '--oc-annotation-rule': { kind: 'color', path: ['colors', 'annotationRule'] },
+  '--oc-annotation-range-fill': { kind: 'color', path: ['colors', 'annotationRangeFill'] },
+  '--oc-annotation-marker-fill': { kind: 'color', path: ['colors', 'annotationMarkerFill'] },
+  '--oc-annotation-plate': { kind: 'color', path: ['colors', 'annotationPlate'] },
+  '--oc-map-no-data-fill': { kind: 'color', path: ['colors', 'mapNoDataFill'] },
+  '--oc-map-no-data-hatch': { kind: 'color', path: ['colors', 'mapNoDataHatch'] },
+  '--oc-map-interior-border': { kind: 'color', path: ['colors', 'mapInteriorBorder'] },
+  '--oc-map-outline-border': { kind: 'color', path: ['colors', 'mapOutlineBorder'] },
+  '--oc-series-1': { kind: 'color', path: ['colors', 'categorical', 0] },
+  '--oc-series-1-fill': { kind: 'color', path: ['colors', 'categoricalFill', 0] },
+  '--oc-series-2': { kind: 'color', path: ['colors', 'categorical', 1] },
+  '--oc-series-2-fill': { kind: 'color', path: ['colors', 'categoricalFill', 1] },
+  '--oc-series-3': { kind: 'color', path: ['colors', 'categorical', 2] },
+  '--oc-series-3-fill': { kind: 'color', path: ['colors', 'categoricalFill', 2] },
+  '--oc-series-4': { kind: 'color', path: ['colors', 'categorical', 3] },
+  '--oc-series-4-fill': { kind: 'color', path: ['colors', 'categoricalFill', 3] },
+  '--oc-series-5': { kind: 'color', path: ['colors', 'categorical', 4] },
+  '--oc-series-5-fill': { kind: 'color', path: ['colors', 'categoricalFill', 4] },
+  '--oc-series-6': { kind: 'color', path: ['colors', 'categorical', 5] },
+  '--oc-series-6-fill': { kind: 'color', path: ['colors', 'categoricalFill', 5] },
+} as const satisfies Record<string, HostRole>;
