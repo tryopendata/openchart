@@ -191,7 +191,9 @@ describe('sankey labels at phone widths', () => {
     });
     // Ten fuels share the first column, so the pairwise check has work to do.
     expect(blocks.filter((block) => block.depth === 0)).toHaveLength(10);
+    expect(blocks).toHaveLength(16);
     for (const a of blocks) {
+      expect(blocks).toHaveLength(16);
       for (const b of blocks) {
         if (a === b || a.depth !== b.depth) continue;
         expect(a.bottom <= b.top || b.bottom <= a.top).toBe(true);

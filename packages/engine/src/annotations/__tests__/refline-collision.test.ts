@@ -26,7 +26,7 @@ const strategy: LayoutStrategy = {
 };
 
 const WIDTHS = [330, 360, 680];
-const FONT_SIZES = [11, 14];
+const FONT_SIZES = [12, 14];
 
 function makeSpec(annotations: Annotation[]): NormalizedChartSpec {
   return {

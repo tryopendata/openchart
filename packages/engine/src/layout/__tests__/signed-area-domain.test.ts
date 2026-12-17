@@ -65,13 +65,24 @@ describe('signed area domains follow the actual cumulative stack boundaries', ()
     'center',
     'normalize',
   ] as const)('keeps every compiled signed boundary and band anchor inside the plot for %s', (offset) => {
-    const layout = compileChart(source([10, -20, -30, 5], offset), { width: 680, height: 400 });
-    for (const mark of layout.marks.filter((mark): mark is AreaMark => mark.type === 'area'))
+    // A second x position with the same stacks gives each series a drawable band.
+    const spec = source([10, -20, -30, 5], offset);
+    spec.data = [...spec.data!, ...spec.data!.map((row) => ({ ...row, x: 'two' }))];
+    const layout = compileChart(spec, { width: 680, height: 400 });
+    const areas = layout.marks.filter((mark): mark is AreaMark => mark.type === 'area');
+    expect(areas.map((mark) => [mark.seriesKey, mark.topPoints.length])).toEqual([
+      ['A', 2],
+      ['B', 2],
+      ['C', 2],
+      ['D', 2],
+    ]);
+    expect(layout.endpointLabels?.entries).toHaveLength(4);
+    for (const mark of areas)
       for (const point of [...mark.topPoints, ...mark.bottomPoints]) {
         expect(point.y).toBeGreaterThanOrEqual(layout.area.y - 1e-8);
         expect(point.y).toBeLessThanOrEqual(layout.area.y + layout.area.height + 1e-8);
       }
-    for (const entry of layout.endpointLabels?.entries ?? []) {
+    for (const entry of layout.endpointLabels!.entries) {
       expect(entry.dataY).toBeGreaterThanOrEqual(layout.area.y - 1e-8);
       expect(entry.dataY).toBeLessThanOrEqual(layout.area.y + layout.area.height + 1e-8);
     }

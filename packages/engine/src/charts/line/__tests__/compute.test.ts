@@ -255,6 +255,7 @@ describe('computeLineMarks', () => {
         ['US', 3],
         ['UK', 3],
       ]);
+      expect(lineMarks).toHaveLength(2);
       for (const lm of lineMarks) {
         for (let i = 1; i < lm.points.length; i++) {
           expect(lm.points[i].x).toBeGreaterThan(lm.points[i - 1].x);
@@ -584,6 +585,7 @@ describe('sequential color encoding', () => {
     const pointMarks = marks.filter((m): m is PointMark => m.type === 'point');
     // The unmeasured row draws no point; the measured ones keep a color.
     expect(pointMarks.map((p) => p.data.date)).toEqual(['2020-01-01', '2022-01-01']);
+    expect(pointMarks).toHaveLength(2);
     for (const p of pointMarks) expect(p.fill).toMatch(/^#[0-9a-f]{6}$|^rgb/);
   });
 });

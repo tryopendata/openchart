@@ -83,6 +83,7 @@ describe('calendar grid shape', () => {
   const rects = rectsOf(layout);
 
   it('marks every day cell as a grid cell', () => {
+    expect(rects).toHaveLength(365);
     for (const rect of rects) expect(rect.cell).toBe(true);
   });
 
@@ -320,6 +321,7 @@ describe('calendar mark options and responsive floor', () => {
       width: 320,
       height: 400,
     });
+    expect(rectsOf(layout)).toHaveLength(365);
     for (const rect of rectsOf(layout)) {
       expect(rect.width).toBeGreaterThanOrEqual(7);
       expect(rect.height).toBeGreaterThanOrEqual(7);

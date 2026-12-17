@@ -314,6 +314,7 @@ describe('text annotation: typography', () => {
       fontFamily: 'Georgia, serif',
     });
 
+    expect(annotations).toHaveLength(3);
     for (const ann of annotations) {
       expect(ann.label!.style.fontFamily).toBe('Georgia, serif');
     }

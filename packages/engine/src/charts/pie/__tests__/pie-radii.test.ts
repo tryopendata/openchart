@@ -321,6 +321,7 @@ describe('authored arc radii and label space', () => {
       chrome: { subtitle: 'in 2023' },
     };
     const legends: ChartSpec['legend'][] = [undefined, { position: 'bottom' }];
+    expect(legends).toHaveLength(2);
     for (const legend of legends) {
       const layout = compileChart({ ...input, legend }, { width: 171, height: 400 });
       const unlabelled = compileChart(

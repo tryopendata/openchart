@@ -46,6 +46,7 @@ describe('muted endpoint names', () => {
       ['Italy', true],
     ]);
     expect(layout.endpointLabels!.mutedTextColor).toBe(darkMode ? '#a1a1aa' : '#71717a');
+    expect(layout.endpointLabels!.entries).toHaveLength(3);
     for (const entry of layout.endpointLabels!.entries) {
       expect(entry.color).toBe(
         entry.muted ? layout.theme.colors.muted : layout.theme.colors.categorical[0],
@@ -184,6 +185,7 @@ describe('muted endpoint names', () => {
       ['C', false],
       ['D', false],
     ]);
+    expect(only.endpointLabels!.entries).toHaveLength(3);
     for (const entry of only.endpointLabels!.entries) {
       expect(all.endpointLabels!.entries.find((e) => e.seriesKey === entry.seriesKey)!.labelY).toBe(
         entry.labelY,

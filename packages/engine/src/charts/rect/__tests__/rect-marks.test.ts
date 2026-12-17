@@ -42,10 +42,12 @@ describe('rect mark (heatmap)', () => {
   });
 
   it('marks every cell as a grid cell (fade entrance, not a baseline wipe)', () => {
+    expect(cellsOf(heatmap())).toHaveLength(6);
     for (const cell of cellsOf(heatmap())) expect(cell.cell).toBe(true);
   });
 
   it('gives every cell a positive width and height', () => {
+    expect(cellsOf(heatmap())).toHaveLength(6);
     for (const cell of cellsOf(heatmap())) {
       expect(cell.width).toBeGreaterThan(0);
       expect(cell.height).toBeGreaterThan(0);

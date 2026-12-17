@@ -33,6 +33,7 @@ describe('computePieMarks', () => {
       // The slices tile the circle in order, each spanning its share of it.
       expect(marks[0].startAngle).toBe(0);
       expect(marks[3].endAngle).toBeCloseTo(2 * Math.PI, 9);
+      expect(marks).toHaveLength(4);
       marks.forEach((mark, i) => {
         if (i > 0) expect(mark.startAngle).toBe(marks[i - 1].endAngle);
         const share = [0.4, 0.3, 0.2, 0.1][i];

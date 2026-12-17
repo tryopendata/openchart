@@ -30,6 +30,7 @@ describe('computeBarMarks', () => {
       // Each bar spans zero to its own value on x and fills its category's band on y.
       const x = scales.x!.scale as ScaleLinear<number, number>;
       const y = scales.y!.scale as ScaleBand<string>;
+      expect(marks).toHaveLength(3);
       for (const mark of marks) {
         const row = mark.data as { category: string; value: number };
         expect(mark.x).toBeCloseTo(x(0), 6);
@@ -144,6 +145,7 @@ describe('computeBarMarks', () => {
         'Decline: \u221210',
         'Stable: 2',
       ]);
+      expect(marks).toHaveLength(3);
       for (const mark of marks) {
         expect(mark.width).toBeGreaterThan(0);
       }
@@ -290,6 +292,7 @@ describe('computeBarLabels', () => {
       ['30', true],
       ['70', true],
     ]);
+    expect(labels).toHaveLength(3);
     labels.forEach((label, i) => {
       expect(label.y).toBeCloseTo(marks[i].y + marks[i].height / 2, 6);
     });
@@ -445,6 +448,7 @@ describe('markDef overrides', () => {
     // Every segment stacks and keeps the full band thickness instead of the size override.
     const bandwidth = (scales.y!.scale as ScaleBand<string>).bandwidth();
     expect(marks.map((m) => m.stackGroup)).toEqual(['Q1', 'Q1', 'Q2', 'Q2', 'Q3', 'Q3']);
+    expect(marks).toHaveLength(6);
     for (const mark of marks) {
       expect(mark.height).toBeCloseTo(bandwidth, 6);
     }

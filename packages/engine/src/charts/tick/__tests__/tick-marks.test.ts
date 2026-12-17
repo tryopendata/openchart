@@ -50,6 +50,7 @@ describe('tick marks', () => {
       OPTIONS,
     );
 
+    expect(tickMarks(layout)).toHaveLength(4);
     expect(tickMarks(layout).every((m) => m.orient === 'horizontal')).toBe(true);
   });
 

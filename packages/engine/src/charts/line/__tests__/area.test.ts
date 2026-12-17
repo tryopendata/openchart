@@ -111,7 +111,9 @@ describe('computeAreaMarks', () => {
     // All bottom points across all series should be at the same baseline.
     const baselines = new Set<number>();
     expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
+    expect(marks).toHaveLength(2);
     for (const mark of marks) {
+      expect(mark.bottomPoints).toHaveLength(3);
       for (const p of mark.bottomPoints) {
         baselines.add(p.y);
       }
@@ -213,6 +215,7 @@ describe('computeAreaMarks', () => {
     const marks = computeAreaMarks(spec, scales, chartArea);
 
     expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
+    expect(marks).toHaveLength(2);
     for (const mark of marks) {
       expect(mark.fill).toBe('#ff00ff');
       // Falls back to the historical 0.7 fillOpacity when user supplies flat color
@@ -257,6 +260,7 @@ describe('computeAreaMarks', () => {
       const marks = computeAreaMarks(spec, scales, chartArea);
 
       expect(marks.map((m) => m.seriesKey)).toEqual(['US', 'UK']);
+      expect(marks).toHaveLength(2);
       for (const mark of marks) {
         for (let i = 1; i < mark.topPoints.length; i++) {
           expect(mark.topPoints[i].x).toBeGreaterThan(mark.topPoints[i - 1].x);

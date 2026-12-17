@@ -106,6 +106,7 @@ describe('text marks in a layer', () => {
     const points = layout.marks.filter((m): m is PointMark => m.type === 'point');
     const texts = layout.marks.filter((m): m is TextMarkLayout => m.type === 'textMark');
 
+    expect(texts).toHaveLength(10);
     for (const text of texts) {
       const point = points.find((p) => p.data?.label === text.text) as PointMark;
       expect(text.x).toBeCloseTo(point.cx, 5);
@@ -133,6 +134,7 @@ describe('dx / dy', () => {
   });
 
   it('leaves the anchor unset when the mark is not offset', () => {
+    expect(textMarksOf(textChart())).toHaveLength(10);
     for (const mark of textMarksOf(textChart())) {
       expect(mark.anchorX).toBeUndefined();
       expect(mark.anchorY).toBeUndefined();
@@ -146,6 +148,7 @@ describe('dx / dy', () => {
 
 describe('align and baseline', () => {
   it('centers on the data point by default', () => {
+    expect(textMarksOf(textChart())).toHaveLength(10);
     for (const mark of textMarksOf(textChart())) {
       expect(mark.textAnchor).toBe('middle');
       expect(mark.dominantBaseline).toBe('central');
@@ -154,6 +157,7 @@ describe('align and baseline', () => {
 
   it('maps align/baseline onto SVG anchor and baseline', () => {
     const marks = textMarksOf(textChart({ type: 'text', align: 'left', baseline: 'top' }));
+    expect(marks).toHaveLength(10);
     for (const mark of marks) {
       expect(mark.textAnchor).toBe('start');
       expect(mark.dominantBaseline).toBe('hanging');
@@ -209,6 +213,7 @@ describe('size channel', () => {
   });
 
   it('defaults to 12px with no size encoding and no fontSize', () => {
+    expect(textMarksOf(textChart())).toHaveLength(10);
     for (const mark of textMarksOf(textChart())) {
       expect(mark.fontSize).toBe(12);
     }
@@ -298,6 +303,7 @@ describe('a subset whose extent is narrower than the point layer', () => {
     const points = layout.marks.filter((m): m is PointMark => m.type === 'point');
     const texts = layout.marks.filter((m): m is TextMarkLayout => m.type === 'textMark');
 
+    expect(texts).toHaveLength(5);
     for (const text of texts) {
       const point = points.find((p) => p.data?.label === text.text) as PointMark;
       expect(text.x, `label ${text.text} drifted in x`).toBeCloseTo(point.cx, 5);

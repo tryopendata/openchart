@@ -106,6 +106,7 @@ describe('largestRemainderCells', () => {
 
 describe('computeWaffleMarks', () => {
   it('marks every waffle unit as a grid cell', () => {
+    expect(marksFor(makeWaffleSpec())).toHaveLength(100);
     for (const mark of marksFor(makeWaffleSpec())) expect(mark.cell).toBe(true);
   });
 
@@ -336,6 +337,7 @@ describe('waffle "other" bucketing (opt-in)', () => {
   /** Category -> cell count, read off the compiled marks. */
   function cellsByCategory(layout: ReturnType<typeof compileChart>): Map<string, number> {
     const counts = new Map<string, number>();
+    expect(layout.marks).toHaveLength(100);
     for (const mark of layout.marks) {
       if (mark.type !== 'rect') continue;
       const cat = String((mark.data as Record<string, unknown>).source);

@@ -606,6 +606,7 @@ describe('default callout wrap width', () => {
       padding: 16,
     });
     const lines = annotation.label!.lines ?? [annotation.label!.text];
+    expect(lines).toHaveLength(2);
     expect(lines.every((line) => line.length > 1)).toBe(true);
   });
 });

@@ -134,6 +134,17 @@ describe('isolated observations', () => {
             },
             { ...options, width, height: 16, theme: { fonts: { sizes: { axisTick } } } },
           );
+          expect(layout.marks).toHaveLength(8);
+          expect(layout.marks.map((mark) => mark.type).sort()).toEqual([
+            'point',
+            'point',
+            'rule',
+            'rule',
+            'tick',
+            'tick',
+            'tick',
+            'tick',
+          ]);
           for (const mark of layout.marks) {
             if (mark.type === 'point') {
               expect(mark.cx - mark.r).toBeGreaterThanOrEqual(0);

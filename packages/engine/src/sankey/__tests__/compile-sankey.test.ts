@@ -79,6 +79,7 @@ describe('compileSankey', () => {
     const result = compileSankey(basicSpec, defaultOptions);
 
     const palette = result.theme.colors.categorical;
+    expect(result.nodes).toHaveLength(5);
     for (const node of result.nodes) {
       expect(palette).toContain(node.fill);
     }
@@ -254,6 +255,7 @@ describe('compileSankey', () => {
 
       // Group nodes by depth
       const byDepth = new Map<number, number[]>();
+      expect(result.nodes).toHaveLength(5);
       for (const node of result.nodes) {
         const indices = byDepth.get(node.depth) ?? [];
         indices.push(node.animationIndex);
@@ -498,6 +500,7 @@ describe('compileSankey', () => {
       ]);
       expect(labels).toContain('10');
       expect(labels).toContain('30');
+      expect(labels).toHaveLength(4);
       for (const label of labels) {
         expect(label).not.toContain('.');
       }
