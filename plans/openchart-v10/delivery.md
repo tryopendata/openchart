@@ -612,4 +612,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. Accepted a17bf3bf after 725 graph and related renderer tests. Leave authored ramp endpoints intact. Fit thin Canvas strokes to density and zoom and center near-axis WebGL links on physical pixels. The Chromium 1x samples clear 3:1 in all 30 sampled columns at four widths in both modes. This does not guarantee every edge pixel will clear 3:1. Check the projection shader hook on Three.js upgrades.
 
+- 9. Rebuilt and compared 84 renders again. Only Sankey, Graph and the reference text in Broadsheet changed from the previous trial. The 294 deterministic routes repeated exactly after the graph and Sankey fixes. All 21 publication checks and 1,036 built site checks passed. The public inventory had no stale or unapproved entries. Measured the size changes against the phase 8 checkout with separate source maps.
+
 ## Follow-ups
