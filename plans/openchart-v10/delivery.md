@@ -179,6 +179,7 @@ Implement only the endpoint optimization in architecture-debt.md. Create a lazy 
 
 ### Phase 6: Prove publisher CSS in real charts and tables
 Scaffold: 1d77209adac19decf8d4351b98a41bd89bc7cb01
+Tag: openchart-v10-phase-6
 
 Depends on: phase 5
 Demo: bunx playwright test e2e/invariants/publisher-theme.spec.ts --project=invariants
@@ -402,5 +403,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 5 review in 6. Direct race frames select the same checked host and mode palette as layout, including on model reuse. Preparation reports invalid leaves to its own warning sink without inventing a viewport. Static preparation stays silent and layout reports once. Live callers must forward the mode and avoid duplicate warnings in phase 7. The pilot stamp now selects chart or table explicitly because race also uses oc-root. Race raster tests load the real token stylesheet. All 32 export cases passed.
 
 - 6. The iframe test caught em tracking evaluated against the page font and transparent sRGB paint rejected by d3. Use the role font for tracking, allow a zero-alpha stroke and retain opaque surface validation. Twelve Chromium and WebKit browser cases pass including twelve simultaneous charts. The full suite exposed eight failures. Updated legacy ink, tracking, private output and raster assertions, preserved outlines even when their color is unavailable, supported partial media shims and repaired font lookup for mounts awaiting migration. The 181 related tests and all 304 script cases pass. Skip serializing mutation records whose only recipient is already committing. The follow-up review verified all three phase 5 fixes. Light theme titles intentionally follow typed text too, to keep CSS and typed scopes consistent. Preparation without a warning sink stays silent.
+
+- 6. Tagged 5657b01d after 16,349 unit passes, 3 expected failures, 6 skips, 304 script and 9 static passes, all ten gate commands, API inventory, 102 browser cases and a separate seven-case demo. The independent size review confirmed only eleven measured overages changed. Astra inspected all 84 live cases and identified a table ink regression. Removing the extra neutral substitution restored 4.833 and 7.763 contrast across search, headers and cards at all widths. The browser regression also catches dropping an explicit publisher muted color. The final twelve-chart refresh took 28.7 ms median and 30.3 ms p95 against 25.5 and 30.3 in v9. Keep the new tracking and headline wrapping. Revisit narrow map clearance, table cards and race typography in phase 9.
 
 ## Follow-ups
