@@ -1,7 +1,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileBarList, compileChart, compileLayer, compileTable } from '../compile';
-import { resolveCompileTheme } from '../compile/chart';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { normalizeSpec } from '../compiler';
 import { buildReaderSliceIndex } from '../design/reader-slices';
 import { formatEndpointValue } from '../endpoint-labels/format';

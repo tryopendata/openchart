@@ -39,12 +39,12 @@ import { computeScales, resolveTemporalScaleType } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { resolveTemporalInterval } from '../layout/temporal-interval';
 import { scopeTooltipContent } from '../tooltips/metadata';
-import { resolveCompileTheme } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { type DomainSources, layerDiagnosticRouter } from './layer-diagnostics';
 import { prepareCheckedChart } from './prepare';
 import { buildRenderSpec } from './render-spec';
 import { emitSpecWarnings } from './spec-sugar';
+import { resolveCompileTheme } from './theme-sources';
 
 type ChartCompiler = (spec: unknown, options: InternalCompileOptions) => ChartLayout;
 

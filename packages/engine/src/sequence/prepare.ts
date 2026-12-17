@@ -7,6 +7,7 @@ import {
   type SequenceViewSpec,
   sequenceSchedule,
 } from '@opendata-ai/openchart-core';
+import { reportThemeSources } from '../compile/theme-sources';
 import { resolveSequenceAnnotations } from './annotations';
 import { prepareBase } from './base';
 import { failure, success } from './diagnostics';
@@ -80,6 +81,20 @@ function locate(diagnostic: SequenceDiagnostic, root: string, stepId: string): S
 
 /** Validate the companion and resolve all views against one responsive base. */
 export function prepareSequence(
+  base: unknown,
+  input: unknown,
+  options?: CompileOptions,
+): SequenceResult<PreparedSequence> {
+  if (!options) return prepareCheckedSequence(base, input);
+  // A failed preparation keeps no view, so it reports no theme fallback either.
+  return reportThemeSources(
+    options,
+    (checked) => prepareCheckedSequence(base, input, checked),
+    (result) => (result.ok ? result.value.base.layout.dimensions : undefined),
+  );
+}
+
+function prepareCheckedSequence(
   base: unknown,
   input: unknown,
   options?: CompileOptions,

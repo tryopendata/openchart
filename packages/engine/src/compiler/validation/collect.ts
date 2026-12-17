@@ -11,6 +11,7 @@ import { validateAnimation, validateFieldMetadata, validateGraphAnimation } from
 import { validateImageCellUrls } from './image-urls';
 import { validateLocale } from './locale';
 import { validateThemeChrome } from './theme-chrome';
+import { validateThemeSources } from './theme-sources';
 
 function validateAnnotationLayout(
   spec: Record<string, unknown>,
@@ -250,6 +251,7 @@ function collectShapeErrors(
   validateCommonSpecFields(spec, errors);
   const stop = validateBody(spec, errors);
   if (stop) return [stop];
+  validateThemeSources(spec, errors);
   validateSpecAnimation(spec, errors, family === 'graph');
   return errors;
 }

@@ -1,4 +1,4 @@
-import { resolveCompileTheme } from '../compile/chart';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { checkGraph } from '../compiler/authored';
 import { localeWarnings } from '../compiler/validation/locale';
 /**
@@ -27,7 +27,7 @@ import type {
   TooltipContent,
   TooltipField,
 } from '@opendata-ai/openchart-core';
-import { adaptTheme, computeChrome, defaultNumberFormatter } from '@opendata-ai/openchart-core';
+import { computeChrome, defaultNumberFormatter } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings } from '../compile/spec-sugar';
 import { compileKind } from '../compiler/kind';
 import { normalizeGraphSpec } from '../compiler/normalize';
@@ -365,14 +365,7 @@ export function compileGraph(spec: unknown, options: CompileOptions): GraphCompi
   const watermark = rawWatermark !== undefined ? graphSpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  let theme: ResolvedTheme = resolveCompileTheme(
-    graphSpec.theme,
-    { ...options, darkMode: false },
-    graphSpec.locale,
-  );
-  if (options.darkMode) {
-    theme = adaptTheme(theme);
-  }
+  const theme: ResolvedTheme = resolveCompileTheme(graphSpec.theme, options, graphSpec.locale);
 
   // 3. Resolve node visuals. A `seedNode` contributes a synthetic override so
   // the seed gets its ring + always-on label without a hand-written
