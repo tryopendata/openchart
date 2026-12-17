@@ -135,7 +135,7 @@ Demo: `bun run test:scripts`, library and site gates.
 | r | M | packages/vanilla/src/transition/, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/n retarget proof | | opus | merged | t3/fix-canvas-transition-opacity | interrupted entering points resume the drawn opacity through the public mount |
 | s | M | packages/engine/src/layout/scales.ts, packages/engine/src/layout/__tests__/bar-stack-domain.test.ts | 3/p bounds probe | | opus | merged | t3/fix-stack-domain | implicit stack domains contain the drawn bars and columns |
 | t | M | site/vitest.build.config.ts | site acceptance split | | opus | running | deliver/openchart-test-quality-3t | bound peak aggregate memory of split happy-dom suites |
-| u | M | packages/vanilla/src/transition/, packages/vanilla/src/scatter-canvas/types.ts, packages/vanilla/src/scatter-canvas/renderer.ts, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/r exits | | opus | running | t3/transition-exit-snapshots | interrupted point exits fade from their last drawn state |
+| u | M | packages/vanilla/src/transition/, packages/vanilla/src/scatter-canvas/types.ts, packages/vanilla/src/scatter-canvas/renderer.ts, packages/vanilla/src/__tests__/canvas-transition.test.ts | 3/r exits | | opus | merged | t3/transition-exit-snapshots | interrupted point exits fade from their last drawn state |
 | v | M | site/e2e/landing-play.spec.ts | payroll player | | opus | running | deliver/openchart-test-quality-3v | assert the complete subtitle and payroll series in desktop and phone flows |
 
 #### Lane 3/a brief
@@ -445,5 +445,7 @@ Compared 294 publication renders from clean v10 at 404f64ba with 09c37f6f on pro
 Merged 53caf920 and 078e6bcf into v10. The integrated run passed 17,697 package cases, three expected failures, six skips and all nine static cases. The full API inventory then caught a new field reachable through ChartInstance.beginManualUpdate, which the separate transition checks missed. Keep fade progress private to each snapshot with a WeakMap. The combined stack and motion fixes also put React 253 bytes over budget. Share identical stack-domain calculations across both axes. The 1,008 combinations of orientation, band type, stack mode, width, font, signed values and axis configuration yielded identical serialized layouts on both builds. All 22 API checks, 64 targeted cases, lint, typecheck and every entry limit passed. No inventory or budget changes.
 
 The v10 baseline refresh at a86c5bf0 matched the four observed macOS differences byte for byte. A fresh run passed all 160 visual cases. The Chromium invariant and accessibility projects passed 483 cases with 17 platform exclusions. The site inventory matched exactly across the four shards. Of 1,312 cases, 1,257 passed, 50 were excluded and five failed on the wrapped subtitle in 3/v.
+
+3/u Rechecked 8e9dd9eb against 53caf920 and adapted SVG and canvas exits to the private fade store. The four new cases failed before the fix. Ten mutations, including paint order and timing, were caught. All 227 affected cases, all 22 API checks, entry budgets, lint and type checks passed. Updated two existing typed fixtures for the additional internal alpha array. Other ghost styling and exits interrupted by a third transition remain outside these cases. See 3u-proof.md.
 
 ## Follow-ups

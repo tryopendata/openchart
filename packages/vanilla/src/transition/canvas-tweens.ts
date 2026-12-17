@@ -134,16 +134,29 @@ export function buildCanvasPointsTween(
   const exitCy = new Float32Array(exits.length);
   const exitR = new Float32Array(exits.length);
   const exitFill: string[] = new Array(exits.length);
+  let exitFromAlpha: Float32Array | null = null;
   for (let x = 0; x < exits.length; x++) {
     const m = exits[x];
-    exitCx[x] = m.cx;
-    exitCy[x] = m.cy;
-    exitR[x] = m.r;
+    // A point removed while an interrupted transition was moving or fading it
+    // leaves from where, how big and how opaque it was last drawn. Every exit
+    // came out of `prevByKey`, so it has a key.
+    const snap = fromSnapshot?.get(m.key as string);
+    const drawn = snap?.type === 'point' ? snap : undefined;
+    exitCx[x] = drawn ? drawn.cx : m.cx;
+    exitCy[x] = drawn ? drawn.cy : m.cy;
+    exitR[x] = drawn?.r ?? m.r;
     exitFill[x] = flattenFill(m.fill);
+    const fade = drawn && pointFade.get(drawn);
+    if (fade !== undefined) {
+      exitFromAlpha ??= new Float32Array(exits.length).fill(1);
+      exitFromAlpha[x] = fade;
+    }
   }
   // alpha: 1 matches the synchronous t=0 applyTweenState pass.
   const exitState =
-    exits.length > 0 ? { x: exitCx, y: exitCy, r: exitR, fill: exitFill, alpha: 1 } : null;
+    exits.length > 0
+      ? { x: exitCx, y: exitCy, r: exitR, fill: exitFill, alpha: 1, fromAlpha: exitFromAlpha }
+      : null;
 
   tweens.push({
     tweenType: 'canvasPoints',

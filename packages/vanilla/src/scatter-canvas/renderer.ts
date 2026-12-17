@@ -175,8 +175,11 @@ export class ScatterCanvasRenderer {
     const exiting = state.exiting;
     if (!exiting) return;
     const clip = state.clipRect;
+    // A ghost removed mid fade-in fades from the alpha it was drawn at.
+    const fromAlpha = exiting.fromAlpha;
 
     ctx.globalAlpha = exiting.alpha;
+    let lastAlpha = exiting.alpha;
     let lastFill = '';
     for (let i = 0; i < exiting.r.length; i++) {
       const r = exiting.r[i];
@@ -184,6 +187,14 @@ export class ScatterCanvasRenderer {
       const x = exiting.x[i];
       const y = exiting.y[i];
       if (!inRect(x, y, r, clip)) continue;
+      if (fromAlpha) {
+        const alpha = exiting.alpha * fromAlpha[i];
+        if (alpha <= 0) continue;
+        if (alpha !== lastAlpha) {
+          ctx.globalAlpha = alpha;
+          lastAlpha = alpha;
+        }
+      }
 
       const fill = exiting.fill[i];
       if (fill !== lastFill) {

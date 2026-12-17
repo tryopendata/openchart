@@ -284,6 +284,7 @@ describe('ScatterCanvasRenderer paint order', () => {
           r: new Float32Array([4]),
           fill: ['#ff00ff'],
           alpha: 0.5,
+          fromAlpha: null,
         },
       }),
     );

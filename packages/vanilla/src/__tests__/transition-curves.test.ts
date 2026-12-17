@@ -123,6 +123,7 @@ describe('marks entering during an update', () => {
       toCy: empty,
       toR: empty,
       soaKeys: [],
+      fromAlpha: null,
       enterSoaIndex: Uint32Array.of(0),
       exitState: null,
     } as unknown as CanvasPointsTween;

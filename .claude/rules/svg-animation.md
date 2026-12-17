@@ -62,7 +62,7 @@ Data-update transitions live in `packages/vanilla/src/transition/` (barrel: `tra
 
 **Synchronous from-state rule.** All tween from-states are applied synchronously before the first `requestAnimationFrame`. This prevents a flash of final-state on the first frame. The SVG is already rendered from `nextLayout`, so without this step elements would appear at their final positions for one frame before snapping to the from-state.
 
-**Ghost pattern.** Exiting marks get ghost elements: clones rendered from `prevLayout` mark data, appended to the marks container. Ghosts:
+**Ghost pattern.** Exiting marks normally use data from `prevLayout`. For points removed during an update, start from the last drawn position, radius and fade progress in SVG and canvas. Append SVG ghosts to the marks container. Ghosts:
 - Have `.oc-ghost` class, `aria-hidden="true"`, `pointer-events: none`
 - Do NOT have `data-key` (prevents key-matching with real elements)
 - For gradient fills: gradient defs are built into the new SVG's `<defs>` so ghost `url(#id)` references resolve correctly
