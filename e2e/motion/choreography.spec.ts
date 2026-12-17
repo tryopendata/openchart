@@ -104,12 +104,12 @@ test.describe('bars', () => {
     for (const r of samples) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);
     expect(byKey.size).toBe(5);
     for (const [key, rows] of byKey) {
-      for (const r of rows) {
-        // Hidden while the bar is still visibly growing.
-        if (r.inset > 3) expect(r.opacity, `${key} at ${r.t}ms, bar inset ${r.inset}%`).toBe(0);
-        // Labels never move.
-        expect(Math.abs(r.y - rows[0].y), `${key} moved at ${r.t}ms`).toBeLessThanOrEqual(0.5);
-      }
+      // Hidden while the bar is still visibly growing, which every bar does.
+      const growing = rows.filter((r) => r.inset > 3);
+      expect(growing.length, `${key} samples a growing bar`).toBeGreaterThan(0);
+      for (const r of growing) expect(r.opacity, `${key} at ${r.t}ms, bar inset ${r.inset}%`).toBe(0);
+      // Labels never move.
+      for (const r of rows) expect(Math.abs(r.y - rows[0].y), `${key} moved at ${r.t}ms`).toBeLessThanOrEqual(0.5);
       expect(rows.at(-1)!.opacity, `${key} settles visible`).toBe(1);
     }
   });

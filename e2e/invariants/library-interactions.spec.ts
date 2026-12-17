@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ChartInstance } from '../../packages/vanilla/src/mount';
 import { settleEntrances } from '../settle';
@@ -7,48 +8,114 @@ type ReviewWindow = Window & { releaseChart: ChartInstance };
 const rendererModule = `/@fs${path.resolve(__dirname, '../../packages/vanilla/src/mount.ts')}`;
 
 const fixture = '/?story=testing--library-contracts--lifecycle&mode=preview';
+
+/**
+ * Each renderer's keyboard walk: ArrowRight `arrows` times from the first mark
+ * lands on `selected`, whose Enter emits `evidence` and shows `tooltip`.
+ * `next` is the mark one ArrowRight from the first, which a resize must keep.
+ */
 const renderers = [
-  ['Bar list', '.oc-barlist-row'], ['Map', '.oc-map-feature'], ['Tile map', '.oc-tilemap-tile'], ['Sankey', '.oc-sankey-node'],
+  {
+    name: 'Bar list',
+    selector: '.oc-barlist-row',
+    arrows: 1,
+    next: 'Texas',
+    selected: 'Texas',
+    tooltip: 'Texasgdp2.60',
+    evidence: { label: 'Texas', value: 2.6, data: { state: 'Texas', label: 'TX', gdp: 2.6, pop: 30.5 } },
+  },
+  {
+    // Alaska, one step in, has no data; Florida is the first region with a row.
+    name: 'Map',
+    selector: '.oc-map-feature',
+    arrows: 4,
+    next: 'feature:02',
+    selected: 'feature:12',
+    tooltip: 'RegionFloridagdp1.60',
+    evidence: {
+      kind: 'feature',
+      id: '12',
+      name: 'Florida',
+      data: { state: 'Florida', label: 'FL', gdp: 1.6, pop: 22.6 },
+    },
+  },
+  {
+    name: 'Tile map',
+    selector: '.oc-tilemap-tile',
+    arrows: 1,
+    next: 'VT',
+    selected: 'VT',
+    tooltip: 'VermontValue2.60',
+    evidence: {
+      stateCode: 'VT',
+      stateName: 'Vermont',
+      value: 2.6,
+      data: { state: 'VT', value: 2.6, stateName: 'Vermont' },
+    },
+  },
+  {
+    name: 'Sankey',
+    selector: '.oc-sankey-node',
+    arrows: 1,
+    next: 'node:Natural Gas',
+    selected: 'node:Natural Gas',
+    tooltip: 'Natural GasTotal flow64.0',
+    evidence: { id: 'Natural Gas', label: 'Natural Gas' },
+  },
 ] as const;
 
-for (const [name, selector] of renderers) {
-  test(`${name}: keyboard evidence, native Tab exit, resize, rejected edit and settled export`, async ({ page }) => {
+/** Opens the lifecycle fixture on `renderer` with its entrance played out. */
+async function openRenderer(page: Page, renderer: string): Promise<Locator> {
+  await page.goto(fixture);
+  await page.getByRole('combobox', { name: 'Renderer', exact: true }).selectOption(renderer);
+  const host = page.getByTestId('library-host');
+  await expect(host.locator('svg, table').first()).toBeVisible();
+  await settleEntrances(page);
+  return host;
+}
+
+/** The row-click payload the fixture last printed, parsed. */
+async function emitted(page: Page): Promise<unknown> {
+  return JSON.parse((await page.getByTestId('selected-evidence').textContent()) ?? '');
+}
+
+for (const renderer of renderers) {
+  const { name, selector } = renderer;
+  test(`${name}: keyboard evidence, native Tab exit, resize, rejected edit and settled export`, async ({ page, browserName }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(fixture);
-    await page.getByRole('combobox', { name: 'Renderer', exact: true }).selectOption(name);
-    const host = page.getByTestId('library-host');
+    const host = await openRenderer(page, name);
     const first = host.locator(selector).first();
     await expect(first).toBeVisible();
-    await settleEntrances(page);
     await expect(host.locator('svg').first()).not.toHaveClass(/oc-animate/);
     await first.focus();
-    await page.keyboard.press('ArrowRight');
+    for (let step = 0; step < renderer.arrows; step++) await page.keyboard.press('ArrowRight');
     const focused = host.locator('[data-navigation-key]:focus');
-    await expect(focused).toHaveCount(1);
-    const key = await focused.getAttribute('data-navigation-key');
+    await expect(focused).toHaveAttribute('data-navigation-key', renderer.selected);
+    await expect(page.getByTestId('selected-evidence')).toHaveText('No selection');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('selected-evidence')).not.toHaveText('No selection');
-    if (name !== 'Map' || await focused.getAttribute('data-nodata') !== 'true') {
-      await expect(host.locator('.oc-tooltip')).toBeVisible();
-    }
+    expect(await emitted(page)).toEqual(renderer.evidence);
+    await expect(host.locator('.oc-tooltip')).toBeVisible();
+    await expect(host.locator('.oc-tooltip')).toHaveText(renderer.tooltip);
     await page.keyboard.press('Escape');
     await expect(host.locator('.oc-tooltip')).toBeHidden();
     await page.keyboard.press('Tab');
-    if (name === 'Map') {
-      // Zoom controls are legitimate extra stops, but map marks must not trap Tab.
-      await expect(focused).toHaveCount(0);
+    // Marks must not trap Tab: it moves to the next native stop, the
+    // attribution link. WebKit leaves links and buttons out of the Tab order,
+    // so there nothing follows the chart and focus returns to the document.
+    if (browserName === 'webkit') {
+      await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
     } else {
-      await expect(focused).toHaveCount(0);
-      // Attribution links remain ordinary page navigation stops.
-      if (await host.locator('a:focus').count()) await page.keyboard.press('Tab');
-      await expect(host.locator('[data-navigation-key]:focus')).toHaveCount(0);
+      await expect(host.getByRole('link', { name: 'OpenChart' })).toBeFocused();
     }
+    await expect(focused).toHaveCount(0);
     await first.focus();
     await page.keyboard.press('ArrowRight');
+    await expect(focused).toHaveAttribute('data-navigation-key', renderer.next);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(() => host.locator('[data-navigation-key]:focus').getAttribute('data-navigation-key')).toBe(key);
     await expect.poll(async () => Number((await host.locator('svg').first().getAttribute('viewBox'))!.split(' ')[2])).toBeLessThan(391);
+    await expect(focused).toHaveAttribute('data-navigation-key', renderer.next);
     await page.getByRole('button', { name: 'Reject invalid update', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Invalid data rejected; previous view preserved');
     await expect(first).toBeVisible();
@@ -68,35 +135,108 @@ for (const [name, selector] of renderers) {
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.svg$/);
     expect(await download.failure()).toBeNull();
+    const exported = await readFile((await download.path())!, 'utf8');
+    expect(exported).toContain(`${name}: revision 1`);
+    expect(exported).not.toContain('oc-animate');
     expect(errors).toEqual([]);
   });
 }
 
-test('table: Escape wins over pending search, sort retains focus and priority cells stay navigable', async ({ page }) => {
-  await page.goto(fixture);
-  await page.getByRole('combobox', { name: 'Renderer', exact: true }).selectOption('Table');
-  const host = page.getByTestId('library-host');
-  const search = host.locator('input');
+test('Map: a pointer click on a region reports that region and its row', async ({ page }) => {
+  const host = await openRenderer(page, 'Map');
+  const texas = host.locator('path.oc-map-feature[data-feature-id="48"]');
+  const california = host.locator('path.oc-map-feature[data-feature-id="06"]');
+  await texas.click();
+  expect(await emitted(page)).toEqual({
+    kind: 'feature',
+    id: '48',
+    name: 'Texas',
+    data: { state: 'Texas', label: 'TX', gdp: 2.6, pop: 30.5 },
+  });
+  await expect(host.locator('.oc-tooltip')).toHaveText('RegionTexasgdp2.60');
+  await california.click();
+  expect(await emitted(page)).toEqual({
+    kind: 'feature',
+    id: '06',
+    name: 'California',
+    data: { state: 'California', label: 'CA', gdp: 3.9, pop: 39 },
+  });
+  await expect(host.locator('.oc-tooltip')).toHaveText('RegionCaliforniagdp3.90');
+});
+
+const statesByGdp = [
+  'California', 'Texas', 'New York', 'Florida', 'Illinois',
+  'Pennsylvania', 'Ohio', 'Georgia', 'New Jersey', 'Washington',
+];
+
+/**
+ * Opens the fixture's table on a held clock. The clock runs until the table
+ * has played its entrance, then holds, so the search debounce fires only when
+ * the test runs the clock.
+ */
+async function openHeldTable(page: Page) {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  const host = await openRenderer(page, 'Table');
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
+  const table = {
+    host,
+    search: host.getByRole('searchbox', { name: 'Search table' }),
+    states: host.locator('tbody td[data-column="state"]'),
+    status: host.getByRole('status'),
+    body: host.locator('tbody'),
+    evidence: page.getByTestId('selected-evidence'),
+  };
+  await expect(table.states).toHaveText(statesByGdp);
+  return table;
+}
+
+test('table: a typed query filters the rows once its debounce runs, then Enter reports the row', async ({ page }) => {
+  const { host, search, states, status, body, evidence } = await openHeldTable(page);
   await search.fill('California');
+  await expect(search).toHaveValue('California');
+  await expect(states).toHaveText(statesByGdp);
+  await page.clock.runFor(1000);
+  await expect(states).toHaveText(['California']);
+  await expect(status).toHaveText('1 result found');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('California');
+  await expect(evidence).toHaveText('No selection');
+  await body.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(host.locator('.oc-table-cell-focus')).toHaveText('California');
+  await page.keyboard.press('Enter');
+  expect(await emitted(page)).toEqual({ state: 'California', label: 'CA', gdp: 3.9, pop: 39 });
+});
+
+test('table: Escape cancels a pending query, keeping every row, focus and no row action', async ({ page }) => {
+  const { search, states, status, body, evidence } = await openHeldTable(page);
+  await search.fill('California');
+  await expect(states).toHaveText(statesByGdp);
   await search.press('Escape');
   await expect(search).toHaveValue('');
-  await expect(host.locator('tbody')).toBeFocused();
-  // Prove the stale query never returns. The pending search is a 200ms
-  // setTimeout in table-mount.ts (handleSearchInput), scheduled before Escape.
-  // A page-side timer of the same delay scheduled now runs after it (equal
-  // delays run in scheduling order), so if the stale search were going to
-  // fire it has already re-rendered by the time this resolves.
-  await expect(host.locator('tbody tr')).toHaveCount(10);
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
-  await expect(host.locator('tbody tr')).toHaveCount(10);
+  await expect(body).toBeFocused();
+  await expect(status).toHaveText('Search cleared');
+  // Run the held clock well past the debounce the typing scheduled: a stale
+  // search would filter the rows and announce its count here.
+  await page.clock.runFor(1000);
+  await expect(states).toHaveText(statesByGdp);
+  await expect(status).toHaveText('Search cleared');
+  await expect(search).toHaveValue('');
+  await expect(body).toBeFocused();
+  await expect(evidence).toHaveText('No selection');
+});
+
+test('table: sort retains header focus and priority cells stay navigable', async ({ page }) => {
+  const host = await openRenderer(page, 'Table');
   const header = host.locator('th[data-column="state"]');
   await header.focus();
   await page.keyboard.press('Enter');
   await expect(header).toBeFocused();
+  await expect(host.locator('tbody td[data-column="state"]')).toHaveText([...statesByGdp].sort());
   await page.keyboard.press('ArrowDown');
   await expect(host.locator('.oc-table-cell-focus')).toHaveText('California');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('selected-evidence')).toContainText('California');
+  expect(await emitted(page)).toEqual({ state: 'California', label: 'CA', gdp: 3.9, pop: 39 });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(host.locator('.oc-table--priority')).toBeVisible();
   await expect(host.locator('tbody')).toBeFocused();
