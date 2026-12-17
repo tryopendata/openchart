@@ -779,6 +779,25 @@ export function warnAboutAnnotationIds(annotations: unknown, warnings: string[])
 }
 
 /**
+ * Normalize a validated chart or layer spec. A layer normalizes its first
+ * flattened leaf, so the single-chart pipeline has a chart to read; the
+ * actual layer compilation happens in compileLayer.
+ *
+ * @throws {Error} When the layer flattens to no leaf charts.
+ */
+export function normalizeChartFamilySpec(
+  spec: ChartSpec | LayerSpec,
+  warnings: string[],
+): NormalizedChartSpec {
+  if (!isLayerSpec(spec)) return normalizeChartSpec(spec, warnings);
+  const leaves = flattenLayers(spec);
+  if (leaves.length === 0) {
+    throw new Error('LayerSpec has no leaf chart specs after flattening');
+  }
+  return normalizeChartSpec(leaves[0], warnings);
+}
+
+/**
  * Normalize a validated VizSpec, filling in all defaults.
  *
  * @param spec - A validated VizSpec (must pass validateSpec first).
@@ -791,18 +810,8 @@ export function normalizeSpec(spec: VizSpec, warnings: string[] = []): Normalize
   if (isRaceSpec(spec)) {
     return normalizeRaceSpec(spec, warnings);
   }
-  if (isLayerSpec(spec)) {
-    // For LayerSpec, we flatten and normalize the first leaf to get a valid NormalizedChartSpec.
-    // The actual layer compilation happens in compileLayer, not here.
-    // This path exists so the generic compile() pipeline doesn't reject layer specs.
-    const leaves = flattenLayers(spec);
-    if (leaves.length === 0) {
-      throw new Error('LayerSpec has no leaf chart specs after flattening');
-    }
-    return normalizeChartSpec(leaves[0], warnings);
-  }
-  if (isChartSpec(spec)) {
-    return normalizeChartSpec(spec, warnings);
+  if (isLayerSpec(spec) || isChartSpec(spec)) {
+    return normalizeChartFamilySpec(spec, warnings);
   }
   if (isTableSpec(spec)) {
     return normalizeTableSpec(spec, warnings);
