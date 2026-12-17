@@ -8,13 +8,13 @@ import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { normalizeChartFamilySpec, warnAboutAnnotationIds } from './normalize';
 import { specFamily, wrongChartFamilyError } from './spec-family';
 import type { NormalizedChartSpec } from './types';
+import { validateChartFamilySpec } from './validation/chart-family';
 import {
   collectAuthoredSpecErrors,
   invalidSpecError,
   isSpecObject,
   nonObjectSpecError,
-} from './validate';
-import { validateChartFamilySpec } from './validation/chart-family';
+} from './validation/collect';
 
 /**
  * Reject a spec object that names another typed family. Call it before sugar

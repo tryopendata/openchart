@@ -5,7 +5,7 @@ import {
   sequenceSchedule,
 } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../compiler/types';
-import { isSpecObject } from '../compiler/validate';
+import { isSpecObject } from '../compiler/validation/collect';
 import { validateColorValues } from '../compiler/validation/color-values';
 import { success } from './diagnostics';
 import {

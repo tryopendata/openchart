@@ -1,5 +1,5 @@
 /** Check v1 values and field predicates at their authored paths before evaluation. */
-import { isSpecObject } from '../compiler/validate';
+import { isSpecObject } from '../compiler/validation/collect';
 import { failure } from './diagnostics';
 
 /** A guard reports the first invalid field, or nothing for valid input. */

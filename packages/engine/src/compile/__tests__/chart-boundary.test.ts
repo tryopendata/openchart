@@ -7,7 +7,7 @@
 import { MARK_TYPES } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compile } from '../../compiler/index';
-import { invalidSpecError } from '../../compiler/validate';
+import { invalidSpecError } from '../../compiler/validation/collect';
 import { compileChart, validateSpec } from '../../index';
 import { prepareChartSpec } from '../prepare';
 

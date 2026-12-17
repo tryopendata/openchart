@@ -1,6 +1,6 @@
 import { assertMarkOptions } from '../compiler/mark-options';
 import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/removed-spec-fields';
-import { invalidSpecError } from '../compiler/validate';
+import { invalidSpecError } from '../compiler/validation/collect';
 import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
 /**

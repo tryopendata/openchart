@@ -9,7 +9,12 @@
 
 import { warnAboutAnnotationIds } from './normalize';
 import type { ValidationError } from './types';
-import { collectSpecErrors, invalidSpecError, isSpecObject, nonObjectSpecError } from './validate';
+import {
+  collectSpecErrors,
+  invalidSpecError,
+  isSpecObject,
+  nonObjectSpecError,
+} from './validation/collect';
 
 export interface SpecKind<Authored, Normalized> {
   /** The spec's `type` discriminator, e.g. 'sankey'. */

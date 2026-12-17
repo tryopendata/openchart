@@ -46,6 +46,7 @@ Exercise pack and install of six built artifacts with actual release dependency 
 
 ### Phase 2: Separate renderer helpers from public entry points
 Scaffold: 6224cd6b14ca3010e433e34a0e993399e51b60f5
+Tag: openchart-v10-phase-2
 
 Depends on: phase 1
 Demo: node --test scripts/__tests__/subpaths.test.mjs
@@ -82,14 +83,15 @@ Demo: node --test scripts/__tests__/authored-schema.test.mjs and bun run test --
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | scripts/generate-schema.mjs, scripts/schema/, packages/core/schema/, packages/core/src/types/schema-roots.ts, scripts/__tests__/authored-schema-regressions.test.mjs | public-contracts.md, compile/spec-sugar.ts | scripts/__tests__/authored-schema.test.mjs | opus | pending | | Published grammar covers accepted authored forms |
-| b | M | scripts/generate-authored-rules.mjs, scripts/authored-rules/, packages/engine/src/compiler/authored/, scripts/__tests__/rule-generation.test.mjs | public-contracts.md, generate-schema.mjs | | opus | pending | | Compact structural checkers for each kind agree with Ajv |
+| b | M | scripts/generate-authored-rules.mjs, scripts/authored-rules/, packages/engine/src/compiler/authored/, scripts/__tests__/rule-generation.test.mjs | public-contracts.md, generate-schema.mjs | packages/engine/src/compiler/__tests__/authored-rules-parity.test.ts | opus | pending | | Compact structural checkers for each kind agree with Ajv |
 | c | M | packages/core/src/styles/, packages/core/src/internal.ts, packages/vanilla/src/theme-style-block.ts, scripts/generate-css-tokens.mjs, scripts/__tests__/token-payload.test.mjs | architecture-debt.md | | opus | pending | | Runtime does not import catalog prose |
+| d | M | packages/core/src/motion/, scripts/generate-motion-css.mjs, scripts/__tests__/motion-payload.test.mjs | architecture-debt.md | | opus | pending | | Derive timing metadata without bundling unused keyframes |
 
 Keep enforcement and migration in phase 4. The generator consumes the existing committed public schema files in isolation. Run it again after integrating grammar corrections. Do not ship a temporary schema interpreter or require Ajv at runtime. No phase 3 lane edits budgets, approvals, the main entry points, root scripts in package.json or frozen inputs. The landing branch owns integration of generation checks, public signature review and a differential sweep across actual inputs.
 
 #### Lane a brief
 
-Extend the generated public schema to cover valid authored inputs already handled by chart and layer compilation. Preserve existing canonical and all mark-specific restrictions. A chart accepts data arrays and a closed single-key values wrapper, and layers can supply data and channels to child charts recursively. An individual leaf may omit data, encoding or channels provided by ancestors. Document the contextual checks left to the semantic pass. Standalone charts retain required fields. Test valid partial and nested layers, closed wrappers, nested misspellings, mark-specific enums and shorthand. Inspect spec-sugar and current sugar tests for additional accepted forms. Never treat a crashing string channel as shorthand. Keep open dictionaries and arbitrary data values open. Retain compatibility fields including $schema, VL titles, legend and axis forms. Keep graph stagger for now. No hand edits to generated files. Verify both spellings of schema references and malformed inputs against Ajv and the frozen corpus. Prove missing wrapper support and dropped mark narrowing fail, then restore both. Run bun run generate:schema, node scripts/generate-schema.mjs --check and node --test scripts/__tests__/authored-schema*.test.mjs.
+Extend the generated public schema to cover valid authored inputs already handled by chart and layer compilation. Preserve existing canonical and all mark-specific restrictions. A chart accepts data arrays and a closed single-key values wrapper, and layers can supply data and channels to child charts recursively. An individual leaf may omit data, encoding or channels provided by ancestors. Document the contextual checks left to the semantic pass. Standalone charts retain required fields. Test valid partial and nested layers, closed wrappers, nested misspellings, mark-specific enums and shorthand. Inspect spec-sugar and current sugar tests for additional accepted forms. Never treat a crashing string channel as shorthand. Keep open dictionaries and arbitrary data values open. Retain compatibility fields including $schema, VL titles, legend and axis forms. Keep graph stagger for now. No hand edits to generated files. Verify both spellings of schema references and malformed inputs against Ajv and the frozen corpus. Prove missing wrapper support and dropped mark narrowing fail, then restore both. Run node scripts/generate-schema.mjs, node scripts/generate-schema.mjs --check and node --test scripts/__tests__/authored-schema*.test.mjs.
 
 #### Lane b brief
 
@@ -98,6 +100,10 @@ Generate compact per-kind runtime rules from packages/core/schema/vizspec.schema
 #### Lane c brief
 
 Implement the compact runtime token projection in architecture-debt.md. Public CSS_TOKENS and cssTokenDefault retain their signatures and values. Derive the documentation-free runtime data from the same source using the existing generation command and --check. The generator must bootstrap cleanly, including after deleting the generated file. Replace the two CSS_TOKENS iterations in theme-style-block with named internal runtime data from core/internal. Ensure both modes of every token agree, including missing values and the public catalog. Inspect real esbuild consumer imports of createChart, createTable, createTileMap, renderStaticSVG and the public catalog for documentation strings. Prove a changed dark token and a leaked catalog fail, restore both. Record minified and gzip deltas. Run bun run generate:tokens, bun scripts/generate-css-tokens.mjs --check, bun run test -- token-theme-parity theme-style-block and node --test scripts/__tests__/token-payload.test.mjs. No budget changes or CSS output drift.
+
+#### Lane d brief
+
+In a controlled build the ordinary chart, table, tile map and static SVG bundles each carried 6.5 kB of keyframes, descriptions and interpolation helpers solely to calculate two numbers per entrance role at module load. The tile map entry had less than 1 kB remaining. Generate a compact, typed table of geometryFraction and opacityFraction by keyframe from the existing stops using the same settleOffset algorithm. Wire generation and --check into scripts/generate-motion-css.mjs. Keep the full keyframes and public role catalogue available to callers, CSS and GIF. Let ordinary mounts, cleanup timers and static imports tree-shake the full frames. Preserve all public signatures, role order, animation sampling, opacity and timing, and every byte of generated CSS. Avoid an import cycle and verify clean bootstrap from absent generated timing data. Test the actual built bundles for retention on explicit imports and absence on the normal path. Numeric checks must cover every row, including the distinct line opacity and geometry offsets. Prove a changed fraction, stale generated output and reintroduced bundle leak fail and restore all faults. Run bun run generate:motion, bun scripts/generate-motion-css.mjs --check, bun run test -- choreography entrance animation and node --test scripts/__tests__/motion-payload.test.mjs. Report minified and gzip deltas. No budget changes.
 
 ### Phase 4: Enforce the authored grammar and migrate v9 documents
 
@@ -207,6 +213,6 @@ Phase 2 gate. The monorepo passed 14,872 unit tests, three expected failures and
 
 Phase 2 review. Reproduced false clean reports for Vue and Svelte template references and Vue cross-script uses. Flag component namespaces for inspection at their declaration. The three adapter chart bundles now guard against every specialized validator. A deliberate forbidden chart rule tripped each guard. Boundary checks reject renderer-only imports outside the owning sibling source paths. The audit also passed 825 downstream package files. The catalog is hand-authored and independently cross-checked against the approvals.
 
-## Follow-ups
+Phase 2 recheck confirmed all three fixes. All 102 script tests and 1,035 site post-build checks passed. All 921 browser cases passed with the same 23 skips as v9. No baselines changed. All 84 live image hashes and 294 headless results matched. The phase 3 scaffold extracts shared validation collectors from the generic dispatcher as requested in review. The ten structural parity cases failed against the placeholder. The five new wrapper and inherited-layer cases failed against the published schema.
 
-- Extract shared validation collectors before integrating the generated checks in phase 3. The existing chart entry passes the tree-shaking checks. Make that separation explicit at module level to keep future rule registration independent.
+## Follow-ups

@@ -7,7 +7,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { compilePreparedChart } from '../compile/chart';
 import { prepareChartSpec } from '../compile/prepare';
-import { collectSpecMarkOptionErrors, isSpecObject } from '../compiler/validate';
+import { collectSpecMarkOptionErrors, isSpecObject } from '../compiler/validation/collect';
 import { failure, success } from './diagnostics';
 import type { SequenceContext, SequenceTarget } from './types';
 

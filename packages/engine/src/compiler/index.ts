@@ -8,7 +8,8 @@
 
 import { normalizeSpec } from './normalize';
 import type { CompileResult } from './types';
-import { invalidSpecError, validateSpec } from './validate';
+import { validateSpec } from './validate';
+import { invalidSpecError } from './validation/collect';
 
 /**
  * Compile a raw spec through the validate -> normalize pipeline.
