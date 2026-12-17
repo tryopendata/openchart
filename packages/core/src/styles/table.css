@@ -149,17 +149,17 @@
 
     &::before {
       border-bottom: 4.5px solid var(--_oc-text-secondary);
-      opacity: 0.35;
+      opacity: 0.65;
     }
 
     &::after {
       border-top: 4.5px solid var(--_oc-text-secondary);
-      opacity: 0.35;
+      opacity: 0.65;
     }
 
     &:hover::before,
     &:hover::after {
-      opacity: 0.75;
+      opacity: 1;
     }
   }
 
@@ -224,6 +224,7 @@
 
     & input {
       padding: 8px 12px;
+      border-color: var(--_oc-table-control-border, var(--_oc-text-muted));
     }
   }
 
@@ -241,7 +242,7 @@
 
     & button {
       padding: 6px 14px;
-      border: 1px solid var(--_oc-border);
+      border: 1px solid var(--_oc-table-control-border, var(--_oc-text-muted));
       border-radius: var(--_oc-radius-md);
       background: transparent;
       color: var(--_oc-text);
@@ -259,7 +260,7 @@
 
       &:hover:not(:disabled) {
         background: var(--_oc-hover-bg);
-        border-color: var(--_oc-axis);
+        border-color: var(--_oc-text-secondary);
       }
 
       &:focus-visible {

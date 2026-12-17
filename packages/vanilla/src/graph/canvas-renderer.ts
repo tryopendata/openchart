@@ -352,7 +352,8 @@ export class GraphCanvasRenderer {
     const visibleEdges = edges.filter((e) => edgeInView(e, rect));
 
     const isDark = theme.isDark;
-    const edgeAlphaDefault = isDark ? EDGE_ALPHA_DEFAULT_DARK : EDGE_ALPHA_DEFAULT_LIGHT;
+    const edgeAlphaDefault =
+      state.restingEdgeAlpha ?? (isDark ? EDGE_ALPHA_DEFAULT_DARK : EDGE_ALPHA_DEFAULT_LIGHT);
     const showGlow = isDark && !isGesturing && visibleNodes.length < GLOW_NODE_THRESHOLD;
     // Minimum radius in graph coordinates so nodes stay visible when zoomed out
     const minRadius = MIN_SCREEN_RADIUS / transform.k;
@@ -1001,16 +1002,13 @@ export class GraphCanvasRenderer {
       ctx.globalAlpha = (dimmed ? SEARCH_NON_MATCH_ALPHA : 1) * la * enterAlphaFor(node.id);
       const labelY = node.y + node.radius + 3;
 
-      // Halo is reserved for the labels that must win over whatever they cross:
-      // painting one behind every label thickens the whole type layer into a
-      // gray mat on a dense graph.
-      if (isForced) {
-        ctx.strokeStyle = haloColor;
-        ctx.lineWidth = 3;
-        ctx.lineJoin = 'round';
-        ctx.miterLimit = 2;
-        ctx.strokeText(node.label as string, node.x, labelY);
-      }
+      // Keep ordinary names legible across edges. Forced names retain the
+      // wider halo and stronger ink that distinguish them during inspection.
+      ctx.strokeStyle = isForced ? haloColor : (theme.colors.neutral?.surface ?? haloColor);
+      ctx.lineWidth = isForced ? 3 : 2;
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.strokeText(node.label as string, node.x, labelY);
 
       ctx.fillStyle = isForced ? theme.colors.text : theme.colors.axis;
       ctx.fillText(node.label as string, node.x, labelY);

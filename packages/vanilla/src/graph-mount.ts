@@ -17,6 +17,7 @@ import {
   createCameraFollow,
 } from './graph/camera';
 import { GraphCanvasRenderer } from './graph/canvas-renderer';
+import { restingEdgeAlpha } from './graph/edge-contrast';
 import { ENTRANCE_STAGGER_MAX_NODES, entranceOffsets, entranceOrder } from './graph/entrance';
 import { createGraphFocusModel } from './graph/focus-model';
 import {
@@ -125,6 +126,7 @@ export function createGraph(
   // State
   let positionedNodes: PositionedNode[] = [];
   let positionedEdges: PositionedEdge[] = [];
+  let edgeAlpha: number;
   let adjacencyMap = new Map<string, Set<string>>();
   let nodeDataMap = new Map<string, Record<string, unknown>>();
   let edgeDataMap = new Map<string, Record<string, unknown>>();
@@ -230,6 +232,7 @@ export function createGraph(
   }
 
   function buildDataMaps(): void {
+    edgeAlpha = restingEdgeAlpha(compilation);
     ({
       nodeData: nodeDataMap,
       edgeData: edgeDataMap,
@@ -729,6 +732,7 @@ export function createGraph(
       selectedNodeIds,
       adjacencyMap,
       theme: compilation.theme,
+      restingEdgeAlpha: edgeAlpha,
       searchMatches: searchManager.getMatches(),
       exemptIds: seedIds,
       isGesturing,
