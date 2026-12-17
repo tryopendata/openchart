@@ -1,4 +1,5 @@
 import type { APPROVED_MAP_KEY_PLACEMENT } from './migration-v8-approved-changes';
+import { APPROVED_V10_BAR_ROWS } from './migration-v8-bar-rows';
 
 /**
  * Integrated v10 design changes that a migrated v8 spec cannot opt out of.
@@ -16,7 +17,7 @@ export interface DesignApproval {
   approvals: typeof APPROVED_MAP_KEY_PLACEMENT;
 }
 
-/** 56 fixture widths, 433 exact pairs. */
+/** 56 fixture widths, 424 exact pairs. */
 export const APPROVED_V10_VALUE_LABEL_INK: DesignApproval = {
   change:
     'Bar and column value labels clear 4.5:1 on what they sit on. An outside label keeps its bar color only when that color clears AA on the figure surface, otherwise it takes the nearest accessible shade; an inside label keeps the white or dark pick only when it clears AA on the painted bar, otherwise #111111 or #000000 (engine charts/bar/label-ink.ts). v8 drew outside labels in the raw bar color and inside labels with pickLabelColor whatever the contrast.',
@@ -162,32 +163,23 @@ export const APPROVED_V10_VALUE_LABEL_INK: DesignApproval = {
       changes: {},
       style: {
         'marks.0.label.style.fill': ['#51bccc', '#37808b'],
-        'marks.11.label.connector.stroke': ['#ffffff', '#111111'],
         'marks.11.label.style.fill': ['#ffffff', '#111111'],
         'marks.13.label.style.fill': ['#dda96b', '#937047'],
-        'marks.14.label.connector.stroke': ['#ffffff', '#111111'],
         'marks.14.label.style.fill': ['#ffffff', '#111111'],
         'marks.16.label.style.fill': ['#dda96b', '#937047'],
-        'marks.17.label.connector.stroke': ['#ffffff', '#111111'],
         'marks.17.label.style.fill': ['#ffffff', '#111111'],
         'marks.19.label.style.fill': ['#dda96b', '#937047'],
         'marks.2.label.style.fill': ['#587fc8', '#5276ba'],
-        'marks.20.label.connector.stroke': ['#ffffff', '#111111'],
         'marks.20.label.style.fill': ['#ffffff', '#111111'],
         'marks.23.label.style.fill': ['#587fc8', '#5276ba'],
-        'marks.25.label.connector.stroke': [undefined, '#937047'],
         'marks.25.label.style.fill': ['#dda96b', '#937047'],
         'marks.26.label.style.fill': ['#ffffff', '#111111'],
-        'marks.28.label.connector.stroke': [undefined, '#937047'],
         'marks.28.label.style.fill': ['#dda96b', '#937047'],
         'marks.29.label.style.fill': ['#ffffff', '#111111'],
         'marks.3.label.style.fill': ['#51bccc', '#37808b'],
-        'marks.31.label.connector.stroke': [undefined, '#937047'],
         'marks.31.label.style.fill': ['#dda96b', '#937047'],
         'marks.32.label.style.fill': ['#ffffff', '#111111'],
-        'marks.5.label.connector.stroke': ['#ffffff', '#111111'],
         'marks.5.label.style.fill': ['#ffffff', '#111111'],
-        'marks.8.label.connector.stroke': ['#587fc8', '#5276ba'],
         'marks.8.label.style.fill': ['#587fc8', '#5276ba'],
       },
     },
@@ -7135,4 +7127,5 @@ export const APPROVED_V10_DESIGN: DesignApproval[] = [
   APPROVED_V10_TILE_MAPS,
   APPROVED_V10_BAND_TICKS,
   APPROVED_V10_VALUE_TEXT,
+  APPROVED_V10_BAR_ROWS,
 ];
