@@ -431,14 +431,20 @@ describe('entrance', () => {
 describe('automatic refresh', () => {
   it('follows a publisher scope change and stops after destroy', async () => {
     const { chart, host, scope, published } = mount();
+    // A live chart in the same scope shows when the next delivery has rendered.
+    const { chart: control, host: controlHost } = mount();
+    scope.append(controlHost);
     host.style.setProperty('--oc-title-size', '26px');
     scope.dataset.edition = 'evening';
     await vi.waitFor(() => expect(title(host, chart.layout).laidOut).toBe(26));
     expect(published).toEqual([chart.layout]);
     chart.destroy();
     host.style.setProperty('--oc-title-size', '30px');
+    controlHost.style.setProperty('--oc-title-size', '22px');
+    const controlRenders = renders(controlHost);
     scope.dataset.edition = 'morning';
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(title(controlHost, control.layout).laidOut).toBe(22));
+    expect(renders(controlHost)).toBe(controlRenders + 1);
     expect(host.innerHTML).toBe('');
     expect(published).toHaveLength(1);
   });

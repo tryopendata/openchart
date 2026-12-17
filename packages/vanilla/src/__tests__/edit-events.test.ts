@@ -4,7 +4,7 @@
  * anchor handle drags through the chart scales.
  */
 
-import type { ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer, createMouseEvent } from '../__test-fixtures__/dom';
 import { barSpec } from '../__test-fixtures__/specs';
@@ -18,7 +18,6 @@ import {
   reflineAnnotatedSpec,
   simulateDrag,
   textAnnotatedSpec,
-  valueAt,
 } from './edit-events.test-support';
 
 describe('edit events', () => {
@@ -75,10 +74,24 @@ describe('edit events', () => {
       const annotation = container.querySelector('.oc-annotation-text') as SVGGElement | null;
       if (!annotation) throw new Error('annotation was not rendered');
 
-      // Move less than 3px
-      simulateDrag(annotation, 100, 100, 101, 101);
-
+      // Exactly 3px on both axes is still a click, not a drag.
+      simulateDrag(annotation, 100, 100, 103, 103);
       expect(onEdit).not.toHaveBeenCalled();
+
+      // One pixel past the threshold commits the move.
+      simulateDrag(annotation, 100, 100, 104, 100);
+      const guard = { type: 'text', text: 'Peak' };
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [
+              { op: 'set', path: '/annotations/0/anchor', value: 'right', expect: guard },
+              { op: 'set', path: '/annotations/0/offset', value: { dx: 14, dy: 8 }, expect: guard },
+              { op: 'set', path: '/annotations/0/responsive', value: false, expect: guard },
+            ],
+          },
+        ],
+      ]);
       chart.destroy();
     });
 
@@ -127,14 +140,20 @@ describe('edit events', () => {
     it('cleanup function removes all listeners', () => {
       const onEdit = vi.fn();
       const chart = createChart(container, textAnnotatedSpec, { onEdit });
+      const annotation = container.querySelector('.oc-annotation-text');
+      expect(annotation).not.toBeNull();
 
+      // Destroy lands mid-drag, after the move and before the release.
+      annotation!.dispatchEvent(createMouseEvent('mousedown', 100, 100));
+      document.dispatchEvent(createMouseEvent('mousemove', 150, 130));
       chart.destroy();
-
-      // After destroy, dispatching events should not fire the callback
       document.dispatchEvent(createMouseEvent('mousemove', 200, 200));
       document.dispatchEvent(createMouseEvent('mouseup', 200, 200));
+      // The detached element no longer starts a drag either.
+      simulateDrag(annotation!, 100, 100, 150, 130);
 
       expect(onEdit).not.toHaveBeenCalled();
+      expect(container.innerHTML).toBe('');
     });
   });
 
@@ -167,20 +186,6 @@ describe('edit events', () => {
 
       chart.destroy();
     });
-
-    it('dragging a text annotation fires only onEdit when only onEdit is provided', () => {
-      const onEdit = vi.fn();
-      const chart = createChart(container, textAnnotatedSpec, { onEdit });
-
-      const annotation = container.querySelector('.oc-annotation-text') as SVGGElement | null;
-      if (!annotation) throw new Error('annotation was not rendered');
-
-      simulateDrag(annotation, 100, 100, 150, 130);
-
-      expect(onEdit.mock.calls).toStrictEqual([[peakDrag({ type: 'text', text: 'Peak' })]]);
-
-      chart.destroy();
-    });
   });
 
   // =========================================================================
@@ -197,20 +202,6 @@ describe('edit events', () => {
       expect(onEdit.mock.calls).toStrictEqual([
         [peakDrag({ type: 'text', text: 'Peak' }, '/layer/0/annotations/0')],
       ]);
-      chart.destroy();
-    });
-
-    it('text annotation drag includes element with index', () => {
-      const onEdit = vi.fn();
-      const chart = createChart(container, textAnnotatedSpec, { onEdit });
-
-      const annotation = container.querySelector('.oc-annotation-text') as SVGGElement | null;
-      if (!annotation) throw new Error('annotation was not rendered');
-
-      simulateDrag(annotation, 100, 100, 150, 130);
-
-      expect(onEdit.mock.calls).toStrictEqual([[peakDrag({ type: 'text', text: 'Peak' })]]);
-
       chart.destroy();
     });
 
@@ -412,24 +403,29 @@ describe('edit events', () => {
       const cy = Number(handle.getAttribute('cy'));
       simulateDrag(handle, cx, cy, cx + 30, cy + 20);
 
-      const anchorCall = onEdit.mock.calls.find((call: [EditTransaction]) =>
-        call[0].ops.some((op) => op.path.endsWith('/x')),
-      );
-      expect(anchorCall).toBeDefined();
-      const edit: EditTransaction = anchorCall![0];
-      expect(edit.ops.some((op) => op.path.endsWith('/x'))).toBe(true);
-
-      // Each op guards against a concurrent edit replacing the annotation.
-      for (const op of edit.ops) expect(op.expect).toEqual({ type: 'text', text: 'Peak' });
-      expect(edit.ops.map((op) => op.path)).toEqual(['/annotations/0/x', '/annotations/0/y']);
       // x is quantitative: the 30px move converts through the x scale's px-per-unit.
       const ticks = chart.layout.axes.x!.ticks;
       const pxPerUnit =
         (ticks[1].position - ticks[0].position) /
         ((ticks[1].value as number) - (ticks[0].value as number));
-      expect(valueAt<number>(edit, '/x')).toBeCloseTo(10 + 30 / pxPerUnit, 6);
-      // y is a band: 20px stays inside the 'A' band.
-      expect(valueAt(edit, '/y')).toBe('A');
+      // Each op guards against a concurrent edit replacing the annotation; y is a
+      // band, so 20px stays inside the 'A' band.
+      const guard = { type: 'text', text: 'Peak' };
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [
+              {
+                op: 'set',
+                path: '/annotations/0/x',
+                value: expect.closeTo(10 + 30 / pxPerUnit, 6),
+                expect: guard,
+              },
+              { op: 'set', path: '/annotations/0/y', value: 'A', expect: guard },
+            ],
+          },
+        ],
+      ]);
 
       chart.destroy();
     });
