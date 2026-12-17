@@ -64,8 +64,8 @@ describe('map alt text counts the regions it draws (#204)', () => {
     };
     const layout = compileGeoMap(map, OPTIONS);
     expect(layout.features.filter((f) => !f.noData).map((f) => f.id)).toEqual(['48']);
-    expect(layout.a11y.altText.split('. Color ranges:')[0]).toBe(
-      'Map showing 51 regions. 1 has quantitative data',
+    expect(layout.a11y.altText).toBe(
+      'Map showing 51 regions. 1 has quantitative data. Color ranges: All finite values.',
     );
   });
 

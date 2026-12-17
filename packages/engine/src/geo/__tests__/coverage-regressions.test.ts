@@ -15,8 +15,8 @@ const altText = (map: unknown, options: { width: number; height: number } = OPTI
 
 describe('map alt text coverage edges (#212)', () => {
   it('keeps the full-coverage wording when every drawn region has color data', () => {
-    expect(altText({ ...spec, data: allStates }).split('. Color')[0]).toBe(
-      'Map showing 51 regions with quantitative data',
+    expect(altText({ ...spec, data: allStates })).toBe(
+      'Map showing 51 regions with quantitative data. Color ranges: All finite values.',
     );
   });
 
@@ -38,8 +38,8 @@ describe('map alt text coverage edges (#212)', () => {
         ],
       },
     };
-    expect(altText(map).split(' Color')[0]).toBe(
-      'Map showing 51 regions. 1 has quantitative data.',
+    expect(altText(map)).toBe(
+      'Map showing 51 regions. 1 has quantitative data. Color ranges: All finite values.',
     );
   });
 
