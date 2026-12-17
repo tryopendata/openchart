@@ -127,7 +127,8 @@ export function reportThemeSources<O extends CompileOptions, T>(
   run: (options: O) => T,
   viewportOf: (result: T, options: O) => Viewport | undefined,
 ): T {
-  if ((options as ReportingOptions)[REPORTING]) return run(options);
+  // JavaScript callers can supply both dimensions directly in the spec.
+  if (options == null || (options as ReportingOptions)[REPORTING]) return run(options);
   const { theme, hostTheme, issues } = checkThemeSources(options);
   // Pass only checked sources to every consumer, including warnings about the
   // effective locale. Derived options retain the marker through object spread.

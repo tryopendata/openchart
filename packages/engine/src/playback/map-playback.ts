@@ -157,9 +157,9 @@ function playbackViewport({ base }: { base: { width: number; height: number } })
  * @throws {RangeError} When `playback.step` overflows over the period count.
  * @throws {Error} When the map has no room to draw at this size.
  */
-export function compileGeoMapPlayback(spec: unknown, options: CompileOptions): GeoMapPlayback {
+export function compileGeoMapPlayback(spec: unknown, optionsInput: CompileOptions): GeoMapPlayback {
   return reportThemeSources(
-    options,
+    optionsInput,
     (checked) => compileCheckedGeoPlayback(spec, checked),
     playbackViewport,
   );
@@ -252,9 +252,12 @@ function compileTileBase(plan: TilePlan, options: CompileOptions, run: MapRunTim
  * @throws {RangeError} When `playback.step` overflows over the period count.
  * @throws {Error} When the tile map has no room to draw at this size.
  */
-export function compileTileMapPlayback(spec: unknown, options: CompileOptions): TileMapPlayback {
+export function compileTileMapPlayback(
+  spec: unknown,
+  optionsInput: CompileOptions,
+): TileMapPlayback {
   return reportThemeSources(
-    options,
+    optionsInput,
     (checked) => compileCheckedTilePlayback(spec, checked),
     playbackViewport,
   );

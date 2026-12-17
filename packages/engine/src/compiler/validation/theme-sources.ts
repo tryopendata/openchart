@@ -29,9 +29,9 @@ function checkSpecThemes(
 ): void {
   if (spec.theme !== undefined) {
     const { issues } = checkThemeOverrides(spec.theme, jsonPointer(...path, 'theme'));
-    for (const { path: issuePath, message, suggestion } of issues) {
+    for (const { path: issuePath, message, suggestion, code } of issues) {
       if (reported.some((known) => overlaps(known, issuePath))) continue;
-      errors.push({ code: 'INVALID_VALUE', path: issuePath, message, suggestion });
+      errors.push({ code: code ?? 'INVALID_VALUE', path: issuePath, message, suggestion });
     }
   }
   if (isRecord(spec.overrides)) {

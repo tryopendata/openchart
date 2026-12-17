@@ -1,5 +1,5 @@
 /** Public API and observation reader on the same chart instance. */
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { rates, sequence } from '../../../../examples/src/data/chart-sequences';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../index';
@@ -126,10 +126,21 @@ it('pauses on the last good frame if theme measurement fails and accepts a later
     player.seek(7500);
     player.play();
     const prior = host.querySelector('.oc-mark-line path')!.getAttribute('d');
-    chart.setTheme({ theme: { chrome: { title: 'red' as never } } });
+    // Malformed theme options now fall back. Fail the measurement itself.
+    const error = new Error('Font measurement unavailable');
+    const measurement = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(() => {
+        throw error;
+      });
+    try {
+      chart.setTheme({ theme: { fonts: { family: 'Example Sans' } } });
+    } finally {
+      measurement.mockRestore();
+    }
     expect(history.at(-1)).toMatchObject({ playing: false, timeMs: 7500 });
     expect(diagnostics).toContainEqual(
-      expect.objectContaining({ code: 'invalid-reflow', cause: expect.any(Error) }),
+      expect.objectContaining({ code: 'invalid-reflow', cause: error }),
     );
     expect(host.querySelector('.oc-mark-line path')!.getAttribute('d')).toBe(prior);
     chart.setTheme({ darkMode: 'force' });

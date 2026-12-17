@@ -56,8 +56,8 @@ const STATIC = 'Stylesheet only; no typed counterpart.';
 const STAMP = 'vanilla/src/theme-tokens.ts';
 const EXPORT = 'vanilla/src/theme-style-block.ts';
 const CHROME = 'core/src/layout/chrome.ts';
-const RESOLVE = 'core/src/theme/resolve.ts';
-const DARK = 'core/src/theme/dark-mode.ts';
+const HOST = 'core/src/theme/resolution/host.ts';
+const ROLES = 'core/src/theme/resolution/roles.ts';
 const NEUTRAL = 'core/src/colors/neutral.ts';
 const MEASURE = 'vanilla/src/measure-text.ts';
 const ENDPOINTS = 'engine/src/endpoint-labels/compute.ts';
@@ -103,25 +103,19 @@ function chromeText(element: keyof typeof GENERAL_SIZE): ThemeRoleDef[] {
 }
 
 function color(name: string, key: string, consumers: readonly string[]): ThemeRoleDef {
-  return shared(name, ['colors', key], 'color', [RESOLVE, DARK, ...consumers]);
+  return shared(name, ['colors', key], 'color', [ROLES, ...consumers]);
 }
 
 function seriesSlots(): ThemeRoleDef[] {
   return [0, 1, 2, 3, 4, 5].flatMap((slot) => [
-    shared(`--oc-series-${slot + 1}`, ['colors', 'categorical', slot], 'color', [RESOLVE], {
+    shared(`--oc-series-${slot + 1}`, ['colors', 'categorical', slot], 'color', [HOST], {
       clear: `${NEXT_SOURCE} A stroke supplies this slot's fill unless a fill is supplied.`,
       derivation: 'Dark mode uses the dark palette slot unless an authored pair applies.',
     }),
-    shared(
-      `--oc-series-${slot + 1}-fill`,
-      ['colors', 'categoricalFill', slot],
-      'color',
-      [RESOLVE],
-      {
-        clear: `${NEXT_SOURCE} A fill alone leaves the slot's stroke unchanged.`,
-        derivation: 'Dark mode uses the dark fill slot unless an authored pair applies.',
-      },
-    ),
+    shared(`--oc-series-${slot + 1}-fill`, ['colors', 'categoricalFill', slot], 'color', [HOST], {
+      clear: `${NEXT_SOURCE} A fill alone leaves the slot's stroke unchanged.`,
+      derivation: 'Dark mode uses the dark fill slot unless an authored pair applies.',
+    }),
   ]);
 }
 
@@ -256,12 +250,16 @@ export const THEME_ROLES: readonly ThemeRoleDef[] = [
     ] as const
   ).map(([suffix, key]) => color(`--oc-annotation-${suffix}`, key, [STAMP])),
   {
-    ...color('--oc-map-no-data-fill', 'mapNoDataFill', ['engine/src/geo/compile-geo-map.ts']),
+    ...shared('--oc-map-no-data-fill', ['colors', 'mapNoDataFill'], 'color', [
+      'engine/src/geo/compile-geo-map.ts',
+    ]),
     resolved: ['colors', 'neutral', 100],
     clear: 'Omit to derive from neutral[100] of the active theme.',
   },
   {
-    ...color('--oc-map-no-data-hatch', 'mapNoDataHatch', ['engine/src/geo/compile-geo-map.ts']),
+    ...shared('--oc-map-no-data-hatch', ['colors', 'mapNoDataHatch'], 'color', [
+      'engine/src/geo/compile-geo-map.ts',
+    ]),
     resolved: ['colors', 'neutral', 300],
     clear: 'Omit to derive from neutral[300] of the active theme.',
   },

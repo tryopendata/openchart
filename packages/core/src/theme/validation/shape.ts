@@ -10,6 +10,8 @@ import { isPrototypeKey } from './values';
 
 /** One rejected leaf: where it is, what is wrong and what to write instead. */
 export interface ThemeIssue {
+  /** A shape mismatch can also be reported by the authored grammar. */
+  code?: 'INVALID_TYPE';
   path: string;
   message: string;
   suggestion: string;
@@ -37,18 +39,28 @@ export function report(
   at: readonly Segment[],
   message: string,
   suggestion: string,
+  code?: ThemeIssue['code'],
 ): typeof REJECT {
-  context.issues.push({ path: `${context.prefix}${jsonPointer(...at)}`, message, suggestion });
+  context.issues.push({
+    path: `${context.prefix}${jsonPointer(...at)}`,
+    message,
+    suggestion,
+    ...(code && { code }),
+  });
   return REJECT;
 }
 
 /** A leaf check from a predicate that returns a rejection reason. */
-export function leaf(problem: (value: unknown) => string | undefined, suggestion: string): Check {
+export function leaf(
+  problem: (value: unknown) => string | undefined,
+  suggestion: string,
+  code?: ThemeIssue['code'],
+): Check {
   return (value, at, context) => {
     const reason = problem(value);
     return reason === undefined
       ? value
-      : report(context, at, `${label(at)} ${reason}.`, suggestion);
+      : report(context, at, `${label(at)} ${reason}.`, suggestion, code);
   };
 }
 
