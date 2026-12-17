@@ -529,4 +529,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 8. Reviewed the adapter declaration changes and removed unused BindingCues and MountUpdate exports. The emitted declaration and publication checks pass 28 cases. In the packed app all three providers now supply 27px after the invalid local edit. The first transparent chart exposes the expected background diagnostic. A white surface keeps later comparisons specific to the changed inputs. Removing each provider or the WebGL refresh individually failed the test. The restored run passed.
 
+- 8. Svelte package verification. Give all three harness getters explicit return types so TypeScript 6 checks their bodies. A deliberately invalid type now fails instead of disappearing behind a successful process exit. Inspect the staged tarball for all runtime and declaration files and exclude test harnesses. The integrated Svelte suite passes 199 cases.
+
 ## Follow-ups

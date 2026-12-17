@@ -1,7 +1,11 @@
 <!-- Exercise useChart through its action, showing the layout the hook publishes. -->
 <script lang="ts">
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { type UseChartOptions, useChart } from '../composables/useChart.svelte.js';
+import {
+  type UseChartOptions,
+  type UseChartReturn,
+  useChart,
+} from '../composables/useChart.svelte.js';
 
 let { spec, ...options }: { spec: ChartSpec } & UseChartOptions = $props();
 const hook = useChart(
@@ -11,7 +15,7 @@ const hook = useChart(
 const { action } = hook;
 
 /** The hook itself, so a test can read it after the component is gone. */
-export function getHook() {
+export function getHook(): UseChartReturn {
   return hook;
 }
 </script>
