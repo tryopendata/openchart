@@ -1,6 +1,7 @@
 /** `chart.export()`: serialize the rendered chart as SVG, raster, GIF, or CSV. */
 
 import type { ChartLayout, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { UnresolvedPaint } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations } from './animation';
 import { exportCSV, type SVGExportOptions } from './export';
 import { materializeCanvasModeSVG } from './export-canvas';
@@ -8,12 +9,14 @@ import type { GIFExportOptions } from './export-gif';
 import type { ChartInstance, ExportOptions } from './mount-types';
 import type { PlaybackExportSource } from './playback/chart-playback-host';
 import type { ScatterCanvasLayer } from './scatter-canvas/layer';
-import { assertExportRequest, exportSettled } from './settled-export';
+import { assertExportRequest, exportSettled, resolveExportTheme } from './settled-export';
+import { assertStaticPaintResolved } from './static-paint';
 import { renderChartSVG } from './svg-renderer';
 import { prepareSettledExportTheme } from './theme-style-block';
 
 /** The mounted chart as export reads it at call time. */
 export interface ExportState {
+  unresolved?: readonly UnresolvedPaint[];
   svgElement: SVGElement | null;
   canvasLayer: ScatterCanvasLayer | null;
   currentLayout: ChartLayout;
@@ -57,10 +60,11 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
     format: 'svg' | 'svg-with-fonts' | 'png' | 'jpg' | 'webp' | 'gif' | 'csv',
     exportOptions?: ExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
-    const { svgElement, canvasLayer, currentLayout, currentSpec, playback } = state();
+    const { svgElement, canvasLayer, currentLayout, currentSpec, playback, unresolved } = state();
     assertExportRequest(format, svgElement, true);
+    if (format !== 'csv' && unresolved) assertStaticPaintResolved(unresolved);
     if (format === 'gif' && playback) {
-      const theme = exportOptions?.theme ?? playback.layout.theme;
+      const theme = resolveExportTheme(exportOptions?.theme, playback.layout.theme);
       return exportPlaybackChartGIF(
         svgElement,
         playback,

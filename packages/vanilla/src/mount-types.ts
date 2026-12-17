@@ -125,8 +125,8 @@ export interface ChartInstance {
   setPlacementTool(tool: AnnotationPlacementTool | null): void;
   /** The armed tool, or null. */
   getPlacementTool(): AnnotationPlacementTool | null;
-  /** Re-compile and re-render with a new spec. */
-  update(spec: ChartSpec | LayerSpec, options?: UpdateOptions): void;
+  /** Recompile and render. A sequence rejected through onSequenceDiagnostic returns false. */
+  update(spec: ChartSpec | LayerSpec, options?: UpdateOptions): undefined | false;
   /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   /** Resample publisher styles without changing explicit appearance options. */

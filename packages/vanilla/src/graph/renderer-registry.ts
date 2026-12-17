@@ -10,7 +10,7 @@
  * synchronous because every framework wrapper assumes it is.
  */
 
-import type { GraphSpec } from '@opendata-ai/openchart-core';
+import type { GraphSpec, ResolvedTheme } from '@opendata-ai/openchart-core';
 import type { GraphCompilation } from '@opendata-ai/openchart-engine';
 import type { GraphInstance, GraphMountOptions } from '../graph-mount';
 import type { TooltipManager } from '../tooltip';
@@ -33,8 +33,14 @@ export interface GraphShell {
   legendEl: HTMLElement | null;
   /** Shared DOM tooltip manager, or null when `options.tooltip === false`. */
   tooltipManager: TooltipManager | null;
-  /** Resolved dark-mode flag used when the wrapper was built. */
-  isDark: boolean;
+  /** Whether the committed theme is dark. Follows every accepted restyle. */
+  readonly isDark: boolean;
+  /**
+   * Put the committed theme on the wrapper: its `oc-dark` class (also on the
+   * container) and the private custom properties the chrome, legend and
+   * tooltip read. The publisher's own variables are never written.
+   */
+  applyTheme(theme: ResolvedTheme): void;
   /**
    * Insert the renderer's surface element into the wrapper between the chrome
    * and the legend. Call exactly once.
@@ -60,14 +66,38 @@ export interface GraphShell {
 
 export interface GraphRendererContext {
   shell: GraphShell;
+  /** The accepted spec, with authored paint expressions resolved for the host. */
   spec: GraphSpec;
   compilation: GraphCompilation;
   options: GraphMountOptions | undefined;
-  /** Recompile a spec with the mount's compile options (theme, darkMode, onWarn). */
+  /**
+   * Compile a spec at the container's current size with the appearance in
+   * effect: the candidate of the action in progress, otherwise the committed
+   * one (explicit theme, dark mode, publisher CSS and measurement).
+   */
   compile(spec: GraphSpec): GraphCompilation;
 }
 
-export type GraphRendererFactory = (ctx: GraphRendererContext) => GraphInstance;
+/**
+ * What a renderer returns. `createGraph()` owns the appearance methods and the
+ * dimension guard, so a renderer only applies compilations it is handed.
+ */
+export interface GraphRenderer extends Omit<GraphInstance, 'update' | 'setTheme' | 'refreshTheme'> {
+  /**
+   * Apply a data update. `compilation`, when present, is `spec` compiled with
+   * the candidate appearance and already checked to keep the dimension count;
+   * a renderer that ignores it can call `ctx.compile(spec)` for the same result.
+   */
+  update(spec: GraphSpec, compilation?: GraphCompilation): void;
+  /**
+   * Repaint an appearance change in place: colors, chrome, legend, labels and
+   * background, without restarting the simulation, the camera or an entrance.
+   * Without it, `createGraph()` falls back to `update()`.
+   */
+  restyle?(spec: GraphSpec, compilation: GraphCompilation): void;
+}
+
+export type GraphRendererFactory = (ctx: GraphRendererContext) => GraphRenderer;
 
 const registry = new Map<2 | 3, GraphRendererFactory>();
 

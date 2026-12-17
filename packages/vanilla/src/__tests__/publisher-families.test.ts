@@ -65,6 +65,8 @@ it.each(families)('%s only publishes an accepted appearance', (id, create) => {
     expect(title()).toEqual(['A', '23px']);
     instance.update({ ...spec, chrome: { title: 'B' } } as never, { appearance });
     expect(title()).toEqual(['B', '35px']);
+    instance.setTheme(null as never);
+    expect(title()).toEqual(['B', '35px']);
     host.style.setProperty('--oc-title-size', '29px', 'important');
     instance.refreshTheme();
     expect(title()).toEqual(['B', '35px']);

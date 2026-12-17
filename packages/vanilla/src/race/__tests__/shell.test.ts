@@ -144,7 +144,11 @@ describe('race shell', () => {
     const { controlsSlot } = createRaceShell(document.createElement('div'), layout, 'inset');
 
     expect(controlsSlot.style.getPropertyValue('--oc-race-padding')).toBe('28px');
-    expect(controlsSlot.style.getPropertyValue('--oc-source-size')).toBe('10px');
+    expect(controlsSlot.style.getPropertyValue('--_oc-source-size')).toBe('10px');
+    expect(controlsSlot.style.getPropertyValue('--oc-source-size')).toBe('');
+    expect(controlsSlot.style.getPropertyValue('--oc-race-progress-color')).toBe(
+      'var(--_oc-accent)',
+    );
   });
 
   it('places enabled controls eight pixels after the last footer line', () => {
@@ -305,9 +309,11 @@ describe('race shell', () => {
     const { root, svg } = createRaceShell(document.createElement('div'), barLayout(theme), 'theme');
 
     expect(root.classList.contains('oc-dark')).toBe(dark);
-    expect(root.style.getPropertyValue('--oc-font-family')).toBe('Georgia');
-    expect(svg.style.getPropertyValue('--oc-font-family')).toBe('Georgia');
-    expect(svg.style.getPropertyValue('--oc-title-size')).toBe('30px');
+    // Live roots write the effective private scope; public publisher inputs stay untouched.
+    expect(root.style.getPropertyValue('--_oc-font-family')).toBe('Georgia');
+    expect(svg.style.getPropertyValue('--_oc-font-family')).toBe('Georgia');
+    expect(svg.style.getPropertyValue('--_oc-title-size')).toBe('30px');
+    expect(svg.style.getPropertyValue('--oc-font-family')).toBe('');
   });
 
   it('uses an SVG group for a line mark', () => {

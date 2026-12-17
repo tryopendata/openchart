@@ -188,3 +188,24 @@ it('stages a controlled highlight with the incoming base and ignores malformed o
   expect(lines()).toEqual(['South', 'North', 'West']);
   expect(authored.encoding.color.highlight).toBe('North');
 });
+
+it('delivers an already queued publisher change after a rejected companion update', async () => {
+  const host = createAutoHeightContainer(() => 640);
+  const problems: string[] = [];
+  const chart = createChart(host, rates(), {
+    autoResize: false,
+    sequence: chartSequence({ ...sequence(), start: 'manual' }),
+    onSequenceDiagnostic: (d) => problems.push(d.path),
+  });
+  onTestFinished(() => {
+    chart.destroy();
+    host.remove();
+  });
+  const draft = sequence();
+  draft.steps[2].atMs = 5500;
+  host.style.setProperty('--oc-title-size', '37px');
+  chart.update(rates(), { sequence: chartSequence(draft) });
+  expect(problems).toEqual(['steps[2].atMs']);
+  await vi.waitFor(() => expect(chart.layout.theme.chrome.title.fontSize).toBe(37));
+  expect(chart.sequence?.goTo('zoom').ok).toBe(true);
+});

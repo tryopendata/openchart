@@ -491,3 +491,21 @@ describe('sequence and playback publication', () => {
     expect(published).toEqual([]);
   });
 });
+
+it.each([
+  [null, 'Invalid spec:'],
+  [4, 'Invalid spec:'],
+  [{ layer: [null] }, '/layer/0'],
+  [{ layer: [bars], transform: 5 }, '/transform'],
+])('keeps preflight theme measurement from masking a malformed draft %j', (draft, path) => {
+  const { chart, host } = mount();
+  const before = host.innerHTML;
+  try {
+    expect(() => chart.update(draft as never)).toThrow(path);
+    expect(host.innerHTML).toBe(before);
+    chart.resize();
+    expect(title(host, chart.layout).laidOut).toBe(30);
+  } finally {
+    chart.destroy();
+  }
+});

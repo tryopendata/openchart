@@ -1319,8 +1319,18 @@ function withSharedDomains(leaf: ChartSpec, shared: SharedDomains): ChartSpec {
  * whole and the first leaf's is the fallback. Leaf marks are themed separately:
  * each leaf's theme deep-merges over the layer theme for its own marks.
  */
-export function resolveLayerTheme(layerSpec: LayerSpec, primary = flattenLayers(layerSpec)[0]) {
-  return layerSpec.theme ?? primary?.theme;
+export function resolveLayerTheme(layerSpec: LayerSpec, primary?: ChartSpec) {
+  if (layerSpec.theme || primary) return layerSpec.theme ?? primary?.theme;
+  // Mounts measure text before validation. Follow only the first branch, without
+  // expanding transforms or traversing a cycle in a draft the compiler will reject.
+  const seen = new Set<LayerSpec>();
+  let node: ChartSpec | LayerSpec | undefined = layerSpec;
+  while (node && typeof node === 'object' && 'layer' in node) {
+    if (seen.has(node)) return undefined;
+    seen.add(node);
+    node = node.layer?.[0];
+  }
+  return node?.theme;
 }
 
 export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): ChartSpec {

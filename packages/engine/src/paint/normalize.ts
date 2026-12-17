@@ -59,12 +59,13 @@ function checkedThemeAt(spec: Record<string, unknown>, path: PaintPath): ThemeCo
 /**
  * Every spec paint field holding an expression, once per path. A theme leaf
  * counts only when its theme check accepts it, so the normalized spec fails
- * validation exactly where the authored one does.
+ * validation exactly where the authored one does. Undefined when the spec
+ * contains itself.
  */
-function specExpressions(spec: Record<string, unknown>, mode: PaintMode): PaintField[] {
+function specExpressions(spec: Record<string, unknown>, mode: PaintMode): PaintField[] | undefined {
   const fields = new Map<string, PaintField>();
   const themes = new Map<string, ThemeConfig | undefined>();
-  visitPaintFields(spec, (...args) => {
+  const cyclic = visitPaintFields(spec, (...args) => {
     const field = paintField(...args);
     if (!isExpressionField(field, mode)) return;
     const { path, themeAt } = field;
@@ -75,7 +76,7 @@ function specExpressions(spec: Record<string, unknown>, mode: PaintMode): PaintF
     }
     fields.set(jsonPointer(...path), field);
   });
-  return [...fields.values()];
+  return cyclic ? undefined : [...fields.values()];
 }
 
 function hasThemeExpression(theme: unknown, mode: PaintMode): boolean {
@@ -118,14 +119,17 @@ function resolveSpecFields(
  * An unresolved field keeps its authored text and is listed in `unresolved`.
  * Text validation would reject is left as authored, so validating the copy
  * reports the same errors as validating the input. Themes are checked before
- * they resolve, so a removed theme form is left for validation too.
+ * they resolve, so a removed theme form is left for validation too. A spec
+ * that contains itself (a layer listing its parent, a palette holding itself)
+ * is returned as authored with nothing resolved: validation rejects it with
+ * the cycle's path, and a copy would move that path.
  */
 export function normalizePaint<S>(spec: S, options: PaintScopeOptions = {}): NormalizedPaint<S> {
   const mode: PaintMode = options.darkMode ? 'dark' : 'light';
   const root = isRecord(spec) ? spec : {};
   const checked = checkThemeSources(options);
   const fields = specExpressions(root, mode);
-  if (!fields.length && !hasThemeExpression(checked.theme, mode))
+  if (!fields || (!fields.length && !hasThemeExpression(checked.theme, mode)))
     return { spec, theme: options.theme, unresolved: [] };
 
   const themeAt = specThemePath(root);

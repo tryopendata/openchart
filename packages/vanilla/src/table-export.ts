@@ -11,8 +11,8 @@ import { defaultElementFactory } from './renderers/svg-dom';
 import { resolveDarkMode } from './resolve-dark-mode';
 import type { StaticRenderOptions } from './static-common';
 import { renderStaticTableParts } from './static-table';
-import type { TableAppearanceState } from './table-appearance';
 import type { TableExportOptions, TableMountOptions, TableState } from './table-mount';
+import type { Appearance } from './theme/appearance';
 
 /** What `exportTable` needs from a mounted table. */
 export interface TableExportInput {
@@ -28,7 +28,7 @@ export interface TableExportInput {
    * The appearance the table last drew with: typed theme, host sample and measurer.
    * Mounted tables pass it so both current and initial exports match the live view.
    */
-  appearance?: TableAppearanceState;
+  appearance?: Appearance<TableSpec>;
 }
 
 /**
@@ -76,12 +76,12 @@ function staticOptions(
 ): StaticRenderOptions {
   const { appearance, options } = input;
   // The static renderer cannot read the reader's color scheme, so `auto` is resolved here.
-  const dark = appearance ? appearance.sample.darkMode : resolveDarkMode(options.darkMode);
+  const dark = appearance ? appearance.darkMode : resolveDarkMode(options.darkMode);
   return {
     width: input.width,
-    theme: appearance ? appearance.options.theme : options.theme,
-    hostTheme: appearance?.sample.hostTheme,
-    measureText: appearance?.measureText,
+    theme: appearance ? appearance.theme : options.theme,
+    hostTheme: appearance?.hostTheme,
+    measureText: appearance?.compile.measureText,
     darkMode: dark ? 'force' : 'off',
     watermark: options.watermark,
     table:

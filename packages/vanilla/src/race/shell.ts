@@ -154,11 +154,9 @@ export function createRaceShell(
   const { markHost, controlsSlot } = createMarkHost(root, graphic, layout);
   controlsSlot.style.setProperty('--oc-race-padding', `${theme.spacing.padding}px`);
   if (layout.chrome.source) {
-    controlsSlot.style.setProperty('--oc-source-size', `${layout.chrome.source.style.fontSize}px`);
+    controlsSlot.style.setProperty('--_oc-source-size', `${layout.chrome.source.style.fontSize}px`);
   }
-  if (root.style.getPropertyValue('--oc-accent')) {
-    controlsSlot.style.setProperty('--oc-race-progress-color', 'var(--_oc-accent)');
-  }
+  controlsSlot.style.setProperty('--oc-race-progress-color', 'var(--_oc-accent)');
   if (layout.playback.controls) {
     controlsSlot.style.setProperty('--oc-race-controls-lift', `${controlsLift(layout)}px`);
   }

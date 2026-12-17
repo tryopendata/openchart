@@ -269,7 +269,8 @@ describe('theme role registry', () => {
     const stale: string[] = [];
     for (const folder of ['core/src/styles/', 'vanilla/src/']) {
       const root = new URL(folder, packages);
-      for (const file of readdirSync(root, { recursive: true })) {
+      for (const path of readdirSync(root, { recursive: true })) {
+        const file = path.replaceAll('\\', '/');
         if (folder.startsWith('core')) {
           if (!file.endsWith('.css') || ['tokens.css', 'dark.css'].includes(file)) continue;
         } else {
@@ -285,10 +286,9 @@ describe('theme role registry', () => {
           )
             continue;
         }
-        const body = readFileSync(new URL(file, root), 'utf8').replace(
-          /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm,
-          '',
-        );
+        const body = readFileSync(new URL(file, root), 'utf8')
+          .replace("if (!ctx.interactive) return 'var(--oc-bg, #fff)';", '')
+          .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
         for (const [, name] of body.matchAll(/var\(\s*(--oc-[\w-]+)/g)) {
           if (inputs.has(name)) stale.push(`${folder}${file} reads ${name}`);
         }

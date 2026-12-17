@@ -3,6 +3,7 @@
  * expressions resolve, what they resolve against, and what the copy keeps.
  */
 import { describe, expect, it } from 'vitest';
+import { validateSpec } from '../../index';
 import { normalizePaint } from '../../internal';
 
 const rows = [
@@ -257,5 +258,87 @@ describe('the normalized copy', () => {
   it('leaves unsafe text for validation and does not report it', () => {
     const spec = colorValue('var(--oc-text); background: url(x)');
     expect(normalizePaint(spec)).toEqual({ spec, theme: undefined, unresolved: [] });
+  });
+});
+
+describe('specs that contain themselves', () => {
+  const issues = (spec: unknown) =>
+    validateSpec(spec).errors.map(({ path, message }) => ({ path, message }));
+
+  const cases: [string, () => Record<string, unknown>, { path: string; message: string }][] = [
+    [
+      'a layer listing its parent',
+      () => {
+        const spec: Record<string, unknown> = { layer: [colorValue('var(--oc-text)')] };
+        (spec.layer as unknown[]).push(spec);
+        return spec;
+      },
+      { path: '/layer/1', message: 'Circular reference at /layer/1' },
+    ],
+    [
+      'a mark style holding itself',
+      () => {
+        const mark: Record<string, unknown> = { type: 'bar' };
+        mark.self = mark;
+        return { ...colorValue('var(--oc-text)'), mark };
+      },
+      { path: '/mark/self', message: 'Unknown field "self" at /mark' },
+    ],
+    [
+      'a spec palette holding itself',
+      () => {
+        const palette: unknown[] = ['var(--oc-text)'];
+        palette.push(palette);
+        return { ...colorValue('var(--oc-series-1)'), theme: { colors: { categorical: palette } } };
+      },
+      {
+        path: '/theme/colors/categorical/1',
+        message: 'Expected string or object at /theme/colors/categorical/1, got an array',
+      },
+    ],
+    [
+      'a color scale range holding itself',
+      () => {
+        const range: unknown[] = ['var(--oc-text)'];
+        range.push(range);
+        const spec = colorValue('red');
+        const color = { field: 'cat', type: 'nominal', scale: { range } };
+        return { ...spec, encoding: { ...spec.encoding, color } };
+      },
+      {
+        path: '/encoding/color/scale/range/1',
+        message: 'Expected a color string in the color scale range.',
+      },
+    ],
+  ];
+
+  it.each(cases)('leaves %s as authored for validation to reject at its path', (_, make, issue) => {
+    const spec = make();
+    const result = normalizePaint(spec, { theme: { colors: { gridline: 'var(--oc-text)' } } });
+    expect(result.spec).toBe(spec);
+    expect(result.unresolved).toEqual([]);
+    expect(issues(spec)).toContainEqual(issue);
+  });
+
+  it('stops before reading the scope theme through a first layer that is its own parent', () => {
+    // Only the option theme holds an expression, so the scope's theme path is what would recurse.
+    const spec: Record<string, unknown> = { layer: [] };
+    (spec.layer as unknown[]).push(spec);
+    const theme = { colors: { gridline: 'var(--oc-text)' } };
+    expect(normalizePaint(spec, { theme })).toEqual({ spec, theme, unresolved: [] });
+    expect(issues(spec)).toEqual([{ path: '/layer/0', message: 'Circular reference at /layer/0' }]);
+  });
+
+  it('still resolves a style shared by two layers, which is repeated but not circular', () => {
+    const style = { type: 'rule', stroke: 'var(--oc-text)' };
+    const spec = {
+      layer: [
+        { ...bars(), mark: style },
+        { ...bars(), mark: style },
+      ],
+    };
+    const result = normalizePaint(spec, { hostTheme: { '--oc-text': '#102030' } }).spec;
+    expect(result.layer.map((child) => child.mark.stroke)).toEqual(['#102030', '#102030']);
+    expect(style.stroke).toBe('var(--oc-text)');
   });
 });

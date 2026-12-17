@@ -4,6 +4,7 @@ import type {
   CompileOptions,
   LayerSpec,
   SequenceDiagnostic,
+  SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import type { PreparedSequence } from '@opendata-ai/openchart-engine';
 import type { MountOptions } from '../mount-types';
@@ -44,6 +45,7 @@ export function createSequenceHost(
     size: CompileOptions,
     next: SequenceBinding | null | undefined = binding,
     reflow = false,
+    annotations?: SequenceSpec['annotations'],
   ) {
     const factory = next?.[sequenceKey];
     if (!next || !factory) {
@@ -56,7 +58,7 @@ export function createSequenceHost(
       });
       return null;
     }
-    const proposal = factory.stage(spec, size);
+    const proposal = factory.stage(spec, size, annotations);
     if (!proposal.ok) {
       restore();
       if (reflow) session?.suspend();
@@ -80,6 +82,9 @@ export function createSequenceHost(
     stage,
     suspend: (cause: unknown) => session?.suspend(cause),
     destroy,
+    get binding() {
+      return binding;
+    },
     get base() {
       return plan?.base.layout;
     },

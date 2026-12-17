@@ -1,9 +1,11 @@
 /** Settled report figures and ordinary base exports during a sequence. */
+
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { rates, sequence } from '../../../../../examples/src/data/chart-sequences';
 import { value } from '../../../test/sequence-scenes';
 import { createContainer } from '../../__test-fixtures__/dom';
 import { createChartExporter } from '../../chart-export';
+import { createChart } from '../../mount';
 import { renderSequenceStepSVG, renderStaticSVG, type StaticRenderOptions } from '../../static';
 import { renderChartSVG } from '../../svg-renderer';
 import { chartSequence } from '../binding';
@@ -83,7 +85,8 @@ it.each([320, 640])('exports the settled zoom and base during a scrub at %i px',
   const still = value(renderSequenceStepSVG(base, input, 'zoom', options));
   expect(figure(zoom)).toEqual(figure(still));
   expect(figure(zoom).series.map(([name]) => name)).toEqual(['North']);
-  expect(zoom).toContain('--oc-text: #147258');
+  expect(zoom).not.toContain('--oc-text: #147258');
+  expect(zoom).toContain(`--oc-text: ${plan.base.layout.theme.colors.text}`);
   expect(zoom).toContain('data-oc-theme');
   const original = figure(renderStaticSVG(base, options));
   expect(figure(value(control.exportSVG('return')))).toEqual(original);
@@ -285,4 +288,67 @@ it('retains the line description in browser and Node report figures', () => {
       .querySelector('path[data-mark="line"] title')?.textContent;
   expect(title(value(renderSequenceStepSVG(base, input, 'zoom')))).toBe('North');
   expect(title(value(control.exportSVG('zoom')))).toBe('North');
+});
+
+it('resolves portable sequence base paint and identifies missing publisher colors', () => {
+  const original = rates();
+  const base = { ...original, theme: { colors: { text: 'var(--unavailable)' } } };
+  const missing = renderSequenceStepSVG(base, sequence(), 'zoom');
+  expect(missing).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'export-failed', path: '/theme/colors/text', stepId: 'zoom' }],
+  });
+  const resolved = value(
+    renderSequenceStepSVG(
+      { ...base, theme: { colors: { text: 'var(--unavailable, #276485)' } } },
+      sequence(),
+      'zoom',
+    ),
+  );
+  expect(resolved).toContain('#276485');
+  expect(resolved).not.toContain('var(--unavailable');
+  expect(base.theme.colors.text).toBe('var(--unavailable)');
+});
+
+it('resolves companion annotation paint against the base theme and reports its own path', () => {
+  const base = { ...rates(), theme: { colors: { positive: '#246888' } } };
+  const input = sequence();
+  input.annotations![0].fill = 'var(--oc-positive)';
+  const svg = value(renderSequenceStepSVG(base, input, 'zoom'));
+  expect(svg).toContain('#246888');
+  expect(svg).not.toContain('var(--oc-positive)');
+  input.annotations![0].fill = 'var(--unavailable)';
+  expect(renderSequenceStepSVG(base, input, 'zoom')).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'export-failed', path: '/sequence/annotations/0/fill', stepId: 'zoom' }],
+  });
+});
+
+it('samples live companion paints on acceptance and keeps them stable until refresh', () => {
+  const host = createContainer(640, 420);
+  const input = sequence();
+  input.annotations![0].fill = 'var(--oc-positive)';
+  host.style.setProperty('--oc-positive', '#246888');
+  const chart = createChart(host, rates(), { autoResize: false, sequence: chartSequence(input) });
+  onTestFinished(() => chart.destroy());
+  const frame = () => value(chart.sequence!.exportSVG('zoom'));
+  const fill = () =>
+    new DOMParser()
+      .parseFromString(frame(), 'image/svg+xml')
+      .querySelector('[data-annotation-id="spring"] rect')
+      ?.getAttribute('fill');
+  expect(fill()).toBe('#246888');
+  host.style.setProperty('--oc-positive', '#784234');
+  expect(fill()).toBe('#246888');
+  chart.refreshTheme();
+  expect(fill()).toBe('#784234');
+  expect(input.annotations![0].fill).toBe('var(--oc-positive)');
+  input.annotations![0].fill = 'var(--unavailable)';
+  chart.update(rates(), { sequence: chartSequence(input) });
+  expect(chart.sequence!.exportSVG('zoom')).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'export-failed', path: '/sequence/annotations/0/fill', stepId: 'zoom' }],
+  });
+  chart.update(rates(), { sequence: chartSequence(sequence()) });
+  expect(frame()).not.toContain('var(--unavailable)');
 });

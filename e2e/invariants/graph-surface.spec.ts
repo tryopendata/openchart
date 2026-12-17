@@ -25,7 +25,8 @@ test('dark graph wrapper uses the dark surface token, not a private hex', async 
     if (!wrapper) return null;
     const cs = getComputedStyle(wrapper);
     return {
-      bg: cs.getPropertyValue('--oc-bg').trim(),
+      bg: cs.getPropertyValue('--_oc-bg').trim(),
+      publisher: wrapper.style.getPropertyValue('--oc-bg'),
       className: wrapper.className,
       painted: cs.backgroundColor,
     };
@@ -35,6 +36,7 @@ test('dark graph wrapper uses the dark surface token, not a private hex', async 
   // The story is in dark mode at all (guards against a silently-light page
   // making the assertion below vacuous).
   expect(surface?.className).toContain('oc-dark');
+  expect(surface?.publisher).toBe('');
   expect(surface?.bg.toLowerCase()).toBe(DARK_BG);
   expect(surface?.bg.toLowerCase()).not.toBe(RETIRED_GRAPH_BG);
   expect(surface?.painted).toBe('rgb(9, 9, 11)');
