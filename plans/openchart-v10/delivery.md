@@ -610,4 +610,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. Accepted the Sankey label corrections in 7a4c57bb. Surface halos protect text on ribbons, and a short leader connects a displaced name to its node. Dark Electricity generation and Residential reached 18.70:1. Checked the 360px capture and the 320–680 browser and export evidence. Kept both the resting contrast and whole-path hover assertions when resolving the overlapping test. Sankey and renderer checks passed 176 cases.
 
+- 9. Accepted a17bf3bf after 725 graph and related renderer tests. Leave authored ramp endpoints intact. Fit thin Canvas strokes to density and zoom and center near-axis WebGL links on physical pixels. The Chromium 1x samples clear 3:1 in all 30 sampled columns at four widths in both modes. This does not guarantee every edge pixel will clear 3:1. Check the projection shader hook on Three.js upgrades.
+
 ## Follow-ups

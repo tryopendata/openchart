@@ -11,10 +11,21 @@ import { scaleLinear } from 'd3-scale';
 import { finiteNumber } from '../data/finite-number';
 
 function edgeRamp(theme: ResolvedTheme): string[] {
-  const palette = theme.colors.sequential[theme.colors.defaultSequential];
+  const name = theme.colors.defaultSequential;
+  const palette = theme.colors.sequential[name];
   if (!palette?.length) return [theme.colors.axis, theme.colors.axis];
+  const endpoints = [palette[0], palette[palette.length - 1]];
+  // Selecting a built-in by name and replacing the selected ramp are both
+  // explicit choices. An unrelated ramp leaves default contrast intact.
+  const colors = theme._authored?.colors;
+  if (
+    colors &&
+    !Array.isArray(colors) &&
+    (colors.defaultSequential === name || colors.sequential?.[name]?.length)
+  )
+    return endpoints;
   const surface = theme.colors.neutral.surface;
-  return [palette[0], palette[palette.length - 1]].map((color) =>
+  return endpoints.map((color) =>
     isOpaqueColor(color) ? findAccessibleColor(color, surface, 3) : color,
   );
 }
