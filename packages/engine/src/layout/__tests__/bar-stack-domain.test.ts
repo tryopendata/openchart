@@ -1,4 +1,4 @@
-import type { ChartSpec, DataRow, EncodingChannel } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ChartSpec, DataRow, EncodingChannel } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../compile';
 import { normalizeChartFamilySpec } from '../../compiler/normalize';
@@ -164,5 +164,204 @@ describe('bars that stack a categorical color by default size their value scale 
     expect(valueDomain('vertical', sparkline(rows.filter((row) => row.part === 'b')))).toEqual([
       37, 50,
     ]);
+  });
+});
+
+describe('bars stack only the rows one facet panel or playback period draws', () => {
+  // Each region stacks parts a and b in both years: North to 50, South to 80, East to 20.
+  // Summed across the three panels a year would reach 150.
+  const PARTS: Record<string, [number, number]> = {
+    North: [30, 20],
+    South: [45, 35],
+    East: [12, 8],
+  };
+  const regionRows: DataRow[] = Object.entries(PARTS).flatMap(([region, [a, b]]) =>
+    ['y2020', 'y2021'].flatMap((year) => [
+      { region, year, part: 'a', value: a },
+      { region, year, part: 'b', value: b },
+    ]),
+  );
+
+  /** Row facets for horizontal bars, column facets for vertical: the value axis is shared. */
+  function facetSpec(orient: Orient, options: Options = {}, independent = false): ChartSpec {
+    const base = spec(orient, { data: regionRows, ...options, band: { field: 'year' } });
+    const valueAxis = orient === 'horizontal' ? 'x' : 'y';
+    return {
+      ...base,
+      encoding: {
+        ...base.encoding,
+        [orient === 'horizontal' ? 'row' : 'column']: { field: 'region', type: 'nominal' },
+      },
+      ...(independent ? { resolve: { scale: { [valueAxis]: 'independent' } } } : {}),
+    } as ChartSpec;
+  }
+
+  /** How far each panel's longest stack or bar reaches across its plot, by panel. */
+  function reachByPanel(layout: ChartLayout, orient: Orient): Record<string, number> {
+    const reach: Record<string, number> = {};
+    for (const panel of layout.facet!.panels) {
+      const { x, y, width, height } = panel.area;
+      const ends = panel.marks
+        .filter((mark) => mark.type === 'rect')
+        .map((mark) => (orient === 'horizontal' ? mark.x + mark.width - x : y + height - mark.y));
+      reach[panel.key] = Math.max(...ends) / (orient === 'horizontal' ? width : height);
+    }
+    return reach;
+  }
+
+  function stackGroupsByPanel(layout: ChartLayout): Record<string, number> {
+    return Object.fromEntries(
+      layout.facet!.panels.map((panel) => [
+        panel.key,
+        new Set(
+          panel.marks.flatMap((mark) => (mark.type === 'rect' ? (mark.stackGroup ?? []) : [])),
+        ).size,
+      ]),
+    );
+  }
+
+  // One scale up to South's 80 for every panel: each stack reaches its own total over 80.
+  const shared = { North: 50 / 80, South: 80 / 80, East: 20 / 80 };
+
+  it.each(
+    sweep.filter(({ type }) => type === 'nominal'),
+  )('$orient default stacks share a scale for the largest one-panel stack at $width px, axisTick $axisTick', ({
+    orient,
+    width,
+    axisTick,
+  }) => {
+    const layout = compileChart(facetSpec(orient), {
+      width,
+      height: 600,
+      theme: { fonts: { sizes: { axisTick } } },
+    });
+    expect(stackGroupsByPanel(layout)).toEqual({ North: 2, South: 2, East: 2 });
+    for (const [region, reach] of Object.entries(reachByPanel(layout, orient))) {
+      expect(reach, region).toBeCloseTo(shared[region as keyof typeof shared], 6);
+    }
+  });
+
+  it.each([
+    ['horizontal', 'zero'],
+    ['vertical', 'zero'],
+    ['horizontal', true],
+    ['vertical', true],
+  ] as const)('%s explicit %s stacks share the one-panel scale too', (orient, stack) => {
+    const layout = compileChart(facetSpec(orient, { value: { stack } }), {
+      width: 680,
+      height: 600,
+    });
+    expect(stackGroupsByPanel(layout)).toEqual({ North: 2, South: 2, East: 2 });
+    for (const [region, reach] of Object.entries(reachByPanel(layout, orient))) {
+      expect(reach, region).toBeCloseTo(shared[region as keyof typeof shared], 6);
+    }
+  });
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s independent value scales fit each panel to its own largest stack', (orient) => {
+    const layout = compileChart(facetSpec(orient, {}, true), { width: 680, height: 600 });
+    for (const [region, reach] of Object.entries(reachByPanel(layout, orient))) {
+      expect(reach, region).toBeCloseTo(1, 6);
+    }
+  });
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s bars colored by their panel draw one bar per band, as without color', (orient) => {
+    const data = regionRows.filter((row) => row.part === 'a');
+    const colored = compileChart(
+      facetSpec(orient, { data, color: { field: 'region', type: 'nominal' } }),
+      {
+        width: 680,
+        height: 600,
+      },
+    );
+    const plain = compileChart(facetSpec(orient, { data, color: null }), {
+      width: 680,
+      height: 600,
+    });
+    expect(stackGroupsByPanel(colored)).toEqual({ North: 0, South: 0, East: 0 });
+    const reach = reachByPanel(colored, orient);
+    const plainReach = reachByPanel(plain, orient);
+    for (const region of Object.keys(PARTS)) {
+      expect(reach[region], region).toBeCloseTo(plainReach[region], 6);
+    }
+    // South's 45 is the largest single bar.
+    expect(reach.North / reach.South).toBeCloseTo(30 / 45, 6);
+    expect(reach.South).toBeLessThanOrEqual(1);
+  });
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s grouped bars keep the largest single value, as in an unfaceted chart', (orient) => {
+    const grouped = { value: { stack: null } } as Options;
+    const layout = compileChart(facetSpec(orient, grouped), { width: 680, height: 600 });
+    const unfaceted = compileChart(
+      spec(orient, { ...grouped, data: regionRows, band: { field: 'year' } }),
+      {
+        width: 680,
+        height: 600,
+      },
+    );
+    const plot = unfaceted.area;
+    const longest = Math.max(
+      ...unfaceted.marks
+        .filter((mark) => mark.type === 'rect')
+        .map((mark) =>
+          orient === 'horizontal'
+            ? (mark.x + mark.width - plot.x) / plot.width
+            : (plot.y + plot.height - mark.y) / plot.height,
+        ),
+    );
+    expect(stackGroupsByPanel(layout)).toEqual({ North: 0, South: 0, East: 0 });
+    expect(reachByPanel(layout, orient).South).toBeCloseTo(longest, 6);
+  });
+
+  // The playback envelope holds every period's rows and names its time field as the partition.
+  const periodRows = rows.flatMap((row) => [
+    { ...row, year: 2000 },
+    { ...row, year: 2001, part: row.part === 'a' ? 'b' : 'a' },
+  ]);
+  const solo = rows.filter((row) => row.part === 'b');
+  const switching = solo.flatMap((row, i) => [
+    { ...row, year: 2000 },
+    { ...row, year: 2001, part: 'a', value: 30 + i },
+  ]);
+
+  function partitionedDomain(orient: Orient, source: ChartSpec, partition?: string): number[] {
+    const normalized = normalizeChartFamilySpec(source, []);
+    const scales = computeScales(
+      { ...normalized, stackPartition: partition },
+      area,
+      normalized.data,
+    );
+    return (orient === 'horizontal' ? scales.x : scales.y)!.scale.domain().map(Number);
+  }
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s stacks within one period of the partition', (orient) => {
+    const source = spec(orient, { data: periodRows });
+    expect(partitionedDomain(orient, source, 'year')).toEqual([0, 80]);
+    expect(partitionedDomain(orient, source)).toEqual([0, 160]);
+  });
+
+  it.each([
+    'horizontal',
+    'vertical',
+  ] as const)('%s bars whose color changes between periods never stack', (orient) => {
+    expect(partitionedDomain(orient, spec(orient, { data: switching }), 'year')).toEqual([0, 50]);
+    expect(partitionedDomain(orient, spec(orient, { data: switching }))).toEqual([0, 80]);
+  });
+
+  it('a colored sparkline with one row per band in each period keeps its tightened scale', () => {
+    const sparkline = spec('vertical', { data: switching, display: 'sparkline' });
+    expect(partitionedDomain('vertical', sparkline, 'year')).toEqual([30, 50]);
+    expect(partitionedDomain('vertical', sparkline)).toEqual([0, 80]);
   });
 });

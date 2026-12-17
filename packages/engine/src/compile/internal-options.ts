@@ -82,7 +82,7 @@ export interface InternalCompileOptions extends CompileOptions {
   authoredSpec?: unknown;
   /**
    * The authored time channel of a playback envelope. The envelope draws without time, but
-   * its diagnostics judge observation keys once per period.
+   * its diagnostics judge observation keys once per period, and its bars stack per period.
    */
   periodChannel?: EncodingChannel;
   /** Keep the full drawing population separate from the rows available to readers. */
