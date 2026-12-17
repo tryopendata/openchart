@@ -25,15 +25,6 @@ const repoManifests = RELEASE_PACKAGES.map((dir) => readJson(join(repoRoot, 'pac
 const releaseVersion = repoManifests[0].version;
 const ALL_PACKAGES = RELEASE_PACKAGES.map((dir) => `openchart-${dir}`).sort();
 
-// Pre-existing defect, recorded rather than hidden: the engine's declarations import
-// types from d3-shape and d3-scale, but the package depends on neither @types package,
-// so any consumer type-checking without skipLibCheck sees these two errors. Remove
-// them from this list when the engine declares the type packages it uses.
-const ENGINE_D3_DECLARATION_GAPS = ['d3-shape', 'd3-scale'].map(
-  (module) =>
-    `node_modules/@opendata-ai/openchart-engine/dist/index.d.ts TS7016: Could not find a declaration file for module '${module}'. 'node_modules/${module}/src/index.js' implicitly has an 'any' type.\n  Try \`npm i --save-dev @types/${module}\` if it exists or add a new declaration (.d.ts) file containing \`declare module '${module}';\``,
-);
-
 /** A work directory outside the repository, so no ancestor node_modules can reach the workspace. */
 function makeWorkRoot() {
   return realpathSync(mkdtempSync(join(tmpdir(), 'openchart-packed-')));
@@ -128,7 +119,7 @@ describe('packed release consumers', () => {
 
   test("OpenStudio's automatic-height caller keeps facetMinHeight and legendGap from the engine root", () => {
     const types = typecheckConsumer(bare, 'automatic-height.mts', { resolution: 'nodenext', dom: false });
-    assert.deepEqual(types.diagnostics, ENGINE_D3_DECLARATION_GAPS);
+    assert.deepEqual(types.diagnostics, []);
     assert.deepEqual(types.unpackagedFiles, []);
     const { result, loadedFiles } = runConsumer(bare, 'automatic-height.mts');
     // 467 is the v9 automatic height for this chart at 680px; a change here changes
@@ -150,7 +141,7 @@ describe('packed release consumers', () => {
 
   test('framework and optional-subpath type imports check against the packed declarations', () => {
     const types = typecheckConsumer(complete, 'framework-types.mts', { resolution: 'bundler', dom: true });
-    assert.deepEqual(types.diagnostics, ENGINE_D3_DECLARATION_GAPS);
+    assert.deepEqual(types.diagnostics, []);
     assert.deepEqual(types.unpackagedFiles, []);
     const packagesRead = new Set(types.declarations.map((file) => file.split('/')[2]));
     assert.deepEqual([...packagesRead].sort(), ALL_PACKAGES);
