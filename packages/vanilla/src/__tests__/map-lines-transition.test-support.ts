@@ -40,12 +40,12 @@ export function square(id: string, x: number, y = 0): GeoJSON.Feature {
   };
 }
 
-export const PLANAR_FEATURES: GeoJSON.FeatureCollection = {
+const PLANAR_FEATURES: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [square('A', 0, 0), square('B', 40, 0), square('C', 80, 0), square('D', 40, 30)],
 };
 
-export const WORLD_FEATURES: GeoJSON.FeatureCollection = {
+const WORLD_FEATURES: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [
     {
