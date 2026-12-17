@@ -24,6 +24,8 @@
 | Layer diagnostic paths | `packages/engine/src/compile/layer-diagnostics.ts` → `layerDiagnosticRouter()` traces reports and fixes to the authored scope, including nested layers and shared domains. |
 | Date-only UTC inference | `packages/engine/src/data/date-only.ts` → `isDateOnlyField()`, shared by temporal scales and timeUnit. |
 | Publication label fitting | `packages/engine/src/charts/bar/ranking.ts` checks row space and plot share. `charts/bar/value-box.ts` measures formatted values. `layout/axes/band-fit.ts` fits categories and `guide-spacing.ts` recovers space for line guides when the gap is automatic. |
+| Axis recovery and facets | `packages/engine/src/layout/axes/tick-recovery.ts` checks the next denser ticks. `compile/faceted.ts` carries fitted tick sizes into the panels. |
+| Range annotation placement | `packages/engine/src/annotations/range-label.ts` → `fitRangeLabels` avoids line segments. `packages/vanilla/src/interactions/editing-drags.ts` starts edits from the rendered displacement. |
 | Publication ink | `packages/engine/src/design/mark-opacity.ts` measures composite contrast. `charts/scatter/point-opacity.ts` also supplies the frozen playback opacity. `packages/vanilla/src/graph/edge-contrast.ts` adjusts resting links. |
 | Headline wrapping | `packages/vanilla/src/renderers/chrome.ts` → `chromeLines` and `balanceLastLine` measure with the core chrome run. Caps and explicit breaks take precedence. |
 | Measured bar value modes and common facet value columns | `packages/engine/src/charts/bar/label-plan.ts`; frame ownership in `layout/frame.ts`, validation in `compiler/validation/label-placement.ts`. |
@@ -50,6 +52,7 @@
 | Derived neutral gray ramp (`deriveNeutralRamp`, on `ResolvedTheme.colors.neutral`) | `packages/core/src/colors/neutral.ts`. Also carries `neutral.surface`: the one answer to "what opaque color does this theme paint on" (the background when it is opaque, else the mode's `--oc-bg` token). Knockout rings (`engine/charts/utils.ts` → `resolveKnockoutColor`), table fills (`engine/tables/utils.ts` → `resolveTableSurface`), graph rings (`engine/graphs/encoding.ts` → `resolveGraphSurface`), default annotation marker/plate fills, tilemap label blending and `vanilla/theme-tokens.ts` → `resolvedSurface` all read it — no `--oc-bg` resolution outside core. |
 | Palette a11y guard (contrast, hue adjacency, CVD distance floors and default-threshold results) | `packages/core/src/colors/__tests__/palette-a11y.test.ts` |
 | Color contrast / accessibility helpers | `packages/core/src/colors/contrast.ts`; `colorblind.ts` exposes Machado severity-1.0 `simulateColorBlindness` and CIE76 `checkPaletteDistinguishability` (heuristic default 15). API: `docs/reference/colors.md`; regressions: `colors/__tests__/{colorblind,palette-a11y}.test.ts`. |
+| Headline face and explicit colors | `packages/core/src/theme/resolution/headline.ts` → `headlineFamily` uses the display face only for default typography. `packages/core/src/explicit-color.ts` → `hasExplicitColor` recognizes both publisher and authored paint. |
 | Theme precedence | `packages/core/src/theme/scope.ts` merges authored inputs. `theme/resolution/pipeline.ts` applies defaults, the host projection in `host.ts`, authored overrides in `authored.ts` and derived values in `derive.ts`. `roles.ts` specifies ink and surface defaults by mode. |
 | Publisher theme roles | `packages/core/src/styles/theme-role-catalog.ts` classifies the tokens. `bun run generate:tokens` writes `styles/host-roles.generated.ts` and [the public reference](theme-roles.md). `theme/validation/index.ts` checks each host snapshot or portable theme before merging. |
 | CSS token source of truth | `packages/core/src/styles/token-catalog.ts` supplies the documented catalog. `token-runtime.ts` reads compact values from `token-defaults.generated.ts` for renderers and exports. |
@@ -147,7 +150,7 @@
 | Binned color legend label packing | `packages/engine/src/legend/continuous.ts` preserves every boundary using `labelRows` and optional tick `offsetY`; Cartesian/map planners reserve the height, and the shared SVG legend renderer applies it. |
 | Renderer: legend | `packages/vanilla/src/renderers/legend.ts` |
 | Renderer: brand block | `packages/vanilla/src/renderers/brand.ts` |
-| Renderer: endpoint labels (line/area series labels at the trailing edge) | `packages/vanilla/src/renderers/endpoint-labels.ts` |
+| Renderer: endpoint labels (leading and trailing names use text contrast, swatches retain series ink) | `packages/vanilla/src/renderers/endpoint-labels.ts` |
 | Renderer: metric bar (chrome metric pills) | `packages/vanilla/src/renderers/metrics.ts` |
 | SVG DOM helpers (`createSVGElement`, `setAttrs`, `applyTextStyle`) | `packages/vanilla/src/renderers/svg-dom.ts` (note: `computeXAxisExtent` was removed; use `layout.chrome.bottomAnchorY` instead) |
 | Gradient utilities (`LinearGradient` resolution) | `packages/vanilla/src/gradient-utils.ts` |

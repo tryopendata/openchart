@@ -660,4 +660,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10. The 150 changed browser pairs exposed series names below 4.5 on light fills. Fit only the name to the resolved surface, on both ends. Keep swatches, marks, leaders, muted text and unbound CSS intact. Each of the three new cases failed the original renderer. All 124 endpoint cases pass. Approve the five measured palette tuple changes and internal color provenance helper. Retain the React boundary for mixed failures. A rejected draft and a renderer or user callback failure are both available in AggregateError.errors. Treating the renderer failure as a handled spec rejection would mask the second fault, contrary to the documented React error contract.
 
+- 10. A malformed direct chrome object or incomplete token pair must fall back before it reaches the resolver. Applied 971939b6, including the merge path so a bad override cannot hide a valid lower source. Kept the v9 error for the removed bare string form. All 466 theme, paint and endpoint checks pass, including forced dark mode. Documented the public changes and the layout, typography and color owners.
+
 ## Follow-ups
