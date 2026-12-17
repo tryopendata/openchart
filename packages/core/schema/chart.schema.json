@@ -101,7 +101,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/ErrorbarEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/ErrorbarEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -235,7 +245,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/ArcEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/ArcEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "theta",
+                        "color"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -368,7 +388,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/LineEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/LineEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -487,7 +517,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/BarEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/BarEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -620,7 +660,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/AreaEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/AreaEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -726,7 +776,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/PointEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/PointEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -821,7 +881,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/CircleEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/CircleEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -916,7 +986,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/LollipopEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/LollipopEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1119,7 +1199,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/RangeEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/RangeEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1257,7 +1347,16 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/WaffleEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/WaffleEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "color"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1382,7 +1481,16 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/TextEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/TextEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "text"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1477,7 +1585,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/TickEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/TickEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1584,7 +1702,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/RectEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/RectEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1786,7 +1914,17 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/CalendarEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/CalendarEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x",
+                        "color"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1918,7 +2056,16 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/ParliamentEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/ParliamentEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "color"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -2041,7 +2188,16 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/HistogramEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/HistogramEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -2186,7 +2342,16 @@
                   ]
                 },
                 "encoding": {
-                  "$ref": "#/definitions/DensityEncoding%3CDataRow%3E"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/DensityEncoding%3CDataRow%3E"
+                    },
+                    {
+                      "required": [
+                        "x"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -2429,10 +2594,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Explicit interval bounds; runtime validation requires exactly one of x2/y2."
     },
@@ -2659,12 +2820,31 @@
           "description": "Emphasis highlight for the color channel. Names one or more series values to visually emphasize; all other series are muted to a neutral gray.\n\nOnly meaningful on the `color` encoding channel. On other channels this property is ignored."
         }
       },
-      "required": [
-        "field",
-        "type"
-      ],
       "additionalProperties": false,
-      "description": "A single encoding channel mapping a data field to a visual property.\n\nFollows the Vega-Lite encoding model: field identifies the column, type determines how the engine interprets values, aggregate applies a transformation before encoding."
+      "description": "A single encoding channel mapping a data field to a visual property.\n\nFollows the Vega-Lite encoding model: field identifies the column, type determines how the engine interprets values, aggregate applies a transformation before encoding.",
+      "anyOf": [
+        {
+          "required": [
+            "field",
+            "type"
+          ]
+        },
+        {
+          "required": [
+            "aggregate"
+          ],
+          "not": {
+            "required": [
+              "field"
+            ]
+          },
+          "properties": {
+            "aggregate": {
+              "const": "count"
+            }
+          }
+        }
+      ]
     },
     "AggregateOp": {
       "type": "string",
@@ -6381,10 +6561,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "theta",
-        "color"
-      ],
       "additionalProperties": false,
       "description": "Encoding for arc marks (pie/donut charts).\n- `theta`: required (quantitative — the canonical slice value channel)\n- `color`: required (nominal/ordinal — the category)"
     },
@@ -6504,10 +6680,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for line marks.\n- `x`: required (temporal or ordinal — the time/category axis)\n- `y`: required (quantitative — the value axis)"
     },
@@ -6631,10 +6803,6 @@
           "description": "Playback field. Each distinct value is one period, and the chart animates through them with the shared `playback` controls. Temporal and quantitative periods sort by value; ordinal periods follow `sort` or first-seen order."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for bar marks (vertical columns and horizontal bars).\n- `x`: required\n- `y`: required"
     },
@@ -6758,10 +6926,6 @@
           "description": "Stack order for stacked areas: series sort by this field (each series' value at its last x). Highlighted series stack first when unset."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for area marks.\n- `x`: required (temporal or ordinal)\n- `y`: required (quantitative)"
     },
@@ -6931,10 +7095,6 @@
           "description": "Playback field. Each distinct value is one period, and the chart animates through them with the shared `playback` controls. Temporal and quantitative periods sort by value; ordinal periods follow `sort` or first-seen order."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for point marks (scatter plots).\n- `x`: required\n- `y`: required"
     },
@@ -7058,10 +7218,6 @@
           "description": "Playback field. Each distinct value is one period, and the chart animates through them with the shared `playback` controls. Temporal and quantitative periods sort by value; ordinal periods follow `sort` or first-seen order."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for circle marks (dot plots).\n- `x`: required (quantitative)\n- `y`: required (nominal/ordinal — the category axis)"
     },
@@ -7181,10 +7337,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for lollipop marks.\n- `x`: required (quantitative)\n- `y`: required (nominal/ordinal)"
     },
@@ -7423,10 +7575,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false
     },
     "WaffleEncoding<DataRow>": {
@@ -7542,9 +7690,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "color"
-      ],
       "additionalProperties": false,
       "description": "Encoding for waffle marks (unit grids for part-to-whole counts).\n- `color`: required (nominal/ordinal, the category)\n- `theta`: the canonical quantitative share, the same part-to-whole value   channel arc marks use."
     },
@@ -7664,9 +7809,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "text"
-      ],
       "additionalProperties": false,
       "description": "Encoding for text marks (data-positioned labels).\n- `text`: required (the field to render as text)\n- `x`, `y`: optional positioning"
     },
@@ -7786,10 +7928,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for tick marks (strip/rug plots).\n- `x`: required\n- `y`: required"
     },
@@ -7909,10 +8047,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x",
-        "y"
-      ],
       "additionalProperties": false,
       "description": "Encoding for rect marks (heatmaps, 2D binned plots).\n- `x`: required\n- `y`: required"
     },
@@ -8140,10 +8274,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x",
-        "color"
-      ],
       "additionalProperties": false,
       "description": "Encoding for calendar marks (GitHub-style calendar heatmaps).\n- `x`: required (temporal, daily dates, one row per day)\n- `color`: required (quantitative, the per-day value)\n\nThe calendar computes its own weeks-x-weekdays geometry: no positional scales or axes. Multi-year data partitions into one stacked band per year, all bands sharing a single color scale and legend."
     },
@@ -8260,9 +8390,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "color"
-      ],
       "additionalProperties": false,
       "description": "Encoding for parliament marks (hemicycle seat-dot charts).\n- `color`: required (nominal/ordinal, the party)\n- `theta`: the canonical quantitative seat count, the same part-to-whole   value channel arc/waffle marks use."
     },
@@ -8382,9 +8509,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x"
-      ],
       "additionalProperties": false,
       "description": "Encoding for histogram marks (binned bars over a continuous field).\n- `x`: required quantitative, the raw values to bin (not pre-binned)\n- `y`: optional; defaults to the per-bin count\n- `color`: optional grouping. Groups overlap at the same bins rather than   dodging or stacking, so two distributions can be compared by shape."
     },
@@ -8504,9 +8628,6 @@
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
-      "required": [
-        "x"
-      ],
       "additionalProperties": false,
       "description": "Encoding for density marks (kernel density estimates).\n- `x`: required quantitative, the raw values to estimate over\n- `y`: computed by the density transform, not authored\n- `color`: optional grouping, one translucent curve per group"
     },
@@ -8532,10 +8653,7 @@
           "description": "Optional authored measure, unit, provenance, and supplied interval metadata."
         },
         "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/DataRow"
-          },
+          "$ref": "#/definitions/ChartData",
           "description": "Data array: each element is a row with field values. The Vega-Lite object form `{ values: [...] }` is also accepted at runtime and unwrapped during the pre-validation sugar expansion. `{ url }` is not supported (openchart does not fetch data)."
         },
         "transform": {
@@ -8730,6 +8848,32 @@
           "description": "Playback timing, controls and period label for a chart with `encoding.time` (point, circle and bar marks). Ignored with a warning when the chart has no time channel."
         }
       }
+    },
+    "ChartData": {
+      "description": "Data rows, either as a bare array or wrapped as `{ values: [...] }` (Vega-Lite form, unwrapped before compiling). `{ url }` is not supported.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DataRow"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "values"
+          ],
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DataRow"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

@@ -12,11 +12,13 @@
  *   - table.schema.json    TableSpec subset.
  *   - sequence.schema.json Separate SequenceSpec companion for a chart.
  *
- * The generator applies one mechanical dedup pass: the ChartSpec union repeats
- * an identical block of shared chart properties across all 16 mark members
- * (only `mark` and `encoding` differ). That block is hoisted into a shared
- * `ChartSpecBase` `$def` and each member references it via `allOf`. This keeps
- * the emitted schema valid while removing ~15x repetition.
+ * Chart schemas then go through scripts/schema/: generic copies such as
+ * `LayerSpec<DataRow>` fold into their canonical definitions, the ChartSpec
+ * union is hoisted into a shared `ChartSpecBase` plus per-mark definitions
+ * (chart-union.mjs), and the authored forms the compiler accepts beyond the
+ * TypeScript types are added: the `{ values }` data wrapper, fieldless count
+ * channels and layer leaves that inherit data and channels
+ * (authored-forms.mjs). Every reference must resolve before a file is written.
  *
  * Run `node scripts/generate-schema.mjs`. Pass `--check` to fail (exit 1) if
  * the committed files differ from a fresh generation (used by CI to guarantee
@@ -29,6 +31,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGenerator } from 'ts-json-schema-generator';
+import { addAuthoredChartForms } from './schema/authored-forms.mjs';
+import { hoistChartUnion } from './schema/chart-union.mjs';
+import { assertRefsResolve, mergeDuplicateDefinition } from './schema/definitions.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
@@ -44,77 +49,6 @@ const ROOTS = [
   ['table.schema.json', 'TableSpecSchema'],
   ['sequence.schema.json', 'SequenceSpecSchema'],
 ];
-
-/**
- * Hoist the repeated per-mark base into a shared `$def`.
- *
- * `ts-json-schema-generator` inlines the (generic) BaseChartSpec into all 16
- * ChartSpec union members. Every member carries an identical set of properties
- * except `mark` and `encoding`. This collapses that repetition: it extracts the
- * shared properties into `definitions.ChartSpecBase` and rewrites each member
- * to `allOf: [{ $ref: ChartSpecBase }, { mark, encoding }]`.
- *
- * No-op when the schema has no ChartSpec union (e.g. the table subset).
- */
-function hoistChartBase(schema) {
-  const defs = schema.definitions;
-  if (!defs) return schema;
-  // ChartSpec is emitted as its own def and referenced by the roots.
-  const chart = defs.ChartSpec;
-  if (!chart || !Array.isArray(chart.anyOf) || chart.anyOf.length === 0) return schema;
-
-  const members = chart.anyOf;
-  // Every member must be an object schema with `mark`/`encoding` plus a shared
-  // block. Derive the shared block from the first member.
-  const first = members[0];
-  if (!first || first.type !== 'object' || !first.properties) return schema;
-
-  const { mark: _m, encoding: _e, ...baseProps } = first.properties;
-  const baseKeys = JSON.stringify(Object.keys(baseProps).sort());
-
-  // Confirm every member shares the exact same base property set. If any member
-  // diverges, skip the dedup rather than emit an incorrect schema.
-  const uniform = members.every((member) => {
-    if (member.type !== 'object' || !member.properties) return false;
-    const { mark, encoding, ...rest } = member.properties;
-    if (mark === undefined || encoding === undefined) return false;
-    return JSON.stringify(Object.keys(rest).sort()) === baseKeys;
-  });
-  if (!uniform) return schema;
-
-  // The shared base carries `mark`/`encoding` as permissive placeholders and
-  // keeps `additionalProperties: false`. Each union member `allOf`-narrows
-  // `mark`/`encoding` to its concrete mark. Placing them in the base is what
-  // makes `additionalProperties: false` correct: JSON Schema's
-  // `additionalProperties` only sees properties declared in the SAME subschema,
-  // not sibling `allOf` branches, so mark/encoding must live alongside the base
-  // props or a valid spec would be rejected as having "additional properties".
-  defs.ChartSpecBase = {
-    type: 'object',
-    additionalProperties: false,
-    properties: {
-      mark: { description: 'Mark type (string shorthand or MarkDef object).' },
-      encoding: { description: 'Encoding channel map.' },
-      ...baseProps,
-    },
-  };
-
-  chart.anyOf = members.map((member) => ({
-    allOf: [
-      { $ref: '#/definitions/ChartSpecBase' },
-      {
-        type: 'object',
-        required: member.required,
-        properties: {
-          mark: member.properties.mark,
-          encoding: member.properties.encoding,
-        },
-      },
-    ],
-  }));
-
-  return schema;
-}
 
 /** Require complete bounds for a band and exactly one axis for a reference line. */
 function constrainSequenceAnnotations(annotations) {
@@ -181,7 +115,16 @@ function generateSchema(rootType) {
     additionalProperties: false,
   });
   const schema = generator.createSchema(rootType);
-  return rootType === 'SequenceSpecSchema' ? constrainSequence(schema) : hoistChartBase(schema);
+  if (rootType === 'SequenceSpecSchema') return constrainSequence(schema);
+  return shapeChartSchema(schema);
+}
+
+/** Folds generic copies, hoists the chart union and adds the authored chart forms. */
+function shapeChartSchema(schema) {
+  mergeDuplicateDefinition(schema, 'ChartSpec<DataRow>', 'ChartSpec');
+  mergeDuplicateDefinition(schema, 'LayerSpec<DataRow>', 'LayerSpec');
+  addAuthoredChartForms(schema, hoistChartUnion(schema));
+  return schema;
 }
 
 /** Stable, human-readable serialization (generator insertion order, 2-space indent). */
@@ -204,7 +147,9 @@ function main() {
 
   for (const [filename, rootType] of ROOTS) {
     const outPath = join(schemaDir, filename);
-    const next = serialize(generateSchema(rootType));
+    const schema = generateSchema(rootType);
+    assertRefsResolve(schema, filename);
+    const next = serialize(schema);
 
     if (check) {
       const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : '';
