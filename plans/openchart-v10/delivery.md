@@ -45,15 +45,16 @@ Build a reproducible Playwright capture command with installed tooling and actua
 Exercise pack and install of six built artifacts with actual release dependency rewriting in an isolated temporary directory. Test consumer resolution and execution, root and subpaths, retained facetMinHeight and legendGap caller, framework type imports, optional dependencies and static output without relying on workspace aliases. Keep offline and deterministic using installed dependencies. Test missing artifact and wrong dependency version with restored faults. No product changes. Run node --test scripts/__tests__/packed-consumers.test.mjs and bun run typecheck.
 
 ### Phase 2: Separate renderer helpers from public entry points
+Scaffold: 6224cd6b14ca3010e433e34a0e993399e51b60f5
 
 Depends on: phase 1
 Demo: node --test scripts/__tests__/subpaths.test.mjs
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/index.ts, packages/engine/src/index.ts, packages/engine/src/__tests__/, packages/engine/src/charts/, packages/engine/src/compile/layer.ts, packages/engine/src/geo/, packages/engine/src/layout/, packages/engine/src/tilemap/, packages/vanilla/src/ | public-contracts.md | scripts/__tests__/subpaths.test.mjs | opus | pending | | Migrate audited internal helpers and retire the agreed aliases |
-| b | M | scripts/audit-v10-imports.mjs, scripts/__tests__/import-migration.test.mjs, docs/migrating-v10.md | contracts | | opus | pending | | Audit old imports and document supported alternatives |
-| c | M | packages/engine/src/compiler/, packages/engine/src/compile/prepare.ts, packages/engine/src/compile/__tests__/chart-boundary.test.ts | public-contracts.md | scripts/__tests__/publication-controls.test.mjs | opus | pending | | Chart-only imports omit specialized validators |
+| a | M | packages/core/src/index.ts, packages/engine/src/index.ts, packages/engine/src/__tests__/, packages/engine/src/charts/, packages/engine/src/compile/layer.ts, packages/engine/src/geo/, packages/engine/src/layout/, packages/engine/src/tilemap/, packages/vanilla/src/ | public-contracts.md | scripts/__tests__/subpaths.test.mjs | opus | running | deliver/openchart-v10-2a | Migrate audited internal helpers and retire the agreed aliases |
+| b | M | scripts/audit-v10-imports.mjs, scripts/__tests__/import-migration.test.mjs, docs/migrating-v10.md | contracts | | opus | running | deliver/openchart-v10-2b | Audit old imports and document supported alternatives |
+| c | M | packages/engine/src/compiler/, packages/engine/src/compile/prepare.ts, packages/engine/src/compile/__tests__/chart-boundary.test.ts | public-contracts.md | scripts/__tests__/publication-controls.test.mjs | opus | running | deliver/openchart-v10-2c | Chart-only imports omit specialized validators |
 
 Test cases: verify that the same renderer registry services compile and registration. Check public and internal names independently, including the three adapter re-exports, static rendering, browser-only events and ES-only consumers. Exercise a retained import, an internal-only name imported from the old path, type-only and namespace cases, aliased imports and dynamic imports. Prove a packed OpenStudio build. Require unchanged v9 visual output.
 

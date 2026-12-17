@@ -101,6 +101,45 @@ describe('packed release consumers', () => {
     assert.deepEqual(result, expected);
   });
 
+  test('each retired root binding fails by name in the packed renderer and framework entries', () => {
+    const approvals = readJson(join(repoRoot, 'scripts/verification/api/approved-changes.json'));
+    const imports = approvals.changes.flatMap(({ change }) => {
+      const match = /^- (@opendata-ai\/openchart-\w+) value (\w+)(?: <- core)?$/.exec(change);
+      return match ? [[match[1], match[2]]] : [];
+    });
+    assert.ok(imports.some(([pkg, name]) => pkg.endsWith('-core') && name === 'TICK_LABEL_OFFSET'));
+    assert.ok(imports.some(([pkg, name]) => pkg.endsWith('-engine') && name === 'refreshConnector'));
+    const { result, loadedFiles } = runConsumer(bare, 'retired-imports.mjs', { args: [imports], svelte: true });
+    assert.deepEqual(result, imports);
+    assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
+  });
+
+  test('published plot, annotation and map geometry agree with the rendered figure', () => {
+    const fixture = 'public-geometry.mts';
+    const types = typecheckConsumer(bare, fixture, { resolution: 'nodenext', dom: false });
+    assert.deepEqual(types.diagnostics, []);
+    assert.deepEqual(types.unpackagedFiles, []);
+    const inputs = readJson(join(repoRoot, 'scripts/verification/inputs.json'));
+    const map = {
+      ...inputs.find(row => row.id === 'maps/choropleth-basic').spec,
+      lines: {
+        data: [{ from: '01', to: '02' }],
+        feature: { field: 'from', type: 'nominal' },
+        feature2: { field: 'to', type: 'nominal' },
+        arrow: true,
+      },
+    };
+    const { result, loadedFiles } = runConsumer(bare, fixture, { args: [map] });
+    assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
+    const { plot: [x, y, width, height], original, moved, centerline, outline } = result;
+    assert.ok(Math.abs(original.x - (x + width / 2)) < 1e-9);
+    assert.ok(Math.abs(original.y - (y + height / 2)) < 1e-9);
+    assert.deepEqual(moved, { ...original, x: original.x + 12, y: original.y + 15 });
+    assert.match(centerline, /^M [0-9.]+ [0-9.]+ C (?:[0-9.]+ ){5}[0-9.]+$/);
+    assert.match(outline, /^M .* Z$/);
+    assert.ok(result.svg.includes(`d="${outline}"`));
+  });
+
   test('a Node service validates, compiles and renders static SVG through the packed entries', () => {
     const { result, loadedFiles } = runConsumer(bare, 'headless-static.mjs');
     assert.deepEqual(result, {
