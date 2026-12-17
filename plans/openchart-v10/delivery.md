@@ -29,7 +29,7 @@ Test cases: unchanged 49 input digest, both modes and 294 routes, headless and b
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs | public-contracts.md | | opus | running | deliver/openchart-v10-1a | Reviewed export inventory detects changes |
 | b | M | scripts/verification/live/ | verification.md, product-design.md | | astra | merged | deliver/openchart-v10-1b | Live matched controls and timings |
-| c | M | scripts/verification/consumers/, scripts/__tests__/packed-consumers.test.mjs | public-contracts.md, .github/workflows/release.yml | | opus | running | deliver/openchart-v10-1c | Six packages work after packing |
+| c | M | scripts/verification/consumers/, scripts/__tests__/packed-consumers.test.mjs | public-contracts.md, .github/workflows/release.yml | | opus | merged | deliver/openchart-v10-1c | Six packages work after packing |
 
 #### Lane a brief
 
@@ -46,12 +46,13 @@ Exercise pack and install of six built artifacts with actual release dependency 
 ### Phase 2: Separate renderer helpers from public entry points
 
 Depends on: phase 1
-Demo: verify separate renderer helpers from public entry points with the linked verification matrix.
+Demo: node --test scripts/__tests__/subpaths.test.mjs
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/, packages/engine/, packages/vanilla/, packages/react/, packages/vue/, packages/svelte/ | contracts | | opus | pending | | Migrate audited internal helpers and retain supported aliases |
+| a | M | packages/core/src/index.ts, packages/engine/src/index.ts, packages/engine/src/__tests__/, packages/engine/src/charts/, packages/engine/src/compile/layer.ts, packages/engine/src/geo/, packages/engine/src/layout/, packages/engine/src/tilemap/, packages/vanilla/src/ | public-contracts.md | scripts/__tests__/subpaths.test.mjs | opus | pending | | Migrate audited internal helpers and retire the agreed aliases |
 | b | M | scripts/audit-v10-imports.mjs, scripts/__tests__/import-migration.test.mjs, docs/migrating-v10.md | contracts | | opus | pending | | Audit old imports and document supported alternatives |
+| c | M | packages/engine/src/compiler/, packages/engine/src/compile/prepare.ts, packages/engine/src/compile/__tests__/chart-boundary.test.ts | public-contracts.md | scripts/__tests__/publication-controls.test.mjs | opus | pending | | Chart-only imports omit specialized validators |
 
 Test cases: verify that the same renderer registry services compile and registration. Check public and internal names independently, including the three adapter re-exports, static rendering, browser-only events and ES-only consumers. Exercise a retained import, an internal-only name imported from the old path, type-only and namespace cases, aliased imports and dynamic imports. Prove a packed OpenStudio build. Require unchanged v9 visual output.
 
@@ -62,6 +63,10 @@ Move renderer-only imports in engine and vanilla and their affected tests to the
 #### Lane b brief
 
 Use the audited list below to publish a migration guide and a read-only import audit. Resolve named imports, aliased imports, re-exports and type-only uses with the TypeScript syntax tree. Flag uncertain namespace and dynamic uses. Never rewrite client code to an internal subpath. No mechanical replacement for tuning constants or geometry internals exists, so give supported examples using public compiled geometry, annotation preview and standalone styling. Include the verified sizing exceptions, explicit clarity colors and all affected framework re-exports. Test with an alias and a mixed legacy/supported import, break each detection in turn and restore. Run node --test scripts/__tests__/import-migration.test.mjs and bun run typecheck.
+
+#### Lane c brief
+
+Isolate the validated chart and layer path used by prepareChartSpec from the generic dispatch. Reuse shared semantic validation, normalization and mark checks. Keep the public compile and validateSpec dispatch and every specialized compiler intact. Preserve correct-kind warnings, errors, authored pointers and layer inheritance. Reject wrong-kind inputs with the correct compiler suggestion for all typed families. Keep existing public names and cycles out of the code. Verify that createChart and chartSequence no longer bundle unrelated validators. Avoid copying a second validation implementation. Restore faults that bypass chart mark validation or drop normalization warnings. Run bun run test -- compiler compile-layer chart-boundary, bun run typecheck and the built publication controls.
 
 #### Audited changes
 
@@ -150,5 +155,11 @@ Phase 1 evidence at 8a297532. The 294-case replay matched the published digest a
 The consumer audit covered named imports plus text searches in the six packages, examples, site, docs, OpenStudio, OpenData and the MCP app. OpenStudio at a39bf0bc still starts tables with clarity. Retain its deprecated export for compatibility until a downstream switch is verified. Keep facetMinHeight and legendGap for automatic sizing and NARROW_VIEWPORT_MAX for the v9 migration path. An isolated copy of the downstream web app passed its typecheck and production build using released v9.18.1.
 
 1/b accepted the separate publisher benchmark and per-layer visibility controls. Repeated captures matched all 84 image hashes. Review the unintended race headline fallback, Sankey halos and graph edge contrast in phase 8.
+
+The schema preflight passed all 382 site examples and nine OpenStudio samples. Of 371 gallery specs, two cast top-level source into a ChartSpec. The title and subtitle render, but the credit silently disappears. In phase 3 preserve the original invalid examples as regression inputs and move their credits to chrome.source. Offer that repair only when there is no authored source conflict.
+
+A throwaway split of the chart-only semantic pass reduced a minified browser chart import from 906,150 to 832,184 bytes and preserved all 294 render results. Use this headroom for structural validation. The static import saved only 11,212 bytes because it must support every static kind. Test individual entry budgets again before accepting the rules.
+
+1/c accepted offline installation from packed release files with frozen third-party links. Fix the two missing D3 type dependencies before phase 1 closes. The isolated OpenStudio production build and v9 site checks passed. All Playwright projects on the v9 control finished with 921 passes and 23 project-specific skips.
 
 ## Follow-ups
