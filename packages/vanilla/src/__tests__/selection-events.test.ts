@@ -16,7 +16,7 @@ import { createChart } from '../mount';
  */
 const selectionSpec: ChartSpec = {
   ...lineSpec,
-  labels: { show: true },
+  labels: true,
   annotations: [
     {
       type: 'text',
@@ -87,6 +87,13 @@ describe('selection events', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
+  });
+
+  it('rejects the labels.show toggle, which label config never had', () => {
+    expect(() =>
+      createChart(container, { ...selectionSpec, labels: { show: true } } as ChartSpec),
+    ).toThrow(/\/labels\/show: Unknown field "show" at \/labels/);
+    expect(container.querySelector('svg')).toBeNull();
   });
 
   // =========================================================================

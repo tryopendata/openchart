@@ -15,7 +15,7 @@ import { createChart } from '../mount';
  */
 const fullEditSpec: ChartSpec = {
   ...lineSpec,
-  labels: { show: true },
+  labels: true,
   annotations: [
     {
       type: 'text',

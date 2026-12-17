@@ -157,21 +157,32 @@ describe('hover emphasis', () => {
 
   it('applies nothing in canvas mark mode', () => {
     const points = Array.from({ length: 1200 }, (_, i) => ({ x: i, y: (i * 7) % 100 }));
-    const chart = createChart(container, {
-      mark: 'point',
-      data: points,
-      encoding: {
-        x: { field: 'x', type: 'quantitative' },
-        y: { field: 'y', type: 'quantitative' },
+    const chart = createChart(
+      container,
+      {
+        mark: 'point',
+        data: points,
+        encoding: {
+          x: { field: 'x', type: 'quantitative' },
+          y: { field: 'y', type: 'quantitative' },
+        },
+        animation: false,
       },
-      animation: false,
-      renderer: 'canvas',
-    } as ChartSpec);
+      { renderer: 'canvas' },
+    );
 
+    expect(container.querySelector('canvas')).not.toBeNull();
     const marksGroup = container.querySelector('.oc-marks');
     expect(marksGroup?.classList.contains('oc-hover-active')).toBe(false);
 
     chart.destroy();
+  });
+
+  it('rejects renderer authored inside the spec, where it was never read', () => {
+    expect(() =>
+      createChart(container, { ...singleSeriesColumnSpec, renderer: 'canvas' } as ChartSpec),
+    ).toThrow(/\/renderer: Unknown field "renderer" at the top level/);
+    expect(container.querySelector('svg')).toBeNull();
   });
 });
 
