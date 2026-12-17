@@ -670,4 +670,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 10. Reviewed 28 static raster pairs. All retained content and hierarchy. Matched 167 static and layout cases with the updated goldens. Recovered intermediate quarter ticks without losing earlier text. The two additional light-paper tests reproduced 4.31 and 4.37 on transparent charts over #fafafa. Fit names to that paper when the unpainted reference is white. The historical test still compares every swatch, original year and position with two exact text-ink substitutions. The family decisions and sample limits are in design-review.md.
 
+- 10. All 24 publication controls and stress checks passed with the reviewed candidate hashes. Relative to the promoted trial the final contrast adjustment changed only endpoint names in seven light SVGs. The 294 routes retain the exact frozen input digest. Accounted for fourteen entry overruns, rounding just those measurements up to a whole KiB. The parser consolidation reduced the measured graph entry from 285.9 to 278.8 KiB.
+
 ## Follow-ups

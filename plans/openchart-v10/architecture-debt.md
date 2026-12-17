@@ -229,3 +229,27 @@ The publication changes add about 2 KiB of layout and 1.2 KiB of mark logic to c
 | Sankey from vue | 254.7 | 257.3 | +1.2 | 255 | 258 |
 | Chart from vue | 916.1 | 920.6 | +2.2 | 925 | unchanged |
 | Chart from svelte | 914.4 | 919.1 | +2.3 | 925 | unchanged |
+
+## Phase 10 entry sizes
+
+Shared theme resolution adds about 1.8 KiB per entry, including 0.8 KiB to keep malformed direct overrides from hiding valid values and 0.5 KiB for headline family precedence. In the chart entries, fitting range labels adds 1.5 KiB, playback name placement 0.6 KiB, and tick recovery and explicit time ticks together 0.5 KiB. Further changes include grouped bar fitting, preserving the first drag offset and fitting endpoint text contrast. The static paths share the layout work. Map borders scale with projected regions. Graph uses the core color parser so its named colors cost no second copy of d3-color. Only the fourteen measured overruns move to the next whole KiB. All import, lazy-loading and residue checks remain in force.
+
+| Entry | Previous KiB | Current KiB | Gzip change in KiB | Previous limit | New limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| chartSequence from vanilla/sequence | 651.1 | 656.3 | +1.7 | 690 | unchanged |
+| renderSequenceStepSVG from vanilla/static | 615.1 | 620.3 | +2.0 | 670 | unchanged |
+| renderStaticSVG from vanilla/static | 1010.8 | 1017.0 | +2.4 | 1011 | 1017 |
+| renderStaticPNG from vanilla/static-png | 1020.3 | 1026.5 | +2.2 | 1021 | 1027 |
+| createSankey from vanilla | 249.4 | 251.7 | +1.0 | 250 | 252 |
+| createTable from vanilla | 229.3 | 231.2 | +1.0 | 230 | 232 |
+| createBarList from vanilla | 243.2 | 245.2 | +1.1 | 244 | 246 |
+| createGraph from vanilla | 276.7 | 278.8 | +1.1 | 277 | 279 |
+| createTileMap from vanilla | 305.0 | 307.0 | +1.1 | 306 | 307 |
+| createGeoMap from vanilla | 587.5 | 589.6 | +0.8 | 588 | 590 |
+| createChart from vanilla | 867.5 | 874.0 | +2.3 | 885 | unchanged |
+| Sankey from react | 257.7 | 260.0 | +1.1 | 258 | 260 |
+| DataTable from react | 239.2 | 241.0 | +1.0 | 240 | 241 |
+| Chart from react | 920.2 | 926.6 | +2.4 | 925 | 927 |
+| Sankey from vue | 257.3 | 259.5 | +1.0 | 258 | 260 |
+| Chart from vue | 920.7 | 927.2 | +2.4 | 925 | 928 |
+| Chart from svelte | 919.3 | 925.7 | +2.4 | 925 | 926 |
