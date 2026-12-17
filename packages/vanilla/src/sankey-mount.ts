@@ -20,18 +20,14 @@ import { cancelAnimations } from './animation';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import type { LossyExportOptions, SVGExportOptions } from './export';
 import type { GIFExportOptions } from './export-gif';
+import { createFlowAppearance, type FlowCompilation } from './flow-appearance';
 import {
   captureMarkFocus,
   type NavigableMark,
   restoreMarkFocus,
   wireMarkNavigation,
 } from './interactions/mark-navigation';
-import {
-  createFontWatch,
-  createMeasureText,
-  layoutFontFamilies,
-  resolveFontFamily,
-} from './measure-text';
+import { createFontWatch, layoutFontFamilies } from './measure-text';
 import {
   currentOffset,
   type ElementTween,
@@ -42,9 +38,14 @@ import {
 } from './motion/element-tween';
 import { createRenderContext } from './render-context';
 import { observeResize } from './resize-observer';
-import { resolveDarkMode } from './resolve-dark-mode';
 import { renderSankeySVG } from './sankey-renderer';
 import { assertExportRequest, exportSettled } from './settled-export';
+import { assertStaticPaintResolved } from './static-paint';
+import {
+  type AppearanceOptions,
+  type AppearanceUpdate,
+  appearanceOptions,
+} from './theme/appearance';
 import { createTooltipManager, type TooltipManager } from './tooltip';
 
 // ---------------------------------------------------------------------------
@@ -70,11 +71,24 @@ export interface SankeyMountOptions {
   onNodeHover?: (node: Record<string, unknown> | null) => void;
   /** Callback when a link is hovered (null on mouse leave). */
   onLinkHover?: (link: Record<string, unknown> | null) => void;
+  /** Structured theme and compile warnings, delivered once a render is accepted. */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
+  /** Warning messages, used when `onDiagnostic` is absent. */
+  onWarn?: CompileOptions['onWarn'];
 }
 
 export interface SankeyInstance {
-  /** Re-compile and re-render with a new spec. */
-  update(spec: SankeySpec): void;
+  /**
+   * Re-compile and re-render with a new spec. A present `appearance` replaces the explicit
+   * theme and mode together (`{}` clears both); an omitted one keeps them.
+   *
+   * @throws The spec validation error; the previous view, appearance and export stay.
+   */
+  update(spec: SankeySpec, options?: AppearanceUpdate): void;
+  /** Replace the explicit theme and mode, keeping focus and a waiting entrance. */
+  setTheme(options: AppearanceOptions): void;
+  /** Re-read the publisher CSS now, for changes the host subscription cannot see. */
+  refreshTheme(): void;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /** Export the sankey diagram. */
@@ -355,7 +369,6 @@ export function createSankey(
   spec: SankeySpec,
   options?: SankeyMountOptions,
 ): SankeyInstance {
-  let currentSpec = spec;
   let currentLayout: SankeyLayout;
   let destroyed = false;
 
@@ -382,23 +395,17 @@ export function createSankey(
   // the entrance animation.
   let fontsReloadPending = false;
 
-  // Apply the root class up front so getComputedStyle sees --oc-font-family
-  // before the text measurer is built.
+  // Apply the root class up front so the first sample reads the cascade the
+  // sankey paints in.
   container.classList.add('oc-sankey-root');
 
-  // Resolve the effective font the way compile() will: compile merges
-  // { ...spec.theme, ...options.theme }, so options.theme wins over the
-  // spec-level theme; fall back to the container's computed font. Measuring a
-  // different font than gets rendered desyncs layout metrics and the reload watcher.
-  function resolveEffectiveFont(candidate = currentSpec): string {
-    return (
-      options?.theme?.fonts?.family ??
-      candidate.theme?.fonts?.family ??
-      resolveFontFamily(container)
-    );
-  }
-  let fontFamily = resolveEffectiveFont();
-  let measureText = createMeasureText(fontFamily);
+  const look = createFlowAppearance(
+    container,
+    spec,
+    appearanceOptions(options),
+    options ?? {},
+    (candidate) => render(compile(candidate)),
+  );
   let renderGen = 0;
 
   // ---------------------------------------------------------------------------
@@ -413,20 +420,12 @@ export function createSankey(
     };
   }
 
-  function compile(candidate = currentSpec, measure = measureText): SankeyLayout {
-    const { width, height } = getContainerDimensions();
-    const darkMode = resolveDarkMode(options?.darkMode);
-
-    const compileOpts: CompileOptions = {
-      width,
-      height,
-      theme: options?.theme,
-      darkMode,
-      watermark: options?.watermark,
-      measureText: measure,
-    };
-
-    return compileSankey(candidate, compileOpts);
+  /** Compile a candidate at the current size; nothing commits until it is drawn. */
+  function compile(candidate = look.prepare()): FlowCompilation<SankeySpec, SankeyLayout> {
+    const viewport = getContainerDimensions();
+    return look.compile(candidate, viewport, (concrete, appearance) =>
+      compileSankey(concrete, { ...viewport, ...appearance, watermark: options?.watermark }),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -718,9 +717,9 @@ export function createSankey(
     },
   );
 
-  function render(prepared?: SankeyLayout): void {
+  function render(next: FlowCompilation<SankeySpec, SankeyLayout>): void {
     if (destroyed) return;
-    const nextLayout = prepared ?? compile();
+    const nextLayout = next.layout;
     const focusedMark = captureMarkFocus(svgElement);
     tooltipManager?.hide();
 
@@ -757,13 +756,7 @@ export function createSankey(
     );
     container.appendChild(svgElement);
 
-    // Dark mode class on container
-    const isDark = resolveDarkMode(options?.darkMode);
-    if (isDark) {
-      container.classList.add('oc-dark');
-    } else {
-      container.classList.remove('oc-dark');
-    }
+    container.classList.toggle('oc-dark', next.appearance.darkMode);
 
     // Wire tooltip + interaction events
     if (options?.tooltip !== false && svgElement) {
@@ -786,23 +779,22 @@ export function createSankey(
       container.dataset.ocFontsState = 'ready';
     }
     if (svgElement) restoreMarkFocus(svgElement, focusedMark);
-    watchFonts(layoutFontFamilies(fontFamily, currentLayout.chrome));
+    next.commit();
+    watchFonts(layoutFontFamilies(next.appearance.family, currentLayout.chrome));
   }
 
   // ---------------------------------------------------------------------------
   // Public API
   // ---------------------------------------------------------------------------
 
-  function update(newSpec: SankeySpec): void {
+  function update(newSpec: SankeySpec, updateOptions?: AppearanceUpdate): void {
     if (destroyed) return;
     // Compile before adopting an edit: a rejected spec must leave the last
-    // valid view, its interactions, and future resize/export calls intact.
-    const nextFont = resolveEffectiveFont(newSpec);
-    const nextMeasure = nextFont === fontFamily ? measureText : createMeasureText(nextFont);
-    const nextLayout = compile(newSpec, nextMeasure);
-    currentSpec = newSpec;
-    fontFamily = nextFont;
-    measureText = nextMeasure;
+    // valid view, its appearance, interactions, and future resize/export calls intact.
+    const next = compile(
+      look.prepare(newSpec, appearanceOptions(updateOptions?.appearance, look.accepted.options)),
+    );
+    const nextLayout = next.layout;
 
     // Read the sankey as drawn before render() snaps any in-flight tween, so
     // an interrupting update continues from what is on screen.
@@ -812,7 +804,7 @@ export function createSankey(
         ? captureSankey(svgElement)
         : null;
 
-    render(nextLayout);
+    render(next);
 
     // No tween when this render armed the entrance (the sankey's first nodes).
     if (update && prev?.nodes.size && svgElement && !entrance.waiting && !entrance.playing) {
@@ -829,7 +821,13 @@ export function createSankey(
     // Skip resize during entrance animation to avoid tearing down the animated SVG.
     // Queued resizes replay once animation completes.
     if (!entrance.admitResize()) return;
-    render();
+    render(compile());
+  }
+
+  /** Redraw with new appearance inputs; a played entrance stays played and nothing tweens. */
+  function restyle(next?: AppearanceOptions): void {
+    if (destroyed) return;
+    render(compile(look.prepare(undefined, next)));
   }
 
   function doExport(
@@ -837,6 +835,7 @@ export function createSankey(
     exportOptions?: LossyExportOptions | SVGExportOptions | GIFExportOptions,
   ): string | Promise<Blob> | Promise<string> {
     assertExportRequest(format, svgElement);
+    assertStaticPaintResolved(look.accepted.unresolved);
 
     // Export settled geometry, independent of transient hover and animation.
     // Only the GIF keeps the entrance stamps its frame sampler reads; it drops
@@ -853,6 +852,7 @@ export function createSankey(
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
+    look.dispose();
 
     // Cancel entrance animations and any update tween
     entrance.destroy();
@@ -895,7 +895,7 @@ export function createSankey(
   // ---------------------------------------------------------------------------
 
   try {
-    render();
+    render(compile(look.accepted));
   } catch (err) {
     console.error('[viz] Sankey mount failed:', err);
     // Re-throw so callers can handle the error rather than silently returning a broken instance
@@ -911,6 +911,8 @@ export function createSankey(
 
   return {
     update,
+    setTheme: (next) => restyle(appearanceOptions(next, {})),
+    refreshTheme: () => restyle(),
     resize,
     export: doExport,
     destroy,
