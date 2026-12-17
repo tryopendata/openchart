@@ -451,6 +451,226 @@
     {
       "change": "+ @opendata-ai/openchart-core/internal value CSS_TOKEN_NAMES",
       "reason": "The version-matched export renderer iterates token names without carrying documentation in the bundle."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition ChartData",
+      "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition LayerChartSpec",
+      "reason": "Validate layer leaves with inherited data and channels while preserving mark-specific options."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition LayerEncoding",
+      "reason": "Validate layer leaves with inherited data and channels while preserving mark-specific options."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition PositionChannel",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/chart.schema.json definition ChartData",
+      "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/chart.schema.json definition PositionChannel",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition ChartData",
+      "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition LayerChartSpec",
+      "reason": "Validate layer leaves with inherited data and channels while preserving mark-specific options."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition LayerEncoding",
+      "reason": "Validate layer leaves with inherited data and channels while preserving mark-specific options."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition PositionChannel",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 6955670ace95",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> 787bd2cd63c4",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#BarEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> f6a2c7f63f89",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ChartSpecBase 37c45c2da24c -> 1b817aab6dd6",
+      "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> dd3a74cee1e1",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#Encoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ddb08ecd3b9b",
+      "reason": "Allow omitted field types that the compiler infers from observed values."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> dd3a74cee1e1",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#PointEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#TextEncoding<DataRow> 647b5009f3ca -> cb2c45297852",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 6955670ace95",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> 787bd2cd63c4",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#BarEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> f6a2c7f63f89",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ChartSpec<DataRow> 24fe61535665 -> 30d24be54a88",
+      "reason": "Keep existing definition references as aliases to the canonical authored form."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ChartSpecBase 37c45c2da24c -> 1b817aab6dd6",
+      "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> dd3a74cee1e1",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#Encoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ddb08ecd3b9b",
+      "reason": "Allow omitted field types that the compiler infers from observed values."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> dd3a74cee1e1",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LayerSpec ee6292294bb4 -> f4cbc28b1ccf",
+      "reason": "Validate layer leaves with inherited data and channels while preserving mark-specific options."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LayerSpec<DataRow> ee6292294bb4 -> 0c3bc7b1fcd5",
+      "reason": "Keep existing definition references as aliases to the canonical authored form."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#PointEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#TextEncoding<DataRow> 647b5009f3ca -> cb2c45297852",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
+      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
     }
   ]
 }

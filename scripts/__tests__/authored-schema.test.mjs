@@ -59,3 +59,33 @@ test('layer inheritance keeps child configuration closed and preserves open data
   const extra = { ...data[0], 'foo~/bar': 'newsroom', theme: 'publications' };
   assert.equal(viz({ ...chart, data: [extra] }), true);
 });
+
+for (const [name, schema] of [['chart', chartSchema], ['vizspec', vizSchema]]) {
+  const accepts = new Ajv({ strict: false }).compile(schema);
+  test(`${name} keeps direct mark encoding references strict outside a layer`, () => {
+    const standalone = new Ajv({ strict: false }).compile({
+      definitions: schema.definitions,
+      $ref: '#/definitions/BarEncoding%3CDataRow%3E',
+    });
+    assert.equal(standalone({ x, y }), true);
+    assert.equal(standalone({ x }), false);
+  });
+
+  test(`${name} permits inference from an authored field, but rejects an explicit invalid type`, () => {
+    const { type: _xType, ...horizontal } = x;
+    const { type: _yType, ...vertical } = y;
+    const fromFields = { ...chart, encoding: { x: horizontal, y: vertical } };
+    assert.equal(accepts(fromFields), true);
+    assert.deepEqual(compileChart(fromFields, { ...options, onWarn() {} }).marks, compileChart(chart, options).marks);
+    assert.equal(accepts({ ...chart, encoding: { x: { ...x, type: 'unknown' }, y } }), false);
+  });
+
+  test(`${name} limits fieldless counts to position channels`, () => {
+    const count = { aggregate: 'count' };
+    assert.equal(accepts({ ...chart, encoding: { x: count, y } }), true);
+    assert.equal(accepts({ ...chart, encoding: { x, y: count } }), true);
+    for (const key of ['color', 'size', 'detail']) {
+      assert.equal(accepts({ ...chart, encoding: { x, y, [key]: count } }), false, key);
+    }
+  });
+}
