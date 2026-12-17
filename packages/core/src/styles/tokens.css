@@ -219,9 +219,9 @@
     /* Typography scale (editorial design system) */
     --_oc-title-size: var(--oc-title-size, 26px);
     /* one ladder: 400 regular / 500 medium / 600 semibold / 700 bold */
-    --_oc-title-weight: var(--oc-title-weight, 600);
+    --_oc-title-weight: var(--oc-title-weight, 700);
     --_oc-title-tracking: var(--oc-title-tracking, -0.022em);
-    --_oc-subtitle-size: var(--oc-subtitle-size, 14px);
+    --_oc-subtitle-size: var(--oc-subtitle-size, 15px);
     --_oc-subtitle-weight: var(--oc-subtitle-weight, 400);
     --_oc-source-size: var(--oc-source-size, 12px);
     --_oc-source-weight: var(--oc-source-weight, 400);

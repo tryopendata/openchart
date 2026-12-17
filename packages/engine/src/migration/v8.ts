@@ -350,7 +350,11 @@ export function migrateSpecV8<T>(
         const legacyTheme = resolveTheme(oldTheme);
         const legacyDark = legacyTheme.isDark;
         const legacySurface = legacyDark ? '#0a0a0a' : '#ffffff';
-        const newChrome = { ...chromeDefaults };
+        const newChrome: Node = {
+          ...chromeDefaults,
+          title: { ...legacyEditorial.chrome?.title, ...node(chromeDefaults.title) },
+          eyebrow: { ...legacyEditorial.chrome?.eyebrow, ...node(chromeDefaults.eyebrow) },
+        };
         for (const key of ['byline', 'source', 'footer']) {
           const entry = node(newChrome[key]) ?? {};
           if (entry.fontSize === undefined)
@@ -401,10 +405,14 @@ export function migrateSpecV8<T>(
                 }
               : {}),
             ...authoredColors,
+            sequential: {
+              blue: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'],
+              ...node(authoredColors.sequential),
+            },
             // Preserve v8's default-valued string adaptation as a mode pair.
             gridline,
           },
-          fonts: { ...fonts, sizes: newSizes },
+          fonts: { family: legacyEditorial.fonts!.family, ...fonts, sizes: newSizes },
           spacing: {
             ...legacyEditorial.spacing,
             endpointEntryGap: 6,

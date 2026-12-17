@@ -252,7 +252,21 @@ export function compileSankey(spec: unknown, optionsInput: CompileOptions): Sank
   const watermark = rawWatermark !== undefined ? sankeySpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  const theme = resolveCompileTheme(sankeySpec.theme, options, sankeySpec.locale);
+  const resolved = resolveCompileTheme(sankeySpec.theme, options, sankeySpec.locale);
+  // Reserve the extra line of flow space on dense diagrams. A supplied
+  // subtitle size, including the ordinary default, remains authoritative.
+  const customSubtitle =
+    resolved._authored?.chrome?.subtitle?.fontSize ??
+    resolved._authored?.fonts?.sizes?.subtitle ??
+    options.hostTheme?.['--oc-subtitle-size'];
+  const theme =
+    customSubtitle !== undefined
+      ? resolved
+      : {
+          ...resolved,
+          chrome: { ...resolved.chrome, subtitle: { ...resolved.chrome.subtitle, fontSize: 14 } },
+          fonts: { ...resolved.fonts, sizes: { ...resolved.fonts.sizes, subtitle: 14 } },
+        };
 
   // 3. Compute chrome
   const chrome = computeChrome(

@@ -13,7 +13,6 @@ import {
   simulateColorBlindness,
 } from '../../../packages/core/dist/index.js';
 import { compileChart } from '../../../packages/engine/dist/index.js';
-import { publicationTheme } from './publication.mjs';
 
 const references = {
   light: {
@@ -124,24 +123,21 @@ function checkAssignments(options, mark, palette, colors, mode) {
   const label = `${mode} ${mark}`;
   screen(label, palette, surface);
   assert.deepEqual(assignment(options, mark, palette), []);
-  const extended = [...palette, ...CATEGORICAL_EXTENDED_PALETTE];
-  screen(`${label} current overflow`, extended, surface, false);
+  if (mode === 'light') assert.deepEqual(CATEGORICAL_EXTENDED_PALETTE, extension);
+  const extended = [...palette, ...extension];
+  screen(`${label} overflow`, extended, surface);
   assert.equal(new Set(extended).size, extended.length, `${label} repeats a slot before cycling`);
   const warnings = assignment(options, mark, [...extended, extended[6]]);
   assert.match(warnings.join('\n'), /13 categories.*extended ramp.*direct-label/);
 
-  // The engine owns the overflow and accent-neutral ramps. Trial them as explicit
-  // ranges so the six-slot theme still exercises the real overflow warning.
-  const neutral =
-    mode === 'dark' ? ['#a1a1aa', '#71717a', '#52525b'] : ['#52525b', '#71717a', '#a1a1aa'];
   const low = { ...options, theme: { ...options.theme, seriesStrategy: 'accent-neutral' } };
-  assert.deepEqual(assignment(low, mark, [palette[0], ...neutral]), []);
-  screen(`${label} current neutrals`, [palette[0], ...neutral], surface, false);
+  assert.deepEqual(assignment(low, mark, [palette[0], ...neutrals]), []);
+  screen(`${label} neutrals`, [palette[0], ...neutrals], surface, false);
   for (const range of [
     [...palette, ...extension],
     [palette[0], ...neutrals],
   ]) {
-    screen(`${label} proposed ${range.length}`, range, surface);
+    screen(`${label} explicit ${range.length}`, range, surface);
     assert.deepEqual(assignment(low, mark, range, { scale: { range } }), []);
   }
   const muted = [colors.muted, palette[1], colors.muted];
@@ -219,12 +215,11 @@ function reportSurfaces({ colors, chrome }, mode) {
 
 function checkMode(mode) {
   const darkMode = mode === 'dark';
-  const theme = publicationTheme(darkMode);
-  assert.equal(theme.spacing?.chromeToChart, undefined, 'leave the gap available to automatic line guides');
-  const resolved = darkMode ? adaptTheme(resolveTheme(theme)) : resolveTheme(theme);
+  const resolved = darkMode ? adaptTheme(resolveTheme()) : resolveTheme();
+  assert.equal(resolved._authored?.spacing?.chromeToChart, undefined, 'leave the gap available to automatic line guides');
   const { colors } = resolved;
   const reference = references[mode];
-  const options = { width: 960, height: 480, darkMode, theme };
+  const options = { width: 960, height: 480, darkMode };
   checkTypography(resolved, mode);
   checkAssignments(options, 'point', colors.categorical, colors, mode);
   checkAssignments(options, 'bar', colors.categoricalFill, colors, mode);

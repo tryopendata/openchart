@@ -54,6 +54,20 @@ export function darkBase(base: ThemeBase): ThemeBase {
   if (colors.categorical === light.categorical) colors.categorical = [...CATEGORICAL_PALETTE_DARK];
   if (colors.categoricalFill === light.categoricalFill)
     colors.categoricalFill = [...CATEGORICAL_FILL_PALETTE_DARK];
+  if (colors.sequential.blue === light.sequential.blue) {
+    colors.sequential = {
+      ...colors.sequential,
+      blue: ['#d4e9f5', '#afd6ee', '#84bbdb', '#5095be', '#367da9', '#1d6591'],
+    };
+  }
+  const chrome = base.chrome;
+  if (chrome.eyebrow.color === DEFAULT_THEME.chrome.eyebrow.color) {
+    return {
+      ...base,
+      colors,
+      chrome: { ...chrome, eyebrow: { ...chrome.eyebrow, color: '#06b6d4' } },
+    };
+  }
   return { ...base, colors };
 }
 
@@ -100,7 +114,21 @@ export function resolveSources(
   const merged = authored
     ? mergeThemeObjects(hosted, authoredLayer(authored, base, { mode, warn, ruleInk }))
     : { ...hosted };
-  const theme = deriveRoles(resolveChromeSizes(merged, [authored, host.tree]), {
+  const sized = resolveChromeSizes(merged, [authored, host.tree]);
+  // A publisher's general family applies to headlines too. Add the display
+  // face only when both the title and the body still use built-in defaults.
+  if (
+    !sized.chrome.title.fontFamily &&
+    !authored?.fonts?.family &&
+    !(host.tree.fonts as { family?: string } | undefined)?.family &&
+    base.fonts.family === DEFAULT_THEME.fonts.family
+  ) {
+    sized.chrome.title = {
+      ...sized.chrome.title,
+      fontFamily: `"Schibsted Grotesk Variable", "Schibsted Grotesk", ${sized.fonts.family}`,
+    };
+  }
+  const theme = deriveRoles(sized, {
     mode,
     authored,
     host,

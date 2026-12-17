@@ -15,7 +15,6 @@
  */
 
 import {
-  ACHROMATIC_RAMP,
   CATEGORICAL_EXTENDED_PALETTE,
   type Encoding,
   type MarkType,
@@ -57,11 +56,14 @@ function paletteFor(theme: ResolvedTheme, markType?: MarkType): string[] {
  * Grow a palette past its own length with the extended ramp, so a seventh
  * series gets a new hue instead of repeating slot 1.
  */
-function extendPalette(palette: string[], needed: number): string[] {
+function extendPalette(palette: string[], needed: number, dark: boolean): string[] {
   if (needed <= palette.length) return palette;
+  const extra = dark
+    ? ['#9bd2b4', '#644bb9', '#cd7d0f', '#af7dff', '#736437', '#c896af']
+    : CATEGORICAL_EXTENDED_PALETTE;
   const out = [...palette];
   for (let i = 0; out.length < needed; i++) {
-    out.push(CATEGORICAL_EXTENDED_PALETTE[i % CATEGORICAL_EXTENDED_PALETTE.length]);
+    out.push(extra[i % extra.length]);
   }
   return out;
 }
@@ -113,7 +115,7 @@ export function categoricalColorsForDomain(
 ): string[] {
   const palette = explicitPalette?.length
     ? explicitPalette
-    : extendPalette(paletteFor(theme, markType), domain.length);
+    : extendPalette(paletteFor(theme, markType), domain.length, theme.isDark);
 
   if (highlight && highlight.length > 0) {
     const highlightSet = new Set(highlight);
@@ -133,8 +135,8 @@ export function categoricalColorsForDomain(
   // Prominence tracks contrast against the surface: on dark canvases the
   // brightest gray reads strongest, on light canvases the darkest.
   const neutrals = theme.isDark
-    ? [ACHROMATIC_RAMP.fgMuted, ACHROMATIC_RAMP.fgSubtle, ACHROMATIC_RAMP.fgFaint]
-    : [ACHROMATIC_RAMP.fgFaint, ACHROMATIC_RAMP.fgSubtle, ACHROMATIC_RAMP.fgMuted];
+    ? ['#bcbcc5', '#888891', '#5e5e67']
+    : ['#44444d', '#6a6a73', '#93939c'];
   return domain.map((_, i) => (i === 0 ? palette[0] : neutrals[(i - 1) % neutrals.length]));
 }
 
