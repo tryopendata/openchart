@@ -279,12 +279,29 @@ function renderTfoot(
   const tfoot = document.createElement('tfoot');
   tfoot.className = 'oc-table-total';
   tfoot.setAttribute('role', 'rowgroup');
-  const placement = totalLabelPlacement(totalRow, columns[0]);
-  if (placement === 'row') tfoot.appendChild(renderTotalLabelRow(totalRow.label, columns.length));
-  const sums = renderTotalSums(totalRow, columns, placement === 'cell');
-  if (placement !== 'none') sums.setAttribute('aria-label', totalRow.label);
+  const sums = renderTotalSums(totalRow, columns);
+  if (totalRow.label) sums.setAttribute('aria-label', totalRow.label);
   tfoot.appendChild(sums);
+  positionTotalLabel(tfoot, totalRow, columns.length, true);
   return tfoot;
+}
+
+/** Keep the label visible when a phone layout hides or restores the leading column. */
+export function positionTotalLabel(
+  tfoot: HTMLTableSectionElement,
+  totalRow: NonNullable<TableLayout['totalRow']>,
+  columnCount: number,
+  firstVisible: boolean,
+): void {
+  const placement = totalLabelPlacement(totalRow, firstVisible);
+  if (placement === 'none') return;
+  const first = tfoot.querySelector('tr:last-child td');
+  if (first && !totalRow.cells[0]?.formattedValue)
+    first.textContent = placement === 'cell' ? totalRow.label : '';
+  const heading = tfoot.querySelector<HTMLTableCellElement>(`.${TOTAL_LABEL_ROW_CLASS} td`);
+  if (placement === 'cell') heading?.parentElement?.remove();
+  else if (heading) heading.colSpan = columnCount;
+  else tfoot.prepend(renderTotalLabelRow(totalRow.label, columnCount));
 }
 
 /** The label on its own line above the sums, spanning every column. */
@@ -299,11 +316,10 @@ function renderTotalLabelRow(label: string, columnCount: number): HTMLTableRowEl
   return tr;
 }
 
-/** The sums row, with the label in the first cell when `labelInFirstCell` is set. */
+/** Each sum keeps its own column even when the first cell is occupied. */
 function renderTotalSums(
   totalRow: NonNullable<TableLayout['totalRow']>,
   columns: ResolvedColumn[],
-  labelInFirstCell: boolean,
 ): HTMLTableRowElement {
   const tr = document.createElement('tr');
   tr.setAttribute('role', 'row');
@@ -315,7 +331,6 @@ function renderTotalSums(
     td.style.textAlign = columns[c].align;
     td.setAttribute('data-label', columns[c].label);
     td.setAttribute('data-priority', String(columns[c].priority));
-    if (c === 0 && labelInFirstCell) td.textContent = totalRow.label;
     tr.appendChild(td);
   }
   return tr;

@@ -5,12 +5,7 @@
  * density and totals layout the reader sees at that width.
  */
 
-import type {
-  ResolvedColumn,
-  TableDensity,
-  TableSpec,
-  TableTotalRow,
-} from '@opendata-ai/openchart-core';
+import type { TableDensity, TableSpec, TableTotalRow } from '@opendata-ai/openchart-core';
 import { BREAKPOINT_COMPACT_MAX } from '@opendata-ai/openchart-core';
 
 /** Width a text column needs before its values start wrapping. */
@@ -73,26 +68,11 @@ function autoDensity(columnCount: number, width: number): TableDensity {
 /** Class on the live footer's spanning label row, which carries no column. */
 export const TOTAL_LABEL_ROW_CLASS = 'oc-table-total-label';
 
-/**
- * Where the totals label is drawn: `none` when the author suppressed it with
- * an empty string, `cell` in the first column's blank totals cell, `row` on
- * its own line above the sums.
- */
-export type TotalLabelPlacement = 'none' | 'cell' | 'row';
-
-/**
- * Where the totals label goes for a table whose first drawn column is `firstColumn`.
- *
- * The label takes the first cell only when that cell has no sum and the
- * column has priority 1. Cards and priority layouts hide lower priorities
- * below 400 px, so a label in such a cell would vanish; it gets its own row
- * instead, at every width, so the live table and its image agree.
- */
+/** A label can share the first column only if that cell is visible, empty and wide enough. */
 export function totalLabelPlacement(
   totalRow: TableTotalRow,
-  firstColumn: ResolvedColumn | undefined,
-): TotalLabelPlacement {
+  firstCellAvailable: boolean,
+): 'none' | 'cell' | 'row' {
   if (!totalRow.label) return 'none';
-  const firstCellFree = !totalRow.cells[0]?.formattedValue;
-  return firstCellFree && firstColumn?.priority === 1 ? 'cell' : 'row';
+  return firstCellAvailable && !totalRow.cells[0]?.formattedValue ? 'cell' : 'row';
 }

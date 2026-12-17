@@ -12,15 +12,8 @@ import {
   placementRangeAxis,
 } from './placement-preview';
 
-const PLACEMENT_SURFACE_CLASS = 'oc-placement-surface';
-
-/**
- * Report whether an event target is the armed placement surface.
- * Clicks on it belong to placement, so selection must not reroute them to marks underneath.
- */
-export function isPlacementSurface(target: EventTarget | null): boolean {
-  return target instanceof Element && target.classList.contains(PLACEMENT_SURFACE_CLASS);
-}
+/** Selection capture must leave clicks on this surface to the placement tool. */
+export const PLACEMENT_SURFACE_CLASS = 'oc-placement-surface';
 
 /** The placement tool and its render lifecycle for one chart mount. */
 export interface PlacementSession {

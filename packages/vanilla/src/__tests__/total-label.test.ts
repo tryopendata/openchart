@@ -189,3 +189,55 @@ it.each([
     host.remove();
   }
 });
+
+it('uses a free first cell while a secondary column is visible', () => {
+  const spec: TableSpec = {
+    type: 'table',
+    data,
+    animation: false,
+    totalRow: custom,
+    columns: [{ ...route, priority: 2 }, trips],
+  };
+  const host = createContainer(size.width, size.height);
+  const table = createTable(host, spec, { autoResize: false });
+  try {
+    for (const root of [host, parse(renderStaticSVG(spec, size))]) {
+      expect(footer(root)).toEqual({
+        text: 'Alltrips2,000',
+        columns: [
+          ['Route', 'Alltrips'],
+          ['Trips', '2,000'],
+        ],
+      });
+    }
+  } finally {
+    table.destroy();
+    host.remove();
+  }
+});
+
+it.each([
+  true,
+  false,
+])('keeps an unbroken label inside the image with a summed first column = %s', (summed) => {
+  const label = 'W'.repeat(80);
+  const spec: TableSpec = {
+    type: 'table',
+    data,
+    animation: false,
+    totalRow: { label },
+    columns: summed ? [trips] : [route, trips],
+    mobileLayout: 'scroll',
+  };
+  for (const width of [330, 360, 680])
+    for (const axisTick of [12, 14]) {
+      const svg = parse(
+        renderStaticSVG(spec, { width, theme: { fonts: { sizes: { axisTick } } } }),
+      );
+      const lines = [...svg.querySelectorAll('.oc-table-total text')]
+        .map((line) => line.textContent)
+        .filter(Boolean);
+      expect(lines.join('')).toBe(`${label}2,000`);
+      for (const line of lines.slice(0, -1)) expect(line!.length * 12).toBeLessThan(width);
+    }
+});

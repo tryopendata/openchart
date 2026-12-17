@@ -10,8 +10,8 @@ import { afterEach, expect, it } from 'vitest';
 import { createTable, type TableInstance } from '../table-mount';
 
 const data = [
-  { Trips: 1200, Route: 7, Area: 'West' },
-  { Trips: 800, Route: 19, Area: 'East' },
+  { Trips: 1200, Route: 7, Area: 'West', Region: 'W' },
+  { Trips: 800, Route: 19, Area: 'East', Region: 'E' },
 ];
 
 /** Summed first column, so the label needs its own row. */
@@ -63,11 +63,18 @@ it('selects the column in the sums row and leaves the label row unmarked', () =>
 
 it('spans the label over the drawn columns in priority mode and restores it when wide', () => {
   const width = { value: 330 };
-  const root = mount({ ...spec, mobileLayout: 'priority' }, width);
+  const root = mount(
+    {
+      ...spec,
+      columns: [...spec.columns, { key: 'Region', priority: 2 }],
+      mobileLayout: 'priority',
+    },
+    width,
+  );
 
   const [labelRow] = labelRows(root);
   const label = labelRow.querySelector('td')!;
-  // Trips and Area stay, Route hides behind the Details column.
+  // Trips and Area stay, Route and Region hide behind the Details column.
   expect(label.colSpan).toBe(3);
   expect(label.hidden).toBe(false);
   expect(labelRow.querySelector('.oc-table-details')).toBeNull();
@@ -75,7 +82,7 @@ it('spans the label over the drawn columns in priority mode and restores it when
 
   width.value = 800;
   table!.resize();
-  expect(labelRows(root).map((row) => row.querySelector('td')?.colSpan)).toEqual([3]);
+  expect(labelRows(root).map((row) => row.querySelector('td')?.colSpan)).toEqual([4]);
   expect(root.querySelector('.oc-table-details')).toBeNull();
 });
 

@@ -492,8 +492,10 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
+    background: var(--oc-bg);
 
     & td {
+      overflow-wrap: anywhere;
       font-weight: 600;
       border-bottom: none;
       border-top: 1px solid var(--oc-border);
@@ -574,6 +576,7 @@
 
     & tfoot tr.oc-table-total-label {
       display: block;
+      border-bottom: none;
       padding-bottom: 0;
 
       & + tr {

@@ -8,7 +8,7 @@
  */
 
 import type { ResolvedColumn, TableCell, TableLayout } from '@opendata-ai/openchart-core';
-import { estimateTextWidth, wrapText } from '@opendata-ai/openchart-core';
+import { estimateTextWidth, heuristicMeasure, wrapText } from '@opendata-ai/openchart-core';
 import { wrapGraphic } from './a11y/graphic-root';
 import type { RenderContext } from './render-context';
 import { renderAttributionBrand } from './renderers/brand';
@@ -229,7 +229,11 @@ function drawTotal(parent: SVGElement, draw: TableDraw, top: number): number {
   const total = draw.cells.render.factory.svg('g');
   total.setAttribute('class', 'oc-table-total');
   const cells = { ...draw.cells, fontWeight: 600 };
-  const placement = totalLabelPlacement(totalRow, draw.frames[0]?.column);
+  const firstWidth = (draw.frames[0]?.column.width ?? 0) - 2 * draw.metrics.paddingX;
+  const fits =
+    !totalRow.label.includes('\n') &&
+    cells.measure(totalRow.label, cells.fontSize, cells.fontWeight) <= firstWidth;
+  const placement = totalLabelPlacement(totalRow, fits);
   const sumsTop =
     placement === 'row' ? drawTotalLabelLines(total, totalRow.label, top, draw, cells) : top;
   const labeled = totalRow.cells.map((cell, index) =>
@@ -256,13 +260,14 @@ function drawTotalLabelLines(
 ): number {
   const { paddingX, paddingY, fontSize } = draw.metrics;
   const style = { fontSize, fontWeight: cells.fontWeight, fill: draw.layout.theme.colors.text };
+  const width = draw.width - 2 * paddingX;
   const lines = wrapText(
     label,
     fontSize,
     cells.fontWeight,
-    draw.width - 2 * paddingX,
-    draw.layout.measureText,
-  );
+    width,
+    draw.layout.measureText ?? heuristicMeasure,
+  ).flatMap((line) => splitWideWord(line, width, cells));
   lines.forEach((line, index) => {
     const y = top + paddingY + index * LABEL_LINE_HEIGHT;
     const box = {
@@ -273,12 +278,25 @@ function drawTotalLabelLines(
       paddingX,
       align: 'left' as const,
     };
-    const text = renderCellTextSVG(line, box, cells, style);
-    // A single word wider than the table can't wrap; keep it whole rather than ellipsized.
-    text.textContent = line;
-    parent.appendChild(text);
+    parent.appendChild(renderCellTextSVG(line, box, cells, style));
   });
   return top + paddingY + lines.length * LABEL_LINE_HEIGHT;
+}
+
+/** Word wrapping leaves a single long token intact. Match overflow-wrap: anywhere. */
+function splitWideWord(line: string, width: number, cells: TableCellSVGContext): string[] {
+  const fits = (text: string) => cells.measure(text, cells.fontSize, cells.fontWeight) <= width;
+  if (fits(line)) return [line];
+  const parts: string[] = [];
+  let part = '';
+  for (const character of line) {
+    if (part && !fits(part + character)) {
+      parts.push(part);
+      part = '';
+    }
+    part += character;
+  }
+  return [...parts, part];
 }
 
 /**

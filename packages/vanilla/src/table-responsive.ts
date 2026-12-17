@@ -1,5 +1,6 @@
 import type { TableLayout } from '@opendata-ai/openchart-core';
 import { TOTAL_LABEL_ROW_CLASS } from './table-presentation';
+import { positionTotalLabel } from './table-renderer';
 
 /**
  * Fold the disclosures drawn in `wrapper` into `open`: an open one adds its row id,
@@ -33,7 +34,15 @@ export function applyPriorityTable(
   for (const old of wrapper.querySelectorAll('.oc-table-details')) old.remove();
   const secondary = layout.columns.flatMap((column, index) => (column.priority > 1 ? [index] : []));
   const hidden = new Set(secondary);
-  spanTotalLabel(wrapper, layout.columns.length, enabled ? secondary.length : 0);
+  const footer = wrapper.querySelector('tfoot');
+  if (footer && layout.totalRow) {
+    const first = layout.columns[0];
+    const cards = wrapper.classList.contains('oc-table--cards');
+    const firstVisible = !(enabled && hidden.has(0)) && !(cards && first?.priority === 3);
+    const span =
+      enabled && hidden.size ? layout.columns.length - hidden.size + 1 : layout.columns.length;
+    positionTotalLabel(footer, layout.totalRow, span, firstVisible);
+  }
   for (const row of wrapper.querySelectorAll(
     `thead tr, tbody tr, tfoot tr:not(.${TOTAL_LABEL_ROW_CLASS})`,
   )) {
@@ -71,16 +80,4 @@ export function applyPriorityTable(
     }
     row.appendChild(cell);
   }
-}
-
-/**
- * Span the totals label across the columns drawn: all of them, or with
- * `hiddenCount` secondary columns hidden, the rest plus the Details column.
- * The label row stays visible whichever columns hide.
- */
-function spanTotalLabel(wrapper: HTMLElement, columnCount: number, hiddenCount: number): void {
-  const label = wrapper.querySelector<HTMLTableCellElement>(`tfoot tr.${TOTAL_LABEL_ROW_CLASS} td`);
-  if (!label) return;
-  const details = hiddenCount > 0 ? 1 : 0;
-  label.colSpan = columnCount - hiddenCount + details;
 }
