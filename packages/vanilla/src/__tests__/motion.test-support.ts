@@ -2,8 +2,9 @@
  * Motion preference stubs shared by the update-tween and entrance suites.
  *
  * happy-dom reports no motion preference, so a case that needs reduced motion
- * replaces `matchMedia`. The stub matches only the reduced-motion query and is
- * removed by `vi.unstubAllGlobals()`, which each suite runs in its teardown.
+ * replaces `matchMedia`, either as a stubbed global (removed by
+ * `vi.unstubAllGlobals()`) or as a spy (removed by `vi.restoreAllMocks()`).
+ * Each suite runs the matching call in its teardown.
  */
 
 import { vi } from 'vitest';
@@ -16,4 +17,21 @@ export function stubReducedMotion(): void {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
+}
+
+/** Spy on `matchMedia` so every reduced-motion query matches; returns the spy. */
+export function mockReducedMotion() {
+  return vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: query.includes('reduced-motion'),
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as MediaQueryList,
+  );
 }
