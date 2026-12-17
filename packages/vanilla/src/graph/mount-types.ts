@@ -1,6 +1,13 @@
 /** Public types for graph mounts: options, tooltip formatter, legend data, and the instance API. */
 
-import type { DarkMode, GraphSpec, ThemeConfig, TooltipContent } from '@opendata-ai/openchart-core';
+import type {
+  CompileOptions,
+  DarkMode,
+  GraphSpec,
+  ThemeConfig,
+  TooltipContent,
+} from '@opendata-ai/openchart-core';
+import type { AppearanceOptions, AppearanceUpdate } from '../theme/appearance';
 import type { CameraFlightOptions } from './camera';
 import type { GraphCamera, GraphFlyTarget, GraphHighlightTarget } from './types';
 
@@ -43,6 +50,12 @@ export interface GraphMountOptions {
    * recompile doesn't spam the console on `update()`.
    */
   onWarn?: (message: string) => void;
+  /**
+   * Receive structured warnings from compilation and publisher CSS, such as a
+   * malformed `--oc-*` value on the host. Takes precedence over `onWarn` for
+   * those warnings. Publisher issues arrive once each, after a render is accepted.
+   */
+  onDiagnostic?: CompileOptions['onDiagnostic'];
   /** Observe container resizing. Defaults to true. */
   autoResize?: boolean;
   /** Show the OpenChart watermark. Defaults to true. */
@@ -92,7 +105,28 @@ export interface GraphMountOptions {
 }
 
 export interface GraphInstance {
-  update(spec: GraphSpec): void;
+  /**
+   * Replace the spec, keeping the camera, surviving selection, search and
+   * highlight. A present `options.appearance` replaces the explicit theme and
+   * dark mode in the same transaction (`{}` clears both); an omitted one keeps
+   * them. Nothing is committed when the spec is rejected.
+   *
+   * @throws The compiler's validation error when the spec is invalid; the
+   *   previous view, appearance and state stay in place.
+   */
+  update(spec: GraphSpec, options?: AppearanceUpdate): void;
+  /**
+   * Replace the explicit theme and dark mode and repaint in place. The
+   * simulation, camera, a running flight, selection and a waiting entrance are
+   * untouched. A non-object argument keeps the current options.
+   */
+  setTheme(options: AppearanceOptions): void;
+  /**
+   * Re-read publisher CSS on the container now and repaint if it changed.
+   * Needed after changes the automatic subscription can't see, such as a
+   * stylesheet loading or a CSSOM edit.
+   */
+  refreshTheme(): void;
   search(query: string): void;
   clearSearch(): void;
   /** Fit all nodes into the viewport. Animated by default; `{ duration: 0 }` snaps. */
