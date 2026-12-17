@@ -3,7 +3,8 @@
 Instructions for coding agents that load AGENTS.md (Codex and others). Claude Code reads
 `.claude/CLAUDE.md`, which holds the package layout, commands and conventions; read it first.
 Then use `docs/codebase-map.md` to find files and functions instead of exploring, and
-`docs/architecture.md` for the compile pipeline and theme resolution. `CONVENTIONS.md` predates
+`docs/architecture.md` for the compile pipeline and theme resolution. `docs/test-map.md` says
+where each feature's tests live and which runner discovers them. `CONVENTIONS.md` predates
 the move to Biome and six packages; where it disagrees with `.claude/CLAUDE.md`, the latter wins.
 
 Path-scoped rules live in `.claude/rules/`. Read the ones that cover your change before editing:
@@ -25,7 +26,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | `bun run test:visual` | Playwright screenshot baselines, for rendering changes (see `visual-regression.md`) |
 | `bun run test:invariants` | Playwright layout invariants across viewports |
 
-A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts`, and the Playwright invariant and a11y projects.
+A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts` (including the test layout check against `docs/test-map.md`), and the Playwright invariant and a11y projects.
 
 ## Invariants
 

@@ -153,27 +153,12 @@ export { computeMyTypeLabels } from "./labels";
 
 ### Step 6: Write tests
 
-```ts
-// packages/engine/src/charts/<type>/__tests__/compute.test.ts
-
-import { describe, it, expect } from "vitest";
-import { computeMyTypeMarks } from "../compute";
-
-// Create fixture factory functions at the top
-function createTestSpec() {
-  /* ... */
-}
-function createTestScales() {
-  /* ... */
-}
-
-describe("computeMyTypeMarks", () => {
-  it("returns marks for each data point", () => {
-    const marks = computeMyTypeMarks(spec, scales, chartArea, strategy);
-    expect(marks).toHaveLength(4);
-  });
-});
-```
+Check the mark type, key, accessible label and data for every row in drawing order.
+For geometry, work out where each edge should fall from the input values and the plot scales.
+A renderer can swap two values and still draw the right number of bars.
+See the [bar computation tests](packages/engine/src/charts/bar/__tests__/compute.test.ts)
+and the [stacked domain tests](packages/engine/src/layout/__tests__/bar-stack-domain.test.ts)
+for examples at the renderer and compiler boundaries.
 
 ### Step 7: Add a story
 
@@ -251,40 +236,26 @@ Add CSS classes (prefixed `oc-table-myFeature`) to the appropriate CSS partial i
 
 ## Writing tests
 
-- **Framework**: Vitest with workspace projects
-- **Location**: Co-located `__tests__/` directories next to the source file
-- **File naming**: `<source-file>.test.ts`
-- **Environment**: `node` for core and engine, `happy-dom` for vanilla and react
+Find the owning suite and its runner in the [test map](docs/test-map.md).
+Add a regression beside the behavior it protects. When a test file grows past
+800 lines, split it by behavior and share fixtures in a local `*.test-support.ts` file.
 
-```ts
-import { describe, it, expect } from "vitest";
+Start with a failure you can reproduce. Check the complete result a caller gets.
+For example, the [bin tests](packages/engine/src/transforms/__tests__/bin.test.ts)
+check each input value and both edges of its bin. A count alone would miss a
+value falling on the wrong side of a boundary.
 
-// Fixture factories at the top of the file
-function createTestSpec(): ChartSpec {
-  return {
-    mark: "line",
-    data: [{ x: 1, y: 2 }],
-    encoding: {
-      x: { field: "x", type: "quantitative" },
-      y: { field: "y", type: "quantitative" },
-    },
-  };
-}
-
-describe("myFunction", () => {
-  it("does the thing", () => {
-    const result = myFunction(createTestSpec());
-    expect(result).toBeDefined();
-  });
-});
-```
-
-Run tests from the repo root:
+Run the changed case by itself, then the surrounding suite. For a change to an
+existing test, temporarily break the behavior, confirm the test fails for the
+expected reason and restore the implementation. For build or package tests,
+rebuild after each change.
 
 ```bash
-bun run test                    # All tests
-bunx vitest --watch             # Watch mode
-bun run test -- path/to/file    # Single file
+bun run test -- packages/engine/src/transforms/__tests__/bin.test.ts -t 'explicit step'
+bun run test                    # Package and example Vitest projects
+bun run build                   # Required by the next two commands
+bun run test:static             # Built vanilla packages
+bun run test:scripts            # Node tests, including packaging and test layout
 ```
 
 ## Code style
