@@ -395,3 +395,157 @@ describe('grouped and stacked bars over time', () => {
     expect(label.dominantBaseline).toBe('hanging');
   });
 });
+
+describe('bars with encoding.key, which bars ignore', () => {
+  const IGNORED_KEY =
+    '[openchart] encoding.key is ignored on bars: bars are matched across data updates and periods by color and category.';
+  /** Sales per region in 2000 and 2001. */
+  const SALES: Record<string, number[]> = { East: [10, 30], North: [20, 25], South: [40, 15] };
+  const REGIONS = Object.keys(SALES);
+  const salesRows = REGIONS.flatMap((region) =>
+    SALES[region].map((sales, period) => ({ region, year: 2000 + period, sales })),
+  );
+  /** Sales by `team|quarter` per year, drawn as grouped columns. */
+  const TEAMS: Record<string, number[]> = {
+    'A|Q1': [10, 20],
+    'B|Q1': [30, 5],
+    'A|Q2': [15, 15],
+    'B|Q2': [5, 40],
+  };
+  const teamRows = Object.entries(TEAMS).flatMap(([key, byYear]) => {
+    const [team, quarter] = key.split('|');
+    return byYear.map((sales, period) => ({ team, quarter, year: 2000 + period, sales }));
+  });
+
+  function barSpec(key?: string): ChartSpec {
+    const type = key === 'sales' ? 'quantitative' : 'nominal';
+    return {
+      mark: 'bar',
+      data: salesRows,
+      encoding: {
+        y: { field: 'region', type: 'nominal' },
+        x: { field: 'sales', type: 'quantitative' },
+        ...(key ? { key: { field: key, type } } : {}),
+        time: { field: 'year', type: 'temporal' },
+      },
+    } as ChartSpec;
+  }
+
+  function groupedSpec(key?: string): ChartSpec {
+    return {
+      mark: 'bar',
+      data: teamRows,
+      encoding: {
+        x: { field: 'quarter', type: 'nominal' },
+        y: { field: 'sales', type: 'quantitative' },
+        color: { field: 'team', type: 'nominal' },
+        ...(key ? { key: { field: key, type: 'nominal' } } : {}),
+        time: { field: 'year', type: 'temporal' },
+      },
+    } as ChartSpec;
+  }
+
+  function compileBoth(spec: ChartSpec) {
+    const playbackWarnings: string[] = [];
+    const chartWarnings: string[] = [];
+    const playback = compileChartPlayback(spec, {
+      ...compileOptions,
+      onWarn: (message) => playbackWarnings.push(message),
+    });
+    const chart = compileChart(spec, {
+      ...compileOptions,
+      onWarn: (message) => chartWarnings.push(message),
+    });
+    return { playback, chart, playbackWarnings, chartWarnings };
+  }
+
+  const labelText = (rect: RectMark) => (rect.label?.visible ? rect.label.text : undefined);
+
+  it.each([
+    'region',
+    'sales',
+  ])('draws every bar in its own row at its value when the key is %s', (key) => {
+    const { playback, chart, playbackWarnings, chartWarnings } = compileBoth(barSpec(key));
+    expect(playbackWarnings).toEqual([IGNORED_KEY]);
+    expect(playback.warnings).toEqual([IGNORED_KEY]);
+    expect(chartWarnings).toEqual([IGNORED_KEY]);
+    expect([...playback.keys].sort()).toEqual(['|East', '|North', '|South']);
+
+    const x = playback.frame.scales.x?.scale as (value: number) => number;
+    const y = playback.frame.scales.y?.scale as ((value: string) => number) & {
+      domain(): string[];
+    };
+    expect([...y.domain()].sort()).toEqual(REGIONS);
+    for (const t of [0, 1]) {
+      for (const region of REGIONS) {
+        const rect = rectAt(playback, `|${region}`, t);
+        expect(rect.data.region).toBe(region);
+        expect(rect.y).toBeCloseTo(y(region), 6);
+        expect(rect.width).toBeCloseTo(x(SALES[region][t]) - x(0), 6);
+        expect(labelText(rect)).toBe(String(SALES[region][t]));
+      }
+    }
+
+    const finalBars = rectsByKey(chart.marks);
+    expect([...finalBars.keys()].sort()).toEqual(['|East', '|North', '|South']);
+    for (const region of REGIONS) {
+      const bar = finalBars.get(`|${region}`)!;
+      expect(bar.data.region).toBe(region);
+      expect(bar.y).toBeCloseTo(y(region), 6);
+      expect(bar.width).toBeCloseTo(x(SALES[region][1]) - x(0), 6);
+      expect(labelText(bar)).toBe(String(SALES[region][1]));
+    }
+    // Ignored means ignored: the same marks as without the key.
+    const unkeyed = compileBoth(barSpec());
+    expect(unkeyed.chartWarnings).toEqual([]);
+    expect(chart.marks).toEqual(unkeyed.chart.marks);
+    for (const t of [0, 0.5, 1]) expect(playback.marksAt(t)).toEqual(unkeyed.playback.marksAt(t));
+  });
+
+  it.each([
+    'team',
+    'quarter',
+  ])('keeps grouped columns in their quarter and team color when the key is %s', (key) => {
+    const { playback, chart, playbackWarnings, chartWarnings } = compileBoth(groupedSpec(key));
+    expect(playbackWarnings).toEqual([IGNORED_KEY]);
+    expect(chartWarnings).toEqual([IGNORED_KEY]);
+    expect([...playback.keys].sort()).toEqual(Object.keys(TEAMS).sort());
+
+    const legend = chart.legend;
+    if (!('entries' in legend)) throw new Error('no categorical legend');
+    expect(legend.entries.map(({ label }) => label)).toEqual(['A', 'B']);
+    const teamColor = new Map(legend.entries.map(({ label, color }) => [label, color]));
+    const y = playback.frame.scales.y?.scale as (value: number) => number;
+    const x = playback.frame.scales.x?.scale as ((value: string) => number) & {
+      domain(): string[];
+      bandwidth(): number;
+    };
+    expect([...x.domain()].sort()).toEqual(['Q1', 'Q2']);
+    const inQuarter = (rect: RectMark, quarter: string) => {
+      expect(rect.x).toBeGreaterThanOrEqual(x(quarter));
+      expect(rect.x + rect.width).toBeLessThanOrEqual(x(quarter) + x.bandwidth() + 1e-6);
+    };
+    const finalBars = rectsByKey(chart.marks);
+    expect([...finalBars.keys()].sort()).toEqual(Object.keys(TEAMS).sort());
+    for (const [key, byYear] of Object.entries(TEAMS)) {
+      const [team, quarter] = key.split('|');
+      for (const t of [0, 1]) {
+        const rect = rectAt(playback, key, t);
+        expect(rect.data).toMatchObject({ team, quarter });
+        expect(rect.fill).toBe(teamColor.get(team));
+        expect(rect.height).toBeCloseTo(y(0) - y(byYear[t]), 6);
+        inQuarter(rect, quarter);
+        expect(labelText(rect)).toBe(String(byYear[t]));
+      }
+      const bar = finalBars.get(key)!;
+      expect(bar.fill).toBe(teamColor.get(team));
+      inQuarter(bar, quarter);
+      expect(bar.height).toBeCloseTo(y(0) - y(byYear[1]), 6);
+      expect(labelText(bar)).toBe(String(byYear[1]));
+    }
+    const unkeyed = compileBoth(groupedSpec());
+    expect(chart.marks).toEqual(unkeyed.chart.marks);
+    expect(chart.legend).toEqual(unkeyed.chart.legend);
+    for (const t of [0, 0.5, 1]) expect(playback.marksAt(t)).toEqual(unkeyed.playback.marksAt(t));
+  });
+});

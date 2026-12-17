@@ -55,7 +55,9 @@ export function specMarkType(spec: ChartSpec): MarkType {
 
 function envelopeRows(spec: ChartSpec, matrix: PlaybackMatrix): DataRow[] {
   const encoding = spec.encoding as Encoding & { time?: unknown };
-  const keyField = channelField(encoding.key);
+  // Bars ignore encoding.key: their identity is the derived color|category key, and the key
+  // field keeps the value its statics carry (it may be the category or the color).
+  const keyField = specMarkType(spec) === 'bar' ? undefined : channelField(encoding.key);
   const timeField = channelField(encoding.time);
   const channels = Object.entries(matrix.values).map(([name, series]) => ({
     field: matrixChannelEncoding(encoding, name)?.field ?? name,
