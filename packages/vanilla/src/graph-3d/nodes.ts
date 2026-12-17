@@ -100,7 +100,7 @@ export function ensureLabelSprite(obj: NodeObject3D): SpriteText | null {
   if (obj.sprite) return obj.sprite;
   if (!obj.labelText) return null;
   const sprite = new SpriteText(obj.labelText, LABEL_TEXT_HEIGHT, obj.labelColor);
-  sprite.position.y = obj.labelOffset;
+  sprite.position.y = obj.labelOffset + sprite.scale.y / 2;
   sprite.raycast = () => {};
   sprite.visible = false;
   obj.group.add(sprite);
@@ -137,7 +137,7 @@ export function applyNodeVisuals(
       (node.label && obj.sprite.text !== node.label) || obj.sprite.color !== labelColor;
     if (node.label && obj.sprite.text !== node.label) obj.sprite.text = node.label;
     obj.sprite.color = labelColor;
-    obj.sprite.position.y = obj.labelOffset;
+    obj.sprite.position.y = obj.labelOffset + obj.sprite.scale.y / 2;
     // A regenerated texture resets `scale`, so the captured base has to follow.
     if (regenerates) obj.labelBaseScale = { x: obj.sprite.scale.x, y: obj.sprite.scale.y };
   }

@@ -1,6 +1,6 @@
+/** Paint geographic viewports, detail layers and inset cameras. */
 import type {
   GeoLabelOverlay,
-  GeoMapBorders,
   GeoMapFeatureMark,
   GeoMapFocusLayout,
   GeoMapLayout,
@@ -64,7 +64,7 @@ interface ViewPainters {
     patternMap: Map<string, string>,
     context: ViewFeatureContext,
   ): void;
-  borders(parent: SVGElement, borders: GeoMapBorders): void;
+  borders(parent: SVGElement, view: GeoMapLayout): void;
   lines(parent: SVGElement, marks: GeoMapLineMark[], indexOffset: number): void;
   /** `indexOffset` puts this view's point indexes past every earlier view's. */
   points(parent: SVGElement, points: GeoMapPointMark[], indexOffset: number): void;
@@ -188,7 +188,7 @@ export function renderGeoMapViews(
         );
       camera.appendChild(detail);
     }
-    paint.borders(camera, view.borders);
+    paint.borders(camera, frame);
     const lines = view.lineMarks ?? [];
     paint.lines(camera, lines, lineIndexOffset);
     lineIndexOffset += indexSpan(lines);

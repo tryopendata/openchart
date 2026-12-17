@@ -63,7 +63,7 @@ export interface EmphasisTargets {
  * Compose the focus snapshot into target opacities.
  *
  * Node rule (mirrors `nodeTier` + `nodeTierAlpha`): nothing active → 1; an
- * exempt id → 1; in the connected set → 1; otherwise `dimOpacity`. An active
+ * exempt, selected or connected node → 1; otherwise `dimOpacity`. An active
  * search multiplies non-matching nodes by {@link SEARCH_NON_MATCH_ALPHA}, and
  * exemption deliberately does NOT apply to search (a seed that doesn't match
  * the query should not pretend to). The compiled `nodeOpacity` multiplies last.
@@ -81,7 +81,12 @@ export function resolveEmphasis(input: EmphasisInput): EmphasisTargets {
   const nodes = new Map<string, number>();
   for (const n of input.nodes) {
     let alpha = 1;
-    if (focus.hasActive && !exemptIds.has(n.id) && !focus.connected.has(n.id)) {
+    if (
+      focus.hasActive &&
+      !exemptIds.has(n.id) &&
+      !focus.selected.has(n.id) &&
+      !focus.connected.has(n.id)
+    ) {
       alpha = dimOpacity;
     }
     if (search !== null && !search.has(n.id)) alpha *= SEARCH_NON_MATCH_ALPHA;

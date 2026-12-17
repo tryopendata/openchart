@@ -168,7 +168,7 @@ function drawHeader(parent: SVGElement, draw: TableDraw, top: number): number {
   const style = {
     fontSize: metrics.headerSize,
     fontWeight: 500,
-    fill: draw.layout.theme.colors.neutral[600],
+    fill: draw.layout.theme.colors.axis,
     letterSpacing: 0.04,
   };
   for (const frame of draw.frames) {

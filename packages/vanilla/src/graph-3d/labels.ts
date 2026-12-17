@@ -10,6 +10,8 @@
  * Pure: no three.js, no DOM. The mount feeds it plain positions.
  */
 
+import type { MeasureTextFn } from '@opendata-ai/openchart-core';
+
 /** A label candidate: a node with a resolved label and a compiled priority. */
 export interface LabelCandidate {
   id: string;
@@ -71,20 +73,19 @@ const LABEL_BOX_PAD = 2;
 /**
  * The screen box a label would occupy, or null when the point did not project.
  *
- * Width is estimated from the glyph count rather than measured: a sprite has no
- * `measureText`, and 2D's own fallback in `graph/canvas-renderer.ts` uses the
- * same 0.55 average-glyph ratio.
+ * Use the same system font and 90px texture resolution as three-spritetext.
+ * Fall back to the canvas renderer's average glyph width in headless scenes.
  */
 export function labelBox(
   projected: { x: number; y: number } | null | undefined,
   text: string,
   heightPx: number,
+  measure?: MeasureTextFn,
 ): LabelBox | null {
   if (!projected || !Number.isFinite(projected.x) || !Number.isFinite(projected.y)) return null;
-  const width = Math.max(1, text.length) * heightPx * 0.55;
-  // The sprite sits above the node; the exact offset only has to be consistent,
-  // since every box uses it.
-  const cy = projected.y - heightPx;
+  const measured = measure?.(text, 90, 400, 'system-ui')?.width;
+  const width = measured ? (measured * heightPx) / 90 : Math.max(1, text.length) * heightPx * 0.55;
+  const cy = projected.y;
   return {
     x0: projected.x - width / 2 - LABEL_BOX_PAD,
     x1: projected.x + width / 2 + LABEL_BOX_PAD,
@@ -93,6 +94,7 @@ export function labelBox(
   };
 }
 
+/** Whether two padded names would intersect on screen. */
 export function overlaps(a: LabelBox, b: LabelBox): boolean {
   return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 }

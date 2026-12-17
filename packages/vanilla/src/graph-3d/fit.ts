@@ -37,6 +37,10 @@ export interface FitResult {
 /** Inputs the mount reads off the live camera and shell. */
 export interface FitView {
   cameraPos: Vec3;
+  /** Current look-at point, so repeated fits keep a shifted camera parallel. */
+  cameraTarget?: Vec3;
+  /** Measured height of the heading over the viewport, in CSS pixels. */
+  insetTop?: number;
   /** Vertical field of view, in degrees. */
   fovDeg: number;
   /** Viewport width / height. */
@@ -50,6 +54,7 @@ export interface FitView {
 /** Floor on the fit distance so a single-node graph does not sit on the camera. */
 const MIN_FIT_DISTANCE = 60;
 
+/** Unit direction, falling back to the camera axis at the origin. */
 export function normalize(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
   // A degenerate direction (camera sitting on its target) falls back to +z,
@@ -58,6 +63,7 @@ export function normalize(v: Vec3): Vec3 {
   return { x: v.x / len, y: v.y / len, z: v.z / len };
 }
 
+/** Vector normal to the two view axes. */
 export function cross(a: Vec3, b: Vec3): Vec3 {
   return {
     x: a.y * b.z - a.z * b.y,
@@ -110,10 +116,13 @@ export function computeFit(points: FitPoint[], view: FitView): FitResult | null 
 
   const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2 };
   // Keep the viewing angle the viewer already chose; only the distance moves.
+  const inset =
+    view.insetTop && view.insetTop < view.viewportHeight ? view.insetTop / view.viewportHeight : 0;
+  const lookAt = inset && view.cameraTarget ? view.cameraTarget : center;
   const dir = normalize({
-    x: view.cameraPos.x - center.x,
-    y: view.cameraPos.y - center.y,
-    z: view.cameraPos.z - center.z,
+    x: view.cameraPos.x - lookAt.x,
+    y: view.cameraPos.y - lookAt.y,
+    z: view.cameraPos.z - lookAt.z,
   });
   // Screen right/up for that direction. World +y is the camera's up axis unless
   // the view is looking straight down it, where +z takes over.
@@ -144,9 +153,14 @@ export function computeFit(points: FitPoint[], view: FitView): FitResult | null 
   const slack = 1 + Math.min(0.5, (2 * view.paddingPx) / (view.viewportHeight || 1));
   const distance =
     Math.max(
-      (halfUp * slack) / Math.tan(vFov / 2),
+      (halfUp * slack) / ((1 - inset) * Math.tan(vFov / 2)),
       (halfRight * slack) / Math.tan(hFov / 2),
       MIN_FIT_DISTANCE,
     ) + Math.max(0, nearDepth);
+  // Aim above the cloud so its near face is centred in the unobscured band.
+  const lift = inset * (distance - nearDepth) * Math.tan(vFov / 2);
+  center.x += up.x * lift;
+  center.y += up.y * lift;
+  center.z += up.z * lift;
   return { center, dir, distance, nearDepth: Math.max(0, nearDepth) };
 }

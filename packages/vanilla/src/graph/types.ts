@@ -88,6 +88,8 @@ export interface GraphRenderState {
   selectedNodeIds: Set<string>;
   adjacencyMap: Map<string, Set<string>>;
   theme: ResolvedTheme;
+  /** Contrast-adjusted resting tier from the mounted graph's compiled strokes. */
+  restingEdgeAlpha?: number;
   searchMatches: Set<string> | null;
   /**
    * Node ids that never dim under a highlight/filter -- currently just the
