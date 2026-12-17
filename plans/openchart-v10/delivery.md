@@ -20,15 +20,16 @@ Use the existing package layers, each mount owns its own lifecycle. The test har
 ## Phases
 
 ### Phase 1: Freeze the public, browser and headless controls
+Scaffold: e2ff3260b566047f821a6e926936221af5025b46
 
 Demo: bun scripts/verification/capture.mjs NEW_DIR scripts/verification/inputs.json and node --test scripts/__tests__/*.test.mjs
 Test cases: unchanged 49 input digest, both modes and 294 routes, headless and browser consumer declarations, all entry points, missing and leaked exports, mismatched declarations, missing packed files, retained sizing imports, live family controls at phone and desktop widths with resolved dark and light output, failed renders, teardown and multi-mount timings.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs | public-contracts.md | | opus | pending | | Reviewed export inventory detects changes |
-| b | M | scripts/verification/live/ | verification.md, product-design.md | | astra | pending | | Live matched controls and timings |
-| c | M | scripts/verification/consumers/, scripts/__tests__/packed-consumers.test.mjs | public-contracts.md, .github/workflows/release.yml | | opus | pending | | Six packages work after packing |
+| a | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs | public-contracts.md | | opus | running | deliver/openchart-v10-1a | Reviewed export inventory detects changes |
+| b | M | scripts/verification/live/ | verification.md, product-design.md | | astra | running | deliver/openchart-v10-1b | Live matched controls and timings |
+| c | M | scripts/verification/consumers/, scripts/__tests__/packed-consumers.test.mjs | public-contracts.md, .github/workflows/release.yml | | opus | running | deliver/openchart-v10-1c | Six packages work after packing |
 
 #### Lane a brief
 
@@ -50,7 +51,21 @@ Demo: verify separate renderer helpers from public entry points with the linked 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/, packages/engine/, packages/vanilla/, packages/react/, packages/vue/, packages/svelte/ | contracts | | opus | pending | | Migrate audited internal helpers and retain supported aliases |
-| b | M | scripts/verification/api/, scripts/__tests__/public-api.test.mjs, docs/ | contracts | | opus | pending | | Enforce explicit changes and migration coverage |
+| b | M | scripts/audit-v10-imports.mjs, scripts/__tests__/import-migration.test.mjs, docs/migrating-v10.md | contracts | | opus | pending | | Audit old imports and document supported alternatives |
+
+Test cases: verify that the same renderer registry services compile and registration. Check public and internal names independently, including the three adapter re-exports, static rendering, browser-only events and ES-only consumers. Exercise a retained import, an internal-only name imported from the old path, type-only and namespace cases, aliased imports and dynamic imports. Prove a packed OpenStudio build. Require unchanged v9 visual output.
+
+#### Lane a brief
+
+Move renderer-only imports in engine and vanilla and their affected tests to the two new named internal subpaths. Keep prior root aliases until the last commit of this lane, then remove only the audited ones. Preserve every supported declaration including documented v8/v9 migration destinations, compiler and plugin exports. A failed import must identify the removed name. Keep public API checks outside this lane. Test the axis, frame, layer, map and annotation suites via bun run test -- axes.test dimensions.test compile-layer.test map-lines svg-renderer annotations and run bun run typecheck. Temporarily break a tick offset and the annotation connector rebuild and prove the affected tests fail. Restore both. No design changes.
+
+#### Lane b brief
+
+Use the audited list below to publish a migration guide and a read-only import audit. Resolve named imports, aliased imports, re-exports and type-only uses with the TypeScript syntax tree. Flag uncertain namespace and dynamic uses. Never rewrite client code to an internal subpath. No mechanical replacement for tuning constants or geometry internals exists, so give supported examples using public compiled geometry, annotation preview and standalone styling. Include the verified sizing exceptions, explicit clarity colors and all affected framework re-exports. Test with an alias and a mixed legacy/supported import, break each detection in turn and restore. Run node --test scripts/__tests__/import-migration.test.mjs and bun run typecheck.
+
+#### Audited changes
+
+Core moves the numeric constants from responsive/metrics.ts except NARROW_VIEWPORT_MAX. Their owning contract is engine reservation and renderer placement. Keep the public helpers for measuring extents and axis titles. Engine moves refreshConnector, automaticControlPoint and interpolateAnnotationGeometry for rebuilding connectors during transitions, and cubicPath and flowShapeFromPath for map camera updates. Retain the public editing and preview functions and the documented computeArrowheadPoints. Keep related published types. The scaffold owns manifests, subpath builds, resolver aliases, explicit public API approvals and the regression tests for these decisions.
 
 ### Phase 3: Enforce the authored grammar and migrate v9 documents
 
@@ -129,6 +144,10 @@ Demo: verify promote defaults and verify the upgrade with the linked verificatio
 ## Log
 
 Base 8a297532. Prior technical critique and subsequent audits incorporated. The landing checkout stays bound to the active thread so isolated tasks inherit the committed scaffold. Separate control checkout for v9.
+
+Phase 1 evidence at 8a297532. The 294-case replay matched the published digest and all 282 static outputs parsed. The unit gate passed 14,849 tests, 3 expected failures and 4 skips. All 81 public CSS tokens have references in source, alongside private properties and generated name prefixes. The 6,000-row benchmark measured 42.49 ms median and 47.40 ms p95 on Node 24.21.0 with concurrent browser verification. Recheck in a paired run before drawing performance conclusions.
+
+The consumer audit covered named imports plus text searches in the six packages, examples, site, docs, OpenStudio, OpenData and the MCP app. OpenStudio at a39bf0bc still starts tables with clarity. Retain its deprecated export for compatibility until a downstream switch is verified. Keep facetMinHeight and legendGap for automatic sizing and NARROW_VIEWPORT_MAX for the v9 migration path. An isolated copy of the downstream web app passed its typecheck and production build using released v9.18.1.
 
 ## Follow-ups
 
