@@ -33,8 +33,8 @@ async function releaseRepo(changelog = '# Changelog\n') {
   git('commit', '--allow-empty', '-m', 'feat: fallback release behavior');
   git('remote', 'add', 'origin', origin);
   git('push', '-q', 'origin', 'main');
-  const release = (env = {}) =>
-    spawnSync(process.execPath, ['scripts/release.mjs', 'minor', '--dry-run'], {
+  const release = (env = {}, args = ['minor', '--dry-run']) =>
+    spawnSync(process.execPath, ['scripts/release.mjs', ...args], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, CI: '', ...env },
@@ -114,12 +114,94 @@ const workflow = parse(
 );
 const versionStep = workflow.jobs.publish.steps.find((step) => step.id === 'version');
 
-test('the Release workflow runs on core tags only, not on pushes to main', async () => {
+test('the Release workflow runs on core tags only, not on pushes to main', () => {
   assert.deepEqual(workflow.on, { push: { tags: ['core-v*'] } });
   assert.equal(workflow.jobs.publish.if, undefined);
-  const script = await readFile(new URL('../release.mjs', import.meta.url), 'utf8');
-  assert.match(script, /const tag = `\$\{pkg\}-v\$\{newVersion\}`/);
-  assert.equal(PACKAGES[0], 'core');
+});
+
+/**
+ * Puts a `gh` stub first on PATH that records each call and answers like the GitHub API:
+ * `refuse` maps a tag to the error text the API returns for it.
+ */
+async function fakeGh(repo, refuse = {}) {
+  const bin = join(repo.base, 'bin');
+  const log = join(repo.base, 'gh.log');
+  await mkdir(bin, { recursive: true });
+  await writeFile(log, '');
+  const cases = Object.entries(refuse)
+    .map(([tag, error]) => `  *refs/tags/${tag}\\ *) echo '${error}' >&2; exit 1 ;;`)
+    .join('\n');
+  await writeFile(
+    join(bin, 'gh'),
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\ncase "$* " in\n${cases}\nesac\n`,
+    { mode: 0o755 },
+  );
+  return {
+    env: { PATH: `${bin}:${process.env.PATH}` },
+    calls: async () => (await readFile(log, 'utf8')).split('\n').filter(Boolean),
+  };
+}
+
+const tagCalls = (version, sha, packages = PACKAGES) =>
+  packages.map(
+    (name) => `api repos/{owner}/{repo}/git/refs -f ref=refs/tags/${name}-v${version} -f sha=${sha}`,
+  );
+
+test('a release commits the bump, tags every package from the release commit and pushes main', async () => {
+  const repo = await releaseRepo('# Changelog\n\n## [8.9.0] - 2026-10-14\n\n- Reviewed release behavior.\n');
+  try {
+    const gh = await fakeGh(repo);
+    const { status, stdout, stderr } = repo.release(gh.env, ['minor']);
+    assert.equal(status, 0, stderr);
+    const sha = repo.git('rev-parse', 'HEAD');
+    assert.equal(repo.git('log', '-1', '--format=%s'), 'release: openchart v8.9.0');
+    assert.deepEqual(await gh.calls(), tagCalls('8.9.0', sha));
+    assert.match(stdout, /Created 6 verified tags via GitHub API \(6 total\)/);
+    const origin = (...args) => execFileSync('git', ['--git-dir', repo.origin, ...args], { encoding: 'utf8' }).trim();
+    assert.equal(origin('rev-parse', 'main'), sha);
+    assert.equal(origin('branch', '--list', 'release-staging'), '');
+    for (const name of PACKAGES) {
+      const manifest = await readFile(join(repo.root, 'packages', name, 'package.json'), 'utf8');
+      assert.equal(JSON.parse(manifest).version, '8.9.0', name);
+      const changelog = await readFile(join(repo.root, 'packages', name, 'CHANGELOG.md'), 'utf8');
+      assert.match(changelog, /^# Changelog\n\n## \[8\.9\.0\]\(.*core-v8\.8\.0\.\.\.core-v8\.9\.0\) \(\d{4}-\d{2}-\d{2}\)\n\n- Reviewed release behavior\.\n/, name);
+    }
+    assert.equal(repo.git('status', '--porcelain'), '');
+  } finally {
+    await repo.cleanup();
+  }
+});
+
+test('a rerun skips a tag GitHub already has and tags the rest', async () => {
+  const repo = await releaseRepo();
+  try {
+    const gh = await fakeGh(repo, { 'engine-v8.9.0': 'gh: Reference already exists (HTTP 422)' });
+    const { status, stdout, stderr } = repo.release(gh.env, ['minor']);
+    assert.equal(status, 0, stderr);
+    assert.deepEqual(await gh.calls(), tagCalls('8.9.0', repo.git('rev-parse', 'HEAD')));
+    assert.match(stdout, /Tag engine-v8\.9\.0 already exists, skipping\nCreated 5 verified tags via GitHub API \(6 total\)/);
+  } finally {
+    await repo.cleanup();
+  }
+});
+
+test('any other tag failure stops the release before main is pushed', async () => {
+  const repo = await releaseRepo();
+  try {
+    const published = execFileSync('git', ['--git-dir', repo.origin, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
+    const gh = await fakeGh(repo, { 'vanilla-v8.9.0': 'gh: Resource not accessible by integration (HTTP 403)' });
+    const { status, stdout, stderr } = repo.release(gh.env, ['minor']);
+    assert.equal(status, 1);
+    assert.match(stderr, /Resource not accessible by integration \(HTTP 403\)/);
+    assert.doesNotMatch(stdout, /Pushed commit to origin/);
+    const sha = repo.git('rev-parse', 'HEAD');
+    assert.deepEqual(await gh.calls(), tagCalls('8.9.0', sha, ['core', 'engine', 'vanilla']));
+    const origin = (...args) => execFileSync('git', ['--git-dir', repo.origin, ...args], { encoding: 'utf8' }).trim();
+    assert.equal(origin('rev-parse', 'main'), published);
+    assert.equal(origin('rev-parse', 'release-staging'), sha);
+  } finally {
+    await repo.cleanup();
+  }
 });
 
 for (const [tag, expected] of [

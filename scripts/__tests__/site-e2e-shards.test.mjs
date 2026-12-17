@@ -62,12 +62,21 @@ describe("shardFiles", () => {
     assert.deepEqual(seen.sort(), projects.flatMap((p) => files.map((f) => `${p}:${f}`)).sort());
   });
 
-  test("gives the same split on every call", () => {
-    const shard = { index: 2, total: 3 };
-    assert.deepEqual(
-      shardFiles({ projects, files, timings, shard }),
-      shardFiles({ projects, files, timings, shard }),
-    );
+  test("gives the same split in either discovery order, using the median for new files", () => {
+    // The two new files each cost 25s. Desktop wins the tie, then mobile.
+    const expected = [
+      { desktop: ["a.spec.ts", "b.spec.ts"], mobile: [] },
+      { desktop: [], mobile: ["a.spec.ts", "new.spec.ts", "c.spec.ts"] },
+      { desktop: ["new.spec.ts", "c.spec.ts"], mobile: ["b.spec.ts"] },
+    ];
+    for (const order of [projects, [...projects].reverse()]) {
+      for (const input of [files, [...files].reverse()]) {
+        const actual = [1, 2, 3].map((index) =>
+          Object.fromEntries(shardFiles({ projects: order, files: input, timings, shard: { index, total: 3 } })),
+        );
+        assert.deepEqual(actual, expected);
+      }
+    }
   });
 });
 

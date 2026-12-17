@@ -45,6 +45,29 @@ test('migration reports a typo and retains its value until explicit removal is r
   assert.deepEqual(authored, before);
 });
 
+test('a saved chart credit moves into chrome, renders, and is restored from the repairs', () => {
+  const authored = { ...bar, source: 'UN World Population Prospects' };
+  const before = structuredClone(authored);
+  const expected = { ...bar, chrome: { ...bar.chrome, source: 'UN World Population Prospects' } };
+  assert.throws(() => renderStaticSVG(authored, viewport), {
+    message: 'Invalid spec:\n/source: Unknown field "source" at the top level',
+  });
+  const report = engine.migrateSpecV9(authored);
+  assert.deepEqual(changes(report), [
+    { path: '/source', from: 'UN World Population Prospects', to: undefined },
+    { path: '/chrome/source', from: undefined, to: 'UN World Population Prospects' },
+  ]);
+  assert.deepEqual(report.spec, expected);
+  assert.equal(report.valid, true);
+  assert.deepEqual(report.errors, []);
+  assert.match(renderStaticSVG(report.spec, viewport), />UN World Population Prospects</);
+  assert.deepEqual(engine.migrateSpecV9(report.spec), { spec: expected, valid: true, repairs: [], errors: [] });
+  delete report.spec.chrome.source;
+  report.spec.source = report.repairs[0].from;
+  assert.deepEqual(report.spec, before);
+  assert.deepEqual(authored, before);
+});
+
 test('removal cannot coerce a bad enum or change a property on Object.prototype', () => {
   const typo = JSON.parse('{"__proto__":{"publisher":"newsroom"},"bad~/key":{"raw":0}}');
   const authored = { ...bar, ...typo, legend: { position: 'middle' } };
