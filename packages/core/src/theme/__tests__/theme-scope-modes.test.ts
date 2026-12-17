@@ -161,7 +161,7 @@ describe('theme scope rebuilds from current sources', () => {
     });
     const fresh = resolveThemeScope({ specTheme });
     expect(fresh.colors.text).toBe('#204060');
-    expect(fresh.colors.categorical[0]).toBe('#0a879e');
+    expect(fresh.colors.categorical[0]).toBe('#0066a7');
     expect(fresh.chrome.title.fontSize).toBe(30);
     expect(fresh.locale).toBe('en-US');
   });

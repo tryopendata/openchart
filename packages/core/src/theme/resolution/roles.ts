@@ -64,6 +64,12 @@ export type ScalarColorKey = Exclude<
   'categorical' | 'categoricalFill' | 'sequential' | 'diverging' | 'defaultSequential'
 >;
 
+/**
+ * Eyebrow ink on dark surfaces. The light default (#0e7490) falls to about
+ * 3.7:1 on the dark canvas, so dark mode and dark authored canvases swap it.
+ */
+export const EYEBROW_DARK = '#06b6d4';
+
 /** Chrome text elements whose ink derives from the theme's text color. */
 export const DERIVED_CHROME = ['title', 'subtitle', 'source', 'byline', 'footer'] as const;
 
