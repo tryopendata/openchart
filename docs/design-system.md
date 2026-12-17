@@ -23,52 +23,47 @@ twice the subtitle's size), while tables and dashboard tiles run dense.
 Pure neutrals on light backgrounds (`#09090b` ink on white). Every secondary
 gray is derived by mixing the theme's text color toward its background,
 rather than a fixed zinc ladder, so a custom warm or cool theme gets matching
-grays for free. One accent color (cyan, slot 1 of the categorical palette)
-means "the series the headline is about." Data hues are built in OKLCH at
-alternating lightness; dark mode raises lightness and trims chroma rather
-than reusing light hexes. Structure is drawn with hairlines (14% alpha ink)
-and gridlines lighter than the hairline (8% alpha); nothing casts a shadow
-except the tooltip.
+grays for free. One accent color (blue, slot 1 of the categorical palette)
+means "the series the headline is about." Data hues differ in lightness as
+well as hue, so slots stay apart under color-vision deficiency; dark mode
+uses its own lighter set rather than reusing light hexes. Structure is drawn
+with hairlines (14% alpha ink) and gridlines lighter than the hairline (5%
+alpha); nothing casts a shadow except the tooltip.
 
 ## Color
 
 ### Categorical palette
 
-Six hues, cyan in slot 1. The hue order is cyan (216°) → ochre (70°) → blue
-(262°) → rose (350°) → green (155°) → violet (300°), chosen so every
-adjacent pair (including the wrap from violet back to cyan) is at least
-80° apart. Lightness alternates (high/low/high/low/high/high) rather than
-matching across slots: color-vision deficiency can reduce hue separation,
-while differences in lightness can survive.
-Strokes carry more chroma than fills (a fill is the same hue, roughly 0.03
-lighter and 0.03 lower chroma), so a bar or slice never shouts as loud as a
-line drawn beside it. Dark-mode variants raise lightness by roughly 0.08–0.10
-and trim chroma instead of reusing the light hexes.
+Six slots, blue in slot 1 and ochre in slot 2. Adjacent hues, including the
+wrap from slot 6 back to slot 1, differ by at least 80 degrees, and lightness
+varies from slot to slot so pairs that lose hue separation under color-vision
+deficiency keep a lightness difference. Each slot has a stroke for lines and
+points and a fill for bars, areas, slices and cells; the fill is the same hue
+and reads quieter beside a line. Dark mode uses its own lighter set.
 
-| Slot | Hue | Stroke (light) | OKLCH | Fill (light) | OKLCH | Stroke (dark) | Fill (dark) |
-|---|---|---|---|---|---|---|---|
-| 1 | cyan | `#0a879e` | 0.575 / 0.100 / 216 | `#1390a0` | 0.599 / 0.100 / 209 | `#22d3ee` | `#72cedc` |
-| 2 | ochre | `#bf7e1f` | 0.646 / 0.130 / 70 | `#b58245` | 0.645 / 0.100 / 69 | `#f9be78` | `#f3c898` |
-| 3 | blue | `#4170cb` | 0.559 / 0.150 / 262 | `#587fc8` | 0.601 / 0.120 / 262 | `#6591e1` | `#7698d6` |
-| 4 | rose | `#b2417f` | 0.550 / 0.161 / 350 | `#bf6291` | 0.619 / 0.131 / 350 | `#d771a4` | `#d281a8` |
-| 5 | green | `#3ca368` | 0.640 / 0.130 / 155 | `#57a072` | 0.645 / 0.101 / 155 | `#6ebf8c` | `#82ba95` |
-| 6 | violet | `#9c7bd2` | 0.650 / 0.130 / 300 | `#9981c3` | 0.651 / 0.100 / 300 | `#bca1ed` | `#c2afe7` |
+| Slot | Stroke (light) | OKLCH | Fill (light) | OKLCH | Stroke (dark) | Fill (dark) |
+|---|---|---|---|---|---|---|
+| 1 | `#0066a7` | 0.496 / 0.130 / 247 | `#2278ae` | 0.549 / 0.115 / 242 | `#75c2f2` | `#67b6e7` |
+| 2 | `#9b6d1d` | 0.569 / 0.108 / 76 | `#b08652` | 0.649 / 0.086 / 71 | `#fecf7e` | `#fcc48e` |
+| 3 | `#0b4c39` | 0.372 / 0.070 / 168 | `#06593f` | 0.412 / 0.085 / 165 | `#1f9a7c` | `#449171` |
+| 4 | `#83628d` | 0.545 / 0.076 / 318 | `#987e9c` | 0.627 / 0.054 / 322 | `#f8d6fa` | `#eacff5` |
+| 5 | `#4d5c1d` | 0.448 / 0.089 / 122 | `#5a6725` | 0.488 / 0.091 / 119 | `#9bb272` | `#9aa35d` |
+| 6 | `#6e1957` | 0.379 / 0.137 / 341 | `#6c345b` | 0.412 / 0.095 / 340 | `#af639d` | `#a16691` |
 
 Source: `packages/core/src/colors/palettes.ts`: `CATEGORICAL_PALETTE`,
 `CATEGORICAL_FILL_PALETTE`, `CATEGORICAL_PALETTE_DARK`,
-`CATEGORICAL_FILL_PALETTE_DARK`. Hexes are precomputed sRGB (an Ottosson
-OKLab → linear sRGB → sRGB pipeline run once and committed); raw `oklch()`
-strings parse unreliably through d3-color and the dark-mode adapter's
-HSL-based binary search, so the OKLCH triple in the table above and in the
-source comments is documentation of how each hex was derived, not something
-resolved at runtime.
+`CATEGORICAL_FILL_PALETTE_DARK`. Hexes are stored as sRGB so browser, canvas
+and headless scales use the same ink; the OKLCH triples above are measured
+from those hexes for reference. On white, light strokes reach 4.57:1 to
+10.83:1 and light fills 3.29:1 to 9.21:1. On `#09090b`, dark strokes reach
+4.83:1 to 15.15:1 and dark fills 4.57:1 to 13.97:1.
 
-Cyan as a line stroke is drawn through `adaptForLightLineStroke`
-(`packages/core/src/theme/dark-mode.ts`), which drops HSL lightness by
-roughly 12% absolute on light backgrounds. The accent as a bar fill stays
-the light hue above; the same accent as a line stroke on white needs more
-contrast than the fill does, so `computeLineMarks` calls the adapter
-explicitly rather than drawing the palette literal.
+A line or area stroke on a light canvas is drawn as given when it clears 3:1
+against the surface, and darkened through `adaptForLightLineStroke`
+(`packages/core/src/theme/dark-mode.ts`) only when it doesn't
+(`adaptSeriesStroke` in `packages/engine/src/charts/utils.ts`). Every default
+light stroke clears 3:1, so none is darkened and adjacent slots keep their
+measured separation.
 
 ### Extended palette (series 7+)
 
@@ -77,65 +72,81 @@ six-slot ramp and emits a warning. Six is already the point past which a
 chart should bucket the tail (see `other` under Sankey and Waffle below),
 facet, or direct-label instead of adding a seventh hue.
 
-```
-'#8e8f19' olive      — oklch(0.629 0.130 110)
-'#b086eb' periwinkle — oklch(0.701 0.149 302)
-'#ac3225' brick      — oklch(0.501 0.161 30)
-'#00bfc0' teal       — oklch(0.729 0.124 195)
-'#a5538c' mulberry   — oklch(0.560 0.129 340)
-'#65b1f6' sky        — oklch(0.740 0.126 248)
-```
+| Slot | Light | Dark |
+|---|---|---|
+| 7 | `#6e9b82` | `#9bd2b4` |
+| 8 | `#3c1982` | `#644bb9` |
+| 9 | `#cd8219` | `#cd7d0f` |
+| 10 | `#8769e6` | `#af7dff` |
+| 11 | `#372d05` | `#736437` |
+| 12 | `#d71e5f` | `#c896af` |
 
-Source: `packages/core/src/colors/palettes.ts`: `CATEGORICAL_EXTENDED_PALETTE`.
-Built by interleaving hue (+40° from each base slot) with lightness
-alternating ±0.12, then rotated so slot 7 sits 105° from cyan and never
-neighbors it on a seven-slice pie wrap.
+Source: `CATEGORICAL_EXTENDED_PALETTE` in `packages/core/src/colors/palettes.ts`
+for light mode; the dark ramp lives with the overflow logic in
+`packages/engine/src/compile/color-scale-range.ts`.
+
+`seriesStrategy: 'accent-neutral'` keeps slot 1 and gives the next series
+greys, darkest first on light surfaces (`#44444d`, `#6a6a73`, `#93939c`) and
+lightest first on dark ones (`#bcbcc5`, `#888891`, `#5e5e67`).
+
+### Color-vision checks
 
 Machado severity-1.0 simulation uses a heuristic CIE76 threshold of 15 for
-small categorical marks. It rejects the measured confusable deuteranopia
-pairs at 7.15 and 12.04, while accepting blue/orange under all three
-chromatic simulations. Small marks need more separation than the roughly
-2.3-unit just-noticeable difference; 15 sits between the confusable pairs
-measured here and the clearly distinct ones. This is a screening heuristic,
-not a guarantee of accessibility.
+small categorical marks. It rejects measured confusable pairs at 7.15 and
+12.04, while accepting blue/orange under all three chromatic simulations.
+Small marks need more separation than the roughly 2.3-unit just-noticeable
+difference; 15 sits between the confusable pairs and the clearly distinct
+ones. This is a screening heuristic, not a guarantee of accessibility. Under
+the Machado model, tritanopia results are less reliable than protanopia and
+deuteranopia results.
 
-Under the Machado model, tritanopia results are less reliable than protanopia and deuteranopia results.
-
-The light stroke array passes deuteranopia and the dark stroke array passes
-tritanopia. Every other array/deficiency combination fails. All five arrays
-previously passed deuteranopia and protanopia under the simplified matrices
-and sRGB threshold of 30. Below are the nearest pairs after simulation and
-hex rounding; a palette passes when its nearest distance is at least 15.
+Every array passes the three chromatic simulations and fails grayscale
+(achromatopsia), where some pairs sit within 1 to 4 units. Below are the
+nearest pairs after simulation; a palette passes when its nearest distance is
+at least 15.
 
 | Array | Deficiency | Nearest pair | CIE76 distance | Result at 15 |
 |---|---|---|---:|---|
-| Stroke light | deuteranopia | `#0a879e` / `#9c7bd2` | 17.92 | Pass |
-| Stroke light | protanopia | `#4170cb` / `#9c7bd2` | 10.30 | Fail |
-| Stroke light | tritanopia | `#0a879e` / `#3ca368` | 9.72 | Fail |
-| Stroke light | achromatopsia | `#bf7e1f` / `#9c7bd2` | 0.39 | Fail |
-| Fill light | deuteranopia | `#1390a0` / `#9981c3` | 11.52 | Fail |
-| Fill light | protanopia | `#587fc8` / `#9981c3` | 7.86 | Fail |
-| Fill light | tritanopia | `#1390a0` / `#587fc8` | 8.50 | Fail |
-| Fill light | achromatopsia | `#b58245` / `#9981c3` | 0.00 | Fail |
-| Stroke dark | deuteranopia | `#22d3ee` / `#bca1ed` | 6.21 | Fail |
-| Stroke dark | protanopia | `#6591e1` / `#bca1ed` | 10.63 | Fail |
-| Stroke dark | tritanopia | `#6591e1` / `#6ebf8c` | 16.37 | Pass |
-| Stroke dark | achromatopsia | `#6ebf8c` / `#bca1ed` | 0.00 | Fail |
-| Fill dark | deuteranopia | `#72cedc` / `#c2afe7` | 6.72 | Fail |
-| Fill dark | protanopia | `#7698d6` / `#c2afe7` | 12.90 | Fail |
-| Fill dark | tritanopia | `#7698d6` / `#82ba95` | 13.19 | Fail |
-| Fill dark | achromatopsia | `#7698d6` / `#d281a8` | 1.14 | Fail |
-| Extended | deuteranopia | `#b086eb` / `#65b1f6` | 4.25 | Fail |
-| Extended | protanopia | `#b086eb` / `#65b1f6` | 14.08 | Fail |
-| Extended | tritanopia | `#00bfc0` / `#65b1f6` | 8.58 | Fail |
-| Extended | achromatopsia | `#00bfc0` / `#65b1f6` | 0.37 | Fail |
+| Stroke light | deuteranopia | `#0b4c39` / `#6e1957` | 16.52 | Pass |
+| Stroke light | protanopia | `#9b6d1d` / `#4d5c1d` | 15.97 | Pass |
+| Stroke light | tritanopia | `#0066a7` / `#0b4c39` | 19.37 | Pass |
+| Stroke light | achromatopsia | `#0b4c39` / `#6e1957` | 2.65 | Fail |
+| Fill light | deuteranopia | `#06593f` / `#6c345b` | 15.50 | Pass |
+| Fill light | protanopia | `#b08652` / `#5a6725` | 16.57 | Pass |
+| Fill light | tritanopia | `#2278ae` / `#06593f` | 19.71 | Pass |
+| Fill light | achromatopsia | `#06593f` / `#6c345b` | 2.58 | Fail |
+| Stroke dark | deuteranopia | `#1f9a7c` / `#af639d` | 18.79 | Pass |
+| Stroke dark | protanopia | `#75c2f2` / `#f8d6fa` | 16.04 | Pass |
+| Stroke dark | tritanopia | `#fecf7e` / `#f8d6fa` | 16.46 | Pass |
+| Stroke dark | achromatopsia | `#fecf7e` / `#f8d6fa` | 3.90 | Fail |
+| Fill dark | deuteranopia | `#449171` / `#a16691` | 18.77 | Pass |
+| Fill dark | protanopia | `#67b6e7` / `#eacff5` | 16.45 | Pass |
+| Fill dark | tritanopia | `#67b6e7` / `#449171` | 21.26 | Pass |
+| Fill dark | achromatopsia | `#fcc48e` / `#eacff5` | 3.22 | Fail |
+| Extended light | deuteranopia | `#6e9b82` / `#d71e5f` | 15.18 | Pass |
+| Extended light | protanopia | `#6e9b82` / `#d71e5f` | 28.27 | Pass |
+| Extended light | tritanopia | `#6e9b82` / `#8769e6` | 22.03 | Pass |
+| Extended light | achromatopsia | `#6e9b82` / `#cd8219` | 0.77 | Fail |
+| Extended dark | deuteranopia | `#9bd2b4` / `#c896af` | 15.09 | Pass |
+| Extended dark | protanopia | `#644bb9` / `#af7dff` | 21.61 | Pass |
+| Extended dark | tritanopia | `#af7dff` / `#c896af` | 24.53 | Pass |
+| Extended dark | achromatopsia | `#cd7d0f` / `#af7dff` | 2.67 | Fail |
 
-The palettes retain their colors. Use labels, patterns or dash styles for
-series identification. `packages/core/src/colors/__tests__/palette-a11y.test.ts`
-guards each measured nearest distance with a 0.5-unit tolerance, retains
-the default-threshold results, and checks contrast and adjacent-slot hue
-separation. See the [color accessibility API](reference/colors.md) for
-simulation details and threshold tuning.
+Grayscale print still needs a second cue: labels, patterns or dash styles.
+`scripts/verification/live/check-publication.mjs` checks the six-slot arrays,
+the overflow and accent-neutral ranges, contrast and assignment order against
+the built packages, and `packages/core/src/colors/__tests__/palette-a11y.test.ts`
+guards the palette's measured distances. See the
+[color accessibility API](reference/colors.md) for simulation details and
+threshold tuning.
+
+### Sequential blue
+
+The default sequential ramp, `blue`, runs `#e2eff5`, `#b7d8ea`, `#84bbd9`,
+`#509bc5`, `#2176a9`, `#08456e` in light mode and `#d4e9f5`, `#afd6ee`,
+`#84bbdb`, `#5095be`, `#367da9`, `#1d6591` in dark mode. The other named ramps
+are unchanged and use the same stops in both modes unless a theme supplies
+pairs.
 
 ### Neutral ramp
 
@@ -158,8 +169,9 @@ stamped by the shared renderer helper (`resolvedSurface`).
 
 Source: `packages/core/src/colors/neutral.ts`: `deriveNeutralRamp(text, bg,
 isDark)`. Computed once in `resolveTheme`/`adaptTheme` and carried on
-`ResolvedTheme.colors.neutral`. Mounts stamp authored theme overrides and
-their derived tokens; omitted tokens keep the CSS cascade available to hosts. The
+`ResolvedTheme.colors.neutral`. Live mounts write the resolved ramp as
+private `--_oc-*` properties, so the public tokens stay available as host
+inputs. The
 direction is one-way (theme → CSS): engine code reads `theme.colors.neutral.*`
 directly and never calls `cssTokenDefault`. When the background is
 transparent (the default theme's is) the ramp falls back to the static CSS
@@ -173,15 +185,15 @@ case.
 |---|---|---|
 | `colors.positive` | `#15803d` | `#4ade80` |
 | `colors.negative` | `#dc2626` | `#f87171` |
-| `colors.gridline` | `rgba(0,0,0,0.08)` | `rgba(255,255,255,0.06)` |
+| `colors.gridline` | `rgba(0,0,0,0.05)` | `rgba(255,255,255,0.06)` |
 | `colors.hairline` | `rgba(0,0,0,0.14)` | `rgba(255,255,255,0.14)` |
 | `colors.axis` | `#71717a` | `#a1a1aa` |
 | `colors.annotationRule` | `#888888` | `#9ca3af` |
 | `colors.annotationRangeFill` | `#f0c040` | `#f0c040` |
 | `colors.annotationMarkerFill` / `annotationPlate` | Resolved neutral surface | Resolved neutral surface |
 
-`axis` is both the axis-line color and the tick-label ink, and must clear
-WCAG AA (4.5:1) on its background: zinc-500 hits roughly 5.7:1 on white,
+`axis` is the tick-label ink and must clear WCAG AA (4.5:1) on its
+background; the axis domain line is drawn in `hairline`: zinc-500 hits roughly 5.7:1 on white,
 zinc-400 roughly 6:1 on `#09090b`. `--oc-positive`/`--oc-negative` are kept
 equal to these theme values by the token-theme-parity test, and each has a
 10%-color-mix `-tint` variant (`--oc-positive-tint` / `--oc-negative-tint`)
@@ -193,25 +205,34 @@ Source: `packages/core/src/theme/defaults.ts` (`DEFAULT_THEME`),
 ## Typography
 
 One weight ladder everywhere: 400 regular (body), 500 medium (eyebrow,
-labels, UI chrome, values), 600 semibold (title, series names, tooltip
-title), 700 bold (`**bold**` spans or explicit author emphasis). Annotation
+labels, UI chrome, values), 600 semibold (series names, tooltip title,
+ranking values), 700 bold (the title, `**bold**` spans or explicit author
+emphasis). Annotation
 primary text stays regular when a subtitle is present. Tabular numerals apply
 to every number, including static SVG chrome.
 
 | Element | Size | Weight | Color |
 |---|---|---|---|
-| Title | 26px | 600, -0.022em tracking | `#09090b` |
-| Subtitle | 14px | 400 | `#71717a` (muted) |
-| Eyebrow | 11px | 500 | `#06b6d4` (accent) |
+| Title | 26px | 700, -0.022em tracking | `#09090b` |
+| Subtitle | 15px (14px in Sankey) | 400 | `#71717a` (muted) |
+| Eyebrow | 11px | 500 | `#0e7490` light, `#06b6d4` dark |
 | Source / byline / footer | 12px | 400 | `#71717a` |
 | Body | 13px | 400 | — |
-| Axis tick / small | 12px | 400 | — |
+| Axis tick | 13px (12px where a category axis needs it) | 400 | — |
+| Small | 12px | 400 | — |
+| Ranking value | 14px | 600 | — |
+| Column value | 13px, or 10px where labels don't fit | 600 | — |
 | Metric label | 11px | 500 | muted |
 | Metric value | 22px | 600 | — |
 
 Source: `packages/core/src/theme/defaults.ts` (`fonts.sizes`, `fonts.weights`,
-`chrome.*`). Font family is Inter Variable with the standard system-font
-fallback stack; nothing is bundled. Monospace is JetBrains Mono, used by the
+`chrome.*`). Body text uses Inter Variable with the standard system-font
+fallback stack. The title puts `"Schibsted Grotesk Variable", "Schibsted
+Grotesk"` in front of that stack while no theme or stylesheet sets a family;
+any family a publisher sets replaces both unless `chrome.title.fontFamily` is
+also set. Nothing is bundled or downloaded: the page loads the faces, or the
+text falls back down the stack. The faces are measured as loaded, and a late
+font triggers a new layout. Monospace is JetBrains Mono, used by the
 `terminal` preset and any mono-family theme.
 
 Annotation primary text defaults to 13px/400 with a 12px subtitle at that size
@@ -257,7 +278,9 @@ square or nearly square.
 **Bars and columns.** `BAR_CORNER_RADIUS` is 2px, applied only to the value
 end (`valueEndCorners(orient, negative)` in `packages/engine/src/charts/utils.ts`).
 The baseline end stays square so bars sit flush on the zero line, and a
-negative value rounds the opposite pair of corners. Stacked segments stay
+negative value rounds the opposite pair of corners. A ranking whose values
+move to the right-aligned column draws square ends instead, unless
+`mark.cornerRadius` is set. Stacked segments stay
 square (unrounded) and draw a 1px seam stroke in the resolved background
 color so adjacent fills meet WCAG 1.4.11 by separator rather than by hue
 contrast alone. Band padding (`DEFAULT_BAND_PADDING`, `packages/engine/src/layout/scales.ts`)
@@ -266,8 +289,8 @@ one-third gap-to-bar-width ratio.
 
 **Lines.** Stroke width (`LINE_STROKE_WIDTH`) is 2px. Endpoint dot radius is
 4px. `stroke-linejoin: round` / `stroke-linecap: round` are set on the path.
-A slot-1 (cyan) line stroke on a light canvas is darkened through
-`adaptForLightLineStroke` (see Color above).
+A light-mode line stroke below 3:1 against the surface is darkened through
+`adaptForLightLineStroke` (see Color above); the default palette needs none.
 
 **Areas.** Solo-series gradient stops fade 20% → 0% opacity top to bottom.
 For overlapping areas without `y2`, two series use flat 0.12 fills and three
@@ -494,7 +517,7 @@ defaults only for colors a spec left at their light default. An explicit
 override survives dark-mode adaptation untouched. The categorical and fill
 palettes swap to their purpose-built dark variants (see the Color section
 above) rather than running the light hexes through contrast-equivalence,
-which would dull cyan into teal. Gridline goes to `rgba(255,255,255,0.06)`,
+which would mute the hues and shrink their lightness differences. Gridline goes to `rgba(255,255,255,0.06)`,
 hairline to `rgba(255,255,255,0.14)`, axis/tick ink to `#a1a1aa` (roughly
 6:1 against `#09090b`), positive/negative to `#4ade80`/`#f87171`. The
 neutral ramp is re-derived from the dark text/background pair, not

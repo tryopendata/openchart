@@ -38,18 +38,18 @@ defineProps<{ spec: ChartSpec }>();
 
 | Component | Renders | Exposed through a template ref |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `instance` |
-| `DataTable` | `TableSpec` | nothing |
-| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `instance` |
-| `Sankey` | `SankeySpec` | `instance` |
-| `TileMap` | `TileMapSpec` | `instance` |
-| `GeoMap` | `GeoMapSpec` | `instance` |
-| `BarList` | `BarListSpec` | `instance` |
+| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `instance` |
+| `DataTable` | `TableSpec` | `refreshTheme()`, `instance` |
+| `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `refreshTheme()`, `instance` |
+| `Sankey` | `SankeySpec` | `refreshTheme()`, `instance` |
+| `TileMap` | `TileMapSpec` | `refreshTheme()`, `instance` |
+| `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `instance` |
+| `BarList` | `BarListSpec` | `refreshTheme()`, `instance` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | nothing |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `instance` |
 | `VizThemeProvider` | nothing; provides `theme` and `darkMode` to every component inside it | nothing |
 
-Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. `Chart`, `DataTable` and `GeoMap` apply theme and dark mode changes in place through `setTheme()`. `Visualization` emits no events; use the specific component when you need them.
+Every component that renders a spec takes `spec`, `theme`, `darkMode`, `class` and `style`, except `ChartStory`, which takes `spec` but no `theme`, `darkMode`, `class` or `style` props. It ignores `VizThemeProvider`; pass its theme and dark mode through `mountOptions`. A component `theme` merges over the provider's theme, which merges over the spec's. A component `darkMode` replaces the provider's. Every component applies theme and dark mode changes in place through `setTheme()`, or through `update()` when the spec changed too. Each one except `Visualization` and `ChartStory` also exposes `refreshTheme()`, which samples the publisher's `--oc-*` CSS again after a change OpenChart can't observe; see [Publisher CSS](../integration-guide.md#publisher-css). `Visualization` emits no events; use the specific component when you need them.
 
 `select(ref, options?)` accepts `SelectOptions` (`{ focus?: boolean }`). It focuses the SVG without scrolling by default; pass `{ focus: false }` to preserve the current focus while selecting. Only literal `false` opts out at runtime. Controlled `selectedElement` prop updates preserve focus.
 

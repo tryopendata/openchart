@@ -142,7 +142,7 @@ describe("demoFigureHtml", () => {
     expect(statics(sitePainted)).toContain("Schibsted Grotesk");
     expect(ownPainted.hasAttribute("data-demo-own-theme")).toBe(true);
     expect(statics(ownPainted)).not.toContain("Schibsted Grotesk");
-    // Broadsheet names no family of its own, so the library default (Inter) shows, on its newsprint paper.
+    // Broadsheet names Inter as its family, which also replaces the default Schibsted headline, on its newsprint paper.
     expect(statics(ownPainted)).toContain("Inter");
     expect(statics(ownPainted).toLowerCase()).toContain("#fffdf9");
   });
