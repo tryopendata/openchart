@@ -6,13 +6,14 @@ describe('runBin', () => {
 
   it('bins with default params (bin: true)', () => {
     const result = runBin(data, { bin: true, field: 'value', as: 'binned' });
-    expect(result).toHaveLength(5);
-    // Each row should have a 'binned' field
-    for (const row of result) {
-      expect(row).toHaveProperty('binned');
-    }
-    // Original data should be preserved
-    expect(result[0].value).toBe(2);
+    // Ten bins over [2, 23] nice to a step of 2 starting at 2.
+    expect(result).toEqual([
+      { value: 2, binned: 2 },
+      { value: 7, binned: 6 },
+      { value: 12, binned: 12 },
+      { value: 18, binned: 18 },
+      { value: 23, binned: 22 },
+    ]);
   });
 
   it('bins with explicit maxbins', () => {
@@ -21,10 +22,8 @@ describe('runBin', () => {
       field: 'value',
       as: 'binned',
     });
-    // With 5 bins over range 2-23, step should be roughly 5
-    const binValues = new Set(result.map((r) => r.binned));
-    expect(binValues.size).toBeGreaterThanOrEqual(2);
-    expect(binValues.size).toBeLessThanOrEqual(6);
+    // Five bins over [2, 23] nice to a step of 5 starting at 2.
+    expect(result.map((r) => r.binned)).toEqual([2, 7, 12, 17, 22]);
   });
 
   it('bins with explicit step', () => {
@@ -34,10 +33,7 @@ describe('runBin', () => {
       as: 'binned',
     });
     // Step=10 from extent [2,23]: bins at 2, 12, 22
-    const binValues = [...new Set(result.map((r) => r.binned))].sort(
-      (a, b) => (a as number) - (b as number),
-    );
-    expect(binValues.length).toBeGreaterThanOrEqual(2);
+    expect(result.map((r) => r.binned)).toEqual([2, 2, 12, 12, 22]);
   });
 
   it('produces [start, end] when as is a tuple', () => {
@@ -46,13 +42,13 @@ describe('runBin', () => {
       field: 'value',
       as: ['bin_start', 'bin_end'],
     });
-    for (const row of result) {
-      expect(row).toHaveProperty('bin_start');
-      expect(row).toHaveProperty('bin_end');
-      if (row.bin_start !== null) {
-        expect((row.bin_end as number) - (row.bin_start as number)).toBe(10);
-      }
-    }
+    expect(result.map((r) => [r.value, r.bin_start, r.bin_end])).toEqual([
+      [2, 2, 12],
+      [7, 2, 12],
+      [12, 12, 22],
+      [18, 12, 22],
+      [23, 22, 32],
+    ]);
   });
 
   it('bins with explicit extent', () => {
@@ -61,11 +57,8 @@ describe('runBin', () => {
       field: 'value',
       as: 'binned',
     });
-    // All values should fall in bins starting at 0, 10, 20
-    const binValues = new Set(result.map((r) => r.binned));
-    for (const v of binValues) {
-      expect([0, 10, 20]).toContain(v);
-    }
+    // Bins start at 0, 10 and 20 from the extent, not from the data minimum of 2.
+    expect(result.map((r) => r.binned)).toEqual([0, 0, 10, 10, 20]);
   });
 
   it('handles NaN values gracefully', () => {
@@ -110,12 +103,19 @@ describe('runBin', () => {
         as: ['bin_start', 'bin_end'],
       });
 
-      // With 4 bins over [1, 5000], edges are at 10^(0/4 * log10(5000)), etc.
-      // Small values should NOT all collapse into a single bin (the linear bug).
-      const binStarts = new Set(result.filter((r) => r.bin_start !== null).map((r) => r.bin_start));
-      // With skewed data spanning 4 orders of magnitude, log binning should
-      // spread values across multiple bins, not collapse them.
-      expect(binStarts.size).toBeGreaterThanOrEqual(3);
+      // Four bins split [1, 5000] evenly in log space, at 5000^(k/4). Small values must not
+      // collapse into one bin, as they would on a linear scale.
+      const edge = (k: number) => expect.closeTo(5000 ** (k / 4), 6);
+      expect(result.map((r) => [r.amount, r.bin_start, r.bin_end])).toEqual([
+        [1, edge(0), edge(1)],
+        [5, edge(0), edge(1)],
+        [10, edge(1), edge(2)],
+        [50, edge(1), edge(2)],
+        [100, edge(2), edge(3)],
+        [500, edge(2), edge(3)],
+        [1000, edge(3), edge(4)],
+        [5000, edge(3), edge(4)],
+      ]);
     });
 
     it('bin edges are equal-width in log space', () => {
@@ -135,11 +135,9 @@ describe('runBin', () => {
 
       // Each bin's ratio end/start should be roughly equal (equal in log space)
       const ratios = [...edges.entries()].map(([start, end]) => end / start);
-      if (ratios.length > 1) {
-        const firstRatio = ratios[0];
-        for (const ratio of ratios) {
-          expect(ratio).toBeCloseTo(firstRatio, 5);
-        }
+      expect(ratios.length).toBeGreaterThan(1);
+      for (const ratio of ratios) {
+        expect(ratio).toBeCloseTo(ratios[0], 5);
       }
     });
 
@@ -166,11 +164,13 @@ describe('runBin', () => {
         as: ['bin_start', 'bin_end'],
       });
 
+      // Every amount is positive, so every row gets a bin that contains it. The last bin
+      // closes on the maximum, give or take floating-point rounding.
       for (const row of result) {
-        if (row.bin_start !== null) {
-          expect(row.bin_end).not.toBeNull();
-          expect(row.bin_end as number).toBeGreaterThan(row.bin_start as number);
-        }
+        const amount = row.amount as number;
+        expect(row.bin_start as number).toBeLessThanOrEqual(amount);
+        expect(row.bin_end as number).toBeGreaterThan(amount * (1 - 1e-12));
+        expect(row.bin_end as number).toBeGreaterThan(row.bin_start as number);
       }
     });
 
@@ -211,9 +211,9 @@ it.each(['linear', 'log'] as const)('keeps nonmeasurements unbinned on a %s scal
     field: 'value',
     as: ['start', 'end'],
   });
-  expect(result.slice(0, data.length).every((row) => row.start === null && row.end === null)).toBe(
-    true,
-  );
-  expect(Number.isFinite(result.at(-1)?.start)).toBe(true);
-  expect(Number.isFinite(result.at(-1)?.end)).toBe(true);
+  expect(result.map((row) => [row.start, row.end])).toEqual([
+    ...data.map(() => [null, null]),
+    // The one measurement, read from padded text, opens a bin at 20.
+    [20, scaleType === 'log' ? 200 : 21],
+  ]);
 });
