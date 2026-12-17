@@ -1,4 +1,4 @@
-/** Verify the pre-redesign control from built packages, including non-static families. */
+/** Verify the reviewed publication output from built packages, including non-static families. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -9,7 +9,8 @@ import { test } from 'node:test';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import Ajv from 'ajv';
 import schema from '@opendata-ai/openchart-core/schema' with { type: 'json' };
-import reference from '../verification/v9-output.json' with { type: 'json' };
+import reference from '../verification/v10-output.json' with { type: 'json' };
+import original from '../verification/v9-output.json' with { type: 'json' };
 import fixtures from '../verification/inputs.json' with { type: 'json' };
 
 const matchesSchema = new Ajv({ strict: false }).compile(schema);
@@ -43,7 +44,7 @@ for (const [path, patch] of defects) {
   });
 }
 
-test('all frozen widths, modes and render routes reproduce the v9 reference', t => {
+test('all frozen widths, modes and render routes reproduce the reviewed v10 output', t => {
   const directory = mkdtempSync(join(tmpdir(), 'openchart-control-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const output = join(directory, 'render');
@@ -54,9 +55,9 @@ test('all frozen widths, modes and render routes reproduce the v9 reference', t 
   ]);
   const { inputsSha256, results } = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8'));
   assert.equal(inputsSha256, reference.inputsSha256);
-  // The three light presets used to paint the default ink over the already
-  // correct presentation attribute. Verify the correction, then compare
-  // every other byte, including that attribute, against the frozen control.
+  assert.equal(inputsSha256, original.inputsSha256);
+  assert.deepEqual(Object.keys(reference.cases), Object.keys(original.cases));
+  // Check the actual inline paint too. It wins over the SVG fill attribute.
   const headlineInks = new Map([
     ['style/presets-broadsheet', '#1a1714'],
     ['style/presets-essay', '#1c1917'],
@@ -72,8 +73,6 @@ test('all frozen widths, modes and render routes reproduce the v9 reference', t 
       const title = svg.match(/<text [^>]*class="oc-title"[^>]*>/)?.[0];
       assert.ok(title?.includes('style="fill: ' + ink + ';'), key);
       assert.ok(title.includes('fill="' + ink + '"'), key);
-      const control = svg.replace(title, title.replace('fill: ' + ink, 'fill: #09090b'));
-      result.svgSha256 = createHash('sha256').update(control).digest('hex');
     }
     cases[key] = createHash('sha256').update(JSON.stringify(result)).digest('hex');
   }

@@ -88,8 +88,8 @@ export function createRaceBarRenderer(
         activeTicks.add(value);
         if (nodes.group === nextTick) nextTick = nextTick.nextElementSibling;
         else axis.insertBefore(nodes.group, nextTick);
-        setNumbers(nodes.group, { opacity });
-        setNumbers(nodes.line, { x1: position, x2: position });
+        // Only the grid crossfades. The engine has already fitted the visible labels.
+        setNumbers(nodes.line, { x1: position, x2: position, opacity });
         drawText(nodes.label, { x: position, y: stat.axisY, text: label });
       }
       for (const [value, { group }] of tickNodes) {

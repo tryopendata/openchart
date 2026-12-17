@@ -265,6 +265,7 @@ Implement the browser paint sample in theme/paint.ts using engine/internal norma
 
 ### Phase 8: Unify adapter updates and preserve interaction state
 Scaffold: 4732aae4f77c1fb51518b6a4f06ba971c739cabe
+Tag: openchart-v10-phase-8
 
 Depends on: phase 7
 Demo: bun run test -- adapter-appearance strict-update invalid-spec binding-sequence
@@ -569,5 +570,9 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 - 8. Detached GIF isolation. Race GIF and static SVG share the role declarations, and themed playback frames ignore uncommitted page styles. The focused run passed 478 checks, then the fresh build matched all 294 headless controls. A live replay hit an initial resize during Chromium face inspection. Re-query one visible heading on a detached or glyphless node and keep the glyph assertion. All 84 fresh PNGs matched the phase 7 replay.
 
 - 8. Listener changes now keep the live mount and React hooks inherit provider settings. React Visualization also forwards both sinks. Vue and Svelte reproduced the stale graph after a handle edit and structural change. Use one binding replacement path for all three handles. Real adapter, binding and CSS checks passed 871 cases. Ten Vue replacement cases have no possible creation-only prop, so the listener and waiting-entrance tests cover those families in place. Installed React, Vue, Svelte and WebGL passed again. The CSS check recognizes the detached-only Race rules alongside the existing static renderer.
+
+- 8 gate. 17,095 passed, 3 expected failures and 16 skips. All 307 script checks and all other gate commands passed. The demo passed 360 cases with ten structural changes unavailable on Vue components. Independent size review confirmed every limit and boundary. Added the shared paint, typed error and geographic playback attribution. Captured 84 additional controls with the site theme.
+
+- 9 scaffold. The 330px Race year crossed Brazil’s value by 11.18px. Measure the actual periods and decouple tick labels from grid fades. The live study now clears by at least 22.2px across 881 positions per width and mode. All 532 Race tests passed. Only six Race frames differ from the prior 294 headless outputs, with no lost text, marks or dimension changes. The period fell from 36px to 24px at 330 and 29px at 360 in both modes. The v10 manifest now checks those and the nine preset headline corrections directly, preserving all v9 routes and original inputs. The former output check failed as intended and the updated six script cases passed.
 
 ## Follow-ups
