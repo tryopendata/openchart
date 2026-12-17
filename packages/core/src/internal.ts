@@ -21,3 +21,6 @@ export {
   X_AXIS_TITLE_BAND,
   X_AXIS_TITLE_BAND_ROTATED,
 } from './responsive/metrics';
+
+/** Public CSS token names in catalog order, without the catalog's documentation. */
+export { CSS_TOKEN_NAMES } from './styles/token-runtime';

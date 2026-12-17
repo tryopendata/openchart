@@ -14,6 +14,7 @@ import { adaptTheme } from '../../theme/dark-mode';
 import { DEFAULT_THEME } from '../../theme/defaults';
 import { resolveTheme } from '../../theme/resolve';
 import { CSS_TOKENS, cssTokenDefault } from '../token-definitions';
+import { CSS_TOKEN_NAMES } from '../token-runtime';
 
 /** `rgba(0, 0, 0, 0.08)` and `rgba(0,0,0,0.08)` are the same color. */
 const norm = (v: string) => v.replace(/\s+/g, '').toLowerCase();
@@ -125,4 +126,26 @@ it('emits every registered dark token in the generated stylesheet', () => {
   for (const token of CSS_TOKENS) {
     if (token.dark !== undefined) expect(css).toContain(`${token.name}: ${token.dark};`);
   }
+});
+
+describe('runtime token defaults', () => {
+  it('return the public catalog value in both modes for every token', () => {
+    for (const token of CSS_TOKENS) {
+      expect(cssTokenDefault(token.name, 'light'), token.name).toBe(token.light);
+      // A token the catalog gives no dark value keeps its light value in dark mode.
+      expect(cssTokenDefault(token.name, 'dark'), token.name).toBe(token.dark ?? token.light);
+    }
+    expect(cssTokenDefault('--oc-title-size', 'dark')).toBe('26px');
+  });
+
+  it('name every catalog token in catalog order', () => {
+    expect(CSS_TOKEN_NAMES).toEqual(CSS_TOKENS.map((token) => token.name));
+  });
+
+  it('reject names outside the catalog', () => {
+    expect(() => cssTokenDefault('--oc-missing', 'light')).toThrow(
+      'Unknown CSS token: --oc-missing',
+    );
+    expect(() => cssTokenDefault('constructor', 'dark')).toThrow('Unknown CSS token: constructor');
+  });
 });
