@@ -44,6 +44,7 @@ defineProps<{ spec: ChartSpec }>();
 | `Sankey` | `SankeySpec` | `refreshTheme()`, `instance` |
 | `TileMap` | `TileMapSpec` | `refreshTheme()`, `instance` |
 | `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `instance` |
+| `Race` | `RaceSpec` | `refreshTheme()`, `instance` |
 | `BarList` | `BarListSpec` | `refreshTheme()`, `instance` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | nothing |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `instance` |
@@ -88,6 +89,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through the templa
 | `Sankey` | `@node-click`, `@link-click`, `@node-hover`, `@link-hover` | none |
 | `TileMap` | `@tile-click`, `@tile-hover` | none |
 | `GeoMap` | `@mark-click`, `@mark-hover`, `@camera-change`, `@reader-change` | `reader`, `readerSelection`, `labelInventory` |
+| `Race` | `@period` | `autoResize`, `watermark` |
 | `BarList` | `@row-click`, `@row-hover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (or the default slot, one root node per step), `step`, `triggerPosition`, `cameraMode`, `mountOptions` (theme and dark mode go here; the provider is ignored) |
 

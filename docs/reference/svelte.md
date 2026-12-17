@@ -42,6 +42,7 @@ let { spec }: { spec: ChartSpec } = $props();
 | `Sankey` | `SankeySpec` | `refreshTheme()` |
 | `TileMap` | `TileMapSpec` | `refreshTheme()` |
 | `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `getInstance()` |
+| `Race` | `RaceSpec` | `refreshTheme()`, `getInstance()` |
 | `BarList` | `BarListSpec` | `refreshTheme()` |
 | `Visualization` | any `VizSpec`, routed to the component above by spec kind | none |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `getInstance()` |
@@ -86,6 +87,7 @@ Arm [placement tools](./vanilla.md#interaction-and-placement) through `getInstan
 | `Sankey` | `onnodeclick`, `onlinkclick`, `onnodehover`, `onlinkhover` | none |
 | `TileMap` | `ontileclick`, `ontilehover` | none |
 | `GeoMap` | `onmarkclick`, `onmarkhover`, `oncamerachange`, `onreaderchange` | `reader`, `readerSelection`, `labelInventory` |
+| `Race` | `onperiod` | `autoResize`, `watermark` |
 | `BarList` | `onrowclick`, `onrowhover` | none |
 | `ChartStory` | none | `spec` (required; a chart, layer or map spec), `steps`, `narrative` (an array of snippets, one per step), `step`, `triggerPosition`, `cameraMode`, `mountOptions` (theme and dark mode go here; the provider is ignored), `class` |
 

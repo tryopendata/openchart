@@ -116,7 +116,11 @@ describe('endpoint name contrast', () => {
       try {
         check(host);
         const detached = document.createElement('div');
-        detached.innerHTML = renderStaticSVG(chartSpec, { width: 880, height: 400, darkMode });
+        detached.innerHTML = renderStaticSVG(chartSpec, {
+          width: 880,
+          height: 400,
+          darkMode: darkMode ? 'force' : 'off',
+        });
         check(detached);
       } finally {
         chart.destroy();

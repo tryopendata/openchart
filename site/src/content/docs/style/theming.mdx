@@ -52,7 +52,7 @@ A page stylesheet can restyle charts without a theme. Set the `--oc-*` custom pr
 }
 ```
 
-Don't set them on the library's own elements, such as `.oc-root`. The chart writes its resolved values there, and a measured setting such as `--oc-border-radius` is read from the host, so a rule on `.oc-root` has no effect.
+Set them on your own container or an ancestor. OpenChart measures values such as `--oc-border-radius` on the host. A variable set only on a descendant cannot change that measurement.
 
 A token only applies where the chart's theme leaves that value unset. If the spec, a theme provider or a mount option sets `borderRadius`, the theme wins. The chart follows attribute changes on its host and ancestors, such as `class`, `style` or `data-*`, on its own. After any other stylesheet change, such as a newly loaded stylesheet, call `chart.refreshTheme()`. [Theming tokens](/docs/tokens/theming-tokens/) lists every token and its dark-mode value.
 

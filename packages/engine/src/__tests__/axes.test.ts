@@ -466,6 +466,26 @@ describe('text-aware tick density', () => {
     expect(axes.x!.ticks.length).toBe(3);
   });
 
+  it('positions and formats explicit years and epoch ticks consistently with ISO dates', () => {
+    const area = { x: 50, y: 50, width: 500, height: 300 };
+    const ticks = (values: (string | number)[]) => {
+      const spec: NormalizedChartSpec = {
+        ...lineSpec,
+        encoding: {
+          ...lineSpec.encoding,
+          x: { field: 'date', type: 'temporal', axis: { values, format: '%Y' } },
+        },
+      };
+      return computeAxes(computeScales(spec, area, spec.data), area, fullStrategy, theme).x!.ticks;
+    };
+    const [start, middle, end] = ticks(['2020-01-01', '2021-01-01', '2022-01-01']);
+    expect(ticks([2020, Date.UTC(2021, 0, 1), 'bad-date', '2022-01-01'])).toEqual([
+      { ...start, value: 2020, label: '2020' },
+      { ...middle, value: Date.UTC(2021, 0, 1), label: '2021' },
+      end,
+    ]);
+  });
+
   it('band scale shows all categories regardless of width', () => {
     const categories = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'];
     const barSpec: NormalizedChartSpec = {

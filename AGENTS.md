@@ -48,19 +48,18 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   a chart render does covers the deferred path too.
 - Every mount owns one `createEntranceLifecycle` and resizes through `admitResize()`; don't
   hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
-- Theme: chart, table, map and race restyle in place with `setTheme({ theme, darkMode })`, which
-  keeps focus, tooltip, camera and a waiting entrance; every adapter calls it instead of
-  recreating. Changing renderer or selectionColor on the chart path still recreates the vanilla
-  instance, passing `suppressEntrance` when the entrance already played, and sankey, tilemap,
-  barlist and graph still recreate on theme changes. A theme is resolved as
-  `resolveTheme(mergeThemeConfig(spec.theme, options.theme))`, then dark-adapted, so mount options
-  win over the spec per leaf and spec-level overrides still apply.
+- All eight mount families restyle in place with `setTheme({ theme, darkMode })` and resample
+  publisher CSS with `refreshTheme()`. Adapters use the shared mount binding. A structural
+  option such as the chart renderer can require replacement. Carry a completed entrance
+  across replacement with `suppressEntrance` and preserve Race playback state.
+  `resolveThemeScope` applies mode defaults, publisher defaults, spec theme and option theme
+  in that order, then derives dependent roles.
 - Specs are inputs, never outputs: compile and scale code must not write into the spec. Spec types
   are permissive and layout types are fully resolved; don't mix them.
 - Invalid specs: `validateSpec` (`packages/engine/src/compiler/validate.ts`) returns errors with
   a path, code, message and suggestion, and the public compile entry points throw them. Internal
   passes assume validated input, so a new spec field or enum gets validation at that boundary.
-  Mount options are not validated today: an unknown option value must fall back to a documented
+  Invalid theme options report diagnostics. Unknown option values must fall back to a documented
   default, never throw or render garbage.
 - Generated files (schema, llms, token and motion CSS) are never edited by hand; change the
   generator and run it.
