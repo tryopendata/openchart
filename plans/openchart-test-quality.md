@@ -342,4 +342,6 @@ Synced v10 through 0da77e84, including its graph paint, Canvas and WebGL regress
 
 Synced v10 reference ink through bef8986b. All 371 affected tests passed. With the playback diagnostics the static SVG and PNG entries exceeded their limits by 434 and 10 bytes. Check the fix with the unchanged v10 budgets.
 
+Entry size. Consolidated duplicate token names and inclusion rules in theme-tokens.ts. Measured static SVG fell from 1,035,698 to 1,034,001 bytes, saving 1,697. All 888 serialized SVG states matched the original across 37 themes, two modes, four mount contexts and three lifecycle states. The 17 focused visuals had five passes and twelve existing v10 diffs which matched the control image bytes exactly. Vanilla passed 4,284 with two expected failures and six skips. Static, scripts, package and boundary checks passed.
+
 ## Follow-ups
