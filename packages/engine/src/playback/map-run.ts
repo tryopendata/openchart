@@ -11,6 +11,7 @@ import type {
   ResolvedTheme,
   TextMarkLayout,
 } from '@opendata-ai/openchart-core';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { assertAuthoredKind, normalizeCheckedKind, type SpecKind } from '../compiler/kind';
 import type { NormalizedSpec } from '../compiler/types';
@@ -31,6 +32,8 @@ export interface PreparedMapSpec<Normalized extends NormalizedSpec> {
   normalized: Normalized;
   /** The authored `playback` block (normalization drops it). */
   block: PlaybackConfig | undefined;
+  /** The run's compile options, with the authored paint of its option theme resolved. */
+  options: CompileOptions;
 }
 
 /** Warnings deduplicated across the playback's own pass and every frame compile. */
@@ -58,12 +61,15 @@ export function collectWarnings(options: CompileOptions): WarningCollector {
  * @throws The validation error compile throws for an invalid spec.
  */
 export function prepareMapSpec<Authored, Normalized extends NormalizedSpec>(
-  spec: unknown,
+  authored: unknown,
   kind: SpecKind<Authored, Normalized>,
   wrongTypeMessage: string,
+  optionsInput: CompileOptions,
 ): PreparedMapSpec<Normalized> {
-  // The run checks the authored structure once; its frames derive from `expanded`.
-  assertAuthoredKind(spec, kind, wrongTypeMessage);
+  // The run checks the authored structure and resolves its paint once; its frames derive
+  // from `expanded` and compile with `options`.
+  assertAuthoredKind(authored, kind, wrongTypeMessage);
+  const { spec, options } = resolveHeadlessPaint(authored, optionsInput);
   const expanded = expandTypedSpecSugar(spec);
   // Frame compiles emit the normalize warnings; this pass only needs the normalized spec.
   const { spec: normalized } = normalizeCheckedKind(expanded, kind);
@@ -71,6 +77,7 @@ export function prepareMapSpec<Authored, Normalized extends NormalizedSpec>(
     expanded,
     normalized,
     block: expanded.playback as PlaybackConfig | undefined,
+    options,
   };
 }
 

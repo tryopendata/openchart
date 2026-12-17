@@ -26,6 +26,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { compileBarList as compileBarListImpl } from './barlist/compile-barlist';
 import { compileChartInternal } from './compile/chart';
+import { resolveHeadlessPaint } from './compile/headless-paint';
 import { compileLayer as compileLayerImpl } from './compile/layer';
 import { applySpecSize } from './compile/prepare';
 import { emitSpecWarnings, expandCheckedSpecSugar } from './compile/spec-sugar';
@@ -37,7 +38,7 @@ import {
 import { compileTimeChart } from './compile-chart-time';
 import { checkTable } from './compiler/authored';
 import { assertChartInput } from './compiler/chart-kind';
-import { compileKind } from './compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind } from './compiler/kind';
 import { normalizeTableSpec } from './compiler/normalize';
 import { specFamily } from './compiler/spec-family';
 import { isSpecObject } from './compiler/validation/collect';
@@ -84,15 +85,20 @@ export function compileChart(spec: unknown, optionsInput: CompileOptions): Chart
   assertChartInput(spec);
   return reportThemeSources(
     optionsInput,
-    (options) =>
+    (checked) => {
+      const { spec: painted, options } = resolveHeadlessPaint(spec, checked, CHART_PAINT);
       // Playback charts compile once over every period and draw one frame; the envelope
       // compile inside goes through compileChartInternal without `time`, so this never recurses.
-      hasTimeEncoding(spec)
-        ? compileTimeChart(spec as unknown as ChartSpec, options)
-        : compileChartInternal(spec, options),
+      return hasTimeEncoding(painted)
+        ? compileTimeChart(painted as unknown as ChartSpec, options)
+        : compileChartInternal(painted, options);
+    },
     chartViewport,
   );
 }
+
+/** Charts interpolate a continuous color channel's range unless a scale type says otherwise. */
+const CHART_PAINT = { rampsByDefault: true };
 
 function chartViewport(layout: Pick<ChartLayout, 'dimensions'>) {
   return layout.dimensions;
@@ -113,10 +119,14 @@ function chartViewport(layout: Pick<ChartLayout, 'dimensions'>) {
  *   spec belongs to another typed family.
  */
 export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLayout {
-  const expanded = checkedLayer(spec, options) as unknown as LayerSpec;
+  assertLayerInput(spec);
   return reportThemeSources(
     options,
-    (checked) => compileCheckedLayer(spec, expanded, checked),
+    (checked) => {
+      const painted = resolveHeadlessPaint(spec, checked, CHART_PAINT);
+      const expanded = expandLayer(painted.spec, options) as unknown as LayerSpec;
+      return compileCheckedLayer(painted.spec, expanded, painted.options);
+    },
     chartViewport,
   );
 }
@@ -149,17 +159,21 @@ function compileCheckedLayer(
   return layout;
 }
 
-/**
- * Check a layer document at the authored boundary, in context, and expand its sugar once. Leaf
- * compiles re-run the (idempotent) expansion after encoding inheritance; warning triggers are
- * stripped or stamped here so each warns exactly once.
- */
-function checkedLayer(spec: unknown, options: CompileOptions): Record<string, unknown> {
+/** Check a layer document at the authored boundary, in context. */
+function assertLayerInput(spec: unknown): asserts spec is Record<string, unknown> {
   if (isSpecObject(spec) && specFamily(spec) === 'chart')
     throw new Error(
       'compileLayer received a chart spec without a layer array. Use compileChart instead.',
     );
   assertChartInput(spec);
+}
+
+/**
+ * Expand a checked layer document's sugar once. Leaf compiles re-run the (idempotent)
+ * expansion after encoding inheritance; warning triggers are stripped or stamped here so each
+ * warns exactly once.
+ */
+function expandLayer(spec: Record<string, unknown>, options: CompileOptions) {
   const warnings: string[] = [];
   const expanded = expandCheckedSpecSugar(spec, warnings);
   emitSpecWarnings(warnings, options.onWarn);
@@ -189,28 +203,32 @@ export const TABLE_KIND = {
  * @returns Fully resolved TableLayout.
  */
 export function compileTable(spec: unknown, options: CompileTableOptions): TableLayout {
-  const { spec: tableSpec, warnings: normalizeWarnings } = compileKind(
-    spec,
-    TABLE_KIND,
-    'compileTable received a non-table spec. Use compileChart instead.',
-  );
-  emitSpecWarnings(normalizeWarnings, options.onWarn);
-
-  // Resolve watermark: spec-level wins, then options, then default true
-  const rawWatermark = (spec as Record<string, unknown>).watermark;
-  const watermark = rawWatermark !== undefined ? tableSpec.watermark : (options.watermark ?? true);
-
+  assertAuthoredKind(spec, TABLE_KIND, TABLE_WRONG_TYPE);
   return reportThemeSources(
     options,
-    (checked) =>
-      compileTableLayout(
+    (checked) => {
+      const painted = resolveHeadlessPaint(spec, checked);
+      const { spec: tableSpec, warnings: normalizeWarnings } = normalizeCheckedKind(
+        painted.spec,
+        TABLE_KIND,
+      );
+      emitSpecWarnings(normalizeWarnings, options.onWarn);
+
+      // Resolve watermark: spec-level wins, then options, then default true
+      const rawWatermark = spec.watermark;
+      const watermark =
+        rawWatermark !== undefined ? tableSpec.watermark : (options.watermark ?? true);
+      return compileTableLayout(
         { ...tableSpec, watermark },
-        checked,
-        resolveCompileTheme(tableSpec.theme, checked, tableSpec.locale),
-      ),
+        painted.options,
+        resolveCompileTheme(tableSpec.theme, painted.options, tableSpec.locale),
+      );
+    },
     (layout) => ({ width: layout.width ?? options.width, height: options.height }),
   );
 }
+
+const TABLE_WRONG_TYPE = 'compileTable received a non-table spec. Use compileChart instead.';
 
 // ---------------------------------------------------------------------------
 // Graph compilation

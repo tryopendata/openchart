@@ -75,7 +75,24 @@ export function resolveCompileTheme(
 
 /** Marks options inside an operation that already reports its theme sources. */
 const REPORTING = Symbol('openchart.themeSourcesReported');
-type ReportingOptions = { [REPORTING]?: true };
+/** Issues found while an operation runs, reported with its theme issues once it succeeds. */
+const DEFERRED = Symbol('openchart.deferredIssues');
+type ReportingOptions = { [REPORTING]?: true; [DEFERRED]?: ReportedIssue[] };
+
+/** A fallback found during an operation, reported like a theme issue but under its own code. */
+export interface ReportedIssue extends Omit<ThemeIssue, 'code'> {
+  code: string;
+  /** The `onWarn` line when no structured listener is present. */
+  warningText: string;
+}
+
+/**
+ * Queue issues on the operation `options` belong to, to report once it succeeds. Outside a
+ * reporting operation there is no listener to reach, so nothing is queued.
+ */
+export function deferIssues(options: object, issues: readonly ReportedIssue[]): void {
+  (options as ReportingOptions)[DEFERRED]?.push(...issues);
+}
 
 type Viewport = DesignDiagnostic['viewport'];
 type ThemeSinks = Pick<CompileOptions, 'onDiagnostic' | 'onWarn'>;
@@ -102,11 +119,21 @@ function emitThemeIssues(
   viewport: Viewport,
   original: ThemeSourceOptions,
   locale: string | undefined,
+  deferred: readonly ReportedIssue[] = [],
 ): void {
-  for (const { path, text, warningText } of themeIssueMessages(issues)) {
+  const reported = [
+    ...themeIssueMessages(issues).map((issue) => ({ ...issue, code: THEME_ISSUE_CODE })),
+    ...deferred.map(({ code, path, message, suggestion, warningText }) => ({
+      code,
+      path,
+      text: `${message} ${suggestion}`,
+      warningText,
+    })),
+  ];
+  for (const { code, path, text, warningText } of reported) {
     if (sinks.onDiagnostic) {
       sinks.onDiagnostic({
-        code: THEME_ISSUE_CODE,
+        code,
         severity: 'warning',
         status: 'failed',
         origin: 'author',
@@ -117,7 +144,7 @@ function emitThemeIssues(
     } else if (sinks.onWarn) {
       // Preserve the existing locale warning code and name the actual fallback.
       const warning =
-        path === '/options/theme/locale' && locale
+        code === THEME_ISSUE_CODE && path === '/options/theme/locale' && locale
           ? localeWarnings(
               Object.getOwnPropertyDescriptor(original.theme ?? {}, 'locale')?.value,
               locale,
@@ -141,8 +168,9 @@ export function reportThemeSources<O extends CompileOptions, T>(
   // JavaScript callers can supply both dimensions directly in the spec.
   if (options == null || (options as ReportingOptions)[REPORTING]) return run(options);
   const { theme, hostTheme, issues } = checkThemeSources(options);
+  const deferred: ReportedIssue[] = [];
   // Pass only checked sources to every consumer, including warnings about the
-  // effective locale. Derived options retain the marker through object spread.
+  // effective locale. Derived options retain the markers through object spread.
   const checked = {
     ...options,
     theme,
@@ -150,9 +178,10 @@ export function reportThemeSources<O extends CompileOptions, T>(
     onWarn: typeof options.onWarn === 'function' ? options.onWarn : undefined,
     onDiagnostic: typeof options.onDiagnostic === 'function' ? options.onDiagnostic : undefined,
     [REPORTING]: true,
+    [DEFERRED]: deferred,
   };
   const result = run(checked);
-  if (!issues.length) return result;
+  if (!issues.length && !deferred.length) return result;
   const viewport = viewportOf(result, checked);
   if (viewport)
     emitThemeIssues(
@@ -161,6 +190,7 @@ export function reportThemeSources<O extends CompileOptions, T>(
       viewport,
       options,
       (result as { theme?: ResolvedTheme })?.theme?.locale,
+      deferred,
     );
   return result;
 }

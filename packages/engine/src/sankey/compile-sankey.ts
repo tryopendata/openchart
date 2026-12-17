@@ -38,9 +38,10 @@ import {
   estimateTextWidth,
   formatRawNumber,
 } from '@opendata-ai/openchart-core';
+import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
-import { compileKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeSankeySpec } from '../compiler/normalize';
 import { validateSankeySpec } from '../compiler/validation/sankey';
 import { finiteNumber } from '../data/finite-number';
@@ -247,14 +248,18 @@ const WRONG_TYPE =
  * @returns SankeyLayout with all computed positions and visual properties.
  * @throws Error if spec is invalid or not a sankey type.
  */
-export function compileSankey(spec: unknown, options: CompileOptions): SankeyLayout {
+export function compileSankey(spec: unknown, optionsInput: CompileOptions): SankeyLayout {
   // 1. Check the authored spec, overrides included, before anything rewrites it. Then the
   // active breakpoint's override block merges in, so semantic validation sees the spec as
   // it applies at this width, and deprecated top-level sugar expands
   // (valueFormat -> encoding.value.format).
+  // Authored paint resolves between the check and the rewrite.
   const sugarWarnings: string[] = [];
-  const { spec: sankeySpec, warnings } = compileKind(spec, SANKEY_KIND, WRONG_TYPE, (authored) =>
-    expandTypedSpecSugar(applySankeyOverride(authored, options.width), sugarWarnings),
+  assertAuthoredKind(spec, SANKEY_KIND, WRONG_TYPE);
+  const { spec: painted, options } = resolveHeadlessPaint(spec, optionsInput);
+  const { spec: sankeySpec, warnings } = normalizeCheckedKind(
+    expandTypedSpecSugar(applySankeyOverride(painted, options.width), sugarWarnings),
+    SANKEY_KIND,
   );
   emitSpecWarnings(
     [
