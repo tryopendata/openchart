@@ -115,7 +115,7 @@ describe("the house-style scrub", () => {
     expect(window.scrollY).toBeGreaterThan(0);
   });
 
-  // The pinned path, where the scroll reports the stop, needs real layout: e2e/landing.spec.ts
+  // The pinned path, where the scroll reports the stop, needs real layout: e2e/landing-styles.spec.ts
   // checks that scrolling through the pin stays silent and a press is announced.
   it("announces a stop picked from the keyboard", async () => {
     const user = userEvent.setup();

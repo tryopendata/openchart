@@ -47,7 +47,7 @@ src/pages/             landing, docs and their .md exports, examples (wall and e
 src/scripts/           browser code: theme, copy buttons, demo mounting, gallery filter, search; playground/ is the spec playground (see [docs/playground.md](docs/playground.md))
 src/integrations/      pagefind.ts, the Astro integration that writes dist/pagefind/ at the end of every build
 src/styles/            global tokens and the demo, landing, tile, gallery, search and blog styles
-tests/                 build acceptance tests (build.test.ts) and the Pages check (deploy.test.mjs)
+tests/                 build acceptance suites (build-*.test.ts) and the Pages check (deploy.test.mjs)
 e2e/                   Playwright browser and axe tests
 public/                static files, including _headers and _redirects for Pages
 ```
@@ -92,7 +92,7 @@ Read [code style](docs/guidance/engineering/code-style.md) and [architecture](do
 | Layer | Runner | Where | Notes |
 | --- | --- | --- | --- |
 | Unit and component | Vitest, happy-dom | `src/**/*.test.{ts,tsx}` | `tests/setup.ts` adds jest-dom matchers and Testing Library cleanup |
-| Build acceptance | Vitest, node | `tests/build.test.ts` | Reads the real `dist/`; runs inside `make build` |
+| Build acceptance | Vitest, node | `tests/build-*.test.ts` | Reads the real `dist/`; runs inside `make build` |
 | Browser | Playwright, Chromium, axe | `e2e/*.spec.ts` | Serves `dist/` with `astro preview` on PORT_E2E; `scripts/e2e.mjs` builds first when `dist/` is missing |
 | Pages | `node --test` | `tests/deploy.test.mjs` | Serves `dist/` through `wrangler pages dev`; needs no Cloudflare account |
 
@@ -142,7 +142,7 @@ Public build-time values (`PUBLIC_POSTHOG_KEY`, `PUBLIC_POSTHOG_HOST`) come from
 
 ## Analytics
 
-`src/lib/analytics.ts` is the only module that loads `posthog-js`. `BaseLayout` passes it `PUBLIC_POSTHOG_KEY` and `PUBLIC_POSTHOG_HOST` (empty host means PostHog US cloud); without a key the SDK never loads, which is the state in dev, tests, CI and previews. Consent comes from the shared Steamfield banner (`src/lib/consent.ts`, the `sf-consent` cookie on `.steamfield.io`, linking `https://steamfield.io/privacy`): until the visitor accepts, PostHog runs cookieless (pageviews, autocapture clicks without input values, web vitals; no URL hashes, no feature flags, no Logs extension) and stores nothing; after Accept, PostHog enables cookies across `.steamfield.io`, heatmaps, and masked session recordings with console logs (masking all inputs and `[data-ph-mask]` on the search input, results and status, with no network payloads or headers). A withdrawal stops recordings/heatmaps and clears stored data, including on bfcache restore. The header and footer carry the GitHub star button from `@steamfield/ui`: its count is fetched at build time (`src/lib/stars.ts`, with `GITHUB_TOKEN` when set) and `enhanceStarButtons` in `BaseLayout` refreshes it in the browser on idle, so every page asks api.github.com for the public star count (the visitor's IP reaches GitHub; the shared privacy page covers it). The e2e specs import `test` from `e2e/test.ts`, which answers that request with a stub so runs never hit GitHub's rate limit. Every event carries `site: "openchart"`. Event names are in `src/lib/events.ts`; send them with `track()`. Tests: `src/lib/analytics.test.ts` runs real `posthog-js` against `tests/fixtures/posthog/remote-config.json` and `everythingOn`; `tests/build.test.ts` checks keyless vs. keyed builds; `e2e/analytics.spec.ts` checks the live behavior in Chromium.
+`src/lib/analytics.ts` is the only module that loads `posthog-js`. `BaseLayout` passes it `PUBLIC_POSTHOG_KEY` and `PUBLIC_POSTHOG_HOST` (empty host means PostHog US cloud); without a key the SDK never loads, which is the state in dev, tests, CI and previews. Consent comes from the shared Steamfield banner (`src/lib/consent.ts`, the `sf-consent` cookie on `.steamfield.io`, linking `https://steamfield.io/privacy`): until the visitor accepts, PostHog runs cookieless (pageviews, autocapture clicks without input values, web vitals; no URL hashes, no feature flags, no Logs extension) and stores nothing; after Accept, PostHog enables cookies across `.steamfield.io`, heatmaps, and masked session recordings with console logs (masking all inputs and `[data-ph-mask]` on the search input, results and status, with no network payloads or headers). A withdrawal stops recordings/heatmaps and clears stored data, including on bfcache restore. The header and footer carry the GitHub star button from `@steamfield/ui`: its count is fetched at build time (`src/lib/stars.ts`, with `GITHUB_TOKEN` when set) and `enhanceStarButtons` in `BaseLayout` refreshes it in the browser on idle, so every page asks api.github.com for the public star count (the visitor's IP reaches GitHub; the shared privacy page covers it). The e2e specs import `test` from `e2e/test.ts`, which answers that request with a stub so runs never hit GitHub's rate limit. Every event carries `site: "openchart"`. Event names are in `src/lib/events.ts`; send them with `track()`. Tests: `src/lib/analytics.test.ts` runs real `posthog-js` against `tests/fixtures/posthog/remote-config.json` and `everythingOn`; `tests/build-variants.test.ts` checks a keyless probe and shares one keyed build between the analytics and CSP cases; `e2e/analytics.spec.ts` checks the live behavior in Chromium.
 
 - `outbound_clicked` records activations of OpenChart GitHub repo links with the canonical repo, product, surface and link kind.
 - `install_copied` records successful install command copies on the landing page and in blog posts, with the section and package manager when available.
@@ -151,7 +151,7 @@ Public build-time values (`PUBLIC_POSTHOG_KEY`, `PUBLIC_POSTHOG_HOST`) come from
 
 | Where | What and why | Remove when |
 | --- | --- | --- |
-| `tests/build.test.ts` | The "adding a docs page" probe copies the site to a `.site-probe-*` directory beside `site/`, not the OS temp dir, because the workspace hoists dependencies to the repository root and Node finds them by walking up | Dependencies install inside `site/` |
+| `tests/build-variants.test.ts` | The "adding a docs page" probe copies the site to a `.site-probe-*` directory beside `site/`, not the OS temp dir, because the workspace hoists dependencies to the repository root and Node finds them by walking up | Dependencies install inside `site/` |
 | `astro.config.mjs` | Astro and Vite caches are per checkout in `.astro-cache/` and `.vite-cache/`, so worktrees sharing a symlinked `node_modules` don't share a cache | Worktrees stop sharing `node_modules` |
 | Repository root | The site resolves the OpenChart packages through their `dist/`, so `bun run build` at the root must run before any site command | The packages export source for the site |
 

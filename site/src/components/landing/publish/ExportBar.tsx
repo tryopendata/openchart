@@ -43,7 +43,7 @@ export function ExportBar({
   const status = libraryFailed ? LIBRARY_UNAVAILABLE_TEXT : exportStatusText(state);
   return (
     <div className="publish-exports">
-      {/* biome-ignore lint/a11y/useSemanticElements: the buttons act on the chart, not a form, and the page contract (tests/build.test.ts) reads the explicit role. */}
+      {/* biome-ignore lint/a11y/useSemanticElements: the buttons act on the chart, not a form, and the page contract (tests/build-landing.test.ts) reads the explicit role. */}
       <div role="group" aria-label="Export this chart" className="publish-export-buttons">
         {FORMATS.map((format) => (
           <button
