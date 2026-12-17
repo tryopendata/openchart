@@ -15,6 +15,8 @@ for (const browser of [false, true]) {
       import type { ChartEventHandlers, MarkEvent, MarkFocusEvent } from '@opendata-ai/openchart-core';
       import { compileChart } from '@opendata-ai/openchart-engine';
       import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
+      import { chartSequence, type SequenceBinding } from '@opendata-ai/openchart-vanilla/sequence';
+      type Binding = Assert<Same<ReturnType<typeof chartSequence>, SequenceBinding>>;
       type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends
         (<T>() => T extends B ? 1 : 2) ? true : false;
       type Assert<T extends true> = T;

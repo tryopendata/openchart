@@ -7,7 +7,7 @@ import type {
   SequenceResult,
 } from '@opendata-ai/openchart-core';
 import type { PreparedSequence } from '@opendata-ai/openchart-engine';
-import type { InstallView, SequenceController } from './types';
+import type { BrowserInstance, InstallView, SequenceController } from './types';
 
 /** Only the subpath's factory can supply a binding. */
 export const sequenceKey = Symbol('OpenChart sequence');
@@ -24,7 +24,7 @@ export interface SequenceBinding {
 
 /** Everything supplied by the chart that owns this session. */
 export interface SequenceHost {
-  container: HTMLElement;
+  container: BrowserInstance<'HTMLElement'>;
   install: InstallView;
   /** Reconcile readers synchronously once the requested frame is painted. */
   layout?(): void;

@@ -407,3 +407,21 @@ test('reading exports from built files agrees with importing them', () => {
     assert.deepEqual(scanner.exportNames(file), [...names].sort(), specifier);
   }
 });
+
+for (const [base, target] of [
+  ['interface BaseChartSpec<TData extends DataRow = DataRow>', 'ChartSpec'],
+  ['interface AnnotationBase', 'TextAnnotation'],
+]) {
+  test(`a newly required field inherited by ${target} changes its published signature`, (t) => {
+    const root = coreWorkspace(t, ({ edit }) => {
+      edit('dist/index.d.ts', base + ' {', base + ' { mandatoryNewField: number;');
+    });
+    const result = checkCore(t, root);
+    assert.deepEqual(result.problems, []);
+    assert.match(
+      result.unapproved.join('\n'),
+      new RegExp(`^~ declaration core:${target} ${committedDigest('core:' + target)} -> [0-9a-f]{12}$`, 'm'),
+    );
+    assert.match(result.texts.get('core:' + target), /mandatoryNewField: number;/);
+  });
+}

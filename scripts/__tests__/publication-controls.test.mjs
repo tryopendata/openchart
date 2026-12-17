@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import Ajv from 'ajv';
 import schema from '@opendata-ai/openchart-core/schema' with { type: 'json' };
+import reference from '../verification/v9-output.json' with { type: 'json' };
 import fixtures from '../verification/inputs.json' with { type: 'json' };
 
 const matchesSchema = new Ajv({ strict: false }).compile(schema);
@@ -49,6 +50,12 @@ test('all frozen widths, modes and render routes reproduce the v9 reference', t 
     'scripts/verification/inputs.json',
   ]);
   const { inputsSha256, results } = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8'));
-  const hash = createHash('sha256').update(JSON.stringify({ inputsSha256, results })).digest('hex');
-  assert.equal(hash, '046c3031c9ca0831132f90631b2a0f51d3bc026bab9cc5436870aba14340adfd');
+  assert.equal(inputsSha256, reference.inputsSha256);
+  const cases = {};
+  for (const result of results) {
+    const key = [result.demo, result.route, result.width, result.darkMode].join(' ');
+    assert.ok(!Object.hasOwn(cases, key), 'Duplicate render case ' + key);
+    cases[key] = createHash('sha256').update(JSON.stringify(result)).digest('hex');
+  }
+  assert.deepEqual(cases, reference.cases);
 });

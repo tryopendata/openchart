@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
+import { privateDependencies } from './private-dependencies.mjs';
 import { compareText } from './entries.mjs';
 
 const SHARED_OPTIONS = {
@@ -75,7 +76,9 @@ export function inventoryDeclarations(root, entries) {
 
   const digests = new Map();
   const texts = new Map();
-  for (const [key, { text }] of declarations) {
+  for (const [key, { text: own, checker, symbol }] of declarations) {
+    const dependencies = privateDependencies(checker, symbol, owners, declarations);
+    const text = [own, ...dependencies.map(dep => declarationText(checker, dep))].join('\n');
     digests.set(key, digest(text));
     texts.set(key, text);
   }
@@ -182,7 +185,7 @@ function describeExport(checker, exported, owners, declarations) {
       `Two different declarations are both named ${key}; the digest table needs a unique key`,
     );
   }
-  declarations.set(key, { symbol: target, text });
+  declarations.set(key, { symbol: target, checker, text });
   return { name: exported.name, kind, owner, declaredName: target.name };
 }
 
